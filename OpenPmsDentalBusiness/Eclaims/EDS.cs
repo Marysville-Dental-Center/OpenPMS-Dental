@@ -22,6 +22,7 @@ using Newtonsoft.Json.Converters;
 namespace OpenPmsDentalBusiness.Eclaims {
 	public class EDS {
 
+		///<summary>Why Retrieve277s or Retrieve835s failed.</summary>
 		public static string ErrorMessage="";
 		private const string VALIDATE_ATTACHMENT_URL="https://web2.edsedi.com/api/validateattachment";
 		private const string ATTACHMENTS_URL="https://web2.edsedi.com/api/attachments";
@@ -92,8 +93,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return retVal;
 		}
 
-		public static bool Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport=null) {
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport=null) {
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			bool isOk=Launch(clearinghouseClin,x837message,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			errorMessage="";
 			try {
 				string postDataXml="<?xml version=\"1.0\" encoding=\"us-ascii\"?>"
 					+"<content>"
@@ -126,12 +133,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				XmlNode nodeErrorCode=xmlDoc.SelectSingleNode(@"content/error");
 				claimLaunchReport.IsUnconfirmed=false;
 				if(nodeErrorCode!=null) {
-					ErrorMessage="Error Code: "+nodeErrorCode.SelectSingleNode("code")?.InnerText+" - "+nodeErrorCode.SelectSingleNode("description")?.InnerText;
+					errorMessage="Error Code: "+nodeErrorCode.SelectSingleNode("code")?.InnerText+" - "+nodeErrorCode.SelectSingleNode("description")?.InnerText;
 					return false;
 				}
 			}
 			catch(Exception e) {
-					ErrorMessage=e.Message;
+					errorMessage=e.Message;
 					return false;
 			}
 			return true;

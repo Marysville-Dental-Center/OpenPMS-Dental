@@ -103,9 +103,28 @@ namespace BCLAIMTests {
 			string send=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n");
 			AssertOrder(send,"if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {","return listClaimSendQueueItemsRetVal;","Eclaims.SendBatch(");
 			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static bool ConfirmUnconfirmed(","\n\t\t}\n");
-			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsClaimsAreaTheApis()","UnconfirmedSends.GetQuestion(","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
+			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,LegacySender.GetClaimNumsOpen)","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
 			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
 			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true);");
+		}
+
+		///<summary>LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): the places that ask who sends, and not whose the area is, and what they tell the send.</summary>
+		[TestMethod]
+		public void WhoSends_IsAskedWhereItMatters() {
+			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
+			AssertOrder(sendClaim,"new ClaimLaunchReport {","Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement }","ResendClaimRouted(claimLaunchReport","Eclaims.SendBatch(");
+			const string EDIT_CLAIM_MOVE=@"OpenPmsDental\Forms\FormClaimEdit.ClaimsMove.cs";
+			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private bool ResendClaimRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
+			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private static bool IsReverseRefusedServed(","\n\t\t}\n"),"ApiClaims.IsClaimsAreaServed()","Canada comes later.");
+			StringAssert.Contains(GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.ClaimsMove.cs","private bool ValidateClaimsRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
+			StringAssert.Contains(GetMethod(@"OpenPmsDental\Forms\FormClearinghouses.cs","private void FormClearinghouses_Load(","\n\t\t}\n"),"ApiClaims.IsSendingTheApisKept()");
+			StringAssert.Contains(GetMethod(@"OpenPmsDentalBusiness\Data Interface\PredetPreAuths.cs","public static PredetCheck Send(long claimNum) {","\n\t\t}\n"),"OpenPmsApiClearinghouse.IsSendingTheApis()");
+			string next=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static void SendClaimsChosenByQuestion(","\n\t\t}\n");
+			AssertOrder(next,"FilterQueueItemsByXConnect(","EdsValidationL.FilterQueueItemsForSend(","SendClaimSendQueueItems(");
+			AssertOrder(GetMethod(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs","private void BeginComputerHeartbeatThread() {","\n\t\t}\n"),"Computers.UpdateHeartBeat(",
+				"LegacySendRecovery.RunInBackground");
+			AssertOrder(GetMethod(@"OpenPmsDental\Main Modules\FormOpenDental.cs","private bool PrefsStartup(bool isSilentUpdate,","\n\t\t}\n"),"PrefL.CheckForkVersionGuard(",
+				"ClaimsLegacySetting.GetCanadaRefusal(","return false;");
 		}
 	}
 }

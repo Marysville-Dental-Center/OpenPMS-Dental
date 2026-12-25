@@ -25,20 +25,23 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	/// </summary>
 	public class DentiCal {
 
-		public static string ErrorMessage="";
-
 		///<summary></summary>
 		public DentiCal() {
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed. Both sends and retrieves.</summary>
+		///<summary>Both sends and retrieves (batchNum 0: Sent when the reports came).</summary>
 		///LEGACY-SEND: a send uploads this batch's file only. Files of earlier batches are moved aside: their claims stayed Waiting to Send, so uploading
 		///them too sent those claims twice. A failed send's file is removed. claimLaunchReport says when it is not known whether the batch arrived.
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress=null,ClaimLaunchReport claimLaunchReport=null) { //called from FormClaimReports and Eclaims.cs. clinic-level clearinghouse passed in.
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress=null,ClaimLaunchReport claimLaunchReport=null) { //called from FormClaimReports and Eclaims.cs. clinic-level clearinghouse passed in.
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			bool isOk=Launch(clearinghouseClin,batchNum,progress,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
 			//Before this function is called, the X12 file for the current batch has already been generated in
 			//the clearinghouse export folder.
-			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
-			ErrorMessage="";
+			errorMessage="";
 			//Step 1: Retrieve reports regarding the existing pending claim statuses.
 			//Step 2: Send new claims in a new batch.
 			progress=progress??new ODProgressExtendedNull();
@@ -58,7 +61,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				sftpSession.Connect();
 			}
 			catch(Exception ex) {
-				ErrorMessage=Lans.g("DentiCal","Connection Failed")+": "+ex.Message;
+				errorMessage=Lans.g("DentiCal","Connection Failed")+": "+ex.Message;
 				sftpSession?.Dispose();
 				ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
 				return false;
@@ -181,7 +184,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			catch(Exception ex) {
 				success=isRenamed;//the server has the batch, whatever failed after it
-				ErrorMessage=ex.Message;
+				errorMessage=ex.Message;
 				if(batchNum!=0 && !isRenamed) {
 					claimLaunchReport.IsUnconfirmed=isHandedOver;
 					ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);

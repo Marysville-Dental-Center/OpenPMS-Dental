@@ -105,11 +105,30 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 		}
 
+		///<summary>Whether the batch is also a file. CH-API: the OpenPMS API takes the batch itself; no file is written for it (its window has no export folder).</summary>
+		public static bool IsFileWritten(Clearinghouse clearinghouseClin) {
+			return clearinghouseClin.IsClaimExportAllowed && clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi;
+		}
+
+		///<summary>LEGACY-SEND: whether a batch's file could be saved now: the folder, made when staff want it, and what else GetFileName looks at. Says what is wrong. Asked
+		///before the batch has its number.</summary>
+		public static bool CanSaveFile(Clearinghouse clearinghouseClin,bool isAutomatic) {
+			return !IsFileWritten(clearinghouseClin) || GetFileName(clearinghouseClin,0,isAutomatic)!="";
+		}
+
 		///<summary>Called from Eclaims and includes multiple claims.  Returns the string that was sent.  
 		///The string needs to be parsed to determine the transaction numbers used for each claim.</summary>
+		///LEGACY-SEND: actionShow gets the messages of a failure instead of a message box; claimLaunchReport is told the file's path before it is written.
 		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,EnumClaimMedType medType,
-			bool isAutomatic) 
+			bool isAutomatic,ClaimLaunchReport claimLaunchReport=null,Action<string> actionShow=null) 
 		{
+			void ShowMessage(string text,string title) {
+				if(actionShow!=null) {
+					actionShow(text);
+					return;
+				}
+				MessageBox.Show(text,title);
+			}
 			//each batch is already guaranteed to be specific to one clearinghouse, one clinic, and one EnumClaimMedType
 			//Clearinghouse clearhouse=ClearinghouseL.GetClearinghouse(queueItems[0].ClearinghouseNum);
 			//X12-SENDER: refused before any folder or file is made when the practice is the sender and its TIN, name or telephone is missing.
@@ -117,8 +136,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return "";
 			}
 			string saveFile="";
-			//CH-API: the OpenPMS API takes the batch itself; no file is written for it (its window has no export folder).
-			bool isFileWritten=clearinghouseClin.IsClaimExportAllowed && clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi;
+			bool isFileWritten=IsFileWritten(clearinghouseClin);
 			if(isFileWritten) {
 				saveFile=GetFileName(clearinghouseClin,batchNum,isAutomatic);
 				if(saveFile==""){
@@ -130,7 +148,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				messageText=GenerateBatch(clearinghouseClin,queueItems,batchNum,medType);
 			}
 			catch(ODException odex) {
-				MessageBox.Show(odex.Message,"x837");
+				ShowMessage(odex.Message,"x837");
 				return "";
 			}
 			if(isFileWritten) {
@@ -139,18 +157,29 @@ namespace OpenPmsDentalBusiness.Eclaims
 					messageText=messageText.Replace("\r","");
 					messageText=messageText.Replace("\n","");
 				}
+				if(claimLaunchReport?.FuncBeforeFile!=null && !claimLaunchReport.FuncBeforeFile(saveFile)) {
+					return "";
+				}
 				try {
 					File.WriteAllText(saveFile,messageText,Encoding.ASCII);
 				}
-				catch(UnauthorizedAccessException ex) {
-					MessageBox.Show(ex.Message+"  Permissions for that folder need to be changed.","File Permissions");
-					return "";
-				}
 				catch(Exception ex) {
-					MessageBox.Show(ex.Message);
+					if(File.Exists(saveFile)) {//LEGACY-SEND, bug 38: cut short, for want of space. It stayed for the vendor's program, and the claims waited to be sent again.
+						ClaimExportFolder.TryDelete(saveFile);
+					}
+					if(ex is UnauthorizedAccessException) {
+						ShowMessage(ex.Message+"  Permissions for that folder need to be changed.","File Permissions");
+						return "";
+					}
+					ShowMessage(ex.Message,"");
 					return "";
 				}
-				CopyToArchive(saveFile);
+				try {
+					CopyToArchive(saveFile,doThrow:actionShow!=null);
+				}
+				catch(ODException ex) {//the batch goes on without its copy
+					ShowMessage(ex.Message,"");
+				}
 			}
 			return messageText;
 		}

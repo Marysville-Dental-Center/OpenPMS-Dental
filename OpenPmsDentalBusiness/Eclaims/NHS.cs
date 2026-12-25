@@ -15,19 +15,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	/// </summary>
 	public class NHS {
 
-		public static string ErrorMessage="";//Note for reviewer: I know this will never get used right now but just in case we enhance this later I thought it best to include it.
-
 		///<summary></summary>
 		public NHS() {
 
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed. If they failed, a rollback will happen automatically by deleting the previously created FP17 file. The batchnum is supplied for the possible rollback.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
-			bool retVal=true;
-
-
-			return retVal;
+		///<summary>The batch's file is all there is: nothing is started and nothing is asked.</summary>
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
+			return ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
 		}
 	}
 }

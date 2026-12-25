@@ -126,7 +126,8 @@ namespace VendorDirectTests.ChangeHealthcare {
 			string pathBatch=WriteBatch(7);
 			byte[] arrayBytesBatch=File.ReadAllBytes(pathBatch);
 			_fakeItsEndpoint.FuncAnswer=itsCall => new Its.ItsReturn { ErrorCode=0,Response="Synthetic file accepted" };
-			Assert.IsTrue(EmdeonMedical.Launch(CreateClearinghouse("T"),7,EnumClaimMedType.Medical),EmdeonMedical.ErrorMessage);
+			ClaimLaunchResult claimLaunchResult=EmdeonMedical.Launch(CreateClearinghouse("T"),7,EnumClaimMedType.Medical);
+			Assert.IsTrue(claimLaunchResult.IsSent,claimLaunchResult.Reason);
 			ItsCall itsCall=_fakeItsEndpoint.ListCalls.Single();
 			Assert.AreEqual(new Uri("https://cert.its.changehealthcare.com/ITS/itsws.asmx"),itsCall.Uri);
 			Assert.AreEqual("\"https://ITSWebService.changehealthcare.com/PutFileExt\"",itsCall.SoapAction);
@@ -154,7 +155,8 @@ namespace VendorDirectTests.ChangeHealthcare {
 		public void Launch_Production_InstitutionalClaims() {
 			WriteBatch(8);
 			_fakeItsEndpoint.FuncAnswer=itsCall => new Its.ItsReturn { ErrorCode=0,Response="Synthetic file accepted" };
-			Assert.IsTrue(EmdeonMedical.Launch(CreateClearinghouse("P"),8,EnumClaimMedType.Institutional),EmdeonMedical.ErrorMessage);
+			ClaimLaunchResult claimLaunchResult=EmdeonMedical.Launch(CreateClearinghouse("P"),8,EnumClaimMedType.Institutional);
+			Assert.IsTrue(claimLaunchResult.IsSent,claimLaunchResult.Reason);
 			ItsCall itsCall=_fakeItsEndpoint.ListCalls.Single();
 			Assert.AreEqual(new Uri("https://its.changehealthcare.com/ITS/ITSWS.asmx"),itsCall.Uri);
 			Assert.AreEqual("HCD",itsCall.DictFields["sMessageType"],"Institutional claims to the production mailbox.");
@@ -164,9 +166,10 @@ namespace VendorDirectTests.ChangeHealthcare {
 		public void Launch_Rejected_RollsBackWithTheItsMessage() {
 			string pathBatch=WriteBatch(9);
 			_fakeItsEndpoint.FuncAnswer=itsCall => new Its.ItsReturn { ErrorCode=5,Response="Synthetic rejection & reason" };
-			Assert.IsFalse(EmdeonMedical.Launch(CreateClearinghouse("T"),9,EnumClaimMedType.Medical));
-			StringAssert.Contains(EmdeonMedical.ErrorMessage,"Error number from Emdeon: 5");
-			StringAssert.Contains(EmdeonMedical.ErrorMessage,"Error message from Emdeon: Synthetic rejection & reason");
+			ClaimLaunchResult claimLaunchResult=EmdeonMedical.Launch(CreateClearinghouse("T"),9,EnumClaimMedType.Medical);
+			Assert.AreEqual(ClaimSendOutcome.NotSent,claimLaunchResult.Outcome);
+			StringAssert.Contains(claimLaunchResult.Reason,"Error number from Emdeon: 5");
+			StringAssert.Contains(claimLaunchResult.Reason,"Error message from Emdeon: Synthetic rejection & reason");
 			Assert.IsFalse(File.Exists(pathBatch));
 		}
 

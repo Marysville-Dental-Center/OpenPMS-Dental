@@ -9,6 +9,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		
 		private static string emdeonITSUrlTest="https://cert.its.changehealthcare.com/ITS/itsws.asmx";//test url
 		private static string emdeonITSUrl="https://its.changehealthcare.com/ITS/ITSWS.asmx";//production url
+		///<summary>Why Retrieve failed.</summary>
 		public static string ErrorMessage="";
 
 		///<summary></summary>
@@ -16,10 +17,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		{			
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed. If they failed, a rollback will happen automatically by deleting the previously created X12 file. The batchnum is supplied for the possible rollback.  Also used for mail retrieval.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,EnumClaimMedType medType,ClaimLaunchReport claimLaunchReport=null){ //called from Eclaims.cs. Clinic-level clearinghouse passed in.
+		///<summary>If the communications failed, a rollback will happen automatically by deleting the previously created X12 file. The batchnum is supplied for the possible rollback.</summary>
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum,EnumClaimMedType medType,ClaimLaunchReport claimLaunchReport=null){ //called from Eclaims.cs. Clinic-level clearinghouse passed in.
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
-			ErrorMessage="";
+			bool isOk=Launch(clearinghouseClin,batchNum,medType,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,int batchNum,EnumClaimMedType medType,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			errorMessage="";
 			string batchFile="";
 			try {
 				if(!Directory.Exists(clearinghouseClin.ExportPath)) {
@@ -57,7 +63,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			}
 			catch(Exception e) {
-				ErrorMessage=e.Message;
+				errorMessage=e.Message;
 				x837Controller.Rollback(clearinghouseClin,batchNum);
 				return false;
 			}
@@ -68,7 +74,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 				}
 				catch {
-					ErrorMessage="Failed to remove batch file"+batchFile+". Probably due to a permission issue.  Check folder permissions and manually delete.";
+					errorMessage="Failed to remove batch file"+batchFile+". Probably due to a permission issue.  Check folder permissions and manually delete.";
 				}
 			}
 			return true;

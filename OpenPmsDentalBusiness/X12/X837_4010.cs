@@ -660,7 +660,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(claimFeeBilled!=(decimal)claim.ClaimFee) {
 					claim.ClaimFee=(double)claimFeeBilled;
-					Claims.Update(claim);
+					if(!Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//LEGACY-SEND: else beginLegacyClaimSend wrote it before the file is made, and a validation writes nothing
+						Claims.Update(claim);
+					}
 				}
 				seg++;
 				sw.Write("CLM*"

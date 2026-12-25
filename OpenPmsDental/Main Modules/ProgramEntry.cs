@@ -126,6 +126,7 @@ namespace OpenPmsDental {
 			//CLAIMS-MOVE-5 follow-up (G15): who answers the OpenPMS API's next insurance question during a send or print, and prints what it chose.
 			OpenPmsDentalBusiness.ClaimsNextInsurance.FuncAskProgram=ClaimsApiQuestionL.Ask;
 			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionPrintProgram=ClaimL.PrintClaimsChosenByQuestion;
+			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionSendProgram=ClaimL.SendClaimsChosenByQuestion;//LEGACY-SEND: while the program sends
 			//CLAIMS-MOVE-11: who is asked to retry when the OpenPMS API could not update the claims for a merge or move.
 			OpenPmsDentalBusiness.ClaimsOutsideRouted.FuncAskRetryProgram=text => MessageBox.Show(text,"",MessageBoxButtons.YesNo)==DialogResult.Yes;
 			//CLAIMS-MOVE-12: who shows the OpenPMS API's words when the claims area's part of a writer outside the windows failed and the writer goes on;

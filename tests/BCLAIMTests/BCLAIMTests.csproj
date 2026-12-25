@@ -20,6 +20,8 @@
       <Link>TestDb.cs</Link>
     </Compile>
     <Compile Include="..\Shared\SmallDicom.cs" Link="Shared\SmallDicom.cs" />
+    <!-- The OpenPMS API's part of the program's sends, in memory (LEGACY-SEND, slice LS-4). -->
+    <Compile Include="..\Shared\FakeLegacySendApi.cs" Link="Shared\FakeLegacySendApi.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

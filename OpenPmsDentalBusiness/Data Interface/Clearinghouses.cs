@@ -660,12 +660,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD) {
 				Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport();
-				bool isRetrieved=WebMD.Launch(clearinghouseClin,0,isAutomaticMode,odProgressExtended,claimLaunchReport);
+				ClaimLaunchResult claimLaunchResult=WebMD.Launch(clearinghouseClin,0,isAutomaticMode,odProgressExtended,claimLaunchReport);
 				if(claimLaunchReport.Notice!="") {
 					odProgressExtended.UpdateProgress(claimLaunchReport.Notice);
 				}
-				if(!isRetrieved) {
-					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+WebMD.ErrorMessage;
+				if(!claimLaunchResult.IsSent) {
+					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+claimLaunchResult.Reason;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.BCBSGA) {
@@ -715,8 +715,9 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.MercuryDE) {
-				if(!MercuryDE.Launch(clearinghouseClin,0,odProgressExtended)) { 
-					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+MercuryDE.ErrorMessage;
+				ClaimLaunchResult claimLaunchResult=MercuryDE.Launch(clearinghouseClin,0,odProgressExtended);
+				if(!claimLaunchResult.IsSent) {
+					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+claimLaunchResult.Reason;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EmdeonMedical) {
@@ -725,8 +726,9 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.DentiCal) {
-				if(!DentiCal.Launch(clearinghouseClin,0,odProgressExtended)) {
-					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+DentiCal.ErrorMessage;
+				ClaimLaunchResult claimLaunchResult=DentiCal.Launch(clearinghouseClin,0,odProgressExtended);
+				if(!claimLaunchResult.IsSent) {
+					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+claimLaunchResult.Reason;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EDS) {

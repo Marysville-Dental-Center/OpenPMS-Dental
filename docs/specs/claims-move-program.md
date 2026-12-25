@@ -28,7 +28,7 @@ recompute estimates where they call `ComputeEstimates` today. With the switch tr
 window's note goes through **updateEtransNote** (CLAIMS-MOVE-10) and its Delete through **deleteEligibilityRequest** (G29, CLAIMS-MOVE-11).
 
 **To change** (owner, 2026-12-22): Legacy Open Dental claims will decide only who sends; with it on, the rest of the claims work goes to the API too ([legacy-claims-sending.md](legacy-claims-sending.md)). This document
-describes the released program.
+describes the released program. Built and off since 2026-12-25: with the second row `ClaimsLegacySendingOnly`, which no release adds yet, point 1 of section 3 no longer holds ([LEGACY-LS4](../port-notes/LEGACY-LS4.md)).
 
 ## 2. The settings
 
@@ -64,7 +64,7 @@ OpenPMS API from that table (specification `51b7a5a`):
 
 `Api.ApiClaims.IsClaimsAreaServed()` decides, at each writer, whether it calls the API:
 
-1. **Legacy Open Dental claims on** (or no row): false, without asking the API. The program's own code runs.
+1. **Legacy Open Dental claims on** (or no row): false, without asking the API. The program's own code runs. (Once the second row is there: true, or refused; [LEGACY-LS4](../port-notes/LEGACY-LS4.md).)
 2. **No API address on this computer:** false. (A computer of a practice whose API owns the area has one: every other routed area needs it.)
 3. **The capabilities** (this sign-in's, as `ApiRouting.IsRouted` reads them): true when they list the feature **`ClaimsArea`** on
    `/claims` and every operation of `ApiClaims.OperationIds`, in a specification version 1.x; false otherwise. **Until the API lists

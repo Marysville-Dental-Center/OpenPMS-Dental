@@ -27,6 +27,10 @@ namespace OpenPmsDentalBusiness {
 		///printed through markClaimsPrinted without asking again), set once at start-up; null leaves them waiting to send, logged.</summary>
 		public static Action<IReadOnlyList<long>>? ActionPrintProgram { get; set; }
 
+		///<summary>LEGACY-SEND, slice LS-4: the program's send of the claims a Send answer named, through its own connections (ClaimL), set once at start-up; null leaves them waiting to send,
+		///logged. Only asked while the program sends: the API sends them itself otherwise.</summary>
+		public static Action<IReadOnlyList<long>>? ActionSendProgram { get; set; }
+
 		public static bool IsNextInsuranceQuestion(ApiQuestion apiQuestion) {
 			return apiQuestion.Code==CodeNextInsuranceClaims || apiQuestion.Code==CodePrimaryClaims;
 		}
@@ -43,33 +47,47 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Sends a request of the area that may ask the next insurance question: funcSend gets the asker to pass to the question loop
 		///(funcAsk, else the program's, else none). A Print answer's claims are printed after the request succeeded (actionPrint, else the program's).
+		///LEGACY-SEND: so are a Send answer's claims sent by the program, while it sends (ApiClaims.IsProgramSendingForApi): the API only sets them waiting then.
 		///Returns what funcSend returned (null when a question was cancelled).</summary>
 		public static T? SendAsking<T>(Func<Func<ApiQuestion,string?>,T?> funcSend,Func<ApiQuestion,string?>? funcAsk=null,
 			Action<IReadOnlyList<long>>? actionPrint=null) where T:class
 		{
 			Func<ApiQuestion,string?> funcAskUsed=funcAsk??FuncAskProgram??(apiQuestion => null);
 			List<long> listClaimNumsToPrint=new List<long>();
+			List<long> listClaimNumsToSend=new List<long>();
 			T? result=funcSend(apiQuestion => {
 				string? value=funcAskUsed(apiQuestion);
 				if(IsNextInsuranceQuestion(apiQuestion)) {
 					listClaimNumsToPrint.Clear();
+					listClaimNumsToSend.Clear();
 					if(value==ChoicePrint) {
 						listClaimNumsToPrint.AddRange(apiQuestion.ClaimNums);
+					}
+					else if(value==ChoiceSend && ApiClaims.IsProgramSendingForApi()) {
+						listClaimNumsToSend.AddRange(apiQuestion.ClaimNums);
 					}
 				}
 				return value;
 			});
-			if(result==null || listClaimNumsToPrint.Count==0) {
-				return result;
+			if(result!=null) {
+				CarryOut(ChoicePrint,listClaimNumsToPrint,actionPrint);
+				CarryOut(ChoiceSend,listClaimNumsToSend);
 			}
-			Action<IReadOnlyList<long>>? actionPrintUsed=actionPrint??ActionPrintProgram;
-			if(actionPrintUsed==null) {
-				ApiLog.Write("CLAIMS-MOVE: "+listClaimNumsToPrint.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-					+" claims of the next insurance were set waiting to send to be printed; nothing here prints them.");
-				return result;
-			}
-			actionPrintUsed(listClaimNumsToPrint);
 			return result;
+		}
+
+		///<summary>What the program does of an answer, once the API set the claims waiting: prints or sends them. Nothing for any other answer.</summary>
+		public static void CarryOut(string? answer,IReadOnlyList<long> listClaimNums,Action<IReadOnlyList<long>>? actionPrint=null) {
+			if(listClaimNums.Count==0 || (answer!=ChoicePrint && answer!=ChoiceSend)) {
+				return;
+			}
+			Action<IReadOnlyList<long>>? action=answer==ChoicePrint ? actionPrint??ActionPrintProgram : ActionSendProgram;
+			if(action==null) {
+				ApiLog.Write("CLAIMS-MOVE: "+listClaimNums.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+					+" claims of the next insurance were set waiting to send to be "+(answer==ChoicePrint ? "printed; nothing here prints them." : "sent; nothing here sends them."));
+				return;
+			}
+			action(listClaimNums);
 		}
 	}
 }

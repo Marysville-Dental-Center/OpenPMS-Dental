@@ -1,0 +1,157 @@
+// LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, sections 6.2 and 6.3): what a send or a request needs of the OpenPMS API, apart, so that every stop between two of its answers is tested; and what
+// a refused or unanswered result means, for a send and for LegacySendRecovery alike.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Text;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsDentalBusiness.Eclaims {
+	///<summary>Each throws ApiException.</summary>
+	public interface ILegacySendApi {
+		LegacyClaimSend Begin(BeginLegacyClaimSendRequest beginLegacyClaimSendRequest,string idempotencyKey);
+		LegacyClaimSend Finish(long legacySendNum,FinishLegacyClaimSendRequest finishLegacyClaimSendRequest);
+		LegacyClaimSend Get(long legacySendNum);
+		///<summary>Those of the claim that are still open.</summary>
+		List<LegacyClaimSend> ListOpen(long claimNum);
+		LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest);
+		LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest);
+	}
+
+	///<summary>The OpenPMS API of this computer, for the signed-in user. isBackground: the program asks by itself.</summary>
+	public sealed class LegacySendApi:ILegacySendApi {
+		private readonly bool _isBackground;
+
+		public LegacySendApi(bool isBackground) {
+			_isBackground=isBackground;
+		}
+
+		public LegacyClaimSend Begin(BeginLegacyClaimSendRequest beginLegacyClaimSendRequest,string idempotencyKey) {
+			return ApiClaims.BeginLegacyClaimSend(beginLegacyClaimSendRequest,idempotencyKey,_isBackground);
+		}
+
+		public LegacyClaimSend Finish(long legacySendNum,FinishLegacyClaimSendRequest finishLegacyClaimSendRequest) {
+			return ApiClaims.FinishLegacyClaimSend(legacySendNum,finishLegacyClaimSendRequest,_isBackground);
+		}
+
+		public LegacyClaimSend Get(long legacySendNum) {
+			return ApiClaims.GetLegacyClaimSend(legacySendNum,_isBackground);
+		}
+
+		public List<LegacyClaimSend> ListOpen(long claimNum) {
+			return ApiClaims.ListLegacyClaimSendsOpen(claimNum,_isBackground);
+		}
+
+		public LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest) {
+			return ApiClaims.BeginLegacyRequest(beginLegacyRequestRequest);
+		}
+
+		public LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest) {
+			return ApiClaims.FinishLegacyRequest(legacyRequestNum,finishLegacyRequestRequest);
+		}
+	}
+
+	///<summary>What became of telling the API a result.</summary>
+	public enum LegacyFinishOutcome {
+		///<summary>The API has it.</summary>
+		Recorded,
+		///<summary>What became of the send is settled another way: a person, an answer of the insurance, or the API itself.</summary>
+		SettledOtherwise,
+		///<summary>The API does not know the send, or cannot take this result ever.</summary>
+		Refused,
+		///<summary>No answer, or none about the send: it is told again later.</summary>
+		Later,
+	}
+
+	///<summary>LegacyFinish.Tell's answer. Send: as the API has it now, null when it was not read.</summary>
+	public sealed class LegacyFinishResult {
+		public LegacyFinishOutcome Outcome { get; }
+		public LegacyClaimSend? Send { get; }
+		public ApiException? ApiException { get; }
+
+		internal LegacyFinishResult(LegacyFinishOutcome legacyFinishOutcome,LegacyClaimSend? legacyClaimSend,ApiException? apiException=null) {
+			Outcome=legacyFinishOutcome;
+			Send=legacyClaimSend;
+			ApiException=apiException;
+		}
+	}
+
+	public static class LegacyFinish {
+		public const string StateSending="Sending";
+		public const string StateUnknown="Unknown";
+		public const string StateSent="Sent";
+		public const string StateNotSent="NotSent";
+		private const int REASON_MAX=255;
+
+		///<summary>The specification's name of the outcome.</summary>
+		public static string GetName(ClaimSendOutcome claimSendOutcome) {
+			return claimSendOutcome==ClaimSendOutcome.Sent ? StateSent : claimSendOutcome==ClaimSendOutcome.NotKnown ? StateUnknown : StateNotSent;
+		}
+
+		///<summary>The connection's words as the API keeps them: in one line, at most 255 characters. Null for none.</summary>
+		public static string? GetReason(string? reason) {
+			string text=string.Join(" ",(reason??"").Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
+			if(text.Length>REASON_MAX) {
+				text=text.Substring(0,char.IsHighSurrogate(text[REASON_MAX-1]) ? REASON_MAX-1 : REASON_MAX);
+			}
+			return text=="" ? null : text;
+		}
+
+		///<summary>What went out, or null when it is larger than the API keeps: a result never fails over its text.</summary>
+		public static string? GetText(string? text) {
+			return string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text)>ApiClaims.LegacyTextBytesMax ? null : text;
+		}
+
+		///<summary>Tells the API what became of the send. Never throws ApiException. One that refuses a text is told the same without it.</summary>
+		public static LegacyFinishResult Tell(ILegacySendApi legacySendApi,long legacySendNum,FinishLegacyClaimSendRequest finishLegacyClaimSendRequest) {
+			string name="the result ("+finishLegacyClaimSendRequest.Result+") of send "+legacySendNum.ToString(System.Globalization.CultureInfo.InvariantCulture);
+			try {
+				LegacyClaimSend legacyClaimSend;
+				try {
+					legacyClaimSend=legacySendApi.Finish(legacySendNum,finishLegacyClaimSendRequest);
+				}
+				catch(ApiException ex) when(ex.Status==413 || ex.Status==422 && ex.Code==ApiClaims.CodeMessageTooLarge) {
+					ApiLog.Write("LEGACY-SEND: "+name+" is recorded without the text: "+ex.ToLogLine());
+					finishLegacyClaimSendRequest.MessageText=null;
+					finishLegacyClaimSendRequest.Acknowledgment=null;
+					legacyClaimSend=legacySendApi.Finish(legacySendNum,finishLegacyClaimSendRequest);
+				}
+				ApiLog.Write("LEGACY-SEND: "+name+" is recorded.");
+				return new LegacyFinishResult(LegacyFinishOutcome.Recorded,legacyClaimSend);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: "+name+" is not recorded: "+ex.ToLogLine());
+				if(ex.Status==409 && ex.Code==ApiClaims.CodeSendSettled) {
+					return new LegacyFinishResult(LegacyFinishOutcome.SettledOtherwise,TryGet(legacySendApi,legacySendNum),ex);
+				}
+				return new LegacyFinishResult(IsLater(ex) ? LegacyFinishOutcome.Later : LegacyFinishOutcome.Refused,null,ex);
+			}
+		}
+
+		private static LegacyClaimSend? TryGet(ILegacySendApi legacySendApi,long legacySendNum) {
+			try {
+				return legacySendApi.Get(legacySendNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: the send was not read: "+ex.ToLogLine());
+				return null;
+			}
+		}
+
+		///<summary>Whether another time may help: no answer, an answer that is not about the request, or one that depends on who is signed in or on other computers.</summary>
+		public static bool IsLater(ApiException apiException) {
+			return apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
+				|| (apiException.Status>=200 && apiException.Status<300) || (apiException.Status==409 && apiException.Code!=ApiClaims.CodeSendSettled);
+		}
+
+		///<summary>Whether a begin that failed may have begun the send all the same: it went out and no answer came, the API or what is before it failed, or the answer cannot be read.</summary>
+		public static bool MayHaveBegun(ApiException apiException) {
+			if(apiException.OperationId!=ApiOperations.BeginLegacyClaimSend.OperationId) {
+				return false;//the session: the begin itself was not asked
+			}
+			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
+				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+		}
+	}
+}

@@ -12,10 +12,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Called from Eclaims and includes multiple claims.  This should return the text of the file that was sent so that it can be saved in 
 		///the db.  If this returns an empty result, then claims won't be marked as sent.  The problem is that we create multiple files here.</summary>
-		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum) {
+		///LEGACY-SEND, bug 39: when a claim's file could not be saved (errorMessage), the files of the batch's claims before it stayed for whoever takes them, and all its claims waited
+		///to be sent again. They are taken back; one that is gone already makes it unknown what went (claimLaunchReport, also by claim).
+		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			errorMessage="";
+			List<ClaimFiles> listClaimFiles=new List<ClaimFiles>();
 			//We assume for now one file per claim.
 			for(int i=0;i<queueItems.Count;i++) {
-				if(!CreateClaim(clearinghouseClin,queueItems[i],batchNum)) {
+				ClaimFiles claimFiles=new ClaimFiles(queueItems[i].ClaimNum,claimLaunchReport);
+				listClaimFiles.Add(claimFiles);
+				if(!CreateClaim(clearinghouseClin,queueItems[i],batchNum,claimFiles,out errorMessage)) {
+					ClaimFiles.TakeBack(listClaimFiles,claimLaunchReport);
 					return "";
 				}
 			}
@@ -24,7 +31,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Called once for each claim to be created.  For claims with a lot of procedures, this may actually create multiple claims.  
 		///Normally returns empty string unless something went wrong.</summary>
-		public static bool CreateClaim(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem,int batchNum) {
+		public static bool CreateClaim(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem,int batchNum,ClaimFiles claimFiles,out string errorMessage) {
+			errorMessage="";
 			StringBuilder strb=new StringBuilder();
 			string t="\t";
 			strb.Append("110\t111\t112\t118\t203/403\tF108/204/404\t205/405\t206\t207\t208\t209\t210\t211\t212\t215\t217\t219\t406\t408\t409\t410\t411\t413\t414\t415\t416\t418\t419\t420\t421\t422\t423\t424\t425\t426\t428\t429\t430\t432\t433\r\n");
@@ -105,11 +113,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			string saveFolder=clearinghouseClin.ExportPath;
 			if(!Directory.Exists(saveFolder)) {
-				MessageBox.Show(saveFolder+" "+Lans.g("Dutch","not found. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
+				errorMessage=saveFolder+" "+Lans.g("Dutch","not found. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
 				return false;
 			}
 			string saveFile=ODFileUtils.CombinePaths(saveFolder,"claims"+claim.ClaimNum.ToString()+".txt");
-			File.WriteAllText(saveFile,strb.ToString());
+			if(!claimFiles.IsInTime(saveFile)) {
+				return false;
+			}
+			bool isEarlier=File.Exists(saveFile);
+			try {
+				File.WriteAllText(saveFile,strb.ToString());
+				claimFiles.ListPaths.Add(saveFile);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				if(File.Exists(saveFile) && !isEarlier) {//cut short: it goes with the batch's others
+					claimFiles.ListPaths.Add(saveFile);
+				}
+				errorMessage=ex.Message;
+				return false;
+			}
 			//MessageBox.Show(strb.ToString());
 			return true;
 		}

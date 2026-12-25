@@ -13,21 +13,25 @@ using CodeBase;
 namespace OpenPmsDentalBusiness.Eclaims {
 	public class WebMD {
 
-		public static string ErrorMessage="";
-
 		///<summary>Used for both sending claims and receiving reports.  Set isSilent to true to hide the cmd window popup.
-		///Returns true if the communications were successful, and false if they failed.  If they failed, a rollback will happen automatically by 
-		///deleting the previously created X12 file.  The batchnum is supplied for the possible rollback.  Also used for mail retrieval.</summary>
+		///If the communications failed, a rollback will happen automatically by deleting the previously created X12 file.  The batchnum is supplied for the possible rollback.  Also used for mail retrieval.</summary>
 		///LEGACY-SEND: its program uploads every file of the export folder, so files of earlier batches are moved aside first, for a retrieval too. Its
 		///exit code is read: anything but 0 says that it did not finish as it should, and then it is not known whether the batch arrived
 		///(claimLaunchReport). What fails after a good end (cleaning up) no longer makes a sent batch look unsent.
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,bool isSilent=false,IODProgressExtended progress=null,
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum,bool isSilent=false,IODProgressExtended progress=null,
 			ClaimLaunchReport claimLaunchReport=null)
 		{
 			//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
-			progress=progress??new ODProgressExtendedNull();
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
-			ErrorMessage="";
+			bool isOk=Launch(clearinghouseClin,batchNum,isSilent,progress,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,int batchNum,bool isSilent,IODProgressExtended progress,ClaimLaunchReport claimLaunchReport,
+			out string errorMessage)
+		{
+			progress=progress??new ODProgressExtendedNull();
+			errorMessage="";
 			string arguments="";
 			bool isSent=false;//this batch, by the program's own account
 			try {
@@ -117,8 +121,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				progress.UpdateProgress(Lans.g(progress.LanThis,"File rename successful."));
 			}
 			catch(Exception e) {
-				ErrorMessage=e.Message;
-				progress.UpdateProgress(Lans.g(progress.LanThis,"Error encountered:")+"\r\n"+ErrorMessage);
+				errorMessage=e.Message;
+				progress.UpdateProgress(Lans.g(progress.LanThis,"Error encountered:")+"\r\n"+errorMessage);
 				if(isSent) {//the batch went; a report that could not be renamed is found the next time
 					Logger.WriteLine("WebMD: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" was sent; cleaning up failed: "+e.GetType().Name,"Eclaims");
 					return true;

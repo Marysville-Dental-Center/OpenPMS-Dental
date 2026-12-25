@@ -669,7 +669,9 @@ namespace OpenPmsDentalBusiness
 				}
 				if(claimFeeBilled!=(decimal)claim.ClaimFee) {
 					claim.ClaimFee=(double)claimFeeBilled;
-				  Claims.Update(claim);
+					if(!Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//LEGACY-SEND: else beginLegacyClaimSend wrote it before the file is made, and a validation writes nothing
+						Claims.Update(claim);
+					}
 				}
 				sw.Write("CLM"+s
 					+Sout(clm01,20)+s//CLM01 1/38 Claim Submitter's Identifier: A unique id. Carriers are not required to handle more than 20 char. 

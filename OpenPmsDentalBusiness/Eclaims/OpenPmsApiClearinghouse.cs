@@ -109,6 +109,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
+		///<summary>LEGACY-SEND, slice LS-4: whether the OpenPMS API sends this practice's claims, and not the program through its own connections. Also true when the API owns the area and does
+		///not answer now: nothing is sent then. With it false the area may be the API's all the same (ApiClaims.GetSender).</summary>
+		public static bool IsSendingTheApis() {
+			try {
+				return ApiClaims.IsSendingTheApis();
+			}
+			catch(ApiAreaUnavailableException) {
+				return true;
+			}
+		}
+
 		///<summary>CH-AUTO: IsEveryReportImportedByApi, false when the API cannot be asked (logged by type only). Off the UI thread.</summary>
 		public static bool IsEveryReportImportedByApiOrFalse(ClearinghouseApiClient clearinghouseApiClient) {
 			try {
@@ -201,6 +212,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private const string CODE_BUSY="record_busy";
 		///<summary>Another batch with these numbers was taken in within the last 14 days. Nothing of this one was kept or sent.</summary>
 		private const string CODE_NUMBER_IN_USE="batch_number_in_use";
+		///<summary>The same batch, asked for before, is still being taken in.</summary>
+		private const string CODE_IN_PROGRESS="idempotency_in_progress";
+		///<summary>How often a batch whose answer was lost is asked for again.</summary>
+		private const int LOST_TRIES=2;
 		///<summary>How often a busy batch is asked for again, and how long it is waited before each.</summary>
 		private const int BUSY_TRIES=5;
 		private static readonly TimeSpan _timeSpanBusy=TimeSpan.FromSeconds(2);
@@ -209,10 +224,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack; false with the reason in error, and then the
 		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. actionWait: the wait before a busy batch is
 		///asked for again (tests). funcSendAnyway: asked when the batch is refused because claims of it may be with the payer from an earlier send: true, they go all the same; false, staff
-		///do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason.</summary>
+		///do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason. actionLost: when an answer is lost, the batch is asked for again, and this is
+		///called when nobody knows in the end whether it was taken; null: it is asked for once.</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
-			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null)
+			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null,Action? actionLost=null)
 		{
+			bool mayBeTaken=false;//by a try whose answer was lost
 			ack="";
 			error="";
 			List<long> listSendAnyway=new List<long>();
@@ -241,6 +258,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_BUSY && i<BUSY_TRIES) {
 						(actionWait??System.Threading.Thread.Sleep)(_timeSpanBusy);
 					}
+					catch(ApiException ex) when(actionLost!=null && i<LOST_TRIES && (MayHaveBeenTaken(ex) || (mayBeTaken && ex.Status==409 && ex.Code==CODE_IN_PROGRESS))) {
+						mayBeTaken=true;
+						ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+": the answer was lost; asked for again.");
+						(actionWait??System.Threading.Thread.Sleep)(_timeSpanBusy);
+					}
 				}
 				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" sent; acknowledgement received.");
 				return true;
@@ -248,8 +270,41 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 				error=ex is ApiException apiException && apiException.Code==CODE_NUMBER_IN_USE ? MessageNumberInUse : GetFailureMessage(ex);
 				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" not sent: "+ex.GetType().Name);
+				if((mayBeTaken && !IsRefusal(ex as ApiException)) || (ex is ApiException apiExceptionLost && MayHaveBeenTaken(apiExceptionLost))) {
+					actionLost?.Invoke();
+				}
 				return false;
 			}
+		}
+
+		///<summary>Hands a batch to the OpenPMS API as the other connections hand theirs over. isAskedAgain (LEGACY-SEND, slice LS-4): when the answer is lost, the same batch is asked
+		///for again under the same key, which gives the first answer; and when none comes, nobody knows. Without it a lost answer is an error, as before.</summary>
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> listClaimSendQueueItems,int batchNum,string x837,ClaimLaunchReport claimLaunchReport,
+			bool isAskedAgain,ClearinghouseApiClient? clearinghouseApiClient=null,Action<TimeSpan>? actionWait=null)
+		{
+			bool isLost=false;
+			if(SendBatch(clearinghouseApiClient??CreateClient(),clearinghouseClin,batchNum,x837,out string ack,out string error,actionWait,
+				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),isAskedAgain ? () => isLost=true : (Action?)null))
+			{
+				return ClaimLaunchResult.Sent(ClaimHandedOver.Answered,acknowledgment:ack);
+			}
+			return isLost ? ClaimLaunchResult.NotKnown(error) : ClaimLaunchResult.NotSent(error,isCancelled:error=="");
+		}
+
+		///<summary>LEGACY-SEND: whether the API may have taken the batch although the call failed. What came before it (the session, the capabilities) sent nothing.</summary>
+		private static bool MayHaveBeenTaken(ApiException apiException) {
+			if(apiException.OperationId!=ApiOperations.SubmitClearinghouseBatch.OperationId) {
+				return false;
+			}
+			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
+				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+		}
+
+		///<summary>The API answered about the batch itself: it did not take it, now nor under the same key before.</summary>
+		private static bool IsRefusal(ApiException? apiException) {
+			return apiException!=null && apiException.OperationId==ApiOperations.SubmitClearinghouseBatch.OperationId && apiException.Status>=400 && apiException.Status<500
+				&& apiException.Status!=401 && apiException.Status!=403 && apiException.Status!=408 && apiException.Status!=429
+				&& apiException.Code!=CODE_BUSY && apiException.Code!=CODE_IN_PROGRESS;
 		}
 
 		///<summary>Imports a batch's acknowledgement as any clearinghouse's report (after the claims are marked sent, so it matches their batch).</summary>

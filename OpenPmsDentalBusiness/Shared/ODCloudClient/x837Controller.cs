@@ -9,17 +9,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Func that abstracts Lans.g.</summary>
 		private static Func<string,string,string> _lans_g=(sender,text) => text;
 
+		///<summary>Where the copy of a batch's file is kept: beside the export folder's files, not in a computer's own folder there.</summary>
+		public static string GetArchivePath(string fileName) {
+			string direct=Path.GetDirectoryName(fileName).Replace("\\"+ODEnvironment.MachineName,"");
+			return ODFileUtils.CombinePaths(direct,"archive",Path.GetFileName(fileName));
+		}
+
 		///<summary>Copies the given file to an archive directory within the same directory as the file.</summary>
 		public static void CopyToArchive(string fileName,bool doThrow=false) {
-			string direct=Path.GetDirectoryName(fileName);
-			string fileOnly=Path.GetFileName(fileName);
-			direct = direct.Replace("\\"+ODEnvironment.MachineName,"");
-			string archiveDir=ODFileUtils.CombinePaths(direct,"archive");
+			string archiveDir=Path.GetDirectoryName(GetArchivePath(fileName));
 			try {
 				if(!Directory.Exists(archiveDir)) {
 					Directory.CreateDirectory(archiveDir);
 				}
-				File.Copy(fileName,ODFileUtils.CombinePaths(archiveDir,fileOnly),true);
+				File.Copy(fileName,GetArchivePath(fileName),true);
 			}
 			catch(Exception ex) {
 				string error=_lans_g("FormClaimsSend","Unable to copy file to the archive directory. Check to make sure you have "

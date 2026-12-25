@@ -28,6 +28,8 @@ namespace OpenPmsApi.Tests {
 		public List<ProblemMayBeWithPayerItem> ListMayBeWithPayer { get; }=new List<ProblemMayBeWithPayerItem>();
 		///<summary>So many batches are refused as busy (409) before one is taken.</summary>
 		public int CountBatchBusy { get; set; }
+		///<summary>So many batches are taken, but their answer is lost.</summary>
+		public int CountBatchAnswersLost { get; set; }
 		///<summary>Batches are refused because another one has their numbers (409).</summary>
 		public bool IsBatchNumberInUse { get; set; }
 		///<summary>The next X12 answer is not X12 (a text the transport must refuse).</summary>
@@ -177,6 +179,14 @@ namespace OpenPmsApi.Tests {
 				return FakeApiServer.Problem(409,"batch_number_in_use","Another batch has these numbers.");
 			}
 			string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
+			if(CountBatchAnswersLost>0) {//LEGACY-SEND: the batch is taken, or was, and its answer does not come
+				CountBatchAnswersLost--;
+				if(!_dictBatchesByKey.ContainsKey(idempotencyKey)) {
+					ListBatches.Add(recordedRequest.Body);
+					_dictBatchesByKey[idempotencyKey]=Ack;
+				}
+				return FakeApiServer.Problem(504,"gateway_timeout","No answer from the server behind this one.");
+			}
 			if(idempotencyKey!="" && _dictBatchesByKey.TryGetValue(idempotencyKey,out string? ackReplayed)) {
 				(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) replay=X12(ackReplayed);
 				return (replay.status,replay.body,replay.eTag,replay.contentType,true,false);

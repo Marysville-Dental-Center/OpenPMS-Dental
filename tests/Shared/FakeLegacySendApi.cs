@@ -1,0 +1,187 @@
+// LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, sections 6.1 to 6.5): the OpenPMS API's part of the program's sends in memory, for the tests of every stop: the states and what each takes, the
+// key of a begin, the time after which nobody knows, a person's word. Written from the specification (beginLegacyClaimSend, finishLegacyClaimSend, settleLegacyClaimSend) and compared with the service's
+// own table. Synthetic numbers only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Eclaims;
+
+namespace Shared.Tests {
+	///<summary>The program or the computer stops here. Nothing in the program catches it, so nothing after it runs, but for what the system itself does: open files are let go of.</summary>
+	public sealed class ProgramStopsException:OutOfMemoryException {
+	}
+
+	///<summary>A clock that only the test moves, for the wall clock; the time that passed by itself is the system's.</summary>
+	public sealed class ClockForTests:TimeProvider {
+		private DateTimeOffset _dateTimeNow=DateTimeOffset.UtcNow;
+
+		public override DateTimeOffset GetUtcNow() {
+			return _dateTimeNow;
+		}
+
+		public void Advance(TimeSpan timeSpan) {
+			_dateTimeNow+=timeSpan;
+		}
+	}
+
+	public sealed class FakeLegacySendApi:ILegacySendApi {
+		public sealed class Send {
+			public string Key="";
+			public BeginLegacyClaimSendRequest Request=new BeginLegacyClaimSendRequest();
+			public LegacyClaimSend Answer=new LegacyClaimSend();
+			public List<FinishLegacyClaimSendRequest> ListFinishes=new List<FinishLegacyClaimSendRequest>();
+		}
+
+		private readonly TimeProvider _timeProvider;
+		public readonly List<Send> ListSends=new List<Send>();
+		///<summary>What the claim's status is in the practice's database: S once it went.</summary>
+		public readonly HashSet<long> HashSetSent=new HashSet<long>();
+		public long UserNum=7;
+		public int BatchNumLast=40;
+		public TimeSpan TimeSpanExpected=TimeSpan.FromMinutes(15);
+		///<summary>Run as a call comes in, before anything is done; and once it is done, before it is answered. Either may throw: a stop, a lost answer, a refusal.</summary>
+		public Action<string>? ActionBefore;
+		public Action<string>? ActionAfter;
+		public List<long> ListNextInsuranceClaimNums=new List<long>();
+		public int CountCalls;
+
+		public FakeLegacySendApi(TimeProvider timeProvider) {
+			_timeProvider=timeProvider;
+		}
+
+		public static ApiException Refuse(string operationId,int status,string code) {
+			return new ApiException(operationId,status,code,"req-1","Synthetic refusal: "+code+".");
+		}
+
+		///<summary>It could not be reached at all.</summary>
+		public static ApiUnavailableException Away(string operationId) {
+			return new ApiUnavailableException(operationId,"The OpenPMS API did not answer.");
+		}
+
+		private const string BEGIN="beginLegacyClaimSend";
+		private const string FINISH="finishLegacyClaimSend";
+
+		private T Do<T>(string operationId,Func<T> func) {
+			CountCalls++;
+			ActionBefore?.Invoke(operationId);
+			PassTime();
+			T answer=func();
+			ActionAfter?.Invoke(operationId);
+			return answer;
+		}
+
+		///<summary>Time alone only makes a send not known, never not sent.</summary>
+		private void PassTime() {
+			foreach(Send send in ListSends.Where(x => x.Answer.DateTimeExpected<=_timeProvider.GetUtcNow())) {
+				foreach(LegacyClaimSendClaimsItem item in send.Answer.Claims.Where(x => x.State=="Sending")) {
+					item.State="Unknown";
+				}
+				SetState(send);
+			}
+		}
+
+		private static void SetState(Send send) {
+			send.Answer.State=new[] { "Sending","Unknown","Sent" }.FirstOrDefault(x => send.Answer.Claims.Any(y => y.State==x))??"NotSent";
+		}
+
+		public bool IsOpen(long claimNum) {
+			PassTime();
+			return ListSends.Any(x => x.Answer.Claims.Any(y => y.ClaimNum==claimNum && (y.State=="Sending" || y.State=="Unknown")));
+		}
+
+		public LegacyClaimSend Begin(BeginLegacyClaimSendRequest beginLegacyClaimSendRequest,string idempotencyKey) {
+			return Do(BEGIN,() => {
+				Send? sendEarlier=ListSends.FirstOrDefault(x => x.Key==UserNum+"/"+idempotencyKey);
+				if(sendEarlier!=null) {
+					return sendEarlier.Answer;
+				}
+				if(beginLegacyClaimSendRequest.ClaimNums.Any(IsOpen)) {
+					throw Refuse(BEGIN,409,"claim_being_sent");
+				}
+				if(beginLegacyClaimSendRequest.IsResend!=true && beginLegacyClaimSendRequest.ClaimNums.Any(HashSetSent.Contains)) {
+					throw Refuse(BEGIN,409,"already_sent");
+				}
+				Send send=new Send { Key=UserNum+"/"+idempotencyKey,Request=beginLegacyClaimSendRequest };
+				send.Answer=new LegacyClaimSend { LegacySendNum=ListSends.Count+1001,State="Sending",BatchNumber=++BatchNumLast,ClearinghouseNum=beginLegacyClaimSendRequest.ClearinghouseNum,
+					ComputerName=beginLegacyClaimSendRequest.ComputerName,Context=beginLegacyClaimSendRequest.Context,UserNum=UserNum,DateTimeBegun=_timeProvider.GetUtcNow(),
+					DateTimeExpected=_timeProvider.GetUtcNow()+TimeSpanExpected,IsResend=beginLegacyClaimSendRequest.IsResend==true,
+					Claims=beginLegacyClaimSendRequest.ClaimNums.Select(x => new LegacyClaimSendClaimsItem { ClaimNum=x,State="Sending" }).ToList() };
+				ListSends.Add(send);
+				return send.Answer;
+			});
+		}
+
+		public LegacyClaimSend Finish(long legacySendNum,FinishLegacyClaimSendRequest finishLegacyClaimSendRequest) {
+			return Do(FINISH,() => {
+				Send send=ListSends.FirstOrDefault(x => x.Answer.LegacySendNum==legacySendNum)??throw Refuse(FINISH,404,"not_found");
+				string Want(LegacyClaimSendClaimsItem item) => finishLegacyClaimSendRequest.ClaimResults?.FirstOrDefault(x => x.ClaimNum==item.ClaimNum)?.Result??finishLegacyClaimSendRequest.Result;
+				foreach(LegacyClaimSendClaimsItem item in send.Answer.Claims) {
+					string want=Want(item);
+					bool isTaken=item.State=="Sending" || item.State==want || (item.State=="Unknown" && want!="Unknown") || (item.State=="NotSent" && want=="Sent" && item.SettledBy=="Person");
+					if(!isTaken) {
+						throw Refuse(FINISH,409,"send_settled");
+					}
+				}
+				send.ListFinishes.Add(finishLegacyClaimSendRequest);
+				foreach(LegacyClaimSendClaimsItem item in send.Answer.Claims.Where(x => x.State!=Want(x))) {
+					item.State=Want(item);
+					item.SettledBy="Result";
+					if(item.State=="Sent") {
+						HashSetSent.Add(item.ClaimNum);
+					}
+				}
+				SetState(send);
+				send.Answer.NextInsuranceClaimNums=send.Answer.State=="Sent" ? ListNextInsuranceClaimNums : null;
+				return send.Answer;
+			});
+		}
+
+		///<summary>A person's word, on a send that is not known.</summary>
+		public void Settle(long claimNum,bool isSent) {
+			PassTime();
+			Send send=ListSends.Last(x => x.Answer.Claims.Any(y => y.ClaimNum==claimNum));
+			foreach(LegacyClaimSendClaimsItem item in send.Answer.Claims.Where(x => x.State=="Unknown")) {
+				item.State=isSent ? "Sent" : "NotSent";
+				item.SettledBy="Person";
+				if(isSent) {
+					HashSetSent.Add(item.ClaimNum);
+				}
+			}
+			SetState(send);
+		}
+
+		public sealed class Request {
+			public BeginLegacyRequestRequest Begin=new BeginLegacyRequestRequest();
+			public FinishLegacyRequestRequest? Finish;
+		}
+
+		public readonly List<Request> ListRequests=new List<Request>();
+
+		public LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest) {
+			return Do("beginLegacyRequest",() => {
+				ListRequests.Add(new Request { Begin=beginLegacyRequestRequest });
+				return new LegacyRequest { LegacyRequestNum=ListRequests.Count,Kind=beginLegacyRequestRequest.Kind,State="Waiting",
+					BatchNumber=beginLegacyRequestRequest.NeedsBatchNumber==false ? (int?)null : ++BatchNumLast };
+			});
+		}
+
+		public LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest) {
+			return Do("finishLegacyRequest",() => {
+				ListRequests[(int)legacyRequestNum-1].Finish=finishLegacyRequestRequest;
+				return new LegacyRequest { LegacyRequestNum=legacyRequestNum,State=finishLegacyRequestRequest.Result };
+			});
+		}
+
+		public LegacyClaimSend Get(long legacySendNum) {
+			return Do("getLegacyClaimSend",() => ListSends.First(x => x.Answer.LegacySendNum==legacySendNum).Answer);
+		}
+
+		public List<LegacyClaimSend> ListOpen(long claimNum) {
+			return Do("listLegacyClaimSends",() => ListSends.Select(x => x.Answer).Where(x => (x.State=="Sending" || x.State=="Unknown") && (claimNum==0 || x.Claims.Any(y => y.ClaimNum==claimNum)))
+				.OrderByDescending(x => x.LegacySendNum).ToList());
+		}
+	}
+}

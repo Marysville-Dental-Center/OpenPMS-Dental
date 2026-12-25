@@ -47,15 +47,15 @@ namespace OpenPmsDentalBusiness.Eclaims
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic,
 			ClaimLaunchReport claimLaunchReport=null)
 		{
-			bool isClaimsAreaServed;
+			Api.ClaimsSender claimsSender;
 			try {
-				isClaimsAreaServed=Api.ApiClaims.IsClaimsAreaServed();
+				claimsSender=Api.ApiClaims.GetSender();
 			}
 			catch(Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is sent.
 				actionShow(ex.Message);
 				return false;
 			}
-			if(isClaimsAreaServed) {
+			if(claimsSender==Api.ClaimsSender.Api) {
 				//CLAIMS-MOVE-5: every batch (Send Claims, Edit Claim's Send, the predeterminations the program sends) goes through sendClaims.
 				return ClaimsSendRouted.SendBatch(queueItems,actionShow,claimLaunchReport:claimLaunchReport);
 			}
@@ -78,160 +78,47 @@ namespace OpenPmsDentalBusiness.Eclaims
 			{
 				return false;
 			}
+			if(claimsSender==Api.ClaimsSender.ProgramAskingApi) {
+				//LEGACY-SEND, slice LS-4: the API is asked first, gives the batch its number and writes what the lines below write.
+				return LegacySender.SendBatch(clearinghouseClin,queueItems,medType,formClaimFormItemEdit,fillRenaissance,actionShow,isAutomatic,claimLaunchReport);
+			}
 			//get next batch number for this clearinghouse
 			int batchNum=Clearinghouses.GetNextBatchNumber(clearinghouseClin);
-			//---------------------------------------------------------------------------------------
-			//Create the claim file for this clearinghouse
-			if(clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_4010
-				|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_5010_dental
-				|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837_5010_med_inst) 
-			{
-				messageText=x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic);
-			}
-			else if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance){
-				messageText=Renaissance.SendBatch(clearinghouseClin,queueItems,batchNum,formClaimFormItemEdit,fillRenaissance,claimLaunchReport);
-				if(messageText=="") {//LEGACY-SEND: a file that could not be saved used to count as sent
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.Claim_Ren,batchNum,messageText,Renaissance.ErrorMessage,claimLaunchReport,actionShow);
-				}
-			}
-			else if(clearinghouseClin.Eformat==ElectronicClaimFormat.Dutch) {
-				messageText=Dutch.SendBatch(clearinghouseClin,queueItems,batchNum);
-			}
-			else if(clearinghouseClin.Eformat==ElectronicClaimFormat.Ramq) {
+			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Ramq) {
 				//LEGACY-SEND: the file is made; nothing uploads it, so the claims are not marked sent.
 				actionShow(Ramq.MakeBatchFile(clearinghouseClin,queueItems,batchNum));
 				return false;
 			}
-			else{
-				//(ElectronicClaimFormat.None does not get sent)
-				actionShow(Lans.g("Eclaims","The claims were not sent.")+"\r\n"+clearinghouseClin.Description+" "+Lans.g("Eclaims","has no claim format. Go to Setup, "
-					+"Family/Insurance, Clearinghouses, and double-click it to choose one."));
+			if(!HasFormat(clearinghouseClin)) {
+				actionShow(GetNoFormatMessage(clearinghouseClin));
 				return false;
 			}
-			if(messageText==""){//if failed to create claim file properly,
-				return false;//don't launch program or change claim status
+			EtransType etype=GetEtransType(clearinghouseClin);
+			messageText=MakeFile(clearinghouseClin,queueItems,batchNum,medType,formClaimFormItemEdit,fillRenaissance,isAutomatic,claimLaunchReport,null,out string errorFile);
+			if(messageText==""){//if failed to create claim file properly, don't launch program or change claim status
+				if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance || claimLaunchReport.IsUnconfirmed) {
+					//LEGACY-SEND: a file that could not be saved used to count as sent
+					return EndNotSent(clearinghouseClin,queueItems,etype,batchNum,messageText,errorFile,claimLaunchReport,actionShow);
+				}
+				if(errorFile!="") {
+					actionShow(errorFile);
+				}
+				return false;
 			}
 			//Bug 36 (docs/specs/legacy-claims-sending.md): the claims were marked sent only after the hand-over. When the program, the computer or the database stopped in between, the
 			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known. The OpenPMS API knows its batches itself.
 			List<Etrans> listEtransInDoubt=clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi ? new List<Etrans>()
-				: UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance ? EtransType.Claim_Ren : EtransType.ClaimSent,
-					batchNum,messageText,GetWhereToLook(batchNum),Security.CurUser.UserNum);
-			//----------------------------------------------------------------------------------------
-			//Launch Client Program for this clearinghouse if applicable
-			string textDone="";//LEGACY-SEND: shown once the claims are marked sent; a message box in between left them unsent for as long as it stood open.
-			string ackOpenPmsApi="";//CH-API: the batch's acknowledgement, imported once the claims are marked sent.
-			if(clearinghouseClin.CommBridge==EclaimsCommBridge.None){
-				AttemptLaunch(clearinghouseClin,batchNum,actionShow);
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD){
-				if(!WebMD.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport)){
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,WebMD.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Renaissance){
-				AttemptLaunch(clearinghouseClin,batchNum,actionShow);
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect){
-				if(ClaimConnect.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport)){
-					textDone="Upload successful.";
-				}
-				else {
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,ClaimConnect.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.RECS){
-				if(!RECS.Launch(clearinghouseClin,batchNum)){
-					actionShow(Lans.g("Eclaims","Claim file created, but could not launch RECS client.")+"\r\n"+RECS.ErrorMessage);
-					//continue;
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Inmediata){
-				if(!Inmediata.Launch(clearinghouseClin,batchNum)){
-					actionShow(Lans.g("Eclaims","Claim file created, but could not launch Inmediata client.")+"\r\n"+Inmediata.ErrorMessage);
-					//continue;
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.AOS){ // added by SPK 7/13/05
-				if(!AOS.Launch(clearinghouseClin,batchNum)){
-					actionShow(Lans.g("Eclaims","Claim file created, but could not launch AOS Communicator.")+"\r\n"+AOS.ErrorMessage);
-					//continue;
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.PostnTrack){
-				AttemptLaunch(clearinghouseClin,batchNum,actionShow);
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.MercuryDE){
-				if(!MercuryDE.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport)){
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,MercuryDE.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimX) {
-				if(!ClaimX.Launch(clearinghouseClin,batchNum)) {
-					actionShow(Lans.g("Eclaims","Claim file created, but encountered an error while launching ClaimX Client.")+":\r\n"+ClaimX.ErrorMessage);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EmdeonMedical) {
-				if(!EmdeonMedical.Launch(clearinghouseClin,batchNum,medType,claimLaunchReport:claimLaunchReport)) {
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,EmdeonMedical.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.DentiCal) {
-				if(!DentiCal.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport)) {
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,DentiCal.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.NHS) {
-				if(!NHS.Launch(clearinghouseClin,batchNum)) {
-					UnconfirmedSends.Remove(listEtransInDoubt);
-					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+NHS.ErrorMessage);
+				: UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etype,batchNum,messageText,GetWhereToLook(batchNum),Security.CurUser.UserNum);
+			ClaimLaunchResult claimLaunchResult=HandOver(clearinghouseClin,queueItems,batchNum,messageText,medType,claimLaunchReport,actionShow);
+			claimLaunchReport.IsUnconfirmed=claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
+			if(!claimLaunchResult.IsSent) {
+				if(claimLaunchResult.IsCancelled) {
 					return false;
 				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EDS) {
-				if(!EDS.Launch(clearinghouseClin,messageText,claimLaunchReport:claimLaunchReport)) {
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,EDS.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EdsMedical) {
-				if(!EdsMedical.Launch(clearinghouseClin,messageText,claimLaunchReport:claimLaunchReport)) {
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,EdsMedical.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Lantek) {
-				if(!Lantek.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport)) {
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,Lantek.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.VyneDental){
-				if(!VyneDental.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport)){
-					return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,VyneDental.ErrorMessage,claimLaunchReport,actionShow,listEtransInDoubt);
-				}
-			}
-			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
-				//CH-API (docs/specs/clearinghouse-openpms-api.md, 3): the 837 to the OpenPMS API; its 999 or TA1 comes back at once.
-				if(!OpenPmsApiClearinghouse.SendBatch(OpenPmsApiClearinghouse.CreateClient(),clearinghouseClin,batchNum,messageText,out ackOpenPmsApi,
-					out string errorOpenPmsApi,funcSendAnyway:x => OpenPmsApiClearinghouse.IsSentAnyway(x,queueItems,claimLaunchReport,y => Lans.g("Eclaims",y))))
-				{
-					if(errorOpenPmsApi!="") {//"": staff did not send it
-						actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+errorOpenPmsApi);
-					}
-					return false;
-				}
-			}
-			StringBuilder errorMessage=new StringBuilder();
-			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
-				&& errorMessage.Length > 0)
-			{
-				//LEGACY-SEND: this came after the hand-over above, and nothing was said.
-				claimLaunchReport.IsUnconfirmed=true;
-				return EndNotSent(clearinghouseClin,queueItems,EtransType.ClaimSent,batchNum,messageText,errorMessage.ToString(),claimLaunchReport,actionShow,listEtransInDoubt);
+				return EndNotSent(clearinghouseClin,queueItems,etype,batchNum,messageText,claimLaunchResult.Reason,claimLaunchReport,actionShow,listEtransInDoubt);
 			}
 			//----------------------------------------------------------------------------------------
 			//finally, mark the claims sent. (only if not Canadian)
-			EtransType etype=EtransType.ClaimSent;
-			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance){
-				etype=EtransType.Claim_Ren;
-			}
 			//Canadians cannot send in batches (see above).  RAMQ is not sent (see above).
 			if(clearinghouseClin.Eformat!=ElectronicClaimFormat.Canadian) {
 				//Create the etransmessagetext that all claims in the batch will point to.
@@ -261,15 +148,154 @@ namespace OpenPmsDentalBusiness.Eclaims
 				}
 			}
 			UnconfirmedSends.Remove(listEtransInDoubt);//each claim has its transaction of the send now
-			if(ackOpenPmsApi!="") {
+			if(claimLaunchResult.Acknowledgment!="") {
 				//CH-API: the acknowledgement matches the batch's claims by batch number, so it is imported after they are marked sent.
-				OpenPmsApiClearinghouse.ImportAck(clearinghouseClin,ackOpenPmsApi,Security.CurUser.UserNum);
+				OpenPmsApiClearinghouse.ImportAck(clearinghouseClin,claimLaunchResult.Acknowledgment,Security.CurUser.UserNum);
 			}
-			if(textDone!="" || claimLaunchReport.Notice!="") {
-				actionShow(textDone+(textDone!="" && claimLaunchReport.Notice!="" ? "\r\n\r\n" : "")+claimLaunchReport.Notice);
+			//LEGACY-SEND: shown once the claims are marked sent; a message box in between left them unsent for as long as it stood open.
+			string textDone=GetTextDone(claimLaunchResult,claimLaunchReport);
+			if(textDone!="") {
+				actionShow(textDone);
 			}
 			return true;
 		}
+
+		#region The parts of a send, whoever records it (LEGACY-SEND, slice LS-4)
+		///<summary>Whether batches of this format can be made. (ElectronicClaimFormat.None does not get sent, Canada's goes by itself, and RAMQ's cannot be uploaded.)</summary>
+		internal static bool HasFormat(Clearinghouse clearinghouseClin) {
+			return clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst,
+				ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
+		}
+
+		internal static string GetNoFormatMessage(Clearinghouse clearinghouseClin) {
+			return Lans.g("Eclaims","The claims were not sent.")+"\r\n"+clearinghouseClin.Description+" "+Lans.g("Eclaims","has no claim format. Go to Setup, "
+				+"Family/Insurance, Clearinghouses, and double-click it to choose one.");
+		}
+
+		internal static EtransType GetEtransType(Clearinghouse clearinghouseClin) {
+			return clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance ? EtransType.Claim_Ren : EtransType.ClaimSent;
+		}
+
+		///<summary>Creates the claim file of the batch (for Renaissance and Dutch, the claims' files). Returns its text, "Sent" for those two; "" when it could not be made, with the reason
+		///in error, or "" there when it was shown. claimLaunchReport.IsUnconfirmed: one of the files was taken all the same. actionShowX12: gets an X12 batch's messages; null: a
+		///message box.</summary>
+		internal static string MakeFile(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,EnumClaimMedType medType,
+			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,bool isAutomatic,ClaimLaunchReport claimLaunchReport,Action<string> actionShowX12,
+			out string error)
+		{
+			error="";
+			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance) {
+				return Renaissance.SendBatch(clearinghouseClin,queueItems,batchNum,formClaimFormItemEdit,fillRenaissance,claimLaunchReport,out error);
+			}
+			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Dutch) {
+				return Dutch.SendBatch(clearinghouseClin,queueItems,batchNum,claimLaunchReport,out error);
+			}
+			return x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic,claimLaunchReport,actionShowX12);
+		}
+
+		///<summary>Hands the batch over: launches the client program of this clearinghouse, or uploads the batch, if applicable. actionShow gets what staff should know at once although the
+		///claims went.</summary>
+		internal static ClaimLaunchResult HandOver(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,string messageText,EnumClaimMedType medType,
+			ClaimLaunchReport claimLaunchReport,Action<string> actionShow,bool isApiAskedAgain=false)
+		{
+			ClaimLaunchResult claimLaunchResult=ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
+			switch(clearinghouseClin.CommBridge) {
+				case EclaimsCommBridge.None:
+				case EclaimsCommBridge.Renaissance:
+				case EclaimsCommBridge.PostnTrack:
+					claimLaunchResult=AttemptLaunch(clearinghouseClin,batchNum,actionShow);
+					break;
+				case EclaimsCommBridge.WebMD:
+					claimLaunchResult=WebMD.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.ClaimConnect:
+					claimLaunchResult=ClaimConnect.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
+					if(claimLaunchResult.IsSent) {
+						claimLaunchResult=ClaimLaunchResult.Sent(ClaimHandedOver.Answered,textDone:"Upload successful.");
+					}
+					break;
+				case EclaimsCommBridge.RECS:
+					claimLaunchResult=RECS.Launch(clearinghouseClin,batchNum);
+					ShowNotStarted("Claim file created, but could not launch RECS client.","\r\n");
+					break;
+				case EclaimsCommBridge.Inmediata:
+					claimLaunchResult=Inmediata.Launch(clearinghouseClin,batchNum);
+					ShowNotStarted("Claim file created, but could not launch Inmediata client.","\r\n");
+					break;
+				case EclaimsCommBridge.AOS:// added by SPK 7/13/05
+					claimLaunchResult=AOS.Launch(clearinghouseClin,batchNum);
+					ShowNotStarted("Claim file created, but could not launch AOS Communicator.","\r\n");
+					break;
+				case EclaimsCommBridge.ClaimX:
+					claimLaunchResult=ClaimX.Launch(clearinghouseClin,batchNum);
+					ShowNotStarted("Claim file created, but encountered an error while launching ClaimX Client.",":\r\n");
+					break;
+				case EclaimsCommBridge.MercuryDE:
+					claimLaunchResult=MercuryDE.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.EmdeonMedical:
+					claimLaunchResult=EmdeonMedical.Launch(clearinghouseClin,batchNum,medType,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.DentiCal:
+					claimLaunchResult=DentiCal.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.NHS:
+					claimLaunchResult=NHS.Launch(clearinghouseClin,batchNum);
+					break;
+				case EclaimsCommBridge.EDS:
+					claimLaunchResult=EDS.Launch(clearinghouseClin,messageText,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.EdsMedical:
+					claimLaunchResult=EdsMedical.Launch(clearinghouseClin,messageText,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.Lantek:
+					claimLaunchResult=Lantek.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.VyneDental:
+					claimLaunchResult=VyneDental.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
+					break;
+				case EclaimsCommBridge.OpenPmsApi:
+					//CH-API (docs/specs/clearinghouse-openpms-api.md, 3): the 837 to the OpenPMS API; its 999 or TA1 comes back at once.
+					claimLaunchResult=OpenPmsApiClearinghouse.Launch(clearinghouseClin,queueItems,batchNum,messageText,claimLaunchReport,isApiAskedAgain);
+					break;
+			}
+			void ShowNotStarted(string text,string separator) {
+				if(claimLaunchResult.HandedOver==ClaimHandedOver.FileWritten) {
+					actionShow(Lans.g("Eclaims",text)+separator+claimLaunchResult.Reason);
+				}
+			}
+			if(!claimLaunchResult.IsSent) {
+				return claimLaunchResult;
+			}
+			StringBuilder errorMessage=new StringBuilder();
+			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
+				&& errorMessage.Length > 0)
+			{
+				//LEGACY-SEND: this came after the hand-over above, and nothing was said.
+				return ClaimLaunchResult.NotKnown(errorMessage.ToString());
+			}
+			return claimLaunchResult;
+		}
+
+		///<summary>What staff read once a batch that went is recorded. "" for nothing.</summary>
+		internal static string GetTextDone(ClaimLaunchResult claimLaunchResult,ClaimLaunchReport claimLaunchReport) {
+			return claimLaunchResult.TextDone+(claimLaunchResult.TextDone!="" && claimLaunchReport.Notice!="" ? "\r\n\r\n" : "")+claimLaunchReport.Notice;
+		}
+
+		///<summary>What staff read of a batch that certainly did not go.</summary>
+		internal static string GetTextNotSent(string error,ClaimLaunchReport claimLaunchReport) {
+			return Lans.g("Eclaims","Error sending.")+"\r\n"+error+GetTextNotice(claimLaunchReport);
+		}
+
+		internal static string GetTextNotice(ClaimLaunchReport claimLaunchReport) {
+			return claimLaunchReport.Notice=="" ? "" : "\r\n\r\n"+claimLaunchReport.Notice;
+		}
+
+		///<summary>The batch as the clearinghouse shows it.</summary>
+		internal static string GetBatchText(Clearinghouse clearinghouseClin,int batchNum) {
+			return Lans.g("Eclaims","batch")+" "+batchNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+", "+clearinghouseClin.Description;
+		}
+		#endregion The parts of a send, whoever records it (LEGACY-SEND, slice LS-4)
 
 		///<summary>LEGACY-SEND: a batch that failed. When the receiver cannot have it, staff read why, and the claims are as they were. When nobody knows,
 		///the claims are not marked sent either: UnconfirmedSends records them, so they carry a warning and are not sent again without asking. False.
@@ -277,17 +303,15 @@ namespace OpenPmsDentalBusiness.Eclaims
 		private static bool EndNotSent(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EtransType etransType,int batchNum,string messageText,
 			string error,ClaimLaunchReport claimLaunchReport,Action<string> actionShow,List<Etrans> listEtransInDoubt=null)
 		{
-			string notice=(claimLaunchReport.Notice=="" ? "" : "\r\n\r\n"+claimLaunchReport.Notice);
 			if(!claimLaunchReport.IsUnconfirmed) {
 				UnconfirmedSends.Remove(listEtransInDoubt??new List<Etrans>());
-				actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+error+notice);
+				actionShow(GetTextNotSent(error,claimLaunchReport));
 				return false;
 			}
-			string batchText=Lans.g("Eclaims","batch")+" "+batchNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+", "+clearinghouseClin.Description;
 			if(listEtransInDoubt==null) {//else recorded before the hand-over
 				UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etransType,batchNum,messageText,GetWhereToLook(batchNum),Security.CurUser.UserNum);
 			}
-			actionShow(UnconfirmedSends.GetMessage(queueItems.Count,error,batchText)+notice);
+			actionShow(UnconfirmedSends.GetMessage(queueItems.Count,error,GetBatchText(clearinghouseClin,batchNum))+GetTextNotice(claimLaunchReport));
 			return false;
 		}
 
@@ -295,17 +319,18 @@ namespace OpenPmsDentalBusiness.Eclaims
 			return "Ask the clearinghouse about batch "+batchNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" before sending again.";
 		}
 
-		///<summary>If no comm bridge is selected for a clearinghouse, this launches any client program the user has entered.  We do not want to cause a rollback, so no return value.</summary>
-		private static void AttemptLaunch(Clearinghouse clearinghouseClin,int batchNum,Action<string> actionShow){ //called from Eclaims.cs. clinic-level clearinghouse passed in.
+		///<summary>If no comm bridge is selected for a clearinghouse, this launches any client program the user has entered.  We do not want to cause a rollback, so it always counts as sent.</summary>
+		private static ClaimLaunchResult AttemptLaunch(Clearinghouse clearinghouseClin,int batchNum,Action<string> actionShow){ //called from Eclaims.cs. clinic-level clearinghouse passed in.
 			if(clearinghouseClin.ClientProgram==""){
-				return;
+				return ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
 			}
 			if(!File.Exists(clearinghouseClin.ClientProgram)){
 				actionShow(clearinghouseClin.ClientProgram+" "+Lans.g("Eclaims","does not exist."));
-				return;
+				return ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
 			}
 			try{
 				ODFileUtils.ProcessStart(clearinghouseClin.ClientProgram);
+				return ClaimLaunchResult.Sent(ClaimHandedOver.ProgramStarted);
 			}
 			catch(ODException odEx) {
 				actionShow(odEx.Message);
@@ -314,6 +339,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				actionShow(Lans.g("Eclaims","Client program could not be started.  It may already be running. You must open your client program to finish sending claims."));
 				ex.DoNothing();
 			}
+			return ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
 		}
 
 		///<summary>Fills the missing data field on the queueItem that was passed in.  This contains all missing data on this claim.  Claim will not be allowed to be sent electronically unless this string comes back empty.  Set skipUB04 true to skip validating fields within the UB04 group box in the Claim Edit window.</summary>

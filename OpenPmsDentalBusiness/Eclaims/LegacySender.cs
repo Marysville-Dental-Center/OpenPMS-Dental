@@ -1,0 +1,444 @@
+// LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, sections 6 and 8.2): a batch of claims through the program's own connection, at a practice whose claims the OpenPMS API keeps. The
+// program asks first (beginLegacyClaimSend: the API checks, gives the batch its number and marks the claims), then makes the file and hands it over, then says what became of it
+// (finishLegacyClaimSend: the API writes everything a send writes). Before each step the computer's own note says what is about to happen (LegacySendJournal), so a claim never goes twice by itself,
+// wherever the program or the computer stops. The program writes nothing of the claims area here.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
+using CodeBase;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsDentalBusiness.Eclaims {
+	///<summary>The part of a send that knows the connection: makes the batch's file and hands it over.</summary>
+	public interface ILegacyBatch {
+		///<summary>The text of what goes out; "" when it could not be made, with the reason in error or among the messages.</summary>
+		string MakeFile(int batchNum,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error);
+		ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage);
+	}
+
+	///<summary>A batch through a clearinghouse's connection, by the code every send of the program uses (Eclaims).</summary>
+	public sealed class LegacyConnectionBatch:ILegacyBatch {
+		private readonly Clearinghouse _clearinghouseClin;
+		private readonly List<ClaimSendQueueItem> _listClaimSendQueueItems;
+		private readonly EnumClaimMedType _enumClaimMedType;
+		private readonly IFormClaimFormItemEdit? _formClaimFormItemEdit;
+		private readonly Renaissance.FillRenaissanceDelegate? _fillRenaissance;
+		private readonly bool _isAutomatic;
+
+		public LegacyConnectionBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> listClaimSendQueueItems,EnumClaimMedType enumClaimMedType,
+			IFormClaimFormItemEdit? formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate? fillRenaissance,bool isAutomatic)
+		{
+			_clearinghouseClin=clearinghouseClin;
+			_listClaimSendQueueItems=listClaimSendQueueItems;
+			_enumClaimMedType=enumClaimMedType;
+			_formClaimFormItemEdit=formClaimFormItemEdit;
+			_fillRenaissance=fillRenaissance;
+			_isAutomatic=isAutomatic;
+		}
+
+		public string MakeFile(int batchNum,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
+			return Eclaims.MakeFile(_clearinghouseClin,_listClaimSendQueueItems,batchNum,_enumClaimMedType,_formClaimFormItemEdit!,_fillRenaissance!,_isAutomatic,claimLaunchReport,
+				actionMessage,out error);
+		}
+
+		public ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage) {
+			return Eclaims.HandOver(_clearinghouseClin,_listClaimSendQueueItems,batchNum,messageText,_enumClaimMedType,claimLaunchReport,actionMessage,isApiAskedAgain:true);
+		}
+	}
+
+	///<summary>The files of a batch, by the connection they are for.</summary>
+	public static class LegacyBatchFiles {
+		///<summary>Whether the file itself is the hand-over: the vendor's program, or staff, take it from the folder as soon as it is there. The other connections upload the batch
+		///themselves, once they are told to.</summary>
+		public static bool IsHandedOverByFile(EclaimsCommBridge eclaimsCommBridge) {
+			return !eclaimsCommBridge.In(EclaimsCommBridge.WebMD,EclaimsCommBridge.ClaimConnect,EclaimsCommBridge.MercuryDE,EclaimsCommBridge.EmdeonMedical,EclaimsCommBridge.DentiCal,
+				EclaimsCommBridge.EDS,EclaimsCommBridge.EdsMedical,EclaimsCommBridge.OpenPmsApi);
+		}
+
+		///<summary>Whether a file left behind may still go: a program takes whatever it finds in the folder.</summary>
+		private static bool MayStillGo(EclaimsCommBridge eclaimsCommBridge) {
+			return IsHandedOverByFile(eclaimsCommBridge) || eclaimsCommBridge==EclaimsCommBridge.WebMD;
+		}
+
+		///<summary>Whether the file has a name the program gives a batch's file: claims and digits (X12, Dutch), ecs (RECS), C, digits, C and digits (Renaissance).</summary>
+		public static bool IsOwnFile(string path) {
+			string name=Path.GetFileName(path);
+			return ClaimExportFolder.IsClaimFile(path) || string.Equals(name,"ecs.txt",StringComparison.OrdinalIgnoreCase)
+				|| Regex.IsMatch(name,@"^C[0-9]{3,6}C[0-9]{3,6}\.rss\z",RegexOptions.CultureInvariant);
+		}
+
+		///<summary>Nothing left behind may go later: removes those of the files that are still there. False when one stays that could still go: then nobody can say that the claims did not.
+		///</summary>
+		public static bool Remove(EclaimsCommBridge eclaimsCommBridge,IEnumerable<string> enumerablePaths,ClaimLaunchReport? claimLaunchReport=null) {
+			bool isRemoved=true;
+			foreach(string path in enumerablePaths.Where(x => IsOwnFile(x) && File.Exists(x))) {
+				if(ClaimExportFolder.TryDelete(path)) {
+					continue;
+				}
+				isRemoved&=!MayStillGo(eclaimsCommBridge);
+				string notice=Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+path;
+				if(claimLaunchReport!=null && !claimLaunchReport.Notice.Contains(notice)) {//the connection may have said so already
+					claimLaunchReport.AddNotice(notice);
+				}
+			}
+			return isRemoved;
+		}
+	}
+
+	///<summary>One send. Run once.</summary>
+	public sealed class LegacySender {
+		///<summary>How many questions of the API one send may have.</summary>
+		private const int QUESTIONS_MAX=10;
+		private readonly ILegacySendApi _legacySendApi;
+		private readonly LegacySendJournal _legacySendJournal;
+		private readonly ILegacyBatch _legacyBatch;
+		private readonly TimeProvider _timeProvider;
+		private readonly Clearinghouse _clearinghouseClin;
+		private readonly List<ClaimSendQueueItem> _listClaimSendQueueItems;
+		private readonly ClaimLaunchReport _claimLaunchReport;
+		private readonly Action<string> _actionShow;
+		private readonly string _computerName;
+		private readonly long _userNum;
+		///<summary>When the begin that was answered was asked, by both clocks: the wall clock may be set meanwhile.</summary>
+		private DateTimeOffset _dateTimeAsked;
+		private long _timestampAsked;
+		private string? _answerNextInsurance;
+
+		public LegacySender(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,ILegacyBatch legacyBatch,TimeProvider timeProvider,Clearinghouse clearinghouseClin,
+			List<ClaimSendQueueItem> listClaimSendQueueItems,ClaimLaunchReport claimLaunchReport,Action<string> actionShow,string computerName,long userNum)
+		{
+			_legacySendApi=legacySendApi;
+			_legacySendJournal=legacySendJournal;
+			_legacyBatch=legacyBatch;
+			_timeProvider=timeProvider;
+			_clearinghouseClin=clearinghouseClin;
+			_listClaimSendQueueItems=listClaimSendQueueItems;
+			_claimLaunchReport=claimLaunchReport;
+			_actionShow=actionShow;
+			_computerName=computerName;
+			_userNum=userNum;
+		}
+
+		#region The program's sends
+		///<summary>Tests only: the API and the folder of the notes, in place of this computer's.</summary>
+		public static Func<ILegacySendApi>? FuncMakeApiForTests { get; set; }
+		public static Func<LegacySendJournal>? FuncMakeJournalForTests { get; set; }
+
+		internal static ILegacySendApi MakeApi(bool isBackground) {
+			return FuncMakeApiForTests!=null ? FuncMakeApiForTests() : new LegacySendApi(isBackground);
+		}
+
+		internal static LegacySendJournal MakeJournal() {
+			return FuncMakeJournalForTests!=null ? FuncMakeJournalForTests() : LegacySendJournal.ForThisComputer();
+		}
+
+		///<summary>Eclaims.SendBatch for ClaimsSender.ProgramAskingApi, after its own first checks: those that need no number come before the API is asked. True when the claims went.</summary>
+		internal static bool SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> listClaimSendQueueItems,EnumClaimMedType enumClaimMedType,
+			IFormClaimFormItemEdit? formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate? fillRenaissance,Action<string> actionShow,bool isAutomatic,ClaimLaunchReport claimLaunchReport)
+		{
+			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Ramq) {
+				//Its file has numbers that only the program's own transactions give, and nothing uploads it: it comes with Canada's network (slice LS-7).
+				actionShow(Lans.g("Eclaims",ClaimsLegacySetting.TextCanadaNotSent));
+				return false;
+			}
+			if(!Eclaims.HasFormat(clearinghouseClin)) {
+				actionShow(Eclaims.GetNoFormatMessage(clearinghouseClin));
+				return false;
+			}
+			bool isX12=!clearinghouseClin.Eformat.In(ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
+			if(isX12 && !x837Controller.CanSaveFile(clearinghouseClin,isAutomatic)) {
+				return false;
+			}
+			if(!isX12 && !Directory.Exists(clearinghouseClin.ExportPath)) {
+				actionShow(clearinghouseClin.ExportPath+" "+Lans.g("Dutch","not found. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
+				return false;
+			}
+			ILegacySendApi legacySendApi=MakeApi(isBackground:false);
+			LegacySendJournal legacySendJournal=MakeJournal();
+			LegacySendRecovery.RunLeft(legacySendApi,legacySendJournal);//a send cut short on this computer may hold these very claims
+			LegacySender legacySender=new LegacySender(legacySendApi,legacySendJournal,
+				new LegacyConnectionBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,fillRenaissance,isAutomatic),TimeProvider.System,clearinghouseClin,
+				listClaimSendQueueItems,claimLaunchReport,actionShow,ODEnvironment.MachineName,Security.CurUser.UserNum);
+			return legacySender.Run();
+		}
+
+		///<summary>Those of the claims that the API says are being sent or may have gone. Its own refusal names them and says what to do, so the program's question about them (UnconfirmedSends)
+		///is not asked as well. Empty when the program does not send for the API, or the API does not answer: then the question is asked.</summary>
+		public static HashSet<long> GetClaimNumsOpen(List<long> listClaimNums) {
+			if(!ApiClaims.IsProgramSendingForApi()) {
+				return new HashSet<long>();
+			}
+			try {
+				return new HashSet<long>(MakeApi(isBackground:false).ListOpen(0).SelectMany(x => x.Claims).Where(x => x.State==LegacyFinish.StateSending || x.State==LegacyFinish.StateUnknown)
+					.Select(x => x.ClaimNum).Where(x => listClaimNums.Contains(x)));
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: the open sends were not read: "+ex.ToLogLine());
+				return new HashSet<long>();
+			}
+		}
+		#endregion The program's sends
+
+		#region The texts
+		public const string TextNotAnswering="The OpenPMS API does not answer, so no claim was sent.";
+		public const string TextBeginLost="The OpenPMS API's answer did not come, so no claim was sent. If the claims are shown as being sent, that ends within a few minutes. Then send them again.";
+		public const string TextTooLate="Too much time passed before the claims could be handed over, so they were not sent. Send them again.";
+		public const string TextNotNoted="Open PMS could not write its own note of this send to this computer's disk, so the claims were not sent.";
+		public const string TextWentLater="The claims went out. Open PMS will record it when the OpenPMS API is back. Do not send them again.";
+		public const string TextWentRefused="The claims went out, but the OpenPMS API did not record it. Do not send them again. Tell your administrator.";
+		public const string TextNotSentLater="The OpenPMS API does not answer. Until it is back, the claims are shown as being sent. Open PMS then records that they were not.";
+		public const string TextNotKnownLater="The OpenPMS API does not answer. Open PMS will tell it when it is back.";
+
+		///<summary>What staff read when nobody knows. Nobody can send the claims again before a person said what became of them (the API's alert; slice LS-6 gives it its place in the windows).
+		///</summary>
+		public static string GetTextNotKnown(int countClaims,string reason,string batchText) {
+			return (countClaims==1 ? Lans.g("Eclaims","It is not known whether this claim was sent.") : Lans.g("Eclaims","It is not known whether these claims were sent."))
+				+(string.IsNullOrWhiteSpace(reason) ? "" : "\r\n"+reason.Trim())+"\r\n\r\n"
+				+Lans.g("Eclaims","Ask the clearinghouse about")+" "+batchText+". "+Lans.g("Eclaims","A claim that is not listed there may still have arrived.")+"\r\n"
+				+Lans.g("Eclaims","Until it is known, the claims stay marked and cannot be sent again.");
+		}
+		#endregion The texts
+
+		///<summary>True when the claims went. False when they did not, after its message, or when nobody knows (ClaimLaunchReport.IsUnconfirmed).</summary>
+		public bool Run() {
+			_claimLaunchReport.IsLoggedByApi=true;
+			using LegacySendNote legacySendNote=_legacySendJournal.Open();//let go of on every way out; it stays only for a send whose result the API has not got
+			LegacyClaimSend? legacyClaimSend=Begin(legacySendNote);
+			if(legacyClaimSend==null) {
+				return false;
+			}
+			List<string> listMessages=new List<string>();
+			ClaimLaunchResult claimLaunchResult=MakeAndHandOver(legacySendNote,legacyClaimSend,listMessages,out string messageText,out ExceptionDispatchInfo? exceptionDispatchInfo);
+			string? handedOver=claimLaunchResult.IsSent ? claimLaunchResult.HandedOver.ToString() : null;
+			legacySendNote.Add(LegacySendStep.Known,x => {
+				x.Result=LegacyFinish.GetName(claimLaunchResult.Outcome);
+				x.HandedOver=handedOver;
+			});
+			LegacyFinishResult legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,MakeFinish(claimLaunchResult,handedOver,messageText));
+			if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Later) {
+				legacySendNote.Delete();
+			}
+			legacySendNote.Dispose();//before any message box, so that the heartbeat can tell the API while one stands open
+			bool isSent=ShowResult(claimLaunchResult,legacyFinishResult,legacyClaimSend.BatchNumber,listMessages);
+			exceptionDispatchInfo?.Throw();
+			return isSent;
+		}
+
+		#region Begin
+		///<summary>Asks the API until it begins the send, with its questions answered. Null: nothing goes, and staff were told unless they chose it.</summary>
+		private LegacyClaimSend? Begin(LegacySendNote legacySendNote) {
+			Dictionary<string,string> dictAnswers=new Dictionary<string,string>(StringComparer.Ordinal);
+			List<long> listSendAnyway=new List<long>();
+			for(int i=0;;i++) {
+				BeginLegacyClaimSendRequest beginLegacyClaimSendRequest=new BeginLegacyClaimSendRequest {
+					ClaimNums=_listClaimSendQueueItems.Select(x => x.ClaimNum).ToList(),ClearinghouseNum=_clearinghouseClin.HqClearinghouseNum,
+					Context=_claimLaunchReport.Context.ToString(),ComputerName=_computerName,
+					IsResend=_claimLaunchReport.IsResendReplacement!=null ? (bool?)true : null,AsReplacement=_claimLaunchReport.IsResendReplacement==true ? (bool?)true : null,
+					Answers=dictAnswers.Count==0 ? null : new Dictionary<string,string>(dictAnswers,StringComparer.Ordinal),
+					SendAnyway=listSendAnyway.Count==0 ? null : listSendAnyway.ToList(),
+				};
+				string idempotencyKey=Guid.NewGuid().ToString("N");//another request than the one before it, which began nothing
+				if(!_legacySendJournal.AddAsking(legacySendNote,_userNum,_computerName,beginLegacyClaimSendRequest,idempotencyKey)) {
+					_actionShow(Lans.g("Eclaims",TextNotNoted));
+					return null;
+				}
+				_dateTimeAsked=_timeProvider.GetUtcNow();
+				_timestampAsked=_timeProvider.GetTimestamp();
+				LegacyClaimSend legacyClaimSend;
+				try {
+					legacyClaimSend=_legacySendApi.Begin(beginLegacyClaimSendRequest,idempotencyKey);
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeQuestion && ex.Question!=null && i<QUESTIONS_MAX && !dictAnswers.ContainsKey(ex.Question.Code)) {
+					string? answer=Ask(ex.Question);
+					if(answer==null || !ex.Question.Choices.Any(x => x.value==answer)) {
+						ApiLog.Write("LEGACY-SEND: beginLegacyClaimSend: its question was cancelled; nothing was sent.");
+						legacySendNote.Delete();
+						return null;
+					}
+					dictAnswers[ex.Question.Code]=answer;
+					continue;
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeMayBeWithPayer && i<QUESTIONS_MAX && ex.MayBeWithPayer.Any(x => !listSendAnyway.Contains(x.DeliveryNum))) {
+					bool? isSentAnyway=OpenPmsApiClearinghouse.IsSentAnyway(ex.MayBeWithPayer,_listClaimSendQueueItems,_claimLaunchReport,x => Lans.g("Eclaims",x));
+					if(isSentAnyway!=true) {
+						legacySendNote.Delete();
+						if(isSentAnyway==null) {//nobody is there to ask
+							_actionShow(GetRefusalText(ex));
+						}
+						return null;
+					}
+					listSendAnyway=listSendAnyway.Union(ex.MayBeWithPayer.Select(x => x.DeliveryNum)).ToList();
+					//The connection to the OpenPMS API asks the same of the batch.
+					_claimLaunchReport.ListClaimNumsConfirmed.AddRange(ex.MayBeWithPayer.Where(x => x.ClaimNum!=null).Select(x => x.ClaimNum!.Value));
+					continue;
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("LEGACY-SEND: beginLegacyClaimSend for "+_listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)+" claims failed: "+ex.ToLogLine());
+					if(LegacyFinish.MayHaveBegun(ex)) {
+						_actionShow(Lans.g("Eclaims",TextBeginLost));//the note stays: LegacySendRecovery ends the send, if there is one
+						return null;
+					}
+					legacySendNote.Delete();
+					_claimLaunchReport.IsSentBefore|=ex.Status==409 && (ex.Code==ApiClaims.CodeAlreadySent || ex.Code==ApiClaims.CodeClaimBeingSent || ex.Code==ApiClaims.CodeMayBeWithPayer);
+					_actionShow(ex is ApiUnavailableException ? Lans.g("Eclaims",TextNotAnswering) : GetRefusalText(ex));
+					return null;
+				}
+				legacySendNote.Add(LegacySendStep.Begun,x => {
+					x.LegacySendNum=legacyClaimSend.LegacySendNum;
+					x.CommBridge=_clearinghouseClin.CommBridge.ToString();
+				});
+				return legacyClaimSend;
+			}
+		}
+
+		private string? Ask(ApiQuestion apiQuestion) {
+			string? answer=_claimLaunchReport.IsNobodyAsked ? null : ClaimsNextInsurance.FuncAskProgram?.Invoke(apiQuestion);
+			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
+				_answerNextInsurance=answer;
+			}
+			return answer;
+		}
+
+		///<summary>A refusal in the API's words. Its detail names each claim with its reason; without one, the reasons are listed.</summary>
+		private static string GetRefusalText(ApiException apiException) {
+			return apiException.UserDetail!="" ? ClaimsAreaRouted.GetUserTextFieldErrorsApart(apiException) : ClaimsSendRouted.GetRefusalText(apiException);
+		}
+		#endregion Begin
+
+		#region The file and the hand-over
+		///<summary>Whether the API still awaits the result. When not (a question stood open, the computer slept), somebody may have said meanwhile that the claims did not go, and sent them
+		///again from another computer.</summary>
+		private bool IsInTime(LegacyClaimSend legacyClaimSend) {
+			TimeSpan timeSpanAwaited=legacyClaimSend.DateTimeExpected-legacyClaimSend.DateTimeBegun;
+			return _timeProvider.GetUtcNow()-_dateTimeAsked<timeSpanAwaited && _timeProvider.GetElapsedTime(_timestampAsked)<timeSpanAwaited;
+		}
+
+		///<summary>What became of the batch, its files removed when it did not go or nobody knows. exceptionDispatchInfo: an error nobody expected while the file was made; it goes on to the
+		///window once the API was told that nothing went.</summary>
+		private ClaimLaunchResult MakeAndHandOver(LegacySendNote legacySendNote,LegacyClaimSend legacyClaimSend,List<string> listMessages,out string messageText,
+			out ExceptionDispatchInfo? exceptionDispatchInfo)
+		{
+			messageText="";
+			exceptionDispatchInfo=null;
+			if(legacyClaimSend.State!=LegacyFinish.StateSending) {//begun by this very request, so its time is over already
+				return ClaimLaunchResult.NotSent(Lans.g("Eclaims",TextTooLate));
+			}
+			LegacySendStep legacySendStepFile=LegacyBatchFiles.IsHandedOverByFile(_clearinghouseClin.CommBridge) ? LegacySendStep.HandingOver : LegacySendStep.FileNamed;
+			bool isHandingOver=false;
+			string errorStop="";
+			bool MayGoOn(LegacySendStep legacySendStep,string? path) {
+				if(!isHandingOver && !IsInTime(legacyClaimSend)) {
+					errorStop=Lans.g("Eclaims",TextTooLate);
+					return false;
+				}
+				if(!legacySendNote.Add(legacySendStep,x => x.Path=path) && legacySendStep==LegacySendStep.HandingOver) {
+					errorStop=Lans.g("Eclaims",TextNotNoted);
+					return false;
+				}
+				isHandingOver|=legacySendStep==LegacySendStep.HandingOver;
+				return true;
+			}
+			_claimLaunchReport.FuncBeforeFile=path => MayGoOn(legacySendStepFile,path);
+			ClaimLaunchResult claimLaunchResult;
+			string error="";
+			try {
+				messageText=_legacyBatch.MakeFile(legacyClaimSend.BatchNumber,_claimLaunchReport,listMessages.Add,out error);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("LEGACY-SEND: the file of send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" could not be made: "+ex.GetType().Name);
+				exceptionDispatchInfo=ExceptionDispatchInfo.Capture(ex);
+				messageText="";
+				error="";
+			}
+			finally {
+				_claimLaunchReport.FuncBeforeFile=null;
+			}
+			if(messageText=="") {
+				claimLaunchResult=ClaimLaunchResult.Of(false,_claimLaunchReport.IsUnconfirmed,errorStop!="" ? errorStop : error);
+			}
+			else if(!isHandingOver && !MayGoOn(LegacySendStep.HandingOver,null)) {
+				claimLaunchResult=ClaimLaunchResult.NotSent(errorStop);
+			}
+			else {
+				try {
+					claimLaunchResult=_legacyBatch.HandOver(legacyClaimSend.BatchNumber,messageText,_claimLaunchReport,listMessages.Add);
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//no connection throws by design; whatever this is, the receiver may have the batch
+					ApiLog.Write("LEGACY-SEND: the hand-over of send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" ended with an error: "+ex.GetType().Name);
+					claimLaunchResult=ClaimLaunchResult.NotKnown(ex.Message);
+				}
+			}
+			if(!claimLaunchResult.IsSent && !LegacyBatchFiles.Remove(_clearinghouseClin.CommBridge,legacySendNote.Entry.ListPaths,_claimLaunchReport)
+				&& claimLaunchResult.Outcome==ClaimSendOutcome.NotSent)
+			{
+				claimLaunchResult=ClaimLaunchResult.NotKnown(claimLaunchResult.Reason);//the file may still go
+			}
+			_claimLaunchReport.IsUnconfirmed=claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
+			return claimLaunchResult;
+		}
+		#endregion The file and the hand-over
+
+		#region The result
+		private FinishLegacyClaimSendRequest MakeFinish(ClaimLaunchResult claimLaunchResult,string? handedOver,string messageText) {
+			string? reason=claimLaunchResult.IsSent ? null : LegacyFinish.GetReason(claimLaunchResult.Reason);
+			FinishLegacyClaimSendRequest finishLegacyClaimSendRequest=new FinishLegacyClaimSendRequest { Result=LegacyFinish.GetName(claimLaunchResult.Outcome),HandedOver=handedOver,Reason=reason,
+				MessageText=claimLaunchResult.Outcome==ClaimSendOutcome.NotSent ? null : LegacyFinish.GetText(messageText),
+				Acknowledgment=claimLaunchResult.IsSent ? LegacyFinish.GetText(claimLaunchResult.Acknowledgment) : null };
+			List<long> listClaimNumsTaken=_claimLaunchReport.DictOutcomes.Where(x => x.Value==ClaimSendOutcome.NotKnown).Select(x => x.Key).ToList();
+			if(claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown && listClaimNumsTaken.Count>0) {
+				//A file for each claim, and only some of them were taken: the others certainly did not go.
+				finishLegacyClaimSendRequest.Result=LegacyFinish.StateNotSent;
+				finishLegacyClaimSendRequest.ClaimResults=listClaimNumsTaken.Select(x => new FinishLegacyClaimSendRequestClaimResultsItem { ClaimNum=x,Result=LegacyFinish.StateUnknown,
+					Reason=reason }).ToList();
+			}
+			return finishLegacyClaimSendRequest;
+		}
+
+		///<summary>Tells staff what became of the batch, and does what follows. True when the claims went.</summary>
+		private bool ShowResult(ClaimLaunchResult claimLaunchResult,LegacyFinishResult legacyFinishResult,int batchNum,List<string> listMessages) {
+			bool isLater=legacyFinishResult.Outcome==LegacyFinishOutcome.Later;
+			//An answer of the insurance, or a payment, may have settled a send of which this program thought otherwise.
+			bool isSent=claimLaunchResult.IsSent || (legacyFinishResult.Outcome==LegacyFinishOutcome.SettledOtherwise && legacyFinishResult.Send?.State==LegacyFinish.StateSent);
+			string textOtherwise=legacyFinishResult.Outcome.In(LegacyFinishOutcome.SettledOtherwise,LegacyFinishOutcome.Refused) && legacyFinishResult.ApiException!=null
+				? GetRefusalText(legacyFinishResult.ApiException) : "";
+			if(isSent) {
+				_claimLaunchReport.IsUnconfirmed=false;
+				_listClaimSendQueueItems.ForEach(x => x.ClaimStatus="S");
+				listMessages.Add(claimLaunchResult.IsSent ? Eclaims.GetTextDone(claimLaunchResult,_claimLaunchReport) : "");
+				listMessages.Add(isLater ? Lans.g("Eclaims",TextWentLater) : legacyFinishResult.Outcome==LegacyFinishOutcome.Refused ? Lans.g("Eclaims",TextWentRefused)+"\r\n"+textOtherwise
+					: textOtherwise);
+				ShowAll(listMessages);
+				if(legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded) {
+					ClaimsNextInsurance.CarryOut(_answerNextInsurance,legacyFinishResult.Send?.NextInsuranceClaimNums??new List<long>());
+				}
+				return true;
+			}
+			if(claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown) {
+				listMessages.Add(GetTextNotKnown(_listClaimSendQueueItems.Count,claimLaunchResult.Reason,Eclaims.GetBatchText(_clearinghouseClin,batchNum))+Eclaims.GetTextNotice(_claimLaunchReport));
+				listMessages.Add(isLater ? Lans.g("Eclaims",TextNotKnownLater) : textOtherwise);
+			}
+			else {
+				if(!claimLaunchResult.IsCancelled && (claimLaunchResult.Reason!="" || _claimLaunchReport.Notice!="")) {
+					listMessages.Add(Eclaims.GetTextNotSent(claimLaunchResult.Reason,_claimLaunchReport));
+				}
+				listMessages.Add(isLater ? Lans.g("Eclaims",TextNotSentLater) : textOtherwise);
+			}
+			ShowAll(listMessages);
+			return false;
+		}
+
+		private void ShowAll(List<string> listMessages) {
+			string text=string.Join("\r\n\r\n",listMessages.Where(x => !string.IsNullOrWhiteSpace(x)));
+			if(text!="") {
+				_actionShow(text);
+			}
+		}
+		#endregion The result
+	}
+}

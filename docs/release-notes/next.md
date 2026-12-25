@@ -312,6 +312,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **WebMD (ChangeHealthcare):** claims are marked sent only when its program ends well.
 - **EDS and Emdeon Medical:** the same when an answer is lost.
 - **Renaissance:** a claim whose file could not be saved is no longer marked sent.
+- **Lantek and Vyne Dental:** when their program was running already and took the claims, Open PMS says that it does not know whether they went, instead of "Error sending" ([port note](../port-notes/LEGACY-LS4.md)).
+- **Clearinghouses whose own program picks up the claim file:** a file that could not be written whole, on a full disk for example, is removed. It stayed there to be sent, and its claims waited to be sent again.
 - **RAMQ:** Open PMS cannot upload to RAMQ, and says so now. It makes the file for you to upload, and the claims wait until you set them to Sent. **Claims it marked sent before were not sent by it: check them with RAMQ.**
 - **CDAnet:** when no answer comes, the claim's message is taken back and Open PMS says that it does not know whether it went; a rejected reversal is told.
 - **MercuryDE and Denti-Cal reports:** one that fails to download is fetched the next time, and none is imported twice because of it.

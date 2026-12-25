@@ -1,6 +1,6 @@
 # Legacy Open Dental claims: sending only (LEGACY-SEND)
 
-Status (2026-12-22): **full design; slice LS-0 built** (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
+Status (2026-12-25): **slices LS-0 and LS-4 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md)); LS-4 is off at every practice until the service lists the feature and the second row of section 9 exists (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
 [claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day, and
 the API's session those of section 12 the day after.
@@ -238,8 +238,8 @@ claim's number.
 fee as the sum of its rows, and the correction type when `AsReplacement`; an `etrans` per claim (`ClaimSent`, `Claim_Ren`, `Claim_Ramq`, `Claim_CA`, `ClaimCOB_CA` or
 `Predeterm_CA` by the format and the claim's type). The claims' ETags change. Events: `claim.updated`.
 
-**Answer:** `LegacySendNum`, `State`, `BatchNumber`, `DateTimeExpected`, and per claim `ClaimNum`, `EtransNum`, `SecDateTEdit`, `OfficeSequenceNumber`,
-`CarrierTransCounter`, `CarrierTransCounter2`.
+**Answer:** `LegacySendNum`, `State`, `BatchNumber`, `DateTimeExpected`, and per claim `ClaimNum`, `EtransNum`, `SecDateTEdit`. Canada's numbers (`OfficeSequenceNumber`,
+`CarrierTransCounter`, `CarrierTransCounter2`) come with slice LS-7; the RAMQ file needs them too, so the program refuses that format until then, before it asks.
 
 **While a claim is `Sending` or `Unknown`,** what changes its content, status or existence is refused with `claim_being_sent`: saveClaimEdit, splitClaim,
 deleteClaimWithProcedures, cancelNewClaim, undoClaimSends, markClaimsPrinted, markClaimSent, a second Begin. updateMultiVisitClaims leaves such a claim as it is. Payments,
@@ -267,23 +267,35 @@ not being sent again, and raises an alert in either case.
 
 ### 6.4 What happens after a stop at each point
 
-The program keeps a small journal on the computer, one entry per send, IDs and times only: the key it asks with, the send's number, and the step it is about to take,
-written **before** the step.
+The program keeps a small journal on the computer, one file per send: the request and the key it asks with, the send's number, and the step it is about to take, written to the
+disk **before** the step (`LegacySendJournal`). IDs, times, and the paths of the batch's own files (LS-4: they are removed after a stop, and a clinic's own export folder
+cannot be told from the IDs); no name, no text of a claim, no words of a connection. The file is held open while the send runs, so another program on the computer cannot
+take a running send for one that stopped.
+
+**Where the hand-over begins** (LS-4). For a connection that uploads the batch, with the upload. For one whose program, or staff, take a file from the folder, with the writing
+of the file: a program that is running may take it at once.
+
+**In the Windows user's own profile** (LS-4), because the program removes files and ends sends by what the journal says, so nobody else's account may write it. A send that
+another Windows user of the computer left is ended by the API's clock: not known, and a person.
+
+**Not begun too late** (LS-4). When `DateTimeExpected` has passed before the hand-over begins (a question about the folder stood open, the computer slept), nothing is handed
+over and the result is `NotSent`: a person may have settled the send meanwhile, and sent the claims again from another computer.
 
 | The stop | What is known | What happens |
 |---|---|---|
 | Before Begin's answer is stored by the API | the program has no number, so nothing can have gone | the API ends the record itself as `NotSent` and removes its rows |
-| The answer lost on the way | nothing sent yet | the program asks again with the same key and goes on; if it cannot, `NotSent` from the journal later |
-| After Begin, before the hand-over | the journal says so | at the next sign-in on that computer: the file removed, then `NotSent`, by itself |
-| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key and knows |
-| After the hand-over, before Result | the journal says it was taken | at the next sign-in: `Sent`, by itself; the text from the archive copy when there is one, else none |
-| The API away at Result | the program knows | Result is tried again while the window is open, then from the journal; staff read "The claims went out. Open PMS will record it when the OpenPMS API is back." |
+| The answer lost on the way | nothing sent yet | the call is made twice with the same key; if no answer comes, nothing goes, and `NotSent` from the journal within minutes: the same key gives the send, or, for another user of the program, the API's list does |
+| After Begin, before the hand-over | the journal says so | with the next heartbeat after a sign-in on that computer, or before its next send: the file removed, then `NotSent`, by itself |
+| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key while the program runs, and knows; after a stop the batch's text is gone, and asking again could send it now, so the program looks for the claim's delivery instead: there is one, `Sent`; none proves nothing, `Unknown` |
+| After the hand-over, before Result | the journal says it was taken | the same way: `Sent`, by itself; the text from the archive copy when there is one, else none |
+| The API away at Result | the program knows | Result is told from the journal, with every heartbeat (3 minutes) and before the next send, whatever window is open; staff read "The claims went out. Open PMS will record it when the OpenPMS API is back." |
 | The computer never comes back | - | `Unknown` after `DateTimeExpected`; a person |
 
 **Evidence settles it too.** An acknowledgment for the batch, a 277 or an ERA for the claim, or a Canadian answer to its sequence number proves that it went: the import
 makes the send `Sent`, closes the alert and says so in the claim's history. Silence proves nothing: the API never decides "not sent" from time alone.
 
-**Nothing left behind may go later.** Before `NotSent` the program removes the file it wrote, or moves it out of the folder; if it cannot, the result is `Unknown`. For
+**Nothing left behind may go later.** Before `NotSent` the program removes the file it wrote, or moves it out of the folder; if it cannot, the result is `Unknown`. A file that a program would still find there (LS-4: every connection that takes files, and WebMD, whose program uploads the
+whole folder) makes it `Unknown`; one that no connection uploads any more does not. For
 Canada that is the `input.NNN` file: it is removed when no answer came, so it cannot go later. The result is still `Unknown`: the service renames the file only after it has
 processed it (Canadian.cs:1655), so it may have had it in hand. The message to staff says whether the file was still there, which usually means that the service is not
 running. This rule ends bugs 1 and 4.
@@ -355,8 +367,8 @@ area ported for its rules first, not only its sending. It comes later, as its ow
 
 | Question | Answer |
 |---|---|
-| **Does the API serve the claims area?** `ApiClaims.IsClaimsAreaServed()`, `IsClaimsAreaServedKept()` | as today, but the setting no longer answers it (ApiClaims.cs:84, 129): with the setting on, the capabilities must also list `ClaimsLegacySending`. Setting on and the feature missing: the area is refused, "This version of Open PMS needs a newer OpenPMS API for claims.", never written directly |
-| **Who sends?** new `ApiClaims.IsSendingTheApis()` | the area is served and the setting is off |
+| **Does the API serve the claims area?** `ApiClaims.IsClaimsAreaServed()`, `IsClaimsAreaServedKept()` | as today, but the setting no longer answers it (ApiClaims.cs:84, 129): with the setting on, the capabilities must also list `ClaimsLegacySending`. All of this only once the second row of section 9 is there: without it, setting on is the program's area, as today, and the API is not asked. The row there and the feature missing (or no API address, or no answer): the area is refused, "This version of Open PMS needs a newer OpenPMS API for claims.", never written directly |
+| **Who sends?** new `ApiClaims.IsSendingTheApis()` | the area is served and the setting is off. `ApiClaims.GetSender()` gives the three cases of a send: the program alone, the API, the program asking the API |
 
 The setting itself is read in three places: ApiClaims.cs:84 and 129, FormClearinghouses.cs:230-303 (Setup), and `ClaimsLegacySetting.SaveLegacy`. Everything else asks
 through the two functions above.
@@ -372,6 +384,7 @@ through the two functions above.
 | Eligibility (x270Controller.cs:28) | the connection chosen for eligibility, through the requests of section 6.6; **requestEligibility** only when that is the OpenPMS API connection |
 | Retry of a failed delivery (OpenPmsApiClaimsToSend.Retry.cs:195) | a person's retry through **retryClaim**, as with the setting off: the claim went out through the API's clearinghouse |
 | Clearinghouses' list (FormClearinghouses.cs:52) | every connection, Add, the report computer's settings |
+| The question before a claim in doubt is sent again (`ClaimL.ConfirmUnconfirmed`), and the check of a predetermination the program sends by itself (PredetPreAuths.cs:218); both came with LS-0 | asked and checked, for doubts from before the API kept the claims; a claim whose doubt the API keeps is not asked about, for the API refuses it |
 
 **These follow the area, whatever the setting:** FormClaimCustomTrackingUpdate:120; FormClaimEdit.ClaimsMove:39, 191 (and through :39 the 17 places in FormClaimEdit and
 PayInPlace:461); FormClaimOverpay:244, 277; FormClaimProc:1180; FormClaimsSend.ClaimsMove:36, 52 (delete, undo); FormEtrans270Edit:475; FormEtrans835Edit.ClaimsMove:39;
@@ -384,7 +397,7 @@ ClaimsOutsideRouted:36; ClaimsPaymentRouted:183; RpOutstandingIns:128; ApiClaims
 
 | Function | Change |
 |---|---|
-| `Eclaims.SendBatch` | the checks that need no number first; Begin; build; hand over; Result; `ImportAck` goes with Result. The program's own marking (223-254) is removed |
+| `Eclaims.SendBatch` | the checks that need no number first; Begin; build; hand over; Result; `ImportAck` goes with Result. The program's own marking (223-254) is reached only without the second row of section 9 |
 | Each `Launch` | returns `Sent`, `NotSent` or `Unknown` with the reason, by the side of the hand-over the failure is on (section 2.3), instead of true or false; none opens a message box itself; the static `ErrorMessage` goes |
 | `X837_5010`, `X837_4010` | take the batch number; the fee in memory only: Begin wrote it |
 | `Renaissance`, `Dutch`, `Ramq` | a result per claim; RAMQ no longer marks anything (bug 8) |
@@ -482,7 +495,7 @@ Nine questions were asked; all are agreed, and LS-1 to LS-3 are built from this:
    too large is sent without it: **a result never fails over its text.**
 5. Canada's answer is read by the program and posted by the API, the raw text kept. Until LS-7 Begin and `beginLegacyRequest` refuse the Canadian format. How the service knows a
    Canadian practice is settled there, as a stored setting, not a computer's region.
-6. **An older program still running** cannot say its version, so its silence is the sign. `recordComputerHeartbeat` takes `ProgramVersion`. With the setting on and the row of section 9
+6. (Program: LS-4, `Computers.UpdateHeartBeat`; from the second row on, whatever the setting's value.) **An older program still running** cannot say its version, so its silence is the sign. `recordComputerHeartbeat` takes `ProgramVersion`. With the setting on and the row of section 9
    there, the claims area answers 409 `older_program_running`, naming the computers, while a computer's heartbeat is fresh and no version came for it. The program writes a heartbeat at
    start, then every 3 minutes, skipping one that is less than 3 minutes old, so fresh means **7 minutes** here. From this release on it sends its version at start, before its first claims
    call, and with each heartbeat. The runbook's line (Open PMS closed everywhere) stays; this is the net under it.
@@ -537,6 +550,9 @@ and how a claim is marked of which nobody knows whether it went: [port note](../
 | 34 **!** | FormClaimEdit.cs (SendClaim); FormClaimEdit.ClaimsMove.cs (ResendClaimRouted) | setting off: the API refuses the claim or its answer is lost, and Edit Claim dates it, logs "Claim sent ..." and closes | **Fixed (LS-0):** one table decides; a lost answer is looked into first |
 | 35 | FormClaimsSend.cs:880; FormClaimEdit.cs | setting off: the API logs each claim it sends, and the window logged it again | **Fixed (LS-0):** only what the program sent |
 | 36 **!** | Eclaims.cs (`SendBatch`); Canadian.cs (`SendClaim`) | the claims are marked sent, or in doubt, only after the hand-over: the program, the computer or the database stops in between, and the claims wait as if they had never gone: **twice** | **Fixed ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)):** in doubt from before the hand-over until the outcome is known |
+| 37 **!** | Lantek.cs, VyneDental.cs | their program does not start because it is running already, and has taken the file: "Error sending", and the claims are sent again, **twice** | **Fixed (LS-4):** the file is gone, so it is not known |
+| 38 **!** | x837Controller.cs (`SendBatch`) | an X12 file cut short (no space left) stays in the folder for the vendor's program, and its claims are sent again | **Fixed (LS-4):** it is removed |
+| 39 **!** | Dutch.cs (`SendBatch`) | a file for each claim: when one cannot be saved, those before it stay in the folder, and all the batch's claims are sent again, **twice** | **Fixed (LS-4):** they are taken back; one already taken makes it not known |
 | A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
 | A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
 | A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |
@@ -571,7 +587,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 | LS-1 | The specification: section 6, the feature, the changed texts of `ClaimsOwner`, the jobs and the question's `Send` | the answers of 12 |
 | LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |
-| LS-4 | The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests. An acknowledgement of `submitClearinghouseBatch` is always this batch's own (specification `fe8ef7e`): the same 837 asked for again, also with other dates and times in `ISA`, `GS` and `BHT`, gets its first one. Another batch with the same numbers within 14 days is `409` `batch_number_in_use`: not sent, and the claims go with the next number. The service also answers `409` `record_busy` while a batch with the same numbers is being taken in (ask again), and a rejected batch holds no numbers; the specification does not say either yet. The program does both (`OpenPmsApiClearinghouse.SendBatch`) | LS-1, the stand-in API |
+| LS-4 | **Built** ([port note](../port-notes/LEGACY-LS4.md)), off until the feature and the second row are there. The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests, the version with the heartbeat, Canada refused. An acknowledgement of `submitClearinghouseBatch` is always this batch's own (specification `fe8ef7e`): the same 837 asked for again, also with other dates and times in `ISA`, `GS` and `BHT`, gets its first one. Another batch with the same numbers within 14 days is `409` `batch_number_in_use`: not sent, and the claims go with the next number. The service also answers `409` `record_busy` while a batch with the same numbers is being taken in (ask again), and a rejected batch holds no numbers; the specification does not say either yet. The program does both (`OpenPmsApiClearinghouse.SendBatch`) | LS-1, the stand-in API |
 | LS-5 | The program: reports, attachments' saves, eligibility | LS-4 |
 | LS-6 | The windows, the texts, the alert, the how-to guide, the gallery | LS-4 |
 | LS-7 | Canada: the service's rules, then sending, answers, reversal, outstanding transactions | its own step, later (section 11, 1) |

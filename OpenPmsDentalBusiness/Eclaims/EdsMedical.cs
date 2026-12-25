@@ -20,17 +20,20 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	class EdsMedical {
-		
-		public static string ErrorMessage="";
 
 		///<summary></summary>
 		public EdsMedical(){
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed.  Both sends and retrieves.</summary>
 		///<summary>Sends an X12 837 request (eclaim).</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport=null) {
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport=null) {
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			bool isOk=Launch(clearinghouseClin,x837message,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			errorMessage="";
 			try {
 				string postDataXml="<?xml version=\"1.0\" encoding=\"us-ascii\"?>"
 					+"<content>"
@@ -62,12 +65,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				XmlNode nodeErrorCode=xmlDoc.SelectSingleNode(@"content/error");
 				claimLaunchReport.IsUnconfirmed=false;
 				if(nodeErrorCode!=null) {
-					ErrorMessage="Error Code: "+nodeErrorCode.SelectSingleNode("code")?.InnerText+" - "+nodeErrorCode.SelectSingleNode("description")?.InnerText;
+					errorMessage="Error Code: "+nodeErrorCode.SelectSingleNode("code")?.InnerText+" - "+nodeErrorCode.SelectSingleNode("description")?.InnerText;
 					return false;
 				}
 			}
 			catch(Exception e) {
-					ErrorMessage=e.Message;
+					errorMessage=e.Message;
 					return false;
 			}
 			return true;

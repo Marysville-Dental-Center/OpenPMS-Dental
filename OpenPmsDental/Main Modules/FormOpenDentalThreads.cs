@@ -291,6 +291,8 @@ namespace OpenPmsDental {
 						ActiveInstances.Upsert(Security.CurUser.UserNum,Computers.GetCur().ComputerNum,Process.GetCurrentProcess().Id);
 					}
 				});
+				//LEGACY-SEND: what became of a claim's send that this computer could not tell the OpenPMS API: it stopped, or the API was away
+				ODException.SwallowAnyException(OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.RunInBackground);
 			});
 			threadCompHeartbeat.AddExceptionHandler((e) => e.DoNothing());
 			threadCompHeartbeat.GroupName=FormODThreadNames.ComputerHeartbeat.GetDescription();

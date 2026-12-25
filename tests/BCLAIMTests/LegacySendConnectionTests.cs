@@ -78,9 +78,18 @@ namespace BCLAIMTests {
 		private bool Launch(EclaimsCommBridge eclaimsCommBridge,FakeSftp fakeSftp,int batchNum,ClaimLaunchReport claimLaunchReport) {
 			ClaimHandOver.FuncSftpForTests=(host,port) => fakeSftp;
 			Clearinghouse clearinghouse=_kit.NewClearinghouse(eclaimsCommBridge);
-			return eclaimsCommBridge==EclaimsCommBridge.MercuryDE ? MercuryDE.Launch(clearinghouse,batchNum,claimLaunchReport:claimLaunchReport)
-				: DentiCal.Launch(clearinghouse,batchNum,claimLaunchReport:claimLaunchReport);
+			return IsSent(eclaimsCommBridge==EclaimsCommBridge.MercuryDE ? MercuryDE.Launch(clearinghouse,batchNum,claimLaunchReport:claimLaunchReport)
+				: DentiCal.Launch(clearinghouse,batchNum,claimLaunchReport:claimLaunchReport),claimLaunchReport);
 		}
+
+		///<summary>LS-4: every connection answers with one of three results, and it is the one the report says.</summary>
+		private bool IsSent(ClaimLaunchResult claimLaunchResult,ClaimLaunchReport claimLaunchReport) {
+			Assert.AreEqual(claimLaunchReport.IsUnconfirmed ? ClaimSendOutcome.NotKnown : claimLaunchResult.IsSent ? ClaimSendOutcome.Sent : ClaimSendOutcome.NotSent,claimLaunchResult.Outcome);
+			_reason=claimLaunchResult.Reason;
+			return claimLaunchResult.IsSent;
+		}
+
+		private string _reason="";
 
 		///<summary>Bug 1: a failed batch's file stayed in the folder, its claims stayed Waiting to Send, and the next send uploaded both files.</summary>
 		[TestMethod]
@@ -193,7 +202,7 @@ namespace BCLAIMTests {
 				StringAssert.StartsWith(x.Arguments,"\""+_kit.ExportPath+"\\*.*\" \""+_kit.ResponsePath+"\" 316 synlogin ","The arguments are as they always were.");
 				return funcRun();
 			};
-			return WebMD.Launch(clearinghouse,batchNum,claimLaunchReport:claimLaunchReport);
+			return IsSent(WebMD.Launch(clearinghouse,batchNum,claimLaunchReport:claimLaunchReport),claimLaunchReport);
 		}
 
 		///<summary>Bug 3: the exit code was never read.</summary>
@@ -203,7 +212,7 @@ namespace BCLAIMTests {
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
 			Assert.IsFalse(LaunchWebMD(7,() => 3,claimLaunchReport));
 			Assert.IsTrue(claimLaunchReport.IsUnconfirmed);
-			StringAssert.Contains(WebMD.ErrorMessage,"ended with the code 3");
+			StringAssert.Contains(_reason,"ended with the code 3");
 			CollectionAssert.AreEqual(new string[0],LegacySendKit.GetNames(_kit.ExportPath));
 			//It ends well.
 			_kit.WriteBatch(8,"claim D");
@@ -246,7 +255,7 @@ namespace BCLAIMTests {
 			_kit.WriteBatch(10,"another computer's");
 			_kit.WriteBatch(11,"claim G");
 			Assert.IsFalse(LaunchWebMD(11,() => throw new AssertFailedException("started"),new ClaimLaunchReport()));
-			StringAssert.Contains(WebMD.ErrorMessage,"claims10.txt");
+			StringAssert.Contains(_reason,"claims10.txt");
 			CollectionAssert.AreEqual(new[] { "claims10.txt" },LegacySendKit.GetNames(_kit.ExportPath));
 		}
 		#endregion WebMD
@@ -267,14 +276,14 @@ namespace BCLAIMTests {
 					return funcAnswer();
 				};
 				ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
-				bool isSent=isMedical ? EdsMedical.Launch(clearinghouse,"ISA*SYNTHETIC~\r\nIEA~",claimLaunchReport:claimLaunchReport)
-					: EDS.Launch(clearinghouse,"ISA*SYNTHETIC~\r\nIEA~",claimLaunchReport:claimLaunchReport);
+				bool isSent=IsSent(isMedical ? EdsMedical.Launch(clearinghouse,"ISA*SYNTHETIC~\r\nIEA~",claimLaunchReport:claimLaunchReport)
+					: EDS.Launch(clearinghouse,"ISA*SYNTHETIC~\r\nIEA~",claimLaunchReport:claimLaunchReport),claimLaunchReport);
 				return (isSent,claimLaunchReport.IsUnconfirmed);
 			}
 			Assert.AreEqual((true,false),Send(() => "<content><body>ok</body></content>"));
 			StringAssert.Contains(sent,"<data><![CDATA[ISA*SYNTHETIC~IEA~]]></data>");
 			Assert.AreEqual((false,false),Send(() => "<content><error><code>12</code><description>Synthetic refusal</description></error></content>"));
-			StringAssert.Contains(isMedical ? EdsMedical.ErrorMessage : EDS.ErrorMessage,"12 - Synthetic refusal");
+			StringAssert.Contains(_reason,"12 - Synthetic refusal");
 			Assert.AreEqual((false,false),Send(() => throw new WebException("no such host",WebExceptionStatus.NameResolutionFailure)));
 			Assert.AreEqual((false,true),Send(() => throw new WebException("timed out",WebExceptionStatus.Timeout)));
 			Assert.AreEqual((false,true),Send(() => "<html>gateway error"));
@@ -296,7 +305,8 @@ namespace BCLAIMTests {
 				fakeHandler.FuncAnswer=funcAnswer;
 				_kit.WriteBatch(7,"claim H");
 				ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
-				bool isSent=EmdeonMedical.Launch(_kit.NewClearinghouse(EclaimsCommBridge.EmdeonMedical),7,EnumClaimMedType.Medical,claimLaunchReport:claimLaunchReport);
+				bool isSent=IsSent(EmdeonMedical.Launch(_kit.NewClearinghouse(EclaimsCommBridge.EmdeonMedical),7,EnumClaimMedType.Medical,claimLaunchReport:claimLaunchReport),
+					claimLaunchReport);
 				CollectionAssert.AreEqual(new string[0],LegacySendKit.GetNames(_kit.ExportPath));
 				return (isSent,claimLaunchReport.IsUnconfirmed);
 			}
@@ -304,7 +314,7 @@ namespace BCLAIMTests {
 				"<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><PutFileExtResponse xmlns=\""+ItsSoapClient.Namespace+"\">"
 				+"<PutFileExtResult><ErrorCode>"+errorCode+"</ErrorCode><Response>Synthetic</Response></PutFileExtResult></PutFileExtResponse></soap:Body></soap:Envelope>",
 				Encoding.UTF8,"text/xml") };
-			Assert.AreEqual((true,false),Send(() => Answer(0)),EmdeonMedical.ErrorMessage);
+			Assert.AreEqual((true,false),Send(() => Answer(0)),_reason);
 			Assert.AreEqual((false,false),Send(() => Answer(5)));
 			Assert.AreEqual((false,false),Send(() => throw new HttpRequestException(HttpRequestError.ConnectionError,"refused")));
 			Assert.AreEqual((false,true),Send(() => throw new HttpRequestException(HttpRequestError.ResponseEnded,"cut off")));
@@ -320,9 +330,26 @@ namespace BCLAIMTests {
 				_kit.WriteBatch(7,"claim I");
 				Clearinghouse clearinghouse=_kit.NewClearinghouse(eclaimsCommBridge);
 				clearinghouse.ClientProgram=Path.Combine(_kit.Folder,"missing.exe");//Windows refuses to start it, without a window
-				Assert.IsFalse(eclaimsCommBridge==EclaimsCommBridge.Lantek ? Lantek.Launch(clearinghouse,7) : VyneDental.Launch(clearinghouse,7));
+				ClaimLaunchResult Launch7() => eclaimsCommBridge==EclaimsCommBridge.Lantek ? Lantek.Launch(clearinghouse,7) : VyneDental.Launch(clearinghouse,7);
+				Assert.AreEqual(ClaimSendOutcome.NotSent,Launch7().Outcome);
 				CollectionAssert.AreEqual(new string[0],LegacySendKit.GetNames(_kit.ExportPath),eclaimsCommBridge.ToString());
+				//Bug 37: it was running already and took the file. "Error sending" was said, and the claims were sent again.
+				Assert.AreEqual(ClaimSendOutcome.NotKnown,Launch7().Outcome,eclaimsCommBridge.ToString());
+				clearinghouse.IsClaimExportAllowed=false;//no file was ever written
+				Assert.AreEqual(ClaimSendOutcome.NotSent,Launch7().Outcome,eclaimsCommBridge.ToString());
 			}
+		}
+
+		///<summary>These count as sent once their file is there, whether their program starts or not, as before.</summary>
+		[TestMethod]
+		public void ClientProgramThatDoesNotStart_TheFileIsThere_CountsAsSent() {
+			Clearinghouse clearinghouse=_kit.NewClearinghouse(EclaimsCommBridge.RECS);
+			clearinghouse.ClientProgram=Path.Combine(_kit.Folder,"missing.exe");
+			foreach(ClaimLaunchResult claimLaunchResult in new[] { RECS.Launch(clearinghouse,7),Inmediata.Launch(clearinghouse,7),AOS.Launch(clearinghouse,7),ClaimX.Launch(clearinghouse,7) }) {
+				Assert.AreEqual((ClaimSendOutcome.Sent,ClaimHandedOver.FileWritten),(claimLaunchResult.Outcome,claimLaunchResult.HandedOver));
+				Assert.AreNotEqual("",claimLaunchResult.Reason);
+			}
+			Assert.AreEqual(ClaimHandedOver.FileWritten,NHS.Launch(clearinghouse,7).HandedOver);
 		}
 
 		///<summary>Bug 9: a claim whose file could not be saved showed a message and counted as sent.</summary>
@@ -333,7 +360,7 @@ namespace BCLAIMTests {
 			clearinghouse.ExportPath=_kit.ExportPath+"\\";
 			List<ClaimSendQueueItem> listClaimSendQueueItems=new List<ClaimSendQueueItem> { new ClaimSendQueueItem { ClaimNum=1 },new ClaimSendQueueItem { ClaimNum=2 } };
 			string[][] Fill(long claimNum,long patNum,List<ClaimFormItem> listItems) => new[] { new[] { "","claim "+claimNum } };
-			Assert.AreEqual("Sent",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,7,new FieldNamesStub(),Fill,new ClaimLaunchReport()));
+			Assert.AreEqual("Sent",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,7,new FieldNamesStub(),Fill,new ClaimLaunchReport(),out string errorMessage));
 			CollectionAssert.AreEqual(new[] { "C007C001.rss","C007C002.rss" },LegacySendKit.GetNames(_kit.ExportPath));
 			Assert.AreEqual("001:claim 1\r\n",File.ReadAllText(Path.Combine(_kit.ExportPath,"C007C001.rss")));
 			//The second claim's file cannot be written: the first one's is taken back, so neither goes without the program saying so.
@@ -344,9 +371,9 @@ namespace BCLAIMTests {
 				return Fill(claimNum,patNum,listItems);
 			}
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
-			Assert.AreEqual("",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,8,new FieldNamesStub(),FillFailing,claimLaunchReport));
+			Assert.AreEqual("",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,8,new FieldNamesStub(),FillFailing,claimLaunchReport,out errorMessage));
 			Assert.IsFalse(claimLaunchReport.IsUnconfirmed);
-			StringAssert.Contains(Renaissance.ErrorMessage,"is invalid");
+			StringAssert.Contains(errorMessage,"is invalid");
 			CollectionAssert.AreEqual(new[] { "C007C001.rss","C007C002.rss" },LegacySendKit.GetNames(_kit.ExportPath));
 			//Renaissance's program had taken the first one already.
 			clearinghouse.ExportPath=_kit.ExportPath+"\\";
@@ -357,8 +384,9 @@ namespace BCLAIMTests {
 				return FillFailing(claimNum,patNum,listItems);
 			}
 			claimLaunchReport=new ClaimLaunchReport();
-			Assert.AreEqual("",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,9,new FieldNamesStub(),FillTaken,claimLaunchReport));
+			Assert.AreEqual("",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,9,new FieldNamesStub(),FillTaken,claimLaunchReport,out errorMessage));
 			Assert.IsTrue(claimLaunchReport.IsUnconfirmed);
+			Assert.AreEqual((ClaimSendOutcome.NotKnown,ClaimSendOutcome.NotSent),(claimLaunchReport.DictOutcomes[1],claimLaunchReport.DictOutcomes[2]),"LS-4: by claim.");
 		}
 		#endregion Files for a client program
 	}

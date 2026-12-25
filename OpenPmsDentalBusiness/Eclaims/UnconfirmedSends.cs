@@ -114,10 +114,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return claimStatus=="W" || claimStatus=="P";
 		}
 
-		///<summary>What a person is asked before claims of this kind are sent again: which ones, and what to look at first. "" when none is.</summary>
-		public static string GetQuestion(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+		///<summary>What a person is asked before claims of this kind are sent again: which ones, and what to look at first. "" when none is. funcGetOpen (LEGACY-SEND, slice LS-4): those of
+		///the claims whose doubt the OpenPMS API keeps itself: it refuses them until a person settled it, so they are not asked about. Asked only when a claim is in doubt.</summary>
+		public static string GetQuestion(List<ClaimSendQueueItem> listClaimSendQueueItems,Func<List<long>,HashSet<long>>? funcGetOpen=null) {
 			SerializableDictionary<long,DateTime> dictUnconfirmed=GetForClaims(listClaimSendQueueItems.Where(x => IsWaiting(x.ClaimStatus)).Select(x => x.ClaimNum).ToList());
 			List<ClaimSendQueueItem> listUnconfirmed=listClaimSendQueueItems.FindAll(x => dictUnconfirmed.ContainsKey(x.ClaimNum));
+			if(listUnconfirmed.Count>0 && funcGetOpen!=null) {
+				HashSet<long> hashSetOpen=funcGetOpen(listUnconfirmed.Select(x => x.ClaimNum).ToList());
+				listUnconfirmed.RemoveAll(x => hashSetOpen.Contains(x.ClaimNum));
+			}
 			if(listUnconfirmed.Count==0) {
 				return "";
 			}

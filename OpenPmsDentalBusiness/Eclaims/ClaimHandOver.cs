@@ -15,9 +15,58 @@ using CodeBase;
 using OpenPmsDentalStorage;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	///<summary>What a connection's Launch tells besides true or false. Made by the caller, one per launch.</summary>
+	///<summary>What a send that counts as sent rests on (HandedOver of finishLegacyClaimSend).</summary>
+	public enum ClaimHandedOver {
+		///<summary>The receiver answered that it has the claims.</summary>
+		Answered,
+		///<summary>The file is where the vendor's program, or staff, take it from.</summary>
+		FileWritten,
+		///<summary>The same, and the vendor's program was started.</summary>
+		ProgramStarted,
+	}
+
+	///<summary>LEGACY-SEND, slice LS-4: what became of a hand-over, by the side of it a failure is on: sent, not sent, or nobody knows. What every
+	///connection's Launch returns. Immutable.</summary>
+	public sealed class ClaimLaunchResult {
+		public ClaimSendOutcome Outcome { get; }
+		///<summary>Why it did not go or nobody knows, in the connection's words, for staff; of one that went, what staff should know. "" for nothing.</summary>
+		public string Reason { get; }
+		public ClaimHandedOver HandedOver { get; }
+		///<summary>The 999 or TA1 that came back with the send. "" for none.</summary>
+		public string Acknowledgment { get; private set; }="";
+		///<summary>What staff read once the claims are marked sent. "" for nothing.</summary>
+		public string TextDone { get; private set; }="";
+		///<summary>Staff did not send it, asked during the hand-over: there is nothing to tell them.</summary>
+		public bool IsCancelled { get; private set; }
+		public bool IsSent => Outcome==ClaimSendOutcome.Sent;
+
+		private ClaimLaunchResult(ClaimSendOutcome claimSendOutcome,string? reason,ClaimHandedOver claimHandedOver) {
+			Outcome=claimSendOutcome;
+			Reason=reason??"";
+			HandedOver=claimHandedOver;
+		}
+
+		public static ClaimLaunchResult Sent(ClaimHandedOver claimHandedOver,string reason="",string textDone="",string acknowledgment="") {
+			return new ClaimLaunchResult(ClaimSendOutcome.Sent,reason,claimHandedOver) { TextDone=textDone,Acknowledgment=acknowledgment };
+		}
+
+		public static ClaimLaunchResult NotSent(string? reason,bool isCancelled=false) {
+			return new ClaimLaunchResult(ClaimSendOutcome.NotSent,reason,ClaimHandedOver.Answered) { IsCancelled=isCancelled };
+		}
+
+		public static ClaimLaunchResult NotKnown(string? reason) {
+			return new ClaimLaunchResult(ClaimSendOutcome.NotKnown,reason,ClaimHandedOver.Answered);
+		}
+
+		///<summary>Of a connection that answers: isOk, or the side of the hand-over it failed on (isUnconfirmed: after it).</summary>
+		internal static ClaimLaunchResult Of(bool isOk,bool isUnconfirmed,string? reason) {
+			return isOk ? Sent(ClaimHandedOver.Answered) : isUnconfirmed ? NotKnown(reason) : NotSent(reason);
+		}
+	}
+
+	///<summary>What a send tells besides its result, and what its caller tells the send. Made by the caller, one per send.</summary>
 	public class ClaimLaunchReport {
-		///<summary>True when Launch returned false but the receiver may have the claims: they are neither sent nor simply waiting.</summary>
+		///<summary>True when the claims were not marked sent but the receiver may have them: they are neither sent nor simply waiting.</summary>
 		public bool IsUnconfirmed;
 		///<summary>What staff should know although the launch went on: files of earlier batches moved aside, a file left behind. "" for nothing.</summary>
 		public string Notice="";
@@ -30,6 +79,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public Func<string,bool>? FuncAskWarning;
 		///<summary>Set by the caller: the program sends by itself, so nobody is asked, and a claim that may be with the payer is not sent.</summary>
 		public bool IsNobodyAsked;
+		///<summary>LEGACY-SEND, slice LS-4, set by the caller, for beginLegacyClaimSend: where the send was asked for.</summary>
+		public LegacySendContext Context=LegacySendContext.SendClaims;
+		///<summary>Set by Edit Claim's Resend: false for the original again, true for a replacement. Null: no Resend.</summary>
+		public bool? IsResendReplacement;
+		///<summary>The OpenPMS API wrote the security log's line of the send, so its caller writes none.</summary>
+		public bool IsLoggedByApi;
+		///<summary>Set for the file of a batch the OpenPMS API was asked about: told each file's path before it is written; false: too late, nothing is written.</summary>
+		internal Func<string,bool>? FuncBeforeFile;
+		///<summary>Claims of a format with a file each, whose result is not the batch's.</summary>
+		internal readonly Dictionary<long,ClaimSendOutcome> DictOutcomes=new Dictionary<long,ClaimSendOutcome>();
 		///<summary>The API refused because of an earlier send of a claim, which it is still at or which may have reached the payer. Nothing went now, but "not sent" would be wrong.</summary>
 		public bool IsSentBefore;
 		///<summary>The claims that staff did not send, asked by the API; nothing of the batch went.</summary>
@@ -40,6 +99,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				Notice+=(Notice=="" ? "" : "\r\n")+text;
 			}
 		}
+	}
+
+	///<summary>The Context of beginLegacyClaimSend; the names are the specification's.</summary>
+	public enum LegacySendContext {
+		SendClaims,
+		EditClaim,
+		Predetermination,
 	}
 
 	///<summary>The transport of the claim connections that write their own HTTP and SFTP calls, and the rule for a call that failed.</summary>
@@ -93,6 +159,42 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			}
 			return false;
+		}
+	}
+
+	///<summary>The files of one claim, of a format that writes files for each claim (Renaissance, Dutch).</summary>
+	public sealed class ClaimFiles {
+		private readonly ClaimLaunchReport? _claimLaunchReport;
+		public long ClaimNum { get; }
+		///<summary>Those saved, or cut short.</summary>
+		public List<string> ListPaths { get; }=new List<string>();
+
+		public ClaimFiles(long claimNum,ClaimLaunchReport? claimLaunchReport) {
+			ClaimNum=claimNum;
+			_claimLaunchReport=claimLaunchReport;
+		}
+
+		///<summary>False: too late, the file is not written (ClaimLaunchReport.FuncBeforeFile).</summary>
+		internal bool IsInTime(string path) {
+			return _claimLaunchReport?.FuncBeforeFile==null || _claimLaunchReport.FuncBeforeFile(path);
+		}
+
+		///<summary>After a batch that failed half way: removes the files that are still there. A claim of which one is gone, or cannot be removed, may go or have gone: the report says so,
+		///of the batch and of the claim.</summary>
+		internal static void TakeBack(List<ClaimFiles> listClaimFiles,ClaimLaunchReport? claimLaunchReport) {
+			foreach(ClaimFiles claimFiles in listClaimFiles) {
+				bool isTaken=claimFiles.ListPaths.Exists(x => !File.Exists(x));
+				foreach(string path in claimFiles.ListPaths.FindAll(x => File.Exists(x))) {
+					if(!ClaimExportFolder.TryDelete(path)) {
+						claimLaunchReport?.AddNotice(Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+path);
+					}
+				}
+				if(claimLaunchReport==null) {
+					continue;
+				}
+				claimLaunchReport.DictOutcomes[claimFiles.ClaimNum]=isTaken ? ClaimSendOutcome.NotKnown : ClaimSendOutcome.NotSent;
+				claimLaunchReport.IsUnconfirmed|=isTaken;
+			}
 		}
 	}
 
@@ -158,6 +260,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(batchNum!=0 && File.Exists(path) && !TryDelete(path)) {
 				claimLaunchReport.AddNotice(Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+path);
 			}
+		}
+
+		///<summary>Whether the batch's file, once written, is gone: the vendor's program took it.</summary>
+		public static bool IsTaken(Clearinghouse clearinghouseClin,int batchNum) {
+			return clearinghouseClin.IsClaimExportAllowed && Directory.Exists(clearinghouseClin.ExportPath)
+				&& !File.Exists(Path.Combine(clearinghouseClin.ExportPath,GetFileName(batchNum)));
 		}
 
 		///<summary>Removes this batch's file after a send, so no later one can take it along. False when it is still there (logged).</summary>

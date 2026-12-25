@@ -32,20 +32,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	/// In an attempt to change as little as possible in the DXC attachment workflows, the bulk of the changes will occur here for supporting XConnect attachments. All of the attachment requests will be called the same way from the attachment forms. At the beginning of each attachment method in this file the XConnect.IsEnabled() method will be called to determine which API will be used. However, when the claim validation occurs upon opening any of the attachment forms, we make use of the response object from this call. This requires us to make changes to the attachment forms themselves to handle the differences in the two response objects.
 	/// </summary>
 	public class ClaimConnect {
-		///<summary></summary>
+		///<summary>Why Retrieve failed.</summary>
 		public static string ErrorMessage="";
 
 		public ClaimConnect() {
 
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed. If they failed, a rollback will happen automatically by deleting the previously created X12 file. The batchnum is supplied for the possible rollback.</summary>
+		///<summary>If the communications failed, a rollback will happen automatically by deleting the previously created X12 file. The batchnum is supplied for the possible rollback.</summary>
 		///LEGACY-SEND: only an upload that DentalXChange confirms (status 0) is a sent one, and nothing that fails after it makes it look unsent. When the
 		///upload's answer is lost or cannot be read, claimLaunchReport says that it is not known. Files of earlier batches in the computer's folder are
 		///moved aside instead of deleted, and no longer stop the batch.
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,ClaimLaunchReport claimLaunchReport=null) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum,ClaimLaunchReport claimLaunchReport=null) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
-			ErrorMessage="";
+			bool isOk=Launch(clearinghouseClin,batchNum,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,int batchNum,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			errorMessage="";
 			string filePath=ODFileUtils.CombinePaths(clearinghouseClin.ExportPath??"",ODEnvironment.MachineName);//this computer's upload folder
 			try {
 				//The uploader name is the office's own DentalXChange partner name. Nothing is sent until the office has entered it.
@@ -111,7 +116,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				//Process response for errors:
 				if(alertmsg!="") {
-					ErrorMessage=alertmsg;
+					errorMessage=alertmsg;
 				}
 				switch(status) {
 					case "0":
@@ -219,7 +224,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				DeleteUploadFile(filePath,batchNum);
 			}
 			catch(Exception e) {
-				ErrorMessage=e.Message;
+				errorMessage=e.Message;
 				ClaimExportFolder.RemoveFailed(filePath,batchNum,claimLaunchReport);
 				return false;
 			}
@@ -381,7 +386,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//Generate X12 message text. The sender check comes first (X12-SENDER, lead fix at the merge), so a refused validation takes no batch
 			//number, as in Eclaims.SendBatch and X270.GenerateMessageText.
 			X12Sender.GetSender(clearingHouse,claim.ClinicNum);
-			int batchNum=Clearinghouses.GetNextBatchNumber(clearingHouse);
+			//LEGACY-SEND: while the OpenPMS API keeps the claims, the number is the API's to give, and the answer's row its to write.
+			Api.LegacyRequest legacyRequest=LegacyRequests.IsUsed() ? LegacyRequests.BeginValidation(clearingHouse.HqClearinghouseNum,claim.ClaimNum,isNumberNeeded:true) : null;
+			int batchNum=legacyRequest==null ? Clearinghouses.GetNextBatchNumber(clearingHouse) : legacyRequest.BatchNumber??0;
 			List<ClaimSendQueueItem> listQueueItems=Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,0).ToList();
 			textRequest.Content=x837Controller.GenerateBatch(clearingHouse,listQueueItems,batchNum,claim.MedType);
 			service.Url=Introspection.GetOverride(Introspection.IntrospectionEntity.DentalXChangeDwsURL,"https://webservices.dentalxchange.com/dws/DwsService");
@@ -416,7 +423,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw new ODException(errorMsg);
 			}
 			X277 x277=new X277(response.Content);
-			InsertEtransEntry(response.Content,claim,clearingHouse);
+			if(legacyRequest==null) {
+				InsertEtransEntry(response.Content,claim,clearingHouse);
+			}
+			else {//a validation that threw above has no answer: its request ends by itself, as nothing was written for it before
+				LegacyRequests.FinishValidation(legacyRequest.LegacyRequestNum,LegacyRequests.TypeClaimConnect,null,response.Content);
+			}
 			string claimValidationNote="";
 			//DentalXChange places the validation note in one of the STC segments.  All of the examples in their documentation showed it would always
 			//be in the last STC segment, but recently customer 17202 had a claim where the validation note was put in the 2nd and 3rd STC
@@ -1408,6 +1420,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			try {
 				long clearinghouseNum=clearinghouseClin==null ? 0
 					: (clearinghouseClin.HqClearinghouseNum!=0 ? clearinghouseClin.HqClearinghouseNum : clearinghouseClin.ClearinghouseNum);
+				if(LegacyRequests.IsUsed()) {//LEGACY-SEND: the OpenPMS API writes both rows; nothing is written before the answer, so both calls come after it
+					Api.LegacyRequest legacyRequest=LegacyRequests.BeginValidation(clearinghouseNum,claim.ClaimNum,isNumberNeeded:false);
+					legacyRequest=LegacyRequests.FinishValidation(legacyRequest.LegacyRequestNum,LegacyRequests.TypeXConnect,requestJson??"",responseJson);
+					return legacyRequest?.EtransNum==null ? null : Etranss.GetEtrans(legacyRequest.EtransNum.Value);
+				}
 				long carrierNum=0;
 				InsPlan insPlan=InsPlans.GetPlan(claim.PlanNum,null);
 				if(insPlan!=null) {

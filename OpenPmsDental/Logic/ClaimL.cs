@@ -1042,13 +1042,25 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>LEGACY-SEND, slice LS-4: while the program sends and the OpenPMS API keeps the claims, the claims a next insurance question's Send answer named (set waiting to send by the
+		///API), sent as PromptForPrimaryOrSecondaryClaim sends them. Registered at start-up (ClaimsNextInsurance.ActionSendProgram).</summary>
+		public static void SendClaimsChosenByQuestion(IReadOnlyList<long> listClaimNums) {
+			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums.ToList());
+			List<ClaimSendQueueItem> listClaimSendQueueItems=FilterQueueItemsByXConnect(Claims.GetQueueList(listClaimNums.ToList(),0,0).ToList(),listClaims);
+			listClaimSendQueueItems=EdsValidationL.FilterQueueItemsForSend(listClaimSendQueueItems);
+			if(listClaimSendQueueItems.Count>0) {
+				SendClaimSendQueueItems(listClaimSendQueueItems,0);//Use clearinghouseNum of 0 to indicate automatic calculation of clearinghouse
+			}
+		}
+
 		///<summary>LEGACY-SEND: asks before claims are sent again of which nobody knows whether they went (UnconfirmedSends). True when there are none, or the
-		///user looked and wants to send them. Nothing is asked while the OpenPMS API sends: it has its own rules.</summary>
+		///user looked and wants to send them. Nothing is asked while the OpenPMS API sends: it has its own rules. While the program sends and the API keeps the claims, only those are
+		///asked about whose doubt is older than that (LS-4): the API refuses its own.</summary>
 		public static bool ConfirmUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems) {
-			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
 				return true;
 			}
-			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems);
+			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,LegacySender.GetClaimNumsOpen);
 			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 

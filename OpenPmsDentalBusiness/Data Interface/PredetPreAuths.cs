@@ -215,7 +215,7 @@ namespace OpenPmsDentalBusiness {
 			if(claim.ClaimStatus!="W") {
 				return PredetCheck.None;//Sent already (another computer, or by hand).
 			}
-			if(!Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()
+			if(!Eclaims.OpenPmsApiClearinghouse.IsSendingTheApis()
 				&& Eclaims.UnconfirmedSends.GetForClaims(new List<long> { claimNum }).TryGetValue(claimNum,out DateTime dateTimeTried))
 			{
 				//LEGACY-SEND: nobody knows whether it went. Only a person sends it again.
@@ -253,7 +253,7 @@ namespace OpenPmsDentalBusiness {
 		internal static PredetCheck SendChecked(Claim claim,Clearinghouse clearinghouseClin,ClaimSendQueueItem claimSendQueueItem) {
 			long claimNum=claim.ClaimNum;
 			List<string> listMessages=new List<string>();
-			Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport { IsNobodyAsked=true };
+			Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport { IsNobodyAsked=true,Context=Eclaims.LegacySendContext.Predetermination };
 			bool isSent=Eclaims.Eclaims.SendBatch(clearinghouseClin,new List<ClaimSendQueueItem> { claimSendQueueItem },claim.MedType,null,null,
 				x => listMessages.Add(x),isAutomatic:true,claimLaunchReport:claimLaunchReport);
 			if(!isSent) {
@@ -262,7 +262,9 @@ namespace OpenPmsDentalBusiness {
 				return new PredetCheck(GetNotSentReason(claimLaunchReport),reason=="" ? "The clearinghouse could not take the predetermination (its export folder, or the "
 					+"practice's sender information)." : reason,clearinghouseClin.HqClearinghouseNum);
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,DateTime.MinValue);
+			if(!claimLaunchReport.IsLoggedByApi) {
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,DateTime.MinValue);
+			}
 			Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" sent.","OpenPmsApi");
 			return PredetCheck.None;
 		}

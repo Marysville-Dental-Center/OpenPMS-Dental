@@ -29,20 +29,24 @@ namespace OpenPmsDentalBusiness.Eclaims
 		private static string remoteHost="qaftp.mercurydataexchange.com";//Change to ftp.mercurydataexchange.com when released.
 		private static string rootFolderName="Testing";//Change to "Production" when released.
 		private static Clearinghouse _clearinghouseClin=null;
-		public static string ErrorMessage="";
 
 		///<summary></summary>
 		public MercuryDE(){			
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed. Both sends and retrieves.</summary>
+		///<summary>Both sends and retrieves (batchNum 0: Sent when the reports came).</summary>
 		///LEGACY-SEND: a send uploads this batch's file only. Files of earlier batches are moved aside: their claims stayed Waiting to Send, so uploading
 		///them too sent those claims twice. A failed send's file is removed. claimLaunchReport says when it is not known whether the batch arrived.
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress=null,ClaimLaunchReport claimLaunchReport=null) {//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
-			progress=progress??new ODProgressExtendedNull();
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress=null,ClaimLaunchReport claimLaunchReport=null) {//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			bool isOk=Launch(clearinghouseClin,batchNum,progress,claimLaunchReport,out string errorMessage);
+			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		private static bool Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			progress=progress??new ODProgressExtendedNull();
 			_clearinghouseClin=clearinghouseClin;
-			ErrorMessage="";
+			errorMessage="";
 			//Before this function is called, the X12 file for the current batch has already been generated in
 			//the clearinghouse export folder.
 			//Step 1: Retrieve reports regarding the existing pending claim statuses.
@@ -63,7 +67,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 			catch(Exception ex){
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Connection Failed"));
-				ErrorMessage=Lans.g("MercuryDE","Connection Failed")+": "+ex.Message;
+				errorMessage=Lans.g("MercuryDE","Connection Failed")+": "+ex.Message;
 				sftpSession?.Dispose();
 				ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
 				return false;
@@ -110,7 +114,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 							}
 						}
 						catch(Exception ex) {
-							ErrorMessage=ex.Message;
+							errorMessage=ex.Message;
 							success=false;
 							continue;//LEGACY-SEND: not downloaded, so it stays where it is and is fetched next time. It was moved to the archive all the same.
 						}
@@ -151,7 +155,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				}
 			}
 			catch (Exception ex){
-				ErrorMessage=ex.Message;
+				errorMessage=ex.Message;
 				success=isRenamed;//the server has the batch, whatever failed after it
 				if(batchNum!=0 && !isRenamed) {
 					claimLaunchReport.IsUnconfirmed=isHandedOver;

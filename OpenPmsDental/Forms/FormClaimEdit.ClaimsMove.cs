@@ -150,14 +150,14 @@ namespace OpenPmsDental {
 		///dates resent and sends the claim as sendClaims does. False for a plain Send or the area not served (Eclaims.SendBatch runs, routed itself).
 		///A refusal is shown in the API's words. CLAIMS-MOVE-13 (S14): the API then receives the claim as no payment when the practice does that, and
 		///asks the next insurance's question, asked here as Send Claims asks it (a Print answer's claims printed by the program). LEGACY-SEND: isSent and
-		///claimLaunchReport say what became of it.</summary>
+		///claimLaunchReport say what became of it. While the program sends, Eclaims.SendBatch sends it, told by claimLaunchReport that it goes again.</summary>
 		private bool ResendClaimRouted(ClaimLaunchReport claimLaunchReport,out bool isSent) {
 			isSent=false;
 			if(_isResendReplacement==null) {
 				return false;
 			}
 			try {
-				if(!ApiClaims.IsClaimsAreaServed()) {
+				if(!ApiClaims.IsSendingTheApis()) {
 					return false;
 				}
 			}

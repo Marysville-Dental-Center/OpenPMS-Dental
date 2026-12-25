@@ -11,25 +11,23 @@ namespace OpenPmsDentalBusiness.Eclaims
 	/// </summary>
 	public class RECS{
 
-		public static string ErrorMessage="";
-
 		///<summary></summary>
 		public RECS()
 		{
 			
 		}
 
-		///<summary>Returns true if the communications were successful, and false if they failed.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
+		///<summary>Starts the client program, which takes the batch's file. The claims count as sent also when it does not start (Reason): their file is there for
+		///it.</summary>
+		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
 			try {
 				ODFileUtils.ProcessStart(clearinghouseClin.ClientProgram);
 			}
 			catch (Exception ex) {
 				//X12.Rollback(clearhouse,batchNum);//doesn't actually do anything
-				ErrorMessage=ex.Message;
-				return false;
+				return ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten,ex.Message);
 			}
-			return true;
+			return ClaimLaunchResult.Sent(ClaimHandedOver.ProgramStarted);
 		}
 
 
