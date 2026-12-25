@@ -984,7 +984,8 @@ namespace UnitTests.Billing_Tests {
 				}
 				ret.ListClinics.Add(clinicGuar);
 				for(int famIndex = 0;famIndex<numFamsPerClinic;famIndex++) {
-					string lNamePrefix=MiscUtils.CreateRandomAlphaString(4);
+					//Sorted by name, the families of the clinics take turns: with random names alone those of one clinic stood together by chance in one run of a hundred.
+					string lNamePrefix=(char)('A'+famIndex%26)+MiscUtils.CreateRandomAlphaString(4);
 					//First pat is guar
 					Patient patGuar=PatientT.CreatePatient(clinicNum:clinicGuar.ClinicNum,email:funcGetPatientEmailAddress(clinicIndex,famIndex,0),
 						lName:$"PatL_{lNamePrefix}_CN{clinicGuar.ClinicNum}_Fam{famIndex}",fName:$"PatF_CN{clinicGuar.ClinicNum}_Fam{famIndex}_Guar{MiscUtils.CreateRandomAlphaString(4)}",

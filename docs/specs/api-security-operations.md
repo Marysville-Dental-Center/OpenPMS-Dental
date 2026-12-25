@@ -58,7 +58,7 @@ Name: the last name and the first letter of the first name; while taken (hidden 
 Writes: one user after another, each with its groups. Log `AddNewUser` a line each. Signals 19, 22. Answers `Items` `[{ProvNum, UserNum, UserName}]`; the same request sent again answers those it made and makes the rest.
 
 ### 7. `setDentalSchoolUserGroup` — POST /usergroups/SetDentalSchool
-Permission: `SecurityAdmin`. Body: `IsInstructor`, `UserGroupNum`, `MoveUsers`. Students: users whose provider has a `SchoolClassNum` and is no instructor; instructors: whose provider is one.
+Permission: `Setup` and `SecurityAdmin`, both. Body: `IsInstructor`, `UserGroupNum`, `MoveUsers`. Students: users whose provider has a `SchoolClassNum` and is no instructor; instructors: whose provider is one.
 With `MoveUsers` their memberships become this one group. When the group has no `SecurityAdmin` and nobody else would be an administrator: 409 `last_admin` "Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as a student." (instructors: "move instructors", "as an instructor").
 Writes: each user added to the group, then taken out of the others; then `SecurityGroupForStudents` or `SecurityGroupForInstructors`, by the rules of `savePreferences` with its line. Log: the membership lines of `saveUserod` for each user. Signals 19, 5. Answers how many moved. A read of how many it would move: `Count` with `IsDryRun`.
 
