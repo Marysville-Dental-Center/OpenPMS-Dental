@@ -3,6 +3,19 @@
 To be specified in the API's specification and built by the service. The design: [api-security-practice.md](api-security-practice.md) (read against the specification ddf94331e and the service 3fd7900fc). 29 operations are missing, 5 specified ones are to be
 served as well. The area is switched on last and whole, with the feature `SecurityArea`.
 
+Users, user groups, their permissions and own settings (1 to 10, and those served as specified beside them) are in the specification since `ed55d3b` (2026-12-25), which holds where it differs from the text below:
+
+- `getUserodWhole` needs `SecurityAdmin`. `AddNewUser` alone makes a user of the default group only while that group has no `SecurityAdmin` (`default_group_admin`), and the server sets `IsPasswordResetRequired`.
+- `saveUserod`: an empty `ClinicNums` does not end a restriction; `ClinicIsRestricted` false does. Hidden clinics that are missing stay, and `KeptClinicNums` names them. An eRx ID is taken away by a blank one.
+  `acts_for_client` has the names in `Clients`.
+- Users and groups of the Central Manager: `central_user`, `central_group` for what its tool sets.
+- `setUserodPasswordHash`: also `password_is_user_name`, and `passwords_kept_elsewhere` where eClinicalWorks keeps the passwords.
+- `setUserOdPrefs`: null deletes, an empty text is stored; for `ClinicLast`, `Dashboard` and `DynamicChartLayout` the `Fkey` is the value, so a change is two items of one request.
+- `setItemPermissions`: a group at fault is in `errors`, `Groups[i]`. `DashboardWidget` needs `SecurityAdmin`; `Setup` alone allows one group a request a dashboard that no group has yet, and takes away the rows of one that is
+  gone. `IsAll` is only what the request says.
+- `setDentalSchoolUserGroup`: with `IsDryRun` how many users would move and what would be refused. A group with `SecurityAdmin` is refused, `school_group_admin`, also without `MoveUsers`, and by `savePreferences`.
+- A group of the Central Manager is given to a user in its tool only (`central_group`); `copyUserod` leaves it out.
+
 ## For all of them
 
 - **One lock, `security`**, held from the first check to the last write by every operation that writes `userod`, `usergroup`, `usergroupattach`, `grouppermission` or `forkgrouppermission`, the served row operations of `/grouppermissions` too. The mechanism of the families' lock: a wait of a few seconds, then 409 `record_busy`; never taken together with a family's lock.

@@ -215,6 +215,23 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>MA-ROUTE-SECURITY: changes the rows kept here without reading them again; the list handed over is a new one, its items must not be changed but replaced. Nothing while none are
+		///kept: the next read has them.</summary>
+		public void ChangeKept(Action<List<T>> actionChange) {
+			_lock.EnterWriteLock();
+			try {
+				if(_listAllItems==null) {
+					return;
+				}
+				List<T> listAllItems=new List<T>(_listAllItems);
+				actionChange(listAllItems);
+				_listAllItems=listAllItems;
+			}
+			finally {
+				_lock.ExitWriteLock();
+			}
+		}
+
 		#region Sealed methods
 		///<summary>Fill the list with the data from the base List.
 		///This has been sealed at this level on purpose so that no concreted implementers can override its behavior.</summary>

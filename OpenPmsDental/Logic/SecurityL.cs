@@ -5,13 +5,16 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public class SecurityL {
 		
 		///<summary>Called to change the password for Security.CurUser.
 		///Returns true if password was changed successfully.
-		///Set isForcedLogOff to force the program to log the user off if they cancel out of the Change Password window.</summary>
+		///Set isForcedLogOff to force the program to log the user off if they cancel out of the Change Password window.  The user signs in then and must change a weak password: also true when the
+		///OpenPMS API could not store the new one, since signing in never depends on it (MA-ROUTE-SECURITY); the old one stays, and they are asked again at the next log on.</summary>
 		public static bool ChangePassword(bool isForcedLogOff,bool willRefreshSecurityCache=true) {
 			//no security blocking because everyone is allowed to change their own password.
 			if(Security.CurUser.UserNumCEMT!=0) {
@@ -30,6 +33,14 @@ namespace OpenPmsDental {
 			bool isPasswordStrong=formUserPassword.IsPasswordStrong;
 			try {
 				Userods.UpdatePassword(Security.CurUser,formUserPassword.PasswordContainer_,isPasswordStrong);
+			}
+			catch(ApiException ex) {
+				if(isForcedLogOff && !PasswordSaves.IsAboutPassword(ex)) {
+					MessageBox.Show(PasswordSaves.GetTextNotChanged(ex));
+					return true;
+				}
+				SecurityAreaL.ShowRefusal(ex);
+				return false;
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);

@@ -1,8 +1,10 @@
 using CodeBase;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	/// <summary>Used for user-specific settings that are unique to the Oryx bridge.</summary>
@@ -13,6 +15,8 @@ namespace OpenPmsDental {
 		private UserOdPref _passwordPref;
 		///<summary>Oryx program bridge.</summary>
 		private Program _progOryx;
+		///<summary>MA-ROUTE-SECURITY: whether something was typed in the password box.</summary>
+		private bool _isPasswordTouched;
 
 		public FormOryxUserSettings() {
 			InitializeComponent();
@@ -29,6 +33,11 @@ namespace OpenPmsDental {
 			if(_userNamePref!=null) {
 				textUsername.Text=_userNamePref.ValueString;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API stores the password and never answers it
+				labelPasswordStored.Visible=_passwordPref!=null;
+				textPassword.TextChanged+=(senderText,eText) => _isPasswordTouched=true;
+				return;
+			}
 			if(_passwordPref!=null) {
 				string passwordPlain;
 				Secrets.Decrypt(_passwordPref.ValueString,out passwordPlain);
@@ -36,7 +45,27 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>MA-ROUTE-SECURITY: both in one request. A password box nobody touched says nothing when one is stored.</summary>
+		private void SaveRouted() {
+			Dictionary<UserSettingKey,string> dictSettings=new Dictionary<UserSettingKey,string> {
+				[new UserSettingKey(UserOdFkeyType.ProgramUserName,_progOryx.ProgramNum,0)]=textUsername.Text };
+			if(_isPasswordTouched || _passwordPref==null) {
+				Secrets.Encrypt(textPassword.Text,out string passwordEncrypted);
+				dictSettings[new UserSettingKey(UserOdFkeyType.ProgramPassword,_progOryx.ProgramNum,0)]=passwordEncrypted;
+			}
+			if(!SecurityAreaL.TrySave(() => UserSettings.SaveNow(dictSettings))) {
+				return;
+			}
+			DataValid.SetInvalidNoSignal(InvalidType.UserOdPrefs);
+			DialogResult=DialogResult.OK;
+			Close();
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
+			if(SecurityCalls.IsOn()) {
+				SaveRouted();
+				return;
+			}
 			_userNamePref=_userNamePref??new UserOdPref {
 				Fkey=_progOryx.ProgramNum,
 				FkeyType=UserOdFkeyType.ProgramUserName,

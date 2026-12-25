@@ -289,12 +289,36 @@ namespace OpenPmsDentalBusiness{
 		///saves it itself.</summary>
 		public static void SaveClinicOfComputerBeforeSessionEnds() {
 			Meth.NoCheckMiddleTierRole();
+			if(Security.CurUser!=null && PrefC.HasClinicsEnabled && Api.SecurityArea.SecurityCalls.IsOn()) {
+				SaveClinicLast();//MA-ROUTE-SECURITY: the end of the session sends it
+			}
 			if(Security.CurUser==null || Api.SetupLists.SetupListCalls.IsDirect() || !PrefC.HasClinicsEnabled || PrefC.GetString(PrefName.ClinicTrackLast)!="Workstation") {
 				return;
 			}
 			ComputerPrefs.LocalComputer.ClinicNum=Clinics.ClinicNum;
 			ComputerPrefs.Update(ComputerPrefs.LocalComputer);
 			ComputerPrefs.FinishSaves();
+		}
+
+		///<summary>The clinic the user leaves, as one of their own settings. False when it was the same.</summary>
+		private static bool SaveClinicLast() {
+			List<UserOdPref> listUserOdPrefs=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.ClinicLast);//should only be one or none.
+			if(listUserOdPrefs.Count==0) {
+				UserOdPref userOdPref=new UserOdPref();
+				userOdPref.UserNum=Security.CurUser.UserNum;
+				userOdPref.FkeyType=UserOdFkeyType.ClinicLast;
+				userOdPref.Fkey=Clinics.ClinicNum;
+				UserOdPrefs.Insert(userOdPref);
+			}
+			bool isChanged=false;
+			for(int i=0;i < listUserOdPrefs.Count;i++) {
+				UserOdPref userOdPrefOld=listUserOdPrefs[i].Clone();
+				listUserOdPrefs[i].Fkey=Clinics.ClinicNum;
+				if(UserOdPrefs.Update(listUserOdPrefs[i],userOdPrefOld)) {
+					isChanged=true;
+				}
+			}
+			return isChanged;
 		}
 
 		///<summary>Called when logging user off or closing opendental.</summary>
@@ -314,23 +338,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//We want to always upsert a user pref for the user because we will be looking at it for MobileWeb regardless of the preference for 
 			//ClinicTrackLast.
-			List<UserOdPref> listUserOdPrefs=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.ClinicLast);//should only be one or none.
-			if(listUserOdPrefs.Count==0) {
-				UserOdPref userOdPref=new UserOdPref();
-				userOdPref.UserNum=Security.CurUser.UserNum;
-				userOdPref.FkeyType=UserOdFkeyType.ClinicLast;
-				userOdPref.Fkey=Clinics.ClinicNum;
-				UserOdPrefs.Insert(userOdPref);
-			}
-			bool isSetInvalidNeeded=false;
-			for(int i=0;i < listUserOdPrefs.Count;i++) {
-				UserOdPref userOdPrefOld=listUserOdPrefs[i].Clone();
-				listUserOdPrefs[i].Fkey=Clinics.ClinicNum;
-				if(UserOdPrefs.Update(listUserOdPrefs[i],userOdPrefOld)) {
-					isSetInvalidNeeded=true;
-				}
-			};
-			if(!isSetInvalidNeeded) {
+			if(!SaveClinicLast()) {
 				_clinicNum=0;
 				_clinicNumT=0;
 				return;

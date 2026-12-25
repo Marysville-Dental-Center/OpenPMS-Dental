@@ -244,6 +244,9 @@ namespace OpenPmsDental {
 			if(EditWidget(sheetDefSelected)==-1) {
 				//The sheetDef was deleted. Remove the permission to the sheetdef if one exists.
 				_listGroupPermissions.RemoveAll(x => x.FKey == sheetDefSelected.SheetDefNum);
+				if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: its permissions went with it, so they are not what the API is told was shown
+					_listGroupPermissionsOld.RemoveAll(x => x.FKey==sheetDefSelected.SheetDefNum);
+				}
 			}
 			_hasChanged=true;
 			FillGridCustom();
@@ -358,7 +361,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormDashboardWidgetSetup_FormClosing(object sender,FormClosingEventArgs e) {
-			if(GroupPermissions.Sync(_listGroupPermissions,_listGroupPermissionsOld)) {
+			bool isPermissionsChanged=false;
+			if(!SecurityAreaL.TrySaveClosing(() => isPermissionsChanged=GroupPermissions.Sync(_listGroupPermissions,_listGroupPermissionsOld))) {//MA-ROUTE-SECURITY
+				e.Cancel=true;
+				return;
+			}
+			if(isPermissionsChanged) {
 				DataValid.SetInvalid(InvalidType.Security);
 			}
 			if(_hasChanged && !OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: else the API told the other computers with each save

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -98,6 +99,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroup);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				GroupSaves.Rename(userGroup,GetGroup(userGroup.UserGroupNum)?.Description);
+				return;
+			}
 			Crud.UserGroupCrud.Update(userGroup);
 		}
 
@@ -108,6 +113,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroupCEMT);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserGroups.UpdateCEMTNoCache");//MA-ROUTE-SECURITY: the Central Manager's
 			if(userGroupCEMT.UserGroupNum == 0) {
 				throw new Exception(userGroupCEMT.Description+" has a UserGroupNum of 0 and cannot be synced.");
 			}
@@ -140,6 +146,9 @@ namespace OpenPmsDentalBusiness{
 				userGroup.UserGroupNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userGroup);
 				return userGroup.UserGroupNum;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				return GroupSaves.Insert(userGroup);
+			}
 			return Crud.UserGroupCrud.Insert(userGroup);
 		}
 
@@ -148,6 +157,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),userGroup);
 			}
+			SecurityCalls.CheckDirect("UserGroups.InsertNoCache");//MA-ROUTE-SECURITY: the Central Manager's
 			return Crud.UserGroupCrud.InsertNoCache(userGroup);
 		}
 
@@ -155,6 +165,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(UserGroup userGroup){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroup);
+				return;
+			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: with these checks and the group's permissions
+				GroupSaves.Delete(userGroup);
 				return;
 			}
 			string command="SELECT COUNT(*) FROM usergroupattach WHERE UserGroupNum='"
@@ -187,6 +201,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroup);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserGroups.DeleteNoCache");//MA-ROUTE-SECURITY: the Central Manager's
 			string command="DELETE FROM usergroupattach WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
 			Db.NonQ(command);
 			command="DELETE FROM grouppermission WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);

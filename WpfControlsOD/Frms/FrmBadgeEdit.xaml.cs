@@ -52,8 +52,12 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			UserodCur.BadgeId=textBadgeID.Text;
-			Userods.UpdateBadgeId(UserodCur);
-			SecurityLogs.MakeLogEntry(EnumPermType.BadgeIdEdit,0,"The BadgeId for "+UserodCur.UserName+" was edited.");
+			if(!SecurityAreaL.TrySave(() => Userods.UpdateBadgeId(UserodCur))) {//MA-ROUTE-SECURITY
+				return;
+			}
+			if(!OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//else the API's line
+				SecurityLogs.MakeLogEntry(EnumPermType.BadgeIdEdit,0,"The BadgeId for "+UserodCur.UserName+" was edited.");
+			}
 			IsDialogOK=true;
 			DataValid.SetInvalid(InvalidType.Security);
 		}

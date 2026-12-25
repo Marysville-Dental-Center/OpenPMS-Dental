@@ -40,10 +40,16 @@ namespace OpenPmsDentalBusiness {
 		public static string GiveTo(Userod userod) {
 			Meth.NoCheckMiddleTierRole();
 			string password=Create();
-			userod.SetPassword(GetContainer(password));
+			GiveTo(userod,GetContainer(password));
+			return password;
+		}
+
+		///<summary>The same with a start password made before (Create, GetContainer).</summary>
+		public static void GiveTo(Userod userod,PasswordContainer passwordContainer) {
+			Meth.NoCheckMiddleTierRole();
+			userod.SetPassword(passwordContainer);
 			userod.PasswordIsStrong=true;
 			userod.IsPasswordResetRequired=true;
-			return password;
 		}
 
 		///<summary>As the log on window checks it: eClinicalWorks has a hash of its own.</summary>

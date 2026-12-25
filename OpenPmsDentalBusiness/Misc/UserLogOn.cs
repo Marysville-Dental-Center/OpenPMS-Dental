@@ -109,6 +109,10 @@ namespace OpenPmsDentalBusiness {
 					Userods.UpdatePassword(userod,newPassword.Container,newPassword.IsStrong,includeCEMT:isCentralManager,isResetDone:true);
 				}
 			}
+			catch(Api.ApiException ex) {//MA-ROUTE-SECURITY: the old password stays, and the user is signed in with it, whatever the reason
+				message=Api.SecurityArea.PasswordSaves.GetTextNotChanged(ex);
+				return PasswordResetStatus.NotSaved;
+			}
 			catch(Exception ex) {//Validation and database failures alike: the row is as it was. The text goes to the user, as for every other save of a user.
 				message=ex.Message;
 				return PasswordResetStatus.NotSaved;

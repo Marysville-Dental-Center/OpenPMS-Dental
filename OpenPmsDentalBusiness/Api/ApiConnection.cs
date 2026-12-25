@@ -138,9 +138,28 @@ namespace OpenPmsDentalBusiness.Api {
 			return OpenForUserSignedIn();
 		}
 
-		///<summary>Opens a session for the user signed in now (ApiSignInSession calls it outside its lock): the address, the user and the transport
-		///read under this class's lock, then createAuthSession.</summary>
+		///<summary>MA-ROUTE-SECURITY: a new session for the signed-in user, whom the program has just checked again as apiAuthMethod says; it takes the place of the open one, which is ended in the
+		///background. Throws ApiException, with the open one still in its place.</summary>
+		public static ApiSession OpenAgain(ApiAuthMethod apiAuthMethod) {
+			ApiSession apiSession=_apiSignInSession.OpenAgain(() => OpenForUserSignedIn(apiAuthMethod),out ApiSession? apiSessionFormer);
+			if(apiSessionFormer!=null && apiSessionFormer.IsOpen) {
+				System.Threading.Tasks.Task.Run(async () => {
+					await System.Threading.Tasks.Task.Delay(FORMER_SESSION_ENDS_AFTER).ConfigureAwait(false);//for the calls that are under way in it
+					apiSessionFormer.Revoke();//nothing when the API ended it with the new password
+				});
+			}
+			return apiSession;
+		}
+
+		private static readonly TimeSpan FORMER_SESSION_ENDS_AFTER=TimeSpan.FromSeconds(30);
+
 		private static ApiSession OpenForUserSignedIn() {
+			return OpenForUserSignedIn(null);
+		}
+
+		///<summary>Opens a session for the user signed in now (ApiSignInSession calls it outside its lock): the address, the user and the transport
+		///read under this class's lock, then createAuthSession. apiAuthMethod: null for how the program signed the user in.</summary>
+		private static ApiSession OpenForUserSignedIn(ApiAuthMethod? apiAuthMethod) {
 			ApiTransport apiTransport;
 			Userod? userod;
 			lock(_lock) {
@@ -151,7 +170,7 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				apiTransport=GetTransport(apiAddress);
 			}
-			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
+			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,apiAuthMethod??GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
 				Security.GetComplexComputerName());
 		}
 
@@ -195,6 +214,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///capped), then signs out within ApiSession.SignOutTimeout, forgets the tokens and the ETags whatever the answer. Never throws; does nothing
 		///more when no session was opened.</summary>
 		public static void EndSession() {
+			SecurityArea.UserSettings.EndSignIn();//MA-ROUTE-SECURITY: the user's own settings that are not sent yet; never throws
 			//PERF-FIX (2.4): the sign-in's queued recall syncs run in its session first, at most a call's time limit (at once with the API failing).
 			try {
 				RecallSyncs.EndSignIn(RecallSyncQueue.EndSignInLimit);

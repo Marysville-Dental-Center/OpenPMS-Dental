@@ -14,6 +14,7 @@ using System.DirectoryServices;
 using CodeBase;
 using DataConnectionBase;
 using ODCrypt;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDentalBusiness.Crud;
 
 namespace OpenPmsDentalBusiness {
@@ -549,11 +550,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			Userod userodNew=userodDb.Copy();
 			ApplyLogOnAttempt(userodNew,isPasswordValid,dateTimeNowDb);
-			//Synchronize the database with the results of the log in attempt above
+			//Synchronize the database with the results of the log in attempt above. Also with the area routed (MA-ROUTE-SECURITY): signing in writes FailedAttempts and DateTFail itself.
 			Crud.UserodCrud.Update(userodNew,userodDb);
 			if(isPasswordValid) {
 				//Upgrade the encryption for the password if this is not an eCW user (eCW uses md5) and the password is using an outdated hashing algorithm.
-				if(!isEcw && !string.IsNullOrEmpty(plaintext) && userodNew.GetPasswordContainer().HashType!=HashTypes.SHA3_512) {
+				if(!isEcw && !string.IsNullOrEmpty(plaintext) && userodNew.GetPasswordContainer().HashType!=HashTypes.SHA3_512 && SecurityCalls.IsOn()) {
+					//MA-ROUTE-SECURITY: sent in the background once this user is signed in; signing in neither waits for it nor fails with it.
+					PasswordSaves.KeepRenewal(userodNew.UserNum,Authentication.GenerateLoginDetailsSHA512(plaintext));
+				}
+				else if(!isEcw && !string.IsNullOrEmpty(plaintext) && userodNew.GetPasswordContainer().HashType!=HashTypes.SHA3_512) {
 					//Update the password to the default hash type which should be the most secure hashing algorithm possible.
 					Authentication.UpdatePasswordUserod(userodNew,plaintext,HashTypes.SHA3_512);
 					//The above method is almost guaranteed to have changed the password for userNew so go back out the db and get the changes that were made.
@@ -623,6 +628,8 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(Lans.g("Userods","Password may not be blank."));
 			}
 			long countChanged=0;
+			//MA-ROUTE-SECURITY: stays the program's own, whatever is routed: it is the way back in, so it depends on nothing else.
+			SecurityCalls.WriteDirect(SecurityDirect.AdminWithoutPassword);
 			if(GetAdminWithoutPassword(userod.UserName,isCentralManager)?.UserNum==userod.UserNum) {
 				//One statement, which locks the table: of two administrators who save at the same moment, the second finds the first one's password. The kinds are
 				//those this program stores.
@@ -675,7 +682,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			Userod userodNew=userodDb.Copy();
 			ApplyLogOnAttempt(userodNew,isSuccess,MiscData.GetNowDateTime());
-			Crud.UserodCrud.Update(userodNew,userodDb);
+			Crud.UserodCrud.Update(userodNew,userodDb);//FailedAttempts and DateTFail, as in CheckUserAndPassword
 		}
 
 		///<summary>Only used from Middle Tier. Will throw an exception if it fails for any reason.  This will directly access the config file on the disk, read the values, and set 
@@ -816,42 +823,48 @@ namespace OpenPmsDentalBusiness {
 			return Authentication.HashPasswordMD5(inputPass,useEcwAlgorithm);
 		}
 
-		///<summary>Updates all students/instructors to the specified user group.  Surround with try/catch because it can throw exceptions.</summary>
+		///<summary>Updates all students/instructors to the specified user group, in place of every group they have.  Surround with try/catch because it can throw exceptions.</summary>
 		public static void UpdateUserGroupsForDentalSchools(UserGroup userGroup,bool isInstructor) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroup,isInstructor);
 				return;
 			}
-			string command;
-			//Check if the user group that the students or instructors are trying to go to has the SecurityAdmin permission.
-			if(!GroupPermissions.HasPermission(userGroup.UserGroupNum,EnumPermType.SecurityAdmin,0)) {
-				//We need to make sure that moving these users to the new user group does not eliminate all SecurityAdmin users in db.
-				command="SELECT COUNT(*) FROM usergroupattach "
-					+"INNER JOIN usergroup ON usergroupattach.UserGroupNum=usergroup.UserGroupNum "
-					+"INNER JOIN grouppermission ON grouppermission.UserGroupNum=usergroup.UserGroupNum "
-					+"WHERE usergroupattach.UserNum NOT IN "
-					+"(SELECT userod.UserNum FROM userod,provider "
-						+"WHERE userod.ProvNum=provider.ProvNum ";
-				if(isInstructor) {
-					command+="AND provider.IsInstructor="+POut.Bool(isInstructor)+") ";
+			SecurityCalls.CheckDirect("Userods.UpdateUserGroupsForDentalSchools");//MA-ROUTE-SECURITY: GroupSaves.SetDentalSchoolGroup
+			if(GroupPermissions.HasPermission(userGroup.UserGroupNum,EnumPermType.SecurityAdmin,0)) {//the window does not offer such a group
+				throw new ApplicationException(Lans.g("Userods","A user group with the Security Admin permission is not for students or instructors."));
+			}
+			//Hidden users too, as their groups count again once they are shown.
+			List<Userod> listUserods=Crud.UserodCrud.SelectMany("SELECT userod.* FROM userod INNER JOIN provider ON userod.ProvNum=provider.ProvNum "
+				+"WHERE provider.IsInstructor="+POut.Bool(isInstructor)+(isInstructor ? "" : " AND provider.SchoolClassNum!=0")+" ORDER BY userod.UserName");
+			if(listUserods.Count==0) {
+				return;
+			}
+			if(listUserods.Exists(x => x.UserNumCEMT!=0)) {
+				throw new ApplicationException(Lans.g("Userods","One of them is a user of the Central Manager, where their user groups are changed."));
+			}
+			//Before the first is moved: somebody who can manage the users has to be left.
+			if(Db.GetCount("SELECT COUNT(*) FROM userod WHERE "+GetWhereSecurityAdmin(isCentralManager:true)
+				+" AND userod.UserNum NOT IN("+string.Join(",",listUserods.Select(x => POut.Long(x.UserNum)))+")")=="0")
+			{
+				throw new ApplicationException(isInstructor
+					? Lans.g("FormDentalSchoolSetup","Cannot move instructors to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as an instructor.")
+					: Lans.g("FormDentalSchoolSetup","Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as a student."));
+			}
+			UserGroupAttaches.RefreshCache();
+			for(int i=0;i<listUserods.Count;i++) {
+				List<string> listRemoved=UserGroups.GetForUser(listUserods[i].UserNum,includeCEMT:true).Where(x => x.UserGroupNum!=userGroup.UserGroupNum).Select(x => x.Description).ToList();
+				bool isAdded=!listUserods[i].IsInUserGroup(userGroup.UserGroupNum);
+				UserGroupAttaches.SyncForUser(listUserods[i],new List<long> { userGroup.UserGroupNum });//adds first
+				if(listRemoved.Count>0) {
+					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"User "+listUserods[i].UserName+" removed from User group(s): "+string.Join(", ",listRemoved)
+						+" by: "+Security.CurUser.UserName);
 				}
-				else {
-					command+="AND provider.IsInstructor="+POut.Bool(isInstructor)+" ";
-					command+="AND provider.SchoolClassNum!=0) ";
-				}
-				command+="AND grouppermission.PermType="+POut.Int((int)EnumPermType.SecurityAdmin)+" ";
-				int lastAdmin=PIn.Int(Db.GetCount(command));
-				if(lastAdmin==0) {
-					throw new Exception("Cannot move students or instructors to the new user group because it would leave no users with the SecurityAdmin permission.");
+				if(isAdded) {
+					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"User "+listUserods[i].UserName+" added to User group(s): "+userGroup.Description
+						+" by: "+Security.CurUser.UserName);
 				}
 			}
-			command="UPDATE userod INNER JOIN provider ON userod.ProvNum=provider.ProvNum "
-					+"SET UserGroupNum="+POut.Long(userGroup.UserGroupNum)+" "
-					+"WHERE provider.IsInstructor="+POut.Bool(isInstructor);
-			if(!isInstructor) {
-				command+=" AND provider.SchoolClassNum!=0";
-			}
-			Db.NonQ(command);
+			UserGroupAttaches.RefreshCache();
 		}
 
 		///<summary>Surround with try/catch because it can throw exceptions.</summary>
@@ -860,6 +873,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,listUserGroupNums);
 				return;
 			}
+			SecurityCalls.CheckDirect("Userods.Update");//MA-ROUTE-SECURITY
 			Validate(false,userod,false,listUserGroupNums);
 			Crud.UserodCrud.Update(userod);
 			if(listUserGroupNums == null) {
@@ -875,6 +889,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,userodOld,listUserGroupNums);
 				return;
 			}
+			SecurityCalls.CheckDirect("Userods.UpdateChanged");//MA-ROUTE-SECURITY: UserEdit
 			Validate(false,userod,false,listUserGroupNums);
 			Crud.UserodCrud.Update(userod,userodOld);
 			if(listUserGroupNums==null) {
@@ -901,6 +916,11 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSaves.SetBadgeId(userod.UserNum,userod.BadgeId);
+				return;
+			}
+			SecurityCalls.CheckDirect("Userods.UpdateBadgeId");
 			UpdateColumns(userod.UserNum,x => x.BadgeId=userod.BadgeId);
 		}
 
@@ -910,6 +930,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
 				return;
 			}
+			SecurityCalls.CheckDirect("Userods.UpdateTaskListInBox");//MA-ROUTE-SECURITY: UserSaves.SetInboxes, all users of the window at once
 			UpdateColumns(userod.UserNum,x => x.TaskListInBox=userod.TaskListInBox);
 		}
 
@@ -919,13 +940,18 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSaves.Unlock(userod.UserNum);
+				return;
+			}
+			SecurityCalls.CheckDirect("Userods.Unlock");
 			UpdateColumns(userod.UserNum,x => {
 				x.DateTFail=DateTime.MinValue;
 				x.FailedAttempts=0;
 			});
 		}
 
-		///<summary>Stores when the user last signed in, and nothing else of the user.</summary>
+		///<summary>Stores when the user last signed in, and nothing else of the user. Also with the area routed (MA-ROUTE-SECURITY): signing in writes it itself.</summary>
 		public static void UpdateDateTLastLogin(Userod userod) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
@@ -1017,6 +1043,12 @@ namespace OpenPmsDentalBusiness {
 			if(listUserGroups.Count < 1) {
 				throw new Exception(Lans.g("Userods","The current user must be in at least one user group."));
 			}
+			if(SecurityCalls.IsOnForPasswords()) {//MA-ROUTE-SECURITY: the signed-in user's own; an administrator's for another user goes with the user (UserEdit)
+				PasswordSaves.SetOwn(userod,passwordContainer,isPasswordStrong,isResetDone ? Api.ApiConnection.GetAuthMethod(userod) : Api.ApiAuthMethod.Password);
+				return;
+			}
+			using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
+			SecurityCalls.CheckDirect("Userods.UpdatePassword");
 			Validate(false,userod,true,listUserGroups.Select(x => x.UserGroupNum).ToList());
 			bool isFound=UpdateColumns(userod.UserNum,x => {
 				x.SetPassword(passwordContainer);
@@ -1036,6 +1068,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskListNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("Userods.DisassociateTaskListInBox");//MA-ROUTE-SECURITY: with the list that is archived (MA-ROUTE-TASKS)
 			string command="UPDATE userod SET TaskListInBox=0 WHERE TaskListInBox="+POut.Long(taskListNum);
 			Db.NonQ(command);
 		}
@@ -1047,6 +1080,7 @@ namespace OpenPmsDentalBusiness {
 				userod.UserNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userod,listUserGroupNums,isForCEMT);
 				return userod.UserNum;
 			}
+			SecurityCalls.CheckDirect("Userods.Insert");//MA-ROUTE-SECURITY: UserEdit
 			if(userod.IsHidden && UserGroups.IsAdminGroup(listUserGroupNums)) {
 				throw new Exception(Lans.g("Userods","Admins cannot be hidden."));
 			}
@@ -1208,6 +1242,10 @@ namespace OpenPmsDentalBusiness {
 			if(!TryGetUniqueUsername(userName??(userod.UserName+"(Copy)"),0,false,isForCemt,out string uniqueUserName)) {
 					return null;
 			}
+			if(!isForCemt && SecurityCalls.IsOnForPasswords()) {//MA-ROUTE-SECURITY: with the clinics and alert subscriptions
+				return UserSaves.Copy(userod,passwordContainer,isPasswordStrong,uniqueUserName,isPasswordResetRequired);
+			}
+			using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
 			Userod userodCopy=new Userod();		
 			//if function is ever called outside of the security form this ensures that we will know if a user is a copy of another user
 			userodCopy.UserName=uniqueUserName;
@@ -1349,6 +1387,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			SecurityCalls.CheckDirect("Userods.ResetStrongPasswordFlags");//MA-ROUTE-SECURITY: with the setting (MA-ROUTE-PREFS)
 			string command="UPDATE userod SET PasswordIsStrong=0";
 			Db.NonQ(command);
 		}

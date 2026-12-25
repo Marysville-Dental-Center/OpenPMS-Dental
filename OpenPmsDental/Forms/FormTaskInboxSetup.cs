@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -87,6 +88,16 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			bool hasChanged=false;
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: all of them or none
+				if(!SecurityAreaL.TrySave(() => hasChanged=UserSaves.SetInboxes(this,listUserods,listUserodsOld))) {
+					return;
+				}
+				if(hasChanged) {
+					DataValid.SetInvalid(InvalidType.Security);
+				}
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			List<FailedUpdates> listFailedUserUpdates=new List<FailedUpdates>();
 			for(int i=0;i<listUserods.Count;i++) {
 				if(listUserods[i].TaskListInBox!=listUserodsOld[i].TaskListInBox) {

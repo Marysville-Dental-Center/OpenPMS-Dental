@@ -294,6 +294,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				
 			}
+			Api.SecurityArea.SecurityCalls.CheckDirect("SheetDefs.DeleteObject");//MA-ROUTE-SECURITY: with the layout (MA-ROUTE-FORMS)
 			command="DELETE FROM grouppermission" 
 				+" WHERE FKey="+POut.Long(sheetDefNum)
 				+" AND PermType="+POut.Enum<EnumPermType>(EnumPermType.DashboardWidget);

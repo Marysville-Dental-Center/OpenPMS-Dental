@@ -52,6 +52,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.SetupLists://hl7msg and hl7def, with the older setup's properties of eClinicalWorks
 				case ApiArea.Patients:
 				case ApiArea.Appointments:
+				case ApiArea.Security://a provider of an older eClinicalWorks interface, and one that a definition's message names by eClinicalWorks' number
 				case ApiArea.Procedures://PR1, and the procedures of a plan's amounts per visit of a new appointment
 				case ApiArea.Claims://their estimates
 					return new[] { Hl7Exchange.Definition,Hl7Exchange.EcwOlder };

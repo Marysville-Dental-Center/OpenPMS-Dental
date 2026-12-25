@@ -32,6 +32,7 @@ OpenPmsDental/Bridges/FormOryxUserSettings.designer.cs	textUsername	162,8	188,23
 OpenPmsDental/Bridges/FormOryxUserSettings.designer.cs	label4	92,35	64,23	
 OpenPmsDental/Bridges/FormOryxUserSettings.designer.cs	textPassword	162,35	188,23	
 OpenPmsDental/Bridges/FormOryxUserSettings.designer.cs	label3	92,8	64,23	
+OpenPmsDental/Bridges/FormOryxUserSettings.designer.cs	labelPasswordStored	12,61	338,23	
 OpenPmsDental/Bridges/FormOryxUserSettings.designer.cs	.			393,122
 OpenPmsDental/Forms Reports/FormRpAccountingBalanceSheet.designer.cs	labelTO	8,8	72,18	
 OpenPmsDental/Forms Reports/FormRpAccountingBalanceSheet.designer.cs	butOK	212,237	75,26	

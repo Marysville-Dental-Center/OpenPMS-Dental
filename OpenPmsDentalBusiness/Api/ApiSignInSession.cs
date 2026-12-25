@@ -121,6 +121,65 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>MA-ROUTE-SECURITY (docs/specs/api-security-practice.md, 4.2): puts a new session, which funcOpen opens, in the place of this sign-in's open one, for what the API takes only
+		///soon after a sign-in. The former one is returned: what still runs in it finishes or, once it is ended, goes on in the new one at its next call. Throws ApiException with the former
+		///session still in its place.</summary>
+		public ApiSession OpenAgain(Func<ApiSession> funcOpen,out ApiSession? apiSessionFormer) {
+			long generation;
+			lock(_lock) {
+				Stopwatch stopwatch=Stopwatch.StartNew();
+				while(_isOpening) {
+					TimeSpan timeSpanWait=OpenWaitLimit-stopwatch.Elapsed;
+					if(timeSpanWait<=TimeSpan.Zero) {
+						throw new ApiUnavailableException(ApiOperations.CreateAuthSession.OperationId,MessageOpening);
+					}
+					Monitor.Wait(_lock,timeSpanWait);
+				}
+				if(_isEndFinal || (_apiSession!=null && !_apiSession.IsOpen && !_apiSession.IsTimedOut)) {
+					throw new ApiException(ApiOperations.CreateAuthSession.OperationId,401,"session_ended","",ApiSession.MessageEnded);//ended early: final for the sign-in, here too
+				}
+				_isOpening=true;
+				generation=_generationSignIn;
+			}
+			ApiSession? apiSessionOpened=null;
+			SystemCapabilities? systemCapabilities=null;
+			try {
+				apiSessionOpened=funcOpen();
+				systemCapabilities=GetCapabilitiesKept()??ReadCapabilities(apiSessionOpened);
+			}
+			finally {
+				lock(_lock) {
+					_isOpening=false;
+					Monitor.PulseAll(_lock);
+				}
+			}
+			lock(_lock) {
+				if(generation==_generationSignIn) {
+					apiSessionFormer=_apiSession;
+					if(apiSessionFormer!=null) {
+						apiSessionOpened.TakeKeptSaves(apiSessionFormer);
+					}
+					_apiSession=apiSessionOpened;
+					_systemCapabilities=systemCapabilities;
+					_dateTimeReopenFailed=null;
+					return apiSessionOpened;
+				}
+			}
+			try {
+				apiSessionOpened.Revoke();
+			}
+			catch(ApiException ex) {
+				_actionLog("An extra OpenPMS API session could not be revoked; the API ends it by inactivity: "+ex.ToLogLine());
+			}
+			throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
+		}
+
+		private SystemCapabilities? GetCapabilitiesKept() {
+			lock(_lock) {
+				return _systemCapabilities;
+			}
+		}
+
 		private ApiSession OpenOutsideLock(long generation,ApiSession? apiSessionEnded) {
 			ApiSession? apiSessionOpened=null;
 			SystemCapabilities? systemCapabilities=null;

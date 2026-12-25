@@ -1,0 +1,410 @@
+// MA-ROUTE-SECURITY (docs/port-notes/MA-ROUTE-SECURITY.md): the windows of users, user groups and permissions, and signing in, with the area switched on: one request for a save, no row of the
+// area's tables written by the program, no line of the program's own beside the API's, and the window open after a refusal. On this run's scratch database (ScratchDb); the OpenPMS API's
+// answers are made here. Made-up users only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SecurityArea;
+using UnitTestsCore;
+
+namespace ODOPTSTests {
+	[TestClass]
+	public class SecurityRoutedWindowTests {
+		private const string TABLES="userod,usergroup,usergroupattach,userclinic,grouppermission,forkgrouppermission,userodpref,alertsub";
+		private long _securityLogNum;
+		private Userod _userodAdmin=null!;
+		private readonly List<(string operationId,JsonObject? body)> _listCalls=new List<(string,JsonObject?)>();
+		private ApiException? _refusal;
+		private Func<ApiCall,object?>? _funcAnswer;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			ScratchDb.Begin();
+			_userodAdmin=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin,EnumPermType.Setup));
+			Security.CurUser=_userodAdmin.Copy();
+			UserSettings.ActionScheduleOverride=() => { };
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			SecurityCalls.FuncAnswerOverride=null;
+			UserSettings.EndSignIn();
+			UserSettings.ActionScheduleOverride=null;
+			PasswordSaves.ActionRunInBackgroundOverride=null;
+			Security.IsUserLoggedIn=false;
+		}
+
+		///<summary>From here on the area is the API's. What was made before is what the tables have.</summary>
+		private void SwitchOn() {
+			_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Security;
+			SecurityCalls.FuncAnswerOverride=Answer;
+		}
+
+		private object? Answer(ApiCall apiCall) {
+			_listCalls.Add((apiCall.Operation.OperationId,(apiCall.Body as JsonObject)?.DeepClone().AsObject()));
+			if(_refusal!=null && apiCall.Operation.Method!="GET") {
+				throw _refusal;
+			}
+			object? answer=_funcAnswer?.Invoke(apiCall);
+			if(answer!=null) {
+				return answer;
+			}
+			switch(apiCall.Operation.OperationId) {
+				case "getUserodWhole":
+					return MakeWhole(apiCall.PathValues!["UserNum"]);
+				case "saveUserod":
+					return new UserodSaved { UserNum=(apiCall.Body as JsonObject)!["UserNum"]?.GetValue<long>()??987654 };
+				case "listGroupPermissions":
+					return new GroupPermissionList { Items=_listGrants };
+				case "setUserGroupPermissions":
+					return new GroupPermissionsOfGroup { Items=_listGrants };
+				default:
+					return null;
+			}
+		}
+
+		private List<ApiGroupPermission> _listGrants=new List<ApiGroupPermission>();
+
+		private static UserodWhole MakeWhole(long userNum) {
+			Userod userod=Userods.GetUserNoCache(userNum);
+			List<AlertSub> listAlertSubs=AlertSubs.GetAllForUser(userNum);
+			return new UserodWhole { Userod=new ApiUserod { UserNum=userNum,UserName=userod.UserName,ClinicNum=userod.ClinicNum,EmployeeNum=userod.EmployeeNum,ProvNum=userod.ProvNum,
+					IsHidden=userod.IsHidden,DomainUser=userod.DomainUser,IsPasswordResetRequired=userod.IsPasswordResetRequired },
+				UserGroupNums=DataCore.GetTable("SELECT UserGroupNum FROM usergroupattach WHERE UserNum="+POut.Long(userNum)).Select().Select(x => PIn.Long(x[0].ToString()!)).ToList(),
+				ClinicIsRestricted=userod.ClinicIsRestricted,ClinicNums=UserClinics.GetForUser(userNum).Select(x => x.ClinicNum).ToList(),
+				AlertCategoryNums=listAlertSubs.Select(x => x.AlertCategoryNum).Distinct().ToList(),AlertClinicNums=listAlertSubs.Select(x => x.ClinicNum).Distinct().ToList(),
+				HasPassword=true,HasBadge=!string.IsNullOrEmpty(userod.BadgeId) };
+		}
+
+		///<summary>What the area's tables have, as one text.</summary>
+		private static string GetTables() {
+			return string.Join(";",DataCore.GetTable("CHECKSUM TABLE "+TABLES).Select().Select(x => x[0]+"="+x[1]));
+		}
+
+		private static FormUserEdit OpenUserEdit(Userod userod,bool isNew=false) {
+			FormUserEdit formUserEdit=new FormUserEdit(userod);
+			formUserEdit.IsNew=isNew;
+			AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+			return formUserEdit;
+		}
+
+		private static ApiException MakeRefusal(string code,string words,int status=409) {
+			ApiException apiException=new ApiException("saveUserod",status,code,"","Refused.");
+			typeof(ApiException).GetProperty(nameof(ApiException.UserDetail))!.SetValue(apiException,words);
+			return apiException;
+		}
+
+		private void AssertNoLines() {
+			CollectionAssert.AreEqual(new string[0],AccessRig.LogTexts(_securityLogNum),"The API writes the lines of what it saves.");
+			CollectionAssert.AreEqual(new string[0],AccessRig.LogTexts(_securityLogNum,EnumPermType.AddNewUser));
+		}
+
+		#region Edit User
+		[TestMethod]
+		public void EditUser_IsOneRequest_AndWritesNothingItself() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			string tables=GetTables();
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userod.UserName+" B";
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text="D-77";
+				AccessRig.Get<Control>(formUserEdit,"textLogOffAfterMinutes").Text="20";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			Assert.AreEqual(tables,GetTables());
+			CollectionAssert.AreEqual(new[] { "getUserodWhole","saveUserod" },_listCalls.Select(x => x.operationId).ToList());
+			CollectionAssert.AreEquivalent(new[] { "UserNum","UserName","LogOffAfterMinutes","ErxUserIds" },_listCalls[1].body!.Select(x => x.Key).ToList());
+			AssertNoLines();
+		}
+
+		[TestMethod]
+		public void EditUser_Unchanged_SendsNothing() {
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => { x.ClinicNum=clinicNum; x.ClinicIsRestricted=true; });
+			UserClinics.Sync(new List<UserClinic> { new UserClinic(clinicNum,userod.UserNum) },userod.UserNum);
+			UserClinics.RefreshCache();
+			AlertSubs.Insert(new AlertSub(userod.UserNum,clinicNum,AlertCategories.GetDeepCopy()[0].AlertCategoryNum));
+			SwitchOn();
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(Userods.GetUserNoCache(userod.UserNum));
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			Assert.AreEqual("",string.Join(" | ",_listCalls.Select(x => x.operationId+" "+x.body?.ToJsonString())));
+		}
+
+		[TestMethod]
+		public void EditUser_Refused_StaysOpen_WithTheProgramsWords() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			_refusal=MakeRefusal("user_name_in_use","UserName already in use.");
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<Control>(formUserEdit,"textUserName").Text="Taken";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.None,formUserEdit.DialogResult);
+				Assert.AreEqual("Taken",AccessRig.Get<Control>(formUserEdit,"textUserName").Text);
+			});
+			CollectionAssert.AreEqual(new[] { "UserName already in use." },listMessages);
+		}
+
+		[TestMethod]
+		public void AddUser_ShowsTheStartPassword_ThatWasSent_AlsoAfterARefusal() {
+			SwitchOn();
+			string tables=GetTables();
+			string name=AccessRig.NewName("new ");
+			List<string> listShown=new List<string>();
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(new Userod(),isNew:true);
+				AccessRig.Get<Control>(formUserEdit,"textUserName").Text=name;
+				_refusal=MakeRefusal("record_busy","Busy.");
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(0,listShown.Count);
+				_refusal=null;
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+				Assert.AreEqual(987654,formUserEdit.UserodCur.UserNum);
+			},actionWindow:form => listShown.Add(AccessRig.Get<Control>(form,"textMain").Text));
+			Assert.AreEqual(tables,GetTables());
+			CollectionAssert.AreEqual(new[] { "saveUserod","saveUserod" },_listCalls.Select(x => x.operationId).ToList());
+			Assert.AreEqual(_listCalls[0].body!.ToJsonString(),_listCalls[1].body!.ToJsonString(),"Save again is the same request.");
+			string password=listShown.Single().Split(name+": ")[1].Trim();
+			Assert.IsTrue(Authentication.CheckPassword(new Userod { Password=_listCalls[1].body!["PasswordHash"]!.GetValue<string>() },password));
+			Assert.IsFalse(_listCalls[1].body!.ToJsonString().Contains(password));
+			Assert.IsTrue(_listCalls[1].body!["IsPasswordResetRequired"]!.GetValue<bool>());
+			AssertNoLines();
+		}
+
+		///<summary>eClinicalWorks keeps the passwords then, and the API takes none: the one named exception.</summary>
+		[TestMethod]
+		public void EditUser_InEClinicalWorksTightMode_IsSavedAsBefore() {
+			Program program=Programs.GetCur(ProgramName.eClinicalWorks);
+			string mode=ProgramProperties.GetPropVal(program.ProgramNum,"eClinicalWorksMode");
+			void Set(bool isOn,string modeNow) {
+				DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isOn)+" WHERE ProgramNum="+POut.Long(program.ProgramNum));
+				DataCore.NonQ("UPDATE programproperty SET PropertyValue='"+POut.String(modeNow)+"' WHERE ProgramNum="+POut.Long(program.ProgramNum)+" AND PropertyDesc='eClinicalWorksMode'");
+				Programs.RefreshCache();
+				ProgramProperties.RefreshCache();
+			}
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			Set(true,"0");
+			try {
+				SwitchOn();
+				AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=OpenUserEdit(userod);
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(formUserEdit,"checkIsHidden").Checked=true;
+					AccessRig.Call(formUserEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+				});
+				Assert.IsTrue(Userods.GetUserNoCache(userod.UserNum).IsHidden);
+				Assert.AreEqual(0,_listCalls.Count);
+				CollectionAssert.AreEqual(new[] { "User '"+userod.UserName+"' hidden" },AccessRig.LogTexts(_securityLogNum));
+			}
+			finally {
+				Set(program.Enabled,mode);
+			}
+		}
+		#endregion Edit User
+
+		#region User groups and permissions
+		private static void Click(UserControlSecurityTree userControlSecurityTree,EnumPermType enumPermType) {
+			TreeView treeView=AccessRig.Get<TreeView>(userControlSecurityTree,"treePermissions");
+			IEnumerable<TreeNode> All(TreeNodeCollection treeNodeCollection) {
+				return treeNodeCollection.Cast<TreeNode>().SelectMany(x => new[] { x }.Concat(All(x.Nodes)));
+			}
+			TreeNode treeNode=All(treeView.Nodes).First(x => (EnumPermType)x.Tag==enumPermType);
+			treeNode.EnsureVisible();
+			int x=treeNode.Level==0 ? 30 : treeNode.Level==1 ? 48 : 67;//the check box, as the window finds it
+			AccessRig.Call(userControlSecurityTree,"treePermissions_MouseDown",null,new MouseEventArgs(MouseButtons.Left,1,x,treeNode.Bounds.Top+treeNode.Bounds.Height/2,0));
+		}
+
+		private static void RunTree(long userGroupNum,Action<UserControlSecurityTree> action) {
+			AccessRig.Run(() => {
+				using Form form=new Form { Size=new Size(600,900) };
+				UserControlSecurityTree userControlSecurityTree=new UserControlSecurityTree { Dock=DockStyle.Fill };
+				form.Controls.Add(userControlSecurityTree);
+				form.CreateControl();
+				_=AccessRig.Get<TreeView>(userControlSecurityTree,"treePermissions").Handle;
+				userControlSecurityTree.FillTreePermissionsInitial();
+				userControlSecurityTree.FillForUserGroup(userGroupNum);
+				action(userControlSecurityTree);
+			});
+		}
+
+		[TestMethod]
+		public void PermissionTree_EachClickIsOneSave() {
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.Backup);
+			_listGrants=new List<ApiGroupPermission> { new ApiGroupPermission { GroupPermKey="grouppermission-1",UserGroupNum=userGroupNum,PermType="Backup" } };
+			SwitchOn();
+			string tables=GetTables();
+			RunTree(userGroupNum,x => {
+				Click(x,EnumPermType.ChooseDatabase);
+				Click(x,EnumPermType.Backup);
+				x.SetAll();
+				x.SetNone();
+			});
+			Assert.AreEqual(tables,GetTables());
+			CollectionAssert.AreEqual(new[] { "{\"Grant\":[{\"PermType\":\"ChooseDatabase\"}]}","{\"Revoke\":[\"Backup\"]}","{\"SetAll\":true}","{\"SetNone\":true}" },
+				_listCalls.Where(x => x.body!=null).Select(x => x.body!.ToJsonString()).ToList());
+			AssertNoLines();
+		}
+
+		///<summary>The area is off here: Fee Schedule Edit brings the permission that comes with it only to a group that lacks it, not a second row of it.</summary>
+		[TestMethod]
+		public void PermissionTree_FeeSchedules_AddNoSecondRow() {
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.AllowFeeEditWhileReceivingClaim);
+			RunTree(userGroupNum,x => Click(x,EnumPermType.FeeSchedEdit));
+			CollectionAssert.AreEqual(new[] { "AllowFeeEditWhileReceivingClaim","FeeSchedEdit" },GroupPermissions.GetPermsNoCache(userGroupNum).Select(x => x.PermType.ToString()).OrderBy(x => x).ToList());
+		}
+		#endregion User groups and permissions
+
+		#region Other windows
+		[TestMethod]
+		public void DentalSchool_SaysHowManyWouldMove_AndWhyTheyCannot() {
+			UserGroup userGroup=UserGroups.GetGroup(AccessRig.NewGroup());
+			SwitchOn();
+			List<string> listRefusals=new List<string>();
+			_funcAnswer=apiCall => new DentalSchoolUserGroupSet { Count=12,Refusals=listRefusals };
+			List<string> Pick() {
+				_listCalls.Clear();
+				return AccessRig.Run(() => {
+					using FormDentalSchoolSetup formDentalSchoolSetup=new FormDentalSchoolSetup();
+					AccessRig.Call(formDentalSchoolSetup,"SaveUserGroup",userGroup,false);
+				});
+			}
+			StringAssert.Contains(Pick().Single(),"Users who would get it in place of the user groups they have: 12");
+			Assert.IsTrue(_listCalls[1].body!["MoveUsers"]!.GetValue<bool>());
+			listRefusals.Add("last_admin");
+			StringAssert.StartsWith(Pick().Single(),"Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.");
+			Assert.AreEqual(2,_listCalls.Count);
+			Assert.IsFalse(_listCalls[1].body!["MoveUsers"]!.GetValue<bool>(),"Only the group for new ones.");
+			listRefusals[0]="school_group_admin";
+			Assert.AreEqual("A user group with the Security Admin permission is not for students or instructors.",Pick().Single());
+			Assert.AreEqual(1,_listCalls.Count,"Not for new ones either.");
+		}
+
+		[TestMethod]
+		public void OryxUserSettings_APasswordThatIsStored_IsNeitherShownNorSent() {
+			long programNum=Programs.GetCur(ProgramName.Oryx).ProgramNum;
+			UserOdPrefs.Insert(new UserOdPref { UserNum=_userodAdmin.UserNum,Fkey=programNum,FkeyType=UserOdFkeyType.ProgramPassword,ValueString="synthetic" });
+			UserOdPrefs.RefreshCache();
+			SwitchOn();
+			void Save(string? password) {
+				_listCalls.Clear();
+				AccessRig.Run(() => {
+					using FormOryxUserSettings formOryxUserSettings=new FormOryxUserSettings();
+					AccessRig.Call(formOryxUserSettings,"FormUserSetting_Load");
+					Assert.AreEqual("",AccessRig.Get<Control>(formOryxUserSettings,"textPassword").Text);
+					AccessRig.Get<Control>(formOryxUserSettings,"textUsername").Text="jane.example";
+					if(password!=null) {
+						AccessRig.Get<Control>(formOryxUserSettings,"textPassword").Text=password;
+					}
+					AccessRig.Call(formOryxUserSettings,"butSave_Click");
+				});
+			}
+			Save(null);
+			CollectionAssert.AreEqual(new[] { "ProgramUserName" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
+			Save("Synthetic-7");
+			CollectionAssert.AreEqual(new[] { "ProgramUserName","ProgramPassword" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
+			Assert.IsFalse(_listCalls.Single().body!.ToJsonString().Contains("Synthetic-7"));
+		}
+		#endregion Other windows
+
+		#region Signing in, whatever the API does
+		[TestMethod]
+		public void SigningIn_DependsOnNothing_AndTheOldFormWaitsForTheApi() {
+			Userod userod=AccessRig.NewUser("",x => x.SetPassword(Authentication.GenerateLoginDetailsMD5("Synthetic-3")));
+			string stored=AccessRig.UserValue("Password",userod.UserNum);
+			SwitchOn();
+			SecurityCalls.FuncAnswerOverride=null;//no API at all: this computer has no address for one
+			PasswordSaves.ActionRunInBackgroundOverride=action => action();
+			Assert.IsNull(Userods.CheckUserAndPassword(userod.UserName,"wrong",isEcw:false,hasExceptions:false));
+			Assert.AreEqual("1",AccessRig.UserValue("FailedAttempts",userod.UserNum),"Signing in writes its own columns.");
+			Userod userodSignedIn=Userods.CheckUserAndPassword(userod.UserName,"Synthetic-3",isEcw:false);
+			Assert.AreEqual(userod.UserNum,userodSignedIn.UserNum);
+			Security.CurUser=userodSignedIn;
+			Security.IsUserLoggedIn=true;
+			userodSignedIn.DateTLastLogin=DateTime.Now;
+			Userods.UpdateDateTLastLogin(userodSignedIn);
+			Assert.AreEqual(stored,AccessRig.UserValue("Password",userod.UserNum),"The older form stays until the API stores the new one.");
+			for(int i=0;i<5;i++) {
+				Userods.RecordLogOnAttempt(userod.UserNum,isSuccess:false);
+			}
+			Assert.ThrowsExactly<ApplicationException>(() => Userods.CheckUserAndPassword(userod.UserName,"Synthetic-3",isEcw:false));
+		}
+
+		[TestMethod]
+		public void APasswordAskedForAtSignIn_WithoutTheApi_KeepsTheOldOne_AndSignsIn() {
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.IsPasswordResetRequired=true);
+			SwitchOn();
+			SecurityCalls.FuncAnswerOverride=null;
+			Security.CurUser=userod;
+			PasswordResetStatus passwordResetStatus=UserLogOn.ResetPasswordIfRequired(userod,() => new NewPassword { Container=Authentication.GenerateLoginDetailsSHA512("Synthetic-2"),
+				IsStrong=true,Typed="Synthetic-2" },out string message);
+			Assert.AreEqual(PasswordResetStatus.NotSaved,passwordResetStatus);
+			StringAssert.Contains(message,"at your next log on");
+			Assert.IsTrue(Authentication.CheckPassword(Userods.GetUserNoCache(userod.UserNum),"Synthetic-1"));
+			Assert.AreEqual("1",AccessRig.UserValue("IsPasswordResetRequired",userod.UserNum));
+		}
+
+		///<summary>A weak password that must be changed at the log-on window: true lets the user in. Only another password can help when the API refuses this one, so the window stays.</summary>
+		[TestMethod]
+		public void AWeakPassword_IsChangedAtLogOn_OrTheUserIsLetInWithIt() {
+			Security.CurUser=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			(bool isLetIn,List<string> listMessages) Change() {
+				bool isLetIn=false;
+				List<string> listMessages=AccessRig.Run(() => isLetIn=SecurityL.ChangePassword(isForcedLogOff:true),actionWindow:form => {
+					AccessRig.Get<Control>(form,"textCurrent").Text="Synthetic-1";
+					AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-2";
+					AccessRig.Call(form,"butSave_Click");
+				});
+				return (isLetIn,listMessages);
+			}
+			_refusal=new ApiUnavailableException("setUserodPasswordHash","Not answering.");
+			(bool isLetIn,List<string> listMessages)=Change();
+			Assert.IsTrue(isLetIn);
+			CollectionAssert.AreEqual(new[] { "Your password must be changed, but the OpenPMS API is not answering. You will be asked again at your next log on." },listMessages);
+			_refusal=MakeRefusal("password_not_strong","Choose another one.",422);
+			(isLetIn,listMessages)=Change();
+			Assert.IsFalse(isLetIn);
+			CollectionAssert.AreEqual(new[] { "Choose another one." },listMessages);
+			_refusal=null;
+			(isLetIn,listMessages)=Change();
+			Assert.IsTrue(isLetIn);
+			Assert.AreEqual(0,listMessages.Count);
+			AssertNoLines();
+		}
+
+		///<summary>The clinic a user leaves is one of their own settings: signing off neither writes it nor waits for it.</summary>
+		[TestMethod]
+		public void SigningOff_LeavesTheClinicToTheApi() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"User"));
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			Clinics.RefreshCache();
+			SwitchOn();
+			string tables=GetTables();
+			Clinics.LoadClinicNumForUser();
+			Clinics.SetClinicNum(clinicNum);
+			Assert.AreEqual(clinicNum,UserOdPrefs.GetByUserAndFkeyType(_userodAdmin.UserNum,UserOdFkeyType.ClinicLast).Single().Fkey,"This computer has it, also after a refresh.");
+			Clinics.LogOff();
+			Assert.AreEqual(tables,GetTables());
+		}
+		#endregion Signing in, whatever the API does
+	}
+}

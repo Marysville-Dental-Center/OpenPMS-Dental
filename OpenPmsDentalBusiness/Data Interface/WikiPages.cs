@@ -423,6 +423,7 @@ namespace OpenPmsDentalBusiness{
 			command="UPDATE wikipagehist SET PageTitle='"+POut.String(pageTitleNew)+"'WHERE PageTitle='"+POut.String(wikiPage.PageTitle)+"'";
 			Db.NonQ(command);
 			//Update all home pages for users.
+			Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.Wiki);//MA-ROUTE-SECURITY
 			command="UPDATE userodpref SET ValueString='"+POut.String(pageTitleNew)+"' "
 				+"WHERE FkeyType="+POut.Int((int)UserOdFkeyType.WikiHomePage)+" "
 				+"AND ValueString='"+POut.String(wikiPage.PageTitle)+"'";
@@ -700,6 +701,7 @@ namespace OpenPmsDentalBusiness{
 			wikiPage.DateTimeSaved=MiscData.GetNowDateTime();
 			Crud.WikiPageCrud.Update(wikiPage);
 			//Remove all associated home pages for all users.
+			using IDisposable keptDirect=Api.SecurityArea.SecurityCalls.KeepDirect(Api.SecurityArea.SecurityDirect.Wiki);//MA-ROUTE-SECURITY
 			UserOdPrefs.DeleteForValueString(0,UserOdFkeyType.WikiHomePage,pageTitle);
 			Signalods.SetInvalid(InvalidType.UserOdPrefs);
 			UserOdPrefs.RefreshCache();

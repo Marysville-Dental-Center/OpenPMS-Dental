@@ -405,6 +405,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Turning strong passwords on reaches the other computers at once, and saving Global Security no longer puts off the backup reminder.
 - A refused save in Edit Provider no longer removes the provider's future schedule.
 - Setting colours for students changes the selected ones; a clinic's specialties are saved from the Setup Wizard and the DoseSpot window too.
+- Dental School Setup: **Update all existing students to this user group?** (and the instructors') now does so, with a line in the Audit Trail for each user. Before, only the group for new ones was stored
+  ([port note](../port-notes/MA-ROUTE-SECURITY.md#fixed-in-the-program-with-it)).
+- Security, Edit User: a user's alert subscriptions at clinics that are hidden stay when the user is saved.
+- Security, the permission tree: giving Fee Schedule Edit to a group that already had the permission that comes with it stored that one twice.
 
 ### Signing in: start passwords, badges and old Audit Trail entries
 

@@ -28,6 +28,7 @@ namespace OpenPmsDental{
 			this.label4 = new System.Windows.Forms.Label();
 			this.textPassword = new System.Windows.Forms.TextBox();
 			this.label3 = new System.Windows.Forms.Label();
+			this.labelPasswordStored = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// butSave
@@ -73,6 +74,16 @@ namespace OpenPmsDental{
 			this.label3.Text = "Username";
 			this.label3.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
+			// labelPasswordStored
+			// 
+			this.labelPasswordStored.Location = new System.Drawing.Point(12, 61);
+			this.labelPasswordStored.Name = "labelPasswordStored";
+			this.labelPasswordStored.Size = new System.Drawing.Size(338, 23);
+			this.labelPasswordStored.TabIndex = 8;
+			this.labelPasswordStored.Text = "A password is stored. Leave the box empty to keep it.";
+			this.labelPasswordStored.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.labelPasswordStored.Visible = false;
+			// 
 			// FormOryxUserSettings
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
@@ -81,6 +92,7 @@ namespace OpenPmsDental{
 			this.Controls.Add(this.label4);
 			this.Controls.Add(this.textPassword);
 			this.Controls.Add(this.label3);
+			this.Controls.Add(this.labelPasswordStored);
 			this.Controls.Add(this.butSave);
 			this.Name = "FormOryxUserSettings";
 			this.Text = "Oryx User Settings";
@@ -97,5 +109,6 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.Label label4;
 		private System.Windows.Forms.TextBox textPassword;
 		private System.Windows.Forms.Label label3;
+		private System.Windows.Forms.Label labelPasswordStored;
 	}
 }

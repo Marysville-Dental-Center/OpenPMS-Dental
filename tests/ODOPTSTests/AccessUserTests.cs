@@ -339,6 +339,67 @@ namespace ODOPTSTests {
 			}
 			CollectionAssert.AreEqual(new[] { "Password changed for user '"+userod.UserName+"'" },LogTexts());
 		}
+
+		///<summary>Dental School Setup, "Update all existing students to this user group?": they get the group in place of theirs. Before, nobody was moved.</summary>
+		[TestMethod]
+		public void DentalSchool_TheStudentsThereAre_GetTheUserGroup() {
+			long schoolClassNum=SchoolClasses.Insert(new SchoolClass { GradYear=2031,Descript="Synthetic" });
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("S"),"Sue","Student");
+			DataCore.NonQ("UPDATE provider SET SchoolClassNum=0,IsInstructor=0 WHERE ProvNum!="+POut.Long(provNum)+" AND ProvNum IN(SELECT ProvNum FROM userod)");//other tests' students
+			DataCore.NonQ("UPDATE provider SET SchoolClassNum="+POut.Long(schoolClassNum)+" WHERE ProvNum="+POut.Long(provNum));
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.ProvNum=provNum);
+			UserGroup userGroup=UserGroups.GetGroup(AccessRig.NewGroup(EnumPermType.ChartModule));
+			string groupOld=userod.GetGroups().Single().Description;
+			Userods.UpdateUserGroupsForDentalSchools(userGroup,isInstructor:false);
+			Assert.AreEqual(POut.Long(userGroup.UserGroupNum),DataCore.GetScalar("SELECT GROUP_CONCAT(UserGroupNum) FROM usergroupattach WHERE UserNum="+POut.Long(userod.UserNum)));
+			CollectionAssert.AreEqual(new[] { "User "+userod.UserName+" removed from User group(s): "+groupOld+" by: "+Security.CurUser.UserName,
+				"User "+userod.UserName+" added to User group(s): "+userGroup.Description+" by: "+Security.CurUser.UserName },LogTexts());
+			Userods.UpdateUserGroupsForDentalSchools(userGroup,isInstructor:false);
+			Assert.AreEqual(2,LogTexts().Count,"Nothing changes for somebody who has it.");
+		}
+
+		[TestMethod]
+		public void DentalSchool_TheOnlyAdministrator_IsNotMoved() {
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("I"),"Ida","Instructor");
+			DataCore.NonQ("UPDATE provider SET IsInstructor=1 WHERE ProvNum="+POut.Long(provNum));
+			DataCore.NonQ("UPDATE userod SET ProvNum="+POut.Long(provNum)+" WHERE UserNum="+POut.Long(Security.CurUser.UserNum));
+			List<long> listUserNumsShown=DataCore.GetTable("SELECT UserNum FROM userod WHERE IsHidden=0 AND UserNum!="+POut.Long(Security.CurUser.UserNum)).Select()
+				.Select(x => PIn.Long(x[0].ToString()!)).ToList();
+			UserGroup userGroup=UserGroups.GetGroup(AccessRig.NewGroup(EnumPermType.ChartModule));
+			string command="UPDATE userod SET IsHidden={0} WHERE UserNum IN("+string.Join(",",listUserNumsShown.Append(0))+")";
+			DataCore.NonQ(string.Format(command,1));
+			try {
+				ApplicationException exception=Assert.ThrowsExactly<ApplicationException>(() => Userods.UpdateUserGroupsForDentalSchools(userGroup,isInstructor:true));
+				StringAssert.StartsWith(exception.Message,"Cannot move instructors to the new user group because it would leave no users with the SecurityAdmin permission.");
+			}
+			finally {
+				DataCore.NonQ(string.Format(command,0));
+			}
+			UserGroupAttaches.RefreshCache();
+			Assert.IsTrue(Security.IsAuthorized(EnumPermType.SecurityAdmin,true));
+			Assert.AreEqual(0,LogTexts().Count);
+		}
+
+		///<summary>The list of clinics does not show a hidden one, so a save says nothing about it. Before, any save took the subscriptions there.</summary>
+		[TestMethod]
+		public void EditUser_AlertsOfAHiddenClinic_StayWithTheUser() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long clinicNumShown=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			Clinic clinicHidden=ClinicT.CreateClinic(AccessRig.NewName("Clinic "));
+			DataCore.NonQ("UPDATE clinic SET IsHidden=1 WHERE ClinicNum="+POut.Long(clinicHidden.ClinicNum));
+			Clinics.RefreshCache();
+			Userod userod=AccessRig.NewUser();
+			long alertCategoryNum=AlertCategories.GetDeepCopy()[0].AlertCategoryNum;
+			AlertSubs.Insert(new AlertSub(userod.UserNum,clinicNumShown,alertCategoryNum));
+			AlertSubs.Insert(new AlertSub(userod.UserNum,clinicHidden.ClinicNum,alertCategoryNum));
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<Control>(formUserEdit,"textBadgeId").Text="4721";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			CollectionAssert.AreEquivalent(new[] { clinicNumShown,clinicHidden.ClinicNum },AlertSubs.GetAllForUser(userod.UserNum).Select(x => x.ClinicNum).ToList());
+		}
 		#endregion The other windows (4, 13)
 	}
 }

@@ -719,6 +719,7 @@ namespace OpenPmsDentalBusiness.Api {
 			apiException.Entry=GetEntry(arrayAnswer);
 			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
+				apiException.Clients=GetTextsMember(arrayAnswer,"Clients",20,200);
 			}
 			apiException.UserDetail=GetUserDetail(apiOperation,code,problem);
 			if(apiOperation==ApiOperations.CreatePatientClone) {
@@ -761,7 +762,8 @@ namespace OpenPmsDentalBusiness.Api {
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
 				|| ApiClaims.IsLegacyDetailForUser(apiOperation.OperationId,code)
-				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
+				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId)
+				|| SecurityArea.SecurityOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
@@ -821,6 +823,22 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			catch(JsonException) {
 				return valueNone;
+			}
+		}
+
+		///<summary>MA-ROUTE-SECURITY: texts beside the problem's own members, cleaned, at most countMax of at most lengthMax; empty when there are none.</summary>
+		private static IReadOnlyList<string> GetTextsMember(byte[]? arrayAnswer,string name,int countMax,int lengthMax) {
+			try {
+				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer??Array.Empty<byte>());
+				if(jsonDocument.RootElement.ValueKind!=JsonValueKind.Object || !jsonDocument.RootElement.TryGetProperty(name,out JsonElement jsonElement)
+					|| jsonElement.ValueKind!=JsonValueKind.Array)
+				{
+					return Array.Empty<string>();
+				}
+				return jsonElement.EnumerateArray().Where(x => x.ValueKind==JsonValueKind.String).Take(countMax).Select(x => CleanText(x.GetString(),lengthMax)).Where(x => x!="").ToList();
+			}
+			catch(JsonException) {
+				return Array.Empty<string>();
 			}
 		}
 

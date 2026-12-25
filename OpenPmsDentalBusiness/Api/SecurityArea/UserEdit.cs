@@ -1,0 +1,175 @@
+// MA-ROUTE-SECURITY (docs/specs/api-security-practice.md, 4.5): a user as Edit User and Add User save them, as one request (saveUserod): what the window showed, what it holds now, and of
+// that only what the administrator changed. Somebody else's change of the same part stops the save; of another part it stays.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.SecurityArea {
+	///<summary>What Edit User has of a user beside the row itself. Lists of numbers are sets: their order says nothing.</summary>
+	public sealed class UserEditRows {
+		public List<long> UserGroupNums { get; set; }=new List<long>();
+		///<summary>The clinics the user is restricted to, those the window does not show (hidden ones) left out.</summary>
+		public List<long> ClinicNums { get; set; }=new List<long>();
+		public bool IsRestricted { get; set; }
+		///<summary>The user's own minutes until they are logged off, null for the practice's.</summary>
+		public int? LogOffAfterMinutes { get; set; }
+		///<summary>The user's IDs with the eRx service by clinic, 0 for the one of every clinic; no blank ones.</summary>
+		public Dictionary<long,string> DictErxIds { get; set; }=new Dictionary<long,string>();
+		public List<long> AlertCategoryNums { get; set; }=new List<long>();
+		///<summary>-1 for every clinic, 0 for headquarters; those the window does not show left out.</summary>
+		public List<long> AlertClinicNums { get; set; }=new List<long>();
+		///<summary>Whether the subscriptions are to change, by the window's own rule.</summary>
+		public bool IsAlertsChanged { get; set; }
+	}
+
+	public static class UserEdit {
+		public const string REASON_ERX_IDS="erx_ids_in_use";
+		public const string REASON_ACTS_FOR_CLIENT="acts_for_client";
+		private const string WHAT="user";
+
+		///<summary>Saves the user. saved: the window, by which a save that got no answer is sent again. userodOld, rowsOld: as the window opened; for a new user empty ones.
+		///passwordContainer: a password that was typed or made, null for none. funcClinicIsShown: whether the window shows this clinic. listConfirmed: the questions the window asked
+		///before, answered yes; the window's own list, which gets those asked here too, so that Save pressed again after a lost answer is the same request. funcConfirm: asks one that the
+		///API asks; a No throws ApiConfirmDeclinedException, with nothing saved. userod gets its number. Returns null when nothing was changed and nothing was sent.</summary>
+		public static UserodSaved? Save(object saved,Userod userod,Userod userodOld,UserEditRows rows,UserEditRows rowsOld,PasswordContainer? passwordContainer,
+			Func<long,bool> funcClinicIsShown,List<string> listConfirmed,Func<ApiException,bool> funcConfirm)
+		{
+			bool isNew=userod.UserNum==0;
+			JsonObject jsonObjectBody=MakeBody(userod,userodOld,rows,rowsOld,passwordContainer,isNew);
+			if(!isNew && jsonObjectBody.Count==1) {
+				return null;//UserNum alone
+			}
+			while(true) {
+				if(listConfirmed.Count>0) {
+					jsonObjectBody[nameof(UserodSaveRequest.Confirm)]=new JsonArray(listConfirmed.Distinct().Select(x => (JsonNode?)x).ToArray());
+				}
+				try {
+					UserodSaved userodSaved=SecurityCalls.Save<UserodSaved>(saved,ApiOperations.SaveUserod,jsonObjectBody.DeepClone().AsObject(),null,
+						isNew ? (Func<string>?)null : () => ReadETag(userodOld,rowsOld,jsonObjectBody,funcClinicIsShown),isNew,WHAT).Value!;
+					userod.UserNum=userodSaved.UserNum;
+					return userodSaved;
+				}
+				catch(ApiException ex) when(ex.Code==SetupListCalls.CodeConfirmRequired && ex.ConfirmReason!="" && !listConfirmed.Contains(ex.ConfirmReason)) {
+					if(!funcConfirm(ex)) {
+						throw new ApiConfirmDeclinedException(ex);
+					}
+					listConfirmed.Add(ex.ConfirmReason);
+				}
+			}
+		}
+
+		///<summary>Of a stored user only what differs; of a new one everything.</summary>
+		private static JsonObject MakeBody(Userod userod,Userod userodOld,UserEditRows rows,UserEditRows rowsOld,PasswordContainer? passwordContainer,bool isNew) {
+			JsonObject jsonObject=new JsonObject();
+			if(!isNew) {
+				jsonObject[nameof(UserodSaveRequest.UserNum)]=userod.UserNum;
+			}
+			void Add(string name,bool isChanged,JsonNode? jsonNode) {
+				if(isNew || isChanged) {
+					jsonObject[name]=jsonNode;
+				}
+			}
+			Add(nameof(UserodSaveRequest.UserName),userod.UserName!=userodOld.UserName,userod.UserName??"");
+			Add(nameof(UserodSaveRequest.EmployeeNum),userod.EmployeeNum!=userodOld.EmployeeNum,SetupListCalls.ToKey(userod.EmployeeNum));
+			Add(nameof(UserodSaveRequest.ClinicNum),userod.ClinicNum!=userodOld.ClinicNum,SetupListCalls.ToKey(userod.ClinicNum));
+			Add(nameof(UserodSaveRequest.ProvNum),userod.ProvNum!=userodOld.ProvNum,SetupListCalls.ToKey(userod.ProvNum));
+			Add(nameof(UserodSaveRequest.IsHidden),userod.IsHidden!=userodOld.IsHidden,userod.IsHidden);
+			Add(nameof(UserodSaveRequest.DomainUser),(userod.DomainUser??"")!=(userodOld.DomainUser??""),userod.DomainUser??"");
+			Add(nameof(UserodSaveRequest.IsPasswordResetRequired),userod.IsPasswordResetRequired!=userodOld.IsPasswordResetRequired,userod.IsPasswordResetRequired);
+			Add(nameof(UserodSaveRequest.UserGroupNums),!IsSame(rows.UserGroupNums,rowsOld.UserGroupNums),ToArray(rows.UserGroupNums));
+			if(!isNew && rowsOld.IsRestricted && !rows.IsRestricted) {
+				jsonObject[nameof(UserodSaveRequest.ClinicIsRestricted)]=false;//with every clinic of the user, hidden ones too
+			}
+			else if(rows.IsRestricted!=rowsOld.IsRestricted || !IsSame(rows.ClinicNums,rowsOld.ClinicNums)) {
+				if(rows.IsRestricted) {
+					jsonObject[nameof(UserodSaveRequest.ClinicNums)]=ToArray(rows.ClinicNums);
+				}
+				else {
+					jsonObject[nameof(UserodSaveRequest.ClinicIsRestricted)]=false;//clinics left from an earlier restriction go
+				}
+			}
+			Add(nameof(UserodSaveRequest.LogOffAfterMinutes),rows.LogOffAfterMinutes!=rowsOld.LogOffAfterMinutes,rows.LogOffAfterMinutes);
+			if(!IsSame(rows.DictErxIds,rowsOld.DictErxIds)) {
+				//One that was taken away is said by a blank one: one that is left out can stay, when its clinic is not one of the administrator's.
+				jsonObject[nameof(UserodSaveRequest.ErxUserIds)]=new JsonArray(rows.DictErxIds.Concat(rowsOld.DictErxIds.Where(x => !rows.DictErxIds.ContainsKey(x.Key))
+					.Select(x => new KeyValuePair<long,string>(x.Key,""))).OrderBy(x => x.Key).Select(x => (JsonNode?)new JsonObject {
+						[nameof(UserodErxId.ClinicNum)]=SetupListCalls.ToKey(x.Key),[nameof(UserodErxId.ValueString)]=x.Value }).ToArray());
+			}
+			if(rows.IsAlertsChanged) {
+				jsonObject[nameof(UserodSaveRequest.AlertCategoryNums)]=ToArray(rows.AlertCategoryNums);
+				if(PrefC.HasClinicsEnabled) {
+					jsonObject[nameof(UserodSaveRequest.AlertClinicNums)]=ToArray(rows.AlertClinicNums);
+				}
+			}
+			if((userod.BadgeId??"")!=(userodOld.BadgeId??"")) {
+				jsonObject[nameof(UserodSaveRequest.BadgeId)]=string.IsNullOrEmpty(userod.BadgeId) ? null : userod.BadgeId;
+			}
+			if(passwordContainer!=null) {
+				jsonObject[nameof(UserodSaveRequest.PasswordHash)]=passwordContainer.ToString();
+				jsonObject[nameof(UserodSaveRequest.IsStrong)]=userod.PasswordIsStrong;
+			}
+			return jsonObject;
+		}
+
+		///<summary>The ETag of the user as they are now. Throws when somebody else changed, since the window opened, a part that this save changes.</summary>
+		private static string ReadETag(Userod userodOld,UserEditRows rowsOld,JsonObject jsonObjectBody,Func<long,bool> funcClinicIsShown) {
+			ApiResponse<UserodWhole> apiResponse=SecurityCalls.Read<UserodWhole>(ApiOperations.GetUserodWhole,SetupListCalls.Path("UserNum",userodOld.UserNum));
+			if(apiResponse.ETag=="") {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetUserodWhole.OperationId,"its ETag");
+			}
+			UserodWhole userodWhole=apiResponse.Value!;
+			ApiUserod apiUserod=userodWhole.Userod;
+			List<long> listClinicNums=userodWhole.ClinicNums.Where(funcClinicIsShown).ToList();
+			//A blank ID is none, as the window has it.
+			Dictionary<long,string> dictErxIds=userodWhole.ErxUserIds.Where(x => !string.IsNullOrWhiteSpace(x.ValueString) && ((x.ClinicNum??0)==0 || rowsOld.DictErxIds.ContainsKey(x.ClinicNum??0)
+				|| IsNamed(jsonObjectBody,x.ClinicNum??0))).GroupBy(x => x.ClinicNum??0).ToDictionary(x => x.Key,x => x.First().ValueString);
+			List<long> listAlertClinicNums=userodWhole.AlertClinicNums.Where(x => x<=0 || funcClinicIsShown(x)).ToList();
+			(string name,bool isAsLoaded)[] arrayParts={
+				(nameof(UserodSaveRequest.UserName),(apiUserod.UserName??"")==(userodOld.UserName??"")),
+				(nameof(UserodSaveRequest.EmployeeNum),(apiUserod.EmployeeNum??0)==userodOld.EmployeeNum),
+				(nameof(UserodSaveRequest.ClinicNum),(apiUserod.ClinicNum??0)==userodOld.ClinicNum),
+				(nameof(UserodSaveRequest.ProvNum),(apiUserod.ProvNum??0)==userodOld.ProvNum),
+				(nameof(UserodSaveRequest.IsHidden),(apiUserod.IsHidden??false)==userodOld.IsHidden),
+				(nameof(UserodSaveRequest.DomainUser),(apiUserod.DomainUser??"")==(userodOld.DomainUser??"")),
+				(nameof(UserodSaveRequest.IsPasswordResetRequired),(apiUserod.IsPasswordResetRequired??false)==userodOld.IsPasswordResetRequired),
+				(nameof(UserodSaveRequest.UserGroupNums),IsSame(userodWhole.UserGroupNums,rowsOld.UserGroupNums)),
+				(nameof(UserodSaveRequest.ClinicIsRestricted),userodWhole.ClinicIsRestricted==rowsOld.IsRestricted && IsSame(listClinicNums,rowsOld.ClinicNums)),
+				(nameof(UserodSaveRequest.ClinicNums),userodWhole.ClinicIsRestricted==rowsOld.IsRestricted && IsSame(listClinicNums,rowsOld.ClinicNums)),
+				(nameof(UserodSaveRequest.LogOffAfterMinutes),userodWhole.LogOffAfterMinutes==rowsOld.LogOffAfterMinutes),
+				(nameof(UserodSaveRequest.ErxUserIds),IsSame(dictErxIds,rowsOld.DictErxIds)),
+				(nameof(UserodSaveRequest.AlertCategoryNums),IsSame(userodWhole.AlertCategoryNums,rowsOld.AlertCategoryNums)
+					&& (!PrefC.HasClinicsEnabled || IsSame(listAlertClinicNums,rowsOld.AlertClinicNums))),
+				(nameof(UserodSaveRequest.BadgeId),userodWhole.HasBadge==(UserLogOn.GetBadgeCompared(userodOld.BadgeId)!="")),//the number itself is never answered
+			};
+			string? nameChanged=arrayParts.Where(x => !x.isAsLoaded && jsonObjectBody.ContainsKey(x.name)).Select(x => x.name).FirstOrDefault();
+			if(nameChanged!=null) {
+				ApiLog.Write("MA-ROUTE-SECURITY: "+nameChanged+" of user "+userodOld.UserNum.ToString(CultureInfo.InvariantCulture)+" was changed elsewhere.");
+				throw SetupListCalls.MakeChangedElsewhere(ApiOperations.SaveUserod,WHAT);
+			}
+			return apiResponse.ETag;
+		}
+
+		///<summary>Whether the save names an eRx ID of this clinic.</summary>
+		private static bool IsNamed(JsonObject jsonObjectBody,long clinicNum) {
+			return (jsonObjectBody[nameof(UserodSaveRequest.ErxUserIds)] as JsonArray)?.Any(x => (x![nameof(UserodErxId.ClinicNum)]?.GetValue<long>()??0)==clinicNum)==true;
+		}
+
+		private static JsonArray ToArray(IEnumerable<long> enumerableNums) {
+			return new JsonArray(enumerableNums.Distinct().Select(x => (JsonNode?)x).ToArray());
+		}
+
+		private static bool IsSame(IEnumerable<long> enumerableNums1,IEnumerable<long> enumerableNums2) {
+			return new HashSet<long>(enumerableNums1).SetEquals(enumerableNums2);
+		}
+
+		private static bool IsSame(Dictionary<long,string> dict1,Dictionary<long,string> dict2) {
+			return dict1.Count==dict2.Count && dict1.All(x => dict2.TryGetValue(x.Key,out string? value) && value==x.Value);
+		}
+	}
+}

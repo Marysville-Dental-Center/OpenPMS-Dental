@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using System.Linq;
 using System.Collections.Generic;
@@ -41,6 +42,14 @@ namespace OpenPmsDental{
 		private bool _isFillingList;
 		private UserOdPref _userOdPrefLogOffAfterMinutes;
 		private string _logOffAfterMinutesInitialValue;
+		///<summary>MA-ROUTE-SECURITY: the user's clinics as the window opened, those of the list only.</summary>
+		private List<long> _listClinicNumsOld=new List<long>();
+		private List<long> _listUserGroupNumsOld=new List<long>();
+		///<summary>MA-ROUTE-SECURITY: the API's questions that were answered with Yes in this window.</summary>
+		private readonly List<string> _listConfirmed=new List<string>();
+		///<summary>The start password of a Save that was not done: Save pressed again gives the same one, for the user may have it already.</summary>
+		private string _startPassword;
+		private PasswordContainer _passwordContainerStart;
 
 		///<summary></summary>
 		public FormUserEdit(Userod userod,bool isFromAddUser=false,bool isFromCentralUserEdit=false) {
@@ -83,6 +92,7 @@ namespace OpenPmsDental{
 			}
 			checkRequireReset.Checked=UserodCur.IsPasswordResetRequired;
 			_listUserGroups=UserGroups.GetList(_isFromCentralUserEdit);
+			_listUserGroupNumsOld=UserGroupAttaches.GetForUser(UserodCur.UserNum).Select(x => x.UserGroupNum).ToList();
 			_isFillingList=true;
 			for(int i=0;i<_listUserGroups.Count;i++){
 				listUserGroup.Items.Add(_listUserGroups[i].Description,_listUserGroups[i]);
@@ -171,6 +181,7 @@ namespace OpenPmsDental{
 					listAlertSubsClinicsMulti.SetSelected(1);
 				}
 				List<UserClinic> listUserClinics=UserClinics.GetForUser(UserodCur.UserNum);
+				_listClinicNumsOld=listUserClinics.Select(x => x.ClinicNum).Where(IsClinicShown).ToList();
 				for(int i=0;i<_listClinics.Count;i++) {
 					listClinic.Items.Add(_listClinics[i].Abbr);
 					listClinicMulti.Items.Add(_listClinics[i].Abbr);
@@ -228,6 +239,10 @@ namespace OpenPmsDental{
 				butUnlock.Enabled=false;
 			}
 			textBadgeId.Text=UserodCur.BadgeId;
+		}
+
+		private bool IsClinicShown(long clinicNum) {
+			return _listClinics.Exists(x => x.ClinicNum==clinicNum);
 		}
 
 		///<summary>Refreshes the security tree in the "Users" tab.</summary>
@@ -315,6 +330,9 @@ namespace OpenPmsDental{
 				AccessLog.UserUnlocked(_userodOld.UserName);
 				MsgBox.Show(this,"User has been unlocked.");
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-SECURITY
+				SecurityAreaL.ShowRefusal(ex);
+			}
 			catch(Exception) {
 				MsgBox.Show(this,"There was a problem unlocking this user.  Please call support or wait the allotted lock time.");
 			}
@@ -353,11 +371,122 @@ namespace OpenPmsDental{
 				_userOdPrefLogOffAfterMinutes.ValueString=textLogOffAfterMinutes.Text;
 				UserOdPrefs.Upsert(_userOdPrefLogOffAfterMinutes);
 				isCacheInvalid=true;
-				if(!PrefC.GetBool(PrefName.SecurityLogOffAllowUserOverride)) {
-					MsgBox.Show(this,"User logoff overrides will not take effect until the Global Security setting \"Allow user override for automatic logoff\" is checked");
-				}
+				ShowLogOffOverrideOff();
 			}
 			return isCacheInvalid;
+		}
+
+		private void ShowLogOffOverrideOff() {
+			if(!PrefC.GetBool(PrefName.SecurityLogOffAllowUserOverride)) {
+				MsgBox.Show(this,"User logoff overrides will not take effect until the Global Security setting \"Allow user override for automatic logoff\" is checked");
+			}
+		}
+
+		///<summary>MA-ROUTE-SECURITY: the user with everything of this window, as one save through the OpenPMS API, which writes the Audit Trail and tells the other computers. listClinicNums: the
+		///clinics picked in the list. Refused, the window stays open with what was typed. isErxAsked: the question of the DoseSpot IDs was answered with OK.</summary>
+		private void SaveRouted(List<long> listClinicNums,bool isRestricted,bool isErxAsked,string startPassword) {
+			UserEditRows rowsOld=new UserEditRows { UserGroupNums=_listUserGroupNumsOld,ClinicNums=_listClinicNumsOld,
+				IsRestricted=_userodOld.ClinicIsRestricted,LogOffAfterMinutes=ToMinutes(_logOffAfterMinutesInitialValue),DictErxIds=ToErxIds(_listUserOdPrefsDoseSpotOld),
+				AlertCategoryNums=_listAlertSubsUserTypesOld.Select(x => x.AlertCategoryNum).Distinct().ToList(),
+				AlertClinicNums=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).Distinct().Where(x => x<=0 || IsClinicShown(x)).ToList() };
+			GetAlertSubsNew(out List<long> listAlertCategoryNums,out List<long> listAlertClinicNums,out bool isAlertsChanged);
+			_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text.Trim();
+			UserEditRows rows=new UserEditRows { UserGroupNums=listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList(),ClinicNums=listClinicNums,IsRestricted=isRestricted,
+				LogOffAfterMinutes=ToMinutes(textLogOffAfterMinutes.Text),DictErxIds=ToErxIds(_listUserOdPrefsDoseSpotNew),AlertCategoryNums=listAlertCategoryNums,
+				AlertClinicNums=listAlertClinicNums,IsAlertsChanged=isAlertsChanged };
+			if(!PrefC.HasClinicsEnabled) {//nothing of the clinics is shown, and it stays as it was
+				rows.ClinicNums=rowsOld.ClinicNums;
+				rows.IsRestricted=rowsOld.IsRestricted;
+			}
+			if(isErxAsked && !_listConfirmed.Contains(UserEdit.REASON_ERX_IDS)) {
+				_listConfirmed.Add(UserEdit.REASON_ERX_IDS);
+			}
+			PasswordContainer? passwordContainer=startPassword!=null || _passwordTyped!=null ? UserodCur.GetPasswordContainer() : (PasswordContainer?)null;
+			OpenPmsDentalBusiness.Api.UserodSaved userodSaved=null;
+			if(!SecurityAreaL.TrySave(() => userodSaved=UserEdit.Save(this,UserodCur,_userodOld,rows,rowsOld,passwordContainer,IsClinicShown,_listConfirmed,SecurityAreaL.Confirm))) {
+				return;
+			}
+			if(UserodCur.UserNum==Security.CurUser.UserNum) {
+				Security.CurUser=UserodCur.Copy();
+				if(_passwordTyped!=null) {
+					Security.PasswordTyped=_passwordTyped;
+				}
+			}
+			List<InvalidType> listInvalidTypes=new List<InvalidType> { InvalidType.Security,InvalidType.UserClinics,InvalidType.UserOdPrefs };
+			if(_userodOld.ProvNum!=0 && _userodOld.ProvNum!=UserodCur.ProvNum) {
+				listInvalidTypes.Add(InvalidType.Providers);//no longer an instructor
+			}
+			if(userodSaved!=null) {
+				DataValid.SetInvalidNoSignal(listInvalidTypes.ToArray());
+			}
+			if(userodSaved!=null && userodSaved.KeptClinicNums.Count>0) {
+				MessageBox.Show(Lan.g(this,"The user keeps these clinics, which are hidden:")+" "+string.Join(", ",userodSaved.KeptClinicNums.Select(x => Clinics.GetAbbr(x)))+"\r\n"
+					+Lan.g(this,"To take them away, show them in Clinics first."));
+			}
+			if(rows.LogOffAfterMinutes!=null && rows.LogOffAfterMinutes!=rowsOld.LogOffAfterMinutes) {
+				ShowLogOffOverrideOff();
+			}
+			if(startPassword!=null) {
+				StartPasswordL.Show(UserodCur.UserName,startPassword);
+			}
+			DialogResult=DialogResult.OK;
+		}
+
+		private static int? ToMinutes(string text) {
+			return int.TryParse(text,out int minutes) ? minutes : (int?)null;
+		}
+
+		///<summary>By clinic, without the blank ones.</summary>
+		private static Dictionary<long,string> ToErxIds(List<UserOdPref> listUserOdPrefs) {
+			return listUserOdPrefs.FindAll(x => !string.IsNullOrWhiteSpace(x.ValueString)).GroupBy(x => x.ClinicNum).ToDictionary(x => x.Key,x => x.First().ValueString);
+		}
+
+		///<summary>The alert subscriptions as the lists have them now: every category picked at every clinic picked. Those of hidden clinics, which the list does not show, stay with their
+		///categories, unless every clinic is picked.</summary>
+		private List<AlertSub> GetAlertSubsNew(out List<long> listAlertCategoryNums,out List<long> listClinicNums,out bool isChanged) {
+			//List of AlertTypes that are selected.
+			List<long> listAlertCatagoryNumsUser=new List<long>();
+			for(int i=0;i<listAlertSubMulti.SelectedIndices.Count;i++) {
+				listAlertCatagoryNumsUser.Add(_listAlertCategories[listAlertSubMulti.SelectedIndices[i]].AlertCategoryNum);
+			}
+			List<long> listClinicNumsPicked=new List<long>();
+			for(int i=0;i<listAlertSubsClinicsMulti.SelectedIndices.Count;i++) {
+				if(listAlertSubsClinicsMulti.SelectedIndices[i]==0) {//All
+					listClinicNumsPicked.Add(-1);//Add All
+					break;
+				}
+				if(listAlertSubsClinicsMulti.SelectedIndices[i]==1) {//HQ
+					listClinicNumsPicked.Add(0);
+					continue;
+				}
+				Clinic clinic=_listClinics[listAlertSubsClinicsMulti.SelectedIndices[i]-2];//Subtract 2 for 'All' and 'HQ'
+				listClinicNumsPicked.Add(clinic.ClinicNum);
+			}
+			List<AlertSub> listAlertSubsNew=_listAlertSubsUserTypesOld.Select(x => x.Copy()).ToList();
+			//Remove AlertTypes that have been deselected through either deslecting the type or clinic.
+			listAlertSubsNew.RemoveAll(x => !listAlertCatagoryNumsUser.Contains(x.AlertCategoryNum));
+			if(PrefC.HasClinicsEnabled) {
+				listAlertSubsNew.RemoveAll(x => !listClinicNumsPicked.Contains(x.ClinicNum) && (x.ClinicNum<=0 || IsClinicShown(x.ClinicNum) || listClinicNumsPicked.Contains(-1)));
+			}
+			for(int i = 0;i<listAlertCatagoryNumsUser.Count;i++) {
+				if(!PrefC.HasClinicsEnabled) {
+					if(!_listAlertSubsUserTypesOld.Exists(x => x.AlertCategoryNum==listAlertCatagoryNumsUser[i])) {//Was not subscribed to type.
+						listAlertSubsNew.Add(new AlertSub(UserodCur.UserNum,0,listAlertCatagoryNumsUser[i]));
+					}
+					continue;
+				}
+				//Clinics enabled.
+				for(int j = 0;j<listClinicNumsPicked.Count;j++) {
+					if(!_listAlertSubsUserTypesOld.Exists(x => x.ClinicNum==listClinicNumsPicked[j] && x.AlertCategoryNum==listAlertCatagoryNumsUser[i])) {//Was not subscribed to type.
+						listAlertSubsNew.Add(new AlertSub(UserodCur.UserNum,listClinicNumsPicked[j],listAlertCatagoryNumsUser[i]));
+						continue;
+					}
+				}
+			}
+			listAlertCategoryNums=listAlertCatagoryNumsUser;
+			listClinicNums=listClinicNumsPicked;
+			isChanged=listAlertSubsNew.Count!=_listAlertSubsUserTypesOld.Count || listAlertSubsNew.Exists(x => x.AlertSubNum==0);
+			return listAlertSubsNew;
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
@@ -398,11 +527,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<UserClinic> listUserClinics=new List<UserClinic>();
+			List<long> listClinicNumsPicked=new List<long>();
 			bool isStillRestricted=_userodOld.ClinicIsRestricted;//with clinics turned off nothing of this is shown, and it stays as it was
 			if(PrefC.HasClinicsEnabled) {//Check to see if users have restricted clinics set.
 				for(int i=0;i<listClinicMulti.SelectedIndices.Count;i++) {
 					listUserClinics.Add(new UserClinic(_listClinics[listClinicMulti.SelectedIndices[i]].ClinicNum,UserodCur.UserNum));
 				}
+				listClinicNumsPicked=listUserClinics.Select(x => x.ClinicNum).ToList();
 				bool isForAll=listClinic.SelectedIndex==0;
 				List<UserClinic> listUserClinicsOld=UserClinics.GetForUser(UserodCur.UserNum);
 				if(_userodOld.ClinicIsRestricted && !isForAll) {
@@ -465,8 +596,18 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			}
 			string startPassword=null;
 			if(_isStartPassword || (IsNew && _passwordTyped==null)) {
-				startPassword=StartPasswords.GiveTo(UserodCur);//must be changed at the first log on, whatever the box says
+				if(_startPassword==null) {
+					_startPassword=StartPasswords.Create();
+					_passwordContainerStart=StartPasswords.GetContainer(_startPassword);
+				}
+				startPassword=_startPassword;
+				StartPasswords.GiveTo(UserodCur,_passwordContainerStart);//must be changed at the first log on, whatever the box says
 			}
+			if(SecurityCalls.IsOnForPasswords()) {
+				SaveRouted(listClinicNumsPicked,isStillRestricted,isErxAsked:listUserOdPrefsSameID.Count>0,startPassword);
+				return;
+			}
+			using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
 			if(IsNew) {
 				try {
 					Userods.Insert(UserodCur,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList());
@@ -555,49 +696,10 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			//Only IDs are stored. The sync below deletes the row of one that was cleared; the user's IDs for other clinics stay.
 			_listUserOdPrefsDoseSpotNew.RemoveAll(x => string.IsNullOrWhiteSpace(x.ValueString));
 			DataValid.SetInvalid(InvalidType.Security);
-			//List of AlertTypes that are selected.
-			List<long> listAlertCatagoryNumsUser=new List<long>();
-			for(int i=0;i<listAlertSubMulti.SelectedIndices.Count;i++) {
-				listAlertCatagoryNumsUser.Add(_listAlertCategories[listAlertSubMulti.SelectedIndices[i]].AlertCategoryNum);
-			}
-			List<long> listClinicNums=new List<long>();
-			for(int i=0;i<listAlertSubsClinicsMulti.SelectedIndices.Count;i++) {
-				if(listAlertSubsClinicsMulti.SelectedIndices[i]==0) {//All
-					listClinicNums.Add(-1);//Add All
-					break;
-				}
-				if(listAlertSubsClinicsMulti.SelectedIndices[i]==1) {//HQ
-					listClinicNums.Add(0);
-					continue;
-				}
-				Clinic clinic=_listClinics[listAlertSubsClinicsMulti.SelectedIndices[i]-2];//Subtract 2 for 'All' and 'HQ'
-				listClinicNums.Add(clinic.ClinicNum);
-			}
-			List<AlertSub> _listAlertSubsUserTypesNew=_listAlertSubsUserTypesOld.Select(x => x.Copy()).ToList();
-			//Remove AlertTypes that have been deselected through either deslecting the type or clinic.
-			_listAlertSubsUserTypesNew.RemoveAll(x => !listAlertCatagoryNumsUser.Contains(x.AlertCategoryNum));
-			if(PrefC.HasClinicsEnabled) {
-				_listAlertSubsUserTypesNew.RemoveAll(x => !listClinicNums.Contains(x.ClinicNum));
-			}
-			for(int i = 0;i<listAlertCatagoryNumsUser.Count;i++) {
-				if(!PrefC.HasClinicsEnabled) {
-					if(!_listAlertSubsUserTypesOld.Exists(x => x.AlertCategoryNum==listAlertCatagoryNumsUser[i])) {//Was not subscribed to type.
-						_listAlertSubsUserTypesNew.Add(new AlertSub(UserodCur.UserNum,0,listAlertCatagoryNumsUser[i]));
-					}
-					continue;
-				}
-				//Clinics enabled.
-				for(int j = 0;j<listClinicNums.Count;j++) {
-					if(!_listAlertSubsUserTypesOld.Exists(x => x.ClinicNum==listClinicNums[j] && x.AlertCategoryNum==listAlertCatagoryNumsUser[i])) {//Was not subscribed to type.
-						_listAlertSubsUserTypesNew.Add(new AlertSub(UserodCur.UserNum,listClinicNums[j],listAlertCatagoryNumsUser[i]));
-						continue;
-					}
-				}
-			}
+			List<AlertSub> _listAlertSubsUserTypesNew=GetAlertSubsNew(out List<long> listAlertCatagoryNumsUser,out List<long> listClinicNums,out bool isAlertsChanged);
 			isUserOdPrefCacheInvalid|=SaveLogOffPreferences();
 			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: after the user's own rows, and only when they change
-				bool isChanged=_listAlertSubsUserTypesNew.Count!=_listAlertSubsUserTypesOld.Count || _listAlertSubsUserTypesNew.Exists(x => x.AlertSubNum==0);
-				if(isChanged) {
+				if(isAlertsChanged) {
 					SetupListsL.TrySave(() => AlertSaves.ReplaceSubs(UserodCur.UserNum,listAlertCatagoryNumsUser,listClinicNums,
 						_listAlertSubsUserTypesOld.Select(x => x.AlertSubNum).ToList()));//refused: said, and the rest of the user is saved
 				}

@@ -19,6 +19,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			if(invalidType==InvalidType.Prefs) {
 				return PreferencesArea.PreferenceSave.IsSignalSentByApi();
 			}
+			if(invalidType==InvalidType.Security || invalidType==InvalidType.UserClinics || invalidType==InvalidType.UserOdPrefs) {
+				return SecurityArea.SecurityCalls.IsSignalSentByApi();//MA-ROUTE-SECURITY
+			}
 			return _hashSetInvalidTypes.Contains(invalidType) && !SetupListCalls.IsDirect();
 		}
 	}

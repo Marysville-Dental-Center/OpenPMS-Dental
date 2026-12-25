@@ -1,9 +1,14 @@
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace OpenPmsDental {
 	public partial class FormDentalSchoolSetup:FormODBase {
+		///<summary>MA-ROUTE-SECURITY: the API's refusal of a user group with Security Admin.</summary>
+		private const string CODE_GROUP_ADMIN="school_group_admin";
 
 		public FormDentalSchoolSetup() {
 			InitializeComponent();
@@ -26,38 +31,15 @@ namespace OpenPmsDental {
 		}
 
 		private void butStudentPicker_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
-				return;
-			}
-			FrmUserGroupPicker frmUserGroupPicker=new FrmUserGroupPicker();
-			frmUserGroupPicker.IsAdminMode=false;
-			frmUserGroupPicker.ShowDialog();
-			if(!frmUserGroupPicker.IsDialogOK) {
-				return;
-			}
-			DialogResult dialogResult=MessageBox.Show(Lan.g(this,"Update all existing students to this user group?")+"\r\n"
-				+Lan.g(this,"Choose No to just save the new default user group for students."),"",MessageBoxButtons.YesNoCancel);
-			if(dialogResult==DialogResult.Cancel) {
-				return;
-			}
-			if(dialogResult==DialogResult.Yes) {
-				try {
-					Userods.UpdateUserGroupsForDentalSchools(frmUserGroupPicker.UserGroupSelected,false);
-				}
-				catch {
-					MsgBox.Show(this,"Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as a student.");
-					return;
-				}
-			}
-			//For now, only one user group can be defined as the default security group for students/instructors.
-			if(!PrefsL.TrySave(() => Prefs.UpdateLong(PrefName.SecurityGroupForStudents,frmUserGroupPicker.UserGroupSelected.UserGroupNum))) {//MA-ROUTE-PREFS
-				return;
-			}
-			textStudents.Text=frmUserGroupPicker.UserGroupSelected.Description;
-			DataValid.SetInvalid(InvalidType.Prefs);
+			PickUserGroup(isInstructor:false);
 		}
 
 		private void butInstructorPicker_Click(object sender,EventArgs e) {
+			PickUserGroup(isInstructor:true);
+		}
+
+		///<summary>The user group that new students, or new instructors, get, and with Yes those there are. For now, only one user group can be defined for each.</summary>
+		private void PickUserGroup(bool isInstructor) {
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 				return;
 			}
@@ -67,26 +49,87 @@ namespace OpenPmsDental {
 			if(!frmUserGroupPicker.IsDialogOK) {
 				return;
 			}
-			DialogResult dialogResult=MessageBox.Show(Lan.g(this,"Update all existing instructors to this user group?")+"\r\n"
-				+Lan.g(this,"Choose No to just save the new default user group for instructors."),"",MessageBoxButtons.YesNoCancel);
-			if(dialogResult==DialogResult.Cancel) {
+			if(!SaveUserGroup(frmUserGroupPicker.UserGroupSelected,isInstructor)) {
 				return;
+			}
+			(isInstructor ? textInstructors : textStudents).Text=frmUserGroupPicker.UserGroupSelected.Description;
+		}
+
+		///<summary>False when nothing was saved: cancelled, or refused, which was shown.</summary>
+		private bool SaveUserGroup(UserGroup userGroup,bool isInstructor) {
+			string question=isInstructor ? Lan.g(this,"Update all existing instructors to this user group?") : Lan.g(this,"Update all existing students to this user group?");
+			string textNo=isInstructor ? Lan.g(this,"Choose No to just save the new default user group for instructors.")
+				: Lan.g(this,"Choose No to just save the new default user group for students.");
+			if(SecurityCalls.IsOn()) {
+				return SaveUserGroupRouted(userGroup,isInstructor,question,textNo);
+			}
+			DialogResult dialogResult=MessageBox.Show(question+"\r\n"+textNo,"",MessageBoxButtons.YesNoCancel);
+			if(dialogResult==DialogResult.Cancel) {
+				return false;
 			}
 			if(dialogResult==DialogResult.Yes) {
 				try {
-					Userods.UpdateUserGroupsForDentalSchools(frmUserGroupPicker.UserGroupSelected,true);
+					Userods.UpdateUserGroupsForDentalSchools(userGroup,isInstructor);
 				}
-				catch {
-					MsgBox.Show(this,"Cannot move instructors to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as an instructor.");
-					return;
+				catch(Exception ex) {
+					MessageBox.Show(ex.Message);
+					return false;
 				}
+				DataValid.SetInvalid(InvalidType.Security);
 			}
-			//For now, only one user group can be defined as the default security group for students/instructors.
-			if(!PrefsL.TrySave(() => Prefs.UpdateLong(PrefName.SecurityGroupForInstructors,frmUserGroupPicker.UserGroupSelected.UserGroupNum))) {//MA-ROUTE-PREFS
-				return;
+			if(!PrefsL.TrySave(() => Prefs.UpdateLong(isInstructor ? PrefName.SecurityGroupForInstructors : PrefName.SecurityGroupForStudents,userGroup.UserGroupNum))) {//MA-ROUTE-PREFS
+				return false;
 			}
-			textInstructors.Text=frmUserGroupPicker.UserGroupSelected.Description;
 			DataValid.SetInvalid(InvalidType.Prefs);
+			return true;
+		}
+
+		///<summary>MA-ROUTE-SECURITY: the same through the OpenPMS API, in one save, which says first how many users would move, and whether they can.</summary>
+		private bool SaveUserGroupRouted(UserGroup userGroup,bool isInstructor,string question,string textNo) {
+			int count=0;
+			List<string> listRefusals=new List<string>();
+			if(!SecurityAreaL.TrySave(() => (count,listRefusals)=GroupSaves.CountMoved(userGroup.UserGroupNum,isInstructor))) {
+				return false;
+			}
+			bool isMoving=false;
+			if(listRefusals.Contains(CODE_GROUP_ADMIN)) {//given the permission on another computer: also not for new ones
+				MessageBox.Show(GetTextRefusal(CODE_GROUP_ADMIN,isInstructor));
+				return false;
+			}
+			if(listRefusals.Count>0) {
+				string text=string.Join("\r\n",listRefusals.Select(x => GetTextRefusal(x,isInstructor)))+"\r\n\r\n"+Lan.g(this,"Save only the new default user group?");
+				if(MessageBox.Show(text,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+					return false;
+				}
+			}
+			else {
+				DialogResult dialogResult=MessageBox.Show(question+"\r\n"+Lan.g(this,"Users who would get it in place of the user groups they have:")+" "+count+"\r\n"+textNo,"",
+					MessageBoxButtons.YesNoCancel);
+				if(dialogResult==DialogResult.Cancel) {
+					return false;
+				}
+				isMoving=dialogResult==DialogResult.Yes;
+			}
+			if(!SecurityAreaL.TrySave(() => GroupSaves.SetDentalSchoolGroup(userGroup.UserGroupNum,isInstructor,isMoving))) {
+				return false;
+			}
+			DataValid.SetInvalidNoSignal(InvalidType.Security,InvalidType.Prefs);
+			return true;
+		}
+
+		private string GetTextRefusal(string code,bool isInstructor) {
+			switch(code) {
+				case "last_admin":
+					return isInstructor
+						? Lan.g(this,"Cannot move instructors to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as an instructor.")
+						: Lan.g(this,"Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as a student.");
+				case CODE_GROUP_ADMIN:
+					return Lan.g(this,"A user group with the Security Admin permission is not for students or instructors.");
+				case "central_user":
+					return Lan.g(this,"The users there are cannot be moved: some are users of the Central Manager, where their user groups are changed.");
+				default:
+					return Lan.g(this,"The users there are cannot be moved.");
+			}
 		}
 
 		private void butGradingScales_Click(object sender,EventArgs e) {

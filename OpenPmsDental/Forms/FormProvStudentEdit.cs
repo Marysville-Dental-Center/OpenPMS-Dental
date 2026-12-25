@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public partial class FormProvStudentEdit:FormODBase {
@@ -117,6 +118,7 @@ namespace OpenPmsDental {
 			ProviderStudent.LName=textLastName.Text;
 			ProviderStudent.Abbr=textAbbr.Text;
 			ProviderStudent.SchoolClassNum=_listSchoolClasses[comboClass.SelectedIndex].SchoolClassNum;
+			using IDisposable keptDirect=SecurityCalls.KeepDirect(SecurityDirect.ProviderWindow);//MA-ROUTE-SECURITY: with the provider, in its second half
 			Userod userodNew=new Userod();
 			string startPassword=null;
 			if(ProviderStudent.IsNew) {

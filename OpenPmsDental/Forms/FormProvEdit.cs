@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDental.UI;
 using System.Collections.Generic;
 using System.IO;
@@ -570,6 +571,7 @@ namespace OpenPmsDental{
 				//Set the providerclinics to the new provider's ProvNum that was just retreived from the database.
 				_listProviderClinicsNew.ForEach(x => x.ProvNum=provNum);
 				if(ProviderCur.IsInstructor) {
+					using IDisposable keptDirect=SecurityCalls.KeepDirect(SecurityDirect.ProviderWindow);//MA-ROUTE-SECURITY: with the provider, in its second half
 					Userod userod=new Userod();
 					userod.UserName=textUserName.Text;
 					if(textPassword.Text=="") {
@@ -593,6 +595,7 @@ namespace OpenPmsDental{
 			else {
 				try {
 					if(_userodExisting!=null && (ProviderCur.IsInstructor || ProviderCur.SchoolClassNum!=0)) {
+						using IDisposable keptDirect=SecurityCalls.KeepDirect(SecurityDirect.ProviderWindow);//MA-ROUTE-SECURITY: the same
 						if(Userods.UpdateNameAndPassword(_userodExisting,textUserName.Text,textPassword.Text)) {//an empty box keeps the password
 							AccessLog.PasswordChanged(textUserName.Text);
 						}

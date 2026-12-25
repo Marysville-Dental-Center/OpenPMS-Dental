@@ -4,6 +4,7 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -169,6 +170,7 @@ namespace OpenPmsDentalBusiness{
 				userGroupAttach.UserGroupAttachNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userGroupAttach);
 				return userGroupAttach.UserGroupAttachNum;
 			}
+			SecurityCalls.CheckDirect("UserGroupAttaches.Insert");//MA-ROUTE-SECURITY
 			return Crud.UserGroupAttachCrud.Insert(userGroupAttach);
 		}
 		#endregion
@@ -234,6 +236,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroupAttach);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserGroupAttaches.Delete");//MA-ROUTE-SECURITY
 			Crud.UserGroupAttachCrud.Delete(userGroupAttach.UserGroupAttachNum);
 		}
 
@@ -243,6 +246,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,userGroupNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserGroupAttaches.AddForUser");//MA-ROUTE-SECURITY
 			if(!userod.IsInUserGroup(userGroupNum)) {
 				UserGroupAttach userGroupAttach = new UserGroupAttach();
 				userGroupAttach.UserGroupNum = userGroupNum;
@@ -258,6 +262,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),userod,listUserGroupNums);
 			}
+			SecurityCalls.CheckDirect("UserGroupAttaches.SyncForUser");//MA-ROUTE-SECURITY
 			long rowsChanged=0;
 			for(int i=0;i<listUserGroupNums.Count;i++) {
 				if(!userod.IsInUserGroup(listUserGroupNums[i])) {

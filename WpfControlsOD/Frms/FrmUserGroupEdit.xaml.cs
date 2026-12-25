@@ -49,6 +49,9 @@ namespace OpenPmsDental {
 				DataValid.SetInvalid(InvalidType.Security);
 				IsDialogOK=true;
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-SECURITY
+				SecurityAreaL.ShowRefusal(ex);
+			}
 			catch(Exception ex){
 				MsgBox.Show(ex.Message);
 			}
@@ -77,7 +80,13 @@ namespace OpenPmsDental {
 					AccessLog.UserGroupRenamed(_userGroup.Description,descriptionOld);
 				}
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-SECURITY
+				_userGroup.Description=descriptionOld;//often the list's own object
+				SecurityAreaL.ShowRefusal(ex);
+				return;
+			}
 			catch(Exception ex){
+				_userGroup.Description=descriptionOld;
 				MsgBox.Show(ex.Message);
 				return;
 			}

@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDental.UI;
 using System.Linq;
 using System.IO;
@@ -334,7 +335,11 @@ namespace OpenPmsDental {
 				}
 			}
 			if(Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
-				if(GroupPermissions.Sync(userControlReportSetup.ListGroupPermissionsForReports,userControlReportSetup.ListGroupPermissionsOld)) {
+				bool isPermissionsChanged=false;
+				if(!SecurityAreaL.TrySave(() => isPermissionsChanged=GroupPermissions.Sync(userControlReportSetup.ListGroupPermissionsForReports,userControlReportSetup.ListGroupPermissionsOld))) {
+					return;//MA-ROUTE-SECURITY: the rest of the window is saved, and Save can be pressed again
+				}
+				if(isPermissionsChanged && !SecurityCalls.IsOn()) {//else the API's line
 					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Report permissions have been changed.");
 				}
 				DataValid.SetInvalid(InvalidType.Security);

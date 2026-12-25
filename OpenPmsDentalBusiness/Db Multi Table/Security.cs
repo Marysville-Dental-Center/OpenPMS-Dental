@@ -42,6 +42,7 @@ namespace OpenPmsDentalBusiness{
 				if(value && RemotingClient.MiddleTierRole!=MiddleTierRole.ServerMT && CurUser!=null) {
 					DomainGuid.Save();//what a domain sign-in found, by a user with SecurityAdmin
 					Api.PreferencesArea.PreferenceSave.SendKept();//MA-ROUTE-PREFS: what the program set before anybody was signed in
+					Api.SecurityArea.PasswordSaves.SendRenewal(CurUser.UserNum);//MA-ROUTE-SECURITY: the stored form of the password just typed, in the background
 				}
 			}
 		}

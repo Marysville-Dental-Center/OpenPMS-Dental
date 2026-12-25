@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Windows.Forms;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class GroupPermissions {
@@ -120,6 +121,14 @@ namespace OpenPmsDentalBusiness{
 			return _GroupPermissionCache.GetTableFromCache(doRefreshCache);
 		}
 
+		///<summary>MA-ROUTE-SECURITY: the group's permissions as the OpenPMS API's answer to a save has them.</summary>
+		public static void TakeSaved(long userGroupNum,List<GroupPermission> listGroupPermissions) {
+			_GroupPermissionCache.ChangeKept(x => {
+				x.RemoveAll(y => y.UserGroupNum==userGroupNum);
+				x.AddRange(listGroupPermissions);
+			});
+		}
+
 		///<summary>Clears the cache.</summary>
 		public static void ClearCache() {
 			_GroupPermissionCache.ClearCache();
@@ -205,6 +214,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.Update");//MA-ROUTE-SECURITY: GroupSaves.Grant
 			if(groupPermission.NewerDate.Year>1880 && groupPermission.NewerDays>0) {
 				throw new Exception(Lans.g("GroupPermissions","Date or days can be set, but not both."));
 			}
@@ -222,6 +232,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.UpdateNoCache");//MA-ROUTE-SECURITY
 			UpdateInTable(groupPermission);
 		}
 
@@ -231,6 +242,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.Delete");//MA-ROUTE-SECURITY
 			string command="DELETE FROM "+GetTableName(groupPermission.PermType)+" WHERE "+GetKeyColumn(groupPermission.PermType)+" = "
 				+POut.Long(groupPermission.GroupPermNum);
 			Db.NonQ(command);
@@ -242,6 +254,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.DeleteNoCache");//MA-ROUTE-SECURITY: the Central Manager's
 			string command=$@"DELETE FROM {GetTableName(groupPermission.PermType)}
 				WHERE NewerDate={POut.Date(groupPermission.NewerDate)}
 				AND NewerDays={POut.Int(groupPermission.NewerDays)}
@@ -257,6 +270,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),enumPermType,userGroupNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.DeleteForPermTypeAndUserGroup");//MA-ROUTE-SECURITY: GroupSaves.SetAll
 			string command="DELETE FROM "+GetTableName(enumPermType)+" WHERE PermType="+POut.Enum<EnumPermType>(enumPermType)
 				+" AND UserGroupNum="+POut.Long(userGroupNum);
 			Db.NonQ(command);
@@ -271,6 +285,7 @@ namespace OpenPmsDentalBusiness{
 				groupPermission.GroupPermNum=Meth.GetLong(MethodBase.GetCurrentMethod(),groupPermission);
 				return groupPermission.GroupPermNum;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.Insert");//MA-ROUTE-SECURITY: GroupSaves.Grant
 			if(groupPermission.NewerDate.Year>1880 && groupPermission.NewerDays>0) {
 				throw new Exception(Lans.g("GroupPermissions","Date or days can be set, but not both."));
 			}
@@ -299,6 +314,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),groupPermission);
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.InsertNoCache");//MA-ROUTE-SECURITY: the Central Manager's; inventory tracking's are the setup lists'
 			string command="INSERT INTO "+GetTableName(groupPermission.PermType)+" (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ("
 				+POut.Date(groupPermission.NewerDate)+","
 				+POut.Int(groupPermission.NewerDays)+","
@@ -314,6 +330,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroupNum,enumPermType);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.RemovePermission");//MA-ROUTE-SECURITY: GroupSaves.Revoke
 			string command;
 			if(enumPermType==EnumPermType.SecurityAdmin){
 				//need to make sure that at least one other user has this permission
@@ -339,6 +356,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Sync(List<GroupPermission> listGroupPermissionsNew,List<GroupPermission> listGroupPermissionsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listGroupPermissionsNew,listGroupPermissionsOld);
+			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: reports, dashboards and denied adjustment types
+				return GroupSaves.Sync(listGroupPermissionsNew,listGroupPermissionsOld);
 			}
 			SplitByTable(listGroupPermissionsNew,out List<GroupPermission> listNewOd,out List<GroupPermission> listNewFork);
 			SplitByTable(listGroupPermissionsOld,out List<GroupPermission> listOldOd,out List<GroupPermission> listOldFork);
@@ -838,6 +858,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroupNum,enumPermType);
 				return;
 			}
+			SecurityCalls.CheckDirect("GroupPermissions.GiveUserGroupPermissionAll");//MA-ROUTE-SECURITY: GroupSaves.SetAll
 			//Remove all permissions for the user group and perm type.
 			string command=$"DELETE FROM {GetTableName(enumPermType)} WHERE UserGroupNum={POut.Long(userGroupNum)} AND PermType={POut.Enum(enumPermType)}";
 			Db.NonQ(command);

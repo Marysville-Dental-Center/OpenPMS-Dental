@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDental.UI;
 using System.ComponentModel;
 using CodeBase;
@@ -728,6 +729,10 @@ namespace OpenPmsDental {
 				throw new Exception("SetAll may not be called when multiple usergroups are selected.");
 			}
 			long userGroupNum=_listUserGroupNums.First();
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				SaveRouted(() => GroupSaves.SetAll(userGroupNum,isGranted:true));
+				return;
+			}
 			GroupPermission perm;
 			//Every defined value, not 0..count-1: this program's own values start at 10000 (docs/port-notes/FORK-ENUMS.md).
 			List<EnumPermType> listPermTypes=Enum.GetValues(typeof(EnumPermType)).Cast<EnumPermType>().ToList();
@@ -769,6 +774,10 @@ namespace OpenPmsDental {
 				throw new Exception("SetNone may not be called when multiple usergroups are selected.");
 			}
 			long userGroupNum=_listUserGroupNums.First();
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				SaveRouted(() => GroupSaves.SetAll(userGroupNum,isGranted:false));
+				return;
+			}
 			GroupPermission perm;
 			//Every defined value, not 0..count-1: this program's own values start at 10000 (docs/port-notes/FORK-ENUMS.md).
 			List<EnumPermType> listPermTypes=Enum.GetValues(typeof(EnumPermType)).Cast<EnumPermType>().ToList();
@@ -802,6 +811,12 @@ namespace OpenPmsDental {
 			FillTreePerm();
 		}
 
+		///<summary>MA-ROUTE-SECURITY: one click, one save through the OpenPMS API, with its lines in the Audit Trail. A refusal is shown. The tree shows what is stored, either way.</summary>
+		private void SaveRouted(Action actionSave) {
+			SecurityAreaL.TrySave(actionSave);
+			FillTreePerm();
+		}
+
 		///<summary>Sets the current usergroup and refills the tree.</summary>
 		public void FillForUserGroup(long userGroupNum) {
 			_listUserGroupNums = new List<long>() { userGroupNum };
@@ -818,7 +833,7 @@ namespace OpenPmsDental {
 		private void CheckFKeyPermissions(GroupPermission perm,SecurityTreeEventHandler securityTreeEventHandler,object sender,SecurityEventArgs securityEventArgs) {
 			//Call an event that bubbles back up to the calling Form. The event returns a dialog result so we know how to continue here.
 			DialogResult result=securityTreeEventHandler?.Invoke(sender,securityEventArgs)??DialogResult.Cancel;
-			if(result==DialogResult.OK) {
+			if(result==DialogResult.OK && !(perm.PermType==EnumPermType.AdjustmentTypeDeny && SecurityCalls.IsOn())) {//MA-ROUTE-SECURITY: else the API's line, when something changed
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Permission '"+_clickedPermNode.Tag+"' changes made for '"+UserGroups.GetGroup(perm.UserGroupNum).Description+"'");
 			}
 			FillTreePerm();
@@ -884,6 +899,10 @@ namespace OpenPmsDental {
 						return;
 					}
 				}
+				else if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: with the permissions that come with it
+					SaveRouted(() => GroupSaves.Grant(perm));
+					return;
+				}
 				else {
 					try {
 						GroupPermissions.Insert(perm);
@@ -894,6 +913,10 @@ namespace OpenPmsDental {
 						MessageBox.Show(ex.Message);
 						return;
 					}
+				}
+				if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: saved by the window of the date, with the permissions that come with it
+					FillTreePerm();
+					return;
 				}
 				if(perm.PermType==permEcEo) {
 					//Adding ProcExistingEdit, so add ProcComplNote, ProcComplAddAdj, and ProcComplEditMisc.
@@ -923,7 +946,7 @@ namespace OpenPmsDental {
 						}
 					}
 				}
-				else if(perm.PermType==EnumPermType.FeeSchedEdit) {
+				else if(perm.PermType==EnumPermType.FeeSchedEdit && !GroupPermissions.HasPermission(_listUserGroupNums.First(),EnumPermType.AllowFeeEditWhileReceivingClaim,0)) {
 					//When giving a user group the full FeeSchedEdit permission, they get the AllowFeeEditWhileRecivingClaim by default
 					GroupPermission permFeeSchedLimited=new GroupPermission();
 					permFeeSchedLimited.PermType=EnumPermType.AllowFeeEditWhileReceivingClaim;
@@ -938,6 +961,10 @@ namespace OpenPmsDental {
 						return;
 					}
 				}
+			}
+			else if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: checked or partially checked, with the permission that cannot be without this one
+				SaveRouted(() => GroupSaves.Revoke(_listUserGroupNums.First(),(EnumPermType)_clickedPermNode.Tag));
+				return;
 			}
 			else if(_clickedPermNode.ImageIndex==2) {//checked, so need to delete the perm
 				try {

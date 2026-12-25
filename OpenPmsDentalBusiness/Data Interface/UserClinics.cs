@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -89,6 +90,7 @@ namespace OpenPmsDentalBusiness{
 				userClinic.UserClinicNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userClinic);
 				return userClinic.UserClinicNum;
 			}
+			SecurityCalls.CheckDirect("UserClinics.Insert");//MA-ROUTE-SECURITY
 			return Crud.UserClinicCrud.Insert(userClinic);
 		}
 
@@ -98,6 +100,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userClinic);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserClinics.Update");//MA-ROUTE-SECURITY
 			Crud.UserClinicCrud.Update(userClinic);
 		}
 
@@ -107,6 +110,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userClinicNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserClinics.Delete");//MA-ROUTE-SECURITY
 			Crud.UserClinicCrud.Delete(userClinicNum);
 		}
 
@@ -114,6 +118,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listUserClinicsNew,userNum);
 			}
+			SecurityCalls.CheckDirect("UserClinics.Sync");//MA-ROUTE-SECURITY: with the user (UserEdit, UserSaves.Copy)
 			List<UserClinic> listUserClinicsOld=UserClinics.GetForUser(userNum);
 			return Crud.UserClinicCrud.Sync(listUserClinicsNew,listUserClinicsOld);
 		}
@@ -124,6 +129,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserClinics.DeleteForUser");//MA-ROUTE-SECURITY
 			string command="DELETE FROM userclinic WHERE UserNum="+POut.Long(userNum);
 			Db.NonQ(command);
 		}
@@ -134,6 +140,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinicNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("UserClinics.DeleteForClinic");//MA-ROUTE-SECURITY
 			string command="DELETE FROM userclinic WHERE ClinicNum="+POut.Long(clinicNum);
 			Db.NonQ(command);
 		}

@@ -1,6 +1,7 @@
 # Users, permissions, providers, clinics and the security log onto the OpenPMS API (M-K): inventory and design
 
-Status (2026-12-24): inventory and design. Served today: [5.1](#51-served-used-as-they-are). The rest is still to be specified and built; of the program's side only the preferences and the merge of providers are routed.
+Status (2026-12-25): inventory and design. Served today: [5.1](#51-served-used-as-they-are). Users, passwords, user groups, permissions and own settings are specified (`ed55d3b`) and routed in the program, switched off
+([7.6](#76-as-built-the-first-half), [port note](../port-notes/MA-ROUTE-SECURITY.md)); the preferences and the merge of providers are routed too. The rest is still to be specified and built.
 Read against the program at `894ce6a36`, the specification at `ddf94331e` and the service at `3fd7900fc`. It details track M-K of the [migration plan](api-migration.md). Three parts of the track have documents of their
 own: the two tables of grants ([fork-rows.md](fork-rows.md)), the preferences ([api-preferences.md](api-preferences.md)) and the program's own settings (`forksetting`, [setup lists, part 2](api-setup-lists-2.md), 3.14).
 
@@ -543,7 +544,7 @@ Each with its fields, permission, checks, log lines and refusals: [api-security-
 
 | Operation | Permission |
 |---|---|
-| `getUserodWhole` | `SecurityAdmin` or `AddNewUser` |
+| `getUserodWhole` | `SecurityAdmin` |
 | `saveUserod` | `SecurityAdmin`, or `AddNewUser` as in 4.5 |
 | `copyUserod` | `SecurityAdmin` |
 | `setUserodPasswordHash` | the caller's own user (`Own`, `Upgrade`); another's: `SecurityAdmin` |
@@ -551,7 +552,7 @@ Each with its fields, permission, checks, log lines and refusals: [api-security-
 | `createProviderUsers` | `SecurityAdmin` |
 | `setDentalSchoolUserGroup` | `SecurityAdmin` |
 | `setUserGroupPermissions` | `SecurityAdmin` |
-| `setItemPermissions` | `Reports`: `SecurityAdmin`; `DashboardWidget`: `Setup` |
+| `setItemPermissions` | `SecurityAdmin`; `DashboardWidget` for a dashboard just made or gone: `Setup` |
 | `setUserOdPrefs` | 4.9 |
 | `getProviderWhole` | as `saveProvider` |
 | `saveProvider` | new: `ProviderAdd`; else `ProviderEdit`; with a user: a student `AdminDentalStudents`, an instructor `AdminDentalInstructors` |
@@ -634,6 +635,17 @@ there; `clinicpref.*`, `providerident.*`, `providercliniclink.*` are added where
 lab cases); `DI/DatabaseMaintenances.cs` (5.3); `B/Db Multi Table/MiscData.cs` (copies rows into a backup's database, not the practice's); `B/Misc/ForkMigrations/` (steps, not the program's). The raw preferences are in
 [api-preferences.md](api-preferences.md).
 
+### 7.6 As built, the first half
+
+MA-ROUTE-SECURITY, 2026-12-25, off: users, passwords, user groups, permissions, a dental school's groups and own settings; every save, test, reason for a direct write and difference is in the
+[port note](../port-notes/MA-ROUTE-SECURITY.md). Different from the design above:
+
+- **Edit User sends the clinics of its list** and not the hidden ones: the API keeps those and names them (`KeptClinicNums`), and the window says so. A restriction ends by `ClinicIsRestricted` false, never by an empty list.
+- **Dashboard Setup, on close,** asks whether to close without saving when the API refuses or is away, as the windows of settings do.
+- **eClinicalWorks in its tight or full mode** keeps the practice's passwords, and the API takes none then (`passwords_kept_elsewhere`): Edit User, Copy User, Create Users and one's own password are saved as before there.
+- **What signing in writes** is a list in a test (`SecurityUsersTests.EveryWriter_IsRouted_Stopped_OrNamedHere`), and every other direct write names its reason in code (`SecurityDirect`).
+- **Student Edit and Edit Provider** write their user directly until `saveProvider`, and so do three fixes of Database Maintenance until `runSecurityMaintenanceCheck`: the area is not switched on before.
+
 ## 8. Ties to other areas
 
 | Save | Also writes | Until that area has moved |
@@ -667,7 +679,7 @@ Answered on 2026-12-24, "Yes to all" ([the decisions](../decisions/owner-questio
 3. **Renewing an old stored password at sign-in** goes through the API too, as the salted hash only (4.2).
 
 Decided here, for the record: groups and grants keep the program's rules; `entrylog` is not carried over; the Central Manager gets an operation, because nothing is cut; it changes a
-practice's users only after that practice's administrator has registered it (4.9); the grants of Dashboard Setup need `Setup`, as today (5.3).
+practice's users only after that practice's administrator has registered it (4.9); the grants of Dashboard Setup need `SecurityAdmin`, and `Setup` alone for a dashboard just made (5.3).
 
 ## 11. Tests to keep or add
 

@@ -5082,6 +5082,7 @@ namespace OpenPmsDentalBusiness {
 				case DbmMode.Fix:
 					string methodName=MethodBase.GetCurrentMethod().Name;
 					int numfixed=0;
+					Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.DatabaseMaintenance);//MA-ROUTE-SECURITY
 					foreach(string table in listTables) {
 						command=$@"UPDATE {table}
 							SET NewerDays=(CASE WHEN NewerDays<0 THEN 0 ELSE {GroupPermissions.NewerDaysMax} END)
@@ -11548,6 +11549,7 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case DbmMode.Fix:
 					//A user restricted to clinics gets one of theirs as the default.
+					Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.DatabaseMaintenance);//MA-ROUTE-SECURITY
 					command="UPDATE userod SET ClinicNum=IF(ClinicIsRestricted=1,COALESCE("+COMMAND_CLINIC_OF_USER+",0),0) "
 						+"WHERE ClinicNum<>0 AND ClinicNum NOT IN (SELECT ClinicNum FROM clinic)";
 					int numberFixed=(int)Db.NonQ(command);
@@ -11645,6 +11647,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case DbmMode.Fix:
+					Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.DatabaseMaintenance);//MA-ROUTE-SECURITY
 					command="UPDATE userod SET ClinicNum="+COMMAND_CLINIC_OF_USER+" WHERE ClinicNum=0 AND ClinicIsRestricted=1 AND "+COMMAND_CLINIC_OF_USER+" IS NOT NULL";
 					int numberFixed=(int)Db.NonQ(command);
 					if(numberFixed>0 || verbose) {

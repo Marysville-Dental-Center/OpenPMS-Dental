@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using CodeBase;
 
 namespace OpenPmsDental{
@@ -77,6 +78,12 @@ namespace OpenPmsDental{
 			}
 			_groupPermission.NewerDays=newerDays;
 			_groupPermission.NewerDate=PIn.Date(textDate.Text);
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: with the permissions that come with it, and its lines in the Audit Trail
+				if(SecurityAreaL.TrySave(() => GroupSaves.Grant(_groupPermission))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			try{
 				if(_groupPermission.IsNew) {
 					GroupPermissions.Insert(_groupPermission);

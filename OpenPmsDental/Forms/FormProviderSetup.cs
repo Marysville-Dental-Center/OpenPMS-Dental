@@ -7,7 +7,9 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using System.Linq;
 using CodeBase;
 
@@ -25,6 +27,8 @@ namespace OpenPmsDental{
 		///<summary>A stale copy of all providers.  Gets a lazy update whenever needed (e.g. after ProvEdit window closes with changes)/</summary>
 		private List<Provider> _listProviders;
 		private List<SchoolClass> _listSchoolClasses;
+		///<summary>MA-ROUTE-SECURITY: Create Users while no answer came, so that pressed again it is the same request, and the passwords shown are those stored.</summary>
+		private ProviderUsersCreate _providerUsersCreate;
 
 		///<summary>Not used for selection.  Use FormProviderPick or FormProviderMultiPick for that.</summary>
 		public FormProviderSetup(){
@@ -713,7 +717,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select one or more providers first.");
 				return;
 			}
-			if(Providers.IsAnyAttachedToUser(gridMain.SelectedIndices.Select(x => ((Provider)gridMain.ListGridRows[x].Tag).ProvNum).ToList())) {
+			List<long> listProvNums=gridMain.SelectedIndices.Select(x => ((Provider)gridMain.ListGridRows[x].Tag).ProvNum).ToList();
+			List<long> listUserGroupNums=comboUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList();
+			bool isSentAgain=_providerUsersCreate!=null && _providerUsersCreate.IsSame(listProvNums,listUserGroupNums);//no answer came: some or all can have been made
+			if(!isSentAgain && Providers.IsAnyAttachedToUser(listProvNums)) {
 				MsgBox.Show(this,"Not allowed to create users on providers which already have users.");
 				return;
 			}
@@ -723,13 +730,36 @@ namespace OpenPmsDental{
 			}
 			List<(string userName,string password)> listPasswords=new List<(string,string)>();
 			try {
-				CreateUsers(listPasswords);
+				if(SecurityCalls.IsOnForPasswords()) {
+					CreateUsersRouted(isSentAgain,listProvNums,listUserGroupNums,listPasswords);
+				}
+				else {
+					using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
+					CreateUsers(listPasswords);
+				}
 			}
 			finally {//also for those made before one failed: nobody else knows their passwords
 				_hasChanged=true;
 				StartPasswordL.Show(listPasswords);
 			}
 			FillGrid();
+		}
+
+		///<summary>MA-ROUTE-SECURITY: the same through the OpenPMS API, which makes the names, in one request.</summary>
+		private void CreateUsersRouted(bool isSentAgain,List<long> listProvNums,List<long> listUserGroupNums,List<(string userName,string password)> listPasswords) {
+			if(!isSentAgain) {
+				_providerUsersCreate=new ProviderUsersCreate(listProvNums,listUserGroupNums);
+			}
+			try {
+				_providerUsersCreate.Run(listPasswords);
+				_providerUsersCreate=null;
+			}
+			catch(ApiException ex) {
+				if(!(ex is ApiUnavailableException)) {
+					_providerUsersCreate=null;
+				}
+				SecurityAreaL.ShowRefusal(ex);
+			}
 		}
 
 		///<summary>Makes a user with a start password for each selected provider, and stops at one that cannot be made. Those made are in listPasswords.</summary>

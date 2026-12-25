@@ -80,8 +80,13 @@ namespace OpenPmsDental {
 			if(formUserPassword.IsStartPassword) {
 				startPassword=StartPasswords.Create();
 			}
-			Userod userodNew=Userods.CopyUser(userod,startPassword==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(startPassword),
-				formUserPassword.IsPasswordStrong || startPassword!=null,newUserName,isPasswordResetRequired:startPassword!=null);
+			Userod userodNew=null;
+			if(!SecurityAreaL.TrySave(() => userodNew=Userods.CopyUser(userod,startPassword==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(startPassword),
+				formUserPassword.IsPasswordStrong || startPassword!=null,newUserName,isPasswordResetRequired:startPassword!=null)))//MA-ROUTE-SECURITY
+			{
+				userControlSecurityUserGroup.FillGridUsers();//also after an answer that was lost: the user may be there
+				return;
+			}
 			if(userodNew!=null) {
 				AccessLog.UserCopied(userodNew.UserName,userod.UserName);
 				if(startPassword!=null) {
@@ -159,8 +164,7 @@ namespace OpenPmsDental {
 				groupPermission.PermType=EnumPermType.AdjustmentTypeDeny;
 				groupPermission.FKey=0;
 				listGroupPermissionsNew.Add(groupPermission);
-				GroupPermissions.Sync(listGroupPermissionsNew,listGroupPermissionsOld);
-				return DialogResult.OK;
+				return SaveAdjustmentTypesDenied(listGroupPermissionsNew,listGroupPermissionsOld);
 			}
 			//Selected none or some individual permissions.
 			for(int i=0;i<listDefsSelected.Count;i++) {
@@ -173,8 +177,12 @@ namespace OpenPmsDental {
 				}
 				listGroupPermissionsNew.Add(groupPermission);
 			}
-			GroupPermissions.Sync(listGroupPermissionsNew,listGroupPermissionsOld);
-			return DialogResult.OK;
+			return SaveAdjustmentTypesDenied(listGroupPermissionsNew,listGroupPermissionsOld);
+		}
+
+		private DialogResult SaveAdjustmentTypesDenied(List<GroupPermission> listGroupPermissionsNew,List<GroupPermission> listGroupPermissionsOld) {
+			bool isSaved=SecurityAreaL.TrySave(() => GroupPermissions.Sync(listGroupPermissionsNew,listGroupPermissionsOld));//MA-ROUTE-SECURITY
+			return isSaved ? DialogResult.OK : DialogResult.Cancel;
 		}
 
 		private void FormSecurityEdit_FormClosing(object sender,FormClosingEventArgs e) {

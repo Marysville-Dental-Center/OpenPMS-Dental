@@ -1135,6 +1135,8 @@ namespace OpenPmsDental{
 							userod=new Userod();
 							userod.UserName=userName;
 							userod.SetPassword(Authentication.GenerateLoginDetailsMD5(passHash,true));
+							//MA-ROUTE-SECURITY: stays the program's own until that bridge has a design: nobody is signed in yet.
+							using IDisposable keptDirect=OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.KeepDirect(OpenPmsDentalBusiness.Api.SecurityArea.SecurityDirect.EClinicalWorks);
 							//This can fail if duplicate username because of capitalization differences.
 							Userods.Insert(userod,new List<long> { PIn.Long(ProgramProperties.GetPropVal(ProgramName.eClinicalWorks,"DefaultUserGroup")) });
 							DataValid.SetInvalid(InvalidType.Security);

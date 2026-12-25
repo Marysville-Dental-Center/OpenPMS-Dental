@@ -80,6 +80,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-LEDGER: the ledger: adjustment, payment, paysplit, payplan, payplancharge, payplanlink, payplantemplate, deposit, installmentplan, creditcard, recurringcharge,
 		///repeatcharge, payterminal, tsitranslog and the card transactions (docs/specs/api-ledger.md, section 7). Not in AreasInThisBuild until the service serves it.</summary>
 		Ledger,
+		///<summary>MA-ROUTE-SECURITY: users, their passwords' hashes, user groups and permissions, a user's own settings (docs/specs/api-security-practice.md, saves in Api/SecurityArea); providers,
+		///clinics, old Audit Trail entries and SSH host keys come with its second half. Not in AreasInThisBuild: switched on last of all and whole. Signing in works without it.</summary>
+		Security,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -189,6 +192,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Accounting:
 				case ApiArea.Preferences:
 				case ApiArea.Ledger:
+				case ApiArea.Security:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -239,6 +243,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "saving the practice's settings";
 				case ApiArea.Ledger:
 					return "payments, adjustments and payment plans";
+				case ApiArea.Security:
+					return "saving users, user groups and permissions";
 				default:
 					return apiArea.ToString();
 			}
@@ -290,6 +296,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return PreferencesArea.PreferenceOperations.OperationIds;
 				case ApiArea.Ledger:
 					return Ledger.LedgerOperations.OperationIds;
+				case ApiArea.Security:
+					return SecurityArea.SecurityOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -339,6 +347,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (PreferencesArea.PreferenceOperations.ResourcePath,PreferencesArea.PreferenceOperations.FeaturePreferencesArea);
 				case ApiArea.Ledger://the same
 					return (Ledger.LedgerOperations.ResourcePath,Ledger.LedgerOperations.FeatureLedgerArea);
+				case ApiArea.Security://the same
+					return (SecurityArea.SecurityOperations.ResourcePath,SecurityArea.SecurityOperations.FeatureSecurityArea);
 				default:
 					return null;
 			}

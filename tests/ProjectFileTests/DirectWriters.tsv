@@ -328,8 +328,8 @@ M-K	updatehistory	3	0
 M-K	userclinic	4	2
 M-K	usergroup	3	3
 M-K	usergroupattach	5	1
-M-K	userod	8	7
-M-K	userodpref	8	5
+M-K	userod	8	6
+M-K	userodpref	7	5
 M-L	account	3	1
 M-L	accountingautopay	1	1
 M-L	clockevent	2	4

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -15,6 +16,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listUserOdPrefsNew,listUserOdPrefsOld);
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				return UserSettings.Sync(listUserOdPrefsNew,listUserOdPrefsOld);
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.Sync");
 			return Crud.UserOdPrefCrud.Sync(listUserOdPrefsNew,listUserOdPrefsOld);
 		}
 		#endregion
@@ -23,7 +28,9 @@ namespace OpenPmsDentalBusiness{
 		private class UserOdPrefCache : CacheListAbs<UserOdPref> {
 			protected override List<UserOdPref> GetCacheFromDb() {
 				string command="SELECT * FROM userodpref";
-				return Crud.UserOdPrefCrud.SelectMany(command);
+				List<UserOdPref> listUserOdPrefs=Crud.UserOdPrefCrud.SelectMany(command);
+				UserSettings.ApplyWaiting(listUserOdPrefs);//MA-ROUTE-SECURITY: what is on its way to the OpenPMS API
+				return listUserOdPrefs;
 			}
 			protected override List<UserOdPref> TableToList(DataTable table) {
 				return Crud.UserOdPrefCrud.TableToList(table);
@@ -86,12 +93,21 @@ namespace OpenPmsDentalBusiness{
 		public static void ClearCache() {
 			_userOdPrefCache.ClearCache();
 		}
+
+		///<summary>MA-ROUTE-SECURITY: changes the rows kept here without reading them again.</summary>
+		public static void ChangeKept(Action<List<UserOdPref>> actionChange) {
+			_userOdPrefCache.ChangeKept(actionChange);
+		}
 		#endregion
 		///<summary></summary>
 		public static bool Update(UserOdPref userOdPref,UserOdPref userOdPrefOld=null){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),userOdPref,userOdPrefOld);
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				return UserSettings.Update(userOdPref,userOdPrefOld);
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.Update");
 			if(userOdPrefOld is null) {
 				Crud.UserOdPrefCrud.Update(userOdPref);
 				return true;
@@ -105,6 +121,10 @@ namespace OpenPmsDentalBusiness{
 				userOdPref.UserOdPrefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userOdPref);
 				return userOdPref.UserOdPrefNum;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				return UserSettings.Insert(userOdPref);
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.Insert");
 			return Crud.UserOdPrefCrud.Insert(userOdPref);
 		}
 
@@ -113,6 +133,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listUserOdPrefs);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSettings.Sync(listUserOdPrefs,new List<UserOdPref>());
+				return;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.InsertMany");
 			Crud.UserOdPrefCrud.InsertMany(listUserOdPrefs);
 		}
 
@@ -135,8 +160,13 @@ namespace OpenPmsDentalBusiness{
 				return userOdPref.UserOdPrefNum;
 			}
 			if(userOdPref.UserOdPrefNum==0) {
-				return Crud.UserOdPrefCrud.Insert(userOdPref);
+				return Insert(userOdPref);
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSettings.Update(userOdPref,null);
+				return userOdPref.UserOdPrefNum;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.Upsert");
 			Crud.UserOdPrefCrud.Update(userOdPref);
 			return userOdPref.UserOdPrefNum;
 		}
@@ -147,6 +177,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userOdPrefNum);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSettings.Delete(userOdPrefNum);
+				return;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.Delete");
 			Crud.UserOdPrefCrud.Delete(userOdPrefNum);
 		}
 
@@ -158,6 +193,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum,fkey,userOdFkeyType);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSettings.DeleteWhere(userNum,x => x.FkeyType==userOdFkeyType && x.Fkey==fkey);
+				return;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.DeleteMany");
 			//Delete any userodpref rows that match its usernum/fkey/fkeytype.
 			string command="DELETE FROM userodpref WHERE UserNum="+POut.Long(userNum)
 				+" AND FkeyType="+POut.Int((int)userOdFkeyType)
@@ -170,6 +210,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum,userOdFkeyType);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				UserSettings.DeleteWhere(userNum,x => x.FkeyType==userOdFkeyType);
+				return;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.DeleteManyForUserAndFkeyType");
 			//Delete any userodpref rows that match its usernum/fkeytype.
 			string command="DELETE FROM userodpref WHERE UserNum="+POut.Long(userNum)
 				+" AND FkeyType="+POut.Int((int)userOdFkeyType);
@@ -258,6 +303,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum,userOdFkeyType,fkey);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: no caller deletes it for every user
+				UserSettings.DeleteWhere(userNum,x => x.FkeyType==userOdFkeyType && x.Fkey==fkey);
+				return;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.DeleteForFkey");
 			string command = "DELETE FROM userodpref "
 				+"WHERE Fkey="+POut.Long(fkey)+" AND FkeyType="+POut.Int((int)userOdFkeyType);
 			if(userNum!=0) {
@@ -273,6 +323,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum,userOdFkeyType,valueString);
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: for every user only a wiki page that is archived deletes it, with the page (setup lists)
+				UserSettings.DeleteWhere(userNum,x => x.FkeyType==userOdFkeyType && x.ValueString==valueString);
+				return;
+			}
+			SecurityCalls.CheckDirect("UserOdPrefs.DeleteForValueString");
 			string command = "DELETE FROM userodpref "
 				+"WHERE ValueString='"+POut.String(valueString)+"' AND FkeyType="+POut.Int((int)userOdFkeyType);
 			if(userNum!=0) {

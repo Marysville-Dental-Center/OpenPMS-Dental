@@ -112,7 +112,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			bool isFirstTime=ForkSettings.GetValue(KEY_ENABLED)==null;
 			int countGroupsGranted=0;
-			if(isEnabled && isFirstTime) {
+			bool isGrantedByApi=isEnabled && isFirstTime && Api.SecurityArea.SecurityCalls.IsOn();//MA-ROUTE-SECURITY: with the setting (updateProgramSettings, savePreferences)
+			if(isEnabled && isFirstTime && !isGrantedByApi) {
 				//The grant first, the preference that turns tracking on last.
 				countGroupsGranted=GrantAdjustToSupplierGroups();
 			}
@@ -121,6 +122,10 @@ namespace OpenPmsDentalBusiness {
 				new ForkSetting { SettingKey=KEY_EXPIRY_ALERT_DAYS,SettingValue=POut.Int(Math.Max(0,expiryAlertDays)) },
 				new ForkSetting { SettingKey=KEY_ENABLED,SettingValue=POut.Bool(isEnabled) },
 			},EnumPermType.Setup,"");
+			if(isGrantedByApi) {
+				GroupPermissions.RefreshCache();
+				countGroupsGranted=GroupPermissions.GetWhere(x => x.PermType==EnumPermType.InventoryAdjust).Select(x => x.UserGroupNum).Distinct().Count();
+			}
 			return countGroupsGranted;
 		}
 
