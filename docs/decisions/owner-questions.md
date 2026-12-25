@@ -3826,3 +3826,16 @@ Asked as cards while the areas move to the OpenPMS API; for the program and the 
 - **A supplier's website password, hidden until Show** (gallery G-SUPPLIER-PASSWORD): "Yes"; its six after pictures are rows of approved.tsv.
 - **The pages of the three settings** (gallery G-THREE-SETTINGS: Account - Payments, Family - General, the title bar): "Approve (Recommended)"; its twelve after pictures are rows of approved.tsv.
 - **The windows for 16-bit X-rays** (single images saved with 16 bits, older originals added to the charts): "Approve (Recommended)".
+
+## Card Transactions, claims that may be with the payer, and the way back in for an administrator (2026-12-24)
+
+Asked in one list, each with its recommendation; the owner: "Yes to all".
+
+- **The window Card Transactions** (gallery G-CARD-TRANSACTIONS) is approved, and it keeps its name. **Saves of the ledger that stopped before the end** are settled there too, as drawn
+  ([unfinished-ledger-saves.md](../specs/unfinished-ledger-saves.md)).
+- **The lab's window** (gallery G-LAB-NAME) is approved: the whole words in Gender and Fasting, and the red text when the laboratory's message is for another name or birth date.
+- **Claims that may be with the payer** (gallery G-MAY-BE-WITH-PAYER, [port note](../port-notes/MAY-BE-WITH-PAYER.md)) are approved: they say so, and each way of sending or printing one again asks first, with No as the default.
+- **A batch of claims nobody is sure about**: its message no longer says to send again when the claims are not found with the clearinghouse. It says to ask there first, because a claim that is not listed yet may still have arrived.
+- **An old stored password that the program renews at sign-in** goes through the OpenPMS API as well once users are on it: the salted hash only, as for a new password.
+- **A way back in when no administrator can sign in**: a command on the API's server, for that server's administrator only, with a line in the Audit Trail ([design](../specs/api-security-practice.md)).
+- **Hiding a user that a website or service works as**: the program asks first and names what would stop.
