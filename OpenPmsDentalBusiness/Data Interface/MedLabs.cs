@@ -110,16 +110,21 @@ namespace OpenPmsDentalBusiness{
 			return Crud.MedLabCrud.SelectMany(command);
 		}
 
-		///<summary>True when each of these orders, just read from one message, is there a second time from the same patient segment, with the same status and reported time: the same message was read before.</summary>
-		public static bool IsMessageThereAlready(List<long> listMedLabNums) {
+		///<summary>True when each of these orders, just read from one message, is there a second time from the same patient segment, with the same status and reported time: the same message was read before.  medLabLast is
+		///the last of them, which is not in the database yet with what the message says.</summary>
+		public static bool IsMessageThereAlready(List<long> listMedLabNums,MedLab medLabLast) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),listMedLabNums);
-			}
-			if(listMedLabNums.Count==0) {
-				return false;
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listMedLabNums,medLabLast);
 			}
 			string medLabNums=string.Join(",",listMedLabNums.Select(x => POut.Long(x)));
-			string command="SELECT COUNT(*) FROM medlab medlabnew WHERE medlabnew.MedLabNum IN("+medLabNums+") AND NOT EXISTS(SELECT * FROM medlab WHERE medlab.PatNum=medlabnew.PatNum "
+			string command="SELECT COUNT(*) FROM medlab WHERE PatNum="+POut.Long(medLabLast.PatNum)+" AND MedLabNum NOT IN("+medLabNums+") AND SpecimenID='"+POut.String(medLabLast.SpecimenID)+"' "
+				+"AND SpecimenIDFiller='"+POut.String(medLabLast.SpecimenIDFiller)+"' AND ObsTestID='"+POut.String(medLabLast.ObsTestID)+"' AND DateTimeReported="+POut.DateT(medLabLast.DateTimeReported)+" "
+				+"AND ResultStatus='"+POut.String(medLabLast.ResultStatus.ToString())+"' AND OriginalPIDSegment='"+POut.String(medLabLast.OriginalPIDSegment)+"'";
+			if(Db.GetCount(command)=="0") {
+				return false;
+			}
+			command="SELECT COUNT(*) FROM medlab medlabnew WHERE medlabnew.MedLabNum IN("+medLabNums+") AND medlabnew.MedLabNum!="+POut.Long(medLabLast.MedLabNum)+" "
+				+"AND NOT EXISTS(SELECT * FROM medlab WHERE medlab.PatNum=medlabnew.PatNum "
 				+"AND medlab.MedLabNum NOT IN("+medLabNums+") AND medlab.SpecimenID=medlabnew.SpecimenID AND medlab.SpecimenIDFiller=medlabnew.SpecimenIDFiller AND medlab.ObsTestID=medlabnew.ObsTestID "
 				+"AND medlab.DateTimeReported=medlabnew.DateTimeReported AND medlab.ResultStatus=medlabnew.ResultStatus AND medlab.OriginalPIDSegment=medlabnew.OriginalPIDSegment)";
 			return Db.GetCount(command)=="0";

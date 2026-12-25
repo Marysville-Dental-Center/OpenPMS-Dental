@@ -247,17 +247,18 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				prevSegName=segName;
 			}
-			MedLabs.Update(_medLabCur);
-			SaveResult();
-			#endregion Process Order Observations
-			//The lab is in the chart with the number all the same (owner, 2026-12-23); staff are told, once for each message (owner, 2026-12-24).
+			//The lab is in the chart with the number all the same (owner, 2026-12-23); staff are told, once for each message (owner, 2026-12-24).  This is before the last order gets its data, so that a message whose
+			//orders are all there has had its alert, also when a reading was stopped at any place (the service or the database gone).
 			if(_patCur!=null && _isPatByNumber) {
 				string difference=MedLabPatientCheck.GetDifference(MedLabPatientCheck.Read(pidSegCur.ToString()),_patCur);
 				_isAnotherPatient=difference!="";
-				if(_isAnotherPatient && !_isOneTimeReading && !MedLabs.IsMessageThereAlready(_medLabNumList)) {
+				if(_isAnotherPatient && !_isOneTimeReading && !MedLabs.IsMessageThereAlready(_medLabNumList,_medLabCur)) {
 					MedLabPatientCheck.RaiseAlert(_patCur,_medLabNumList[0],difference);
 				}
 			}
+			MedLabs.Update(_medLabCur);
+			SaveResult();
+			#endregion Process Order Observations
 			return _medLabNumList;
 		}
 

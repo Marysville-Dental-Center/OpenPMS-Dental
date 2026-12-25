@@ -168,7 +168,7 @@ Until step 4, 5 or 6 (whichever it uses), a practice with HL7 stays on the relea
 | Operation | Fields | Rules |
 |---|---|---|
 | **`importHl7Message`** `POST /hl7msgs/Import` | `MsgText`. Answers `HL7MsgNum`, `Result` (`Taken`, `TakenBefore`, `Refused`), `Reason`, `PatNum`, `IsNewPatient`, `GuarantorPatNum`, `AptNum`, `ProcNums`, `LeftOut[]` (`Segment`, `Sequence`, `Reason`, `Code`), `AckText` | 4.2; what the job itself calls. `Setup`, for trying an interface with a message by hand. Not for a medical lab's message: that has a door of its own, the next one |
-| **`importMedLabMessage`** (specified) | A medical lab's message, whole. Answers its orders and how many files inside it could not be stored | The only door for these messages, called by the service that receives the files: the job of step 6. It checks the whole message, archives it in the image folder under a name made from its text, so the same text is taken in once, and logs one line. The one-time reading of old messages is **`reconcileMedLabs`** ([chart](api-chart-clinical.md), 4.11), called by Medical Labs: it checks all messages before the first write, and an order whose own message cannot be read stays. Both read as the program does (section 8, bugs 16, 17, 22 to 41 and 45) |
+| **`importMedLabMessage`** (specified) | A medical lab's message, whole. Answers its orders and how many files inside it could not be stored | The only door for these messages, called by the service that receives the files: the job of step 6. It checks the whole message, archives it in the image folder under a name made from its text, so the same text is taken in once, and logs one line. The one-time reading of old messages is **`reconcileMedLabs`** ([chart](api-chart-clinical.md), 4.11), called by Medical Labs: it checks all messages before the first write, and an order whose own message cannot be read stays. Both read as the program does (section 8, bugs 16, 17, 22 to 41, 45 and 46) |
 | **`processHL7Msg`** `POST /hl7msgs/{HL7MsgNum}/Process` | none; the same answer | `Setup`; an incoming failed message whose text is still there: 409 `already_taken`, `text_gone` |
 | **`resendHL7Msg`** `POST /hl7msgs/{HL7MsgNum}/Send` | none | `Setup`; an outgoing failed one only |
 | **`sendHl7Charges`** `POST /hl7msgs/Charges` | `Kind` (`Procedures`, `AppointmentNotes`, `TreatmentPlan`), `PatNum`, `AptNum`, `ProcNums`, `PdfBase64`, `Description`, `CountsAsSent` (Finish and Send: its button becomes Revise). Answers `HL7MsgNum` | DFT with its `hl7procattach` rows in one save. The program's checks and words (duplicates, missing notes and signatures); 409 `no_message_defined` with today's text |
@@ -214,7 +214,7 @@ patients; how a patient is found; races and marital states by the same words; no
 
 ## 8. Bugs found
 
-All read in the code. **All are fixed in the API** and, but for 8, not in the program, whose readers and writers are replaced and in no release; those of the **medical lab reader** (16, 17, 22 to 41 and 45) are fixed in the program too, because the one-time reading of old messages in Medical Labs uses it, and so are 42 to 44, which put data into the wrong chart. The rule each names is the API's as well. **D** marks those that lose or falsify data.
+All read in the code. **All are fixed in the API** and, but for 8, not in the program, whose readers and writers are replaced and in no release; those of the **medical lab reader** (16, 17, 22 to 41, 45 and 46) are fixed in the program too, because the one-time reading of old messages in Medical Labs uses it, and so are 42 to 44, which put data into the wrong chart. The rule each names is the API's as well. **D** marks those that lose or falsify data.
 
 1. **D** Parser:30-36 with `DI/HL7Msgs.cs:164`: a message counts as "already in the db" also when the stored one **failed** (`GetOneExisting` asks for the text alone). So the next try, five seconds later in a folder,
    returns without doing anything; `S/ServiceHL7.cs:538` then deletes the file, and over TCP the sender gets "accepted" (801). Any passing error, such as a database restart, loses the message for good.
@@ -302,6 +302,9 @@ All read in the code. **All are fixed in the API** and, but for 8, not in the pr
     - *Text:* "A medical lab for Example, Jane has another birth date. Check that it belongs in this chart.": the patient of the chart, and which of the two differs; never what the message has, in the alert or a log. That is seen in the lab's window.
     - *Who:* everybody who gets the program's general alerts and may open the Chart (`ChartModule`), in the patient's clinic; it opens the lab (`FormType` 103). The API's own alert has the same door.
     - The **one-time reading** of old messages raises none; its message says how many differ (the API: `MessagesDiffering`). **Fixed** (`B/HL7/MedLabPatientCheck.cs`).
+46. Lab parser: a reading that stops after the last order is stored and before the alert of 45 (the service or the database gone) leaves all orders in the chart. The next reading of the same file finds them "there already", and staff are never told. Rule: a stopped
+    reading never counts as one that told staff. The program raises the alert before the last order gets its data, so when all orders of a message are there the alert was raised, also with images in the database, where a row has no file name. A stop in between
+    gives a second alert, never none. **Fixed.** What a stopped reading stored stays, and the next one adds the orders again: that is 17.
 
 ## 9. Tests
 

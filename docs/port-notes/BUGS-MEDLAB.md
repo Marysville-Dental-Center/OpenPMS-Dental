@@ -1,7 +1,7 @@
 # BUGS-MEDLAB: the bugs of the medical lab reader, and whose an HL7 message is
 
 The bugs of the reader of medical lab messages (`OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs`), found with the OpenPMS API's reader and settled on 2026-12-24: the program and the API do the same. What each bug
-did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 45. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
+did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 46. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
 
 ## Fixed
 
@@ -32,6 +32,7 @@ but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
 | 43 | Impossible dates, and birth dates | `B/HL7/FieldParser.cs`, `EcwSegmentPID` | `AnImpossibleBirthDate_...`, `OlderReader_Merged...` |
 | 44 | Two patients of one name and birth date | as 42, `B/Misc/EhrCCD.cs` | `TwoPatients...` (2), `TwoGuarantors...`, `ACloneAndItsOriginal_...`, `OlderReader_TwoPatients...`, `ASummaryOfCare_...` |
 | 45 | An alert for a lab with another name or birth date, and the name in the lab's window | `B/HL7/MedLabPatientCheck.cs` (new), `ProcessMessage`, `ProcessOld`, `DI/AlertItems.cs`, `DI/MedLabs.cs` (`ReconcileOld`), `FormOpenDental` (`OpenMedLab`), `FormMedLabEdit`, `FormMedLabs` | `ALabForAnotherName_...`, `ALabWithTheNameOfTheChart_...`, `AChartInUseAgain_...`, `ALabThatStaffMovedAway_...`, `TheAlert_...`, `TheOneTimeReading_...`, `TheLabsWindow_...` |
+| 46 | The alert also after a reading that stopped halfway | `ProcessMessage`, `DI/MedLabs.cs` (`IsMessageThereAlready`) | `AReadingThatStopped_...` |
 
 The alert is of the type Generic, which every user with all alerts gets, so no setup or database step is needed; the window it opens is the program's own `FormType` 103 ([FORK-ENUMS](FORK-ENUMS.md)). `AlertItems.GetAlertsItemsForUser`
 leaves it out for a user without the Chart. Gallery G-LAB-NAME (`tests/UiRefreshTests/MedLabNameGallery.cs`): Medical Lab Edit at 100% and 150%, with the longest name a laboratory sends.
@@ -84,6 +85,8 @@ WHERE EXISTS (SELECT * FROM patient o WHERE o.LName=p.LName AND o.FName=p.FName 
 
 ## Left as they are
 
+- **A lab read again after its reading stopped is in the chart twice** (17): what the first reading stored stays, with an order without data that waits in Medical Labs. The check for a copy is the API's. Before the last order gets its data its row has no patient, so an
+  alert of a reading that stopped just there opens an empty lab; the alert of the next reading opens the right one.
 - **The rest of the ordinary HL7 reader** (`B/HL7/MessageParser.cs`, `B/HL7old/`): the other bugs of section 8 are fixed in the API, which replaces it ([api-hl7.md](../specs/api-hl7.md)). So the same text sent again after a refusal is still answered as taken
   (bug 1), and the row stays failed; the next message, with a new text, is read.
 - With eClinicalWorks tight or full, the other program gives the patient's number, so a name is never looked for.

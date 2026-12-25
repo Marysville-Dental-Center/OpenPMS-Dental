@@ -1,4 +1,4 @@
-// The reader of medical lab messages (docs/specs/api-hl7.md, section 8, bugs 16, 17, 22 to 41 and 45; docs/port-notes/BUGS-MEDLAB.md): each bug with a message made here, read into this run's scratch
+// The reader of medical lab messages (docs/specs/api-hl7.md, section 8, bugs 16, 17, 22 to 41, 45 and 46; docs/port-notes/BUGS-MEDLAB.md): each bug with a message made here, read into this run's scratch
 // database and a scratch image folder. Synthetic data only: fictional patients, 555-01xx phones.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -679,6 +679,43 @@ namespace BPROCTests {
 			DataCore.NonQ("UPDATE medlab SET PatNum="+NewPatient("Smithers").PatNum+" WHERE PatNum="+patient.PatNum);
 			Read(message);
 			Assert.AreEqual(2,GetAlerts().Count);
+		}
+
+		///<summary>Bug 46: the reading stops at the alert, or before the last order, with images in a folder (the file is not in Processed yet) or in the database (no file name at all).  The next one tells staff.</summary>
+		[TestMethod]
+		public void AReadingThatStopped_AndTheNextOne_TellStaff() {
+			foreach(string fileName in new[] { "MedLabHL7/a.txt","" }) {
+				foreach((string table,string when) in new[] { ("alertitem","BEFORE INSERT"),("medlab","BEFORE UPDATE") }) {
+					Clear();
+					HL7Defs.EnableInternalForTests(HL7InternalType.MedLabv2_3);
+					HL7Defs.RefreshCache();
+					Patient patient=NewPatient();
+					string message=GetMessageFor(Pid(patient.PatNum.ToString(),name:"SMITHERS^JOHN"));
+					string what=table+", file '"+fileName+"'";
+					DataCore.NonQ("CREATE TRIGGER medlab_stop "+when+" ON "+table+" FOR EACH ROW "+(table=="medlab" ? "IF NEW.ObsTestID='T2' THEN " : "")+"SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='stopped'"
+						+(table=="medlab" ? "; END IF" : ""));
+					try {
+						bool isStopped=false;
+						try {
+							Read(message,fileName);
+						}
+						catch(Exception ex) when(ex.Message.Contains("stopped")) {
+							isStopped=true;
+						}
+						Assert.IsTrue(isStopped,what);
+					}
+					finally {
+						DataCore.NonQ("DROP TRIGGER medlab_stop");
+					}
+					AlertItem? alertItemFirst=GetAlerts().LastOrDefault();//of the reading that stopped: one alert too many rather than none
+					List<MedLab> listMedLabs=Read(message,fileName);
+					Assert.IsTrue(listMedLabs.Count==2 && listMedLabs.All(x => x.PatNum==patient.PatNum),what);
+					Assert.IsTrue(GetAlerts().Exists(x => x.FKey==listMedLabs[0].MedLabNum),what);
+					Assert.AreEqual(alertItemFirst==null ? 1 : 2,GetAlerts().Count,what);
+					Read(message,fileName);
+					Assert.AreEqual(alertItemFirst==null ? 1 : 2,GetAlerts().Count,"Read whole before: "+what);
+				}
+			}
 		}
 
 		///<summary>Bug 45: the alert is for who may open the Chart, where Medical Labs is.</summary>
