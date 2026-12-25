@@ -131,6 +131,10 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///<summary>The security code after a word for it. The longer code first, each its own pass, as the fork step for older notes does it (2026122420).</summary>
 		private static readonly Regex[] _arrayRegexCodes=new[] { 4,3 }.Select(x => new Regex("(?<![A-Za-z0-9_])((?:cvv2?|cvc2?|cid|security code)[^A-Za-z0-9\\r\\n]{0,5})[0-9]{"+x+"}(?![0-9])",
 			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeMax)).ToArray();
+		///<summary>The security code of three digits and of four behind a card number and its expiration with a slash (05/30, 5/2030), from the end of the number. A postal code of five may follow it; other
+		///digits, also those of an amount, say that it is none.</summary>
+		private static readonly Regex[] _arrayRegexCodesBehindSlash=new[] { 3,4 }.Select(x => new Regex("\\G"+_separator+"(?:0?[1-9]|1[0-2])/(?:[0-9]{4}|[0-9]{2})"+_separator
+			+"([0-9]{"+x+"})(?:"+_separator+"[0-9]{5})?(?![ -]{0,3}[0-9]|[.,/:][0-9])",RegexOptions.CultureInvariant,TimeMax)).ToArray();
 		///<summary>How the companies group their numbers.</summary>
 		private static readonly int[][] _arrayGroupings={ new[] { 4,4,4,4 },new[] { 4,4,4,4,3 },new[] { 4,6,5 },new[] { 4,6,4 } };
 
@@ -165,8 +169,9 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			}
 			char[] arrayResult=text.ToCharArray();
 			bool hasCard=false;
-			foreach(Match match in _regexRow.Matches(new string(arrayRead))) {
-				hasCard|=new DigitRow(match,arrayRead,arrayResult).MaskCards();
+			string read=new string(arrayRead);
+			foreach(Match match in _regexRow.Matches(read)) {
+				hasCard|=new DigitRow(match,read,arrayResult).MaskCards();
 			}
 			if(!hasCard) {
 				return text;
@@ -216,7 +221,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 
 		///<summary>One row of digits in a text.</summary>
 		private sealed class DigitRow {
-			private readonly char[] _arrayRead;
+			private readonly string _read;
 			private readonly char[] _arrayResult;
 			///<summary>The row's digits alone.</summary>
 			private readonly string _digits;
@@ -225,14 +230,14 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			///<summary>The groups, by the numbers of their digits: the first, and the one after the last.</summary>
 			private readonly List<(int First,int End)> _listGroups=new List<(int First,int End)>();
 
-			public DigitRow(Match match,char[] arrayRead,char[] arrayResult) {
-				_arrayRead=arrayRead;
+			public DigitRow(Match match,string read,char[] arrayResult) {
+				_read=read;
 				_arrayResult=arrayResult;
 				foreach(Match matchGroup in _regexDigits.Matches(match.Value)) {
 					_listGroups.Add((_listPositions.Count,_listPositions.Count+matchGroup.Length));
 					_listPositions.AddRange(Enumerable.Range(match.Index+matchGroup.Index,matchGroup.Length));
 				}
-				_digits=new string(_listPositions.Select(x => arrayRead[x]).ToArray());
+				_digits=new string(_listPositions.Select(x => read[x]).ToArray());
 			}
 
 			///<summary>Masks the cards of the row, and a code that ends it. False when there is no card.</summary>
@@ -284,8 +289,8 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			///<summary>True when ten X's or more stand before the position, spaces and dashes aside: the shortest masked number has ten. Fewer are letters that somebody typed.</summary>
 			private bool IsBehindMask(int position) {
 				int count=0;
-				for(int i=position-1;i>=0 && (_arrayRead[i]=='X' || _arrayRead[i]==' ' || _arrayRead[i]=='-');i--) {
-					count+=_arrayRead[i]=='X' ? 1 : 0;
+				for(int i=position-1;i>=0 && (_read[i]=='X' || _read[i]==' ' || _read[i]=='-');i--) {
+					count+=_read[i]=='X' ? 1 : 0;
 				}
 				return count>=10;
 			}
@@ -299,6 +304,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			///<summary>Masks the security code behind a card number: the row's last group after the number and its expiration, if there is one. After an expiration a postal code may follow it. A
 			///group that an amount begins with is none.</summary>
 			private void MaskCode(int idxGroup,int end,int lengthCode) {
+				Match matchBehindSlash=_arrayRegexCodesBehindSlash[lengthCode-3].Match(_read,_listPositions[end-1]+1);
+				if(matchBehindSlash.Success) {//The slash ends the row, so the code is in the next one.
+					Array.Fill(_arrayResult,'*',matchBehindSlash.Groups[1].Index,lengthCode);
+					return;
+				}
 				//An expiration in two groups, a code and a postal code are four: five say that more follows.
 				List<(int First,int End)> listGroupsBehind=_listGroups.Skip(idxGroup).Where(x => x.End>end).Take(5).ToList();
 				List<(int First,int End)> listParts=listGroupsBehind.ConvertAll(x => (Math.Max(x.First,end),x.End));
@@ -338,7 +348,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			///<summary>True when a point and digits follow.</summary>
 			private bool IsAmount((int First,int End) part) {
 				int position=_listPositions[part.End-1]+1;
-				return position+1<_arrayRead.Length && _arrayRead[position]=='.' && char.IsAsciiDigit(_arrayRead[position+1]);
+				return position+1<_read.Length && _read[position]=='.' && char.IsAsciiDigit(_read[position+1]);
 			}
 
 			private void Write(int first,int end,char mask) {
