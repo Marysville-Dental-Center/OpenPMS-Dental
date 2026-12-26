@@ -187,7 +187,7 @@ namespace BPROCTests {
 			Assert.AreEqual("B,0|A,1|C,2",ReadOrder("insfilingcode","Descript"));
 		}
 
-		///<summary>api-insurance-setup.md, bug 66: it took the number of codes, so after a deletion the place of another one.</summary>
+		///<summary>api-insurance-setup.md, bug 69: it took the number of codes, so after a deletion the place of another one.</summary>
 		[TestMethod]
 		public void FilingCodes_ANewOneAfterADeletion_GoesAfterEveryOther() {
 			DataCore.NonQ("DELETE FROM insfilingcode");

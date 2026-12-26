@@ -989,7 +989,13 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
 65. **The Canadian carrier list, a carrier without an address, versions or a name** (`ItransNCpl.UpdateCarriersFromJsonList`): the import stopped there, with the carriers before it changed and those after it not. **Fixed**: what the
     file lacks stays as it is stored, or empty for a new carrier, and the rest goes on; one without an electronic ID is passed over, and one without a name is not added. The API refuses the whole list for a carrier without
     a name, an electronic ID or a version, so the program leaves such a carrier out and its row is not brought up to date: to be changed there, with `Versions` and `CarrierName` that may be empty.
-66. **A new filing code took the number of codes as its place** (`F/FormInsFilingCodes.cs`, Add): after a deletion it had the place of another, until Up or Down numbered the list. **Fixed**: the highest place + 1. For the
+66. **Two plans combined**: the edit log of the plan that goes says how many subscribers it had (`NumberSubscribers`), but the number is only what the list of plans showed when it was filled, no value of the plan: a plan deleted in its own window
+    writes 0, and a list opened before somebody else moved a subscriber writes an old count. **Fixed in the API**, not in the program: always 0. Who was moved is in the subscriptions' own entries.
+67. **Every plan's type changed by Database Maintenance** (`DatabaseMaintenances.UpdateInsurancePlanType`: percentage to PPO percentage, or back): nothing in the plans' edit logs, where the other tool for the same change writes a line for each plan.
+    **Fixed in the API**: `setAllInsPlans` writes `PlanType`, the old and the new, for each plan that it changes. More trace; what is stored in the plans is the same.
+68. **A Canadian carrier whose network the program does not know** (`ItransNCpl.TrySetCanadianNetworkNum`): the carrier's network is to stay as it is, as the code says, but the program looks for the network with an empty abbreviation, so
+    where the list of networks has such a row, the carrier gets that one. **Fixed in the API**, which leaves the network alone.
+69. **A new filing code took the number of codes as its place** (`F/FormInsFilingCodes.cs`, Add): after a deletion it had the place of another, until Up or Down numbered the list. **Fixed**: the highest place + 1. For the
     API: the same for a code that is sent without a place, where it counts the codes.
 
 ## 10. Questions for the owner
