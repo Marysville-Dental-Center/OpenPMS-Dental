@@ -365,6 +365,9 @@ namespace OpenPmsDental{
 			frmProviderIdentEdit.IsKeptByCaller=IsSavedByApi;
 			using IDisposable keptDirect=KeepDirect();
 			frmProviderIdentEdit.ShowDialog();
+			if(!IsSavedByApi && frmProviderIdentEdit.IsDialogOK) {
+				DataValid.SetInvalid(InvalidType.ProviderIdents);
+			}
 			FillGridProvIdent();
 		}
 
@@ -378,6 +381,9 @@ namespace OpenPmsDental{
 			frmProviderIdentEdit.ShowDialog();
 			if(IsSavedByApi && frmProviderIdentEdit.IsDialogOK) {
 				_listProviderIdents.Add(frmProviderIdentEdit.ProviderIdentCur);
+			}
+			else if(frmProviderIdentEdit.IsDialogOK) {
+				DataValid.SetInvalid(InvalidType.ProviderIdents);
 			}
 			FillGridProvIdent();
 		}
@@ -405,6 +411,7 @@ namespace OpenPmsDental{
 			}
 			using IDisposable keptDirect=KeepDirect();
 			ProviderIdents.Delete(ProviderIdentArray[rowSelected]);
+			DataValid.SetInvalid(InvalidType.ProviderIdents);
 			FillGridProvIdent();
 		}
 
@@ -829,6 +836,9 @@ namespace OpenPmsDental{
 				using IDisposable keptDirect=KeepDirect();
 				//UserPermissions.DeleteAllForProv(Providers.Cur.ProvNum);
 				ProviderIdents.DeleteAllForProv(ProviderCur.ProvNum);
+				if(!ProviderIdentArray.IsNullOrEmpty()) {
+					DataValid.SetInvalid(InvalidType.ProviderIdents);
+				}
 				Providers.Delete(ProviderCur);
 			}
 		}

@@ -112,6 +112,9 @@ namespace OpenPmsDental {
 				providerStudSelected.OutlineColor=butOutlineColor.BackColor;
 				Providers.Update(providerStudSelected,providerStudOld);
 			}
+			if(gridStudents.SelectedIndices.Length>0) {
+				DataValid.SetInvalid(InvalidType.Providers);
+			}
 			MsgBox.Show(this,"Selected students have been updated.");
 		}
 

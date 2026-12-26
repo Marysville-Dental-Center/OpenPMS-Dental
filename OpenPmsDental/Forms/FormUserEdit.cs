@@ -747,10 +747,10 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			if(PrefC.HasClinicsEnabled && UserClinics.Sync(listUserClinics,UserodCur.UserNum)) {//Either syncs new list, or clears old list if no longer restricted.
 				DataValid.SetInvalid(InvalidType.UserClinics);
 			}
-			bool isUserOdPrefCacheInvalid=false;
+			HashSet<long> hashSetUserNumsSettings=new HashSet<long>();//whose settings change here
 			if(listUserOdPrefsSameID.Count>0) {//OK was clicked above
 				//Clear the IDs from other users
-				isUserOdPrefCacheInvalid=true;
+				hashSetUserNumsSettings.UnionWith(listUserOdPrefsSameID.Select(x => x.UserNum));
 				List<UserOdPref> listOtherUsersCleared=listUserOdPrefsSameID.Select(x => x.Clone()).ToList();
 				listOtherUsersCleared.ForEach(x => x.ValueString="");
 				UserOdPrefs.Sync(listOtherUsersCleared,listUserOdPrefsSameID);
@@ -765,7 +765,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			_listUserOdPrefsDoseSpotNew.RemoveAll(x => string.IsNullOrWhiteSpace(x.ValueString));
 			DataValid.SetInvalid(InvalidType.Security);
 			List<AlertSub> _listAlertSubsUserTypesNew=GetAlertSubsNew(out List<long> listAlertCatagoryNumsUser,out List<long> listClinicNums,out bool isAlertsChanged);
-			isUserOdPrefCacheInvalid|=SaveLogOffPreferences();
+			bool isSettingsChanged=SaveLogOffPreferences();
 			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: after the user's own rows, and only when they change
 				if(isAlertsChanged) {
 					SetupListsL.TrySave(() => AlertSaves.ReplaceSubs(UserodCur.UserNum,listAlertCatagoryNumsUser,AlertSaves.AddHiddenClinics(listClinicNums,_listAlertSubsUserTypesNew,IsClinicShown),
@@ -775,9 +775,15 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			else {
 				AlertSubs.Sync(_listAlertSubsUserTypesNew,_listAlertSubsUserTypesOld);
 			}
-			isUserOdPrefCacheInvalid|=UserOdPrefs.Sync(_listUserOdPrefsDoseSpotNew,_listUserOdPrefsDoseSpotOld);
-			if(isUserOdPrefCacheInvalid) {
-				DataValid.SetInvalid(InvalidType.UserOdPrefs);
+			isSettingsChanged|=UserOdPrefs.Sync(_listUserOdPrefsDoseSpotNew,_listUserOdPrefsDoseSpotOld);
+			if(isSettingsChanged) {
+				hashSetUserNumsSettings.Add(UserodCur.UserNum);
+			}
+			if(hashSetUserNumsSettings.Count>0) {
+				DataValid.SetInvalidNoSignal(InvalidType.UserOdPrefs);
+				foreach(long userNum in hashSetUserNumsSettings) {
+					Signalods.SetInvalid(InvalidType.UserOdPrefs,KeyType.UserOd,userNum);//a computer reads them again when they are of its user, not of the administrator at this window
+				}
 			}
 			if(startPassword!=null) {
 				StartPasswordL.Show(UserodCur.UserName,startPassword);

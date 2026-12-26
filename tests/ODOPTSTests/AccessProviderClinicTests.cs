@@ -534,7 +534,7 @@ namespace ODOPTSTests {
 			Providers.RefreshCache();
 			long provNumSelected=0;
 			Color color=Color.FromArgb(255,10,20,30);
-			AccessRig.Run(() => {
+			int countSignals=AccessRig.CountPrefSignals(() => AccessRig.Run(() => {
 				using FormProvStudentBulkEdit formProvStudentBulkEdit=new FormProvStudentBulkEdit();
 				AccessRig.Call(formProvStudentBulkEdit,"FormProvStudentBulkEdit_Load");
 				OpenPmsDental.UI.GridOD gridStudents=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProvStudentBulkEdit,"gridStudents");
@@ -545,11 +545,28 @@ namespace ODOPTSTests {
 				AccessRig.Get<Control>(formProvStudentBulkEdit,"butColor").BackColor=color;
 				DataCore.NonQ("UPDATE provider SET NationalProvID='1234567893' WHERE ProvNum="+POut.Long(provNumSelected));//another computer
 				AccessRig.Call(formProvStudentBulkEdit,"butBulkEdit_Click");
-			});
+			}),InvalidType.Providers);
+			Assert.AreEqual(1,countSignals,"The other computers get the colours.");
 			List<long> listProvNumsChanged=DataCore.GetTable("SELECT ProvNum FROM provider WHERE ProvColor="+POut.Int(color.ToArgb()))
 				.Select().Select(x => PIn.Long(x["ProvNum"].ToString())).ToList();
 			CollectionAssert.AreEqual(new[] { provNumSelected },listProvNumsChanged);
 			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSelected));
+		}
+
+		///<summary>The window stores a supplemental ID at once, whatever becomes of the provider.</summary>
+		[TestMethod]
+		public void EditProvider_ADeletedSupplementalId_ReachesTheOtherComputers() {
+			long provNum=NewProvider();
+			ProviderIdents.Insert(new ProviderIdent { ProvNum=provNum,PayorID="66666",SuppIDType=ProviderSupplementalID.BlueCross,IDNumber="12345" });
+			ProviderIdents.RefreshCache();
+			int countSignals=AccessRig.CountPrefSignals(() => AccessRig.Run(() => {
+				using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProv(provNum) };
+				AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+				AccessRig.Get<OpenPmsDental.UI.GridOD>(formProvEdit,"gridProvIdent").SetSelected(0,true);
+				AccessRig.Call(formProvEdit,"butDelete_Click");
+			}),InvalidType.ProviderIdents);
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM providerident WHERE ProvNum="+POut.Long(provNum)));
+			Assert.AreEqual(1,countSignals);
 		}
 
 		private static string GetLinks(long provNum) {

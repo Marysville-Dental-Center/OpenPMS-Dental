@@ -192,6 +192,37 @@ namespace ODOPTSTests {
 			}
 		}
 
+		///<summary>Whose settings the other computers were told of. FormOpenDental reads them again when they are those of its own user.</summary>
+		private static List<long> GetUsersSignalled(long signalNumAfter) {
+			return DataCore.GetTable("SELECT FKey FROM signalod WHERE SignalNum>"+POut.Long(signalNumAfter)+" AND IType="+POut.Int((int)InvalidType.UserOdPrefs)
+				+" AND FKeyType='"+KeyType.UserOd+"' ORDER BY FKey").Select().Select(x => PIn.Long(x["FKey"].ToString())).ToList();
+		}
+
+		[TestMethod]
+		public void EditUser_ChangedSettings_ReachTheComputersOfTheirUsers() {
+			Userod userod=AccessRig.NewUser();
+			Userod userodOther=AccessRig.NewUser();
+			string id=AccessRig.NewName("d");
+			InsertDoseSpotId(userodOther.UserNum,0,id);
+			long signalNum=AccessRig.MaxNum("signalod","SignalNum");
+			void Save(string textBox,string text) {
+				AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=OpenUserEdit(userod);
+					AccessRig.Get<Control>(formUserEdit,textBox).Text=text;
+					AccessRig.Call(formUserEdit,"butSave_Click");
+				});
+			}
+			Save("textLogOffAfterMinutes","25");
+			CollectionAssert.AreEqual(new[] { userod.UserNum },GetUsersSignalled(signalNum),"The user's own setting.");
+			signalNum=AccessRig.MaxNum("signalod","SignalNum");
+			Save("textDoseSpotUserID",id);
+			CollectionAssert.AreEqual(new[] { userod.UserNum,userodOther.UserNum }.OrderBy(x => x).ToList(),GetUsersSignalled(signalNum),"An ID that another user had.");
+			signalNum=AccessRig.MaxNum("signalod","SignalNum");
+			UserOdPrefs.RefreshCache();
+			Save("textDoseSpotUserID",id);
+			Assert.AreEqual(0,GetUsersSignalled(signalNum).Count,"Nothing changed.");
+		}
+
 		[TestMethod]
 		public void EditUser_DefaultDoseSpotIdCleared_KeepsTheClinics() {
 			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
