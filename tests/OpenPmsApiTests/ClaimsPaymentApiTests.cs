@@ -189,6 +189,28 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(body["InsPayPlanNum"],"No plan: left out.");
 		}
 
+		///<summary>Staff who had said Yes to the supplemental payment before the window were asked the same again when they pressed Save.</summary>
+		[TestMethod]
+		public void AQuestionAnsweredBeforeTheWindow_IsNotAskedAgain_AtItsSaveOrSplit() {
+			const string TEXT="You are about to post supplemental payments to this claim.\r\nContinue?";
+			Fake.AnswerProblem("previewEraClaim",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("era_supplemental",TEXT));
+			Fake.AnswerJson("previewEraClaim",MakePreview());
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => "Yes",out _)!;
+			List<string> listAsked=new List<string>();
+			Fake.AnswerProblem("receiveEraClaim",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("era_supplemental",TEXT));
+			Fake.AnswerProblem("receiveEraClaim",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("save_allowed_fees","Save the allowed amounts to the allowed fee schedule?"));
+			Fake.Answer("receiveEraClaim",call => new FakeAnswer { Status=204,Body="" });
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,false,x => { listAsked.Add(x.Code); return "No"; },out _));
+			CollectionAssert.AreEqual(new[] { "save_allowed_fees" },listAsked);
+			Assert.AreEqual("Yes",(string)Fake.Calls.Last().BodyJson!["Payment"]!["Answers"]!["era_supplemental"]!);
+			listAsked.Clear();
+			Fake.AnswerProblem("splitEraClaim",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("era_supplemental","This claim was paid meanwhile.\r\nContinue?"));
+			Fake.AnswerJson("splitEraClaim",new ClaimSplitResult { Claim=new Claim { ClaimNum=81 },NewClaim=new Claim { ClaimNum=82 } });
+			B.ClaimsPaymentRouted.SplitEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,new List<B.ClaimProc> { eraClaimPayRouted.ListClaimProcs[1] },
+				x => { listAsked.Add(x.Code); return "Yes"; },out _,out _);
+			CollectionAssert.AreEqual(new[] { "era_supplemental" },listAsked,"In other words it is another question.");
+		}
+
 		[TestMethod]
 		public void SplitEraClaim_TheRowsCheckedByNumberOrKey_TheOverpaidQuestion_TheNewClaim() {
 			Fake.AnswerJson("previewEraClaim",MakePreview());

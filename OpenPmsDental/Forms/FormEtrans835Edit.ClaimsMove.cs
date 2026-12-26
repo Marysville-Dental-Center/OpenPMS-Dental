@@ -70,6 +70,7 @@ namespace OpenPmsDental {
 		///</summary>
 		private void AutoProcessRouted() {
 			AutoProcessEraResponse autoProcessEraResponse;
+			string noteBefore=textNote.Text;
 			Cursor=Cursors.WaitCursor;
 			try {
 				Etrans? etransDb=Etranss.GetEtrans(EtransCur.EtransNum);
@@ -83,7 +84,7 @@ namespace OpenPmsDental {
 			}
 			RefreshFromDb();
 			FillClaimDetails();
-			EraAutomationResult eraAutomationResult=ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,_x835);
+			EraAutomationResult eraAutomationResult=ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,_x835,noteBefore);
 			string automationResultMessage=EraAutomationResult.CreateMessage(new List<EraAutomationResult> { eraAutomationResult },isForSingleEra:true);
 			if(autoProcessEraResponse.Note!=null) {
 				textNote.Text=autoProcessEraResponse.Note;//The API wrote the ERA's note as the program's CreateEtransNote makes it.

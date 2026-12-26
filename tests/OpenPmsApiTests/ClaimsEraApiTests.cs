@@ -125,6 +125,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.X835Status.Finalized,B.ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult));
 		}
 
+		///<summary>The message after Auto Process did not say that a claim was split by itself: the API says it only in the note.</summary>
+		[TestMethod]
+		public void AutoProcess_ClaimsSplitByThemselves_AreInTheMessage_WithoutThoseOfAnEarlierRun() {
+			const string SPLIT="Auto split: Robin Example, the claim of 06/10/2026, Example Dental Plan (primary): D2740 moved to a new unsent claim (CO-97 on procedure D2740).";
+			const string BEFORE="Automatic processing attempted on 6/1/2026\r\nAuto split: Chris Example, the claim of 06/01/2026: D0120 moved to a new unsent claim (CO-97 on procedure D0120).";
+			foreach(string before in new[] { "",BEFORE }) {
+				B.EraAutomationResult eraAutomationResult=B.ClaimsEraRouted.MakeAutomationResult(new AutoProcessEraResponse { Posted=new List<long> { 81 },Status="Partial",
+					Note="Automatically received on 6/12/2026\r\n"+SPLIT+(before=="" ? "" : "\r\n"+before) },null,before);
+				CollectionAssert.AreEqual(new[] { SPLIT },eraAutomationResult.ListAutoSplitNotes);
+				StringAssert.Contains(B.EraAutomationResult.CreateMessage(new List<B.EraAutomationResult> { eraAutomationResult },true),"Claims Split Automatically: 1\r\n"+SPLIT);
+			}
+			Assert.AreEqual(0,B.ClaimsEraRouted.MakeAutomationResult(new AutoProcessEraResponse(),null,"Typed.").ListAutoSplitNotes.Count);
+		}
+
+		///<summary>After Delete the window said "Not found", since its close saved the note of the ERA that it had just deleted.</summary>
+		[TestMethod]
+		public void EraWindow_Wiring_ADeletedEraIsNotSavedAtTheClose() {
+			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Forms","FormEtrans835Edit.cs");
+			ClaimsReviewFailureTests.AssertBefore(ClaimsReviewFailureTests.MethodBody(source,"private void butDelete_Click("),"EtransL.TryDeleteEra(","_isEraDeleted=true;");
+			ClaimsReviewFailureTests.AssertBefore(ClaimsReviewFailureTests.MethodBody(source,"private void FormEtrans835Edit_FormClosing("),"if(_isEraDeleted) {","if(CloseRouted()) {");
+		}
+
 		[TestMethod]
 		public void AutoProcess_Refused_InTheProgramsWords() {
 			Fake.AnswerProblem("autoProcessEra",409,"era_not_processable","Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.");

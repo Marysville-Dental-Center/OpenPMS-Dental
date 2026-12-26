@@ -400,6 +400,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A refusal says why:** when something of a claim or an insurance payment could not be saved or deleted, only the first line of the reason was shown, "The insurance payment cannot be deleted" for example. Now also: "Not allowed to delete
   a payment attached to a deposit."
 - **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
+- **ERAs:** deleting one no longer ends with "Not found". The question about a supplemental payment is asked once, not a second time at Save. After Auto Process the message says again which claims were split by themselves.
 
 ### Insurance plans and fees
 

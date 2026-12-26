@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
@@ -40,15 +41,24 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>G19: autoProcessEra's answer as the program's EraAutomationResult, for its message (EraAutomationResult.CreateMessage): the claims
 		///posted, the payment finalized when the API made one, its error, and each claim left with the API's reason among the claim errors (a
-		///deviation: the program lists the names of claims it could not match apart from the claims it could not post).</summary>
-		public static EraAutomationResult MakeAutomationResult(AutoProcessEraResponse autoProcessEraResponse,X835? x835) {
+		///deviation: the program lists the names of claims it could not match apart from the claims it could not post). Which claims were split by
+		///themselves is only in the note, a line for each that the API wrote above noteBefore.</summary>
+		public static EraAutomationResult MakeAutomationResult(AutoProcessEraResponse autoProcessEraResponse,X835? x835,string noteBefore="") {
 			EraAutomationResult eraAutomationResult=new EraAutomationResult();
 			eraAutomationResult.X835Cur=x835;
 			eraAutomationResult.CountClaimsProcessed=autoProcessEraResponse.Posted.Count;
 			eraAutomationResult.IsPaymentFinalized=(autoProcessEraResponse.ClaimPaymentNum??0)>0;
 			eraAutomationResult.PaymentFinalizationError=autoProcessEraResponse.PaymentFinalizationError??"";
+			eraAutomationResult.ListAutoSplitNotes.AddRange(GetAutoSplitNotes(autoProcessEraResponse.Note??"",noteBefore));
 			eraAutomationResult.ListClaimErrors.AddRange(autoProcessEraResponse.Left.Select(x => x.Reason).Where(x => !string.IsNullOrWhiteSpace(x)));
 			return eraAutomationResult;
+		}
+
+		///<summary>The note's lines about claims split by themselves (EraAutoSplit's words), without those of an earlier run.</summary>
+		private static IEnumerable<string> GetAutoSplitNotes(string note,string noteBefore) {
+			string[] arrayLines=note.Split('\n').Select(x => x.TrimEnd('\r')).ToArray();
+			int countBefore=noteBefore.Trim()=="" ? 0 : noteBefore.Split('\n').Length;
+			return arrayLines.Take(Math.Max(0,arrayLines.Length-countBefore)).Where(x => x.StartsWith("Auto split: ",StringComparison.Ordinal));
 		}
 
 		///<summary>G19: the ERA's status the API answered (X835Status by name), or what the result says when it answered none or another.</summary>

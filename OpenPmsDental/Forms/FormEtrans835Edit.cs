@@ -28,6 +28,8 @@ namespace OpenPmsDental {
 		private List<Etrans835Attach> _listEtrans835Attaches; 
 		private long _preLoadedPrintPreviewClaimNum;
 		private bool _hasPrintPreviewOnLoad=false;
+		///<summary>The ERA was deleted here: closing writes nothing more about it.</summary>
+		private bool _isEraDeleted;
 		///<summary>B-ERA: the columns of gridClaimDetails, from Display Fields (category ERA). Set in FillClaimDetails.</summary>
 		private List<DisplayField> _listDisplayFieldsClaimPaid=new List<DisplayField>();
 
@@ -636,6 +638,7 @@ namespace OpenPmsDental {
 			if(!EtransL.TryDeleteEra(_x835,_x835.RefreshClaims().Select(x => new Hx835_ShortClaim(x)).ToList(),_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
 				return;
 			}
+			_isEraDeleted=true;
 			DialogResult=DialogResult.OK;
 			Close();
 		}
@@ -650,6 +653,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEtrans835Edit_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_isEraDeleted) {//Its note, its summary and "ERA edit window closed" would be of an ERA that is gone.
+				_formEtrans835Edit=null;
+				return;
+			}
 			//This originally only happened on OK click, but other buttons also close the form after claims are processed.
 			bool isReceived=true;
 			int indexColRecd=GetIndexColRecd();//B-ERA

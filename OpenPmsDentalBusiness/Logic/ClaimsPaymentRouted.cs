@@ -20,6 +20,19 @@ namespace OpenPmsDentalBusiness {
 		public bool IsSupplemental { get; set; }
 		public long InsPayPlanNum { get; set; }
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
+		private readonly Dictionary<(string code,string text),string> _dictAnswers=new Dictionary<(string code,string text),string>();
+
+		///<summary>What staff answered before the window opened ("You are about to post supplemental payments to this claim"), the API asks again at the window's save and split, which
+		///are requests of their own: the same question in the same words is answered as it was then, and any other is asked.</summary>
+		public Func<ApiQuestion,string?> AskOnce(Func<ApiQuestion,string?> funcAsk) {
+			return apiQuestion => _dictAnswers.TryGetValue((apiQuestion.Code,apiQuestion.Text),out string? answer) ? answer : funcAsk(apiQuestion);
+		}
+
+		internal void SetAnswers(Dictionary<(string code,string text),string> dictAnswers) {
+			foreach(KeyValuePair<(string code,string text),string> keyValuePair in dictAnswers) {
+				_dictAnswers[keyValuePair.Key]=keyValuePair.Value;
+			}
+		}
 	}
 
 	public static partial class ClaimsPaymentRouted {
@@ -146,8 +159,15 @@ namespace OpenPmsDentalBusiness {
 		{
 			errorText="";
 			EraClaimPreview? eraClaimPreview;
+			Dictionary<(string code,string text),string> dictAnswers=new Dictionary<(string code,string text),string>();
 			try {
-				eraClaimPreview=ApiClaims.PreviewEraClaim(etransNum,clpSegmentIndex,claim.ClaimNum,funcAsk);
+				eraClaimPreview=ApiClaims.PreviewEraClaim(etransNum,clpSegmentIndex,claim.ClaimNum,apiQuestion => {
+					string? answer=funcAsk(apiQuestion);
+					if(answer!=null) {
+						dictAnswers[(apiQuestion.Code,apiQuestion.Text)]=answer;
+					}
+					return answer;
+				});
 			}
 			catch(ApiException ex) when(ex.Status==409 && ex.Code==ClaimsEraRouted.CodeCancelled) {
 				return null;//No to a question: the program returns before the window, nothing made.
@@ -167,6 +187,7 @@ namespace OpenPmsDentalBusiness {
 				IsSupplemental=eraClaimPreview.IsSupplemental,
 				InsPayPlanNum=eraClaimPreview.InsPayPlanNum??0,
 			};
+			eraClaimPayRouted.SetAnswers(dictAnswers);
 			foreach(EraClaimPreviewRowsItem eraClaimPreviewRowsItem in eraClaimPreview.Rows) {
 				eraClaimPayRouted.ListClaimProcs.Add(MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum));
 			}
@@ -302,7 +323,8 @@ namespace OpenPmsDentalBusiness {
 			};
 			try {
 				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed =>
-					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed) ? new ApiEmpty() : null,funcAsk);
+					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed) ? new ApiEmpty() : null,
+					eraClaimPayRouted.AskOnce(funcAsk));
 				return apiEmpty!=null;
 			}
 			catch(ApiException ex) {
@@ -331,7 +353,7 @@ namespace OpenPmsDentalBusiness {
 			};
 			ClaimSplitResult? claimSplitResult;
 			try {
-				claimSplitResult=ApiClaims.SplitEraClaim(eraClaimPayRouted.EtransNum,splitEraClaimRequest,funcAsk);
+				claimSplitResult=ApiClaims.SplitEraClaim(eraClaimPayRouted.EtransNum,splitEraClaimRequest,eraClaimPayRouted.AskOnce(funcAsk));
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: splitEraClaim for etrans "+eraClaimPayRouted.EtransNum.ToString(CultureInfo.InvariantCulture)+", claim "
