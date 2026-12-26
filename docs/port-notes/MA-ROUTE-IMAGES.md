@@ -288,3 +288,12 @@ Each new test was also run with the old behaviour put back, and failed there:
 | 30 | `AnalysisRouteTests.AnImageWhoseSizeTheApiCannotRead_GetsItsFindings` | refused: the size of the image is needed |
 | 31 | `WaitingCapturesTests.AnUnconfirmedImage_GoesToThePatientItsNotesName` | it was sent as a move from that same patient |
 | bug 76 | `StoredFileNameDbTests.AFileWhoseNameDiffersOnlyInCapitals_IsNotANewImage` | the file was recorded a second time |
+
+**Part 5** (what the first run of the pictures against the real service found for the program to close: a file kept in a note, an image or mount that is gone, the dates of the sheets), with the area off, 2026-12-26. `DocumentsRouteTests` and
+`MountsRouteTests`, 61 tests, pass; with the old behaviour put back the 11 new ones fail and the other 50 pass:
+
+| What | Tests | With the old behaviour |
+|---|---|---|
+| a file kept in a note | D `AFileInTheNote_IsMadeByTheApi_AndOneWithAnAddressIsSent` | nothing was sent: the request had no body |
+| deleted on another computer | D `AnImageThatIsGone_IsSaidInTheProgramsWords`, `AWindowOfAnImageThatIsGone_SaysSo_AndCloses`, `AGestureOnAnImageThatIsGone_FillsTheListAgain`; M `AGesture_SaysWhetherTheImageOrTheMountIsGone`, `AMountThatIsGone_IsSaidByItsWindows_AndDeletedWithoutAnError`, `GroupSplitAndSoOn_KeepTheirSentence`, `ACopyOfWhatIsGone_SaysWhatItWas` | "Not found", the window stayed open, the list was not filled |
+| on a sheet | D `AnImageOnASheet_IsRefusedWithTheDatesOfTheSheets`; M `AMountOnASheet_IsRefusedWithTheDates_OfItsImagesFirst`, `AMoveThatIsRefused_NamesWhatTheImageIsAttachedTo` | "A sheet shows this document", without a date |
