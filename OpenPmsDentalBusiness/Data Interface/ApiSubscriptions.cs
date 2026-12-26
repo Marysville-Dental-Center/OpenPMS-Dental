@@ -30,9 +30,9 @@ namespace OpenPmsDentalBusiness{
 				"WHERE CustomerKey='"+POut.String(customerKey)+"' "+
 				"AND EndPointUrl='"+POut.String(endPoint)+"' "+
 				"AND Workstation='"+POut.String(workstation)+"' "+
-				"AND WatchTable="+POut.Enum(enumWatchTable)+" "+
+				"AND WatchTable='"+POut.String(enumWatchTable.ToString())+"' "+//stored as text
 				//"AND WatchColumn='"+POut.String(watchColumn)+"' "+
-				"AND (DateTimeStop='0001-01-01' OR "+POut.Date(DateTime.Now)+"<=DateTimeStop)";
+				"AND ("+DbHelper.IsDateEmpty("DateTimeStop")+" OR "+POut.Date(DateTime.Now)+"<=DateTimeStop)";
 			return Crud.ApiSubscriptionCrud.SelectOne(command);
 		}
 
@@ -87,7 +87,7 @@ namespace OpenPmsDentalBusiness{
 				"AND Workstation='"+POut.String(apiSubscription.Workstation)+"' "+
 				"AND WatchTable='"+POut.String(apiSubscription.WatchTable.ToString())+"' "+
 				"AND UiEventType='"+POut.String(apiSubscription.UiEventType.ToString())+"' "+
-				"AND (DateTimeStop='0001-01-01' OR "+POut.Date(DateTime.Now)+"<=DateTimeStop)";
+				"AND ("+DbHelper.IsDateEmpty("DateTimeStop")+" OR "+POut.Date(DateTime.Now)+"<=DateTimeStop)";
 			return Db.GetScalar(command)!="0";  //Anything other than zero means a subscription already exists
 		}
 

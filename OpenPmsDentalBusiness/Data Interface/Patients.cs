@@ -621,7 +621,7 @@ namespace OpenPmsDentalBusiness {
 				LEFT JOIN appointment a ON apt.DateTimeNextApt = a.AptDateTime AND apt.PatNum = a.PatNum
 				WHERE patient.PatStatus IN ({string.Join(",",listPatStatus.Select(x => POut.Int((int)x)))}) 
 				AND (((YEAR(CURDATE()) - YEAR(patient.Birthdate)) - (RIGHT(CURDATE(),5)< RIGHT(patient.Birthdate,5))) BETWEEN {ageFrom} AND {ageTo} 
-					OR YEAR(patient.Birthdate) = '0001') ";//minval year
+					OR {DbHelper.IsDateEmpty("patient.Birthdate")}) ";//no birthdate: whatever the ages
 			if(PrefC.HasClinicsEnabled && listClinicNums.Count>0) {
 				command+=$"AND patient.ClinicNum IN ({string.Join(",",listClinicNums.Select(x => POut.Long(x)))}) ";
 			}
@@ -3514,7 +3514,7 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT PatNum FROM patient WHERE "
 				+"LName='"+POut.String(lName)+"' "
 				+"AND FName='"+POut.String(fName)+"' "
-				+"AND Birthdate="+POut.Date(birthdate)+" "
+				+"AND "+DbHelper.IsDate("Birthdate",birthdate)+" "
 				+"AND PatStatus!="+POut.Int((int)PatientStatus.Archived)+" "//Not Archived
 				+"AND PatStatus!="+POut.Int((int)PatientStatus.Deleted);//Not Deleted
 			return PIn.Long(Db.GetScalar(command));
@@ -3567,7 +3567,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			string command="SELECT PatNum FROM patient "
-				+$"WHERE Birthdate={POut.Date(birthdate)} "
+				+$"WHERE {DbHelper.IsDate("Birthdate",birthdate)} "
 				+$"AND PatStatus NOT IN ({POut.Int((int)PatientStatus.Archived)},{POut.Int((int)PatientStatus.Deleted)})"
 				+nameFilter;
 			if(clinicNum>=0) {
@@ -3773,7 +3773,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),patNum,lName,fName,birthdate);
 			}
 			string command="SELECT * FROM patient WHERE LName LIKE '"+POut.String(lName)+"' AND FName LIKE '"+POut.String(fName)+"' "
-				+"AND Birthdate="+POut.Date(birthdate,true)+" AND PatNum!="+POut.Long(patNum) +" AND PatStatus!="+POut.Int((int)PatientStatus.Deleted);
+				+"AND "+DbHelper.IsDate("Birthdate",birthdate)+" AND PatNum!="+POut.Long(patNum) +" AND PatStatus!="+POut.Int((int)PatientStatus.Deleted);
 			return Crud.PatientCrud.SelectMany(command);
 		}
 

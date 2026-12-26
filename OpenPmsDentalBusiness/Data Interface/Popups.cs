@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness{
 			List<long> listFamPatNums=Patients.GetAllFamilyPatNumsForGuars(new List<long>() { pat.Guarantor }).FindAll(x => x!=pat.PatNum);
 			List<long> listSuperFamPatNums=Patients.GetAllFamilyPatNumsForSuperFam(new List<long>() { pat.SuperFamily }).FindAll(x => x!=pat.PatNum);
 			string command=@"SELECT * FROM popup
-				WHERE (DateTimeDisabled>"+POut.DateT(DateTime.Now)+" OR DateTimeDisabled="+POut.DateT(DateTime.MinValue)+@")
+				WHERE (DateTimeDisabled>"+POut.DateT(DateTime.Now)+" OR "+DbHelper.IsDateEmpty("DateTimeDisabled")+@")
 				AND IsArchived=0
 				AND (
 					PatNum="+POut.Long(pat.PatNum);

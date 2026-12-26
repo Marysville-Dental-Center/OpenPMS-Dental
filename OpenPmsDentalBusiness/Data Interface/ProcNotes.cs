@@ -146,7 +146,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<ProcNote>>(MethodBase.GetCurrentMethod(),limit,offset,patNum,procNum);
 			}
 			string command="SELECT * FROM procnote "
-				+"WHERE EntryDateTime>="+POut.DateT(DateTime.MinValue)+" ";//Needed to use WHERE clause so the rest can be AND.
+				+"WHERE TRUE ";//so the rest can be AND. No date: a row of an earlier version can hold a zero date, which is before 0001-01-01
 			if(patNum>0) {
 				command+="AND procnote.PatNum="+POut.Long(patNum)+" ";
 			}

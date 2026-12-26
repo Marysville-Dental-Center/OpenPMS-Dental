@@ -88,7 +88,7 @@ namespace OpenPmsDentalBusiness {
 				UNION ALL
 				SELECT IF(adjustment.ProcNum > 0,'Adj-Att.','Adj') AS 'Type',
 				adjustment.AdjNum AS 'TranNum',
-				IF(adjustment.ProcDate = '0001-01-01',adjustment.AdjDate,adjustment.ProcDate) AS ProcDate,
+				IF({DbHelper.IsDateEmpty("adjustment.ProcDate")},adjustment.AdjDate,adjustment.ProcDate) AS ProcDate,
 				adjustment.AdjDate AS 'TranDate',
 				adjustment.PatNum,
 				patient.FName AS Patient,

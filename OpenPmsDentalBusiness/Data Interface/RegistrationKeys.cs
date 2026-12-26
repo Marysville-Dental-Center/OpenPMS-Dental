@@ -161,19 +161,19 @@ namespace OpenPmsDentalBusiness {
 			#endregion
 			//The detailed queries above were taking far too long and were too complicated.
 			//Instead, we will look for any active registration keys that have no repeating charges on any corresponding family members.
-			string command=@"SELECT registrationkey.PatNum,registrationkey.RegKey,patient.LName,patient.FName
+			string command=$@"SELECT registrationkey.PatNum,registrationkey.RegKey,patient.LName,patient.FName
 				FROM registrationkey
 				LEFT JOIN patient ON registrationkey.PatNum=patient.PatNum
 				LEFT JOIN (
 					SELECT family.PatNum
 					FROM patient family
 					WHERE family.PatNum IN (SELECT repeatcharge.PatNum FROM repeatcharge 
-						WHERE repeatcharge.DateStop >= NOW() OR repeatcharge.DateStop='0001-01-01')
+						WHERE repeatcharge.DateStop >= NOW() OR {DbHelper.IsDateEmpty("repeatcharge.DateStop")})
 					OR family.Guarantor IN (SELECT repeatcharge.PatNum FROM repeatcharge
-						WHERE repeatcharge.DateStop >= NOW() OR repeatcharge.DateStop='0001-01-01')
+						WHERE repeatcharge.DateStop >= NOW() OR {DbHelper.IsDateEmpty("repeatcharge.DateStop")})
 					) AS activecharges ON registrationkey.PatNum=activecharges.PatNum 
-				WHERE registrationkey.DateDisabled='0001-01-01'
-				AND registrationkey.DateEnded='0001-01-01'
+				WHERE {DbHelper.IsDateEmpty("registrationkey.DateDisabled")}
+				AND {DbHelper.IsDateEmpty("registrationkey.DateEnded")}
 				AND registrationkey.IsFreeVersion=0 
 				AND registrationkey.IsOnlyForTesting=0
 				AND ISNULL(activecharges.PatNum)";

@@ -321,7 +321,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Referral>>(MethodBase.GetCurrentMethod(),limit,offset,isHidden,notPerson,isDoctor,isPreferred,isPatient);
 			}
-			string command="SELECT * FROM referral WHERE DateTStamp>="+POut.DateT(DateTime.MinValue)+" ";
+			string command="SELECT * FROM referral WHERE TRUE ";//so the rest can be AND. No date: a row of an earlier version can hold a zero date, which is before 0001-01-01
 			if(isHidden) {
 				command+="AND IsHidden=1 ";
 			}

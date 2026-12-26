@@ -58,7 +58,9 @@ Everything else stays as it was:
   group is not listed. Checked on the local MariaDB 10.11. One thing changes with the group: when the keys are equal, a patient plan's
   eligibility half and its benefits half are now groups of their own, so a half whose `DateLastVerified` is `0000-00-00` is now dropped on
   its own; before, it shared a group with the other half, and that half's date kept the group. The program never writes that date: its
-  default, and `POut.Date(DateTime.MinValue)`, is `0001-01-01`, so only a row written outside the program can have it.
+  default, and `POut.Date(DateTime.MinValue)`, is `0001-01-01`, so only a row written outside the program, or by a version before that
+  default, can have it. Since [EMPTY-DATES](EMPTY-DATES.md) (2026-12-25) the filter is gone: such a verification was never made, so it
+  belongs in the list.
 - **Which row of a group is kept** was still the first one read. Neither setting nor clause makes it deterministic: the program runs with a
   blank `sql_mode` (`MiscData.SetSqlMode` at start; Database Maintenance repeats it), and with `ONLY_FULL_GROUP_BY` MariaDB refuses this
   `SELECT *` with `GROUP BY` (error 1055, checked); the HAVING only filters. It decided which appointment a row shows when the patient has
@@ -184,7 +186,7 @@ MySQL and MariaDB use `insverify.FKey` as an index (the reason for 24.1.71) and 
   top changed nothing but cost a temporary table (about 65 ms of the 7-day query below, in one comparison of medians), so it went.
 - **The HAVING's filter stays**, as `DateLastVerified` alone: on the one row of a group it is exactly `HAVING MAX(DateLastVerified)`, false
   only for the zero date `0000-00-00` (checked on MariaDB 10.11: `0000-00-00` false; `0001-01-01`, `0000-01-01`, `2020-00-00`, a real date
-  true, in `WHERE d` and in `GROUP BY ... HAVING MAX(d)` alike).
+  true, in `WHERE d` and in `GROUP BY ... HAVING MAX(d)` alike). [EMPTY-DATES](EMPTY-DATES.md) took it out.
 - **The order is complete**: `AptDateTime`, then `AptNum`, `PatPlanNum`, `VerifyType` (a row's key follows from its patient plan and verify
   type). `TableToListInsVerifyGridObjects` lists a plan's benefits row once, with the first of its rows, so two family members on one plan
   with appointments at the same time no longer decide by read order whose row carries it: the lower `AptNum`.
@@ -298,7 +300,8 @@ type are unchanged.
 ### The change
 
 - **The query** (`GetVerifyGridListQuery`) has no `ROW_NUMBER() OVER` and no `AptOrder`. The outer query is
-  `SELECT * FROM (...) AS iv WHERE DateLastVerified ORDER BY AptDateTime,AptNum,PatPlanNum,VerifyType`: a row for every appointment that
+  `SELECT * FROM (...) AS iv ORDER BY AptDateTime,AptNum,PatPlanNum,VerifyType` (with `WHERE DateLastVerified` before the `ORDER BY` until
+  [EMPTY-DATES](EMPTY-DATES.md)): a row for every appointment that
   passes the list's conditions, each with the latest verification of its key (INSV2's `insverifylater ... IS NULL` join in each part of the
   union). Nothing in it needs more than MySQL 5.0: a derived table, `UNION ALL`, `LEFT JOIN ... IS NULL`, `DATE_FORMAT`, `LPAD`.
 - **The choice** (`InsVerifies.RemoveLaterAppointmentRows`, new, private) keeps the first row of each `PatPlanNum`, `VerifyType`, `FKey` in
@@ -311,8 +314,8 @@ type are unchanged.
     year checks), as the window numbered only those rows. With a year check, that is the earliest appointment the verification is due for.
   - The window numbered each part of the union on its own; all rows of a key come from one part (each part joins `insverify` on one verify
     type), so one choice over the whole table is the same.
-  - The outer filter `DateLastVerified` (the zero-date filter of Open Dental's HAVING) depends only on the key's one verification, so it
-    removes all rows of a key or none, before the choice as after it.
+  - The outer filter `DateLastVerified` (the zero-date filter of Open Dental's HAVING, gone since EMPTY-DATES) depended only on the key's one
+    verification, so it removed all rows of a key or none, before the choice as after it.
   - Its comment says why the choice is in C#. INSV2's comment above `mainQuery` (on `AptOrder`) went with the window function.
 - **`GetVerifyGridList`** calls it after each query (the standard and the Medicaid list), before `TableToListInsVerifyGridObjects`. With
   the Middle Tier the client returns at the `Meth.GetObject` call and the method runs on the server, so the choice runs there, and the

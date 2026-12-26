@@ -405,11 +405,11 @@ namespace OpenPmsDentalBusiness{
 			//verify type keeps a patient plan's eligibility row (FKey=PatPlanNum) and its plan's benefits row (FKey=PlanNum) apart when the plan's PlanNum
 			//equals the PatPlanNum (INSVERIFY). Open Dental's GROUP BY PatPlanNum,FKey HAVING MAX(DateLastVerified) (24.1.71) kept whichever row MariaDB
 			//read first of a group (INSV2); RemoveLaterAppointmentRows keeps the earliest appointment of each key instead, in C#, after this query.
-			//DateLastVerified alone is that HAVING on the rows of one key, which share one verification: false only for the zero date 0000-00-00, which
-			//the program never writes. The order is complete: AptDateTime, then AptNum, puts the earliest appointment of each key first, which
+			//That HAVING left out only a verification with the zero date 0000-00-00 of an old row: never verified, so it belongs in the list
+			//(EMPTY-DATES). The order is complete: AptDateTime, then AptNum, puts the earliest appointment of each key first, which
 			//RemoveLaterAppointmentRows relies on, and the grid rows TableToListInsVerifyGridObjects builds (the first row of a plan carries its
 			//benefits) do not vary either.
-			return "SELECT * FROM ("+command+") AS iv WHERE DateLastVerified ORDER BY AptDateTime,AptNum,PatPlanNum,VerifyType";
+			return "SELECT * FROM ("+command+") AS iv ORDER BY AptDateTime,AptNum,PatPlanNum,VerifyType";
 		}
 
 		///<summary>Removes from the rows of GetVerifyGridListQuery every row of a patient plan, verify type and key but the first, so each key keeps

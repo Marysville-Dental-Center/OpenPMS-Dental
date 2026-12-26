@@ -4431,8 +4431,10 @@ namespace OpenPmsDentalBusiness {
 			if(Api.ImagesArea.ImagesMaintenance.IsCheckRouted(dbmMode)) {//MA-ROUTE-FORMS: through runImagesMaintenanceCheck
 				return Api.ImagesArea.ImagesMaintenance.RunCheck(MethodBase.GetCurrentMethod().Name,verbose);
 			}
-			//Gets a list of documents with dates that are invalid (0001-01-01). The list should be blank. If not, then the document's date will be set to 001-01-02 which will allow deletion.
-			string command="SELECT COUNT(*) FROM document WHERE DateCreated="+POut.Date(new DateTime(1,1,1));
+			//Gets a list of documents without a date (0001-01-01, or the 0000-00-00 of an old row). The list should be blank. If not, then the document's date will be set to 0001-01-02 which will
+			//allow deletion. Not DbHelper.IsDateEmpty: it finds the date written here too, and the check would report the document again every time.
+			string whereNoDate="(DateCreated IS NULL OR DateCreated<"+POut.Date(new DateTime(1,1,2))+")";
+			string command="SELECT COUNT(*) FROM document WHERE "+whereNoDate;
 			int numFound=PIn.Int(Db.GetCount(command));
 			string log="";
 			switch(dbmMode) {
@@ -4443,7 +4445,7 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case DbmMode.Fix:
 					if(numFound>0) {
-						command="UPDATE document SET DateCreated="+POut.Date(new DateTime(1,1,2))+" WHERE DateCreated="+POut.Date(new DateTime(1,1,1));
+						command="UPDATE document SET DateCreated="+POut.Date(new DateTime(1,1,2))+" WHERE "+whereNoDate;
 						Db.NonQ(command);
 					}
 					if(numFound>0 || verbose) {
@@ -11139,7 +11141,7 @@ namespace OpenPmsDentalBusiness {
 				+"FROM task "
 				+"LEFT JOIN tasknote ON task.TaskNum=tasknote.TaskNum "
 				+"WHERE task.TaskStatus="+POut.Int((int)TaskStatusEnum.Done)+" "
-				+"AND task.DateTimeFinished="+POut.DateT(new DateTime(1,1,1))+" "
+				+"AND "+DbHelper.IsDateEmpty("task.DateTimeFinished")+" "
 				+"GROUP BY task.TaskNum";
 			DataTable table=Db.GetTable(command);
 			string log="";

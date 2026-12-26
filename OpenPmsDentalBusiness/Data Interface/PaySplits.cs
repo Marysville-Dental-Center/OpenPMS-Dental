@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),payNum,patNum,limit,offset);
 			}
-			string command="SELECT * FROM paysplit WHERE SecDateTEdit>="+POut.DateT(DateTime.MinValue)+" ";
+			string command="SELECT * FROM paysplit WHERE TRUE ";//so the rest can be AND. No date: a row of an earlier version can hold a zero date, which is before 0001-01-01
 			if(payNum!=0){
 				command+="AND PayNum="+POut.Long(payNum)+" ";
 			}

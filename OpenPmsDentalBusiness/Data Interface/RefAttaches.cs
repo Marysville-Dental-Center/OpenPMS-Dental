@@ -70,7 +70,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE refattach.RefDate>="+POut.Date(dateFrom)+" "
 				+"AND refattach.RefDate<="+POut.Date(dateTo)+" ";
 			if(!complete) {
-				command+="AND refattach.DateProcComplete="+POut.Date(DateTime.MinValue)+" ";
+				command+="AND "+DbHelper.IsDateEmpty("refattach.DateProcComplete")+" ";
 			}
 			command+="ORDER BY refattach.RefDate";
 			return Crud.RefAttachCrud.SelectMany(command);

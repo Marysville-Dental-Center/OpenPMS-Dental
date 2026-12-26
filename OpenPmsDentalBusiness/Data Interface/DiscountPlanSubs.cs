@@ -219,7 +219,7 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT DiscountPlanNum FROM discountplansub WHERE PatNum = "+POut.Long(patNum)+" ";
 			if(date.Year>1880) {
 				command+="AND ("+POut.Date(date)+">=DateEffective) "
-					+"AND (DateTerm='0001-01-01' OR "+POut.Date(date)+"<=DateTerm)";
+					+"AND ("+DbHelper.IsDateEmpty("DateTerm")+" OR "+POut.Date(date)+"<=DateTerm)";
 			}
 			return Db.GetLong(command);
 		}

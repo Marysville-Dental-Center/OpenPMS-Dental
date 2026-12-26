@@ -296,7 +296,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatPlan>>(MethodBase.GetCurrentMethod(),limit,offset,patNum,insSubNum);
 			}
-			string command="SELECT * FROM patplan WHERE SecDateTEdit>="+POut.DateT(DateTime.MinValue)+" ";
+			string command="SELECT * FROM patplan WHERE TRUE ";//so the rest can be AND. No date: a row of an earlier version can hold a zero date, which is before 0001-01-01
 			if(patNum>-1) {
 				command+="AND PatNum="+POut.Long(patNum)+" ";
 			}

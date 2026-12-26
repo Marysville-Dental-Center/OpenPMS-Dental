@@ -1235,7 +1235,7 @@ namespace OpenPmsDentalBusiness {
 				+"WHERE RefDate>="+POut.Date(dateFrom)+" "
 				+"AND RefDate<="+POut.Date(dateTo)+" ";
 			if(!complete) {
-				command+="AND DateProcComplete="+POut.Date(DateTime.MinValue)+" ";
+				command+="AND "+DbHelper.IsDateEmpty("DateProcComplete")+" ";
 			}
 			command+="ORDER BY RefDate";
 			return Db.GetTable(command);

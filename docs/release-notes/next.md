@@ -192,6 +192,28 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - Cancel in Edit Patient also undoes a changed or deleted relationship.
 - Marking a patient "OK to text" from the text button needs the Patient Edit permission.
 
+### Old rows without a date
+
+([port note](../port-notes/EMPTY-DATES.md))
+
+An old database can hold an empty date in another form than Open PMS writes today. The windows read both alike, but some lists and steps looked for today's form only and left the old rows out. All of these were Open Dental's.
+
+- **Claims:** a claim sent from the list gets its first date of sending, which the Outstanding Insurance Claims report shows and filters by. Until now only saving it in Edit Claim filled it in.
+- **ERAs:** a preauthorization is found for the ERA that answers it.
+- **Recall List:** a recall without an appointment is listed. It was missing when Recall Setup says "Exclude from list if recall scheduled", though the Family module showed it as not scheduled.
+- **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.
+- **Tasks:** a done task without a finish date is listed with Show Done, and Database Maintenance finds and corrects it.
+- **Referred Procedure Tracking** lists every procedure that isn't complete.
+- **Insurance Verification List:** a plan or patient that was never verified is listed.
+- **Service Date View:** an adjustment without a procedure date is shown at its own date, not without one.
+- **Advertising:** the patient list has the patients without a birthdate whatever the ages, as it was meant to.
+- **Patients by name and birthday**, for messages from other programs and for finding duplicates: two patients without a birthdate and with the same name count as the same. So a message that fits two such charts is no longer put into the one
+  that happened to be found.
+- **Repeating charges:** a repeating charge without a stop date counts as active when another one is added, so the patient's billing cycle day stays as it is. It was set to today. The charges themselves always ran.
+- **Discount plans:** a subscription without an end counts as current when the program asks for the plan of a certain day. The discount itself was always right, and no fee changes.
+- **Database Maintenance:** an image without a date that can't be deleted is found and corrected.
+- **Central Manager:** a permission granted long ago can be taken back.
+
 ### Appointments and schedule
 
 ([port note](../port-notes/BUGS-APPTS.md))

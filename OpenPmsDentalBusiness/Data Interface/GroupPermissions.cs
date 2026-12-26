@@ -258,7 +258,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			SecurityCalls.CheckDirect("GroupPermissions.DeleteNoCache");//MA-ROUTE-SECURITY: the Central Manager's
 			string command=$@"DELETE FROM {GetTableName(groupPermission.PermType)}
-				WHERE NewerDate={POut.Date(groupPermission.NewerDate)}
+				WHERE {DbHelper.IsDate("NewerDate",groupPermission.NewerDate)}
 				AND NewerDays={POut.Int(groupPermission.NewerDays)}
 				AND UserGroupNum={POut.Long(groupPermission.UserGroupNum)}
 				AND PermType={POut.Int((int)groupPermission.PermType)}

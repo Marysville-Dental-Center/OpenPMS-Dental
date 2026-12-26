@@ -951,7 +951,7 @@ namespace OpenPmsDentalBusiness{
 			if(showDone) {
 				command+=" AND ((TaskStatus !="+POut.Long((int)TaskStatusEnum.Done)
 					+" OR DateTimeFinished > "+POut.Date(dateStart)+")" //or if done, then restrict date
-					+" OR DateTimeFinished = '0001-01-01 00:00:00')"; //Include tasks that have a finished date time as MinValue so they can be edited.
+					+" OR "+DbHelper.IsDateEmpty("DateTimeFinished")+")"; //Include tasks that have a finished date time as MinValue so they can be edited.
 			}
 			else {
 				command+=" AND TaskStatus !="+POut.Long((int)TaskStatusEnum.Done);

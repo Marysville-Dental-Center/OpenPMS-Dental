@@ -542,7 +542,7 @@ namespace OpenPmsDentalBusiness{
 			DateTime dateT=MiscData.GetNowDateTime();
 			string command="UPDATE claim SET ClaimStatus = 'S',"
 				+"DateSent="+POut.Date(dateT)+", "
-				+"DateSentOrig=(CASE WHEN DateSentOrig='0001-01-01' THEN "+POut.Date(dateT)+" ELSE DateSentOrig END) "
+				+"DateSentOrig=(CASE WHEN "+DbHelper.IsDateEmpty("DateSentOrig")+" THEN "+POut.Date(dateT)+" ELSE DateSentOrig END) "
 				+"WHERE ClaimNum = "+POut.Long(claimNum);
 			Db.NonQ(command);
 		}
@@ -571,7 +571,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command="UPDATE claim SET ClaimStatus = 'S',"
 				+"DateSent="+POut.Date(dateSent)+", "
-				+"DateSentOrig=(CASE WHEN DateSentOrig='0001-01-01' THEN "+POut.Date(dateSentOrig)+" ELSE DateSentOrig END) "
+				+"DateSentOrig=(CASE WHEN "+DbHelper.IsDateEmpty("DateSentOrig")+" THEN "+POut.Date(dateSentOrig)+" ELSE DateSentOrig END) "
 				+"WHERE ClaimNum = "+POut.Long(claimNum);
 			Db.NonQ(command);
 		}
@@ -718,7 +718,7 @@ namespace OpenPmsDentalBusiness{
 					List<long> listEraProcNums=dictionaryMatchesPerClaimId[etransNum][claimIdentifier].SelectMany(x => x.List835Procs.Select(y => y.ProcNum)).ToList();//All identified procNums reported from 835.
 					//Begin with basic filtering by date of service and claim total fee.
 					List <DataRow> listDataRowsDbClaims=new List<DataRow>();
-					foreach(DateTime d in dictionaryClaims.Keys.Where(x => (x>=x12ClaimMatch.DateServiceStart && x<=x12ClaimMatch.DateServiceEnd) || x.Year==1)) {//PreAuth service date is 0001-01-01
+					foreach(DateTime d in dictionaryClaims.Keys.Where(x => (x>=x12ClaimMatch.DateServiceStart && x<=x12ClaimMatch.DateServiceEnd) || x.Year<1880)) {//a PreAuth has no service date
 						listDataRowsDbClaims.AddRange(dictionaryClaims[d].FindAll(x => PIn.Double(x["ClaimFee"].ToString())==dictionaryTotalClaimFee[etransNum][claimIdentifier]));
 					}
 					#region 835 ProcNum matching in conjunction with PlanNum and Ordinal matching.  Helps distinctly identify primary vs secondary claims.
@@ -968,7 +968,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>We always require the claim fee and dates of service to match, then we use additional criteria to wisely choose from the shorter list
 		///of claims.  The list of claims with matching fee and date of service should be very short.  Worst case, the list would contain all of the
 		///claims if every claim had the same fee (rare).
-		///Includes PreAuths which have a date of service 0001-01-01.</summary>
+		///Includes PreAuths, which have no date of service.</summary>
 		public static DataTable GetClaimTable(List<DateTime> listDateTimes,List<double> listClaimFees) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),listDateTimes,listClaimFees);
@@ -981,7 +981,7 @@ namespace OpenPmsDentalBusiness{
 					UNION
 					SELECT claim.ClaimNum,claim.ClaimIdentifier,claim.ClaimStatus,ROUND(ClaimFee, 2) ClaimFee,claim.DateService,claim.PatNum,claim.InsSubNum,claim.PlanNum
 					FROM claim
-					WHERE ClaimType='PreAuth' AND DateService='0001-01-01' AND SecDateEntry>{POut.Date(listDateTimes.Min())}-INTERVAL 1 YEAR
+					WHERE ClaimType='PreAuth' AND {DbHelper.IsDateEmpty("DateService")} AND SecDateEntry>{POut.Date(listDateTimes.Min())}-INTERVAL 1 YEAR
 				) a
 				INNER JOIN patient ON patient.PatNum=a.PatNum
 				INNER JOIN inssub ON inssub.InsSubNum=a.InsSubNum AND a.PlanNum=inssub.PlanNum
@@ -992,7 +992,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>We always require the claim fee and dates of service to match, then we use additional criteria to wisely choose from the shorter list
 		///of claims.  The list of claims with matching fee and date of service should be very short.  Worst case, the list would contain all of the
 		///claims if every claim had the same fee (rare).
-		///Includes PreAuths which have a date of service 0001-01-01.</summary>
+		///Includes PreAuths, which have no date of service.</summary>
 		public static DataTable GetClaimTable(DateTime dateMin,DateTime dateMax,List<double> listClaimFees) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateMin,dateMax,listClaimFees);
@@ -1005,7 +1005,7 @@ namespace OpenPmsDentalBusiness{
 					UNION
 					SELECT claim.ClaimNum,claim.ClaimIdentifier,claim.ClaimStatus,ROUND(ClaimFee, 2) ClaimFee,claim.DateService,claim.PatNum,claim.InsSubNum,claim.PlanNum
 					FROM claim
-					WHERE ClaimType='PreAuth' AND DateService='0001-01-01' AND SecDateEntry>{POut.Date(dateMin)}-INTERVAL 1 YEAR
+					WHERE ClaimType='PreAuth' AND {DbHelper.IsDateEmpty("DateService")} AND SecDateEntry>{POut.Date(dateMin)}-INTERVAL 1 YEAR
 				) a
 				INNER JOIN patient ON patient.PatNum=a.PatNum
 				INNER JOIN inssub ON inssub.InsSubNum=a.InsSubNum AND a.PlanNum=inssub.PlanNum

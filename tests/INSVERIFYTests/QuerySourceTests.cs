@@ -20,8 +20,8 @@ namespace INSVERIFYTests {
 			//INSVERIFY grouped by PatPlanNum,VerifyType,FKey; INSV2 numbered the rows of each patient plan, verify type and key with ROW_NUMBER() OVER
 			//and kept the first. INSV3: no window function (it needs MariaDB 10.2 or MySQL 8.0, and the program still starts on MySQL 5.0), no GROUP BY;
 			//the query returns a row for each appointment and orders them so the earliest appointment of each key (ties by AptNum) comes first, which
-			//GetVerifyGridList keeps. The zero-date filter of Open Dental's HAVING MAX(DateLastVerified) stays, as DateLastVerified; Open Dental's
-			//ORDER BY AptDateTime (24.3.15) is completed so the order never varies.
+			//GetVerifyGridList keeps. Open Dental's HAVING MAX(DateLastVerified) is gone (EMPTY-DATES): it left out only a verification with the zero date of
+			//an old row, which was never verified and belongs in the list. Open Dental's ORDER BY AptDateTime (24.3.15) is completed so the order never varies.
 			List<string> listLines=GetMethodLines(Path.Combine("OpenPmsDentalBusiness","Data Interface","InsVerifies.cs"),METHOD_SIGNATURE);
 			foreach(string sql in new[] { "GROUP BY"," OVER(","OVER (","ROW_NUMBER","RANK(","PARTITION BY","AptOrder" }) {
 				List<string> listFound=listLines.FindAll(x => x.ToUpperInvariant().Contains(sql.ToUpperInvariant()));
@@ -29,7 +29,7 @@ namespace INSVERIFYTests {
 			}
 			List<string> listReturn=listLines.FindAll(x => x.StartsWith("return "));
 			CollectionAssert.AreEqual(new List<string> {
-					"return \"SELECT * FROM (\"+command+\") AS iv WHERE DateLastVerified ORDER BY AptDateTime,AptNum,PatPlanNum,VerifyType\";"
+					"return \"SELECT * FROM (\"+command+\") AS iv ORDER BY AptDateTime,AptNum,PatPlanNum,VerifyType\";"
 				},listReturn);
 		}
 

@@ -48,6 +48,20 @@ namespace INSVERIFYTests {
 			AssertBenefitsRow(listInsVerifyGridObjects[0].InsVerifyPlan,coverage);
 		}
 
+		///<summary>EMPTY-DATES: a verification with the zero date of an old row was never made, so it is in the list as one with 0001-01-01 is. Open Dental's HAVING left it out.</summary>
+		[TestMethod]
+		public void GridList_NeverVerified_WithTheZeroDateOfAnOldRow() {
+			Coverage coverage=InsertCoveredPatient(KeysEqual());
+			string where="WHERE (VerifyType="+(int)VerifyTypes.PatientEnrollment+" AND FKey="+coverage.PatPlan.PatPlanNum+") OR (VerifyType="+(int)VerifyTypes.InsuranceBenefit+" AND FKey="+coverage.InsPlan.PlanNum+")";
+			DataCore.NonQ("UPDATE insverify SET DateLastVerified='0000-00-00' "+where);
+			Assert.AreEqual("2",DataCore.GetScalar("SELECT COUNT(*) FROM insverify "+where.Replace("WHERE ","WHERE DateLastVerified='0000-00-00' AND (")+")"));
+			List<InsVerifyGridObject> listInsVerifyGridObjects=GetGridObjectsForPatient(coverage.Patient.PatNum);
+			Assert.AreEqual(1,listInsVerifyGridObjects.Count,"one combined row for the patient");
+			AssertEligibilityRow(listInsVerifyGridObjects[0].InsVerifyPat,coverage);
+			AssertBenefitsRow(listInsVerifyGridObjects[0].InsVerifyPlan,coverage);
+			DataCore.NonQ("UPDATE insverify SET DateLastVerified='0001-01-01' "+where);
+		}
+
 		[TestMethod]
 		public void GridList_PlanNumEqualsPatPlanNum_SeparateRowsWhenOnlyOneYearCheckIsOn() {
 			Coverage coverage=InsertCoveredPatient(KeysEqual());

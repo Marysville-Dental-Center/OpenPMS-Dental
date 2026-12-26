@@ -3216,7 +3216,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),limit,offset,procNum,claimNum,patNum,claimPaymentNum);
 			}
 			string command="SELECT * from claimproc"
-				+" WHERE SecDateTEdit>="+POut.DateT(DateTime.MinValue);
+				+" WHERE TRUE";//so the rest can be AND. No date: a row of an earlier version can hold a zero date, which is before 0001-01-01
 			if(procNum>0) {
 				command+=" AND ProcNum="+POut.Long(procNum);
 			}

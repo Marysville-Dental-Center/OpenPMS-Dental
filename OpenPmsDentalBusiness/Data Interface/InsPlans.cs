@@ -94,7 +94,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPlan>>(MethodBase.GetCurrentMethod(),limit,offset,planType,carrierNum);
 			}
-			string command="SELECT * FROM insplan WHERE SecDateEntry >= "+POut.DateT(DateTime.MinValue)+" ";
+			string command="SELECT * FROM insplan WHERE TRUE ";//so the rest can be AND. No date: a row of an earlier version can hold a zero date, which is before 0001-01-01
 			if(planType!=null) {
 				command+="AND PlanType='"+POut.String(planType)+"' ";
 			}

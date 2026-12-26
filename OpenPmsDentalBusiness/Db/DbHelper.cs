@@ -225,6 +225,12 @@ namespace OpenPmsDentalBusiness {
 			return DateAddSecond(date,((int)timeSpan.TotalSeconds).ToString());
 		}
 
+		///<summary>True in SQL for every date or time that is empty: 0001-01-01, which the program writes, and the 0000-00-00 or NULL of rows of earlier versions. The program reads them all as
+		///DateTime.MinValue, so SQL must not compare with 0001-01-01 alone.</summary>
+		public static string IsDateEmpty(string colName) {
+			return "("+colName+" IS NULL OR "+colName+"<'1880-01-01')";
+		}
+
 		///<summary>Use the overload taking three arguments in order to take advantage of indexes on the column.
 		///TO_DATE() for datetime columns where we only want the date.</summary>
 		public static string DtimeToDate(string colName) {
@@ -232,6 +238,11 @@ namespace OpenPmsDentalBusiness {
 				return "TO_DATE("+colName+")";
 			}
 			return "DATE("+colName+")";
+		}
+
+		///<summary>True in SQL for a date column that holds this date. Without a date (before 1880) it finds each form of an empty one, as IsDateEmpty.</summary>
+		public static string IsDate(string colName,DateTime date) {
+			return date.Year<1880 ? IsDateEmpty(colName) : colName+"="+POut.Date(date);
 		}
 
 		///<summary>Returns a comparison clause that is capable of using the index on colName.</summary>

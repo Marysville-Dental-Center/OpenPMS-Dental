@@ -356,7 +356,7 @@ namespace OpenPmsDentalBusiness {
 						+"AND appointment.AptStatus="+POut.Int((int)ApptStatus.Scheduled)+") ";
 				}
 				else {
-					command+="AND recall.DateScheduled='0001-01-01' "; //Only show rows where no future recall appointment.
+					command+="AND "+DbHelper.IsDateEmpty("recall.DateScheduled")+" "; //Only show rows where no future recall appointment.
 				}
 				#endregion
 			}
