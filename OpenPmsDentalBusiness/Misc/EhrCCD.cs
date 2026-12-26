@@ -1244,7 +1244,7 @@ Immunizations
 						vaccineDef=new VaccineDef();
 					}
 					else {
-						vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum);
+						vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum)??new VaccineDef();//deleted from the list of vaccines
 					}
 					Start("tr");
 					Cvx cvx;
@@ -1286,7 +1286,7 @@ Immunizations
 					vaccineDef=new VaccineDef();
 				}
 				else {
-					vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum);
+					vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum)??new VaccineDef();//not administered, or deleted from the list of vaccines
 				}
 				Start("entry","typeCode","DRIV");
 				Start("substanceAdministration","classCode","SBADM","moodCode","EVN","negationInd",(listVaccinePatsFiltered[i].CompletionStatus==VaccineCompletionStatus.NotAdministered)?"true":"false");

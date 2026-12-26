@@ -1185,12 +1185,19 @@ namespace OpenPmsDentalBusiness.HL7 {
 				VaccineDef vaccineDef=null;
 				if(vaccine.CompletionStatus!=VaccineCompletionStatus.NotAdministered) {//Some fields are not used when the vaccine was not administered.
 					vaccineDef=VaccineDefs.GetOne(vaccine.VaccineDefNum);
+					if(vaccineDef==null) {
+						WriteError(sb,"The vaccine given on "+vaccine.DateTimeStart.ToShortDateString()+" was deleted from the list of vaccines. Open it and choose the vaccine again.");
+						continue;
+					}
 					vaccineName=vaccineDef.VaccineName;
 					if(!Cvxs.CodeExists(vaccineDef.CVXCode)) {
 						WriteError(sb,"Invalid CVX code '"+vaccineDef.CVXCode+"' for vaccine '"+vaccineDef.VaccineName+"'");
 					}
 					if(vaccineDef.DrugManufacturerNum!=0) {
 						DrugManufacturer manufacturer=DrugManufacturers.GetOne(vaccineDef.DrugManufacturerNum);
+						if(manufacturer==null) {
+							WriteError(sb,"Missing manufacturer for vaccine '"+vaccineDef.VaccineName+"'");
+						}
 						//manufacturer.ManufacturerCode;//TODO: Consider validating MVX codes here. We do not currently store MVX codes.
 					}
 					if(vaccine.AdministrationNoteCode==VaccineAdministrationNote.NewRecord && vaccine.LotNumber.Trim()=="") {
@@ -1205,7 +1212,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				if(vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum!=0) {
 					DrugUnit drugUnit=DrugUnits.GetOne(vaccine.DrugUnitNum);
-					Ucum ucum=Ucums.GetByCode(drugUnit.UnitIdentifier);
+					Ucum ucum=drugUnit==null ? null : Ucums.GetByCode(drugUnit.UnitIdentifier);
 					if(ucum==null) {
 						WriteError(sb,"Drug unit invalid UCUM code.");
 					}

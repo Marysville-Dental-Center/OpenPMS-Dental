@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 				butDelete.Enabled=false;
 			}
 			Patient pat=Patients.GetLim(VaccinePatCur.PatNum);
-			if(pat.Age!=0 && pat.Age<3) {
+			if(pat!=null && pat.Age!=0 && pat.Age<3) {
 				labelDocument.Text="Document reason not given below.  Reason can include a contraindication due to a specific allergy, adverse effect, intollerance, or specific disease.";//less leeway with reasons for kids.
 			}
 			_listVaccineDefs=VaccineDefs.GetDeepCopy();
@@ -53,9 +53,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(!IsNew && VaccinePatCur.VaccineDefNum!=0) {
-				VaccineDef vaccineDef=VaccineDefs.GetOne(VaccinePatCur.VaccineDefNum);//Need vaccine to get manufacturer.
-				DrugManufacturer manufacturer=DrugManufacturers.GetOne(vaccineDef.DrugManufacturerNum);
-				textManufacturer.Text=manufacturer.ManufacturerCode + " - " + manufacturer.ManufacturerName;
+				FillManufacturer(VaccineDefs.GetOne(VaccinePatCur.VaccineDefNum));//Need vaccine to get manufacturer.
 			}
 			if(VaccinePatCur.DateTimeStart.Year>1880) {
 				textDateTimeStart.Text=VaccinePatCur.DateTimeStart.ToString();
@@ -88,12 +86,12 @@ namespace OpenPmsDental {
 			listCompletionStatus.SetSelectedEnum(VaccinePatCur.CompletionStatus);
 			textNote.Text=VaccinePatCur.Note;
 			if(IsNew) {
-				if(pat.ClinicNum==0) {
+				Clinic clinic=pat==null || pat.ClinicNum==0 ? null : Clinics.GetClinic(pat.ClinicNum);
+				if(clinic==null) {
 					VaccinePatCur.FilledCity=PrefC.GetString(PrefName.PracticeCity);
 					VaccinePatCur.FilledST=PrefC.GetString(PrefName.PracticeST);
 				}
 				else {
-					Clinic clinic=Clinics.GetClinic(pat.ClinicNum);
 					VaccinePatCur.FilledCity=clinic.City;
 					VaccinePatCur.FilledST=clinic.State;
 				}
@@ -195,8 +193,13 @@ namespace OpenPmsDental {
 		}
 
 		private void comboVaccine_SelectedIndexChanged(object sender,EventArgs e) {
-			DrugManufacturer manufacturer=DrugManufacturers.GetOne(_listVaccineDefs[comboVaccine.SelectedIndex].DrugManufacturerNum);
-			textManufacturer.Text=manufacturer.ManufacturerCode + " - " + manufacturer.ManufacturerName;
+			FillManufacturer(_listVaccineDefs[comboVaccine.SelectedIndex]);
+		}
+
+		///<summary>Empty when the vaccine or its manufacturer is not in the list any more. Save then asks for the vaccine.</summary>
+		private void FillManufacturer(VaccineDef vaccineDef) {
+			DrugManufacturer drugManufacturer=vaccineDef==null ? null : DrugManufacturers.GetOne(vaccineDef.DrugManufacturerNum);
+			textManufacturer.Text=drugManufacturer==null ? "" : drugManufacturer.ManufacturerCode + " - " + drugManufacturer.ManufacturerName;
 		}
 
 		private void comboProvNumOrdering_SelectionChangeCommitted(object sender,EventArgs e) {

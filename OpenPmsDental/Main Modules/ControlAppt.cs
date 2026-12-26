@@ -3191,14 +3191,14 @@ namespace OpenPmsDental {
 			}
 			if(taskReminder.ObjectType==TaskObjectType.Patient) {
 				if(taskReminder.KeyNum!=0) {
-					objDesc+=Patients.GetPat(taskReminder.KeyNum).GetNameLF()+" - ";
+					objDesc+=(Patients.GetPat(taskReminder.KeyNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))+" - ";
 				}
 			}
 			else if(taskReminder.ObjectType==TaskObjectType.Appointment) {
 				if(taskReminder.KeyNum!=0) {
 					Appointment appointment=Appointments.GetOneApt(taskReminder.KeyNum);
 					if(appointment!=null) {
-						objDesc=Patients.GetPat(appointment.PatNum).GetNameLF()//this is going to stay. Still not optimized, but here at HQ, we don't use it.
+						objDesc=(Patients.GetPat(appointment.PatNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))//this is going to stay. Still not optimized, but here at HQ, we don't use it.
 							+"  "+appointment.AptDateTime.ToString()
 							+"  "+appointment.ProcDescript
 							+"  "+appointment.Note

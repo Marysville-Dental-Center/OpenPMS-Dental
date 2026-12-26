@@ -593,7 +593,7 @@ namespace OpenPmsDental {
 				panelObject.Visible=true;
 				labelObjectDesc.Text=Lan.g(this,"Patient Name");
 				if(TaskCur.KeyNum>0) {
-					TaskCur.PatientName=Patients.GetPat(TaskCur.KeyNum).GetNameLF();
+					TaskCur.PatientName=Patients.GetPat(TaskCur.KeyNum)?.GetNameLF()??Lan.g(this,"(patient deleted)");
 					textObjectDesc.Text=TaskCur.PatientName+" - "+TaskCur.KeyNum;
 				}
 				else {
@@ -615,7 +615,7 @@ namespace OpenPmsDental {
 				textObjectDesc.Text=Lan.g(this,"(appointment deleted)");
 				return;
 			}
-			textObjectDesc.Text=Patients.GetPat(appointment.PatNum).GetNameLF()
+			textObjectDesc.Text=(Patients.GetPat(appointment.PatNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))
 				+"  "+appointment.AptDateTime.ToString()
 				+"  "+appointment.ProcDescript
 				+"  "+appointment.Note;

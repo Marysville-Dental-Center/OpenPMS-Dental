@@ -45,7 +45,7 @@ namespace OpenPmsDental {
 					str="Not administered: "+VaccineList[i].Note;
 				}
 				else { 				
-					str=VaccineDefs.GetOne(VaccineList[i].VaccineDefNum).VaccineName;
+					str=VaccineDefs.GetOne(VaccineList[i].VaccineDefNum)?.VaccineName??"(vaccine deleted)";
 				}
 				row.Cells.Add(str);
 				gridVaccine.ListGridRows.Add(row);

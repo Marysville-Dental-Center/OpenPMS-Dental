@@ -1,0 +1,113 @@
+// Windows whose row names a patient, a vaccine or a manufacturer that the database no longer has: ordinary in old data. They open and say so. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.HL7;
+using UnitTestsCore;
+using Task=OpenPmsDentalBusiness.Task;
+
+namespace FB2Tests {
+	[TestClass]
+	public class RowsThatAreGoneTests {
+		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+		///<summary>A key that no row has.</summary>
+		private const long GONE=987654321;
+
+		private static void Run(Action<Userod> action) {
+			StaRunner.Run(() => {
+				Fb2Db.Begin();
+				Userod userod=Fb2Db.LogInWith(EnumPermType.TaskEdit,EnumPermType.EhrMeasureEventEdit);
+				if(Defs.GetDefsForCategory(DefCat.TaskPriorities,true).Count==0) {
+					DefT.CreateDefinition(DefCat.TaskPriorities,"Normal",itemValue:"D");
+				}
+				action(userod);
+			});
+		}
+
+		private static T Find<T>(Form form,string name) where T:Control {
+			return (T)form.Controls.Find(name,searchAllChildren:true).Single();
+		}
+
+		///<summary>Runs a window's Load handler without showing it.</summary>
+		private static void Call(Form form,string method) {
+			form.GetType().GetMethod(method,FLAGS)!.Invoke(form,new object?[] { form,EventArgs.Empty });
+		}
+
+		private static VaccinePat NewVaccine(long patNum,long vaccineDefNum) {
+			VaccinePat vaccinePat=new VaccinePat { PatNum=patNum,VaccineDefNum=vaccineDefNum,DateTimeStart=new DateTime(2025,3,4,9,0,0),DateTimeEnd=new DateTime(2025,3,4,9,0,0),LotNumber="",Note="",
+				FilledCity="Salem",FilledST="OR",CompletionStatus=VaccineCompletionStatus.Complete };
+			vaccinePat.VaccinePatNum=VaccinePats.Insert(vaccinePat);
+			return vaccinePat;
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ATaskAboutAPatientWhoIsGone_Opens() {
+			Run(userod => {
+				Task task=new Task { TaskListNum=TaskLists.Insert(new TaskList { Descript="Lab",DateTimeEntry=DateTime.Now }),Descript="Synthetic: call the lab",UserNum=userod.UserNum,DateTimeEntry=DateTime.Today,
+					ObjectType=TaskObjectType.Patient,KeyNum=GONE,PriorityDefNum=Defs.GetDefsForCategory(DefCat.TaskPriorities,true).Last().DefNum };
+				Tasks.Insert(task);
+				using FormTaskEdit formTaskEdit=new FormTaskEdit(Tasks.GetOne(task.TaskNum));
+				Call(formTaskEdit,"FormTaskListEdit_Load");
+				Assert.AreEqual("(patient deleted) - "+GONE,formTaskEdit.Controls.Find("textObjectDesc",searchAllChildren:true).Single().Text);
+				Assert.AreEqual(GONE,formTaskEdit.TaskCur.KeyNum,"the task keeps what it is about");
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void AVaccineThatIsNotInTheListAnyMore_IsListed_Opens_AndGetsAnotherOne() {
+			Run(userod => {
+				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Vaccine");
+				long drugManufacturerNum=DrugManufacturers.Insert(new DrugManufacturer { ManufacturerCode="EXM",ManufacturerName="Example Labs" });
+				long vaccineDefNum=VaccineDefs.Insert(new VaccineDef { CVXCode="998",VaccineName="Example vaccine",DrugManufacturerNum=drugManufacturerNum });
+				VaccineDefs.Insert(new VaccineDef { CVXCode="998",VaccineName="Without a manufacturer",DrugManufacturerNum=GONE });
+				DrugManufacturers.RefreshCache();
+				VaccineDefs.RefreshCache();
+				VaccinePat vaccinePat=NewVaccine(patient.PatNum,GONE);
+				using FormEhrVaccines formEhrVaccines=new FormEhrVaccines { PatCur=patient };
+				Call(formEhrVaccines,"FormVaccines_Load");
+				Assert.AreEqual("(vaccine deleted)",Find<GridOD>(formEhrVaccines,"gridVaccine").ListGridRows.Single().Cells[1].Text);
+				using FormEhrVaccinePatEdit formEhrVaccinePatEdit=new FormEhrVaccinePatEdit { VaccinePatCur=vaccinePat };
+				Call(formEhrVaccinePatEdit,"FormVaccinePatEdit_Load");
+				Assert.AreEqual("",Find<Control>(formEhrVaccinePatEdit,"textManufacturer").Text);
+				System.Windows.Forms.ComboBox comboVaccine=Find<System.Windows.Forms.ComboBox>(formEhrVaccinePatEdit,"comboVaccine");
+				Assert.AreEqual(-1,comboVaccine.SelectedIndex);
+				List<VaccineDef> listVaccineDefs=VaccineDefs.GetDeepCopy();
+				comboVaccine.SelectedIndex=listVaccineDefs.FindIndex(x => x.DrugManufacturerNum==GONE);
+				Call(formEhrVaccinePatEdit,"comboVaccine_SelectedIndexChanged");
+				Assert.AreEqual("",Find<Control>(formEhrVaccinePatEdit,"textManufacturer").Text);
+				comboVaccine.SelectedIndex=listVaccineDefs.FindIndex(x => x.VaccineDefNum==vaccineDefNum);
+				Call(formEhrVaccinePatEdit,"comboVaccine_SelectedIndexChanged");
+				Assert.AreEqual("EXM - Example Labs",Find<Control>(formEhrVaccinePatEdit,"textManufacturer").Text);
+				Call(formEhrVaccinePatEdit,"butSave_Click");
+				Assert.AreEqual(vaccineDefNum.ToString(),Fb2Db.Scalar("SELECT VaccineDefNum FROM vaccinepat WHERE VaccinePatNum="+vaccinePat.VaccinePatNum));
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void AVaccineMessage_SaysWhichVaccineIsMissing() {
+			Run(userod => {
+				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Message");
+				VaccinePat vaccinePat=NewVaccine(patient.PatNum,GONE);
+				vaccinePat.AdministeredAmt=1;
+				vaccinePat.DrugUnitNum=GONE;
+				StringAssert.Contains(EhrVXU.Validate(patient,new List<VaccinePat> { vaccinePat }),"was deleted from the list of vaccines");
+				long vaccineDefNum=VaccineDefs.Insert(new VaccineDef { CVXCode="998",VaccineName="Example vaccine",DrugManufacturerNum=GONE });
+				vaccinePat.VaccineDefNum=vaccineDefNum;
+				string errors=EhrVXU.Validate(patient,new List<VaccinePat> { vaccinePat });
+				StringAssert.Contains(errors,"Missing manufacturer for vaccine 'Example vaccine'");
+				StringAssert.Contains(errors,"Drug unit invalid UCUM code");
+			});
+		}
+	}
+}

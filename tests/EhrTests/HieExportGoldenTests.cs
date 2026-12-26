@@ -103,6 +103,26 @@ namespace EhrTests {
 			StringAssert.Contains(ex.Message,"0x01");
 		}
 
+		///<summary>A vaccine that the list no longer has, and one that was not given: both are in the document, without a code.</summary>
+		[TestMethod]
+		public void HieExport_AVaccineWithoutItsDefinition_IsInTheDocument() {
+			Patient patient=Patients.GetPat(PAT_NUM);
+			const string TEMPLATE="Immunization Activity Template";
+			int count=EhrCCD.GenerateSummaryOfCare(patient,out string _,canValidate:false).Split(new[] { TEMPLATE },StringSplitOptions.None).Length;
+			List<long> listVaccinePatNums=new List<long>();
+			try {
+				listVaccinePatNums.Add(VaccinePats.Insert(new VaccinePat { PatNum=PAT_NUM,VaccineDefNum=987654321,DateTimeStart=new DateTime(2025,3,4,9,0,0),LotNumber="",Note="",FilledCity="",FilledST="" }));
+				listVaccinePatNums.Add(VaccinePats.Insert(new VaccinePat { PatNum=PAT_NUM,CompletionStatus=VaccineCompletionStatus.NotAdministered,LotNumber="",Note="Synthetic: not wanted",FilledCity="",FilledST="" }));
+				string xml=EhrCCD.GenerateSummaryOfCare(patient,out string _,canValidate:false);
+				Assert.AreEqual(count+2,xml.Split(new[] { TEMPLATE },StringSplitOptions.None).Length);
+			}
+			finally {
+				foreach(long vaccinePatNum in listVaccinePatNums) {
+					VaccinePats.Delete(vaccinePatNum);
+				}
+			}
+		}
+
 		///<summary>The row orders the seed's comments describe, as the generator reads them, both without ORDER BY: patientrace (joined to cdcrec)
 		///in key order although written 3, 2, 1; ehrlabresult in the order written (9, 2, 14, 1, ...), not by key. The smoking statuses ORDER BY
 		///DateTEvent, the eighteen ties in the order written (which is also key order).</summary>

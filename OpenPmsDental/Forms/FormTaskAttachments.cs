@@ -100,7 +100,7 @@ namespace OpenPmsDental {
 					"Set the Image Category folder for attachments in Setup>Tasks.");
 			}
 			if(_task.ObjectType==TaskObjectType.Patient) {
-				if(_task.KeyNum==0) {
+				if(Patients.GetPat(_task.KeyNum)==null) {//none, or the patient is gone
 					stringBuilder.AppendLine("A patient must be attached to task to add new attachments or edit existing attachments.");
 				}
 			}

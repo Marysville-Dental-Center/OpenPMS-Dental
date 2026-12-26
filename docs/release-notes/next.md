@@ -788,6 +788,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - NewCrop: a prescription that comes without a prescriber is shown under ERX UNKNOWN, no longer under a provider who did not write it. Check older prescriptions of providers without an NPI.
 - Importing an eForm: an allergy, problem or medication the patient already has stays as it is, also when it is typed in capitals or twice.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
+- A patient's vaccines open again when one of them, or its manufacturer, is no longer in the list of vaccines: it is shown as "(vaccine deleted)" until another one is chosen. The summary of care is made with such a vaccine and
+  with one that was not given, and the message to a vaccine registry says which vaccine to correct.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 
 ### Tasks and commlogs
@@ -808,6 +810,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Opening a dated task tab after Cut no longer moves the repeating list.
 - A finished repeating task of a dated tab is no longer made again with every refresh of the tab while finished tasks are not shown.
 - Task history opens also for tasks that had no priority, and task lists show them when no priority is the default.
+- A task about a patient who is no longer in the database opens again; it says "(patient deleted)". The reminders of the Appointments module are shown with such a task too.
 - A task attachment whose image was deleted can be saved again.
 - Commlogs: when the program closes, only those you changed are saved, and an entry you chose not to save is not kept. An entry of a type that is hidden now keeps its type.
 - A commlog that could not be saved when the program was closed for you (all workstations shut down, an automatic log off) is no longer lost: it is kept on that computer and offered when you sign in there again.
