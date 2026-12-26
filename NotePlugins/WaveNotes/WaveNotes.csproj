@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    WaveNotes.dll: a plug-in for the program (a program link's Plug-in dll name; WpfControlsOD\Bridges\PluginLoader.cs and
+    OpenPmsDentalBusiness\Plugins\Plugins.cs load it as [file name].Plugin, a PluginBase). It records a visit and sends the audio to Wave (wave.co), which returns a SOAP draft
+    to review and save as a commlog or procedure note. Off until its program link has Enabled 1 and an API Key.
+    Off until the office adds its program link. Not shipped (in none of tools\Build-Release.ps1's lists); setup: NotePlugins\WaveNotes\README.md.
+    A net10.0-windows library from the repository's settings (Directory.Build.props, Directory.Build.Net.props: x64). The SDK's default globs
+    compile every .cs file under this folder; the note code both plug-ins share (NotePlugins\Shared) is compiled into this DLL too, as linked
+    files, so each plug-in stands alone and neither needs the other at run time.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- The loader instantiates "[file name without extension].Plugin": the file must be WaveNotes.dll and the type WaveNotes.Plugin. -->
+    <AssemblyName>WaveNotes</AssemblyName>
+    <RootNamespace>WaveNotes</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Version>1.0.0</Version>
+    <!-- Only the plug-in's own DLL in the output: the program's assemblies and the packages they use are the program's, loaded already when
+         the plug-in loads. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>
