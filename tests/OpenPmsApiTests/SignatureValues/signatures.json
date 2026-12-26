@@ -1,0 +1,499 @@
+{
+  "About": "Signatures as the program makes them (tests/OpenPmsApiTests/SignatureValuesTests.cs), of made-up rows, with American English dates and numbers. Signed: the values of the row that go into the key. KeyText: the text that the program makes of them. KeyHashText: for the kinds that hash it first, the 16 characters of the MD5 of the text's UTF-8 bytes read as ASCII, where every byte from 0x80 up is a question mark; a document's is over the bytes of the file and then the note; a chart letter's own is the MD5 of its file in hexadecimal capitals, 32 characters. EncryptionKey: the bytes the box encrypts with (AES in CBC mode, an initialization vector of zeros, PKCS #7), in hexadecimal. Points: what is encrypted, UTF-8. Stored: what the column holds.",
+  "Values": [
+    {
+      "Kind": "Procedure note",
+      "Case": "plain",
+      "Signed": {
+        "Note": "Two surfaces.",
+        "UserNum": 7
+      },
+      "KeyText": "Two surfaces.7",
+      "EncryptionKey": "3a6d5caef3ae37e8a9c642189e7e23d3",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "ncGhEtvHYLw2RyyCWA3eB8TT8vmn8J0a5GXfXZ+ElKvhR+FcNtH3h+GkkloeeY2r"
+    },
+    {
+      "Kind": "Procedure note",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed.",
+        "UserNum": 7
+      },
+      "KeyText": "Größe geprüft.\nSeñora Peña agreed.7",
+      "EncryptionKey": "ed42360660cff38b65bdb8795aaaf412",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "YcwjZsojFGg7dcR7+34543dr+v8vn9JqMesv275j0Xo7dmtfDo+CbcWuJ0KYlQob"
+    },
+    {
+      "Kind": "Procedure note",
+      "Case": "signed with the E button",
+      "Signed": {
+        "Note": "Two surfaces.",
+        "UserNum": 7
+      },
+      "KeyText": "Two surfaces.7",
+      "ElectronicText": "Digitally Signed by Doctor Müller\r\nDate Signed: 3/4/2026 2:05:06 PM",
+      "EncryptionKey": "3a6d5caef3ae37e8a9c642189e7e23d3",
+      "Points": "-2147483648,-2147483648;-2147483648,-2147483648;68,105;103,105;116,97;108,108;121,32;83,105;103,110;101,100;32,98;121,32;68,111;99,116;111,114;32,77;195,188;108,108;101,114;13,10;68,97;116,101;32,83;105,103;110,101;100,58;32,51;47,52;47,50;48,50;54,32;50,58;48,53;58,48;54,32;80,77",
+      "Stored": "5Pf47Mekia6MNOO7MHAMgil8lOKxUM47P1BttKIZdVCMyVGt0nKx3IasWl1fN0WmZbCmS8k3eBPoFHd/Gl4paVAZ/EPpN+uojZpKU2KRHabuuuZCghbbBFeXCdKC8MyC/NMn4rwm4Nie0cjUAi1q1CYHidrGlQQPPhvV5MU63MTru2lcmYIvMIrFtYyxWx68uCxEZy3YC7q8ivSoatq8t3NScXiktClN4jsTMsOOXh1gJH784kMo1OGhlGYlREA/FNl5o96fhLhrcx5C4k/oa/Du8c5Xy8vONGuURE/U0Y1wjgjuEKCwJ6f3T38HeXZ05A6y5h2/oxX+mcTW/A3gmd7Gew8KuMk8CeQJ9ovmcWR2uGEOHqhYA9qNXYh3BL7y"
+    },
+    {
+      "Kind": "Group note",
+      "Case": "plain",
+      "Signed": {
+        "ProcDate": "2026-03-04",
+        "DateEntryC": "2026-12-15",
+        "UserNum": 7,
+        "Note": "Two surfaces.",
+        "ProcGroupItemNums": [
+          31,
+          30
+        ]
+      },
+      "KeyText": "3/4/202612/15/20267Two surfaces.3130",
+      "EncryptionKey": "a0ee8db21b76b4b379664048e86fe779",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "pSJsscZqVLOUQwk2fb++0jv7dZk+j3pjcPHayH1ehAjQZ0VtIu7nUXxG3rm1Oc5f"
+    },
+    {
+      "Kind": "Group note, second signature",
+      "Case": "plain",
+      "Signed": {
+        "ProcDate": "2026-03-04",
+        "DateEntryC": "2026-12-15",
+        "UserNum2": 8,
+        "Note": "Two surfaces.",
+        "ProcGroupItemNums": [
+          31,
+          30
+        ]
+      },
+      "KeyText": "3/4/202612/15/20268Two surfaces.3130",
+      "EncryptionKey": "8bb786963d3ff17ee10cd5478ffcd090",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "fbvZxWWM7ZPBn+1B+dIoYTIsucVQ2ikJ1DX+/wAVjzUOalKl86leJyvAEpIkw+og"
+    },
+    {
+      "Kind": "Group note",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "ProcDate": "2026-03-04",
+        "DateEntryC": "2026-12-15",
+        "UserNum": 7,
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed.",
+        "ProcGroupItemNums": [
+          31,
+          30
+        ]
+      },
+      "KeyText": "3/4/202612/15/20267Größe geprüft.\nSeñora Peña agreed.3130",
+      "EncryptionKey": "b9da5be5d6dab3912c3df5d343a85e6d",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "t2bD9o9OX0YAgSnJ29sIazD6JXDSSyVDEfxQnOCx+5G/8/xdkRMqnvYIsaiAeWSe"
+    },
+    {
+      "Kind": "Group note, second signature",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "ProcDate": "2026-03-04",
+        "DateEntryC": "2026-12-15",
+        "UserNum2": 8,
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed.",
+        "ProcGroupItemNums": [
+          31,
+          30
+        ]
+      },
+      "KeyText": "3/4/202612/15/20268Größe geprüft.\nSeñora Peña agreed.3130",
+      "EncryptionKey": "2186b72e10862d4749affe2e85daa348",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "mZZz1DkDyokZcMj0jbbZwZxS7mR1eguvfq9YHd0azNtwrVxAg9MHOVZxg00nv99x"
+    },
+    {
+      "Kind": "Line added to a locked note",
+      "Case": "plain",
+      "Signed": {
+        "Note": "Shade A2.\r\n3/4/2026 2:05 PM doctor7:  Two surfaces.",
+        "UserNum": 7
+      },
+      "KeyText": "Shade A2.\n3/4/2026 2:05 PM doctor7:  Two surfaces.7",
+      "EncryptionKey": "63311a7460aa85f01c3d3e3c0e2b994f",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "5/LmuxpAiXZ4r+R+9cr6yqut88Rpmcp8QEqjDZT2EDBC77GZL9Abmtw0CqDD9s8U"
+    },
+    {
+      "Kind": "Line added to a locked note",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "Note": "Shade A2.\r\n3/4/2026 2:05 PM doctor7:  Größe geprüft.\r\nSeñora Peña agreed.",
+        "UserNum": 7
+      },
+      "KeyText": "Shade A2.\n3/4/2026 2:05 PM doctor7:  Größe geprüft.\nSeñora Peña agreed.7",
+      "EncryptionKey": "cec7829cfdd9a4f36b8ac450913f3325",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "jvKUEZDDRW9Bf+j/NCqZnFK+iJSJocIbilXA54KI2dHbCbkCNYsrgZv4pdHhwnFs"
+    },
+    {
+      "Kind": "Commlog",
+      "Case": "plain",
+      "Signed": {
+        "UserNum": 7,
+        "CommDateTime": "2026-01-02 15:04:05",
+        "Mode_": "InPerson",
+        "SentOrReceived": "Received",
+        "Note": "Two surfaces."
+      },
+      "KeyText": "71/2/2026 3:04:05 PMInPersonReceivedTwo surfaces.",
+      "EncryptionKey": "c345c1091f41aad724da08b8e4c0ed8e",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "5WL75L9xz90/1/24YoVu0Nu63UBElnsGD3zmbF9JKXWYnF9b4lL7QZoYJGqAYG0n"
+    },
+    {
+      "Kind": "Commlog",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "UserNum": 7,
+        "CommDateTime": "2026-01-02 15:04:05",
+        "Mode_": "InPerson",
+        "SentOrReceived": "Received",
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed."
+      },
+      "KeyText": "71/2/2026 3:04:05 PMInPersonReceivedGröße geprüft.\r\nSeñora Peña agreed.",
+      "EncryptionKey": "2f537036ce6569050db4af99564f54bd",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "6wuG07IIAUXOYrDZthOHMTvq1kkCYvCNiNNJHUZgrfliQbvKOdyrcT4gFxVEesuI"
+    },
+    {
+      "Kind": "Payment plan",
+      "Case": "with fixed charges",
+      "Signed": {
+        "APR": 0,
+        "NumberOfPayments": 12,
+        "PayAmt": 100,
+        "ChargeFrequency": "Monthly",
+        "Patient": "José Example",
+        "Guarantor": "Mia Sample"
+      },
+      "KeyText": "012100.00MonthlyJosé ExampleMia Sample",
+      "KeyHashText": "l?\u0010?\u00133?<?pH?\u0002?W0",
+      "EncryptionKey": "3d710ea9e6c827a7ce0236ca784b6b30",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "U0gn67ydtt7higQPR33KJ9H2n+gq0/m1R/+gasdtVG/DCEgq/NHSTqY6AJyGg7pq"
+    },
+    {
+      "Kind": "Payment plan",
+      "Case": "dynamic",
+      "Signed": {
+        "APR": 7.25,
+        "NumberOfPayments": 0,
+        "PayAmt": 1250.5,
+        "ChargeFrequency": "EveryOtherWeek",
+        "Patient": "José Example",
+        "Guarantor": "Mia Sample"
+      },
+      "KeyText": "7.2501250.50Every Other WeekJosé ExampleMia Sample",
+      "KeyHashText": "?\u001EX1?R?t*?\u001F?'?\u0002?",
+      "EncryptionKey": "1ebdd9d309f413d675c14c1333b2494c",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "eo9SLus/Bfcmw4zgavyhCvmR1lJ/sanwtDn9U1+h95pGq+rj4Dh4stayLxnxRLfO"
+    },
+    {
+      "Kind": "Treatment plan",
+      "Case": "plain",
+      "Signed": {
+        "Note": "Two surfaces.",
+        "DateTP": "2026-03-04",
+        "SignatureText": "Mia Sample",
+        "SignaturePracticeText": "Doctor Müller",
+        "Rows": [
+          {
+            "Descript": "Crown",
+            "PatAmt": 1172.78
+          },
+          {
+            "Descript": "Füllung",
+            "PatAmt": 0.15
+          },
+          {
+            "Descript": "Credit",
+            "PatAmt": -0.001
+          }
+        ]
+      },
+      "KeyText": "Two surfaces.20260304Mia SampleDoctor MüllerCrown1172.78Füllung0.15Credit0.00",
+      "KeyHashText": "?1;%??\tJ?B{???ku",
+      "EncryptionKey": "3f313b253f3f094a3f427b3f3f3f6b75",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "u3efYmj6cu0Y/YNAMru9vk5Sf6Ya+Rm/LTtrP96eXjmlay23JKBtQRQMy+ZKGmqc"
+    },
+    {
+      "Kind": "Treatment plan",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed.",
+        "DateTP": "2026-03-04",
+        "SignatureText": "Mia Sample",
+        "SignaturePracticeText": "Doctor Müller",
+        "Rows": [
+          {
+            "Descript": "Crown",
+            "PatAmt": 1172.78
+          },
+          {
+            "Descript": "Füllung",
+            "PatAmt": 0.15
+          },
+          {
+            "Descript": "Credit",
+            "PatAmt": -0.001
+          }
+        ]
+      },
+      "KeyText": "Größe geprüft.\r\nSeñora Peña agreed.20260304Mia SampleDoctor MüllerCrown1172.78Füllung0.15Credit0.00",
+      "KeyHashText": "?????3??????\u001D\u0000??",
+      "EncryptionKey": "3f3f3f3f3f333f3f3f3f3f3f1d003f3f",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "Xi0a1CuClzevPk6uS5kyN7ADXHmeWA/RgiEo/G0kRGRiYyEGIZQ0wqPJQV0rTEm+"
+    },
+    {
+      "Kind": "Ortho chart",
+      "Case": "a day's row",
+      "Signed": {
+        "DateTimeService": "2026-03-04 00:00:00",
+        "Fields": [
+          {
+            "FieldName": "Wire",
+            "FieldValue": "018"
+          },
+          {
+            "FieldName": "Note",
+            "FieldValue": "Two surfaces."
+          }
+        ]
+      },
+      "KeyText": "20260304NoteTwo surfaces.Wire018",
+      "KeyHashText": "?-?,b?Y???wH9\u0007??",
+      "EncryptionKey": "3f2d3f2c623f593f3f3f774839073f3f",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "0:l+s+CY8nvnZFS7r30LZyPbXsNOTcntZ71Jfqx2XKjtWcHwIX5iP2HVg7ZxNlm/zP"
+    },
+    {
+      "Kind": "Ortho chart",
+      "Case": "a row with a time, a line end and letters outside ASCII",
+      "Signed": {
+        "DateTimeService": "2026-03-04 14:05:06",
+        "Fields": [
+          {
+            "FieldName": "Wire",
+            "FieldValue": "018"
+          },
+          {
+            "FieldName": "Note",
+            "FieldValue": "Größe geprüft.\r\nSeñora Peña agreed."
+          }
+        ]
+      },
+      "KeyText": "3/4/2026 2:05:06 PMNoteGröße geprüft.\r\nSeñora Peña agreed.Wire018",
+      "KeyHashText": "?\u0007G??~\u0010?9\u0000???3??",
+      "EncryptionKey": "3f07473f3f7e103f39003f3f3f333f3f",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "0:9JXF5UDBxsvLzDU9Qv8z8Bo7D83AidfOh6UuRqioERxO8zDAKz1l77zYSjH0ZtjU"
+    },
+    {
+      "Kind": "Document",
+      "Case": "plain",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo=",
+        "Note": "Two surfaces."
+      },
+      "KeyHashText": "\u0019g???B?,?:??c\u0000=9",
+      "EncryptionKey": "19673f3f3f423f2c3f3a3f3f63003d39",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "iXC1g+VCPVlC1PzZfChIMJAg6prhX5xGZBmUs1y8ZAPSC5ufDkgraUizHGRRJNmm"
+    },
+    {
+      "Kind": "Document",
+      "Case": "plain, signed when the file was left out",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo=",
+        "Note": "Two surfaces."
+      },
+      "KeyHashText": "}?????(';?,?[???",
+      "EncryptionKey": "7d3f3f3f3f3f28273b3f2c3f5b3f3f3f",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "8Q31CLwG8j+Or6t00zCDH4q2mpOL8H7Scae8PoP3RlzkatP3WowewpvTvjvY88SI"
+    },
+    {
+      "Kind": "Document",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo=",
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed."
+      },
+      "KeyHashText": "????\u0013r\u0004?2\\r?N9\u0019K",
+      "EncryptionKey": "3f3f3f3f1372043f325c723f4e39194b",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "6NKOLr9mDnJEkqAHvCioQuDCOqS2RQO4gsekDjGtmbYVkOL6looCYwHKphs/8S6B"
+    },
+    {
+      "Kind": "Document",
+      "Case": "a line end and letters outside ASCII, signed when the file was left out",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo=",
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed."
+      },
+      "KeyHashText": "9??\u0005??D?d???o??u",
+      "EncryptionKey": "393f3f053f3f443f643f3f3f6f3f3f75",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "MKZgL0mVlrSw20Pj9fA7zelJApXPQ/58Yxps/eLgK8tHioNKsGgq8Si7iw5zKCGl"
+    },
+    {
+      "Kind": "Chart letter",
+      "Case": "over its file",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo="
+      },
+      "KeyHashText": "7DC8D05682C9C4FCED6CBC0DC3EDE53C",
+      "EncryptionKey": "3744433844303536383243394334464345443643424330444333454445353343",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "O8inyZK4z3z3x0uFB11ft588GfJTF0dVP7qCUVcdjQhkFHW6JOO6V9w5sG5g0qUy"
+    },
+    {
+      "Kind": "Chart letter",
+      "Case": "over its file and note, plain",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo=",
+        "Note": "Two surfaces."
+      },
+      "KeyHashText": "\u0019g???B?,?:??c\u0000=9",
+      "EncryptionKey": "19673f3f3f423f2c3f3a3f3f63003d39",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "iXC1g+VCPVlC1PzZfChIMJAg6prhX5xGZBmUs1y8ZAPSC5ufDkgraUizHGRRJNmm"
+    },
+    {
+      "Kind": "Chart letter",
+      "Case": "over its file and note, a line end and letters outside ASCII",
+      "Signed": {
+        "FileBase64": "QSBtYWRlLXVwIGZpbGUuDQo=",
+        "Note": "Größe geprüft.\r\nSeñora Peña agreed."
+      },
+      "KeyHashText": "????\u0013r\u0004?2\\r?N9\u0019K",
+      "EncryptionKey": "3f3f3f3f1372043f325c723f4e39194b",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "6NKOLr9mDnJEkqAHvCioQuDCOqS2RQO4gsekDjGtmbYVkOL6looCYwHKphs/8S6B"
+    },
+    {
+      "Kind": "Sheet",
+      "Case": "plain",
+      "Signed": {
+        "Fields": [
+          {
+            "FieldType": "Parameter",
+            "FieldValue": "17"
+          },
+          {
+            "FieldType": "InputField",
+            "FieldValue": "Two surfaces."
+          },
+          {
+            "FieldType": "CheckBox",
+            "FieldValue": ""
+          },
+          {
+            "FieldType": "CheckBox",
+            "FieldValue": "X"
+          },
+          {
+            "FieldType": "SigBox",
+            "FieldValue": "0another"
+          }
+        ]
+      },
+      "KeyText": "17Two surfaces.X",
+      "EncryptionKey": "046b80615259a29f5744828f62aaa452",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "0PWPtwtwrdxIzuUYU7Jeo8i8z4wVfaTRuExLY9OeFF9pqUVuWbBKDDY6fN2CeUrVC"
+    },
+    {
+      "Kind": "eForm",
+      "Case": "plain",
+      "Signed": {
+        "Fields": [
+          {
+            "FieldType": "TextField",
+            "ValueString": "Two surfaces."
+          },
+          {
+            "FieldType": "CheckBox",
+            "ValueString": "X"
+          },
+          {
+            "FieldType": "SigBox",
+            "ValueString": "0another"
+          }
+        ]
+      },
+      "KeyText": "Two surfaces.X",
+      "EncryptionKey": "d623b00bcad922375a190a345bac67ab",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "0lqyPOwjmgc+BIYpcDKhVfWliql89O+BwEy9Oyv9j0Vk7J3G3LuzXSWLUp0p76jZA"
+    },
+    {
+      "Kind": "Sheet",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "Fields": [
+          {
+            "FieldType": "Parameter",
+            "FieldValue": "17"
+          },
+          {
+            "FieldType": "InputField",
+            "FieldValue": "Größe geprüft.\r\nSeñora Peña agreed."
+          },
+          {
+            "FieldType": "CheckBox",
+            "FieldValue": ""
+          },
+          {
+            "FieldType": "CheckBox",
+            "FieldValue": "X"
+          },
+          {
+            "FieldType": "SigBox",
+            "FieldValue": "0another"
+          }
+        ]
+      },
+      "KeyText": "17Größe geprüft.\r\nSeñora Peña agreed.X",
+      "EncryptionKey": "513d6952c7935c4dabc1ae6189088274",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "0yJpS6hnXGKX23KOT+i+D512H5exsGRDJwTE5Af9PHI2FocXpuR8/1O+cDw3btu2i"
+    },
+    {
+      "Kind": "eForm",
+      "Case": "a line end and letters outside ASCII",
+      "Signed": {
+        "Fields": [
+          {
+            "FieldType": "TextField",
+            "ValueString": "Größe geprüft.\r\nSeñora Peña agreed."
+          },
+          {
+            "FieldType": "CheckBox",
+            "ValueString": "X"
+          },
+          {
+            "FieldType": "SigBox",
+            "ValueString": "0another"
+          }
+        ]
+      },
+      "KeyText": "Größe geprüft.\r\nSeñora Peña agreed.X",
+      "EncryptionKey": "e04f42e29bd0495befc49930355ca119",
+      "Points": "20,30;60.5,12.3;100,34;0,0;140,15;150,20;0,0",
+      "Stored": "0hHcVd7uxiL5buzzDL1ne8tFr39lqvvnEUZOrMhYklS2vhkaH7sOk8oIp/xB3e42P"
+    }
+  ]
+}
