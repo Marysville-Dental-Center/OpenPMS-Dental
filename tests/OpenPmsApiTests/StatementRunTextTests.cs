@@ -36,6 +36,15 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(options.Note,"Null: each clinic's own note.");
 		}
 
+		///<summary>With every clinic's number the API left out the dunning messages of "All" clinics.</summary>
+		[TestMethod]
+		public void GetClinicNumsToSend_AllIsAnEmptyList_ButTheClinicsOfALimitedUser() {
+			List<long> listClinicNums=new List<long> { 3,4,0 };
+			Assert.AreEqual(0,StatementRunText.GetClinicNumsToSend(listClinicNums,true,false).Count);
+			CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,true,true));
+			CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,false,false));
+		}
+
 		[TestMethod]
 		public void MakeBillingOptions_FilingCodesNoneAndAll_SendNoCodes() {
 			WorkflowStatementBillingOptions optionsNone=StatementRunText.MakeBillingOptions(new List<long>(),false,DateTime.Today,0,new List<long>(),0,

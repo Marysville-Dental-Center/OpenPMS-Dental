@@ -191,6 +191,12 @@ namespace OpenPmsDentalBusiness.Api {
 			return folder;
 		}
 
+		///<summary>The clinics to send for the clinics marked in Billing Options. "All" is sent as an empty list: only then does the OpenPMS API take the dunning messages of "All" clinics, as the program
+		///did. For a user who is limited to some clinics "All" is only those, so they are sent, and the messages of "All" clinics are not taken (SP-STMT.md).</summary>
+		public static List<long> GetClinicNumsToSend(List<long> listClinicNums,bool isAllSelected,bool isUserRestricted) {
+			return isAllSelected && !isUserRestricted ? new List<long>() : listClinicNums.ToList();
+		}
+
 		///<summary>Billing Options' choices as the run's options (createBillingStatements). ageIndex is the Age of Account box's index (0 any, 1 over 30,
 		///2 over 60, 3 over 90); insFilingIndex0 is the first selected index of the filing codes box (0 None, 1 all, else the codes chosen).</summary>
 		public static WorkflowStatementBillingOptions MakeBillingOptions(List<long> listClinicNums,bool isUseClinicDefaults,DateTime dateLastStatement,

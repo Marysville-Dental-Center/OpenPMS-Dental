@@ -578,6 +578,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
 - **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
 
+### Statements
+
+- **Dunning messages of "All" clinics are on the statements again:** in a practice with clinics, Create List with "All" clinics left out the dunning messages set up for "All" clinics, since statements are made through the
+  OpenPMS API (0.4). Messages set up for one clinic were not affected. Statements that were sent without the message stay as they are ([port note](../port-notes/SP-STMT.md)).
+
 ### Card charges, deposits, adjustments and payment plans
 
 ([port note](../port-notes/BUGS-LEDGER-2.md))

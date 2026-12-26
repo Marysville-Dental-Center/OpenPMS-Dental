@@ -43,6 +43,8 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   (`createLimitedStatement`), and the receipt, walkout, statement, e-mail and print paths (`createStatement`, `createStatementDocument`,
   `getStatementPdf`). Deleting an image that a statement points to detaches it first (`detachStatementDocument`, only for statement
   documents).
+- **Create List with "All" clinics** sends no clinic numbers (`StatementRunText.GetClinicNumsToSend`): only an empty `ClinicNums` makes the API take the dunning messages of "All" clinics (`ClinicNum` -2),
+  as the program did. Until this fix the window sent every clinic's number, and such a message was on no statement. For a user who is limited to some clinics "All" means those, so they are still sent.
 - **Electronic Billing** (`FormEbillSetup`): the e-bill rows through the API, the sign-ins through `setEbillCredentials` into the API's key
   store. They are never shown back: the boxes are empty, with "(kept)" in grey when the API holds one, and left blank keep it. The
   API takes the stored ones over at its deploy and empties the database columns.
