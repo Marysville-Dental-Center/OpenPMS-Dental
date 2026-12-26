@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using DataConnectionBase;
 using DbMaintField=OpenPmsDentalBusiness.MaintField;
 using DbMaintItem=OpenPmsDentalBusiness.MaintItem;
 using DbMaintRecord=OpenPmsDentalBusiness.MaintRecord;
@@ -164,10 +165,15 @@ namespace OpenPmsDentalBusiness.Api {
 			};
 		}
 
+		///<summary>A text of several lines as the program's own save stores it (the Crud's StringNote): the windows' boxes end a line with "\n" only, the column has "\r\n".</summary>
+		private static string ToText(string? text) {
+			return SOut.StringNote(text);
+		}
+
 		public static MaintItemCreate ToCreate(DbMaintItem maintItem) {
 			return new MaintItemCreate {
 				ItemName=maintItem.ItemName??"",
-				Description=maintItem.Description??"",
+				Description=ToText(maintItem.Description),
 				EquipmentNum=KeyOrNull(maintItem.EquipmentNum),
 				ScheduleType=maintItem.ScheduleType.ToString(),
 				IntervalCount=maintItem.IntervalCount,
@@ -188,7 +194,7 @@ namespace OpenPmsDentalBusiness.Api {
 				maintItemUpdate.ItemName=maintItem.ItemName??"";
 			}
 			if(maintItem.Description!=maintItemOld.Description) {
-				maintItemUpdate.Description=maintItem.Description??"";
+				maintItemUpdate.Description=ToText(maintItem.Description);
 			}
 			if(maintItem.EquipmentNum!=maintItemOld.EquipmentNum) {
 				maintItemUpdate.EquipmentNum=KeyOrNull(maintItem.EquipmentNum);
@@ -522,8 +528,8 @@ namespace OpenPmsDentalBusiness.Api {
 				MaintItemNum=maintRecord.MaintItemNum,
 				DateDone=ToDate(maintRecord.DateDone),
 				DateDue=ToDate(maintRecord.DateDue),
-				Note=maintRecord.Note??"",
-				CorrectiveActions=MaintValues.GetCorrectiveActionsToSave(isFlagged,maintRecord.CorrectiveActions),
+				Note=ToText(maintRecord.Note),
+				CorrectiveActions=ToText(MaintValues.GetCorrectiveActionsToSave(isFlagged,maintRecord.CorrectiveActions)),
 				Values=listMaintRecordValues.Select((x,i) => ToCreate(x,i)).ToList(),
 			};
 			MaintRecord maintRecordApi=Send<MaintRecord>(new ApiCall(ApiOperations.CreateMaintRecord) { Body=maintRecordCreateRequest }).Value!;
@@ -567,7 +573,7 @@ namespace OpenPmsDentalBusiness.Api {
 				.Select((x,i) => ToCreate(dictChanged.TryGetValue(x.MaintRecordValueNum,out DbMaintRecordValue? changed) ? changed : x,i)).ToList();
 			Send<MaintRecord>(new ApiCall(ApiOperations.CorrectMaintRecord) {
 				PathValues=Path("MaintRecordNum",maintRecordNum),
-				Body=new CorrectMaintRecordRequest { Note=correctionPlan.MaintRecord.Note??"",CorrectiveActions=correctiveActions,Values=listValues },
+				Body=new CorrectMaintRecordRequest { Note=ToText(correctionPlan.MaintRecord.Note),CorrectiveActions=correctiveActions==null ? null : ToText(correctiveActions),Values=listValues },
 			});
 			DbMaintItem? maintItem=GetOneItem(maintRecordOld.MaintItemNum);
 			return MaintAudit.GetTextCorrected(maintItem?.ItemName??"",maintRecordOld,correctionPlan);

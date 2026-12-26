@@ -136,6 +136,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,B.MaintRecords.GetForDateRange(new DateTime(2026,11,1),new DateTime(2026,11,30),maintItemNum).Count);
 		}
 
+		///<summary>As the program's own save stores them: the boxes of the windows end a line with "\n" only.</summary>
+		[TestMethod]
+		public void TextsOfSeveralLines_AreStoredWithTheProgramsLineEnds() {
+			long maintItemNum=CreateItem("Autoclave spore test");
+			B.MaintItem maintItemOld=B.MaintItems.GetOne(maintItemNum);
+			B.MaintItem maintItem=maintItemOld.Copy();
+			maintItem.Description="Weekly\nby the assistant";
+			Assert.IsTrue(B.MaintItems.Update(maintItem,maintItemOld));
+			Assert.AreEqual("Weekly\r\nby the assistant",Fake.DictItems[maintItemNum].Description);
+			B.MaintField maintField=B.MaintFields.GetForItem(maintItemNum).Single();
+			B.MaintRecord maintRecord=new B.MaintRecord { MaintItemNum=maintItemNum,DateDone=new DateTime(2026,12,3),DateDue=new DateTime(2026,12,2),Note="Two loads\ndone again",
+				CorrectiveActions="Ran the cycle again\nand called" };
+			long maintRecordNum=B.MaintRecords.Insert(maintRecord,new List<B.MaintRecordValue> { B.MaintValues.CreateFieldValue(maintField,B.MaintValues.VALUE_FALSE) });
+			B.MaintRecord maintRecordRead=B.MaintRecords.GetForItems(new List<long> { maintItemNum }).Single();
+			Assert.AreEqual("Two loads\r\ndone again",maintRecordRead.Note);
+			Assert.AreEqual("Ran the cycle again\r\nand called",maintRecordRead.CorrectiveActions);
+			B.Userod userod=new B.Userod { UserNum=maintRecordRead.UserNum };
+			ApiMaintenance.CorrectRecord(maintRecordNum,"Read\nagain",B.MaintRecordValues.GetForRecord(maintRecordNum),"Ran it\nonce more",userod,false);
+			maintRecordRead=B.MaintRecords.GetForItems(new List<long> { maintItemNum }).Single();
+			Assert.AreEqual("Read\r\nagain",maintRecordRead.Note);
+			Assert.AreEqual("Ran it\r\nonce more",maintRecordRead.CorrectiveActions);
+		}
+
 		[TestMethod]
 		public void Correct_ByTheRecorder_SendsEveryLine_ReturnsTheProgramsText_OthersRefused() {
 			long maintItemNum=CreateItem("Autoclave spore test");

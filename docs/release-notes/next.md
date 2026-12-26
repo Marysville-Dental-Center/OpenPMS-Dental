@@ -824,6 +824,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **Files with long names, or with a character such as an emoji:** an attachment or image could not be opened again, or could not be saved. Its name is shortened now, and keeps its ending. Such a file put into a patient's folder by
   hand is no longer added again each time Imaging opens.
 - **A patient with a very long name** always has an image folder of their own.
+- **Texts of several lines in equipment maintenance** are stored with the program's line ends, as everywhere else.
 
 ### Images, sheets and eForms
 
