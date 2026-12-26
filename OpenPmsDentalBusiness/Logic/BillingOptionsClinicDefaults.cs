@@ -41,6 +41,18 @@ namespace OpenPmsDentalBusiness {
 				.ToDictionary(x => x.Key,x => x.Select(y => y.Clone()).ToList());
 		}
 
+		///<summary>The numbers, as text, of the billing types that the practice's defaults or a clinic's name. dictionaryFilled: from GetFilledDefaults, or null.</summary>
+		public static List<string> GetBillingTypesNamed(Dictionary<long,List<ClinicPref>> dictionaryFilled) {
+			Meth.NoCheckMiddleTierRole();
+			List<string> listValues=new List<string> { PrefC.GetString(PrefName.BillingSelectBillingTypes) };
+			if(dictionaryFilled!=null) {
+				foreach(List<ClinicPref> listClinicPrefs in dictionaryFilled.Values) {
+					listValues.AddRange(listClinicPrefs.FindAll(x => x.PrefName==PrefName.BillingSelectBillingTypes).Select(x => x.ValueString));
+				}
+			}
+			return string.Join(",",listValues).Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
+		}
+
 		///<summary>True when the rows hold a filter default, that is a row of ListPrefNames other than the General Message: the clinic saved filter
 		///defaults in Billing Options. False for a clinic whose only row is the General Message (saved by Billing Defaults).</summary>
 		public static bool HasSavedFilterDefaults(List<ClinicPref> listClinicPrefs) {

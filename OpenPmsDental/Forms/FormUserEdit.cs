@@ -146,7 +146,10 @@ namespace OpenPmsDental{
 			_listClinics=Clinics.GetDeepCopy(true);
 			_listAlertSubsUserTypesOld=AlertSubs.GetAllForUser(UserodCur.UserNum);
 			if(!_isFromCentralUserEdit) {//Hidden clinics that are the user's stay in the lists, or a save would take them from the user, or ask for another default clinic.
-				List<long> listClinicNumsOfUser=UserClinics.GetForUser(UserodCur.UserNum).Select(x => x.ClinicNum).Concat(_listAlertSubsUserTypesOld.Select(x => x.ClinicNum)).ToList();
+				List<long> listClinicNumsOfUser=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).ToList();
+				if(UserodCur.ClinicIsRestricted) {//Rows left from before say nothing about a user who sees every clinic, and shown they would restrict the user.
+					listClinicNumsOfUser.AddRange(UserClinics.GetForUser(UserodCur.UserNum).Select(x => x.ClinicNum));
+				}
 				_listClinics.AddRange(Clinics.GetWhere(x => x.IsHidden && (x.ClinicNum==UserodCur.ClinicNum || listClinicNumsOfUser.Contains(x.ClinicNum))));
 			}
 			List<long> listClinicNumsSubscribed;

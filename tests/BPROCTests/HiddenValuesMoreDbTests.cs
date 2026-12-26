@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using CodeBase;
 using DataConnectionBase;
@@ -59,6 +60,36 @@ namespace BPROCTests {
 			Assert.AreEqual(defHidden.DefNum.ToString(),EditPayment(0,defHidden.DefNum,form => { }));
 			Assert.AreEqual(defOther.DefNum.ToString(),EditPayment(50,defHidden.DefNum,form => Pick(form,"listPayType",defOther.ItemName)));
 			Assert.AreEqual("0",EditPayment(0,0,form => Assert.AreEqual("",Shown(form,"listPayType"))));
+		}
+
+		///<summary>The list is wider for a hidden type, and the box to void a card payment that is shown beside it stays beside it. Without a hidden type nothing moves.</summary>
+		[TestMethod]
+		[DataRow(true,false,489,609,615)]
+		[DataRow(false,false,489,609,615)]
+		[DataRow(true,true,489,655,661)]
+		[DataRow(false,true,489,669,615)]
+		public void Payment_AHiddenTypeIsNotCut_NorCoversTheCardBox(bool isCard,bool isHidden,int left,int right,int leftGroup) {
+			(Def defHidden,Def defOther)=MakeDefs(DefCat.PaymentTypes);
+			Patient patient=NewPatient();
+			Payment payment=PaymentT.MakePayment(patient.PatNum,50,payType:isHidden ? defHidden.DefNum : defOther.DefNum,provNum:patient.PriProv);
+			if(isCard) {
+				XWebResponses.Insert(new XWebResponse { PatNum=patient.PatNum,PaymentNum=payment.PayNum,TransactionID="1",OrderId="",PayNote="" });
+			}
+			WindowRig.Run(() => {
+				using FormPayment formPayment=new FormPayment(patient,Patients.GetFamily(patient.PatNum),Payments.GetPayment(payment.PayNum),false) { IsNew=false };
+				Assert.AreNotEqual(IntPtr.Zero,formPayment.Handle);
+				float scale=WindowRig.Get<Control>(formPayment,"listPayType").Width/120f;
+				typeof(Form).GetMethod("OnLoad",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formPayment,new object[] { EventArgs.Empty });//as ShowDialog: the layout is ready, then Load
+				Control listPayType=WindowRig.Get<Control>(formPayment,"listPayType");
+				Control groupXWeb=WindowRig.Get<Control>(formPayment,"groupXWeb");
+				Assert.AreEqual(left*scale,listPayType.Left,2f);
+				Assert.AreEqual(right*scale,listPayType.Right,2f);
+				Assert.AreEqual(leftGroup*scale,groupXWeb.Left,2f);
+				if(isCard) {
+					Assert.IsTrue(listPayType.Right<groupXWeb.Left);
+					Assert.IsTrue(groupXWeb.Right<WindowRig.Get<Control>(formPayment,"comboCreditCards").Left);
+				}
+			});
 		}
 
 		private static (double Amount,string Type) EditAdjustment(double amount,long adjType,Action<Form> action) {

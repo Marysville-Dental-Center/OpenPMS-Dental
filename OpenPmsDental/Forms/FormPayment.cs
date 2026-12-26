@@ -272,6 +272,7 @@ namespace OpenPmsDental {
 			else {
 				listPayType.SetSelectedDefNum(DefCat.PaymentTypes,_payment.PayType);//a stored payment keeps a type that was hidden since: it's the last row then
 				_listDefsPaymentType=listPayType.Items.GetAll<Def>();//the same rows
+				WidenPaymentTypesForHidden();
 			}
 			textNote.Text=_payment.PayNote;
 			Deposit deposit=null;
@@ -1566,11 +1567,7 @@ namespace OpenPmsDental {
 			if(_payConnectResponseWeb!=null && _payConnectResponseWeb.IsFromWebPortal) {
 				_payConnectTransType=_payConnectResponseWeb.TransType.ToString();
 			}
-			groupXWeb.Visible=false;
-			if(!IsNew && (isXWebCardPresent || _xWebResponse!=null
-				|| _isPayConnectPortal || _payConnectResponseWeb!=null || _careCreditWebResponse!=null)) {
-				groupXWeb.Visible=true;
-			}
+			groupXWeb.Visible=HasCardGroup();
 			//PayConnect will only let you void a payment in the first 25 minutes.
 			if((_payConnectResponseWeb==null || _payConnectTransType==PayConnectService.transType.VOID.ToString() || DateTime.Now > _payConnectResponseWeb.DateTimeEntry.AddMinutes(25))
 				&& (_xWebResponse==null || _xWebResponse.XTransactionType==XWebTransactionType.CreditVoidTransaction)
@@ -1585,6 +1582,26 @@ namespace OpenPmsDental {
 				LayoutManager.MoveLocation(butVoid,butReturn.Location);
 				LayoutManager.MoveHeight(groupXWeb,55);
 			}
+		}
+
+		///<summary>True when a stored payment gets the box to void it or give it back (X-Web, the PayConnect portal, CareCredit).</summary>
+		private bool HasCardGroup() {
+			return !IsNew && (_listCreditCards.Any(x => x.IsXWeb()) || _xWebResponse!=null
+				|| _isPayConnectPortal || _payConnectResponseWeb!=null || _careCreditWebResponse!=null);
+		}
+
+		///<summary>A hidden type is longer by "(hidden)", so the list gets wider. The box beside it, when shown, moves over in the room before the credit cards.</summary>
+		private void WidenPaymentTypesForHidden() {
+			if(!_listDefsPaymentType.Exists(x => x.IsHidden)) {
+				return;
+			}
+			if(HasCardGroup()) {
+				int widthMore=LayoutManager.Scale(46);
+				LayoutManager.MoveWidth(listPayType,listPayType.Width+widthMore);
+				LayoutManager.MoveLocation(groupXWeb,new Point(groupXWeb.Left+widthMore,groupXWeb.Top));
+				return;
+			}
+			LayoutManager.MoveWidth(listPayType,LayoutManager.Scale(180));
 		}
 
 		///<summary>Fills the filter controls and preserves the current values based on the parameter passed in.</summary>

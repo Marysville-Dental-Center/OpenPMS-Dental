@@ -79,9 +79,9 @@ right, each with its reason; a new one fails until it uses the way above or gets
 | `ProjectFileTests.HiddenValueTests` | the scan |
 | `UiRefreshTests.HiddenValuesGallery` | the pictures (opt-in) |
 
-With the windows as they were, 39 of the 42 tests of the first two rows fail: the ones that pass are those of the two controls and of CareCredit's payment type, which are not windows.
+With the windows as they were, 41 of the 46 tests of the first two rows fail: the ones that pass are those of the two controls and of CareCredit's payment type, which are not windows, and the two of Edit Payment without a hidden type.
 
-**Pictures** (before and after, 100% and 150%; gallery G-HIDDEN-VALUES, approved by the owner on 2026-12-25): Edit Benefit with a hidden category, Edit Payment with a hidden type. The list of payment types is 60 pixels wider, so that "(hidden)" is not cut.
+**Pictures** (before and after, 100% and 150%; gallery G-HIDDEN-VALUES, approved by the owner on 2026-12-25): Edit Benefit with a hidden category, Edit Payment with a hidden type. With a hidden type the list of payment types is 60 pixels wider, so that "(hidden)" is not cut; beside the box to void or return a card payment it is 46 wider, and that box moves over by as much.
 
 ## Values that were lost already
 
