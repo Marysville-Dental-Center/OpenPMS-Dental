@@ -11,7 +11,8 @@ With the claims switch true:
 - **Edit Claim's Delete (E1)** goes through `deleteClaimWithProcedures` (its ETag from `getClaim`), which puts the procedures back to
   estimates or removes them as `ClaimL.DeleteClaimHelper` does, detaches the ERAs and writes the `ClaimDelete` log. The window's own checks
   and questions run first, as before; a preauthorization's EOBs are deleted first, as Send Claims' Delete does (CLAIMS-MOVE-5). A refusal is
-  shown in the API's words and the window stays open.
+  shown in the API's words and the window stays open. When the answer to the delete gets lost (`Status` 0, or `IsEarlierTryLost`) and the claim
+  is gone, the delete was done: the window closes as after any delete, and doesn't say that somebody else did it.
 - **A preauthorization's rows set back to Preauth (E7)** by the claim's check (`ClaimL.ClaimIsValid`, before OK, Save, Send and the other
   buttons) go through `updateClaimProc` (`Status` only, each row's ETag from `getClaimProc`); the rows are then set in memory and the
   message is shown, as before.

@@ -202,7 +202,7 @@ namespace OpenPmsDental {
 		///ETag read with getClaim) deletes the claim as ClaimL.DeleteClaimHelper does and writes the security log. False when refused (shown in the
 		///API's words): the claim stays and the window stays open.</summary>
 		private bool DeleteClaimRouted() {
-			if(ClaimsLeftoversRouted.DeleteClaim(_claim.ClaimNum,out string errorText)) {
+			if(ClaimsLeftoversRouted.DeleteClaim(_claim.ClaimNum,out string errorText,x => Claims.GetClaim(x)==null)) {
 				return true;
 			}
 			ShowRefusal(errorText);

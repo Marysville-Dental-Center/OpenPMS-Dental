@@ -71,6 +71,28 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(errorText,"You cannot delete this claim while any insurance checks are attached.");
 		}
 
+		///<summary>The API may have deleted the claim though its answer got lost: Edit Claim then says neither that it wasn't deleted nor that somebody else did it.</summary>
+		[DataTestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void DeleteClaim_TheAnswerIsLost_DoneWhenTheClaimIsGone(bool isGone) {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"5\"");
+			Fake.Answer("deleteClaimWithProcedures",call => new FakeAnswer { IsAbort=true });
+			List<long> listAsked=new List<long>();
+			bool isDeleted=B.ClaimsLeftoversRouted.DeleteClaim(81,out string errorText,claimNum => { listAsked.Add(claimNum); return isGone; });
+			Assert.AreEqual(isGone,isDeleted);
+			Assert.AreEqual(isGone,errorText=="",errorText);
+			CollectionAssert.AreEqual(new long[] { 81 },listAsked);
+		}
+
+		///<summary>A refusal that came is no lost answer: a claim gone by then was deleted by somebody else, and staff are told so.</summary>
+		[TestMethod]
+		public void DeleteClaim_RefusedAndGone_NotTakenAsDone() {
+			Fake.AnswerProblem("deleteClaimWithProcedures",404,"not_found","Not found");
+			Assert.IsFalse(B.ClaimsLeftoversRouted.DeleteClaim(81,out string errorText,claimNum => true));
+			Assert.AreNotEqual("",errorText);
+		}
+
 		[TestMethod]
 		public void SetPreauthStatus_OnlyTheRowsNotPreauth_StatusPreauthWithEachRowsETag_SetInMemory() {
 			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=7 },"\"3\"");

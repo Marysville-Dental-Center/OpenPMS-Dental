@@ -28,11 +28,16 @@ namespace OpenPmsDentalBusiness {
 		#region Edit Claim
 		///<summary>E1: Edit Claim's Delete (ClaimL.DeleteClaimHelper and the ClaimDelete security log) through deleteClaimWithProcedures, its ETag read
 		///with getClaim: the API puts the procedures back to estimates or removes them as the program does, detaches the ERAs and writes the log.
-		///Context EditClaim: a preauthorization's Delete needs ClaimView only, as the window enables it. False with errorText when refused.</summary>
-		public static bool DeleteClaim(long claimNum,out string errorText) {
+		///Context EditClaim: a preauthorization's Delete needs ClaimView only, as the window enables it. False with errorText when refused. When the
+		///answer to the delete got lost, funcIsGone tells whether the claim is gone: then the delete was done, and it is not told as somebody else's.</summary>
+		public static bool DeleteClaim(long claimNum,out string errorText,Func<long,bool>? funcIsGone=null) {
 			errorText="";
 			try {
 				ApiClaims.DeleteClaimWithProcedures(claimNum,ApiClaims.ContextEditClaim);
+				return true;
+			}
+			catch(ApiException ex) when(ex.OperationId=="deleteClaimWithProcedures" && (ex.Status==0 || ex.IsEarlierTryLost) && funcIsGone?.Invoke(claimNum)==true) {
+				ApiLog.Write("CLAIMS-MOVE: the answer to deleteClaimWithProcedures for claim "+Num(claimNum)+" was lost, and the claim is gone: "+ex.ToLogLine());
 				return true;
 			}
 			catch(ApiException ex) {
