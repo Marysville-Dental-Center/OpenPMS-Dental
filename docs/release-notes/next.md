@@ -795,7 +795,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   reminders are shown when what they are about was deleted.
 - A patient's vaccines open again when one of them, or its manufacturer, is no longer in the list of vaccines: it is shown as "(vaccine deleted)" until another one is chosen. The summary of care is made with such a vaccine and
   with one that was not given, and the message to a vaccine registry says which vaccine to correct.
-- The summary of care no longer says "Completed" of a vaccine that was refused, not given or given in part: it says so.
+- The summary of care no longer says "Completed" of a vaccine that was refused, not given or given in part: it says so, with the reason of a refusal, and a refused vaccine no longer counts as given.
+- The message to a vaccine registry of a refused vaccine no longer asks for a lot number, and a vaccine that was refused or not given has no amount, lot or route in it. The refusal reason "Other" asks for the reason in the note.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 
 ### Tasks and commlogs

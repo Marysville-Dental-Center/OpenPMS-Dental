@@ -116,12 +116,14 @@ namespace EhrTests {
 			try {
 				foreach(VaccineCompletionStatus vaccineCompletionStatus in new[] { VaccineCompletionStatus.Complete,VaccineCompletionStatus.NotAdministered,VaccineCompletionStatus.Refused }) {
 					listVaccinePatNums.Add(VaccinePats.Insert(new VaccinePat { PatNum=PAT_NUM,VaccineDefNum=vaccineCompletionStatus==VaccineCompletionStatus.NotAdministered ? 0 : 987654321,
-						DateTimeStart=new DateTime(2025,3,4,9,0,0),CompletionStatus=vaccineCompletionStatus,LotNumber="",Note="Synthetic",FilledCity="",FilledST="" }));
+						DateTimeStart=new DateTime(2025,3,4,9,0,0),CompletionStatus=vaccineCompletionStatus,
+						RefusalReason=vaccineCompletionStatus==VaccineCompletionStatus.Refused ? VaccineRefusalReason.ReligiousExemption : VaccineRefusalReason.None,LotNumber="",Note="Synthetic",FilledCity="",FilledST="" }));
 				}
 				string xml=EhrCCD.GenerateSummaryOfCare(patient,out string _,canValidate:false);
 				Assert.AreEqual(1,Count(xmlBefore,"Immunization Activity Template"));
 				Assert.AreEqual(3,Count(xml,"Immunization Activity Template"));
 				Assert.AreEqual(2,Count(xml,"negationInd=\"true\"")-Count(xmlBefore,"negationInd=\"true\""),"not given");
+				Assert.AreEqual(1,Count(xml,"code=\"RELIG\""),"why it was refused");
 				foreach(string status in new[] { "Completed","Not administered","Refused" }) {
 					Assert.AreEqual(1,Count(xml,"<td>"+status+"</td>")-Count(xmlBefore,"<td>"+status+"</td>"),status);
 				}

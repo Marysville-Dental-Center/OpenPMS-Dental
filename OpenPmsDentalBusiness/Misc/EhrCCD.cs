@@ -1318,12 +1318,39 @@ Immunizations
 				End("manufacturedMaterial");
 				End("manufacturedProduct");
 				End("consumable");
+				if(listVaccinePatsFiltered[i].CompletionStatus==VaccineCompletionStatus.Refused && listVaccinePatsFiltered[i].RefusalReason!=VaccineRefusalReason.None) {
+					GenerateCcdRefusalReason(listVaccinePatsFiltered[i]);
+				}
 				//Possibly add an Instructions Template
 				End("substanceAdministration");
 				End("entry");
 			}
 			End("section");
 			End("component");
+		}
+
+		///<summary>Why a vaccine was refused, in the codes of the standard (value set No Immunization Reason, 2.16.840.1.113883.1.11.19717).</summary>
+		private void GenerateCcdRefusalReason(VaccinePat vaccinePat) {
+			const string codeSystemActReason="2.16.840.1.113883.5.8";
+			Start("entryRelationship","typeCode","RSON");
+			Start("observation","classCode","OBS","moodCode","EVN");
+			TemplateId("2.16.840.1.113883.10.20.22.4.53");
+			_w.WriteComment("Immunization Refusal Reason");
+			Guid();
+			if(vaccinePat.RefusalReason==VaccineRefusalReason.ReligiousExemption) {
+				StartAndEnd("code","code","RELIG","codeSystem",codeSystemActReason,"codeSystemName","ActReason","displayName","religious objection");
+			}
+			else if(vaccinePat.RefusalReason==VaccineRefusalReason.Other) {//none of the codes: the note says why
+				Start("code","nullFlavor","OTH");
+				_w.WriteElementString("originalText",vaccinePat.Note);
+				End("code");
+			}
+			else {//the parent's or the patient's decision
+				StartAndEnd("code","code","PATOBJ","codeSystem",codeSystemActReason,"codeSystemName","ActReason","displayName","patient objection");
+			}
+			StartAndEnd("statusCode","code","completed");
+			End("observation");
+			End("entryRelationship");
 		}
 
 		///<summary>What the table of the document says of a vaccine.</summary>

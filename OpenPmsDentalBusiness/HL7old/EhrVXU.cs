@@ -446,8 +446,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 			_seg.SetField(0,"ORC");
 			_seg.SetField(1,"RE");//ORC-1 Order Control.  Required (length 2).  Cardinality [1..1].  Value set HL70119.  The only allowed value is "RE".
 			//ORC-2 Placer Order Number.  Required if known.  Cardinality [0..1].  Type EI (guid page 62).
-			//ORC-3 Filler Order Number.  Required.  Cardinality [0..1].  Type EI (guid page 62).  "Shall be the unique ID of the sending system."  The city and state are used to record the region where the vaccine record was filled.
-			WriteEI(3,vaccine.VaccinePatNum.ToString(),vaccine.FilledCity.Trim(),vaccine.FilledST.Trim());
+			//ORC-3 Filler Order Number.  Required.  Cardinality [0..1].  Type EI (guid page 62).  "Shall be the unique ID of the sending system."  The city and state are used to record the region where the vaccine record was filled.  "9999" for a vaccine that was not given (IZ-45).
+			WriteEI(3,IsGiven(vaccine) ? vaccine.VaccinePatNum.ToString() : "9999",vaccine.FilledCity.Trim(),vaccine.FilledST.Trim());
 			//ORC-4 Placer Group Number.  Optional.
 			//ORC-5 Order Status.  Optional.
 			//ORD-6 Response Flag.  Optional.
@@ -670,6 +670,11 @@ namespace OpenPmsDentalBusiness.HL7 {
 			_msg.Segments.Add(_seg);
 		}
 
+		///<summary>Complete or in part. A vaccine that was refused or not administered has no amount, lot, expiration, manufacturer or route in the message, whatever was typed (guide, VXU example 8).</summary>
+		private static bool IsGiven(VaccinePat vaccine) {
+			return vaccine.CompletionStatus==VaccineCompletionStatus.Complete || vaccine.CompletionStatus==VaccineCompletionStatus.PartiallyAdministered;
+		}
+
 		///<summary>Pharmacy/Treatment Administration segment.  Required.  Guide page 149.</summary>
 		private void RXA(VaccinePat vaccine) {
 			_seg=new SegmentHL7(SegmentNameHL7.RXA);
@@ -691,14 +696,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 				WriteCE(5,cvx.CvxCode,cvx.Description,"CVX");
 			}
 			//RXA-6 Administered Amount.  Required (length 1..20).  If amount is not known or not meaningful, then use "999".
-			if(vaccine.AdministeredAmt>0) {
+			if(IsGiven(vaccine) && vaccine.AdministeredAmt>0) {
 				_seg.SetField(6,vaccine.AdministeredAmt.ToStringNetFx());
 			}
 			else {
 				_seg.SetField(6,"999");//Registries that do not collect administered amount should record the value as "999".
 			}
 			//RXA-7 Administered Units.  Required if RXA-6 is not "999".  Cadinality [0..1].  Type CE (guide page 53).  Value set HL70396 (guide page 231).  Must be UCUM coding.
-			if(vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum!=0) {
+			if(IsGiven(vaccine) && vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum!=0) {
 				DrugUnit drugUnit=DrugUnits.GetOne(vaccine.DrugUnitNum);
 				Ucum ucum=Ucums.GetByCode(drugUnit.UnitIdentifier);
 				WriteCE(7,ucum.UcumCode,ucum.Description,"UCUM");//UCUM is not in table HL70396, but it there was a note stating that it was required in the guide and UCUM was required in the test cases.
@@ -745,15 +750,15 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//RXA-13 Administered Strength.  Optional.
 			//RXA-14 Administered Strength Units.  Optional.
 			//RXA-15 Substance Lot Number.  Required if the value in RXA-9.1 is "00".  We decided not to send this field if NotAdministered because we observed such behavior in the testing tool.
-			if(vaccine.CompletionStatus!=VaccineCompletionStatus.NotAdministered && vaccine.LotNumber.Trim()!="") {
+			if(IsGiven(vaccine) && vaccine.LotNumber.Trim()!="") {
 				_seg.SetField(15,vaccine.LotNumber.Trim());
 			}
 			//RXA-16 Substance Expiration Date.  Required if RXA-15 is not blank.  Must include at least year and month, but day is not required.  We decided not to send this field if NotAdministered because we observed such behavior in the testing tool.
-			if(vaccine.CompletionStatus!=VaccineCompletionStatus.NotAdministered && vaccine.DateExpire.Year>1880) {
+			if(IsGiven(vaccine) && vaccine.DateExpire.Year>1880) {
 				_seg.SetField(16,vaccine.DateExpire.ToString("yyyyMMdd"));
 			}
 			//RXA-17 Substance Manufacturer Name.  Requred if RXA-9.1 is "00".  Cardinality [0..*].  Value set MVX.  Type CE.
-			if(vaccine.CompletionStatus!=VaccineCompletionStatus.NotAdministered && vaccineDef.DrugManufacturerNum!=0) {
+			if(IsGiven(vaccine) && vaccineDef.DrugManufacturerNum!=0) {
 				DrugManufacturer manufacturer=DrugManufacturers.GetOne(vaccineDef.DrugManufacturerNum);
 				WriteCE(17,manufacturer.ManufacturerCode,manufacturer.ManufacturerName,"MVX");
 			}
@@ -804,7 +809,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Pharmacy/Treatment Route segment.  Required if known.  Guide page 158.</summary>
 		private void RXR(VaccinePat vaccine) {
-			if(vaccine.AdministrationRoute==VaccineAdministrationRoute.None) {
+			if(!IsGiven(vaccine) || vaccine.AdministrationRoute==VaccineAdministrationRoute.None) {
 				return;//Unspecified.  Therefore unknown and the entire segment is not required.
 			}
 			_seg=new SegmentHL7(SegmentNameHL7.RXR);
@@ -1193,24 +1198,24 @@ namespace OpenPmsDentalBusiness.HL7 {
 					if(!Cvxs.CodeExists(vaccineDef.CVXCode)) {
 						WriteError(sb,"Invalid CVX code '"+vaccineDef.CVXCode+"' for vaccine '"+vaccineDef.VaccineName+"'");
 					}
-					if(vaccineDef.DrugManufacturerNum!=0) {
+					if(IsGiven(vaccine) && vaccineDef.DrugManufacturerNum!=0) {
 						DrugManufacturer manufacturer=DrugManufacturers.GetOne(vaccineDef.DrugManufacturerNum);
 						if(manufacturer==null) {
 							WriteError(sb,"Missing manufacturer for vaccine '"+vaccineDef.VaccineName+"'");
 						}
 						//manufacturer.ManufacturerCode;//TODO: Consider validating MVX codes here. We do not currently store MVX codes.
 					}
-					if(vaccine.AdministrationNoteCode==VaccineAdministrationNote.NewRecord && vaccine.LotNumber.Trim()=="") {
+					if(IsGiven(vaccine) && vaccine.AdministrationNoteCode==VaccineAdministrationNote.NewRecord && vaccine.LotNumber.Trim()=="") {
 						WriteError(sb,"Missing lot number.  Required for new records.");
 					}
 					if(vaccine.FilledCity.Trim()=="") {
 						WriteError(sb,"Missing filled city.");
 					}
 				}
-				if(vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum==0) {
+				if(IsGiven(vaccine) && vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum==0) {
 					WriteError(sb,"Drug unit missing.  Required when administered amount is specified.");
 				}
-				if(vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum!=0) {
+				if(IsGiven(vaccine) && vaccine.AdministeredAmt>0 && vaccine.DrugUnitNum!=0) {
 					DrugUnit drugUnit=DrugUnits.GetOne(vaccine.DrugUnitNum);
 					Ucum ucum=drugUnit==null ? null : Ucums.GetByCode(drugUnit.UnitIdentifier);
 					if(ucum==null) {
@@ -1232,11 +1237,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 				if(stateCodes.IndexOf(vaccine.FilledST.Trim().ToUpper())==-1) {
 					WriteError(sb,"Filled state must be 2 letter state or territory code for the United States.");
 				}
-				if(vaccine.LotNumber.Trim()!="" && vaccine.DateExpire.Year<1880) {
+				if(IsGiven(vaccine) && vaccine.LotNumber.Trim()!="" && vaccine.DateExpire.Year<1880) {
 					WriteError(sb,"Missing date expiration.");
 				}
 				if(vaccine.CompletionStatus==VaccineCompletionStatus.Refused && vaccine.RefusalReason==VaccineRefusalReason.None) {
 					WriteError(sb,"Missing refusal reason.");
+				}
+				if(vaccine.CompletionStatus==VaccineCompletionStatus.Refused && vaccine.RefusalReason==VaccineRefusalReason.Other && string.IsNullOrWhiteSpace(vaccine.Note)) {
+					WriteError(sb,"The refusal reason is Other. Please enter the reason in the note.");//NIP002: "02" needs a description
 				}
 				if(vaccine.CompletionStatus!=VaccineCompletionStatus.Refused && vaccine.RefusalReason!=VaccineRefusalReason.None) {
 					WriteError(sb,"Since a refusal reason was specified, completion status must be Refused.");
