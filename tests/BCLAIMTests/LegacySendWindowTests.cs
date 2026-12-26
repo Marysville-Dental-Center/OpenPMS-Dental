@@ -101,9 +101,11 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void SendClaims_AsksAndWarns() {
 			string send=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n");
-			AssertOrder(send,"if(!ConfirmUnconfirmed(listClaimSendQueueItems,out List<long> listClaimNumsAsked)) {","return listClaimSendQueueItemsRetVal;","listClaimNumsAsked:listClaimNumsAsked","Eclaims.SendBatch(");
-			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static bool ConfirmUnconfirmed(","\n\t\t}\n");
-			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSendsAtApi.Read(","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled)","UnconfirmedSendsAtApi.MessageTaken","return false;","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
+			AssertOrder(send,"UnconfirmedAnswer unconfirmedAnswer=ConfirmUnconfirmed(listClaimSendQueueItems);","claimSendQueueItem.ClaimStatus=\"S\";","listClaimSendQueueItemsRetVal.Add(claimSendQueueItem);",
+				"!unconfirmedAnswer.ListClaimNumsSent.Contains(x.ClaimNum) && !unconfirmedAnswer.ListClaimNumsNotMarked.Contains(x.ClaimNum)","if(!unconfirmedAnswer.IsConfirmed || listClaimSendQueueItems.Count==0) {",
+				"return listClaimSendQueueItemsRetVal;","listClaimNumsAsked:unconfirmedAnswer.ListClaimNumsAsked","Eclaims.SendBatch(clearinghouseClinic,listClaimSendQueueItemsToSend,");
+			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static UnconfirmedAnswer ConfirmUnconfirmed(","\n\t\t}\n");
+			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSendsAtApi.Read(","unconfirmedSendsAtApi.MarkSent(","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled)","UnconfirmedSendsAtApi.MessageTaken","UnconfirmedSendsAtApi.MessageNotMarked","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
 			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
 			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true);");
 		}
@@ -127,7 +129,8 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void WhoSends_IsAskedWhereItMatters() {
 			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
-			AssertOrder(sendClaim,"out List<long> listClaimNumsAsked)","listClaimNumsAsked:listClaimNumsAsked)","new ClaimLaunchReport {","Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement }","ResendClaimRouted(claimLaunchReport","Eclaims.SendBatch(");
+			AssertOrder(sendClaim,"UnconfirmedAnswer unconfirmedAnswer=ClaimL.ConfirmUnconfirmed(","ListClaimNumsNotMarked.Count>0","return;","!isSentAlready && !ClaimL.ConfirmMayBeWithPayer(",
+				"listClaimNumsAsked:unconfirmedAnswer.ListClaimNumsAsked)","if(isSentAlready) {","new ClaimLaunchReport {","Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement }","ResendClaimRouted(claimLaunchReport","Eclaims.SendBatch(");
 			const string EDIT_CLAIM_MOVE=@"OpenPmsDental\Forms\FormClaimEdit.ClaimsMove.cs";
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private bool ResendClaimRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private static bool IsReverseRefusedServed(","\n\t\t}\n"),"ApiClaims.IsClaimsAreaServed()","Canada comes later.");

@@ -483,8 +483,9 @@ hand-over, as for every connection, and taken back once the answer is sure. A re
 **What the API answers** (specification of 2026-12-25): `503` `acknowledgement_unavailable`: it has the batch, and only its acknowledgement cannot be read now. It is asked for again; the claims went in any case, and
 the acknowledgement stays among the API's reports. `503` `batch_unreadable`: nobody knows.
 
-**A claim in doubt that went to the OpenPMS API** (LS-5). Before it is sent again, the API is asked for the batch by its number, not staff: it is the clearinghouse they would have to ask. It has the batch: the claims
-are not sent again, and staff read to set them to Sent. It does not have it 5 minutes after the try, or rejected it as a whole: nothing went, and there is no question. It cannot say: staff are asked, once, and
+**A claim in doubt that went to the OpenPMS API** (LS-4). Before it is sent again, the API is asked for the batch by its number, not staff: it is the clearinghouse they would have to ask. It has the batch: the claims
+are marked as sent, as their send would have marked them (sent on the day of the try, with its transaction, the acknowledgment filed by its report's number), the other claims of the batch too; staff read that they had
+gone, and what follows a send follows. While the API keeps the claims, it marks them (`saveClaimEdit`). It does not have it 5 minutes after the try, or rejected it as a whole: nothing went, and there is no question. It cannot say: staff are asked, once, and
 "Ask the payer" does not ask about the same claims again.
 
 **No file, no "sent"** (owner, 2026-12-25; at every practice). With **Use Claim Export Path** off no file is made. Only EDS, EDS Medical and the OpenPMS API take the claims without one. For the others a send is refused before

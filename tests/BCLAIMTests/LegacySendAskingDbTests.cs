@@ -308,6 +308,50 @@ namespace BCLAIMTests {
 			}
 		}
 
+		///<summary>The OpenPMS API has the batch of claims in doubt: they are marked as their send would have marked them, on the day of the try, the batch's other claims too; staff have nothing to do.
+		///</summary>
+		[TestMethod]
+		public void AsReleased_ClaimsTheApiHas_AreMarkedAsSent() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.OpenPmsApi);
+			foreach(bool isAckRead in new[] { true,false }) {
+				Claim claim=InsertClaim();
+				Claim claimSameBatch=InsertClaim();
+				Claim claimReceived=InsertClaim();
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=() => throw new ProgramStopsException();
+				try {
+					Assert.ThrowsExactly<ProgramStopsException>(() => Send(clearinghouse,null,claim,claimSameBatch,claimReceived));
+				}
+				finally {
+					OpenPmsApiClearinghouse.FuncGetSessionForTests=null;
+				}
+				List<long> listClaimNums=new List<long> { claim.ClaimNum,claimSameBatch.ClaimNum,claimReceived.ClaimNum };
+				DataCore.NonQ("UPDATE etrans SET DateTimeTrans=DateTimeTrans-INTERVAL 2 DAY WHERE ClaimNum IN("+string.Join(",",listClaimNums)+")");
+				DataCore.NonQ("UPDATE claim SET ClaimStatus='R' WHERE ClaimNum="+claimReceived.ClaimNum);//it was answered meanwhile
+				List<Etrans> listEtrans=UnconfirmedSendsAtApi.GetDoubts(OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNums),OpenPmsApiClaimDelivery.GetCommBridgeFromCache);
+				Assert.AreEqual(3,listEtrans.Count);
+				int batchNum=listEtrans[0].BatchNumber;
+				OpenPmsDentalBusiness.Api.ClearinghouseBatch clearinghouseBatch=new OpenPmsDentalBusiness.Api.ClearinghouseBatch { BatchNum=9,AckCode="Accepted",AckReportNum=77,
+					Claims=listClaimNums.Select(x => new OpenPmsDentalBusiness.Api.ClearinghouseBatchClaimsItem { ClaimNum=x }).ToList() };
+				string ack="ISA*00*          *00*          *ZZ*SYNRECEIVER    *ZZ*SYNSENDER      *261225*1200*^*00501*000000009*0*T*:~GS*FA*SYNRECEIVER*SYNSENDER*20261225*1200*9*X*005010X231A1~"
+					+"ST*999*0001*005010X231A1~AK1*HC*"+batchNum+"*005010X224A2~AK2*837*0001*005010X224A2~IK5*A~AK9*A*1*1*1~SE*6*0001~GE*1*9~IEA*1*000000009~";
+				List<long> listAcksFiled=new List<long>();
+				for(int i=0;i<2;i++) {//the second time, by another computer: nothing more
+					UnconfirmedSendsAtApi unconfirmedSendsAtApi=new UnconfirmedSendsAtApi();
+					unconfirmedSendsAtApi.AddTaken(clearinghouseBatch,listEtrans.FindAll(x => x.ClaimNum==claim.ClaimNum));//only this one was chosen to be sent
+					Assert.AreEqual(0,unconfirmedSendsAtApi.MarkSent(isKeptByApi:false,x => isAckRead ? ack : throw FakeLegacySendApi.Away("getClearinghouseReportX12"),listAcksFiled.Add).Count);
+				}
+				foreach(Claim claimSent in new[] { claim,claimSameBatch }) {
+					Claim claimNow=Claims.GetClaim(claimSent.ClaimNum);
+					Assert.AreEqual(("S",DateTime.Today.AddDays(-2),DateTime.Today.AddDays(-2)),(claimNow.ClaimStatus,claimNow.DateSent.Date,claimNow.DateSentOrig.Date));
+				}
+				Assert.AreEqual("R",Claims.GetClaim(claimReceived.ClaimNum).ClaimStatus);
+				List<Etrans> listEtransNow=OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNums);
+				Assert.IsTrue(listEtransNow.Count==3 && listEtransNow.All(x => x.Note=="" && x.BatchNumber==batchNum && x.EtransMessageTextNum!=0 && x.AckCode==(isAckRead ? "A" : "")));
+				CollectionAssert.AreEqual(isAckRead ? new long[] { 77 } : new long[0],listAcksFiled);
+				Assert.AreEqual(0,UnconfirmedSends.GetForClaims(listClaimNums).Count);
+			}
+		}
+
 		///<summary>The program stops during the first try, or while it asks again: the doubt is recorded by then, so the claims are not simply sent again. Once the answer is sure, it goes.</summary>
 		[TestMethod]
 		public void AsReleased_TheDoubtIsRecorded_BeforeTheHandOver() {

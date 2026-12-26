@@ -3393,12 +3393,17 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(!ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] },out List<long> listClaimNumsAsked)) {//LEGACY-SEND
+			UnconfirmedAnswer unconfirmedAnswer=ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] });//LEGACY-SEND
+			if(!unconfirmedAnswer.IsConfirmed || unconfirmedAnswer.ListClaimNumsNotMarked.Count>0) {
 				return;
 			}
+			bool isSentAlready=unconfirmedAnswer.ListClaimNumsSent.Count>0;//by a send whose answer was lost, and marked now
 			long deliveryNumWarned=_deliveryNumWarned;
 			_deliveryNumWarned=0;//one answer for one send
-			if(!ClaimL.ConfirmMayBeWithPayer(new List<long> { _claim.ClaimNum },out List<long> listClaimNumsConfirmed,deliveryNumWarned,listClaimNumsAsked:listClaimNumsAsked)) {
+			List<long> listClaimNumsConfirmed=new List<long>();
+			if(!isSentAlready && !ClaimL.ConfirmMayBeWithPayer(new List<long> { _claim.ClaimNum },out listClaimNumsConfirmed,deliveryNumWarned,
+				listClaimNumsAsked:unconfirmedAnswer.ListClaimNumsAsked))
+			{
 				return;
 			}
 			//LEGACY-SEND: Canadian claims always go through the program's own connection. The OpenPMS API logs and dates what it sends itself.
@@ -3407,7 +3412,10 @@ namespace OpenPmsDental{
 			ClaimSendOutcome claimSendOutcome=ClaimSendOutcome.NotSent;
 			Cursor=Cursors.WaitCursor;
 			try {
-				if(isCanadian) {
+				if(isSentAlready) {
+					claimSendOutcome=ClaimSendOutcome.Sent;
+				}
+				else if(isCanadian) {
 					DateTime dateTimeUnconfirmedOld=GetDateTimeUnconfirmed();
 					bool isSent=SendClaimCanadian(clearinghouseClin,claimSendQueueItemsArrayCA[0]) || WasSentBeforeTheError();
 					claimSendOutcome=ClaimSendDecision.GetOutcome(isSent,isUnconfirmed:!isSent && GetDateTimeUnconfirmed()>dateTimeUnconfirmedOld);

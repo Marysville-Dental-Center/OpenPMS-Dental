@@ -1053,16 +1053,15 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>LEGACY-SEND: asks before claims are sent again of which nobody knows whether they went (UnconfirmedSends). True when there are none, or the
+		///<summary>LEGACY-SEND: asks before claims are sent again of which nobody knows whether they went (UnconfirmedSends). Confirmed when there are none, or the
 		///user looked and wants to send them. Nothing is asked while the OpenPMS API sends: it has its own rules. While the program sends and the API keeps the claims, only those are
-		///asked about whose doubt is older than that (LS-4): the API refuses its own. Of claims that went to the OpenPMS API as the connection, it is asked instead of staff: those it has are not
-		///sent again. listClaimNumsAsked: the claims staff were asked about, so that ConfirmMayBeWithPayer does not ask again.</summary>
-		public static bool ConfirmUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems,out List<long> listClaimNumsAsked) {
-			listClaimNumsAsked=new List<long>();
+		///asked about whose doubt is older than that (LS-4): the API refuses its own. Of claims that went to the OpenPMS API as the connection, it is asked instead of staff: those it has are marked
+		///as sent, and not sent again.</summary>
+		public static UnconfirmedAnswer ConfirmUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			UnconfirmedAnswer unconfirmedAnswer=new UnconfirmedAnswer();
 			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
-				return true;
+				return unconfirmedAnswer;
 			}
-			List<long> listClaimNumsTaken=new List<long>();
 			List<long> listClaimNumsLeft=new List<long>();
 			HashSet<long> GetClaimNumsSettled(List<long> listClaimNums) {
 				bool isProgramSendingForApi=OpenPmsDentalBusiness.Api.ApiClaims.IsProgramSendingForApi();
@@ -1081,19 +1080,26 @@ namespace OpenPmsDental {
 				})) {
 					return new HashSet<long>();//stopped: asked about, as when the API does not answer
 				}
-				listClaimNumsTaken=unconfirmedSendsAtApi.ListClaimNumsTaken;
+				List<long> listClaimNumsTaken=unconfirmedSendsAtApi.ListClaimNumsTaken;
+				if(listClaimNumsTaken.Count>0) {
+					RunWaiting(Lan.g("ClaimL","Marking the claims as sent..."),false,null,
+						() => unconfirmedAnswer.ListClaimNumsNotMarked=unconfirmedSendsAtApi.MarkSent(OpenPmsApiClearinghouse.CreateClient(),isProgramSendingForApi));
+					unconfirmedAnswer.ListClaimNumsSent=listClaimNumsTaken.FindAll(x => !unconfirmedAnswer.ListClaimNumsNotMarked.Contains(x));
+				}
 				HashSet<long> hashSetClaimNumsSettled=new HashSet<long>(hashSetClaimNumsOpen.Concat(listClaimNumsTaken).Concat(unconfirmedSendsAtApi.ListClaimNumsNotTaken));
 				listClaimNumsLeft=listClaimNums.FindAll(x => !hashSetClaimNumsSettled.Contains(x));
 				return hashSetClaimNumsSettled;
 			}
 			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled);
-			listClaimNumsAsked=listClaimNumsLeft;
-			if(listClaimNumsTaken.Count>0) {
-				MessageBox.Show(Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageTaken)+"\r\n"+LegacySender.GetClaimNames(listClaimNumsTaken)+"\r\n\r\n"
-					+Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageTakenThen));
-				return false;
+			unconfirmedAnswer.ListClaimNumsAsked=listClaimNumsLeft;
+			if(unconfirmedAnswer.ListClaimNumsSent.Count>0) {
+				MessageBox.Show(Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageTaken)+"\r\n"+LegacySender.GetClaimNames(unconfirmedAnswer.ListClaimNumsSent));
 			}
-			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+			if(unconfirmedAnswer.ListClaimNumsNotMarked.Count>0) {
+				MessageBox.Show(Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageNotMarked)+"\r\n"+LegacySender.GetClaimNames(unconfirmedAnswer.ListClaimNumsNotMarked));
+			}
+			unconfirmedAnswer.IsConfirmed=question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+			return unconfirmedAnswer;
 		}
 
 		///<summary>Before claims go out on any way (electronically by any clearinghouse, printed): warns when one of them went through the OpenPMS API before and may be with the payer,
@@ -1266,28 +1272,37 @@ namespace OpenPmsDental {
 					return listClaimSendQueueItemsRetVal;
 				}
 			}
-			if(!ConfirmUnconfirmed(listClaimSendQueueItems,out List<long> listClaimNumsAsked)) {//LEGACY-SEND
+			UnconfirmedAnswer unconfirmedAnswer=ConfirmUnconfirmed(listClaimSendQueueItems);//LEGACY-SEND
+			foreach(ClaimSendQueueItem claimSendQueueItemSent in listClaimSendQueueItems.FindAll(x => unconfirmedAnswer.ListClaimNumsSent.Contains(x.ClaimNum))) {
+				ClaimSendQueueItem claimSendQueueItem=claimSendQueueItemSent.Copy();
+				claimSendQueueItem.ClaimStatus="S";//it had gone out already: the caller does what follows a send
+				listClaimSendQueueItemsRetVal.Add(claimSendQueueItem);
+			}
+			listClaimSendQueueItems=listClaimSendQueueItems.FindAll(x => !unconfirmedAnswer.ListClaimNumsSent.Contains(x.ClaimNum) && !unconfirmedAnswer.ListClaimNumsNotMarked.Contains(x.ClaimNum));
+			if(!unconfirmedAnswer.IsConfirmed || listClaimSendQueueItems.Count==0) {
 				return listClaimSendQueueItemsRetVal;
 			}
 			if(!ConfirmMayBeWithPayer(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList(),out List<long> listClaimNumsConfirmed,
-				isOthersStay:listClaimNumsNotConfirmed!=null,listClaimNumsAsked:listClaimNumsAsked))
+				isOthersStay:listClaimNumsNotConfirmed!=null,listClaimNumsAsked:unconfirmedAnswer.ListClaimNumsAsked))
 			{
 				listClaimNumsNotConfirmed?.AddRange(listClaimNumsConfirmed);
 				return listClaimSendQueueItemsRetVal;
 			}
+			List<ClaimSendQueueItem> listClaimSendQueueItemsToSend=new List<ClaimSendQueueItem>();
 			for(int i=0;i<listClaimSendQueueItems.Count;i++){
 				ClaimSendQueueItem claimSendQueueitem=listClaimSendQueueItems[i].Copy();
 				if(hqClearinghouseNum!=0) {
 					claimSendQueueitem.ClearinghouseNum=hqClearinghouseNum;
 				}
-				listClaimSendQueueItemsRetVal.Add(claimSendQueueitem);
+				listClaimSendQueueItemsToSend.Add(claimSendQueueitem);
 			}
+			listClaimSendQueueItemsRetVal.AddRange(listClaimSendQueueItemsToSend);
 			Claim claim=Claims.GetClaim(listClaimSendQueueItems[0].ClaimNum);
 			long claimClinicNum=0;
 			if(PrefC.HasClinicsEnabled) {
 				claimClinicNum=claim.ClinicNum;//All claims for the queueItems have same clinic, due to validation above.
 			}
-			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(listClaimSendQueueItemsRetVal[0].ClearinghouseNum);
+			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(listClaimSendQueueItemsToSend[0].ClearinghouseNum);
 			Clearinghouse clearinghouseClinic=Clearinghouses.OverrideFields(clearinghouseHq,claimClinicNum);
 			EnumClaimMedType medType=claim.MedType;
 			//Already validated that all claims are for the same clearinghouse, clinic, and medType.
@@ -1297,7 +1312,7 @@ namespace OpenPmsDental {
 			if(listClaimNumsNotConfirmed!=null) {
 				claimLaunchReport.TextOthers=Lan.g("ClaimL",OpenPmsApiClaimDelivery.MessageOthersStay);
 			}
-			Eclaims.SendBatch(clearinghouseClinic,listClaimSendQueueItemsRetVal,medType,formClaimFormItemEdit,
+			Eclaims.SendBatch(clearinghouseClinic,listClaimSendQueueItemsToSend,medType,formClaimFormItemEdit,
 				FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
 			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed);
 			return listClaimSendQueueItemsRetVal;

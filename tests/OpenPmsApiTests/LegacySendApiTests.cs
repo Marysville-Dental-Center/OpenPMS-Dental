@@ -423,6 +423,10 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEquivalent(new long[] { 83,85 },unconfirmedSendsAtApi.ListClaimNumsNotTaken,"It never came, or was rejected.");
 			CollectionAssert.AreEquivalent(new long[] { 84,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown,"Its try may still run; and one without a number.");
 			Assert.AreEqual(4,_server.GetRequests().Count(x => x.PathAndQuery.Contains("/clearinghouse/batches?")),"Once for each batch.");
+			//While the API keeps the claims, it marks them; one it refuses is told.
+			Fake.Answer("saveClaimEdit",x => x.Path.Contains("/81/") ? FakeClaimsApi.Json(200,new Claim { ClaimNum=81 }) : FakeClaimsApi.Problem(409,"claim_in_edit","In edit",null));
+			CollectionAssert.AreEqual(new long[] { 82 },unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()));
+			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\"}}",Fake.Calls.First(x => x.OperationId=="saveClaimEdit"));
 			_session=null!;
 			unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => throw new ApiUnavailableException("x","Synthetic.")),listDoubts,dateTimeNow);
 			CollectionAssert.AreEquivalent(new long[] { 81,82,83,84,85,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown);
