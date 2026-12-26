@@ -225,6 +225,7 @@ Every operation above waits for the service's commit: they are specified at `7e0
 31. The clinic of a card transaction need not be one of the user's, as for a check: only that it exists.
 34. Work that was paid ahead with a hidden unearned type is owed again when the money is given back after its completion ([number 89](../specs/api-ledger.md#9-bugs-found)): `recordCardTransactionResult`, `refundPayment`, `deletePayment` and
     `savePayment` write the transfer with their own rows. The program's windows say so before the save, with the area on too, so the area can't be switched on before this is closed.
+35. The work of a payment plan is looked for among all entries of the account that have the procedure's number. When the procedure is deleted, an adjustment on it is found instead and taken for the work. Only a procedure may be found, for both kinds of plans: [number 93](../specs/api-ledger.md#9-bugs-found).
 
 The numbers up to 24 but 18 are the plans' and the charges', read in the service on 2026-12-25; 25 to 33 are the payments', read the same day (32 and 33 are closed). Found by that reading and closed by the program: the recurring charge and what becomes of a plan's
 overpayment go in a card's draft (`startCardTransaction`, `openCareCreditPage`); the OK to "Remaining amount is negative" goes with the save, for as much as it was given to, so the API doesn't ask it again without saying for which split;

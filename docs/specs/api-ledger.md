@@ -1086,6 +1086,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
     window leave out the periods that were over when the plan was made, by the day its first link or charge was entered and not by the plan's date, which staff type.
 92. `B/Misc/FamilyBalancer.cs` 105: a transfer enters its payment first and its splits after it. When the second fails, a payment of $0.00 without splits stays. No window calls this code any more: the run is the API's, which stores both in
     one transaction. **Fixed by the move.**
+93. `B/Db Multi Table/PaymentEdit.cs`, `GetFauxEntriesForPayPlans`: the procedure of a payment plan is looked for among all account entries with its number. When it is deleted and an adjustment on it is left, the adjustment is found, and a payment window
+    for the family broke off while it opened, for a dynamic plan. Only entries of procedures are looked at now, for both kinds of plans. The API has the same search and takes the adjustment for the work.
 
 The owner decided on 2026-12-25:
 88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the
