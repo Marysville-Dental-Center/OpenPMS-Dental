@@ -270,3 +270,28 @@ ORDER BY p.RecurringChargeDate DESC,p.PatNum;
 
 For one of the last two months, before the next run: open the payment, clear Apply to Recurring Charge, choose the card, check the box again, choose the same date, and save. The next run may still charge the card otherwise. For an older
 one, look whether the card was charged for the same period as well: that payment is in the patient's account, made by the recurring charges.
+
+## Afterwards: number 88
+
+[Section 9](../specs/api-ledger.md#9-bugs-found), 2026-12-25: a quarterly repeating charge is billed every three months, counted from the patient's last charge. It was every four, counted from the start date. No schema change, no layout
+change, no new text.
+
+`RepeatCharges.RunRepeatingCharges` reads the last charge of each quarterly one (`GetDatesLastCharge`), and `GetBillingDatesHelper` counts from it. Counting by three from the start date would have been wrong for charges that ran with four
+months: with a start on 2026-01-01 and a last charge on 2026-09-01, the next one would have been 2026-10-01, a month later. The run is the API's, so its part must be there too; the program's own is reached from tests only.
+`QuarterlyTests` in `tests/M2RECURTests`: a new charge for a year, the first run after the change on eight days, one whose January was charged already, backdating off, billing cycle days, the end of a month, a manual charge, a new start date
+with a stop date, two charges of one patient, and the other frequencies as before.
+
+These patients are charged more often from the first run on. For an administrator, read-only:
+
+```sql
+SELECT r.PatNum,r.RepeatChargeNum,r.ProcCode,r.ChargeAmt,r.DateStart,r.DateStop,MAX(p.ProcDate) AS LastCharge
+FROM repeatcharge r
+LEFT JOIN procedurelog p ON p.RepeatChargeNum=r.RepeatChargeNum AND p.ProcStatus=2
+WHERE r.Frequency=1
+AND r.IsEnabled=1
+AND (r.DateStop<'1880-01-01' OR r.DateStop>=CURDATE())
+GROUP BY r.RepeatChargeNum
+ORDER BY r.PatNum;
+```
+
+The next charge is dated three months after the month of `LastCharge`, on the day of the start date (or the billing cycle day).

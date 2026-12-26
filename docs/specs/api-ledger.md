@@ -54,7 +54,7 @@ the computer (`ToStringNetFx("c")`).
 |---|---|---|
 | Statements, invoices, stored aging | [scheduled-processes-api.md](scheduled-processes-api.md) section 4 | the API's invoice sets `StatementNum` on adjustments and plan charges; `setStatementProdsLateCharge`, `clearStatementProdsLateCharge` for late charges; `updateAccountAging` after a save |
 | Repeating charges' run, dynamic plans' due charges, recurring card charges, Family Balancer | [od-service-jobs-api.md](od-service-jobs-api.md) sections 5 and 7 | the job and these saves lock the same plan, card and family (the service's `UnitLock`). `RepeatCharges.RunRepeatingCharges`, `RecurringChargerator`, `FamilyBalancer` and `IssueChargesDueForDynamicPaymentPlans` are reached only from the program's tests |
-| Quarterly repeating charge adds 4 months | the service's `docs/billing-charges.md` section 3 | known, kept on purpose; not a new bug |
+| Quarterly repeating charge adds 4 months | the service's `docs/billing-charges.md` section 3 | was kept on purpose; three months since 2026-12-25 (section 9, number 88) |
 | Transworld sending and its log | [od-service-jobs-api.md](od-service-jobs-api.md) section 7 | 3.15 |
 | Claims, insurance payments, transfer of payments by total, insurance overpayments | [claims-move-program.md](claims-move-program.md) | `updateClaimPayment` for the deposit number; `detachClaimProcsFromPayPlan`; `transferClaimsPayAsTotal`; `transferInsuranceOverpayments` |
 | Dynamic plans' future charges | [payplan-projection.md](payplan-projection.md) | the window shows `listProjectedPayPlanCharges` and must not compute them again |
@@ -1085,6 +1085,17 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
     (owner, 2026-12-25: "Only from today on"): a plan dated back is charged only from today on, as the program does; periods that a server missed because it was down are still charged. In the API: its run and its schedule for the
     window leave out the periods that were over when the plan was made, by the day its first link or charge was entered and not by the plan's date, which staff type.
 
+The owner decided on 2026-12-25:
+88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the
+    patient's last charge.
+    - **The last charge** is the latest completed procedure of that repeating charge (`procedurelog.RepeatChargeNum`), a manual one too, however long ago; the next dates are 3, 6, 9... months after its month, on the day of the start date (or
+      the billing cycle day). Without a charge on or after the start date they are counted from the start date, so staff who move the start date past the last charge begin again from there.
+    - **Never twice, and no going back:** no date before the last charge or in its month is looked at. Of the dates after it, the run posts those that its own limit reaches (one month and 20 days back, or none with backdating off), as for
+      every frequency: one at most, since they are three months apart. Example: last charge 2026-09-01, first run on 2026-12-28 or 2027-01-04: one charge, dated 2026-12-01, and the next on 2027-03-01. First run on 2027-01-21 or later:
+      2026-12-01 is not charged any more, and the next is 2027-03-01. With 2027-01-01 charged by the old count: nothing for 2026-12-01, and the next is 2027-04-01.
+    - Monthly and yearly charges, the stop date (number 87) and everything else are as before. No window or report shows a next date, and a saved card that pays for the charge goes by its own frequency and by the procedures that are there.
+    - In the API, whose run posts these charges: the same; until its version has it, nothing changes.
+
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date
     they changed: the plan then had both. **Fixed** (owner, 2026-12-24: "Stays deleted"), by period and not by item: the period gets a row in the program's own table `payplanperiodskipped` (step 2026122401,
@@ -1100,7 +1111,7 @@ The owner decided on 2026-12-24:
     - **Missed periods** (catching up after downtime is the API's alone; the program only makes periods that are not before today): they begin after the latest of the plan's stored charges, down payments left out, and of its
       skipped periods. A row stands where a charge stood, and that charge had moved the start already: deleting or moving it must not bring an older period back. What was not charged stays owed and goes into later periods.
 
-Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
+Looked at and not a bug: a fifth weekday treated as the fourth; the spelling "Amout" (a message, for the texts' own pass).
 
 ## 10. Questions for the owner
 

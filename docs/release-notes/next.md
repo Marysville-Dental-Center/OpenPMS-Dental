@@ -575,6 +575,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Repeating charges that are quarterly or yearly end with their stop date.** Before, only monthly ones did: a quarterly or yearly charge could be billed once more, up to three months after its stop date. The OpenPMS API runs the repeating
   charges, so this too needs its next version. **What to look at:** quarterly and yearly repeating charges with a stop date, and a procedure of theirs that is dated after it. An administrator finds them with the first query in the
   [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90); nothing is changed by itself.
+- **Quarterly repeating charges are charged every three months.** Until now it was every four, so these patients are charged more often: four times a year instead of three. The three months are counted from each patient's last charge. Nothing
+  is charged twice, and older months are not made up for: the first run adds at most one charge, for a date up to one month and 20 days back. Example: the last charge was on September 1. A first run on December 28 adds the charge of
+  December 1, and the next one is dated March 1. This too needs the OpenPMS API's next version. **What to do:** before the update, tell the patients who agreed to a charge every four months, or change their amount. An administrator finds
+  the quarterly charges with the query in the [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-number-88).
 - **Apply to Recurring Charge works on a payment that was saved before.** Before, checking the box on such a payment didn't tell the recurring charges which card it was for, so the card was charged again for the same month. Now the payment
   counts for the card you choose, and that card isn't charged again. If you clear the box, the card is due again. **What to look at:** payments on which the box was checked later. An administrator finds them with the second query in the
   [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90), which also says how to put them right before the next run.

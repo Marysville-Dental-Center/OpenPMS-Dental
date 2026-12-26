@@ -279,6 +279,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				List<Procedure> listExistingProcs=Procedures.GetCompletedForDateRange(dateTimeRun,dateRun.AddDays(1),listRepeatingCharges.Select(x => x.ProcCode).Distinct().Select(x => ProcedureCodes.GetProcCode(x).CodeNum).ToList(),listRepeatChargePatNums);
 				DateTime startedUsingFKs=UpdateHistories.GetDateForVersion(new Version("16.1.0.0"));//We started using FKs from procs to repeat charges in 16.1.
+				Dictionary<long,DateTime> dictionaryDatesLastCharge=GetDatesLastCharge(listRepeatingCharges.FindAll(x => x.Frequency==EnumRepeatChargeFrequency.Quarterly));
 				bool didEncounterAvaTaxError=false;
 				List<string> listInvalidProcCodes=new List<string>();//Used to contain all invalid procs that cannot be added to repeating charges.
 				List<OrthoCaseProcedureLinker> listOrthoCaseProcedureLinkers=OrthoCaseProcedureLinker.CreateManyForPatients(listRepeatChargePatNums);
@@ -288,14 +289,15 @@ namespace OpenPmsDentalBusiness {
 										 //We will filter by more stringently on the DateStop later on.
 					}
 					Patient pat=null;
+					dictionaryDatesLastCharge.TryGetValue(repeatCharge.RepeatChargeNum,out DateTime dateLastCharge);//MinValue: none, or not a quarterly charge
 					List<DateTime> listBillingDates;//This list will have 1 or 2 dates where a repeating charge might be added
 					if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
 						Family family=listFamilies.First(x=>x.IsInFamily(repeatCharge.PatNum));
 						pat=family.GetPatient(repeatCharge.PatNum);
-						listBillingDates=GetBillingDatesHelper(repeatCharge,dateRun,pat.BillingCycleDay);
+						listBillingDates=GetBillingDatesHelper(repeatCharge,dateRun,pat.BillingCycleDay,dateLastCharge);
 					}
 					else {
-						listBillingDates=GetBillingDatesHelper(repeatCharge,dateRun);
+						listBillingDates=GetBillingDatesHelper(repeatCharge,dateRun,dateLastCharge:dateLastCharge);
 					}
 					long codeNum=ProcedureCodes.GetCodeNum(repeatCharge.ProcCode);
 					//Remove billing dates if there is a procedure from this repeat charge in that month and year
@@ -467,19 +469,37 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
-		///<summary>Returns 1 or 2 dates to be billed given the date range. Only filtering based on date range has been performed.</summary>
-		public static List<DateTime> GetBillingDatesHelper(RepeatCharge repeatCharge,DateTime dateRun,int billingCycleDay=0) {
+		///<summary>The day of the last charge of each of these repeating charges, by RepeatChargeNum: its latest completed procedure, a manual one too, however long ago. One that has never
+		///charged is not in the result.</summary>
+		private static Dictionary<long,DateTime> GetDatesLastCharge(List<RepeatCharge> listRepeatCharges) {
+			Meth.NoCheckMiddleTierRole();//Private; RunRepeatingCharges is at the server already.
+			if(listRepeatCharges.Count==0) {
+				return new Dictionary<long,DateTime>();
+			}
+			string command="SELECT RepeatChargeNum,MAX(ProcDate) DateLast FROM procedurelog WHERE ProcStatus="+POut.Int((int)ProcStat.C)
+				+" AND RepeatChargeNum IN("+string.Join(",",listRepeatCharges.Select(x => POut.Long(x.RepeatChargeNum)))+") GROUP BY RepeatChargeNum";
+			return Db.GetTable(command).Rows.OfType<System.Data.DataRow>().ToDictionary(x => PIn.Long(x["RepeatChargeNum"].ToString()),x => PIn.Date(x["DateLast"].ToString()));
+		}
+
+		///<summary>Returns 1 or 2 dates to be billed given the date range. Only filtering based on date range has been performed.
+		///A quarterly charge is billed every three months, counted from the month of dateLastCharge, or from the start date while it has no charge on or after that
+		///(docs/specs/api-ledger.md, section 9, number 88). Monthly and yearly ones are counted from the start date and do not look at dateLastCharge.</summary>
+		public static List<DateTime> GetBillingDatesHelper(RepeatCharge repeatCharge,DateTime dateRun,int billingCycleDay=0,DateTime dateLastCharge=default) {
 			Meth.NoCheckMiddleTierRole();
 			List<DateTime> retVal=new List<DateTime>();
 			int monthIncrement=1;//monthly
 			if(repeatCharge.Frequency==EnumRepeatChargeFrequency.Quarterly) {
-				monthIncrement=4;//quarterly
+				monthIncrement=3;//quarterly. Four until 2026-12-25.
 			}
 			else if(repeatCharge.Frequency==EnumRepeatChargeFrequency.Annually) {
 				monthIncrement=12;//annually
 			}
 			//Create a list of dates for the repeating charge passed in where every date starts on the 1st of the month.
 			DateTime dateStart=new DateTime(repeatCharge.DateStart.Year,repeatCharge.DateStart.Month,1);
+			if(repeatCharge.Frequency==EnumRepeatChargeFrequency.Quarterly && dateLastCharge.Date>=repeatCharge.DateStart.Date) {
+				//Never a date before this one or in its month: the charges made while a quarter counted four months keep their dates, and the next one is three months after the last.
+				dateStart=new DateTime(dateLastCharge.Year,dateLastCharge.Month,1).AddMonths(monthIncrement);
+			}
 			//Stop adding dates to the list once we have reached the 1st of next month.
 			//This will allow for the current month to be considered which is necessary when the BillingUseBillingCycleDay preference is on.
 			DateTime dateStop=new DateTime(dateRun.Year,dateRun.Month,1).AddMonths(1);
