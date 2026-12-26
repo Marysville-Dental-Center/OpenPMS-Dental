@@ -1107,6 +1107,48 @@ namespace BPROCTests {
 			Assert.AreEqual(0,listRxPatsNew.Count);
 		}
 
+		///<summary>A prescription's medication was looked for by the numbers of self-reported ones only, so that it stayed active; a self-reported one with the same number, which
+		///DoseSpot did not name, ended instead.</summary>
+		[TestMethod]
+		[DataRow(DoseSpotREST.MedicationStatus.Inactive,DoseSpotREST.PrescriptionStatus.eRxSent,true)]
+		[DataRow(DoseSpotREST.MedicationStatus.Discontinued,DoseSpotREST.PrescriptionStatus.eRxSent,true)]
+		[DataRow(DoseSpotREST.MedicationStatus.Deleted,DoseSpotREST.PrescriptionStatus.eRxSent,true)]
+		[DataRow(DoseSpotREST.MedicationStatus.Completed,DoseSpotREST.PrescriptionStatus.eRxSent,true)]
+		[DataRow(DoseSpotREST.MedicationStatus.Cancelled,DoseSpotREST.PrescriptionStatus.eRxSent,true)]
+		[DataRow(DoseSpotREST.MedicationStatus.ChangeD,DoseSpotREST.PrescriptionStatus.eRxSent,true)]
+		[DataRow(DoseSpotREST.MedicationStatus.Unknown,DoseSpotREST.PrescriptionStatus.eRxSent,false)]
+		[DataRow(DoseSpotREST.MedicationStatus.Active,DoseSpotREST.PrescriptionStatus.eRxSent,false)]
+		[DataRow(DoseSpotREST.MedicationStatus.CancelRequested,DoseSpotREST.PrescriptionStatus.eRxSent,false)]
+		[DataRow(DoseSpotREST.MedicationStatus.CancelPending,DoseSpotREST.PrescriptionStatus.eRxSent,false)]
+		[DataRow(DoseSpotREST.MedicationStatus.CancelDenied,DoseSpotREST.PrescriptionStatus.eRxSent,false)]
+		[DataRow(DoseSpotREST.MedicationStatus.Active,DoseSpotREST.PrescriptionStatus.Error,false)]
+		public void DoseSpot_APrescriptionThatEndedThere_EndsInTheMedicationList(DoseSpotREST.MedicationStatus medicationStatus,DoseSpotREST.PrescriptionStatus prescriptionStatus,bool isEnded) {
+			Patient patient=Patients.GetPat(NewPatient());
+			patient.PriProv=NewProvider("ClinDsEnd");
+			string prescriber=patient.PatNum.ToString();//of this test alone
+			UserOdPrefs.Insert(new UserOdPref { UserNum=1,Fkey=Programs.GetCur(ProgramName.eRx).ProgramNum,FkeyType=UserOdFkeyType.Program,ValueString=prescriber });
+			UserOdPrefs.RefreshCache();
+			string daysBefore=PrefC.GetString(PrefName.MedDefaultStopDays);
+			try {
+				Prefs.UpdateString(PrefName.MedDefaultStopDays,"0");//otherwise a prescription's medication has a last day from the start
+				Prefs.RefreshCache();
+				RxPats.Insert(new RxPat { PatNum=patient.PatNum,RxDate=DateTime.Today.AddDays(-9),Drug="Example",Sig="",Disp="",Refills="",Notes="",ProvNum=patient.PriProv,ErxGuid="9003" });
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedDescript="Example",PatNote="",RxCui=723,ErxGuid="9003" });
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedDescript="Own",PatNote="",ErxGuid=Erx.DoseSpotPatReportedPrefix+"9003" });
+				DoseSpot.SyncDirect(patient,new List<DoseSpotMedicationWrapper> {
+					new DoseSpotMedicationWrapper(new DoseSpotPrescription { PrescriptionId=9003,PrescriberId=int.Parse(prescriber),Status=prescriptionStatus,MedicationStatus=medicationStatus,
+						DisplayName="Example",Directions="",Quantity="0",RxCUI="723",WrittenDate=DateTime.Today.AddDays(-9),DateInactive=isEnded ? _dateYesterday : (DateTime?)null },null) },x => "");
+			}
+			finally {
+				Prefs.UpdateString(PrefName.MedDefaultStopDays,daysBefore);
+				Prefs.RefreshCache();
+			}
+			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patient.PatNum,true);
+			Assert.AreEqual(isEnded ? _dateYesterday.Date : DateTime.MinValue,listMedicationPats.Single(x => x.ErxGuid=="9003").DateStop.Date);
+			Assert.AreEqual(DateTime.MinValue,listMedicationPats.Single(x => x.ErxGuid!="9003").DateStop.Date);
+			Assert.AreEqual(isEnded ? "1" : "0",Scalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+patient.PatNum+" AND LogText='Example DoseSpot set inactive'"));
+		}
+
 		///<summary>Bug 48: without a number the first provider who has no NPI was named as the prescriber.</summary>
 		[TestMethod]
 		public void NewCrop_APrescriptionWithoutAPrescriber_IsNobodysRealPrescription() {

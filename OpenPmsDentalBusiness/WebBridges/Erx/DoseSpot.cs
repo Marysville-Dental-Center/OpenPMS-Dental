@@ -305,7 +305,7 @@ namespace OpenPmsDentalBusiness {
 				if(rxPatOld==null && !doseSpotMedicationWrapper.MedicationStatus.In(DoseSpotREST.MedicationStatus.Unknown, DoseSpotREST.MedicationStatus.Inactive)) {//Only add the rx if it is new and it's status isn't deprecated.  We don't want to trigger automation for existing prescriptions.
 					listRxPats.Add(rxPat);
 				}
-				if(doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Active) {
+				if(IsStillTaken(doseSpotMedicationWrapper)) {
 					listMedicationPatNumsActive.Add(medicationPatNum);
 				}
 			}
@@ -323,14 +323,20 @@ namespace OpenPmsDentalBusiness {
 				if(listMedicationPats[i].DateStop.Year>1880) {
 					continue;//The medication is already discontinued locally.
 				}
-				//The medication was discontinued inside the eRx interface.
-				DoseSpotMedicationWrapper doseSpotMedicationWrapper=listDoseSpotMedicationWrappers.FirstOrDefault(x => Erx.OpenDentalErxPrefix+x.MedicationId.ToString()==eRxGuidCur);
+				//The medication was discontinued inside the eRx interface. A prescription can have the number of a self-reported one.
+				DoseSpotMedicationWrapper doseSpotMedicationWrapper=listDoseSpotMedicationWrappers.FirstOrDefault(x => x.IsSelfReported && Erx.OpenDentalErxPrefix+x.MedicationId.ToString()==eRxGuidCur);
 				if(doseSpotMedicationWrapper==null) {
-					doseSpotMedicationWrapper=listDoseSpotMedicationWrappers.FirstOrDefault(x => Erx.DoseSpotPatReportedPrefix+x.MedicationId.ToString()==eRxGuidCur);
+					doseSpotMedicationWrapper=listDoseSpotMedicationWrappers.FirstOrDefault(x => x.IsSelfReported && Erx.DoseSpotPatReportedPrefix+x.MedicationId.ToString()==eRxGuidCur);
+				}
+				if(doseSpotMedicationWrapper==null) {//A prescription's medication has DoseSpot's number without a prefix.
+					doseSpotMedicationWrapper=listDoseSpotMedicationWrappers.FirstOrDefault(x => !x.IsSelfReported && x.MedicationId.ToString()==eRxGuidCur);
 				}
 				if(doseSpotMedicationWrapper==null) {
 					//We don't have a medication from DS for this medicationpat, kick out.
 					continue;
+				}
+				if(IsStillTaken(doseSpotMedicationWrapper)) {
+					continue;//One that was passed over above: with an error, or of a prescriber nobody here is.
 				}
 				//Try to get the date stop.
 				if(doseSpotMedicationWrapper.DateInactive!=null) {
@@ -353,6 +359,13 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		#region Through the OpenPMS API (MA-ROUTE-CHART)
+		///<summary>False when DoseSpot says that the medication ended. A prescription whose cancellation is only asked for, or was denied, goes on, as does one without a known status.</summary>
+		private static bool IsStillTaken(DoseSpotMedicationWrapper doseSpotMedicationWrapper) {
+			return doseSpotMedicationWrapper.MedicationStatus.In(DoseSpotREST.MedicationStatus.Active,DoseSpotREST.MedicationStatus.CancelRequested,
+					DoseSpotREST.MedicationStatus.CancelPending,DoseSpotREST.MedicationStatus.CancelDenied)
+				|| (doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Unknown && !doseSpotMedicationWrapper.IsSelfReported);
+		}
+
 		///<summary>What SyncPrescriptionsFromDoseSpot does with the answer of DoseSpot, through the OpenPMS API. funcGetPrescriber: the provider and whether a provider ordered
 		///it, null when nobody here has that DoseSpot user.</summary>
 		public static bool SyncRouted(Patient patient,List<DoseSpotMedicationWrapper> listDoseSpotMedicationWrappers,Func<int,string> funcGetPharmacyName,
@@ -369,7 +382,7 @@ namespace OpenPmsDentalBusiness {
 					doseSpotMedicationWrapper.GenericProductName,prescriber?.isProvider??false);
 				erxPrescription.ProvNum=ClinicalCalls.ToKey(prescriber?.provNum??0);
 				erxPrescription.IsSelfReported=doseSpotMedicationWrapper.IsSelfReported;
-				erxPrescription.IsActive=doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Active;
+				erxPrescription.IsActive=IsStillTaken(doseSpotMedicationWrapper);
 				erxPrescription.IsNew=!doseSpotMedicationWrapper.MedicationStatus.In(DoseSpotREST.MedicationStatus.Unknown,DoseSpotREST.MedicationStatus.Inactive);
 				erxPrescription.DateInactive=doseSpotMedicationWrapper.DateInactive==null ? (DateOnly?)null : ClinicalCalls.ToDate(doseSpotMedicationWrapper.DateInactive.Value);
 				if(doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Deleted || prescriber==null

@@ -179,6 +179,18 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "301 Example 1","0 Vitamin" },listRxPatsNew.Select(x => x.RxNum+" "+x.Drug).ToList());
 		}
 
+		///<summary>The API ends the medication of what is not active: one whose cancellation is only asked for, or was denied, goes on.</summary>
+		[TestMethod]
+		public void OnlyWhatEndedAtDoseSpot_IsNotActive() {
+			B.DoseSpotREST.MedicationStatus[] arrayStatuses=Enum.GetValues<B.DoseSpotREST.MedicationStatus>();
+			_kit.Api.Serve(ApiOperations.SyncErxPrescriptions,call => new JsonObject { ["Changed"]=true,["DeletedRxNums"]=new JsonArray(),["StoppedMedicationPatNums"]=new JsonArray(),["New"]=new JsonArray() });
+			B.DoseSpot.SyncRouted(new B.Patient { PatNum=5,PriProv=3 },arrayStatuses.Select((x,i) => MakePrescription(i+1,B.DoseSpotREST.PrescriptionStatus.eRxSent,medicationStatus:x)).ToList(),
+				x => "Example Pharmacy",(prescriberId,patient) => (4L,true),x => { });
+			JsonArray jsonArray=_kit.GetBody()["Prescriptions"]!.AsArray();
+			CollectionAssert.AreEqual(new[] { B.DoseSpotREST.MedicationStatus.Unknown,B.DoseSpotREST.MedicationStatus.Active,B.DoseSpotREST.MedicationStatus.CancelRequested,
+				B.DoseSpotREST.MedicationStatus.CancelPending,B.DoseSpotREST.MedicationStatus.CancelDenied },arrayStatuses.Where((x,i) => (bool)jsonArray[i]!["IsActive"]!).ToList());
+		}
+
 		///<summary>One bad entry refused the whole list, so nothing newer came in for the patient until the service's list changed.</summary>
 		[TestMethod]
 		public void AnEntryWithoutANumber_OrTwice_IsLeftOut_AndTheRestComesIn() {
