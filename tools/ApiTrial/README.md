@@ -15,13 +15,15 @@ It needs MariaDB 10.11 on `127.0.0.1:3306` (root; a password, if any, in `SYNTH_
 | `New-TrialStart.ps1` | makes a scratch database of its own, fills it, checks it, writes the dump and drops the database, whatever happened |
 | `practice.sql` | what [SyntheticData](../SyntheticData/README.md) leaves out: three clinics, the trial's users, supplies, the time clock; and every outside connection off |
 | `old-rows.sql` | the kinds of rows that an older database carries. Plain SQL that needs only a new database, so it can be run over another start too |
+| `column-rows.sql` | after `old-rows.sql`: a row with a zero date for each date column, and one with NULL for each text column that may hold it. Made by `New-ColumnRows.ps1` |
+| `New-ColumnRows.ps1`, `column-values.txt` | the script that writes `column-rows.sql` from the schema, and what the rows hold where the schema does not say it |
 | `outside-connections.sql` | names every outside connection that is not off; it only reads |
 
 `tests/InitSqlTests` (`ApiTrialSqlTests`) runs the SQL files on a new database, and `tools/SyntheticData/SyntheticData.Tests` (`FillTests`) the filling.
 
 ## What the script promises
 
-- **Only its own data.** Everything comes from this checkout: `db/init/new-database.sql`, `SyntheticData fill` (120 families, about 280 patients, one year back and 90 days ahead), then the two SQL files. The script takes no database and no
+- **Only its own data.** Everything comes from this checkout: `db/init/new-database.sql`, `SyntheticData fill` (120 families, about 280 patients, one year back and 90 days ahead), then the three SQL files. The script takes no database and no
   dump as a source, and writes only to the database that it has just made (`synth_trial_...`). It refuses when `db/init/new-database.sql` differs from the commit of the checkout.
 - **The same again.** The same commit, seed (`-Seed`), date (`-Date`, today by default) and size (`-Families`) give the same dump, byte for byte.
 - **Nothing reaches outside.** Program links, e-mail accounts, texting, card processors, clearinghouses, electronic statements and HL7 interfaces are off, and no user or account has a password. The script checks it at the end and writes no
@@ -37,7 +39,10 @@ They are in the trial's dump and nowhere else: not in `db/init/new-database.sql`
 | Table | Columns | What |
 |---|---|---|
 | `openpms_trial_start` | `SchemaCommit`, `Seed`, `MadeOn` | one row, written last: this is a made-up start. Whoever loads a dump for the trial refuses one without it. `MadeOn` is the day the data was made for |
-| `openpms_trial_row` | `Kind`, `TableName`, `KeyNum` | the old kinds of rows by name, made by `old-rows.sql` |
+| `openpms_trial_row` | `Kind`, `TableName`, `KeyNum` | the old kinds of rows by name, made by `old-rows.sql` and `column-rows.sql` |
+
+Both databases of the trial are loaded from one dump, so `openpms_trial_start` is the same in both. What tells the two apart is another table, `openpms_trial_mark`: the kit that loads the dump writes it into each, different on
+purpose. It is not in the dump.
 
 An action that needs "a procedure with a zero date" asks:
 
@@ -101,8 +106,22 @@ there. Dates count from the day (`SET @trial_day='2026-12-01'` before the file, 
 
 The names are the same in every block: `patient-gone` is a row of any table whose patient is gone.
 
+### By column
+
+`column-rows.sql` has 682 names: `zero-date-<column>` for each column of the type date or datetime, `null-text-<column>` for each text column that may be NULL. 209 of them are rows of `old-rows.sql`, the others rows of
+their own, with keys of 7,100,000 and higher, in which that one column is odd and the others are as today. A table whose rows belong to a patient has one of its own for them, called Oldrow and the table; what can be hidden is hidden.
+
+```sql
+SELECT KeyNum FROM openpms_trial_row WHERE Kind='zero-date-AdjDate' AND TableName='adjustment';
+SELECT KeyNum FROM openpms_trial_row WHERE Kind='null-text-LName' AND TableName='patient';
+```
+
+Its first lines name the tables without such rows: those of features that this program does not have, those that a running program keeps of itself, and the wiki. After a change of the schema, or of `old-rows.sql`, run
+`.\tools\ApiTrial\New-ColumnRows.ps1`; the test `EveryDateAndText_HasARowThatIsOddInIt` fails until then. The numbers can change with it, the names do not.
+
 **Left out:**
 
+- **Zero in a column of the type timestamp.** The database fills those by itself.
 - **Emoji of four bytes.** The tables hold characters of up to three bytes (`utf8mb3`), so none can be stored; block 13 has symbols of three bytes, and question marks where an emoji was.
 - **A planned appointment without its `plannedappt` row.** The current schema has no such table; the place is `appointment.ItemOrderPlanned`, and block 10 has the ones without a place.
 - **Signatures of payment plans, pictures and orthodontic charts.** Those of procedure notes, treatment plans, the commlog and forms are there.

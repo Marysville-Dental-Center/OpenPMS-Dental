@@ -37,6 +37,7 @@ namespace InitSqlTests {
 				ScratchDb.LoadSqlFile(_database,ScratchDb.FindRepoFile(InitSqlFileTests.RepoPathFile));
 				ScratchDb.LoadSqlFile(_database,PathOf("practice.sql"));
 				ScratchDb.LoadSqlFile(_database,PathOf("old-rows.sql"));
+				ScratchDb.LoadSqlFile(_database,PathOf("column-rows.sql"));
 			}
 			catch(Exception) {
 				ScratchDb.DropQuietly(_database);//ClassCleanup does not run then
@@ -102,6 +103,41 @@ namespace InitSqlTests {
 					|| table=="patfield",kind+" "+table+" "+key);
 			}
 			Assert.AreEqual("1",DataCore.GetScalar("SELECT Status FROM schedule WHERE ScheduleNum="+GetRows("Kind='old-value' AND TableName='schedule'").Single().key));
+		}
+
+		///<summary>column-rows.sql: each date column has a row with a zero date and each text column that may be NULL one with NULL, by name, but in the tables that the file says it leaves out. When this fails
+		///after a change of the schema, run tools\ApiTrial\New-ColumnRows.ps1.</summary>
+		[TestMethod]
+		public void EveryDateAndText_HasARowThatIsOddInIt() {
+			List<string> listLeftOut=Regex.Match(File.ReadAllText(PathOf("column-rows.sql")),@"Tables without rows here: ([a-z0-9 ]+)\.").Groups[1].Value.Split(' ').ToList();
+			Assert.IsTrue(listLeftOut.Count>40);
+			List<(string kind,string table,string column)> listColumns=DataCore.GetTable("SELECT c.DATA_TYPE,c.TABLE_NAME,c.COLUMN_NAME FROM information_schema.COLUMNS c WHERE c.TABLE_SCHEMA=DATABASE() AND c.COLUMN_KEY<>'PRI' "
+				+"AND c.EXTRA NOT LIKE '%GENERATED%' AND (c.DATA_TYPE IN ('date','datetime') OR (c.IS_NULLABLE='YES' AND (c.DATA_TYPE LIKE '%char' OR c.DATA_TYPE LIKE '%text')))").Rows.Cast<DataRow>()
+				.Select(x => (x[0].ToString()!.StartsWith("date",StringComparison.Ordinal) ? "zero-date-" : "null-text-",x[1].ToString()!,x[2].ToString()!)).Where(x => !listLeftOut.Contains(x.Item2)).ToList();
+			List<(string kind,string table,long key)> listRows=GetRows("Kind LIKE 'zero-date-%' OR Kind LIKE 'null-text-%'");
+			List<string> listWrong=new List<string>();
+			foreach((string kind,string table,string column) in listColumns) {
+				List<long> listKeys=listRows.Where(x => x.kind==kind+column && x.table==table).Select(x => x.key).ToList();
+				if(listKeys.Count!=1 || DataCore.GetScalar("SELECT COUNT(*) FROM `"+table+"` WHERE `"+_dictKeys[table]+"`="+POut.Long(listKeys[0])+" AND `"+column+"`"+(kind=="zero-date-" ? "='0000-00-00'" : " IS NULL"))!="1") {
+					listWrong.Add(table+"."+column);
+				}
+			}
+			Assert.AreEqual("",string.Join(", ",listWrong));
+			Assert.AreEqual(listColumns.Count,listRows.Count,"A name of a column that is not there any more.");
+		}
+
+		///<summary>The other columns of such a row are as today, so that what an action does with it is about the one.</summary>
+		[TestMethod]
+		public void TheRowsByColumn_AreOddInOneColumnOnly() {
+			List<string> listWrong=new List<string>();
+			foreach(IGrouping<string,(string kind,string table,long key)> group in GetRows("KeyNum>=7100000").GroupBy(x => x.table)) {
+				List<string> listOdd=DataCore.GetTable("SELECT DATA_TYPE,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='"+group.Key+"' AND EXTRA NOT LIKE '%GENERATED%' "
+					+"AND (DATA_TYPE IN ('date','datetime') OR (IS_NULLABLE='YES' AND (DATA_TYPE LIKE '%char' OR DATA_TYPE LIKE '%text')))").Rows.Cast<DataRow>()
+					.Select(x => x[0].ToString()!.StartsWith("date",StringComparison.Ordinal) ? "COALESCE(`"+x[1]+"`='0000-00-00',0)" : "(`"+x[1]+"` IS NULL)").ToList();
+				listWrong.AddRange(DataCore.GetTable("SELECT `"+_dictKeys[group.Key]+"` FROM `"+group.Key+"` WHERE `"+_dictKeys[group.Key]+"` IN ("+string.Join(",",group.Select(x => x.key))+") AND "+string.Join("+",listOdd)+"<>1")
+					.Rows.Cast<DataRow>().Select(x => group.Key+" "+x[0]));
+			}
+			Assert.AreEqual("",string.Join(", ",listWrong));
 		}
 
 		///<summary>The number that the rows point at when they point nowhere is in no table, and no row has a key outside this file's range.</summary>
@@ -224,7 +260,7 @@ namespace InitSqlTests {
 
 		[TestMethod]
 		public void TheData_IsMadeUp() {
-			foreach(string file in new[] { "practice.sql","old-rows.sql" }) {
+			foreach(string file in new[] { "practice.sql","old-rows.sql","column-rows.sql" }) {
 				string text=File.ReadAllText(PathOf(file),new UTF8Encoding(false,true));
 				List<string> listPhones=Regex.Matches(text,@"\(?206\)?[ .-]*(\d{3})[ .-]*(\d{2})\d{2}").Cast<Match>().Where(x => x.Groups[1].Value!="555" || x.Groups[2].Value!="01").Select(x => x.Value).ToList();
 				Assert.AreEqual(0,listPhones.Count,string.Join(", ",listPhones));

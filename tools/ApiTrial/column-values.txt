@@ -1,0 +1,207 @@
+# What the rows of column-rows.sql hold beside their one odd column (New-ColumnRows.ps1), where the schema and the column's name do not say it.
+#   table: column=value | column=value     the rows of a table; for an odd column, what it holds in the table's other rows
+#   own table: ...                         what the rows stand on, one row for each table that names it: its patient, a procedure, a claim
+#   beside table other: ...                rows of another table that belong to them, so that a claim has its procedure and a payment its split
+# {key} is the row's own number, {own} the number of what the table's rows stand on, {first:t} the first row of the table t, {table} the table; @d and @dt are ten days ago, @dt with a time.
+# The numbers 7,000,001 to 7,099,999 are rows of old-rows.sql.
+
+own patient: LName='Oldrow {table}' | FName='Columns' | Guarantor={own} | PriProv=7000001 | BillingType=7000010 | ClinicNum=7000001 | Birthdate='1980-05-02' | DateFirstVisit='2015-03-02'
+own procedurelog: PatNum={own} | ProcDate=@d | ProcFee=100 | Surf='MO' | ToothNum='14' | ProcStatus=2 | ProvNum=7000001 | DateEntryC=@d | ClinicNum=7000001 | CodeNum=7000002 | UnitQty=1 | DateTP=@d | SecDateEntry=@d | DateComplete=@d
+own claim: PatNum={own} | DateService=@d | DateSent=@d | ClaimStatus='S' | ClaimType='P' | PlanNum=7000001 | InsSubNum=7000001 | ProvTreat=7000001 | ProvBill=7000001 | ClaimFee=100 | InsPayEst=80 | ClinicNum=7000001 | SecDateEntry=@d
+own payment: PatNum={own} | PayType=7000012 | PayDate=@d | DateEntry=@d | PayAmt=10 | ClinicNum=7000001
+own payplan: PatNum={own} | Guarantor={own} | PayPlanDate=@d | DatePayPlanStart=@d | NumberOfPayments=2 | PayAmt=50 | CompletedAmt=100
+own sheet: PatNum={own} | SheetType=6 | DateTimeSheet=@dt | FontSize=9 | FontName='Arial' | Width=850 | Height=1100 | ClinicNum=7000001
+own eform: PatNum={own} | Description='Old form' | DateTimeShown=@dt | DateTEdited=@dt | Status=3 | MaxWidth=450
+own orthochartrow: PatNum={own} | DateTimeService=@dt | UserNum=7000001 | ProvNum=7000001
+own perioexam: PatNum={own} | ExamDate=@d | ProvNum=7000001
+
+beside claim procedurelog: PatNum={own} | ProcDate=@d | ProcFee=100 | Surf='MO' | ToothNum='14' | ProcStatus=2 | ProvNum=7000001 | DateEntryC=@d | ClinicNum=7000001 | CodeNum=7000002 | UnitQty=1 | DateTP=@d | SecDateEntry=@d | DateComplete=@d
+beside claim claimproc: ProcNum={key} | ClaimNum={key} | PatNum={own} | ProvNum=7000001 | FeeBilled=100 | InsPayEst=80 | BaseEst=80 | InsEstTotal=80 | InsEstTotalOverride=-1 | AllowedOverride=-1 | CopayAmt=-1 | PercentOverride=-1 | CopayOverride=-1 | DedEstOverride=-1 | PaidOtherInsOverride=-1 | WriteOffEst=-1 | WriteOffEstOverride=-1 | PlanNum=7000001 | InsSubNum=7000001 | DateCP=@d | ProcDate=@d | DateEntry=@d | ClinicNum=7000001 | CodeSent='OR020'
+beside ehrpatient patient: LName='Oldrow {table}' | FName='Column' | Guarantor={key} | PriProv=7000001 | BillingType=7000010 | ClinicNum=7000001 | Birthdate='1980-05-02' | DateFirstVisit='2015-03-02'
+beside payment paysplit: PayNum={key} | PatNum={own} | SplitAmt=10 | DatePay=@d | ProcDate=@d | DateEntry=@d | ProvNum=7000001 | ClinicNum=7000001
+beside payplan payplancharge: PayPlanNum={key} | PatNum={own} | Guarantor={own} | ChargeDate=@d | Principal=100 | ProvNum=7000001 | ClinicNum=7000001 | SecDateTEntry=@dt
+beside userod usergroupattach: UserNum={key} | UserGroupNum=7000001
+
+accountingautopay: PayType=7000012
+adjustment: AdjType=7000011 | AdjAmt=-10 | ProcDate=@d | DateEntry=@d | ProcNum=0
+alertitem: Description='Old alert' | ClinicNum=-1 | UserNum=0
+allergy: AllergyDefNum=7001901
+appointmentrule: RuleDesc='Old rule' | CodeStart='OR010' | CodeEnd='OR010'
+apptview: Description='Old view' | ItemOrder=990 | RowsPerIncr=1
+apptviewitem: ApptViewNum=7003201 | ProvNum=0
+autocode: Description='Old auto code'
+autonote: AutoNoteName='Old note' | MainText='Old note'
+autonotecontrol: Descript='Old prompt {key}' | ControlType='Text'
+benefit: PlanNum=7000002 | CovCatNum=7003201 | Percent=80 | CodeNum=0
+canadiannetwork: Abbrev='OLD' | Descript='Old network'
+carecreditwebresponse: PayNum=0 | ProcessingStatus='Completed' | Amount=10
+carrier: CarrierName='Old carrier {key}'
+claim: DateService=@d | DateSent=@d | DateSentOrig=@d | ClaimStatus='S' | ClaimType='P' | ClaimFee=100 | InsPayEst=80 | SecDateEntry=@d
+claimattach: DisplayedFileName='old.jpg' | ActualFileName='old{key}.jpg'
+claimform: Description='Old form' | FontName='Arial' | FontSize=9 | Width=850 | Height=1100
+claimformitem: ClaimFormNum={first:claimform} | FieldName='FixedText'
+claimpayment: CheckDate=@d | DateIssued=@d | SecDateEntry=@d | CheckNum='{key}' | PayType=7000022
+claimproc: Status=0 | FeeBilled=100 | InsPayEst=80 | BaseEst=80 | InsEstTotal=80 | InsEstTotalOverride=-1 | AllowedOverride=-1 | CopayAmt=-1 | PercentOverride=-1 | CopayOverride=-1 | DedEstOverride=-1 | PaidOtherInsOverride=-1 | WriteOffEst=-1 | WriteOffEstOverride=-1 | ProcDate=@d | DateEntry=@d | DateCP=@d | PayPlanNum=0 | CodeSent='OR020'
+claimsnapshot: ClaimType='P' | Fee=100 | InsPayEst=80
+clearinghouse: Description='Old clearinghouse' | ISA08='OLD' | IsClaimExportAllowed=0 | IsEraDownloadAllowed=0 | IsAttachmentSendAllowed=0
+clinic: Description='Old clinic {key}' | Abbr='OLD{key}' | ItemOrder=990
+clockevent: TimeEntered1=@dt | TimeDisplayed1=@dt | TimeEntered2=@dt + INTERVAL 2 HOUR | TimeDisplayed2=@dt + INTERVAL 2 HOUR | OTimeHours='-01:00:00' | Rate2Hours='-01:00:00' | Rate3Hours='-01:00:00'
+computer: CompName='OLD-{key}' | LastHeartBeat=@dt
+computerpref: ComputerName='OLD-{key}' | SensorType='D'
+contact: LName='Oldrow' | FName='Contact'
+covcat: Description='Old coverage' | DefaultPercent=-1 | CovOrder=990
+covspan: CovCatNum=7003201 | FromCode='OR010' | ToCode='OR010'
+creditcard: CCNumberMasked='XXXXXXXXXXXX0000' | CCExpiration='2020-01-31' | PayPlanNum=0
+custrefentry: Note='Old reference'
+dbmlog: MethodName='Old' | LogText='Old'
+definition: Category=4 | ItemOrder=990 | ItemName='Old definition'
+deposit: DateDeposit=@d
+discountplansub: DiscountPlanNum=7002902
+disease: DateStart=@d
+diseasedef: DiseaseName='Old problem' | ItemOrder=990
+displayfield: Description='Old field' | ItemOrder=990
+documentpair: DocNumOriginal=7002304 | DocNumDisplay=7002305
+dunning: DunMessage='Old message' | AgeAccount=90
+eform: Description='Old form' | DateTimeShown=@dt | DateTEdited=@dt | Status=3 | MaxWidth=450
+eformdef: Description='Old form' | IsInternalHidden=1 | MaxWidth=450
+eformfield: ValueLabel='Old field' | FontScale=100
+ehramendment: Description='Old amendment' | DateTRequest=@dt
+ehrmeasureevent: DateTEvent=@dt
+ehrpatient: PatNum={key}
+electid: PayorID='OLD{key}' | CarrierName='Old payer'
+emailattach: EmailMessageNum=7002202 | DisplayedFileName='old.txt' | ActualFileName='old{key}.txt'
+emailmessageuid: RecipientAddress='office@example.com' | MsgId='{key}'
+emailtemplate: Subject='Old template' | BodyText='Old template' | Description='Old template'
+employee: LName='Oldrow' | FName='Employee' | ClockStatus='Home'
+employer: EmpName='Old employer {key}'
+encounter: CodeValue='185349003' | CodeSystem='SNOMEDCT'
+eobattach: ClaimPaymentNum=7003201 | FileName='old{key}.jpg'
+equipment: Description='Old equipment' | DatePurchased=@d | DateEntry=@d | SerialNumber='OLD' | ModelYear='12'
+etrans: DateTimeTrans=@dt
+etrans835attach: EtransNum={first:etrans}
+evaluation: InstructNum=7000001 | StudentNum=7000001 | EvalTitle='Old evaluation'
+fee: FeeSched=7000002 | CodeNum=7000007 | Amount=10 | ProvNum=0
+feesched: Description='Old fees' | ItemOrder=990
+feeschednote: FeeSchedNum=7000002 | Note='Old note'
+forkgrouppermission: UserGroupNum=7000001 | PermType=10001
+forkreleasepart: FileName='old{key}'
+forksetting: SettingKey='OldRow{key}'
+glidewellacct: AccountNumber='OLD{key}'
+grouppermission: UserGroupNum=7000001 | PermType=16
+histappointment: HistUserNum=7000001 | HistDateTStamp=@dt | HistApptAction=1 | AptStatus=1 | Pattern='/XXXX/' | Confirmed=7000014 | Op=7000001 | AptDateTime=@dt
+imagingdevicesetting: SettingKey='OldRow{key}'
+insbluebook: ProcCodeNum=7000002 | ProcDate=@d | DateTEntry=@dt | InsPayAmt=80 | ClaimType='P'
+insbluebooklog: Description='Old entry'
+insfilingcode: Descript='Old filing code' | ItemOrder=990
+insfilingcodesubtype: InsFilingCodeNum={first:insfilingcode} | Descript='Old subtype'
+insplan: GroupName='Old plan' | GroupNum='{key}' | ClaimFormNum=7000001 | EmployerNum=7000001
+inssub: SubscriberID='OLD{key}' | ReleaseInfo=1 | AssignBen=1 | DateEffective='2015-01-01'
+installmentplan: MonthlyPayment=10
+insverify: VerifyType=1 | FKey=7000002 | DateLastVerified=@d
+insverifyhist: VerifyType=1 | FKey=7000002 | DateLastVerified=@d
+intervention: CodeValue='OLD' | CodeSystem='SNOMEDCT'
+journalentry: TransactionNum={first:transaction} | DateDisplayed=@d | Memo='Old entry'
+labcase: DateTimeCreated=@dt
+laboratory: Description='Old laboratory'
+labresult: LabPanelNum=7003201 | TestName='Old test'
+labturnaround: Description='Old turnaround' | DaysPublished=10 | DaysActual=14
+language: ClassType='OldRows' | English='Old text'
+languageforeign: ClassType='OldRows' | English='Old text' | Culture='xx-XX' | Translation='Old text'
+letter: Description='Old letter' | BodyText='Old letter'
+lettermerge: Description='Old merge'
+lettermergefield: LetterMergeNum={first:lettermerge} | FieldName='LName'
+maintitem: ItemName='Old maintenance' | IntervalCount=1 | SecDateTEntry=@dt
+maintrecord: MaintItemNum={first:maintitem} | DateDone=@d | SecDateTEntry=@dt
+medicalorder: Description='Old order'
+medication: MedName='Old medicine {key}' | GenericNum={key}
+medlab: SpecimenID='OLD-{key}' | ObsTestID='001' | ResultStatus='F' | DateTimeCollected=@dt | DateTimeEntered=@dt | DateTimeReported=@dt
+medlabresult: MedLabNum=7003201 | ObsID='{key}'
+medlabspecimen: MedLabNum=7003201 | SpecimenID='OLD-{key}'
+mountdef: Description='Old mount' | ItemOrder=990 | Width=100 | Height=100
+operatory: OpName='Old operatory' | Abbrev='OLD' | ItemOrder=990
+orthocase: Fee=1000 | BandingDate=@d
+orthochart: FieldName='Old field' | FieldValue='Old value' | DateService=@d
+orthochartlog: DateTimeLog=@dt | DateTimeService=@dt | OrthoChartRowNum=0
+orthohardware: DateExam=@d | ToothRange='8,9'
+orthoplanlink: OrthoCaseNum={first:orthocase}
+orthoproclink: OrthoCaseNum={first:orthocase} | ProcLinkType=1
+patfield: FieldName='Old field' | FieldValue='Old value'
+patfielddef: FieldName='Old field {key}' | ItemOrder=990
+patient: LName='Oldrow {table}' | FName='Column' | Guarantor={key} | Birthdate='1980-05-02' | DateFirstVisit='2015-03-02'
+patientlink: PatNumTo=7000001
+payconnectresponseweb: PayNum=0 | ProcessingStatus='Completed'
+payment: PayType=7000012 | PayDate=@d | DateEntry=@d | PayAmt=10
+payortype: SopCode='1'
+payperiod: DateStart='2012-01-01' | DateStop='2012-01-14' | DatePaycheck='2012-01-19'
+payplan: Guarantor={own} | PayPlanDate=@d | DatePayPlanStart=@d | NumberOfPayments=2 | PayAmt=50 | CompletedAmt=100 | PlanNum=0 | InsSubNum=0
+payplancharge: Guarantor={own} | ChargeDate=@d | Principal=10 | ProcNum=0
+payplanlink: LinkType=2 | FKey=7003201
+payplanperiodskipped: PeriodDate=@d
+paysplit: SplitAmt=10 | DatePay=@d | ProcDate=@d | DateEntry=@d | PayPlanNum=0
+pearlrequest: RequestId='old{key}' | DocNum=7002305 | RequestStatus=2 | DateTSent=@d
+periomeasure: SequenceType=4 | IntTooth=3 | ToothValue=-1 | MBvalue=3 | Bvalue=3 | DBvalue=3 | MLvalue=3 | Lvalue=3 | DLvalue=3
+pharmacy: StoreName='Old pharmacy'
+popup: Description='Old popup' | DateTimeEntry=@dt | IsDisabled=1
+printer: ComputerNum={first:computer}
+procbutton: Description='Old button' | ItemOrder=990
+proccodenote: CodeNum=7000006 | ProcTime='/X/' | ProcStatus=2
+procedurecode: ProcCode='X{key}' | Descript='Old code' | AbbrDesc='old' | ProcTime='/X/' | ProcCat=7000033 | TreatArea=3
+program: ProgDesc='Old program link'
+programproperty: ProgramNum={first:program} | PropertyDesc='Old property' | ClinicNum=0
+provider: Abbr='OLD{key}' | LName='Oldrow' | FName='Provider' | ItemOrder=990
+providerident: ProvNum=7000003 | PayorID='OLD01' | IDNumber='{key}'
+question: Description='Old question'
+questiondef: Description='Old question' | ItemOrder=990
+quickpastecat: Description='Old notes' | ItemOrder=990
+quickpastenote: QuickPasteCatNum={first:quickpastecat} | Note='Old note'
+recalltype: Description='Old recall' | DefaultInterval=393216 | TimePattern='/XX/' | Procedures='OR010'
+reconcile: DateReconcile=@d
+recurringcharge: ChargeStatus=1 | PayNum=0 | DateTimeCharge=@dt
+referral: LName='Oldrow' | FName='Referral' | PatNum=0
+repeatcharge: ProcCode='OR010' | ChargeAmt=10 | IsEnabled=0 | DateStart=@d
+reqneeded: Descript='Old requirement'
+reqstudent: ReqNeededNum={first:reqneeded} | Descript='Old requirement' | PatNum=0 | ProcNum=0
+rxdef: Drug='Old medicine'
+schedule: SchedDate=@day + INTERVAL 33 DAY | SchedType=1 | StartTime='08:00:00' | StopTime='09:00:00' | EmployeeNum=0
+schoolclass: GradYear=2012 | Descript='Old class'
+schoolcourse: CourseID='OLD' | Descript='Old course'
+screen: Birthdate='2005-01-01' | ScreenGroupNum={first:screengroup} | SheetNum=0
+screengroup: Description='Old screening' | SGDate=@d
+sheet: SheetType=6 | DateTimeSheet=@dt | FontSize=9 | FontName='Arial' | Width=850 | Height=1100
+sheetdef: Description='Old form' | SheetType=6 | FontSize=9 | FontName='Arial' | Width=850 | Height=1100
+sheetfield: FieldType=2 | FieldValue='Old text' | FontSize=9 | FontName='Arial' | Width=100 | Height=20
+sheetfielddef: SheetDefNum={first:sheetdef} | FieldType=2 | FieldValue='Old text' | FontSize=9 | FontName='Arial' | Width=100 | Height=20
+sigbutdef: ButtonText='Old button' | ButtonIndex=99 | ComputerName='OLD'
+sigelementdef: SigText='Old text' | ItemOrder=990
+sigmessage: ButtonText='Old button' | MessageDateTime=@dt | AckDateTime=@dt
+site: Description='Old site'
+smsfrommobile: MsgText='Old text' | DateTimeReceived=@dt | MobilePhoneNumber='2065550136' | GuidMessage='old{key}'
+sshhostkey: Host='old{key}.example.com' | Port=22 | KeyType='ssh-ed25519' | FingerprintSha256='old' | DateTStored=@dt
+supplier: Name='Old supplier'
+supply: CatalogNumber='OLD' | Descript='Old supply' | Category=7000021 | ItemOrder=990
+supplycount: CountStatus=1 | DateTimeEntry=@dt
+supplycountline: SupplyCountNum={first:supplycount} | LotNumber='{key}'
+supplyledger: Reason='Old entry' | DateTimeEntry=@dt | PatNum=0 | ProcNum=0
+supplylot: LotNumber='{key}'
+supplyneeded: Description='Old need'
+supplyorder: DatePlaced=@d | DateReceived=@d
+supplyorderitem: SupplyOrderNum={first:supplyorder} | Qty=1 | Price=1
+taskhist: UserNumHist=7000001 | TaskNum=7002103 | TaskListNum=7000001 | DateTStamp=@dt | Descript='Old task' | TaskStatus=2 | DateTimeEntry=@dt
+tasklist: Descript='Old list' | Parent=7000001 | DateTimeEntry=@dt
+tasknote: TaskNum=7002103 | Note='Old note'
+terminalactive: ComputerName='OLD' | PatNum=0
+timeadjust: TimeEntry=@dt | RegHours='01:00:00'
+toolbutitem: ProgramNum={first:program} | ButtonText='Old button'
+toothinitial: ToothNum='3'
+transaction: PayNum=0
+transactioninvoice: FileName='old.pdf'
+treatplandecline: TreatPlanNum=7000120
+tsitranslog: TransType=1 | TransDateTime=@dt
+usergroup: Description='Old group {key}'
+userod: UserName='oldrows.{key}' | EmployeeNum=0 | ClinicNum=0 | ProvNum=0
+userquery: Description='Old query' | QueryText='SELECT 1'
+vaccineobs: VaccinePatNum=7003201
+vaccinepat: VaccineDefNum=7003201 | ProvNumOrdering=7000001 | ProvNumAdminister=7000001
+xchargetransaction: TransType='Purchase' | Amount=10
+xwebresponse: TransactionStatus=3 | PatNum={own} | Amount=10
+zipcode: ZipCodeDigits='98101' | City='Ambervale' | State='WA'
