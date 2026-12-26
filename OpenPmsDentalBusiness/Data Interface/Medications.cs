@@ -454,6 +454,20 @@ namespace OpenPmsDentalBusiness{
 			return GetOne((GetOne(medicationNum)).GenericNum);
 		}
 
+		///<summary>The medication with this number. One that is gone from the list is an empty medication of the same number, named "(medication deleted)", so that what
+		///points to it can still be shown and changed. Never null.</summary>
+		public static Medication GetMedicationOrDeleted(long medicationNum) {
+			Meth.NoCheckMiddleTierRole();
+			return GetMedication(medicationNum)
+				??new Medication { MedicationNum=medicationNum,GenericNum=medicationNum,MedName=Lans.g("Medications","(medication deleted)"),Notes="" };
+		}
+
+		///<summary>The generic of the medication with this number, as GetMedicationOrDeleted gives it. Never null.</summary>
+		public static Medication GetGenericOrDeleted(long medicationNum) {
+			Meth.NoCheckMiddleTierRole();
+			return GetMedicationOrDeleted(GetMedicationOrDeleted(medicationNum).GenericNum);
+		}
+
 		///<summary>Gets the medication name.  Also, generic in () if applicable.  Returns empty string if not found.</summary>
 		public static string GetDescription(long medicationNum) {
 			Meth.NoCheckMiddleTierRole();

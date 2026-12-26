@@ -186,13 +186,13 @@ namespace OpenPmsDental {
 					row.Cells.Add("");//generic notes
 				}
 				else {
-					Medication medicationGeneric=Medications.GetGeneric(_listMedicationPats[i].MedicationNum);
-					string medName=Medications.GetMedication(_listMedicationPats[i].MedicationNum).MedName;
+					Medication medicationGeneric=Medications.GetGenericOrDeleted(_listMedicationPats[i].MedicationNum);
+					string medName=Medications.GetMedicationOrDeleted(_listMedicationPats[i].MedicationNum).MedName;
 					if(medicationGeneric.MedicationNum!=_listMedicationPats[i].MedicationNum) {//not generic
 						medName+=" ("+medicationGeneric.MedName+")";
 					}
 					row.Cells.Add(medName);
-					row.Cells.Add(Medications.GetGeneric(_listMedicationPats[i].MedicationNum).Notes);
+					row.Cells.Add(medicationGeneric.Notes);
 				}
 				row.Cells.Add(_listMedicationPats[i].PatNote);
 				if(MedicationPats.IsMedActive(_listMedicationPats[i])) {

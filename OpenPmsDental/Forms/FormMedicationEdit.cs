@@ -73,8 +73,9 @@ namespace OpenPmsDental{
 				}
 			}
 			else {
-				textGenericName.Text=Medications.GetMedication(MedicationCur.GenericNum).MedName;
-				textNotes.Text=Medications.GetMedication(MedicationCur.GenericNum).Notes;
+				Medication medicationGeneric=Medications.GetMedicationOrDeleted(MedicationCur.GenericNum);
+				textGenericName.Text=medicationGeneric.MedName;
+				textNotes.Text=medicationGeneric.Notes;
 				textNotes.ReadOnly=true;
 				_listBrands=new List<string>();
 				comboBrands.Visible=false;

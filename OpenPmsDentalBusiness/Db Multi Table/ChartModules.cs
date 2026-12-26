@@ -1665,17 +1665,17 @@ namespace OpenPmsDentalBusiness {
 								row["Field"]="Medication - "+listMedicationPats[i].MedDescript;
 							}
 							else { //Get the correct name for this medication.
-								medication=Medications.GetMedication(listMedicationPats[i].MedicationNum);
+								medication=Medications.GetMedicationOrDeleted(listMedicationPats[i].MedicationNum);
 								text=medication.MedName;
 								if(medication.MedicationNum != medication.GenericNum) {
-									text+="("+Medications.GetMedication(medication.GenericNum).MedName+")";
+									text+="("+Medications.GetMedicationOrDeleted(medication.GenericNum).MedName+")";
 								}
 								row["Field"]="Medication - "+text;
 							}
 							text=listMedicationPats[i].PatNote; //Formatting our field for Contents
 							string noteMedGeneric="";
 							if(listMedicationPats[i].MedicationNum!=0) {
-								noteMedGeneric=Medications.GetGeneric(listMedicationPats[i].MedicationNum).Notes;
+								noteMedGeneric=Medications.GetGenericOrDeleted(listMedicationPats[i].MedicationNum).Notes;
 							}
 							if(!string.IsNullOrWhiteSpace(noteMedGeneric)) {
 								text+="("+noteMedGeneric+")";

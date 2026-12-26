@@ -185,7 +185,7 @@ namespace OpenPmsDentalBusiness {
 						if(medicationPat!=null) {
 							MedicationPats.Delete(medicationPat);
 							securityLog.PermType=EnumPermType.PatMedicationListEdit;
-							securityLog.LogText=(medicationPat.MedicationNum==0 ? medicationPat.MedDescript : Medications.GetMedication(medicationPat.MedicationNum).MedName
+							securityLog.LogText=(medicationPat.MedicationNum==0 ? medicationPat.MedDescript : Medications.GetMedicationOrDeleted(medicationPat.MedicationNum).MedName
 								)+" deleted by DoseSpot"+"\r\n"
 								+(String.IsNullOrEmpty(medicationPat.PatNote) ? "" : "Pat note: "+medicationPat.PatNote);
 							securityLog.PatNum=medicationPat.PatNum;//probably the same but better safe than sorry.
@@ -342,7 +342,7 @@ namespace OpenPmsDentalBusiness {
 				MedicationPats.Update(listMedicationPats[i]);//Discontinue the medication locally to match what shows in the eRx interface.
 				string medDescript=listMedicationPats[i].MedDescript;
 				if(listMedicationPats[i].MedicationNum!=0) {
-					medDescript=Medications.GetMedication(listMedicationPats[i].MedicationNum).MedName;
+					medDescript=Medications.GetMedicationOrDeleted(listMedicationPats[i].MedicationNum).MedName;
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,listMedicationPats[i].PatNum,medDescript+" DoseSpot set inactive",LogSources.eRx);
 			}

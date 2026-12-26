@@ -66,9 +66,9 @@ namespace OpenPmsDental{
 				labelEdit.Visible=false;
 			}
 			else {
-				textMedName.Text=Medications.GetMedication(MedicationPatCur.MedicationNum).MedName;
-				textGenericName.Text=Medications.GetGeneric(MedicationPatCur.MedicationNum).MedName;
-				textMedNote.Text=Medications.GetGeneric(MedicationPatCur.MedicationNum).Notes;
+				textMedName.Text=Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName;
+				textGenericName.Text=Medications.GetGenericOrDeleted(MedicationPatCur.MedicationNum).MedName;
+				textMedNote.Text=Medications.GetGenericOrDeleted(MedicationPatCur.MedicationNum).Notes;
 			}
 			comboProv.Items.Add(Lan.g(this,"none"));
 			_listProviders=Providers.GetDeepCopy(true);
@@ -171,9 +171,9 @@ namespace OpenPmsDental{
 			}
 			MedicationPatCur.RxCui=formMedicationEdit.MedicationCur.RxCui;
 			_medicationPatOld.RxCui=MedicationPatCur.RxCui;//saved with the medication, for every patient's row of it
-			textMedName.Text=Medications.GetMedication(MedicationPatCur.MedicationNum).MedName;//The edit button is not visible if MedicationNum=0.
-			textGenericName.Text=Medications.GetGeneric(MedicationPatCur.MedicationNum).MedName;//The edit button is not visible if MedicationNum=0.
-			textMedNote.Text=Medications.GetGeneric(MedicationPatCur.MedicationNum).Notes;//The edit button is not visible if MedicationNum=0.
+			textMedName.Text=Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName;//The edit button is not visible if MedicationNum=0.
+			textGenericName.Text=Medications.GetGenericOrDeleted(MedicationPatCur.MedicationNum).MedName;//The edit button is not visible if MedicationNum=0.
+			textMedNote.Text=Medications.GetGenericOrDeleted(MedicationPatCur.MedicationNum).Notes;//The edit button is not visible if MedicationNum=0.
 			textRxNormDesc.Text=RxNorms.GetDescByRxCui(MedicationPatCur.RxCui.ToString());
 		}
 
@@ -198,7 +198,7 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,MedicationPatCur.MedDescript+" deleted");
 			}
 			else {
-				SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,Medications.GetMedication(MedicationPatCur.MedicationNum).MedName+" deleted");
+				SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName+" deleted");
 			}
 			MedicationPatCur=null;//This prevents other windows trying to use the medication pat after this window has closed.
 			DialogResult=DialogResult.OK;
@@ -233,7 +233,7 @@ namespace OpenPmsDental{
 			MedicationPatCur.DateStop=PIn.Date(textDateStop.Text);
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
 				if(ClinicalL.TrySaveRow(MedicationPatCur,_medicationPatOld,IsNew,EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,() =>
-					(MedicationPatCur.MedicationNum==0 ? MedicationPatCur.MedDescript : Medications.GetMedication(MedicationPatCur.MedicationNum).MedName)+" edited"))
+					(MedicationPatCur.MedicationNum==0 ? MedicationPatCur.MedDescript : Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName)+" edited"))
 				{
 					DialogResult=DialogResult.OK;
 				}
@@ -245,7 +245,7 @@ namespace OpenPmsDental{
 					SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,MedicationPatCur.MedDescript+" added");
 				}
 				else {
-					SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,Medications.GetMedication(MedicationPatCur.MedicationNum).MedName+" added");
+					SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName+" added");
 				}
 			}
 			else{
@@ -254,7 +254,7 @@ namespace OpenPmsDental{
 					SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,MedicationPatCur.MedDescript+" edited");
 				}
 				else {
-					SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,Medications.GetMedication(MedicationPatCur.MedicationNum).MedName+" edited");
+					SecurityLogs.MakeLogEntry(EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName+" edited");
 				}
 			}
 			DialogResult=DialogResult.OK;

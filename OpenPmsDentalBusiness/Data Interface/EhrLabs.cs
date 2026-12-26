@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -35,6 +36,15 @@ namespace OpenPmsDentalBusiness{
 			return ProcessHl7Message(message,null, IsImport);
 		}
 
+		///<summary>The fields of a segment of a lab message, up to the last one that is read of every OBR, OBX and SPM segment.</summary>
+		private const int FIELDS_READ=31;
+
+		///<summary>One component of a field of a lab message, or one subcomponent of it, "" when the laboratory left it out.</summary>
+		private static string GetComponent(string field,int component,int subcomponent=-1) {
+			string text=field.Split('^').ElementAtOrDefault(component)??"";
+			return subcomponent<0 ? text : text.Split('&').ElementAtOrDefault(subcomponent)??"";
+		}
+
 		///<summary>Surround with Try/Catch.  Processes an HL7 message into an EHRLab object.</summary>
 		public static List<EhrLab> ProcessHl7Message(string message, Patient patCur, bool isImport){
 			//Patient patcur;
@@ -51,6 +61,9 @@ namespace OpenPmsDentalBusiness{
 			for(int s=0;s<segments.Length;s++) {
 				string segment=segments[s];
 				fields=segment.Split('|');
+				if(fields[0]=="OBR" || fields[0]=="OBX" || fields[0]=="SPM") {
+					fields=fields.Concat(Enumerable.Repeat("",Math.Max(0,FIELDS_READ-fields.Length))).ToArray();//a laboratory leaves out the empty fields at the end
+				}
 				switch(fields[0]) {//Segment Identifier.
 					case "MSH":
 						if(fields[8]!="ORU^R01^ORU_R01") {
@@ -372,7 +385,7 @@ namespace OpenPmsDentalBusiness{
 								//OBX-5.6 - Coding System Version ID
 								//OBX-5.7 - Alternate Coding System Version ID
 								if(labResult.ValueType==HL70125.CWE) {
-									labResult.ObservationValueCodedElementTextOriginal=fields[5].Split('^')[8];
+									labResult.ObservationValueCodedElementTextOriginal=GetComponent(fields[5],8);
 								}
 								break;
 							case HL70125.DT:
@@ -404,7 +417,7 @@ namespace OpenPmsDentalBusiness{
 						//Units
 						if(fields[6].Length!=0) {
 							labResult.UnitsID											=fields[6].Split('^')[0];
-							labResult.UnitsText										=fields[6].Split('^')[1];
+							labResult.UnitsText										=GetComponent(fields[6],1);
 							try { labResult.UnitsCodeSystemName			=fields[6].Split('^')[2]; }
 							catch { }
 							try { labResult.UnitsIDAlt							=fields[6].Split('^')[3]; }
@@ -427,12 +440,12 @@ namespace OpenPmsDentalBusiness{
 						labResult.AnalysisDateTime=fields[19];
 						//performing organization Name (with additional info)
 						labResult.PerformingOrganizationName=fields[23].Split('^')[0];
-						labResult.PerformingOrganizationNameAssigningAuthorityNamespaceId			=fields[23].Split('^')[5].Split('&')[0];
-						labResult.PerformingOrganizationNameAssigningAuthorityUniversalId			=fields[23].Split('^')[5].Split('&')[1];
-						labResult.PerformingOrganizationNameAssigningAuthorityUniversalIdType	=fields[23].Split('^')[5].Split('&')[2];
+						labResult.PerformingOrganizationNameAssigningAuthorityNamespaceId			=GetComponent(fields[23],5,0);
+						labResult.PerformingOrganizationNameAssigningAuthorityUniversalId			=GetComponent(fields[23],5,1);
+						labResult.PerformingOrganizationNameAssigningAuthorityUniversalIdType	=GetComponent(fields[23],5,2);
 						try { labResult.PerformingOrganizationIdentifierTypeCode	=(HL70203)Enum.Parse(typeof(HL70203),fields[23].Split('^')[7]); }
 						catch { }
-						labResult.PerformingOrganizationIdentifier=fields[23].Split('^')[9];
+						labResult.PerformingOrganizationIdentifier=GetComponent(fields[23],9);
 						//Performing Organization Address
 						labResult.PerformingOrganizationAddressStreet									=fields[24].Split('^')[0].Split('&')[0];
 						try { labResult.PerformingOrganizationAddressOtherDesignation		=fields[24].Split('^')[1]; }
@@ -450,9 +463,6 @@ namespace OpenPmsDentalBusiness{
 						try { labResult.PerformingOrganizationAddressCountyOrParishCode	=fields[24].Split('^')[7]; }
 						catch { }
 						//Performing Organization Medical Director
-						if(fields.Length<=25) {
-							break;//next segment. this one is finished.
-						}
 						labResult.MedicalDirectorID										=fields[25].Split('^')[0];
 						try { labResult.MedicalDirectorFName						=fields[25].Split('^')[1]; }
 						catch { }

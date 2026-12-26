@@ -66,7 +66,7 @@ namespace OpenPmsDental {
 					}
 					if(listRxAlerts[i].NotificationMsg=="") {
 						Medications.RefreshCache();
-						listMedicationsMatches.Add(Medications.GetMedication(listRxAlerts[i].MedicationNum).MedName);
+						listMedicationsMatches.Add(Medications.GetMedicationOrDeleted(listRxAlerts[i].MedicationNum).MedName);
 					}
 					else {
 						listCustomMessages.Add(listRxAlerts[i].NotificationMsg);

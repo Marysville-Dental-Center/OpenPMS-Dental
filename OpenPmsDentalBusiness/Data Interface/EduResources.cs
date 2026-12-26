@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness{
 					continue;
 				}
 				if(listEduResourcesAll[i].MedicationNum!=0 && listMedicationPats.Exists(x => x.MedicationNum==listEduResourcesAll[i].MedicationNum 
-					|| (x.MedicationNum==0 && Medications.GetMedication(listEduResourcesAll[i].MedicationNum).RxCui==x.RxCui))) 
+					|| (x.MedicationNum==0 && Medications.GetMedication(listEduResourcesAll[i].MedicationNum)?.RxCui==x.RxCui))) 
 				{
 					listEduResourcesRet.Add(listEduResourcesAll[i]);
 					continue;

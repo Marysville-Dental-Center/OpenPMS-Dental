@@ -37,11 +37,11 @@ namespace OpenPmsDental {
 				row=new GridRow();
 				switch(ListReminderRules[i].ReminderCriterion) {
 					case EhrCriterion.Problem:
-						DiseaseDef diseaseDef=DiseaseDefs.GetItem(ListReminderRules[i].CriterionFK);
+						DiseaseDef diseaseDef=DiseaseDefs.GetItem(ListReminderRules[i].CriterionFK)??new DiseaseDef { DiseaseName=Lan.g(this,"(problem deleted)"),ICD9Code="" };
 						row.Cells.Add("Problem ="+diseaseDef.ICD9Code+" "+diseaseDef.DiseaseName);
 						break;
 					case EhrCriterion.Medication:
-						Medication medication = Medications.GetMedication(ListReminderRules[i].CriterionFK);
+						Medication medication = Medications.GetMedicationOrDeleted(ListReminderRules[i].CriterionFK);
 						if(medication.MedicationNum==medication.GenericNum) {//handle generic medication names.
 							row.Cells.Add("Medication = "+medication.MedName);
 						}
@@ -50,7 +50,7 @@ namespace OpenPmsDental {
 						}
 						break;
 					case EhrCriterion.Allergy:
-						row.Cells.Add("Allergy = "+AllergyDefs.GetOne(ListReminderRules[i].CriterionFK).Description);
+						row.Cells.Add("Allergy = "+(AllergyDefs.GetOne(ListReminderRules[i].CriterionFK)?.Description??Lan.g(this,"(allergy deleted)")));
 						break;
 					case EhrCriterion.Age:
 						row.Cells.Add("Age "+ListReminderRules[i].CriterionValue);

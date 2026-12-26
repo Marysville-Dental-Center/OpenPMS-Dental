@@ -44,7 +44,7 @@ namespace OpenPmsDental {
 			}
 			switch((EhrCriterion)comboReminderCriterion.SelectedIndex) {
 				case EhrCriterion.Problem:
-					DiseaseDef diseaseDef=DiseaseDefs.GetItem(ReminderRuleCur.CriterionFK);
+					DiseaseDef diseaseDef=DiseaseDefs.GetItem(ReminderRuleCur.CriterionFK)??new DiseaseDef { DiseaseName=Lan.g(this,"(problem deleted)"),ICD9Code="" };
 					textCriterionFK.Text=diseaseDef.DiseaseName;
 					textICD9.Text=diseaseDef.ICD9Code;
 					break;
@@ -52,7 +52,7 @@ namespace OpenPmsDental {
 				//  textCriterionFK.Text=ICD9s.GetDescription(RuleCur.CriterionFK);
 				//  break;
 				case EhrCriterion.Medication:
-					Medication tempMedication = Medications.GetMedication(ReminderRuleCur.CriterionFK);
+					Medication tempMedication = Medications.GetMedicationOrDeleted(ReminderRuleCur.CriterionFK);
 					if(tempMedication.MedicationNum==tempMedication.GenericNum) {//handle generic medication names.
 						textCriterionFK.Text=tempMedication.MedName;
 					}
@@ -61,7 +61,7 @@ namespace OpenPmsDental {
 					}
 					break;
 				case EhrCriterion.Allergy:
-					textCriterionFK.Text=AllergyDefs.GetOne(ReminderRuleCur.CriterionFK).Description;
+					textCriterionFK.Text=AllergyDefs.GetOne(ReminderRuleCur.CriterionFK)?.Description??Lan.g(this,"(allergy deleted)");
 					break;
 				case EhrCriterion.Age:
 				case EhrCriterion.Gender:

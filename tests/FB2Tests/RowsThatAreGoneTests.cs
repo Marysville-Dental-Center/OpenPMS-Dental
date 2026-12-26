@@ -24,7 +24,7 @@ namespace FB2Tests {
 		private static void Run(Action<Userod> action) {
 			StaRunner.Run(() => {
 				Fb2Db.Begin();
-				Userod userod=Fb2Db.LogInWith(EnumPermType.TaskEdit,EnumPermType.EhrMeasureEventEdit);
+				Userod userod=Fb2Db.LogInWith(EnumPermType.TaskEdit,EnumPermType.EhrMeasureEventEdit,EnumPermType.PatMedicationListEdit,EnumPermType.MedicationDefEdit);
 				if(Defs.GetDefsForCategory(DefCat.TaskPriorities,true).Count==0) {
 					DefT.CreateDefinition(DefCat.TaskPriorities,"Normal",itemValue:"D");
 				}
@@ -90,6 +90,52 @@ namespace FB2Tests {
 				Assert.AreEqual("EXM - Example Labs",Find<Control>(formEhrVaccinePatEdit,"textManufacturer").Text);
 				Call(formEhrVaccinePatEdit,"butSave_Click");
 				Assert.AreEqual(vaccineDefNum.ToString(),Fb2Db.Scalar("SELECT VaccineDefNum FROM vaccinepat WHERE VaccinePatNum="+vaccinePat.VaccinePatNum));
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMedicationThatIsNotInTheListAnyMore_IsListed_AndOpens() {
+			Run(userod => {
+				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Medication");
+				long medicationNum=Medications.Insert(new Medication { MedName="Example brand",GenericNum=GONE,Notes="" });
+				Medications.RefreshCache();
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedicationNum=GONE,PatNote="Of a medication that is gone",MedDescript="",ErxGuid="" });
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedicationNum=medicationNum,PatNote="Of a generic that is gone",MedDescript="",ErxGuid="" });
+				using FormMedical formMedical=new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient);
+				Call(formMedical,"FormMedical_Load");
+				CollectionAssert.AreEquivalent(new[] { "(medication deleted)","Example brand ((medication deleted))" },Find<GridOD>(formMedical,"gridMeds").ListGridRows.Select(x => x.Cells[0].Text).ToArray());
+				foreach(MedicationPat medicationPat in MedicationPats.Refresh(patient.PatNum,includeDiscontinued:true)) {
+					using FormMedPat formMedPat=new FormMedPat { MedicationPatCur=medicationPat };
+					Call(formMedPat,"FormMedPat_Load");
+					Assert.AreEqual("(medication deleted)",Find<Control>(formMedPat,"textGenericName").Text);
+					Find<Control>(formMedPat,"textPatNote").Text="Two each morning";
+					Call(formMedPat,"butSave_Click");
+				}
+				Assert.AreEqual("2",Fb2Db.Scalar("SELECT COUNT(*) FROM medicationpat WHERE PatNote='Two each morning' AND PatNum="+patient.PatNum));
+				using FormMedicationEdit formMedicationEdit=new FormMedicationEdit { MedicationCur=Medications.GetMedication(medicationNum) };
+				Call(formMedicationEdit,"MedicationEdit_Load");
+				Assert.AreEqual("(medication deleted)",Find<Control>(formMedicationEdit,"textGenericName").Text);
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ReminderRules_OfWhatIsGone_AreListed_AndOpen() {
+			Run(userod => {
+				Fb2Db.Execute("DELETE FROM reminderrule");
+				foreach(EhrCriterion ehrCriterion in new[] { EhrCriterion.Problem,EhrCriterion.Medication,EhrCriterion.Allergy }) {
+					ReminderRules.Insert(new ReminderRule { ReminderCriterion=ehrCriterion,CriterionFK=GONE,CriterionValue="",Message="Example" });
+				}
+				using FormReminderRules formReminderRules=new FormReminderRules();
+				Call(formReminderRules,"FormReminderRules_Load");
+				CollectionAssert.AreEquivalent(new[] { "Problem = (problem deleted)","Medication = (medication deleted)","Allergy = (allergy deleted)" },
+					Find<GridOD>(formReminderRules,"gridMain").ListGridRows.Select(x => x.Cells[0].Text).ToArray());
+				foreach(ReminderRule reminderRule in ReminderRules.SelectAll()) {
+					using FormReminderRuleEdit formReminderRuleEdit=new FormReminderRuleEdit { ReminderRuleCur=reminderRule };
+					Call(formReminderRuleEdit,"FormReminderRuleEdit_Load");
+					StringAssert.EndsWith(Find<Control>(formReminderRuleEdit,"textCriterionFK").Text," deleted)");
+				}
 			});
 		}
 

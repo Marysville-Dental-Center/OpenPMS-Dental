@@ -176,7 +176,7 @@ namespace OpenPmsDentalBusiness {
 			//Set the DisplayName.
 			if(string.IsNullOrWhiteSpace(medicationPat.MedDescript) && medicationPat.MedicationNum!=0) {
 				Medication medication=Medications.GetMedication(medicationPat.MedicationNum);
-				doseSpotSelfReported.DisplayName=medication.MedName;
+				doseSpotSelfReported.DisplayName=medication?.MedName??"";//gone from the list
 			}
 			else {
 				doseSpotSelfReported.DisplayName=medicationPat.MedDescript;
