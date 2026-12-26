@@ -81,7 +81,7 @@ right, each with its reason; a new one fails until it uses the way above or gets
 
 With the windows as they were, 39 of the 42 tests of the first two rows fail: the ones that pass are those of the two controls and of CareCredit's payment type, which are not windows.
 
-**Pictures** (before and after, 100% and 150%): Edit Benefit with a hidden category, Edit Payment with a hidden type. The list of payment types is 60 pixels wider, so that "(hidden)" is not cut.
+**Pictures** (before and after, 100% and 150%; gallery G-HIDDEN-VALUES, approved by the owner on 2026-12-25): Edit Benefit with a hidden category, Edit Payment with a hidden type. The list of payment types is 60 pixels wider, so that "(hidden)" is not cut.
 
 ## Values that were lost already
 
