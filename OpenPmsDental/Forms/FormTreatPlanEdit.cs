@@ -16,6 +16,8 @@ namespace OpenPmsDental{
 		private TreatPlan _treatPlanOld;
 		private Userod _userodPresenter;
 		private Userod _userodPresenterOld;
+		///<summary>The plan's presenter is not among the users any more. Save keeps the plan's number unless another presenter, or none, is picked.</summary>
+		private bool _isPresenterMissing;
 
 		///<summary></summary>
 		public FormTreatPlanEdit(TreatPlan treatPlan)
@@ -60,8 +62,9 @@ namespace OpenPmsDental{
 			}
 			if(_treatPlan.UserNumPresenter>0) {
 				_userodPresenter=Userods.GetUser(_treatPlan.UserNumPresenter);
-				_userodPresenterOld=_userodPresenter.Copy();
-				textPresenter.Text=_userodPresenter.UserName;
+				_userodPresenterOld=_userodPresenter?.Copy();
+				_isPresenterMissing=_userodPresenter==null;
+				textPresenter.Text=_isPresenterMissing ? "("+Lan.g(this,"unknown")+")" : _userodPresenter.UserName;
 			}
 			textUserEntry.Text=Userods.GetName(_treatPlan.SecUserNumEntry);
 			textDateTP.Text=_treatPlan.DateTP.ToShortDateString();
@@ -188,7 +191,13 @@ namespace OpenPmsDental{
 			if(!frmUserPick.IsDialogOK) {
 				return;
 			}
-			_userodPresenter=Userods.GetUser(frmUserPick.UserNumSelected);//can be null
+			SetPresenter(frmUserPick.UserNumSelected);
+		}
+
+		///<summary>The presenter picked; 0 for none.</summary>
+		private void SetPresenter(long userNum) {
+			_isPresenterMissing=false;
+			_userodPresenter=Userods.GetUser(userNum);//can be null
 			if(_userodPresenter!=null) {
 				textPresenter.Text=_userodPresenter.UserName;
 				return;
@@ -246,7 +255,7 @@ namespace OpenPmsDental{
 			if(_userodPresenter!=null) {
 				_treatPlan.UserNumPresenter=_userodPresenter.UserNum;
 			}
-			else {
+			else if(!_isPresenterMissing) {
 				_treatPlan.UserNumPresenter=0;
 			}
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log lines

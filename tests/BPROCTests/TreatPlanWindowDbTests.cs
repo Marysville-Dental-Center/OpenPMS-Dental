@@ -9,6 +9,7 @@ using System.Drawing;
 using System.Drawing.Printing;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using CodeBase;
@@ -277,6 +278,43 @@ namespace BPROCTests {
 				Assert.AreEqual(BoxStop.None,Edit("butDelete_Click"));
 				Assert.IsNull(TreatPlans.GetOne(treatPlan.TreatPlanNum));
 			}
+		}
+
+		///<summary>A plan presented by a user who is not among the users any more (an old database): the plan opens, and Save keeps the number until another presenter, or none, is picked.</summary>
+		[TestMethod]
+		public void EditSavedPlan_PresenterIsGone_Opens_AndSaveKeepsTheNumberUntilAnotherIsPicked() {
+			const long USER_GONE=987654;
+			TreatPlan treatPlan=NewSavedPlan();
+			TreatPlan treatPlanOld=treatPlan.Copy();
+			treatPlan.UserNumPresenter=USER_GONE;
+			TreatPlans.Update(treatPlan,treatPlanOld);
+			void Edit(string heading,long? userNumPicked=null) {
+				WindowRig.Run(() => {
+					using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlan);
+					Assert.AreNotEqual(IntPtr.Zero,formTreatPlanEdit.Handle);
+					WindowRig.Call(formTreatPlanEdit,"FormTreatPlanEdit_Load");
+					Assert.AreEqual("(unknown)",WindowRig.Get<Control>(formTreatPlanEdit,"textPresenter").Text);
+					WindowRig.Get<Control>(formTreatPlanEdit,"textHeading").Text=heading;
+					if(userNumPicked!=null) {
+						typeof(FormTreatPlanEdit).GetMethod("SetPresenter",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formTreatPlanEdit,new object[] { userNumPicked.Value });
+					}
+					WindowRig.Call(formTreatPlanEdit,"butSave_Click");
+				});
+			}
+			Edit("Option B");
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			Assert.AreEqual("Option B",treatPlanDb.Heading);
+			Assert.AreEqual(USER_GONE,treatPlanDb.UserNumPresenter);
+			Edit("Option C",userNumPicked:0);
+			Assert.AreEqual(0,TreatPlans.GetOne(treatPlan.TreatPlanNum).UserNumPresenter,"None was picked.");
+			treatPlanOld=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			TreatPlan treatPlanGone=treatPlanOld.Copy();
+			treatPlanGone.UserNumPresenter=USER_GONE;
+			TreatPlans.Update(treatPlanGone,treatPlanOld);
+			Userod userod=Userods.GetFirstOrDefault(x => !x.IsHidden);
+			Assert.IsNotNull(userod);
+			Edit("Option D",userNumPicked:userod.UserNum);
+			Assert.AreEqual(userod.UserNum,TreatPlans.GetOne(treatPlan.TreatPlanNum).UserNumPresenter,"Another was picked.");
 		}
 
 		///<summary>Plans 5: signed while Edit Treatment Plan was open.</summary>

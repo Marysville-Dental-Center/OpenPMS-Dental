@@ -632,6 +632,8 @@ bugs twice, but they do need to be fixed in the end").
     day that is more than one from the server's is refused, with the reason.
 28. **A row of a saved plan lost a hidden priority** (`FormProcTPEdit`): a priority that was hidden since showed as none, and Save of anything else took it away. **Fixed**: it is shown with "(hidden)" and stays until another
     is chosen ([HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md)).
+29. **A saved plan whose presenter is gone does not open** (`FormTreatPlanEdit_Load`): the number of a user who is not in the table any more stopped the window with an error. **Fixed**: the presenter shows
+   as "(unknown)", and Save keeps the stored number unless another presenter, or none, is picked. The other windows of treatment plans, tasks and claims that name a user were looked through: none has the fault.
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
