@@ -16,7 +16,7 @@ namespace NoHqTests {
 	public class DocsMenuPathTests {
 		///<summary>Menus that were removed and that a guide may name only as history ("These were in Setup > OpenPMS API > ... in 0.2").</summary>
 		private static readonly string[] _arrayRemovedMenus=new string[] { "OpenPMS API" };
-		private const string SEGMENT=@"(?:\*\*[^*\n]+?\*\*|[A-Za-z][\w'/&-]*(?:(?: / | - | )[A-Z][\w'/&-]*)*)";
+		private const string SEGMENT=@"(?:\*\*[^*\n]+?\*\*|Forms and Notes|Users and Security|[A-Za-z][\w'/&-]*(?:(?: / | - | )[A-Z][\w'/&-]*)*)";
 		///<summary>"Setup" (plain or bold) followed by " > segment" at least once; not a Setup that is itself a later segment of a path.</summary>
 		private static readonly Regex _regexPath=new Regex(@"(?<!> ?\**)(?:\*\*Setup\*\*|\*\*Setup|\bSetup)((?: ?> ?"+SEGMENT+")+)");
 
@@ -47,6 +47,8 @@ namespace NoHqTests {
 			CollectionAssert.AreEqual(new[] { "Family / Insurance","Payer IDs" },GetPaths("**Setup > Family / Insurance > Payer IDs** opens it").Single());
 			CollectionAssert.AreEqual(new[] { "Preferences","Main Window - General","Miscellaneous" },
 				GetPaths("alerts (Setup > Preferences > Main Window - General > Miscellaneous, \"Check alert interval\").").Single());
+			CollectionAssert.AreEqual(new[] { "Forms and Notes","eForms" },GetPaths("In **Setup > Forms and Notes > eForms** and in Setup, press").Single());
+			CollectionAssert.AreEqual(new[] { "Definitions" },GetPaths("Setup > Definitions and the list").Single());
 			Assert.AreEqual(0,GetPaths("In **Help > Update** > **Setup** (Update Setup), set").Count);
 			MenuNode menuNodeSetup=ReadSetupMenu();
 			Assert.AreEqual("",CheckPath(menuNodeSetup,new[] { "Manage","E-mail" }));
@@ -87,7 +89,7 @@ namespace NoHqTests {
 			"Export Now",//the wiki's Setup button
 			"Jobs",//Workflow Setup's tab, a column of the Alerts window
 		};
-		private static readonly Regex _regexTextPath=new Regex(@"(?<![\w/])(?<![>|] )Setup(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
+		private static readonly Regex _regexTextPath=new Regex(@"(?<![\w/])(?<![>|] )(?<!Advanced )Setup(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
 		private static readonly Regex _regexTextNext=new Regex(@"^(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
 
 		[TestMethod]
@@ -96,6 +98,8 @@ namespace NoHqTests {
 			Assert.AreEqual("",CheckText(menuNodeSetup,"MsgBox.Show(\"Go to Setup | Preferences | Chart - General | Procedures.\");"));
 			Assert.AreEqual("",CheckText(menuNodeSetup,"\"In Setup, Definitions, Image Categories, a category\""));
 			Assert.AreEqual("",CheckText(menuNodeSetup,"\"in Setup > Manage, or\""));
+			Assert.AreEqual("",CheckText(menuNodeSetup,"\"(Setup, Advanced Setup, Data Paths).\""));
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"(Setup, Data Paths).\""));
 			Assert.AreEqual("",CheckText(menuNodeSetup,"\"Accounting > Setup > QuickBooks Online\""));
 			Assert.AreEqual("",CheckText(menuNodeSetup,"x=1;//Setup > Miscellaneous, as it was"),"not a text of the program");
 			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"go to Setup > Miscellaneous.\""));

@@ -4678,7 +4678,7 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Online Scheduling");
 		}
 
-		///<summary>PREDET-2: Setup > Family/Insurance > Predeterminations (docs/specs/predetermination-decision.md, sections 2 to 5). Opening and the
+		///<summary>PREDET-2: Setup > Family / Insurance > Predeterminations (docs/specs/predetermination-decision.md, sections 2 to 5). Opening and the
 		///program's settings need Setup; the follow-up settings the OpenPMS API keeps need Workflow Setup, which the API checks.</summary>
 		private void menuItemPredeterminations_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
@@ -5113,7 +5113,7 @@ namespace OpenPmsDental{
 			_menuItemDictation.Available=hasApi;
 			//API-SET-3: Setup > Appointments > Online Scheduling, by the address alone (U8); the click needs Setup.
 			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApi);
-			//PREDET-2: Setup > Family/Insurance > Predeterminations, by the address alone; the click needs Setup.
+			//PREDET-2: Setup > Family / Insurance > Predeterminations, by the address alone; the click needs Setup.
 			_menuItemPredeterminations.Available=hasApi;
 		}
 

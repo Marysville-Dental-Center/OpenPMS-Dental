@@ -55,7 +55,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.DentalXChange {
 
 		public static string GetNotConfiguredMessage() {
 			return Lans.g("ClaimConnect","DentalXChange is not set up: enter the partner Client and Service ID that DentalXChange issued to this office in "
-				+"Setup > Family/Insurance > Clearinghouses, on the ClaimConnect clearinghouse.");
+				+"Setup > Family / Insurance > Clearinghouses, on the ClaimConnect clearinghouse.");
 		}
 
 		///<summary>Stores both values (trimmed) through ForkSettings.Save (Setup, the permission of the Clearinghouses window; one security-log entry

@@ -340,7 +340,7 @@ namespace ImagingCapture.Templates {
 				}
 				catch(Exception exDelete) {
 					error+=" The incomplete mount definition "+mountDef.MountDefNum.ToString(CultureInfo.InvariantCulture)+" could not be deleted ("
-						+exDelete.Message+"); delete it in Setup, Mounts.";
+						+exDelete.Message+"); delete it in Setup, Imaging, Mounts.";
 				}
 				return null;
 			}

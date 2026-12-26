@@ -8150,7 +8150,7 @@ namespace OpenPmsDentalBusiness{
 					}
 					//an automatic synch would violate the rule of not calling external methods.
 					//Recalls.SynchAllPatients();
-					using MsgBoxCopyPaste msgbox=new MsgBoxCopyPaste("When this conversion is done, you will also need to resynchronize all patient recalls from inside the Setup | Recall Types window.");
+					using MsgBoxCopyPaste msgbox=new MsgBoxCopyPaste("When this conversion is done, you will also need to resynchronize all patient recalls from inside the Setup | Appointments | Recall Types window.");
 					msgbox.TopMost=true;
 					msgbox.ShowDialog();
 					//Get rid of unused prefs-----------------------------------------------------------------

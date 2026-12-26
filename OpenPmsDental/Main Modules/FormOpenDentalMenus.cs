@@ -48,7 +48,7 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemNoAlerts;
 		///<summary>API-SET-3: Setup > Appointments > Online Scheduling, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemOnlineScheduling;
-		///<summary>PREDET-2: Setup > Family/Insurance > Predeterminations, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		///<summary>PREDET-2: Setup > Family / Insurance > Predeterminations, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemPredeterminations;
 		private MenuItemOD _menuItemPatDashboards;
 		private MenuItemOD _menuItemPatPortalTransactions;

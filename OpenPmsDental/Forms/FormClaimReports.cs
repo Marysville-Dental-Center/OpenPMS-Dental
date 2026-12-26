@@ -95,7 +95,7 @@ namespace OpenPmsDental{
 				}
 			}
 			else if(!Directory.Exists(clearinghouseClin.ResponsePath)) {
-				MsgBox.Show(this,"Clearinghouse report path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
+				MsgBox.Show(this,"Clearinghouse report path is invalid. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
 				return;
 			}
 			ODProgressExtended progressExtended=new ODProgressExtended(this

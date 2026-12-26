@@ -1,5 +1,5 @@
 ﻿// The gallery of PREDET-2 and PREDET-3 (docs/specs/predetermination-decision.md, sections 2 to 5): the Treatment Plan module with the Predet column
-// in each state (and the module before it), the Predeterminations setup window, Setup > Family/Insurance with its menu item, the appointment's
+// in each state (and the module before it), the Predeterminations setup window, Setup > Family / Insurance with its menu item, the appointment's
 // PreAuth tag and bubble line, and Edit Appointment's notes about the expected answer and the lapse. FitGallery runs no Load and has no database,
 // so the module and the setup window are filled here, only when OPMS_UI_PREDET_GALLERY_STATE is set; the menu, the tag and the notes are drawn by
 // the opt-in test methods below (OPMS_PREDET_GALLERY names their folder). The before pictures are drawn by the same file on a copy of main, with
@@ -271,7 +271,7 @@ namespace UiRefreshTests {
 		}
 		//PREDET-AFTER-END
 
-		///<summary>Setup > Family/Insurance as the program builds it (LayoutSubMenuFamIns) on a computer with an OpenPMS API address, at 100% and
+		///<summary>Setup > Family / Insurance as the program builds it (LayoutSubMenuFamIns) on a computer with an OpenPMS API address, at 100% and
 		///150%; on main (the before copy) the same menu without Predeterminations. Files menu-setup-famins-<100|150>.png.</summary>
 		[TestMethod]
 		public void Gallery_SetupFamIns_Predeterminations() {

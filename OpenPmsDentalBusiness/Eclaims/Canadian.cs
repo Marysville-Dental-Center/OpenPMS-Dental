@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//Warning: this path is not handled properly if trailing slash is missing:
 			string saveFolder=clearinghouseClin.ExportPath;
 			if(!Directory.Exists(saveFolder)) {
-				throw new ApplicationException(saveFolder+" not found. Go To Setup > Family/Insurance > Clearinghouses > and double click desired clearinghouse to update path.");
+				throw new ApplicationException(saveFolder+" not found. Go To Setup > Family / Insurance > Clearinghouses > and double click desired clearinghouse to update path.");
 			}
 		}
 
@@ -1602,7 +1602,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return "";//Return empty response, since we never received one.
 			}
 			if(!Directory.Exists(clearinghouseClin.ExportPath)) {
-				errorMsg=clearinghouseClin.ExportPath+" "+Lans.g("Canadian","not found. Go To Setup > Family/Insurance > Clearinghouses > and double click desired clearinghouse to update path.");
+				errorMsg=clearinghouseClin.ExportPath+" "+Lans.g("Canadian","not found. Go To Setup > Family / Insurance > Clearinghouses > and double click desired clearinghouse to update path.");
 				return "";//Return empty response, since we never received one.
 			}
 			//CommBridge can be None in testing when trying to write to local file (example CanadaFakeClearinghouse), and is

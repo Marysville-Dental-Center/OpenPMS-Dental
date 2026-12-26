@@ -1,4 +1,4 @@
-﻿// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 5): Setup > Family/Insurance > Predeterminations. The program's two settings
+﻿// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 5): Setup > Family / Insurance > Predeterminations. The program's two settings
 // (PredetSettings: the candidate codes, edited and checked as Edit Carrier's preauthorization list is, and the quiet time) and the OpenPMS API's
 // follow-up job settings (PredetClient: the portion rise tolerance, the days, the answers measured and the task list), read and saved through
 // the API on a worker thread. The window holds no rules of its own.

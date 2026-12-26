@@ -185,7 +185,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
 		}
 
-		public const string TextNoFile="Use Claim Export Path is off, and this connection takes the claims from a file in that folder. No claim was sent. Go to Setup, Family/Insurance, Clearinghouses, double-click "
+		public const string TextNoFile="Use Claim Export Path is off, and this connection takes the claims from a file in that folder. No claim was sent. Go to Setup, Family / Insurance, Clearinghouses, double-click "
 			+"it and turn it on.";
 
 		///<summary>Whether the connection takes an X12 batch from the file and none is made: Use Claim Export Path is off. EDS and the OpenPMS API get the claims themselves.</summary>

@@ -1,7 +1,7 @@
 // PREDET-2 (docs/specs/predetermination-decision.md, sections 2 and 5): the predetermination operations of the OpenPMS API for one signed-in
 // session: each procedure's state (listWorkflowPredeterminations) and the provider's decisions (decideWorkflowPredeterminations, permission
 // PredeterminationDecide), and the PredeterminationFollowUp job's settings (WorkflowPredeterminationSettings, through listWorkflowJobs, getWorkflowJob
-// and updateWorkflowJob with If-Match) for Setup > Family/Insurance > Predeterminations; PREDET-4: the report of a predetermination the program
+// and updateWorkflowJob with If-Match) for Setup > Family / Insurance > Predeterminations; PREDET-4: the report of a predetermination the program
 // could not make or send (reportWorkflowPredeterminationNotSent); PREDET-CATCHUP: the procedures due across patients for the catch-up at sign-in
 // (listDueWorkflowPredeterminations, docs/specs/catch-up-program.md, section 4). Synchronous: the windows call it on a background thread.
 // The log gets operation names, numbers and status codes, never patient data.

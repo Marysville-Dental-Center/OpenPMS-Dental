@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			string textNotSent=Lans.g("Ramq","These claims were not sent: Open PMS cannot upload claims to RAMQ.")+"\r\n";
 			if(!Directory.Exists(clearinghouseClin.ExportPath)) {
 				return textNotSent+Lans.g("Ramq","Their file could not be saved either. There is no folder")+" "+clearinghouseClin.ExportPath+"\r\n"
-					+Lans.g("Ramq","Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
+					+Lans.g("Ramq","Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
 			}
 			//STEP 1 - Build XML output.
 			List <DP_RACINDP> listDps=new List<DP_RACINDP>();

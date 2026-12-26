@@ -125,7 +125,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					case "1":
 						//This status can also indicate an expired credit card on the users account.
 						throw new Exception("Authentication failure.  Please verify your login ID and password by visiting\r\n"
-							+"Setup | Family/Insurance | Clearinghouses | ClaimConnect.  "
+							+"Setup | Family / Insurance | Clearinghouses | ClaimConnect.  "
 							+"These values are probably the same as your dentalxchange log in.  Error message: "+errormsg);
 					case "2":
 						throw new Exception("Cannot authenticate at this time. "+errormsg);
@@ -212,7 +212,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					case "1":
 						claimLaunchReport.IsUnconfirmed=false;
 						throw new Exception("Authentication failure.  Please verify your login ID and password by visiting\r\n"
-							+"Setup | Family/Insurance | Clearinghouses | ClaimConnect.  "
+							+"Setup | Family / Insurance | Clearinghouses | ClaimConnect.  "
 							+"These values are probably the same as your dentalxchange log in.  Error message: "+errormsg);
 					case "2":
 						claimLaunchReport.IsUnconfirmed=false;

@@ -1,5 +1,5 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 3): the payers the OpenPMS API reaches, each with "Send claims automatically" (the payer's
-// ElectronicClaims, kept by the API). Opened from Setup > Family/Insurance > Clearinghouses. The API's calls run in a progress window, off the UI
+// ElectronicClaims, kept by the API). Opened from Setup > Family / Insurance > Clearinghouses. The API's calls run in a progress window, off the UI
 // thread; the logic is in OpenPmsApiClaimsToSend. CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): Add and Edit (and a double-click)
 // open Edit Payer, a payer's other settings and the payers the practice adds. API-EVENTS (section 7): while it is open and the OpenPMS API's event
 // stream runs, the payers are read again quietly on clearinghouse.payer.updated, the selection kept; Refresh stays.

@@ -22,8 +22,8 @@ namespace OpenPmsDental {
 	public partial class UserControlReleaseDefaults:UserControl {
 		public const string MessageReading="Reading the online booking rule sets...";
 		public const string MessageNewProvider="Save the new provider first; then open it again to set its online scheduling defaults.";
-		public const string MessageNoRuleSets="No online booking rule set covers this provider. Rule sets are made in Setup > Appointments > Online "
-			+"Scheduling.";
+		public const string MessageNoRuleSets="No online booking rule set covers this provider. Rule sets are made in Setup > Appointments > "
+			+"Online Scheduling.";
 		private long _provNum;
 		private bool _hasClinics;
 		private List<long> _listClinicNumsProv=new List<long>();

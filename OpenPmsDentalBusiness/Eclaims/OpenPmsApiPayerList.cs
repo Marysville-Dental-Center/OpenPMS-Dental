@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return hasApiAddress && commBridgeDefaultDental==EclaimsCommBridge.OpenPmsApi;
 		}
 
-		///<summary>The window Setup > Family/Insurance > Payer IDs opens, and the list Insurance Plan's Search IDs picks from.</summary>
+		///<summary>The window Setup > Family / Insurance > Payer IDs opens, and the list Insurance Plan's Search IDs picks from.</summary>
 		public static PayerListWindow GetPayerListWindow(bool isApiDentalClearinghouse) {
 			return isApiDentalClearinghouse ? PayerListWindow.ClearinghousePayers : PayerListWindow.PayerIds;
 		}

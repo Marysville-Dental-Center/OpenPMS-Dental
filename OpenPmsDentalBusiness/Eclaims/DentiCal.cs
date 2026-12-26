@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					if(!Directory.Exists(clearinghouseClin.ResponsePath)) {
 						progress.UpdateProgress(Lans.g(progress.LanThis,"Clearinghouse response path is invalid."));
 						return false;
-						throw new Exception("Clearinghouse response path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
+						throw new Exception("Clearinghouse response path is invalid. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
 					}
 					//Only retrieving reports so do not send new claims.
 					//Although the documentation we received from Denti-Cal says that the folder name should start "OXi", that was not the case for a customer
@@ -148,7 +148,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						return false;
 					}
 					if(!Directory.Exists(clearinghouseClin.ExportPath)) {
-						throw new Exception(Lans.g(progress.LanThis,"Clearinghouse export path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
+						throw new Exception(Lans.g(progress.LanThis,"Clearinghouse export path is invalid. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
 					}
 					string pathBatch=Path.Combine(clearinghouseClin.ExportPath,ClaimExportFolder.GetFileName(batchNum));
 					ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,Path.GetFileName(pathBatch),false,claimLaunchReport,DateTime.Now);

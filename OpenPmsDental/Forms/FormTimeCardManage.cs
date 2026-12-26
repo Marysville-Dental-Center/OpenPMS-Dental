@@ -1076,7 +1076,7 @@ namespace OpenPmsDental {
 			string coCode=PrefC.GetString(PrefName.ADPCompanyCode);
 			string batchID=_dateStop.ToString("yyyyMMdd");//max 8 characters
 			if(coCode.Length<2 || coCode.Length>3){
-				errors+=errorIndent+"Company code must be two to three alpha numeric characters long.  Go to Setup>Manage>TimeCards to edit.\r\n";
+				errors+=errorIndent+"Company code must be two to three alpha numeric characters long.  Go to Setup > Manage > Time Cards to edit.\r\n";
 			}
 			coCode=coCode.PadRight(3,'_');//for two digit company codes.
 			for(int i=0;i<_tableMain.Rows.Count;i++) {
@@ -1256,7 +1256,7 @@ namespace OpenPmsDental {
 			//Write to file and inform user of potential errors
 			string errors="";
 			if(ADPRunIID.IsNullOrEmpty()) {
-				errors+="  An IID is required for ADP Run.  Go to Setup>Manage>TimeCards to edit ADPRunIID.\r\n";
+				errors+="  An IID is required for ADP Run.  Go to Setup > Manage > Time Cards to edit ADPRunIID.\r\n";
 			}
 			if(!PayFrequencyMatchesDateRange(payPeriodInterval)) {
 				errors+="  The pay frequency '"+payPeriodInterval+"' does not match the pay period date range.\r\n";

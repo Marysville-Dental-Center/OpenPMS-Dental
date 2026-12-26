@@ -1,6 +1,6 @@
 // PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 4): the program's two predetermination settings, kept in its settings table
 // (forksetting): the practice's candidate codes and ranges (stored as carrier.PreAuthCodes is, checked by CarrierPreAuths.Check) and the quiet
-// time after the provider's last decision before the program makes the preauthorization. Edited in Setup > Family/Insurance > Predeterminations.
+// time after the provider's last decision before the program makes the preauthorization. Edited in Setup > Family / Insurance > Predeterminations.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

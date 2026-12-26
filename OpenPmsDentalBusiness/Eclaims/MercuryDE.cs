@@ -79,7 +79,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				//At this point we are connected to the MDE SFTP server.
 				if(batchNum==0){
 					if(!Directory.Exists(clearinghouseClin.ResponsePath)){
-						throw new Exception(Lans.g(progress.LanThis,"Clearinghouse response path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
+						throw new Exception(Lans.g(progress.LanThis,"Clearinghouse response path is invalid. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
 					}
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Getting files"),"reports","33%",33);
 					if(progress.IsPauseOrCancel()) {
@@ -130,7 +130,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				}
 				else {
 					if(!Directory.Exists(clearinghouseClin.ExportPath)){
-							throw new Exception(Lans.g(progress.LanThis,"Clearinghouse export path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
+							throw new Exception(Lans.g(progress.LanThis,"Clearinghouse export path is invalid. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
 					}
 					string pathBatch=Path.Combine(clearinghouseClin.ExportPath,ClaimExportFolder.GetFileName(batchNum));
 					ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,Path.GetFileName(pathBatch),false,claimLaunchReport,DateTime.Now);

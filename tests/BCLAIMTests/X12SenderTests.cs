@@ -295,7 +295,7 @@ namespace BCLAIMTests {
 			StringAssert.Contains(message,"Synthetic clearinghouse has no Sender TIN, so the practice is the sender");
 			StringAssert.Contains(message,"- the practice title (Setup > Practice > Provider Name or Practice Title)");
 			StringAssert.Contains(message,"- a 10 digit telephone number (Setup > Practice > Phone)");
-			StringAssert.Contains(message,"Setup > Family/Insurance > Clearinghouses");
+			StringAssert.Contains(message,"Setup > Family / Insurance > Clearinghouses");
 			foreach(string value in _arrayOpenDentalIncValues) {
 				Assert.IsFalse(message.Contains(value),value);
 			}

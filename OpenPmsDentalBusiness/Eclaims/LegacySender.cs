@@ -183,7 +183,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return false;
 			}
 			if(!isX12 && !Directory.Exists(clearinghouseClin.ExportPath)) {
-				actionShow(clearinghouseClin.ExportPath+" "+Lans.g("Dutch","not found. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
+				actionShow(clearinghouseClin.ExportPath+" "+Lans.g("Dutch","not found. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
 				return false;
 			}
 			ILegacySendApi legacySendApi=MakeApi(isBackground:false);
