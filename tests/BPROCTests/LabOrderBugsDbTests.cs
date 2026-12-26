@@ -92,6 +92,24 @@ namespace BPROCTests {
 			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM ehrmeasureevent WHERE PatNum="+patient.PatNum));
 		}
 
+		///<summary>The specimens of the order that saving returns keep the order's number, and have their own as their key; so do the ones saved again from it.</summary>
+		[TestMethod]
+		public void SavedOrder_ItsSpecimens_KeepTheOrdersNumber() {
+			EhrLab ehrLab=MakeLab(NewPatient().PatNum,"A5");
+			ehrLab.ListEhrLabSpecimens=new[] { "Blood","Urine" }.Select(x => new EhrLabSpecimen { SpecimenTypeText=x,
+				ListEhrLabSpecimenCondition=new List<EhrLabSpecimenCondition> { new EhrLabSpecimenCondition { SpecimenConditionText=x+" clotted" } },
+				ListEhrLabSpecimenRejectReason=new List<EhrLabSpecimenRejectReason>() }).ToList();
+			for(int i=0;i<2;i++) {
+				ehrLab=EhrLabs.SaveToDB(ehrLab);
+				List<EhrLabSpecimen> listEhrLabSpecimensStored=EhrLabSpecimens.GetForLab(ehrLab.EhrLabNum).OrderBy(x => x.EhrLabSpecimenNum).ToList();
+				CollectionAssert.AreEqual(new[] { "Blood","Urine" },listEhrLabSpecimensStored.Select(x => x.SpecimenTypeText).ToList());
+				CollectionAssert.AreEqual(listEhrLabSpecimensStored.Select(x => x.EhrLabSpecimenNum).ToList(),ehrLab.ListEhrLabSpecimens.Select(x => x.EhrLabSpecimenNum).ToList());
+				Assert.IsTrue(ehrLab.ListEhrLabSpecimens.All(x => x.EhrLabNum==ehrLab.EhrLabNum),"The order's number, not the specimen's.");
+				CollectionAssert.AreEqual(new[] { "Blood clotted","Urine clotted" },
+					listEhrLabSpecimensStored.Select(x => EhrLabSpecimenConditions.GetForEhrLabSpecimen(x.EhrLabSpecimenNum).Single().SpecimenConditionText).ToList());
+			}
+		}
+
 		///<summary>Bug 70: the next number is another order's already.</summary>
 		[TestMethod]
 		public void NewOrder_ItsNumberIsAnothers_TakesTheNext() {

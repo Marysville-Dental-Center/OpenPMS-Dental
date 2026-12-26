@@ -147,8 +147,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary></summary>
 		public static long Insert(ChildParentLink childParentLink){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				childParentLink.ChildParentNum=Meth.GetLong(MethodBase.GetCurrentMethod(),childParentLink);
-				return childParentLink.ChildParentNum;
+				childParentLink.ChildParentLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),childParentLink);
+				return childParentLink.ChildParentLinkNum;
 			}
 			return Crud.ChildParentLinkCrud.Insert(childParentLink);
 		}
