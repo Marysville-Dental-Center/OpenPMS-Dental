@@ -76,6 +76,8 @@ namespace OpenPmsDental {
 		private Referral _referralOrdering=null;
 		///<summary>True only when modifications to this canadian lab proc will affect the attached parent proc ins estimate.</summary>
 		private bool _isEstimateRecompute=false;
+		///<summary>Delete was pressed and the procedure is deleted.</summary>
+		private bool _isDeleted;
 		private OrthoProcLink _orthoProcLink;
 		///<summary>The teeth of the range as the window selected them (GetToothSelection).</summary>
 		private string _toothSelectionLoaded="";
@@ -2388,6 +2390,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,result.Msg);
 				return;
 			}
+			_isDeleted=true;
 			_isEstimateRecompute=true;
 			if(!ProceduresArea.IsOn()) {
 				Signalods.SetInvalid(InvalidType.BillingList);
@@ -2919,18 +2922,20 @@ namespace OpenPmsDental {
 				if(ClaimProcs.IsAttachedToDifferentClaim(_procedure.ProcNum,_listClaimProcs)) {
 					return;//The claimproc is not attached to the same claim it was originally pointing to.  Do not run ComputeEstimates which would point it back to the old (potentially deleted) claim.
 				}
-				List<ClaimProcHist> histList=ClaimProcs.GetHistList(_procedure.PatNum,_listBenefits,_listPatPlans,_listInsPlans,-1,DateTime.Today,_listInsSubs);
-				//We don't want already existing claim procs on this procedure to affect the calculation for this procedure.
-				histList.RemoveAll(x => x.ProcNum==_procedure.ProcNum);
-				//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update is the recompute's (ProcFeeOld), in the same call.
-				Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,_isQuickAdd,_listInsPlans,_listPatPlans,_listBenefits,
-					histList,new List<ClaimProcHist> { },true,
-					_patient.Age,_listInsSubs,
-					null,false,false,_listSubstitutionLinks,false,
-					null,_lookupFees,_orthoProcLink,procFeeOldServed:_procedureOld.ProcFee);
-				if(!IsClaimsAreaServedNow()) {
-					//ODOPTS (ClaimUpdateFeeForSecondary): after the claimprocs above are saved, so their in-memory copies cannot undo the new fee billed.
-					ClaimFeeForSecondary.UpdateForProcFeeChange(_procedure,_procedureOld.ProcFee);
+				if(!_isDeleted) {//its estimates went with it, and the OpenPMS API works out none for a deleted procedure
+					List<ClaimProcHist> histList=ClaimProcs.GetHistList(_procedure.PatNum,_listBenefits,_listPatPlans,_listInsPlans,-1,DateTime.Today,_listInsSubs);
+					//We don't want already existing claim procs on this procedure to affect the calculation for this procedure.
+					histList.RemoveAll(x => x.ProcNum==_procedure.ProcNum);
+					//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update is the recompute's (ProcFeeOld), in the same call.
+					Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,_isQuickAdd,_listInsPlans,_listPatPlans,_listBenefits,
+						histList,new List<ClaimProcHist> { },true,
+						_patient.Age,_listInsSubs,
+						null,false,false,_listSubstitutionLinks,false,
+						null,_lookupFees,_orthoProcLink,procFeeOldServed:_procedureOld.ProcFee);
+					if(!IsClaimsAreaServedNow()) {
+						//ODOPTS (ClaimUpdateFeeForSecondary): after the claimprocs above are saved, so their in-memory copies cannot undo the new fee billed.
+						ClaimFeeForSecondary.UpdateForProcFeeChange(_procedure,_procedureOld.ProcFee);
+					}
 				}
 				if(_isEstimateRecompute
 					&& _procedure.ProcNumLab!=0//By definition of procedure.ProcNumLab, this will only happen in Canada and if ProcCur is a lab fee.

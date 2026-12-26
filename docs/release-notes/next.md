@@ -410,6 +410,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   version 0.5.3.
 - **A claim that the OpenPMS API does not send says why:** that the carrier takes no e-claims, that the claims are for different clinics, which procedures' attachments the provider has to complete, or how a claim that
   waits for its seat goes. Also in version 0.5.3 it said only "The claim cannot be sent", for example.
+- **Delete in Edit Procedure** ended with "A procedure is not one of the patient's" from the OpenPMS API, also in version 0.5.3, although the procedure was deleted. The message is gone.
 - **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
   A claim that you deleted yourself, with the connection to the OpenPMS API lost before its answer came, counts as deleted.
 - **ERAs:** deleting one no longer ends with "Not found". The question about a supplemental payment is asked once, not a second time at Save. After Auto Process the message says again which claims were split by themselves.

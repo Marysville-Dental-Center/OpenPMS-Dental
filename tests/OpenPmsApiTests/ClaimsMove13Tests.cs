@@ -240,6 +240,17 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(MethodBody(source,"private bool DeleteClaimRouted("),"ShowRefusal(errorText);");
 		}
 
+		///<summary>The API refuses to work out the estimates of a deleted procedure (not_patients_procedure): Delete in Edit Procedure ended with that refusal, though the procedure was deleted.</summary>
+		[TestMethod]
+		public void EditProcedure_Wiring_Delete_WorksOutNoEstimatesOfTheDeletedProcedure() {
+			string source=ReadSource("OpenPmsDental","Forms","FormProcEdit.cs");
+			AssertBefore(MethodBody(source,"private void butDelete_Click("),"Procedures.DeleteProcedure(","_isDeleted=true;");
+			string body=MethodBody(source,"private void FormProcEdit_FormClosing(");
+			AssertBefore(body,"if(!_isDeleted) {","Procedures.ComputeEstimates(_procedure,");
+			AssertBefore(body,"if(!_isDeleted) {","ClaimFeeForSecondary.UpdateForProcFeeChange(");
+			AssertBefore(body,"Procedures.ComputeEstimates(_procedure,","Procedures.ComputeEstimates(procedureParent,");//a lab's parent is still worked out
+		}
+
 		[TestMethod]
 		public void EditClaim_Wiring_MarkAllReceivedAtThePayment_OrthoAuto_NextInsurance_Split() {
 			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");
