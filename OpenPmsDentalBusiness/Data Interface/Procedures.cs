@@ -433,17 +433,18 @@ namespace OpenPmsDentalBusiness {
 			return listProcs;
 		}
 
-		///<summary>Gets Procedures for a single appointment directly from the database</summary>
+		///<summary>Gets Procedures for a single appointment directly from the database, in the order they were entered. Without the order MariaDB gave them by their codes or by their place in the file, and the Audit Trail
+		///and the notes of a visit set complete followed that.</summary>
 		public static List<Procedure> GetProcsForSingle(long aptNum,bool isPlanned) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),aptNum,isPlanned);
 			}
 			string command;
 			if(isPlanned) {
-				command = "SELECT * from procedurelog WHERE PlannedAptNum = '"+POut.Long(aptNum)+"'";
+				command = "SELECT * from procedurelog WHERE PlannedAptNum = '"+POut.Long(aptNum)+"' ORDER BY ProcNum";
 			}
 			else {
-				command = "SELECT * from procedurelog WHERE AptNum = '"+POut.Long(aptNum)+"'";
+				command = "SELECT * from procedurelog WHERE AptNum = '"+POut.Long(aptNum)+"' ORDER BY ProcNum";
 			}
 			return Crud.ProcedureCrud.SelectMany(command);
 		}

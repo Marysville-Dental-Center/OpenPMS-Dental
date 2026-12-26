@@ -331,6 +331,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Set as Guarantor keeps the family's financial note when nobody had opened the new guarantor's chart yet; it was lost.
 - Auto Ortho Claims shows the practice's months of treatment for a patient whose chart nobody had opened yet, not none.
 - Edit Procedure on a procedure without a code, or whose code is gone, keeps its tooth, surfaces and range; a save emptied them.
+- An appointment set complete on the schedule logs its procedures in the order they were entered; before, the order was left to the database.
 - Edit Procedure closed with Cancel no longer makes every computer read the Billing List again.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.

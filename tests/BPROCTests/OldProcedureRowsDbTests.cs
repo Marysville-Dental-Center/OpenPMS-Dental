@@ -46,6 +46,18 @@ namespace BPROCTests {
 			Assert.AreEqual(DialogResult.OK,formProcEdit.DialogResult);
 		}
 
+		///<summary>A row that takes the place of a deleted one in the file came first, whatever its number.</summary>
+		[TestMethod]
+		public void GetProcsForSingle_AreAsEntered() {
+			Patient patient=PatientT.CreatePatient(suffix:"Order",lName:"Sample",fName:"Jane");
+			ProcedureT.CreateProcedure(patient,"Z7932",ProcStat.TP,"",50);//makes the code first, so it has the lower number
+			Procedure procedureDeleted=ProcedureT.CreateProcedure(patient,"Z7932",ProcStat.TP,"",50,aptNum:7331);
+			Procedure procedureFirst=ProcedureT.CreateProcedure(patient,"Z7934",ProcStat.TP,"",50,aptNum:7331);
+			DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum="+POut.Long(procedureDeleted.ProcNum));
+			Procedure procedureSecond=ProcedureT.CreateProcedure(patient,"Z7932",ProcStat.TP,"",50,aptNum:7331);
+			CollectionAssert.AreEqual(new[] { procedureFirst.ProcNum,procedureSecond.ProcNum },Procedures.GetProcsForSingle(7331,false).Select(x => x.ProcNum).ToArray());
+		}
+
 		#region The clinic -1
 		private static Procedure NewProcedureOfNoClinic(out Clinic clinic) {
 			PrefT.UpdateBool(PrefName.EasyNoClinics,false);

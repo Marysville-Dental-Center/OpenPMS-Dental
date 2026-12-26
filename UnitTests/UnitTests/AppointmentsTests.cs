@@ -217,9 +217,9 @@ namespace UnitTests.Appointments_Tests {
 			listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
 			//Assert that appointment only has two procedures.
 			Assert.AreEqual(2,listProcedures.Count);
-			//Assert that appointment CodenNums match.
-			Assert.AreEqual(ProcedureCodes.GetCodeNum("D9430"),listProcedures[0].CodeNum);
-			Assert.AreEqual(ProcedureCodes.GetCodeNum("D9440"),listProcedures[1].CodeNum);
+			//Assert that appointment CodenNums match, in the order they were entered: the patient's amount first.
+			Assert.AreEqual(ProcedureCodes.GetCodeNum("D9440"),listProcedures[0].CodeNum);
+			Assert.AreEqual(ProcedureCodes.GetCodeNum("D9430"),listProcedures[1].CodeNum);
 		} 
 
 		[TestMethod]
