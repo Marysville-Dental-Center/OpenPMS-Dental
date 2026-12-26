@@ -22,6 +22,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Take claim snapshots and export CCDs to the HIE](take-claim-snapshots-and-export-to-the-hie.md) | Claim snapshots at a set time and the nightly CCD export to a shared folder, both run by the OpenPMS API |
 | [Set up dictation](set-up-dictation.md) | The dictation folder and its rights, dictation turned on, the transcription computer checked, a computer's microphone tested, the microphones and buttons the providers wear, and your procedure codes for the words said at an exam |
 | [Connect Podium, CareCredit, PaySimple and Transworld](connect-podium-carecredit-paysimple-and-transworld.md) | The vendors' credentials kept by the OpenPMS API, their tests, and the work it does for each; HL7's sending application |
+| [Set up the WisprNotes plug-in](set-up-the-wisprnotes-plug-in.md) | The optional WisprNotes plug-in built and installed: a large note window Wispr Flow (a separate app each user downloads) types into, saved as a commlog or procedure note |
 
 ## Imaging
 
