@@ -229,7 +229,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(type==typeof(DateTimeOffset)) {
 					if(valueFrom is DateTime dateTime && dateTime.Year>=1880) {
-						value=new DateTimeOffset(DateTime.SpecifyKind(dateTime,DateTimeKind.Unspecified),TimeSpan.Zero);
+						value=PracticeClock.ToApiOrByThisComputer(dateTime);
 						return true;
 					}
 					return false;
@@ -240,7 +240,7 @@ namespace OpenPmsDentalBusiness {
 						return true;
 					}
 					if(valueFrom is DateTimeOffset dateTimeOffset) {
-						value=dateTimeOffset.DateTime;
+						value=PracticeClock.FromApi(dateTimeOffset);
 						return true;
 					}
 					return false;

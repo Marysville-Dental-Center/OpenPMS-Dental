@@ -180,8 +180,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				case ApiRowKind.Date:
 					return value==null ? null : JsonValue.Create(((DateTime)value).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
 				case ApiRowKind.DateTime:
-					return value==null ? null : JsonValue.Create(Email.ApiEmail.ToDateTimeOffset((DateTime)value)!.Value
-						.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture));
+					return value==null ? null : JsonValue.Create(PracticeClock.ToApiText((DateTime)value));
 				case ApiRowKind.Time:
 					TimeSpan timeSpan=((TimeSpan)value!).Duration();
 					return JsonValue.Create(((TimeSpan)value<TimeSpan.Zero ? "-" : "")+((long)timeSpan.TotalHours).ToString("00",CultureInfo.InvariantCulture)
@@ -246,8 +245,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				case ApiRowKind.Date:
 					return ToStoredDate(apiRowField,DateTime.ParseExact(jsonNode.GetValue<string>(),"yyyy-MM-dd",CultureInfo.InvariantCulture));
 				case ApiRowKind.DateTime:
-					//The practice's wall clock, which is what the database and the program keep (as Email.ApiEmail reads it).
-					return ToStoredDate(apiRowField,jsonNode.Deserialize<DateTimeOffset>().DateTime);
+					return ToStoredDate(apiRowField,PracticeClock.FromApi(jsonNode.Deserialize<DateTimeOffset>()));
 				case ApiRowKind.Time:
 					Match match=_regexTime.Match(jsonNode.GetValue<string>());
 					if(!match.Success) {

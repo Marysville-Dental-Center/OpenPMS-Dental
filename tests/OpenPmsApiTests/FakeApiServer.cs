@@ -78,6 +78,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>HL7-GUARD: when set, GET /capabilities without a token answers this, as an API does that tells a registered computer before anyone signs in; else 401.
 		///</summary>
 		public SystemCapabilities? CapabilitiesWithoutToken { get; set; }
+		///<summary>What the capabilities name as the practice's.</summary>
+		public string? TimeZone { get; set; }="America/Los_Angeles";
 		///<summary>When set, POST /auth/sessions answers 403 with this code.</summary>
 		public string RefuseSessionsCode { get; set; }="";
 		public TimeSpan AccessTokenLifetime { get; set; }=TimeSpan.FromMinutes(15);
@@ -338,6 +340,7 @@ namespace OpenPmsApi.Tests {
 			}
 			if(method=="GET" && path=="/capabilities") {
 				SystemCapabilities systemCapabilities=MakeCapabilities();
+				systemCapabilities.TimeZone=TimeZone??"";
 				Comm?.AddToCapabilities(systemCapabilities);
 				if(Clearinghouse!=null) {
 					systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());

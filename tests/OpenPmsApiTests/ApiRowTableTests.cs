@@ -27,6 +27,7 @@ namespace OpenPmsApi.Tests {
 		[TestCleanup]
 		public void TestCleanup() {
 			_prefsFilled.Dispose();
+			PracticeClock.FuncGetPracticeTimeOverride=null;
 		}
 
 		#region The class and the description agree
@@ -131,6 +132,7 @@ namespace OpenPmsApi.Tests {
 		#region Through the JSON and back
 		[TestMethod]
 		public void EveryTable_ARowWithAValueInEveryColumn_ComesBackEqual() {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);//no session here
 			foreach(ApiRowTable apiRowTable in ApiRowTables.All) {
 				B.TableBase row=MakeFull(apiRowTable,1);
 				AssertComesBack(apiRowTable,row);

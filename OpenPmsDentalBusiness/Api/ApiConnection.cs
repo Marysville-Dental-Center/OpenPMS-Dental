@@ -199,6 +199,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return _apiSignInSession.GetCapabilities();
 		}
 
+		///<summary>The practice's time as this sign-in's session read it (PracticeClock asks for it), null when it is not known. Never sends anything.</summary>
+		public static ApiPracticeTime? GetPracticeTime() {
+			return _apiSignInSession.GetPracticeTime();
+		}
+
 		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the sign-in's event stream, made (not started) once this sign-in's
 		///session is open and its capabilities list streamEvents; null otherwise. The sign-in's, ended with it (EndSession); API-RECONNECT (3.13): it
 		///opens through the sign-in's current session, so after a reopen it connects again by itself. Never sends anything.</summary>

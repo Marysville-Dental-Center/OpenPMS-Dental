@@ -158,7 +158,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>A print batch as the Print Batches list shows it: when it was made, its clinic when it has one, its statements and pages.</summary>
 		public static string GetMailingText(WorkflowStatementMailing workflowStatementMailing,Func<long,string> funcGetClinicAbbr) {
-			string text=workflowStatementMailing.DateTimeCreated.LocalDateTime.ToString("g",CultureInfo.CurrentCulture);
+			string text=PracticeClock.FromApi(workflowStatementMailing.DateTimeCreated).ToString("g",CultureInfo.CurrentCulture);
 			if(workflowStatementMailing.ClinicNum is long clinicNum) {
 				text+=" - "+funcGetClinicAbbr(clinicNum);
 			}

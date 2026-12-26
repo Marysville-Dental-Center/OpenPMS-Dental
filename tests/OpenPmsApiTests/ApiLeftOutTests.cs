@@ -29,6 +29,7 @@ namespace OpenPmsApi.Tests {
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
 			ApiSession apiSession=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
 			ApiRows.FuncGetSessionOverride=() => apiSession;
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);//the session is not the sign-in's
 			_server.ClearRequests();
 		}
 
@@ -36,6 +37,7 @@ namespace OpenPmsApi.Tests {
 		public void TestCleanup() {
 			ApiLeftOut.FuncColumnsOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
+			PracticeClock.FuncGetPracticeTimeOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
 			_prefsFilled.Dispose();

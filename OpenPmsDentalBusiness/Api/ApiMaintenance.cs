@@ -122,7 +122,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>A practice time of the API (sent with the practice's offset) as the practice's wall clock, as the schema keeps it.</summary>
 		public static DateTime FromDateTime(DateTimeOffset? dateTimeOffset) {
-			return dateTimeOffset==null ? DateTime.MinValue : dateTimeOffset.Value.DateTime;
+			return PracticeClock.FromApi(dateTimeOffset);
 		}
 
 		private static long? KeyOrNull(long key) {

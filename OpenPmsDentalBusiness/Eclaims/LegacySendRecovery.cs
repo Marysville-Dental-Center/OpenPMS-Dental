@@ -107,7 +107,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>"" when there is nothing left to say: the file is gone.</summary>
 		private static string GetTextToShow(LegacySendEntry legacySendEntry) {
-			string date=legacySendEntry.DateTimeCreated.LocalDateTime.ToString("g",CultureInfo.CurrentCulture);
+			string date=Api.PracticeClock.FromApi(legacySendEntry.DateTimeCreated).ToString("g",CultureInfo.CurrentCulture);
 			List<string> listTexts=new List<string>();
 			if(legacySendEntry.Outcome!=nameof(LegacyFinishOutcome.Recorded)) {
 				listTexts.Add(GetTextResult(legacySendEntry,date));

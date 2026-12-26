@@ -258,8 +258,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///<summary>The practice's time zone from capabilities' IANA name; the workstation's zone when the name is empty or unknown here (logged once by the
 		///caller's actionLog).</summary>
 		public static TimeZoneInfo ResolveTimeZone(string? name,Action<string>? actionLog) {
-			if(!string.IsNullOrWhiteSpace(name) && TimeZoneInfo.TryFindSystemTimeZoneById(name!.Trim(),out TimeZoneInfo? timeZoneInfo)) {
-				return timeZoneInfo;
+			ApiPracticeTime apiPracticeTime=ApiPracticeTime.FromName(name);//Windows knows the zone by another name
+			if(apiPracticeTime.IsPracticeZone) {
+				return apiPracticeTime.TimeZone;
 			}
 			actionLog?.Invoke("The practice time zone '"+(name??"")+"' is not known on this computer; the CRM shows this computer's time.");
 			return TimeZoneInfo.Local;
@@ -270,14 +271,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return TimeZoneInfo.ConvertTime(dateTimeOffset,timeZoneInfo).DateTime;
 		}
 
-		///<summary>The moment of a practice wall-clock time (a time that does not exist in a spring-forward gap moves on by the gap).</summary>
+		///<summary>The moment of a practice wall-clock time (PracticeClock.ToMoment).</summary>
 		public static DateTimeOffset FromPractice(DateTime dateTimeWall,TimeZoneInfo timeZoneInfo) {
-			DateTime dateTimeUnspecified=DateTime.SpecifyKind(dateTimeWall,DateTimeKind.Unspecified);
-			if(timeZoneInfo.IsInvalidTime(dateTimeUnspecified)) {
-				dateTimeUnspecified=dateTimeUnspecified.AddHours(1);
-			}
-			TimeSpan timeSpanOffset=timeZoneInfo.GetUtcOffset(dateTimeUnspecified);
-			return new DateTimeOffset(dateTimeUnspecified,timeSpanOffset);
+			return PracticeClock.ToMoment(dateTimeWall,timeZoneInfo);
 		}
 
 		///<summary>A moment as people read it, in the practice's time: the current culture's short date and short time; "" for none.</summary>

@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					if(workflowFrequencyCheck.DateTimeRead==null) {
 						return translate("Payer history: read")+"; "+translate("patient owes")+" "+owes;
 					}
-					string read=workflowFrequencyCheck.DateTimeRead.Value.ToLocalTime().DateTime.ToString("g",cultureInfo);
+					string read=PracticeClock.FromApi(workflowFrequencyCheck.DateTimeRead).ToString("g",cultureInfo);
 					return translate("Payer history: read")+" "+read+"; "+translate("patient owes")+" "+owes;
 				case StateWaiting:
 					return translate(TextWaiting);

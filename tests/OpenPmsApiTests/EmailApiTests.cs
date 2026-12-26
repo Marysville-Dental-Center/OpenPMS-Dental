@@ -107,7 +107,6 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.EmailSentOrReceived.Neither,ApiEmail.ParseEnum("ANewState",B.EmailSentOrReceived.Neither),"A state of a later API.");
 			Assert.AreEqual(B.EmailSentOrReceived.Neither,ApiEmail.ParseEnum("5",B.EmailSentOrReceived.Neither),"Names only, never numbers.");
 			Assert.AreEqual("Out/2026/a.pdf",ApiEmail.ToApiFileName("Out\\2026\\a.pdf"));
-			Assert.AreEqual(DateTime.MinValue,ApiEmail.FromDateTimeOffset(null));
 		}
 
 		[TestMethod]

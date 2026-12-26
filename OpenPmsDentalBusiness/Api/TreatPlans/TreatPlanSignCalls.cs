@@ -150,7 +150,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			(List<List<PointF>>? listStrokes,SizeF sizeBox)=signBox.FuncGetStrokes();
 			if(listStrokes==null) {
 				apiTreatPlanSignBox.Digital=true;//the E button's text: the API writes it again, with the same time, which the PDF shows
-				apiTreatPlanSignBox.DigitalAt=Email.ApiEmail.ToDateTimeOffset(signBox.FuncGetDateTimeDigital());
+				apiTreatPlanSignBox.DigitalAt=PracticeClock.ToApi(signBox.FuncGetDateTimeDigital());
 			}
 			else if(listStrokes.Count==0) {
 				apiTreatPlanSignBox.Clear=true;

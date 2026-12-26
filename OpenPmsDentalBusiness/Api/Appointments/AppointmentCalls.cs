@@ -185,9 +185,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
 		}
 
-		///<summary>A date and time with this computer's offset, null for none.</summary>
+		///<summary>A date and time with the practice's offset, null for none.</summary>
 		public static JsonNode? ToDateTime(DateTime dateTime) {
-			return dateTime.Year<1880 ? null : JsonValue.Create(Email.ApiEmail.ToDateTimeOffset(dateTime)!.Value.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture));
+			return dateTime.Year<1880 ? null : JsonValue.Create(PracticeClock.ToApiText(dateTime));
 		}
 
 		///<summary>HH:MM:SS, 24:00:00 at most.</summary>

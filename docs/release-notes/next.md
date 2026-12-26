@@ -155,6 +155,16 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.
 
+### Computers in another time zone than the practice
+
+([port note](../port-notes/API-CLOCK.md))
+
+If all your computers have the practice's time zone in Windows, nothing changes. On one that has another (a laptop from elsewhere, or a zone that was set wrongly):
+
+- **Insurance payments can be entered again.** Each was refused with "Another user changed this claim's procedures since you started typing".
+- **E-mails** that were written or changed there have the right time. Before, they were stored some hours early or late, and Remove Old Data could delete e-mails of a few hours more or fewer than asked. Times stored before are not changed.
+- Times that come from the OpenPMS API (claims to send, statements, seat visits, card transactions, calls and texts) are shown in the practice's time everywhere.
+
 ### Patients and family
 
 ([port note](../port-notes/BUGS-PATIENTS.md))
@@ -203,6 +213,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Database Maintenance: planned appointments that shared a place keep the order you gave them; an appointment it deletes no longer leaves its lab cases, fields, callback alert and planned links behind.
 - HL7 messages: an appointment without a time, or with one that is not a time, is refused with the reason in the message, where it was stored on the year 1; a very short one gets the shortest length instead of none; a cancellation without a
   time keeps the appointment's.
+- An appointment of the Unscheduled List that is put on the schedule with Make Appointment no longer keeps the "asked to arrive" time of its old day.
 
 ### Setup, wiki and lists
 
@@ -262,6 +273,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   with a site, whatever the box said. The update ticks the box once where Public Health is on and patients have sites, so nothing disappears there; with Public Health off, the site no longer shows.
 - The box about a text when Text OK goes from Yes to No (Family - General) says what it is for, and is greyed: no text was ever sent. It needs the OpenPMS API and comes with a later release.
 - The box "In eClipboard and ODTouch, save signed Payment Plans as PDF" (Account - Payments) is gone until patients can sign a payment plan on a tablet or at home. A plan signed at the desk is saved to Images as before.
+- Enterprise, General: Lock Date and Lock Days are empty when there is no global lock. They showed 1/1/0001 and 0 until Change was pressed.
+- **An amount typed with a comma counts.** "Exclude if Balance is less than" in Billing Options, for the practice and for a clinic, was stored as typed. The statements that the OpenPMS API makes by itself read "1,000" as 0 and included every
+  balance above 0. It is stored as 1000 now, and so are the amounts of Billing/Finance Charges and Late Charges. If your default was typed with a comma, press Save as Default once more.
 
 ### Procedures and treatment plans
 
@@ -367,6 +381,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Procedure Codes: one duplicate fee no longer costs you the other fees you typed.
 - A deleted clearinghouse is no longer kept as the one for eligibility checks.
 - When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
+- The Audit Trail's line for a fee imported in the Setup Wizard no longer has a stray comma.
 
 ### Insurance and fees: copies, global updates and appointments
 
@@ -701,6 +716,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Recall List, Commlog for several patients: nothing is entered for the others when you delete the entry, and a signature is not copied to them.
 - **Central Manager:** syncing users no longer deletes alert subscriptions in the practices' databases. Subscriptions lost in an earlier sync have to be set again in Edit User, Alert Subs.
 - A new database no longer asks to run a one-time routine when Tasks is opened (step 2026122210).
+- **Ticks and other symbols stay as you typed them** (✓, ☎), in every text the program stores. Until now they became a question mark in a diamond. An emoji still becomes that sign, now the newer ones too, which could be stored as "?" or cut the text off.
+- **A signature stays valid when the text has an emoji.** Commlogs, procedure notes, eForms, the orthodontic chart, notes of images and typed names on treatment plans were signed as typed, but the program keeps no emoji, so
+  the signature showed as invalid when the entry was opened again. Entries signed before are not changed: sign them again where it matters ([port note](../port-notes/SIGNED-TEXTS.md)).
 
 ### Long texts
 

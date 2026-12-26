@@ -124,7 +124,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		private static string? ToText(DateTime dateTime) {
-			return Email.ApiEmail.ToDateTimeOffset(dateTime)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz",System.Globalization.CultureInfo.InvariantCulture);
+			return PracticeClock.ToApiText(dateTime);
 		}
 	}
 }

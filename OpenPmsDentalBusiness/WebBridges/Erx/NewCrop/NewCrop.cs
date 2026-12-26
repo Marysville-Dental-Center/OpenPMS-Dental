@@ -274,7 +274,7 @@ namespace OpenPmsDentalBusiness {
 					if(rx.PatNum==patNum) {
 						Api.ErxPrescription erxPrescription=Api.Clinical.PrescriptionSaves.MakeErxPrescription(rx.ErxGuid,rx,rxCui,strDrugName,strGenericName,isProv);
 						erxPrescription.PrescriberId=strProvNumOrNpi;
-						erxPrescription.WrittenAt=rx.RxDate.Year<1880 ? (DateTimeOffset?)null : new DateTimeOffset(DateTime.SpecifyKind(rx.RxDate,DateTimeKind.Local));
+						erxPrescription.WrittenAt=Api.PracticeClock.ToApi(rx.RxDate);
 						listErxPrescriptions.Add(erxPrescription);
 					}
 					continue;

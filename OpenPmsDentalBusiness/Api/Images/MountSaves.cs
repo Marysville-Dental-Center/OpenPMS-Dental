@@ -304,7 +304,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#endregion To another patient, copies
 
 		private static string? ToText(DateTime dateTime) {
-			return ApiEmail.ToDateTimeOffset(dateTime)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture);
+			return PracticeClock.ToApiText(dateTime);
 		}
 	}
 

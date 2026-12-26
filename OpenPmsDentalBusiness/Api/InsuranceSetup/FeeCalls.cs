@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>feeDb: as it was read; amount: null deletes it.</summary>
 		private static JsonObject ToChange(Fee feeDb,double? amount) {
 			return new JsonObject { [nameof(Fee.FeeNum)]=feeDb.FeeNum,
-				[nameof(Fee.SecDateTEdit)]=ApiEmail.ToDateTimeOffset(feeDb.SecDateTEdit)?.ToString("yyyy-MM-ddTHH:mm:sszzz",CultureInfo.InvariantCulture),
+				[nameof(Fee.SecDateTEdit)]=PracticeClock.ToApiText(feeDb.SecDateTEdit),
 				[nameof(Fee.Amount)]=amount==null ? null : JsonValue.Create((decimal)amount.Value) };
 		}
 		#endregion Fees

@@ -39,4 +39,8 @@ What was stored before stays as it is.
 ## Tests
 
 `SignedTextsDbTests` (`BPROCTests`): each of these texts, as the program's own save stores it, is what `SignedTexts` makes of it; an appended note with an emoji, signed in its window, is valid when it is read. `TaskAndCommlogBugsTests`
-(`FB2Tests`): the same for a commlog. The signs of the table, in a parameter and in a query, are in the first of the two. `SheetsRouteTests` (`OpenPmsApiTests`): a sheet through the API, new and changed. @@GATE1@@
+(`FB2Tests`): the same for a commlog. The signs of the table, in a parameter and in a query, are in the first of the two. `SheetsRouteTests` (`OpenPmsApiTests`): a sheet through the API, new and changed.
+
+Checked on 2026-12-25: a full build; `OpenPmsApiTests` 2,916, 24 skipped of 2,940; `UiRefreshTests` 507, 98 skipped of 605; `FB2Tests` 446, 2 skipped of 448; `ODOPTSTests` 358, 6 skipped of 364;
+`BCLAIMTests` 320, 1 skipped of 321; `BPAYTests` 275; `BPROCTests` 272; `ProjectFileTests` 171, 1 skipped of 172; `MiddleTierMockTests` 152; `NoHqTests` 147; `M2APPTTests` 103; `EFormTests` 77; `BAPPTTests` 61; `FeeTests` 58;
+`SignatureTests` 55; `P262BillingTests` 55; `BTPTests` 51, 1 skipped of 52; `BDBMTests` 44; `GoldenOutputTests` 41; `SheetTests` 32; `FormatParityTests` 21. Not run: `WindowChecksTests`, and `-Mode Full`.

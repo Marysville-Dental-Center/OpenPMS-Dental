@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(clearinghouseIntervention.DateTimeExpires!=null) {
 				DateTimeOffset dateTimeExpires=clearinghouseIntervention.DateTimeExpires.Value;
 				interventionView.Expires=dateTimeExpires<=now ? "It has expired."
-					: "It expires at "+dateTimeExpires.ToLocalTime().ToString("g",CultureInfo.CurrentCulture)+".";
+					: "It expires at "+Api.PracticeClock.FromApi(dateTimeExpires).ToString("g",CultureInfo.CurrentCulture)+".";
 			}
 			interventionView.ExpectsResponse=clearinghouseIntervention.ExpectsResponse==true;
 			interventionView.IsOpen=clearinghouseIntervention.State==StateOpen

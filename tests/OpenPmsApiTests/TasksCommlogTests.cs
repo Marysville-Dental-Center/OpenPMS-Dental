@@ -26,7 +26,7 @@ namespace OpenPmsApi.Tests {
 			_kit=new TasksKit();
 			TasksKit.FillDefs(new B.Def { DefNum=41,Category=B.DefCat.CommLogTypes,ItemName="Misc",ItemValue="MISC" },
 				new B.Def { DefNum=42,Category=B.DefCat.CommLogTypes,ItemName="Recall",ItemValue="RECALL",ItemOrder=1 });
-			_kit.ServeCreate<B.Commlog>(ApiOperations.CreateCommlog,(call,row) => row["DateTEntry"]="2026-03-04T09:31:00-05:00");
+			_kit.ServeCreate<B.Commlog>(ApiOperations.CreateCommlog,(call,row) => row["DateTEntry"]="2026-03-04T09:31:00-08:00");
 			_kit.ServeRow<B.Commlog>(ApiOperations.UpdateCommlog);
 			_kit.ServeDelete<B.Commlog>(ApiOperations.DeleteCommlog);
 			_kit.Api.Serve(ApiOperations.CreateCommlogs,call => new JsonObject { ["Items"]=new JsonArray(call.Body["Items"]!.AsArray().Select(x => {

@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			JsonObject jsonObject=apiResponse.Value!;
 			//What the completion follows: the status, the time and the providers its procedures take.
 			DateTime? dateTime=DateTimeOffset.TryParse((string?)jsonObject["AptDateTime"],CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTimeOffset dateTimeOffset)
-				? dateTimeOffset.DateTime : (DateTime?)null;
+				? PracticeClock.FromApi(dateTimeOffset) : (DateTime?)null;
 			if((string?)jsonObject["AptStatus"]!=appointment.AptStatus.ToString() || (dateTime??DateTime.MinValue)!=ToWholeSeconds(appointment.AptDateTime)
 				|| SetupListsApi.GetLong(jsonObject["ProvNum"])!=appointment.ProvNum || SetupListsApi.GetLong(jsonObject["ProvHyg"])!=appointment.ProvHyg
 				|| SetupListsApi.GetLong(jsonObject["ClinicNum"])!=appointment.ClinicNum)

@@ -171,8 +171,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 						CellColumn=y.CellColumn,
 						CellType=y.CellType.ToString(),
 						CellSettings=y.CellSettings??"",
-						LastQueryTime=y.LastQueryTime.Year<1880 ? (DateTimeOffset?)null
-							: new DateTimeOffset(DateTime.SpecifyKind(y.LastQueryTime.AddTicks(-(y.LastQueryTime.Ticks%TimeSpan.TicksPerSecond)),DateTimeKind.Local)),
+						LastQueryTime=PracticeClock.ToApi(y.LastQueryTime.AddTicks(-(y.LastQueryTime.Ticks%TimeSpan.TicksPerSecond))),
 						LastQueryData=y.LastQueryData??"",
 						RefreshRateSeconds=y.RefreshRateSeconds,
 					}).ToList(),

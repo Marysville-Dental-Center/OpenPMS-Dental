@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 						throw new ODException(Lans.g("ClockEvents","The punch was not recorded. Please try again."));
 					}
 					Delete(punch);
-					return new PunchResult { DateTimeMade=clockEventPunched.DateTime.DateTime,HasPayPeriod=clockEventPunched.HasPayPeriod };
+					return new PunchResult { DateTimeMade=PracticeClock.FromApi(clockEventPunched.DateTime),HasPayPeriod=clockEventPunched.HasPayPeriod };
 				}
 				catch(ApiException ex) when(IsWithoutAnswer(ex) && isKept) {
 					ApiLog.Write("MA-ROUTE-ACCT: a punch waits on this computer: "+ex.ToLogLine());
@@ -217,7 +217,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				punchClockEventRequest.ClinicNum=punch.ClinicNum;
 			}
 			if(isLate || PrefC.GetBool(PrefName.LocalTimeOverridesServerTime)) {
-				punchClockEventRequest.DateTime=ApiEmail.ToDateTimeOffset(punch.DateTimeMade);
+				punchClockEventRequest.DateTime=PracticeClock.ToApi(punch.DateTimeMade);
 			}
 			if(isLate) {
 				punchClockEventRequest.IsLate=true;

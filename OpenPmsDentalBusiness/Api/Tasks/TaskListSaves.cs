@@ -155,7 +155,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///<summary>Deletes the history up to this time. Returns how many entries.</summary>
 		public static long DeleteHistory(DateTime dateTimeThrough) {
 			return TaskCalls.Save<TaskHistoryDeleted>(new object(),ApiOperations.DeleteTaskHistory,new DeleteTaskHistoryRequest {
-				Through=Email.ApiEmail.ToDateTimeOffset(dateTimeThrough)!.Value },timeout:TimeSpan.FromMinutes(10)).Value!.DeletedCount;
+				Through=PracticeClock.ToApi(dateTimeThrough)!.Value },timeout:TimeSpan.FromMinutes(10)).Value!.DeletedCount;
 		}
 		#endregion The older repeating tasks, history
 	}

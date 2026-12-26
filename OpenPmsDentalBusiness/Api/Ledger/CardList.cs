@@ -95,18 +95,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>0 for none.</summary>
 		public long PayNum => Kind==CardRowKind.LedgerSave ? UnfinishedSaveText.GetPayNum(Save!) : Kind==CardRowKind.Portal ? (PIn.Bool(Portal!["doesPaymentExist"].ToString()) ? PIn.Long(Portal["PaymentNum"].ToString()) : 0) : Transaction?.PayNum??0;
 
-		///<summary>In this computer's time.</summary>
+		///<summary>On the practice's clock.</summary>
 		public DateTime DateTimeStarted {
 			get {
 				switch(Kind) {
 					case CardRowKind.Transaction:
-						return Transaction!.DateTimeStarted.LocalDateTime;
+						return PracticeClock.FromApi(Transaction!.DateTimeStarted);
 					case CardRowKind.Recurring:
-						return Recurring!.DateTimeCharge.LocalDateTime;
+						return PracticeClock.FromApi(Recurring!.DateTimeCharge);
 					case CardRowKind.Portal:
 						return PIn.DateT(Portal!["DateTUpdate"].ToString());
 					case CardRowKind.LedgerSave:
-						return Save!.DateTimeStarted.LocalDateTime;
+						return PracticeClock.FromApi(Save!.DateTimeStarted);
 					default:
 						return Kept!.DateTimeAnswered;
 				}
@@ -275,9 +275,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return cardListRead;
 		}
 
-		///<summary>The day a card transaction was started, in this computer's time.</summary>
+		///<summary>The day a card transaction was started, on the practice's clock.</summary>
 		public static DateTime GetDate(long cardTransactionNum) {
-			return LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!.DateTimeStarted.LocalDateTime.Date;
+			return PracticeClock.FromApi(LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!.DateTimeStarted).Date;
 		}
 
 		///<summary>How many somebody has to act on, of everybody's; nothing else is read but the unfinished saves, when there are any.</summary>

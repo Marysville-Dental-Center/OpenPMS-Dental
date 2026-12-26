@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			ScheduledProcessCreate scheduledProcessCreate=new ScheduledProcessCreate {
 				ScheduledAction=scheduledProcess.ScheduledAction.ToString(),
 				FrequencyToRun=scheduledProcess.FrequencyToRun.ToString(),
-				TimeToRun=Email.ApiEmail.ToDateTimeOffset(scheduledProcess.TimeToRun),
+				TimeToRun=PracticeClock.ToApi(scheduledProcess.TimeToRun),
 			};
 			ApiScheduledProcess apiScheduledProcess=Send<ApiScheduledProcess>(new ApiCall(ApiOperations.CreateScheduledProcess) { Body=scheduledProcessCreate }).Value!;
 			scheduledProcess.ScheduledProcessNum=apiScheduledProcess.ScheduledProcessNum??0;
@@ -44,7 +44,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				Body=new ScheduledProcessUpdate {
 					ScheduledAction=scheduledProcess.ScheduledAction.ToString(),
 					FrequencyToRun=scheduledProcess.FrequencyToRun.ToString(),
-					TimeToRun=Email.ApiEmail.ToDateTimeOffset(scheduledProcess.TimeToRun),
+					TimeToRun=PracticeClock.ToApi(scheduledProcess.TimeToRun),
 				},
 			});
 		}
@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetScheduledProcess.OperationId,"its action or frequency");
 			}
 			return new DbScheduledProcess { ScheduledAction=scheduledActionEnum,FrequencyToRun=frequencyToRunEnum,
-				TimeToRun=apiScheduledProcess.TimeToRun?.DateTime??DateTime.MinValue };
+				TimeToRun=PracticeClock.FromApi(apiScheduledProcess.TimeToRun) };
 		}
 
 		private static ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {

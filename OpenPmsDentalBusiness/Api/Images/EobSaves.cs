@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>Files an EOB of one payment or one pre-authorization; the other number is 0. fileKey: made once for this file.</summary>
 		public static EobAttach Attach(byte[] arrayFile,string extension,DateTime dateTCreated,long claimPaymentNum,long claimNumPreAuth,Guid fileKey) {
 			JsonObject eob=new JsonObject { ["ClaimPaymentNum"]=SetupListCalls.ToKey(claimPaymentNum),["ClaimNumPreAuth"]=SetupListCalls.ToKey(claimNumPreAuth),
-				["DateTCreated"]=Email.ApiEmail.ToDateTimeOffset(dateTCreated)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture),["Extension"]=extension };
+				["DateTCreated"]=PracticeClock.ToApiText(dateTCreated),["Extension"]=extension };
 			ApiOperation apiOperation=ApiOperations.AttachEob;
 			return ImagesCalls.ToRow<EobAttach>(ImagesCalls.SendFile<JsonObject>(apiOperation,"Eob",eob,arrayFile,fileKey).Value,apiOperation,"EobAttach");
 		}

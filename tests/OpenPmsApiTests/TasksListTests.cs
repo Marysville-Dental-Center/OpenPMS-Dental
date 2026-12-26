@@ -114,7 +114,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(B.TaskSubscriptions.TrySubscList(11,TasksKit.UserNumMe));
 			_kit.TakeRequests();
 			_kit.Api.Documents["/tasksubscriptions"]=new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["TaskSubscriptionNum"]=61 },new JsonObject { ["TaskSubscriptionNum"]=62 }),
-				["Next"]=null,["ServerDateTime"]="2026-03-04T09:30:00-05:00" };//62 ended elsewhere meanwhile
+				["Next"]=null,["ServerDateTime"]="2026-03-04T09:30:00-08:00" };//62 ended elsewhere meanwhile
 			_kit.Api.Documents["/tasksubscriptions/61"]=new JsonObject { ["TaskSubscriptionNum"]=61 };
 			_kit.Api.Serve(ApiOperations.DeleteTaskSubscription,call => null,call => "/tasksubscriptions/"+call.Values[0]);
 			B.TaskSubscriptions.UnsubscList(11,TasksKit.UserNumMe);

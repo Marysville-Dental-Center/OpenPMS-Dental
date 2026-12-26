@@ -562,7 +562,7 @@ namespace OpenPmsDentalBusiness.Api {
 			statementDb.Intermingled=statement.Intermingled??false;
 			statementDb.IsSent=statement.IsSent??false;
 			statementDb.DocNum=statement.DocNum??0;
-			statementDb.DateTStamp=statement.DateTStamp?.LocalDateTime??DateTime.MinValue;
+			statementDb.DateTStamp=PracticeClock.FromApi(statement.DateTStamp);
 			statementDb.IsReceipt=statement.IsReceipt??false;
 			statementDb.IsInvoice=statement.IsInvoice??false;
 			statementDb.IsInvoiceCopy=statement.IsInvoiceCopy??false;

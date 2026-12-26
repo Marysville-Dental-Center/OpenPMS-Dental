@@ -157,7 +157,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				SigElementDefNumUser=SetupListCalls.ToKey(sigMessage.SigElementDefNumUser),SigElementDefNumExtra=SetupListCalls.ToKey(sigMessage.SigElementDefNumExtra),
 				SigElementDefNumMsg=SetupListCalls.ToKey(sigMessage.SigElementDefNumMsg) },isCreating:true).Value!;
 			sigMessage.SigMessageNum=apiSigMessage.SigMessageNum??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.CreateSigMessage.OperationId,"SigMessageNum");
-			sigMessage.MessageDateTime=apiSigMessage.MessageDateTime?.DateTime??DateTime.Now;
+			sigMessage.MessageDateTime=apiSigMessage.MessageDateTime==null ? DateTime.Now : PracticeClock.FromApi(apiSigMessage.MessageDateTime);
 		}
 
 		///<summary>Each message gets the time it was acknowledged.</summary>
@@ -165,14 +165,15 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			SigMessageList sigMessageList=TaskCalls.Save<SigMessageList>(new object(),ApiOperations.AckSigMessages,
 				new AckSigMessagesRequest { SigMessageNums=listSigMessages.Select(x => x.SigMessageNum).ToList() }).Value!;
 			foreach(SigMessage sigMessage in listSigMessages) {
-				sigMessage.AckDateTime=sigMessageList.Items.FirstOrDefault(x => x.SigMessageNum==sigMessage.SigMessageNum)?.AckDateTime?.DateTime??DateTime.Now;
+				DateTimeOffset? dateTimeAck=sigMessageList.Items.FirstOrDefault(x => x.SigMessageNum==sigMessage.SigMessageNum)?.AckDateTime;
+				sigMessage.AckDateTime=dateTimeAck==null ? DateTime.Now : PracticeClock.FromApi(dateTimeAck);
 			}
 		}
 
 		///<summary>Every message that lights this row, counted from 1, and was sent up to dateTime.</summary>
 		public static void AckRow(int lightRow,DateTime dateTime) {
 			TaskCalls.Save<SigMessageList>(new object(),ApiOperations.AckSigMessageButton,new AckSigMessageButtonRequest { ButtonIndex=lightRow-1,
-				DateTime=Email.ApiEmail.ToDateTimeOffset(dateTime)??DateTimeOffset.MinValue });
+				DateTime=PracticeClock.ToApi(dateTime)??DateTimeOffset.MinValue });
 		}
 		#endregion Staff messages
 

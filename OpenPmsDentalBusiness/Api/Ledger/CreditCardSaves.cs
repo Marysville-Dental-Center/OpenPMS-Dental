@@ -181,7 +181,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				["PatNum"]=xChargeTransaction.PatNum,["Result"]=xChargeTransaction.Result??"",["ClerkID"]=xChargeTransaction.ClerkID??"",["ResultCode"]=xChargeTransaction.ResultCode??"",
 				["Expiration"]=xChargeTransaction.Expiration??"",["CCType"]=xChargeTransaction.CCType??"",["CreditCardNum"]=CardNumberMask.Mask(xChargeTransaction.CreditCardNum??""),
 				["BatchNum"]=xChargeTransaction.BatchNum??"",["ItemNum"]=xChargeTransaction.ItemNum??"",["ApprCode"]=xChargeTransaction.ApprCode??"",
-				["TransactionDateTime"]=Email.ApiEmail.ToDateTimeOffset(xChargeTransaction.TransactionDateTime)!.Value.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture),["BatchTotal"]=PaymentSaves.ToMoney(xChargeTransaction.BatchTotal) };
+				["TransactionDateTime"]=PracticeClock.ToApiText(xChargeTransaction.TransactionDateTime),["BatchTotal"]=PaymentSaves.ToMoney(xChargeTransaction.BatchTotal) };
 		}
 		#endregion X-Charge's report
 	}

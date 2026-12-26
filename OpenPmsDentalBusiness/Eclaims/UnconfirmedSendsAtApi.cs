@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				ClearinghouseBatch? clearinghouseBatch=null;
 				try {
 					if(isAnswering && isNumbered) {
-						clearinghouseBatch=clearinghouseApiClient.GetBatchTaken(etransFirst.BatchNumber,etransFirst.ClaimNum,new DateTimeOffset(etransFirst.DateTimeTrans)-_timeSpanTry);
+						clearinghouseBatch=clearinghouseApiClient.GetBatchTaken(etransFirst.BatchNumber,etransFirst.ClaimNum,PracticeClock.ToApiOrByThisComputer(etransFirst.DateTimeTrans)!.Value-_timeSpanTry);
 					}
 				}
 				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {

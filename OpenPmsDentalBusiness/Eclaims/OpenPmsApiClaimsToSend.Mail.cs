@@ -97,7 +97,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				mailingRow.DeliveryNum=clearinghouseMailing.DeliveryNum;
 				mailingRow.ClaimNum=clearinghouseMailing.ClaimNum??0;
 				mailingRow.PatNum=clearinghouseMailing.PatNum??0;
-				mailingRow.DateCreated=clearinghouseMailing.DateTimeCreated?.LocalDateTime??DateTime.MinValue;
+				mailingRow.DateCreated=Api.PracticeClock.FromApi(clearinghouseMailing.DateTimeCreated);
 				mailingRow.PatientName=dictPatientNames.TryGetValue(mailingRow.PatNum,out string? patientName) ? patientName : "";
 				mailingRow.CarrierName=dictCarrierNames.TryGetValue(mailingRow.ClaimNum,out string? carrierName) ? carrierName : "";
 				mailingRow.ClaimIdentifier=clearinghouseMailing.ClaimIdentifier??"";

@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The lease on the database (ForkSettings.UpdateValueIfUnchanged, the server's clock through MiscData.GetNowDateTime).</summary>
 		public static PredetCatchUpLease CreateForDatabase(string owner) {
 			return new PredetCatchUpLease(() => ForkSettings.GetValue(KEY),(valueOld,valueNew) => ForkSettings.UpdateValueIfUnchanged(KEY,valueOld,valueNew),
-				() => MiscData.GetNowDateTime().ToUniversalTime(),owner);
+				() => PracticeClock.ToApiOrByThisComputer(MiscData.GetNowDateTime())!.Value.UtcDateTime,owner);
 		}
 
 		///<summary>MA-ROUTE-2: the lease through the OpenPMS API (takeWorkflowPredeterminationCatchUp), which writes the same row in the same form by the database server's

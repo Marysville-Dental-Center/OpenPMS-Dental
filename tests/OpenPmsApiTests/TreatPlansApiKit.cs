@@ -173,7 +173,7 @@ namespace OpenPmsApi.Tests {
 		private static void SetDate(JsonObject jsonObject,string column,JsonObject? box,string signature) {
 			if(box!=null && (box["Strokes"]!=null || box["Digital"]!=null || (box["Topaz"]!=null && box["Topaz"]!["StoredAgain"]==null) || box["Clear"]!=null)) {
 				jsonObject[column]=signature=="" ? null
-					: JsonValue.Create(OpenPmsDentalBusiness.Api.Email.ApiEmail.ToDateTimeOffset(DateSignedNow)!.Value.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture));
+					: JsonValue.Create(OpenPmsDentalBusiness.Api.PracticeClock.ToApiText(DateSignedNow));
 			}
 		}
 

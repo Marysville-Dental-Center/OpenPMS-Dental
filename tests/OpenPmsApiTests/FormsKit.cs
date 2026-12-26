@@ -102,7 +102,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public static string? ToText(DateTime dateTime) {
-			return OpenPmsDentalBusiness.Api.Email.ApiEmail.ToDateTimeOffset(dateTime)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture);
+			return PracticeClock.ToApiText(dateTime);
 		}
 
 		///<summary>The columns of the body put into the row's JSON.</summary>

@@ -32,6 +32,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private ApiSession? _apiSession;
 		///<summary>What the server serves, read when the session opened (GET /capabilities); null when it could not be read.</summary>
 		private SystemCapabilities? _systemCapabilities;
+		///<summary>The practice's time as the capabilities named it, null when it is not known. Kept when the session times out: the next save is made ready before a new session is open.</summary>
+		private ApiPracticeTime? _apiPracticeTime;
 		///<summary>API-EVENTS: the sign-in's event stream (GetEvents), kept through a reopen, ended with the sign-in.</summary>
 		private ApiEventStream? _apiEventStream;
 		///<summary>Counts the sign-ins' ends (EndSignIn), so a session opened outside the lock for a user who has since logged off is not kept.</summary>
@@ -221,6 +223,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private ApiSession OpenOutsideLock(long generation,ApiSession? apiSessionEnded) {
 			ApiSession? apiSessionOpened=null;
 			SystemCapabilities? systemCapabilities=null;
+			ApiPracticeTime? apiPracticeTime=null;
 			bool isDone=false;
 			try {
 				//API-2 (3.7.1): opened outside the lock, because opening is network I/O (up to the time-out against a server that is down) and log off
@@ -228,6 +231,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiSessionOpened=_funcOpen();
 				//3.9: what the server serves, read once when the session opens, also outside the lock; null (logged) when it cannot be read.
 				systemCapabilities=ReadCapabilities(apiSessionOpened);
+				apiPracticeTime=ReadPracticeTime(systemCapabilities);
 				isDone=true;
 			}
 			catch(ApiException ex) when(apiSessionEnded!=null) {
@@ -261,6 +265,7 @@ namespace OpenPmsDentalBusiness.Api {
 					if(_apiSession==null || !_apiSession.IsOpen) {
 						_apiSession=apiSessionOpened;
 						_systemCapabilities=systemCapabilities;
+						_apiPracticeTime=apiPracticeTime??_apiPracticeTime;
 						_dateTimeReopenFailed=null;
 						if(apiSessionEnded!=null) {
 							_actionLog("The OpenPMS API session "+apiSessionEnded.SessionNum+" timed out ("+apiSessionEnded.EndReason+"); session "
@@ -291,6 +296,23 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(ApiException ex) {
 				_actionLog("The OpenPMS API's capabilities could not be read: "+ex.ToLogLine());
 				return null;
+			}
+		}
+
+		///<summary>Null (logged) when the server does not name the practice's zone, or Windows does not know the one it names.</summary>
+		private ApiPracticeTime? ReadPracticeTime(SystemCapabilities? systemCapabilities) {
+			ApiPracticeTime apiPracticeTime=ApiPracticeTime.FromName(systemCapabilities?.TimeZone);
+			if(!apiPracticeTime.IsPracticeZone) {
+				_actionLog("The OpenPMS API did not say in which time zone the practice is, or this computer does not know it; e-mail and claims go with this computer's.");
+				return null;
+			}
+			return apiPracticeTime;
+		}
+
+		///<summary>The practice's time as this sign-in's session read it, also after the session timed out; null when no session was open yet or it is not known. Never sends anything.</summary>
+		public ApiPracticeTime? GetPracticeTime() {
+			lock(_lock) {
+				return _apiPracticeTime;
 			}
 		}
 
@@ -332,6 +354,7 @@ namespace OpenPmsDentalBusiness.Api {
 			apiEventStream=_apiEventStream;
 			_apiSession=null;
 			_systemCapabilities=null;
+			_apiPracticeTime=null;
 			_apiEventStream=null;
 			_isEndFinal=false;
 			_dateTimeReopenFailed=null;

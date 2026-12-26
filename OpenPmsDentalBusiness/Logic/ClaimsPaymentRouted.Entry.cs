@@ -90,7 +90,7 @@ namespace OpenPmsDentalBusiness {
 				if(dictSecDateTEdit!=null && claimProc.ClaimProcNum>0 && dictSecDateTEdit.TryGetValue(claimProc.ClaimProcNum,out DateTime dateTimeSecEdit)
 					&& dateTimeSecEdit.Year>1880)
 				{
-					claimPaymentEntryProceduresItem.SecDateTEdit=new DateTimeOffset(DateTime.SpecifyKind(dateTimeSecEdit,DateTimeKind.Local));
+					claimPaymentEntryProceduresItem.SecDateTEdit=PracticeClock.ToApiOrByThisComputer(dateTimeSecEdit);
 				}
 				claimPaymentEntry.Procedures.Add(claimPaymentEntryProceduresItem);
 			}

@@ -382,7 +382,7 @@ namespace OpenPmsDentalBusiness.Api {
 				RecallStatus=recall.RecallStatus??0,
 				Note=recall.Note??"",
 				IsDisabled=recall.IsDisabled??false,
-				DateTStamp=recall.DateTStamp?.DateTime??DateTime.MinValue,
+				DateTStamp=PracticeClock.FromApi(recall.DateTStamp),
 				RecallTypeNum=recall.RecallTypeNum??0,
 				DisableUntilBalance=(double)(recall.DisableUntilBalance??0m),
 				DisableUntilDate=FromDate(recall.DisableUntilDate),

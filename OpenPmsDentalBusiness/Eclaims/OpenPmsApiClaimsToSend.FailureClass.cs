@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(partLookedFor!=null) {
 				DateTimeOffset? dateTimeNext=partLookedFor.RecentClaimsCheck?.DateTimeDue;
 				return funcTranslate(MessageMayBeWithPayer)+" "+funcTranslate(MessageDontSendAgain)+" "+funcTranslate(MessageLookedFor)
-					+(dateTimeNext==null ? "" : " "+funcTranslate(MessageNextLook)+" "+dateTimeNext.Value.LocalDateTime.ToString("g",CultureInfo.CurrentCulture)+".");
+					+(dateTimeNext==null ? "" : " "+funcTranslate(MessageNextLook)+" "+Api.PracticeClock.FromApi(dateTimeNext).ToString("g",CultureInfo.CurrentCulture)+".");
 			}
 			ClearinghouseDeliveryPart? partNotFound=listParts.FirstOrDefault(x => x.RecentClaimsCheck?.State==RecentClaimsNotFound);
 			if(partNotFound==null) {
@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			ClearinghouseDeliveryPart? partLookedFor=listParts.FirstOrDefault(x => IsLookedFor(x));
 			if(partLookedFor!=null) {
 				DateTimeOffset? dateTimeNext=partLookedFor.RecentClaimsCheck?.DateTimeDue;
-				return funcTranslate(LineDontSendAgain)+(dateTimeNext==null ? "" : " "+funcTranslate(LineNextLook)+" "+dateTimeNext.Value.LocalDateTime.ToString("g",CultureInfo.CurrentCulture)+".");
+				return funcTranslate(LineDontSendAgain)+(dateTimeNext==null ? "" : " "+funcTranslate(LineNextLook)+" "+Api.PracticeClock.FromApi(dateTimeNext).ToString("g",CultureInfo.CurrentCulture)+".");
 			}
 			ClearinghouseDeliveryPart? partNotFound=listParts.FirstOrDefault(x => x.RecentClaimsCheck?.State==RecentClaimsNotFound);
 			return funcTranslate(LineAskThePayer)+" "+(partNotFound==null ? funcTranslate(LineMayHave) : funcTranslate(LineNotFound)+GetInDays(partNotFound,funcTranslate)+".");

@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 					if(orthoChartRowSave.Cells.Count==0) {
 						continue;//a new row without a value is not kept
 					}
-					orthoChartRowSave.DateTimeService=Email.ApiEmail.ToDateTimeOffset(orthoChartRow.DateTimeService);
+					orthoChartRowSave.DateTimeService=PracticeClock.ToApi(orthoChartRow.DateTimeService);
 				}
 				else {
 					orthoChartRowSave.OrthoChartRowNum=orthoChartRow.OrthoChartRowNum;

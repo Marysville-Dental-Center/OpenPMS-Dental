@@ -120,7 +120,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				return false;
 			}
 			ChartLetterState chartLetterState=ReadState(document.DocNum);
-			if(ToSecond(chartLetterState.DateCreated.DateTime)!=ToSecond(documentOld.DateCreated) || chartLetterState.Description!=(documentOld.Description??"")
+			if(ToSecond(PracticeClock.FromApi(chartLetterState.DateCreated))!=ToSecond(documentOld.DateCreated) || chartLetterState.Description!=(documentOld.Description??"")
 				|| (chartLetterState.ProvNum??0)!=documentOld.ProvNum || chartLetterState.IsSigned!=((documentOld.Signature??"")!="")
 				|| !ChartLetters.HashesMatch(chartLetterState.ChartLetterHash,documentOld.ChartLetterHash))
 			{
@@ -190,11 +190,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		private static string? ToText(DateTime dateTime) {
-			return Email.ApiEmail.ToDateTimeOffset(dateTime)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture);
+			return PracticeClock.ToApiText(dateTime);
 		}
 
 		private static Document ToDocument(ChartLetter chartLetter) {
-			return new Document { DocNum=chartLetter.DocNum,PatNum=chartLetter.PatNum,DateCreated=chartLetter.DateCreated.DateTime,Description=chartLetter.Description,
+			return new Document { DocNum=chartLetter.DocNum,PatNum=chartLetter.PatNum,DateCreated=PracticeClock.FromApi(chartLetter.DateCreated),Description=chartLetter.Description,
 				ProvNum=chartLetter.ProvNum??0,UserNum=chartLetter.UserNum??0,FileName=chartLetter.FileName,ImgType=ImageType.File,DocCategory=0,
 				ChartLetterStatus=(byte)(Enum.TryParse(chartLetter.Status,out EnumChartLetterStatus status) ? status : EnumChartLetterStatus.Current),
 				ChartLetterHash=chartLetter.ChartLetterHash,Note="",Signature="",RawBase64="",Thumbnail="",ToothNumbers="",ExternalGUID="" };

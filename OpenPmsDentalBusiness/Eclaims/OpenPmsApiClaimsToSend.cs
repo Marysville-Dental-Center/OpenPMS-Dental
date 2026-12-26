@@ -148,7 +148,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				heldClaimRow.ClaimNum=clearinghouseDelivery.ClaimNum??0;
 				heldClaimRow.PatNum=clearinghouseDelivery.PatNum??0;
 				heldClaimRow.PayerNum=clearinghouseDelivery.PayerNum??0;
-				heldClaimRow.DateCreated=clearinghouseDelivery.DateTimeCreated?.LocalDateTime??DateTime.MinValue;
+				heldClaimRow.DateCreated=Api.PracticeClock.FromApi(clearinghouseDelivery.DateTimeCreated);
 				heldClaimRow.PatientName=dictPatientNames.TryGetValue(heldClaimRow.PatNum,out string? patientName) ? patientName : "";
 				heldClaimRow.CarrierName=dictCarrierNames.TryGetValue(heldClaimRow.ClaimNum,out string? carrierName) ? carrierName : "";
 				heldClaimRow.ClaimIdentifier=clearinghouseDelivery.ClaimIdentifier;

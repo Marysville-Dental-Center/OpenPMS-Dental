@@ -92,7 +92,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		#region Values
 		private static DateTime ToTime(PerioExamWhole perioExamWhole) {
-			return perioExamWhole.DateTMeasureEdit?.DateTime??DateTime.MinValue;
+			return PracticeClock.FromApi(perioExamWhole.DateTMeasureEdit);
 		}
 
 		private static List<int> ToTeeth(List<int> listTeeth) {

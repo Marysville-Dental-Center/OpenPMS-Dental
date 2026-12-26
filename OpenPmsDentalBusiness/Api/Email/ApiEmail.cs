@@ -35,20 +35,6 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return key==0 ? (long?)null : key;
 		}
 
-		///<summary>A date and time of the program (the practice's wall clock) for the API; before 1880 (the schema's "none") is null.</summary>
-		public static DateTimeOffset? ToDateTimeOffset(DateTime dateTime) {
-			if(dateTime.Year<1880) {
-				return null;
-			}
-			DateTime dateTimeUnspecified=DateTime.SpecifyKind(dateTime,DateTimeKind.Unspecified);
-			return new DateTimeOffset(dateTimeUnspecified,TimeZoneInfo.Local.GetUtcOffset(dateTimeUnspecified));
-		}
-
-		///<summary>A date and time of the API as the program keeps it: the practice's wall clock; none is DateTime.MinValue.</summary>
-		public static DateTime FromDateTimeOffset(DateTimeOffset? dateTimeOffset) {
-			return dateTimeOffset==null ? DateTime.MinValue : dateTimeOffset.Value.DateTime;
-		}
-
 		///<summary>The flags as the API's list of names (None is the empty list).</summary>
 		public static List<string> ToHideIn(HideInFlags hideInFlags) {
 			return Enum.GetValues(typeof(HideInFlags)).Cast<HideInFlags>().Where(x => x!=HideInFlags.None && hideInFlags.HasFlag(x))
@@ -94,7 +80,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				FromAddress=emailMessage.FromAddress??"",
 				Subject=emailMessage.Subject??"",
 				BodyText=emailMessage.BodyText??"",
-				MsgDateTime=ToDateTimeOffset(emailMessage.MsgDateTime),
+				MsgDateTime=PracticeClock.ToApiOrByThisComputer(emailMessage.MsgDateTime),
 				SentOrReceived=emailMessage.SentOrReceived.ToString(),
 				RecipientAddress=emailMessage.RecipientAddress??"",
 				PatNumSubj=KeyOrNull(emailMessage.PatNumSubj),
@@ -120,7 +106,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				FromAddress=emailMessage.FromAddress??"",
 				Subject=emailMessage.Subject??"",
 				BodyText=emailMessage.BodyText??"",
-				MsgDateTime=ToDateTimeOffset(emailMessage.MsgDateTime),
+				MsgDateTime=PracticeClock.ToApiOrByThisComputer(emailMessage.MsgDateTime),
 				SentOrReceived=emailMessage.SentOrReceived.ToString(),
 				RecipientAddress=emailMessage.RecipientAddress??"",
 				PatNumSubj=KeyOrNull(emailMessage.PatNumSubj),
@@ -180,7 +166,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			emailMessage.SentOrReceived=ParseEnum(emailMessageApi.SentOrReceived,emailMessage.SentOrReceived);
 			emailMessage.FailReason=emailMessageApi.FailReason??"";
 			if(emailMessageApi.MsgDateTime!=null) {
-				emailMessage.MsgDateTime=FromDateTimeOffset(emailMessageApi.MsgDateTime);
+				emailMessage.MsgDateTime=PracticeClock.FromApi(emailMessageApi.MsgDateTime);
 			}
 			if(emailMessageApi.UserNum!=null) {
 				emailMessage.UserNum=emailMessageApi.UserNum.Value;
@@ -283,7 +269,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 
 		///<summary>EmailMessages.DeleteBeforeDate (deleteEmailMessagesBefore). Returns how many were deleted.</summary>
 		public static long DeleteBefore(DateTime dateCutoff) {
-			return GetClient().DeleteBefore(ToDateTimeOffset(dateCutoff)??DateTimeOffset.MinValue);
+			return GetClient().DeleteBefore(PracticeClock.ToApiOrByThisComputer(dateCutoff)??DateTimeOffset.MinValue);
 		}
 
 		///<summary>EmailMessages.SendEmail (sendEmailMessage): sends from emailAddress for the purpose, signed or Direct, and copies what the API

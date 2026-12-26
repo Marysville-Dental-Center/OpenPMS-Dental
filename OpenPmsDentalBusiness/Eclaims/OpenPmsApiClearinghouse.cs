@@ -201,7 +201,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				stringBuilder.Append("\r\n").Append(claimSendQueueItem==null ? item.ClaimIdentifier : claimSendQueueItem.PatName+", "+claimSendQueueItem.DateService.ToShortDateString()
 					+(string.IsNullOrWhiteSpace(claimSendQueueItem.Carrier) ? "" : ", "+claimSendQueueItem.Carrier));
 				if(item.LookedForUntil!=null) {
-					stringBuilder.Append(" (").Append(funcTranslate(MessageLookedForUntil)).Append(' ').Append(item.LookedForUntil.Value.LocalDateTime.ToString("g",CultureInfo.CurrentCulture)).Append(')');
+					stringBuilder.Append(" (").Append(funcTranslate(MessageLookedForUntil)).Append(' ').Append(Api.PracticeClock.FromApi(item.LookedForUntil).ToString("g",CultureInfo.CurrentCulture)).Append(')');
 				}
 			}
 			if(listItems.Count>CLAIMS_NAMED_MAX) {

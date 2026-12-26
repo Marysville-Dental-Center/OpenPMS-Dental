@@ -154,7 +154,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			text+=", "+funcTranslate(TextPrepared)+" "+ToDateText(claimSeatHold.PrepDate)+"; ";
 			if(claimSeatHold.SeatBooked!=null) {
-				text+=funcTranslate(TextSeatBooked)+" "+claimSeatHold.SeatBooked.AptDateTime.LocalDateTime.ToShortDateString();
+				text+=funcTranslate(TextSeatBooked)+" "+PracticeClock.FromApi(claimSeatHold.SeatBooked.AptDateTime).ToShortDateString();
 			}
 			else {
 				text+=funcTranslate(TextNoSeatBooked);
@@ -368,7 +368,7 @@ namespace OpenPmsDentalBusiness {
 				listRows.Add(new SeatHoldRow { HoldNum=hold.HoldNum,ClaimNum=item.ClaimNum,PatNum=item.PatNum,
 					PatientName=dictNamesApi.TryGetValue(item,out string? nameApi) ? nameApi : (dictNames.TryGetValue(item.PatNum,out string? name) ? name : ""),
 					DatePrepared=hold.PrepDate.ToDateTime(TimeOnly.MinValue),What=what,
-					SeatBooked=hold.SeatBooked==null ? funcTranslate(TextNotBooked) : hold.SeatBooked.AptDateTime.LocalDateTime.ToShortDateString(),
+					SeatBooked=hold.SeatBooked==null ? funcTranslate(TextNotBooked) : PracticeClock.FromApi(hold.SeatBooked.AptDateTime).ToShortDateString(),
 					DaysWaiting=Math.Max(0,(int)(dateToday.Date-dateFrom.ToDateTime(TimeOnly.MinValue)).TotalDays),
 					Alert=GetAlertTitle(item.Alert,funcTranslate) });
 			}

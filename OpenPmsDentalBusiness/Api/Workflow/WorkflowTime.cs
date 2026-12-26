@@ -106,7 +106,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(_timeZoneInfo.IsInvalidTime(dateTimeWall)) {
 				return null;
 			}
-			return new DateTimeOffset(dateTimeWall,_timeZoneInfo.GetUtcOffset(dateTimeWall));
+			return PracticeClock.ToMoment(dateTimeWall,_timeZoneInfo);
 		}
 	}
 }
