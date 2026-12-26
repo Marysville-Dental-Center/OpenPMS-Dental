@@ -28,6 +28,14 @@ namespace BCLAIMTests {
 		}
 
 		[TestMethod]
+		public void OrthoAutoClaims_NeedsThePermissionToViewClaims() {
+			string source=Read("OpenPmsDental","Main Modules","FormOpenDental.cs").Replace("\r\n","\n");
+			string click=GetMethodBody(source,"private void menuItemOrthoAuto_Click(");
+			int check=click.IndexOf("if(!Security.IsAuthorized(EnumPermType.ClaimView)) {",StringComparison.Ordinal);
+			Assert.IsTrue(check>=0 && check<click.IndexOf("new FormOrthoAutoClaims(",StringComparison.Ordinal),"Ortho Auto Claims opens without the permission to view claims.");
+		}
+
+		[TestMethod]
 		public void FormClaimProc_CodeSentGuardedAndAudited() {
 			string source=Read("OpenPmsDental","Forms","FormClaimProc.cs").Replace("\r\n","\n");
 			StringAssert.Contains(source,"if(!Security.IsAuthorized(EnumPermType.ClaimProcFieldsBilledToInsEdit,true)) {\n"

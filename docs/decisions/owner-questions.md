@@ -3903,3 +3903,10 @@ Asked as cards. For the program and the OpenPMS API alike.
 - **The order of the providers** (Up and Down in Provider Setup) needs the permission to add or edit providers: "Yes, ask for it (Recommended)".
 - **A value whose list entry was hidden later** stays and shows "(hidden)" (gallery G-HIDDEN-VALUES, Edit Benefit and Edit Payment): "Approve (Recommended)".
 - **Enterprise settings without a lock** show Lock Date and Lock Days empty (gallery G-ENTERPRISE-LOCK): "Approve (Recommended)".
+
+## Ortho Auto Claims' permission, and the Account's small lists (2026-12-26)
+
+Asked as cards.
+
+- **Ortho Auto Claims** needs the permission to view claims, in the program and in the OpenPMS API; the program asked for none: "Yes, require it (Recommended)".
+- **The Account's two small lists** (insurance estimate, unearned) have no scroll bar over their amounts on screens over 100%, and Edit Payment as it is drawn there (gallery G-SMALL-1): "Approve (Recommended)".

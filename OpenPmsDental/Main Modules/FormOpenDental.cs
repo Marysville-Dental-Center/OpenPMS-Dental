@@ -6394,6 +6394,9 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemOrthoAuto_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {//owner, 2026-12-26; the OpenPMS API asks the same for its claims
+				return;
+			}
 			using FormOrthoAutoClaims formOrthoAutoClaims=new FormOrthoAutoClaims();
 			formOrthoAutoClaims.ShowDialog();
 			//If Ortho Auto Claims has closed and we're in the account module then refresh patient account rows
