@@ -171,7 +171,9 @@ namespace OpenPmsDental {
 				stringBuilderbSubListPath=new StringBuilder();
 				long parentNumList=taskList.Parent;
 				bool isSubList=false;
-				while(dictAllTaskLists.TryGetValue(parentNumList,out TaskList taskListParent)) {
+				HashSet<long> hashSetSeen=new HashSet<long>();
+				while(hashSetSeen.Add(parentNumList) //false: lists that are each other's parent
+					&& dictAllTaskLists.TryGetValue(parentNumList,out TaskList taskListParent)) {
 					stringBuilderbSubListPath.Insert(0,taskListParent.Descript+(isSubList?">":""));
 					parentNumList=taskListParent.Parent;
 					isSubList=true;

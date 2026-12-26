@@ -819,6 +819,8 @@ In Database Maintenance ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md)
 53. `DI/Tasks.cs`, Insert: a new repeating task sent with Send To to a list that does not repeat is stored there: it repeats nowhere, and its window does not let it be done. **Fixed by the move**: `createTask` refuses it.
 54. `F/FormTaskEdit.cs`, SaveCur: a new task whose Date/Time Entry was emptied is stored without one, and the window then shows the time of each opening. **Fixed by the move**: the time of saving.
 55. `F/FormTaskAttachmentEdit.cs`, butSave: every Save writes the description into the document, over one changed in Imaging since. **Fixed by the move**: an attachment without a change writes nothing.
+56. `DI/TaskLists.cs`, `DI/TaskAncestors.cs`, `F/FormTaskListSelect.cs`, `F/FormTaskListBlock.cs`: every walk from a list to the top went on for ever where lists are each other's parent (Database Maintenance's
+    `TaskListsWithCircularParentChild` knows them), so Send To in Edit Task, and the tasks list, stopped the whole program. **Fixed in the program**: each list is passed once (`TaskBugDbTests`).
 
 In the service: 5.2, rows 1 to 9.
 

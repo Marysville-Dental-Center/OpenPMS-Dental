@@ -41,8 +41,9 @@ namespace OpenPmsDentalBusiness{
 			long parentNum=task.TaskListNum;
 			DataTable table;
 			TaskAncestor taskAncestor;
+			HashSet<long> hashSetSeen=new HashSet<long>();
 			while(true){
-				if(parentNum==0){
+				if(parentNum==0 || !hashSetSeen.Add(parentNum)){//the second: lists that are each other's parent
 					break;//no parent to mark
 				}
 				//get the parent
@@ -75,6 +76,7 @@ namespace OpenPmsDentalBusiness{
 			string command="DELETE FROM taskancestor WHERE TaskNum IN ("+string.Join(",",listTasks.Select(x => POut.Long(x.TaskNum)))+")";
 			Db.NonQ(command);
 			DataTable table;
+			HashSet<long> hashSetSeen=new HashSet<long>() { taskListNum };
 			while(true){
 				List<TaskAncestor> listTaskAncestors = new List<TaskAncestor>();
 				for(int i=0;i<listTasks.Count;i++) {
@@ -84,7 +86,7 @@ namespace OpenPmsDentalBusiness{
 					listTaskAncestors.Add(ancestor);
 				}
 				Crud.TaskAncestorCrud.InsertMany(listTaskAncestors);
-				if(taskListParent==0) {
+				if(taskListParent==0 || !hashSetSeen.Add(taskListParent)) {//the second: lists that are each other's parent
 					break;//No more work needed
 				}
 				//get the parent

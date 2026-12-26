@@ -548,7 +548,11 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),taskListNum,taskListNumChild);
 			}
 			long parentNum=taskListNumChild;
+			HashSet<long> hashSetSeen=new HashSet<long>();
 			while(true) {
+				if(!hashSetSeen.Add(parentNum)) {
+					return false;//lists that are each other's parent
+				}
 				parentNum=PIn.Long(Db.GetScalar("SELECT parent FROM tasklist WHERE TaskListNum="+POut.Long(parentNum)));
 				if(parentNum==0) {
 					return false;//Got to the top level of the tree for this list and it is the main list.
@@ -612,8 +616,9 @@ namespace OpenPmsDentalBusiness{
 				return "";
 			}
 			stringBuilder.Append(taskList.Descript);
+			HashSet<long> hashSetSeen=new HashSet<long>() { taskList.TaskListNum };
 			while(true) {
-				if(taskList.Parent==0) {
+				if(taskList.Parent==0 || !hashSetSeen.Add(taskList.Parent)) {//the second: lists that are each other's parent
 					break;
 				}
 				if(listTaskLists!=null) {
@@ -668,38 +673,37 @@ namespace OpenPmsDentalBusiness{
 		public static bool IsAncestorTaskListArchived(ref Dictionary<long,TaskList> dictAllTaskLists,TaskList taskList,bool isDictionaryRefreshed=false) {
 			Meth.NoCheckMiddleTierRole();
 			//==Jordan This is a bad pattern. Should be done without dictionary or ref.
-			if(taskList.Parent==0) {//If list has no parent return false.
-				return false;
-			}
-			if(dictAllTaskLists.ContainsKey(taskList.Parent)) {//If list parent is in dictionary
-				if(dictAllTaskLists[taskList.Parent].TaskListStatus==TaskListStatusEnum.Archived) {//and parent is archived return true
+			HashSet<long> hashSetSeen=new HashSet<long>();
+			while(taskList.Parent!=0 && hashSetSeen.Add(taskList.Parent)) {//each list once: lists that are each other's parent have no end
+				if(!dictAllTaskLists.ContainsKey(taskList.Parent)) {
+					if(isDictionaryRefreshed) {
+						return false;//List was refreshed and parent couldn't be found.
+					}
+					dictAllTaskLists=GetAll().ToDictionary(x => x.TaskListNum);//Refresh dictionary once if parent is missing from dictionary and try again with current list
+					isDictionaryRefreshed=true;
+					hashSetSeen.Remove(taskList.Parent);
+					continue;
+				}
+				taskList=dictAllTaskLists[taskList.Parent];
+				if(taskList.TaskListStatus==TaskListStatusEnum.Archived) {
 					return true;
 				}
-				//Check if grandparent is archived with current value of isDictionaryRefreshed
-				return IsAncestorTaskListArchived(ref dictAllTaskLists,dictAllTaskLists[taskList.Parent],isDictionaryRefreshed);
 			}
-			if(!isDictionaryRefreshed) {//Refresh dictionary once in recursion if parent is missing from dictionary and try again with current list
-				dictAllTaskLists=GetAll().ToDictionary(x => x.TaskListNum);
-				return IsAncestorTaskListArchived(ref dictAllTaskLists,taskList,true);
-			}
-			return false;//List was refreshed and parent couldn't be found.
+			return false;
 		}
 
 		/// <summary>False if taskList has no parent, all of taskList's ancestors are not archived, or taskList ancestor can't be found.</summary>
 		public static bool IsAnchorTaskListArchived2(List<TaskList> listTaskListsAll,TaskList taskList) {
 			Meth.NoCheckMiddleTierRole();
-			if(taskList.Parent==0) {//If list has no parent return false.
-				return false;
-			}
-			TaskList taskListParent=listTaskListsAll.Find(x => x.TaskListNum==taskList.Parent);
-			if(taskListParent!=null) {//If list parent is present
-				if(taskListParent.TaskListStatus==TaskListStatusEnum.Archived) {//and parent is archived return true
+			HashSet<long> hashSetSeen=new HashSet<long>();
+			while(taskList!=null && taskList.Parent!=0 && hashSetSeen.Add(taskList.Parent)) {//each list once: lists that are each other's parent have no end
+				long parent=taskList.Parent;
+				taskList=listTaskListsAll.Find(x => x.TaskListNum==parent);
+				if(taskList!=null && taskList.TaskListStatus==TaskListStatusEnum.Archived) {
 					return true;
 				}
-				//Check if grandparent is archived
-				return IsAnchorTaskListArchived2(listTaskListsAll,taskListParent);
 			}
-			return false;//Parent couldn't be found
+			return false;
 		}
 
 	}

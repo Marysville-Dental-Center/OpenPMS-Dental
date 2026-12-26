@@ -112,7 +112,7 @@ namespace OpenPmsDental {
 			Dictionary<long,TaskList> dictTaskListSubs=_listTaskListsSubs.ToDictionary(x => x.TaskListNum);
 			//Completly fill out subscribed list with parent TaskLists
 			for(int i=0;i<_listTaskListsSubs.Count;i++) {
-				dictTaskListSubs=GetAllTaskListsRecursive(dictTaskListSubs, _listTaskListsSubs[i].TaskListNum);
+				dictTaskListSubs=GetAllTaskListsWithParents(dictTaskListSubs, _listTaskListsSubs[i].TaskListNum);
 			}
 			//Iterate through complete list and build tree of connections
 			List<TaskList> listTaskLists=dictTaskListSubs.Values.ToList();
@@ -144,19 +144,18 @@ namespace OpenPmsDental {
 
 
 		///<summary>Goes through the given dictionary and works to add all parents of given TaskLists.</summary>
-		private Dictionary<long,TaskList> GetAllTaskListsRecursive(Dictionary<long, TaskList> dictCurTaskLists, long taskListNum) {
-			//No such Task List exists, so we return what was passed to us.
-			if(taskListNum==0) {
-				return dictCurTaskLists;
+		private Dictionary<long,TaskList> GetAllTaskListsWithParents(Dictionary<long, TaskList> dictCurTaskLists, long taskListNum) {
+			List<TaskList> listTaskLists=new List<TaskList>();
+			TaskList taskList=_listTaskListsAll.Find(x => x.TaskListNum==taskListNum);
+			while(taskList!=null && !listTaskLists.Contains(taskList)) {//the second: lists that are each other's parent have no end
+				listTaskLists.Insert(0,taskList);//the highest first
+				long parent=taskList.Parent;
+				taskList=_listTaskListsAll.Find(x => x.TaskListNum==parent);
 			}
-			////Grab the TaskList then add all its parents and ancestors.
-			TaskList taskList = _listTaskListsAll.Find(x => x.TaskListNum==taskListNum);
-			if(taskList==null) {
-				return dictCurTaskLists;
-			}
-			dictCurTaskLists=GetAllTaskListsRecursive(dictCurTaskLists,taskList.Parent);  //Recursion
-			if(!dictCurTaskLists.ContainsKey(taskListNum)) {
-				dictCurTaskLists.Add(taskListNum,taskList);
+			for(int i=0;i<listTaskLists.Count;i++) {
+				if(!dictCurTaskLists.ContainsKey(listTaskLists[i].TaskListNum)) {
+					dictCurTaskLists.Add(listTaskLists[i].TaskListNum,listTaskLists[i]);
+				}
 			}
 			return dictCurTaskLists;
 		}

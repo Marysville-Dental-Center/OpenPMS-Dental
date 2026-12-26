@@ -811,6 +811,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A finished repeating task of a dated tab is no longer made again with every refresh of the tab while finished tasks are not shown.
 - Task history opens also for tasks that had no priority, and task lists show them when no priority is the default.
 - A task about a patient who is no longer in the database opens again; it says "(patient deleted)". The reminders of the Appointments module are shown with such a task too.
+- Two task lists that are each other's parent, as an old database can have them, no longer close the program when tasks are shown or sent. Database Maintenance puts such lists right.
 - A task attachment whose image was deleted can be saved again.
 - Commlogs: when the program closes, only those you changed are saved, and an entry you chose not to save is not kept. An entry of a type that is hidden now keeps its type.
 - A commlog that could not be saved when the program was closed for you (all workstations shut down, an automatic log off) is no longer lost: it is kept on that computer and offered when you sign in there again.

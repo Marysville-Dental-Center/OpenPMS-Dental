@@ -89,6 +89,45 @@ namespace BTASKTests {
 			Assert.IsFalse(Tasks.IsStoredForPatient(taskAppointment.TaskNum,patNum),"an appointment with the same number");
 		}
 
+		///<summary>Bug 56: every walk to the top of the lists ends, also where two lists are each other's parent or a list is its own. It overflowed the stack, or never ended.</summary>
+		[TestMethod]
+		[Timeout(60000)]
+		public void Bug56_ListsInACircle_EndEveryWalkToTheTop() {
+			TaskList NewList(string descript,long parent) {
+				TaskList taskList=new TaskList { Descript=descript,Parent=parent,DateTimeEntry=DateTime.Now };
+				taskList.TaskListNum=TaskLists.Insert(taskList);
+				return taskList;
+			}
+			TaskList taskListA=NewList("Circle A",0);
+			TaskList taskListB=NewList("Circle B",taskListA.TaskListNum);
+			TaskList taskListBelow=NewList("Below",taskListB.TaskListNum);
+			DataCore.NonQ("UPDATE tasklist SET Parent="+taskListB.TaskListNum+" WHERE TaskListNum="+taskListA.TaskListNum);
+			try {
+				List<TaskList> listTaskLists=TaskLists.GetAll();
+				taskListA=listTaskLists.Find(x => x.TaskListNum==taskListA.TaskListNum);
+				Dictionary<long,TaskList> dictTaskLists=new Dictionary<long,TaskList>();
+				Assert.IsFalse(TaskLists.IsAncestorTaskListArchived(ref dictTaskLists,taskListBelow));
+				Assert.IsFalse(TaskLists.IsAnchorTaskListArchived2(listTaskLists,taskListBelow));
+				Assert.AreEqual("Circle A/Circle B/Below",TaskLists.GetFullPath(taskListBelow.TaskListNum));
+				Assert.AreEqual("Circle A/Circle B/Below",TaskLists.GetFullPath(taskListBelow.TaskListNum,listTaskLists));
+				Assert.IsTrue(TaskLists.IsAncestor(taskListA.TaskListNum,taskListBelow.TaskListNum));
+				Assert.IsFalse(TaskLists.IsAncestor(_taskListNum,taskListBelow.TaskListNum));
+				Task task=NewTask(taskListBelow.TaskListNum);
+				string count="SELECT COUNT(*) FROM taskancestor WHERE TaskNum="+task.TaskNum;
+				TaskAncestors.Synch(task);
+				Assert.AreEqual("3",DataCore.GetScalar(count),"each list once");
+				TaskAncestors.SynchManyForSameTasklist(new List<Task> { task },taskListBelow.TaskListNum,taskListB.TaskListNum);
+				Assert.AreEqual("3",DataCore.GetScalar(count),"each list once");
+				taskListA.TaskListStatus=TaskListStatusEnum.Archived;
+				Assert.IsTrue(TaskLists.IsAnchorTaskListArchived2(listTaskLists,taskListBelow),"above it, and archived");
+				dictTaskLists=listTaskLists.ToDictionary(x => x.TaskListNum);
+				Assert.IsTrue(TaskLists.IsAncestorTaskListArchived(ref dictTaskLists,taskListBelow),"above it, and archived");
+			}
+			finally {
+				DataCore.NonQ("UPDATE tasklist SET Parent=0 WHERE TaskListNum="+taskListA.TaskListNum);
+			}
+		}
+
 		#region The save and its marks (bugs 1, 2, 4, 18, 20)
 		[TestMethod]
 		public void Bug1_AChangedDescription_PopsUp_TheShortOneDoesNot() {
