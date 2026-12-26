@@ -90,6 +90,26 @@ namespace BPAYTests {
 			StringAssert.Contains(listMessages[0],"Somebody else deleted this claim while this window was open.");
 		}
 
+		///<summary>The program's own save, without the API: it ended in an error, and the Audit Trail said "Claim saved" of a claim that was gone.</summary>
+		[TestMethod]
+		public void EditClaim_SomebodyElseDeletedTheClaim_SaveSaysSo_AndWritesNothing() {
+			Claim claim=NewClaimWithoutPatient();
+			DataCore.NonQ("UPDATE claim SET PatNum="+POut.Long(_patient.PatNum)+" WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				FormClaimEdit formClaimEdit=new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),_patient,Patients.GetFamily(_patient.PatNum));
+				LedgerWindowRig.WithOpen(formClaimEdit,() => {
+					DataCore.NonQ("DELETE FROM claim WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+					LedgerWindowRig.Call(formClaimEdit,"butSave_Click");
+					dialogResult=formClaimEdit.DialogResult;
+				});
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Somebody else deleted this claim while this window was open.")),string.Join(" | ",listMessages));
+			Assert.AreEqual(DialogResult.OK,dialogResult,"As after Delete: what is behind the window is filled again.");
+			Assert.IsNull(Claims.GetClaim(claim.ClaimNum));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE LogText LIKE '%Claim saved%' AND PatNum="+POut.Long(_patient.PatNum)));
+		}
+
 		[TestMethod]
 		public void PreviewAndPrint_ThePatientIsGone_SaysSo_AndNothingIsPrinted() {
 			Claim claim=NewClaimWithoutPatient();

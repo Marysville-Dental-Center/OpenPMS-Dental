@@ -417,6 +417,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A claim whose patient no longer exists**, as imports or other programs may leave one: opening, previewing or printing it (Claims to Send, the ERA windows, alerts) ended in an error. A message says so now;
   Database Maintenance can give the claim back to the patient of its procedures.
 - **Edit Insurance Payment** whose payment type no longer exists: Save asks for another type; it ended in an error.
+- **A claim that somebody else deleted while Edit Claim was open,** on a computer that works without the OpenPMS API: Save says so and closes the window, as it does with the API. It ended in an error.
 - **Claims to Send, the alerts, and the lists of what EDS and DentalXChange found in the claims** ask for the permission to view claims, as the other ways to a claim do.
 
 ### Insurance plans and fees

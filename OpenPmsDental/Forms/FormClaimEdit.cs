@@ -4018,6 +4018,11 @@ namespace OpenPmsDental{
 			if(_isNotAuthorized){
 				return null;
 			}
+			if(!IsClaimsAreaServedNow() && Claims.GetClaim(_claim.ClaimNum)==null) {//somebody else deleted it; through the API the save itself is refused, and says the same
+				_isClaimSaveRefused=true;
+				ShowRefusal("The claim has been deleted.");
+				return null;
+			}
 			//patnum
 			_claim.DateService=PIn.Date(textDateService.Text);
 			if(textDateSent.Text==""){
