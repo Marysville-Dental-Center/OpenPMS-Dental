@@ -1,0 +1,75 @@
+# SETTINGS-PLACES: settings that are not where the rule puts them
+
+The rule (owner, 2026-12-26; [setup-menu.md](setup-menu.md), section 3): a subject with its own setup window keeps all its settings there; a
+single choice without such a window is in Preferences, on its module's page; lists are never in Preferences; a setting is in one place, and
+other places link to it.
+
+**Status:** a list for the owner. Nothing is moved before the owner has decided on it.
+
+Read from [api-preferences.md](api-preferences.md), sections 2 and 3, and the windows' code: 58 settings break the rule. Recall, Reactivation,
+Insurance Verification, Practice, Show Features, Allocations and Tasks follow it already: they are windows with all or most of their
+subject's settings.
+
+## 1. In Preferences and in the subject's own window: take out of Preferences (20)
+
+The same setting can be changed in two windows today. The page in Preferences keeps a line that says where the settings are, with a button
+that opens the window.
+
+| Settings | Page in Preferences today | Stay in |
+|---|---|---|
+| Strong passwords (3), log off after minutes, typing the user name to sign in, the global lock includes administrators | Enterprise - General | Users and Security > Security, Global Security Settings |
+| How strictly payments and adjustments are tied to procedures (2), hide paysplits by default | Enterprise - Account | Account > Allocations |
+| When clearinghouse reports are received (3) | Enterprise - Account | Family / Insurance > Clearinghouses |
+| Show all transactions since zero balance | Enterprise - Account | Billing, Defaults |
+| The reporting server (5) | Enterprise - Reports | Manage > Reports |
+| Super Families, Patient Clone | Enterprise - Family, Ortho | Advanced Setup > Show Features |
+
+## 2. On two pages of Preferences: keep the module's page (17)
+
+| Settings | Keep on | Take off |
+|---|---|---|
+| Signal interval, signal inactive minutes | Main Window - Miscellaneous | Enterprise - General |
+| Hide patients of restricted clinics, refresh while typing | Main Window - General | Enterprise - General |
+| Separate table of phone numbers | Family - General | Enterprise - General |
+| Claim Snapshot (3), clones use a super family | Family - General | Enterprise - Family |
+| Automatic aging's time | Account - General | Enterprise - Account |
+| Clinic of payments, prompt for the payment type, payment plan version | Account - Payments | Enterprise - Account |
+| Claim ID prefix | Account - Claim - Send | Enterprise - Account |
+| Largest batch of electronic statements | Manage - Billing Statements | Enterprise - Account |
+| Appointments require procedures | Appointment - General | Enterprise - Appts |
+| The operatory's hygiene provider as secondary provider | Appointment - Appearance | Enterprise - Appts |
+
+What stays on the Enterprise pages is only there: patient search limits, enterprise lists, ERA window settings and the like.
+
+## 3. Only in Preferences, though the subject has its own window: move (21)
+
+| Settings | From | To |
+|---|---|---|
+| First day of the overtime week, employee names in the ADP export, paid 30 minute breaks, local time | Manage - General | Manage > Time Cards |
+| Main and Reminders tabs need a manual refresh | Enterprise - Manage | Manage > Tasks |
+| Income transfers (2), type of unearned payments, unearned income for providers, prompt to allocate unearned income, the provider income transfer window after an insurance payment | Account - Payments, Claim - Receive | Account > Allocations |
+| Make Recall searches for openings, no recall appointments on the Unscheduled List | Appointment - General | Appointments > Recall |
+| Show Fee Schedule Groups, Google Maps in Edit Patient | Enterprise - Family, Family - General | Advanced Setup > Show Features |
+| Delay between writing and reading with replication | Server Connections - General | Advanced Setup > Replication |
+| Folders for claim attachments, image import and automatic import | Account - Claim - Send, Imaging - General | Advanced Setup > Data Paths |
+| Accounting software, invoice attachments in the database | Manage - General | Accounting, Setup |
+
+## 4. Exceptions to keep
+
+- **The camera's practice-wide settings** (photo category, what the Camera button opens, photo mount layout) stay on Imaging - General: the
+  Camera window needs a camera and is about one computer.
+- **Statement settings** stay on Manage - Billing Statements: the Billing window's Defaults are the starting values of one run.
+- **Lists of codes typed in a box** (discount plan frequencies, ortho codes, ERA reason codes) stay until their pages are changed for another
+  reason. Code groups may be the better home then, as for Insurance History.
+
+## 5. Found on the way
+
+- **The adjustment type for "Refund (work not performed)"** in the Account has a hidden box on Account - General, Adjustments: Open Dental
+  never finished it. The menu entry asks staff to set a type they cannot see. Either the box is shown or the entry goes; to be decided with
+  the ledger's design.
+
+## 6. How it would be built
+
+One change per window, each with pictures before and after at 100% and 150%. The stored values, their names and who may change them stay as they
+are, so the OpenPMS API is not touched. Moving a setting to a window that asks for another permission (Security) needs that permission from
+then on, which section 1 already has for the window that stays.

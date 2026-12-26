@@ -77,7 +77,7 @@ The owner asked what divides the two; nothing had been written down. The rule, a
 4. A setting is in one place only; where staff may look for it elsewhere, that place links to it.
 
 Settings that break the rule today (setup windows that are mostly single choices, subjects split over both, settings shown on two pages of
-Preferences) go on a list with the place each would move to. The owner decides on the list; until then a new setting follows the rule and
+Preferences) are on a list with the place each would move to: [settings-places.md](settings-places.md). The owner decides on the list; until then a new setting follows the rule and
 the old ones stay.
 
 ## 4. Tests
