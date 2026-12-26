@@ -7,17 +7,17 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	internal static class DocumentSizeSave {
-		///<summary>False when it was refused: the document is as it was, and the window stays open. sizeRaw: the image's own size, which the API asks for when it cannot read it.</summary>
+		///<summary>False when it was refused: the document is as it was, and the window stays open. An image that is gone is as it was too, and the window closes. sizeRaw: the image's own size, which the API asks for when it cannot read it.</summary>
 		public static bool Save(Document document,Document documentOld,Size sizeRaw) {
 			if(!ImagesCalls.IsOn()) {
 				Documents.Update(document,documentOld);
 				return true;
 			}
-			if(SetupListsL.TrySave(() => DocumentSaves.Change(document,documentOld,DocumentGesture.Size,funcGetSize:() => sizeRaw))) {
-				return true;
+			EnumImageSaved imageSaved=ImageSaveL.Save(() => DocumentSaves.Change(document,documentOld,DocumentGesture.Size,funcGetSize:() => sizeRaw));
+			if(imageSaved!=EnumImageSaved.Saved) {
+				DocumentSaves.PutBack(document,documentOld);
 			}
-			DocumentSaves.PutBack(document,documentOld);
-			return false;
+			return imageSaved!=EnumImageSaved.Refused;
 		}
 	}
 }

@@ -17,6 +17,8 @@ namespace OpenPmsDental {
 	public partial class FrmMountItemEdit:FrmODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public MountItem MountItemCur;
+		///<summary>With IsDialogOK: nothing was saved, because the mount was deleted on another computer; the user knows.</summary>
+		public bool IsMountGone;
 		///<summary>In layout mode, the delete button is available.</summary>
 		public bool IsLayout=false;
 
@@ -122,9 +124,11 @@ namespace OpenPmsDental {
 				MountItems.Insert(MountItemCur);
 			}
 			else if(ImagesCalls.IsOn() && MountLayoutDraft.Current==null){//MA-ROUTE-IMAGES: a text of the mount, outside the layout window
-				if(!SetupListsL.TrySave(() => MountLayoutDraft.SaveItem(MountItemCur,mountItemOld),MountItemCur,mountItemOld)){
+				EnumImageSaved imageSaved=ImageSaveL.Save(() => MountLayoutDraft.SaveItem(MountItemCur,mountItemOld),MountItemCur,mountItemOld);
+				if(imageSaved==EnumImageSaved.Refused){
 					return;
 				}
+				IsMountGone=imageSaved==EnumImageSaved.Gone;
 			}
 			else{
 				MountRegroup.UpdateMountItem(MountItemCur);//its image's AI findings go along

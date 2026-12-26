@@ -2168,8 +2168,11 @@ namespace OpenPmsDental{
 			}
 			Size sizeBitmap=e.BitmapImage_==null ? Size.Empty : new Size(e.BitmapImage_.PixelWidth,e.BitmapImage_.PixelHeight);
 			bool isRemounted=false;
-			SetupListsL.TrySave(() => isRemounted=MountRegroup.Remount(GetMountShowing(),e.MountItem_,e.Document_,sizeBitmap,controlImageDisplay.GetListMountItems()[idx],
-				controlImageDisplay.GetDocumentShowing(idx)));
+			if(ImageSaveL.Save(() => isRemounted=MountRegroup.Remount(GetMountShowing(),e.MountItem_,e.Document_,sizeBitmap,controlImageDisplay.GetListMountItems()[idx],
+				controlImageDisplay.GetDocumentShowing(idx)))==EnumImageSaved.Gone)
+			{
+				FillImageSelector(true);
+			}
 			if(!isRemounted){
 				return;//no permission, or refused: the message was shown and nothing changed
 			}
@@ -3002,7 +3005,11 @@ namespace OpenPmsDental{
 			}
 			int idx=controlImageDisplay.GetIdxSelectedInMount();
 			bool isUnmounted=false;
-			SetupListsL.TrySave(() => isUnmounted=MountRegroup.Unmount(GetMountShowing(),controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx)));
+			if(ImageSaveL.Save(() => isUnmounted=MountRegroup.Unmount(GetMountShowing(),controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx)))
+				==EnumImageSaved.Gone)
+			{
+				FillImageSelector(true);
+			}
 			if(!isUnmounted){
 				return;//no permission, or refused: the message was shown and nothing changed
 			}

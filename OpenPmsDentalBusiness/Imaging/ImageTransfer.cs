@@ -79,8 +79,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Moves images to another patient: the single images of listDocumentsSeen, or, with mountSeen, the mount and the images in it as the
 		///window saw them. The other image of an X-ray pair goes along. Everything is checked first; then every file is copied into the other
 		///patient's folder and compared with the original; then the rows change, all or none; then the old files go. So a failure or a stop leaves the
-		///images where they were, or at worst a file too many, never an image less. The caller has checked the permissions.</summary>
-		public static MoveResult Move(List<Document> listDocumentsSeen,Mount? mountSeen,Patient patientFrom,Patient patientTo) {
+		///images where they were, or at worst a file too many, never an image less. The caller has checked the permissions. funcGetRefusal: why these may not leave their patient
+		///now, asked for only when the OpenPMS API refused; null reads it from the database.</summary>
+		public static MoveResult Move(List<Document> listDocumentsSeen,Mount? mountSeen,Patient patientFrom,Patient patientTo,Func<string>? funcGetRefusal=null) {
 			MoveResult moveResult=new MoveResult();
 			if(patientFrom.PatNum==patientTo.PatNum) {
 				moveResult.Error=Lans.g("ContrImages","This is the same patient; nothing was moved.");
@@ -90,11 +91,14 @@ namespace OpenPmsDentalBusiness {
 				try {
 					moveResult.ListDocNums=MountSaves.Move(listDocumentsSeen,mountSeen,patientTo.PatNum,x => ImageStore.GetImageSize(x),out int _);//the API removes files that are left
 				}
-				catch(Api.ApiPreconditionFailedException) {
+				catch(Api.ApiException ex) when(ex is Api.ApiPreconditionFailedException || ex is Api.ApiDeletedElsewhereException) {
 					moveResult.Error=MountRegroup.TextChangedElsewhere;
 				}
 				catch(Api.ApiException ex) {
-					moveResult.Error=Lans.g("ContrImages","The images could not be moved:")+" "+ex.Message;
+					//Something was attached since the caller asked. The API does not say to what, and the program names it, with the dates of the sheets.
+					string refusal=ex.Status!=409 ? ""
+						: funcGetRefusal?.Invoke()??GetMoveRefusal(listDocumentsSeen.Concat(DocumentPairs.GetPartners(listDocumentsSeen)).ToList(),mountSeen?.MountNum??0);
+					moveResult.Error=refusal!="" ? refusal : Lans.g("ContrImages","The images could not be moved:")+" "+ex.Message;
 				}
 				if(moveResult.Error=="") {//this program made these pictures
 					string folderOld=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());

@@ -396,7 +396,132 @@ namespace OpenPmsApi.Tests {
 			JsonObject sent=DocumentSaves.ToSent(false,true,x => "AB12",null,SizeF.Empty,"0123456789abcde?");
 			FormsKit.AssertJson("{'Device':{'Signature':'AB12','KeyText':'"+Convert.ToBase64String(Encoding.ASCII.GetBytes("0123456789abcde?"))+"'}}",sent);
 		}
+
+		private const string _textGone="This image was deleted on another computer.";
+
+		///<summary>The API has the file already, in the note: nothing is sent with it, and that is an empty request, not none.</summary>
+		[TestMethod]
+		public void AFileInTheNote_IsMadeByTheApi_AndOneWithAnAddressIsSent() {
+			B.Document document=Stored(x => x.Note="_rawBase64_:.pdf_QQ==");
+			_kit.Api.Serve(ApiOperations.ConvertDocumentNote,call => {
+				JsonObject stored=_kit.Api.Documents["/documents/81"].DeepClone().AsObject();
+				stored["Note"]="";
+				stored["FileName"]=call.Body["FileName"]?.DeepClone()??"Made_81.pdf";
+				return stored;
+			});
+			B.Document documentConverted=DocumentSaves.ConvertNote(document,null,"");
+			Assert.AreEqual("81 Made_81.pdf ",documentConverted.DocNum+" "+documentConverted.FileName+" "+documentConverted.Note);
+			Assert.AreEqual("{}",_kit.Server.GetRequests().Single().Body);
+			_kit.AssertRequests("POST /documents/81/ConvertNote");
+			documentConverted=DocumentSaves.ConvertNote(document,ImageFile.Of(_arrayFile),".pdf");
+			Assert.AreEqual("File_1.pdf",documentConverted.FileName);
+			Assert.AreEqual("NoteFile",(string?)_kit.Api.ListFiles.Single().body["Origin"]);
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents/81/ConvertNote");
+		}
 		#endregion Signature, note
+
+		#region Deleted on another computer
+		[TestMethod]
+		public void AnImageThatIsGone_IsSaidInTheProgramsWords() {
+			B.Document documentOld=Stored();
+			_kit.Api.Documents.Remove("/documents/81");
+			_kit.Api.Serve(ApiOperations.ConvertDocumentNote,call => throw new FakeSetupListsApi.Refusal(404,"not_found","Not found"));
+			B.Document document=documentOld.Copy();
+			document.Description="Mine";
+			document.Note="Seen";
+			foreach(Action action in new Action[] { () => DocumentSaves.Change(Described(documentOld),documentOld,DocumentGesture.ItemInfo),() => DocumentSaves.Sign(document,documentOld,null),
+				() => DocumentSaves.ConvertNote(document,null,"") })
+			{
+				ApiDeletedElsewhereException ex=Assert.ThrowsExactly<ApiDeletedElsewhereException>(action);
+				Assert.AreEqual("404 "+_textGone,ex.Status+" "+ex.Message);
+			}
+			//Deleted between the read and the save.
+			Stored();
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(404,"not_found","Not found");
+			Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => DocumentSaves.Change(Described(documentOld),documentOld,DocumentGesture.ItemInfo));
+		}
+
+		private static B.Document Described(B.Document documentOld) {
+			B.Document document=documentOld.Copy();
+			document.Description="Mine";
+			return document;
+		}
+
+		///<summary>The window closes, so its caller fills the list again, and the image it was opened with is as it was.</summary>
+		[TestMethod]
+		public void AWindowOfAnImageThatIsGone_SaysSo_AndCloses() {
+			B.Document document=StoredTurnedAndCropped();
+			_kit.Api.RefusalNext=null;
+			_kit.Api.Documents.Remove("/documents/81");
+			BPROCTests.WindowRig.Run(() => {
+				OpenPmsDental.FrmDocumentSize frmDocumentSize=new OpenPmsDental.FrmDocumentSize { DocumentCur=document,SizeRaw=new Size(600,800) };
+				BPROCTests.WindowRig.Call(frmDocumentSize,"FrmDocumentSize_Load");
+				BPROCTests.WindowRig.Get<WpfControls.UI.CheckBox>(frmDocumentSize,"checkIsFlipped").Checked=false;
+				BPROCTests.WindowRig.Call(frmDocumentSize,"butSave_Click");
+				Assert.IsTrue(frmDocumentSize.IsDialogOK);
+			});
+			Assert.AreEqual(_textGone,string.Join("|",_kit.ListShown));
+			Assert.IsTrue(document.IsFlipped);
+			_kit.AssertRequests("GET /documents/81");
+		}
+
+		///<summary>A gesture in the module: said, put back, and the list is filled again; refused for another reason, the list stays.</summary>
+		[TestMethod]
+		public void AGestureOnAnImageThatIsGone_FillsTheListAgain() {
+			B.Document documentOld=Stored();
+			BPROCTests.WindowRig.Run(() => {
+				using OpenPmsDental.ControlImageDisplay controlImageDisplay=new OpenPmsDental.ControlImageDisplay();
+				int countFilled=0;
+				controlImageDisplay.EventFillTree+=(sender,isSelectionKept) => {
+					Assert.IsTrue(isSelectionKept);
+					countFilled++;
+				};
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted");
+				Assert.IsFalse(Flip(controlImageDisplay,documentOld));
+				Assert.AreEqual(0,countFilled);
+				_kit.Api.Documents.Remove("/documents/81");
+				_kit.ListShown.Clear();
+				Assert.IsFalse(Flip(controlImageDisplay,documentOld));
+				Assert.AreEqual(1,countFilled);
+				Assert.AreEqual(_textGone,string.Join("|",_kit.ListShown));
+			});
+		}
+
+		private static bool Flip(OpenPmsDental.ControlImageDisplay controlImageDisplay,B.Document documentOld) {
+			B.Document document=documentOld.Copy();
+			document.IsFlipped=true;
+			bool isSaved=(bool)typeof(OpenPmsDental.ControlImageDisplay).GetMethod("SaveGesture",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+				.Invoke(controlImageDisplay,new object[] { document,documentOld,DocumentGesture.Flip,-1,"flipped horizontally",-1 })!;
+			Assert.IsFalse(document.IsFlipped);
+			return isSaved;
+		}
+		#endregion Deleted on another computer
+
+		///<summary>The API says that a sheet shows the image, not which: the program names the sheets by their dates, as always, and reads them only then.</summary>
+		[TestMethod]
+		public void AnImageOnASheet_IsRefusedWithTheDatesOfTheSheets() {
+			B.Document document=Stored();
+			List<DateTime> listDates=new List<DateTime> { new DateTime(2026,1,5),new DateTime(2026,2,6) };
+			int countAsked=0;
+			Func<B.Document,List<DateTime>> funcGetSheetDates=x => {
+				Assert.AreEqual(81,x.DocNum);
+				countAsked++;
+				return listDates;
+			};
+			void Refuse(string code) {
+				_kit.Api.Serve(ApiOperations.DeleteDocument,call => throw new FakeSetupListsApi.Refusal(409,code,"A sheet shows this document"),call => "/documents/81");
+			}
+			Refuse("on_a_sheet");
+			ApiException ex=Assert.Throws<ApiException>(() => DocumentSaves.Delete(new[] { document },funcGetSheetDates:funcGetSheetDates));
+			Assert.AreEqual("Cannot delete image, it is referenced by sheets with the following dates:\r\n"+listDates[0].ToShortDateString()+"\r\n"+listDates[1].ToShortDateString(),ex.Message);
+			Assert.AreEqual("409 on_a_sheet 1",ex.Status+" "+ex.Code+" "+countAsked);
+			listDates.Clear();//deleted since: the API's own words
+			ex=Assert.Throws<ApiException>(() => DocumentSaves.Delete(new[] { document },funcGetSheetDates:funcGetSheetDates));
+			StringAssert.StartsWith(ex.Message,"A sheet shows this document");
+			Refuse("on_a_task");
+			Assert.Throws<ApiException>(() => DocumentSaves.Delete(new[] { document },funcGetSheetDates:funcGetSheetDates));
+			Assert.AreEqual(2,countAsked);
+		}
 
 		[TestMethod]
 		public void Delete_SaysWhenItIsACancelledImport_AndOneThatIsGoneIsNoError() {

@@ -192,7 +192,7 @@ namespace OpenPmsDental {
 						+":\r\n"+GroupPermissions.GetDesc(EnumPermType.ImageDelete));
 					return;
 				}
-				if(!SetupListsL.TrySave(() => Mounts.SaveInfo(mount,MountCur))) {
+				if(ImageSaveL.Save(() => Mounts.SaveInfo(mount,MountCur))==EnumImageSaved.Refused) {
 					return;
 				}
 			}

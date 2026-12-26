@@ -8,6 +8,15 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public partial class ControlImageDisplay {
+		///<summary>A save of what is shown. An image or mount that somebody deleted on another computer goes from the list then.</summary>
+		private bool TrySaveShown(System.Action actionSave) {
+			EnumImageSaved imageSaved=ImageSaveL.Save(actionSave);
+			if(imageSaved==EnumImageSaved.Gone) {
+				EventFillTree?.Invoke(this,true);
+			}
+			return imageSaved==EnumImageSaved.Saved;
+		}
+
 		///<summary>Saves a gesture that was applied to the document shown already. documentOld: as it was before. idx: its slot, -1 for a single image; idxFrom: the slot it was
 		///in before the gesture, when that is another. action: in words, for the security log. False when it was refused, and the image is as it was.</summary>
 		private bool SaveGesture(Document document,Document documentOld,DocumentGesture documentGesture,int idx,string action,int idxFrom=-1) {
@@ -23,7 +32,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(ImagesCalls.IsOn()) {
-				if(!SetupListsL.TrySave(() => DocumentSaves.Change(document,documentOld,documentGesture,funcGetSize:() => GetOriginalSize(document,idx)))) {
+				if(!TrySaveShown(() => DocumentSaves.Change(document,documentOld,documentGesture,funcGetSize:() => GetOriginalSize(document,idx)))) {
 					DocumentSaves.PutBack(document,documentOld);
 					ThumbnailRefresh();
 					panelMain.Invalidate();
@@ -55,7 +64,7 @@ namespace OpenPmsDental {
 		///before; documentShown then has what is stored. idxShown: where its picture is now. False when it was refused, and nothing has changed.</summary>
 		private bool TryPlaceRouted(Document documentShown,Document documentOld,MountItem mountItemTo,Document? documentInSlot,Rectangle? crop,int idxShown) {
 			Document documentStored=documentOld.Copy();
-			if(!SetupListsL.TrySave(() => MountSaves.MoveToSlot(_mountShowing.MountNum,documentStored,mountItemTo,documentInSlot,crop,
+			if(!TrySaveShown(() => MountSaves.MoveToSlot(_mountShowing.MountNum,documentStored,mountItemTo,documentInSlot,crop,
 				x => x.DocNum==documentShown.DocNum ? GetOriginalSize(x,idxShown) : ImageStore.GetImageSize(x,PatFolder))))
 			{
 				return false;
@@ -116,7 +125,7 @@ namespace OpenPmsDental {
 			bool isSlotTeethToo=isSlotChanged && mountItem!=null && mountItem.ToothNumbers!=toothNumbersNew;
 			Document documentOld=document.Copy();
 			document.ToothNumbers=toothNumbersNew;
-			if(!SetupListsL.TrySave(() => DocumentSaves.Change(document,documentOld,DocumentGesture.Teeth,isSlotTeethToo))) {
+			if(!TrySaveShown(() => DocumentSaves.Change(document,documentOld,DocumentGesture.Teeth,isSlotTeethToo))) {
 				DocumentSaves.PutBack(document,documentOld);
 				return false;
 			}

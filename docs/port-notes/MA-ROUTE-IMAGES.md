@@ -40,6 +40,9 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
 `ImagesCalls.CheckDirect` and stops when the area is on (D, `EveryWriterOfTheImagesTables_AsksWhetherTheAreaIsRouted`).
 
 - **What the user saw is what is changed.** A gesture on an image in a mount names each image with the version the user saw; one that somebody changed since is left alone, with the program's own sentence.
+- **An image or a mount that was deleted on another computer** is said to be: "This image was deleted on another computer." (`ApiDeletedElsewhereException`). Its window closes, and the list is filled again. Save as Single
+  Image, Split, Group into Mount, a drop into a mount and Move to Patient keep their one sentence for changed and deleted. Deleting what is gone is no error.
+- **An image or a mount that a sheet shows** is not deleted or moved, and the program names the sheets by their dates. The API's refusal does not say which sheets, so the program reads them after it (`IsOnASheet`).
 - **The findings of an image analysis** are sent in the image's own pixels, and the API puts them where the image is then. The program does not move them any more.
 - **The largest file** is what the server's store takes (`MaxFileBytes`), and files are read while they are sent: a video is never whole in memory.
 - **A store that cannot be reached** (503 `store_unavailable`) is "try again later" in plain words, never "not there".

@@ -192,6 +192,16 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
+	///<summary>MA-ROUTE-IMAGES: 404 for an image or a mount that a window shows: somebody deleted it since. Thrown only where that is what is gone, not for a 404 of another
+	///record. Message says it in the program's words.</summary>
+	public sealed class ApiDeletedElsewhereException:ApiException {
+		///<summary>what: "image", "mount".</summary>
+		public ApiDeletedElsewhereException(ApiException apiException,string what)
+			:base(apiException.OperationId,404,apiException.Code,apiException.RequestId,"This "+what+" was deleted on another computer.",null,apiException)
+		{
+		}
+	}
+
 	///<summary>API-ROWS (docs/specs/api-rows.md, section 3): 409 in_use: the row is not deleted (or the list not saved without it), because other
 	///records use it. The business class makes the program's own message from UsedBy and Count; Message is the API's sentence, without a name.
 	///</summary>

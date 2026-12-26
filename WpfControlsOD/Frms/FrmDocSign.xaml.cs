@@ -84,7 +84,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>False when it was refused: the window stays open with the note and the signature.</summary>
+		///<summary>False when it was refused: the window stays open with the note and the signature. True too for an image that is gone: there is nothing to sign.</summary>
 		private bool SaveRouted() {
 			System.Text.Json.Nodes.JsonObject signature=null;
 			if(_isSignatureChanged) {
@@ -97,7 +97,11 @@ namespace OpenPmsDental {
 					signature=OpenPmsDentalBusiness.Api.ImagesArea.FormSignatures.MakeCleared();
 				}
 			}
-			return SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Sign(_document,_documentOld,signature));
+			EnumImageSaved imageSaved=ImageSaveL.Save(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Sign(_document,_documentOld,signature));
+			if(imageSaved==EnumImageSaved.Gone) {
+				OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.PutBack(_document,_documentOld);
+			}
+			return imageSaved!=EnumImageSaved.Refused;
 		}
 
 		private void signatureBoxWrapper_SignatureChanged(object sender,EventArgs e) {

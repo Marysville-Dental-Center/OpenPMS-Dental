@@ -498,7 +498,7 @@ namespace OpenPmsDentalBusiness {
 				actionSave();
 				return "";
 			}
-			catch(Api.ApiPreconditionFailedException) {
+			catch(Api.ApiException ex) when(ex is Api.ApiPreconditionFailedException || ex is Api.ApiDeletedElsewhereException) {
 				return TextChangedElsewhere;
 			}
 			catch(Api.ApiException ex) {

@@ -415,6 +415,97 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Layout
 
+		#region Deleted on another computer, or on a sheet
+		private static FakeSetupListsApi.Refusal NotFound() {
+			return new FakeSetupListsApi.Refusal(404,"not_found","Not found");
+		}
+
+		///<summary>What is gone is said: the image, the mount, or, with both still there, that the mount has changed (its slot is gone).</summary>
+		[TestMethod]
+		public void AGesture_SaysWhetherTheImageOrTheMountIsGone() {
+			StoreMount();
+			B.Document document=Image(81,61);
+			_kit.Api.Serve(ApiOperations.PlaceMountImage,call => throw NotFound());
+			ApiException ex=Assert.Throws<ApiException>(() => MountSaves.Unmount(40,document,x => _size));
+			Assert.AreEqual("412 "+ApiPreconditionFailedException.GetUserMessage("mount"),ex.Status+" "+ex.Message);
+			_kit.Api.Documents.Remove("/mounts/40/Whole");
+			ex=Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => MountSaves.Unmount(40,document,x => _size));
+			Assert.AreEqual("This mount was deleted on another computer.",ex.Message);
+			_kit.TakeRequests();
+			_kit.Api.Documents.Remove("/documents/81");
+			ex=Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => MountSaves.Unmount(40,document,x => _size));
+			Assert.AreEqual("This image was deleted on another computer.",ex.Message);
+			_kit.AssertRequests("GET /documents/81");
+			Assert.AreEqual(61,document.MountItemNum);
+		}
+
+		[TestMethod]
+		public void AMountThatIsGone_IsSaidByItsWindows_AndDeletedWithoutAnError() {
+			B.Mount mount=NewMount();
+			mount.Note="Mine";
+			Assert.AreEqual("This mount was deleted on another computer.",Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => B.Mounts.SaveInfo(mount,NewMount())).Message);
+			Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => new MountLayoutDraft(40));
+			B.MountItem mountItem=new B.MountItem { MountItemNum=63,MountNum=40,TextShowing="Left",ToothNumbers="" };
+			Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => MountLayoutDraft.SaveItem(mountItem,mountItem.Copy()));
+			_kit.TakeRequests();
+			MountSaves.Delete(40,new[] { Image(81,61) });
+			_kit.AssertRequests("GET /mounts/40/Whole");
+			_kit.Api.Serve(ApiOperations.DiscardMount,call => throw NotFound());
+			Assert.IsTrue(MountSaves.Discard(40,"SessionEmpty"));
+		}
+
+		///<summary>These say already that the list was refreshed and nothing was changed, for an image that was changed and for one that is gone.</summary>
+		[TestMethod]
+		public void GroupSplitAndSoOn_KeepTheirSentence() {
+			B.Document document=Image(81);
+			_kit.Api.Documents.Remove("/documents/81");
+			B.MountRegroup.GroupRequest groupRequest=new B.MountRegroup.GroupRequest { PatNum=11,DocCategory=5,DateCreated=_dateTime,
+				ListDocumentsBySlot=new List<B.Document?> { document },MountDef=new B.MountDef { MountDefNum=4 } };
+			Assert.AreEqual(B.MountRegroup.TextChangedElsewhere,B.MountRegroup.ApplyGroup(groupRequest).Error);
+			Assert.AreEqual(B.MountRegroup.TextChangedElsewhere,B.MountRegroup.ApplySplit(NewMount(),new List<B.Document> { document },x => "",x => _size).Error);
+			Assert.AreEqual(B.MountRegroup.TextChangedElsewhere,
+				B.ImageTransfer.Move(new List<B.Document> { document },null,new B.Patient { PatNum=11 },new B.Patient { PatNum=12 },() => throw new AssertFailedException()).Error);
+		}
+
+		[TestMethod]
+		public void ACopyOfWhatIsGone_SaysWhatItWas() {
+			_kit.Api.Serve(ApiOperations.CopyImages,call => throw NotFound());
+			long Copy(long docNum,long mountNum) {
+				return MountSaves.Copy(docNum,mountNum,12,6,0,false,Size.Empty,out long _,out int _).Count;
+			}
+			Assert.AreEqual("This image was deleted on another computer.",Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => Copy(81,0)).Message);
+			Assert.AreEqual("This mount was deleted on another computer.",Assert.ThrowsExactly<ApiDeletedElsewhereException>(() => Copy(0,40)).Message);
+			Image(81);
+			Assert.IsFalse(Assert.Throws<ApiException>(() => Copy(81,0)) is ApiDeletedElsewhereException,"The image is there: it is the patient or the category.");
+		}
+
+		[TestMethod]
+		public void AMountOnASheet_IsRefusedWithTheDates_OfItsImagesFirst() {
+			StoreMount();
+			_kit.Api.Serve(ApiOperations.DeleteMount,call => throw new FakeSetupListsApi.Refusal(409,"on_a_sheet","A sheet shows this mount"),call => "/mounts/40/Whole");
+			DateTime date=new DateTime(2026,1,5);
+			B.Document[] arrayDocuments={ Image(81,61),Image(82,62) };
+			string Delete(long docNumOnSheet) {
+				return Assert.Throws<ApiException>(() => MountSaves.Delete(40,arrayDocuments,x => (x?.DocNum??0)==docNumOnSheet ? new List<DateTime> { date } : new List<DateTime>())).Message;
+			}
+			Assert.AreEqual("Cannot delete image, it is referenced by sheets with the following dates:\r\n"+date.ToShortDateString(),Delete(82));
+			Assert.AreEqual("Cannot delete mount, it is referenced by sheets with the following dates:\r\n"+date.ToShortDateString(),Delete(0));
+			StringAssert.StartsWith(Delete(99),"A sheet shows this mount");
+		}
+
+		///<summary>Attached to something between the program's own check and the save: the program's words, with the dates.</summary>
+		[TestMethod]
+		public void AMoveThatIsRefused_NamesWhatTheImageIsAttachedTo() {
+			B.Document document=Image(81);
+			_kit.Api.Serve(ApiOperations.MoveImagesToPatient,call => throw new FakeSetupListsApi.Refusal(409,"on_a_sheet","A sheet shows this document"));
+			string Move(string refusal) {
+				return B.ImageTransfer.Move(new List<B.Document> { document },null,new B.Patient { PatNum=11 },new B.Patient { PatNum=12 },() => refusal).Error;
+			}
+			Assert.AreEqual("The image is shown on sheets.",Move("The image is shown on sheets."));
+			StringAssert.StartsWith(Move(""),"The images could not be moved: A sheet shows this document");
+		}
+		#endregion Deleted on another computer, or on a sheet
+
 		#region To another patient, copies
 		[TestMethod]
 		public void AMount_GoesToAnotherPatient_WithTheImagesInIt() {

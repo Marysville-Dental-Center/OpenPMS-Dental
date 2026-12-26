@@ -24,9 +24,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private static readonly Dictionary<string,(Guid mountKey,DateTimeOffset dateTimeKept)> _dictMountKeysKept=new Dictionary<string,(Guid,DateTimeOffset)>(StringComparer.Ordinal);
 
 		#region An image as the user saw it
-		///<summary>What a gesture sends of an image: its number and the state the user saw. Refused before anything is sent when somebody changed it since.</summary>
+		///<summary>What a gesture sends of an image: its number and the state the user saw. Refused before anything is sent when somebody changed or deleted it since.</summary>
 		private static JsonObject See(Document documentSeen) {
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetDocument,nameof(Document.DocNum),documentSeen.DocNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(DocumentSaves.What,
+				() => ImagesCalls.ReadWhole(ApiOperations.GetDocument,nameof(Document.DocNum),documentSeen.DocNum));
 			if(!MountRegroup.IsUnchanged(DocumentSaves.ToDocument(answer,ApiOperations.GetDocument),documentSeen)) {
 				throw SetupListCalls.MakeChangedElsewhere(ApiOperations.PlaceMountImage,DocumentSaves.What);
 			}
@@ -45,6 +46,20 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///funcPartners: with a move, the images that go along because they are the other of a pair, named only then.</summary>
 		private static JsonObject Send(ApiOperation apiOperation,JsonObject body,long mountNum,IReadOnlyList<Document> listDocuments,Func<Document,Size>? funcSizeBitmap,
 			Func<List<Document>>? funcPartners=null)
+		{
+			try {
+				return SendGesture(apiOperation,body,mountNum,listDocuments,funcSizeBitmap,funcPartners);
+			}
+			catch(ApiException ex) when(ex.Status==404 && mountNum!=0) {//the images were there just now: the mount is gone, or its slot
+				if(ImagesCalls.IsGone(ApiOperations.GetMountWhole,_pathName,mountNum)) {
+					throw new ApiDeletedElsewhereException(ex,What);
+				}
+				throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
+			}
+		}
+
+		private static JsonObject SendGesture(ApiOperation apiOperation,JsonObject body,long mountNum,IReadOnlyList<Document> listDocuments,Func<Document,Size>? funcSizeBitmap,
+			Func<List<Document>>? funcPartners)
 		{
 			Dictionary<string,long>? path=mountNum==0 ? null : ImagesCalls.Path(_pathName,mountNum);
 			try {
@@ -223,8 +238,12 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>Saves what differs between the two, with the images' category and the lines in the security log. isDragged: to another category, in the list. False when nothing
-		///does. Refused when somebody changed the same meanwhile.</summary>
+		///does. Refused when somebody changed the same or deleted the mount meanwhile.</summary>
 		public static bool SaveInfo(Mount mount,Mount mountOld,bool isDragged=false) {
+			return ImagesCalls.WhileThere(What,() => SaveChange(mount,mountOld,isDragged));
+		}
+
+		private static bool SaveChange(Mount mount,Mount mountOld,bool isDragged) {
 			JsonObject body=ImagesCalls.ToChanges(mount,mountOld);
 			if(body.Count==0) {
 				return false;
@@ -239,16 +258,32 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return true;
 		}
 
-		///<summary>Deletes the mount with the images in it as the user sees it, and the other images of their pairs.</summary>
-		public static void Delete(long mountNum,IEnumerable<Document> enumerableDocuments) {
-			string eTag=ImagesCalls.ReadWhole(ApiOperations.GetMountWhole,_pathName,mountNum).eTag;
-			string docNums=string.Join(",",enumerableDocuments.Select(x => x.DocNum.ToString(CultureInfo.InvariantCulture)));
-			ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteMount,null,ImagesCalls.Path(_pathName,mountNum),eTag,What,
-				query:docNums=="" ? null : new[] { new KeyValuePair<string,string>("WithImages",docNums) });
+		///<summary>Deletes the mount with the images in it as the user sees it, and the other images of their pairs. One that is gone already is no error. funcGetSheetDates: the
+		///dates of the sheets that show an image, or with null the mount, asked for only when that is why it is refused; null reads them from the database.</summary>
+		public static void Delete(long mountNum,IEnumerable<Document> enumerableDocuments,Func<Document?,List<DateTime>>? funcGetSheetDates=null) {
+			List<Document> listDocuments=enumerableDocuments.ToList();
+			try {
+				string eTag=ImagesCalls.ReadWhole(ApiOperations.GetMountWhole,_pathName,mountNum).eTag;
+				string docNums=string.Join(",",listDocuments.Select(x => x.DocNum.ToString(CultureInfo.InvariantCulture)));
+				ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteMount,null,ImagesCalls.Path(_pathName,mountNum),eTag,What,
+					query:docNums=="" ? null : new[] { new KeyValuePair<string,string>("WithImages",docNums) });
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				ApiLog.Write("MA-ROUTE-IMAGES: mount "+mountNum.ToString(CultureInfo.InvariantCulture)+" was gone already: "+ex.ToLogLine());
+			}
+			catch(ApiException ex) when(ImagesCalls.IsOnASheet(ex)) {
+				ApiException? apiException=DocumentSaves.MakeOnASheet(ex,listDocuments,funcGetSheetDates);
+				if(apiException!=null) {
+					throw apiException;
+				}
+				List<DateTime> listDates=funcGetSheetDates?.Invoke(null)??Sheets.GetForMount(mountNum).Select(x => x.DateTimeSheet).ToList();
+				throw listDates.Count==0 ? ex
+					: ImagesCalls.MakeOnASheet(ex,Lans.g("ControlImageDisplay","Cannot delete mount, it is referenced by sheets with the following dates"),listDates);
+			}
 		}
 
 		///<summary>Takes back a mount that was made for a capture and got no image. reason: SessionRefused, SessionEmpty or CameraSessionEmpty. False when it has an image after
-		///all, and stays.</summary>
+		///all, and stays. One that is gone already is taken back.</summary>
 		public static bool Discard(long mountNum,string reason,string text="") {
 			JsonObject body=new JsonObject { ["Reason"]=reason };
 			if(text!="") {
@@ -259,6 +294,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			catch(ApiException ex) when(ex.Status==409 && ex.Code=="mount_has_images") {
 				return false;
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				ApiLog.Write("MA-ROUTE-IMAGES: mount "+mountNum.ToString(CultureInfo.InvariantCulture)+" was gone already: "+ex.ToLogLine());
 			}
 			return true;
 		}
@@ -273,7 +311,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				body["Documents"]=SeeAll(listDocuments);
 			}
 			else {
-				string eTagMount=ImagesCalls.ReadWhole(ApiOperations.GetMountWhole,_pathName,mount.MountNum).eTag;
+				string eTagMount=ImagesCalls.WhileThere(What,() => ImagesCalls.ReadWhole(ApiOperations.GetMountWhole,_pathName,mount.MountNum)).eTag;
 				body["Mount"]=new JsonObject { [nameof(Mount.MountNum)]=mount.MountNum,["ETag"]=eTagMount,["Documents"]=SeeAll(listDocuments) };
 			}
 			JsonObject answer=Send(ApiOperations.MoveImagesToPatient,body,0,listDocuments,funcSizeBitmap,
@@ -296,7 +334,15 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				body["PixelWidth"]=size.Width;
 				body["PixelHeight"]=size.Height;
 			}
-			JsonObject answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.CopyImages,body,what:What).Value!;
+			JsonObject answer;
+			try {
+				answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.CopyImages,body,what:What).Value!;
+			}
+			catch(ApiException ex) when(ex.Status==404 && (mountNum!=0 ? ImagesCalls.IsGone(ApiOperations.GetMountWhole,_pathName,mountNum)
+				: ImagesCalls.IsGone(ApiOperations.GetDocument,nameof(Document.DocNum),docNum)))
+			{
+				throw new ApiDeletedElsewhereException(ex,mountNum!=0 ? What : DocumentSaves.What);
+			}
 			mountNumCopy=(long?)answer[nameof(Mount.MountNum)]??0;
 			countWithoutFindings=(answer["DocNumsWithoutFindings"] as JsonArray)?.Count??0;
 			return answer["DocNums"]!.AsArray().Select(x => (long)x!).ToList();
@@ -324,7 +370,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		///<summary>Throws ApiException when the mount cannot be read.</summary>
 		public MountLayoutDraft(long mountNum) {
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetMountWhole,nameof(Mount.MountNum),mountNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(MountSaves.What,() => ImagesCalls.ReadWhole(ApiOperations.GetMountWhole,nameof(Mount.MountNum),mountNum));
 			MountNum=mountNum;
 			_eTag=eTag;
 			_mount=ImagesCalls.ToRow<Mount>(answer,ApiOperations.GetMountWhole,"the mount");
@@ -389,7 +435,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				jsonArray.Add((JsonNode)item);
 			}
 			JsonObject body=new JsonObject { [nameof(Mount.MountNum)]=MountNum,[nameof(Mount.Width)]=width,[nameof(Mount.Height)]=height,["Items"]=jsonArray };
-			ImagesCalls.Save<JsonObject>(this,ApiOperations.SaveMount,body,eTag:_eTag,what:MountSaves.What);
+			ImagesCalls.WhileThere(MountSaves.What,() => ImagesCalls.Save<JsonObject>(this,ApiOperations.SaveMount,body,eTag:_eTag,what:MountSaves.What));
 		}
 	}
 }

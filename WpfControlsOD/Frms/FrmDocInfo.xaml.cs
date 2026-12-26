@@ -345,10 +345,12 @@ namespace OpenPmsDental {
 				_document.PrintHeading=false;
 			}
 			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: with its line in the security log
-				if(!SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Change(_document,_documentOld,
-					OpenPmsDentalBusiness.Api.ImagesArea.DocumentGesture.ItemInfo)))
-				{
+				EnumImageSaved imageSaved=ImageSaveL.Save(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Change(_document,_documentOld,
+					OpenPmsDentalBusiness.Api.ImagesArea.DocumentGesture.ItemInfo));
+				if(imageSaved!=EnumImageSaved.Saved) {
 					OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.PutBack(_document,_documentOld);//what was typed stays in the window
+				}
+				if(imageSaved==EnumImageSaved.Refused) {
 					return;
 				}
 			}

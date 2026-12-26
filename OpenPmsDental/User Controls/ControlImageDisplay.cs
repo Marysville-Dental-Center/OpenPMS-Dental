@@ -3549,6 +3549,9 @@ Here is the desired behavior:
 						FrmMountItemEdit frmMountItemEdit=new FrmMountItemEdit();
 						frmMountItemEdit.MountItemCur=_listMountItems[idx];
 						frmMountItemEdit.ShowDialog();
+						if(frmMountItemEdit.IsMountGone){
+							EventFillTree?.Invoke(this,true);
+						}
 						if(frmMountItemEdit.IsDialogOK){
 							panelMain.Invalidate();
 						}
@@ -5045,6 +5048,13 @@ Here is the desired behavior:
 			}
 			try {
 				progressOD.ShowDialog();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-IMAGES
+				SetupListsL.ShowRefusal(ex);
+				if(ex is OpenPmsDentalBusiness.Api.ApiDeletedElsewhereException) {
+					EventFillTree?.Invoke(this,true);
+				}
+				return;
 			}
 			catch(Exception e) {
 				MsgBox.Show(this,"Unable to download file.");

@@ -122,9 +122,13 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		#region Changes
 		///<summary>Saves what the gesture changed of a document, documentOld being the copy from before it. Returns false when it changed nothing. Refused, with nothing saved, when
-		///somebody changed the same meanwhile. isSlotTeethToo: with Teeth, the slot of the mount gets them too. funcGetSize: the image's own size, asked for only when an
+		///somebody changed the same or deleted the image meanwhile. isSlotTeethToo: with Teeth, the slot of the mount gets them too. funcGetSize: the image's own size, asked for only when an
 		///analysis service's findings must move with it and the API cannot read it from the file.</summary>
 		public static bool Change(Document document,Document documentOld,DocumentGesture documentGesture,bool isSlotTeethToo=false,Func<Size>? funcGetSize=null) {
+			return ImagesCalls.WhileThere(What,() => SaveChange(document,documentOld,documentGesture,isSlotTeethToo,funcGetSize));
+		}
+
+		private static bool SaveChange(Document document,Document documentOld,DocumentGesture documentGesture,bool isSlotTeethToo,Func<Size>? funcGetSize) {
 			JsonObject body=ImagesCalls.ToChanges(document,documentOld);
 			string? columnOther=body.Select(x => x.Key).FirstOrDefault(x => !GetColumns(documentGesture).Contains(x));
 			if(columnOther!=null) {
@@ -197,6 +201,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>Saves the note, and what was done in the signature box (ToSent; null for nothing), of a document the window opened as documentOld. The API seals the signature
 		///over the file as it reads it and the note. Returns false when there was nothing to save. The document then has the note and the signature as they are stored.</summary>
 		public static bool Sign(Document document,Document documentOld,JsonObject? signature) {
+			return ImagesCalls.WhileThere(What,() => SaveSignature(document,documentOld,signature));
+		}
+
+		private static bool SaveSignature(Document document,Document documentOld,JsonObject? signature) {
 			JsonObject body=signature?.DeepClone().AsObject()??new JsonObject();
 			if((document.Note??"")!=(documentOld.Note??"")) {
 				body[nameof(Document.Note)]=document.Note??"";
@@ -232,15 +240,15 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>Makes a real file of the one that an interface left in the document's note. imageFile: the file that was fetched, for a note with an address; null for a note
 		///that has the content itself. The document keeps its number.</summary>
 		public static Document ConvertNote(Document document,ImageFile? imageFile,string extension) {
-			JsonObject? body=null;
+			JsonObject body=new JsonObject();
 			Guid fileKey=Guid.NewGuid();
 			if(imageFile!=null) {
-				body=new JsonObject { [nameof(Document.FileName)]=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",
-					new JsonObject { [nameof(Document.PatNum)]=document.PatNum,["Extension"]=extension,["Origin"]=nameof(DocumentOrigin.NoteFile) },imageFile,fileKey).Value!.FileName };
+				body[nameof(Document.FileName)]=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",
+					new JsonObject { [nameof(Document.PatNum)]=document.PatNum,["Extension"]=extension,["Origin"]=nameof(DocumentOrigin.NoteFile) },imageFile,fileKey).Value!.FileName;
 			}
 			try {
-				return ToDocument(ImagesCalls.Save<JsonObject>(new object(),ApiOperations.ConvertDocumentNote,body,ImagesCalls.Path(_pathName,document.DocNum),what:What).Value!,
-					ApiOperations.ConvertDocumentNote);
+				return ToDocument(ImagesCalls.WhileThere(What,() => ImagesCalls.Save<JsonObject>(new object(),ApiOperations.ConvertDocumentNote,body,
+					ImagesCalls.Path(_pathName,document.DocNum),what:What)).Value!,ApiOperations.ConvertDocumentNote);
 			}
 			catch(ApiException ex) when(imageFile!=null && !ImagesCalls.IsWithoutAnswer(ex)) {
 				DiscardFile(fileKey);
@@ -325,8 +333,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		#region Delete
 		///<summary>Deletes the documents, each with its file, its drawings and the other image of its pair. isCancelled: the user made it just now and closed the window that asks
-		///for its details without saving. One that is gone already is no error. Throws ApiException at the first that is refused.</summary>
-		public static void Delete(IEnumerable<Document> enumerableDocuments,bool isCancelled=false) {
+		///for its details without saving. One that is gone already is no error. Throws ApiException at the first that is refused. funcGetSheetDates: the dates of the sheets that
+		///show an image or the other one of its pair, asked for only when that is why; null reads them from the database.</summary>
+		public static void Delete(IEnumerable<Document> enumerableDocuments,bool isCancelled=false,Func<Document,List<DateTime>>? funcGetSheetDates=null) {
 			foreach(Document document in enumerableDocuments.Where(x => x!=null)) {
 				try {
 					string eTag=ImagesCalls.ReadWhole(ApiOperations.GetDocument,_pathName,document.DocNum).eTag;
@@ -336,7 +345,22 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				catch(ApiException ex) when(ex.Status==404) {
 					ApiLog.Write("MA-ROUTE-IMAGES: image "+document.DocNum.ToString(CultureInfo.InvariantCulture)+" was gone already: "+ex.ToLogLine());
 				}
+				catch(ApiException ex) when(ImagesCalls.IsOnASheet(ex)) {
+					throw MakeOnASheet(ex,new[] { document },funcGetSheetDates)??ex;
+				}
 			}
+		}
+
+		///<summary>As ImageStore.DeleteDocuments says it: the sheets of the first of these images that is on one. Null when none is, any more.</summary>
+		internal static ApiException? MakeOnASheet(ApiException ex,IEnumerable<Document> enumerableDocuments,Func<Document,List<DateTime>>? funcGetSheetDates) {
+			List<DateTime>? listDates=enumerableDocuments.Select(funcGetSheetDates??GetSheetDates).FirstOrDefault(x => x.Count>0);
+			return listDates==null ? null
+				: ImagesCalls.MakeOnASheet(ex,Lans.g("ContrImages","Cannot delete image, it is referenced by sheets with the following dates"),listDates);
+		}
+
+		private static List<DateTime> GetSheetDates(Document document) {
+			return new[] { document }.Concat(DocumentPairs.GetPartners(new[] { document })).Select(x => Sheets.GetForDocument(x.DocNum)).FirstOrDefault(x => x.Count>0)
+				?.Select(x => x.DateTimeSheet).ToList()??new List<DateTime>();
 		}
 		#endregion Delete
 

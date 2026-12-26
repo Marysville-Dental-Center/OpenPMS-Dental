@@ -140,6 +140,37 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return (apiResponse.Value!,apiResponse.ETag);
 		}
 
+		///<summary>Runs a save of the image or mount that a window shows. When it is gone, that is said in the program's words (ApiDeletedElsewhereException).</summary>
+		internal static T WhileThere<T>(string what,Func<T> func) {
+			try {
+				return func();
+			}
+			catch(ApiException ex) when(ex.Status==404 && !(ex is ApiDeletedElsewhereException)) {
+				throw new ApiDeletedElsewhereException(ex,what);
+			}
+		}
+
+		///<summary>After a 404 of an operation that names more than one record: whether it is this one that is gone.</summary>
+		internal static bool IsGone(ApiOperation apiOperationRead,string pathName,long key) {
+			try {
+				ReadWhole(apiOperationRead,pathName,key);
+				return false;
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return true;
+			}
+		}
+
+		///<summary>Whether the API refused to delete or move an image or a mount because a sheet shows it. Its answer does not say which sheet.</summary>
+		internal static bool IsOnASheet(ApiException ex) {
+			return ex.Status==409 && ex.Code=="on_a_sheet";
+		}
+
+		///<summary>The same refusal with the dates of the sheets, as the program has always said it.</summary>
+		internal static ApiException MakeOnASheet(ApiException ex,string text,IEnumerable<DateTime> enumerableDates) {
+			return new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,text+":\r\n"+string.Join("\r\n",enumerableDates.Select(x => x.ToShortDateString())),null,ex);
+		}
+
 		///<summary>Deletes a record as it is now, whoever changed it since the program read it; one that is gone is no error.</summary>
 		public static void DeleteWhole(ApiOperation apiOperationRead,ApiOperation apiOperationDelete,string pathName,long key,string what) {
 			try {
