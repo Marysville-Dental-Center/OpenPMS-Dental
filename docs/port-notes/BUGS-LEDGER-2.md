@@ -313,6 +313,9 @@ Payment (`FormPayment.GivenBack.cs`) for a refund and for a changed split. For $
 Tests in `tests/BPAYTests`: `PrepaidGivenBackFirstTests` (3) shows the fault itself, on the program's own rows without the new transfer, and needs nothing of the fix; `PrepaidGivenBackTests` has the rules, the words, and the void, the return
 and the delete with the balance; `PrepaidGivenBackWindowTests.cs` has the window: Cancel, a refund with its own date, a cancelled refund, a split lowered and raised, and a void in PayConnect's window.
 
+When somebody deletes the completion's transfer afterwards, Database Maintenance's "Paysplits attached to deleted prepayments" lists the two splits of the transfer that took it back ("Manual fix needed", with the patient, the day and the
+amounts). That is right: they take back what is no longer there, and belong deleted too.
+
 Families whose hidden unearned money is below zero have had this, or staff moved money there by hand. For an administrator, read-only; look at each account first, nothing is changed by itself:
 
 ```sql

@@ -1104,7 +1104,7 @@ The owner decided on 2026-12-25:
     - **Not more than stands on the procedure.** What was moved on since comes off the patient's visible unearned money (the type for prepayments; with a provider only where the preference allows one), and so does the unused part of a
       missed visit.
     - **Its day** is the day of the void or the delete, or the refund's own date, with the clinic of the first transfer. That transfer is not touched, so an older month doesn't change. `paysplit.FSplitNum`, which nothing else fills in
-      now, holds the split that each one takes back, so that nothing is taken back twice.
+      now, holds the split that each one takes back, so that nothing is taken back twice. Only a split of another payment counts: older versions linked the two splits of a transfer itself.
     - **The refund voided or deleted:** the same the other way round, as far as the hidden type has the money.
     - **Edit Payment:** a prepayment's split that is lowered, taken off or put on the work by hand does the same on the day it is saved, for the difference.
     - **Never refused** for a void or a refund that the card company has made. A delete, and a change in Edit Payment, ask today's lock date first.

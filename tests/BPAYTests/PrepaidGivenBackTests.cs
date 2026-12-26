@@ -89,6 +89,19 @@ namespace BPAYTests {
 			Assert.AreEqual(0,Change(paySplit,-80).Count,"No more than there was");
 		}
 
+		///<summary>Older versions linked the splits of a transfer by FSplitNum: the one that took the money out to the prepayment, and the one on the work to that one. That is not "given back".</summary>
+		[TestMethod]
+		public void AnOldTransfer_LinkedInItself_IsTakenOffOnce() {
+			PaySplit paySplit=AddPaidAhead(10,80,CROWN,10);
+			PaySplit paySplitOut=_listPaySplits.Single(x => x.PayNum==110 && x.SplitAmt<0);
+			paySplitOut.FSplitNum=paySplit.SplitNum;
+			_listPaySplits.Single(x => x.PayNum==110 && x.SplitAmt>0).FSplitNum=paySplitOut.SplitNum;
+			PrepaymentReturn prepaymentReturn=Change(paySplit,-80).Single();
+			Assert.AreEqual(80,prepaymentReturn.AmtProcedure,0.001);
+			AssertMoney("Given back",0,0,0,0);
+			Assert.AreEqual(0,Change(paySplit,-80).Count,"A second time: nothing");
+		}
+
 		[TestMethod]
 		public void InParts() {
 			PaySplit paySplit=AddPaidAhead(10,80,CROWN,10);

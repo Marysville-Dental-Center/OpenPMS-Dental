@@ -181,9 +181,11 @@ namespace OpenPmsDentalBusiness {
 				}
 				listPaySplitsWork.Remove(paySplitWork);
 				Transfer transfer=new Transfer { PaySplitOut=paySplitOut,PaySplitWork=paySplitWork };
-				List<PaySplit> listPaySplitsBack=listPaySplits.FindAll(x => x.FSplitNum==paySplitOut.SplitNum);
+				//Only from another payment: older versions linked the two splits of a transfer itself by FSplitNum, and that takes nothing back.
+				List<PaySplit> listPaySplitsLater=listPaySplits.FindAll(x => x.PayNum!=paySplitOut.PayNum);
+				List<PaySplit> listPaySplitsBack=listPaySplitsLater.FindAll(x => x.FSplitNum==paySplitOut.SplitNum);
 				transfer.AmtBack=Round(listPaySplitsBack.Sum(x => x.SplitAmt));
-				transfer.AmtBackProcedure=paySplitWork.ProcNum==0 ? 0 : Round(-listPaySplits.FindAll(x => x.FSplitNum==paySplitWork.SplitNum && x.ProcNum==paySplitWork.ProcNum).Sum(x => x.SplitAmt));
+				transfer.AmtBackProcedure=paySplitWork.ProcNum==0 ? 0 : Round(-listPaySplitsLater.FindAll(x => x.FSplitNum==paySplitWork.SplitNum && x.ProcNum==paySplitWork.ProcNum).Sum(x => x.SplitAmt));
 				transfer.ListDatesBack=listPaySplitsBack.FindAll(x => x.SplitAmt>0).Select(x => x.DatePay.Date).ToList();
 				listTransfers.Add(transfer);
 			}
