@@ -405,6 +405,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
   Estimates.
 - **A refusal says why:** when something of a claim or an insurance payment could not be saved or deleted, only the first line of the reason was shown, "The insurance payment cannot be deleted" for example. Now also: "Not allowed to delete
   a payment attached to a deposit."
+- **A question about a claim, a procedure or a payment that has more than one line** shows its lines again. They ran together: "...to this claim.Continue?"
+- **Request Electronic Benefits in the insurance plan** says again what is missing, for example "Please fix the following errors first: SubscriberID". With the OpenPMS API it said only "The eligibility request cannot be made", also in
+  version 0.5.3.
+- **A claim that the OpenPMS API does not send says why:** that the carrier takes no e-claims, that the claims are for different clinics, which procedures' attachments the provider has to complete, or how a claim that
+  waits for its seat goes. Also in version 0.5.3 it said only "The claim cannot be sent", for example.
 - **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
   A claim that you deleted yourself, with the connection to the OpenPMS API lost before its answer came, counts as deleted.
 - **ERAs:** deleting one no longer ends with "Not found". The question about a supplemental payment is asked once, not a second time at Save. After Auto Process the message says again which claims were split by themselves.

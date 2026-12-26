@@ -749,12 +749,19 @@ namespace OpenPmsDentalBusiness.Api {
 		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail). file_in_use: a file that is open
 		///somewhere; its title only says that it was not deleted. not_set_up (a 503 of deleteOldSecurityLogs): whoever runs the server has to prepare it once. Shown at any status.</summary>
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
-			"payer_history_off","nothing_to_read","file_in_use","not_set_up" };
+			"payer_history_off","nothing_to_read","file_in_use","not_set_up","eligibility_refused" };
 
-		///<summary>A send refused with already_sent says in its detail what the claim's earlier send is at: that its letter waits to be printed, for example, and since when (specification
-		///4e7c43a). Without it staff read only that the claim was sent.</summary>
+		///<summary>The sends whose refusals say why, or what to do, in their detail (IsSendDetailForUser).</summary>
 		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,
 			ApiOperations.RetryClaim.OperationId };
+
+		///<summary>What a refused send says only in its detail: what the claim's earlier send is at (already_sent, specification 4e7c43a), for which procedures the provider has to complete the
+		///attachments, how a claim that waits for its seat goes, and the program's own refusals ("This carrier is marked to not receive e-claims."), whose title is "The claim cannot be sent" for all
+		///of them. Not when the problem lists each claim's missing data: those lines are shown (ClaimsSendRouted.GetRefusalText).</summary>
+		private static bool IsSendDetailForUser(string operationId,string code,Problem? problem) {
+			return _hashSetClaimSends.Contains(operationId) && (code==ApiClaims.CodeAlreadySent || code==ApiClaims.CodeClaimSeatHeld || code==ApiClaims.CodeAttachmentsIncomplete
+				|| (code==ApiClaims.CodeClaimsInvalid && !(problem?.Errors?.Count>0)));
+		}
 
 		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC), of
 		///claims but for their sends, or of insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise. A failure of the server (5xx) and an answer
@@ -766,7 +773,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status>=500 || code=="") {
 				return "";
 			}
-			return (code==ApiClaims.CodeAlreadySent && _hashSetClaimSends.Contains(apiOperation.OperationId)) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
+			return IsSendDetailForUser(apiOperation.OperationId,code,problem) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
@@ -800,7 +807,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
-			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices,listClaimNums) {
+			return new ApiQuestion(code,CleanLines(problemQuestion.Text,1000),listChoices,listClaimNums) {
 				CodeNum=GetMember(arrayAnswer,"CodeNum",0),Entry=GetEntry(arrayAnswer),
 				ProcNoteNum=GetMember(arrayAnswer,"ProcNoteNum",0),
 			};

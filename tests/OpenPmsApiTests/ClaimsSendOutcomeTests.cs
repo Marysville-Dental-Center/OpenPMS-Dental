@@ -116,11 +116,13 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((1,"WWW"),(countAsked,statuses));
 		}
 
-		///<summary>The API's refusals of a claim it is sending itself, or that may be with the payer: its title is shown, with already_sent its detail too (which send it is about), and no
-		///other refusal's detail; no claim of the batch is marked sent, and it is not "nobody knows".</summary>
+		///<summary>The API's refusals of a claim it is sending itself, or that may be with the payer: its title is shown, with its detail where that says more (which send it is about, what the
+		///claim waits for, why it cannot be sent), and no other refusal's detail; no claim of the batch is marked sent, and it is not "nobody knows".</summary>
 		[TestMethod]
 		[DataRow("may_be_with_payer","The API's title.")]
-		[DataRow("claim_seat_held","The API's title.")]
+		[DataRow("claim_seat_held","The API's title.\r\nThe API's detail.")]
+		[DataRow("attachments_incomplete","The API's title.\r\nThe API's detail.")]
+		[DataRow("claims_invalid","The API's title.\r\nThe API's detail.")]
 		[DataRow("already_sent","The API's title.\r\nThe API's detail.")]
 		public void RefusedForOneClaim_NoneOfTheBatchIsSent(string code,string shown) {
 			Fake.AnswerProblem("sendClaims",409,code,"The API's title.",detail:"The API's detail.");

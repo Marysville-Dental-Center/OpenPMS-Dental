@@ -67,12 +67,12 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void SendBatch_ClaimsInvalid_TheApisWordsWithEachClaimsReason_NothingMarked() {
-			Fake.Answer("sendClaims",call => FakeClaimsApi.Problem(422,ApiClaims.CodeClaimsInvalid,"Some claims cannot be sent.",null,null,
+			Fake.Answer("sendClaims",call => FakeClaimsApi.Problem(422,ApiClaims.CodeClaimsInvalid,"Some claims cannot be sent.",null,"Each claim's missing data is named.",
 				new List<FieldError> { new FieldError { Code="missing",Field="ClaimNums[1]",Message="Claim 82: subscriber ID missing." } }));
 			List<B.ClaimSendQueueItem> listClaimSendQueueItems=Queue(81,82);
 			List<string> listShown=new List<string>();
 			Assert.IsFalse(B.Eclaims.Eclaims.SendBatch(new B.Clearinghouse(),listClaimSendQueueItems,B.EnumClaimMedType.Dental,null,null,listShown.Add,false));
-			Assert.AreEqual("Some claims cannot be sent.\r\nClaim 82: subscriber ID missing.",listShown.Single());
+			Assert.AreEqual("Some claims cannot be sent.\r\nClaim 82: subscriber ID missing.",listShown.Single(),"Each claim's reason, not the detail beside it.");
 			Assert.IsTrue(listClaimSendQueueItems.All(x => x.ClaimStatus=="W"));
 		}
 

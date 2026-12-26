@@ -89,10 +89,12 @@ namespace OpenPmsApi.Tests {
 				YesNoQuestion("era_supplemental","You are about to post supplemental payments to this claim.\r\nContinue?"));
 			Fake.AnswerJson("previewEraClaim",MakePreview());
 			List<string> listAsked=new List<string>();
-			Assert.IsTrue(B.ClaimsPaymentRouted.PreviewEraClaimIfServed(41,7,MakeClaim(),MakeClaimProcs(),x => { listAsked.Add(x.Code); return "Yes"; },
+			List<string> listTexts=new List<string>();
+			Assert.IsTrue(B.ClaimsPaymentRouted.PreviewEraClaimIfServed(41,7,MakeClaim(),MakeClaimProcs(),x => { listAsked.Add(x.Code); listTexts.Add(x.Text); return "Yes"; },
 				out B.EraClaimPayRouted? eraClaimPayRouted,out string errorText));
 			Assert.AreEqual("",errorText);
 			CollectionAssert.AreEqual(new[] { "era_supplemental" },listAsked);
+			CollectionAssert.AreEqual(new[] { "You are about to post supplemental payments to this claim.\r\nContinue?" },listTexts);//its lines stay lines
 			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
 			Assert.AreEqual("/etranss/41/PreviewClaim",listCalls[0].Path);
 			Assert.AreEqual(7,(int)listCalls[0].BodyJson!["ClpSegmentIndex"]!);

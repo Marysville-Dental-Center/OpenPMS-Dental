@@ -206,6 +206,15 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(ex.Message,"Subscriber ID");
 		}
 
+		///<summary>The title says only that it was refused; what is missing in the plan is in the detail.</summary>
+		[TestMethod]
+		public void RequestBenefits_Served_Refused_SaysWhatIsMissing() {
+			Fake.AnswerProblem("requestEligibility",422,"eligibility_refused","The eligibility request cannot be made",detail:"Please fix the following errors first:\r\nSubscriberID,Group Number");
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.Eclaims.x270Controller.RequestBenefits(new B.Clearinghouse(),
+				new B.InsPlan { PlanNum=5 },12,new B.Carrier(),new B.InsSub(),out string _));
+			StringAssert.EndsWith(ex.Message,"\nSubscriberID,Group Number");
+		}
+
 		[TestMethod]
 		public void DeleteEligibilityRequest_WithGetEtranssETag() {
 			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=801 },"\"3\"");
