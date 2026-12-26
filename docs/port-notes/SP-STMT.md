@@ -50,7 +50,8 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   API takes the stored ones over at its deploy and empties the database columns.
 - **Dunning messages** (`FormDunningEdit`, `FormDunningSetup`): `createDunning`, `updateDunning`, `deleteDunning`.
 - **Create List with "All" clinics** sends no clinic numbers (`StatementRunText.GetClinicNumsToSend`): only an empty `ClinicNums` makes the API take the dunning messages of "All" clinics (`ClinicNum` -2),
-  as the program did. Until this fix the window sent every clinic's number, and such a message was on no statement. For a user who is limited to some clinics "All" means those, so they are still sent.
+  as the program did. Until this fix the window sent every clinic's number, and such a message was on no statement. For a user who is limited to some clinics "All" means those, so they are still
+  sent, with -2 for the messages of "All" clinics when the API lists the feature `DunningAllClinics` on `/workflow/jobs`; an API without it would refuse the number, and those messages are then not on the statements this user makes.
 - **Late charges** (`FormLateCharges`): `setStatementProdsLateCharge` and `clearStatementProdsLateCharge`. The statement products (the
   rows Late Charges reads) are now written for statements sent from the Billing List as well, which Open Dental's Billing sends never did
   (owner, 2026-12-12, "Fix the bug, consistently"; electronic statements sent without a PDF get rows with DocNum 0), so Late Charges may now

@@ -695,7 +695,8 @@ namespace OpenPmsDental{
 			//With each clinic's defaults the typed note is used only when it shows; otherwise each clinic's BillingDefaultsNote (null).
 			string note=(isUseClinicDefaults && !textNote.Visible) ? null : textNote.Text;
 			OpenPmsDentalBusiness.Api.WorkflowStatementBillingOptions workflowStatementBillingOptions=OpenPmsDentalBusiness.Api.StatementRunText.MakeBillingOptions(
-				OpenPmsDentalBusiness.Api.StatementRunText.GetClinicNumsToSend(listClinicNums,comboClinic.IsAllSelected,Security.CurUser.ClinicIsRestricted),
+				OpenPmsDentalBusiness.Api.StatementRunText.GetClinicNumsToSend(listClinicNums,comboClinic.IsAllSelected,Security.CurUser.ClinicIsRestricted,
+					OpenPmsDentalBusiness.Api.ApiStatements.IsDunningAllClinicsServed(OpenPmsDentalBusiness.Api.ApiConnection.GetCapabilities())),
 				isUseClinicDefaults,dateLastStatement,comboAge.SelectedIndex,listBillingTypes,insFilingIndex0,listInsFilingCodeNums,
 				checkBadAddress.Checked,checkShowNegative.Checked,(decimal)PIn.Double(textExcludeLessThan.Text),checkExcludeInactive.Checked,
 				checkIgnoreInPerson.Checked,checkIncludeChanged.Checked,checkExcludeInsPending.Checked,textDaysInsPendingExclude.Value,

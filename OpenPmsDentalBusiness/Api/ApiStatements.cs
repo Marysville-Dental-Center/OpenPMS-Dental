@@ -25,6 +25,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The Statements and Aging job types are available (the practice's billing runs).</summary>
 		public const string FeatureStatements="Statements";
 		public const string FeatureAging="Aging";
+		///<summary>On JobsPath: createBillingStatements takes DunningAllClinics among its ClinicNums. Not needed for the area to be served.</summary>
+		public const string FeatureDunningAllClinics="DunningAllClinics";
+		///<summary>Among the ClinicNums of createBillingStatements: the dunning messages of "All" clinics are taken too (their own ClinicNum).</summary>
+		public const long DunningAllClinics=-2;
 		public const string MediaPdf="application/pdf";
 		public const string MediaXml="application/xml";
 		///<summary>The most statements, guarantors or items one call takes (the specification's maxItems).</summary>
@@ -55,6 +59,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The job types the area's runs need, as (resource path, feature), besides StatementsArea on /statements (ApiRouting.GetFeature):
 		///the API lists the three together (the service's design, section 1).</summary>
 		public static IReadOnlyList<(string path,string feature)> JobFeatures { get; }=new[] { (JobsPath,FeatureStatements),(JobsPath,FeatureAging) };
+
+		///<summary>Whether createBillingStatements takes DunningAllClinics. False while the capabilities have not been read.</summary>
+		public static bool IsDunningAllClinicsServed(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,JobsPath,FeatureDunningAllClinics);
+		}
 
 		#region Session
 		///<summary>Tests only: the session the calls go through (one to the fake API). Null in the program, which uses ApiConnection's.</summary>

@@ -40,9 +40,25 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void GetClinicNumsToSend_AllIsAnEmptyList_ButTheClinicsOfALimitedUser() {
 			List<long> listClinicNums=new List<long> { 3,4,0 };
-			Assert.AreEqual(0,StatementRunText.GetClinicNumsToSend(listClinicNums,true,false).Count);
-			CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,true,true));
-			CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,false,false));
+			foreach(bool isServed in new[] { false,true }) {
+				Assert.AreEqual(0,StatementRunText.GetClinicNumsToSend(listClinicNums,true,false,isServed).Count);
+				CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,false,false,isServed));
+				CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,false,true,isServed));
+				Assert.AreEqual(0,StatementRunText.GetClinicNumsToSend(new List<long>(),true,true,isServed).Count);
+			}
+			CollectionAssert.AreEqual(listClinicNums,StatementRunText.GetClinicNumsToSend(listClinicNums,true,true,false),"An API that does not take -2 refuses it.");
+			CollectionAssert.AreEqual(new List<long> { 3,4,0,-2 },StatementRunText.GetClinicNumsToSend(listClinicNums,true,true,true),"The messages of \"All\" clinics too.");
+		}
+
+		[TestMethod]
+		public void IsDunningAllClinicsServed_OnlyWithTheFeatureOfTheJobs() {
+			SystemCapabilities NewCapabilities(string path,string feature) {
+				return new SystemCapabilities { Parts=new List<SystemPart> { new SystemPart { Enabled=true,Resources=new List<SystemPartResourcesItem> { new SystemPartResourcesItem { Path=path,Features=new List<string> { feature } } } } } };
+			}
+			Assert.IsFalse(ApiStatements.IsDunningAllClinicsServed(null));
+			Assert.IsFalse(ApiStatements.IsDunningAllClinicsServed(NewCapabilities("/workflow/jobs","Statements")));
+			Assert.IsFalse(ApiStatements.IsDunningAllClinicsServed(NewCapabilities("/statements","DunningAllClinics")));
+			Assert.IsTrue(ApiStatements.IsDunningAllClinicsServed(NewCapabilities("/workflow/jobs","DunningAllClinics")));
 		}
 
 		[TestMethod]
