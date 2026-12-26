@@ -73,6 +73,7 @@ namespace ToothChartImageTests {
 			ToothInitial toothInitial=new ToothInitial { InitialType=ToothInitialType.Text,DrawText="10,20;first; second" };
 			ToothChartRelay.MoveTextLabel(toothInitial,new PointF(30,40));
 			Assert.AreEqual("30,40;first; second",toothInitial.DrawText);
+			Assert.AreEqual("first; second",toothInitial.GetTextString(),"api-images-forms.md, bug 85: the chart, its list and Edit had only the first part.");
 			//A label without a point keeps no text, as GetTextString reads it today.
 			toothInitial.DrawText="No point";
 			ToothChartRelay.MoveTextLabel(toothInitial,new PointF(30,40));

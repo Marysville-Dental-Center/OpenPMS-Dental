@@ -125,8 +125,22 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,_kit.Api.Documents.Count(x => x.Key.StartsWith("/imagedraws/",StringComparison.Ordinal)));
 		}
 
+		///<summary>Its points, colour and place can be changed by hand; before, the program stopped with an error of its own and nothing was sent.</summary>
 		[TestMethod]
-		public void AFindingOfAnAnalysisService_IsNeverSavedAsADrawing() {
+		public void AFindingOfAnAnalysisService_IsChangedAsADrawing() {
+			B.ImageDraw imageDraw=Drawing();
+			B.ImageDraws.Insert(imageDraw);
+			imageDraw.ImageAnnotVendor=B.EnumImageAnnotVendor.Pearl;//as the API has it
+			_kit.TakeRequests();
+			imageDraw.DrawingSegment="1,1;7,7";
+			B.ImageDraws.Update(imageDraw);
+			FormsKit.AssertJson("{'DrawingSegment':'1,1;7,7'}",_kit.GetBody());
+			_kit.AssertRequests("GET /imagedraws/501","PUT /imagedraws/501");
+			Assert.AreEqual(0,_listAsked.Count);
+		}
+
+		[TestMethod]
+		public void AFindingOfAnAnalysisService_IsNeverAddedAsADrawing() {
 			B.ImageDraw imageDraw=Drawing();
 			imageDraw.ImageAnnotVendor=B.EnumImageAnnotVendor.Pearl;
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.ImageDraws.Insert(imageDraw));

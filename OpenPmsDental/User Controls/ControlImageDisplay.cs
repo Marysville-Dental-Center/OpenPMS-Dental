@@ -3753,7 +3753,7 @@ Here is the desired behavior:
 				//Determine whether they are adding to an existing line.
 				float testRadius=3f/(float)ZoomSliderValue*100f;//so the test radius appears the same to the user, regardless of zoom
 				for(int i=0;i<_listImageDraws.Count;i++){
-					if(_listImageDraws[i].DrawType!=ImageDrawType.Line){
+					if(_listImageDraws[i].DrawType!=ImageDrawType.Line || !IsDrawingShownAt(_listImageDraws[i],pointFPenInBitmap)){
 						continue;
 					}
 					List<PointF> listPointFs=_listImageDraws[i].GetPoints();
@@ -3796,7 +3796,7 @@ Here is the desired behavior:
 				_idxImageDraw=-1;
 				_idxPoint=-1;
 				for(int i=0;i<_listImageDraws.Count;i++){
-					if(_listImageDraws[i].DrawType!=ImageDrawType.Line){
+					if(_listImageDraws[i].DrawType!=ImageDrawType.Line || !IsDrawingShownAt(_listImageDraws[i],pointFPenInBitmap)){
 						continue;
 					}
 					List<PointF> listPointFs=_listImageDraws[i].GetPoints();
@@ -3807,6 +3807,9 @@ Here is the desired behavior:
 							continue;
 						}
 						if(IsShiftDown()){//subtract the point
+							if(_listImageDraws[i].ImageAnnotVendor==EnumImageAnnotVendor.Pearl && listPointFs.Count==2){
+								return;//bug 81: this would delete the whole line, and an AI finding is never deleted by hand, as with the eraser
+							}
 							listPointFs.RemoveAt(p);
 							if(listPointFs.Count==1){//delete the whole line
 								ImageDraws.Delete(_listImageDraws[i].ImageDrawNum);
@@ -3896,7 +3899,7 @@ Here is the desired behavior:
 				PointF pointFPenInBitmap=ControlPointToBitmapPointF(e.Location);
 				float testRadius=3f/(float)ZoomSliderValue*100f;//so the test radius appears the same to the user, regardless of zoom
 				for(int i=0;i<_listImageDraws.Count;i++){
-					if(_listImageDraws[i].DrawType!=ImageDrawType.Line){
+					if(_listImageDraws[i].DrawType!=ImageDrawType.Line || !IsDrawingShownAt(_listImageDraws[i],pointFPenInBitmap)){
 						continue;
 					}
 					List<PointF> listPointFs=_listImageDraws[i].GetPoints();
@@ -4122,7 +4125,7 @@ Here is the desired behavior:
 					float testRadius=3f/(float)ZoomSliderValue*100f;//so the test radius appears the same to the user, regardless of zoom
 					panelMain.Cursor=_cursorCrosshair;
 					for(int i=0;i<_listImageDraws.Count;i++){
-						if(_listImageDraws[i].DrawType!=ImageDrawType.Line){
+						if(_listImageDraws[i].DrawType!=ImageDrawType.Line || !IsDrawingShownAt(_listImageDraws[i],pointFPenInBitmap)){
 							continue;
 						}
 						List<PointF> listPointFs=_listImageDraws[i].GetPoints();
@@ -4163,7 +4166,7 @@ Here is the desired behavior:
 				float testRadius=3f/(float)ZoomSliderValue*100f;//so the test radius appears the same to the user, regardless of zoom
 				panelMain.Cursor=_cursorLinePoint;
 				for(int i=0;i<_listImageDraws.Count;i++){
-					if(_listImageDraws[i].DrawType!=ImageDrawType.Line){
+					if(_listImageDraws[i].DrawType!=ImageDrawType.Line || !IsDrawingShownAt(_listImageDraws[i],pointFPenInBitmap)){
 						continue;
 					}
 					List<PointF> listPointFs2=_listImageDraws[i].GetPoints();
@@ -4200,7 +4203,7 @@ Here is the desired behavior:
 				Point pointShift=new Point((int)(17f/(float)ZoomSliderValue*100f),(int)(4f/(float)ZoomSliderValue*100f));
 				string stringMeasure="";
 				for(int i=0;i<_listImageDraws.Count;i++){
-					if(_listImageDraws[i].DrawType!=ImageDrawType.Line){
+					if(_listImageDraws[i].DrawType!=ImageDrawType.Line || !IsDrawingShownAt(_listImageDraws[i],pointFPenInBitmap)){
 						continue;
 					}
 					if(!stringMeasure.IsNullOrEmpty()){
@@ -4777,6 +4780,9 @@ Here is the desired behavior:
 			//look for any lines that intersect the wand.
 			//since the line segments are so short, it's sufficient to check end points.
 			for(int i=0;i<_listImageDraws.Count;i++) {
+				if(!IsDrawingShownAt(_listImageDraws[i],pointF)){
+					continue;
+				}
 				if(_listImageDraws[i].DrawType==ImageDrawType.Pen
 					|| _listImageDraws[i].DrawType==ImageDrawType.Line
 					|| _listImageDraws[i].DrawType==ImageDrawType.Polygon)
@@ -5201,19 +5207,8 @@ Here is the desired behavior:
 		/// <summary>Draws image draws on the passed in graphics object. Set xg if drawing on a PDF, otherwise set g.</summary>
 		private void DrawDrawings(float rotateText,Graphics g=null,XGraphics xg=null){
 			for(int i=0;i<_listImageDraws.Count;i++){
-				if(!_showDrawingsOD && _listImageDraws[i].ImageAnnotVendor==EnumImageAnnotVendor.OpenDental){
+				if(!IsDrawingShown(_listImageDraws[i],out Rectangle? rectangleSlot)) {
 					continue;
-				}
-				if(_listImageDraws[i].ImageAnnotVendor==EnumImageAnnotVendor.Pearl){//This is an AI drawing
-					if(!Programs.IsEnabled(ProgramName.Pearl)) {//AI program is disabled
-						continue;
-					}
-					if(!_showDrawingsPearl || !_listPearlCategoriesShown.Contains(_listImageDraws[i].PearlLayer)) {//AI drawing is hidden
-						continue;
-					}
-				}
-				if(!IsDrawingInPlace(_listImageDraws[i],out Rectangle? rectangleSlot)) {
-					continue;//Don't draw drawings for unmounted documents.
 				}
 				if(g!=null && xg==null) {
 					GraphicsState graphicsState=g.Save();
@@ -5230,7 +5225,29 @@ Here is the desired behavior:
 			}
 		}
 
-		/// <summary>Draws one drawing on an XGraphics object. Used for PDFs. This logic is similar to DrawDrawing with the necessary changes needed to draw using XGraphics.</summary>
+		///<summary>Whether a drawing is on the screen: what is hidden, or has no place in what shows, is neither drawn nor hit by any tool (bug 84). rectangleSlot: the slot it shows
+		///within, or null.</summary>
+		private bool IsDrawingShown(ImageDraw imageDraw,out Rectangle? rectangleSlot){
+			rectangleSlot=null;
+			if(!_showDrawingsOD && imageDraw.ImageAnnotVendor==EnumImageAnnotVendor.OpenDental){
+				return false;
+			}
+			if(imageDraw.ImageAnnotVendor==EnumImageAnnotVendor.Pearl){//This is an AI drawing
+				if(!Programs.IsEnabled(ProgramName.Pearl)) {//AI program is disabled
+					return false;
+				}
+				if(!_showDrawingsPearl || !_listPearlCategoriesShown.Contains(imageDraw.PearlLayer)) {//AI drawing is hidden
+					return false;
+				}
+			}
+			return IsDrawingInPlace(imageDraw,out rectangleSlot);//Don't draw drawings for unmounted documents.
+		}
+
+		///<summary>For the hit tests: whether a drawing is on the screen at this point, in bitmap or mount coords. Outside its slot it is not drawn.</summary>
+		private bool IsDrawingShownAt(ImageDraw imageDraw,PointF pointF){
+			return IsDrawingShown(imageDraw,out Rectangle? rectangleSlot) && (rectangleSlot==null || rectangleSlot.Value.Contains(Point.Round(pointF)));
+		}
+
 		///<summary>False for a drawing that has no place in what shows: in a mount the findings of an image that is not in a slot, on a single image one
 		///whose points are not in the image's pixels. rectangleSlot: the slot it shows within, or null.</summary>
 		private bool IsDrawingInPlace(ImageDraw imageDraw,out Rectangle? rectangleSlot){
@@ -5241,6 +5258,7 @@ Here is the desired behavior:
 			return imageDraw.MountNum==0;
 		}
 
+		/// <summary>Draws one drawing on an XGraphics object. Used for PDFs. This logic is similar to DrawDrawing with the necessary changes needed to draw using XGraphics.</summary>
 		private void DrawDrawingPDF(float rotateText,ImageDraw imageDraw,XGraphics xg) {
 			if(imageDraw.DrawType==ImageDrawType.Text){
 				Graphics g=Graphics.FromImage(new Bitmap(100,100));//Only used for measuring
@@ -5458,7 +5476,7 @@ Here is the desired behavior:
 			//look for any lines that intersect the "eraser".
 			//since the line segments are so short, it's sufficient to check end points.
 			for(int i=0;i<_listImageDraws.Count;i++) {
-				if(_listImageDraws[i].ImageAnnotVendor==EnumImageAnnotVendor.Pearl) {
+				if(_listImageDraws[i].ImageAnnotVendor==EnumImageAnnotVendor.Pearl || !IsDrawingShownAt(_listImageDraws[i],pointF)) {
 					continue;
 				}
 				if(_listImageDraws[i].DrawType==ImageDrawType.Line
@@ -5540,15 +5558,8 @@ Here is the desired behavior:
 				{
 					continue;
 				}
-				if(_listImageDraws[i].PearlLayer==OpenPmsDentalBusiness.Pearl.EnumCategoryOD.Measurements
-					|| !_listPearlCategoriesShown.Contains(_listImageDraws[i].PearlLayer)
-				) {
+				if(_listImageDraws[i].PearlLayer==OpenPmsDentalBusiness.Pearl.EnumCategoryOD.Measurements || !IsDrawingShownAt(_listImageDraws[i],pointfBitmap)) {
 					continue;
-				}
-				if(!IsDrawingInPlace(_listImageDraws[i],out Rectangle? rectangleSlot)
-					|| (rectangleSlot!=null && !rectangleSlot.Value.Contains(Point.Round(pointfBitmap))))
-				{
-					continue;//not drawn there
 				}
 				List<PointF> listPointFs=_listImageDraws[i].GetPoints();
 				using GraphicsPath graphicsPath=new GraphicsPath();
@@ -5703,8 +5714,9 @@ Here is the desired behavior:
 		
 		///<summary>Pass in panel coords because of text rotation. Returns index of text item, or -1 if no hit.</summary>
 		private int HitTestText(Point pointPanel){
+			PointF pointFInBitmap=ControlPointToBitmapPointF(pointPanel);
 			for(int i=0;i<_listImageDraws.Count;i++){
-				if(_listImageDraws[i].DrawType!=ImageDrawType.Text){
+				if(_listImageDraws[i].DrawType!=ImageDrawType.Text || !IsDrawingShownAt(_listImageDraws[i],pointFInBitmap)){
 					continue;
 				}
 				//Much of this code is copied from ControlPointToBitmapPoint, which we can't use directly because it's backward.

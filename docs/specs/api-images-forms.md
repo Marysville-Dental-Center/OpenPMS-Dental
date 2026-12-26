@@ -535,7 +535,7 @@ S served, N specified but not served, X missing. The program is right where the 
 | `createMount`, `createMountItem`, `updateMountItem`, `deleteMountItem` | N | not needed by the program: `saveMount` |
 | `updateMount` | N | becomes `saveMount` |
 | `deleteMount` | N, wrong | "the documents in it stay": the program deletes them after a question, and refuses otherwise. `WithImages`; else 409 `mount_has_images`; drawings too |
-| `createImageDraw`, `updateImageDraw`, `deleteImageDraw` | N | plain; the four vendor columns stay out |
+| `createImageDraw`, `updateImageDraw`, `deleteImageDraw` | N | plain; the four vendor columns stay out; an AI finding can be updated (points, colour, place), not added or deleted (bugs 81 to 83) |
 | `createDocumentAdjust`, `updateDocumentAdjust`, `deleteDocumentAdjust` | N | not needed: `saveImageAdjustments` (neutral settings delete the row) |
 | `list`/`getEobAttach`, `createEobAttach`, `deleteEobAttach` | N, short | 4.3; "the client removes the file": the API must |
 | `list`/`getSheet`, `list`/`getSheetField`, `list`/`getEForm`, `list`/`getEFormField` | N | reads |
@@ -881,6 +881,22 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     (`ImagesInDatabase`); the other files of an import go on, and one that was cut says so when it is opened, exported or sent (its length is the column's) (`ImagesInDatabaseDbTests`). **API**: refuse it the same way.
 76. `DI/Documents.cs` `InsertMissing`: a file in the patient's folder whose name differed from its document's only in capitals was taken for a new one, so the image was in the chart twice, and deleting one took the
     other's file. **Fixed in the program**: in a folder such names are one file; in a cloud store they stay two (`StoredFileNameDbTests.AFileWhoseNameDiffersOnlyInCapitals_IsNotANewImage`, which fails without the fix).
+
+Found in the tools that draw on an image (2026-12-26). The tests named are in `ImageDrawPermissionDbTests` unless another class is said, and fail without the fix:
+
+81. `CID`, Edit Points: a point taken away with Shift from a line of two deletes the line, also an AI finding, which the eraser leaves on purpose and `deleteImageDraw` refuses. **Fixed in the program**: there the
+    click does nothing; a point of a longer finding can still be moved or taken away (`EditPoints_WithShift_DeletesTheUsersLine_NeverAFinding`).
+82. `Frm/FrmImageDrawEdit.xaml.cs`: the words of an AI finding's text could be changed. **Fixed in the program**: they can only be read; the place and the colours can be changed
+    (`EditText_OfAFinding_KeepsItsWords_AndCannotDeleteIt`).
+83. The same window: Delete deleted the text of an AI finding. **Fixed in the program**: Delete is off for it (the same test).
+84. `CID`: what is not on the screen (the user's own drawings when they are hidden, AI findings when they, their layer or the service are off, and those of an unmounted image) was still found by Text, Edit Points, Line,
+    Measure, Set Scale, Color and the Eraser, so a drawing that nobody saw was moved, coloured or deleted, and the text of a hidden finding came up under the pointer. **Fixed in the program**: one rule
+    (`IsDrawingShown`) says what is drawn and what a tool can find (`TheUsersOwnDrawings_Hidden_NoToolFindsThem`, `Findings_Hidden_NoToolFindsThem`). What is drawn while the user's own drawings are hidden is stored,
+    as before (`ANewDrawing_WhileTheUsersOwnAreHidden_IsStored`).
+85. `TableTypes/ImageDraw.cs` and `ToothInitial.cs` `GetTextString`: a text was read up to its next semicolon, so what follows was not shown, and was lost when the text was opened and saved, or dragged on an image.
+    **Fixed in the program**: everything after the first semicolon is the text (`MountRegroupTests.ADrawnText_KeepsItsSemicolons_AlsoWhenItIsMoved`, `MovedLabelTests.MoveTextLabel_KeepsTheTextWhole_EvenWithASemicolon`).
+
+Through the API, a change of an AI finding (its points, colour or place) is sent as `updateImageDraw`, as for a person's drawing; adding one is not (`DrawingsRouteTests`).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

@@ -131,6 +131,19 @@ namespace ImagingTests {
 			Assert.AreEqual("#3",imageDrawText.GetTextString());
 		}
 
+		///<summary>api-images-forms.md, bug 85: what follows a second semicolon was lost when the text was opened and saved, or dragged.</summary>
+		[TestMethod]
+		public void ADrawnText_KeepsItsSemicolons_AlsoWhenItIsMoved() {
+			ImageDraw imageDraw=new ImageDraw { DrawType=ImageDrawType.Text };
+			imageDraw.SetLocAndText(new Point(12,24),"Watch; see note; #3");
+			Assert.AreEqual("Watch; see note; #3",imageDraw.GetTextString());
+			Assert.AreEqual(new Point(12,24),imageDraw.GetTextPoint());
+			imageDraw.SetLoc(new Point(30,40));
+			Assert.AreEqual("30,40;Watch; see note; #3",imageDraw.DrawText);
+			imageDraw.DrawText="";
+			Assert.AreEqual("",imageDraw.GetTextString());
+		}
+
 		///<summary>The function against the drawing itself, not against another formula: two marks of a picture that is not square, drawn by the program in a
 		///mount at every quarter turn and between them, flipped, cropped (with a crop of another shape than the slot, and with the numbers of a
 		///version before 21.4), and the same two points through the function, in, out, and from place to place.</summary>

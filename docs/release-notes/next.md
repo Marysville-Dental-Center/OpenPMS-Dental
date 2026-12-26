@@ -920,6 +920,10 @@ too long at Save (an auto note, for example), the window names the box and stays
   limit and what to do; the other files of an import go on. Before, it was stored without its end and could not be opened. An EOB that was stored that way says so when it is opened: scan it again. Images kept in a
   folder have no such limit.
 - AI findings: a finding without a place in the image no longer stops the others, and no longer keeps the X-ray from being drawn.
+- AI findings can no longer be deleted by hand in two more places, as with the Eraser: Edit Points with Shift leaves a finding's line of two points as it is, and Edit Text has Delete switched off for a finding. Its words can't be
+  changed there either; its place and its colours can.
+- Drawings that are hidden are left alone: Text, Line, Edit Points, Measure, Set Scale, Color and the Eraser find only what is on the screen. Before, they moved, coloured or erased drawings and AI findings that nobody saw.
+- A text with a semicolon, on an image or on the tooth chart, shows whole and stays whole when it is changed or dragged; before, what followed the semicolon was lost.
 - TigerView: an image of its folder that cannot be filed has a line in the log that says why; before, it was passed over without a word.
 - Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.

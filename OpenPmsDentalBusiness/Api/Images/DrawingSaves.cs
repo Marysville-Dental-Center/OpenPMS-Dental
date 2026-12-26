@@ -62,9 +62,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			});
 		}
 
-		///<summary>Saves the drawing as it is now; the last of two who change it wins, as always.</summary>
+		///<summary>Saves the drawing as it is now; the last of two who change it wins, as always. Also a finding of an analysis service: its points, colour and place can be changed by hand.</summary>
 		public static void Update(ImageDraw imageDraw) {
-			CheckPersons(imageDraw);
 			ImageDraw imageDrawSent=imageDraw.Copy();
 			Add(imageDraw.ImageDrawNum,() => {
 				imageDrawSent.ImageDrawNum=GetNumber(imageDrawSent.ImageDrawNum);
@@ -83,7 +82,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			});
 		}
 
-		///<summary>An analysis service's findings are saved whole, and only with their image.</summary>
+		///<summary>An analysis service's findings are added whole, and only with their image.</summary>
 		private static void CheckPersons(ImageDraw imageDraw) {
 			if(imageDraw.ImageAnnotVendor!=EnumImageAnnotVendor.OpenDental) {
 				ImagesCalls.CheckDirect("ImageDraws, for a finding of an analysis service,");

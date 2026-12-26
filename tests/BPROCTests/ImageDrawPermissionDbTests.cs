@@ -1,5 +1,6 @@
 // The owner's rule of 2026-12-22 (docs/decisions/owner-questions.md): drawing on an image needs Image Edit, and Signed Image Edit on a signed image,
-// in every way a drawing is added, changed or deleted. The Imaging module's display, built in memory and never shown, on a scratch database;
+// in every way a drawing is added, changed or deleted; and which drawings the tools leave alone: those that are not shown, and an AI finding's words and the
+// finding itself (docs/specs/api-images-forms.md, bugs 81 to 84). The Imaging module's display, built in memory and never shown, on a scratch database;
 // images are stored in the database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -10,6 +11,8 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
@@ -21,8 +24,10 @@ namespace BPROCTests {
 	[TestClass]
 	public class ImageDrawPermissionDbTests {
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+		private const OpenPmsDentalBusiness.Pearl.EnumCategoryOD LAYER=OpenPmsDentalBusiness.Pearl.EnumCategoryOD.Calculus;
 		private Patient _patient=new Patient();
 		private Userod? _userodBefore;
+		private bool _isPearlEnabledBefore;
 
 		[TestInitialize]
 		public void TestInitialize() {
@@ -30,12 +35,24 @@ namespace BPROCTests {
 			_userodBefore=Security.CurUser;
 			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.InDatabase);
 			_patient=PatientT.CreatePatient(suffix:"Draw",lName:"Sample",fName:"Jane");
+			_isPearlEnabledBefore=Programs.IsEnabled(ProgramName.Pearl);
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
 			Security.CurUser=_userodBefore;
 			PrefT.RevertPrefChanges();
+			EnablePearl(_isPearlEnabledBefore);
+		}
+
+		private static void EnablePearl(bool isEnabled) {
+			OpenPmsDentalBusiness.Program program=Programs.GetCur(ProgramName.Pearl);
+			if(program.Enabled==isEnabled) {
+				return;
+			}
+			program.Enabled=isEnabled;
+			Programs.Update(program);
+			Cache.Refresh(InvalidType.Programs);
 		}
 
 		private static void LogInWith(params EnumPermType[] arrayPermTypes) {
@@ -76,17 +93,7 @@ namespace BPROCTests {
 		///<summary>In each drawing mode: a press on the line, a drag and a release, then the same on empty image, then a double click on the text. Returns
 		///the messages shown.</summary>
 		private List<string> DrawEverywhere(Document document) {
-			return WindowRig.Run(() => {
-				using Form form=new Form { Size=new Size(400,400) };
-				ControlImageDisplay controlImageDisplay=new ControlImageDisplay { PatientCur=_patient,ColorFore=Color.Blue,ColorTextBack=Color.Yellow,Size=new Size(300,300) };
-				form.Controls.Add(controlImageDisplay);
-				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
-				controlImageDisplay.CreateControl();
-				controlImageDisplay.SetDocumentShowing(0,document);
-				SelectDocument(controlImageDisplay,document.DocNum);
-				controlImageDisplay.ZoomSliderValue=100;
-				controlImageDisplay.SetCropPanAdj(EnumCropPanAdj.Pan);//as the Draw button does; in Crop, the crop's own check would answer first
-				Assert.IsTrue(controlImageDisplay.IsBitmapShowing(),"The picture is shown.");
+			return OnDisplay(document,controlImageDisplay => {
 				foreach(EnumDrawMode enumDrawMode in new[] { EnumDrawMode.Pen,EnumDrawMode.Polygon,EnumDrawMode.LineEditPoints,EnumDrawMode.Line,EnumDrawMode.ChangeColor,
 					EnumDrawMode.Text,EnumDrawMode.LineMeasure,EnumDrawMode.LineSetScale,EnumDrawMode.Eraser })
 				{
@@ -99,6 +106,25 @@ namespace BPROCTests {
 				Mouse(controlImageDisplay,"panelMain_MouseMove",new PointF(45,75));
 				Mouse(controlImageDisplay,"panelMain_MouseUp",new PointF(45,75));
 				Mouse(controlImageDisplay,"panelMain_MouseDoubleClick",new PointF(45,75));
+			});
+		}
+
+		///<summary>The action on the display with the image. Returns the messages shown.</summary>
+		private List<string> OnDisplay(Document document,Action<ControlImageDisplay> action,bool showOwn=true,bool showFindings=true,bool isLayerChosen=true) {
+			return WindowRig.Run(() => {
+				using Form form=new Form { Size=new Size(400,400) };
+				ControlImageDisplay controlImageDisplay=new ControlImageDisplay { PatientCur=_patient,ColorFore=Color.Blue,ColorTextBack=Color.Yellow,Size=new Size(300,300) };
+				form.Controls.Add(controlImageDisplay);
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				controlImageDisplay.CreateControl();
+				controlImageDisplay.SetShowDrawings(showOwn,showFindings,isLayerChosen ? new List<OpenPmsDentalBusiness.Pearl.EnumCategoryOD> { LAYER }
+					: new List<OpenPmsDentalBusiness.Pearl.EnumCategoryOD>());
+				controlImageDisplay.SetDocumentShowing(0,document);
+				SelectDocument(controlImageDisplay,document.DocNum);
+				controlImageDisplay.ZoomSliderValue=100;
+				controlImageDisplay.SetCropPanAdj(EnumCropPanAdj.Pan);//as the Draw button does; in Crop, the crop's own check would answer first
+				Assert.IsTrue(controlImageDisplay.IsBitmapShowing(),"The picture is shown.");
+				action(controlImageDisplay);
 			});
 		}
 
@@ -118,14 +144,18 @@ namespace BPROCTests {
 
 		///<summary>At a point of the image: the point of the panel that the display itself reads as that point, found by its own conversion.</summary>
 		private static void Mouse(ControlImageDisplay controlImageDisplay,string method,PointF pointImage) {
+			Point pointPanel=ToPanel(controlImageDisplay,pointImage);
+			typeof(ControlImageDisplay).GetMethod(method,FLAGS)!.Invoke(controlImageDisplay,new object?[] { null,new MouseEventArgs(MouseButtons.Left,1,pointPanel.X,pointPanel.Y,0) });
+		}
+
+		private static Point ToPanel(ControlImageDisplay controlImageDisplay,PointF pointImage) {
 			MethodInfo methodInfoConvert=typeof(ControlImageDisplay).GetMethod("ControlPointToBitmapPointF",FLAGS)!;
 			PointF Convert(int x,int y) {
 				return (PointF)methodInfoConvert.Invoke(controlImageDisplay,new object[] { new Point(x,y) })!;
 			}
 			PointF point0=Convert(0,0);
 			PointF point1=Convert(100,100);
-			Point pointPanel=new Point((int)Math.Round((pointImage.X-point0.X)*100/(point1.X-point0.X)),(int)Math.Round((pointImage.Y-point0.Y)*100/(point1.Y-point0.Y)));
-			typeof(ControlImageDisplay).GetMethod(method,FLAGS)!.Invoke(controlImageDisplay,new object?[] { null,new MouseEventArgs(MouseButtons.Left,1,pointPanel.X,pointPanel.Y,0) });
+			return new Point((int)Math.Round((pointImage.X-point0.X)*100/(point1.X-point0.X)),(int)Math.Round((pointImage.Y-point0.Y)*100/(point1.Y-point0.Y)));
 		}
 
 		[TestMethod]
@@ -158,5 +188,194 @@ namespace BPROCTests {
 				Assert.IsTrue(ImageDraws.RefreshForDoc(document.DocNum).Any(x => x.DrawType==ImageDrawType.Pen));
 			}
 		}
+
+		#region What the tools leave alone
+		///<summary>An AI finding on the image: a line through these points, or a text when there is only one.</summary>
+		private static long AddFinding(long docNum,params PointF[] arrayPoints) {
+			ImageDraw imageDraw=new ImageDraw { DocNum=docNum,DrawType=ImageDrawType.Line,ImageAnnotVendor=EnumImageAnnotVendor.Pearl,ColorDraw=Color.Lime,DrawText="",
+				Details="Synthetic finding",PearlLayer=LAYER };
+			if(arrayPoints.Length==1) {
+				imageDraw.DrawType=ImageDrawType.Text;
+				imageDraw.SetLocAndText(Point.Round(arrayPoints[0]),"3.2mm; mesial");
+			}
+			else {
+				imageDraw.SetDrawingSegment(arrayPoints.ToList());
+			}
+			return ImageDraws.Insert(imageDraw);
+		}
+
+		private static ImageDraw GetDrawing(long docNum,long imageDrawNum) {
+			return ImageDraws.RefreshForDoc(docNum).Single(x => x.ImageDrawNum==imageDrawNum);
+		}
+
+		private static void ClickWithShift(ControlImageDisplay controlImageDisplay,PointF pointF) {
+			byte[] arrayKeysBefore=new byte[256];
+			Assert.IsTrue(GetKeyboardState(arrayKeysBefore));
+			byte[] arrayKeys=(byte[])arrayKeysBefore.Clone();
+			arrayKeys[(int)Keys.ShiftKey]=0x80;
+			Assert.IsTrue(SetKeyboardState(arrayKeys));//of this thread only
+			try {
+				Assert.AreEqual(Keys.Shift,Control.ModifierKeys);
+				Press(controlImageDisplay,pointF,pointF);
+			}
+			finally {
+				SetKeyboardState(arrayKeysBefore);
+			}
+		}
+
+		///<summary>Bug 81: taking a point from a line of two deletes the line. Not so an AI finding, which the eraser leaves too.</summary>
+		[TestMethod]
+		public void EditPoints_WithShift_DeletesTheUsersLine_NeverAFinding() {
+			EnablePearl(true);
+			Document document=NewImage(isSigned:false);
+			long numTwo=AddFinding(document.DocNum,new PointF(20,80),new PointF(60,80));
+			long numThree=AddFinding(document.DocNum,new PointF(20,95),new PointF(40,95),new PointF(80,95));
+			long numOwn=ImageDraws.RefreshForDoc(document.DocNum).Single(x => x.DrawType==ImageDrawType.Line && x.ImageAnnotVendor==EnumImageAnnotVendor.OpenDental).ImageDrawNum;
+			LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageEdit);
+			List<string> listMessages=OnDisplay(document,x => {
+				x.SetDrawMode(EnumDrawMode.LineEditPoints);
+				ClickWithShift(x,new PointF(20,80));
+				Assert.AreEqual("20,80;60,80",GetDrawing(document.DocNum,numTwo).DrawingSegment,"Nothing happened to the finding.");
+				ClickWithShift(x,new PointF(40,95));
+				Assert.AreEqual("20,95;80,95",GetDrawing(document.DocNum,numThree).DrawingSegment,"One of three points can be taken away.");
+				ClickWithShift(x,new PointF(20,20));
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+			CollectionAssert.DoesNotContain(ImageDraws.RefreshForDoc(document.DocNum).Select(x => x.ImageDrawNum).ToList(),numOwn,"The user's own line is deleted.");
+		}
+
+		///<summary>Each tool that changes, moves or deletes a drawing, on a line at 20,y and a text at 20,yText. Returns the numbers of the drawings that it found.</summary>
+		private List<string> UseTools(Document document,float y,float yText,bool showOwn=true,bool showFindings=true,bool isLayerChosen=true) {
+			string Read() => Drawings(document.DocNum);
+			List<string> listFound=new List<string>();
+			OnDisplay(document,x => {
+				string drawings=Read();
+				void Note(string tool) {
+					string drawingsNow=Read();
+					if(drawingsNow!=drawings) {
+						listFound.Add(tool);
+					}
+					drawings=drawingsNow;
+				}
+				x.SetDrawMode(EnumDrawMode.Text);
+				if((int)typeof(ControlImageDisplay).GetMethod("HitTestText",FLAGS)!.Invoke(x,new object[] { ToPanel(x,new PointF(24,yText+4)) })!!=-1) {
+					listFound.Add("Text");
+				}
+				x.SetDrawMode(EnumDrawMode.LineEditPoints);
+				Press(x,new PointF(20,y),new PointF(20,y+1));
+				Note("Edit Points");
+				x.SetDrawMode(EnumDrawMode.ChangeColor);
+				Press(x,new PointF(40,y),new PointF(40,y));
+				Note("Color of a line");
+				Press(x,new PointF(24,yText+4),new PointF(24,yText+4));
+				Note("Color of a text");
+				x.SetDrawMode(EnumDrawMode.Eraser);
+				Press(x,new PointF(40,y),new PointF(40,y));
+				Note("Eraser on a line");
+				Press(x,new PointF(24,yText+4),new PointF(24,yText+4));
+				Note("Eraser on a text");
+			},showOwn,showFindings,isLayerChosen);
+			return listFound;
+		}
+
+		///<summary>Bug 84: a drawing that was not on the screen was moved, coloured and erased all the same.</summary>
+		[TestMethod]
+		public void TheUsersOwnDrawings_Hidden_NoToolFindsThem() {
+			LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageEdit);
+			Document document=NewImage(isSigned:false);
+			Assert.AreEqual("",string.Join(",",UseTools(document,20,60,showOwn:false)));
+			Assert.AreEqual("Text,Edit Points,Color of a line,Color of a text,Eraser on a line,Eraser on a text",string.Join(",",UseTools(document,20,60)),"Shown, each does.");
+		}
+
+		[TestMethod]
+		public void Findings_Hidden_NoToolFindsThem() {
+			LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageEdit);
+			EnablePearl(true);
+			Document document=NewImage(isSigned:false);
+			ImageDraws.DeleteByDocNum(document.DocNum);
+			AddFinding(document.DocNum,new PointF(20,20),new PointF(60,20));
+			AddFinding(document.DocNum,new PointF(20,60));
+			Assert.AreEqual("",string.Join(",",UseTools(document,20,60,showFindings:false)),"All findings are hidden.");
+			Assert.AreEqual("",string.Join(",",UseTools(document,20,60,isLayerChosen:false)),"Their layer is hidden.");
+			EnablePearl(false);
+			Assert.AreEqual("",string.Join(",",UseTools(document,20,60)),"The service is off.");
+			EnablePearl(true);
+			Assert.AreEqual("Text,Edit Points,Color of a line,Color of a text",string.Join(",",UseTools(document,20,60)),"Shown, each does but the eraser, which leaves findings.");
+		}
+
+		///<summary>What is drawn while the user's own drawings are hidden is stored, as before.</summary>
+		[TestMethod]
+		public void ANewDrawing_WhileTheUsersOwnAreHidden_IsStored() {
+			LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageEdit);
+			Document document=NewImage(isSigned:false);
+			string drawings=Drawings(document.DocNum);
+			OnDisplay(document,x => {
+				foreach(EnumDrawMode enumDrawMode in new[] { EnumDrawMode.Pen,EnumDrawMode.Polygon,EnumDrawMode.Line }) {
+					x.SetDrawMode(enumDrawMode);
+					Mouse(x,"panelMain_MouseDown",new PointF(60,20));//where a hidden line ends: it is not made longer
+					Mouse(x,"panelMain_MouseMove",new PointF(70,40));
+					Mouse(x,"panelMain_MouseMove",new PointF(90,45));
+					Mouse(x,"panelMain_MouseUp",new PointF(90,45));
+				}
+			},showOwn:false);
+			StringAssert.StartsWith(Drawings(document.DocNum),drawings,"The hidden ones are as they were.");
+			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+			Assert.AreEqual(1,listImageDraws.Count(x => x.DrawType==ImageDrawType.Pen));
+			Assert.AreEqual(1,listImageDraws.Count(x => x.DrawType==ImageDrawType.Polygon));
+			Assert.AreEqual(2,listImageDraws.Count(x => x.DrawType==ImageDrawType.Line));
+		}
+
+		///<summary>Bugs 82 and 83: of an AI finding's text the place and the colours can be changed, not the words, and it cannot be deleted.</summary>
+		[TestMethod]
+		public void EditText_OfAFinding_KeepsItsWords_AndCannotDeleteIt() {
+			EnablePearl(true);
+			Document document=NewImage(isSigned:false);
+			long numFinding=AddFinding(document.DocNum,new PointF(20,80));
+			long numOwn=ImageDraws.RefreshForDoc(document.DocNum).Single(x => x.DrawType==ImageDrawType.Text && x.ImageAnnotVendor==EnumImageAnnotVendor.OpenDental).ImageDrawNum;
+			LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageEdit);
+			foreach(long imageDrawNum in new[] { numFinding,numOwn }) {
+				bool isFinding=imageDrawNum==numFinding;
+				int countWindows=0;
+				ExceptionDispatchInfo? exceptionDispatchInfo=null;
+				void Edit(FrmImageDrawEdit frmImageDrawEdit) {
+					WpfControls.UI.TextBox textDrawText=WindowRig.Get<WpfControls.UI.TextBox>(frmImageDrawEdit,"textDrawText");
+					Assert.AreEqual(isFinding ? "3.2mm; mesial" : "Words",textDrawText.Text);
+					Assert.AreEqual(isFinding,textDrawText.ReadOnly);
+					Assert.AreEqual(!isFinding,WindowRig.Get<WpfControls.UI.Button>(frmImageDrawEdit,"butDelete").IsEnabled);
+					textDrawText.Text="Other words";
+					WindowRig.Get<WpfControls.UI.TextVInt>(frmImageDrawEdit,"textLocX").Value=33;
+					WindowRig.Get<WpfControls.UI.Panel>(frmImageDrawEdit,"panelColor").ColorBack=System.Windows.Media.Colors.Blue;
+					WindowRig.Call(frmImageDrawEdit,"butSave_Click");
+				}
+				List<string> listMessages=WindowRig.Run(() => {
+					FrmImageDrawEdit frmImageDrawEdit=new FrmImageDrawEdit { ImageDrawCur=GetDrawing(document.DocNum,imageDrawNum),ZoomVal=100 };
+					frmImageDrawEdit.Shown+=(sender,e) => {
+						try {
+							Edit(frmImageDrawEdit);
+						}
+						catch(Exception ex) {//said by the test, not by a window
+							exceptionDispatchInfo=ExceptionDispatchInfo.Capture(ex);
+							frmImageDrawEdit.IsDialogCancel=true;
+						}
+					};
+					bool isSaved=frmImageDrawEdit.ShowDialog();
+					exceptionDispatchInfo?.Throw();
+					Assert.IsTrue(isSaved);
+				},form => countWindows++==0);//the window itself; a message is closed
+				Assert.IsTrue(countWindows<=1,string.Join(" | ",listMessages));
+				ImageDraw imageDraw=GetDrawing(document.DocNum,imageDrawNum);
+				Assert.AreEqual(isFinding ? "33,80;3.2mm; mesial" : "33,60;Other words",imageDraw.DrawText);
+				Assert.AreEqual(Color.Blue.ToArgb(),imageDraw.ColorDraw.ToArgb());
+			}
+		}
+		#endregion What the tools leave alone
+
+		[DllImport("user32.dll")]
+		[return: MarshalAs(UnmanagedType.Bool)]
+		private static extern bool GetKeyboardState(byte[] arrayKeys);
+
+		[DllImport("user32.dll")]
+		[return: MarshalAs(UnmanagedType.Bool)]
+		private static extern bool SetKeyboardState(byte[] arrayKeys);
 	}
 }

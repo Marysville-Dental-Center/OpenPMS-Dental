@@ -92,13 +92,13 @@ namespace OpenPmsDentalBusiness{
 			return fontSize;
 		}
 
-		///<summary>imagedraw.DrawText is two components: point;string.  This gets the string.</summary>
+		///<summary>imagedraw.DrawText is two components: point;string.  This gets the string: all of it after the first semicolon, any others included.</summary>
 		public string GetTextString(){
-			if(!DrawText.Contains(";")){
+			int indexSemicolon=DrawText.IndexOf(';');
+			if(indexSemicolon<0){
 				return "";
 			}
-			string[] strArray=DrawText.Split(';');
-			return strArray[1];
+			return DrawText.Substring(indexSemicolon+1);
 		}
 
 		///<summary>imagedraw.DrawText is two components: point;string.  This gets the point.</summary>

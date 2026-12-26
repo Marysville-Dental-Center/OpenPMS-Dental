@@ -33,6 +33,8 @@ namespace OpenPmsDental {
 		private void FrmImageDrawEdit_Load(object sender, EventArgs e){
 			Lang.F(this);
 			textDrawText.Text=ImageDrawCur.GetTextString();
+			textDrawText.ReadOnly=IsFinding();//bugs 82 and 83: the words are the analysis service's, and its findings are never deleted by hand
+			butDelete.IsEnabled=!IsFinding();
 			Point pointLoc=new Point();
 			pointLoc.X=ImageDrawCur.GetTextPoint().X;
 			pointLoc.Y=ImageDrawCur.GetTextPoint().Y;
@@ -54,6 +56,11 @@ namespace OpenPmsDental {
 			else{
 				panelColorBack.ColorBack=ColorOD.ToWpf(ImageDrawCur.ColorBack);
 			}
+		}
+
+		///<summary>Whether an image analysis service made this text, not a person.</summary>
+		private bool IsFinding() {
+			return ImageDrawCur.ImageAnnotVendor!=EnumImageAnnotVendor.OpenDental;
 		}
 
 		private void textFontSize_TextChanged(object sender,EventArgs e) {
@@ -115,7 +122,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(textDrawText.Text==""){
+			if(textDrawText.Text=="" && !IsFinding()){
 				MsgBox.Show(this,"Text is required.");
 				return;
 			}
@@ -132,7 +139,7 @@ namespace OpenPmsDental {
 			System.Drawing.Point point=new System.Drawing.Point();
 			point.X=(int)pointLoc.X;
 			point.Y=(int)pointLoc.Y;
-			ImageDrawCur.SetLocAndText(point,textDrawText.Text);
+			ImageDrawCur.SetLocAndText(point,IsFinding() ? ImageDrawCur.GetTextString() : textDrawText.Text);
 			if(!Programs.IsEnabled(ProgramName.Pearl)){
 				ImageDrawCur.FontSize=(float)textFontSize.Value;
 			}
