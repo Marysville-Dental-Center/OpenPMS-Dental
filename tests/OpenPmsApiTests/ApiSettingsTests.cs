@@ -253,6 +253,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Not permitted",GetForbidden(apiOperation,code,""),code);
 			}
 			StringAssert.Contains(GetForbidden(apiOperation,"client_not_trusted_for_users",PERMISSIONS),"SHA-256");
+			Assert.AreEqual("This user has no password yet and cannot log on with a badge. Ask your security admin for a password.",GetForbidden(apiOperation,"badge_needs_password","","Why."),"As the log-on window.");
 		}
 	}
 

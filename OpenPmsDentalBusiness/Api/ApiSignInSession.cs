@@ -183,9 +183,11 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			ApiSession? apiSessionOpened=null;
 			SystemCapabilities? systemCapabilities=null;
+			ApiPracticeTime? apiPracticeTime=null;
 			try {
 				apiSessionOpened=funcOpen();
 				systemCapabilities=GetCapabilitiesKept()??ReadCapabilities(apiSessionOpened);
+				apiPracticeTime=GetPracticeTime()??ReadPracticeTime(systemCapabilities);//this can be the sign-in's first session: a password that must be changed
 			}
 			finally {
 				lock(_lock) {
@@ -201,6 +203,7 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					_apiSession=apiSessionOpened;
 					_systemCapabilities=systemCapabilities;
+					_apiPracticeTime=apiPracticeTime??_apiPracticeTime;
 					_dateTimeReopenFailed=null;
 					return apiSessionOpened;
 				}

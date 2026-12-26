@@ -5403,6 +5403,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			Userod userodSelected=listUserods[inputBox.SelectedIndex];
+			if(UserRules.GetRefusalOfBadge(userodSelected,null)!="") {//an administrator's badge
+				MessageBox.Show(this,UserRules.GetRefusalOfBadge(userodSelected,null));
+				return;
+			}
 			//Edit badge window now that user has been selected
 			FrmBadgeEdit frmBadgeEdit=new FrmBadgeEdit();
 			frmBadgeEdit.UserodCur=userodSelected;
@@ -7056,6 +7060,7 @@ namespace OpenPmsDental{
 				return newPassword;
 			},out string message,isAdminWithoutPassword:isAdminWithoutPassword);
 			bool isNotLoggedOn=passwordResetStatus==PasswordResetStatus.Cancelled || passwordResetStatus==PasswordResetStatus.ChangeInCentralManager
+				|| passwordResetStatus==PasswordResetStatus.SignInAnotherWay
 				|| (isAdminWithoutPassword && passwordResetStatus!=PasswordResetStatus.Changed);
 			if(isNotLoggedOn && message!="") {
 				MessageBox.Show(message);

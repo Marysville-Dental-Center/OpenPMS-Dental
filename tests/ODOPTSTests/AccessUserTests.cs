@@ -25,6 +25,17 @@ namespace ODOPTSTests {
 			_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
 		}
 
+		///<summary>The row of the badge was held by the right and bottom edges: it moved over the lists when the window was enlarged, and up against the name at 150%.</summary>
+		[TestMethod]
+		public void EditUser_TheBadge_StaysUnderTheName() {
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(AccessRig.NewUser());
+				foreach(string name in new[] { "labelBadgeId","textBadgeId","labelBadgeInstruction" }) {
+					Assert.AreEqual(AccessRig.Get<Control>(formUserEdit,"textUserName").Anchor,AccessRig.Get<Control>(formUserEdit,name).Anchor,name);
+				}
+			});
+		}
+
 		private static FormUserEdit OpenUserEdit(Userod userod,bool isNew=false) {
 			FormUserEdit formUserEdit=new FormUserEdit(userod);
 			formUserEdit.IsNew=isNew;

@@ -119,6 +119,7 @@ What the program does is in [ANS-ACCESS](../port-notes/ANS-ACCESS.md) (start pas
   `Call your security admin to unlock your account or wait at least 5 minutes.` The same columns serve domain sign-in (`B/Misc/DomainLogin.cs:264`) and the API's `recordAuthDirectoryAttempt`.
 - **Domain users:** `DomainUser` is `<ObjectGuid of the domain>\<account>`: a link to the account in the practice's directory. The directory checks the password; no hash of it is made.
 - **Badges:** the whole number, compared without leading zeros and blanks; a number of zeros only is none. Whether a badge alone signs in is the practice's setting (`SecurityBadgesRequirePassword`).
+  A user without a stored password gets no session after a badge alone (403 `badge_needs_password`), but for a user with a `DomainUser` while `DomainLoginEnabled` is on, and for everybody while eClinicalWorks is in tight or full mode.
 
 ### 3.3 Groups and grants
 

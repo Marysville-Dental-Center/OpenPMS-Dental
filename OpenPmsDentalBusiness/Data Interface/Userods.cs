@@ -919,11 +919,16 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
-		///<summary>Stores the user's badge ID, and nothing else of the user.</summary>
+		///<summary>Stores the user's badge ID, and nothing else of the user. Throws ApplicationException where only a user with Security Admin may (UserRules.GetRefusalOfBadge), which the windows say before.
+		///</summary>
 		public static void UpdateBadgeId(Userod userod) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
 				return;
+			}
+			string refusal=UserRules.GetRefusalOfBadge(userod,userod.BadgeId);
+			if(refusal!="") {
+				throw new ApplicationException(refusal);
 			}
 			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
 				UserSaves.SetBadgeId(userod.UserNum,userod.BadgeId);

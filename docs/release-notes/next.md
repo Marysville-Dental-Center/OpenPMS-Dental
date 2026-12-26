@@ -493,6 +493,13 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Badges: the whole number of the card must be entered. Swipe the card in Edit User to fill the box.
 - A new password can't be the same as the user name. Passwords in use keep working.
 - Who signs in with a badge alone and must change their password types the current one first. An administrator gives a new one to somebody who doesn't know it.
+- **An administrator's badge** is changed only by a user with Security Admin. For everybody else's, Badge ID Edit is enough.
+- **Changing one's own password** always asks for the current one first, also in Edit User, Edit Provider and Student Edit.
+- **Adding a user without Security Admin:** no provider, no DoseSpot User ID that another user has, and only clinics that whoever adds them can use.
+- A badge no longer signs in a user who has no password yet; an administrator gives the first one. With a Windows account and domain login on, or with eClinicalWorks in tight or full mode, the badge
+  works as before.
+- Provider Setup: Up and Down need Provider Add or Provider Edit.
+- Edit User: the Badge ID box stays under the name when the window is enlarged.
 - Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
 - Screenings: completing procedures needs the same permission as in the Chart.
 

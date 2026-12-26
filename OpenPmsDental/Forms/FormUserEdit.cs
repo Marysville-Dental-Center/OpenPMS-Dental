@@ -37,6 +37,10 @@ namespace OpenPmsDental{
 		private List<Employee> _listEmployees;
 		private List<Provider> _listProviders;
 		private bool _isFromAddUser;
+		///<summary>Somebody without Security Admin adds the user, who is restricted to clinics themselves: they give their own clinics only.</summary>
+		private bool _isAddedByRestrictedUser;
+		///<summary>The clinics of the Clinics tab. Alerts can be subscribed to at every clinic.</summary>
+		private List<Clinic> _listClinicsToGive;
 		private bool _isFromCentralUserEdit;
 		private List<UserOdPref> _listUserOdPrefsDoseSpotOld;
 		private List<UserOdPref> _listUserOdPrefsDoseSpotNew;
@@ -148,7 +152,14 @@ namespace OpenPmsDental{
 					listProv.SelectedIndex=i+1;
 				}
 			}
+			bool isAddedWithoutAdmin=_isFromAddUser && !Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+			if(isAddedWithoutAdmin) {//owner, 2026-12-25: UserRules.GetRefusalOfNewUser
+				listProv.Enabled=false;
+				label4.Text=UserRules.GetTextProvider();
+			}
+			_isAddedByRestrictedUser=isAddedWithoutAdmin && PrefC.HasClinicsEnabled && Security.CurUser.ClinicIsRestricted;
 			_listClinics=Clinics.GetDeepCopy(true);
+			_listClinicsToGive=_isAddedByRestrictedUser ? Clinics.GetForUserod(Security.CurUser) : _listClinics;
 			_listAlertSubsUserTypesOld=AlertSubs.GetAllForUser(UserodCur.UserNum);
 			if(!_isFromCentralUserEdit) {//Hidden clinics that are the user's stay in the lists, or a save would take them from the user, or ask for another default clinic.
 				List<long> listClinicNumsOfUser=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).ToList();
@@ -184,7 +195,11 @@ namespace OpenPmsDental{
 				listClinic.Items.Add(Lan.g(this,"All"));
 				listAlertSubsClinicsMulti.Items.Add(Lan.g(this,"All"));
 				listAlertSubsClinicsMulti.Items.Add(Lan.g(this,"Headquarters"));
-				if(UserodCur.ClinicNum==0 && !UserodCur.ClinicIsRestricted) {//Unrestricted. A restricted user without a default clinic gets none selected: Save asks for it.
+				if(_isAddedByRestrictedUser) {//All is not theirs to give: none is chosen yet
+					labelClinicsOfAdder.Text=UserRules.GetTextClinics();
+					labelClinicsOfAdder.Visible=true;
+				}
+				else if(UserodCur.ClinicNum==0 && !UserodCur.ClinicIsRestricted) {//Unrestricted. A restricted user without a default clinic gets none selected: Save asks for it.
 					listClinic.SetSelected(0);
 					listClinicMulti.Enabled=false;
 				}
@@ -196,17 +211,21 @@ namespace OpenPmsDental{
 				}
 				List<UserClinic> listUserClinics=UserClinics.GetForUser(UserodCur.UserNum);
 				_listClinicNumsOld=listUserClinics.Select(x => x.ClinicNum).Where(IsClinicShown).ToList();
-				for(int i=0;i<_listClinics.Count;i++) {
-					string abbr=_listClinics[i].Abbr+(_listClinics[i].IsHidden ? " "+Lan.g("Defs","(hidden)") : "");
-					listClinic.Items.Add(abbr);
-					listClinicMulti.Items.Add(abbr);
-					listAlertSubsClinicsMulti.Items.Add(abbr);
-					if(UserodCur.ClinicNum==_listClinics[i].ClinicNum) {
+				string GetAbbr(Clinic clinic) {
+					return clinic.Abbr+(clinic.IsHidden ? " "+Lan.g("Defs","(hidden)") : "");
+				}
+				for(int i=0;i<_listClinicsToGive.Count;i++) {
+					listClinic.Items.Add(GetAbbr(_listClinicsToGive[i]));
+					listClinicMulti.Items.Add(GetAbbr(_listClinicsToGive[i]));
+					if(UserodCur.ClinicNum==_listClinicsToGive[i].ClinicNum) {
 						listClinic.SetSelected(i+1);
 					}
-					if((UserodCur.ClinicNum!=0 || UserodCur.ClinicIsRestricted) && listUserClinics.Exists(x => x.ClinicNum==_listClinics[i].ClinicNum)) {
+					if((UserodCur.ClinicNum!=0 || UserodCur.ClinicIsRestricted) && listUserClinics.Exists(x => x.ClinicNum==_listClinicsToGive[i].ClinicNum)) {
 						listClinicMulti.SetSelected(i);//No "All" option, don't select i+1
 					}
+				}
+				for(int i=0;i<_listClinics.Count;i++) {
+					listAlertSubsClinicsMulti.Items.Add(GetAbbr(_listClinics[i]));
 					if(!isAllClinicsSubscribed && _listAlertSubsUserTypesOld.Exists(x => x.ClinicNum==_listClinics[i].ClinicNum)) {
 						listAlertSubsClinicsMulti.SetSelected(i+2);//All+HQ
 					}
@@ -300,6 +319,11 @@ namespace OpenPmsDental{
 			if(idx==-1){
 				return;
 			}
+			if(idx==0 && _isAddedByRestrictedUser) {
+				listClinic.SetAll(false);
+				MessageBox.Show(UserRules.GetTextClinics());
+				return;
+			}
 			if(idx==0){//all
 				listClinicMulti.Enabled=false;
 				listClinicMulti.SetAll(false);
@@ -312,7 +336,8 @@ namespace OpenPmsDental{
 		private void butPassword_Click(object sender, System.EventArgs e) {
 			bool isCreate=string.IsNullOrEmpty(UserodCur.PasswordHash);
 			using FormUserPassword formUserPassword=new FormUserPassword(isCreate,UserodCur.UserName);
-			formUserPassword.IsInSecurityWindow=true;
+			//One's own password is changed only by somebody who knows it (owner, 2026-12-25); one without a stored password has nothing to show.
+			formUserPassword.IsInSecurityWindow=UserodCur.UserNum==0 || UserodCur.UserNum!=Security.CurUser.UserNum || Authentication.IsNoPassword(Security.CurUser.Password);
 			formUserPassword.IsUserNameFinal=false;//Save compares it with the name as it is then
 			formUserPassword.ShowDialog();
 			if(formUserPassword.DialogResult==DialogResult.Cancel){
@@ -563,7 +588,7 @@ namespace OpenPmsDental{
 			bool isStillRestricted=_userodOld.ClinicIsRestricted;//with clinics turned off nothing of this is shown, and it stays as it was
 			if(PrefC.HasClinicsEnabled) {//Check to see if users have restricted clinics set.
 				for(int i=0;i<listClinicMulti.SelectedIndices.Count;i++) {
-					listUserClinics.Add(new UserClinic(_listClinics[listClinicMulti.SelectedIndices[i]].ClinicNum,UserodCur.UserNum));
+					listUserClinics.Add(new UserClinic(_listClinicsToGive[listClinicMulti.SelectedIndices[i]].ClinicNum,UserodCur.UserNum));
 				}
 				listClinicNumsPicked=listUserClinics.Select(x => x.ClinicNum).ToList();
 				bool isForAll=listClinic.SelectedIndex==0;
@@ -582,13 +607,13 @@ namespace OpenPmsDental{
 					}
 				}
 				//If they set the user up with a default clinic and it's not in the restricted list, return.
-				if(listUserClinics.Count>0 && (listClinic.SelectedIndex==0 || !listUserClinics.Exists(x => x.ClinicNum==_listClinics[listClinic.SelectedIndex-1].ClinicNum))) {
+				if(listUserClinics.Count>0 && (listClinic.SelectedIndex==0 || !listUserClinics.Exists(x => x.ClinicNum==_listClinicsToGive[listClinic.SelectedIndex-1].ClinicNum))) {
 					MsgBox.Show(this,"User cannot have a default clinic that they are not restricted to.");
 					return;
 				}
 			}
 			if(PrefC.HasClinicsEnabled) {
-				UserodCur.ClinicNum=listClinic.SelectedIndex==0 ? 0 : _listClinics[listClinic.SelectedIndex-1].ClinicNum;
+				UserodCur.ClinicNum=listClinic.SelectedIndex==0 ? 0 : _listClinicsToGive[listClinic.SelectedIndex-1].ClinicNum;
 			}
 			UserodCur.ClinicIsRestricted=isStillRestricted;
 			UserodCur.IsHidden=checkIsHidden.Checked;
@@ -606,6 +631,11 @@ namespace OpenPmsDental{
 			else {
 				UserodCur.ProvNum=_listProviders[listProv.SelectedIndex-1].ProvNum;
 			}
+			string refusalBadge=textBadgeId.Text==(_userodOld.BadgeId??"") ? "" : UserRules.GetRefusalOfBadge(UserodCur,textBadgeId.Text);
+			if(refusalBadge!="") {
+				MessageBox.Show(refusalBadge);
+				return;
+			}
 			UserodCur.BadgeId=textBadgeId.Text;
 			//Asked before anything is saved, so that Cancel leaves everything as it was.
 			//Get eRx prefs for all other users. The same user can use the same ID at multiple clinics so we don't want to compare against the prefs of the currently selected user.
@@ -614,6 +644,11 @@ namespace OpenPmsDental{
 			List<string> listIDsForUser=_listUserOdPrefsDoseSpotNew.FindAll(x => x!=_userOdPrefDoseSpotDefault).Select(x => x.ValueString).Distinct().ToList();
 			listIDsForUser.Add(textDoseSpotUserID.Text.Trim());
 			List<UserOdPref> listUserOdPrefsSameID=listOtherUserOdPrefs.FindAll(x => listIDsForUser.Contains(x.ValueString) && !x.ValueString.IsNullOrEmpty());
+			string refusalNewUser=_isFromAddUser ? UserRules.GetRefusalOfNewUser(UserodCur.ProvNum,listUserOdPrefsSameID.Count>0,isStillRestricted,listClinicNumsPicked) : "";
+			if(refusalNewUser!="") {
+				MessageBox.Show(refusalNewUser);
+				return;
+			}
 			if(listUserOdPrefsSameID.Count>0) {
 				List<Userod> listUsers=Userods.GetUsers(listUserOdPrefsSameID.Select(x => x.UserNum).Distinct().ToList());
 				string message=$@"Duplicate DoseSpot ID(s) found on multiple users.

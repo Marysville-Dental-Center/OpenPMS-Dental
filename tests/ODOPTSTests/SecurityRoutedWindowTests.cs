@@ -193,17 +193,8 @@ namespace ODOPTSTests {
 		///<summary>eClinicalWorks keeps the passwords then, and the API takes none: the one named exception.</summary>
 		[TestMethod]
 		public void EditUser_InEClinicalWorksTightMode_IsSavedAsBefore() {
-			Program program=Programs.GetCur(ProgramName.eClinicalWorks);
-			string mode=ProgramProperties.GetPropVal(program.ProgramNum,"eClinicalWorksMode");
-			void Set(bool isOn,string modeNow) {
-				DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isOn)+" WHERE ProgramNum="+POut.Long(program.ProgramNum));
-				DataCore.NonQ("UPDATE programproperty SET PropertyValue='"+POut.String(modeNow)+"' WHERE ProgramNum="+POut.Long(program.ProgramNum)+" AND PropertyDesc='eClinicalWorksMode'");
-				Programs.RefreshCache();
-				ProgramProperties.RefreshCache();
-			}
 			Userod userod=AccessRig.NewUser("Synthetic-1");
-			Set(true,"0");
-			try {
+			AccessRig.WithEcw(true,"0",() => {
 				SwitchOn();
 				AccessRig.Run(() => {
 					using FormUserEdit formUserEdit=OpenUserEdit(userod);
@@ -214,10 +205,7 @@ namespace ODOPTSTests {
 				Assert.IsTrue(Userods.GetUserNoCache(userod.UserNum).IsHidden);
 				Assert.AreEqual(0,_listCalls.Count);
 				CollectionAssert.AreEqual(new[] { "User '"+userod.UserName+"' hidden" },AccessRig.LogTexts(_securityLogNum));
-			}
-			finally {
-				Set(program.Enabled,mode);
-			}
+			});
 		}
 		#endregion Edit User
 

@@ -225,7 +225,7 @@ namespace BPROCTests {
 		}
 		#endregion The windows
 
-		///<summary>The source of every window: the permission and Yes or No, nothing typed. The kiosk's password, which the practice sets itself, is the one exception.</summary>
+		///<summary>The source of every window: the permission and Yes or No, nothing typed. The exceptions: the kiosk's password, which the practice sets itself, and one's own before it is changed.</summary>
 		[TestMethod]
 		public void EveryRiskyStep_AsksForThePermissionAndAnAnswer() {
 			string? root=AppContext.BaseDirectory;
@@ -243,7 +243,7 @@ namespace BPROCTests {
 					if(name!="FormSheetImport.cs") {//the X that checks a box of a form
 						listProblems.AddRange(matchCollection.Select(x => name+", character "+x.Index));
 					}
-					if(name!="FormTerminal.cs") {
+					if(name!="FormTerminal.cs" && name!="SecurityL.cs") {//SecurityL: one's own password, before a new one (owner, 2026-12-25)
 						listProblems.AddRange(Regex.Matches(code,@"(new InputBox\(|LabelText\s*=)[^;]*password",RegexOptions.IgnoreCase).Select(x => name+" asks, character "+x.Index));
 					}
 				}

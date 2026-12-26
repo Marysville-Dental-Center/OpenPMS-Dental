@@ -138,6 +138,9 @@ namespace OpenPmsDental {
 				MessageBox.Show(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text));
 				return;
 			}
+			if(textPassword.Text!="" && !SecurityL.IsPresentPasswordShown(_userodExisting)) {
+				return;
+			}
 			ProviderStudent.FName=textFirstName.Text;
 			ProviderStudent.LName=textLastName.Text;
 			ProviderStudent.Abbr=textAbbr.Text;

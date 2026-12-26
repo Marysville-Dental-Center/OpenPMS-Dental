@@ -43,6 +43,20 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			}
 		}
 
+		///<summary>Before a save that has the signed-in user's own new password with other parts of them (Edit User): the API wants a session opened a moment ago by somebody who knows the present one,
+		///which the window has just checked.</summary>
+		public static void OpenSessionOfOwn() {
+			if(SecurityCalls.FuncAnswerOverride!=null) {
+				return;
+			}
+			SecurityCalls.CheckUsable();
+			if(FuncOpenAgainOverride!=null) {
+				FuncOpenAgainOverride(ApiAuthMethod.Password);
+				return;
+			}
+			ApiConnection.OpenAgain(ApiAuthMethod.Password);
+		}
+
 		private static bool IsStored(long userNum,PasswordContainer passwordContainer) {
 			try {
 				return Userods.GetUserNoCache(userNum)?.Password==passwordContainer.ToString();

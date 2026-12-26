@@ -136,6 +136,9 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			if(!isNew && jsonObjectBody.Count==1) {
 				return null;//UserNum alone
 			}
+			if(!isNew && passwordContainer!=null && userod.UserNum==Security.CurUser?.UserNum) {
+				PasswordSaves.OpenSessionOfOwn();
+			}
 			while(true) {
 				if(isNew) {
 					_conditionalWeakTableSent.AddOrUpdate(saved,new SentNew { Body=ToText(MakeBody(userod,userodOld,rows,rowsOld,passwordContainer,isNew),listConfirmed),Userod=userod.Copy(),

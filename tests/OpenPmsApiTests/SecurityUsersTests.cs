@@ -184,6 +184,30 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("saveUserod",exception.OperationId);
 		}
 
+		///<summary>One's own new password goes in a session opened after the present one was asked for; somebody else's in the one there is.</summary>
+		[TestMethod]
+		public void EditUser_OnesOwnPassword_InASessionOpenedForIt() {
+			PasswordContainer passwordContainer=Authentication.GenerateLoginDetailsSHA512("Synthetic-2");
+			List<ApiAuthMethod> listAuthMethods=new List<ApiAuthMethod>();
+			PasswordSaves.FuncOpenAgainOverride=x => {
+				listAuthMethods.Add(x);
+				return _kit.Session;
+			};
+			long userNumWas=Security.CurUser.UserNum;
+			try {
+				Save(passwordContainer:passwordContainer);
+				Assert.AreEqual(0,listAuthMethods.Count);
+				Security.CurUser.UserNum=20;
+				Save(passwordContainer:passwordContainer);
+				CollectionAssert.AreEqual(new[] { ApiAuthMethod.Password },listAuthMethods);
+				Assert.AreEqual(passwordContainer.ToString(),(string?)_kit.GetBody()["PasswordHash"]);
+			}
+			finally {
+				Security.CurUser.UserNum=userNumWas;
+				PasswordSaves.FuncOpenAgainOverride=null;
+			}
+		}
+
 		///<summary>A part that is left out of the answer is not taken for somebody else's change.</summary>
 		[TestMethod]
 		public void EditUser_APartLeftOutOfTheAnswer_IsNotCompared() {

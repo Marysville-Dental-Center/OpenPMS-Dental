@@ -230,9 +230,10 @@ namespace ODOPTSTests {
 			Assert.IsTrue(Userods.IsLockedOut(Userods.GetUserNoCache(userod.UserNum),MiscData.GetNowDateTime()));
 		}
 
+		///<summary>With none stored a badge alone lets nobody choose one (AccessUserRulesTests, "A badge without a password").</summary>
 		[TestMethod]
 		public void AfterAPassword_OrWithNoneStored_NobodyIsAskedForThePresentOne() {
-			foreach((string password,ApiAuthMethod apiAuthMethod) in new[] { ("Synthetic-1",ApiAuthMethod.Password),("Synthetic-1",ApiAuthMethod.OperatingSystem),("",ApiAuthMethod.Badge) }) {
+			foreach((string password,ApiAuthMethod apiAuthMethod) in new[] { ("Synthetic-1",ApiAuthMethod.Password),("Synthetic-1",ApiAuthMethod.OperatingSystem),("",ApiAuthMethod.Directory) }) {
 				Userod userod=NewUserWithBadge(password);
 				(PasswordResetStatus passwordResetStatus,List<string> listMessages)=SignIn(userod,apiAuthMethod,form => {
 					Assert.AreEqual("New Password",AccessRig.Get<Control>(form,"labelCurrent").Text);

@@ -160,6 +160,26 @@ namespace ODOPTSTests {
 			GroupPermissions.RefreshCache();
 			return userGroupNum;
 		}
+
+		///<summary>With the eClinicalWorks link on or off in this mode (0 tight, 1 stand-alone, 2 full), and as it was afterwards.</summary>
+		internal static void WithEcw(bool isOn,string mode,Action action) {
+			Program program=Programs.GetCur(ProgramName.eClinicalWorks);
+			string modeOld=ProgramProperties.GetPropVal(program.ProgramNum,"eClinicalWorksMode");
+			void Set(bool isOnNow,string modeNow) {
+				DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isOnNow)+" WHERE ProgramNum="+POut.Long(program.ProgramNum));
+				DataCore.NonQ("UPDATE programproperty SET PropertyValue='"+POut.String(modeNow)+"' WHERE ProgramNum="+POut.Long(program.ProgramNum)+" AND PropertyDesc='eClinicalWorksMode'");
+				Programs.RefreshCache();
+				ProgramProperties.RefreshCache();
+			}
+			bool isOnOld=program.Enabled;
+			Set(isOn,mode);
+			try {
+				action();
+			}
+			finally {
+				Set(isOnOld,modeOld);
+			}
+		}
 	}
 
 	///<summary>Preferences as a test needs them, put back afterwards.</summary>

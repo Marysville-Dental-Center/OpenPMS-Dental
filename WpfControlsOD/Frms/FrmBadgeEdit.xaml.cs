@@ -56,6 +56,11 @@ namespace OpenPmsDental {
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
+			string refusal=UserRules.GetRefusalOfBadge(UserodCur,textBadgeID.Text);
+			if(refusal!="") {
+				MsgBox.Show(refusal);
+				return;
+			}
 			UserodCur.BadgeId=textBadgeID.Text;
 			if(!SecurityAreaL.TrySave(() => Userods.UpdateBadgeId(UserodCur))) {//MA-ROUTE-SECURITY
 				return;

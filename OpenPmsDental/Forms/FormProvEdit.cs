@@ -541,6 +541,9 @@ namespace OpenPmsDental{
 					MessageBox.Show(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text));
 					return;
 				}
+				if(textPassword.Text!="" && !SecurityL.IsPresentPasswordShown(_userodExisting)) {
+					return;
+				}
 			}
 			long provNumClaimBillingOverride=comboProv.GetSelectedProvNum();
 			if(provNumClaimBillingOverride!=0) {

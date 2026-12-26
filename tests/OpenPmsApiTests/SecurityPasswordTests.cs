@@ -132,12 +132,12 @@ namespace OpenPmsApi.Tests {
 					apiAuthMethod=x;
 					return _kit.Session;
 				};
-				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"sign_in_again","Sign in again.");
-				Assert.AreEqual(PasswordResetStatus.NotSaved,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => MakeNewPassword(_passwordContainer),out _));
-				Assert.AreEqual(ApiAuthMethod.Badge,apiAuthMethod);
 				Assert.IsFalse(UserLogOn.IsPresentPasswordAsked(Security.CurUser),"None is stored.");
 				Security.CurUser.SetPassword(Authentication.GenerateLoginDetailsSHA512("Synthetic-1"));
 				Assert.IsTrue(UserLogOn.IsPresentPasswordAsked(Security.CurUser));
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"sign_in_again","Sign in again.");
+				Assert.AreEqual(PasswordResetStatus.NotSaved,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => MakeNewPassword(_passwordContainer),out _));
+				Assert.AreEqual(ApiAuthMethod.Badge,apiAuthMethod);
 				NewPassword newPassword=MakeNewPassword(_passwordContainer);
 				newPassword.IsPresentPasswordChecked=true;
 				Assert.AreEqual(PasswordResetStatus.Changed,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => newPassword,out _));
@@ -197,6 +197,17 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiException>(() => apiSession.Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)));
 			Assert.AreEqual(401,Assert.ThrowsExactly<ApiException>(() => apiSignInSession.OpenAgain(() => ApiSession.Open(_kit.Transport,TimeProvider.System,7,ApiAuthMethod.Password,"W"),out _))
 				.Status,"One that the API ended before its time is not replaced here either.");
+		}
+
+		///<summary>A password that must be changed at sign-in is saved before anything else, so its session is the sign-in's first: the practice's time comes with it too (API-CLOCK).</summary>
+		[TestMethod]
+		public void OpenAgain_AsTheFirstSession_KnowsThePracticesTime() {
+			ApiSignInSession apiSignInSession=new ApiSignInSession(() => throw new AssertFailedException("Opened already."),TimeProvider.System,() => DateTimeOffset.UtcNow,x => { });
+			Assert.IsNull(apiSignInSession.GetPracticeTime());
+			ApiSession apiSession=apiSignInSession.OpenAgain(() => ApiSession.Open(_kit.Transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1"),out ApiSession? apiSessionFormer);
+			Assert.IsNull(apiSessionFormer);
+			Assert.AreSame(apiSession,apiSignInSession.GetSession(null));
+			Assert.IsTrue(apiSignInSession.GetPracticeTime()!.IsPracticeZone);
 		}
 		#endregion The new session
 	}

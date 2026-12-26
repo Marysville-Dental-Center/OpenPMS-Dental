@@ -115,6 +115,9 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			if(!isNew && jsonObjectBody.Count==1) {
 				return null;//ProvNum alone
 			}
+			if(!isNew && userodPassword!=null && provider.ProvNum==Security.CurUser?.ProvNum) {//their own user: the window asked for the present password
+				PasswordSaves.OpenSessionOfOwn();
+			}
 			while(true) {
 				if(listConfirmed.Count>0) {
 					jsonObjectBody[nameof(ProviderSaveRequest.Confirm)]=new JsonArray(listConfirmed.Distinct().Select(x => (JsonNode?)x).ToArray());

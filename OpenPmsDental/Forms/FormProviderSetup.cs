@@ -53,6 +53,10 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ProviderAdd,suppressMessage:true)) {
 				butAdd.Enabled=false;
 			}
+			if(!IsAuthorizedToOrder()) {
+				butUp.Enabled=false;
+				butDown.Enabled=false;
+			}
 			_listProviders=Providers.GetDeepCopy();
 			if(Security.IsAuthorized(EnumPermType.SecurityAdmin,true)){
 				_listUserGroups=UserGroups.GetList();
@@ -109,9 +113,18 @@ namespace OpenPmsDental{
 			_tableProvs=Providers.RefreshStandard(checkShowPatientCount.Checked);
 		}
 
-		///<summary>Two providers change places in the whole list. The list is numbered from top to bottom with it, as two providers can have one number.</summary>
-		///<summary>False when the OpenPMS API refused it, which was shown: the list is as it is stored.</summary>
+		///<summary>Up and Down need Provider Add or Provider Edit (owner, 2026-12-25), as the OpenPMS API asks for them.</summary>
+		private static bool IsAuthorizedToOrder() {
+			return Security.IsAuthorized(EnumPermType.ProviderAdd,true) || Security.IsAuthorized(EnumPermType.ProviderEdit,true);
+		}
+
+		///<summary>Two providers change places in the whole list. The list is numbered from top to bottom with it, as two providers can have one number. False when it was refused, which was shown: the
+		///list is as it is stored.</summary>
 		private bool SwapItemOrders(Provider provider1,Provider provider2) {
+			if(!IsAuthorizedToOrder()) {//the buttons are off then
+				MessageBox.Show(this,Lan.g("Security","Not authorized for")+"\r\n"+GroupPermissions.GetDesc(EnumPermType.ProviderAdd)+", "+GroupPermissions.GetDesc(EnumPermType.ProviderEdit));
+				return false;
+			}
 			List<DataRow> listDataRows=_tableProvs.Select().ToList();
 			int idx1=listDataRows.FindIndex(x => PIn.Long(x["ProvNum"].ToString())==provider1.ProvNum);
 			int idx2=listDataRows.FindIndex(x => PIn.Long(x["ProvNum"].ToString())==provider2.ProvNum);

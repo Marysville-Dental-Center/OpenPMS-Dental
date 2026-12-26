@@ -431,6 +431,34 @@ namespace ODOPTSTests {
 			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSecond));
 		}
 
+		///<summary>Either permission is enough (owner, 2026-12-25). Without both the buttons are off, and a click that comes all the same changes nothing.</summary>
+		[TestMethod]
+		[DataRow(EnumPermType.ProviderAdd,true)]
+		[DataRow(EnumPermType.ProviderEdit,true)]
+		[DataRow(EnumPermType.ProviderAlphabetize,false)]
+		public void ProviderSetup_UpAndDown_NeedProviderAddOrProviderEdit(EnumPermType enumPermType,bool isAllowed) {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"1"));
+			NewProvider(900);
+			NewProvider(901);
+			foreach(string button in new[] { "butUp","butDown" }) {
+				Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(enumPermType));
+				string orders=GetOrders();
+				List<string> listMessages=AccessRig.Run(() => {
+					using FormProviderSetup formProviderSetup=new FormProviderSetup();
+					AccessRig.Call(formProviderSetup,"FormProviderSetup_Load");
+					AccessRig.Call(formProviderSetup,"RefreshTable",0);
+					AccessRig.Call(formProviderSetup,"FillGrid",false);
+					Assert.AreEqual(isAllowed,AccessRig.Get<Control>(formProviderSetup,button).Enabled);
+					OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProviderSetup,"gridMain");
+					gridMain.SetAll(false);
+					gridMain.SetSelected(button=="butUp" ? 1 : 0,true);
+					AccessRig.Call(formProviderSetup,button+"_Click");
+				});
+				Assert.AreEqual(isAllowed ? 0 : 1,listMessages.Count);
+				Assert.AreEqual(isAllowed,orders!=GetOrders());
+			}
+		}
+
 		///<summary>Dental schools: an instructor and a student, changed by somebody who has only the schools' two permissions.</summary>
 		[TestMethod]
 		[DataRow(true)]

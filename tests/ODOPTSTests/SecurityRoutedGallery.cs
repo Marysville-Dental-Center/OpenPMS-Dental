@@ -48,6 +48,57 @@ namespace ODOPTSTests {
 			}
 		}
 
+		///<summary>G-ADD-USER: Add User for somebody without Security Admin who is restricted to a clinic, and one's own password in Edit User. The program as it was built makes one half: OPMS_ROUTE_SECURITY_STAGE says
+		///"before" or "after".</summary>
+		[TestMethod]
+		public void AddUserAndOwnPassword() {
+			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";
+			string stage=Environment.GetEnvironmentVariable("OPMS_ROUTE_SECURITY_STAGE")??"";
+			if(folder=="" || stage=="") {
+				Assert.Inconclusive("Opt-in: "+VARIABLE_FOLDER+" names the folder for the pictures, OPMS_ROUTE_SECURITY_STAGE the half.");
+			}
+			ScratchDb.Begin();
+			folder=Path.Combine(folder,stage);
+			Directory.CreateDirectory(folder);
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.DefaultUserGroup,AccessRig.NewGroup().ToString()));
+			Clinic clinic=UnitTestsCore.ClinicT.CreateClinic("Example Clinic North");
+			UnitTestsCore.ClinicT.CreateClinic("Example Clinic South");
+			UnitTestsCore.ProviderT.CreateProvider("DrEx","Pat","Example");
+			Clinics.RefreshCache();
+			Providers.RefreshCache();
+			void Draw(Form form,string name,int percent) {
+				Application.DoEvents();
+				Control panelClient=((FormODBase)form).PanelClient;
+				using Bitmap bitmap=new Bitmap(panelClient.Width,panelClient.Height);
+				panelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,panelClient.Size));
+				bitmap.Save(Path.Combine(folder,name+"-"+percent+".png"),ImageFormat.Png);
+			}
+			foreach(int percent in new[] { 100,150 }) {
+				Security.CurUser=AccessRig.NewUser("Synthetic-1",x => {
+					x.ClinicIsRestricted=true;
+					x.ClinicNum=clinic.ClinicNum;
+				},AccessRig.NewGroup(EnumPermType.AddNewUser));
+				UserClinics.Sync(new System.Collections.Generic.List<UserClinic> { new UserClinic(clinic.ClinicNum,Security.CurUser.UserNum) },Security.CurUser.UserNum);
+				UserClinics.RefreshCache();
+				AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=new FormUserEdit(new Userod(),isFromAddUser:true) { IsNew=true,StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false };
+					formUserEdit.GetLayoutManager().ZoomTest=percent;
+					formUserEdit.ShowDialog();
+				},actionWindow:form => {
+					Draw(form,"3-add-user",percent);
+					AccessRig.Get<OpenPmsDental.UI.TabControl>(form,"tabControl1").SelectedIndex=1;
+					Draw(form,"4-add-user-clinics",percent);
+				});
+				AccessRig.Run(() => {//as Edit User opens it, before without the box for the present password
+					using FormUserPassword formUserPassword=new FormUserPassword(false,"Jane Example") { IsInSecurityWindow=stage=="before",StartPosition=FormStartPosition.Manual,Location=new Point(-4000,0),
+						ShowInTaskbar=false };
+					formUserPassword.GetLayoutManager().ZoomTest=percent;
+					formUserPassword.ShowDialog();
+				},actionWindow:form => Draw(form,"5-own-password-in-edit-user",percent));
+			}
+			Assert.IsTrue(File.Exists(Path.Combine(folder,"5-own-password-in-edit-user-150.png")));
+		}
+
 		[TestMethod]
 		public void OryxUserSettings() {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";

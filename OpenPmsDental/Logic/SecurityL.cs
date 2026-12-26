@@ -26,6 +26,36 @@ namespace OpenPmsDental {
 				IsPresentPasswordChecked=isPresentPasswordAsked };
 		}
 
+		///<summary>Tests only: types the present password in place of its window.</summary>
+		public static Func<string> FuncPresentPasswordOverride;
+
+		///<summary>For a new password typed in the window of a provider: whether it may be saved. When it is the signed-in user's own, their present one is asked for first (owner, 2026-12-25). False: they
+		///did not type it, or not the right one, which was said.</summary>
+		public static bool IsPresentPasswordShown(Userod userod) {
+			if(userod==null || userod.UserNum==0 || userod.UserNum!=Security.CurUser.UserNum || Authentication.IsNoPassword(Security.CurUser.Password)) {
+				return true;
+			}
+			string passwordTyped;
+			if(FuncPresentPasswordOverride!=null) {
+				passwordTyped=FuncPresentPasswordOverride();
+			}
+			else {
+				InputBox inputBox=new InputBox(new InputBoxParam { InputBoxType_=InputBoxType.TextBox,IsPassswordCharStar=true,
+					LabelText=Lan.g("FormUserPassword","This is your own password. Type your current one first.") });
+				inputBox.SetTitle(Lan.g("FormUserPassword","Change Password"));
+				inputBox.ShowDialog();
+				if(inputBox.IsDialogCancel) {
+					return false;
+				}
+				passwordTyped=inputBox.StringResult;
+			}
+			if(Authentication.CheckPassword(Security.CurUser,passwordTyped)) {
+				return true;
+			}
+			MsgBox.Show("FormUserPassword","Current password incorrect.");
+			return false;
+		}
+
 		///<summary>Called to change the password for Security.CurUser.
 		///Returns true if password was changed successfully.
 		///Set isForcedLogOff to force the program to log the user off if they cancel out of the Change Password window.  The user signs in then and must change a weak password: also true when the

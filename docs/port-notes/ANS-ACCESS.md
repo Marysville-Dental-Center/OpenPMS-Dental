@@ -39,6 +39,10 @@ Built on the owner's answers (owner, 2026-12-23). This note says what the progra
 - A swipe that finds only the end of its number at a user signs in nobody, and says that the whole number has to be entered, and how.
 - Edit User and Setup, Security Badges: a card swiped in the Badge ID box fills it, in place of what was there (`BadgeSwipe`: 8 digits, each within a tenth of a second of the last). The text beside the box says "Swipe
   the card".
+- A badge signs in nobody who has no password yet: the message says to ask the security admin for one (`BadgeLogOnStatus.NoPassword`). While domain login is on, a user with a Windows account needs no password of the
+  program and keeps the badge. When they are asked to choose a password, a badge alone doesn't let them: the message sends them to the Windows sign-in or an administrator, nobody is signed in and nothing is stored
+  (`PasswordResetStatus.SignInAnotherWay`). Without domain login they are like anybody else without a password.
+  While eClinicalWorks keeps the passwords (its tight and full modes) a badge works as before too. The OpenPMS API refuses a session for the same users (`badge_needs_password`), and the program shows the same message.
 - Whether a badge alone signs in stays the practice's setting. A new database asks for the password too, as its first row already says; `InitSqlTests` checks it.
 
 ## New passwords
@@ -50,7 +54,18 @@ Built on the owner's answers (owner, 2026-12-23). This note says what the progra
   in with one that is stored already works as before, and a start password is not compared, since nobody typed it.
 - **After a badge alone,** a password that must be changed is asked for first (`UserLogOn.IsPresentPasswordAsked`, `SecurityL.AskNewPassword`), in the Change Password window that File, User Password opens. A wrong one counts as at the
   log-on window, and after five the user is locked (`UserLogOn.CheckPresentPassword`). Closing the window closes the program, as always; the text says to ask an administrator for a new password then. A user without a stored
-  password is not asked for one. With a badge and a password nothing changes.
+  password has none to type, and [can't choose one](#badges) after a badge alone. With a badge and a password nothing changes.
+
+## Who may change what of a user
+
+The owner's answers of 2026-12-25, with the OpenPMS API or without it. The rules are in `UserRules`, `FormUserPassword` and `SecurityL`; the API refuses the same once it saves users.
+
+- **An administrator's badge** is changed, taken away or given to somebody else only by a user with Security Admin, in Setup, Security Badges and in Add User. For everybody else's badge Badge ID Edit is enough. The writer checks it
+  again (`Userods.UpdateBadgeId`), so in the Middle Tier too.
+- **One's own password** always asks for the current one first: in File, User Password as before, in Edit User for an administrator, in Edit Provider and Student Edit for an instructor or a student, and in the Central Manager's
+  Edit User. Somebody without a stored password has none to show. Another person's password is set as before. With the API's area on, the session is opened again before the save (`PasswordSaves.OpenSessionOfOwn`).
+- **Add User without Security Admin** (Add New User alone) gives the new user no provider, no DoseSpot User ID that somebody else has, and, from somebody who is restricted to clinics, only their own clinics, never All. The provider
+  list is off and the Clinics tab has only those clinics; the window says why. Alerts can be subscribed to at every clinic, as before.
 
 ## Old Audit Trail entries
 
@@ -72,6 +87,8 @@ user is told which procedures are not in the chart and why, in the words the pro
   `tests/ProjectFileTests/DirectWriters.tsv` yet. `ReleaseFlowTests.BuiltOwnFiles_...`: `opms_sip.dll`, which `tools/Build-Softphone.ps1` makes, was not built in this tree.
 - **The window checks** (`WindowChecksTests`, opt-in) give the users of their copy of the database a password and start the program with it: groups A and J ran, with every start and log-on passed.
 - `AccessNewPasswordTests` (`tests/ODOPTSTests`): the two rules about new passwords, through the windows.
+- `AccessUserRulesTests` (`tests/ODOPTSTests`, 9): who may change what of a user, and badges without a password, with the API's area off and on; `SecurityUsersTests.EditUser_OnesOwnPassword_...` the session. Pictures: G-ADD-USER
+  (`SecurityRoutedGallery.AddUserAndOwnPassword`), before and after at 100% and 150%.
 - **Not tested by a run:** the badge reader itself, and the Central Manager's windows.
 
 ## After the update, an administrator checks

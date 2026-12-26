@@ -1113,6 +1113,7 @@ OpenPmsDental/Forms/FormUserEdit.designer.cs	listUserGroup	440,150	210,444
 OpenPmsDental/Forms/FormUserEdit.designer.cs	label3	440,131	210,17	
 OpenPmsDental/Forms/FormUserEdit.designer.cs	label1	8,35	64,23	
 OpenPmsDental/Forms/FormUserEdit.designer.cs	tabClinics	2,21	1024,623	
+OpenPmsDental/Forms/FormUserEdit.designer.cs	labelClinicsOfAdder	528,27	488,60	
 OpenPmsDental/Forms/FormUserEdit.designer.cs	label6	266,8	250,17	
 OpenPmsDental/Forms/FormUserEdit.designer.cs	listClinicMulti	266,27	250,588	
 OpenPmsDental/Forms/FormUserEdit.designer.cs	listClinic	8,27	250,588	

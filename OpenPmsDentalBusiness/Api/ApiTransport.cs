@@ -218,6 +218,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string CodeServiceAccount="service_account";
 		public const string MessageServiceAccount="The OpenPMS API does not sign people in as this user: it is a service account that programs use. Sign in "
 			+"to Open PMS as yourself.";
+		///<summary>createAuthSession's 403 for somebody who signed in with a badge alone and has no stored password (docs/port-notes/ANS-ACCESS.md, "Badges"). The log-on window refuses them first.</summary>
+		public const string CodeBadgeNeedsPassword="badge_needs_password";
 		private readonly HttpClient _httpClient;
 		private readonly bool _isHttpClientOwned;
 		private readonly ApiServerCertificateValidator? _apiServerCertificateValidator;
@@ -967,7 +969,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private const string CodeDateLimit="date_limit";
 		private const int PERMISSIONS_MAX=20;
 
-		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users, client_unregistered), or a service account (service_account, 3.12). When the refusal names
+		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users, client_unregistered), a service account (service_account, 3.12), or a badge without a password (badge_needs_password). When the refusal names
 		///the permissions that would have been enough (listPermissions): "Not authorized for" those, after the title where its code says more than that (a fee, where a program link's secret goes).
 		///Else, for not_granted from an API that doesn't name them, the operation's x-permission. Any other: no permission would have been enough (clinic_restricted, not_yours), so the problem's
 		///title and detail.</summary>
@@ -978,6 +980,9 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			if(code==CodeServiceAccount) {
 				return MessageServiceAccount;
+			}
+			if(code==CodeBadgeNeedsPassword) {
+				return UserLogOn.GetTextBadgeNeedsPassword();
 			}
 			bool isGeneral=code==CodeNotGranted || code=="forbidden" || code=="";//the last two say no more than the status
 			if(listPermissions!=null && listPermissions.Count>0) {

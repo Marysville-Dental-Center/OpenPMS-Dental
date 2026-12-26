@@ -54,8 +54,11 @@ The code is in `OpenPmsDentalBusiness/Api/SecurityArea`; the windows share `WpfC
   nothing of the next user's. A vendor's account (Oryx) is saved with an answer, since its window says when it failed.
 - **A password** is checked, judged and hashed by the program, as before; only the salted hash is sent, in one request that is not kept. The new session takes the place of the open one (`ApiConnection.OpenAgain`), with the saves
   that wait for an answer there; one that the API ended before its time is not replaced.
+- **One's own password** in Edit User, Edit Provider or Student Edit is asked for first, and the save goes in a session opened after that. What only a user with Security Admin does to a user is
+  [the program's rule too](ANS-ACCESS.md#who-may-change-what-of-a-user).
 - **A session is its own user's** (`ApiSignInSession`), for every area: when somebody else is signed in, it is ended and not handed out, and work asked in the former sign-in is refused. The log-on window ends it too when a new
-  password was refused and nobody is signed in. It names the clinic once the sign-in has chosen it (`Clinics.GetClinicNumOf`), and how the user signed in as it was: password, badge or Windows (`ApiConnection.NoteSignIn`).
+  password was refused and nobody is signed in. A session refused because of a badge without a stored password (`badge_needs_password`) is shown in the words of the log-on window, which refuses such a badge first
+  ([ANS-ACCESS](ANS-ACCESS.md#badges)). It names the clinic once the sign-in has chosen it (`Clinics.GetClinicNumOf`), and how the user signed in as it was: password, badge or Windows (`ApiConnection.NoteSignIn`).
 - **Edit Provider, Student Edit and Edit Clinic** send only what the person changed. What somebody else changed since the window opened stops the save when it is a part of these; any other stays as it is now. A supplemental ID and a
   specialty wait for the window's Save. The windows ask and refuse first, in their own words; a question or a refusal that is left is the API's. Clinics and numbers that the window does not show stay, and the window names the
   clinics that the provider keeps (`KeptClinicNums`). A new provider whose first save got no answer, and who was changed since, is first looked for and then changed, as a new user is. A new provider's place in the list is named by the
@@ -127,7 +130,6 @@ off nothing differs.
 | 18 | Edit Provider, supplemental IDs; Edit Clinic, specialties | Saved with the window's Save. The program saves an ID at once, also when Edit Provider is then cancelled | BUG |
 | 19 | Provider Setup | One line in the Audit Trail for a save that changed something. The program writes "Provider: ... edited." also when nothing did | BUG |
 | 20 | Clinics, Replication Setup | One line for each save. The program writes one, "Clinics" or "Replication setup.", whenever the window closes, also when nothing was changed | BUG |
-| 21 | Provider Setup, Up and Down | Needs Provider Add or Provider Edit. In the program the buttons ask for nothing | OPEN |
 | 22 | Student Edit, a new one | The user name offered, the next number, stays as shown. The program puts the number the provider then got in its place when it is another one (somebody else added a provider meanwhile) | CLOSE (API) |
 | 23 | Edit Provider | One who is deleted (merged) meanwhile is not changed. The program writes over it | BUG |
 | 24 | Edit Provider | Clinics that the user may not use, or that are hidden, and that the provider keeps are named after the save. The program keeps them and says nothing | BUG |
@@ -139,8 +141,9 @@ off nothing differs.
 | 30 | `PreferenceDateDepositsStarted` | The fix asks for Deposit Slips, as the preference does (`savePreferences`), and says so when it is missing | CLOSE (API) |
 | 16 | Oryx User Settings | The password box is empty and says that a password is stored; an empty box changes nothing | OWNER: [2026-12-25](../decisions/owner-questions.md#passwords-a-badge-oryx-and-duplicates-in-the-audit-trail-2026-12-25) |
 
-BUG 14, OWNER 9 (rows 1, 2, 6, 12, 13, 16, 26, 28, 29), CLOSE by the API 4 (rows 14, 22, 27, 30), by the program 0, open 1 (row 21); what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
-user's name, is [refused by the program too](ANS-ACCESS.md#new-passwords). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
+BUG 14, OWNER 9 (rows 1, 2, 6, 12, 13, 16, 26, 28, 29), CLOSE by the API 4 (rows 14, 22, 27, 30), by the program 0, none open; what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
+user's name, is [refused by the program too](ANS-ACCESS.md#new-passwords); what was row 21, that Up and Down in Provider Setup need Provider Add or Provider Edit, the program asks too
+([owner, 2026-12-25](../decisions/owner-questions.md#quarterly-charges-money-given-back-signatures-and-the-order-of-providers-2026-12-25); `ProviderSetup_UpAndDown_NeedProviderAddOrProviderEdit`). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
 
 ## Fixed in the program with it
 

@@ -18,6 +18,8 @@ namespace OpenPmsDentalBusiness {
 		LockedOut,
 		///<summary>A shown user has only the end of the number: nobody is signed in until the whole number is entered.</summary>
 		NumberNotWhole,
+		///<summary>The user has no password yet: nobody is signed in until an administrator gives them one (owner, 2026-12-25). Not said of a user who signs in with Windows, nor while eClinicalWorks keeps the passwords.</summary>
+		NoPassword,
 	}
 
 	///<summary>What the log-on window gets back for a badge.</summary>
@@ -49,6 +51,8 @@ namespace OpenPmsDentalBusiness {
 		NotSaved,
 		///<summary>A user of the Central Manager, whose password is changed there: not signed in here until then.</summary>
 		ChangeInCentralManager,
+		///<summary>A user without a stored password who signed in with a badge alone: nobody has shown who they are, so they choose none. Not signed in.</summary>
+		SignInAnotherWay,
 	}
 
 	public static class UserLogOn {
@@ -104,7 +108,18 @@ namespace OpenPmsDentalBusiness {
 			return (badgeNumber??"").Trim().TrimStart('0');
 		}
 
-		///<summary>The user a badge signs in: one who is shown and not locked, and the only one with that number (GetBadgeCompared). badgeNumber is all the digits the
+		///<summary>Whether the user signs in with their Windows account, and so needs no password of this program: while domain login is on.</summary>
+		private static bool HasWindowsSignIn(Userod userod) {
+			return PrefC.GetBool(PrefName.DomainLoginEnabled) && !string.IsNullOrEmpty(userod.DomainUser);
+		}
+
+		///<summary>What somebody is told whose badge signs them in nowhere, because no password is stored for them; the same when the OpenPMS API refuses their session (badge_needs_password).</summary>
+		public static string GetTextBadgeNeedsPassword() {
+			Meth.NoCheckMiddleTierRole();
+			return Lans.g("Userods","This user has no password yet and cannot log on with a badge. Ask your security admin for a password.");
+		}
+
+		///<summary>The user a badge signs in: one who is shown and not locked, has a password, a Windows account or eClinicalWorks (tight or full mode) that keeps the passwords, and is the only one with that number (GetBadgeCompared). badgeNumber is all the digits the
 		///reader sent.</summary>
 		public static BadgeLogOnResult CheckBadge(string badgeNumber) {
 			Meth.NoCheckMiddleTierRole();
@@ -126,6 +141,9 @@ namespace OpenPmsDentalBusiness {
 					Message=Lans.g("Userods","Account has been locked due to failed log in attempts."
 						+"\r\nCall your security admin to unlock your account or wait at least 5 minutes.") };
 			}
+			if(Authentication.IsNoPassword(listUserods[0].Password) && !HasWindowsSignIn(listUserods[0]) && !Programs.UsingEcwTightOrFullMode()) {
+				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoPassword,Message=GetTextBadgeNeedsPassword() };
+			}
 			return new BadgeLogOnResult { Status=BadgeLogOnStatus.Found,Userod=listUserods[0] };
 		}
 
@@ -144,6 +162,12 @@ namespace OpenPmsDentalBusiness {
 			if(userod.UserNumCEMT!=0 && !isCentralManager) {
 				message=Lans.g("FormLogOn","You must change your password first. Log on to the Central Manager to do it, and log on here once its users have been synced.");
 				return PasswordResetStatus.ChangeInCentralManager;
+			}
+			if(!isAdminWithoutPassword && Authentication.IsNoPassword(userod.Password) && Api.ApiConnection.GetAuthMethod(userod)==Api.ApiAuthMethod.Badge) {
+				message=HasWindowsSignIn(userod)
+					? Lans.g("FormLogOn","You must choose a password first, and can't after a badge alone. Log on with your Windows account, or ask an administrator to give you a password.")
+					: Lans.g("FormLogOn","You must choose a password first, and can't after a badge alone. Ask an administrator to give you a password.");
+				return PasswordResetStatus.SignInAnotherWay;
 			}
 			NewPassword? newPassword=funcAskNewPassword();
 			if(newPassword==null) {

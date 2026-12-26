@@ -109,7 +109,8 @@ namespace CentralManager {
 				isCreate=true;
 			}
 			using FormCentralUserPasswordEdit FormCPE=new FormCentralUserPasswordEdit(isCreate,UserCur.UserName);
-				FormCPE.IsInSecurityWindow=true;
+				//One's own password is changed only by somebody who knows it, as in the program's Edit User (owner, 2026-12-25).
+				FormCPE.IsInSecurityWindow=UserCur.UserNum==0 || UserCur.UserNum!=Security.CurUser?.UserNum;
 				FormCPE.IsUserNameFinal=false;//OK compares it with the name as it is then
 			FormCPE.ShowDialog();
 			if(FormCPE.DialogResult==DialogResult.Cancel){

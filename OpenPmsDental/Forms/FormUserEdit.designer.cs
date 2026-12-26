@@ -54,6 +54,7 @@ namespace OpenPmsDental {
 			this.label1 = new System.Windows.Forms.Label();
 			this.tabClinics = new OpenPmsDental.UI.TabPage();
 			this.label6 = new System.Windows.Forms.Label();
+			this.labelClinicsOfAdder = new System.Windows.Forms.Label();
 			this.listClinicMulti = new OpenPmsDental.UI.ListBox();
 			this.listClinic = new OpenPmsDental.UI.ListBox();
 			this.labelClinic = new System.Windows.Forms.Label();
@@ -121,7 +122,6 @@ namespace OpenPmsDental {
 			// 
 			// labelBadgeInstruction
 			// 
-			this.labelBadgeInstruction.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.labelBadgeInstruction.Location = new System.Drawing.Point(142, 62);
 			this.labelBadgeInstruction.Name = "labelBadgeInstruction";
 			this.labelBadgeInstruction.Size = new System.Drawing.Size(88, 23);
@@ -131,7 +131,6 @@ namespace OpenPmsDental {
 			// 
 			// textBadgeId
 			// 
-			this.textBadgeId.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.textBadgeId.Location = new System.Drawing.Point(78, 62);
 			this.textBadgeId.Name = "textBadgeId";
 			this.textBadgeId.Size = new System.Drawing.Size(58, 23);
@@ -139,7 +138,6 @@ namespace OpenPmsDental {
 			// 
 			// labelBadgeId
 			// 
-			this.labelBadgeId.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.labelBadgeId.Location = new System.Drawing.Point(8, 62);
 			this.labelBadgeId.Name = "labelBadgeId";
 			this.labelBadgeId.Size = new System.Drawing.Size(64, 23);
@@ -351,6 +349,7 @@ namespace OpenPmsDental {
 			// 
 			// tabClinics
 			// 
+			this.tabClinics.Controls.Add(this.labelClinicsOfAdder);
 			this.tabClinics.Controls.Add(this.label6);
 			this.tabClinics.Controls.Add(this.listClinicMulti);
 			this.tabClinics.Controls.Add(this.listClinic);
@@ -361,6 +360,15 @@ namespace OpenPmsDental {
 			this.tabClinics.Size = new System.Drawing.Size(1024, 623);
 			this.tabClinics.TabIndex = 1;
 			this.tabClinics.Text = "Clinics";
+			// 
+			// labelClinicsOfAdder
+			// 
+			this.labelClinicsOfAdder.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)));
+			this.labelClinicsOfAdder.Location = new System.Drawing.Point(528, 27);
+			this.labelClinicsOfAdder.Name = "labelClinicsOfAdder";
+			this.labelClinicsOfAdder.Size = new System.Drawing.Size(488, 60);
+			this.labelClinicsOfAdder.TabIndex = 271;
+			this.labelClinicsOfAdder.Visible = false;
 			// 
 			// label6
 			// 
@@ -542,6 +550,7 @@ namespace OpenPmsDental {
 		private TextBox textLogOffAfterMinutes;
 		private TextBox textBadgeId;
 		private Label labelBadgeId;
+		private Label labelClinicsOfAdder;
 		private Label labelBadgeInstruction;
 	}
 }
