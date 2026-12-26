@@ -1757,7 +1757,7 @@ namespace OpenPmsDentalBusiness{
 			string command= "UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+", "
 				+"DateCP="+POut.Date(date)+", "
 				+"PaymentRow="+POut.Int(paymentRow)+", "
-				+"DateInsFinalized = (CASE DateInsFinalized WHEN '0001-01-01' THEN "+DbHelper.Now()+" ELSE DateInsFinalized END) "
+				+"DateInsFinalized = (CASE WHEN "+DbHelper.IsDateEmpty("DateInsFinalized")+" THEN "+DbHelper.Now()+" ELSE DateInsFinalized END) "
 				+"WHERE ClaimNum="+POut.Long(claimNum)+" "
 				+"AND Status IN ("+String.Join(",",ClaimProcs.GetInsPaidStatuses().Select(x => POut.Int((int)x)))+") "
 				+"AND ClaimPaymentNum=0 "
@@ -3399,7 +3399,7 @@ namespace OpenPmsDentalBusiness{
 			//Additionally, users found using the date of service to be unintuitive.
 			//STRONG CAUTION not to use the claimproc.ProcDate here in the future.
 			string command="UPDATE claimproc SET "
-				+"DateInsFinalized = (CASE DateInsFinalized WHEN '0001-01-01' THEN "+DbHelper.Now()+" ELSE DateInsFinalized END) "
+				+"DateInsFinalized = (CASE WHEN "+DbHelper.IsDateEmpty("DateInsFinalized")+" THEN "+DbHelper.Now()+" ELSE DateInsFinalized END) "
 				+"WHERE ClaimPaymentNum="+POut.Long(claimPaymentNum)+" "
 				+"AND (claimproc.Status = '1' OR claimproc.Status = '4' OR claimproc.Status='5') "//received or supplemental or capclaim
 				+"AND (InsPayAmt != 0 ";

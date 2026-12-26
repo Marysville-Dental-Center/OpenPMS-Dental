@@ -324,6 +324,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Procedure: Cancel in the window of a new procedure no longer deletes an adjustment that was there before and was put on it with Add Existing Adj; it is of no procedure again.
 - Procedure Codes, Import: a code with a text too long for the database is left out and listed; it was imported with the text cut off.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
+- An insurance payment on a claim from an earlier version: Date Finalized is filled in when it is empty in any form. One stored as 0000-00-00 or NULL was left as it was.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.
 - The sales tax of a completed appointment has the right date and clinic, and none is left when the broken appointment procedure is cancelled.

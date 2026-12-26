@@ -20,7 +20,6 @@ namespace ProjectFileTests {
 			new[] { "OpenPmsDental/Forms Reports/FormRpLaserLabels.cs","SUBSTRING(Birthdate,1,4) <> '0001'","with a zero date the month and day before it are 00-00, which no range of birthdays has" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/ClaimPayments.cs","DateInsFinalized='0001-01-01' ","writes the empty date" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/ClaimProcs.cs","DateInsFinalized='0001-01-01' ","writes the empty date" },
-			new[] { "OpenPmsDentalBusiness/Data Interface/ClaimProcs.cs","CASE DateInsFinalized WHEN '0001-01-01'","to be fixed with the insurance payments of the API trial; take this row out then" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/CreditCards.cs","DateStart={POut.Date(DateTime.MinValue)},DateStop={POut.Date(DateTime.MinValue)}","writes the empty date" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/DatabaseMaintenances.cs","DateTL=DATE('0001-01-01')","writes the empty date" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/InsVerifies.cs","SET insverify.DateLastAssigned='0001-01-01'","writes the empty date" },
