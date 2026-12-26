@@ -16,6 +16,14 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			ClinicalCalls.Save<OrthoChartWhole>(new object(),ApiOperations.StartOrthoChartDay,new StartOrthoChartDayRequest { PatNum=patNum,Do="Open",FieldNames=listFieldNames });
 		}
 
+		///<summary>The row that OpenDay made is new, as the one the program makes: the chart shows a row without a value only then.</summary>
+		public static void MarkNewDay(List<OrthoChartRow> listOrthoChartRows,DateTime dateToday) {
+			OrthoChartRow? orthoChartRow=listOrthoChartRows.FindLast(x => x.DateTimeService.Date==dateToday.Date && x.ListOrthoCharts.TrueForAll(y => string.IsNullOrWhiteSpace(y.FieldValue)));
+			if(orthoChartRow!=null) {
+				orthoChartRow.IsNew=true;
+			}
+		}
+
 		///<summary>Today's rows without a value go. The chart stays the user's. apiSigner: who signs since Change User, null for the signed-in user.</summary>
 		public static void CloseDay(long patNum,ApiSigner? apiSigner=null) {
 			ClinicalCalls.Save<OrthoChartWhole>(new object(),ApiOperations.StartOrthoChartDay,new StartOrthoChartDayRequest { PatNum=patNum,Do="Close" },
@@ -154,9 +162,22 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			Add(new AddOrthoHardwaresRequest { PatNum=patNum,OrthoHardwareSpecNums=listOrthoHardwareSpecNums,Teeth=listTeeth });
 		}
 
-		///<summary>Charts what these prescriptions name on their own teeth, for today.</summary>
-		public static void AddHardwareOfRxs(long patNum,List<long> listOrthoRxNums) {
-			Add(new AddOrthoHardwaresRequest { PatNum=patNum,OrthoRxNums=listOrthoRxNums });
+		///<summary>Charts what these prescriptions name on their own teeth, for today. Returns what to tell the user of each that has a tooth which is none, "" for nothing: the API stops at such a tooth, as the
+		///program does, and says nothing.</summary>
+		public static string AddHardwareOfRxs(long patNum,List<OrthoRx> listOrthoRxs,Func<long,OrthoHardwareSpec?> funcGetSpec) {
+			Add(new AddOrthoHardwaresRequest { PatNum=patNum,OrthoRxNums=listOrthoRxs.Select(x => x.OrthoRxNum).ToList() });
+			List<string> listTexts=new List<string>();
+			foreach(OrthoRx orthoRx in listOrthoRxs) {
+				OrthoHardwareSpec? orthoHardwareSpec=funcGetSpec(orthoRx.OrthoHardwareSpecNum);
+				if(orthoHardwareSpec==null) {
+					continue;
+				}
+				OrthoHardwares.MakeFromRx(patNum,orthoRx,orthoHardwareSpec,out string textInvalid);
+				if(textInvalid!="") {
+					listTexts.Add(textInvalid);
+				}
+			}
+			return string.Join("\r\n\r\n",listTexts);
 		}
 
 		///<summary>Charts these items of the patient again, for today.</summary>

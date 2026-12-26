@@ -185,6 +185,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,TakeRequests().Count);
 		}
 
+		///<summary>What rows are not: requests of an area of its own, with a list of texts, a text inside another object, a file. One place cleans them all, whichever area sends them.</summary>
+		[TestMethod]
+		public void TheTextsOfAnyRequest_AreAsTheDatabaseKeepsThem() {
+			string file=Convert.ToBase64String(new byte[] { 1,2,3 });
+			ApiKeptSave apiKeptSave=new ApiKeptSave("","",new JsonObject { ["Note"]="Ready \uD83D\uDE00",["Names"]=new JsonArray("caf\u00E9","\u2714 \uD83E\uDEE0",null),["Inside"]=new JsonObject { ["Text"]="\uD83D\r\n" },
+				["File"]=file,["Num"]=5,["None"]=null });
+			Assert.IsTrue(JsonNode.DeepEquals(new JsonObject { ["Note"]="Ready \uFFFD",["Names"]=new JsonArray("caf\u00E9","\u2714 \uFFFD",null),["Inside"]=new JsonObject { ["Text"]="\uFFFD\r\n" },["File"]=file,
+				["Num"]=5,["None"]=null },apiKeptSave.Body),apiKeptSave.Body.ToJsonString());
+		}
+
 		[TestMethod]
 		public void Money_AFractionOfACent_IsNeitherAChangeNorAConflict() {
 			long key=Fake.Add(_tableEquipment,new JsonObject { ["Description"]="Chair",["PurchaseCost"]=10.01 });//10.0149 in the database, served in cents

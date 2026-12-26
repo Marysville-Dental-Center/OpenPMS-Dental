@@ -47,17 +47,49 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		#endregion Rows
 
 		#region Reconcile
+		///<summary>What the API answers when a row was added since the window read its list (Known), from the version that knows it: nothing was written.</summary>
+		public const string CODE_LIST_CHANGED="list_changed";
+
+		///<summary>Sends a reconciled list. The API stops every active row that is not in Keep, so Keep has, beside those of the list, each one that the window never showed (listShown): another computer added it
+		///meanwhile, or it stops today. It is left alone without a word, as the program's own save leaves it. One that is not active any more is left out: it can't be kept. When a row comes in between the
+		///reading and the save, the list is read and sent once more.</summary>
+		private static TAnswer SendReconciled<T,TAnswer>(List<T> listReconciled,List<T> listShown,Func<List<T>> funcReadActive,Func<T,long> funcGetKey,ApiOperation apiOperation,
+			Func<List<long>,object> funcMakeRequest) where TAnswer:class
+		{
+			ApiKeptSave? apiKeptSave=ClinicalCalls.GetSession().KeptSaves.Get(listReconciled);
+			if(apiKeptSave?.Body["Keep"] is JsonArray jsonArrayKept) {//no answer came: the same save again, although what it added is active now
+				JsonObject bodySame=ApiTexts.Clean(ProcedureCalls.ToBody(funcMakeRequest(jsonArrayKept.Select(x => (long)x!).ToList())));
+				if(JsonNode.DeepEquals(bodySame,apiKeptSave.Body)) {
+					return ClinicalCalls.Save<TAnswer>(listReconciled,apiOperation,bodySame).Value!;
+				}
+			}
+			HashSet<long> hashSetShown=listShown.Select(funcGetKey).ToHashSet();
+			for(bool isAgain=false;;isAgain=true) {
+				List<long> listActive=funcReadActive().Select(funcGetKey).ToList();
+				List<long> listKeep=listReconciled.Select(funcGetKey).Where(x => x>0 && listActive.Contains(x)).Concat(listActive.Where(x => !hashSetShown.Contains(x))).Distinct().ToList();
+				try {
+					return ClinicalCalls.Save<TAnswer>(listReconciled,apiOperation,funcMakeRequest(listKeep)).Value!;
+				}
+				catch(ApiException ex) when(!isAgain && ex.Status==409 && ex.Code==CODE_LIST_CHANGED) {
+					continue;
+				}
+			}
+		}
+
 		///<summary>Brings the patient's active allergies in step with the reconciled list: those of listReconciled that are the patient's stay, those of listNew are added
-		///(listDefs has the definition of each, at the same place), every other active one is stopped.</summary>
-		public static void Reconcile(long patNum,List<Allergy> listReconciled,List<Allergy> listNew,List<AllergyDef> listDefs) {
-			ReconcilePatientAllergiesRequest request=new ReconcilePatientAllergiesRequest { PatNum=patNum,StopAll=listReconciled.Count==0,
-				Keep=listReconciled.Where(x => x.AllergyNum>0).Select(x => x.AllergyNum).ToList() };
+		///(listDefs has the definition of each, at the same place), every other active one that the window had (listShown) is stopped. funcReadActive: the active ones now.</summary>
+		public static void Reconcile(long patNum,List<Allergy> listReconciled,List<Allergy> listShown,Func<List<Allergy>> funcReadActive,List<Allergy> listNew,List<AllergyDef> listDefs) {
+			ReconcilePatientAllergiesRequest request=new ReconcilePatientAllergiesRequest { PatNum=patNum,StopAll=listReconciled.Count==0 };
 			foreach((Allergy allergy,AllergyDef allergyDef) in Pair(listReconciled,listNew,listDefs)) {
 				request.New.Add(new ReconcilePatientAllergiesRequestNewItem { MedicationNum=ClinicalCalls.ToKey(allergyDef.MedicationNum),Description=allergyDef.Description??"",
 					SnomedType=allergyDef.SnomedType.ToString(),Reaction=allergy.Reaction??"",SnomedReaction=allergy.SnomedReaction??"",
 					StatusIsActive=allergy.StatusIsActive,DateAdverseReaction=ClinicalCalls.ToDate(allergy.DateAdverseReaction) });
 			}
-			ReconciledAllergies reconciledAllergies=ClinicalCalls.Save<ReconciledAllergies>(listReconciled,ApiOperations.ReconcilePatientAllergies,request).Value!;
+			ReconciledAllergies reconciledAllergies=SendReconciled<Allergy,ReconciledAllergies>(listReconciled,listShown,funcReadActive,x => x.AllergyNum,ApiOperations.ReconcilePatientAllergies,x => {
+				request.Keep=x;
+				request.Known=listShown.ConvertAll(y => y.AllergyNum);//what is active now and in neither list was added since: the API refuses, and it is read again
+				return request;
+			});
 			List<Allergy> listAdded=Pair(listReconciled,listNew,listDefs).Select(x => x.row).ToList();
 			for(int i=0;i<listAdded.Count && i<reconciledAllergies.Added.Count;i++) {
 				ApiAllergy? apiAllergy=reconciledAllergies.Items.Find(x => x.AllergyNum==reconciledAllergies.Added[i]);
@@ -72,15 +104,18 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		}
 
 		///<summary>The same for the problems.</summary>
-		public static void Reconcile(long patNum,List<Disease> listReconciled,List<Disease> listNew,List<DiseaseDef> listDefs) {
-			ReconcilePatientProblemsRequest request=new ReconcilePatientProblemsRequest { PatNum=patNum,StopAll=listReconciled.Count==0,
-				Keep=listReconciled.Where(x => x.DiseaseNum>0).Select(x => x.DiseaseNum).ToList() };
+		public static void Reconcile(long patNum,List<Disease> listReconciled,List<Disease> listShown,Func<List<Disease>> funcReadActive,List<Disease> listNew,List<DiseaseDef> listDefs) {
+			ReconcilePatientProblemsRequest request=new ReconcilePatientProblemsRequest { PatNum=patNum,StopAll=listReconciled.Count==0 };
 			foreach((Disease disease,DiseaseDef diseaseDef) in Pair(listReconciled,listNew,listDefs)) {
 				request.New.Add(new ReconcilePatientProblemsRequestNewItem { SnomedCode=diseaseDef.SnomedCode??"",DiseaseName=diseaseDef.DiseaseName??"",
 					ProbStatus=disease.ProbStatus.ToString(),DateStart=ClinicalCalls.ToDate(disease.DateStart),DateStop=ClinicalCalls.ToDate(disease.DateStop),
 					PatNote=disease.PatNote??"",SnomedProblemType=disease.SnomedProblemType??"",FunctionStatus=disease.FunctionStatus.ToString() });
 			}
-			ReconciledProblems reconciledProblems=ClinicalCalls.Save<ReconciledProblems>(listReconciled,ApiOperations.ReconcilePatientProblems,request).Value!;
+			ReconciledProblems reconciledProblems=SendReconciled<Disease,ReconciledProblems>(listReconciled,listShown,funcReadActive,x => x.DiseaseNum,ApiOperations.ReconcilePatientProblems,x => {
+				request.Keep=x;
+				request.Known=listShown.ConvertAll(y => y.DiseaseNum);//what is active now and in neither list was added since: the API refuses, and it is read again
+				return request;
+			});
 			List<Disease> listAdded=Pair(listReconciled,listNew,listDefs).Select(x => x.row).ToList();
 			for(int i=0;i<listAdded.Count && i<reconciledProblems.Added.Count;i++) {
 				ApiDisease? apiDisease=reconciledProblems.Items.Find(x => x.DiseaseNum==reconciledProblems.Added[i]);
@@ -90,13 +125,17 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		}
 
 		///<summary>The same for the medications; the API also counts the reconciliation (ehrmeasureevent).</summary>
-		public static void Reconcile(long patNum,List<MedicationPat> listReconciled,List<MedicationPat> listNew) {
+		public static void Reconcile(long patNum,List<MedicationPat> listReconciled,List<MedicationPat> listShown,Func<List<MedicationPat>> funcReadActive,List<MedicationPat> listNew) {
 			List<MedicationPat> listAdded=listReconciled.FindAll(x => listNew.Contains(x));
 			ReconcilePatientMedicationsRequest request=new ReconcilePatientMedicationsRequest { PatNum=patNum,StopAll=listReconciled.Count==0,
-				Keep=listReconciled.Where(x => x.MedicationPatNum>0).Select(x => x.MedicationPatNum).ToList(),
 				New=listAdded.Select(x => new ReconcilePatientMedicationsRequestNewItem { RxCui=x.RxCui,MedDescript=x.MedDescript??"",PatNote=x.PatNote??"",
 					DateStart=ClinicalCalls.ToDate(x.DateStart),DateStop=ClinicalCalls.ToDate(x.DateStop) }).ToList() };
-			ReconciledMedications reconciledMedications=ClinicalCalls.Save<ReconciledMedications>(listReconciled,ApiOperations.ReconcilePatientMedications,request).Value!;
+			ReconciledMedications reconciledMedications=SendReconciled<MedicationPat,ReconciledMedications>(listReconciled,listShown,funcReadActive,x => x.MedicationPatNum,ApiOperations.ReconcilePatientMedications,
+				x => {
+					request.Keep=x;
+					request.Known=listShown.ConvertAll(y => y.MedicationPatNum);//what is active now and in neither list was added since: the API refuses, and it is read again
+					return request;
+				});
 			for(int i=0;i<listAdded.Count && i<reconciledMedications.Added.Count;i++) {
 				ApiMedicationPat? apiMedicationPat=reconciledMedications.Items.Find(x => x.MedicationPatNum==reconciledMedications.Added[i]);
 				listAdded[i].MedicationPatNum=reconciledMedications.Added[i];
@@ -155,9 +194,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///away. saved: the window. Returns true when the practice's value sets have no code for "current medications documented", so it was not recorded.</summary>
 		public static bool SaveMedical(object saved,Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld,bool? isMedsDocumented) {
 			SaveMedicalHistoryRequest request=new SaveMedicalHistoryRequest {
-				SmokingSnoMed=GetChanged(patient.SmokingSnoMed,patientOld.SmokingSnoMed),MedUrgNote=GetChanged(patient.MedUrgNote,patientOld.MedUrgNote),
-				Premed=patient.Premed==patientOld.Premed ? (bool?)null : patient.Premed,Medical=GetChanged(patientNote.Medical,patientNoteOld.Medical),
-				Service=GetChanged(patientNote.Service,patientNoteOld.Service),MedicalComp=GetChanged(patientNote.MedicalComp,patientNoteOld.MedicalComp),
+				SmokingSnoMed=GetChanged(patient.SmokingSnoMed,patientOld.SmokingSnoMed),MedUrgNote=GetChangedNote(patient.MedUrgNote,patientOld.MedUrgNote),
+				Premed=patient.Premed==patientOld.Premed ? (bool?)null : patient.Premed,Medical=GetChangedNote(patientNote.Medical,patientNoteOld.Medical),
+				Service=GetChangedNote(patientNote.Service,patientNoteOld.Service),MedicalComp=GetChangedNote(patientNote.MedicalComp,patientNoteOld.MedicalComp),
 				MedsDocumented=isMedsDocumented };
 			JsonObject jsonObjectBody=ProcedureCalls.ToBody(request);
 			if(jsonObjectBody.Count==0) {
@@ -165,6 +204,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 			return ClinicalCalls.Save<SaveMedicalHistoryResponse>(saved,ApiOperations.SaveMedicalHistory,jsonObjectBody,ClinicalCalls.Path("PatNum",patient.PatNum))
 				.Value!.MedsNotRecorded;
+		}
+
+		///<summary>A note in the form in which the program's own save stores it, with one kind of line end.</summary>
+		private static string? GetChangedNote(string? note,string? noteOld) {
+			return GetChanged(DataConnectionBase.SOut.StringNote(note),DataConnectionBase.SOut.StringNote(noteOld));
 		}
 
 		private static string? GetChanged(string? text,string? textOld) {

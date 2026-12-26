@@ -451,7 +451,8 @@ namespace OpenPmsDental {
 				}
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its lines in the security log
-				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listDiseasesReconcile,ListDiseasesNew,ListDiseaseDefsNew))) {
+				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listDiseasesReconcile,_listDiseases,() => Diseases.Refresh(_patient.PatNum,true),ListDiseasesNew,
+					ListDiseaseDefsNew))) {
 					return;
 				}
 				ClinicalL.SetInvalid(InvalidType.Diseases);

@@ -93,7 +93,7 @@ or a reload there, as today between two computers.
 
 ## Every difference from the program
 
-Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below).
+Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below). The service was read again at `b716e25c` on 2026-12-25 (read, not run); what is to close by the API is written since, to be read again.
 
 | What | The program | Routed | Verdict |
 |---|---|---|---|
@@ -138,6 +138,12 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | The text of a provider's EHR key | stored as typed | the service does not know it yet | to close, by the API (13) |
 | Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | to close, by the API (14) |
 | Deleting an evaluation | its rows stay, and its grading scale can never be deleted | with its rows | bug 15 |
+| Import of an eForm: an allergy or problem typed in other capitals than the patient's entry under Other | the patient has it already | added a second time | to close, by the API (15) |
+| Import of an eForm: a problem typed in more than 255 characters | stored | the import is refused | to close, by the API (16) |
+| A perio exam set to a day before the user's limit | saved | refused | to close, by the API (17) |
+| NewCrop: whom eRx was opened for | found by the time | mostly not found, so the first provider with that NPI | to close, by the API (18) |
+| Orthodontic chart: a signed row that another person edits | also "Signature modified." | that line only when the signature changed | bug 89 |
+| Orthodontic chart: today's only value emptied, then Cancel | the row is deleted | nothing changes | bug 90 |
 | A student's requirement the course no longer has | cannot be deleted; one it has can | both can | bug 17 |
 | The requirements of an appointment, when another user attached one meanwhile | detached | stays | bug 81 |
 | Cancel in a grading scale or an evaluation form after its grades or rows were changed | those changes stay | nothing is stored | bug 82 |
@@ -175,7 +181,20 @@ matched, which lab message is older, the counts and texts of the value-set impor
 13. `EhrProvKey.ProvKey` and `SummaryOfCaresWithoutReferralsAttached`: serve them. The rule of the check for a referral without a date is bug 75's.
 14. `deleteGradingScale`: every kind that uses the scale, as the program: `Grading scale is in use by: EvaluationDef, Evaluation`.
 
-7 to 14 are specified at `c5d167a`, and the program is built for them: what is left is that the service serves them.
+15. `importHealthHistory`, source `EForm`: an allergy or a problem under Other is looked for without regard to capitals, as the Import window does.
+16. `importHealthHistory`: a problem's typed text is `disease.PatNote`, a text column: no limit of 255 characters.
+17. `updatePerioExam`: Perio Edit is asked by the exam's old date alone, as the window opens.
+18. NewCrop's prescriptions (`prescriptions.rs`, `prescriber`): `erxlog.DateTStamp` is a TIMESTAMP, to be compared on the practice's clock.
+
+7 to 14 are specified at `c5d167a`, and the program is built for them. 6 to 10 and 12 to 18 are written in the service since `b716e25c`, to be read again.
+
+Closed by the program on 2026-12-25:
+
+- **The orthodontic chart shows a row for today** when it opens: the row that the API makes is marked as the new one, as the program's own.
+- **A reconcile stops nothing the window did not show:** what another computer added since, and a medication that stops today, are kept (`HealthSaves.SendReconciled`), and the request says which rows it knows (`Known`, specification `07fadf5`). Added between that look and the save, they are read again and the save goes once more, without a question.
+- **One entry of an eRx answer that cannot be used** (without a number, or twice) is left out, with a line in the log, and the others come in.
+- **Texts of requests of their own** are put in the form in which the program stores them (line ends, no emoji), as those of rows are (`ApiTexts`), in every area.
+- **Hardware from a prescription with a tooth that is none** says which tooth that is.
 
 Closed by the API at `842ec40dd`:
 

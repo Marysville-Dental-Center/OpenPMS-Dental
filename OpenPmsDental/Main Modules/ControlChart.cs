@@ -10273,7 +10273,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all of them in one save
-				ClinicalL.TrySave(() => OrthoSaves.AddHardwareOfRxs(Pd.PatNum,formOrthoRxSelect.ListOrthoRxsSelected.Select(x => x.OrthoRxNum).ToList()));
+				string textInvalidRouted="";
+				ClinicalL.TrySave(() => textInvalidRouted=OrthoSaves.AddHardwareOfRxs(Pd.PatNum,formOrthoRxSelect.ListOrthoRxsSelected,x => OrthoHardwareSpecs.GetFirstOrDefault(y => y.OrthoHardwareSpecNum==x)));
+				if(textInvalidRouted!="") {
+					MsgBox.Show(textInvalidRouted);
+				}
 			}
 			for(int i=0;i<formOrthoRxSelect.ListOrthoRxsSelected.Count && !ClinicalCalls.IsOn();i++){
 				OrthoHardwareSpec orthoHardwareSpec=OrthoHardwareSpecs.GetFirstOrDefault(x=>x.OrthoHardwareSpecNum==formOrthoRxSelect.ListOrthoRxsSelected[i].OrthoHardwareSpecNum);

@@ -141,8 +141,9 @@ namespace OpenPmsApi.Tests {
 			B.MedicationPat medicationPatNotTaken=new B.MedicationPat { PatNum=5,MedDescript="Other",RxCui=78 };
 			_kit.Api.Serve(ApiOperations.ReconcilePatientMedications,call => new JsonObject { ["Added"]=new JsonArray(41L),["Stopped"]=new JsonArray(12L),
 				["Items"]=new JsonArray(ClinicalKit.ToJson(new B.MedicationPat { MedicationPatNum=41,PatNum=5,MedicationNum=6 })) });
-			HealthSaves.Reconcile(5,new List<B.MedicationPat> { medicationPatKept,medicationPatNew },new List<B.MedicationPat> { medicationPatNotTaken,medicationPatNew });
-			ClinicalKit.AssertJson("{\"Keep\":[11],\"New\":[{\"DateStart\":\"2026-03-04\",\"MedDescript\":\"Example 10 mg\",\"PatNote\":\"\",\"RxCui\":77}],\"PatNum\":5,\"StopAll\":false}",
+			HealthSaves.Reconcile(5,new List<B.MedicationPat> { medicationPatKept,medicationPatNew },new List<B.MedicationPat> { medicationPatKept },
+				() => new List<B.MedicationPat> { medicationPatKept },new List<B.MedicationPat> { medicationPatNotTaken,medicationPatNew });
+			ClinicalKit.AssertJson("{\"Keep\":[11],\"Known\":[11],\"New\":[{\"DateStart\":\"2026-03-04\",\"MedDescript\":\"Example 10 mg\",\"PatNote\":\"\",\"RxCui\":77}],\"PatNum\":5,\"StopAll\":false}",
 				_kit.GetBody());
 			Assert.AreEqual(41,medicationPatNew.MedicationPatNum);
 			Assert.AreEqual(6,medicationPatNew.MedicationNum);
@@ -153,7 +154,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void ReconcileMedications_AnEmptyList_StopsAll() {
 			_kit.Api.Serve(ApiOperations.ReconcilePatientMedications,call => new JsonObject { ["Added"]=new JsonArray(),["Stopped"]=new JsonArray(),["Items"]=new JsonArray() });
-			HealthSaves.Reconcile(5,new List<B.MedicationPat>(),new List<B.MedicationPat>());
+			HealthSaves.Reconcile(5,new List<B.MedicationPat>(),new List<B.MedicationPat>(),() => new List<B.MedicationPat>(),new List<B.MedicationPat>());
 			Assert.IsTrue((bool)_kit.GetBody()["StopAll"]!);
 		}
 
@@ -166,7 +167,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.ReconcilePatientAllergies,call => new JsonObject { ["Added"]=new JsonArray(51L,52L),["Stopped"]=new JsonArray(),
 				["Items"]=new JsonArray(_kit.Api.Documents["/allergies/51"].DeepClone()) });
 			List<B.Allergy> listNew=new List<B.Allergy> { allergyActive,allergyInactive };
-			HealthSaves.Reconcile(5,listNew,listNew,new List<B.AllergyDef> { new B.AllergyDef { Description="Penicillin",MedicationNum=8 },new B.AllergyDef { Description="Latex" } });
+			HealthSaves.Reconcile(5,listNew,new List<B.Allergy>(),() => new List<B.Allergy>(),listNew,new List<B.AllergyDef> { new B.AllergyDef { Description="Penicillin",MedicationNum=8 },new B.AllergyDef { Description="Latex" } });
 			CollectionAssert.AreEqual(new[] { true,false },_kit.GetBody()["New"]!.AsArray().Select(x => (bool)x!["StatusIsActive"]!).ToList());
 			CollectionAssert.AreEqual(new[] { "POST /allergies/Reconcile","GET /allergies/52" },_kit.TakeRequests(),"One save.");
 			Assert.AreEqual("51 3, 52 4",string.Join(", ",listNew.Select(x => x.AllergyNum+" "+x.AllergyDefNum)));
@@ -176,13 +177,67 @@ namespace OpenPmsApi.Tests {
 		public void ReconcileProblems_ByTheirCode() {
 			B.Disease disease=new B.Disease { PatNum=5,DateStart=new DateTime(2025,1,2),ProbStatus=B.ProblemStatus.Active };
 			_kit.Api.Serve(ApiOperations.ReconcilePatientProblems,call => new JsonObject { ["Added"]=new JsonArray(61L),["Stopped"]=new JsonArray(),["Items"]=new JsonArray() });
-			HealthSaves.Reconcile(5,new List<B.Disease> { new B.Disease { DiseaseNum=60,PatNum=5 },disease },new List<B.Disease> { disease },
+			HealthSaves.Reconcile(5,new List<B.Disease> { new B.Disease { DiseaseNum=60,PatNum=5 },disease },new List<B.Disease> { new B.Disease { DiseaseNum=60 } },
+				() => new List<B.Disease> { new B.Disease { DiseaseNum=60 } },new List<B.Disease> { disease },
 				new List<B.DiseaseDef> { new B.DiseaseDef { DiseaseName="Asthma",SnomedCode="195967001" } });
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual(60,(long)body["Keep"]![0]!);
 			Assert.AreEqual("195967001",(string)body["New"]![0]!["SnomedCode"]!);
 			Assert.AreEqual("Active",(string)body["New"]![0]!["ProbStatus"]!);
 			Assert.AreEqual(61,disease.DiseaseNum);
+		}
+
+		///<summary>Two computers on one patient: an entry added while the window was open was made inactive without a word, and so was a medication that stops today, which the window does not show. One that is not
+		///active any more can't be kept.</summary>
+		[TestMethod]
+		public void ReconcileMedications_WhatTheWindowNeverShowed_Stays() {
+			B.MedicationPat Pat(long num) => new B.MedicationPat { MedicationPatNum=num,PatNum=5 };
+			_kit.Api.Serve(ApiOperations.ReconcilePatientMedications,call => new JsonObject { ["Added"]=new JsonArray(),["Stopped"]=new JsonArray(),["Items"]=new JsonArray() });
+			//Shown: 11 to 13. The user keeps 11 and 12; 12 was stopped on another computer, and 14 was added there.
+			HealthSaves.Reconcile(5,new List<B.MedicationPat> { Pat(11),Pat(12) },new List<B.MedicationPat> { Pat(11),Pat(12),Pat(13) },() => new List<B.MedicationPat> { Pat(11),Pat(13),Pat(14) },
+				new List<B.MedicationPat>());
+			ClinicalKit.AssertJson("[11,14]",_kit.GetBody()["Keep"]);
+			ClinicalKit.AssertJson("[11,12,13]",_kit.GetBody()["Known"]);
+			//Everything that was shown is taken away; what was not stays.
+			HealthSaves.Reconcile(5,new List<B.MedicationPat>(),new List<B.MedicationPat> { Pat(11) },() => new List<B.MedicationPat> { Pat(11),Pat(14) },new List<B.MedicationPat>());
+			ClinicalKit.AssertJson("[14]",_kit.GetBody()["Keep"]);
+			Assert.IsTrue((bool)_kit.GetBody()["StopAll"]!);
+		}
+
+		///<summary>A row that came in between the reading and the save: read and sent once more, with a new key and without a question. A second time in a row it is said.</summary>
+		[TestMethod]
+		public void ReconcileMedications_ChangedInBetween_IsReadAndSentOnceMore() {
+			B.MedicationPat Pat(long num) => new B.MedicationPat { MedicationPatNum=num,PatNum=5 };
+			int countRefusals=1;
+			_kit.Api.Serve(ApiOperations.ReconcilePatientMedications,call => countRefusals-->0 ? throw new FakeSetupListsApi.Refusal(409,"list_changed","The list changed meanwhile")
+				: new JsonObject { ["Added"]=new JsonArray(),["Stopped"]=new JsonArray(),["Items"]=new JsonArray() });
+			int countReads=0;
+			void Save() => HealthSaves.Reconcile(5,new List<B.MedicationPat> { Pat(11) },new List<B.MedicationPat> { Pat(11) },
+				() => countReads++==0 ? new List<B.MedicationPat> { Pat(11) } : new List<B.MedicationPat> { Pat(11),Pat(14) },new List<B.MedicationPat>());
+			Save();
+			ClinicalKit.AssertJson("[11,14]",_kit.GetBody()["Keep"]);
+			Assert.AreEqual(2,_kit.Server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")).Distinct().Count());
+			countRefusals=2;
+			countReads=0;
+			Assert.AreEqual("list_changed",Assert.ThrowsExactly<ApiException>(Save).Code);
+			Assert.AreEqual(2,countReads);
+		}
+
+		///<summary>No answer came, although the save was done: what it added is active now, but it is the same save, not one with more to keep and the new entry once more.</summary>
+		[TestMethod]
+		public void ReconcileMedications_ALostAnswer_AddsNothingTwice() {
+			B.MedicationPat medicationPatNew=new B.MedicationPat { PatNum=5,MedDescript="Example \uD83D\uDE00",RxCui=77 };
+			List<B.MedicationPat> listReconciled=new List<B.MedicationPat> { medicationPatNew };
+			_kit.Api.Serve(ApiOperations.ReconcilePatientMedications,call => new JsonObject { ["Added"]=new JsonArray(41L),["Stopped"]=new JsonArray(),["Items"]=new JsonArray() });
+			List<B.MedicationPat> listActive=new List<B.MedicationPat>();
+			void Save() => HealthSaves.Reconcile(5,listReconciled,new List<B.MedicationPat>(),() => listActive,new List<B.MedicationPat> { medicationPatNew });
+			_kit.Api.CountAnswersToLose=10;
+			Assert.Throws<ApiException>(Save);
+			_kit.Api.CountAnswersToLose=0;
+			listActive.Add(new B.MedicationPat { MedicationPatNum=41,PatNum=5 });
+			Save();
+			Assert.AreEqual(1,_kit.Server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")+x.Body).Distinct().Count());
+			Assert.AreEqual(41,medicationPatNew.MedicationPatNum);
 		}
 		#endregion Reconcile
 
@@ -244,6 +299,14 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "POST /chartmodules/5/MedicalHistory" },_kit.TakeRequests());
 			Assert.IsFalse(HealthSaves.SaveMedical(this,patient,patient.Copy(),patientNote,patientNote.Copy(),isMedsDocumented:null));
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			//As the program's own save stores them: one kind of line end, and no sign that the database can't hold.
+			patientNoteOld.Medical="One\r\nTwo";
+			patientNote.Medical="One\nTwo";
+			Assert.IsFalse(HealthSaves.SaveMedical(this,patient,patient.Copy(),patientNote,patientNoteOld,isMedsDocumented:null));
+			Assert.AreEqual(0,_kit.TakeRequests().Count,"the box's line ends are no change");
+			patientNote.Medical="One\nTwo \u2714 \uD83D\uDE00";
+			HealthSaves.SaveMedical(this,patient,patient.Copy(),patientNote,patientNoteOld,isMedsDocumented:null);
+			Assert.AreEqual("One\r\nTwo \u2714 \uFFFD",(string)_kit.GetBody()["Medical"]!);
 		}
 
 		[TestMethod]

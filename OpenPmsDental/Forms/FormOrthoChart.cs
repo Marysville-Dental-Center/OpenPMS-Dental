@@ -115,6 +115,7 @@ namespace OpenPmsDental {
 					if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
 						if(ClinicalL.TrySave(() => OrthoSaves.OpenDay(_patient.PatNum,_listDisplayFieldNames))) {
 							_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
+							OrthoSaves.MarkNewDay(_listOrthoChartRows,DateTime.Today);
 						}
 					}
 					else {

@@ -473,7 +473,8 @@ namespace OpenPmsDental {
 				}
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its lines in the security log
-				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listAllergiesReconcile,ListAllergiesNew,ListAllergyDefsNew))) {
+				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listAllergiesReconcile,_listAllergies,() => Allergies.GetAll(_patient.PatNum,false),ListAllergiesNew,
+					ListAllergyDefsNew))) {
 					return;
 				}
 				ShowInterventions();

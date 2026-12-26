@@ -233,6 +233,15 @@ namespace OpenPmsApi.Tests {
 			ClinicalKit.AssertJson("[\"Wire\"]",_kit.GetBody()["FieldNames"]);
 			OrthoSaves.CloseDay(5);
 			Assert.AreEqual("Close",(string)_kit.GetBody()["Do"]!);
+			//The chart shows a row without a value only while it is new, and one that was read is not: today's was missing each morning.
+			DateTime dateTimeToday=new DateTime(2026,3,6);
+			B.OrthoChartRow orthoChartRowBefore=MakeRow(1,new DateTime(2026,3,5));
+			B.OrthoChartRow orthoChartRowTyped=MakeRow(2,dateTimeToday,("Hidden column","14"));
+			B.OrthoChartRow orthoChartRowToday=MakeRow(3,dateTimeToday,("Wire"," "));
+			OrthoSaves.MarkNewDay(new List<B.OrthoChartRow> { orthoChartRowBefore,orthoChartRowTyped,orthoChartRowToday },dateTimeToday);
+			Assert.AreEqual("False False True",orthoChartRowBefore.IsNew+" "+orthoChartRowTyped.IsNew+" "+orthoChartRowToday.IsNew);
+			OrthoSaves.MarkNewDay(new List<B.OrthoChartRow> { orthoChartRowBefore,orthoChartRowTyped },dateTimeToday);
+			Assert.IsFalse(orthoChartRowTyped.IsNew);
 			_kit.Api.Serve(ApiOperations.ReplaceOrthoChartTabs,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["OrthoChartTabNum"]=2,["TabName"]="B" },
 				new JsonObject { ["OrthoChartTabNum"]=9,["TabName"]="New" }) });
 			List<B.OrthoChartTab> listOrthoChartTabs=new List<B.OrthoChartTab> { new B.OrthoChartTab { OrthoChartTabNum=2,TabName="B" },new B.OrthoChartTab { TabName="New",IsHidden=true } };
@@ -258,8 +267,14 @@ namespace OpenPmsApi.Tests {
 			OrthoSaves.AddHardware(5,new List<long> { 3,4 },new List<string> { "7","8" });
 			ClinicalKit.AssertJson("[3,4]",_kit.GetBody()["OrthoHardwareSpecNums"]);
 			ClinicalKit.AssertJson("[\"7\",\"8\"]",_kit.GetBody()["Teeth"]);
-			OrthoSaves.AddHardwareOfRxs(5,new List<long> { 6 });
-			ClinicalKit.AssertJson("[6]",_kit.GetBody()["OrthoRxNums"]);
+			//The API stops at a tooth that is none, as the program does, and says nothing: the program does.
+			B.OrthoHardwareSpec orthoHardwareSpec=new B.OrthoHardwareSpec { OrthoHardwareSpecNum=3,OrthoHardwareType=B.EnumOrthoHardwareType.Bracket };
+			string textInvalid=OrthoSaves.AddHardwareOfRxs(5,new List<B.OrthoRx> { new B.OrthoRx { OrthoRxNum=6,OrthoHardwareSpecNum=3,Description="Upper",ToothRange="7,99,8" },
+				new B.OrthoRx { OrthoRxNum=7,OrthoHardwareSpecNum=3,Description="Lower",ToothRange="25" },new B.OrthoRx { OrthoRxNum=8,OrthoHardwareSpecNum=9,ToothRange="1" } },
+				x => x==3 ? orthoHardwareSpec : null);
+			ClinicalKit.AssertJson("[6,7,8]",_kit.GetBody()["OrthoRxNums"]);
+			StringAssert.Contains(textInvalid,"Upper, tooth \"99\"");
+			Assert.IsFalse(textInvalid.Contains("Lower"));
 			List<B.OrthoHardware> listOrthoHardwares=new List<B.OrthoHardware> { new B.OrthoHardware { OrthoHardwareNum=11 },new B.OrthoHardware { OrthoHardwareNum=12 } };
 			OrthoSaves.CopyHardware(5,listOrthoHardwares);
 			ClinicalKit.AssertJson("[11,12]",_kit.GetBody()["CopyFrom"]);

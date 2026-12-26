@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api {
 			bool isCreating=false,string what="item",TimeSpan? timeout=null,bool isBackground=false,IReadOnlyList<ApiSigner>? listSigners=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
-			JsonObject? jsonObjectBody=body==null ? null : body as JsonObject??ProcedureCalls.ToBody(body);
+			JsonObject? jsonObjectBody=body==null ? null : ApiTexts.Clean(body as JsonObject??ProcedureCalls.ToBody(body));//before the signature, so that the kept body sent again is the same save
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ProcedureCalls.ToText(x.Value)))+" "
 				+jsonObjectBody?.ToJsonString()+string.Concat((listSigners??new ApiSigner[0]).Select(x => " "+ProcedureCalls.ToText(x.UserNum)));
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
@@ -106,7 +106,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
 			apiSession.KeptSaves.Forget(saved);
-			isSame=apiKeptSave.Body.ToJsonString()==ProcedureCalls.ToBody(body).ToJsonString();
+			isSame=apiKeptSave.Body.ToJsonString()==ApiTexts.Clean(ProcedureCalls.ToBody(body)).ToJsonString();
 			return apiResponse;
 		}
 

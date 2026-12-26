@@ -73,8 +73,34 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>Brings the patient's prescriptions and their medications in step with what the service answered. The same answer again changes nothing.</summary>
 		public static ErxSynced Sync(long patNum,ErxOption erxOption,List<ErxPrescription> listErxPrescriptions) {
+			listErxPrescriptions=GetUsable(patNum,erxOption,listErxPrescriptions);
 			return ClinicalCalls.Save<ErxSynced>(listErxPrescriptions,ApiOperations.SyncErxPrescriptions,new SyncErxPrescriptionsRequest { PatNum=patNum,
 				Service=ToService(erxOption),Prescriptions=listErxPrescriptions }).Value!;
+		}
+
+		///<summary>Without the entries that can't be brought in step, each with a line in the log: one without a number of the service, and one that the service sent twice (the later one counts, as it did in the
+		///program). The API would refuse the whole list for one of them, and nothing newer would come in for the patient.</summary>
+		private static List<ErxPrescription> GetUsable(long patNum,ErxOption erxOption,List<ErxPrescription> listErxPrescriptions) {
+			List<ErxPrescription> listUsable=new List<ErxPrescription>();
+			for(int i=0;i<listErxPrescriptions.Count;i++) {
+				ErxPrescription erxPrescription=listErxPrescriptions[i];
+				bool isTwice=listErxPrescriptions.Skip(i+1).Any(x => x.ExternalId==erxPrescription.ExternalId && (x.IsSelfReported??false)==(erxPrescription.IsSelfReported??false));
+				if(!isTwice && IsNumberOf(erxOption,erxPrescription.ExternalId)) {
+					listUsable.Add(erxPrescription);
+					continue;
+				}
+				ApiLog.Write("MA-ROUTE-CHART: entry "+(i+1)+" of "+listErxPrescriptions.Count+" from "+ToService(erxOption)+" was left out for "+RecordReferenceText.Of(RecordKind.Patient,patNum)+": "
+					+(isTwice ? "it is in the list again" : "it has no number of the service")+".");
+			}
+			return listUsable;
+		}
+
+		///<summary>NewCrop's is a GUID, DoseSpot's a number above 0.</summary>
+		private static bool IsNumberOf(ErxOption erxOption,string? externalId) {
+			if(erxOption==ErxOption.DoseSpot) {
+				return long.TryParse(externalId,NumberStyles.None,CultureInfo.InvariantCulture,out long num) && num>0;
+			}
+			return Guid.TryParse(externalId,out Guid guid) && guid!=Guid.Empty;
 		}
 
 		///<summary>A prescription as the service has it, for Sync: the columns of the row the program would store, cut to their length. TEXT-LENGTHS: Sig and Notes are cut only until

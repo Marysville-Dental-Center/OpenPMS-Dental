@@ -178,6 +178,22 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue((bool)jsonArray[5]!["IsSelfReported"]!);
 			CollectionAssert.AreEqual(new[] { "301 Example 1","0 Vitamin" },listRxPatsNew.Select(x => x.RxNum+" "+x.Drug).ToList());
 		}
+
+		///<summary>One bad entry refused the whole list, so nothing newer came in for the patient until the service's list changed.</summary>
+		[TestMethod]
+		public void AnEntryWithoutANumber_OrTwice_IsLeftOut_AndTheRestComesIn() {
+			_kit.Api.Serve(ApiOperations.SyncErxPrescriptions,call => new JsonObject { ["Changed"]=true,["DeletedRxNums"]=new JsonArray(),["StoppedMedicationPatNums"]=new JsonArray(),["New"]=new JsonArray() });
+			ErxPrescription Make(string externalId,string drug,bool isSelfReported=false) {
+				ErxPrescription erxPrescription=PrescriptionSaves.MakeErxPrescription(externalId,new B.RxPat { Drug=drug },0,drug,"",isProvOrder:true);
+				erxPrescription.IsSelfReported=isSelfReported;
+				return erxPrescription;
+			}
+			PrescriptionSaves.Sync(5,B.ErxOption.DoseSpot,new List<ErxPrescription> { Make("7","First"),Make("","None"),Make("0","Zero"),Make("7","Later"),Make("7","The patient's",true),Make("abc","Letters"),Make("8","Other") });
+			CollectionAssert.AreEqual(new[] { "7 Later","7 The patient's","8 Other" },_kit.GetBody()["Prescriptions"]!.AsArray().Select(x => x!["ExternalId"]+" "+x["Drug"]).ToList());
+			const string GUID="ba4d4a84-af0a-4cbf-9437-36feda97d1b6";
+			PrescriptionSaves.Sync(5,B.ErxOption.NewCrop,new List<ErxPrescription> { Make(GUID,"First"),Make("7","No GUID"),Make(Guid.Empty.ToString("D"),"Empty") });
+			CollectionAssert.AreEqual(new[] { GUID+" First" },_kit.GetBody()["Prescriptions"]!.AsArray().Select(x => x!["ExternalId"]+" "+x["Drug"]).ToList());
+		}
 		#endregion DoseSpot
 	}
 }

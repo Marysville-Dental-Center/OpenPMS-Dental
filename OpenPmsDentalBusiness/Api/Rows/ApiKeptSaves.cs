@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			IdempotencyKey=idempotencyKey??Guid.NewGuid().ToString("N");
 			Signature=signature;
 			ETag=eTag;
-			Body=body;
+			Body=ApiTexts.Clean(body);
 			Confirm=confirm;
 		}
 	}
