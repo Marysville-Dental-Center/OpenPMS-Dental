@@ -25,7 +25,7 @@ With nothing selected, "the selected category" is the first in the list, so phot
    photos* before the camera opens. The choice is saved as the setting, logged under Setup like any preference change, and every
    workstation uses it from then on. Cancel opens no camera.
 3. **Permission.** Saving the setting needs **Setup**, as it does in Setup > Imaging and the camera's Settings window (`VideoCategoryPref`).
-   A user without it picks a category that is used until the program closes, is told *An administrator can keep it in Setup > Imaging*,
+   A user without it picks a category that is used until the program closes, is told *An administrator can keep it in Setup > Preferences > Imaging - General*,
    and is asked again after the next start until someone with Setup keeps one. A patient picture category (usage P) is refused with the
    warning the Learn window shows.
 4. **Camera Settings window:** its category list drops the "(selected category)" entry; the empty choice reads *(not set: ask at the next

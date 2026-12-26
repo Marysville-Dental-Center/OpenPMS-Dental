@@ -9,7 +9,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
-	///<summary>Setup > Softphone (CRM-3a, docs/specs/crm.md section 4.1.4): this workstation's softphone, on or off, and its own third-party SIP
+	///<summary>Setup > Manage > Softphone (CRM-3a, docs/specs/crm.md section 4.1.4): this workstation's softphone, on or off, and its own third-party SIP
 	///device in the phone system (owner, 2026-11-29: one device per workstation, in a ring group), saved in softphone.xml beside FreeDentalConfig.xml with the password protected for this computer. Test registers with what is
 	///typed. Controls are built in code (no designer file).</summary>
 	public class FormSoftphoneSettings:FormODBase {

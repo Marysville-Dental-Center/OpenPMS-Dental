@@ -2967,9 +2967,6 @@
     <Compile Update="User Controls\Preferences\UserControlEnterpriseReports.Designer.cs">
       <DependentUpon>UserControlEnterpriseReports.cs</DependentUpon>
     </Compile>
-    <Compile Update="User Controls\Preferences\UserControlExperimentalPrefs.Designer.cs">
-      <DependentUpon>UserControlExperimentalPrefs.cs</DependentUpon>
-    </Compile>
     <Compile Update="User Controls\Preferences\UserControlFamilyGeneral.Designer.cs">
       <DependentUpon>UserControlFamilyGeneral.cs</DependentUpon>
     </Compile>
@@ -5637,9 +5634,6 @@
     </EmbeddedResource>
     <EmbeddedResource Update="User Controls\Preferences\UserControlEnterpriseReports.resx">
       <DependentUpon>UserControlEnterpriseReports.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="User Controls\Preferences\UserControlExperimentalPrefs.resx">
-      <DependentUpon>UserControlExperimentalPrefs.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="User Controls\Preferences\UserControlFamilyGeneral.resx">
       <DependentUpon>UserControlFamilyGeneral.cs</DependentUpon>

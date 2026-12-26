@@ -1,5 +1,5 @@
 // SCRIBE-2b (docs/specs/scribe-structured-entry.md, section 4): the practice's code for one kind of work, for the cases chosen here: how many surfaces, which teeth, upper or
-// lower, primary or permanent, as far as its code depends on them. OK gives the choice back to Setup > Dictation, Words; nothing is saved here.
+// lower, primary or permanent, as far as its code depends on them. OK gives the choice back to Setup > Chart > Dictation, Words; nothing is saved here.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

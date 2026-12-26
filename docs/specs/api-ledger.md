@@ -472,7 +472,7 @@ before anything is deleted (bug 48). Order: splits, `recurringcharge.PayNum` 0, 
 ### 4.4 Refund from the account (`MM/ControlAccount.cs:1121`) → `refundPayment`
 
 "Payment is invalid."; "Cannot refund payments that have negative splits."; "Cannot refund payments attached to payment plans."; for work not performed "Refund adjustment type
-has not been set. Please go to Setup | Account to fix this.". Today: adjustments saved in FormAdjMulti, then the refund payment and splits, then Edit Payment; Cancel deletes the
+has not been set. Please go to Setup | Preferences | Account - General | Adjustments to fix this.". Today: adjustments saved in FormAdjMulti, then the refund payment and splits, then Edit Payment; Cancel deletes the
 payment and the adjustments, without a log line (a card refund voided on Cancel keeps both payments: bug 34). In the move the windows show drafts, and one `refundPayment` `{PayNum, Payment, Splits, Adjustments}` writes both at Save:
 adjustments, payment, splits. The specification's version (amount and type only) lacks the adjustments and staff's own splits.
 

@@ -171,7 +171,7 @@ The ten `InsHist*Codes` preferences (`InsHistBWCodes`, `InsHistDebridementCodes`
 - **UI.**
   - Insurance History window (Ins Plan > Hist, or a double-click on the Family module's insurance-history grid). Grid columns stay as today: category, last date(s), and date entry. The row set is now dynamic.
   - The Family module's insurance-history area under each plan shows the same dynamic rows.
-  - Preferences > Treatment Plan > General: remove the ten Insurance History code text boxes, and put a note there pointing to Setup > Code Groups.
+  - Preferences > Treatment Plan > General: remove the ten Insurance History code text boxes, and put a note there pointing to Setup > Chart > Code Groups.
 - **Business rules.**
   1. **Reading history.** For each history row, the shown date is the most recent of these, for this subscriber's plan:
      - EO or C procedures with an InsHist claimproc;
@@ -861,7 +861,7 @@ The ten `InsHist*Codes` preferences (`InsHistBWCodes`, `InsHistDebridementCodes`
   - <https://opendental.blog/software-update-stable-version-26-1-highlights/> (tick Show In History).
   - <https://www.opendental.com/OpenDentalDiffDocumentation26-1.xml> (`ShowInHistory`; `HistProcCode`, a single code used when history is created and required exactly when `ShowInHistory` is set; `IsPerioFourQuads`, which makes four quadrant rows).
   - Baseline: <https://www.opendental.com/manual/codegroups.html> (24.3).
-- **User-visible behavior.** In Setup > Code Groups, a group can be shown as an Insurance History category. It then needs a history procedure code, and it can optionally expand into four quadrant rows.
+- **User-visible behavior.** In Setup > Chart > Code Groups, a group can be shown as an Insurance History category. It then needs a history procedure code, and it can optionally expand into four quadrant rows.
 - **UI.**
   - **Code Group Edit** (`FormCodeGroupEdit`):
     - a "Show In History" checkbox;

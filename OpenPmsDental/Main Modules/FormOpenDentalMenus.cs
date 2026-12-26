@@ -158,9 +158,12 @@ namespace OpenPmsDental{
 		#region Setup
 		///<summary>Setup Main</summary>
 		private void LayoutMenuSetup(MenuItemOD menuItemSetup) {
-			//Preferences-----------------------------------------------------------------------------------------------------
-			MenuItemOD menuItemPrefences=new MenuItemOD("Preferences",menuItemPreferences_Click);
-			menuItemSetup.Add(menuItemPrefences);
+			//SETUP-MENU (docs/specs/setup-menu.md, section 2; owner, 2026-12-26): what the whole program shares, one submenu per module, then the practice's
+			//tools. A new entry goes into the submenu of its module or its group; a new entry at this level needs the owner (ui-organization.md, U2).
+			menuItemSetup.Add("Preferences",menuItemPreferences_Click);
+			menuItemSetup.Add("Definitions",menuItemDefinitions_Click);
+			menuItemSetup.Add("Display Fields",menuItemDisplayFields_Click);
+			menuItemSetup.Add("Practice",menuItemPractice_Click);
 			menuItemSetup.AddSeparator();
 			//Appointments----------------------------------------------------------------------------------------------------
 			MenuItemOD menuItemAppts=new MenuItemOD("Appointments");
@@ -186,65 +189,27 @@ namespace OpenPmsDental{
 			MenuItemOD menuItemManage=new MenuItemOD("Manage");
 			menuItemSetup.Add(menuItemManage);
 			LayoutSubMenuManage(menuItemManage);
-			menuItemSetup.AddSeparator();
-			//Advanced Setup--------------------------------------------------------------------------------------------------
-			MenuItemOD menuItemAdvSetup=new MenuItemOD("Advanced Setup");
-			menuItemSetup.Add(menuItemAdvSetup);
-			LayoutSubMenuAdvSetup(menuItemAdvSetup);
-			//Menus below have no submenus (name as shown)--------------------------------------------------------------------
-			menuItemSetup.Add("Alert Categories",menuItemAlertCategories_Click);
-			menuItemSetup.Add("Auto Codes",menuItemAutoCodes_Click);
-			menuItemSetup.Add("Automation",menuItemAutomation_Click);
-			menuItemSetup.Add("Auto Notes",menuItemAutoNotes_Click);
-			menuItemSetup.Add("Code Groups",menuItemCodeGroups_Click);
 			//CRM-1: the CRM's setup (docs/specs/crm.md, 11.5; FormOpenDentalCrm.cs): its refresh settings and (UI-ORG-1) the Communication settings the
 			//OpenPMS API keeps; shown whenever this computer has an OpenPMS API address (docs/specs/ui-organization.md #13).
 			_menuItemSetupCrm=new MenuItemOD("CRM",menuItemSetupCrm_Click) { Available=false };
 			menuItemSetup.Add(_menuItemSetupCrm);
-			menuItemSetup.Add("Data Paths",menuItemDataPath_Click);
-			menuItemSetup.Add("Definitions",menuItemDefinitions_Click);
-			_menuItemDentalSchools=new MenuItemOD("Dental Schools",menuItemDentalSchools_Click);
-			menuItemSetup.Add(_menuItemDentalSchools);
-			//SCRIBE-1d: dictation's setup (docs/specs/scribe-1-dictation.md, section 8; ui-organization.md #76): shown whenever this computer has an
-			//OpenPMS API address (U8), set again at each sign-in (RefreshMenuFrontDesk).
-			_menuItemDictation=new MenuItemOD("Dictation",menuItemDictation_Click) { Available=false };
-			menuItemSetup.Add(_menuItemDictation);
-			menuItemSetup.Add("Display Fields",menuItemDisplayFields_Click);
-			_menuItemEForms=new MenuItemOD("eForms",menuItemEForms_Click);	
-			menuItemSetup.Add(_menuItemEForms);
-			menuItemSetup.Add("Fee Schedules",menuItemFeeScheds_Click);
-			_menuItemFeeSchedGroups=new MenuItemOD("Fee Schedule Groups",menuFeeSchedGroups_Click);
-			menuItemSetup.Add(_menuItemFeeSchedGroups);
-			//API-1: the practice's shared devices, their settings and the staff PINs (docs/specs/openpms-api-mode.md, 3.8).
-			_menuItemFrontDeskDevices=new MenuItemOD("Front Desk Devices",menuItemFrontDeskDevices_Click);
-			_menuItemFrontDeskDevices.Available=false;
-			menuItemSetup.Add(_menuItemFrontDeskDevices);
-			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
-			//API-SET-1 (docs/specs/api-practice-settings.md, section 4): Setup > OpenPMS API > Practice settings is gone; each part's settings are edited
-			//where the part is set up (Setup > CRM, Front Desk Devices, the Workflow window, Setup > eForms' Settings and Patient App tabs).
-			menuItemSetup.Add("Practice",menuItemPractice_Click);
-			menuItemSetup.Add("Program Links",menuItemLinks_Click);
-			menuItemSetup.Add("Quick Paste Notes",menuItemQuickPasteNotes_Click);
-			menuItemSetup.Add("Reports",menuItemReports_Click);
-			menuItemSetup.Add("Required Fields",menuItemRequiredFields_Click);
-			_menuItemRequirementsNeeded=new MenuItemOD("Requirements Needed",menuItemRequirementsNeeded_Click);
-			menuItemSetup.Add(_menuItemRequirementsNeeded);
-			menuItemSetup.Add("Schedules",menuItemSched_Click);
-			menuItemSetup.Add("Security",menuItemSecurity_Click);
-			menuItemSetup.Add("Security Add User",menuItemSecurityAddUser_Click);
-			menuItemSetup.Add("Security Badges",menuItemSecurityBadges_Click);
-			menuItemSetup.Add("Sheets",menuItemSheets_Click);
-			menuItemSetup.Add("Softphone",menuItemSoftphoneSettings_Click);
-			menuItemSetup.Add("Spell Check",menuItemSpellCheck_Click);
-			//The remembered host keys of the SSH servers: SFTP image storage (Data Paths), the SFTP clearinghouses, TSI and HL7.
-			menuItemSetup.Add("SSH Host Keys",menuItemSshHostKeys_Click);
-			menuItemSetup.Add("Tasks",menuItemTask_Click);
-			//Web Forms were hosted by Open Dental and are not available in this build.
 			menuItemSetup.AddSeparator();
-			//Obsolete--------------------------------------------------------------------------------------------------------
-			MenuItemOD menuItemObsolete=new MenuItemOD("Obsolete");
-			menuItemSetup.Add(menuItemObsolete);
-			LayoutSubMenuObsolete(menuItemObsolete);
+			//Forms and Notes-------------------------------------------------------------------------------------------------
+			MenuItemOD menuItemFormsNotes=new MenuItemOD("Forms and Notes");
+			menuItemSetup.Add(menuItemFormsNotes);
+			LayoutSubMenuFormsNotes(menuItemFormsNotes);
+			//Users and Security----------------------------------------------------------------------------------------------
+			MenuItemOD menuItemUsersSecurity=new MenuItemOD("Users and Security");
+			menuItemSetup.Add(menuItemUsersSecurity);
+			LayoutSubMenuUsersSecurity(menuItemUsersSecurity);
+			menuItemSetup.Add("Program Links",menuItemLinks_Click);
+			//Advanced Setup--------------------------------------------------------------------------------------------------
+			MenuItemOD menuItemAdvSetup=new MenuItemOD("Advanced Setup");
+			menuItemSetup.Add(menuItemAdvSetup);
+			LayoutSubMenuAdvSetup(menuItemAdvSetup);
+			//API-SET-1 (docs/specs/api-practice-settings.md, section 4): Setup > OpenPMS API > Practice settings is gone; each part's settings are edited
+			//where the part is set up (Setup > CRM, Front Desk Devices, the Workflow window, the Settings and Patient App tabs of eForms).
+			//Web Forms were hosted by Open Dental and are not available in this build.
 		}
 
 		///<summary>Setup: Appointments</summary>
@@ -262,12 +227,12 @@ namespace OpenPmsDental{
 			menuItemAppts.Add(_menuItemOnlineScheduling);
 			menuItemAppts.Add("Appointment Views",menuItemApptViews_Click);
 			menuItemAppts.Add("Confirmations",menuItemConfirmations_Click);
-			menuItemAppts.Add("Insurance Verification",menuItemInsVerify_Click);
 			menuItemAppts.Add("Operatories",menuItemOperatories_Click);
 			menuItemAppts.Add("Recall",menuItemRecall_Click);
 			menuItemAppts.Add("Recall Types",menuItemRecallTypes_Click);
 			_menuItemReactivation=new MenuItemOD("Reactivation",menuItemReactivation_Click);
 			menuItemAppts.Add(_menuItemReactivation);
+			menuItemAppts.Add("Schedules",menuItemSched_Click);
 		}
 
 		///<summary>Setup: Family/Insurance</summary>
@@ -277,6 +242,7 @@ namespace OpenPmsDental{
 			menuItemFamIns.Add("Insurance Blue Book",menuItemInsBlueBook_Click);
 			menuItemFamIns.Add("Insurance Categories",menuItemInsCats_Click);
 			menuItemFamIns.Add("Insurance Filing Codes",menuItemInsFilingCodes_Click);
+			menuItemFamIns.Add("Insurance Verification",menuItemInsVerify_Click);
 			menuItemFamIns.Add("Patient Field Defs",menuItemPatFieldDefs_Click);
 			menuItemFamIns.Add("Payer IDs",menuItemPayerIDs_Click);
 			//PREDET-2: the Predet column's candidate codes and quiet time, and the follow-up settings the OpenPMS API keeps
@@ -286,6 +252,7 @@ namespace OpenPmsDental{
 			ODException.SwallowAnyException(() => hasApiAddressFamIns=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
 			_menuItemPredeterminations.Available=hasApiAddressFamIns;
 			menuItemFamIns.Add(_menuItemPredeterminations);
+			menuItemFamIns.Add("Required Fields",menuItemRequiredFields_Click);
 		}
 
 		///<summary>Setup: Account</summary>
@@ -293,13 +260,24 @@ namespace OpenPmsDental{
 			menuItemAccount.Add("Allocations",menuItemAllocations_Click);
 			_menuItemDefaultCCProcs=new MenuItemOD("Default CC Procedures",menuItemDefaultCCProcs_Click);
 			menuItemAccount.Add(_menuItemDefaultCCProcs);
+			menuItemAccount.Add("Fee Schedules",menuItemFeeScheds_Click);
+			_menuItemFeeSchedGroups=new MenuItemOD("Fee Schedule Groups",menuFeeSchedGroups_Click);
+			menuItemAccount.Add(_menuItemFeeSchedGroups);
 			menuItemAccount.Add("Pay Plan Templates",menuItemPayPlanTemplates_Click);
 		}
 
 		///<summary>Setup: Chart</summary>
 		private void LayoutSubMenuChart(MenuItemOD menuItemChart) {
+			menuItemChart.Add("Auto Codes",menuItemAutoCodes_Click);
+			menuItemChart.Add("Auto Notes",menuItemAutoNotes_Click);
+			menuItemChart.Add("Code Groups",menuItemCodeGroups_Click);
+			//SCRIBE-1d: dictation's setup (docs/specs/scribe-1-dictation.md, section 8; ui-organization.md #76): shown whenever this computer has an
+			//OpenPMS API address (U8), set again at each sign-in (RefreshMenuFrontDesk).
+			_menuItemDictation=new MenuItemOD("Dictation",menuItemDictation_Click) { Available=false };
+			menuItemChart.Add(_menuItemDictation);
 			_menuItemEHR=new MenuItemOD("EHR",menuItemEHR_Click);
 			menuItemChart.Add(_menuItemEHR);
+			menuItemChart.Add("Laboratories",menuItemLaboratories_Click);
 			menuItemChart.Add("Procedure Buttons",menuItemProcedureButtons_Click);
 		}
 
@@ -315,11 +293,15 @@ namespace OpenPmsDental{
 
 		///<summary>Setup: Manage</summary>
 		private void LayoutSubMenuManage(MenuItemOD menuItemManage) {
+			menuItemManage.Add("Automation",menuItemAutomation_Click);
 			menuItemManage.Add("E-mail",menuItemEmail_Click);
 			//UI-ORG-1: inventory tracking's setup and the default materials, also from Setup (docs/specs/ui-organization.md #20 and #21).
 			menuItemManage.Add("Inventory",menuItemInventorySetup_Click);
 			menuItemManage.Add("Messaging",menuItemMessaging_Click);
 			menuItemManage.Add("Messaging Buttons",menuItemMessagingButs_Click);
+			menuItemManage.Add("Reports",menuItemReports_Click);
+			menuItemManage.Add("Softphone",menuItemSoftphoneSettings_Click);
+			menuItemManage.Add("Tasks",menuItemTask_Click);
 			menuItemManage.Add("Time Cards",menuItemTimeCards_Click);
 			//API-2b: shown whenever this computer has an OpenPMS API address; the window says why when the API cannot serve workflow
 			//(docs/specs/openpms-api-mode.md, 3.7.1; owner, 2026-12-02). Set again at each sign-in (BeginWorkflowAlertsThread). UI-ORG-1: workflow's
@@ -334,19 +316,43 @@ namespace OpenPmsDental{
 		///<summary>Setup: Advanced Setup</summary>
 		private void LayoutSubMenuAdvSetup(MenuItemOD menuItemAdvSetup) {
 			menuItemAdvSetup.Add("Computers",menuItemComputers_Click);
+			menuItemAdvSetup.Add("Data Paths",menuItemDataPath_Click);
+			_menuItemDentalSchools=new MenuItemOD("Dental Schools",menuItemDentalSchools_Click);
+			menuItemAdvSetup.Add(_menuItemDentalSchools);
 			menuItemAdvSetup.Add("HIE",menuItemHIE_Click);
 			_menuItemHL7=new MenuItemOD("HL7",menuItemHL7_Click);
 			menuItemAdvSetup.Add(_menuItemHL7);
 			_menuItemReplication=new MenuItemOD("Replication",menuItemReplication_Click);
 			menuItemAdvSetup.Add(_menuItemReplication);
+			_menuItemRequirementsNeeded=new MenuItemOD("Requirements Needed",menuItemRequirementsNeeded_Click);
+			menuItemAdvSetup.Add(_menuItemRequirementsNeeded);
 			menuItemAdvSetup.Add("Show Features",menuItemEasy_Click);
 			menuItemAdvSetup.Add("Scheduled Processes",MenuItemScheduledProcesses_Click);
+			//The remembered host keys of the SSH servers: SFTP image storage (Data Paths), the SFTP clearinghouses, TSI and HL7.
+			menuItemAdvSetup.Add("SSH Host Keys",menuItemSshHostKeys_Click);
 		}
 
-		///<summary>Setup: Obsolete</summary>
-		private void LayoutSubMenuObsolete(MenuItemOD menuItemObsolete) {
-			menuItemObsolete.Add("Letters",menuItemLetters_Click);
-			menuItemObsolete.Add("Questionnaire",menuItemQuestions_Click);
+		///<summary>Setup: Forms and Notes</summary>
+		private void LayoutSubMenuFormsNotes(MenuItemOD menuItemFormsNotes) {
+			_menuItemEForms=new MenuItemOD("eForms",menuItemEForms_Click);
+			menuItemFormsNotes.Add(_menuItemEForms);
+			menuItemFormsNotes.Add("Letters",menuItemLetters_Click);
+			menuItemFormsNotes.Add("Questionnaire",menuItemQuestions_Click);
+			menuItemFormsNotes.Add("Quick Paste Notes",menuItemQuickPasteNotes_Click);
+			menuItemFormsNotes.Add("Sheets",menuItemSheets_Click);
+			menuItemFormsNotes.Add("Spell Check",menuItemSpellCheck_Click);
+		}
+
+		///<summary>Setup: Users and Security</summary>
+		private void LayoutSubMenuUsersSecurity(MenuItemOD menuItemUsersSecurity) {
+			menuItemUsersSecurity.Add("Alert Categories",menuItemAlertCategories_Click);
+			//API-1: the practice's shared devices, their settings and the staff PINs (docs/specs/openpms-api-mode.md, 3.8).
+			_menuItemFrontDeskDevices=new MenuItemOD("Front Desk Devices",menuItemFrontDeskDevices_Click);
+			_menuItemFrontDeskDevices.Available=false;
+			menuItemUsersSecurity.Add(_menuItemFrontDeskDevices);
+			menuItemUsersSecurity.Add("Security",menuItemSecurity_Click);
+			menuItemUsersSecurity.Add("Security Add User",menuItemSecurityAddUser_Click);
+			menuItemUsersSecurity.Add("Security Badges",menuItemSecurityBadges_Click);
 		}
 		#endregion Setup
 

@@ -46,7 +46,7 @@ namespace OpenPmsDental{
 			}
 			if(!VideoCategoryPref.CanEdit()){
 				_defNumCameraCategoryChosen=def.DefNum;
-				MessageBox.Show(Lan.g(this,"Camera photos go to this category until the program closes. An administrator can keep it in Setup > Imaging.")
+				MessageBox.Show(Lan.g(this,"Camera photos go to this category until the program closes. An administrator can keep it in Setup > Preferences > Imaging - General.")
 					+"\r\n"+def.ItemName);
 				return def.DefNum;
 			}

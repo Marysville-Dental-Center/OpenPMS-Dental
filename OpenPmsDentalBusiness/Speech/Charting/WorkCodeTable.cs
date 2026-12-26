@@ -1,4 +1,4 @@
-// Setup > Dictation, Words, without its window (SCRIBE-2b; docs/specs/scribe-structured-entry.md, section 4): every kind of work a dentist may say, in every case its code
+// Setup > Chart > Dictation, Words, without its window (SCRIBE-2b; docs/specs/scribe-structured-entry.md, section 4): every kind of work a dentist may say, in every case its code
 // depends on, with the practice's saved code, else what its AutoCodes and buttons answer today, else the one code of its own list that says it (WorkCodeMatcher). A person
 // checks the page and saves it; until then nothing suggested here is used. Cases with the same code are one row.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

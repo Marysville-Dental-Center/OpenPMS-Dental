@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			+"come.";
 		public const string TextNoAddress="This computer is not set up for the OpenPMS API, so there is no CRM to show. An administrator sets the "
 			+"OpenPMS API's address on this computer.";
-		public const string TextNoPermission="Your user has no Communication Contacts permission. An administrator can give it in Setup > Security.";
+		public const string TextNoPermission="Your user has no Communication Contacts permission. An administrator can give it in Setup > Users and Security > Security.";
 		public const string TextNotServed="The OpenPMS API on this server doesn't serve the CRM: its communication part is off or not installed. Ask "
 			+"whoever runs the practice's OpenPMS API to turn it on, then click Refresh.";
 		public const string TextNotAnswering="The OpenPMS API is not answering. Check that its computer is on and connected to the network, then click "

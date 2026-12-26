@@ -5,7 +5,7 @@ fork-only permissions for each (contacts, recordings, workflow setup, analytics 
 want to continue to use the OD permissions model. CRM access and detailed permissions are tracked in the OD db. They can be added via openpms
 by openpms admin." So the four permissions are ordinary `EnumPermType` values: stored as grant rows in the office's database (since FORK-ROWS,
 2026-12-12, in the program's own table `forkgrouppermission`, which has `grouppermission`'s columns; [fork-rows.md](fork-rows.md)),
-granted per user group in Setup > Security like every other permission, and read by the OpenPMS API (the `x-permission` lists of its
+granted per user group in Setup > Users and Security > Security like every other permission, and read by the OpenPMS API (the `x-permission` lists of its
 specification, the OpenPMS-Dental-API repository) as well as by the program.
 
 Status: design for the package API-PERMS ([port note](../port-notes/API-PERMS.md)), done. The upgrade grants of section 5 were a proposal;
@@ -24,7 +24,7 @@ for recordings the owner decided on 2026-12-05 that the Admin group gets them by
 
 ## 1. What changes
 
-- Four new permissions in Setup > Security, in the places of section 3, which an administrator grants per user group.
+- Four new permissions in Setup > Users and Security > Security, in the places of section 3, which an administrator grants per user group.
 - One fork migration step gives three of them, once, to the user groups that hold the permission the API uses for that feature today, so
   nobody loses access when the API starts to check the new permission (section 5).
 - No table, column or key changes: a `grouppermission` row is data, and `grouppermission.PermType` is `smallint(6)`, which holds the values.

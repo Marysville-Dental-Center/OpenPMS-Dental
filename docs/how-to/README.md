@@ -13,7 +13,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Update the program](update-the-program.md) | A new version installed on each computer from the database: at startup, after the idle time, or now from Help > Update |
 | [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md) | The computer knows the practice's OpenPMS API server, tested |
 | [Work leads and the follow-up inbox in the CRM](use-the-crm.md) | Leads and callers followed up, sorted, and made patients, from the CRM module |
-| [Set up patient forms and the Patient App](set-up-patient-forms-and-the-patient-app.md) | How patients sign their forms, where signed documents are filed, and what the Patient App does, in Setup > eForms |
+| [Set up patient forms and the Patient App](set-up-patient-forms-and-the-patient-app.md) | How patients sign their forms, where signed documents are filed, and what the Patient App does, in Setup > Forms and Notes > eForms |
 | [Set up online scheduling](set-up-online-scheduling.md) | The rule sets that say who may book online, which visits, when, and what happens on a cancellation, in Setup > Appointments |
 | [Manage the front desk devices and PINs](manage-front-desk-devices.md) | The practice's shared tablets enrolled and managed, and each staff member's PIN for them |
 | [See and set up the practice's workflow](use-the-workflow-window.md) | The API's automated jobs on or off with their settings, previewed, and their alerts seen in the Alerts window with the program's, the one work list (For, Mine, Open to the window that settles an entry); Recall Sync run from Recall Types |

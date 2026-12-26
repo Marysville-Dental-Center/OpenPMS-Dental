@@ -254,7 +254,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 				throw new ArgumentException(string.Join(" ",listProblems));
 			}
 			XElement root=new XElement(ROOT,
-				new XComment(" This workstation's softphone (Setup > Softphone). The password is protected with DPAPI for this computer. "),
+				new XComment(" This workstation's softphone (Setup > Manage > Softphone). The password is protected with DPAPI for this computer. "),
 				new XElement("Enabled",settings.IsEnabled ? "true" : "false"),
 				new XElement("Server",settings.Server),
 				new XElement("Port",settings.Port.ToString(CultureInfo.InvariantCulture)),

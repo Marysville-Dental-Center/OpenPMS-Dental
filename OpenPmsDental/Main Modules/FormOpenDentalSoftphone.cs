@@ -11,7 +11,7 @@ using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary>The main window's part of the softphone (CRM-3a, docs/specs/crm.md section 4.1): the service it holds (an instance field, no static
-	///state of its own), the Phone menu item, Setup > Softphone, the windows (SoftphoneWindows), and the unregistration before the program closes.
+	///state of its own), the Phone menu item, Setup > Manage > Softphone, the windows (SoftphoneWindows), and the unregistration before the program closes.
 	///</summary>
 	public partial class FormOpenDental:IClickToCallHost {
 		private SoftphoneService _softphoneService;
@@ -47,7 +47,7 @@ namespace OpenPmsDental {
 				_crmHost.ActionRefreshed=() => _=_softphoneService.PlacedCallReporter.FlushAsync(System.Threading.CancellationToken.None);
 			}
 			_softphoneService.StatusChanged+=(sender,e) => {
-				//The engine is made at the first start, which may come later (Setup > Softphone).
+				//The engine is made at the first start, which may come later (Setup > Manage > Softphone).
 				if(_softphoneService.Engine!=null) {
 					_softphoneService.Engine.RegistrationChanged-=SoftphoneEngine_RegistrationChanged;
 					_softphoneService.Engine.RegistrationChanged+=SoftphoneEngine_RegistrationChanged;

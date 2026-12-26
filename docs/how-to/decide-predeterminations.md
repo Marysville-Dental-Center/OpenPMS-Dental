@@ -8,7 +8,7 @@ and each procedure's state, and files the follow-up tasks.
 
 - The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one the **Predet** column and
   the setup window are not shown, and the module is as before.
-- The providers' user group has **Predetermination Decision** (Setup > Security, under the OpenPMS API's permissions). Without it the
+- The providers' user group has **Predetermination Decision** (Setup > Users and Security > Security, under the OpenPMS API's permissions). Without it the
   column is shown read-only.
 - The practice has a default dental clearinghouse that sends 837 claims (Setup > Family / Insurance > Clearinghouses).
 - A practice that changed its Treatment Plan display fields adds **Predet** in Setup > Display Fields (Treatment Plan category).

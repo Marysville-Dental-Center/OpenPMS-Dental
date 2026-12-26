@@ -71,7 +71,7 @@ Description stays on one line (a break there becomes a space).
 | Carrier | Edit Carrier | the carrier `CarrierNum` (read-only without CarrierEdit, as from the carrier list) | CarrierEdit | Lists > Insurance Carriers, double-click |
 | CommunicationSettings | CRM settings (the e-mail unsubscribe page is one of its rows) | the window | Setup | Setup > CRM |
 | HieSetup | HIE | the window | Setup | Setup > Advanced Setup > HIE |
-| FrontDeskDevices | Front Desk Devices, **PINs** tab | the tab | Security Admin, with the API's address, as its menu | Setup > Front Desk Devices |
+| FrontDeskDevices | Front Desk Devices, **PINs** tab | the tab | Security Admin, with the API's address, as its menu | Setup > Users and Security > Front Desk Devices |
 | EmailAddress | Edit Email Address | the address `EmailAddressNum` | Setup | Setup > Manage > E-mail, double-click |
 | TimeSynchronization | Time Synchronization (this computer's clock against an internet time server and the database server) | the window | Setup to set the clock (the window checks it) | Setup > Chart > EHR > Time Synchronization |
 

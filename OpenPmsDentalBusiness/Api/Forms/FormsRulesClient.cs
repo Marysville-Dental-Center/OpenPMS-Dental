@@ -1,5 +1,5 @@
 // API-SET-2 (docs/specs/api-practice-settings.md, section 5): the forms due rules' operations through one session (listFormsRules, getFormsRule,
-// createFormsRule, updateFormsRule, deleteFormsRule), and the saves Setup > eForms' Due Rules tab makes with them: a rule created or changed (only
+// createFormsRule, updateFormsRule, deleteFormsRule), and the saves Setup > Forms and Notes > eForms' Due Rules tab makes with them: a rule created or changed (only
 // the fields changed, with If-Match), a rule deleted, a rule moved up or down (the ItemOrder of the rules it passes). The list carries no ETag, so a
 // change first reads the rule (getFormsRule, its ETag) and refuses as a 412 when the rule read is newer than the rule listed. A 412 is worded for the
 // due rules: the window reads the list again. The rules are the practice's setup, not patient data; only operation names and numbers are logged.

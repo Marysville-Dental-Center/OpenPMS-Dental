@@ -279,7 +279,7 @@ It uses the date or days restriction from the procedure's `DateEntryC`, or the c
 - The plan's own Locked checkbox and the Pay Plan Unlock permission still apply.
 - Other locked items (payments, adjustments, procedures) stay locked.
 
-**UI:** a checkbox in the Global Lock Date window (Setup, Security, Lock Date), next to "Lock includes administrators". Our label: "Payment plans are not affected by the global lock".
+**UI:** a checkbox in the Global Lock Date window (Setup, Users and Security, Security, Lock Date), next to "Lock includes administrators". Our label: "Payment plans are not affected by the global lock".
 **Rules:**
 
 - `Security.IsGlobalDateLock` returns false for `EnumPermType.PayPlanEdit` when the preference is on. Also cover any pay-plan charge permissions that route through it. `Security.IsAuthorized` calls `IsGlobalDateLock` too (line 219), so dated `IsAuthorized(PayPlanEdit,…)` checks follow automatically.
@@ -694,7 +694,7 @@ Implement exactly the cases 25.3.48 allows. Keep rule 2 and rule 4 unless the te
 **UI**
 
 - Edit Transaction: a **Print Check** button, visible only when the account viewed is an Asset account and the transaction is in simple view with a single other account. For split transactions, see below.
-- Setup, Sheets: **Check** appears in the sheet-type list. An internal default layout, "Internal Check", is added. Custom check sheets can be made from it.
+- Setup, Forms and Notes, Sheets: **Check** appears in the sheet-type list. An internal default layout, "Internal Check", is added. Custom check sheets can be made from it.
 
 **Check sheet fields** (our field names; **VERIFY** against the internal layout on 25.3.48)
 

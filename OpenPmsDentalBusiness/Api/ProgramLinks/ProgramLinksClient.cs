@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		public const string CodeCollectionBillingTypeMissing="collection_billing_type_missing";
 		#endregion Codes
 		#region A failed test's FailureCode (spec bb690c5)
-		///<summary>The SFTP server presented a key other than the remembered one; the API recorded the refusal for Setup, SSH Host Keys.</summary>
+		///<summary>The SFTP server presented a key other than the remembered one; the API recorded the refusal for Setup, Advanced Setup, SSH Host Keys.</summary>
 		public const string FailureHostKeyRefused="host_key_refused";
 		public const string FailureCredentialsRejected="credentials_rejected";
 		public const string FailureCredentialsMissing="credentials_missing";

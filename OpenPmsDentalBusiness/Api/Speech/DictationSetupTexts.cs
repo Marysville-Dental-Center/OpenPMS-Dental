@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Dictation says: the microphones to choose from and what Test found, the
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Chart > Dictation says: the microphones to choose from and what Test found, the
 // providers' devices and their buttons, whether dictation is on, who may review for whom, how the transcription computer is, and what the API's
 // refusals mean to staff. A record is named, never numbered; a provider hidden since is named and marked. Texts of devices and of the API are cleaned
 // and bounded. No window, no device; only GetFolderProblem reaches the share.

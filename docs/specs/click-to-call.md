@@ -220,7 +220,7 @@ reports return) marks a column whose untranslated SQL name names a phone (`HmPho
   `comm/softphones/{ComputerNum}`, superseding a `softphone.xml` value): the program keeps **no copy**. A dial reads the record's `DialPrefix`
   (`getCommSoftphone`, at most 3 seconds) and puts it in front; the API's value is untrusted, so one that is not 0 to 8 characters of
   digits, `*` and `#` is not used. When the computer does not use the API, the workstation has no record, or the API does not answer in
-  time, the number is dialled as stored. **Setup > Softphone** gets one row, **Dial prefix**, a narrow field read from the API when the
+  time, the number is dialled as stored. **Setup > Manage > Softphone** gets one row, **Dial prefix**, a narrow field read from the API when the
   window opens and saved to it with OK (`updateCommSoftphone`, only `DialPrefix` sent, with the ETag read; a 412 reads it again and says
   so); read-only, with the reason, for a user without the Setup or Phone Extension permission, and when there is no API. When the API has
   no record for the workstation (404), such a user types the prefix and OK creates the record (sent without If-Match; with a record, If-Match
@@ -285,7 +285,7 @@ owner sees them; the approvals go to [approved.tsv](../../tests/WindowChecksTest
 | Details grids | the Family module (patient information with the buttons; an insurance column with a pending plan's phone), the appointment window |
 | List grids and menus | the recall list with a row's menu open, Select Patient (WPF) with a row's menu, the carrier list, an appointment's menu on the schedule, the query window |
 | The CRM | the contact window with Call enabled, the module's contact list with a row's menu (after CRM-1b) |
-| Softphone | Setup > Softphone with the dial prefix, the softphone window with an extension to send and with a call already up |
+| Softphone | Setup > Manage > Softphone with the dial prefix, the softphone window with an extension to send and with a call already up |
 
 ## 13. The package's steps
 
@@ -294,7 +294,7 @@ The owner's review of this design and the answers to section 14 come first; the 
 (`tools\run-tests.ps1 -Mode Targeted -Include SoftphoneTests` and the window suites it touches), its gallery audited, and its rows of
 `phone-places.tsv` turned from pending to covered:
 
-1. **CRM-3c-1, the core:** `CallNumber`, `CallTarget`, `CallTargets`, the dialer and host, the dial prefix and Setup > Softphone's row, the
+1. **CRM-3c-1, the core:** `CallNumber`, `CallTarget`, `CallTargets`, the dialer and host, the dial prefix and Setup > Manage > Softphone's row, the
    softphone window's extension and busy lines; the WinForms and WPF helpers, `UiCallButton`, the WPF text box part, the grid additions
    (menu providers, `IsPhoneNumber`, the cell button, the keyboard menu) in `GridOD` and the WPF grid; the Call icon; the audit test with
    `phone-places.tsv` (every place of appendix A, pending or exempt); the phone fields measured. The shared signatures change here only.
@@ -318,7 +318,7 @@ say what is built; commit and push; the owner reviews the galleries and the appr
 **Answered (owner, 2026-11-30, as cards, all as recommended):** (1) "Yes, all numbers": the four lists without a number and the recall
 and confirmation lists offer Call items for every number the patient has; (2) "Disabled, with reason": with the softphone on but not
 registered, the control shows disabled with the reason, and with the softphone off every window is as today; (3) "On a button press":
-**Send extension** after the call connects; (4) "Yes, optional setting": a dial prefix per workstation in Setup > Softphone, empty by
+**Send extension** after the call connects; (4) "Yes, optional setting": a dial prefix per workstation in Setup > Manage > Softphone, empty by
 default, with its own gallery. **Later the same day** (owner, for CRM-3b's design, relayed by the coordinator): the dial prefix has one
 home, the OpenPMS API's per-workstation softphone record; the program keeps no local copy and dials the number as stored without it
 (section 10).

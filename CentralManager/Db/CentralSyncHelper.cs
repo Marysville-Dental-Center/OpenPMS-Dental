@@ -160,7 +160,7 @@ namespace CentralManager {
 			}
 			if(usersInNoGroup!="") {
 				errorText+="Synced, but these users of the practice were only in a user group that no longer exists, and are now in none:\r\n"+usersInNoGroup
-					+"Give them a user group there, in Setup, Security.\r\n";
+					+"Give them a user group there, in Setup, Users and Security, Security.\r\n";
 			}
 			if(string.IsNullOrWhiteSpace(errorText)) {
 				errorText="Done";

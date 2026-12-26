@@ -911,7 +911,7 @@ How to use the TextRich control:
 				return;
 			}
 			if(menuItem==menuItemDisableSpell){
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will disable spell checking.  To re-enable, go to Setup | Spell Check and check the \"Spell Check Enabled\" box.")) {
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will disable spell checking.  To re-enable, go to Setup | Forms and Notes | Spell Check and check the \"Spell Check Enabled\" box.")) {
 					return;
 				}
 				if(!OpenPmsDental.PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,false))) {//MA-ROUTE-PREFS

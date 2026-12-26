@@ -74,14 +74,14 @@ No sound tells you that something was not entered, because the microphone would 
 | Which exam? The exam selected is from another day | **Add Today's Exam**, or **Chart in This Exam** if you mean it |
 | Today's exam could not be added | Press **Add Today's Exam**, or **Add**: the program then says why |
 | The transcription computer is off, or busy with another program | **Use This Computer's Speech Recognition**, or type |
-| Voice charting stopped: three phrases in a row were not caught | Start again. If it goes on, check the microphone in **Setup > Dictation** |
-| No sound from the microphone | Turn the microphone on, or choose it in **Setup > Dictation** |
+| Voice charting stopped: three phrases in a row were not caught | Start again. If it goes on, check the microphone in **Setup > Chart > Dictation** |
+| No sound from the microphone | Turn the microphone on, or choose it in **Setup > Chart > Dictation** |
 | The microphone was disconnected | Connect it and start again; look at the last readings |
 | Not entered: a window was open over the chart | Close that window, then say the tooth, its side and the readings |
 | Ging Marg + is ticked | Untick it, then say the tooth, its side and "recession two two one"; or say "plus" before each number |
 | Voice charting stopped: Open PMS could not enter what was heard | Look at the last readings and the skipped teeth, correct them by hand, and start again |
 | The chart does not show what was heard | Look at the framed places, correct them by hand, and start again |
-| Paused: nothing was charted for 5 minutes | **Resume**. The minutes are set for each computer in **Setup > Dictation**, [This Computer](set-up-dictation.md#4-choose-and-test-this-computers-microphone) |
+| Paused: nothing was charted for 5 minutes | **Resume**. The minutes are set for each computer in **Setup > Chart > Dictation**, [This Computer](set-up-dictation.md#4-choose-and-test-this-computers-microphone) |
 
 If you close the window while the last words are still being read, it waits for them, then closes by itself.
 

@@ -393,7 +393,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(method,"_menuItemFrontDeskPin.Available=hasApi && isSignedIn;");
 			//UI-ORG-1 (ui-organization.md #4, U8): shown by the address; the click without Security Admin says so.
 			StringAssert.Contains(method,"_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;");
-			//SCRIBE-1d (ui-organization.md #76, U8): Setup > Dictation by the address alone; the window says what Security Admin is needed for.
+			//SCRIBE-1d (ui-organization.md #76, U8): Setup > Chart > Dictation by the address alone; the window says what Security Admin is needed for.
 			StringAssert.Contains(method,"_menuItemDictation.Available=hasApi;");
 			string sourceLf=source.Replace("\r\n","\n");
 			StringAssert.Contains(sourceLf,"RefreshMenuReports();\n\t\t\tRefreshMenuFrontDesk();","At start-up.");

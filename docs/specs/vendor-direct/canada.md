@@ -205,7 +205,7 @@ There is no `program` row for Canadian claims, and none is needed. If the owner 
 `ItransNCpl.TryCarrierUpdate(isAutomatic, fields)` becomes:
 
 1. Get the default dental clearinghouse.
-   - If it isn't `ITRANS2`, or `ResponsePath` is empty: return a plain message, "Carrier list import needs the ITRANS Claims Director (ITRANS 2.0) installed and selected in Setup > Clearinghouses."
+   - If it isn't `ITRANS2`, or `ResponsePath` is empty: return a plain message, "Carrier list import needs the ITRANS Claims Director (ITRANS 2.0) installed and selected in Setup > Family / Insurance > Clearinghouses."
    - Don't mention HQ, and don't suggest a vendor.
 2. Read `ICD.ini` from `ResponsePath` to get `NCPLFilePath` and `[WebInterface] Port`.
 3. **Automatic run** (background thread):

@@ -2,23 +2,23 @@
 
 Choose how patients sign their forms, where signed documents are filed, which forms are due when, and what the Patient App does with
 feedback, registration and the health history. The OpenPMS API keeps these settings and rules and applies them to every form and every
-patient on their own device; the program shows them and changes them in **Setup > eForms**, beside the forms themselves.
+patient on their own device; the program shows them and changes them in **Setup > Forms and Notes > eForms**, beside the forms themselves.
 
 ## Before you start
 
-- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one, Setup > eForms is the list
+- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one, Setup > Forms and Notes > eForms is the list
   of forms only, as before; with one, it has the tabs below.
-- Saving needs the **Patient Services Setup** permission (Setup > Security). An upgrade gives it to every user group that has Setup.
+- Saving needs the **Patient Services Setup** permission (Setup > Users and Security > Security). An upgrade gives it to every user group that has Setup.
 
 ## Change a setting
 
-1. Open **Setup** > **eForms** and choose the tab: **Settings** for the forms, **Patient App** for what patients do on their own device.
+1. Open **Setup** > **Forms and Notes** > **eForms** and choose the tab: **Settings** for the forms, **Patient App** for what patients do on their own device.
 2. Select a setting and click **Edit** (or double-click it). The window says the format, the limits and the default. A setting that names
    a record (an image category, a carrier, problems) offers the practice's own list; hidden records are marked.
 3. Click **OK**, then **Save**. Changed settings are in bold until saved. If someone saved the same tab on another computer first, the save
    is refused: click **Reload** and make the change again.
 
-![Setup > eForms, the Settings tab](../screenshots/howto-eforms-settings.png)
+![Setup > Forms and Notes > eForms, the Settings tab](../screenshots/howto-eforms-settings.png)
 
 ![Edit Setting on the problems listed as dental conditions](../screenshots/howto-eforms-edit-setting.png)
 
@@ -26,7 +26,7 @@ patient on their own device; the program shows them and changes them in **Setup 
 
 The **Due Rules** tab lists when each form is due. The OpenPMS API asks a patient for every form a rule makes due.
 
-1. Open **Setup** > **eForms** > **Due Rules** and click **Add** (or select a rule and click **Edit**).
+1. Open **Setup** > **Forms and Notes** > **eForms** > **Due Rules** and click **Add** (or select a rule and click **Edit**).
 2. Choose the **Form** and what it is **Due for**: every patient, appointments (of some types, or every visit), planned treatment (procedure
    code ranges, one a line, such as `D2740-D2799`), or joining a discount plan (any or some plans, plans whose members are never asked, and
    the date they joined on or after). Only the rows of the choice are shown.
@@ -37,13 +37,13 @@ The **Due Rules** tab lists when each form is due. The OpenPMS API asks a patien
 5. Click **OK**. **Up** and **Down** change the rules' order. A saved rule keeps its form and what makes it due; to change them, delete the
    rule and add another. If someone changed the rule on another computer first, the list is read again: make the change again.
 
-![Setup > eForms, the Due Rules tab](../screenshots/howto-eforms-due-rules.png)
+![Setup > Forms and Notes > eForms, the Due Rules tab](../screenshots/howto-eforms-due-rules.png)
 
 ![Edit Due Rule for planned treatment](../screenshots/howto-eforms-edit-due-rule.png)
 
 The **Forms** tab's **Due when** column sums up each form's rules.
 
-![Setup > eForms, the Forms tab with Due when](../screenshots/howto-eforms-due-when.png)
+![Setup > Forms and Notes > eForms, the Forms tab with Due when](../screenshots/howto-eforms-due-when.png)
 
 ## What you see
 
@@ -54,7 +54,7 @@ The **Forms** tab's **Due when** column sums up each form's rules.
   conditions) and the patient portal (how many days a portal invitation can be sent for, and how often the patient website looks for
   invitations to send).
 
-  ![Setup > eForms, the Patient App tab](../screenshots/howto-eforms-patient-app.png)
+  ![Setup > Forms and Notes > eForms, the Patient App tab](../screenshots/howto-eforms-patient-app.png)
 - A setting **set elsewhere** shows its value and where to change it (for example, the image category flagged for treatment plans, in Setup >
   Definitions). Values the API fixes are not listed.
 - A setting a newer server has and this version does not know is shown and left as it is. If the server does not offer a part, or has it
@@ -66,7 +66,7 @@ A form can have its own part for a minor's parent or guardian: their name, their
 Those fields show only when the patient is younger than the minor age on the day the form is filled. For an adult they are hidden, never
 required, and saved empty.
 
-1. Open **Setup** > **eForms**, open the form and double-click a field (or add one).
+1. Open **Setup** > **Forms and Notes** > **eForms**, open the form and double-click a field (or add one).
 2. Under **Conditional Logic**, click **Pick** beside the parent field and choose **Patient is a minor**, the first in the list. It has no
    value to pick. Fields shown by another field's answer work as before. No field may be labelled `{PatientIsMinor}`, the condition's stored
    name.

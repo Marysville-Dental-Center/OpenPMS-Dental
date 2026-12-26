@@ -1,4 +1,4 @@
-// API-SET-2 (docs/specs/api-practice-settings.md, section 5): Setup > eForms' due rules against the fake API (FakeFormsRulesApi) and without a server:
+// API-SET-2 (docs/specs/api-practice-settings.md, section 5): Setup > Forms and Notes > eForms' due rules against the fake API (FakeFormsRulesApi) and without a server:
 // the list read in order and page by page, a part not served or turned off, each trigger's JSON both ways (the draft to the body sent and the rule read
 // back to the edit window's rows), an update sending only the fields changed with If-Match and the cleared ones as null, 412, 409 and 422 (each field
 // by the window's label), delete and reorder with If-Match (a rule changed meanwhile stops them before anything is sent), the checks before sending,

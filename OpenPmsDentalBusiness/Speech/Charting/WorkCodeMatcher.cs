@@ -1,5 +1,5 @@
 // Finds a practice's own procedure code for a spoken kind of work by the code's own words: its description, abbreviation and layman's term (SCRIBE-2b;
-// docs/specs/scribe-structured-entry.md, section 4, "The page is filled in beforehand"). For Setup > Dictation, Words, where a person checks and saves what is found:
+// docs/specs/scribe-structured-entry.md, section 4, "The page is filled in beforehand"). For Setup > Chart > Dictation, Words, where a person checks and saves what is found:
 // nothing found here is used before that. A pure function over the practice's list. Exactly one code that fits, or none; what is not sure is said with it.
 // No procedure code and no text of a code set is here, only single words a dentist or a practice may write.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

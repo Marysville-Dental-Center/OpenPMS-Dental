@@ -14,7 +14,7 @@ using System.Text.Json.Serialization;
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>The operations each front desk window needs; the server must list them all (ApiRouting.IsServed) for the window to work.</summary>
 	public static class FrontDeskOperations {
-		///<summary>Setup > Front Desk Devices.</summary>
+		///<summary>Setup > Users and Security > Front Desk Devices.</summary>
 		public static IReadOnlyList<string> WindowOperationIds { get; }=new[] {
 			ApiOperations.ListFrontdeskDevices,ApiOperations.GetFrontdeskDevice,ApiOperations.UpdateFrontdeskDevice,ApiOperations.RevokeFrontdeskDevice,
 			ApiOperations.UnlockFrontdeskDevice,ApiOperations.CreateFrontdeskEnrollCode,ApiOperations.ListFrontdeskPins,ApiOperations.AssignFrontdeskPin,

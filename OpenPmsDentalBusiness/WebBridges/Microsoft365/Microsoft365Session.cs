@@ -704,7 +704,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			}
 		}
 
-		///<summary>One alert per mailbox per day: "needs to sign in again", opening Setup > Email.</summary>
+		///<summary>One alert per mailbox per day: "needs to sign in again", opening Setup > Manage > E-mail.</summary>
 		private static void RaiseReauthenticationAlertDefault(string emailUsername) {
 			AlertItem alertItem=new AlertItem();
 			alertItem.ClinicNum=-1;

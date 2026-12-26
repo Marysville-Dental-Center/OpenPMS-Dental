@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Dictation's Test: five seconds of the microphone, recorded to a file in the Windows
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Chart > Dictation's Test: five seconds of the microphone, recorded to a file in the Windows
 // user's own temporary folder, read into memory to be played back, and deleted. Nothing is sent, and nothing of it stays.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

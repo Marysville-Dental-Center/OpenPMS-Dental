@@ -38,7 +38,7 @@ connected to it. An office that moves from Open Dental follows [Move from Open D
    ([Set up the OpenPMS API](set-up-the-openpms-api.md)).
 6. **Start the program.** It logs on as `Admin` and asks for a new password straight away.
 7. **Enter the practice's settings:** practice name, address and phone, providers (two placeholders, `DOC` and `HYG`, are there to rename),
-   operatories, fee schedules, the images folder (**Setup** > **Data Paths**) and your procedure code descriptions (the file names the codes only).
+   operatories, fee schedules, the images folder (**Setup** > **Advanced Setup** > **Data Paths**) and your procedure code descriptions (the file names the codes only).
 
 ## More
 

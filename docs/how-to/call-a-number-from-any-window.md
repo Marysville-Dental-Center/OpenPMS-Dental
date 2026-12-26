@@ -29,7 +29,7 @@ click.
   window shows "Extension 12" and **Send ext.** sends it as tones.
 - **A call already up:** a click places no second call; the softphone window shows the new number and asks to end or hold the current call
   first.
-- **Dial prefix:** when the phone system needs digits before an outside number (such as 9), set them in **Setup** > **Softphone**,
+- **Dial prefix:** when the phone system needs digits before an outside number (such as 9), set them in **Setup** > **Manage** > **Softphone**,
   **Dial prefix** (kept for the workstation in the OpenPMS API, so it needs the API; changing it needs the Setup or Phone Extension
   permission; for a workstation the API has no softphone record for yet, saving the prefix creates it). Numbers starting with + and internal extensions are dialled without it. Without the API, numbers are dialled as stored.
 - A number that is not a phone number ("call after 5", two numbers in one field) gets no call: the control says "There is no number to

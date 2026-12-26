@@ -97,7 +97,7 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /alertcategories/5");
 		}
 
-		///<summary>Setup, Alert Categories: no answer came, and Copy is pressed again: the same key goes, so there is one copy. After an answer the next press is another copy.</summary>
+		///<summary>Setup, Users and Security, Alert Categories: no answer came, and Copy is pressed again: the same key goes, so there is one copy. After an answer the next press is another copy.</summary>
 		[TestMethod]
 		public void CopyPressedAgainAfterALostAnswer_IsTheSameCopy() {
 			OpenPmsDentalBusiness.AlertCategories.FillCacheFromTable(OpenPmsDentalBusiness.Crud.AlertCategoryCrud.ListToTable(new List<B.AlertCategory> {

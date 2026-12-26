@@ -1,4 +1,4 @@
-// API-SET-1 (docs/specs/api-practice-settings.md, section 4): the gallery and the layout audit of Setup > eForms with its Settings and Patient App
+// API-SET-1 (docs/specs/api-practice-settings.md, section 4): the gallery and the layout audit of Setup > Forms and Notes > eForms with its Settings and Patient App
 // tabs, and of Edit Setting on the entries those tabs add (a number with its unit, a choice, a list of problems, a derived entry's message). The real
 // windows with fictional forms and the fake API's catalog, no network and no database. The audit runs everywhere; the pictures are opt-in
 // (OPMS_APISET1_GALLERY: <window>-<state>-<100|150>.png; OPMS_UI_DOC_SCREENSHOTS: the how-to pictures) and need a connected desktop.
@@ -31,7 +31,7 @@ namespace OpenPmsApi.Tests {
 		public void Gallery_EFormsWindow_At100And150() {
 			string? folder=Environment.GetEnvironmentVariable("OPMS_APISET1_GALLERY");
 			if(string.IsNullOrEmpty(folder)) {
-				Assert.Inconclusive("Opt-in: OPMS_APISET1_GALLERY names the folder for Setup > eForms' pictures.");
+				Assert.Inconclusive("Opt-in: OPMS_APISET1_GALLERY names the folder for Setup > Forms and Notes > eForms' pictures.");
 			}
 			Directory.CreateDirectory(folder!);
 			WpfGalleryKit.RunSta(() => {

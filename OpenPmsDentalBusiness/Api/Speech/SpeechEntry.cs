@@ -21,7 +21,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		NotServed,
 		///<summary>The practice has not turned dictation on, or has not named the dictation folder.</summary>
 		TurnedOff,
-		///<summary>Turned on, but the folder saved is not a shared folder: nothing can be recorded until Setup > Dictation is corrected.</summary>
+		///<summary>Turned on, but the folder saved is not a shared folder: nothing can be recorded until Setup > Chart > Dictation is corrected.</summary>
 		BadFolder,
 		Available,
 	}
@@ -147,9 +147,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public static class SpeechEntry {
 		public const string TextNoAddress="This computer is not set up for the OpenPMS API, so there is no dictation. An administrator sets the OpenPMS API's "
 			+"address on this computer.";
-		public const string TextNoPermission="Your user has no Dictate permission. An administrator can give it in Setup > Security.";
+		public const string TextNoPermission="Your user has no Dictate permission. An administrator can give it in Setup > Users and Security > Security.";
 		public const string TextNotServed="The OpenPMS API on this server does not offer dictation.";
-		public const string TextTurnedOff="Dictation is turned off. An administrator turns it on, and names the dictation folder, in Setup > Dictation.";
+		public const string TextTurnedOff="Dictation is turned off. An administrator turns it on, and names the dictation folder, in Setup > Chart > Dictation.";
 		public const string TextNotAnswering="The OpenPMS API is not answering, so a dictation cannot be sent now.";
 
 		///<summary>Whether the server serves the six job operations and the settings catalog, which hold everything dictation needs.</summary>
@@ -183,7 +183,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				case SpeechState.TurnedOff:
 					return TextTurnedOff;
 				case SpeechState.BadFolder:
-					return "Nothing can be recorded until Setup > Dictation is corrected: "+speechSetup.Reason;
+					return "Nothing can be recorded until Setup > Chart > Dictation is corrected: "+speechSetup.Reason;
 				case SpeechState.Unavailable:
 					return TextNotAnswering;
 			}

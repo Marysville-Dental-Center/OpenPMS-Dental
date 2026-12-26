@@ -47,7 +47,6 @@ namespace UiRefreshTests {
 			"OpenPmsDental.UserControlManageBillingStatements","OpenPmsDental.UserControlOrtho","OpenPmsDental.UserControlEnterpriseGeneral",
 			"OpenPmsDental.UserControlEnterpriseAccount","OpenPmsDental.UserControlEnterpriseAppts","OpenPmsDental.UserControlEnterpriseFamily",
 			"OpenPmsDental.UserControlEnterpriseManage","OpenPmsDental.UserControlEnterpriseReports","OpenPmsDental.UserControlServerConnections",
-			"OpenPmsDental.UserControlExperimentalPrefs",
 		};
 
 		[TestMethod]

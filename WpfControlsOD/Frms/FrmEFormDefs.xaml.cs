@@ -76,7 +76,7 @@ namespace OpenPmsDental {
 				await ShowApiTabsAsync();
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
-				OpenPmsDentalBusiness.Api.ApiLog.Write("Setup > eForms could not show the OpenPMS API's settings: "+ex.GetType().Name);
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Setup > Forms and Notes > eForms could not show the OpenPMS API's settings: "+ex.GetType().Name);
 			}
 		}
 

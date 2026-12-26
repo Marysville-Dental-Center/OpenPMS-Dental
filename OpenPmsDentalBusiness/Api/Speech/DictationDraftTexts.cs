@@ -1,5 +1,5 @@
 // SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5): what staff read about drafts: that one is being made, why there is none, what to check in
-// it, and in Setup > Dictation what leaves the practice when drafts are on. A refusal this build does not know gets the API's own words.
+// it, and in Setup > Chart > Dictation what leaves the practice when drafts are on. A refusal this build does not know gets the API's own words.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -40,7 +40,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string OldJob="This was dictated before drafts were turned on, so no template can be filled from it. Dictate it again, or use the text as dictated below.";
 		public const string Failed="The draft could not be made."+_useAsDictated;
 		public const string Unusable="No usable draft came back."+_useAsDictated;
-		///<summary>In Setup > Dictation, with the setting that turns drafts on.</summary>
+		///<summary>In Setup > Chart > Dictation, with the setting that turns drafts on.</summary>
 		public const string SettingDescription="On, a user can ask for a summary of a dictation, have an auto note filled from it, or have a claim narrative, a referral letter or a visit "
 			+"summary written from the chart; and a dictated treatment, next step, lab case or medical history is made into lines to check. The text of that dictation, or the chart's notes the user ticked, then leaves the "
 			+"practice: the practice's OpenPMS API sends it to its language model provider, with the patient's name, birth date, numbers and address taken "
@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			+"language model provider, with the patient's name, birth date, numbers and address taken out. The text of a dictated treatment, next step, lab case or medical history, and "
 			+"of each dictation of a user whose Show first is Summary or Filled Template, is sent by itself as soon as it is ready.\r\n\r\nTurn this on only if the practice has an agreement with the "
 			+"provider that covers patient information.";
-		///<summary>Beside Show first (Setup > Dictation, This Computer).</summary>
+		///<summary>Beside Show first (Setup > Chart > Dictation, This Computer).</summary>
 		public const string ShowFirstSends="With Summary or Filled Template, each dictation's text is then sent by itself as soon as it is ready.";
 		///<summary>Asked once, when a user who saw the text as dictated first chooses one of the others.</summary>
 		public const string AskShowFirst="Show a draft first?\r\n\r\nEach dictation's text is then sent by itself as soon as it is ready, without another press: the practice's OpenPMS API sends it "
@@ -65,7 +65,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static DictationDraftProblem GetProblem(ApiException apiException) {
 			switch(apiException.Code) {
 				case SpeechClient.CodeDraftsOff:
-					return new DictationDraftProblem("Drafts are turned off for the practice (Setup > Dictation, Practice)."+_useAsDictated,false);
+					return new DictationDraftProblem("Drafts are turned off for the practice (Setup > Chart > Dictation, Practice)."+_useAsDictated,false);
 				case "drafts_unconfigured":
 					return new DictationDraftProblem("The OpenPMS API is not set up with a language model provider. Tell whoever looks after it."+_useAsDictated,false);
 				case "redaction_unsafe":

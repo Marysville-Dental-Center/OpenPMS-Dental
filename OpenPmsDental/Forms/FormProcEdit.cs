@@ -1722,7 +1722,7 @@ namespace OpenPmsDental {
 				bool isAllowedToCompl=true;
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
-						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.");
+						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 					isAllowedToCompl=false;
 				}
 				//else if so that we don't give multiple notifications to the user.
@@ -1796,7 +1796,7 @@ namespace OpenPmsDental {
 			}
 			if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 				MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
-					+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.");
+					+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 				return;
 			}
 			//If user is trying to change status to complete and using eCW.

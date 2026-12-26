@@ -47,7 +47,7 @@ empty database `od_253_schema`.
 
 Or run the program directly (`tools\SyntheticData\bin\Debug\SyntheticData.exe --help`):
 
-The users have no password. When the program opens a generated database, the first log-on asks for one: choose `synth.admin`, leave the box empty, and type a new password. The other users get theirs in Setup > Security.
+The users have no password. When the program opens a generated database, the first log-on asks for one: choose `synth.admin`, leave the box empty, and type a new password. The other users get theirs in Setup > Users and Security > Security.
 
 | Command | What it does |
 |---|---|

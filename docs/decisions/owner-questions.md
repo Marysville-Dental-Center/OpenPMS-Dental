@@ -3910,3 +3910,8 @@ Asked as cards.
 
 - **Ortho Auto Claims** needs the permission to view claims, in the program and in the OpenPMS API; the program asked for none: "Yes, require it (Recommended)".
 - **The Account's two small lists** (insurance estimate, unearned) have no scroll bar over their amounts on screens over 100%, and Edit Payment as it is drawn there (gallery G-SMALL-1): "Approve (Recommended)".
+
+## No experimental settings, and the Setup menu (2026-12-26)
+
+- **Experimental settings:** "Move all features out of OD experimental. We don't have this concept anymore. Reorganize the set up drop down as well". The page's one setting is on Preferences, Account - General.
+- **The Setup menu in groups, the rule for what is in Preferences, and a list of the settings that break it before any moves** ([setup-menu.md](../specs/setup-menu.md)), asked as one question: "Yes".

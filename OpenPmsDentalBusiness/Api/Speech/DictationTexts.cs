@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Saving="Saving the recording";
 		public const string Opening="Opening the dictation";
 		public const string Starting="Starting the microphone";
-		public const string NoSound="No sound from the microphone. Check Setup > Dictation.";
+		public const string NoSound="No sound from the microphone. Check Setup > Chart > Dictation.";
 		public const string Disconnected="The microphone was disconnected. Send what was recorded?";
 		public const string LimitNear="Less than 5 minutes are left: at 30 minutes the recording is stopped and sent.";
 		public const string StoppedAtLimit="The recording reached 30 minutes, so it was stopped and sent.";

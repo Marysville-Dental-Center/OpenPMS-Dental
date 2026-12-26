@@ -59,7 +59,7 @@ namespace OpenPmsDental {
 			listSteps.Add(Lan.g(this,"4. Recommended: Enterprise apps > the app > Properties > Assignment required = Yes, then add only the users whose "
 				+"mailboxes send from this program."));
 			listSteps.Add(Lan.g(this,"5. Copy the Application (client) ID and Directory (tenant) ID from the app's Overview page into this window."));
-			listSteps.Add(Lan.g(this,"Then, for each address: Setup > Email > the address > Microsoft > Sign in."));
+			listSteps.Add(Lan.g(this,"Then, for each address: Setup > Manage > E-mail > the address > Microsoft > Sign in."));
 			listSteps.Add(Lan.g(this,"If this database came from another program that used Microsoft sign-in, delete that program's enterprise "
 				+"application in Entra ID and sign each address in again."));
 			return string.Join("\r\n\r\n",listSteps);

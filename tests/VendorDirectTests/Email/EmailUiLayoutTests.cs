@@ -1,5 +1,5 @@
 // Tests that the EMAIL-UI package stays wired as docs/specs/vendor-direct/README.md (3.2, 3.4, 3.5) and the Google and Microsoft 365 specs say:
-// the email files use the in-repo clients instead of Bridges.dll, the defects the specs list stay fixed, and the Setup > Email window is vendor
+// the email files use the in-repo clients instead of Bridges.dll, the defects the specs list stay fixed, and the Setup > Manage > E-mail window is vendor
 // neutral and gated on the program links. OS-EMAIL: the windows sign in, send and receive through the OpenPMS API, which holds the tokens; the
 // program's own Gmail and Microsoft 365 transports stay as the tests' direct mode (EmailMessages, SendEmails). Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;

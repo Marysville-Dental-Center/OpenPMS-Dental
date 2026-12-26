@@ -137,7 +137,7 @@ namespace SshHostKeyTests {
 				StringAssert.Contains(ex.Message,"127.0.0.1:"+fakeSshServer.Port);
 				StringAssert.Contains(ex.Message,"Stored key: "+fingerprintStored);
 				StringAssert.Contains(ex.Message,"The server now presents: ssh-ed25519 SHA256:"+fakeSshServer.FingerprintSha256);
-				StringAssert.Contains(ex.Message,"Setup, SSH Host Keys");
+				StringAssert.Contains(ex.Message,"Setup, Advanced Setup, SSH Host Keys");
 				Assert.AreEqual(ex.Message,SshHostKeyCheck.GetRefusalMessage(ex),"What callers without SSH.NET read.");
 				Assert.AreEqual(1,store.ListRefusals.Count,"The refusal is recorded too.");
 				Assert.AreEqual(0,store.CountStores);

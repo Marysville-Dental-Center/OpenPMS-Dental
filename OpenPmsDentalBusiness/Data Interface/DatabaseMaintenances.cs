@@ -11578,7 +11578,7 @@ namespace OpenPmsDentalBusiness {
 						for(int i = 0;i<table.Rows.Count;i++) {
 							log+=Lans.g("FormDatabaseMaintenance","User")+" - "+table.Rows[i]["UserName"].ToString()+"\r\n";
 						}
-						log+=Lans.g("FormDatabaseMaintenance","   They need to be fixed manually.  Please go to Setup | Security and hide all but one of each unique user.")+"\r\n";
+						log+=Lans.g("FormDatabaseMaintenance","   They need to be fixed manually.  Please go to Setup | Users and Security | Security and hide all but one of each unique user.")+"\r\n";
 					}
 					break;
 			}
@@ -11671,7 +11671,7 @@ namespace OpenPmsDentalBusiness {
 					&& !(isDomainLoginOn && x["DomainUser"].ToString()!=""))
 				.Select(x => x["UserName"].ToString()).ToList();
 			if(listUserNames.Count>0) {
-				log+=Lans.g("FormDatabaseMaintenance","Users who cannot log on because they have no password. In Setup, Security, give each one")+": "
+				log+=Lans.g("FormDatabaseMaintenance","Users who cannot log on because they have no password. In Setup, Users and Security, Security, give each one")+": "
 					+string.Join(", ",listUserNames)+"\r\n";
 			}
 			else if(verbose) {
@@ -11716,7 +11716,7 @@ namespace OpenPmsDentalBusiness {
 				command="SELECT UserName FROM userod WHERE ClinicNum=0 AND ClinicIsRestricted=1 AND "+COMMAND_CLINIC_OF_USER+" IS NULL ORDER BY UserName";
 				List<string> listUserNames=Db.GetListString(command);
 				if(listUserNames.Count>0) {
-					log+=Lans.g("FormDatabaseMaintenance","Users restricted to clinics who have none. In Setup, Security, choose their clinics")+": "
+					log+=Lans.g("FormDatabaseMaintenance","Users restricted to clinics who have none. In Setup, Users and Security, Security, choose their clinics")+": "
 						+string.Join(", ",listUserNames)+"\r\n";
 				}
 			}

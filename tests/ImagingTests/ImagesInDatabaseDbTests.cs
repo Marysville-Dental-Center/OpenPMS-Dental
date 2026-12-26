@@ -84,7 +84,7 @@ namespace ImagingTests {
 				}
 			}
 			CollectionAssert.AreEqual(new[] { "large scan.pdf: This EOB is too large to be stored: 48.0 KB. With the images in the database, it can have at most 47.9 KB. Nothing was stored. "
-				+"Scan it smaller (a lower resolution or quality, black and white, fewer pages), or keep the images in a folder (Setup, Data Paths)." },listTexts);
+				+"Scan it smaller (a lower resolution or quality, black and white, fewer pages), or keep the images in a folder (Setup, Advanced Setup, Data Paths)." },listTexts);
 			Assert.AreEqual(countBefore+2,Count("eobattach"));
 			CollectionAssert.AreEqual(File.ReadAllBytes(arrayPaths[0]),Convert.FromBase64String(EobAttaches.GetOne(listEobAttachNums[0]).RawBase64));
 			Assert.AreEqual(2,ImagingDb.GetLogs(EnumPermType.ImageCreate,patient.PatNum).Count,"No line for the refused one.");

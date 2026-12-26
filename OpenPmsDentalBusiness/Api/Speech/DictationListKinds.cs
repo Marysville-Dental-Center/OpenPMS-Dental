@@ -77,7 +77,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Making="Writing the lines. This can take a minute or two; the text as dictated is below.";
 		///<summary>They are made, and did not go into the list by themselves.</summary>
 		public const string MadeForList="The lines are ready. Press Add to List to see them in the Chart.";
-		public const string DraftsOff="Drafts are turned off for the practice (Setup > Dictation, Practice), so no lines are made from this dictation. The text as dictated is below.";
+		public const string DraftsOff="Drafts are turned off for the practice (Setup > Chart > Dictation, Practice), so no lines are made from this dictation. The text as dictated is below.";
 		public const string AskWithoutChanges="The lines were made from the dictation as it was transcribed, without your changes to the text. Add them all the same?";
 		public const string InListAlready="This dictation is in the list already.";
 		public const string ListsTooLong="The practice's lists are too long for a draft. The text as dictated is below.";

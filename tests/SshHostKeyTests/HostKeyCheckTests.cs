@@ -60,7 +60,7 @@ namespace SshHostKeyTests {
 			StringAssert.Contains(ex.Message,"Stored key: ssh-ed25519 SHA256:"+keyA.FingerPrintSHA256);
 			StringAssert.Contains(ex.Message,"The server now presents: ssh-ed25519 SHA256:"+keyB.FingerPrintSHA256);
 			StringAssert.Contains(ex.Message,"refused before the user name and password were sent");
-			StringAssert.Contains(ex.Message,"Setup, SSH Host Keys");
+			StringAssert.Contains(ex.Message,"Setup, Advanced Setup, SSH Host Keys");
 			Assert.AreEqual("sftp.example.test",ex.Host);
 			Assert.AreEqual(2222,ex.Port);
 			Assert.IsTrue(Fingerprint(keyA).Matches(ex.FingerprintStored));

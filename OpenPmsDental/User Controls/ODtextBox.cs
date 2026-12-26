@@ -547,7 +547,7 @@ namespace OpenPmsDental {
 					timerSpellCheck.Start();
 					break;
 				case 7://Disable spell check
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will disable spell checking.  To re-enable, go to Setup | Spell Check and check the \"Spell Check Enabled\" box.")) {
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will disable spell checking.  To re-enable, go to Setup | Forms and Notes | Spell Check and check the \"Spell Check Enabled\" box.")) {
 						break;
 					}
 					if(!PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,false))) {//MA-ROUTE-PREFS

@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness {
 			if(procStatNew==ProcStat.C && !PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 				if(!isSilent) {
 					Show(iProcStatusChangeUi,"Only single appointments and tasks may be set complete. If you want to be able to set procedures complete, you must turn "
-						+"on that option in Setup | Preferences | Chart - Procedures.");
+						+"on that option in Setup | Preferences | Chart - General | Procedures.");
 				}
 				return false;
 			}

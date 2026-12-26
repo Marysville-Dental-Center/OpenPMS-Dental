@@ -74,7 +74,7 @@ namespace OpenPmsDental{
 				if(Security.CurUser==null || !Security.IsAuthorized(EnumPermType.Setup)) {
 					//The user is still allowed to set the "Path override for this computer", thus the user has a way to temporariliy get into OD in worst case.
 					//For example, if the primary folder path is wrong or has changed, the user can set the path override for this computer to get into OD, then
-					//can to to Setup | Data Paths to fix the primary path.
+					//can to to Setup | Advanced Setup | Data Paths to fix the primary path.
 					DisableMostControls();
 					textLocalPath.ReadOnly=false;
 					butBrowseLocal.Enabled=true;
@@ -329,7 +329,7 @@ namespace OpenPmsDental{
 			textSftpPassword.ReadOnly=false;
 		}
 
-		///<summary>The remembered SSH host keys (Setup, SSH Host Keys), where a changed key of the SFTP server is accepted. Security Admin only.</summary>
+		///<summary>The remembered SSH host keys (Setup, Advanced Setup, SSH Host Keys), where a changed key of the SFTP server is accepted. Security Admin only.</summary>
 		private void butSshHostKeys_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 				return;

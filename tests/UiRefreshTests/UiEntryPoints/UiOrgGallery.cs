@@ -87,7 +87,7 @@ namespace UiRefreshTests.UiEntryPoints {
 				//Owner, 2026-12-02 ("Hide until API-SET"): Setup > OpenPMS API is hidden while Practice settings, its only item, has no section.
 				return path!="Setup > OpenPMS API" && !path.StartsWith("Setup > OpenPMS API > ",StringComparison.Ordinal);
 			}
-			return path!="Setup > CRM" && path!="Setup > Front Desk Devices";
+			return path!="Setup > CRM" && path!="Setup > Users and Security > Front Desk Devices";
 		}
 
 		///<summary>A menu drawn open: its items (and separators) with the menus' renderer and font, the submenus marked; null when it has no item.</summary>

@@ -1467,7 +1467,7 @@ This is the same steps `ControlImageDisplay.DownloadDocumentNoteFile` does today
 - **Category:** desktop. **Size:** S. **Depends on:** v24_4-eforms-desktop-forms.
 - **Source:** https://www.opendental.com/site/version25_4.html.
 
-**Behavior.** In Setup, eForms, Import, the file dialog allows selecting several exported eForm files. Each is imported.
+**Behavior.** In Setup, Forms and Notes, eForms, Import, the file dialog allows selecting several exported eForm files. Each is imported.
 
 **Rules.**
 

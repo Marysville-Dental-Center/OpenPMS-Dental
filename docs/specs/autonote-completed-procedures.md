@@ -12,7 +12,7 @@ automaticcaly fill in Completed procedures into the autonote. for example, on th
 abbreviation. Once completed, those will be put into the note. Each on it's own line." With it, Auto Note Edit's Available Prompts and two
 appointments' procedure text as the Appointments module shows it (`#4-MO-CompP2, #5-OD-CompP2, ...`; `CompExam, PA, PA+, 4BW, ...`).
 
-Today an auto note's prompts (Setup > Auto Notes, Auto Note Edit, **Available Prompts**, **Insert**) are of three types: Text, One
+Today an auto note's prompts (Setup > Chart > Auto Notes, Auto Note Edit, **Available Prompts**, **Insert**) are of three types: Text, One
 Response and Multi Response. Each asks staff something when the auto note is composed. None knows the note's procedures, so staff type
 the teeth, surfaces and codes a second time.
 

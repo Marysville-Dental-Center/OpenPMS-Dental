@@ -1881,7 +1881,7 @@ namespace OpenPmsDental {
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show("Set the procedure complete by setting the appointment complete. "
-						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.");
+						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 					return;
 				}
 				//We will call Security.IsAuthorized again once we know the ProcCode and the ProcFee.
@@ -2394,7 +2394,7 @@ namespace OpenPmsDental {
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
-						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.");
+						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 					return;
 				}
 				if(!Security.IsAuthorized(EnumPermType.ProcComplCreate,PIn.Date(textDate.Text))) {
@@ -8907,7 +8907,7 @@ namespace OpenPmsDental {
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
-						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.");
+						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 					return;
 				}
 				//We will call this method again with the real ProcFee once we know it.
@@ -9086,7 +9086,7 @@ namespace OpenPmsDental {
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
-						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.");
+						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 					return;
 				}
 				if(!Security.IsAuthorized(EnumPermType.ProcComplCreate,PIn.Date(textDate.Text))) {

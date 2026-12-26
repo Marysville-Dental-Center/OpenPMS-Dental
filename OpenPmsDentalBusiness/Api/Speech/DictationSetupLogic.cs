@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Dictation without its window. DictationSetupClient reads each part of the window on
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Chart > Dictation without its window. DictationSetupClient reads each part of the window on
 // its own, so a part the API does not serve or refuses says why and leaves the others usable. Texts of devices and of the API are cleaned and bounded.
 // Synchronous: the window calls it on a background thread. What the window says is DictationSetupTexts', its microphone test DictationMicrophoneTest's.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public ApiPracticeTime PracticeTime { get; set; }=new ApiPracticeTime(TimeZoneInfo.Local,true);
 	}
 
-	///<summary>What the parts of Setup > Dictation read and save, for one signed-in session. Reads never throw an ApiException: they say it in Message.
+	///<summary>What the parts of Setup > Chart > Dictation read and save, for one signed-in session. Reads never throw an ApiException: they say it in Message.
 	///Saves throw it.</summary>
 	public sealed class DictationSetupClient {
 		public const string MessageAssistantsChanged="Who may review was changed on another computer. The list is read again to show the change; then make "

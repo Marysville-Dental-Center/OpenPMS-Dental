@@ -1,4 +1,4 @@
-// SCRIBE-2b (docs/specs/scribe-structured-entry.md, section 4; docs/port-notes/SCRIBE-2b.md): Setup > Dictation, Words: every kind of work a dentist may say at an exam, in
+// SCRIBE-2b (docs/specs/scribe-structured-entry.md, section 4; docs/port-notes/SCRIBE-2b.md): Setup > Chart > Dictation, Words: every kind of work a dentist may say at an exam, in
 // every case its code depends on, with the practice's code. The page is filled in beforehand (WorkCodeTable) from the practice's own setup and code list; a person checks and
 // saves it, and until then nothing suggested here is used. Saving needs the Setup permission; without it the page is read only. The practice's database is read and written
 // on background threads.

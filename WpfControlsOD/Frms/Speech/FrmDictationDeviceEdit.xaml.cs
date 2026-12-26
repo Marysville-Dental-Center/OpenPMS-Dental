@@ -14,7 +14,7 @@ using OpenPmsDentalBusiness.Api.Speech;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
-	///<summary>What a save from an edit window of Setup > Dictation came to: Problem "" when it was saved; IsStale when the list changed elsewhere, so what
+	///<summary>What a save from an edit window of Setup > Chart > Dictation came to: Problem "" when it was saved; IsStale when the list changed elsewhere, so what
 	///was entered has to be made again on the new one.</summary>
 	public sealed class DictationSaveAnswer {
 		public string Problem { get; }

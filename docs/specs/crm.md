@@ -252,8 +252,8 @@ caller's buffer, always terminated.
   choice (Optional, the default; Off; Mandatory). The transport (TLS preferred, TCP, UDP) is a setting too: a phone system may not offer
   TLS to third-party devices, and a TLS registration that fails says so, with what to try.
 - **Who may change it:** the program folder of an all-users install is administrator-only, like `FreeDentalConfig.xml`, so a standard
-  user cannot point the softphone at another server; Setup > Softphone needs the Setup permission and, when Windows refuses the write, says
-  the settings are saved by starting Open PMS - Dental as an administrator (owner, 2026-11-29: the settings stay in Setup > Softphone). The audio devices are each user's own choice:
+  user cannot point the softphone at another server; Setup > Manage > Softphone needs the Setup permission and, when Windows refuses the write, says
+  the settings are saved by starting Open PMS - Dental as an administrator (owner, 2026-11-29: the settings stay in Setup > Manage > Softphone). The audio devices are each user's own choice:
   `%LOCALAPPDATA%\OpenPMS-Dental\softphone-audio.xml`, by device name, changed in the softphone window.
 - **Read as untrusted input:** `DtdProcessing.Prohibit`, a size limit (16 KB), each value checked (host names and addresses by their
   characters, a port 1 to 65535, the user name's SIP characters, lengths bounded); a bad file is refused whole, with a reason in the log,
@@ -280,7 +280,7 @@ caller's buffer, always terminated.
 Ordinary standalone windows (CLAUDE.md, "Native UI"), built in code on the layout grid (`UiGrid`), the theme's fonts and colours, the text
 "Open PMS":
 
-- **Softphone settings** (Setup > Softphone): the settings of section 4.1.4, and a **Test** button that registers with what is typed and
+- **Softphone settings** (Setup > Manage > Softphone): the settings of section 4.1.4, and a **Test** button that registers with what is typed and
   shows the phone system's answer (registered, wrong password, no answer, the TLS reason). The test stops this workstation's running
   softphone first (one PJSIP per process, and a second registration of the same contact would replace the first) and the softphone
   starts again with the saved settings when the window closes.
@@ -1470,7 +1470,7 @@ opens (at most once a minute), and `listCommLines` for the lines named in its `L
   once.
 - **Shown, not applied.** The other fields of `CommSoftphone` (`Server`, `Port`, `Transport`, `Codecs`, `StunServers`, `RegisterInterval`,
   `RingTimeout`, `MaxCallLength`, `AnswersIncoming`) do not change the softphone: its SIP settings are this workstation's own file (4.1.4)
-  and no STUN server is ever used (4.1.1). `DialPrefix` is the dial prefix's one home (13.12, answer 1; CRM-3c's Setup > Softphone).
+  and no STUN server is ever used (4.1.1). `DialPrefix` is the dial prefix's one home (13.12, answer 1; CRM-3c's Setup > Manage > Softphone).
 
 ### 13.8 The API unreachable
 
@@ -1551,7 +1551,7 @@ The approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the 
 ### 13.12 Questions for the owner
 
 **Answered (owner, 2026-11-30, as cards):** (1) the dial prefix has one home, the OpenPMS API's per-workstation softphone record
-(`updateCommSoftphone`): Setup > Softphone shows and edits it through the API, the program keeps no copy, and with the API unreachable the
+(`updateCommSoftphone`): Setup > Manage > Softphone shows and edits it through the API, the program keeps no copy, and with the API unreachable the
 softphone dials the number as stored ("The API (Recommended)"); this replaces CRM-3c's local prefix. (2) Answering does not open the chart
 by itself: Open chart stays a button ("No, a button (Recommended)"). (3) Calls the workstation's softphone answers are reported too, so the
 inbox shows who answered ("Yes (Recommended)"). (4) The `Phone`/`PatNum` request went to the API side as a request and is being
@@ -1562,7 +1562,7 @@ The questions as asked:
 1. **The dial prefix's one home.** The API's softphone settings hold a `DialPrefix` per workstation and the API's `DialString` includes
    it; CRM-3c (owner, 2026-11-30) put a dial prefix in `softphone.xml`. Two homes can disagree (the API's empty, the workstation's "9", and
    the reported call dials without it). Recommended: when the API serves this workstation's softphone (`getCommSoftphone` 200), the API's
-   prefix is the one home and Setup > Softphone shows it read only ("Set in the OpenPMS API"), and the API's `DialString` is dialled;
+   prefix is the one home and Setup > Manage > Softphone shows it read only ("Set in the OpenPMS API"), and the API's `DialString` is dialled;
    `softphone.xml`'s prefix applies only where the API has no softphone for the workstation or cannot be reached. Or: keep
    `softphone.xml`'s prefix always, and dial the number with it, not the API's `DialString`?
 2. **Open the chart on answer?** When exactly one patient matches, open the chart by itself when the call is answered, or only on **Open

@@ -41,12 +41,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TextNotAnswering="Check that the OpenPMS API's computer is on and connected to the network, then click Refresh.";
 		public const string TextNotReached="The OpenPMS API has not been reached yet. Click Refresh to try again.";
 		public const string TextNoTab="Your user has no permission for any part of workflow. An administrator can give your user Workflow Setup "
-			+"in Setup > Security, then click Refresh.";
+			+"in Setup > Users and Security > Security, then click Refresh.";
 		///<summary>UI-ORG-1: a part whose tabs the user may not see while the other part's are there.</summary>
 		public const string TextNoTabDaily="Your user has no permission for workflow's daily tabs (runs, history). An administrator can give your "
-			+"user the permission in Setup > Security, then click Refresh.";
+			+"user the permission in Setup > Users and Security > Security, then click Refresh.";
 		public const string TextNoTabSetup="Your user has no permission for workflow's setup (jobs, templates, settings). An administrator can give your "
-			+"user Workflow Setup in Setup > Security, then click Refresh.";
+			+"user Workflow Setup in Setup > Users and Security > Security, then click Refresh.";
 
 		public string Text { get; }
 

@@ -203,7 +203,7 @@ namespace OpenPmsDentalBusiness {
 					sendStatementsIO.FireStatementProgress(100);
 					sendStatementsIO.FireTextMsgProgress(Lans.g("FormBilling","PDF Created")+"...");
 					if(statement.DocNum==0) {
-						sendStatementsIO.ActionPrompt(Lans.g("FormBilling","Failed to save PDF.  In Setup, DataPaths, please make sure the top radio button is checked."),false);
+						sendStatementsIO.ActionPrompt(Lans.g("FormBilling","Failed to save PDF.  In Setup, Advanced Setup, Data Paths, please make sure the top radio button is checked."),false);
 						return false;
 					}
 					sendStatementsIO.CurStatementBatch.ListStatementDatas.Add(new StatementData(dataSet,statement.DocNum));

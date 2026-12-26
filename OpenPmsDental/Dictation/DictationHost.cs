@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 		private bool _isDisposed;
 		///<summary>A dictation was spoken, or a worn button taken, since the last minute's work.</summary>
 		private bool _isUsedSinceTick;
-		///<summary>Setup > Dictation is open: its Press the Button and its test are heard by every listener of the source, and start nothing.</summary>
+		///<summary>Setup > Chart > Dictation is open: its Press the Button and its test are heard by every listener of the source, and start nothing.</summary>
 		private bool _isSetupOpen;
 
 		public DictationHost(DictationHostParts dictationHostParts,IDictationDesk dictationDesk) {
@@ -96,7 +96,7 @@ namespace OpenPmsDental {
 		///<summary>The user holds Dictate, or its key, while they speak, instead of pressing it to start and again to stop.</summary>
 		public bool IsHoldToTalk { get; private set; }
 
-		///<summary>The program's one listener for worn buttons, for Setup > Dictation (RunSetup).</summary>
+		///<summary>The program's one listener for worn buttons, for Setup > Chart > Dictation (RunSetup).</summary>
 		public IDictationButtonSource ButtonSource {
 			get {
 				return _parts.ButtonSource;
@@ -318,14 +318,14 @@ namespace OpenPmsDental {
 			_parts.ButtonSource.Dispose();
 		}
 
-		///<summary>Setup > Dictation saved something: the setup, the devices and this computer's settings are read again.</summary>
+		///<summary>Setup > Chart > Dictation saved something: the setup, the devices and this computer's settings are read again.</summary>
 		public void ReadSetupAgain() {
 			if(_userNum!=0) {
 				ReadSetup();
 			}
 		}
 
-		///<summary>Runs Setup > Dictation, a blocking window. While it is open no press of a worn button starts, ends or pauses anything, and which devices
+		///<summary>Runs Setup > Chart > Dictation, a blocking window. While it is open no press of a worn button starts, ends or pauses anything, and which devices
 		///are listened to is Setup's; after it the practice's list is listened to again and everything is read again.</summary>
 		public void RunSetup(Action actionShowSetup) {
 			_isSetupOpen=true;
@@ -474,7 +474,7 @@ namespace OpenPmsDental {
 			Changed?.Invoke();
 		}
 
-		///<summary>Listens to the practice's devices, and to nothing where dictation is not there. Not while Setup > Dictation is open; after it isForced,
+		///<summary>Listens to the practice's devices, and to nothing where dictation is not there. Not while Setup > Chart > Dictation is open; after it isForced,
 		///since Setup listened to others meanwhile.</summary>
 		private void Listen(bool isForced) {
 			List<string> listKeys=_isShown ? DictationDevices.GetKeysListened(_listDevices) : new List<string>();

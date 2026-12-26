@@ -387,7 +387,7 @@ namespace OpenPmsDental {
 			return IsVisitElsewhere() ? VisitTexts.OtherCopy : "";
 		}
 
-		///<summary>Why Setup > Dictation does not test the microphone now: what is said in a visit is in the visit's recording alone. "" when it can.</summary>
+		///<summary>Why Setup > Chart > Dictation does not test the microphone now: what is said in a visit is in the visit's recording alone. "" when it can.</summary>
 		public string GetTestProblem() {
 			return _visitFlow?.HasMicrophone??false ? VisitTexts.UnderWay : IsVisitElsewhere() ? VisitTexts.OtherCopy : "";
 		}

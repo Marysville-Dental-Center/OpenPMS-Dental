@@ -4,7 +4,7 @@ Enroll the practice's shared tablets, keep track of them, set their timeouts and
 The devices belong to the practice; a PIN belongs to the person and works on every shared device. The OpenPMS API keeps all of it; the
 program shows it and changes it.
 
-![Setup > Front Desk Devices, Devices tab](../screenshots/howto-front-desk-devices.png)
+![Setup > Users and Security > Front Desk Devices, Devices tab](../screenshots/howto-front-desk-devices.png)
 
 ## Before you start
 
@@ -14,7 +14,7 @@ program shows it and changes it.
 
 ## Enroll a tablet
 
-1. Open **Setup** > **Front Desk Devices**, tab **Devices**, and click **New device**.
+1. Open **Setup** > **Users and Security** > **Front Desk Devices**, tab **Devices**, and click **New device**.
 2. Optionally type the new device's name, choose its roles (**Staff sign-in**, **Patient check-in**) and, with clinics, its clinic.
 3. Click **Get a code**. The code is shown once, large, with when it expires (10 minutes by default). Type it on the tablet; it works once.
 

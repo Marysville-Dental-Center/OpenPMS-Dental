@@ -103,7 +103,7 @@ picture is marked "MOCK: NOT BUILT", with numbered callouts explained in the ban
 A click on the note line of a procedure or a group note opens the note for typing in its row (FB-2a 3.2, 3.6); the cursor goes to the
 end of the note and the list scrolls to keep the end in view, so a long note jumps. The box is measured one line taller than the note,
 with a strip under it (Auto Note..., Edit Auto Note, Append..., the hint, "Unsaved"). A double-click on a procedure opens its note in the
-row unless the setting "Double-click a procedure" in Setup > Preferences, Chart - Procedures, says Procedure Info.
+row unless the setting "Double-click a procedure" in Setup > Preferences > Chart - General > Procedures, says Procedure Info.
 
 ### 2.2 Procedures
 
@@ -287,7 +287,7 @@ already doing the job, no new window):
 | Family module (`ControlFamily`) | One plan, two plans, a discount plan; Family with Account beside it |
 | Tx Plan module (`ControlTreat`) | Two procedures selected, with Delete beside Save TP |
 | Edit Procedure Button (`FormProcButtonEdit`) | Codes with abbreviations and visits; Visit of selected |
-| Setup > Preferences, Chart - Procedures | Without the double-click setting |
+| Setup > Preferences > Chart - General > Procedures | Without the double-click setting |
 | Menus | Setup with its submenus; a right-click menu with a submenu |
 
 Every window stays on the layout grid ([port note UI-12](../port-notes/UI-12.md); `GridRulesTests`, `FinalSweepTests`): nothing cut at 100%

@@ -3039,7 +3039,7 @@ namespace OpenPmsDental{
 				contextMenuCamera.Add(listMountDefs[i].Description,menuCameraMount_Click,listMountDefs[i]);
 			}
 			if(listMountDefs.Count==0){
-				WpfControls.UI.MenuItem menuItemNone=new WpfControls.UI.MenuItem(Lan.g(this,"No photo mounts (Setup, Imaging devices, Add standard templates)"));
+				WpfControls.UI.MenuItem menuItemNone=new WpfControls.UI.MenuItem(Lan.g(this,"No photo mounts (Setup, Imaging, Devices, Add standard templates)"));
 				menuItemNone.IsEnabled=false;
 				contextMenuCamera.Add(menuItemNone);
 			}

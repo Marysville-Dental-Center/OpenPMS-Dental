@@ -236,7 +236,7 @@ namespace OpenPmsDental{
 			_textNotesLast=textNotes.Text;
 			_isStartingUp=false;
 			butEditAutoNote.Visible=HasAutoNotePrompt();
-			//FB-2a, 3.5: the second signature box shows only when the office turned it on (Setup > Preferences, Chart - Procedures; off by default:
+			//FB-2a, 3.5: the second signature box shows only when the office turned it on (Setup > Preferences > Chart - General > Procedures; off by default:
 			//only the doctor signs). A note already carrying a second signature keeps it, and the Signed column still names both signers.
 			if(!ChartNoteSettings.IsGroupNoteSecondSignatureShown()) {
 				labelSignature2.Visible=false;

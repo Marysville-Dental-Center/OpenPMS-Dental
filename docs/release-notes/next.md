@@ -10,6 +10,22 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **The Setup menu is in groups:** 15 entries instead of 40. No window is gone or renamed, and the permissions are the same
+  ([SETUP-MENU](../specs/setup-menu.md)). Where to find what moved:
+
+  | In Setup, open | For |
+  |---|---|
+  | Appointments | Schedules |
+  | Family / Insurance | Insurance Verification, Required Fields |
+  | Account | Fee Schedules, Fee Schedule Groups |
+  | Chart | Auto Codes, Auto Notes, Code Groups, Dictation, Laboratories |
+  | Manage | Automation, Reports, Softphone, Tasks |
+  | Forms and Notes | eForms, Letters, Questionnaire, Quick Paste Notes, Sheets, Spell Check |
+  | Users and Security | Alert Categories, Front Desk Devices, Security, Security Add User, Security Badges |
+  | Advanced Setup | Data Paths, Dental Schools, Requirements Needed, SSH Host Keys |
+
+- **Preferences has no Experimental page:** "Transactions attached to a procedure offset each other before aging" is on Account - General, an ordinary box, checked until somebody unchecks it. Aging works as before.
+- **Messages that name a place in the menu name the right one:** some sent staff to Setup > Miscellaneous, Setup > Providers or Setup > Email, which the menu does not have.
 - **The Account says whether a claim arrived:** in place of Sent, a claim sent through the OpenPMS API shows **Delivered** with the payer's claim number (Edit Claim says it with the same words), or **Failed** and whether to check with the payer first; one set
   back after a failure shows **Waiting to Send (last try failed)**, or that the payer may have it. On the screen only: statements keep Sent
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#in-the-account); [ACCT-DELIVERY](../specs/account-claim-delivery.md)).
@@ -32,7 +48,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Notes across the whole row in Progress Notes:** a procedure's or group note's text wrapped under the Amount column, leaving the rest
   of the row empty. It now runs to the last column, open or closed, and on the printouts of Progress Notes and of an appointment's
   procedures ([FB-4k](../specs/fb4-revisions.md#14-fb-4k-a-note-across-the-whole-row)).
-- **An auto note that lists the visit's procedures:** Setup > Auto Notes has a built-in prompt, **Completed Procedures**, first in Available
+- **An auto note that lists the visit's procedures:** Setup > Chart > Auto Notes has a built-in prompt, **Completed Procedures**, first in Available
   Prompts. In a group note it is replaced by the note's completed procedures, one per line, as the appointment shows them (`#4-MO-Comp2`).
   Written while they are still planned, it fills itself in when they are set complete. A code's default note can carry it: the group
   note the program makes for default notes now takes every procedure completed at the visit, so it lists them all
@@ -60,19 +76,19 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   right-click menu of a group note typed in Progress Notes. In Edit Procedure it opens the visit's group note and records into it. Speak, press Stop and Send, check the text, add it to the note. Dictations not
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the
   screen. The text is made on the practice's own transcription computer; nothing leaves the practice unless it turns on drafts (below). Off until the practice turns it on in
-  Setup > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.
-- **Setup > Dictation** ([how-to](../how-to/set-up-dictation.md)): turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
+  Setup > Chart > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.
+- **Setup > Chart > Dictation** ([how-to](../how-to/set-up-dictation.md)): turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
   Dictate, assign each provider's microphones and buttons, and see how the transcription computer is.
 - **Chart perio by voice** ([how-to](../how-to/chart-perio-by-voice.md)): with dictation on, **Start Voice Charting** in the Perio Chart takes the place of the
   microphone button. Call the readings out, with bleeding, recession, mobility, furcation and "skip", and they go in as you speak, read by the practice's own
   transcription computer. The panel shows in large where the next readings go, and what was heard; when a phrase was not caught, or an option of the chart was changed, nothing more is
   entered until the tooth and side are said or a cell is clicked. A worn microphone's **Perio** button opens the chart, adds today's exam when there is none, and
-  starts it. It pauses itself after 5 minutes without a reading, or the minutes set for the computer in Setup > Dictation. The window's own speech
+  starts it. It pauses itself after 5 minutes without a reading, or the minutes set for the computer in Setup > Chart > Dictation. The window's own speech
   recognition stays, for practices without dictation and for when the transcription computer is off. It needs an OpenPMS API that serves live phrases.
 - **Chart an exam by voice** ([how-to](../how-to/chart-an-exam-by-voice.md)): the Chart has a **Dictation** tab while dictation is on for the practice. Press **Voice Charting** and call the
   exam out ("missing one and sixteen", "MO amalgam on three", "watch nineteen occlusal"): each becomes a line in the list and a half-strength mark on its tooth. Check the lines,
   correct them, and press **Add to Chart**; nothing is saved before, and what was not understood is listed as said. **Dictate** > **Exam** does the same from one recording. A worn
-  microphone's **Observations** button opens the tab and starts it. PFM, ceramic and metal bridges each get their own codes. **Setup > Dictation, Words**
+  microphone's **Observations** button opens the tab and starts it. PFM, ceramic and metal bridges each get their own codes. **Setup > Chart > Dictation, Words**
   ([how-to](../how-to/set-up-dictation.md#7-check-the-words-for-kinds-of-work)) has your procedure code for every kind of work, filled in beforehand from your Auto Codes, buttons and code
   list for you to check. It needs an OpenPMS API that serves live phrases ([SCRIBE-2b](../port-notes/SCRIBE-2b.md)).
 - **Dictate treatment** ([how-to](../how-to/dictate-treatment.md)): **Dictate** > **Treatment** on the Chart's Dictation tab, or a worn microphone's **Treatment** button. Say what you plan and what you did; each
@@ -84,10 +100,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   referral, Edit Lab Case or Medical with your words filled in or beside it; you check and save that window as always. Edit Lab Case and Medical have **Dictate** of their own. Allergies, medications
   and problems are never entered for you, and prescriptions are not dictated ([SCRIBE-6](../port-notes/SCRIBE-6.md)).
 - **What turning drafts on means has grown:** the text of a dictated treatment, next step, lab case or medical history is sent to the language model as soon as it is transcribed, not
-  only when a summary is asked for. Setup > Dictation says so where drafts are turned on.
+  only when a summary is asked for. Setup > Chart > Dictation says so where drafts are turned on.
 - **A summary of a dictation, or an auto note filled from it** ([how-to](../how-to/dictate-a-note.md#a-summary-or-an-auto-note-filled-in)): the Dictation window's new
   list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it, or by itself as soon as the text is
-  ready for a user who chose to see one of the two first (**Show first**, asked once); what was not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Dictation, which says what then
+  ready for a user who chose to see one of the two first (**Show first**, asked once); what was not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Chart > Dictation, which says what then
   leaves the practice ([SCRIBE-3](../port-notes/SCRIBE-3.md)). Any dictated note can be filled into an auto note, also one dictated before drafts were turned on, and what was taken out of the text before it was sent is named
   (a birth date, a phone number); both need a current OpenPMS API ([SCRIBE-API](../port-notes/SCRIBE-API.md)).
 - **Hear a place of a dictation again** ([how-to](../how-to/dictate-a-note.md#play-start-over-throw-away)): click in its text and the recording plays from that passage, which is underlined; in a summary or a filled template, from
@@ -103,7 +119,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   everyone in the room is asked: with a No, or no answer, the recording is deleted at once. While it records, a red bar with **Pause** and **Stop** stands on every window of Open PMS on that
   computer, in a second copy of it too; a computer that is locked or asleep pauses it. A sentence that was not found in the conversation is marked, and nothing goes into the note before each
   section is ticked. A recording sent on a later day still goes into the note of the day it was recorded. Medical shows the patient's answer and takes a new one.
-  Off until the practice turns it on in Setup > Dictation; recording laws differ by state. It needs drafts, and an OpenPMS API that keeps the patients' answers
+  Off until the practice turns it on in Setup > Chart > Dictation; recording laws differ by state. It needs drafts, and an OpenPMS API that keeps the patients' answers
   ([SCRIBE-8](../port-notes/SCRIBE-8.md)).
 - **Long texts in the OpenPMS API's settings** (over 200 characters, or of several lines) can be typed in Edit Setting.
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.
@@ -726,7 +742,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   it says.
 - **Accounting lock date:** a deposit or payment that would make, change or delete an accounting transaction on or before the lock date is refused with "Locked by Administrator.". Give it a later date, or have an administrator move the lock date.
   Deposits and payments that make no accounting transaction are not affected.
-- **Permissions staff now need** (Setup, Security):
+- **Permissions staff now need** (Setup, Users and Security, Security):
   - **Accounting Edit Entry**, for whoever adds, changes, locks, unlocks or deletes a reconcile, adds, changes or deletes an account in the chart of accounts, or uses Accounting's Setup menu (also QuickBooks). QuickBooks Online asks it at Connect and Disconnect too, also when opened from Program Links. Accounting alone was enough before; it
     still opens all of it to read. The date limit of Accounting Edit Entry and the lock date do not matter for these.
   - **Edit All Time Cards**, to change the note of another employee's pay period. One's own note can be changed when one's own time card can be.
@@ -903,7 +919,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Unmount and Remount need Image Edit, and Signed Image Edit for a signed image; Remount no longer shifts the drawings made on the image itself.
 - Retake of an image in a mount needs Image Edit for the mount's date, and Signed Image Edit for a signed image; it is asked before anything is captured.
 - The brightness and contrast slider, dragging an image or mount to another category, and Mount Info need Image Edit and are in the Audit Trail; dropping files on the image list needs Image Create.
-- A photo of the Video window or an X-ray that cannot be saved is kept on the computer: file it from Camera, Unsaved photos, or from Unassigned captures in Setup, Imaging Devices.
+- A photo of the Video window or an X-ray that cannot be saved is kept on the computer: file it from Camera, Unsaved photos, or from Unassigned captures in Setup, Imaging, Devices.
 - eForms: a form signed after a phone number or SSN was typed no longer opens with "Invalid Signature", and saving a form signed earlier leaves its answers and signature exactly as they are.
 - eForms and sheets: Change Patient is saved by itself, and is in the Audit Trail only when it was saved.
 - eForm setup: a field that was cut no longer comes back after Save, and keeps its translations when pasted.
@@ -912,7 +928,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes made on another computer.
 - PDFs and letters the program saves to Images no longer leave an empty document behind when the save fails, and are in the Audit Trail.
 - A mount shown on a sheet can no longer be deleted.
-- **Deleting the EOB of an insurance payment needs Insurance Payment Edit**, with its date limit against the payment's date, and is in the Audit Trail. Nobody was asked before. Give it (Setup, Security) to staff who take
+- **Deleting the EOB of an insurance payment needs Insurance Payment Edit**, with its date limit against the payment's date, and is in the Audit Trail. Nobody was asked before. Give it (Setup, Users and Security, Security) to staff who take
   wrong scans off a payment. Cancelling a new payment still needs no more than entering it, and now deletes the scanned files of its EOBs too, not only their entries.
 - Sheets: saving a sheet that was deleted on another computer asks first, instead of bringing it back.
 - eForms: saving a form that the patient or another computer saved meanwhile asks first, instead of writing over it.

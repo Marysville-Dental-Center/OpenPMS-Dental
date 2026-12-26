@@ -30,7 +30,7 @@ trusted whatever key the server presented.
   another key, of the same type or another type, is refused **during the key exchange, before the user name, the password or any file is
   sent**, with a message naming the server and both fingerprints. The refused key is recorded on the server's row, so an administrator sees
   it, and the audit trail gets an entry.
-- **An administrator accepts a changed key.** Setup, SSH Host Keys (Security Admin) lists the stored keys. For a server whose key was
+- **An administrator accepts a changed key.** Setup, Advanced Setup, SSH Host Keys (Security Admin) lists the stored keys. For a server whose key was
   refused it shows the stored and the new fingerprint side by side; Accept Changed Key replaces the stored key with the refused one. Remove
   forgets a stored key, so the next connection stores the key the server presents then. Both are in the audit trail.
 - **DSA keys stay unsupported** (owner accepted on 2026-11-02, tier 1 question 2): SSH.NET 2026 does not offer `ssh-dss`, so a server that has only a DSA key cannot be
@@ -44,7 +44,7 @@ without one. The business layer's store is `SshHostKeys.Store` (the `sshhostkey`
 
 | Connection | Where | How |
 |---|---|---|
-| SFTP image storage (Setup, Data Paths, SFTP) | `CloudStorage` (upload, download, delete, thumbnail, move, copy) | `Sftp.*` task states |
+| SFTP image storage (Setup, Advanced Setup, Data Paths, SFTP) | `CloudStorage` (upload, download, delete, thumbnail, move, copy) | `Sftp.*` task states |
 | Transworld (TSI) uploads and the connection test | `TsiTransLogs`, `FormArManager`, `ControlManage` | `Sftp.Upload`, `Sftp.IsConnectionValid` |
 | Denti-Cal clearinghouse | `DentiCal.Launch` | `SftpSession` |
 | Mercury clearinghouse | `MercuryDE.Launch` | `SftpSession` |
@@ -114,8 +114,8 @@ Accept Changed Key replaces `KeyType` and `FingerprintSha256` with the refused k
 
 ## 5. The SSH Host Keys window
 
-`FormSshHostKeys`, Setup, SSH Host Keys (in the Setup menu's list, after Spell Check), and the SSH Host Keys button on the SFTP tab of
-Setup, Data Paths. Opening it needs Security Admin.
+`FormSshHostKeys`, Setup, Advanced Setup, SSH Host Keys (last in that submenu), and the SSH Host Keys button on the SFTP tab of
+Setup, Advanced Setup, Data Paths. Opening it needs Security Admin.
 
 - The grid lists every stored key: server (`host:port`), key type, SHA-256 fingerprint, stored (date and time, user, "first use" or
   "accepted"), and the changed key a connection refused (type, fingerprint, when), if any. Rows with a refused key are highlighted.
@@ -156,7 +156,7 @@ service's event log):
 names the server and says the connection was refused because its stored host key could not be read (or stored), with the database error.
 
 Where it goes: the Denti-Cal and Mercury windows show it as their connection error, the HL7 service writes it to its event log, an SFTP
-image upload or download fails with it, and the SFTP checks of Setup, Data Paths (Save) and of the program's start-up show it in place of
+image upload or download fails with it, and the SFTP checks of Setup, Advanced Setup, Data Paths (Save) and of the program's start-up show it in place of
 their general "not available" message (`Sftp.FileExists` with `doThrowHostKeyRefusal`). `Sftp.FileExists` otherwise still answers only
 whether the file exists.
 
@@ -166,7 +166,7 @@ key changed. Each of them tests the connection first, with `Sftp.IsConnectionVal
 
 - **Manage, A/R Manager** (`ControlManage.butManageAR_Click`): when no clinic's details connect and a connection was refused for its host
   key, the refusal (each message once, for clinics that share the server) replaces "An SFTP connection could not be made ... Would you like
-  to edit the Transworld program link now?". A user with Security Admin is asked whether to open Setup, SSH Host Keys; after the window
+  to edit the Transworld program link now?". A user with Security Admin is asked whether to open Setup, Advanced Setup, SSH Host Keys; after the window
   closes the connection is tested again. Any other user gets the message only.
 - **Sending or updating accounts in the A/R Manager** (`FormArManager`): a clinic skipped because its server was refused is reported with
   the refusal, naming the clinic (each message once, with the clinics it applies to). When that leaves no clinic to send for, nothing is

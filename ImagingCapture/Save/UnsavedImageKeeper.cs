@@ -79,7 +79,7 @@ namespace ImagingCapture.Save {
 				string error;
 				string path=(keepXray??CaptureQuarantine.Keep)(bitmap,captureUnsaved,out error);
 				message="The X-ray could not be saved: "+ex.Message+(path==null ? "\r\nIt could not be kept in Unassigned captures either: "+error
-					: captureUnsaved.IsWaiting ? _waitingText : "\r\nIt is kept on this computer. File it from Unassigned captures, in Setup, Imaging Devices.");
+					: captureUnsaved.IsWaiting ? _waitingText : "\r\nIt is kept on this computer. File it from Unassigned captures, in Setup, Imaging, Devices.");
 				return null;
 			}
 		}
@@ -110,7 +110,7 @@ namespace ImagingCapture.Save {
 				string path=(keepXray??CaptureQuarantine.Keep)(bitmap,captureUnsaved,out error);
 				message=path==null
 					? "The X-ray could not be saved: "+ex.Message+"\r\nIt could not be kept in Unassigned captures either: "+error
-					: "The X-ray could not be saved: "+ex.Message+"\r\nIt is kept on this computer. File it from Unassigned captures, in Setup, Imaging Devices.";
+					: "The X-ray could not be saved: "+ex.Message+"\r\nIt is kept on this computer. File it from Unassigned captures, in Setup, Imaging, Devices.";
 				return null;
 			}
 		}

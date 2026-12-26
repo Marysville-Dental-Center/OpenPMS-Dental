@@ -210,7 +210,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return "The OpenPMS API at "+address+" is not answering, so the decision was not saved. Try again when it is back.";
 			}
 			if(ex is ApiForbiddenException) {
-				return "The decision was not saved: deciding predeterminations needs the Predetermination Decision permission (Setup > Security).";
+				return "The decision was not saved: deciding predeterminations needs the Predetermination Decision permission (Setup > Users and Security > Security).";
 			}
 			if(ex.Status==409) {
 				return "The decision was not saved: a predetermination already sent is not changed here. Right-click it and choose Withdraw to have it "

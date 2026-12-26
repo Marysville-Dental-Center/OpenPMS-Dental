@@ -452,7 +452,7 @@ poll not back) reads them then, on a background thread (the monitor's own poll).
 empty state in the middle of its body, in the theme's text: the heading "Workflow isn't available", then the reason and what to do (not
 answering: the API's message and "Check that the OpenPMS API's computer is on and connected to the network, then click Refresh."; not
 offered: the OpenPMS API on this server doesn't serve workflow, ask whoever runs it to turn it on; no permission for any tab: an
-administrator gives Workflow Setup in Setup > Security; the session ended: sign in again). **Refresh** looks again (the capabilities read
+administrator gives Workflow Setup in Setup > Users and Security > Security; the session ended: sign in again). **Refresh** looks again (the capabilities read
 anew) and shows the tabs once the API serves workflow; the menu item while the window is open does the same; **Close**. Without Workflow
 Setup the Alerts and Settings tabs still show, read only, as before (ALERTS-ONE: the alerts are in the Alerts window). (3) The toolbar button
 (gone since ALERTS-ONE) keeps its rule (shown while the count is known, failed or the session ended)
@@ -545,7 +545,7 @@ Owner, 2026-11-29 (the Architecture decisions log): shared-device setup and staf
 API waits for it ("Wait for the Windows app"), so this window and the API connection it needs (API-0) are on that cut-over's critical
 path. It is API-owned data (the API's `frontdesk` part, `openapi/frontdesk.yaml`), so it fits "new features first".
 
-A window, **Front Desk Devices** (Setup, Security Admin), through the API's `frontdesk` operations:
+A window, **Front Desk Devices** (Setup, Users and Security, Security Admin), through the API's `frontdesk` operations:
 
 - **Devices:** the list (`GET /frontdesk/devices`): name, clinic, roles, last seen, locked or not; rename or change a device's clinic and
   roles (`PUT /frontdesk/devices/{DeviceNum}`); revoke one, which ends its tokens and sessions at once (`.../Revoke`); lift a lock
@@ -741,7 +741,7 @@ The program draws each section from the catalog when the window opens, so a newe
 
 Each part's section is in its feature's setup (U2, U9; [ui-organization.md](ui-organization.md) section 4): communication in **Setup > CRM**
 (3.10 below), the shared devices in **Front Desk Devices**' Settings tab (3.8), workflow in the Workflow window's **Settings** (3.7),
-maintenance's work days in its setup, forms and the Patient App in **Setup > eForms**' **Settings** and **Patient App** tabs (Patient
+maintenance's work days in its setup, forms and the Patient App in **Setup > Forms and Notes > eForms**' **Settings** and **Patient App** tabs (Patient
 Services Setup), online scheduling in Setup > Appointments with API-SET-3, speech with [scribing](scribing.md). The older settings
 operations (`getCommSettings` and the others), which the specification deprecates, are no longer called.
 
@@ -1129,7 +1129,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, the alert task, sending), runs and history, alerts with the toolbar count (polled; the event stream later, 3.7.1). On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
 | API-PIN2 | The specification pin moved to its `main` with the communication settings (3.12): the program's code adapted to the changed names and codes, the four operations CRM-1b calls added to its client and the fake API; no layout change | API-2; before CRM-1b |
-| API-SET | Practice settings kept by the API (3.10), from its settings catalog, each in its feature's setup ([api-practice-settings.md](api-practice-settings.md)): API-SET-1 the catalog, the existing screens moved to it and Setup > eForms' Settings and Patient App tabs; API-SET-2 forms' due rules; API-SET-3 online scheduling | API-0; the API's settings catalog |
+| API-SET | Practice settings kept by the API (3.10), from its settings catalog, each in its feature's setup ([api-practice-settings.md](api-practice-settings.md)): API-SET-1 the catalog, the existing screens moved to it and Setup > Forms and Notes > eForms' Settings and Patient App tabs; API-SET-2 forms' due rules; API-SET-3 online scheduling | API-0; the API's settings catalog |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |

@@ -682,7 +682,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			//OS-VENDOR: the OpenPMS API tests each clinic's connection (testSystemProgramLink), with the password it holds. A refused SSH host key is
-			//recorded by the API for Setup, SSH Host Keys; its message says so.
+			//recorded by the API for Setup, Advanced Setup, SSH Host Keys; its message says so.
 			List<long> listClinicNumsToTest=new List<long>();
 			foreach(long clinicNum in listClinicNums.Distinct()) {
 				if(!PrefC.HasClinicsEnabled && clinicNum>0) {

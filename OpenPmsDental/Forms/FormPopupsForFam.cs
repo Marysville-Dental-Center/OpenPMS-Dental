@@ -170,7 +170,7 @@ namespace OpenPmsDental {
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			if(((Popup)gridMain.ListGridRows[e.Row].Tag).PopupLevel==EnumPopupLevel.Automation){
-				MsgBox.Show(this,"To edit automations go to Setup | Automation");
+				MsgBox.Show(this,"To edit automations go to Setup | Manage | Automation");
 				return;
 			}
 			FrmPopupEdit frmPopupEdit=new FrmPopupEdit();

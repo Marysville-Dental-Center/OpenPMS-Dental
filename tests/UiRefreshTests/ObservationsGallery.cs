@@ -1,7 +1,7 @@
 // The gallery of SCRIBE-2b (docs/port-notes/SCRIBE-2b.md): the Chart before and after, the Dictation tab in every state with what waits drawn on the tooth chart, the pickers
 // and the question asked when the patient is left, at 100% and 150% and at the Chart's smallest size, on DocScreenshots' fictional practice in a scratch database. The words
 // are the test's; no microphone and no API. The tooth chart is drawn as it is on screen: in a window off the screen, since it draws nothing in a window never shown.
-// Setup > Dictation, Words is drawn by tests/OpenPmsApiTests/DictationSetupGallery.cs. Opt-in: OPMS_OBSERVATIONS_GALLERY names the folder. Synthetic data only.
+// Setup > Chart > Dictation, Words is drawn by tests/OpenPmsApiTests/DictationSetupGallery.cs. Opt-in: OPMS_OBSERVATIONS_GALLERY names the folder. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

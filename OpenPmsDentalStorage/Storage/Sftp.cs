@@ -383,7 +383,7 @@ namespace OpenPmsDentalStorage {
 		}
 
 		///<summary>True when a connection signs in, false when it does not (a wrong password, a network error). A server whose host key the check
-		///refuses is not valid either: the refusal is recorded in store, where Setup, SSH Host Keys shows it, and the SshHostKeyRefusedException
+		///refuses is not valid either: the refusal is recorded in store, where Setup, Advanced Setup, SSH Host Keys shows it, and the SshHostKeyRefusedException
 		///(whose message names the server and both fingerprints) is thrown if doThrowHostKeyRefusal, otherwise false is returned.</summary>
 		public static bool IsConnectionValid(string host,string user,string pass,ISshHostKeyStore store,int port=22,bool doThrowHostKeyRefusal=false) {
 			bool retval=false;

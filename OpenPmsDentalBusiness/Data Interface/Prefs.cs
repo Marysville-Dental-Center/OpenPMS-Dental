@@ -721,8 +721,7 @@ namespace OpenPmsDentalBusiness{
 		EnterpriseFamily,
 		EnterpriseManage,
 		EnterpriseReports,
-		ServerConnections,
-		ExperimentalPrefs
+		ServerConnections
 	}
 }
 

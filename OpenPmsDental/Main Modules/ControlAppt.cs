@@ -970,7 +970,7 @@ namespace OpenPmsDental {
 				&& PrefC.GetLong(PrefName.BrokenAppointmentAdjustmentType)==0) 
 			{
 				//They want broken appointment adjustments but don't have it set up.
-				MsgBox.Show(this,"Broken appointment adjustment type is not setup yet.  Please go to Setup | Appointment | Appts Preferences to fix this.");
+				MsgBox.Show(this,"Broken appointment adjustment type is not setup yet.  Please go to Setup | Preferences | Appointment - General to fix this.");
 				return;
 			}
 			if(contrApptPanel.SelectedAptNum==-1) {

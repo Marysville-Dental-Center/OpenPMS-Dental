@@ -1,4 +1,4 @@
-// API-SET-2 (docs/specs/api-practice-settings.md, section 5): Setup > eForms' Due Rules tab, the forms due rules the OpenPMS API keeps. A grid of the
+// API-SET-2 (docs/specs/api-practice-settings.md, section 5): Setup > Forms and Notes > eForms' Due Rules tab, the forms due rules the OpenPMS API keeps. A grid of the
 // rules in their order (form, when it is due, ages, clinic with clinics, required before the visit, staff present only), the reason in place of the
 // grid when the API does not serve them, and Add, Edit, Delete, Up, Down and Reload. Edit reads the rule again (its ETag) and opens Edit Due Rule
 // (FrmFormsDueRuleEdit); Delete, Up and Down check the permission first, then read each rule they change again and send it with If-Match. A rule

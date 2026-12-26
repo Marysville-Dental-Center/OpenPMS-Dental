@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 				List<string> listErrors=listSettled.Where(x => !x.IsFiled).Select(x => x.Error).Distinct().ToList();
 				if(listErrors.Count>0) {
 					MsgBox.Show(Lan.g(this,"Images that waited on this computer for the server could not be saved. They are still on this computer: file them from Unassigned captures "
-						+"(Setup, Imaging Devices), or Camera, Unsaved photos.")+"\r\n"+string.Join("\r\n",listErrors));
+						+"(Setup, Imaging, Devices), or Camera, Unsaved photos.")+"\r\n"+string.Join("\r\n",listErrors));
 				}
 				List<string> listWarnings=listSettled.Where(x => x.IsFiled && !string.IsNullOrEmpty(x.Error)).Select(x => x.Error).Distinct().ToList();
 				if(listWarnings.Count>0) {

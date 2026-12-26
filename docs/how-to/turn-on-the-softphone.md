@@ -19,7 +19,7 @@ It is off until it is turned on, workstation by workstation. Design: [specs/crm.
 
 1. Start Open PMS - Dental **as an administrator** on that workstation (the settings are saved in the program folder, which only
    administrators may change), and log in with a user who has the Setup permission.
-2. Open **Setup** > **Softphone**.
+2. Open **Setup** > **Manage** > **Softphone**.
 3. Tick **Softphone on**. Type the **SIP server**, choose the **Transport** and type this workstation's device's **User name** and
    **Password**.
    - **Transport:** TLS (encrypted) is preferred; choose TCP or UDP if the phone system offers no TLS to third-party devices (the port
@@ -55,12 +55,12 @@ whether Open PMS - Dental may accept connections: allow it on the office's netwo
   [See who is calling](see-who-is-calling.md).
 - Emergency calls are dialled like any number; their routing and location are the phone system's and its carrier's.
 - Every window that shows a phone number can call it: [Call a number from any window](call-a-number-from-any-window.md). The **Dial prefix**
-  in Setup > Softphone (digits before an outside number, such as 9) is kept for the workstation in the OpenPMS API.
+  in Setup > Manage > Softphone (digits before an outside number, such as 9) is kept for the workstation in the OpenPMS API.
 
 ![The softphone during a call](../screenshots/howto-softphone.png) ![An incoming call](../screenshots/howto-softphone-incoming.png)
 
 ## Turn it off
 
-**Setup** > **Softphone**, untick **Softphone on**, **OK**. The softphone unregisters at once; when the program closes it always does.
+**Setup** > **Manage** > **Softphone**, untick **Softphone on**, **OK**. The softphone unregisters at once; when the program closes it always does.
 
 The pictures are drawn by the opt-in test `SoftphoneWindowTests.HowToScreenshots_Softphone` ([how screenshots are made](../screenshots/README.md)).

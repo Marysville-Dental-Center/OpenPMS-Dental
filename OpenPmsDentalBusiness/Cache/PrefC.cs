@@ -291,18 +291,6 @@ namespace OpenPmsDentalBusiness {
 			throw new ArgumentException("Invalid type");
 		}
 
-		///<summary>Gets YN value for use in pref setup windows with a 3 state checkbox.</summary>
-		public static System.Windows.Forms.CheckState GetYNCheckState(PrefName prefName){
-			YN yn=(YN)PIn.Int(Prefs.GetOne(prefName).ValueString);
-			if(yn==YN.Yes) {
-				return System.Windows.Forms.CheckState.Checked;
-			}
-			if(yn==YN.No) {
-				return System.Windows.Forms.CheckState.Unchecked;
-			}
-			return System.Windows.Forms.CheckState.Indeterminate;
-		}
-
 		///<summary>Gets a pref of the specified enum type.</summary>
 		public static T GetEnum<T>(PrefName prefName) where T:struct,Enum {
 			return PIn.Enum<T>(GetInt(prefName));

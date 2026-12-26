@@ -170,12 +170,12 @@ namespace WindowChecksTests {
 			string countsNow=ScratchDb.Rows(QUERY_COUNTS);
 			checkResult.Note("Counts at P0: "+countsBefore+"; now: "+countsNow);
 			if(countsBefore!="") {
-				//Column 4 (eforms): the first opening of Setup > eForms inserts the internal eForms into the database (FrmEFormDefs.InsertInternalEFormsIfNeeded),
+				//Column 4 (eforms): the first opening of Setup > Forms and Notes > eForms inserts the internal eForms into the database (FrmEFormDefs.InsertInternalEFormsIfNeeded),
 				//which is the program's own seeding, not a check's leftover; it is noted, not compared.
 				string[] arrayBefore=countsBefore.Split('|');
 				string[] arrayNow=countsNow.Split('|');
 				if(arrayBefore.Length==arrayNow.Length && arrayBefore.Length>3 && arrayBefore[3]!=arrayNow[3]) {
-					checkResult.Note("eformdef rows "+arrayBefore[3]+" -> "+arrayNow[3]+": the internal eForms the program inserts the first time Setup > eForms opens");
+					checkResult.Note("eformdef rows "+arrayBefore[3]+" -> "+arrayNow[3]+": the internal eForms the program inserts the first time Setup > Forms and Notes > eForms opens");
 					arrayNow[3]=arrayBefore[3];
 					countsNow=string.Join("|",arrayNow);
 				}

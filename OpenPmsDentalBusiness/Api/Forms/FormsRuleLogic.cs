@@ -1,4 +1,4 @@
-// API-SET-2 (docs/specs/api-practice-settings.md, section 5): the forms due rules the OpenPMS API keeps (when each form is due), as Setup > eForms'
+// API-SET-2 (docs/specs/api-practice-settings.md, section 5): the forms due rules the OpenPMS API keeps (when each form is due), as Setup > Forms and Notes > eForms'
 // Due Rules tab and Edit Due Rule show them. The logic the windows share, testable without a window: a rule to the rows of the edit window (a draft),
 // the checks before sending, the draft to the JSON sent (createFormsRule, or updateFormsRule with only the fields changed and the ones cleared sent as
 // null), the summary texts (the grid's "Due when" and "Ages", the Forms tab's "Due when" column), the order the Up and Down buttons give, the

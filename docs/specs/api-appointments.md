@@ -390,7 +390,7 @@ copy; no `AppointmentCreate` entry then until its OK). Otherwise `AppointmentCre
 
 ### 4.5 Break (`butBreak_Click` CAppt:938, `BreakApptHelper` ApptL:61): **breakAppointment**
 
-Checks: "Broken appointment adjustment type is not setup yet.  Please go to Setup | Appointment | Appts Preferences to fix this." (`BrokenApptAdjustment` with no type); `AppointmentEdit`,
+Checks: "Broken appointment adjustment type is not setup yet.  Please go to Setup | Preferences | Appointment - General to fix this." (`BrokenApptAdjustment` with no type); `AppointmentEdit`,
 Complete: `AppointmentCompleteEdit`; "Patient Notes cannot be broken."; `BrokenApptProcedure` set: missed or cancelled ("Please select a broken procedure type.") and where it goes
 (unscheduled, pinboard, appointment book, or delete instead); else Q "Break appointment?"; `ApptPreventChangesToCompleted` ("... break the appointment ...").
 Writes: 1. `AptStatus` Broken (history Changed, or none for D9986 and D9987). 2. `AppointmentEdit` "<ProcDescript>, <AptDateTime>, Broken from the Appts module." + change summary. 3. SIU S15, HIE.

@@ -6,7 +6,7 @@ Status: draft, 2026-10-18, fact-checked against Google's public docs and the rep
 
 ## Summary
 
-- **What it is.** In Setup > Email, an office can set up an email address with "Gmail" authentication instead of a password. Outgoing mail (statements, recall, billing, patient email, acknowledgments) then goes out through the Gmail API as that mailbox. With "Download incoming emails" ticked, messages can also be pulled from the mailbox into the email inbox.
+- **What it is.** In Setup > Manage > E-mail, an office can set up an email address with "Gmail" authentication instead of a password. Outgoing mail (statements, recall, billing, patient email, acknowledgments) then goes out through the Gmail API as that mailbox. With "Download incoming emails" ticked, messages can also be pulled from the mailbox into the email inbox.
 - **What HQ provided.** Open Dental's **Google OAuth client** and the token exchanges:
   - The authorize-URL query string (client ID, scopes, `access_type`) from `BuildOAuthUrl(regKey,"GoogleLoopbackIpAddressFlow")`, gated on a valid registration key.
   - The code-for-token exchange and **every refresh**, through `GetGoogleAccessToken(payload)`. HQ held Open Dental's client secret and posted to Google's token endpoint for us.
@@ -284,7 +284,7 @@ Today's code relies on two encoding details:
    - `CDT.Class1.Encrypt(refreshToken, out string encrypted)`, then `RefreshToken = encrypted`. Save is refused if `Encrypt` returns false. Never use `TryEncrypt`, because it returns the plain text when encryption fails.
    - `AccessToken = ""`
    - `DownloadInbox` and `QueryString` as today
-   - a security log entry under `EnumPermType.Setup`, the permission that gates Setup > Email (`FormOpenDental.menuItemEmail_Click`); there is no `EmailSetup` permission. The text is "Gmail authorized for EmailAddressNum <n>". The log holds no token and no address.
+   - a security log entry under `EnumPermType.Setup`, the permission that gates Setup > Manage > E-mail (`FormOpenDental.menuItemEmail_Click`); there is no `EmailSetup` permission. The text is "Gmail authorized for EmailAddressNum <n>". The log holds no token and no address.
 
 **Changing the download setting.** Ticking "Download incoming emails" on an address that was authorized without `gmail.readonly` prompts: "Downloading needs read access. Re-authorize now?" Yes runs the flow above. No unticks the box. The granted scopes come from the most recent token response, so nothing extra is stored (3.3).
 
@@ -361,7 +361,7 @@ New `OpenDentBusiness/WebBridges/Google/GoogleTokenCache.cs`:
 | Condition | Detected by | Behaviour |
 |---|---|---|
 | Program not set up (no client ID) | `GoogleOAuthSettings.IsConfigured` | Authorize shows the Program Links hint. Sending from a Google address fails with "Gmail sending is not configured. An administrator can set it up in Setup > Program Links > Gmail API." No network call is made |
-| Address not authorized, or a legacy token | blank or non-`osd1$` `RefreshToken` | Today's message is kept and reworded: "<address> needs to be authorized. Open Setup > Email, edit the address, and click Authorize." |
+| Address not authorized, or a legacy token | blank or non-`osd1$` `RefreshToken` | Today's message is kept and reworded: "<address> needs to be authorized. Open Setup > Manage > E-mail, edit the address, and click Authorize." |
 | Refresh rejected | `invalid_grant` (including `invalid_rapt`), `unauthorized_client` or `invalid_client` | Set `NeedsReauthorization` for the address, for this process. Show **one** message per address per session, not one per message in a batch. Later sends from that address fail fast. `invalid_client` adds "check the client ID and secret in Program Links" |
 | Access token expired | 401 from Gmail | Transparent: refresh once, retry once |
 | Missing scope | 403 `insufficientPermissions` on list or get | "This address was authorized for sending only. Re-authorize with Download incoming emails ticked." |
@@ -508,7 +508,7 @@ All on the office's side. No partner agreement, sandbox request or NDA.
 6. **Workspace admins only:** if the organization restricts third-party API access, mark the new client as **Trusted** under Admin console > Security > Access and data control > API controls > Manage third-party app access. Restricted Gmail scopes may need this ([exceptions](https://support.google.com/cloud/answer/13464323)).
 7. **In the PMS:**
    - Setup > Program Links > **Gmail API**: paste the Client ID and Client secret, tick Enabled, and click OK.
-   - Setup > Email > edit (or add) the address: choose **Gmail (OAuth)**, tick "Download incoming emails" if wanted, and click **Authorize...**.
+   - Setup > Manage > E-mail > edit (or add) the address: choose **Gmail (OAuth)**, tick "Download incoming emails" if wanted, and click **Authorize...**.
    - Sign in **as that mailbox** in the browser and approve.
    - Save.
 8. **If you migrated from Open Dental,** re-authorize every Gmail address. Then remove Open Dental's app from each account's [third-party connections](https://myaccount.google.com/connections), or centrally in the Admin console's API controls.
@@ -529,7 +529,7 @@ All on the office's side. No partner agreement, sandbox request or NDA.
 ### 6.2 Manual checks
 
 1. **Fresh database.**
-   - Setup > Email shows no Gmail radio.
+   - Setup > Manage > E-mail shows no Gmail radio.
    - Program Links lists "Gmail API" (disabled), and enabling it with a client ID shows the radio.
    - The firewall log shows no Google host contacted before Authorize.
 2. **Authorize, send-only (Workspace, Internal).** Check:

@@ -373,12 +373,12 @@ namespace OpenPmsDental{
 			}
 			if(claimCreatedCount<=0 && listProcNumsPastLockDate.Count>0) {//No claims can be created because of the lock date.
 				MsgBox.Show(this,"No claims can be created because all procedure dates extend past the lock date for this report.\n" +
-					"To set a new lock date for this report, go to Setup | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.");
+					"To set a new lock date for this report, go to Setup | Users and Security | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.");
 				return;
 			}
 			else if(listProcNumsPastLockDate.Count>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,POut.Int(listProcNumsPastLockDate.Count)
 				+" Claims will not be created because these procedure dates extend past the lock date for this report.\n" 
-				+ "To set a new lock date for this report, go to Setup | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.")) 
+				+ "To set a new lock date for this report, go to Setup | Users and Security | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.")) 
 			{
 				return;
 			}

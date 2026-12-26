@@ -77,7 +77,7 @@ namespace OpenPmsDental {
 			radioTreatPlanSortTooth.Checked=PrefC.GetBool(PrefName.TreatPlanSortByTooth) || PrefC.RandomKeys;
 			groupTreatPlanSort.Enabled=!PrefC.RandomKeys;
 			checkPromptSaveTP.Checked=PrefC.GetBool(PrefName.TreatPlanPromptSave);
-			//Open Dental 26.1: the Insurance History rows and codes are set on code groups (Setup, Code Groups). The ten InsHist*Codes preferences are
+			//Open Dental 26.1: the Insurance History rows and codes are set on code groups (Setup, Chart, Code Groups). The ten InsHist*Codes preferences are
 			//kept in the database but no longer shown or read.
 		}
 

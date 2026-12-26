@@ -11,7 +11,7 @@ namespace OpenPmsDental {
 	///and secret, and the Enabled box. OS-EMAIL: the secret is kept by the OpenPMS API, which talks to Google (setEmailOAuthClientSecret,
 	///write-only: the window shows only whether one is stored), and only users with ManageHighSecurityProgProperties can change it. The client ID
 	///and Enabled stay program link values. The window describes what the integration does and nothing more: no links or promotion. Nothing here
-	///calls Google. Each email address is then authorized in Setup > Email.</summary>
+	///calls Google. Each email address is then authorized in Setup > Manage > E-mail.</summary>
 	public partial class FormGmailApiSetup:FormODBase {
 		private Program _program;
 		///<summary>What the secret box showed on load (the mask when the API holds a secret, else ""), to tell whether the user changed it.</summary>

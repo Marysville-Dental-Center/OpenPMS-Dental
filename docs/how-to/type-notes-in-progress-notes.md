@@ -49,7 +49,7 @@ group note is never changed: the texts go into a new one beside it.
 An auto note can list the procedures its note is for, one per line, as the appointment shows them (`#4-MO-Comp2`: tooth, surfaces and the
 code's abbreviation).
 
-1. **Setup** > **Auto Notes**, open the auto note (or **Add** one). In **Available Prompts**, select **Completed Procedures** (always first)
+1. **Setup** > **Chart** > **Auto Notes**, open the auto note (or **Add** one). In **Available Prompts**, select **Completed Procedures** (always first)
    and click **Insert**: `[Prompt:"Completed Procedures"]` goes in at the cursor. **Save**.
 2. Use the auto note in a group note (**Auto Note...**, or the Group Note window's **Auto Note**). The prompt asks nothing: it is replaced
    by the group note's completed procedures.
@@ -71,7 +71,7 @@ Give your auto notes the procedure codes they go with, once. When a patient is m
 puts in the auto notes of the appointment's procedures, each one once: three fillings bring the filling auto note once, a crown and its
 build-up one crown auto note.
 
-1. **Setup** > **Auto Notes**, open an auto note. In **Procedure codes**, type its codes and ranges separated by commas, as in a code
+1. **Setup** > **Chart** > **Auto Notes**, open an auto note. In **Procedure codes**, type its codes and ranges separated by commas, as in a code
    group: `D2330-D2394` for composites, `D2710-D2799, D2950` for a crown with its build-up. **Save**. Do this for each auto note that goes
    with procedures.
 2. The patient arrives: set the appointment to your arrival status (the **Time Arrived trigger** in Setup > Appointments), or fill in

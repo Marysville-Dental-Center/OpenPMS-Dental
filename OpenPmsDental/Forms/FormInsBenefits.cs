@@ -1911,7 +1911,7 @@ namespace OpenPmsDental {
 				if(listCodeGroupErrors.Count > 0) {
 					string error=Lan.g(this,"The following fields have invalid or missing Fixed Code Group(s):")
 						+"\r\n  "+string.Join("\r\n  ",listCodeGroupErrors)
-						+"\r\n"+Lan.g(this,"Go to Setup | Code Groups to fix or create the Fixed Code Group(s).")
+						+"\r\n"+Lan.g(this,"Go to Setup | Chart | Code Groups to fix or create the Fixed Code Group(s).")
 						+"\r\n"+Lan.g(this,"Uncheck Simplified View to save changes anyway.");
 					MsgBox.Show(error);
 					return;

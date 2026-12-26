@@ -50,7 +50,7 @@ namespace OpenPmsDental {
 		public ICommSoundOutput? SoundOutput { get; set; }
 		///<summary>Which passage is heard goes by it.</summary>
 		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;
-		///<summary>The key, with its Ctrl and Shift, that also stops and sends (Setup > Dictation, This Computer); None for none.</summary>
+		///<summary>The key, with its Ctrl and Shift, that also stops and sends (Setup > Chart > Dictation, This Computer); None for none.</summary>
 		public System.Windows.Forms.Keys KeyDictate { get; set; }
 		///<summary>The window dictation was started from, which owns this one; null for none.</summary>
 		public System.Windows.Forms.Form? FormOwner { get; set; }

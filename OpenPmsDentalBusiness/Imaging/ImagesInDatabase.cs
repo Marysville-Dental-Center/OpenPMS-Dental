@@ -40,7 +40,7 @@ namespace OpenPmsDentalBusiness {
 			if(arrayBytes.Length>maxBytes) {
 				throw new ImageInDatabaseException(what+" "+Lans.g("ImageStore","is too large to be stored")+": "+GetSize(arrayBytes.Length,isRoundedUp:true)+". "
 					+Lans.g("ImageStore","With the images in the database, it can have at most")+" "+GetSize(maxBytes,isRoundedUp:false)+". "
-					+Lans.g("ImageStore","Nothing was stored. Scan it smaller (a lower resolution or quality, black and white, fewer pages), or keep the images in a folder (Setup, Data Paths)."));
+					+Lans.g("ImageStore","Nothing was stored. Scan it smaller (a lower resolution or quality, black and white, fewer pages), or keep the images in a folder (Setup, Advanced Setup, Data Paths)."));
 			}
 			return Convert.ToBase64String(arrayBytes);
 		}

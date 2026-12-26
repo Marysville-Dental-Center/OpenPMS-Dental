@@ -25,7 +25,7 @@ namespace OpenPmsDental {
 		///<summary>When the user last spoke a dictation or a worn button's press was taken, MinValue before any (CheckLogOff's warning).</summary>
 		private DateTime _dateTimeDictationActivity;
 
-		///<summary>For the note windows (DictationHost.Find) and Setup > Dictation (ButtonSource, ReadSetupAgain).</summary>
+		///<summary>For the note windows (DictationHost.Find) and Setup > Chart > Dictation (ButtonSource, ReadSetupAgain).</summary>
 		public DictationHost? DictationHost {
 			get {
 				return _dictationHost;
@@ -117,7 +117,7 @@ namespace OpenPmsDental {
 			return DateTime.Now-Security.DateTimeLastActivity<=timeSpanInactive;
 		}
 
-		///<summary>Setup > Dictation over the program's one button source; the host reads everything again when it saved something and when it closed.
+		///<summary>Setup > Chart > Dictation over the program's one button source; the host reads everything again when it saved something and when it closed.
 		///</summary>
 		private void ShowDictationSetup() {
 			if(_dictationHost==null) {

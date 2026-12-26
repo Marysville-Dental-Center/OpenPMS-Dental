@@ -5109,7 +5109,7 @@ namespace OpenPmsDental{
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
-			//SCRIBE-1d: Setup > Dictation, by the address alone (U8).
+			//SCRIBE-1d: Setup > Chart > Dictation, by the address alone (U8).
 			_menuItemDictation.Available=hasApi;
 			//API-SET-3: Setup > Appointments > Online Scheduling, by the address alone (U8); the click needs Setup.
 			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApi);
@@ -5127,7 +5127,7 @@ namespace OpenPmsDental{
 			frmFrontDeskPin.ShowDialog();
 		}
 
-		///<summary>API-1: Setup > Front Desk Devices (3.8). Security Admin: without it the click says so (Security.IsAuthorized's message; UI-ORG-1, U8).
+		///<summary>API-1: Setup > Users and Security > Front Desk Devices (3.8). Security Admin: without it the click says so (Security.IsAuthorized's message; UI-ORG-1, U8).
 		///</summary>
 		private void menuItemFrontDeskDevices_Click(object sender,EventArgs e) {
 			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
@@ -5141,7 +5141,7 @@ namespace OpenPmsDental{
 			frmFrontDeskDevices.ShowDialog();
 		}
 
-		///<summary>SCRIBE-1d: Setup > Dictation (docs/specs/scribe-1-dictation.md, section 8). No permission to open it: everyone may choose this computer's
+		///<summary>SCRIBE-1d: Setup > Chart > Dictation (docs/specs/scribe-1-dictation.md, section 8). No permission to open it: everyone may choose this computer's
 		///microphone and whether they press or hold Dictate. What the practice shares needs Security Admin, which the window says and the API checks.
 		///</summary>
 		private void menuItemDictation_Click(object sender,EventArgs e) {
@@ -5370,7 +5370,7 @@ namespace OpenPmsDental{
 				else {
 					//Using verbage similar to that found in the manual for describing how to navigate to a window in the program.
 					string msg="Default user group is not set.  A user with the SecurityAdmin permission must set a default user group.  "
-						+"To view the default user group, in the Main Menu, click Setup, Security, Security Settings, Global Security Settings.";
+						+"To view the default user group, in the Main Menu, click Setup, Users and Security, Security, Security Settings, Global Security Settings.";
 					MsgBox.Show(this,msg,"Default user group");
 				}
 				return;
@@ -6238,7 +6238,7 @@ namespace OpenPmsDental{
 
 		private void menuItemTerminal_Click(object sender,EventArgs e) {
 			if(PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {
-				MsgBox.Show(this,"Cannot open terminal unless process signal interval is set. To set it, go to Setup > Miscellaneous.");
+				MsgBox.Show(this,"Cannot open terminal unless process signal interval is set. To set it, go to Setup > Preferences > Main Window - General > Miscellaneous.");
 				return;
 			}
 			using FormTerminal formTerminal=new FormTerminal();
@@ -6745,7 +6745,7 @@ namespace OpenPmsDental{
 					//Alerts left from the previous vendor's DoseSpot provisioning. The office now gets its IDs from DoseSpot (or its contract holder)
 					//and enters them itself, so there is nothing to assign here.
 					MsgBox.Show(this,"DoseSpot clinic and user IDs are now entered directly: clinic IDs in Setup, Program Links, eRx, and user IDs in each "
-						+"user's settings in Setup, Security.");
+						+"user's settings in Setup, Users and Security, Security.");
 					break;
 				case FormType.FormEmailAddresses:
 					//Will open the email addresses window that is usually opened from email inbox setup.

@@ -76,6 +76,7 @@ namespace OpenPmsDental {
 			checkShowFamilyCommByDefault.Checked=PrefC.GetBool(PrefName.ShowAccountFamilyCommEntries);
 			checkCommLogAutoSave.Checked=PrefC.GetBool(PrefName.CommLogAutoSave);
 			checkStatementInvoiceGridShowWriteoffs.Checked=PrefC.GetBool(PrefName.InvoicePaymentsGridShowNetProd);
+			checkAgingProcLifo.Checked=PrefC.GetYN(PrefName.AgingProcLifo);//on while nobody has set it
 			checkAllowFutureTrans.Checked=PrefC.GetBool(PrefName.FutureTransDatesAllowed);
 			checkAllowFuturePayments.Checked=PrefC.GetBool(PrefName.AllowFutureInsPayments);
 			checkAllowFutureDebits.Checked=PrefC.GetBool(PrefName.AccountAllowFutureDebits);
@@ -105,6 +106,7 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.CommLogAutoSave,checkCommLogAutoSave.Checked,checkCommLogAutoSave.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.AccountShowPaymentNums,checkAccountShowPaymentNums.Checked,checkAccountShowPaymentNums.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.InvoicePaymentsGridShowNetProd,checkStatementInvoiceGridShowWriteoffs.Checked,checkStatementInvoiceGridShowWriteoffs.Text);
+			Changed|=EditedPrefs.UpdateYN(PrefName.AgingProcLifo,checkAgingProcLifo.CheckState,checkAgingProcLifo.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.FutureTransDatesAllowed,checkAllowFutureTrans.Checked,checkAllowFutureTrans.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.AllowFutureInsPayments,checkAllowFuturePayments.Checked,checkAllowFuturePayments.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.AccountAllowFutureDebits,checkAllowFutureDebits.Checked,checkAllowFutureDebits.Text);

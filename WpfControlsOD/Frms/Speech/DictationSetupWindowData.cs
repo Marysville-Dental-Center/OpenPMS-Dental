@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Dictation needs from the program: the microphones, a recorder and the buttons of
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Chart > Dictation needs from the program: the microphones, a recorder and the buttons of
 // this computer (OpenPmsDental\Dictation, given as the interfaces of DictationHardware), this computer's settings, the API's parts, the practice's
 // providers and users, and the user's permissions. DictationSetupL fills it; the gallery and the tests pass fictional values.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

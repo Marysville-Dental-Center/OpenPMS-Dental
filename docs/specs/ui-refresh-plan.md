@@ -630,8 +630,7 @@ together with the last fit fixes. The sites:
     chart's engine control (1118);
   - `AddToList96Unscaled` (line 245), before line 246, for `AddUnscaled` (203): the preference pages, the setup wizard's pages and
     `ControlImages`. Their explicit Microsoft Sans Serif designer fonts are mapped there: `ControlImages.Designer.cs` 4,
-    `UserControlAccountRecAndRepCharges.Designer.cs` 5 (262-306), `UserControlChartProcedures.Designer.cs:105`,
-    `UserControlExperimentalPrefs.Designer.cs:34`.
+    `UserControlAccountRecAndRepCharges.Designer.cs` 5 (262-306), `UserControlChartProcedures.Designer.cs:105`.
   - When: the constructor runs in `InitializeLayoutManager` (`FormODBase.cs:651-653`), which each window calls right after
     `InitializeComponent`, before `Load` and before any data or signature is loaded, so setting the font there cannot fire a
     `TextChanged` that clears a signature (Job 55866). Every FormODBase window that calls `InitializeLayoutManager` builds its layout

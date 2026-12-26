@@ -240,7 +240,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 				return;
 			}
 			if(!_settings.TryGetPassword(out string password)) {
-				throw new SoftphoneException("The softphone's password was saved on another computer: type it again in Setup > Softphone.",0);
+				throw new SoftphoneException("The softphone's password was saved on another computer: type it again in Setup > Manage > Softphone.",0);
 			}
 			SoftphoneEngine engine=GetEngine();
 			SoftphoneEngineOptions options=SoftphoneEngineOptions.FromSettings(_settings,password);

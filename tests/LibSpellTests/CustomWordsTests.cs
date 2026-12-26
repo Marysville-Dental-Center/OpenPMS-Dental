@@ -1,4 +1,4 @@
-// The office's own words (the dictcustom table, Setup | Spell Check and "Add to Dictionary") count as correct, ignoring case, next to the en_US
+// The office's own words (the dictcustom table, Setup | Forms and Notes | Spell Check and "Add to Dictionary") count as correct, ignoring case, next to the en_US
 // dictionary. Runs on a scratch database of the local MariaDB (test_srcref_spell_..., dropped afterwards), in a fresh process so the business
 // layer of the other tests never points at it. Made-up words only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -34,7 +34,7 @@ namespace LibSpellTests {
 					Assert.IsFalse(probe.IsCorrect("Zorbadent"));
 					Assert.IsFalse(probe.IsCustomWord("Zorbadent"));
 					Assert.IsFalse(probe.IsCorrect("Quellaprophy"));
-					//Another workstation (or Setup | Spell Check) adds a word; this workstation gets the signal.
+					//Another workstation (or Setup | Forms and Notes | Spell Check) adds a word; this workstation gets the signal.
 					probe.InsertCustomWordElsewhere("Quellaprophy");
 					Assert.IsTrue(probe.IsCustomWord("Quellaprophy"));
 					foreach(string word in new[] { "Quellaprophy","quellaprophy","QUELLAPROPHY" }) {
@@ -52,7 +52,7 @@ namespace LibSpellTests {
 					//Dictionary words are unaffected, and their suggestions do not change.
 					Assert.IsTrue(probe.IsCorrect("varnish"));
 					CollectionAssert.Contains(probe.Suggest("recieve"),"receive");
-					//Deleted in Setup | Spell Check: misspelled again, since the spell checker keeps no copy of the office's words.
+					//Deleted in Setup | Forms and Notes | Spell Check: misspelled again, since the spell checker keeps no copy of the office's words.
 					probe.DeleteCustomWordElsewhere("Quellaprophy");
 					Assert.IsFalse(probe.IsCustomWord("Quellaprophy"));
 					Assert.IsFalse(probe.IsCorrect("Quellaprophy"));

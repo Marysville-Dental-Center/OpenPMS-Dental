@@ -4,16 +4,16 @@ Status: draft, 2026-10-18; fact-checked against the code and Dropbox's public do
 
 > **Superseded: removed (2026-10-19).** Per the owner decision of 2026-10-18 (README, top), Dropbox A to Z storage was **removed**, not rebuilt (open question 1, the **S** option). The rest of this page is kept as the record of what the rebuild would have taken. What the removal did:
 >
-> - **Gone:** `OpenDentalCloud/Storage/Dropbox.cs`, the `Dropbox.Api` reference and `using` lines, `FormDropboxAuthorize`, the Dropbox radio button and tab in Setup > Data Paths (with its 16.3 warning), the token and HQ helper members of `OpenDentBusiness.Dropbox`, and the Dropbox licence entry in the licence and registration windows. Nothing contacts Dropbox any more.
+> - **Gone:** `OpenDentalCloud/Storage/Dropbox.cs`, the `Dropbox.Api` reference and `using` lines, `FormDropboxAuthorize`, the Dropbox radio button and tab in Setup > Advanced Setup > Data Paths (with its 16.3 warning), the token and HQ helper members of `OpenDentBusiness.Dropbox`, and the Dropbox licence entry in the licence and registration windows. Nothing contacts Dropbox any more.
 > - **Kept for schema compatibility:** `DataStorageType.DropboxAtoZ` (2), the "Dropbox" program row and its two `programproperty` rows, `OAuthApplicationNames.Dropbox` and `ExternalSourceType.Dropbox`. The stored token is never read.
-> - **A database that still has `AtoZfolderUsed=2`:** startup shows a message telling the administrator to copy the A to Z folder to a local, network or SFTP location and choose it in Setup > Data Paths, which shows the same text on a "Removed" tab. `CloudStorage` routes every call to `OpenDentalCloud.RemovedStorage` tasks, which fail without a network call and keep the no-throw contract (`StorageRemovedException` only when `hasExceptions` is set).
+> - **A database that still has `AtoZfolderUsed=2`:** startup shows a message telling the administrator to copy the A to Z folder to a local, network or SFTP location and choose it in Setup > Advanced Setup > Data Paths, which shows the same text on a "Removed" tab. `CloudStorage` routes every call to `OpenDentalCloud.RemovedStorage` tasks, which fail without a network call and keep the no-throw contract (`StorageRemovedException` only when `hasExceptions` is set).
 > - **`OpenDentalCloud` stays**, because SFTP A to Z storage still uses it.
 > - **Left for later packages:** the HQ members `GetDropboxAccessToken` and `GetDropboxAuthorizationUrl` (Z1); `Required dlls/Dropbox.Api.dll`, `OpenDental/Resources/Dropbox_Api.txt` with its `Resources.resx` entry, and the binaries-audit row (Z2). Nothing references the DLL or the licence text now.
 > - **Tests:** `tests/VendorDirectTests/Dropbox/DropboxRemovedTests.cs`.
 
 ## Summary
 
-- **What it is.** In Setup > Data Paths an office can choose "Store images in Dropbox" instead of a local A to Z folder. The images module, sheets, email and claim attachments, patient merge and the HL7 MedLab archive then read and write the office's Dropbox account through `CloudStorage`, which is referenced roughly 245 times from about 42 caller files.
+- **What it is.** In Setup > Advanced Setup > Data Paths an office can choose "Store images in Dropbox" instead of a local A to Z folder. The images module, sheets, email and claim attachments, patient merge and the HL7 MedLab archive then read and write the office's Dropbox account through `CloudStorage`, which is referenced roughly 245 times from about 42 caller files.
 - **What HQ provided.** Open Dental's **Dropbox app**:
   - Its app key, inside the authorize URL that `BuildOAuthUrl(regKey,"Dropbox")` returned.
   - Its app secret, held at HQ.
@@ -46,7 +46,7 @@ Status: draft, 2026-10-18; fact-checked against the code and Dropbox's public do
 
 ### 1.1 What the office uses it for
 
-- **Choosing it.** `PrefName.AtoZfolderUsed` = `DataStorageType.DropboxAtoZ` (2) switches the whole A to Z store to the linked Dropbox account. The office picks it in **Setup > Data Paths** (`OpenDental/Forms/FormPath.cs`, Dropbox tab), which offers:
+- **Choosing it.** `PrefName.AtoZfolderUsed` = `DataStorageType.DropboxAtoZ` (2) switches the whole A to Z store to the linked Dropbox account. The office picks it in **Setup > Advanced Setup > Data Paths** (`OpenDental/Forms/FormPath.cs`, Dropbox tab), which offers:
   - an AtoZ path inside Dropbox (default `/AtoZ`)
   - an "Authorize Dropbox" button
   - a read-only "Access Token" box
@@ -219,7 +219,7 @@ Encoding details that matter for patient folders:
 
 ### 3.2 Auth flow in the WinForms app
 
-`FormDropboxAuthorize` is rewritten. It runs only from Setup > Data Paths (Setup permission). Steps:
+`FormDropboxAuthorize` is rewritten. It runs only from Setup > Advanced Setup > Data Paths (Setup permission). Steps:
 
 1. **Validate the app key.** It is read from FormPath's new "App key" box. Blank shows "Enter the app key from the Dropbox App Console first."
 2. **Create the verifier, challenge and state** (section 2.3). Keep them in memory only.
@@ -288,7 +288,7 @@ New `OpenDentalCloud/Storage/DropboxSession.cs`:
 - **API calls go through `SendAsync(request)`:**
   - add the bearer token
   - on **401**, invalidate the token, refresh once and retry once
-  - if the refresh itself returns 400 or 401 (refresh token revoked or app unlinked), set `NeedsReauthorization` and throw `DropboxAuthException`. Its neutral message is "Dropbox access needs to be re-authorized in Setup > Data Paths."
+  - if the refresh itself returns 400 or 401 (refresh token revoked or app unlinked), set `NeedsReauthorization` and throw `DropboxAuthException`. Its neutral message is "Dropbox access needs to be re-authorized in Setup > Advanced Setup > Data Paths."
 - **No refresh writes to the database.** Each workstation and service refreshes independently with the same refresh token, which Dropbox allows because refresh tokens aren't rotated. So there is no write contention and no cross-workstation signal.
 - **About one refresh call per process per token lifetime.** A 20-workstation office makes a handful per day.
 - **Background processes** refresh the same way: `OpenDentHL7` (MedLab archive), plus anything else that links `OpenDentalCloud`. They read the rows from the database and need outbound HTTPS from their host.
@@ -298,7 +298,7 @@ New `OpenDentalCloud/Storage/DropboxSession.cs`:
 
 | Condition | Detected by | Behaviour |
 |---|---|---|
-| Not linked: blank app key or refresh token, or only a legacy token | `Dropbox.GetSession()` | Startup message: "Dropbox image storage is not authorized. An administrator can authorize it in Setup > Data Paths." `CloudStorage` calls fail fast. No network call is made |
+| Not linked: blank app key or refresh token, or only a legacy token | `Dropbox.GetSession()` | Startup message: "Dropbox image storage is not authorized. An administrator can authorize it in Setup > Advanced Setup > Data Paths." `CloudStorage` calls fail fast. No network call is made |
 | Refresh token revoked or app unlinked | Refresh returns 400 or 401 | `NeedsReauthorization`. Show **one** message per session, not one per call: there are 234 call sites and `TaskState` usually swallows errors. Later calls fail fast until the values change |
 | Access token expired | 401 | Transparent: refresh once, retry once |
 | Missing scope | 401/403 with a scope error, or `invalid_scope` at authorize time | Message naming the scope to tick in the App Console Permissions tab |

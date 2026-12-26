@@ -79,7 +79,7 @@ while dictation is off for the practice.
 - **No sound marks a phrase that is not entered** (owner, 2026-12-21: "No beep"): the microphone may hear it and miss the next words. The panel says it. The
   only tones are those of the start, the end and a start that did not happen.
 - **It pauses itself after 5 minutes without a reading** (owner, 2026-12-21), so that a microphone forgotten in a room is closed: a setting of the computer in
-  **Setup > Dictation**, This Computer, 1 to 60 minutes or 0 for never, read when charting starts. A button pressed counts as a reading does.
+  **Setup > Chart > Dictation**, This Computer, 1 to 60 minutes or 0 for never, read when charting starts. A button pressed counts as a reading does.
 - **Undo** takes out the last phrase as a whole. Every phrase's cells are marked until the next one, so the eye finds them.
 - Entry goes through `ContrPerio`'s own methods, so rules, warnings and saving are today's.
 
@@ -97,7 +97,7 @@ while dictation is off for the practice.
 | "watch nineteen occlusal", "fracture on eight", "caries on three mesial" | A finding | Status Cn with the practice's condition code and the words as its note; a line in the visit's note |
 
 - **The words for kinds of work** (crown, PFM, zirconia crown, amalgam, composite, root canal, implant, sealant, veneer, bridge pontic...)
-  map to the practice's own codes in **Setup > Dictation > Words**: every word on one page, with a code for each case a code of that kind
+  map to the practice's own codes in **Setup > Chart > Dictation > Words**: every word on one page, with a code for each case a code of that kind
   depends on (the number of surfaces, anterior or posterior, premolar or molar for a root canal, the arch of a denture, a primary or
   permanent tooth). **The page is filled in beforehand** (owner, 2026-12-22: "Can you do a mapping?"), for a person to check and save:
   from what the practice's AutoCodes, procedure buttons and quick buttons answer, and else from the practice's own procedure code list,
@@ -133,7 +133,7 @@ while dictation is off for the practice.
 Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 
 - **Show: As Dictated, Summary, Filled Template** in the Dictation window at Ready, for every note. The draft is asked for when first shown.
-  What is shown first is the user's own choice (Setup > Dictation, **Show first**), As Dictated by default; with one of the others each dictation's text is sent by
+  What is shown first is the user's own choice (Setup > Chart > Dictation, **Show first**), As Dictated by default; with one of the others each dictation's text is sent by
   itself as soon as it is ready, which is said beside the choice and asked once.
 - **Filled Template** fills one of the practice's auto notes, picked with **Choose Template** and remembered for the user. Its prompts are the blanks
   sent, with those of auto notes its responses bring in; Open PMS puts the answers in as composing the auto note does. An answer that is not one of the

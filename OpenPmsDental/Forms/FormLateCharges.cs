@@ -26,7 +26,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		private void FormLateCharges_Load(object sender,EventArgs e) {
 			if(PrefC.GetLong(PrefName.LateChargeAdjustmentType)==0) {
-				MsgBox.Show(this,"Late charge adjustment type has not been set. Please go to Setup | Account to fix this.");
+				MsgBox.Show(this,"Late charge adjustment type has not been set. Please go to Setup | Preferences | Account - General | Adjustments to fix this.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}

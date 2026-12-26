@@ -169,7 +169,7 @@ namespace OpenPmsDental {
 			this.labelInsHistCodeGroups.Name = "labelInsHistCodeGroups";
 			this.labelInsHistCodeGroups.Size = new System.Drawing.Size(462, 32);
 			this.labelInsHistCodeGroups.TabIndex = 253;
-			this.labelInsHistCodeGroups.Text = "Insurance History rows and their procedure codes are set in Setup, Code Groups: check Show In History on a code group and give it a History Proc Code.";
+			this.labelInsHistCodeGroups.Text = "Insurance History rows and their procedure codes are set in Setup, Chart, Code Groups: check Show In History on a code group and give it a History Proc Code.";
 			// 
 			// groupTreatPlanSort
 			// 

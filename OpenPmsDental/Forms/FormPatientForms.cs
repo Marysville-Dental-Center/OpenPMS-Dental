@@ -30,7 +30,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPatientForms_Load(object sender,EventArgs e) {
-			//Add eForm and Setup > eForms show in Release builds too (Open Dental 24.4): eForms are filled in the office on a workstation.
+			//Add eForm and Setup > Forms and Notes > eForms show in Release builds too (Open Dental 24.4): eForms are filled in the office on a workstation.
 			_patient=Patients.GetPat(PatNum);
 			Text=Lan.g(this,"Patient Forms for")+" "+_patient.GetNameFL();
 			LayoutMenu();
@@ -426,7 +426,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {
-				MsgBox.Show(this,"Cannot open kiosk unless process signal interval is set. To set it, go to Setup > Miscellaneous.");
+				MsgBox.Show(this,"Cannot open kiosk unless process signal interval is set. To set it, go to Setup > Preferences > Main Window - General > Miscellaneous.");
 				return;
 			}
 			using FormTerminal formTerminal=new FormTerminal();

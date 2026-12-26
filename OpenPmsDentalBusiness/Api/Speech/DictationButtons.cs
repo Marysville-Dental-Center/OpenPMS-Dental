@@ -1,5 +1,5 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 7; scribing.md, 8.3): the worn microphone and its buttons, as rules without a device or a window.
-// DictationDevices: whose a device is, which microphone is used and who speaks, and what Setup > Dictation may assign. DictationButtons: what a press
+// DictationDevices: whose a device is, which microphone is used and who speaks, and what Setup > Chart > Dictation may assign. DictationButtons: what a press
 // does: starts its mode, ends it when it is under way, or ends another and starts its own; Pause, Undo, Back and Next Tooth act on the mode under way
 // only. A press that cannot start says why and changes nothing: what is under way goes on. No button saves to a chart.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -62,7 +62,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>The microphone to record with. provNumPressed: the provider whose buttons were pressed, 0 for Dictate on the screen. deviceIdComputer: the
-		///computer's own choice (Setup > Dictation, This Computer), "" for Windows' default. provNumUser: the signed-in user's provider, 0 for none.
+		///computer's own choice (Setup > Chart > Dictation, This Computer), "" for Windows' default. provNumUser: the signed-in user's provider, 0 for none.
 		///- With buttons: that provider's connected microphone; when only other providers' are connected, nothing starts; when no assigned one is, the
 		///  computer's own, and the provider who pressed speaks.
 		///- On the screen: the one assigned microphone connected; of several, the signed-in provider's; else the computer's own.</summary>

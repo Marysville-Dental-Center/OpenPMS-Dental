@@ -10,7 +10,7 @@ namespace OpenPmsDentalBusiness {
 	///<summary>The host key the program remembers for each SSH server (sshhostkey). Every SSH connection of the program checks the server's key
 	///against Store (SshHostKeyCheck in OpenPmsDentalStorage): the first successful connection stores the key (InsertFirstUse), a different key is
 	///refused before any credentials are sent and recorded on the row (RecordRefused), and a user with SecurityAdmin accepts the refused key
-	///(AcceptRefusedKey) or removes the row (Delete) in Setup, SSH Host Keys. Every change is in the audit trail under EnumPermType.SshHostKeys
+	///(AcceptRefusedKey) or removes the row (Delete) in Setup, Advanced Setup, SSH Host Keys. Every change is in the audit trail under EnumPermType.SshHostKeys
 	///(FKey the SshHostKeyNum). Not cached: each connection reads its server's row, so a change counts on every workstation from its next
 	///connection.</summary>
 	public class SshHostKeys {
@@ -93,7 +93,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Records that a connection refused the key a server presented because it is not the stored key: the refused key and the database
-		///server's time go on the row, where Setup, SSH Host Keys shows them. The audit entry is written only when this key is not already the
+		///server's time go on the row, where Setup, Advanced Setup, SSH Host Keys shows them. The audit entry is written only when this key is not already the
 		///recorded refused key, so a service that retries every minute writes one entry per refused key. Does nothing when the server has no row or
 		///the key is its stored key (an administrator accepted it meanwhile). Needs no permission: it is part of any user's connection.</summary>
 		public static void RecordRefused(string host,int port,string keyType,string fingerprintSha256) {

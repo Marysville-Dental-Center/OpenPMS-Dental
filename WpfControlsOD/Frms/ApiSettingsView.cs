@@ -1,9 +1,9 @@
 // API-SET-1 (docs/specs/api-practice-settings.md, sections 3 and 4): what the windows that edit the OpenPMS API's settings share. A section is drawn
 // from the API's settings catalog when the window opens (ApiSettingsEditor): a grid of the part's settings with a heading row per group when there
 // are several, each value as staff read it and its default; Edit opens the row in Edit Setting (FrmApiSettingEdit) or says where a derived value is
-// set; Save sends the changed keys after checking the permissions they need. Setup > CRM, Front Desk Devices' Settings tab and Setup > eForms'
+// set; Save sends the changed keys after checking the permissions they need. Setup > CRM, Front Desk Devices' Settings tab and Setup > Forms and Notes > eForms'
 // Settings and Patient App tabs use it; the Workflow window draws its section as a form (WorkflowSettingsCatalog). SEAT-DATE-3: a code groups
-// setting (ProcedureCodeGroups) is edited in the code groups window (FrmProcedureCodeGroups). SCRIBE-1d: Setup > Dictation's Practice tab uses
+// setting (ProcedureCodeGroups) is edited in the code groups window (FrmProcedureCodeGroups). SCRIBE-1d: Setup > Chart > Dictation's Practice tab uses
 // ApiSettingsTab too, read only without the permission, with a line of its own and a check before the save.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -33,7 +33,7 @@ namespace OpenPmsDental {
 		public Func<EnumPermType,bool> FuncIsAuthorized { get; set; }=x => false;
 		///<summary>The gallery's fictional sections by part, shown when the window opens without reading (null in the program).</summary>
 		public Dictionary<string,ApiSettingsSection>? SectionsPreloaded { get; set; }
-		///<summary>API-SET-2: Setup > eForms' Due Rules tab (the forms due rules; set by Setup > eForms, which alone shows them); null shows no such tab.</summary>
+		///<summary>API-SET-2: Setup > Forms and Notes > eForms' Due Rules tab (the forms due rules; set by Setup > Forms and Notes > eForms, which alone shows them); null shows no such tab.</summary>
 		public FormsRulesWindowData? FormsRules { get; set; }
 
 		///<summary>The OpenPMS API of this computer and the signed-in user's session; null without an API address.</summary>
@@ -135,7 +135,7 @@ namespace OpenPmsDental {
 		}
 	}
 
-	///<summary>One tab of a part's settings (Setup > eForms' Settings and Patient App): its grid, the reason in place of the grid when the part cannot
+	///<summary>One tab of a part's settings (Setup > Forms and Notes > eForms' Settings and Patient App): its grid, the reason in place of the grid when the part cannot
 	///be shown, a note line, and Edit, Save and Reload. Reads when the window opens; Save sends the changed keys with the ETag read.</summary>
 	public sealed class ApiSettingsTab {
 		private readonly FrmODBase _frmODBase;

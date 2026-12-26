@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness {
 			json="";
 			dateTimeTrans=DateTime.Now;
 			if(clearinghouse==null || clearinghouse.CommBridge!=EclaimsCommBridge.ITRANS2 || string.IsNullOrWhiteSpace(clearinghouse.ResponsePath)) {
-				return Lans.g("Clearinghouse","Carrier list import needs the ITRANS Claims Director (ITRANS 2.0) installed and selected in Setup > Clearinghouses.");
+				return Lans.g("Clearinghouse","Carrier list import needs the ITRANS Claims Director (ITRANS 2.0) installed and selected in Setup > Family / Insurance > Clearinghouses.");
 			}
 			string exePath=ODFileUtils.CombinePaths(clearinghouse.ResponsePath,"ITRANS Claims Director.exe");
 			if(!File.Exists(exePath)) {

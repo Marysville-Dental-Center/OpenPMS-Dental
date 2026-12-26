@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Dictation. This Computer: the microphone and its test, the shortcut key, the tones,
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Chart > Dictation. This Computer: the microphone and its test, the shortcut key, the tones,
 // and the user's own press or hold. Providers' Devices: who wears which microphone and buttons, and what each button does; each change is saved at
 // once. Practice: the Speech part of the OpenPMS API's settings catalog, dictation on or off and its folder first, and who may review for whom.
 // Transcription Computer: how it is, read again while the tab is open. A part the API does not serve says so in its place and leaves the others

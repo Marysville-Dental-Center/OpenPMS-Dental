@@ -93,7 +93,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 			RaiseIfChanged();
 		}
 
-		///<summary>The engine is made at the first start, which may come after the dialer (Setup > Softphone).</summary>
+		///<summary>The engine is made at the first start, which may come after the dialer (Setup > Manage > Softphone).</summary>
 		private void HookEngine() {
 			SoftphoneEngine? engine=_softphoneService.Engine;
 			if(engine==_engineHooked) {

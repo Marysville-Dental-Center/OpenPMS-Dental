@@ -6,7 +6,7 @@ Status: draft, 2026-10-18; fact-checked against the code and Microsoft's public 
 
 ## Summary
 
-- **What it is.** In Setup > Email, an email address can use "Microsoft" sign-in instead of an SMTP password. The program then:
+- **What it is.** In Setup > Manage > E-mail, an email address can use "Microsoft" sign-in instead of an SMTP password. The program then:
   - sends that address's mail (patient email, statements, any `EmailMessages.SendEmail` caller) through Microsoft Graph
   - can download the mailbox's inbox into the Email Inbox
 - **What Open Dental provided.** No HQ web method was involved: the hq table lists "none in repo". The prebuilt **`Bridges.dll`** (`MicrosoftApiConnector`, `MicrosoftTokenHelper`) did the whole flow with **Open Dental's own Microsoft Entra app registration**. Its client ID sits inside that binary. Bridges.dll handled:
@@ -527,7 +527,7 @@ Done once per office in the office's Microsoft 365 tenant. Registering the app n
 9. **Optional: Conditional Access.** With Entra ID P1, allow sign-in to this app only from the office network or from compliant devices.
 10. **In the program.**
     - **Setup > Program Links > Microsoft 365 email**: tick Enabled and enter the two IDs.
-    - Then **Setup > Email > (address) > Microsoft > Sign in…** for each address.
+    - Then **Setup > Manage > E-mail > (address) > Microsoft > Sign in…** for each address.
     - Tick "Download incoming emails" only if `Mail.Read` was added.
 11. **If the office used Open Dental's Microsoft sign-in before** (any `emailaddress` row with AuthenticationType=2 on the old database):
     - In **Entra ID > Enterprise apps**, find Open Dental Software's application and **delete it**, or remove its permissions. That revokes its grants.

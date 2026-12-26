@@ -8,7 +8,7 @@ Online Scheduling**.
 
 - The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one, the menu item is not shown.
   If the API does not offer the rule sets, or its scheduling part is turned off, the window says so in place of the list.
-- Opening the window needs **Setup**; saving needs **Patient Services Setup** (Setup > Security). An upgrade gives it to every user group
+- Opening the window needs **Setup**; saving needs **Patient Services Setup** (Setup > Users and Security > Security). An upgrade gives it to every user group
   that has Setup.
 - The appointment types, operatories, providers, blockout types, confirmation statuses and task lists a rule set names are the practice's
   own lists: set them up first. Hidden ones are offered only when a rule set already names them, marked "(hidden)".

@@ -197,7 +197,7 @@ namespace WindowChecksTests.InProc {
 			//Patient #1's referral attachments before: the undo removes only the one this check adds and compares with this count.
 			int countRefAttachBefore=Count("SELECT COUNT(*) FROM refattach WHERE PatNum=1");
 			long refAttachNum=0;
-			//Prep: a copy of the internal Referral Letter (as Setup > Sheets > Copy makes it), by the business layer.
+			//Prep: a copy of the internal Referral Letter (as Setup > Forms and Notes > Sheets > Copy makes it), by the business layer.
 			long sheetDefNum=ui.Invoke(() => {
 				SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.ReferralLetter);
 				checkResult.Expect(!sheetDef.SheetFieldDefs.Any(x => x.FieldType==SheetFieldType.Special && x.FieldName=="toothChart"),
@@ -211,7 +211,7 @@ namespace WindowChecksTests.InProc {
 			long referralNum=0;
 			try {
 				//The sheet editor: Special > toothChart > Save, and the editor draws the chart field.
-				Ui.Opened openedEditor=ui.Open("Setup > Sheets > the copy (its editor)",() => {
+				Ui.Opened openedEditor=ui.Open("Setup > Forms and Notes > Sheets > the copy (its editor)",() => {
 					SheetDef sheetDef=SheetDefs.GetSheetDef(sheetDefNum);
 					SheetDefs.GetFieldsAndParameters(sheetDef);
 					FormSheetDefEdit formSheetDefEdit=new FormSheetDefEdit(sheetDef);
@@ -324,10 +324,10 @@ namespace WindowChecksTests.InProc {
 				&& Count("SELECT COUNT(*) FROM refattach WHERE PatNum=1")==countRefAttachBefore,"Undo: the attachment (RefAttachNum "+refAttachNum+"), the referral and "
 				+"the copy are deleted (sheetdefs "+countSheetDefs+", patient #1's refattach rows "+countRefAttachBefore+" as before)");
 			checkResult.Note("The editor's Special > toothChart > Save, the Letter drop-down, the picker and the fill window ran as clicks run them");
-			checkResult.NotScripted("Setup > Sheets > the internal Referral Letter > Copy (the copy is made by the business layer, SheetDefs.InsertOrUpdate)");
-			checkResult.NotScripted("double-clicking the copy in Setup > Sheets (its editor is opened with new FormSheetDefEdit(...).ShowDialog())");
+			checkResult.NotScripted("Setup > Forms and Notes > Sheets > the internal Referral Letter > Copy (the copy is made by the business layer, SheetDefs.InsertOrUpdate)");
+			checkResult.NotScripted("double-clicking the copy in Setup > Forms and Notes > Sheets (its editor is opened with new FormSheetDefEdit(...).ShowDialog())");
 			checkResult.NotScripted("Family > Referrals > Add > FrmReferralEdit and attach as From (the referral and its attachment are made by the business layer)");
-			checkResult.NotScripted("the undo through the Referrals windows and Setup > Sheets > Delete (the attachment, the referral and the copy are deleted by "
+			checkResult.NotScripted("the undo through the Referrals windows and Setup > Forms and Notes > Sheets > Delete (the attachment, the referral and the copy are deleted by "
 				+"the business layer)");
 		}
 		#endregion I4

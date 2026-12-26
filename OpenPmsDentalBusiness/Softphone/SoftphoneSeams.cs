@@ -160,14 +160,14 @@ namespace OpenPmsDentalBusiness.Softphone {
 		public SoftphoneDialPrefixState State { get; }
 		public string Prefix { get; }
 		public string ETag { get; }
-		///<summary>Why there is no prefix, for Setup > Softphone ("" when read). Never a number or a credential.</summary>
+		///<summary>Why there is no prefix, for Setup > Manage > Softphone ("" when read). Never a number or a credential.</summary>
 		public string Problem { get; }
 		public string PrefixToDial => State==SoftphoneDialPrefixState.Read ? Prefix : "";
 	}
 
 	///<summary>The dial prefix's one home (owner, 2026-11-30): the OpenPMS API's softphone record of this workstation
 	///(comm/softphones/{ComputerNum}, getCommSoftphone and updateCommSoftphone). The program keeps no copy: it is read when a number is
-	///dialled and when Setup > Softphone opens. The calls go off the UI thread.</summary>
+	///dialled and when Setup > Manage > Softphone opens. The calls go off the UI thread.</summary>
 	public interface ISoftphoneDialPrefixStore {
 		///<summary>The record's prefix. Never throws for the API's failures: they are logged (without a number or a credential) and answered as
 		///NoRecord or Unreachable.</summary>

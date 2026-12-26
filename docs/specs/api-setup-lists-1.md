@@ -374,7 +374,7 @@ or blank). `Update(pref)` writes only the columns that differ from the copy this
 | Writer | Columns | Permission |
 |---|---|---|
 | Start-up, `UpdateLocalComputerOS` (MM/FormOpenDental.cs:844) | `ComputerOS`, when different | none |
-| Task dock moved (MM/FormOpenDental.cs:2109); Setup > Tasks (F/FormTaskPreferences.cs:163) | `TaskDock`, `TaskX`, `TaskY`; also `TaskKeepListHidden` | none; the window's |
+| Task dock moved (MM/FormOpenDental.cs:2109); Setup > Manage > Tasks (F/FormTaskPreferences.cs:163) | `TaskDock`, `TaskX`, `TaskY`; also `TaskKeepListHidden` | none; the window's |
 | Appointment view chosen (MM/ControlAppt.cs:4765); a view moved to another clinic (F/FormApptViewEdit.cs:769) | `ApptViewNum`, `ClinicNum` | none |
 | Sign-out with `ClinicTrackLast` = "Workstation" (BI/Clinics.cs:282) | `ClinicNum` | none |
 | Patient Select's search box (W/FrmPatientSelect:429); Zoom (W/FrmZoom:231); currency warning (W/FrmDecimalSettings:41); language warning (F/FormLanguageAndRegion.cs:56) | `PatSelectSearchMode`; `Zoom`; `NoShowDecimal`; `NoShowLanguage` | none; the last Setup |
@@ -791,7 +791,7 @@ Manager's process must answer `IsDirect`.
 
 | Save here | Other area's tables | Until that area has moved |
 |---|---|---|
-| S1 with `TpUnearnedType` or `TaskAttachmentCategory`; S11 with `EasyHidePrinters` | `preference` (M-K) | the API writes these three keys in those saves from the first day; Setup > Tasks and the payment preferences, which also set the first two, then write them through the API too |
+| S1 with `TpUnearnedType` or `TaskAttachmentCategory`; S11 with `EasyHidePrinters` | `preference` (M-K) | the API writes these three keys in those saves from the first day; Setup > Manage > Tasks and the payment preferences, which also set the first two, then write them through the API too |
 | S1, image categories | `forksetting` (A2) | the same release: both are M-A |
 | S3, billing types | `patient` (M-C), `procedurelog` (M-B), `insplan` (M-F), `preference`, `clinicpref` (M-K), `programproperty` (A2); `dunning`, **already the API's** and written directly today | **the API writes them all in `mergeDefinitions`** from the start: a merge is rare, one short statement for each table, and splitting it could leave half moved. A recorded exception to one writer per table |
 | S4, image categories | `document`, `mount`, `sheetfielddef`, `sheetfield` (M-H), `programproperty` (A2) | the same |

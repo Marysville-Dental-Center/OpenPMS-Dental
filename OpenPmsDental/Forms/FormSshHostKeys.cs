@@ -1,4 +1,4 @@
-// Remembered SSH host keys (docs/specs/ssh-host-keys.md, section 5): Setup, SSH Host Keys.
+// Remembered SSH host keys (docs/specs/ssh-host-keys.md, section 5): Setup, Advanced Setup, SSH Host Keys.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

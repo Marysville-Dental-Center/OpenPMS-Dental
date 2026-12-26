@@ -1,5 +1,5 @@
 // SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): the providers whose dictations one user may review (the OpenPMS API's review assistants).
-// Save sends the whole list (Setup > Dictation does it); a refusal keeps the window open.
+// Save sends the whole list (Setup > Chart > Dictation does it); a refusal keeps the window open.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

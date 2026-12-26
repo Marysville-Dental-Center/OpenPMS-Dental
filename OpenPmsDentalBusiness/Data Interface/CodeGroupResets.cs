@@ -280,7 +280,7 @@ namespace OpenPmsDentalBusiness {
 			if(listCodeGroupsWithoutCodes.Count>0) {
 				listLines.Add("");
 				listLines.Add(Lans.g("CodeGroups","These default code groups have no default codes for")+" "+codeSystemName+" "
-					+Lans.g("CodeGroups","and will be created empty. Add their codes in Setup, Code Groups:")+" "
+					+Lans.g("CodeGroups","and will be created empty. Add their codes in Setup, Chart, Code Groups:")+" "
 					+string.Join(", ",listCodeGroupsWithoutCodes.Select(x => x.GroupName)));
 			}
 			return string.Join("\r\n",listLines);

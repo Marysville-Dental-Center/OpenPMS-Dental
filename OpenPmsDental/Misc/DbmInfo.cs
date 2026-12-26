@@ -173,7 +173,7 @@ namespace OpenPmsDental.Misc {
 				new DbmInfo() {
 						MethodName=nameof(DatabaseMaintenances.UserodDuplicateUser),
 						Explanation="Multiple user accounts that are not hidden have the same username.",
-						ManualFix="Go to Setup, Security and hide all but one of each unique user.",
+						ManualFix="Go to Setup, Users and Security, Security and hide all but one of each unique user.",
 						WhyItHappens="Duplicate user accounts were created but one of them was not hidden."
 					}
 			};

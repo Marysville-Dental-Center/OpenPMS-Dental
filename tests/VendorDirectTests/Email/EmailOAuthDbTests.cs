@@ -162,7 +162,7 @@ namespace VendorDirectTests.Email {
 			EmailAddress emailAddressLegacy=InsertAddress(OAuthType.Google,"ya29.legacy-access-token","1//legacy-refresh-token",downloadInbox:true);
 			GoogleAuthException ex=AssertEx.Throws<GoogleAuthException>(() => EmailMessages.GetOAuthAccessToken(emailAddressLegacy));
 			Assert.AreEqual(GoogleAuthReason.NotAuthorized,ex.Reason);
-			Assert.AreEqual("frontdesk@example-dental.test needs to be authorized. Open Setup > Email, edit the address, and click Authorize.",ex.Message);
+			Assert.AreEqual("frontdesk@example-dental.test needs to be authorized. Open Setup > Manage > E-mail, edit the address, and click Authorize.",ex.Message);
 			Assert.IsTrue(GoogleTokenCache.NeedsReauthorization(emailAddressLegacy),"FormEmailMessageEdit stops before sending.");
 			ODException exReceive=AssertEx.Throws<ODException>(() => EmailMessages.ReceiveFromInbox(emailAddressLegacy));
 			StringAssert.Contains(exReceive.Message,"needs to be authorized");

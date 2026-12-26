@@ -119,7 +119,7 @@ namespace OpenPmsDental {
 				Label labelNone=new Label();
 				labelNone.Location=new Point(UiGrid.PAD,y);
 				labelNone.Size=new Size(ClientSize.Width-2*UiGrid.PAD,33);
-				labelNone.Text=Lan.g(this,"No code group is marked Show In History. Set up the rows in Setup, Code Groups.");
+				labelNone.Text=Lan.g(this,"No code group is marked Show In History. Set up the rows in Setup, Chart, Code Groups.");
 				labelNone.Name="labelNoCategories";
 				Controls.Add(labelNone);
 				yBottom=labelNone.Bottom;
@@ -136,7 +136,7 @@ namespace OpenPmsDental {
 				List<Procedure> listProcedures=InsHistDates.GetMostRecentProcs(_listProceduresEoAndC,categoryRow.InsHistCategory);
 				if(!InsHistCategories.HasValidHistProcCode(categoryRow.InsHistCategory)) {
 					//Its dates show, but a new one can't be saved (ApplyActions says so).
-					toolTip.SetToolTip(categoryRow.Label,Lan.g(this,"The code group has no valid History Proc Code. Set it in Setup, Code Groups."));
+					toolTip.SetToolTip(categoryRow.Label,Lan.g(this,"The code group has no valid History Proc Code. Set it in Setup, Chart, Code Groups."));
 				}
 				for(int slot=0;slot<categoryRow.ListDateSlots.Count;slot++) {
 					DateSlot dateSlot=categoryRow.ListDateSlots[slot];

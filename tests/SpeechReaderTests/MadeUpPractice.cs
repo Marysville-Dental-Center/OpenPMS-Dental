@@ -1,5 +1,5 @@
 // The practice the tests of the spoken exam's codes work with (SCRIBE-2, SCRIBE-2b), made up: its AutoCodes, buttons and procedure code list, described in plain words of the
-// tests' own. No code or description of any published list. tests/OpenPmsApiTests compiles this file too, for the pictures of Setup > Dictation, Words.
+// tests' own. No code or description of any published list. tests/OpenPmsApiTests compiles this file too, for the pictures of Setup > Chart > Dictation, Words.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

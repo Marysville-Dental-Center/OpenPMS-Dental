@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Finishing="Reading the last words";
 		public const string Covered="Not entered: a window was open over the chart.";
 		public const string OtherExam="Not entered: said before the exam was changed.";
-		public const string NoSound="No sound from the microphone. Check Setup > Dictation.";
+		public const string NoSound="No sound from the microphone. Check Setup > Chart > Dictation.";
 		public const string ButtonDropped="The button was not done: the position was changed first.";
 		public const string NoFeedback="Entries are not said aloud here. Say \"repeat\" to hear the last ones.";
 		public const string NothingToRepeat="Nothing to repeat.";

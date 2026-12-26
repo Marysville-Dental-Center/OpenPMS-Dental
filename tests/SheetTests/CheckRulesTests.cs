@@ -173,7 +173,7 @@ namespace SheetTests {
 			foreach(SheetFieldDef sheetFieldDef in sheetDef.SheetFieldDefs.FindAll(x => x.FieldType==SheetFieldType.StaticText)) {
 				Assert.IsFalse(sheetFieldDef.FieldValue.Contains("["),sheetFieldDef.FieldValue);
 			}
-			//Offered in Setup, Sheets, as an internal sheet to copy.
+			//Offered in Setup, Forms and Notes, Sheets, as an internal sheet to copy.
 			Assert.IsTrue(CodeBase.EnumTools.GetAttributeOrDefault<SheetInternalAttribute>(SheetInternalType.Check).DoShowInInternalList);
 			Assert.AreEqual(SheetTypeEnum.Check,SheetsInternal.GetSheetDef(SheetTypeEnum.Check).SheetType);
 		}

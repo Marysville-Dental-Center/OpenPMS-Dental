@@ -19,11 +19,11 @@ visit, from memory, and staff pick the same auto notes visit after visit.
 
 ## 1. Each auto note names its procedure codes
 
-- **Auto Note Edit** (Setup > Auto Notes, an auto note opened or added) gets one more box under the description: **Procedure codes**, where
+- **Auto Note Edit** (Setup > Chart > Auto Notes, an auto note opened or added) gets one more box under the description: **Procedure codes**, where
   the practice types the codes the auto note goes with, single codes and ranges separated by commas: `D2330-D2394`, or
   `D2710-D2799, D2950`. Empty on every auto note until the practice fills it. One line per auto note, so a practice with hundreds of codes
   sets up only its auto notes, and a code added later inside a range is covered.
-- **The list reads as a code group's does** (Setup > Code Groups, `ProcCodeRanges`), so the program has one way of writing codes and
+- **The list reads as a code group's does** (Setup > Chart > Code Groups, `ProcCodeRanges`), so the program has one way of writing codes and
   ranges: a range is two codes with the same letters and as many digits (`D2330-D2394` takes every D code of four digits from 2330 to
   2394); anything else is one code, compared without case. On Save the list is tidied as Code Group Edit tidies one (spaces removed, empty
   and repeated items dropped); a range that runs backwards, or a list over 4,000 characters, is refused with the reason.

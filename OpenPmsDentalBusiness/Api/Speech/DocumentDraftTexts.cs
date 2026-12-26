@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static string GetProblem(ApiException apiException) {
 			switch(apiException.Code) {
 				case SpeechClient.CodeDraftsOff:
-					return "Drafts are turned off for the practice (Setup > Dictation, Practice).";
+					return "Drafts are turned off for the practice (Setup > Chart > Dictation, Practice).";
 				case "drafts_unconfigured":
 					return "The OpenPMS API is not set up with a language model provider. Tell whoever looks after it.";
 				case "redaction_unsafe":

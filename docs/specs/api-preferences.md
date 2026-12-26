@@ -324,9 +324,9 @@ A page's table leaves out its synced keys: they are in the last table.
 | `PayPlanAdjType` ° | key | `definition` AdjTypes, one that subtracts; none chosen: not saved | `0` |  | Setup | J |  |
 | `AdjustmentBlockNegativeExceedingPatPortion` | enum | `EnumAdjustmentBlockOrWarn`: 0 Warn, 1 Block, 2 Allow | `0` |  | Setup | J |  |
 
-#### Account - General (8 keys)
+#### Account - General (9 keys)
 
-`UC/UserControlAccountGeneral.cs`, lines 95 to 102.
+`UC/UserControlAccountGeneral.cs`, `WritePrefs`.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
@@ -335,6 +335,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `CommLogAutoSave` | bool | "Commlogs auto save" | `0` |  | Setup | I |  |
 | `AccountShowPaymentNums` ° | bool | "Show payment and claim numbers" | `0` |  | Setup | J |  |
 | `InvoicePaymentsGridShowNetProd` ° | bool | "Invoice payments grid shows write-offs" | `1` |  | Setup | ST |  |
+| `AgingProcLifo` ° | enum | `YN`: 0 Unknown (= on), 1 Yes, 2 No. The box shows 0 as checked; it stores 1 or 2 only when it is changed | `0` | W23 | Setup | ST |  |
 | `FutureTransDatesAllowed` | bool | "Allow future dated transactions" | `0` |  | Setup | J |  |
 | `AllowFutureInsPayments` ° | bool | "Allow future dated insurance payments" | `0` |  | Setup | J |  |
 | `AccountAllowFutureDebits` | bool | "Allow future dated patient payments" | `0` |  | Setup | J |  |
@@ -680,14 +681,6 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ReadOnlyServerSslCa` ° | text | a CA certificate as PEM text or blank |  | W20 | Setup | K |  |
 | `ReplicationWriteReadDelayEnabled` ° | bool | 1 when the delay is above 0; no row = 0 | no row | W27 | Setup | K |  |
 | `ReplicationWriteReadDelayMS` ° | int | 0 to 60,000 ms; 0 turns the row above off and leaves this one; no row = 0 | no row | W27 | Setup | K |  |
-
-#### Experimental (1 keys)
-
-`UC/UserControlExperimentalPrefs.cs`, lines 42 to 42.
-
-| PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
-|---|---|---|---|---|---|---|---|
-| `AgingProcLifo` ° | enum | `YN`: 0 Unknown (= on), 1 Yes, 2 No | `0` | W23 | Setup | ST |  |
 
 #### The synced keys: shown on two pages, saved last (21 keys)
 

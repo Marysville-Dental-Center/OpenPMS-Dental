@@ -12,11 +12,11 @@ namespace OpenPmsDentalBusiness {
 	///DataStorageType.DropboxAtoZ stay for schema compatibility (ground rule 2). Nothing reads the stored token, which was issued to another
 	///company's Dropbox app, and nothing contacts Dropbox.</summary>
 	public class Dropbox {
-		///<summary>Shown at startup, in Setup > Data Paths, and stored in the error of every CloudStorage task while the database still names
+		///<summary>Shown at startup, in Setup > Advanced Setup > Data Paths, and stored in the error of every CloudStorage task while the database still names
 		///Dropbox as the A to Z storage.</summary>
 		public const string StorageRemovedMessage="This database stores the A to Z images folder in Dropbox, which this program no longer supports. "
 			+"Images and documents in the A to Z folder can't be opened or saved. An administrator must copy the A to Z folder to a local, "
-			+"network or SFTP location and choose it in Setup > Data Paths.";
+			+"network or SFTP location and choose it in Setup > Advanced Setup > Data Paths.";
 
 		///<summary>The names of the program property rows that the Dropbox program row still has. Kept so the rows stay recognizable.</summary>
 		public class PropertyDescs {

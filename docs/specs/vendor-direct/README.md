@@ -137,7 +137,7 @@ Needs a Microsoft 365 business plan with Exchange Online, which is paid but is t
 - **Sign-in Method** (advanced: system browser or device code)
 - **Allow personal accounts** (off)
 
-Then sign in per address: Setup > Email > address > Microsoft > **Sign in...**
+Then sign in per address: Setup > Manage > E-mail > address > Microsoft > **Sign in...**
 
 ### 2.3 Google (Gmail) email: [Self-service, free]
 
@@ -158,7 +158,7 @@ PHI needs Google Workspace (paid) with the BAA accepted.
 - **Client ID**
 - **Client Secret** (masked, high-security)
 
-Then per address: Setup > Email > address > **Gmail (OAuth)** > **Authorize...**, signed in to Google as that mailbox.
+Then per address: Setup > Manage > E-mail > address > **Gmail (OAuth)** > **Authorize...**, signed in to Google as that mailbox.
 
 ### 2.4 Dropbox (A to Z storage): [Self-service, free] app
 
@@ -177,7 +177,7 @@ PHI needs a Dropbox team plan (paid) with the BAA signed.
    - Leave the app in development status.
 5. Migrating: remove Open Dental's app at <https://www.dropbox.com/account/connected_apps>, and check where the old A to Z tree sits.
 
-**The program asks for** (Setup > Data Paths, Dropbox tab; the Dropbox program link must be enabled):
+**The program asks for** (Setup > Advanced Setup > Data Paths, Dropbox tab; the Dropbox program link must be enabled):
 
 - **App key**
 - **Redirect URI** (optional)

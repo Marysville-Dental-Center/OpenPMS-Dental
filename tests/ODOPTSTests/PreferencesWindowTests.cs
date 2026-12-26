@@ -184,6 +184,36 @@ namespace ODOPTSTests {
 			Save(x => SetText<UserControlAccountPayments>(x,"textDynamicPayPlan","10:30 AM"));
 			Assert.AreEqual(new TimeSpan(10,30,0),PIn.DateT(Pref(PrefName.DynamicPayPlanRunTime)).TimeOfDay);
 		}
+
+		[TestMethod]
+		public void AgingByProcedure_IsOnWhileNobodyHasSetIt_AndIsStoredOnlyWhenItIsChanged() {
+			bool isChecked=false;
+			Action<FormPreferences> actionRead=x => isChecked=AccessRig.Get<OpenPmsDental.UI.CheckBox>(Page<UserControlAccountGeneral>(x),"checkAgingProcLifo").Checked;
+			ScratchDb.SetPrefRaw("AgingProcLifo","0");
+			Save(actionRead);
+			Assert.IsTrue(isChecked,"not set counts as on");
+			Assert.AreEqual("0",Pref(PrefName.AgingProcLifo));
+			Save(x => SetChecked<UserControlAccountGeneral>(x,"checkAgingProcLifo",false));
+			Assert.AreEqual("2",Pref(PrefName.AgingProcLifo));
+			Save(actionRead);
+			Assert.IsFalse(isChecked);
+			Assert.AreEqual("2",Pref(PrefName.AgingProcLifo));
+			Save(x => SetChecked<UserControlAccountGeneral>(x,"checkAgingProcLifo",true));
+			Assert.AreEqual("1",Pref(PrefName.AgingProcLifo));
+		}
+
+		///<summary>SETUP-MENU (docs/specs/setup-menu.md): no setting is offered as an experiment.</summary>
+		[TestMethod]
+		public void ThePages_NameNoExperiment() {
+			List<string> listNodes=new List<string>();
+			Save(x => {
+				foreach(TreeNode treeNode in AccessRig.Get<TreeView>(x,"treeMain").Nodes) {
+					listNodes.Add(treeNode.Text);
+				}
+			});
+			Assert.IsTrue(listNodes.Count>5);
+			CollectionAssert.DoesNotContain(listNodes,"Experimental");
+		}
 		#endregion What a save writes (1, 2, 6)
 
 		#region The reporting server (3, 4)

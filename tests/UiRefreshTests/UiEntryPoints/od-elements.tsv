@@ -10,77 +10,78 @@ menu	File > Choose Database
 menu	File > Exit
 menu	Setup
 menu	Setup > Preferences
+menu	Setup > Definitions
+menu	Setup > Display Fields
+menu	Setup > Practice
 menu	Setup > Appointments
 menu	Setup > Appointments > Appointment Field Defs
 menu	Setup > Appointments > Appointment Rules
 menu	Setup > Appointments > Appointment Types
 menu	Setup > Appointments > Appointment Views
 menu	Setup > Appointments > Confirmations
-menu	Setup > Appointments > Insurance Verification
 menu	Setup > Appointments > Operatories
 menu	Setup > Appointments > Recall
 menu	Setup > Appointments > Recall Types
 menu	Setup > Appointments > Reactivation
+menu	Setup > Appointments > Schedules
 menu	Setup > Family / Insurance
 menu	Setup > Family / Insurance > Claim Forms
 menu	Setup > Family / Insurance > Clearinghouses
 menu	Setup > Family / Insurance > Insurance Blue Book
 menu	Setup > Family / Insurance > Insurance Categories
 menu	Setup > Family / Insurance > Insurance Filing Codes
+menu	Setup > Family / Insurance > Insurance Verification
 menu	Setup > Family / Insurance > Patient Field Defs
 menu	Setup > Family / Insurance > Payer IDs
+menu	Setup > Family / Insurance > Required Fields
 menu	Setup > Account
 menu	Setup > Account > Allocations
 menu	Setup > Account > Default CC Procedures
+menu	Setup > Account > Fee Schedules
+menu	Setup > Account > Fee Schedule Groups
 menu	Setup > Account > Pay Plan Templates
 menu	Setup > Chart
+menu	Setup > Chart > Auto Codes
+menu	Setup > Chart > Auto Notes
+menu	Setup > Chart > Code Groups
 menu	Setup > Chart > EHR
+menu	Setup > Chart > Laboratories
 menu	Setup > Chart > Procedure Buttons
 menu	Setup > Imaging
 menu	Setup > Imaging > Devices
 menu	Setup > Imaging > Mounts
 menu	Setup > Imaging > Scanning
 menu	Setup > Manage
+menu	Setup > Manage > Automation
 menu	Setup > Manage > E-mail
 menu	Setup > Manage > Messaging
 menu	Setup > Manage > Messaging Buttons
+menu	Setup > Manage > Reports
+menu	Setup > Manage > Tasks
 menu	Setup > Manage > Time Cards
+menu	Setup > Forms and Notes
+menu	Setup > Forms and Notes > eForms
+menu	Setup > Forms and Notes > Letters
+menu	Setup > Forms and Notes > Questionnaire
+menu	Setup > Forms and Notes > Quick Paste Notes
+menu	Setup > Forms and Notes > Sheets
+menu	Setup > Forms and Notes > Spell Check
+menu	Setup > Users and Security
+menu	Setup > Users and Security > Alert Categories
+menu	Setup > Users and Security > Security
+menu	Setup > Users and Security > Security Add User
+menu	Setup > Users and Security > Security Badges
+menu	Setup > Program Links
 menu	Setup > Advanced Setup
 menu	Setup > Advanced Setup > Computers
+menu	Setup > Advanced Setup > Data Paths
+menu	Setup > Advanced Setup > Dental Schools
 menu	Setup > Advanced Setup > HIE
 menu	Setup > Advanced Setup > HL7
 menu	Setup > Advanced Setup > Replication
+menu	Setup > Advanced Setup > Requirements Needed
 menu	Setup > Advanced Setup > Show Features
 menu	Setup > Advanced Setup > Scheduled Processes
-menu	Setup > Alert Categories
-menu	Setup > Auto Codes
-menu	Setup > Automation
-menu	Setup > Auto Notes
-menu	Setup > Code Groups
-menu	Setup > Data Paths
-menu	Setup > Definitions
-menu	Setup > Dental Schools
-menu	Setup > Display Fields
-menu	Setup > eForms
-menu	Setup > Fee Schedules
-menu	Setup > Fee Schedule Groups
-menu	Setup > Laboratories
-menu	Setup > Practice
-menu	Setup > Program Links
-menu	Setup > Quick Paste Notes
-menu	Setup > Reports
-menu	Setup > Required Fields
-menu	Setup > Requirements Needed
-menu	Setup > Schedules
-menu	Setup > Security
-menu	Setup > Security Add User
-menu	Setup > Security Badges
-menu	Setup > Sheets
-menu	Setup > Spell Check
-menu	Setup > Tasks
-menu	Setup > Obsolete
-menu	Setup > Obsolete > Letters
-menu	Setup > Obsolete > Questionnaire
 menu	Lists
 menu	Lists > Procedure Codes
 menu	Lists > Allergies

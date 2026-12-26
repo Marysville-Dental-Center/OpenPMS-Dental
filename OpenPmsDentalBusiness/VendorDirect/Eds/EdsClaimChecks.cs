@@ -100,7 +100,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 		}
 
 		private static void AddProviderIssues(List<EdsValidationIssue> listIssues,EdsProviderInfo providerInfo,string location,bool isX12Validated) {
-			string howToFix=Lans.g("EDS","Fix the provider in Setup > Providers.");
+			string howToFix=Lans.g("EDS","Fix the provider in Lists > Providers.");
 			if(!providerInfo.IsFound) {
 				listIssues.Add(MakeLocal(EdsIssueSeverity.Error,CHECK_PROV_NOT_FOUND,location,Lans.g("EDS","The provider was not found."),
 					Lans.g("EDS","Choose the provider again in Edit Claim.")));
@@ -122,11 +122,11 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 			else if(!IsNpiCheckDigitValid(npiDigits)) {
 				listIssues.Add(MakeLocal(EdsIssueSeverity.Error,CHECK_NPI_CHECK_DIGIT,locationNamed,
 					Lans.g("EDS","The NPI")+" "+providerInfo.Npi+" "+Lans.g("EDS","is not a valid NPI: its check digit does not match."),
-					Lans.g("EDS","Correct the NPI in Setup > Providers. A mistyped digit is the usual cause.")));
+					Lans.g("EDS","Correct the NPI in Lists > Providers. A mistyped digit is the usual cause.")));
 			}
 			if(string.IsNullOrWhiteSpace(providerInfo.Taxonomy)) {
 				listIssues.Add(MakeLocal(EdsIssueSeverity.Error,CHECK_TAXONOMY_MISSING,locationNamed,Lans.g("EDS","The taxonomy code is missing."),
-					Lans.g("EDS","Set the provider's specialty or taxonomy code override in Setup > Providers.")));
+					Lans.g("EDS","Set the provider's specialty or taxonomy code override in Lists > Providers.")));
 			}
 			else if(!IsTaxonomyFormatValid(providerInfo.Taxonomy)) {
 				//The X12 validator already reports an override that is not 10 characters long.
@@ -134,7 +134,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 				if(!isReportedByX12) {
 					listIssues.Add(MakeLocal(EdsIssueSeverity.Error,CHECK_TAXONOMY_FORMAT,locationNamed,
 						Lans.g("EDS","The taxonomy code")+" "+providerInfo.Taxonomy+" "+Lans.g("EDS","is not a 10-character taxonomy code ending in X."),
-						Lans.g("EDS","Correct the taxonomy code override in Setup > Providers, or clear it to use the specialty's code.")));
+						Lans.g("EDS","Correct the taxonomy code override in Lists > Providers, or clear it to use the specialty's code.")));
 				}
 			}
 		}

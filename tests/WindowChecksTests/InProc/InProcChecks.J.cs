@@ -1,5 +1,5 @@
 // Group J's scripts that need the checklist's 0.4 test users (J4 to J13) and the Setup Wizard (J2, J17), in process. The two test groups and users
-// are made in the scratch copy by the business layer as Setup > Security's Set All and the tree's unticking make them (UserControlSecurityTree.SetAll's
+// are made in the scratch copy by the business layer as Setup > Users and Security > Security's Set All and the tree's unticking make them (UserControlSecurityTree.SetAll's
 // own rules), and removed again at the end of group J. Log Off and log on run as a person's would: the main menu's Log Off item, the "Are you sure"
 // box answered OK, and the log-on window's user list, password and OK.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -357,7 +357,7 @@ namespace WindowChecksTests.InProc {
 					+(arrayUser[1]=="1" ? "Setup" : "not Setup")+" and not Problem Definition Edit","Setup "+hasSetup+", ProblemDefEdit "+hasProblemDefEdit);
 			}
 			Provider provider=ui.Invoke(() => ProviderOfPatient1());
-			checkResult.Note("0.4: groups and users made by the business layer in the scratch copy as Set All and the tree make them (Setup > Security's "
+			checkResult.Note("0.4: groups and users made by the business layer in the scratch copy as Set All and the tree make them (Setup > Users and Security > Security's "
 				+"own rules); gate-nosetup's provider is patient #1's ("+provider.Abbr+", '"+provider.LName+", "+provider.FName+"'). 0.4 #6 is not needed: "
 				+"the copy's provider names are not blank, so the EHR row uses them as they are");
 		}

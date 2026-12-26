@@ -557,7 +557,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>"{mailbox} needs to be authorized. ..."</summary>
 		public static string GetNeedsAuthorizationMessage(string mailbox) {
 			string name=string.IsNullOrWhiteSpace(mailbox) ? "This Gmail address" : mailbox.Trim();
-			return name+" needs to be authorized. Open Setup > Email, edit the address, and click Authorize.";
+			return name+" needs to be authorized. Open Setup > Manage > E-mail, edit the address, and click Authorize.";
 		}
 
 		///<summary>Maps a token endpoint "error" to a reason.</summary>

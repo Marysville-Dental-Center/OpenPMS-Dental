@@ -37,7 +37,7 @@ U11	U11-recall-types.png	FormRecallTypes	no	-	menu	Setup > Appointments > Recall
 U12	U12-patient-recalls.png	FormRecallsPat	yes	Family	handler	controlFamily.gridRecall_DoubleClick	recall	recall: patient #1's recalls
 U13	U13-confirmation-list.png	FormConfirmList	no	Appointments	handler	controlAppt.ListConfirm_Click	appointment,commlog	confirmation: the confirmation list
 U14	U14-confirmation-setup.png	FormConfirmationSetup	no	-	menu	Setup > Appointments > Confirmations	preference,apptreminderrule	confirmation: setup
-U15	U15-schedules.png	FormSchedule	no	-	menu	Setup > Schedules	schedule	schedules: provider and employee schedules
+U15	U15-schedules.png	FormSchedule	no	-	menu	Setup > Appointments > Schedules	schedule	schedules: provider and employee schedules
 U16	U16-appointment-views.png	FormApptViews	no	-	menu	Setup > Appointments > Appointment Views	apptview,apptviewitem	schedules: appointment views
 U17	U17-operatories.png	FormOperatories	no	-	menu	Setup > Appointments > Operatories	operatory	schedules: operatories
 U18	U18-appointment-types.png	FormApptTypes	no	-	menu	Setup > Appointments > Appointment Types	appointmenttype	schedules: appointment types
@@ -50,9 +50,9 @@ U24	U24-finance-charges.png	FormFinanceCharges	no	-	menu	Tools > Billing/Finance
 U25	U25-definitions.png	FormDefinitions	no	-	menu	Setup > Definitions	definition	definitions
 U26	U26-procedure-codes.png	FormProcCodes	no	-	menu	Lists > Procedure Codes	procedurecode,fee	procedure codes: the list
 U27	U27-procedure-code-edit.png	FormProcCodeEdit	no	-	script	ProcCodeEdit	procedurecode,fee	procedure codes: D0120, double-clicked in Lists > Procedure Codes
-U28	U28-fee-schedules.png	FormFeeScheds	no	-	menu	Setup > Fee Schedules	feesched	procedure codes: fee schedules
-U29	U29-security.png	FormSecurity	no	-	menu	Setup > Security	userod,usergroup,usergroupattach,grouppermission	security: users and groups
-U30	U30-task-preferences.png	FormTaskPreferences	no	-	menu	Setup > Tasks	preference,userodpref	tasks: setup
+U28	U28-fee-schedules.png	FormFeeScheds	no	-	menu	Setup > Account > Fee Schedules	feesched	procedure codes: fee schedules
+U29	U29-security.png	FormSecurity	no	-	menu	Setup > Users and Security > Security	userod,usergroup,usergroupattach,grouppermission	security: users and groups
+U30	U30-task-preferences.png	FormTaskPreferences	no	-	menu	Setup > Manage > Tasks	preference,userodpref	tasks: setup
 U31	U31-tasks.png	FormTasks	no	Manage	button	controlManage.butTasks	task,tasklist	tasks: the task window
 U32	U32-medical.png	FormMedical	yes	Chart	grid	controlChart.gridPtInfo | tag:tabMedical;tabMedications;tabProblems;tabAllergies	patientnote,medicationpat,disease,allergy	medical: patient #1's medical window from the Chart's patient information
 U33	U33-allergies.png	FormAllergySetup	no	-	menu	Lists > Allergies	allergydef	medical: allergies
@@ -62,7 +62,7 @@ U36	U36-rx-select.png	FormRxSelect	yes	Chart	handler	controlChart.Tool_Rx_Click	
 U37	U37-rx-setup.png	FormRxSetup	no	-	menu	Lists > Prescriptions	rxdef	Rx: prescription setup
 U38	U38-pharmacies.png	FormPharmacies	no	-	menu	Lists > Pharmacies	pharmacy	Rx: pharmacies
 U39	U39-lab-cases.png	FormLabCases	no	-	menu	Lists > Lab Cases	labcase	labs: lab cases
-U40	U40-laboratories.png	FormLaboratories	no	-	menu	Setup > Laboratories	laboratory	labs: laboratories
+U40	U40-laboratories.png	FormLaboratories	no	-	menu	Setup > Chart > Laboratories	laboratory	labs: laboratories
 U41	U41-exam-sheets.png	FormExamSheets	yes	Chart	handler	controlChart.Tool_ExamSheet_Click	sheet,sheetfield	medical: patient #1's exam sheets
 U42	U42-providers.png	FormProviderSetup	no	-	menu	Lists > Providers	provider	lists: providers
 U43	U43-employees.png	FormEmployeeSelect	no	-	menu	Lists > Employees	employee	lists: employees
@@ -75,14 +75,14 @@ U49	U49-preferences.png	FormPreferences	no	-	menu	Setup > Preferences	preference
 U50	U50-practice.png	FormPractice	no	-	menu	Setup > Practice	preference,provider	setup: practice
 U51	U51-display-fields.png	FormDisplayFieldCategories	no	-	menu	Setup > Display Fields	displayfield	setup: display fields
 U52	U52-program-links.png	FormProgramLinks	no	-	menu	Setup > Program Links	program,programproperty	setup: program links
-U53	U53-report-setup.png	FormReportSetup	no	-	menu	Setup > Reports	displayreport,preference	setup: reports
+U53	U53-report-setup.png	FormReportSetup	no	-	menu	Setup > Manage > Reports	displayreport,preference	setup: reports
 U54	U54-computers.png	FormComputers	no	-	menu	Setup > Advanced Setup > Computers	computer,computerpref	setup: computers
-U55	U55-data-paths.png	FormPath	no	-	menu	Setup > Data Paths	preference	setup: data paths
+U55	U55-data-paths.png	FormPath	no	-	menu	Setup > Advanced Setup > Data Paths	preference	setup: data paths
 U56	U56-procedure-buttons.png	FormProcButtons	no	-	menu	Setup > Chart > Procedure Buttons	procbutton,procbuttonitem	setup: procedure buttons
-U57	U57-auto-codes.png	FormAutoCode	no	-	menu	Setup > Auto Codes	autocode,autocodeitem	setup: auto codes
-U58	U58-automation.png	FormAutomation	no	-	menu	Setup > Automation	automation	setup: automation
-U59	U59-quick-paste-notes.png	FrmQuickPaste	no	-	menu	Setup > Quick Paste Notes	quickpastenote,quickpastecat	setup: quick paste notes (a Frm)
-U60	U60-alert-categories.png	FormAlertCategorySetup	no	-	menu	Setup > Alert Categories	alertcategory,alertcategorylink	setup: alert categories
+U57	U57-auto-codes.png	FormAutoCode	no	-	menu	Setup > Chart > Auto Codes	autocode,autocodeitem	setup: auto codes
+U58	U58-automation.png	FormAutomation	no	-	menu	Setup > Manage > Automation	automation	setup: automation
+U59	U59-quick-paste-notes.png	FrmQuickPaste	no	-	menu	Setup > Forms and Notes > Quick Paste Notes	quickpastenote,quickpastecat	setup: quick paste notes (a Frm)
+U60	U60-alert-categories.png	FormAlertCategorySetup	no	-	menu	Setup > Users and Security > Alert Categories	alertcategory,alertcategorylink	setup: alert categories
 U61	U61-pay-plan.png	FormPayPlan	yes	Account	none	the dump has no payment plan (payplan is empty); Account > Payment Plan would make one, which writes rows	-	pay plans: a payment plan
 U62	U62-rx-edit.png	FormRxEdit	yes	Chart	none	the dump has no prescription (rxpat is empty), so the Chart's progress notes list none to open	-	Rx: a prescription
 U63	U63-lab-case-edit.png	FormLabCaseEdit	yes	Chart	none	the dump has no lab case (labcase is empty), so the Chart's progress notes list none to open	-	labs: a lab case

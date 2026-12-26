@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Dictation without its window: this computer's settings kept and read, the shortcut
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): Setup > Chart > Dictation without its window: this computer's settings kept and read, the shortcut
 // keys, the microphone's test and its file, "Press the button" and the devices put back, what each list and line says, and the API's parts: read,
 // saved, changed elsewhere (412), refused (422), not served, not permitted. Synthetic data only; no microphone, no keyboard, no sound.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

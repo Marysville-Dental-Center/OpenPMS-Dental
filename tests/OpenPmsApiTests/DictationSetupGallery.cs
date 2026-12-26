@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8; docs/port-notes/SCRIBE-1d.md): the gallery and the layout audit of Setup > Dictation, each
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8; docs/port-notes/SCRIBE-1d.md): the gallery and the layout audit of Setup > Chart > Dictation, each
 // tab in its states, and of its small windows (Press the Button, a device, who may review); and the window read from the tests' API as the program
 // reads it. The real windows with fictional values: no microphone, no keyboard, no sound. The audit runs everywhere; the pictures are opt-in
 // (OPMS_SCRIBE1D_GALLERY: scribe1d-<window>-<state>-<100|150>.png; OPMS_UI_DOC_SCREENSHOTS: the how-to pictures) and need a connected desktop.
@@ -43,7 +43,7 @@ namespace OpenPmsApi.Tests {
 		public void Gallery_DictationSetup_At100And150() {
 			string? folder=Environment.GetEnvironmentVariable("OPMS_SCRIBE1D_GALLERY");
 			if(string.IsNullOrEmpty(folder)) {
-				Assert.Inconclusive("Opt-in: OPMS_SCRIBE1D_GALLERY names the folder for Setup > Dictation's pictures.");
+				Assert.Inconclusive("Opt-in: OPMS_SCRIBE1D_GALLERY names the folder for Setup > Chart > Dictation's pictures.");
 			}
 			Draw(folder!,_arrayStates.Select(x => (x,"scribe1d-"+x)),new[] { 1f,1.5f });
 		}

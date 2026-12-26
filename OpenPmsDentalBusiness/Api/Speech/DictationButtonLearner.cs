@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, sections 7 and 8): "Press the button" of Setup > Dictation, without its window. The program's one button
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, sections 7 and 8): "Press the button" of Setup > Chart > Dictation, without its window. The program's one button
 // source hears every device only from Start to Dispose; Dispose always puts back the devices it listens to otherwise. No key press is logged or kept
 // but the one learned.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

@@ -97,7 +97,7 @@ namespace OpenPmsDental {
 			StringBuilder stringBuilder=new StringBuilder();
 			if(PrefC.GetLong(PrefName.TaskAttachmentCategory)==0) {
 				stringBuilder.AppendLine("Task attachments have not been set up. Set an Image Category with a usage of TaskAttachment in Setup>Definitions>Image Categories. "+
-					"Set the Image Category folder for attachments in Setup>Tasks.");
+					"Set the Image Category folder for attachments in Setup>Manage>Tasks.");
 			}
 			if(_task.ObjectType==TaskObjectType.Patient) {
 				if(Patients.GetPat(_task.KeyNum)==null) {//none, or the patient is gone

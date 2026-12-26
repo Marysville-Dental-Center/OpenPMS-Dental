@@ -1,4 +1,4 @@
-// Setup > Dictation, Words, without its window (SCRIBE-2b; docs/port-notes/SCRIBE-2b.md): a kind of work found in the words of a practice's own code list, exactly one code or
+// Setup > Chart > Dictation, Words, without its window (SCRIBE-2b; docs/port-notes/SCRIBE-2b.md): a kind of work found in the words of a practice's own code list, exactly one code or
 // none, what is not sure said with it, and the page made of saved choices, AutoCodes and buttons, and the list. Made-up codes and descriptions only: no text of a code set.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

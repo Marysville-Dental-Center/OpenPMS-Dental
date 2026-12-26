@@ -964,15 +964,15 @@ re-enter each:
 | Where | What |
 |---|---|
 | Setup, Program Links, each enabled bridge | Every property whose name contains "Password" and every masked (high-security) property, per clinic where clinic rows exist. For example: XVWeb, PreXion, Dental Studio, Divvy, Trojan Express Collect, AvaTax, Transworld (SFTP password), PDMP (Bamboo password, state PDMP password), and the keys and secrets of vendor-direct integrations the office enabled (PayConnect, EdgeExpress, PaySimple, DentalXChange, USPS, PostcardMania). |
-| Setup, Data Paths (A to Z on SFTP) | The SFTP password, if the A to Z folder is on SFTP. |
-| Setup, Clearinghouses | The password of each clearinghouse, and of each clinic override. |
-| Setup, Enterprise and Server Connections; Reports setup; Backups | The reporting-server, read-only-server and archive MySQL passwords (`ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash`). |
+| Setup, Advanced Setup, Data Paths (A to Z on SFTP) | The SFTP password, if the A to Z folder is on SFTP. |
+| Setup, Family / Insurance, Clearinghouses | The password of each clearinghouse, and of each clinic override. |
+| Setup, Preferences, Enterprise and Server Connections; Reports setup; Backups | The reporting-server, read-only-server and archive MySQL passwords (`ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash`). |
 | Electronic billing (eBill) | The eBill password(s). |
 | HL7 definitions | The SFTP password, if HL7 is used. |
 | Program links with per-user passwords (for example Oryx) | Each user re-enters their own password. |
 | QuickBooks Online, Microsoft 365 | Connect again (re-authorize). |
 | Each workstation | The MySQL password in the Choose Database window (`FreeDentalConfig.xml`). |
-| Check, re-enter only if it fails | E-mail account passwords (Setup, E-mail) and X-Charge or OpenEdge passwords use a different, open format that may still work: send a test e-mail and run a test card transaction. |
+| Check, re-enter only if it fails | E-mail account passwords (Setup, Manage, E-mail) and X-Charge or OpenEdge passwords use a different, open format that may still work: send a test e-mail and run a test card transaction. |
 
 Run `credentials` again afterwards: entries re-entered in this program are stored in its own format and disappear from the list.
 

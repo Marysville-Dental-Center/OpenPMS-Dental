@@ -7,7 +7,7 @@ namespace OpenPmsDentalBusiness {
 	///<summary>The host key the program remembers for one SSH server (host and port; one row per server, unique key HostPort). The first successful
 	///connection to the server stores it (SshHostKeys.InsertFirstUse); every later connection must present the same key, or it is refused before
 	///any credentials are sent, and the refused key is recorded here (SshHostKeys.RecordRefused). A user with Security Admin accepts the refused key
-	///(SshHostKeys.AcceptRefusedKey) or removes the row (SshHostKeys.Delete) in Setup, SSH Host Keys. Every change is in the audit trail under
+	///(SshHostKeys.AcceptRefusedKey) or removes the row (SshHostKeys.Delete) in Setup, Advanced Setup, SSH Host Keys. Every change is in the audit trail under
 	///EnumPermType.SshHostKeys.</summary>
 	[Serializable]
 	[CrudTable]

@@ -59,15 +59,15 @@ row; `SecurityLogs.DeleteWithMaxPriKey` (removed 2026-12-25); every writer of `D
 
 | Writer | Called by | Permission | Signal |
 |---|---|---|---|
-| `Userods.Insert` (`DI/Userods.cs:1039`) | Edit User, Save (`F/FormUserEdit.cs:462`), from Setup > Security > Users, Add | Admin | Security 19; UserClinics 67 and UserOdPrefs 100 when changed |
-| the same | Edit User from Setup > Security > Add User | `AddNewUser` or Admin; else `Not authorized to add a new user.` | the same |
+| `Userods.Insert` (`DI/Userods.cs:1039`) | Edit User, Save (`F/FormUserEdit.cs:462`), from Setup > Users and Security > Security > Users, Add | Admin | Security 19; UserClinics 67 and UserOdPrefs 100 when changed |
+| the same | Edit User from Setup > Users and Security > Security > Add User | `AddNewUser` or Admin; else `Not authorized to add a new user.` | the same |
 | the same | Edit Provider, a new instructor (`F/FormProvEdit.cs:584`); Student Edit (`F/FormProvStudentEdit.cs:153`, 169) | the provider windows' (3.4) | on close: Providers 22 |
 | the same | Provider Setup, Create Users (`F/FormProviderSetup.cs:736`) | Admin | on close: Providers, Security |
 | the same | eClinicalWorks starts the program with a user the program does not know (`MM/FormOpenDental.cs:1139`) | before sign-in | Security |
 | `Userods.UpdateChanged` (`DI/Userods.cs:873`): what differs from the user as the window opened | Edit User, Save (`F/FormUserEdit.cs:482`); Student Edit and Edit Provider, for the user's name and a typed password (`UpdateNameAndPassword`) | Admin; the provider windows' | as above |
 | `Userods.Unlock` (`DI/Userods.cs:917`) | Edit User, Unlock (`F/FormUserEdit.cs:314`) | Admin | |
-| `Userods.UpdateBadgeId` | Setup > Security Badges (`W/FrmBadgeEdit.xaml.cs:55`) | `BadgeIdEdit` | Security |
-| `Userods.UpdateTaskListInBox` | Setup > Tasks > Inboxes (`F/FormTaskInboxSetup.cs:94`) | `Setup` | Security |
+| `Userods.UpdateBadgeId` | Setup > Users and Security > Security Badges (`W/FrmBadgeEdit.xaml.cs:55`) | `BadgeIdEdit` | Security |
+| `Userods.UpdateTaskListInBox` | Setup > Manage > Tasks > Inboxes (`F/FormTaskInboxSetup.cs:94`) | `Setup` | Security |
 | `Userods.UpdatePassword` (`DI/Userods.cs:1002`) | File > User Password (`O/Logic/SecurityL.cs:32`); the change asked for at sign-in (`B/Misc/UserLogOn.cs:109`) | one's own password: signed in. A user of the Central Manager: `Use the CEMT tool to change your password.` | Security |
 | `Userods.SetPasswordOfAdminWithoutPassword` (`DI/Userods.cs:616`) | signing in, when no administrator has a way to log on ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#blank-passwords)) | the rule itself | Security |
 | `Userods.CopyUser` (`DI/Userods.cs:1199`) | Security > Users, Copy (`F/FormSecurity.cs:83`) | Admin | Security, UserClinics |
@@ -243,7 +243,7 @@ Nothing uses SmsGroupBy 9 and UserTheme 17; 28 and 29 are Open Dental headquarte
 
 ### 3.7 SSH keys, replication, running programs, kiosks
 
-- **`sshhostkey`** (`DI/SshHostKeys.cs`): the key a server shows at the first connection is stored; another key is refused and recorded. Setup > SSH Host Keys accepts the refused key
+- **`sshhostkey`** (`DI/SshHostKeys.cs`): the key a server shows at the first connection is stored; another key is refused and recorded. Setup > Advanced Setup > SSH Host Keys accepts the refused key
   (`F/FormSshHostKeys.cs:115`) or removes the row (136): Admin.
   `Only a user with Security Admin can accept or remove SSH host keys.`; `This SSH host key was not found. It may have been removed.`;
   `No changed key of this server was refused, so there is no key to accept.`;
@@ -406,7 +406,7 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 
 **A wrong grant.**
 
-- *Too little:* whoever has Security Admin opens Setup > Security whatever else they lack, and gives the right back. No click takes Security Admin from the last group that has it with a shown user.
+- *Too little:* whoever has Security Admin opens Setup > Users and Security > Security whatever else they lack, and gives the right back. No click takes Security Admin from the last group that has it with a shown user.
 - *Too much:* the API reads the grants at every request, so what is taken away is gone at the next one; the program's menus follow the signal. Hiding a user and setting their password as an administrator end that user's
   sessions with the API.
 - *By whom and what:* each grant, each membership and each security setting has its line in the Audit Trail, with the old and the new value, so it can be put back by hand.
@@ -447,7 +447,7 @@ second Save, completes it.
 | S3 | A password: File > User Password, the change asked for at sign-in | `setUserodPasswordHash` | one statement |
 | S4 | Unlock | `unlockUserod` | `FailedAttempts` 0, `DateTFail` none; nothing else |
 | S5 | Security Badges | `setUserodBadgeId` | one column |
-| S6 | Setup > Tasks > Inboxes | `setUserodInboxes` | one column a user, only the changed ones; stop: some done |
+| S6 | Setup > Manage > Tasks > Inboxes | `setUserodInboxes` | one column a user, only the changed ones; stop: some done |
 | S7 | Edit User Group | `createUserGroup`, `updateUserGroup`, `deleteUserGroup` | delete: both grant tables, then the group; stop: a group without rights and users |
 | S8 | A tick, a date, Set All, Set None, denied adjustment types | `setUserGroupPermissions` | grants added, then changed, then deleted; stop: some of them |
 | S9 | Report Setup, Save; Dashboard Setup, on close | `setItemPermissions`, after `setDisplayReports` and `savePreferences` in Report Setup | grants added, then deleted; stop: some of them. Each of the window's three calls is whole |

@@ -10,11 +10,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public static class VisitTexts {
 		#region Why a visit cannot be recorded
 		public const string NotServed="The OpenPMS API on this server does not offer recording a visit.";
-		public const string TurnedOff="Recording visits is turned off. An administrator turns it on in Setup > Dictation, Practice.";
-		public const string NoConsentText="The practice has not written its consent text yet (Setup > Dictation, Practice), so nobody can be asked.";
-		public const string NoAnnouncement="The practice has not written what is read aloud as a recording starts (Setup > Dictation, Practice).";
-		public const string DraftsOff="Drafts by the language model are turned off (Setup > Dictation, Practice), so no note could be written from a recording.";
-		public const string TypeNotOffered="Visits are not recorded at this type of appointment (Setup > Dictation, Practice).";
+		public const string TurnedOff="Recording visits is turned off. An administrator turns it on in Setup > Chart > Dictation, Practice.";
+		public const string NoConsentText="The practice has not written its consent text yet (Setup > Chart > Dictation, Practice), so nobody can be asked.";
+		public const string NoAnnouncement="The practice has not written what is read aloud as a recording starts (Setup > Chart > Dictation, Practice).";
+		public const string DraftsOff="Drafts by the language model are turned off (Setup > Chart > Dictation, Practice), so no note could be written from a recording.";
+		public const string TypeNotOffered="Visits are not recorded at this type of appointment (Setup > Chart > Dictation, Practice).";
 		public const string AppointmentGone="This patient's appointment is no longer there.";
 		public const string AppointmentComplete="This appointment is set complete.";
 		public const string AppointmentNotToday="Only today's scheduled appointment can be recorded.";
@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static string GetSendRefusal(string code) {
 			switch(code) {
 				case "ambient_off":
-					return "Recording visits was turned off for the practice, so this one is not taken (Setup > Dictation, Practice).";
+					return "Recording visits was turned off for the practice, so this one is not taken (Setup > Chart > Dictation, Practice).";
 				case CodeNoConsent:
 					return "The OpenPMS API has no agreement of this patient to being recorded, so the recording is not taken.";
 				case "not_an_ambient_appointment":
@@ -137,7 +137,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				case "no_such_appointment":
 					return "The appointment is no longer there, so the recording is not taken.";
 				case "too_long":
-					return "The recording is longer than the practice allows now, so it is not taken (Setup > Dictation, Practice).";
+					return "The recording is longer than the practice allows now, so it is not taken (Setup > Chart > Dictation, Practice).";
 			}
 			return "";
 		}
@@ -291,7 +291,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static DictationDraftProblem GetNoteProblem(ApiException apiException) {
 			switch(apiException.Code) {
 				case SpeechClient.CodeDraftsOff:
-					return new DictationDraftProblem("Drafts are turned off for the practice (Setup > Dictation, Practice)."+_transcript,false);
+					return new DictationDraftProblem("Drafts are turned off for the practice (Setup > Chart > Dictation, Practice)."+_transcript,false);
 				case "drafts_unconfigured":
 					return new DictationDraftProblem("The OpenPMS API is not set up with a language model provider. Tell whoever looks after it."+_transcript,false);
 				case "redaction_unsafe":

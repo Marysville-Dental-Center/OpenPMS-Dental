@@ -9,7 +9,7 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
-	///<summary>Open Dental 25.4: Setup, eForms, Import accepts several exported eForm files at once. Files are imported in name order; a file that
+	///<summary>Open Dental 25.4: Setup, Forms and Notes, eForms, Import accepts several exported eForm files at once. Files are imported in name order; a file that
 	///fails validation is skipped and listed; a description that is already used gets " (2)" (or the next free number) appended; one EFormEdit Audit
 	///Trail entry is written per imported form. A single file goes through the same path.</summary>
 	public class EFormDefImport {

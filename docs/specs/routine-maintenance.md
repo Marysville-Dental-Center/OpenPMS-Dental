@@ -317,7 +317,7 @@ NewerDate `0001-01-01`, NewerDays 0. It changes nothing else. The rows are worke
 grouppermission rows, which the adoption tools use too (migration-preview lists the grants, adopt's row check requires exactly them). It runs
 once per database: the runner runs it once, and a forced second run (`RunAll`) of a database whose `ForkMigrationsApplied` already holds
 2026110206 skips it, so a grant an administrator removed later is not given back. Running it twice on the same rows changes nothing. Other
-user groups get the permissions from an administrator (Setup, Security), as for any new permission. Log lines: "Granted MaintenanceSetup to
+user groups get the permissions from an administrator (Setup, Users and Security, Security), as for any new permission. Log lines: "Granted MaintenanceSetup to
 <n> Security Admin user group(s)" and the same for MaintenanceRecord.
 
 Audit trail (`securitylog`, FKey the MaintItemNum):

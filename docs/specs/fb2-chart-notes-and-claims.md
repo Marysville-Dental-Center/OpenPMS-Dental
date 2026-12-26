@@ -284,7 +284,7 @@ on the tablet, and how the program and the tablet work together is designed late
 
 Open Dental 26.1 added a second signature box to the Group Note window, for a co-signer (a hygienist signs, then the dentist co-signs;
 [port note M2-NOTES](../port-notes/M2-NOTES.md)). The owner: only the doctor's signature is needed, so the box is **hidden by an
-office-wide setting, off by default** ("Group notes: show a second signature box", Setup > Preferences, Chart - Procedures page, in the
+office-wide setting, off by default** ("Group notes: show a second signature box", Setup > Preferences > Chart - General > Procedures page, in the
 program's settings table). Hidden, the window shows one signature box; a note already carrying a second signature keeps it, and the Signed
 column still names both signers. Nothing is removed from the program: an office that wants co-signing turns the setting on.
 
@@ -444,7 +444,7 @@ Following [ui-organization.md](ui-organization.md), section 6.1:
 - **Daily part:** the note typed in its row of the Chart module's Progress Notes list (U3: a patient's record work in its module); the
   right-click items in the Progress Notes menu, Sign Note... among them (U3, an action on the selected rows). Edit Claim's in-place entry in Edit Claim's grid and Enter
   Payment group, beside By Procedure (U3).
-- **Setup part:** the double-click setting and the Group Note second signature setting in Setup > Preferences, Chart - Procedures page
+- **Setup part:** the double-click setting and the Group Note second signature setting in Setup > Preferences > Chart - General > Procedures page
   (U2), stored in the program's settings table (U9).
 - **Attention count:** none (U4). **Shortcut:** none beyond the right-click items (U5). **New module:** none (U6).
 - **Names** (U7): "Edit Procedure...", "Open...", "Auto Note...", "Add Procedure...", "Sign Note...", "Save Payment", "Undo",

@@ -31,6 +31,7 @@ namespace OpenPmsDental {
 			this.checkBalancesDontSubtractIns = new OpenPmsDental.UI.CheckBox();
 			this.checkAccountShowPaymentNums = new OpenPmsDental.UI.CheckBox();
 			this.checkStatementInvoiceGridShowWriteoffs = new OpenPmsDental.UI.CheckBox();
+			this.checkAgingProcLifo = new OpenPmsDental.UI.CheckBox();
 			this.checkAllowFutureTrans = new OpenPmsDental.UI.CheckBox();
 			this.groupCommLogs = new OpenPmsDental.UI.GroupBox();
 			this.checkCommLogAutoSave = new OpenPmsDental.UI.CheckBox();
@@ -46,7 +47,7 @@ namespace OpenPmsDental {
 			// 
 			// label62
 			// 
-			this.label62.Location = new System.Drawing.Point(8, 359);
+			this.label62.Location = new System.Drawing.Point(8, 383);
 			this.label62.Name = "label62";
 			this.label62.Size = new System.Drawing.Size(470, 52);
 			this.label62.TabIndex = 306;
@@ -61,15 +62,16 @@ namespace OpenPmsDental {
 			this.groupBoxFunctionality.Controls.Add(this.checkBalancesDontSubtractIns);
 			this.groupBoxFunctionality.Controls.Add(this.checkAccountShowPaymentNums);
 			this.groupBoxFunctionality.Controls.Add(this.checkStatementInvoiceGridShowWriteoffs);
+			this.groupBoxFunctionality.Controls.Add(this.checkAgingProcLifo);
 			this.groupBoxFunctionality.Location = new System.Drawing.Point(8, 91);
 			this.groupBoxFunctionality.Name = "groupBoxFunctionality";
-			this.groupBoxFunctionality.Size = new System.Drawing.Size(478, 134);
+			this.groupBoxFunctionality.Size = new System.Drawing.Size(478, 158);
 			this.groupBoxFunctionality.TabIndex = 307;
 			this.groupBoxFunctionality.Text = "Functionality";
 			// 
 			// textAgingServiceTimeDue
 			// 
-			this.textAgingServiceTimeDue.Location = new System.Drawing.Point(248, 99);
+			this.textAgingServiceTimeDue.Location = new System.Drawing.Point(248, 123);
 			this.textAgingServiceTimeDue.Name = "textAgingServiceTimeDue";
 			this.textAgingServiceTimeDue.Size = new System.Drawing.Size(72, 23);
 			this.textAgingServiceTimeDue.TabIndex = 21;
@@ -78,7 +80,7 @@ namespace OpenPmsDental {
 			// 
 			// labelAutoAgingRunTime
 			// 
-			this.labelAutoAgingRunTime.Location = new System.Drawing.Point(24, 95);
+			this.labelAutoAgingRunTime.Location = new System.Drawing.Point(24, 119);
 			this.labelAutoAgingRunTime.Name = "labelAutoAgingRunTime";
 			this.labelAutoAgingRunTime.Size = new System.Drawing.Size(218, 32);
 			this.labelAutoAgingRunTime.TabIndex = 312;
@@ -114,6 +116,15 @@ namespace OpenPmsDental {
 			this.checkStatementInvoiceGridShowWriteoffs.Size = new System.Drawing.Size(235, 20);
 			this.checkStatementInvoiceGridShowWriteoffs.TabIndex = 16;
 			this.checkStatementInvoiceGridShowWriteoffs.Text = "Invoice payments grid shows write-offs\r\n";
+			// 
+			// checkAgingProcLifo
+			// 
+			this.checkAgingProcLifo.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.checkAgingProcLifo.Location = new System.Drawing.Point(8, 95);
+			this.checkAgingProcLifo.Name = "checkAgingProcLifo";
+			this.checkAgingProcLifo.Size = new System.Drawing.Size(394, 20);
+			this.checkAgingProcLifo.TabIndex = 18;
+			this.checkAgingProcLifo.Text = "Transactions attached to a procedure offset each other before aging";
 			// 
 			// checkAllowFutureTrans
 			// 
@@ -162,7 +173,7 @@ namespace OpenPmsDental {
 			this.groupBoxFutureDatedTransactions.Controls.Add(this.checkAllowFutureDebits);
 			this.groupBoxFutureDatedTransactions.Controls.Add(this.checkAllowFuturePayments);
 			this.groupBoxFutureDatedTransactions.Controls.Add(this.checkAllowFutureTrans);
-			this.groupBoxFutureDatedTransactions.Location = new System.Drawing.Point(8, 233);
+			this.groupBoxFutureDatedTransactions.Location = new System.Drawing.Point(8, 257);
 			this.groupBoxFutureDatedTransactions.Name = "groupBoxFutureDatedTransactions";
 			this.groupBoxFutureDatedTransactions.Size = new System.Drawing.Size(478, 118);
 			this.groupBoxFutureDatedTransactions.TabIndex = 372;
@@ -223,6 +234,7 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkAllowFutureTrans;
 		private OpenPmsDental.UI.CheckBox checkAccountShowPaymentNums;
 		private OpenPmsDental.UI.CheckBox checkStatementInvoiceGridShowWriteoffs;
+		private OpenPmsDental.UI.CheckBox checkAgingProcLifo;
 		private System.Windows.Forms.Label label62;
 		private UI.GroupBox groupBoxFunctionality;
 		private System.Windows.Forms.Label labelAutoAgingRunTime;

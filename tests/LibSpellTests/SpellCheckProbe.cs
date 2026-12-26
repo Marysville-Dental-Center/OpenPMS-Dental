@@ -271,13 +271,13 @@ namespace LibSpellTests {
 			return _listSignals.ToArray();
 		}
 
-		///<summary>Another workstation's change, or Setup | Spell Check: the row is written directly, then this workstation gets the signal.</summary>
+		///<summary>Another workstation's change, or Setup | Forms and Notes | Spell Check: the row is written directly, then this workstation gets the signal.</summary>
 		public void InsertCustomWordElsewhere(string word) {
 			DataCore.NonQ("INSERT INTO dictcustom (WordText) VALUES ('"+POut.String(word)+"')");
 			Cache.Refresh(InvalidType.DictCustoms);
 		}
 
-		///<summary>Setup | Spell Check deletes the word; this workstation gets the signal.</summary>
+		///<summary>Setup | Forms and Notes | Spell Check deletes the word; this workstation gets the signal.</summary>
 		public void DeleteCustomWordElsewhere(string word) {
 			DataCore.NonQ("DELETE FROM dictcustom WHERE WordText='"+POut.String(word)+"'");
 			Cache.Refresh(InvalidType.DictCustoms);

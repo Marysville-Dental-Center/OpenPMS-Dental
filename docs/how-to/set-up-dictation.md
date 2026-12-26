@@ -2,7 +2,7 @@
 
 Staff speak a note instead of typing it: Open PMS records it, a computer of the practice turns it into text, and the text is checked before
 it goes into the note. This guide is for the administrator: the folder the recordings pass through, turning dictation on, and the
-microphones and buttons the providers wear. Everything is in **Setup** > **Dictation**.
+microphones and buttons the providers wear. Everything is in **Setup** > **Chart** > **Dictation**.
 
 ## Before you start
 
@@ -37,21 +37,21 @@ New-SmbShare -Name dictation -Path D:\Dictation -EncryptData $true -ChangeAccess
 
 ## 2. Turn dictation on
 
-![Setup > Dictation, Practice tab](../screenshots/howto-dictation-practice.png)
+![Setup > Chart > Dictation, Practice tab](../screenshots/howto-dictation-practice.png)
 
-1. **Setup** > **Dictation**, tab **Practice**. Select **Dictation folder**, click **Edit...** and type the shared folder, for example
+1. **Setup** > **Chart** > **Dictation**, tab **Practice**. Select **Dictation folder**, click **Edit...** and type the shared folder, for example
    `\\server.example.com\dictation`.
 2. Select **Dictation**, **Edit...**, and turn it on.
 3. Click **Save**. Open PMS first makes and deletes a file in the folder from this computer. When it cannot, it says why, and you choose
    whether to save all the same. The line under the list then says whether dictation is on.
-4. Give the users who dictate the permission **Dictate** in **Setup** > **Security**, under the Chart Module.
+4. Give the users who dictate the permission **Dictate** in **Setup** > **Users and Security** > **Security**, under the Chart Module.
 
 **Who may review dictations for a provider** lists the users who, besides the person who dictated, see a provider's dictations and can add
 them to the notes: click **Add User...**, choose the user, and check the providers. This list is saved at once.
 
 ## 3. Check the transcription computer
 
-![Setup > Dictation, Transcription Computer tab](../screenshots/howto-dictation-computer.png)
+![Setup > Chart > Dictation, Transcription Computer tab](../screenshots/howto-dictation-computer.png)
 
 Tab **Transcription Computer** says whether it is ready, busy with another program or off, what it runs on, and how many dictations wait.
 A red **Working without the graphics card** means it works, but much slower. When it cannot reach the dictation folder, check the rights of
@@ -59,7 +59,7 @@ its account in step 1.
 
 ## 4. Choose and test this computer's microphone
 
-![Setup > Dictation, This Computer tab](../screenshots/howto-dictation-microphone.png)
+![Setup > Chart > Dictation, This Computer tab](../screenshots/howto-dictation-microphone.png)
 
 On each computer staff dictate at:
 
@@ -81,7 +81,7 @@ On each computer staff dictate at:
 A provider can wear a microphone and a small remote with buttons. Every computer then knows whose they are, so a dictation has the right
 provider whoever is signed in.
 
-![Setup > Dictation, Providers' Devices tab](../screenshots/howto-dictation-devices.png)
+![Setup > Chart > Dictation, Providers' Devices tab](../screenshots/howto-dictation-devices.png)
 
 1. Connect the microphone, or its receiver, to this computer. Tab **Providers' Devices**, **Add Microphone...**: choose it, give it a name staff
    recognize, choose the provider, and click **Save**. A provider may have several, for example one in each room.
@@ -115,7 +115,7 @@ They are off until you turn them on, because **the text of those dictations, and
   agreement with the provider that covers patient information**.
 - The provider's key is kept on the OpenPMS API's server. No computer of the practice talks to the provider itself.
 
-1. **Setup** > **Dictation**, tab **Practice**. Select **Drafts by the language model**, click **Edit...**, read what it says, and turn it on.
+1. **Setup** > **Chart** > **Dictation**, tab **Practice**. Select **Drafts by the language model**, click **Edit...**, read what it says, and turn it on.
 2. Click **Save** and answer **Yes**. The line under the list says that drafts are on.
 
 ![Edit Setting for drafts, with what leaves the practice](../screenshots/howto-dictation-drafts-setting.png)
@@ -128,7 +128,7 @@ When an exam is [called out](chart-an-exam-by-voice.md), "crown" or "MO amalgam"
 for each case it depends on: how many surfaces, front or back teeth, upper or lower, primary or permanent. It is filled in for you, from your own Auto Codes, procedure
 buttons and code list; you check it once.
 
-![Setup > Dictation, Words tab](../screenshots/howto-dictation-words.png)
+![Setup > Chart > Dictation, Words tab](../screenshots/howto-dictation-words.png)
 
 1. Start at the top: red lines have no code, and yellow ones say what to check. **Code from** tells where each code came from.
 2. Select a line and click **Edit...** to pick the code from your list and the cases it is for. **Take Code Away** leaves it without one: the program then asks when it is said.
@@ -149,7 +149,7 @@ checked by someone who knows your state's law.
 
 It needs drafts (step 6): what is said is written out in the practice, and its text goes to the language model provider as a draft's does, with the patient's name and numbers taken out.
 
-1. **Setup** > **Dictation**, tab **Practice**, under **Recorded visits**: select each of these, click **Edit...** and fill it in.
+1. **Setup** > **Chart** > **Dictation**, tab **Practice**, under **Recorded visits**: select each of these, click **Edit...** and fill it in.
    - **Consent text**: what the patient reads and agrees to, once. When you change it, every patient is asked again.
    - **Announcement read aloud**: said at the start of each recording, before everyone in the room is asked.
    - **Appointment types recorded**: Record Visit is offered at these alone, for example consultations and new patient exams.
@@ -157,7 +157,7 @@ It needs drafts (step 6): what is said is written out in the practice, and its t
    recording is deleted), and how long the question waits when another patient is opened (60 seconds; then the recording is paused).
 3. Select **Record visits**, turn it on, click **Save**, read what it says and answer **Yes**. The lines under the list say what is still missing, if anything.
 
-![Setup > Dictation, Practice tab with recorded visits](../screenshots/howto-visit-setup.png)
+![Setup > Chart > Dictation, Practice tab with recorded visits](../screenshots/howto-visit-setup.png)
 
 Staff see **Record Visit** after their next sign-in. Each needs the **Dictate** permission, also to see a patient's answer in **Medical**.
 

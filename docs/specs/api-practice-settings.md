@@ -83,7 +83,7 @@ permission that changes it today and its place in the program.
 | **Communication** (Setup > CRM; permission Setup) | the inbox's amber and red waits (15 and 60 minutes); the users communication never names as staff; the lead sources | how far back closed items list (4 days); how often texts are read when notifications are relayed |
 | **Front desk devices** (Front Desk Devices; Security Admin) | idle timeouts: staff (20 min), patient self check-in (5 min), chairside (15 min), employee (3 min); end an employee's session after a punch; revoke a device unused for (30 days); a health history is stale after (365 days); the user devices write as | the session maxima (staff 10 h, patient 1 h, employee 6 min); lockout (5 failures in 1 h, 15 min); the practice-wide PIN failure cap and alert (300, 20); the enrolment code's lifetime (10 min); the schedule days a device may read (31); the handoff window (1 day before, 7 after); new PINs per person per hour (5) |
 | **Workflow** (the Workflow window's Settings; Workflow Setup) | an unacknowledged alert's task: delay (1 h), task list, priority; the user alert tasks are filed under | - |
-| **Speech** (Setup > Dictation, tab Practice; Security Admin) | drafts by the language model on or off; the model; ambient recording on or off, its appointment types, consent text, announcement, resume line, longest recording (60 min); how long jobs are kept (7 days) | the effort per kind of draft; a claim's lease (15 min) and the claims that may lapse (3); how long a live phrase waits (5 s) |
+| **Speech** (Setup > Chart > Dictation, tab Practice; Security Admin) | drafts by the language model on or off; the model; ambient recording on or off, its appointment types, consent text, announcement, resume line, longest recording (60 min); how long jobs are kept (7 days) | the effort per kind of draft; a claim's lease (15 min) and the claims that may lapse (3); how long a live phrase waits (5 s) |
 | **Maintenance** (routine maintenance's work days; Maintenance Setup) | the weekdays maintenance falls on past the schedule (Monday to Friday) | - |
 
 Two values are records rather than values and get their own typed lists (section 3): the speech review assistants (which users may review
@@ -132,10 +132,10 @@ implementation; that repository's session builds it (CLAUDE.md, 2026-12-04).
 | Part | Home | Why |
 |---|---|---|
 | Online scheduling | **Setup > Appointments > Online Scheduling**, after Appointment Types | configuration of one module's work (U2, 2.8); its rule sets name operatories, appointment types, providers and blockout types, set beside it |
-| Forms | **Setup > eForms**, Open Dental's window, one place for patient forms: its list of forms (tab **Forms**, as today, with a **Due when** column), and tabs **Due Rules** and **Settings** | U12: editing a form and deciding when it is due are one job; the owner, 2026-12-07: "1 is good. You can keep the name as eforms" |
-| Patient App | **Setup > eForms**, tab **Patient App** | what patients fill in on their own, beside the forms (owner, 2026-12-07: "Beside their work") |
+| Forms | **Setup > Forms and Notes > eForms**, Open Dental's window, one place for patient forms: its list of forms (tab **Forms**, as today, with a **Due when** column), and tabs **Due Rules** and **Settings** | U12: editing a form and deciding when it is due are one job; the owner, 2026-12-07: "1 is good. You can keep the name as eforms" |
+| Patient App | **Setup > Forms and Notes > eForms**, tab **Patient App** | what patients fill in on their own, beside the forms (owner, 2026-12-07: "Beside their work") |
 
-Every entry is shown on a computer with an API address (U8); without one, Setup > eForms shows only its Forms tab, as Open Dental's window
+Every entry is shown on a computer with an API address (U8); without one, Setup > Forms and Notes > eForms shows only its Forms tab, as Open Dental's window
 does. A save without the permission says which one is missing. **Setup > OpenPMS API > Practice settings** is not used: it would have held
 only the Patient App, and it is named after the technology (U7); the hidden window and its menu entry are removed in API-SET-1, and with
 them Setup > OpenPMS API's last entry, so that submenu goes. API-SET-1 adds these homes to [ui-organization.md](ui-organization.md) section 4.
@@ -174,7 +174,7 @@ Each is a list (Add, Edit, Delete, and for due rules Up and Down for their order
 its kind, which a generic form cannot show well. The logic (rule to rows, rows to the JSON sent, the checks before sending) is in business
 classes, testable without a window.
 
-**Forms due rules** (Setup > eForms, Due Rules): the grid shows the form, when it is due (trigger and frequency), the ages, the clinic,
+**Forms due rules** (Setup > Forms and Notes > eForms, Due Rules): the grid shows the form, when it is due (trigger and frequency), the ages, the clinic,
 "required before the visit" and "staff present only". Editing a rule:
 
 - **Form** (eForm definition) and **Clinic** (with clinics).
@@ -221,8 +221,8 @@ and rules:
 
 1. **API-SET-1**: the catalog (its shape and every part's entries in the specification, its design for the API's implementation; in the
    program, sections drawn from the catalog with the record pickers), every part moved to it (the existing screens rewired), the permission
-   and its step, Setup > eForms' **Settings** and **Patient App** tabs, the Practice settings window removed. The largest of the three now.
-2. **API-SET-2**: Setup > eForms' **Due Rules** tab and the **Due when** column, and minors in the form (4.1).
+   and its step, Setup > Forms and Notes > eForms' **Settings** and **Patient App** tabs, the Practice settings window removed. The largest of the three now.
+2. **API-SET-2**: Setup > Forms and Notes > eForms' **Due Rules** tab and the **Due when** column, and minors in the form (4.1).
 3. **API-SET-3**: **Online Scheduling** booking rule sets (the largest). Built: [port note API-SET-3](../port-notes/API-SET-3.md).
 
 Each: a design check against this document, its operations in `tools/api-client/operations.txt`, tests against the fake API (read, save with
@@ -233,11 +233,11 @@ Decided on 2026-12-07: the order 1, 2, 3; one permission, Patient Services Setup
 scheduling in Setup > Appointments; values sorted into settings, derived values and constants (sections 2.1 to 2.3 accepted as designed); the settings catalog,
 for every part now. The other parts' sorting (section 2.4): front desk devices, speech and communication "Yes, as designed". Later the
 same day, under the new rule that the program is designed as a whole (owner: "Overall rule: approach ux holistically. Don't make it an addon
-to opendental. Find opportunities to consolidate when makes sense."): forms in Open Dental's Setup > eForms, extended ("1 is good. You can
+to opendental. Find opportunities to consolidate when makes sense."): forms in Open Dental's Setup > Forms and Notes > eForms, extended ("1 is good. You can
 keep the name as eforms"), the patient app as its tab and no Practice settings window ("Beside their work"), and minors in the form ("Link
 to the form"); section 4.
 
 ## Not in API-SET
 
 The closed dates and the open hours (schedule work), the patients' bookings, requests and waitlist (daily work, their own packages), the eForm
-designer itself (apart from 4.1), and the API's events. The speech settings came with [Setup > Dictation](scribe-1-dictation.md) (section 8).
+designer itself (apart from 4.1), and the API's events. The speech settings came with [Setup > Chart > Dictation](scribe-1-dictation.md) (section 8).

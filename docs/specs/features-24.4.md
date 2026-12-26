@@ -131,17 +131,17 @@ New enum values. Code enums in this fork must use these exact numbers:
 - **Classification note:** OD's public pages (0_eforms.html, featureeforms.html) present eForms as being only for eClipboard (and later eClipboard Web), both of which we cut. Keeping eForms as a desktop feature, filled in the office on a workstation, is **our decision**. It rests on the in-office fill path that already exists in our code (`FormPatientForms.butAddEForm_Click` → `FrmEFormFillEdit`).
 
 **User-visible behavior**
-- Setup > eForms (also Patient Forms > Setup > eForms) lists the office's eForm definitions. Add creates a form, either blank or as a copy of a built-in template: Patient Registration, Medical History, Dental History, HIPAA, Extraction Consent. A sixth template, Demo, is offered only in Debug builds (`EFormInternal.cs`). Editing an office copy never changes the built-in template.
+- Setup > Forms and Notes > eForms (also Patient Forms > Setup > eForms) lists the office's eForm definitions. Add creates a form, either blank or as a copy of a built-in template: Patient Registration, Medical History, Dental History, HIPAA, Extraction Consent. A sixth template, Demo, is offered only in Debug builds (`EFormInternal.cs`). Editing an office copy never changes the built-in template.
 - A definition is an ordered list of fields: labels, text boxes, dates, check boxes, radio-button groups, signature boxes, a medication list, and so on. Any field can have a condition: it shows only when a named parent field has a given value. Patients therefore see only the questions that apply to them ("dynamic fields").
 - Many fields are linked to patient data (`DbLink`). When a form is created for a patient, those fields are pre-filled so the patient only confirms or corrects them.
 - In the Patient Forms window, **Add eForm** asks for a definition, builds a filled-in copy for the patient (translated to the patient's language when translations exist), and opens it for in-office completion on the workstation. Saved forms are listed in Patient Forms. **Import** copies the answers into the patient record through the existing sheet-import review window.
 
 **UI elements**
-- `FrmEFormDefs` (Setup > eForms): grid of definitions, plus buttons Add, Duplicate, Import (from file), Export (to file), Setup.
+- `FrmEFormDefs` (Setup > Forms and Notes > eForms): grid of definitions, plus buttons Add, Duplicate, Import (from file), Export (to file), Setup.
 - `FrmEFormSetup`: global spacing defaults.
 - `FrmEFormDefEdit` plus one editor per field type (`FrmEFormLabelEdit`, `FrmEFormCheckBoxEdit`, `FrmEFormRadioButtonsEdit`, `FrmEFormDateFieldEdit`, `FrmEFormSigBoxEdit`, `FrmEFormMedicationListEdit`, `FrmEFormFieldPicker`).
 - `FrmEFormFillEdit`: buttons Save, Print, Delete, Change Pat, Unlock Sig, Save to Images. **Hide the "To eClipboard" button.**
-- `FormPatientForms`: Add eForm button, Setup > eForms menu entry, Import.
+- `FormPatientForms`: Add eForm button, Setup > Forms and Notes > eForms menu entry, Import.
 
 **Business rules and edge cases**
 - Remove the `!ODBuild.IsDebug() && !PrefC.IsODHQ` gates in `FormOpenDental.cs` (around line 781), `FormPatientForms.cs` (lines 27 and 41) and `FormEServicesEClipboard.cs` (line 60). Remove the last one together with eClipboard rather than enabling it.
@@ -492,7 +492,7 @@ New enum values. Code enums in this fork must use these exact numbers:
 - **SignedImageEdit (265):** change or remove the note and signature of an already-signed image. It is also needed **in addition to** ImageEdit to flip, rotate, crop, resize or edit Item Info of a signed image, and **in addition to** ImageDelete to delete a signed image.
 
 **UI elements**
-- Setup > Security, permission tree: both new permissions, placed under the Imaging group next to ImageEdit and ImageDelete.
+- Setup > Users and Security > Security, permission tree: both new permissions, placed under the Imaging group next to ImageEdit and ImageDelete.
 - Imaging module:
   - The Sign button (`FrmDocSign`) checks ImageSignatureCreate when the document has no signature, and SignedImageEdit when it already has one.
   - The rotate, flip, crop and size tools, Item Info (`FrmDocInfo`) and Delete add the SignedImageEdit check when the document has a signature.
@@ -738,7 +738,7 @@ New enum values. Code enums in this fork must use these exact numbers:
 - **Category:** desktop · **Size:** M · **Depends on:** none
 - **Sources:** release notes (Miscellaneous, code group ranges item); blog (code group ranges paragraph, example D2391-D2394); DB docs 24.4 `codegroup.ProcCodes`: now commas and dashes, e.g. `D0000-D0999,D2140-D2161,D2750` (24.3 said comma-delimited only); baseline https://www.opendental.com/manual/codegroups.html.
 
-**User-visible behavior:** In Setup > Code Groups > Code Group Edit, the Proc Codes box accepts ranges such as `D2391-D2394` mixed with single codes. Frequency limitations, age limitations and history benefits that use the group treat every code in the range as a member.
+**User-visible behavior:** In Setup > Chart > Code Groups > Code Group Edit, the Proc Codes box accepts ranges such as `D2391-D2394` mixed with single codes. Frequency limitations, age limitations and history benefits that use the group treat every code in the range as a member.
 
 **UI elements:** `FormCodeGroupEdit`. The hint label changes to "Codes and ranges separated by commas (e.g. D2391-D2394,D2740)". The **Add** picker still appends single codes.
 

@@ -1159,7 +1159,7 @@ namespace OpenPmsDental {
 			List<string> listAnswered=new List<string>();
 			if(menuItem==menuItemAddRefundWorkNotPerformed) {
 				if(PrefC.GetLong(PrefName.RefundAdjustmentType)==0) {
-					MsgBox.Show(this,"Refund adjustment type has not been set. Please go to Setup | Account to fix this.");
+					MsgBox.Show(this,"Refund adjustment type has not been set. Please go to Setup | Preferences | Account - General | Adjustments to fix this.");
 					return;
 				}
 				listAdjustmentsAdded=Adjustments.CreateNegativeAdjustmentsForRefund(paymentExisting);

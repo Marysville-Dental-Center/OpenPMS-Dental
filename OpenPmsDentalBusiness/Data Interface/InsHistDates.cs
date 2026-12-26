@@ -135,7 +135,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					if(insHistSaveResult==InsHistSaveResult.InvalidCode) {
 						listMessages.Add(category+": "+Lans.g("InsHistDates","the code group of this row has no valid History Proc Code, so the date was not "
-							+"saved. Set it in Setup, Code Groups."));
+							+"saved. Set it in Setup, Chart, Code Groups."));
 						continue;
 					}
 					isChanged=true;

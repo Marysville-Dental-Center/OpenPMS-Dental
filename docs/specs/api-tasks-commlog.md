@@ -84,7 +84,7 @@ and nobody else added a note.
 | Change, move, archive, unarchive, delete a list | anyone | `:1904`, `:1974`, `:2952`, `:2465` |
 | Subscribe, unsubscribe | the signed-in user, for themselves | `:2851`, `:2871` |
 | Add an attachment; change or delete one | anyone; `TaskEdit`, except on a new task | `F/FormTaskAttachmentEdit.cs:145` |
-| Setup > Tasks (preferences, inboxes) | `Setup`; log `Setup` "Task" | `MM/FormOpenDental.cs:5381` |
+| Setup > Manage > Tasks (preferences, inboxes) | `Setup`; log `Setup` "Task" | `MM/FormOpenDental.cs:5381` |
 
 **Read-only tasks** (`task.IsReadOnly`). The box that sets it is hidden (`F/FormTaskEdit.cs:384`), so new ones only come from data. `Tasks.IsAuthorizedOrOwner` (`DI/Tasks.cs:25`):
 a new task; `EditReadOnlyTasks`; or the user made
@@ -348,7 +348,7 @@ their subscriptions; and every alert addressed to the user. Two alerts equal in 
 signature alert is written by the API inside the note's save (M-B, M-D) and the Pearl alert by
 `createAlertItem`. A later release may make both workflow alerts with a recipient and retire the four tables; that is not part of the move.
 
-**Categories** (Setup > Alert Categories, `SecurityAdmin`, log `SecurityAdmin` "Alert Categories" on closing): Copy and Duplicate insert the category with `(Copy)` added and its
+**Categories** (Setup > Users and Security > Alert Categories, `SecurityAdmin`, log `SecurityAdmin` "Alert Categories" on closing): Copy and Duplicate insert the category with `(Copy)` added and its
 links (`F/FormAlertCategorySetup.cs:119`); Save replaces the links (`Crud.Sync`) and updates the name
 (`Frm/FrmAlertCategoryEdit.xaml.cs:64`); Delete ("Are you sure you would like to delete this?") removes both. Built-in ones cannot be changed ("You can only edit custom alert
 categories."). Signals AlertCategories, AlertCategoryLinks (bug 23).
@@ -609,7 +609,7 @@ here is saved as a whole list from a window but the alert categories' links and 
   `AccountModules.cs`, `DI/Recalls.cs:1127`, `DI/Appointments.cs:3097`.
 - **Preferences** of this area: `TasksNewTrackedByUser`, `TasksUseRepeating`, `TasksShowOpenTickets`, `TaskSortApptDateTime`, `TasksForApptAllowMultiple`, `TaskCategoryShow`,
   `TasksGlobalFilterType`, `TaskAttachmentCategory`, `TaskListAlwaysShowsAtBottom`, `CommLogAutoSave`,
-  `AlertCheckFrequencySeconds`, `AlertInactiveMinutes`. Setup > Tasks saves nine of them in one `updateSettingValues`; its four `computerpref` columns with M-A's operation.
+  `AlertCheckFrequencySeconds`, `AlertInactiveMinutes`. Setup > Manage > Tasks saves nine of them in one `updateSettingValues`; its four `computerpref` columns with M-A's operation.
 
 ### 7.1 As built, switched off (MA-ROUTE-TASKS, 2026-12-23)
 
@@ -638,7 +638,7 @@ planned above, or decided on the way:
 | Another area moves first and saves a note as a commlog | the service writes that row with the function of 3.5.3 (`SaveNoteInCommlog`, api-appointments.md section 8): one insert, no second writer of a changed row |
 | `ehrmeasureevent` of recall commlogs (M-G) | the API writes this one row from the first day; it does so for `setRecallStatus` |
 | `document.Description` (M-H) | the API writes that column from the first day, as it writes documents already; importing a file stays the program's until M-H |
-| `userod.TaskListInBox` on archive; signal Security (M-K) | the API writes that column in `archiveTaskList`; Setup > Tasks > Inboxes stays `Userods.Update` |
+| `userod.TaskListInBox` on archive; signal Security (M-K) | the API writes that column in `archiveTaskList`; Setup > Manage > Tasks > Inboxes stays `Userods.Update` |
 | `alertsub` in Edit User and Copy User (M-K) | after the user's direct save, `replaceAlertSubs`. The Central Manager writes other practices' databases without their API: its sync stays direct until M-K designs it, and leaves subscriptions alone (bug 24) |
 | `alertitem` of a cleared signature (M-B, M-D), of Pearl (M-H) | `createAlertItem` after the save; with M-B served, inside it |
 | `CallbackRequested` deletes in `DI/Appointments.cs` (M-D) | `deleteAlertItems`, routed in `AlertItems.DeleteFor`; the service does it in its own appointment writes |
@@ -791,7 +791,7 @@ Found while routing (MA-ROUTE-TASKS):
     (`Tasks.GetFromNumsDated`, `TaskLists.GetFromNumsDated`), as `refreshDatedTasks` does.
 43. `UC/UserControlTasks.cs`, Copy and Paste: the task pasted is the one as it was when copied, also when somebody changed it since. **Fixed in the API**, not in the program: `copyTask` copies it as it is.
 44. `UC/UserControlTasks.cs:1892`: Edit Task List closed with Cancel signals the list as changed, and every computer reads it again. **Fixed in the API**: only a save signals.
-45. `MM/FormOpenDental.cs:4703`: opening and closing Setup > Alert Categories writes the line "Alert Categories", whether anything was changed or not. **Fixed in the API**: each save writes one.
+45. `MM/FormOpenDental.cs:4703`: opening and closing Setup > Users and Security > Alert Categories writes the line "Alert Categories", whether anything was changed or not. **Fixed in the API**: each save writes one.
 46. `MM/FormOpenDental.cs:6751`: closing a window opened from an alert signals AlertItems to a service that Open PMS does not have. **Fixed**: not sent with the area on.
 47. The five places that add a task (3.2.3): its empty row is stored before the window opens, in list -1. When the program ends meanwhile it stays for good, in no list; Cancel writes a line that a task was deleted.
     **Fixed in the API**: the row is written with Save.

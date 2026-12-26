@@ -359,17 +359,17 @@ namespace OpenPmsDental{
 					if(isApiUnavailable) {
 						return;//Told already.
 					}
-					//OS-VENDOR: the OpenPMS API tests the connection and records a refused host key for Setup, SSH Host Keys; the test's FailureCode
+					//OS-VENDOR: the OpenPMS API tests the connection and records a refused host key for Setup, Advanced Setup, SSH Host Keys; the test's FailureCode
 					//host_key_refused says so (never its message's wording).
 					if(isHostKeyRefused) {
-						//The server's host key is not the stored one (SshHostKeyCheck). Retyping the program link does not help; Setup, SSH Host Keys does.
+						//The server's host key is not the stored one (SshHostKeyCheck). Retyping the program link does not help; Setup, Advanced Setup, SSH Host Keys does.
 						string msgRefused=Lan.g(this,"The SFTP server of the Transworld (TSI) program link was refused for its SSH host key.")+"\r\n\r\n"
 							+string.Join("\r\n\r\n",listRefusalMessages);
 						if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
 							MsgBox.Show(msgRefused);
 							return;
 						}
-						if(!MsgBox.Show(MsgBoxButtons.YesNo,msgRefused+"\r\n\r\n"+Lan.g(this,"Would you like to open Setup, SSH Host Keys now?"))) {
+						if(!MsgBox.Show(MsgBoxButtons.YesNo,msgRefused+"\r\n\r\n"+Lan.g(this,"Would you like to open Setup, Advanced Setup, SSH Host Keys now?"))) {
 							return;
 						}
 						using FormSshHostKeys formSshHostKeys=new FormSshHostKeys();

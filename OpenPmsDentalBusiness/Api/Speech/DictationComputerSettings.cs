@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Dictation keeps outside the OpenPMS API. This computer's microphone, shortcut key
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Chart > Dictation keeps outside the OpenPMS API. This computer's microphone, shortcut key
 // and tones are in dictation.xml beside the softphone's audio devices (%LOCALAPPDATA%\OpenPMS-Dental, SoftphoneAudioSettings): screens, microphones
 // and foot pedals belong to a computer. Press to start or hold to talk, what the user sees first of a text to check, and the auto note they filled last
 // (SCRIBE-3) are the user's own and follow them to every computer: rows of the program's own settings table (forksetting), one per user, never one of
@@ -17,7 +17,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
-	///<summary>Dictation's settings of this computer, as last saved. Load again after Setup > Dictation closed.</summary>
+	///<summary>Dictation's settings of this computer, as last saved. Load again after Setup > Chart > Dictation closed.</summary>
 	public sealed class DictationComputerSettings {
 		public const string FileName="dictation.xml";
 		///<summary>Longer than any ID Windows gives a sound device.</summary>

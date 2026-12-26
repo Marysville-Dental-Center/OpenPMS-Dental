@@ -57,8 +57,6 @@ namespace OpenPmsDental {
 		private UserControlEnterpriseReports userControlEnterpriseReports=new UserControlEnterpriseReports();
 		//Server Connections 
 		private UserControlServerConnections userControlServerConnections=new UserControlServerConnections();
-		//Experimental
-		private UserControlExperimentalPrefs userControlExperimentalPrefs=new UserControlExperimentalPrefs();
 		///<summary>This is the info icon.</summary>
 		private UI.PanelOD panelInfo;
 		// <summary>This list is only used in debug mode for some automation of db entries.</summary>
@@ -518,7 +516,6 @@ namespace OpenPmsDental {
 				|| !userControlEnterpriseManage.SaveEnterpriseManage()
 				|| !userControlEnterpriseReports.SaveEnterpriseReports()
 				|| !userControlServerConnections.SaveServerConnections()
-				|| !userControlExperimentalPrefs.SaveExperimentalPrefs()
 				|| !SaveSyncedPrefs())
 			{
 				return false;
@@ -570,7 +567,6 @@ namespace OpenPmsDental {
 				|| userControlEnterpriseManage.Changed
 				|| userControlEnterpriseReports.Changed
 				|| userControlServerConnections.Changed
-				|| userControlExperimentalPrefs.Changed
 				|| userControlImagingGeneral.Changed
 				|| _prefEdits.HasWritten)//the synced prefs as well
 			{
@@ -610,7 +606,6 @@ namespace OpenPmsDental {
 			listUserControls.Add(userControlEnterpriseManage);
 			listUserControls.Add(userControlEnterpriseReports);
 			listUserControls.Add(userControlServerConnections);
-			listUserControls.Add(userControlExperimentalPrefs);
 			for(int i=0;i<listUserControls.Count;i++) {
 				listUserControls[i].Dock=DockStyle.Fill;
 				listUserControls[i].AutoScroll=true;//UI-12: a page laid out on the grid may be taller than the page area; it scrolls
@@ -717,10 +712,6 @@ namespace OpenPmsDental {
 			//Server Connections 
 			treeNodeParent=new TreeNode("Server Connections - General");
 			treeNodeParent.Tag=userControlServerConnections;
-			treeMain.Nodes.Add(treeNodeParent);
-			//Experimental
-			treeNodeParent=new TreeNode("Experimental");
-			treeNodeParent.Tag=userControlExperimentalPrefs;
 			treeMain.Nodes.Add(treeNodeParent);
 			treeMain.ExpandAll();
 		}
@@ -877,7 +868,6 @@ namespace OpenPmsDental {
 			userControlEnterpriseManage.FillEnterpriseManage();
 			userControlEnterpriseReports.FillEnterpriseReports();
 			userControlServerConnections.FillServerConnections();
-			userControlExperimentalPrefs.FillExperimentalPrefs();
 			bool hasApiAddress=ApiConnection.GetAddress()!=null;
 			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
 			userControlEnterpriseFamily.HasApiAddress=hasApiAddress;

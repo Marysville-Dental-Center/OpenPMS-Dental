@@ -214,7 +214,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			CheckNotes();
 		}
 
-		///<summary>Setup > Dictation, Words may have been saved, here or on another computer: the lines get the codes it gives now.</summary>
+		///<summary>Setup > Chart > Dictation, Words may have been saved, here or on another computer: the lines get the codes it gives now.</summary>
 		public void RefreshCodes() {
 			string textCodes=GetTextCodes(WorkCodeChoices.Load(),WorkCodeChoices.LoadFindingCode());
 			if(textCodes!=_textCodes) {

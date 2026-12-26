@@ -254,7 +254,7 @@ needs 2 (`CreateGroup`, 3.9).
 #### 3.5.3 Status change from the Chart (`ProcStatusChange`)
 
 `CanChange` per procedure, first refusal stops all (messages are `ControlChart`'s): C without `AllowSettingProcsComplete`:
-`Only single appointments and tasks may be set complete. If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - Procedures.`;
+`Only single appointments and tasks may be set complete. If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.`;
 group note: `Only procedures, single appointments, or single tasks may be set complete.`; hidden: `Procedure is in a hidden category: <code>`; gone:
 `Procedure has been deleted.`; `Locked procedures cannot be edited.`; `Procedure's status already is <status>`; appointment in the future:
 `Not allowed because a procedure is attached to a future appointment with a date of <date>`; from C, EO, EC: `CheckPermissionsAndGlobalLockDate` (3.8); from C: question

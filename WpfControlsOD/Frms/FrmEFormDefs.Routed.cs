@@ -1,4 +1,4 @@
-// MA-ROUTE-FORMS (docs/specs/api-images-forms.md, 3.12 and 4.6): Setup > eForms while layouts are saved through the OpenPMS API: the designer edits a draft, which it
+// MA-ROUTE-FORMS (docs/specs/api-images-forms.md, 3.12 and 4.6): Setup > Forms and Notes > eForms while layouts are saved through the OpenPMS API: the designer edits a draft, which it
 // saves whole before it closes; Cancel leaves nothing behind.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

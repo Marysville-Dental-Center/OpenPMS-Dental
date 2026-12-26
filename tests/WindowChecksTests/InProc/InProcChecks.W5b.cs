@@ -152,7 +152,7 @@ namespace WindowChecksTests.InProc {
 			});
 			checkResult.Note("Auto note category "+def.DefNum+" and auto notes "+string.Join(", ",listAutoNotes.Select(x => x.AutoNoteNum))+" made by the business layer");
 			try {
-				Ui.Opened openedNotes=ui.Open("Setup > Auto Notes",() => Ui.Call(ui.FormMain,"menuItemAutoNotes_Click",ui.FormMain,EventArgs.Empty));
+				Ui.Opened openedNotes=ui.Open("Setup > Chart > Auto Notes",() => Ui.Call(ui.FormMain,"menuItemAutoNotes_Click",ui.FormMain,EventArgs.Empty));
 				if(InspectWindow(ui,checkResult,openedNotes,"FormAutoNotes",null,close:false)) {
 					IntPtr hwndNotes=openedNotes.Hwnd;
 					Ui.Opened openedExport=ui.Open("Auto Notes > Export",() => Ui.Call(Control.FromHandle(hwndNotes),"butExport_Click",Control.FromHandle(hwndNotes),EventArgs.Empty));

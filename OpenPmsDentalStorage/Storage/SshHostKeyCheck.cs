@@ -260,7 +260,7 @@ namespace OpenPmsDentalStorage {
 					+"Stored key: "+fingerprintStored+". This connection was given: "+presented+". The connection was closed.";
 			}
 			return message+" If the server's key really changed, a user with Security Admin can compare it with the fingerprint the server's "
-				+"administrator gives and accept it in Setup, SSH Host Keys. Otherwise someone else may be answering for the server.";
+				+"administrator gives and accept it in Setup, Advanced Setup, SSH Host Keys. Otherwise someone else may be answering for the server.";
 		}
 
 		///<summary>The message of a connection refused because the store could not be read (before connecting) or written (after the first

@@ -25,7 +25,7 @@ Until then none of what follows is shown.
    ![The Dictation window while it records: the patient, the note, who speaks, the time and the level](../screenshots/howto-dictate-recording.png)
 
 3. Speak. **Pause** for an interruption. Then press **Stop and Send** (or Enter, or Dictate again, which says **Stop** meanwhile). If you chose
-   to hold Dictate in **Setup > Dictation**, keep it down while you speak and let go to send (from Edit Procedure, press it once to start and once
+   to hold Dictate in **Setup > Chart > Dictation**, keep it down while you speak and let go to send (from Edit Procedure, press it once to start and once
    more, in the note, to stop). The shortcut key set there works like Dictate.
 4. A few seconds later the text is there. Read it, correct it, and press **Add to Note**: it goes in where the cursor is.
 
@@ -61,7 +61,7 @@ filled by Open PMS. An answer that is not one of the prompt's own responses is n
 **[patient]** in a draft stands for the patient's name or number, taken out before the text left the practice; **[birth date]**, **[phone]**, **[email]**, **[address]** and **[number]** say what it was.
 Write it in, or take it out.
 
-What you see first is your choice: **Setup** > **Dictation**, **This Computer**, **Show first**. With Summary or Filled Template, each dictation's text is then sent to the language
+What you see first is your choice: **Setup** > **Chart** > **Dictation**, **This Computer**, **Show first**. With Summary or Filled Template, each dictation's text is then sent to the language
 model provider by itself.
 
 ## Play, start over, throw away
@@ -93,7 +93,7 @@ A dictation nobody reviews is deleted after the days the practice chose; its row
 
 | The window says | Do |
 |---|---|
-| No sound from the microphone | Turn the microphone on, or choose it in **Setup > Dictation** |
+| No sound from the microphone | Turn the microphone on, or choose it in **Setup > Chart > Dictation** |
 | The transcription computer is off, or busy with another program | Nothing: go on dictating. The recording is kept and transcribed later |
 | The recording could not be sent; it is kept on this computer | **Retry** once the OpenPMS API answers, or later from **Dictations** on the same computer |
 | The microphone was disconnected | **Send** what you said until then, or **Throw Away** |

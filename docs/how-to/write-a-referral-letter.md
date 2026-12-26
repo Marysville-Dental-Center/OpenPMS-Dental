@@ -18,7 +18,7 @@ It needs drafts turned on for the practice ([Set up dictation](set-up-dictation.
    to save it. Cancel, and the draft is still there.
 6. **Save to Images** files the letter as a PDF in the category you pick.
 
-**Your own letterhead:** the text goes into the practice's default Referral Letter (Setup > Sheets) where that has a static text saying `letter text`. Without one, the program's own
+**Your own letterhead:** the text goes into the practice's default Referral Letter (Setup > Forms and Notes > Sheets) where that has a static text saying `letter text`. Without one, the program's own
 letter is used.
 
 Reference: [the design](../specs/scribe-orders-documents-visits.md), section 2.

@@ -1,7 +1,8 @@
 // Each menu path "Setup > ..." in the how-to guides (docs/how-to) names menu items that exist: the Setup menu as FormOpenDentalMenus lays it out,
 // and Setup > Preferences' pages as FormPreferences lists them. A path is checked until it reaches an item that opens a window; what follows
 // is inside that window (a tab, a button, a list entry) and is not checked. A guide that sent staff to Setup > Email > Email Addresses (the
-// menu is Setup > Manage > E-mail) fails here. It reads source and documents only: no build, database or window.
+// menu is Setup > Manage > E-mail) fails here. SETUP-MENU (docs/specs/setup-menu.md): the same for the texts of the program itself, however they part
+// the names ("Setup, ", "Setup | ", "Setup > "). It reads source and documents only: no build, database or window.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,9 @@ namespace NoHqTests {
 			Assert.IsNull(menuNodeSetup.DictItems["Manage"].DictItems["E-mail"]);
 			Assert.IsTrue(menuNodeSetup.DictItems["Family / Insurance"].DictItems.ContainsKey("Payer IDs"));
 			Assert.IsTrue(menuNodeSetup.DictItems["Advanced Setup"].DictItems.ContainsKey("Scheduled Processes"));
+			Assert.IsTrue(menuNodeSetup.DictItems["Users and Security"].DictItems.ContainsKey("Security"));
+			Assert.IsTrue(menuNodeSetup.DictItems["Forms and Notes"].DictItems.ContainsKey("eForms"));
+			Assert.IsTrue(menuNodeSetup.DictItems.Count<=15,"A new entry goes into a submenu (ui-organization.md, U2): "+string.Join(", ",menuNodeSetup.DictItems.Keys));
 			Assert.IsTrue(menuNodeSetup.DictItems.ContainsKey("CRM"));
 			Assert.IsTrue(menuNodeSetup.DictItems["Preferences"].DictItems["Main Window - General"].DictItems.ContainsKey("Miscellaneous"));
 			Assert.IsTrue(menuNodeSetup.DictItems["Preferences"].DictItems.ContainsKey("Family - General"));
@@ -76,6 +80,90 @@ namespace NoHqTests {
 			}
 			Assert.IsTrue(countPaths>30,"Expected the guides' Setup paths, found "+countPaths+".");
 			Assert.AreEqual(0,listProblems.Count,"Menu paths in docs/how-to that the program does not have:\r\n"+string.Join("\r\n",listProblems));
+		}
+
+		///<summary>What follows "Setup, " where it is the button or window of another part of the program, not the menu.</summary>
+		private static readonly string[] _arrayOtherSetups=new string[] {
+			"Export Now",//the wiki's Setup button
+			"Jobs",//Workflow Setup's tab, a column of the Alerts window
+		};
+		private static readonly Regex _regexTextPath=new Regex(@"(?<![\w/])(?<![>|] )Setup(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
+		private static readonly Regex _regexTextNext=new Regex(@"^(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
+
+		[TestMethod]
+		public void TextRule_ReadsPathsHoweverTheyAreParted() {
+			MenuNode menuNodeSetup=ReadSetupMenu();
+			Assert.AreEqual("",CheckText(menuNodeSetup,"MsgBox.Show(\"Go to Setup | Preferences | Chart - General | Procedures.\");"));
+			Assert.AreEqual("",CheckText(menuNodeSetup,"\"In Setup, Definitions, Image Categories, a category\""));
+			Assert.AreEqual("",CheckText(menuNodeSetup,"\"in Setup > Manage, or\""));
+			Assert.AreEqual("",CheckText(menuNodeSetup,"\"Accounting > Setup > QuickBooks Online\""));
+			Assert.AreEqual("",CheckText(menuNodeSetup,"x=1;//Setup > Miscellaneous, as it was"),"not a text of the program");
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"go to Setup > Miscellaneous.\""));
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"In Setup, Security, give each one\""));
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"Setup | Preferences | Chart - Procedures.\""));
+		}
+
+		[TestMethod]
+		public void ProgramTexts_SetupMenuPaths_Exist() {
+			MenuNode menuNodeSetup=ReadSetupMenu();
+			string pathRoot=RemovedAssembliesTests.GetRepositoryRoot();
+			List<string> listProblems=new List<string>();
+			int countPaths=0;
+			foreach(string project in new[] { "OpenPmsDental","OpenPmsDentalBusiness","WpfControlsOD","ImagingCapture" }) {
+				foreach(string path in Directory.EnumerateFiles(Path.Combine(pathRoot,project),"*.cs",SearchOption.AllDirectories)) {
+					string pathRelative=Path.GetRelativePath(pathRoot,path).Replace('\\','/');
+					if(Regex.IsMatch(pathRelative,"/(bin|obj|Generated)/")) {
+						continue;
+					}
+					string text=File.ReadAllText(path);
+					if(!_regexTextPath.IsMatch(text)) {
+						continue;
+					}
+					string[] arrayLines=text.Split('\n');
+					for(int i=0;i<arrayLines.Length;i++) {
+						if(!_regexTextPath.IsMatch(arrayLines[i])) {
+							continue;
+						}
+						countPaths++;
+						string problem=CheckText(menuNodeSetup,arrayLines[i]);
+						if(problem!="") {
+							listProblems.Add(pathRelative+":"+(i+1)+": "+problem);
+						}
+					}
+				}
+			}
+			Assert.IsTrue(countPaths>100,"Expected the program's texts with a Setup path, found "+countPaths+".");
+			Assert.AreEqual(0,listProblems.Count,"Texts of the program that name a menu path it does not have:\r\n"+string.Join("\r\n",listProblems));
+		}
+
+		///<summary>"" when each Setup path in the line's string literals exists, else what is missing. Comments are not checked.</summary>
+		private static string CheckText(MenuNode menuNodeSetup,string line) {
+			foreach(Match match in _regexTextPath.Matches(line)) {
+				if(line.Substring(0,match.Index).Replace("\\\"","").Count(x => x=='"')%2==0) {
+					continue;//not inside a string literal
+				}
+				string rest=line.Substring(match.Index+match.Length);
+				if(_arrayOtherSetups.Any(x => rest.StartsWith(x,StringComparison.Ordinal))) {
+					continue;
+				}
+				MenuNode menuNode=menuNodeSetup;
+				string pathSoFar="Setup";
+				while(menuNode!=null) {
+					string item=menuNode.DictItems.Keys.Where(x => rest.StartsWith(x,StringComparison.Ordinal)).OrderByDescending(x => x.Length).FirstOrDefault();
+					if(item==null) {
+						return "nothing in "+pathSoFar+" is named as in '"+rest.Substring(0,Math.Min(40,rest.Length)).Trim()+"'";
+					}
+					pathSoFar+=" > "+item;
+					menuNode=menuNode.DictItems[item];
+					rest=rest.Substring(item.Length);
+					Match matchNext=_regexTextNext.Match(rest);
+					if(!matchNext.Success) {
+						break;
+					}
+					rest=rest.Substring(matchNext.Length);
+				}
+			}
+			return "";
 		}
 
 		///<summary>The segments after "Setup" of each path in the line, without bold and a closing full stop.</summary>

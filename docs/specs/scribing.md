@@ -201,7 +201,7 @@ shape.
   or a sentence, not a word), its start in seconds, where **Play** starts.
 - **Fast output for chairside kinds** (owner, 2026-12-19, "On for chairside kinds"): treatment plan and completing-procedure drafts, which a
   provider waits for in the chair, ask for Anthropic's fast mode (faster output at a higher price), a speech setting for each kind in
-  **Setup > Dictation**, kept by the API (its catalog of kinds); the other kinds stay at standard speed. A setting, so the practice can turn
+  **Setup > Chart > Dictation**, kept by the API (its catalog of kinds); the other kinds stay at standard speed. A setting, so the practice can turn
   it off.
 - **Cached instructions and lists** (owner, 2026-12-19, "Cache instructions + lists"): the API's drafts request puts the instructions and
   the practice's lists first, cached (prompt caching), and the transcript last; the program changes nothing for it.
@@ -363,7 +363,7 @@ Owner, 2026-12-21: "the doctor wears a mic and mic has buttons. depending on whi
 or voice charting or voice treatment"; "We'll likely have the mic and bluetooth buttons be 2 separate devices. The devices can have many
 buttons"; "Each doctor has their assigned mic and [buttons]".
 
-- **Two devices, one provider.** A microphone and a button device are assigned to a provider in Setup > Dictation. The provider wearing
+- **Two devices, one provider.** A microphone and a button device are assigned to a provider in Setup > Chart > Dictation. The provider wearing
   them is **who is speaking**: the bar names them, and the procedures get them, whoever is signed in. The two must be assigned to the
   same provider; otherwise nothing starts, and the bar says so. A microphone assigned to nobody (one at a desk) speaks for the
   appointment's provider, which can be changed on the bar.
@@ -373,7 +373,7 @@ buttons"; "Each doctor has their assigned mic and [buttons]".
 - **It opens the right place** for the selected patient: the Perio Chart, or the Chart's Dictation tab. A tone and the bar confirm the mode
   and the patient; a different tone says it did not start, and the bar says why: no patient selected, a window open that must be finished
   first, no permission, or the host busy or off.
-- **What a button can do** (a list in Setup > Dictation; "Press the button" learns which is which): **Perio**, **Observations**, **Treatment**, **Note** (dictation into the
+- **What a button can do** (a list in Setup > Chart > Dictation; "Press the button" learns which is which): **Perio**, **Observations**, **Treatment**, **Note** (dictation into the
   visit's note), **Pause**, **Undo**, **Back** and **Next Tooth**. **Add to Chart** is not in the list: saving needs eyes on the screen.
 - **The button device** is one Windows sees as a keyboard or a media remote. The program listens to the assigned device only, not to the same key on
   another keyboard. Its buttons should send keys nothing else uses (F13 to F24), since Windows also passes them to the window in front.
@@ -420,7 +420,7 @@ A **Dictation** tab in the Chart, beside Enter Treatment and Missing/Primary: on
 **Record Visit**, **Pause** and **Stop** on the appointment and the Chart, a recording indicator visible in every window while it runs, and
 the patient's consent (section 9). Every section of its note is confirmed by the reviewer.
 
-### 8.8 Setup > Dictation
+### 8.8 Setup > Chart > Dictation
 
 | Part | What | Kept |
 |---|---|---|
@@ -483,7 +483,7 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 - **Live phrases:** a short request with the audio itself (bounded to a few seconds), relayed to the claiming service over the event
   stream, answered with the transcript; the workstation's perio reader does the rest.
 - **Settings:** the practice's dictation settings that are not per workstation (summaries on or off, ambient on or off and its appointment
-  types, retention days, the consent text), entries of the API's settings catalog (part Speech), edited in Setup > Dictation like the
+  types, retention days, the consent text), entries of the API's settings catalog (part Speech), edited in Setup > Chart > Dictation like the
   API's other settings in their feature's setup ([api-practice-settings.md](api-practice-settings.md)).
 - **Drafts:** a draft of a job's kind from its transcript (summary, template, treatment plan, completed procedure, next steps, lab slip,
   prescription, medical history, document, ambient note): the API calls Anthropic's API with that kind's schema and the practice's
@@ -523,7 +523,7 @@ stay as they were.
 | Package | What | Needs |
 |---|---|---|
 | SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done** 2026-11-29; the packages and the layer **removed** 2026-12-21, the benchmark's tool in `scribe-speech-to-text`; 13.1) | |
-| SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4; done), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
+| SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Chart > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4; done), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
 | SCRIBE-5 | (**built**, [port note](../port-notes/SCRIBE-5b.md)) Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, with Windows speech recognition kept as the second way | SCRIBE-1; the API's live phrases (built) |
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | (**built**, [port note](../port-notes/SCRIBE-3.md)) Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |

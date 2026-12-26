@@ -1,4 +1,4 @@
-// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): opens Setup > Dictation with this computer's microphones, recorder and buttons. The program
+// SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): opens Setup > Chart > Dictation with this computer's microphones, recorder and buttons. The program
 // has one button source, because Windows sends the keys of a program to one window: the one that dictation listens with is given here and stays its
 // owner's; without one, a source is made for the window and disposed with it.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

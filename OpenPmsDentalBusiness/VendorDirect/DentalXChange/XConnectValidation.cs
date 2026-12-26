@@ -335,7 +335,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.DentalXChange {
 			if(lower.Contains("provider") || lower.Contains("npi") || lower.Contains("taxonomy") || lower.Contains("billing") || lower.Contains("rendering")
 				|| lower.Contains("license") || lower.Contains("tax id"))
 			{
-				return Lans.g("XConnect","Check the billing and treating providers: NPI, taxonomy, license and tax ID (Setup > Providers).");
+				return Lans.g("XConnect","Check the billing and treating providers: NPI, taxonomy, license and tax ID (Lists > Providers).");
 			}
 			if(lower.Contains("payer") || lower.Contains("carrier") || lower.Contains("insur") || lower.Contains("plan") || lower.Contains("group")) {
 				return Lans.g("XConnect","Check the insurance plan and carrier: payer ID, address and group number.");

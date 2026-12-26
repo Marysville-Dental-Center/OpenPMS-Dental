@@ -18,7 +18,7 @@ namespace OpenPmsDental {
 		///<summary>A press is being answered: another one meanwhile is the same finger's.</summary>
 		private bool _isPressRead;
 
-		///<summary>A press of a device of the practice (or of any, while Setup > Dictation learns one: that one is Setup's).</summary>
+		///<summary>A press of a device of the practice (or of any, while Setup > Chart > Dictation learns one: that one is Setup's).</summary>
 		private void ButtonSource_Pressed(DictationButtonPress dictationButtonPress) {
 			if(_userNum==0 || !_isShown || _isPressRead || _isSetupOpen) {
 				return;

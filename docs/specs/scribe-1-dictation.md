@@ -12,7 +12,7 @@ detailed design of [scribing.md](scribing.md)'s sections 8.1 to 8.3 and 8.8. The
   of the Chart's Progress Notes. In Edit Procedure it opens the visit's group note and records into it (section 4).
 - One small window, **Dictation**, that records, waits and shows the text to check, and puts it into the note.
 - **My dictations**: the button **Dictations (n)** on the main toolbar and its window, called Dictations on the screen.
-- **Setup > Dictation**.
+- **Setup > Chart > Dictation**.
 - A microphone and a button device each provider wears.
 
 It is all off until the practice turns dictation on (`Speech.Enabled`) and names the dictation folder (`Speech.DictationFolder`).
@@ -81,7 +81,7 @@ The same window serves every place that takes dictation, now and later.
 - **Limits:** the warning at 25 minutes, stop and send at 30. A device that disappears stops the recording and keeps what was said: "The
   microphone was disconnected. Send what was recorded?". A disk that fills up does the same, with Dictate Again beside Send.
 - **Level and silence:** the level is drawn ten times a second. No sound above the floor for 5 seconds: "No sound from the microphone. Check
-  Setup > Dictation."
+  Setup > Chart > Dictation."
 - **The prompt** (`SpeechPrompt`): about 400 characters, written like a chart note, from the practice's own terms: the abbreviations of the
   procedure codes it uses most, the surfaces, the speaking provider's name, the tooth numbering, the most important terms last. Never
   anything of the patient's. Built once per sign-in.
@@ -154,7 +154,7 @@ Dictating a note is never refused for these: the recording waits. A state never 
 
 ## 7. The worn microphone and its buttons
 
-- **Who:** `listSpeechDevices` gives each device's provider and its buttons' actions, for every computer. Setup > Dictation writes it.
+- **Who:** `listSpeechDevices` gives each device's provider and its buttons' actions, for every computer. Setup > Chart > Dictation writes it.
 - **Recognising a device** (`DictationDeviceKey`): the Bluetooth address when Windows gives it, a USB serial number, else its vendor and
   product numbers and name. A key without address or serial number is marked so in Setup: two devices of one model cannot then be told
   apart, and Setup refuses to assign the second. A microphone with its own receiver is known by the receiver, so a provider may have
@@ -176,7 +176,7 @@ Dictating a note is never refused for these: the recording waits. A state never 
   SCRIBE-2b ([port note](../port-notes/SCRIBE-2b.md)), Observations with Undo, Back and Pause, and, since SCRIBE-4b
   ([port note](../port-notes/SCRIBE-4b.md)), Treatment with Pause.
 
-## 8. Setup > Dictation
+## 8. Setup > Chart > Dictation
 
 Built: [port note SCRIBE-1d](../port-notes/SCRIBE-1d.md). One window with tabs **This Computer** (microphone, Test, shortcut key, tones, after how
 many minutes voice charting pauses itself, press or hold), **Providers' Devices** (the devices with provider and buttons; **Add Buttons**: "Press the button"; **Add Microphone**: one of those
@@ -201,7 +201,7 @@ upgrade grant.
 | `SpeechClient` (jobs, transcriber, devices, settings), `SpeechEntry` (whether dictation is there, and why not), `DictationJobFlow` (the states of section 2), `DictationTexts`, `SpeechPrompt`, `PcmWavFile`, `DictationOutbox` (recordings not sent, accepts not made), `DictationButtons`, `MyDictationsLogic` | `OpenPmsDentalBusiness/Api/Speech/`, no window, tested without one |
 | `MicrophoneRecorder` behind `IDictationRecorder`, `RawInputButtons` behind `IDictationButtonSource` | `OpenPmsDental/Dictation/` |
 | The Dictate button (`DictationNoteBox`) and `DictationHost` (one per main window, as `CrmHost`) | `OpenPmsDental/Dictation/` |
-| The Dictation window, My dictations, Setup > Dictation (WPF) | `WpfControlsOD/Frms/Speech/`, with the program's other WPF windows |
+| The Dictation window, My dictations, Setup > Chart > Dictation (WPF) | `WpfControlsOD/Frms/Speech/`, with the program's other WPF windows |
 
 - **The specification pin** moves to `4078a5a` with the operations: `listSpeechJobs`, `createSpeechJob`, `getSpeechJob`, `retrySpeechJob`,
   `acceptSpeechJob`, `discardSpeechJob`, `getSpeechQueue`, `getSpeechTranscriber`, `listSpeechDevices`, `setSpeechDevices`.

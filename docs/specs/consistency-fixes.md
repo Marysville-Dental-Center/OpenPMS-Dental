@@ -455,7 +455,7 @@ run one at a time.
    choose in Insurance Claims to send it again or print it (the how-to's advice then works), and nothing is sent without a person.
 2. **F6, no time set:** with no Ins Verify Batch row, should the API run no scheduled check? *Recommended: no check, and a workflow alert
    saying the time is missing* (one place for the time; the alert keeps it from stopping unnoticed).
-3. **F9, alert categories:** should the API's alerts follow each user's alert subscriptions (Setup > Alert Categories)? *Recommended: no,
+3. **F9, alert categories:** should the API's alerts follow each user's alert subscriptions (Setup > Users and Security > Alert Categories)? *Recommended: no,
    every user sees them*, as decided 2026-11-29 ("All see, Setup acknowledges"); categories would need rows added to Open Dental's tables.
 4. **F2, values dropped:** when a payer's typed address or tax ID gives way to its carriers', tell staff? *Recommended: one workflow alert
    per payer, with the dropped values,* so a newer address typed in Edit Payer is copied into Edit Carrier rather than lost.
