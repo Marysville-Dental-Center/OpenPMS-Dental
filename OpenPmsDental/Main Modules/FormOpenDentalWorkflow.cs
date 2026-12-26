@@ -566,6 +566,9 @@ namespace OpenPmsDental {
 
 		///<summary>CH-AUTO-2: the claim an alert names (OpenClaim), in Edit Claim, as Claims to Send opens it.</summary>
 		private void OpenWorkflowAlertClaim(long claimNum) {
+			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
+				return;
+			}
 			OpenPmsDentalBusiness.Claim? claim=Claims.GetClaim(claimNum);//the specification's Claim is OpenPmsDentalBusiness.Api.Claim
 			if(claim==null) {
 				MsgBox.Show(this,"The claim has been deleted.");

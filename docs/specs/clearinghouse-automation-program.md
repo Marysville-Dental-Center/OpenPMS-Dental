@@ -114,7 +114,7 @@ The other way (question 1, B), a new **Work List** window with its own feed, was
 **Built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)), on the specification `adece29`, with no feature flag:**
 
 - **Open** goes by the alert's `Action` and the number it needs from `ActionKeys`: `OpenDelivery` to Claims to Send on the delivery's row
-  (looked for in Held, then in Failed), `OpenMailing` to To mail on the mailing, `OpenClaim` to Edit Claim, `OpenEra` to the ERA's window,
+  (looked for in Held, then in Failed), `OpenMailing` to To mail on the mailing, `OpenClaim` to Edit Claim (with `ClaimView`), `OpenEra` to the ERA's window,
   `OpenTask` to the task (`ActionKeys.TaskNum`, not the alert's own `TaskNum`); `OpenIntervention` and `OpenPayer` by `Resource`, as
   before. An alert with no `Action`, one this build does not know, or one without its number keeps the Open it had. An entry that no
   longer waits in Claims to Send is said so there. `CompleteAttachments` (`ProcNum`, with `PatNum` or else the procedure's patient) opens

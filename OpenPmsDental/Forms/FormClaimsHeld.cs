@@ -853,6 +853,9 @@ namespace OpenPmsDental {
 
 		///<summary>Edit Claim on the claim; Waiting for Seat is read again after it (its buttons may have released the claim).</summary>
 		private void OpenClaim(long claimNum) {
+			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
+				return;
+			}
 			Claim? claim=claimNum==0 ? null : Claims.GetClaim(claimNum);
 			if(claim==null) {
 				MsgBox.Show(this,"The claim has been deleted.");

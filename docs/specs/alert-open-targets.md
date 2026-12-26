@@ -99,7 +99,7 @@ Patients and appointments (2026-12-24).
 
 Two alerts of the API since the specification `b1486fa` (2026-12-25); neither has an action of its own:
 
-- `claim_on_hold.<ClaimNum>` has `OpenClaim`: Edit Claim, on the **Claims** tab.
+- `claim_on_hold.<ClaimNum>` has `OpenClaim`: Edit Claim, on the **Claims** tab, with the permission to view claims, as every way to Edit Claim; without it the alert stays as it is.
 - `stock_change_unfinished.<n>`: a change of supplies stopped with something written, more than an hour ago, and what is on hand may be wrong. It opens **Supply Inventory** on the supply of its `Resource`, `/supplies/{n}` (the first, when it
   names several), on **Jobs and system** with the other alerts about supplies. It goes away by itself.
 

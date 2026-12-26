@@ -162,6 +162,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
+				return;
+			}
 			Claim claim=Claims.GetClaim(result.ClaimNum);
 			if(claim==null) {
 				MsgBox.Show(this,"The claim has been deleted.");
