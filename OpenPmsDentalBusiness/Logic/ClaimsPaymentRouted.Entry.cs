@@ -63,7 +63,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>receiveClaimPayment's entry: the mode and the window's rows (MakeEntryRow, a row the window made with its kind and the row it
-		///follows); for InPlace each stored row's SecDateTEdit as it was typed on (dictSecDateTEdit, by ClaimProcNum); for ByTotal the total row's
+		///follows); each stored row's SecDateTEdit as the window read it, for InPlace as it was typed on (dictSecDateTEdit, by ClaimProcNum), and for a
+		///supplemental row that of the row it follows, so that the API can say when somebody else changed one; for ByTotal the total row's
 		///amounts also as the entry's, and (CLAIMS-MOVE-13, S2) its DateCP as the entry's DateCP. listClaimProcsOld (CLAIMS-MOVE-13, S1): the rows as
 		///the window was opened on them, so each row's other columns the window changed are sent (FindRowOld).</summary>
 		public static ClaimPaymentEntry MakePaymentEntry(string mode,IEnumerable<ClaimProc> listClaimProcs,IReadOnlyDictionary<long,DateTime>? dictSecDateTEdit=null,
@@ -71,11 +72,16 @@ namespace OpenPmsDentalBusiness {
 		{
 			ClaimPaymentEntry claimPaymentEntry=new ClaimPaymentEntry { Mode=mode,Procedures=new List<ClaimPaymentEntryProceduresItem>() };
 			foreach(ClaimProc claimProc in listClaimProcs) {
-				ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem=MakeEntryRow(claimProc,FindRowOld(claimProc,listClaimProcsOld));
+				ClaimProc? claimProcOld=FindRowOld(claimProc,listClaimProcsOld);
+				ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem=MakeEntryRow(claimProc,claimProcOld);
+				DateTime dateTimeSecEdit=claimProc.ClaimProcNum>0 ? claimProcOld?.SecDateTEdit??DateTime.MinValue : DateTime.MinValue;
 				if(claimProc.ClaimProcNum==0 && claimProc.TagOD is PaymentEntryNewRow paymentEntryNewRow) {
 					claimPaymentEntryProceduresItem.NewRow=paymentEntryNewRow.NewRow;
 					if(paymentEntryNewRow.FromClaimProcNum>0) {
 						claimPaymentEntryProceduresItem.FromClaimProcNum=paymentEntryNewRow.FromClaimProcNum;
+						if(paymentEntryNewRow.NewRow==NewRowSupplemental) {
+							dateTimeSecEdit=claimProcOld?.SecDateTEdit??DateTime.MinValue;//MakeSuppClaimProcs copied it from the row it follows
+						}
 					}
 					if(mode==ModeByTotal && paymentEntryNewRow.NewRow==NewRowTotal) {
 						claimPaymentEntry.InsPayAmt=Money(claimProc.InsPayAmt);
@@ -87,9 +93,10 @@ namespace OpenPmsDentalBusiness {
 						claimPaymentEntryProceduresItem.DateCP=null;//the entry's DateCP is the total row's
 					}
 				}
-				if(dictSecDateTEdit!=null && claimProc.ClaimProcNum>0 && dictSecDateTEdit.TryGetValue(claimProc.ClaimProcNum,out DateTime dateTimeSecEdit)
-					&& dateTimeSecEdit.Year>1880)
-				{
+				if(dictSecDateTEdit!=null && claimProc.ClaimProcNum>0 && dictSecDateTEdit.TryGetValue(claimProc.ClaimProcNum,out DateTime dateTimeTyped)) {
+					dateTimeSecEdit=dateTimeTyped;
+				}
+				if(dateTimeSecEdit.Year>1880) {
 					claimPaymentEntryProceduresItem.SecDateTEdit=PracticeClock.ToApiOrByThisComputer(dateTimeSecEdit);
 				}
 				claimPaymentEntry.Procedures.Add(claimPaymentEntryProceduresItem);

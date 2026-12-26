@@ -73,6 +73,17 @@ namespace OpenPmsDental {
 			CloseIfBesideProgram();
 		}
 
+		///<summary>A write of this window's own that may change the claim's rows: they are known afterwards by the times it left (ClaimProcsSeen), so that the API does not take it for somebody
+		///else's change when it refuses a payment.</summary>
+		private bool OwnRowsWrite(System.Func<bool> funcWrite) {
+			return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),() => ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum }),funcWrite);
+		}
+
+		///<summary>Every row of the claim as this window read it, the labs too.</summary>
+		private List<ClaimProc> GetClaimProcsShown() {
+			return _listClaimProcs.FindAll(x => x.ClaimNum==_claim.ClaimNum);
+		}
+
 		///<summary>CLAIMS-MOVE-7 follow-up (G23): a payment window's rows saved through receiveClaimPayment in the mode given (a row deleted in the
 		///Claim Procedure window is left out, as the program's update of it writes nothing); for InPlace each row's SecDateTEdit as typed on. The
 		///questions are asked first; a refusal is shown in the API's words. False when nothing was written. CLAIMS-MOVE-13 (S1): listClaimProcsOld,
@@ -88,7 +99,7 @@ namespace OpenPmsDental {
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			string errorText="";
 			bool isReceived=_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),
-				() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText));
+				() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText)));
 			if(!isReceived) {
 				ShowRefusal(errorText);
 				return false;
@@ -116,14 +127,15 @@ namespace OpenPmsDental {
 				return ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
 					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen,actionSaved:actionSaved);
 			}
-			bool isSaved=false;
-			if(OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {
-				ProceduresQuestionL.TrySave(this,() => isSaved=OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,
+			bool isSaved=OwnRowsWrite(() => {
+				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//the place of service before the next insurance's claims are printed or sent
+					return SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService));
+				}
+				bool isDone=false;
+				ProceduresQuestionL.TrySave(this,() => isDone=OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,
 					_claim.PlaceService,() => SaveClaim(null)));
-			}
-			else {//the place of service before the next insurance's claims are printed or sent
-				isSaved=SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService));
-			}
+				return isDone;
+			});
 			if(!isSaved) {
 				_isClaimSaveRefused=true;
 				ShowRefusal(errorTextSave);
@@ -142,9 +154,12 @@ namespace OpenPmsDental {
 		///CLAIMS-MOVE-13 (S12): context ContextNextInsuranceRecalc for OK's recalculation of the next insurance's claims (ClaimView, no log).
 		private bool SaveClaimRouted(Claim claim,bool isRecalculate=false,string? context=null) {
 			bool isThisClaim=claim.ClaimNum==_claim.ClaimNum;
-			if(!ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out string errorText,
-				out _,isRecalculate:isRecalculate,context:context,claimSeen:isThisClaim ? _claimSeen : null))
-			{
+			string errorText="";
+			bool SaveClaim() {
+				return ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out errorText,
+					out _,isRecalculate:isRecalculate,context:context,claimSeen:isThisClaim ? _claimSeen : null);
+			}
+			if(!(isThisClaim ? OwnRowsWrite(SaveClaim) : SaveClaim())) {
 				if(isThisClaim) {
 					ShowRefusal(errorText);
 				}

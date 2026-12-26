@@ -441,6 +441,132 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion G23: payment entry
 
+		#region Somebody else changed the claim, and the payment is refused
+		private static readonly DateTime _dateTimeRead=new DateTime(2026,12,1,9,30,0);
+		private const string TEXT_CHANGED="This claim was changed on another computer. Close it and open it again to see the change.";
+
+		private static List<B.ClaimProc> MakeClaimProcsRead() {
+			List<B.ClaimProc> listClaimProcs=MakeClaimProcs();
+			listClaimProcs.ForEach(x => x.SecDateTEdit=_dateTimeRead);
+			return listClaimProcs;
+		}
+
+		private static DateTimeOffset ToMoment(DateTime dateTime) {
+			return new DateTimeOffset(DateTime.SpecifyKind(dateTime,DateTimeKind.Local));
+		}
+
+		[TestMethod]
+		[DataRow(B.ClaimsPaymentRouted.ModeByProcedure)]
+		[DataRow(B.ClaimsPaymentRouted.ModeByTotal)]
+		public void PaymentEntry_EachStoredRow_TheTimeTheWindowReadItWith(string mode) {
+			List<B.ClaimProc> listClaimProcsOld=MakeClaimProcsRead();
+			List<B.ClaimProc> listClaimProcs=listClaimProcsOld.Select(x => x.Copy()).ToList();
+			listClaimProcsOld[1].SecDateTEdit=DateTime.MinValue;
+			ClaimPaymentEntry entry=B.ClaimsPaymentRouted.MakePaymentEntry(mode,listClaimProcs,listClaimProcsOld:listClaimProcsOld);
+			Assert.AreEqual(ToMoment(_dateTimeRead),entry.Procedures![0].SecDateTEdit);
+			Assert.IsNull(entry.Procedures[1].SecDateTEdit,"The window cannot tell: nothing is sent.");
+			entry=B.ClaimsPaymentRouted.MakePaymentEntry(mode,listClaimProcs);
+			Assert.IsNull(entry.Procedures![0].SecDateTEdit,"The rows as the window read them are not given.");
+		}
+
+		[TestMethod]
+		public void PaymentEntry_Supplemental_TheTimeOfTheRowItFollows_ATotalRowHasNone() {
+			List<B.ClaimProc> listSupp=B.ClaimsPaymentRouted.MakeSuppClaimProcs(MakeClaimProcsRead(),payPlanNum => false);
+			List<B.ClaimProc> listSuppOld=listSupp.Select(x => x.Copy()).ToList();
+			ClaimPaymentEntryProceduresItem row=B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeSupplemental,listSupp,listClaimProcsOld:listSuppOld).Procedures!.Single();
+			Assert.AreEqual(701L,row.FromClaimProcNum);
+			Assert.AreEqual(ToMoment(_dateTimeRead),row.SecDateTEdit);
+			B.ClaimProc claimProcTotal=B.ClaimsPaymentRouted.TagNewRow(new B.ClaimProc { ClaimNum=81,SecDateTEdit=_dateTimeRead },"total",B.ClaimsPaymentRouted.NewRowTotal);
+			row=B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByTotal,new[] { claimProcTotal },listClaimProcsOld:new[] { claimProcTotal.Copy() }).Procedures!.Single();
+			Assert.IsNull(row.SecDateTEdit,"It follows no stored row.");
+		}
+
+		[TestMethod]
+		public void OwnWrite_TheWindowsOwnChange_IsKnown_SomebodyElses_IsNot() {
+			List<B.ClaimProc> listShown=MakeClaimProcsRead();
+			List<B.ClaimProc> listDb=MakeClaimProcsRead();
+			listDb[1].SecDateTEdit=_dateTimeRead.AddMinutes(5);//somebody else, before the window's own write
+			Assert.IsTrue(B.ClaimProcsSeen.OwnWrite(listShown,() => listDb.Select(x => x.Copy()).ToList(),() => {
+				listDb.ForEach(x => x.SecDateTEdit=_dateTimeRead.AddMinutes(10));
+				return true;
+			}));
+			Assert.AreEqual(_dateTimeRead.AddMinutes(10),listShown[0].SecDateTEdit,"The window's own change.");
+			Assert.AreEqual(_dateTimeRead,listShown[1].SecDateTEdit,"Changed by somebody else before, which the API has to see.");
+			Assert.IsTrue(B.ClaimProcsSeen.OwnWrite(listShown,() => listDb.Select(x => x.Copy()).ToList(),() => true));
+			Assert.AreEqual(_dateTimeRead.AddMinutes(10),listShown[0].SecDateTEdit,"Nothing changed.");
+		}
+
+		[TestMethod]
+		public void OwnWrite_WhereTheWindowCannotTell_NoTime() {
+			List<B.ClaimProc> listShown=MakeClaimProcsRead();
+			List<B.ClaimProc> listDb=MakeClaimProcsRead();
+			List<B.ClaimProc> Read() => listDb.Select(x => x.Copy()).ToList();
+			Assert.IsFalse(B.ClaimProcsSeen.OwnWrite(listShown,Read,() => {
+				listDb[0].SecDateTEdit=_dateTimeRead.AddMinutes(1);
+				return false;//refused, or no answer came
+			}));
+			Assert.AreEqual(DateTime.MinValue,listShown[0].SecDateTEdit);
+			Assert.AreEqual(_dateTimeRead,listShown[1].SecDateTEdit,"Not changed meanwhile.");
+			listShown=MakeClaimProcsRead();
+			listDb=MakeClaimProcsRead();
+			Assert.IsTrue(B.ClaimProcsSeen.OwnWrite(listShown,Read,() => {
+				listDb.Add(new B.ClaimProc { ClaimProcNum=703,ClaimNum=81,SecDateTEdit=_dateTimeRead });
+				return true;
+			}));
+			Assert.IsTrue(listShown.All(x => x.SecDateTEdit==DateTime.MinValue),"A row the window does not show.");
+			listShown=MakeClaimProcsRead();
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.ClaimProcsSeen.OwnWrite(listShown,Read,() => throw new InvalidOperationException()));
+			Assert.IsTrue(listShown.All(x => x.SecDateTEdit==DateTime.MinValue));
+		}
+
+		private static SystemCapabilities MakeCapabilities(string path,params string[] arrayFeatures) {
+			return new SystemCapabilities { Parts=new List<SystemPart> { new SystemPart { Enabled=true,
+				Resources=new List<SystemPartResourcesItem> { new SystemPartResourcesItem { Path=path,Features=arrayFeatures.ToList() } } } } };
+		}
+
+		[TestMethod]
+		public void CreateFinalizePayment_TheClaimsRows_OnlyForAnApiThatTakesThem() {
+			JsonNode? GetSent(List<B.ClaimProc>? listShown,SystemCapabilities? systemCapabilities) {
+				Fake.AnswerJson("createClaimPaymentBatch",new ClaimPayment { ClaimPaymentNum=95,CheckAmt=60m });
+				Assert.IsNotNull(B.ClaimsPaymentRouted.CreateFinalizePayment(81,true,null,x => new B.ClaimPayment { ClaimPaymentNum=x },out _,listClaimProcsShown:listShown,
+					funcGetCapabilities:() => systemCapabilities));
+				return Fake.Calls.Last(x => x.OperationId=="createClaimPaymentBatch").BodyJson!["ClaimProcs"];
+			}
+			SystemCapabilities systemCapabilitiesNew=MakeCapabilities("/claimpayments","AutoDeposit","BatchClaimProcs");
+			JsonArray jsonArray=GetSent(MakeClaimProcsRead(),systemCapabilitiesNew)!.AsArray();
+			CollectionAssert.AreEqual(new long[] { 701,702 },jsonArray.Select(x => (long)x!["ClaimProcNum"]!).ToArray());
+			Assert.AreEqual(ToMoment(_dateTimeRead),DateTimeOffset.Parse((string)jsonArray[0]!["SecDateTEdit"]!,System.Globalization.CultureInfo.InvariantCulture));
+			Assert.AreEqual(2,jsonArray[0]!.AsObject().Count);
+			Assert.IsNull(GetSent(MakeClaimProcsRead(),MakeCapabilities("/claimpayments","AutoDeposit")),"An older API refuses a field it does not know.");
+			Assert.IsNull(GetSent(MakeClaimProcsRead(),MakeCapabilities("/claims","BatchClaimProcs")));
+			Assert.IsNull(GetSent(MakeClaimProcsRead(),null));
+			Assert.IsNull(GetSent(null,systemCapabilitiesNew),"Create Check");
+			List<B.ClaimProc> listOneUnknown=MakeClaimProcsRead();
+			listOneUnknown[1].SecDateTEdit=DateTime.MinValue;
+			Assert.IsNull(GetSent(listOneUnknown,systemCapabilitiesNew),"A list without one of the rows would look as if somebody else had added it.");
+		}
+
+		[TestMethod]
+		public void AChangeOnAnotherComputer_TheReasonIsShown_ADetailForTheProgramIsNot() {
+			const string reason="There are no insurance payments to attach.";
+			string Receive() {
+				Assert.IsFalse(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByProcedure,MakeClaimProcs()),x => null,
+					out string errorText));
+				return errorText;
+			}
+			string Finalize() {
+				Assert.IsNull(B.ClaimsPaymentRouted.CreateFinalizePayment(81,true,null,x => null,out string errorText));
+				return errorText;
+			}
+			foreach((string operationId,Func<string> func) in new (string,Func<string>)[] { ("receiveClaimPayment",Receive),("createClaimPaymentBatch",Finalize) }) {
+				Fake.AnswerProblem(operationId,412,"precondition_failed","It changed since you read it",detail:TEXT_CHANGED+"\n"+reason);
+				Fake.AnswerProblem(operationId,412,"precondition_failed","It changed since you read it",detail:"Read it again, re-apply the change and retry.");
+				Assert.AreEqual(TEXT_CHANGED+"\r\n"+reason,func(),operationId);
+				Assert.AreEqual(ApiPreconditionFailedException.GetUserMessage("item"),func(),operationId);
+			}
+		}
+		#endregion Somebody else changed the claim, and the payment is refused
+
 		#region G25: Process Unsent Claims of the Next Insurance
 		private static ProblemQuestion NextInsuranceQuestion(params long[] arrayClaimNums) {
 			return new ProblemQuestion { Code="next_insurance_claims",Text="There is at least one unsent claim for the next insurance on the received procedures.",

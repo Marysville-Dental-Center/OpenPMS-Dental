@@ -2062,9 +2062,11 @@ namespace OpenPmsDental{
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].DateEntry=DateTime.Now;//date is was set rec'd
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].InsPayAmt=0;
 						if(isServed) {//CLAIMS-MOVE-13 (S11): updateClaimProc OrthoAutoZero (DateEntry now; the supplemental transfers removed), no log
-							if(!ClaimsEditRouted.UpdateClaimProcFields(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].ClaimProcNum,
+							long claimProcNumOrtho=_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].ClaimProcNum;
+							string errorTextOrtho="";
+							if(!OwnRowsWrite(() => ClaimsEditRouted.UpdateClaimProcFields(claimProcNumOrtho,
 								new OpenPmsDentalBusiness.Api.ClaimProcUpdate { Status=nameof(ClaimProcStatus.Received),InsPayAmt=0 },
-								OpenPmsDentalBusiness.Api.ApiClaims.ContextOrthoAutoZero,out string errorTextOrtho))
+								OpenPmsDentalBusiness.Api.ApiClaims.ContextOrthoAutoZero,out errorTextOrtho)))
 							{
 								MessageBox.Show(this,errorTextOrtho);
 							}
@@ -2338,10 +2340,10 @@ namespace OpenPmsDental{
 			Claim claimSplit=null;
 			if(isServed) {//CLAIMS-MOVE-7: splitClaim
 				string errorText="";
-				_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),() => {
+				_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),() => OwnRowsWrite(() => {
 					claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out errorText);
 					return claimSplit!=null;
-				});
+				}));
 				if(claimSplit==null) {
 					MessageBox.Show(this,errorText);
 					return;
@@ -2524,7 +2526,11 @@ namespace OpenPmsDental{
 			bool isServed=IsClaimsAreaServedNow();
 			ClaimPayment claimPayment=null;
 			if(isServed) {
-				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(_claim.ClaimNum,isThisClaimOnly,null,ClaimPayments.GetOne,out string errorText);
+				string errorText="";
+				OwnRowsWrite(() => {
+					claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(_claim.ClaimNum,isThisClaimOnly,null,ClaimPayments.GetOne,out errorText,listClaimProcsShown:GetClaimProcsShown());
+					return claimPayment!=null;
+				});
 				if(claimPayment==null) {
 					MessageBox.Show(this,errorText);
 					return;

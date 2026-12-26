@@ -697,7 +697,13 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			switch(status) {
 				case 412:
-					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId) { ProcNums=GetProcNums(arrayAnswer) });
+					string detailChanged=CleanLines(problem?.Detail,1000);
+					ApiPreconditionFailedException apiPreconditionFailedException=IsChangedDetailForUser(detailChanged)
+						? ApiPreconditionFailedException.WithMessage(apiOperation.OperationId,code,requestId,detailChanged)
+						: new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId);
+					apiPreconditionFailedException.ProcNums=GetProcNums(arrayAnswer);
+					apiPreconditionFailedException.References=GetShownReferences(problem,apiPreconditionFailedException.Message,"");
+					throw Fail(apiPreconditionFailedException);
 				case 403:
 					(List<string> listPermissions,bool isDateLimit)=GetPermissionsRefused(arrayAnswer);
 					isDateLimit|=code==CodeDateLimit;
@@ -737,6 +743,12 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}
 			throw Fail(apiException);
+		}
+
+		///<summary>Whether a 412's detail is written for staff: the program's own sentence (ApiPreconditionFailedException.GetUserMessage) for what changed, and then why the save was refused. The detail
+		///of any other 412 is for the program ("Read it again, re-apply the change and retry."), and the program's sentence is shown.</summary>
+		private static bool IsChangedDetailForUser(string detail) {
+			return detail.Contains("changed on another computer",StringComparison.Ordinal);
 		}
 
 		///<summary>NAMES: the records the problem's shown texts name, checked against those texts.</summary>

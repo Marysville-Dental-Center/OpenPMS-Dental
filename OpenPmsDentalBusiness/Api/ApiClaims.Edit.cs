@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace OpenPmsDentalBusiness.Api {
@@ -147,11 +148,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>createClaimPaymentBatch with the program's selection (G22): the partial payment Finalize Payment (Edit Claim's Batch and This Claim
 		///Only) and Create Check (Unfinalized Insurance Payments) make, its rows attached as ClaimProcs.AttachAllOutstandingToPayment attaches them and
 		///CheckAmt their paid total. clinicNum null: the claim's clinic. source (CLAIMS-MOVE-11): SourceUnfinalizedInsPay for Create Check, for its own
-		///nothing to attach words; null for Edit Claim's. Throws ApiException (409 nothing_to_attach and the program's refusals in its words).</summary>
-		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,string? source=null) {
-			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPaymentBatch) { Body=new CreateClaimPaymentBatchRequest {
+		///nothing to attach words; null for Edit Claim's. jsonArrayClaimProcs: the claim's rows as the window shows them, only for an API that takes them.
+		///Throws ApiException (409 nothing_to_attach and the program's refusals in its words; 412 when one of those rows was changed since).</summary>
+		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,string? source=null,JsonArray? jsonArrayClaimProcs=null) {
+			JsonObject body=(JsonObject)JsonSerializer.SerializeToNode(new CreateClaimPaymentBatchRequest {
 				FinalizeClaimNum=finalizeClaimNum,ThisClaimOnly=isThisClaimOnly ? true : (bool?)null,ClinicNum=clinicNum,
-				Source=string.IsNullOrEmpty(source) ? null : source } }).Value ?? new ClaimPayment();
+				Source=string.IsNullOrEmpty(source) ? null : source },ApiJson.Options)!;
+			if(jsonArrayClaimProcs!=null) {
+				body["ClaimProcs"]=jsonArrayClaimProcs;
+			}
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPaymentBatch) { Body=body }).Value ?? new ClaimPayment();
 		}
 
 		///<summary>setClaimPaymentRowOrder: each listed claim's rows on the payment get its row (ClaimProcs.SetPaymentRow); claims not listed keep

@@ -153,6 +153,20 @@ splits made. At a save it reads the ETag, then the row, and compares:
 A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
 meanwhile is somebody else's, and the save keeps it.
 
+**Somebody else changed the claim, and the payment is refused (2026-12-26).** When the API refuses a payment or Batch, it looks whether a row of the claim changed since the window read it. If one did, it
+answers 412 `precondition_failed` with the program's sentence ("This claim was changed on another computer. Close it and open it again to see the change.") and, on a new line, the reason. This needs a version
+of the API that compares the rows; an older one gives the reason alone.
+
+- `receiveClaimPayment`: every stored row goes with its `SecDateTEdit`, a supplemental row with that of the row it follows. By Total's single total row follows no stored row, and the API takes no other row beside it,
+  so it goes without. Every version of the API takes the field; outside Pay in Place an older one ignores it.
+- `createClaimPaymentBatch` from Batch and This Claim Only: `ClaimProcs` with the claim's rows (`ClaimProcNum`, `SecDateTEdit`), only when the API lists the feature `BatchClaimProcs` for `/claimpayments`, because an older
+  one refuses a field it does not know. Create Check reads the rows only at the click, so it sends none.
+- The times are those the window read, never read just before sending. A write of the window's own (its save before Batch, Recalculate, a split, a payment) gives the rows it changed their new time
+  (`ClaimProcsSeen.OwnWrite`); a row that somebody else had changed before keeps the time the window read. Where the window cannot tell whose change it was (a write refused or without an answer, or other rows than
+  it shows), no time is sent, and `ClaimProcs` is left out whole.
+- A 412 shows the API's detail when it is written for staff, which the program knows by the sentence "changed on another computer". The detail of any other 412 is for the program ("Read it again, re-apply the change and
+  retry."), and the program's own sentence is shown.
+
 Attachments, value codes and condition codes are written whole, as before. With Legacy Open Dental claims on, the program writes the row itself as before, until the claims area is the API's
 ([legacy-claims-sending.md](legacy-claims-sending.md)).
 

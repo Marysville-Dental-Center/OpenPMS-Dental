@@ -251,11 +251,28 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(body,"Procedures.ComputeEstimates(_procedure,","Procedures.ComputeEstimates(procedureParent,");//a lab's parent is still worked out
 		}
 
+		///<summary>What the window writes itself must not look as if somebody else had changed the claim when a payment is refused: each write that leaves the window's rows on the screen as they were
+		///goes through OwnRowsWrite; after any other the rows are read again. Create Check reads the rows only at the click, so it sends none.</summary>
+		[TestMethod]
+		public void EditClaim_Wiring_TheWindowsOwnWritesAreNotSomebodyElses() {
+			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs");
+			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(");
+			AssertBefore(MethodBody(source,"private ClaimEdit.UpdateData? UpdateClaimRouted("),"bool isSaved=OwnRowsWrite(() => {","ProcedureSaves.SaveClaimWithPlace(");
+			StringAssert.Contains(MethodBody(source,"private bool SaveClaimRouted("),"isThisClaim ? OwnRowsWrite(SaveClaim) : SaveClaim()");
+			string sourceWindow=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");
+			StringAssert.Contains(MethodBody(sourceWindow,"private void butPayProc_Click("),"OwnRowsWrite(() => ClaimsEditRouted.UpdateClaimProcFields(");
+			AssertBefore(MethodBody(sourceWindow,"private void butSplit_Click("),"OwnRowsWrite(() => {","ClaimsEditRouted.SplitClaim(");
+			string bodyFinalize=MethodBody(sourceWindow,"private void FinalizePayment(");
+			AssertBefore(bodyFinalize,"UpdateClaim();","listClaimProcsShown:GetClaimProcsShown()");
+			Assert.IsFalse(bodyFinalize.Contains("ClaimProcs.Refresh"),"The times are those the window read, not read just before sending.");
+			Assert.IsFalse(ReadSource("OpenPmsDental","Forms Reports","FormRpUnfinalizedInsPay.cs").Contains("listClaimProcsShown"));
+		}
+
 		///<summary>What the window writes itself (the place of service) before the next insurance's claims are printed or sent.</summary>
 		[TestMethod]
 		public void EditClaim_Wiring_ThePlaceOfServiceIsSavedBeforeTheNextClaimsArePrinted() {
 			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs"),"private ClaimEdit.UpdateData? UpdateClaimRouted(");
-			StringAssert.Contains(body,"isSaved=SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(");
+			StringAssert.Contains(body,"return SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(");
 			StringAssert.Contains(body,"actionSaved:actionSaved");
 		}
 
