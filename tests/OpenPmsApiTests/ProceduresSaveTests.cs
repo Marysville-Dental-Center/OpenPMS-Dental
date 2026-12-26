@@ -143,9 +143,9 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertNotLogged("future appointment.");
 			Assert.AreEqual("Not allowed because of a future appointment.",ProcedureCalls.GetTextShown(new CodeBase.ODException(ProcedureCalls.GetPlainText(ex),ex)));
 			Assert.AreEqual("Not typed.",ProcedureCalls.GetTextShown(new CodeBase.ODException("Not typed.")));
-			_kit.Api.RefusalNext=Refused(403,"date_locked","Locked by Administrator before 12/1/2026");
+			_kit.Api.RefusalNext=Refused(403,"date_locked","Locked by Administrator before 12/01/2026");
 			ex=Assert.ThrowsExactly<ApiForbiddenException>(() => ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld),null));
-			Assert.AreEqual("Locked by Administrator before 12/1/2026",ProcedureCalls.GetUserText(ex));
+			Assert.AreEqual("Locked by Administrator before 12/01/2026",ProcedureCalls.GetUserText(ex));
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(400,"validation_failed","The request is not valid",x => {
 				x.Remove("detail");
 				x["errors"]=new JsonArray(new JsonObject { ["field"]="Procedure.UnitQty",["code"]="invalid",["message"]="Qty not valid. Typical value is 1." });
