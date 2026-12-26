@@ -203,8 +203,8 @@ namespace OpenPmsDental{
 		
 		private void FormClaimEdit_Load(object sender, System.EventArgs e) {
 			if(_patient==null) {
+				_isPatientGone=true;//first: the window may be closed while the message is open (the program's end), and there is nothing to ask or to lose
 				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
-				_isPatientGone=true;
 				DialogResult=DialogResult.Cancel;
 				CloseIfBesideProgram();
 				return;

@@ -62,7 +62,9 @@ one more, and the window said only how many failed. Now (`OrthoAutoClaims`):
   patient's plan) before anything new is made.
 - The message at the end names each patient with the reason.
 
-With the procedures area on, the procedure is made and taken back through the API (W31 of [api-procedures.md](../specs/api-procedures.md)).
+With the procedures area on, the procedure is made and taken back through the API (W31 of [api-procedures.md](../specs/api-procedures.md)). It is
+taken back with `cancelNewProcedure`, which asks for no more than the window does; a delete asks for the right to delete completed procedures. When the
+API answers `not_new`, the procedure is on a claim after all: it stays, and the message says that the claim may have been made.
 Canada's second claim, made by the program's own sending, no longer writes the multiple-visit group of its procedures when the group stays as it
 is (`ProcMultiVisits.UpdateGroupForProc`): with that area on, it stopped there and left the second claim half done.
 

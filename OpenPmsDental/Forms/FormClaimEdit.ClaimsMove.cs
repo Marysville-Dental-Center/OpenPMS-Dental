@@ -67,8 +67,8 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,errorText);
 				return;
 			}
+			_isClaimGone=true;//first: the window may be closed while the message is open (the program's end), and there is nothing to ask or to lose
 			MsgBox.Show(this,"Somebody else deleted this claim while this window was open. Nothing was saved, and the window closes.");
-			_isClaimGone=true;
 			DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;//as Delete: a new claim's caller goes on only after OK
 			CloseIfBesideProgram();
 		}

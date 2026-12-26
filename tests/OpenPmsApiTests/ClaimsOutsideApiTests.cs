@@ -280,7 +280,11 @@ namespace OpenPmsApi.Tests {
 		public void OrthoAuto_Refused_TheProcedureJustMadeIsTakenBack_OneOfAnEarlierTryStays() {
 			Fake.AnswerProblem("createClaimsFromProcedures",422,"claim_not_made","No claim was made.");
 			List<long> listRemoved=new List<long>();
-			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),NewOrthoProcedure,CreateOrthoClaim,x => listRemoved.Add(x.ProcNum));
+			bool Remove(B.Procedure procedure) {
+				listRemoved.Add(procedure.ProcNum);
+				return true;
+			}
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),NewOrthoProcedure,CreateOrthoClaim,Remove);
 			Assert.IsFalse(orthoAutoMade.IsMade);
 			Assert.IsFalse(orthoAutoMade.IsUnknown);
 			CollectionAssert.AreEqual(new long[] { 31 },listRemoved);
@@ -288,9 +292,18 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(text,"Example, Avery: ");
 			StringAssert.Contains(text,"No claim was made.");
 			orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(NewOrthoProcedure(),false),() => throw new AssertFailedException("A second procedure."),CreateOrthoClaim,
-				x => listRemoved.Add(x.ProcNum));
+				Remove);
 			Assert.IsFalse(orthoAutoMade.IsMade);
 			Assert.AreEqual(1,listRemoved.Count,"The one that was there before stays.");
+		}
+
+		///<summary>The procedure turns out to be on a claim when it is taken back: nobody can say that no claim was made.</summary>
+		[TestMethod]
+		public void OrthoAuto_Refused_TheProcedureIsOnAClaimAllTheSame_IsNotSurelyNotMade() {
+			Fake.AnswerProblem("createClaimsFromProcedures",422,"claim_not_made","No claim was made.");
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),NewOrthoProcedure,CreateOrthoClaim,x => false);
+			Assert.IsTrue(orthoAutoMade.IsUnknown);
+			Assert.IsFalse(orthoAutoMade.IsMade);
 		}
 
 		[TestMethod]

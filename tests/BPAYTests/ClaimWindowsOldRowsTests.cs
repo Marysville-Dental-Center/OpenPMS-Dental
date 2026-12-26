@@ -13,6 +13,9 @@ using OpenPmsApi.Tests;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using UnitTestsCore;
+using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
+using ApiOperations=OpenPmsDentalBusiness.Api.ApiOperations;
+using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
 
 namespace BPAYTests {
 	[TestClass]
@@ -35,7 +38,24 @@ namespace BPAYTests {
 			return Claims.GetClaim(claim.ClaimNum);
 		}
 
-		///<summary>Send Claims lists such a claim; Edit Claim ended in an error.</summary>
+		///<summary>With the procedures area on, against a fake API. What the kit changes for the whole process is put back, also after a failure: this suite's other tests write the
+		///database, which its AssemblyInitialize chose.</summary>
+		private static void WithProceduresArea(Action<ProceduresApiKit> action) {
+			Func<ApiArea,bool>? funcWas=ApiRouting.FuncIsRoutedOverride;
+			Userod userodWas=Security.CurUser;
+			ApiTestKit.MakeCertificates();
+			try {
+				using ProceduresApiKit proceduresApiKit=new ProceduresApiKit();
+				action(proceduresApiKit);
+			}
+			finally {
+				ApiTestKit.AssemblyCleanup();
+				ApiRouting.FuncIsRoutedOverride=funcWas;
+				Security.CurUser=userodWas;
+			}
+		}
+
+		///<summary>Send Claims lists such a claim; Edit Claim ended in an error. Closed while the message is open (the rig does so, and the program's end), it asks nothing.</summary>
 		[TestMethod]
 		public void EditClaim_ThePatientIsGone_SaysSoAndCloses() {
 			Claim claim=NewClaimWithoutPatient();
@@ -46,6 +66,28 @@ namespace BPAYTests {
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 			StringAssert.Contains(listMessages[0],"The patient of this claim no longer exists.");
 			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
+		}
+
+		///<summary>Closed while the message is open, it asked whether changes should be lost, and Cancel kept a window open on a claim that is gone.</summary>
+		[TestMethod]
+		public void EditClaim_SomebodyElseDeletedTheClaim_ClosedWhileTheMessageIsOpen_AsksNothing() {
+			Claim claim=NewClaimWithoutPatient();
+			DataCore.NonQ("UPDATE claim SET PatNum="+POut.Long(_patient.PatNum)+" WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+			FormClaimEdit? formClaimEdit=null;
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				formClaimEdit=new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),_patient,Patients.GetFamily(_patient.PatNum));
+				LedgerWindowRig.WithOpen(formClaimEdit,() => {
+					DataCore.NonQ("DELETE FROM claim WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+					LedgerWindowRig.Call(formClaimEdit,"ShowRefusal","Not found");
+				});
+			},text => {
+				if(text.Contains("Somebody else deleted this claim")) {
+					formClaimEdit!.Close();
+				}
+				return null;
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Somebody else deleted this claim while this window was open.");
 		}
 
 		[TestMethod]
@@ -95,7 +137,7 @@ namespace BPAYTests {
 			orthoAutoEarlier=OrthoAutoClaims.GetEarlier(_patient.PatNum,procedure.CodeNum,dateDue,insSub.InsSubNum+1);
 			Assert.IsFalse(orthoAutoEarlier.HasClaim);
 			Assert.IsNull(orthoAutoEarlier.Procedure);
-			Assert.ThrowsExactly<ApplicationException>(() => OrthoAutoClaims.Remove(procedure));
+			Assert.IsFalse(OrthoAutoClaims.Remove(procedure),"It is on a claim.");
 		}
 
 		///<summary>Canada's second claim is made by the program's own connection, and says so to the multiple-visit group of its procedure. With the procedures area on that stopped, though
@@ -104,15 +146,10 @@ namespace BPAYTests {
 		public void MultiVisitGroup_AClaimIsMade_TheProceduresAreaIsOn_NothingOfTheGroupIsWritten() {
 			Procedure procedure=BPayDb.CreateProcedure(_patient,ProcStat.TP,20);
 			ProcMultiVisits.CreateGroup(new List<Procedure> { procedure,BPayDb.CreateProcedure(_patient,ProcStat.TP,20) });
-			ApiTestKit.MakeCertificates();
-			try {
-				using ProceduresApiKit proceduresApiKit=new ProceduresApiKit();
+			WithProceduresArea(proceduresApiKit => {
 				ProcMultiVisits.UpdateGroupForProc(procedure.ProcNum,ProcStat.TP);
 				Assert.ThrowsExactly<InvalidOperationException>(() => ProcMultiVisits.UpdateGroupForProc(procedure.ProcNum,ProcStat.C),"A changed status goes with the procedure's save.");
-			}
-			finally {
-				ApiTestKit.AssemblyCleanup();
-			}
+			});
 		}
 
 		private static long CountProcedures(long patNum) {
@@ -125,7 +162,7 @@ namespace BPAYTests {
 			long count=CountProcedures(_patient.PatNum);
 			Procedure procedure=Procedures.CreateOrthoAutoProcsForPat(_patient.PatNum,codeNum,_patient.PriProv,0,DateTime.Today);
 			Assert.AreEqual(count+1,CountProcedures(_patient.PatNum));
-			OrthoAutoClaims.Remove(procedure);
+			Assert.IsTrue(OrthoAutoClaims.Remove(procedure));
 			Assert.AreEqual(ProcStat.D,Procedures.GetOneProc(procedure.ProcNum,false).ProcStatus);
 		}
 
@@ -134,19 +171,24 @@ namespace BPAYTests {
 		public void OrthoAutoClaims_TheProceduresAreaIsOn_TheProcedureIsMadeAndRemoved_ThroughTheApi() {
 			long codeNum=BPayDb.CreateProcedure(_patient,ProcStat.C,0).CodeNum;
 			long count=CountProcedures(_patient.PatNum);
-			ApiTestKit.MakeCertificates();
-			try {
-				using ProceduresApiKit proceduresApiKit=new ProceduresApiKit();
+			WithProceduresArea(proceduresApiKit => {
 				proceduresApiKit.ServeCreate();
+				bool isOnClaim=true;
+				proceduresApiKit.Api.Serve(ApiOperations.CancelNewProcedure,call => {
+					if(isOnClaim) {
+						throw ProceduresApiKit.Refused(409,"not_new","The procedure is on a claim.");
+					}
+					return null;
+				});
 				Procedure procedure=Procedures.CreateOrthoAutoProcsForPat(_patient.PatNum,codeNum,_patient.PriProv,0,DateTime.Today);
 				Assert.IsTrue(procedure.ProcNum>0);
 				Assert.AreEqual("OrthoAuto",(string?)proceduresApiKit.GetBody()["Source"]);
-				OrthoAutoClaims.Remove(procedure);
-				CollectionAssert.Contains(proceduresApiKit.TakeRequests(),"DELETE /procedurelogs/"+procedure.ProcNum);
-			}
-			finally {
-				ApiTestKit.AssemblyCleanup();
-			}
+				proceduresApiKit.TakeRequests();
+				Assert.IsFalse(OrthoAutoClaims.Remove(procedure),"A claim was made with it meanwhile: it stays.");
+				isOnClaim=false;
+				Assert.IsTrue(OrthoAutoClaims.Remove(procedure));
+				proceduresApiKit.AssertRequests("POST /procedurelogs/"+procedure.ProcNum+"/CancelNew","POST /procedurelogs/"+procedure.ProcNum+"/CancelNew");
+			});
 			Assert.AreEqual(count,CountProcedures(_patient.PatNum));
 		}
 	}

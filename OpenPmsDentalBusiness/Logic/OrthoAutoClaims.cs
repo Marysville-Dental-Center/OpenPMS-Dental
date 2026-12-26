@@ -64,8 +64,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>One row: the procedure an earlier try left or a new one, then its claim. A procedure made here goes again when its claim was surely not made; one that was there before
-		///stays. actionCreateClaim throws when there is no claim; actionRemove throws when the procedure cannot go.</summary>
-		public static OrthoAutoMade Make(OrthoAutoEarlier orthoAutoEarlier,Func<Procedure> funcCreateProcedure,Action<Procedure> actionCreateClaim,Action<Procedure> actionRemove) {
+		///stays. actionCreateClaim throws when there is no claim; funcRemove is false when the procedure is on a claim all the same, and throws when it cannot go.</summary>
+		public static OrthoAutoMade Make(OrthoAutoEarlier orthoAutoEarlier,Func<Procedure> funcCreateProcedure,Action<Procedure> actionCreateClaim,Func<Procedure,bool> funcRemove) {
 			if(orthoAutoEarlier.HasClaim) {
 				return new OrthoAutoMade { IsMade=true };
 			}
@@ -88,7 +88,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(orthoAutoEarlier.Procedure==null) {
 					try {
-						actionRemove(procedure);
+						if(!funcRemove(procedure)) {
+							return new OrthoAutoMade { IsUnknown=true,Reason=reason };
+						}
 					}
 					catch(Exception exRemove) when(exRemove is ApplicationException || exRemove is ApiException) {//the next try goes on with this procedure
 						ApiLog.Write("Ortho Auto Claims: procedure "+procedure.ProcNum.ToString(CultureInfo.InvariantCulture)+" without a claim was not removed: "
@@ -116,16 +118,22 @@ namespace OpenPmsDentalBusiness {
 			return new OrthoAutoEarlier(procNum==0 ? null : Procedures.GetOneProc(procNum,false),false);
 		}
 
-		///<summary>Takes back the procedure that was just made for a claim that was refused.</summary>
-		public static void Remove(Procedure procedure) {
+		///<summary>Takes back the procedure that was just made for a claim that was refused. False: it is on a claim, and stays.</summary>
+		public static bool Remove(Procedure procedure) {
 			if(ClaimProcs.RefreshForProc(procedure.ProcNum).Any(x => x.ClaimNum>0)) {
-				throw new ApplicationException("The procedure is on a claim.");
+				return false;
 			}
 			if(ProceduresArea.IsRouted()) {
-				ProcedureSaves.Delete(procedure);
-				return;
+				try {
+					ProcedureSaves.CancelStored(procedure);//asks what the window asks; a delete asks for the right to delete completed procedures
+				}
+				catch(ApiException ex) when(ex.Code=="not_new") {//a claim was made with it
+					return false;
+				}
+				return true;
 			}
 			Procedures.Delete(procedure.ProcNum,forceDelete:true);//nothing is on it yet: no call to the API is needed, which may be what does not answer
+			return true;
 		}
 
 		///<summary>What the window says at the end about the rows without a claim: the patients by name, each with the reason.</summary>
