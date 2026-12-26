@@ -165,7 +165,7 @@ namespace OpenPmsDental{
 			//end of validation
 			_timeAdjust.IsAuto=radioAuto.Checked;
 			_timeAdjust.TimeEntry=DateTime.Parse(textTimeEntry.Text);
-			if(_timeAdjust.TimeEntry.TimeOfDay.Ticks==0) {
+			if(_timeAdjust.TimeEntry.TimeOfDay.Ticks==0 && _timeAdjust.TimeEntry.Year>1880) {//an old adjustment without a date keeps none
 				_timeAdjust.TimeEntry=_timeAdjust.TimeEntry.AddMinutes(1);
 			}
 			if(checkOvertime.Checked){

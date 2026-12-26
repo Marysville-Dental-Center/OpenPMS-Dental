@@ -617,6 +617,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Look at your time card rules** (Time Card Setup): editing a rule of a hidden employee, or of one of another clinic, turned it into a rule for All Employees, and so did Database Maintenance for a rule of a deleted employee. Both are corrected,
   but the program cannot tell such a rule from one you meant: check that each rule for All Employees is right for everyone, above all "Overtime Exempt" and weekend Rate 3.
 - Edit Clock Event: an old clock event whose employee is gone can be changed or deleted without an error, and the change has its line in the Audit Trail.
+- Edit Time Adjustment: an old adjustment without a date keeps none when something else of it is changed; it was given one minute past midnight of the year 1.
 - Edit Clock Event: a clock event that is overtime as a whole can be saved, and more overtime than the time clocked is refused. Rate 2 or Rate 3 hours that cannot be read are refused, and so are hours like 8:75. Adding a note no longer cuts the
   seconds off hours entered by hand.
 - Pay periods: one that lies inside another is refused as overlapping, and one with a clock event on its last day cannot be deleted with Delete Selected.

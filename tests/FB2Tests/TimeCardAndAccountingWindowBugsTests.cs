@@ -265,6 +265,29 @@ namespace FB2Tests {
 			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
 		}
 
+		///<summary>An adjustment of an earlier version without a date keeps none. The window made it one minute past midnight of the year 1, which the OpenPMS API stores and names in the
+		///Audit Trail.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AnAdjustmentWithoutADate_KeepsNone() {
+			TimeAdjust timeAdjustSaved=new TimeAdjust();
+			List<string> listMessages=Run(new[] { EnumPermType.TimecardsEditAll },() => {
+				Employee employee=new Employee { FName="Ann",LName="Sample" };
+				Employees.Insert(employee);
+				Employees.RefreshCache();
+				TimeAdjust timeAdjust=new TimeAdjust { EmployeeNum=employee.EmployeeNum,RegHours=TimeSpan.FromHours(1),Note="" };
+				TimeAdjusts.Insert(timeAdjust);
+				FormTimeAdjustEdit formTimeAdjustEdit=new FormTimeAdjustEdit(timeAdjust);
+				Show(formTimeAdjustEdit);
+				Find(formTimeAdjustEdit,"textNote").Text="training";
+				Press(formTimeAdjustEdit,"butSave");
+				timeAdjustSaved=(TimeAdjust)typeof(FormTimeAdjustEdit).GetField("_timeAdjust",FLAGS)!.GetValue(formTimeAdjustEdit)!;
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
+			Assert.AreEqual("training",timeAdjustSaved.Note);
+			Assert.AreEqual(DateTime.MinValue,timeAdjustSaved.TimeEntry);
+		}
+
 		///<summary>39: the box that was set to 0, emptied again: the automatic hours of the other rate would count beside those by hand.</summary>
 		[TestMethod]
 		[Timeout(180000)]
