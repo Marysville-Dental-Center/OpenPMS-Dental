@@ -7,7 +7,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using BPROCTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using B=OpenPmsDentalBusiness;
@@ -93,6 +95,38 @@ namespace OpenPmsApi.Tests {
 			StoreCategory("Theirs");
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => AlertSaves.SaveCategory(alertCategory,"Clinical",new List<B.AlertType>(),new List<B.AlertType>()));
 			_kit.AssertRequests("GET /alertcategories/5");
+		}
+
+		///<summary>Setup, Alert Categories: no answer came, and Copy is pressed again: the same key goes, so there is one copy. After an answer the next press is another copy.</summary>
+		[TestMethod]
+		public void CopyPressedAgainAfterALostAnswer_IsTheSameCopy() {
+			OpenPmsDentalBusiness.AlertCategories.FillCacheFromTable(OpenPmsDentalBusiness.Crud.AlertCategoryCrud.ListToTable(new List<B.AlertCategory> {
+				new B.AlertCategory { AlertCategoryNum=5,Description="Clinical",InternalName="Clinical",IsHQCategory=true } },"AlertCategory"));
+			_kit.Api.Serve(ApiOperations.CopyAlertCategory,call => new JsonObject { ["AlertCategoryNum"]=_kit.Api.NextKey(),["Description"]="Clinical(Copy)",["InternalName"]="",["IsHQCategory"]=false });
+			try {
+				WindowRig.Run(() => {
+					using FormAlertCategorySetup formAlertCategorySetup=new FormAlertCategorySetup();
+					void PressCopy() {
+						WindowRig.Get<OpenPmsDental.UI.GridOD>(formAlertCategorySetup,"gridInternal").SetSelected(0,true);
+						WindowRig.Call(formAlertCategorySetup,"butCopy_Click");
+					}
+					WindowRig.Call(formAlertCategorySetup,"FormAlertCategorySetup_Load");
+					_kit.Server.ClearRequests();
+					_kit.Api.CountAnswersToLose=10;
+					PressCopy();
+					Assert.AreEqual(1,_kit.ListShown.Count,"staff are told that no answer came");
+					_kit.Api.CountAnswersToLose=0;
+					PressCopy();
+					List<string> listKeys=_kit.Server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")).ToList();
+					Assert.IsTrue(listKeys.Count>1);
+					Assert.AreEqual(1,listKeys.Distinct().Count(),"one copy, however often it was sent");
+					PressCopy();
+					Assert.AreNotEqual(listKeys[0],_kit.Server.GetRequests().Last().GetHeader("Idempotency-Key"),"another copy");
+				});
+			}
+			finally {
+				OpenPmsDentalBusiness.AlertCategories.ClearCache();//the other tests have none
+			}
 		}
 
 		[TestMethod]

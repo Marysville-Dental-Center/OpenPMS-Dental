@@ -13,6 +13,8 @@ using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using UnitTestsCore;
 using Task=OpenPmsDentalBusiness.Task;
 
@@ -260,6 +262,104 @@ namespace FB2Tests {
 			});
 		}
 		#endregion Edit Task
+
+		#region Edit Task through the OpenPMS API
+		///<summary>With tasks saved through the OpenPMS API, which does not answer. The window is closed before the area is direct again.</summary>
+		private static void WithTasksRouted(Action action) {
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.TasksCommlog;
+			ApiRows.FuncGetSessionOverride=() => throw new ApiException("updateTask",0,"no_answer","","The OpenPMS API does not answer.");
+			try {
+				action();
+				foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => !(x is FormTaskEdit)).ToList()) {
+					form.Close();
+				}
+				Application.OpenForms.OfType<FormTaskEdit>().ToList().ForEach(x => x.Close());
+				Settle();
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=null;
+				ApiRows.FuncGetSessionOverride=null;
+			}
+		}
+
+		///<summary>Presses a button or list; any window it opens is closed at once, and returned by its title.</summary>
+		private static List<string> CloseWhatOpens(Action action) {
+			List<string> listTitles=new List<string>();
+			using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
+			timer.Tick+=(sender,e) => {
+				Form? form=Application.OpenForms.Cast<Form>().LastOrDefault(x => x.Modal && !(x is FormUiMessageBox));
+				if(form!=null) {
+					listTitles.Add(form.Text);
+					form.Close();
+				}
+			};
+			timer.Start();
+			action();
+			return listTitles;
+		}
+
+		///<summary>An attachment is added to the task as it is stored, about its stored patient. While another patient was picked and not saved, the window says so and opens nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Routed_AttachmentsOfATaskAboutAnotherPatientNow_WaitForItsSave() {
+			List<string> listMessages=Run(new[] { EnumPermType.TaskEdit },userod => {
+				long patNum=PatientT.CreatePatient(lName:"Sampleton",fName:"First").PatNum;
+				long patNumOther=PatientT.CreatePatient(lName:"Sampleton",fName:"Second").PatNum;
+				Task task=NewTask(NewList("Lab"),userod.UserNum,x => {
+					x.ObjectType=TaskObjectType.Patient;
+					x.KeyNum=patNum;
+				});
+				WithTasksRouted(() => {
+					FormTaskEdit formTaskEdit=Open(task);
+					formTaskEdit.TaskCur.KeyNum=patNumOther;//as Change does
+					Press(formTaskEdit,"butAttachments");
+					Assert.IsFalse(Application.OpenForms.OfType<FormTaskAttachments>().Any());
+					formTaskEdit.TaskCur.KeyNum=patNum;
+					Press(formTaskEdit,"butAttachments");
+					Assert.AreEqual(1,Application.OpenForms.OfType<FormTaskAttachments>().Count(),"as it is stored");
+				});
+			});
+			CollectionAssert.AreEqual(new[] { "You changed whom this task is about. Save the task first, then open it again to add attachments." },listMessages);
+		}
+
+		///<summary>A new task keeps its attachments until Save, and a document is one patient's: while one is there, neither Change nor the list changes whom the task is about.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Routed_ANewTaskWithADocumentOfItsPatient_StaysAboutThatPatient() {
+			const string MESSAGE="This task has a document of its patient attached. Delete that attachment first, then change whom the task is about.";
+			const string QUESTION="The linked object will no longer be attached.  Continue?";
+			List<string> listMessages=Run(new[] { EnumPermType.TaskEdit },userod => {
+				long patNum=PatientT.CreatePatient(lName:"Sampleton",fName:"First").PatNum;
+				long taskListNum=NewList("Lab");
+				WithTasksRouted(() => {
+					Task task=new Task { TaskListNum=taskListNum,UserNum=userod.UserNum,Descript="Synthetic: call the lab",ObjectType=TaskObjectType.Patient,KeyNum=patNum };
+					FormTaskEdit formTaskEdit=Open(task,isNew:true);
+					TaskPending taskPending=(TaskPending)typeof(FormTaskEdit).GetField("_taskPending",FLAGS)!.GetValue(formTaskEdit)!;
+					taskPending.ListTaskAttachments.Add(new TaskAttachment { DocNum=81,Description="Synthetic" });
+					Assert.AreEqual("",string.Join("|",CloseWhatOpens(() => Press(formTaskEdit,"butChange"))),"Select Patient does not open");
+					PressObjectType(formTaskEdit,TaskObjectType.None);
+					Assert.AreEqual(TaskObjectType.Patient+" "+patNum,formTaskEdit.TaskCur.ObjectType+" "+formTaskEdit.TaskCur.KeyNum);
+					Assert.AreEqual(TaskObjectType.Patient,GetObjectType(formTaskEdit).GetSelected<TaskObjectType>(),"the list shows it again");
+					taskPending.ListTaskAttachments.Clear();
+					Assert.AreEqual(1,CloseWhatOpens(() => Press(formTaskEdit,"butChange")).Count,"without the document Select Patient opens");
+					PressObjectType(formTaskEdit,TaskObjectType.None);
+					Assert.AreEqual(TaskObjectType.None+" 0",formTaskEdit.TaskCur.ObjectType+" "+formTaskEdit.TaskCur.KeyNum);
+				});
+			});
+			CollectionAssert.AreEqual(new[] { MESSAGE,MESSAGE,QUESTION },listMessages);
+		}
+
+		private static OpenPmsDental.UI.ListBox GetObjectType(FormTaskEdit formTaskEdit) {
+			return (OpenPmsDental.UI.ListBox)Find(formTaskEdit,"listObjectType");
+		}
+
+		///<summary>A click in the list: it selects first, then the window's handler runs.</summary>
+		private static void PressObjectType(FormTaskEdit formTaskEdit,TaskObjectType taskObjectType) {
+			GetObjectType(formTaskEdit).SetSelectedEnum(taskObjectType);
+			typeof(FormTaskEdit).GetMethod("listObjectType_MouseDown",FLAGS)!.Invoke(formTaskEdit,new object?[] { null,new MouseEventArgs(MouseButtons.Left,1,1,1,0) });
+			Settle();
+		}
+		#endregion Edit Task through the OpenPMS API
 
 		#region The reminders in the Appointments module, and the task list
 		private static void Set(UserControlTasks userControlTasks,string field,object? value) {
