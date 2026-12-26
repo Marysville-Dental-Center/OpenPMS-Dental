@@ -95,6 +95,7 @@ namespace DevDbTool {
 			SetProcButtonPictures();
 			ReplaceRunTimestamps();
 			ReplaceRunDatesInPrefs();
+			ReplaceRunTimeInSettings();
 		}
 
 		private void EmptyTables() {
@@ -258,6 +259,13 @@ namespace DevDbTool {
 				DataCore.NonQ("UPDATE preference SET ValueString='"+POut.String(valueNew)+"' WHERE PrefNum="+POut.Long(PIn.Long(row["PrefNum"].ToString())));
 				ListLog.Add("Preference "+row["PrefName"]+": "+value+" became "+valueNew+".");
 			}
+		}
+
+		///<summary>The program's own setting that holds the time of its fork step (2026122520). tools/initsql.py sets the same.</summary>
+		private void ReplaceRunTimeInSettings() {
+			long count=DataCore.NonQ("UPDATE forksetting SET SettingValue='"+FixedDateTime.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"' "
+				+"WHERE SettingKey='"+POut.String(ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS)+"'");
+			ListLog.Add("Setting "+ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS+": a fixed time ("+count+" row).");
 		}
 
 		///<summary>Throws when the scrubbed database is not what a new database must be: patient rows, an enabled program link, a table that is not

@@ -926,8 +926,9 @@ person reads them all):
 - settings of clinics stored without a clinic (step 2026122510, a SQL step): the changes of `clinicpref` where step 0.2 counted such rows; step 4's row check holds the table to exactly those, and `securitylog` to an entry for each;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
-- this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no
-  preference row of the program's own to move into it); step 4's row check printed it under "Fork tables:", empty;
+- this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (2 rows, written by the steps 2026121651, Legacy
+  Open Dental claims off, and 2026122520, quarterly repeating charges every three months; an Open Dental database has no preference row of the
+  program's own to move into it); step 4's row check holds the table to these two and printed it under "Fork tables:";
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under
   "Fork tables:", empty;
 - the program property descriptions (step 2026112451): `ColumnChanged programproperty.PropertyDesc`. A report can only allow it as a

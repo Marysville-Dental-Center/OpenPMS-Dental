@@ -237,6 +237,13 @@ def set_adopted_level(db):
             sql_steps.set_pref(db, "ForkAdoptedFrom", updated)
 
 
+def set_fixed_values(db, ran):
+    """A step that writes its own time would change the file at each generation: a new database has a fixed time instead, the same that
+    DevDbTool's InitSqlScrub sets (FixedDateTime)."""
+    if any(str(level) == "2026122520" for level in ran):
+        db.run("UPDATE forksetting SET SettingValue='2026-01-01 00:00:00' WHERE SettingKey='RepeatChargeQuarterlyThreeMonths'")
+
+
 def build(source=INIT_SQL, out=INIT_SQL, steps_dir=sql_steps.STEPS_DIR, csharp_dir=sql_steps.CSHARP_DIR):
     """Loads `source`, applies the SQL steps it lacks and, when any ran, writes the database to `out`. Returns the levels applied. Refused
     while the file lacks a C# step below a pending SQL step: the file is then regenerated on Windows first (db/README.md)."""
@@ -244,6 +251,7 @@ def build(source=INIT_SQL, out=INIT_SQL, steps_dir=sql_steps.STEPS_DIR, csharp_d
         ran = sql_steps.apply_pending(db, steps_dir, log=lambda m: None, csharp_dir=csharp_dir)
         if ran:
             set_adopted_level(db)
+            set_fixed_values(db, ran)
         return ran, (write(db) if ran else None)
     ran, text = with_committed_file(run, source)
     if ran:

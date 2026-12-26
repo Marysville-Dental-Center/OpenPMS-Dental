@@ -58,6 +58,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>That step's file under db/migrations.</summary>
 		public const string STEP_FILE_NAME="2026113001_fork_settings_moved.sql";
 
+		///<summary>Not a setting that staff change, so not in ListKeys: from when on quarterly repeating charges are billed every three months, counted from the patient's last charge
+		///(docs/specs/api-ledger.md, section 9, number 88). Fork step 2026122520 writes the row, with its time in UTC. For the OpenPMS API, which makes the charges: it counts three where the row is
+		///there, and four, as before, where it is missing. The program itself always counts three (RepeatCharges.GetBillingDatesHelper) and does not read the row.</summary>
+		public const string REPEAT_CHARGE_QUARTERLY_THREE_MONTHS="RepeatChargeQuarterlyThreeMonths";
+
 		///<summary>Every listed key, in the order of the design's table (rows 1 to 15).</summary>
 		public static readonly IReadOnlyList<ForkSettingKey> ListKeys=new List<ForkSettingKey> {
 			new ForkSettingKey(PatientSelectedAudit.KEY_NAME,"ForkAuditTrailPatientSelected","M2-SHELL","Patient selected audit",x => FormatOnOff(x,false)),

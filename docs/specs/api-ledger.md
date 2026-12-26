@@ -1096,7 +1096,8 @@ The owner decided on 2026-12-25:
       every frequency: one at most, since they are three months apart. Example: last charge 2026-09-01, first run on 2026-12-28 or 2027-01-04: one charge, dated 2026-12-01, and the next on 2027-03-01. First run on 2027-01-21 or later:
       2026-12-01 is not charged any more, and the next is 2027-03-01. With 2027-01-01 charged by the old count: nothing for 2026-12-01, and the next is 2027-04-01.
     - Monthly and yearly charges, the stop date (number 87) and everything else are as before. No window or report shows a next date, and a saved card that pays for the charge goes by its own frequency and by the procedures that are there.
-    - In the API, whose run posts these charges: the same; until its version has it, nothing changes.
+    - In the API, whose run posts these charges: the same, where the database has the row `RepeatChargeQuarterlyThreeMonths` in `forksetting`, which step 2026122520 writes; without the row it counts four, as before. So the API's new
+      version can be installed before this release, and nothing changes for patients until both are there. The program always counts three and doesn't read the row.
 89. (the fault is above) Money that was paid ahead with a hidden unearned type is given back after the work was completed. **Fixed** (owner, 2026-12-25: "The crown is owed again"; `PrepaymentsGivenBack`): with the void, the refund or the
     delete, the program writes an income transfer that takes the money off the work again and puts it back into the hidden type, so that this type is at what it was and the balance has the amount.
     - **Which work:** the automatic transfer that used the money (`CreateTransferForTpProcs`, or a missed visit's), of the same patient, provider and type and not older than the payment. When there are several: the one of the same amount

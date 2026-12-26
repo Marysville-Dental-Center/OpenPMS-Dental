@@ -273,28 +273,55 @@ one, look whether the card was charged for the same period as well: that payment
 
 ## Afterwards: number 88
 
-[Section 9](../specs/api-ledger.md#9-bugs-found), 2026-12-25: a quarterly repeating charge is billed every three months, counted from the patient's last charge. It was every four, counted from the start date. No schema change, no layout
-change, no new text.
+[Section 9](../specs/api-ledger.md#9-bugs-found), 2026-12-25: a quarterly repeating charge is billed every three months, counted from the patient's last charge. It was every four, counted from the start date. No table or column changes,
+one row in the program's own settings table (step 2026122520), no layout change, no new text.
 
 `RepeatCharges.RunRepeatingCharges` reads the last charge of each quarterly one (`GetDatesLastCharge`), and `GetBillingDatesHelper` counts from it. Counting by three from the start date would have been wrong for charges that ran with four
 months: with a start on 2026-01-01 and a last charge on 2026-09-01, the next one would have been 2026-10-01, a month later. The run is the API's, so its part must be there too; the program's own is reached from tests only.
 `QuarterlyTests` in `tests/M2RECURTests`: a new charge for a year, the first run after the change on eight days, one whose January was charged already, backdating off, billing cycle days, the end of a month, a manual charge, a new start date
 with a stop date, two charges of one patient, and the other frequencies as before.
 
-These patients are charged more often from the first run on. For an administrator, read-only:
+The API's version with this can be installed before the program's release. Its run therefore looks for the row `RepeatChargeQuarterlyThreeMonths` in `forksetting`, which step 2026122520 writes: with it, three months from the last charge; without
+it, four months, as before. The program always counts three and doesn't read the row (`ForkSettingKeys`).
+
+These patients are charged more often from the first run on. The practice's list before the release, for an administrator, read-only, numbers only: every active quarterly charge, its amount, its last charge, and the date of the next one by the
+new count. A date that has passed is one that the next run still adds. Empty: none before the stop date.
 
 ```sql
-SELECT r.PatNum,r.RepeatChargeNum,r.ProcCode,r.ChargeAmt,r.DateStart,r.DateStop,MAX(p.ProcDate) AS LastCharge
-FROM repeatcharge r
-LEFT JOIN procedurelog p ON p.RepeatChargeNum=r.RepeatChargeNum AND p.ProcStatus=2
-WHERE r.Frequency=1
-AND r.IsEnabled=1
-AND (r.DateStop<'1880-01-01' OR r.DateStop>=CURDATE())
-GROUP BY r.RepeatChargeNum
-ORDER BY r.PatNum;
+SELECT t.PatNum,t.RepeatChargeNum,t.ProcCode,t.ChargeAmt,t.LastCharge,IF(t.DateStop>'1880-01-01' AND t.NextCharge>t.DateStop,NULL,t.NextCharge) AS NextCharge
+FROM (
+	SELECT d.*,IF(d.Date1<=d.Oldest OR d.Date1<d.DateStart,LEAST(LAST_DAY(d.Month1+INTERVAL 3 MONTH),d.Month1+INTERVAL 3 MONTH+INTERVAL d.BillDay-1 DAY),d.Date1) AS NextCharge
+	FROM (
+		SELECT m.*,LEAST(LAST_DAY(m.Month1),m.Month1+INTERVAL m.BillDay-1 DAY) AS Date1
+		FROM (
+			SELECT f.*,f.Month0+INTERVAL 3*GREATEST(0,FLOOR(PERIOD_DIFF(DATE_FORMAT(f.Oldest,'%Y%m'),DATE_FORMAT(f.Month0,'%Y%m'))/3)) MONTH AS Month1
+			FROM (
+				SELECT r.PatNum,r.RepeatChargeNum,r.ProcCode,r.ChargeAmt,r.DateStart,r.DateStop,c.LastCharge,
+					IF(c.LastCharge>=r.DateStart,CAST(DATE_FORMAT(c.LastCharge,'%Y-%m-01') AS DATE)+INTERVAL 3 MONTH,CAST(DATE_FORMAT(r.DateStart,'%Y-%m-01') AS DATE)) AS Month0,
+					IF(s.PrefNum IS NULL,DAY(r.DateStart),GREATEST(1,p.BillingCycleDay)) AS BillDay,
+					CURDATE()-INTERVAL 1 MONTH-INTERVAL 20 DAY AS Oldest
+				FROM repeatcharge r
+				INNER JOIN patient p ON p.PatNum=r.PatNum
+				LEFT JOIN preference s ON s.PrefName='BillingUseBillingCycleDay' AND s.ValueString IN('1','true')
+				LEFT JOIN (
+					SELECT RepeatChargeNum,MAX(ProcDate) AS LastCharge
+					FROM procedurelog
+					WHERE RepeatChargeNum<>0
+					AND ProcStatus=2
+					GROUP BY RepeatChargeNum
+				) c ON c.RepeatChargeNum=r.RepeatChargeNum
+				WHERE r.Frequency=1
+				AND r.IsEnabled=1
+				AND r.DateStart>'1880-01-01'
+				AND (r.DateStop<'1880-01-01' OR r.DateStop>=CURDATE())
+			) f
+		) m
+	) d
+) t
+ORDER BY t.PatNum,t.RepeatChargeNum;
 ```
 
-The next charge is dated three months after the month of `LastCharge`, on the day of the start date (or the billing cycle day).
+With backdating of repeating charges off (Preferences), a date that has passed is not added, and the next one is three months later.
 
 ## Afterwards: number 89
 
