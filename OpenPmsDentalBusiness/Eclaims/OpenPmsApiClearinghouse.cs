@@ -238,11 +238,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. funcSendAnyway: asked when the batch is refused because claims of it
 		///may be with the payer from an earlier send: true, they go all the same; false, staff do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason.
 		///LEGACY-SEND: without a sure answer (the connection broke, the API is busy or failed), the very same batch is asked for again under the same key for TimeSpanAskedAgain: it is never taken
-		///twice. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. claimRunWaiting: runs the waits away from the window's thread, with their
+		///twice. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. actionSettled: somebody said meanwhile what became of the batch's send, so nothing was taken in, nor will be. claimRunWaiting: runs the waits away from the window's thread, with their
 		///progress window; staff may stop only the asking again. isWaitShown: also for the first try. actionWait and timeProvider: the tests'.</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
 			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null,Action? actionLost=null,
-			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null)
+			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null,Action<long>? actionSettled=null)
 		{
 			ack="";
 			error="";
@@ -306,6 +306,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 					error=ex is ApiException apiException && apiException.Code==CODE_NUMBER_IN_USE ? MessageNumberInUse : GetFailureMessage(ex);
 					ApiLog.Write(textBatch+" not sent: "+ex.GetType().Name);
+					if(ex is ApiException apiExceptionSettled && apiExceptionSettled.Status==409 && apiExceptionSettled.Code==ApiClaims.CodeSendSettled) {
+						actionSettled?.Invoke(apiExceptionSettled.LegacySendNum);
+					}
 					return false;
 				}
 			}
@@ -354,12 +357,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			bool isWaitShown,ClearinghouseApiClient? clearinghouseApiClient=null,Action<TimeSpan>? actionWait=null,TimeProvider? timeProvider=null)
 		{
 			bool isLost=false;
+			long legacySendNumSettled=0;
 			if(SendBatch(clearinghouseApiClient??CreateClient(),clearinghouseClin,batchNum,x837,out string ack,out string error,actionWait,
-				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider))
+				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider,x => legacySendNumSettled=x))
 			{
 				return ClaimLaunchResult.Sent(ClaimHandedOver.Answered,acknowledgment:ack);
 			}
-			return isLost ? ClaimLaunchResult.NotKnown(error) : ClaimLaunchResult.NotSent(error,isCancelled:error=="");
+			return legacySendNumSettled!=0 ? ClaimLaunchResult.Settled(legacySendNumSettled,error) : isLost ? ClaimLaunchResult.NotKnown(error) : ClaimLaunchResult.NotSent(error,isCancelled:error=="");
 		}
 
 		///<summary>LEGACY-SEND: whether the API may have taken the batch although the first call gave no acknowledgement: this try, or one before it whose answer was lost on the way

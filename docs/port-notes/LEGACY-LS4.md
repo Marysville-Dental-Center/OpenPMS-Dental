@@ -60,6 +60,8 @@ It never sends a claim.
 | to show | nothing more: the API refused the result, the clearinghouse rejected the batch, or a file is still there that may go. A person reads it on this computer first |
 
 - A line cut short by a power failure was about a step that was not taken.
+- A computer that sleeps, or a message that stands open, before the hand-over: the time is judged directly before each hand-over, after the file is written, by the longer of two clocks, and more than a minute after
+  the API's last word the send is read again. Settled meanwhile, or no answer: nothing goes. The OpenPMS API's own connection answers `send_settled` for a settled batch; what somebody said is shown and stands.
 - Without a note (the disk is full, another Windows user, the computer never comes back) the API's own clock makes the send not known after its time, and a person settles it.
 - A note that can neither be written nor removed stops the send before the hand-over.
 - A note removes only files with the names the program gives a batch's file, and only with this batch's content and time; once, not at each try. It asks the API first. A file that stays and may go is told to a person.

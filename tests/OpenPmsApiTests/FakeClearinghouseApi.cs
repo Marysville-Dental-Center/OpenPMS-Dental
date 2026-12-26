@@ -30,6 +30,8 @@ namespace OpenPmsApi.Tests {
 		public int CountBatchBusy { get; set; }
 		///<summary>So many batches are taken, but their answer is lost.</summary>
 		public int CountBatchAnswersLost { get; set; }
+		///<summary>The send whose batch it is was settled by somebody: 409 send_settled.</summary>
+		public long LegacySendNumSettled { get; set; }
 		///<summary>So many times a batch that was taken is answered with this 503 in place of its acknowledgement.</summary>
 		public int CountBatchUnavailable { get; set; }
 		public string BatchUnavailableCode { get; set; }="acknowledgement_unavailable";
@@ -193,6 +195,9 @@ namespace OpenPmsApi.Tests {
 					_dictBatchesByKey[recordedRequest.GetHeader("Idempotency-Key")]=Ack;
 				}
 				return (0,"","","",false,true);
+			}
+			if(LegacySendNumSettled!=0) {
+				return (409,"{\"type\":\"about:blank\",\"title\":\"The send is settled\",\"status\":409,\"code\":\"send_settled\",\"LegacySendNum\":"+LegacySendNumSettled+"}","","application/problem+json",false,false);
 			}
 			if(CountBatchUnavailable>0) {
 				CountBatchUnavailable--;

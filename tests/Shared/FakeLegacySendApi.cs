@@ -14,9 +14,22 @@ namespace Shared.Tests {
 	public sealed class ProgramStopsException:OutOfMemoryException {
 	}
 
-	///<summary>A clock that only the test moves, for the wall clock; the time that passed by itself is the system's.</summary>
+	///<summary>Clocks that only the test moves: the wall clock, and the one that only counts.</summary>
 	public sealed class ClockForTests:TimeProvider {
 		private DateTimeOffset _dateTimeNow=DateTimeOffset.UtcNow;
+		private long _timestamp=1;
+
+		public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+		public override long GetTimestamp() {
+			return _timestamp;
+		}
+
+		///<summary>Moves one of the two alone: somebody set the clock, or one of them stood still while the computer slept.</summary>
+		public void Jump(TimeSpan timeSpanWall,TimeSpan timeSpanCounted) {
+			_dateTimeNow+=timeSpanWall;
+			_timestamp+=timeSpanCounted.Ticks;
+		}
 
 		public override DateTimeOffset GetUtcNow() {
 			return _dateTimeNow;
@@ -24,6 +37,7 @@ namespace Shared.Tests {
 
 		public void Advance(TimeSpan timeSpan) {
 			_dateTimeNow+=timeSpan;
+			_timestamp+=timeSpan.Ticks;
 		}
 	}
 

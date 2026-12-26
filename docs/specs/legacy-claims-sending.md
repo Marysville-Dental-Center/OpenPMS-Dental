@@ -298,7 +298,15 @@ another Windows user of the computer left is ended by the API's clock: not known
 
 **Not begun too late** (LS-4). No hand-over begins in the last 5 minutes before the API stops awaiting the result, or in the last third of a short time (a question about the folder stood open, the computer slept):
 the result is `NotSent`. From then on a person may settle the send, and send the claims again from another computer. The time is the difference of `DateTimeExpected` and `DateTimeBegun`, counted by this computer from
-its own asking: its clock is never compared with the API's.
+its own asking: its clock is never compared with the API's. It counts by the longer of its two clocks: the one that only counts (`Stopwatch`: on Windows it goes on while the computer sleeps,
+as Microsoft documents QueryPerformanceCounter) and the wall clock, in case it does not. The check stands directly before each hand-over, after the file is written, and before each file of a connection that takes files.
+
+**Read again after a sleep** (LS-4). When more than a minute has passed since the API's last word (the computer slept, a message stood open), the program reads the send again before it hands over: only one that is still
+being sent goes. Without an answer nothing goes. This closes the order "computer 1 begins and hangs, somebody says that nothing went, computer 2 sends, computer 1 wakes up and hands over". For the OpenPMS API's
+connection the API closes it too: `submitClearinghouseBatch` answers `409` `send_settled` with `LegacySendNum`, nothing of the batch is taken in, and the program shows what somebody said and tells nothing over it.
+
+**A busy API** (LS-4) answers a begin, and a result or a settling as `NotSent`, with `409` `record_busy` after about 10 seconds; nothing is written. It is asked again at once, four times in all; then nothing goes, or the
+result is told later.
 
 | The stop | What is known | What happens |
 |---|---|---|
@@ -475,7 +483,7 @@ API connection's guide](../how-to/send-claims-through-the-openpms-api.md) that s
 preferences. This holds at every practice, and for every part of the claims area, not only a send.
 
 **The OpenPMS API as the connection.** Its transport tries a request once more by itself when the connection breaks, and the second answer may be about the first try. So `409`
-`idempotency_in_progress` and `record_busy`, a server error and a break all mean that the batch may be taken. The program asks for the very same batch, under the same key, until 130 seconds after the
+`idempotency_in_progress` and `record_busy` (this request took nothing, but an earlier one of the same batch may still run), a server error and a break all mean that the batch may be taken. The program asks for the very same batch, under the same key, until 130 seconds after the
 first try began: the API keeps the key for 120 seconds, and the same request then runs anew, after it has looked for the batch. An acknowledgement is sure, and so is a refusal: nothing was taken. Neither
 in time, or staff stop waiting: `Unknown`. The same rule holds while the program owns the area, where such a batch was "not sent" until now (bug 40): the doubt is recorded before the
 hand-over, as for every connection, and taken back once the answer is sure. A refusal counts as the API's only with a problem code; one without may be a proxy's. A server error the program does not know means that nobody knows.

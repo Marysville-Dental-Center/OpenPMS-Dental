@@ -401,6 +401,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((claimSendOutcome,hasAcknowledgment ? fakeClearinghouseApi.Ack : ""),(claimLaunchResult.Outcome,claimLaunchResult.Acknowledgment));
 		}
 
+		///<summary>Somebody said meanwhile what became of the batch's send: nothing of it was taken in, nor will be. It is not asked for again.</summary>
+		[TestMethod]
+		public void ABatchWhoseSendWasSettled_IsNotAskedForAgain() {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi { LegacySendNumSettled=1001 };
+			_server.Clearinghouse=fakeClearinghouseApi;
+			TimeForWaits timeForWaits=new TimeForWaits();
+			ClaimLaunchResult claimLaunchResult=OpenPmsApiClearinghouse.Launch(new B.Clearinghouse { HqClearinghouseNum=3,CommBridge=B.EclaimsCommBridge.OpenPmsApi },new List<B.ClaimSendQueueItem>(),52,
+				FakeClearinghouseApi.MakeInterchange("HC","837",52),new ClaimLaunchReport(),isWaitShown:false,
+				new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),timeForWaits.Wait,timeForWaits);
+			Assert.AreEqual((ClaimSendOutcome.NotSent,1001L,0),(claimLaunchResult.Outcome,claimLaunchResult.LegacySendNumSettled,timeForWaits.ListWaits.Count));
+		}
+
 		///<summary>Claims in doubt that went to the OpenPMS API: it says what it has, so staff are asked only about what it cannot say.</summary>
 		[TestMethod]
 		public void ClaimsInDoubtAtTheApi_AreAskedOfTheApi() {

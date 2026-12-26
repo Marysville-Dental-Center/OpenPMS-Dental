@@ -92,6 +92,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string StateNotSent="NotSent";
 		private const int REASON_MAX=255;
 		public const string CodeIdempotencyMismatch="idempotency_mismatch";
+		///<summary>409, after about 10 seconds: another request holds what this one needs. Nothing was written.</summary>
+		public const string CodeBusy=Api.Ledger.LedgerCalls.CodeRecordBusy;
+		///<summary>How often a busy API is asked at once; it waits by itself each time.</summary>
+		public const int BusyTries=4;
+
+		public static bool IsBusy(ApiException apiException) {
+			return apiException.Status==409 && apiException.Code==CodeBusy;
+		}
 		///<summary>What an acknowledgment says of the batch as a whole.</summary>
 		public const string AckRejected="Rejected";
 		public const string AckAccepted="Accepted";
@@ -153,7 +161,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			try {
 				LegacyClaimSend legacyClaimSend;
 				try {
-					legacyClaimSend=legacySendApi.Finish(legacySendNum,finishLegacyClaimSendRequest);
+					legacyClaimSend=WhileBusy(() => legacySendApi.Finish(legacySendNum,finishLegacyClaimSendRequest));
 				}
 				catch(ApiException ex) when(ex.Status==413 || ex.Status==422 && ex.Code==ApiClaims.CodeMessageTooLarge) {
 					ApiLog.Write("LEGACY-SEND: "+name+" is recorded without the text: "+ex.ToLogLine());
@@ -170,6 +178,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					return new LegacyFinishResult(LegacyFinishOutcome.SettledOtherwise,TryGet(legacySendApi,legacySendNum),ex);
 				}
 				return new LegacyFinishResult(IsLater(ex) ? LegacyFinishOutcome.Later : LegacyFinishOutcome.Refused,null,ex);
+			}
+		}
+
+		///<summary>Asks again at once when the API is busy. Throws ApiException, the last one.</summary>
+		public static T WhileBusy<T>(Func<T> func) {
+			for(int i=1;;i++) {
+				try {
+					return func();
+				}
+				catch(ApiException ex) when(IsBusy(ex) && i<BusyTries && !CodeBase.ODCancellation.IsCancellationRequested) {
+					ApiLog.Write("LEGACY-SEND: the API is busy; asked again: "+ex.ToLogLine());
+				}
 			}
 		}
 
@@ -209,8 +229,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Whether the API did not look at the begin: no answer, or one of the session or the server. Any other refusal says that its key began nothing, for the API looks for the key
 		///first.</summary>
 		public static bool IsNotAsked(ApiException apiException) {
-			return IsNotTheApis(apiException) || apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
-				|| (apiException.Status>=200 && apiException.Status<300);
+			return IsNotTheApis(apiException) || IsBusy(apiException) || apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429
+				|| apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
 		}
 	}
 }

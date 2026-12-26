@@ -418,6 +418,112 @@ namespace BCLAIMTests {
 			}
 		}
 
+		///<summary>The computer sleeps between two steps, by whichever clock goes on meanwhile; or somebody settles the send. The check stands directly before the hand-over: after the file is written, and for a
+		///connection that takes files before each of them.</summary>
+		[TestMethod]
+		public void AfterASleep_NothingIsHandedOver_ThatIsNotStillBeingSent() {
+			foreach((EclaimsCommBridge eclaimsCommBridge,string point) in new[] { (EclaimsCommBridge.ClaimConnect,"written"),(EclaimsCommBridge.None,"make") }) {
+				foreach((int minutesWall,int minutesCounted) in new[] { (12,12),(12,0),(0,12),(-600,12) }) {
+					AssertHandedOver(eclaimsCommBridge,point,() => _clock.Jump(TimeSpan.FromMinutes(minutesWall),TimeSpan.FromMinutes(minutesCounted)),false,"NotSent");
+				}
+				//A short sleep, within the time: read again first. It is still being sent; or somebody settled it; or the API does not answer.
+				AssertHandedOver(eclaimsCommBridge,point,() => _clock.Advance(TimeSpan.FromMinutes(2)),true,"Sent");
+				AssertHandedOver(eclaimsCommBridge,point,() => {
+					_clock.Advance(TimeSpan.FromMinutes(2));
+					_api.ListSends.Single().Answer.Claims.ForEach(x => x.State="NotSent");//by the same user on another window of this computer, say
+				},false,"NotSent");
+				AssertHandedOver(eclaimsCommBridge,point,() => {
+					_clock.Advance(TimeSpan.FromMinutes(2));
+					_api.ActionBefore=x => {
+						if(x=="getLegacyClaimSend") {
+							throw FakeLegacySendApi.Away(x);
+						}
+					};
+				},false,"NotSent");
+				//No sleep: not asked again.
+				_api=new FakeLegacySendApi(_clock) { UserNum=USER,ActionBefore=x => Assert.AreNotEqual("getLegacyClaimSend",x) };
+				Assert.IsTrue(Send(MakeBatch(eclaimsCommBridge),eclaimsCommBridge:eclaimsCommBridge));
+			}
+		}
+
+		private void AssertHandedOver(EclaimsCommBridge eclaimsCommBridge,string point,Action actionMeanwhile,bool isHandedOver,string state) {
+			_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+			_listShown.Clear();
+			StandInBatch standInBatch=MakeBatch(eclaimsCommBridge);
+			bool isHandOver=false;
+			standInBatch.ActionAt=x => {
+				if(x==point) {
+					actionMeanwhile();
+				}
+				isHandOver|=x=="hand-over";
+			};
+			Assert.AreEqual(isHandedOver,Send(standInBatch,eclaimsCommBridge:eclaimsCommBridge));
+			Assert.AreEqual((isHandedOver,isHandedOver,state),(isHandOver,File.Exists(standInBatch.Path_),_api.ListSends.Single().Answer.State));
+			File.Delete(standInBatch.Path_);
+			_api.ActionBefore=null;
+		}
+
+		///<summary>The OpenPMS API as the connection: somebody settled the send, so its clearinghouse took nothing. Their word stands: nothing is told over it.</summary>
+		[TestMethod]
+		public void ABatchWhoseSendWasSettled_ShowsWhatSomebodySaid() {
+			foreach(bool isSaidSent in new[] { true,false }) {
+				_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+				_listShown.Clear();
+				StandInBatch standInBatch=MakeBatch(EclaimsCommBridge.OpenPmsApi);
+				standInBatch.FuncResult=() => {
+					_clock.Advance(TimeSpan.FromMinutes(16));
+					_api.IsOpen(CLAIM);
+					_api.Settle(CLAIM,isSaidSent);
+					return ClaimLaunchResult.Settled(1001,"Synthetic refusal");
+				};
+				Assert.AreEqual(isSaidSent,Send(standInBatch,eclaimsCommBridge:EclaimsCommBridge.OpenPmsApi));
+				Assert.AreEqual(isSaidSent ? LegacySender.TextSettledSent : LegacySender.TextSettledNotSent,_listShown.Single());
+				Assert.AreEqual((0,0),(_api.ListSends.Single().ListFinishes.Count,GetNotes().Count));
+			}
+			//What was said cannot be read: no word of either.
+			_api=new FakeLegacySendApi(_clock) { UserNum=USER,ActionBefore=x => {
+				if(x=="getLegacyClaimSend") {
+					throw FakeLegacySendApi.Away(x);
+				}
+			} };
+			_listShown.Clear();
+			StandInBatch standInBatchNotRead=MakeBatch(EclaimsCommBridge.OpenPmsApi);
+			standInBatchNotRead.FuncResult=() => ClaimLaunchResult.Settled(1001,"Synthetic refusal");
+			Assert.IsFalse(Send(standInBatchNotRead,eclaimsCommBridge:EclaimsCommBridge.OpenPmsApi));
+			Assert.AreEqual((LegacySender.TextSettledNotRead,0,0),(_listShown.Single(),_api.ListSends.Single().ListFinishes.Count,GetNotes().Count));
+		}
+
+		///<summary>The API is busy: nothing was written, so it is asked again. In the end nothing goes, and the note of a begin does not say that there was none.</summary>
+		[TestMethod]
+		public void ABusyApi_IsAskedAgain() {
+			int countBusy=2;
+			void Busy(string x) {
+				if((x=="beginLegacyClaimSend" || x=="finishLegacyClaimSend") && countBusy-->0) {
+					throw FakeLegacySendApi.Refuse(x,409,"record_busy");
+				}
+			}
+			_api.ActionBefore=Busy;
+			Assert.IsTrue(Send(MakeBatch()));
+			StandInBatch standInBatch=MakeBatch();
+			standInBatch.ActionAt=x => countBusy=2;//at the result
+			Assert.IsTrue(Send(standInBatch,arrayClaimNums:502));
+			Assert.IsTrue(_api.ListSends.All(x => x.Answer.State=="Sent"));
+			_listShown.Clear();
+			countBusy=1000;
+			Assert.IsFalse(Send(MakeBatch(),arrayClaimNums:503));
+			Assert.AreEqual((LegacySender.TextBusy,0),(_listShown.Single(),GetNotes().Count));
+			//After a stop the busy API has not said that the key began nothing.
+			countBusy=0;
+			_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+			SendAndStop("begin not answered",EclaimsCommBridge.ClaimConnect);
+			_api.ActionBefore=Busy;
+			countBusy=1000;
+			Assert.AreEqual(0,new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => new LegacyTakenBatch()).Run());
+			Assert.AreEqual(1,GetNotes().Count);
+			Assert.AreEqual(1,Recover());
+			Assert.AreEqual("NotSent",_api.ListSends.Single().Answer.State);
+		}
+
 		///<summary>No hand-over begins in the last 5 minutes the API awaits the result, or the last third of a short time: from then on somebody may settle the send and send the claims again.</summary>
 		[TestMethod]
 		public void AHandOverThatWouldBeginLate_DoesNotBegin() {

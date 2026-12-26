@@ -39,6 +39,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Staff did not send it, asked during the hand-over: there is nothing to tell them.</summary>
 		public bool IsCancelled { get; private set; }
 		public bool IsSent => Outcome==ClaimSendOutcome.Sent;
+		///<summary>LEGACY-SEND: the OpenPMS API's clearinghouse took nothing of the batch, for somebody had said meanwhile what became of its send: that send; 0 for none.</summary>
+		public long LegacySendNumSettled { get; private set; }
 
 		private ClaimLaunchResult(ClaimSendOutcome claimSendOutcome,string? reason,ClaimHandedOver claimHandedOver) {
 			Outcome=claimSendOutcome;
@@ -52,6 +54,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		public static ClaimLaunchResult NotSent(string? reason,bool isCancelled=false) {
 			return new ClaimLaunchResult(ClaimSendOutcome.NotSent,reason,ClaimHandedOver.Answered) { IsCancelled=isCancelled };
+		}
+
+		public static ClaimLaunchResult Settled(long legacySendNum,string? reason) {
+			return new ClaimLaunchResult(ClaimSendOutcome.NotSent,reason,ClaimHandedOver.Answered) { LegacySendNumSettled=legacySendNum };
 		}
 
 		public static ClaimLaunchResult NotKnown(string? reason) {

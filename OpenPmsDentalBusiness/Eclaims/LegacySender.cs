@@ -241,6 +241,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string TextNotNoted="Open PMS could not write its own note of this send to this computer's disk, so the claims were not sent.";
 		public const string TextWentLater="The claims went out. Open PMS will record it when the OpenPMS API is back. Do not send them again.";
 		public const string TextWentRefused="The claims went out, but the OpenPMS API did not record it. Do not send them again. Tell your administrator.";
+		public const string TextSettledSent="Somebody said meanwhile that these claims went out, so they were not sent now. They are marked as sent.";
+		public const string TextSettledNotSent="Somebody said meanwhile that these claims did not go out, so they were not sent now: they may have been sent again already. Look at them before you send them.";
+		public const string TextSettledNotRead="Somebody said meanwhile what became of these claims, so they were not sent now. Look at the claims before you send them.";
+		public const string TextBusy="The OpenPMS API is busy, so no claim was sent. Send them again in a minute.";
 		public const string TextFoundSent="The OpenPMS API found that the claims went out. They are marked as sent.";
 		public const string TextFoundSentAfterAll="These claims did go out, although Open PMS thought that they did not. They are marked as sent. Do not send them again.";
 		public const string TextNotSentLater="The OpenPMS API does not answer. Until it is back, the claims are shown as being sent. Open PMS then records that they were not.";
@@ -275,6 +279,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				x.Acknowledgment=LegacySendJournal.Protect(finishLegacyClaimSendRequest.Acknowledgment);
 				x.AckCode=LegacyFinish.GetAckCode(claimLaunchResult.Acknowledgment);
 			});
+			if(claimLaunchResult.LegacySendNumSettled!=0) {
+				return ShowSettled(legacySendNote,claimLaunchResult.LegacySendNumSettled,listMessages);
+			}
 			LegacyFinishResult legacyFinishResult=null!;
 			_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitTelling),false,null,
 				() => legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,finishLegacyClaimSendRequest));
@@ -314,7 +321,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				_timestampAsked=_timeProvider.GetTimestamp();
 				LegacyClaimSend legacyClaimSend=null!;
 				try {
-					if(!_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitAsking),true,null,() => legacyClaimSend=_legacySendApi.Begin(beginLegacyClaimSendRequest,idempotencyKey))) {
+					if(!_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitAsking),true,null,
+						() => legacyClaimSend=LegacyFinish.WhileBusy(() => _legacySendApi.Begin(beginLegacyClaimSendRequest,idempotencyKey))))
+					{
 						ApiLog.Write("LEGACY-SEND: beginLegacyClaimSend: staff stopped waiting; nothing was sent.");
 						_actionShow(Lans.g("Eclaims",TextStopped));//the note stays: LegacySendRecovery ends the send, if there is one
 						return null;
@@ -352,7 +361,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					legacySendNote.Delete();
 					_claimLaunchReport.IsSentBefore|=ex.Status==409 && (ex.Code==ApiClaims.CodeAlreadySent || ex.Code==ApiClaims.CodeClaimBeingSent || ex.Code==ApiClaims.CodeMayBeWithPayer);
-					_actionShow(ex is ApiUnavailableException ? Lans.g("Eclaims",TextNotAnswering) : GetRefusalText(ex));
+					_actionShow(ex is ApiUnavailableException ? Lans.g("Eclaims",TextNotAnswering) : LegacyFinish.IsBusy(ex) ? Lans.g("Eclaims",TextBusy) : GetRefusalText(ex));
 					return null;
 				}
 				legacySendNote.Add(LegacySendStep.Begun,x => {
@@ -361,6 +370,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					x.SecondsAwaited=(long)GetAwaited(legacyClaimSend).TotalSeconds;
 					x.CommBridge=_clearinghouseClin.CommBridge.ToString();
 				});
+				NoteRead();
 				return legacyClaimSend;
 			}
 		}
@@ -397,7 +407,40 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return timeSpanAwaited-(timeSpanThird<_timeSpanMargin ? timeSpanThird : _timeSpanMargin);
 		}
 
-		///<summary>By both of this computer's clocks: the one that only counts, and the wall clock, which also counts while a computer sleeps.</summary>
+		///<summary>When the API last said that the send is still being sent, by both clocks.</summary>
+		private DateTimeOffset _dateTimeRead;
+		private long _timestampRead;
+		///<summary>Longer than anything between two steps takes, but for a computer that slept, or a message that stood open.</summary>
+		private static readonly TimeSpan _timeSpanUnread=TimeSpan.FromMinutes(1);
+
+		private void NoteRead() {
+			_dateTimeRead=_timeProvider.GetUtcNow();
+			_timestampRead=_timeProvider.GetTimestamp();
+		}
+
+		///<summary>Directly before each hand-over. More than a minute after the API's last word (the computer slept, a message stood open) the send is read again: only one that is still being sent may be handed
+		///over. Without an answer nothing is.</summary>
+		private bool IsStillBeingSent(LegacyClaimSend legacyClaimSend) {
+			if(_timeProvider.GetUtcNow()-_dateTimeRead<=_timeSpanUnread && _timeProvider.GetElapsedTime(_timestampRead)<=_timeSpanUnread) {
+				return true;
+			}
+			try {
+				LegacyClaimSend legacyClaimSendNow=null!;
+				_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitAsking),false,null,() => legacyClaimSendNow=_legacySendApi.Get(legacyClaimSend.LegacySendNum));
+				if(legacyClaimSendNow.Claims.Exists(x => x.State!=LegacyFinish.StateSending)) {
+					return false;
+				}
+				NoteRead();
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" was not read again, so nothing is handed over: "+ex.ToLogLine());
+				return false;
+			}
+		}
+
+		///<summary>By the longer of this computer's two clocks: the one that only counts (Stopwatch, which on Windows goes on while the computer sleeps), and the wall clock,
+		///which somebody may set.</summary>
 		private bool IsInTime(LegacyClaimSend legacyClaimSend) {
 			TimeSpan timeSpanToBegin=GetTimeToBegin(legacyClaimSend);
 			return _timeProvider.GetUtcNow()-_dateTimeAsked<timeSpanToBegin && _timeProvider.GetElapsedTime(_timestampAsked)<timeSpanToBegin;
@@ -417,10 +460,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			bool isHandingOver=false;
 			string errorStop="";
 			bool MayGoOn(LegacySendStep legacySendStep,LegacySendFile? legacySendFile) {
-				if(!isHandingOver && !IsInTime(legacyClaimSend)) {
-					errorStop=Lans.g("Eclaims",TextTooLate);
-					return false;
-				}
 				bool isNoted=legacySendNote.Add(legacySendStep,x => {
 					x.Path=legacySendFile?.Path;
 					x.Size=legacySendFile?.Size;
@@ -429,6 +468,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				});
 				if(!isNoted && legacySendStep==LegacySendStep.HandingOver) {
 					errorStop=Lans.g("Eclaims",TextNotNoted);
+					return false;
+				}
+				//The last thing before the hand-over, after the note, and before each file: of a batch with several the later ones may wait as well. The reading takes time, too.
+				if(!IsInTime(legacyClaimSend) || !IsStillBeingSent(legacyClaimSend) || !IsInTime(legacyClaimSend)) {
+					errorStop=Lans.g("Eclaims",TextTooLate);
 					return false;
 				}
 				isHandingOver|=legacySendStep==LegacySendStep.HandingOver;
@@ -556,6 +600,27 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Tests only: the names of claims without a database.</summary>
 		public static Func<IReadOnlyList<long>,RecordNameBook>? FuncReadNamesForTests { get; set; }
+
+		///<summary>Somebody settled the send before its batch was handed over, and the OpenPMS API's clearinghouse took nothing: their word stands, and nothing is told over it.</summary>
+		private bool ShowSettled(LegacySendNote legacySendNote,long legacySendNum,List<string> listMessages) {
+			string state="";
+			_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitAsking),false,null,() => {
+				try {
+					state=_legacySendApi.Get(legacySendNum).State;
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("LEGACY-SEND: a settled send was not read: "+ex.ToLogLine());
+				}
+			});
+			legacySendNote.Delete();
+			bool isSent=state==LegacyFinish.StateSent;
+			if(isSent) {
+				_listClaimSendQueueItems.ForEach(x => x.ClaimStatus="S");
+			}
+			listMessages.Add(Lans.g("Eclaims",isSent ? TextSettledSent : state==LegacyFinish.StateNotSent ? TextSettledNotSent : TextSettledNotRead));
+			ShowAll(listMessages);
+			return isSent;
+		}
 
 		private void ShowAll(List<string> listMessages) {
 			string text=string.Join("\r\n\r\n",listMessages.Where(x => !string.IsNullOrWhiteSpace(x)));
