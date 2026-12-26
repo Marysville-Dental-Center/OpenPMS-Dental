@@ -347,3 +347,10 @@ At 150% the pictures of Edit Payment had the last digit of Amount and of AmtEnd 
 
 Both grids now leave `GridColumnResize.WidthVScroll96` at their scale, whatever the bar has at that moment. A window as it opens looks as before, at every scale. Tests: `GridODColumnResizeTests` (`GridOD_ScaleChanged_TheColumnsEndAtTheScrollBar`,
 `GridOld_ScaleChanged_TheColumnsEndAtTheScrollBar`, `GridOD_PrintedAt150_PrintsAsAt100_AndKeepsItsColumns`).
+
+**Lists with `VScrollVisible=false`.** Such a list shows its scroll bar only when its rows don't fit. Whether they fit is known after the columns are laid out, so at the first fill whose rows don't fit the bar lies over the last
+column; the next fill or change of size leaves room for it. Open Dental's comments at the property say the same, and that it stays. The program has it in two places:
+
+- the Account's two small lists that show while the mouse is over the unearned amount and over the insurance estimate (`ControlAccount.gridUnearnedBreakdown`, `gridInsEstOpenClaims`). They are made as high as their rows plus 24 pixels for the
+  header. Those 24 were not scaled, while the header takes 18 at 100% and 27 at 150%: from 125% on the rows did not fit and the bar showed. **Fixed**: the 24 are scaled (`ControlAccount.SizeBreakdown`; `AccountBreakdownTests`);
+- the grids that are measured and drawn for sheets (`SheetUtil`, `SheetDrawingJob`): they are as high as their rows, so they have no scroll bar.
