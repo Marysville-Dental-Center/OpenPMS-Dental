@@ -42,10 +42,14 @@ namespace BPROCTests {
 		}
 
 		private static void SetComplete(Patient patient,DateTime dateEntered,params Procedure[] arrayProcedures) {
+			ChangeStatus(patient,dateEntered,ProcStat.C,arrayProcedures);
+		}
+
+		private static void ChangeStatus(Patient patient,DateTime dateEntered,ProcStat procStat,params Procedure[] arrayProcedures) {
 			PatientData patientData=new PatientData();
 			patientData.PatNum=patient.PatNum;
 			patientData.FillIfNeeded(EnumPdTable.Patient,EnumPdTable.InsPlan,EnumPdTable.InsSub,EnumPdTable.PatPlan,EnumPdTable.Benefit,EnumPdTable.ClaimProcHist);
-			ProcStatusChange.Change(patientData,arrayProcedures.Select(x => x.ProcNum).ToList(),ProcStat.C,dateEntered,new QuietUi());
+			ProcStatusChange.Change(patientData,arrayProcedures.Select(x => x.ProcNum).ToList(),procStat,dateEntered,new QuietUi());
 		}
 
 		private static DateTime GetDateFirstVisit(Patient patient) => Patients.GetPat(patient.PatNum).DateFirstVisit;
@@ -78,6 +82,20 @@ namespace BPROCTests {
 			Assert.AreEqual(ProcStat.C,procedureDb.ProcStatus);
 			Assert.AreEqual(DateTime.Today,procedureDb.ProcDate.Date);
 			Assert.AreEqual(0,procedureDb.AptNum);
+		}
+
+		///<summary>Procedures 43: a completed procedure of an appointment goes back to planned, with its date as it was.</summary>
+		[TestMethod]
+		public void StatusChangeInChart_OfACompletedOne_NamesNoDateThatIsTheSame() {
+			Patient patient=NewPatient("SameDate");
+			Appointment appointment=AppointmentT.CreateAppointment(patient.PatNum,DateTime.Today.AddDays(-2).AddHours(10),0,patient.PriProv);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.C,"",50,procDate:DateTime.Today.AddDays(-2),aptNum:appointment.AptNum);
+			ChangeStatus(patient,DateTime.Today,ProcStat.TP,procedure);
+			Procedure procedureDb=Procedures.GetOneProc(procedure.ProcNum,false);
+			Assert.AreEqual(ProcStat.TP,procedureDb.ProcStatus);
+			Assert.AreEqual(DateTime.Today.AddDays(-2),procedureDb.ProcDate);
+			SecurityLog securityLog=GetLogs(patient.PatNum).Single(x => x.PermType==EnumPermType.ProcCompleteEdit);
+			Assert.IsFalse(securityLog.LogText.Contains("ProcDate changed"),securityLog.LogText);
 		}
 		#endregion
 

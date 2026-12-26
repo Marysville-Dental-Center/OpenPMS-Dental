@@ -1020,6 +1020,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     the appointment or the treatment plan. **Fixed by the move**: the API does it for every delete.
 42. `F/FormProcEdit.cs`: a priority, prognosis or billing type that was hidden since showed as none, and every Save of the window took it away. **Fixed**: it is shown with "(hidden)" and stays until another is chosen
     ([HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md)). The API: nothing; `updateProcedure` gets the stored value again.
+43. `ProcStatusChange.Change`: the status of a completed procedure of an appointment changed in the Chart took the appointment's day with its time, so the Audit Trail's line named the procedure's date as changed to the same date.
+    **Fixed**: the day alone. The API: nothing; `changeProcedureStatuses` compares days.
 
 ## 10. Questions for the owner
 

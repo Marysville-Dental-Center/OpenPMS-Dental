@@ -282,7 +282,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(appointment!=null) {
 					procedureNew.ClinicNum=appointment.ClinicNum;
-					procedureNew.ProcDate=appointment.AptDateTime;
+					procedureNew.ProcDate=appointment.AptDateTime.Date;//a day: with the time the Audit Trail names a date changed to itself
 					procedureNew.PlaceService=Clinics.GetPlaceService(appointment.ClinicNum);
 				}
 				else {
@@ -290,7 +290,7 @@ namespace OpenPmsDentalBusiness {
 					procedureNew.PlaceService=Clinics.GetPlaceService(patientData.Patient.ClinicNum);
 				}
 				if(procedureNew.ProcDate.Year<1880) {
-					procedureNew.ProcDate=MiscData.GetNowDateTime();
+					procedureNew.ProcDate=MiscData.GetNowDateTime().Date;
 				}
 				//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
 				if(procedureNew.ProcStatus==ProcStat.C && !ProcedureCodes.GetStringProcCode(procedureNew.CodeNum).In("D9986","D9987")) {

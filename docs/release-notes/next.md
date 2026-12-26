@@ -346,6 +346,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Procedure closed with Cancel no longer makes every computer read the Billing List again.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.
+- The Audit Trail no longer says that a procedure's date changed to the same date when the status of a completed procedure of an appointment is changed in the Chart.
 - The sales tax of a completed appointment has the right date and clinic, and none is left when the broken appointment procedure is cancelled.
 - Deleting procedures from an appointment no longer deletes a planned appointment that still has procedures.
 - Screenings: a planned sealant that is completed gets its default note and estimate, and completed procedures are logged as completed.

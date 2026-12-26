@@ -22,6 +22,7 @@ them", and "avoid fixing bugs twice, but they do need to be fixed in the end": a
 | P1 | First visit date from the Chart's Set Complete | `ProcStatusChange` | `ProcedureBugsDbTests` |
 | P2 | The fee question reads only | `Procedures` | `ProcedureBugsDbTests` |
 | P3, P4 | Edit Procedure writes nothing before its last check; the first visit date goes with the save | `FormProcEdit` | `ProcedureBugsDbTests` |
+| P43 | The Chart's change of a completed procedure's status sets the appointment's day, without its time: the Audit Trail named a date changed to itself | `ProcStatusChange` | `ProcedureBugsDbTests` |
 | P5 | An appointment deleted by someone else counts as none | `FormProcEdit`, `FormProcEditAll`, `Procedures`, `ProcStatusChange` | `ProcedureBugsDbTests` |
 | P25 | Ungroup leaves an unsent preauthorization as it is | `ProcMultiVisits.UpdateClaimsAfterUngroup`, `FormMultiVisitGroup` | `ProcedureBugsDbTests` |
 | P26 | Edit Procedure sets the first visit by the procedure's date, not today | `FormProcEdit` | none: in the window |
@@ -38,7 +39,7 @@ them", and "avoid fixing bugs twice, but they do need to be fixed in the end": a
 | P20 | A multi-visit group changes claims only when it is in process, never preauthorizations | `ProcMultiVisits` | `ProcedureBugsDbTests` |
 | P21 | A refused delete keeps the lab fees (Canada) | `Procedures` | `ProcedureBugsDbTests` |
 
-T19 and P22 to P27 were found on the way, P25 to P27 from the API session's questions after the gate below.
+T19, P22 to P27 and P43 were found on the way, P25 to P27 from the API session's questions after the gate below, P43 by the comparison of the program with and without the API.
 
 ## Fixed in the API, not in the program
 
