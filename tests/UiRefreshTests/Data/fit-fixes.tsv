@@ -522,7 +522,6 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	Op
 OpenPmsDental/User Controls/Preferences/UserControlTreatPlanGeneral.Designer.cs	OpenPmsDental.UserControlTreatPlanGeneral	labelInsHistCodeGroups	size	also the pixels missing at the scales 1.25 to 2 (430x34->430x43)
 OpenPmsDental/User Controls/Preferences/UserControlOrtho.Designer.cs	OpenPmsDental.UserControlOrtho	label29	size	also the pixels missing at the scales 1.25 to 2 (209x31->210x31)
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	labelPatSelectMinChars	size	also the pixels missing at the scales 1.25 to 2 (420x18->421x18)
-OpenPmsDental/User Controls/Preferences/UserControlExperimentalPrefs.Designer.cs	OpenPmsDental.UserControlExperimentalPrefs	labelCommLogAutoSaveDetails	size	also the pixels missing at the scales 1.25 to 2 (446x114->446x120)
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	OpenPmsDental.FormPatientEdit	textSSN	autosize-off	single-line text box keeps today's height; the new font fits it (102x20->102x20)
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	OpenPmsDental.FormClaimEdit	textCanadaTransRefNum	autosize-off	single-line text box keeps today's height; the new font fits it (100x20->100x20)
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	OpenPmsDental.FormClaimEdit	textVC39aAmt	autosize-off	single-line text box keeps today's height; the new font fits it (66x20->66x20)
