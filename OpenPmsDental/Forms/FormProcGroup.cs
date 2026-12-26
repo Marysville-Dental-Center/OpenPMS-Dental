@@ -1210,7 +1210,7 @@ namespace OpenPmsDental{
 			return IsStructureChanged() || (_canEditStructure && comboProv.GetSelectedProvNum()!=_procedureGroupOld.ProvNum);
 		}
 
-		///<summary>Keep Theirs kept a note this user may not edit (rule 4: signed by another user, and no Group Note Edit Signed): the note, the first
+		///<summary>Keep Theirs, or a save whose second signature is left, kept a note this user may not edit (rule 4: signed by another user, and no Group Note Edit Signed): the note, the first
 		///box and the date, provider and procedures become read-only, as when such a note is opened, and the second box stays usable only when the user
 		///may still sign it (GroupNoteSignatures.CanSignBox2). Called only when no date, provider or procedure change is pending.</summary>
 		private void LockForSignedNote() {
@@ -1220,7 +1220,8 @@ namespace OpenPmsDental{
 			{
 				textNotes.ReadOnly=true;
 				signatureBoxWrapper.Enabled=false;
-				labelPermAlert.Text=Lan.g(this,"Notes and Signature locked. The note you kept was signed by another user.");
+				labelPermAlert.Text=_isStoredStillOpen ? Lan.g(this,"Notes and Signature locked. The note was signed by another user.")
+					: Lan.g(this,"Notes and Signature locked. The note you kept was signed by another user.");
 				labelPermAlert.Visible=true;
 				butAppend.Enabled=false;
 				buttonUseAutoNote.Enabled=false;
@@ -1291,7 +1292,7 @@ namespace OpenPmsDental{
 					ProcGroupItems.Delete(ListProcGroupItems[i].ProcGroupItemNum);
 				}
 			}
-			DialogResult=DialogResult.Cancel;
+			DialogResult=_isStoredStillOpen ? DialogResult.OK : DialogResult.Cancel;
 			IsOpen=false;
 		}
 	}

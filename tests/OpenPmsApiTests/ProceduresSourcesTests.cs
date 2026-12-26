@@ -130,7 +130,8 @@ namespace OpenPmsApi.Tests {
 			JsonObject jsonObjectEntry=body["Entries"]!.AsArray().Single()!.AsObject();
 			Assert.AreEqual(("C","2026-12-01",31L,4L,3L),((string?)jsonObjectEntry["ProcStatus"],(string?)jsonObjectEntry["ProcDate"],(long)jsonObjectEntry["CodeNum"]!,
 				(long)jsonObjectEntry["ProvNum"]!,(long)jsonObjectEntry["ClinicNum"]!));
-			Assert.AreEqual(0m,(decimal)jsonObjectEntry["ProcFee"]!,"Sent, or the API takes the fee schedule's.");
+			CollectionAssert.AreEquivalent(new[] { "ClinicNum","CodeNum","ProcDate","ProcStatus","ProvNum" },jsonObjectEntry.Select(x => x.Key).ToArray(),
+				"The API refuses any other field of it (400 not_allowed), and stores it without a fee.");
 			Assert.IsTrue(procedure.ProcNum>0);
 			_kit.AssertRequests("POST /procedurelogs/Batch");
 		}

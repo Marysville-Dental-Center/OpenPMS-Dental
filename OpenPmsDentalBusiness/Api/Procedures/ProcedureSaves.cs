@@ -96,6 +96,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>What a save never sends: whose the procedure is, a lab's parent and the appointments are changed by other operations (the API takes a deleted
 		///appointment off by itself), and the CPOE mark is the API's.</summary>
 		private static readonly string[] _arrayColumnsNotSent=new[] { "PatNum","ProcNumLab","AptNum","PlannedAptNum","IsCpoe" };
+		///<summary>What the API takes of the monthly procedure of Ortho Auto Claims; nothing else goes on its row, and no fee.</summary>
+		private static readonly string[] _arrayColumnsOrthoAuto=new[] { "CodeNum","ProcStatus","ProcDate","ProvNum","ClinicNum" };
 		private static readonly FieldInfo[] _arrayFields=ApiRowTable.GetDbFields(typeof(Procedure)).Where(x => x.Name!=nameof(Procedure.OldCode)).ToArray();
 
 		#region Edit Procedure
@@ -475,10 +477,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			Enter(procedure,jsonObjectEntry,ProcedureSources.RepeatingCharge,window);
 		}
 
-		///<summary>The monthly procedure of Ortho Auto Claims (W31), with every field the window gives it. Its estimate comes with its claim (createClaimsFromProcedures), and the window
+		///<summary>The monthly procedure of Ortho Auto Claims (W31): its code, day, provider and clinic. The API stores it without a fee, whatever the fee schedule says. Its estimate comes with its claim (createClaimsFromProcedures), and the window
 		///writes the Audit Trail's line when the claim is there.</summary>
 		public static void EnterOrthoAuto(Procedure procedure) {
-			Enter(procedure,ToEntry(procedure),ProcedureSources.OrthoAuto);
+			JsonObject jsonObjectEntry=ToEntry(procedure);
+			foreach(string column in jsonObjectEntry.Select(x => x.Key).Except(_arrayColumnsOrthoAuto).ToList()) {
+				jsonObjectEntry.Remove(column);
+			}
+			Enter(procedure,jsonObjectEntry,ProcedureSources.OrthoAuto);
 		}
 		#endregion Chart entry
 

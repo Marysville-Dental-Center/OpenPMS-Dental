@@ -22,6 +22,9 @@ namespace OpenPmsDental {
 		///<summary>Who signs in each box instead of the signed-in user, after its Change User.</summary>
 		private readonly ApiSigners _apiSigners;
 
+		///<summary>The group note was stored, and the window stayed open for its second signature: closed now, it was saved all the same.</summary>
+		private bool _isStoredStillOpen;
+
 		private bool IsUnsaved => ProcedureGroup.ProcNum==ProcedureSaves.PROCNUM_UNSAVED;
 
 		private void SetMergeSent(ProcNote procNoteNow,ProcNoteMergeChoice procNoteMergeChoice,string noteMine) {
@@ -46,6 +49,13 @@ namespace OpenPmsDental {
 			//A Topaz pad's or a digital signature is encrypted on this computer, with the key of the note and its links once they are stored.
 			bool isSignedAfter=isSigned && procNoteSignature==null;
 			bool isSignedAfter2=isSigned2 && procNoteSignature2==null;
+			//Signed again as it is: the API signs no note that is signed, so the save takes the old signature away, and tells who made it.
+			if(isSignedAfter && !isTextChanged && !_procedureGroupOld.Signature.IsNullOrEmpty()) {
+				procNoteSignature=ProcedureNotesApi.MakeEmptied();
+			}
+			if(isSignedAfter2 && !isTextChanged && !_procedureGroupOld.Signature2.IsNullOrEmpty()) {
+				procNoteSignature2=ProcedureNotesApi.MakeEmptied();
+			}
 			//A locked note is not signed any more: then the lock comes last.
 			bool isLockedAfter=(isSignedAfter || isSignedAfter2) && ProcedureGroup.IsLocked && !_procedureGroupOld.IsLocked;
 			if(isLockedAfter) {
@@ -78,9 +88,17 @@ namespace OpenPmsDental {
 			_apiSigners.LogWaiting(ProcedureGroup.ProcNum);
 			//The row of the note saved a moment ago takes the signatures; else, and for the second signature after the first, a new one, as the program writes it.
 			bool isNoteStored=isTextChanged || procNoteSignature!=null || procNoteSignature2!=null;
-			bool isSignedNow=!isSignedAfter || SignAfterSave(signatureBoxWrapper,1,isNoteStored);
+			string reasonNotSigned=isSignedAfter ? SignAfterSave(signatureBoxWrapper,1,isNoteStored) : "";
+			bool isSignedNow=reasonNotSigned=="";
+			if(!isSignedNow) {
+				MessageBox.Show(this,Lan.g(this,"The group note was saved, but not signed.")+"\r\n"+reasonNotSigned);
+			}
 			if(isSignedAfter2) {
-				isSignedNow&=SignAfterSave(signatureBoxWrapper2,2,isNoteStored || isSignedAfter);
+				string reasonNotSigned2=SignAfterSave(signatureBoxWrapper2,2,isNoteStored || isSignedAfter);
+				if(reasonNotSigned2!="") {
+					StayForSecondSignature(reasonNotSigned2,isLockedAfter);
+					return;
+				}
 			}
 			if(isLockedAfter && isSignedNow) {
 				LockAfterSave();
@@ -102,7 +120,8 @@ namespace OpenPmsDental {
 				Signer=_apiSigners.Get(),
 				Signer2=_apiSigners.Get(2),
 			};
-			if(isTextChanged || procNoteSignature!=null || procNoteSignature2!=null) {
+			//The text goes with a signature, so that a newer note is seen; not from who may only sign as the second one, whose request with a text is refused.
+			if(!textNotes.ReadOnly && (isTextChanged || procNoteSignature!=null || procNoteSignature2!=null)) {
 				groupNoteSave.Note=textNotes.Text;
 			}
 			if(_canEditStructure) {
@@ -142,27 +161,63 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Signs the group note just saved with the signature this computer encrypts. The note is saved whatever happens here; the user is told when it is not
-		///signed, and it is false then.</summary>
-		private bool SignAfterSave(OpenPmsDental.UI.SignatureBoxWrapper signatureBox,int box,bool isSameSave) {
-			string reason;
+		///<summary>The group note is stored, and its second signature is not (when both are made again in one save, the first by somebody else, the API takes the first alone):
+		///the window stays open on the note as it is stored, with the second box free to sign.</summary>
+		private void StayForSecondSignature(string reason,bool isLockLeft) {
+			_isStartingUp=true;
+			signatureBoxWrapper.ClearSignature();//an emptied box puts its own user on the note, so before the stored one is taken over
+			signatureBoxWrapper2.ClearSignature();
+			Procedure procedureStored=Procedures.GetOneProc(ProcedureGroup.ProcNum,true);
+			_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum);
+			_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
+			ProcNotes.CopySecondSignatureTo(_procNoteNewestAtLoad,procedureStored);
+			ProcNotes.CopySecondSignatureTo(_procNoteNewestAtLoad,ProcedureGroup);
+			ProcedureGroup.Note=procedureStored.Note;
+			ProcedureGroup.UserNum=procedureStored.UserNum;
+			ProcedureGroup.Signature=procedureStored.Signature;
+			ProcedureGroup.SigIsTopaz=procedureStored.SigIsTopaz;
+			ProcedureGroup.DateEntryC=procedureStored.DateEntryC;
+			_procedureGroupOld=procedureStored;
+			ListProceduresOld=ListProcedures.Select(x => x.Copy()).ToList();
+			_procNoteMergeSent=null;
+			_noteMineLeft=null;
+			_isStoredStillOpen=true;
+			textNotes.Text=ProcedureGroup.Note;
+			_textNotesLast=textNotes.Text;
+			signatureBoxWrapper.FillSignature(ProcedureGroup.SigIsTopaz,GetSignatureKey(),ProcedureGroup.Signature);
+			signatureBoxWrapper2.FillSignature(ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKey2(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature2);
+			textUser.Text=Userods.GetName(ProcedureGroup.UserNum);
+			textUser2.Text=ProcedureGroup.UserNum2==0 ? "" : Userods.GetName(ProcedureGroup.UserNum2);
+			_hasSigChanged=false;
+			_hasSig2Changed=false;
+			_hasUserChanged=false;
+			_hasUser2Changed=false;
+			_isStartingUp=false;
+			LockForSignedNote();
+			DictationNote?.Saved(ProcedureGroup.Note);
+			string text=signatureBoxWrapper.SigIsBlank ? Lan.g(this,"The group note is saved. The second signature is not.")
+				: Lan.g(this,"The group note and its first signature are saved. The second signature is not.");
+			if(isLockLeft) {
+				text+=" "+Lan.g(this,"The group note is not locked.");
+			}
+			MessageBox.Show(this,text+"\r\n"+Lan.g(this,"Sign the second box again, then save.")+"\r\n\r\n"+reason);
+		}
+
+		///<summary>Signs the group note just saved with the signature this computer encrypts. The note is saved whatever happens here. Returns "" when it is signed, else why
+		///not.</summary>
+		private string SignAfterSave(OpenPmsDental.UI.SignatureBoxWrapper signatureBox,int box,bool isSameSave) {
 			try {
 				bool isTopaz=signatureBox.GetSigIsTopaz();
 				List<ProcNoteSignResult> listResults=ProcedureNotesApi.SignAsStored(new List<long> { ProcedureGroup.ProcNum },
 					keyText => (signatureBox.GetSignature(keyText),isTopaz),box,_apiSigners.Get(box),isSameSave);
-				if(listResults[0].IsSigned) {
-					return true;
-				}
-				reason=listResults[0].Reason;
+				return listResults[0].IsSigned ? "" : listResults[0].Reason;
 			}
 			catch(ApiException ex) {
-				reason=ProcedureCalls.GetUserText(ex);
+				return ProcedureCalls.GetUserText(ex);
 			}
 			catch(Helper32Exception ex) {
-				reason=ex.Message;
+				return ex.Message;
 			}
-			MessageBox.Show(this,Lan.g(this,"The group note was saved, but not signed.")+"\r\n"+reason);
-			return false;
 		}
 
 		///<summary>Delete, or Invalidate of a locked one. False when it was refused.</summary>
