@@ -143,3 +143,5 @@ Second round (specification `831d0d4`), gate of 2026-12-23, a full build with an
 First round, gate of 2026-12-23, a full build with analyzers and 37 suites: 7,363 tests, 7,164 passed, 199 skipped (galleries, devices), none failed. Among them: `OpenPmsApiTests` 2,037 passed, 24 skipped of 2,061; `UnitTests` 1,722, 3 skipped of
 1,725; `UiRefreshTests` 476, 119 skipped of 595; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `MiddleTierMockTests` 152; `NoHqTests` 147; `BPROCTests` 119; `BINBTests` 100, 7 skipped of 107;
 `SignatureTests` 55; `BTPTests` 51, 1 skipped of 52; `GoldenOutputTests` 41; `FormatParityTests` 21. Not run: `WindowChecksTests`, and `-Mode Full`.
+
+What the readings before the trial found (2026-12-25): the tests and the gate are in [MA-ROUTE-CHART](MA-ROUTE-CHART.md#tests).

@@ -20,6 +20,7 @@ namespace OpenPmsApi.Tests {
 			["cdcrec cvx hcpcs icd10 loinc rxnorm snomed sop ucum codesystem"]="lists of codes that only the program's importer writes; they have no date and no note",
 			["oidexternal"]="the identifiers of patients, appointments, procedures and medical labs are still written by HL7",
 			["clinicerx ehrmeasure hiequeue orthochartlog"]="no save of the chart's area writes them",
+			["custrefentry custreference"]="the customer references: the program writes them itself, and of the API only Merge Patients",
 			["glidewellacct glidewellmsg"]="of the laboratory interface, which writes them itself",
 			["documentmisc eformimportrule"]="stay direct: neither is of the images' area's saves (MA-ROUTE-FORMS)",
 			["carecreditwebresponse payconnectresponseweb xwebresponse"]="of the card companies' web forms, whose answers the program writes itself",

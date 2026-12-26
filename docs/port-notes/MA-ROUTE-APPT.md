@@ -84,7 +84,7 @@ What the program does beside the API's part, always after it:
 ## Parity
 
 Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); again with `db3b082` and `7c43fd0`, its round two; the rows to close once more against the
-service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes the program sends already, tested on the stand-in (`AppointmentsRoundThreeTests`). Each difference has the verdict the
+service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes the program sends already, tested on the stand-in (`AppointmentsRoundThreeTests`). The service was read again at `b716e25c` on 2026-12-25 (read, not run): 14 is still open. Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -102,6 +102,8 @@ service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes 
 | 10 | A blockout replaced by another | Its deletion is logged | BUG 29 |
 | 11 | A drag that resets the confirmation | The missing space in the line | BUG 30 |
 | 14 | Arrival, by any path | **The visit's group note is not made** (BI/Appointments.cs:3417) | CLOSE (API): **not specified**: no operation that sets the arrival says that it makes the visit's group note, and `autonoteproccode` is not among its tables (the service's `on_arrival`) |
+| 35 | Save of a new appointment that was stored as its window opened | Edit Appointment is asked beside Create Appointment | CLOSE (API): Create alone for the user's own draft (`appt_edit.rs`, `Input::read`) |
+| 36 | A new appointment dropped from the pinboard; one of the Unscheduled List put where the schedule was double clicked | Move Appointment is asked; the program asks Create Appointment | CLOSE (API) |
 | 31 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Appointment` is served | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 | 33 | A provider hidden, an employee deleted | The other computers read the schedule again; the employee's certifications go too, and nobody reports to the employee any more | BUG 35 |
 | 34 | A resize that ends at the length there was (the lower edge clicked, or dragged back) | Nothing is written; the program writes a row of the appointment's history and the line "Appointment resized from the appointment module." (`ControlApptPanel.cs:1250`) | BUG 37 |
@@ -109,6 +111,9 @@ service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes 
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityAppointmentsTests`): 27, the message about completed procedures of another provider is shown once; 28, a refused break offers the broken procedure's window again with what was
 typed (when someone else changed the appointment meanwhile, its notes are shown to copy); 29, Combine Operatories, Update Provs on Future Appts and the 15 fixes of Database Maintenance go through `mergeOperatories`,
 `updateOperatoryAppointmentProviders` and `runAppointmentsMaintenanceCheck`. Bug 34, an appointment that was there and starts under another one, is fixed in the program too.
+
+Closed by the program on 2026-12-25: 37, a time is sent with the practice's offset, not the computer's, in every area ([API-CLOCK](API-CLOCK.md)); 38, the names in the log of Database Maintenance's check for hidden providers on appointment views are the
+service's own, and the program no longer looks for numbers in it.
 
 Closed by the API's round three (service `842ec40dd`), read in its code and used by the program already (`AppointmentsRoundThreeTests`):
 
@@ -170,3 +175,5 @@ windows' own steps are checked in the source (`BugsWiringTests`); none was drive
 `BDBMTests` 30; `MaintenanceTests` 127.
 
 Round three (2026-12-23, `a71cb52`): `AppointmentsRoundThreeTests` (4) on the stand-in, the windows' steps in the source (`BugsWiringTests`); its gate is in [MA-ROUTE-PROC](MA-ROUTE-PROC.md#tests-run).
+
+What the readings before the trial found (2026-12-25): the tests and the gate are in [MA-ROUTE-CHART](MA-ROUTE-CHART.md#tests).

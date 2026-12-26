@@ -178,3 +178,5 @@ the signature box makes of it. When the API would store the note with others, it
   more of the same save; that of 79 reads the source and was not tried so. Gate: a full build with analyzers and 16 suites, 4,367 tests, 4,332 passed, 34 skipped, 1 failed: `InsHist_DateChangedFailing_...`, which looked for bug 37's log line in the method it had moved out of; corrected, and passed when it was run again with two
   other classes. In that short run two other tests of its class failed, `SecondaryFeeUpdate_...` and `InsHist_InsertedFailing_...`, which passed in the gate: they need the preferences that another class of the suite loads. Among
   them `OpenPmsApiTests` 2,530, 24 skipped of 2,555; `ProjectFileTests` 171, 1 skipped of 172; `BPROCTests` 238; `FB2Tests` 441, 2 skipped of 443; `BTIMETests` 61; `M2EMPTests` 36; `BDBMTests` 41; `M2HISTTests` 54. Nothing was tried against the real service.
+
+What the readings before the trial found (2026-12-25): the tests and the gate are in [MA-ROUTE-CHART](MA-ROUTE-CHART.md#tests).

@@ -57,13 +57,13 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DbmInvalidCharResult>>(MethodBase.GetCurrentMethod(),listLabels);
 			}
-			//MA-ROUTE-TASKS: the columns of the routed areas in one call, first: refused, nothing is written. The API enters its columns in the security log.
+			//MA-ROUTE-TASKS: the columns of the routed areas in one call, first; the program does the rest (wikipage always: the wiki is not routed). The API enters its columns in the
+			//security log.
 			List<DbmInvalidCharTarget> listTargets=GetInvalidCharTargets().FindAll(x => listLabels.Contains(x.Label));
 			List<string> listLabelsRouted=listTargets.FindAll(x => Api.WideMaintenance.IsColumnRouted(x.TableName)).Select(x => x.Label).ToList();
 			List<DbmInvalidCharResult> listResults=new List<DbmInvalidCharResult>();
 			if(listLabelsRouted.Count>0) {
-				listResults.AddRange(Api.WideMaintenance.CleanInvalidCharacters(listLabelsRouted).Columns.Select(x => new DbmInvalidCharResult { Label=x.Column,CountRows=x.CountRows,
-					CountChars=x.CountChars,CountRowsSigned=x.CountRowsSigned,CountRowsFixed=x.CountRowsFixed,CountRowsChanged=x.CountRowsChanged }));
+				listResults.AddRange(InvalidCharsGdiFixRouted(listLabelsRouted));
 			}
 			List<string> listLabelsHere=listTargets.Select(x => x.Label).Except(listLabelsRouted).ToList();
 			if(listLabelsHere.Count>0 || listLabelsRouted.Count==0) {
@@ -72,6 +72,21 @@ namespace OpenPmsDentalBusiness {
 				listResults.AddRange(listResultsHere);
 			}
 			return listResults.OrderBy(x => listTargets.FindIndex(y => y.Label==x.Label)).ToList();
+		}
+
+		///<summary>The routed columns through the API. A column that it refuses stops neither the others nor the program's own: each then goes alone, and the refused one has the reason in its result.</summary>
+		private static List<DbmInvalidCharResult> InvalidCharsGdiFixRouted(List<string> listLabels) {
+			try {
+				return Api.WideMaintenance.CleanInvalidCharacters(listLabels).Columns.Select(x => new DbmInvalidCharResult { Label=x.Column,CountRows=x.CountRows,
+					CountChars=x.CountChars,CountRowsSigned=x.CountRowsSigned,CountRowsFixed=x.CountRowsFixed,CountRowsChanged=x.CountRowsChanged }).ToList();
+			}
+			catch(Api.ApiException ex) {
+				if(listLabels.Count>1 && ex.Status>=400 && ex.Status<500) {
+					return listLabels.SelectMany(x => InvalidCharsGdiFixRouted(new List<string> { x })).ToList();
+				}
+				Api.ApiLog.Write("MA-ROUTE-TASKS: cleanInvalidCharacters "+string.Join(", ",listLabels)+" not done: "+ex.ToLogLine());
+				return listLabels.Select(x => new DbmInvalidCharResult { Label=x,ReasonNotFixed=ex.Message }).ToList();
+			}
 		}
 
 		///<summary>The security log text for one Fix run: the totals, then one line per column that had anything.</summary>
@@ -88,6 +103,9 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listResults.Count;i++) {
 				string logChanged=GetChangedLog(listResults[i].Label,listResults[i].CountRowsChanged);
 				logText+=logChanged=="" ? "" : "\r\n"+logChanged.TrimEnd();
+				if(!string.IsNullOrEmpty(listResults[i].ReasonNotFixed)) {
+					logText+="\r\n"+listResults[i].Label+": "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+listResults[i].ReasonNotFixed;
+				}
 			}
 			return logText;
 		}
@@ -198,6 +216,8 @@ namespace OpenPmsDentalBusiness {
 		public long CountRowsFixed;
 		///<summary>Rows the OpenPMS API left because somebody changed or signed them meanwhile.</summary>
 		public long CountRowsChanged;
+		///<summary>Why the OpenPMS API did not go over this column; null when it did, and for the program's own.</summary>
+		public string ReasonNotFixed;
 		public List<DbmInvalidCharPreview> ListPreviews=new List<DbmInvalidCharPreview>();
 	}
 

@@ -211,5 +211,29 @@ namespace BDBMTests {
 				"cleanInvalidCharacters commlog.Note" },listCleaned);
 			BDbmDb.SetText("commlog","Note","CommlogNum",commlogNum,"x");
 		}
+
+		///<summary>The API takes a sheet's fields only from a later version, and never the wiki's pages, which stay the program's: what it refuses is named, and all the others are done.</summary>
+		[TestMethod]
+		public void InvalidCharacters_ARefusedColumn_StopsNeitherTheOthers_NorTheProgramsOwn() {
+			Patient patient=BDbmDb.CreatePatient("WideRefused");
+			BDbmDb.SetText("patient","AddrNote","PatNum",patient.PatNum,"a\u0001b");
+			Route(ApiArea.TasksCommlog,ApiArea.Images);
+			List<string> listCleaned=new List<string>();
+			WideMaintenance.FuncCleanOverride=(apiOperation,listColumns) => {
+				listCleaned.Add(string.Join(",",listColumns));
+				if(listColumns.Contains("sheetfield.FieldValue")) {
+					throw new ApiException(apiOperation.OperationId,422,"not_served","","Not served yet.");
+				}
+				return new InvalidCharactersResult { Columns=listColumns.Select(x => new InvalidCharactersResultColumnsItem { Column=x,CountChars=4,CountRowsFixed=3 }).ToList() };
+			};
+			List<DbmInvalidCharResult> listResults=DatabaseMaintenances.InvalidCharsGdiFix(new List<string> { "patient.AddrNote","commlog.Note","sheetfield.FieldValue","wikipage.PageContent" });
+			CollectionAssert.AreEqual(new[] { "commlog.Note,sheetfield.FieldValue","commlog.Note","sheetfield.FieldValue" },listCleaned,"never the wiki's");
+			Assert.AreEqual("ab",BDbmDb.GetText("patient","AddrNote","PatNum",patient.PatNum));
+			Assert.AreEqual("patient.AddrNote 1, commlog.Note 3, sheetfield.FieldValue 0, wikipage.PageContent",string.Join(", ",listResults.Select(x => x.Label+(x.Label.StartsWith("wiki") ? "" : " "+x.CountRowsFixed))));
+			StringAssert.EndsWith(DatabaseMaintenances.GetInvalidCharsGdiLogText(listResults),"\r\nsheetfield.FieldValue: not fixed: Not served yet.");
+			WideMaintenance.FuncCleanOverride=(apiOperation,listColumns) => throw new ApiException(apiOperation.OperationId,0,"no_answer","","The OpenPMS API did not answer.");
+			listResults=DatabaseMaintenances.InvalidCharsGdiFix(new List<string> { "commlog.Note","sheetfield.FieldValue" });
+			Assert.IsTrue(listResults.All(x => x.ReasonNotFixed=="The OpenPMS API did not answer."));
+		}
 	}
 }

@@ -301,4 +301,9 @@ code before and failed. Gallery G-CDS-HEADINGS (bug 76): Decision Support Setup 
 of 599, `FB2Tests` 442, 2 skipped of 444, `EhrTests` 328, 2 skipped of 330, `ImagingTests` 280, `BPROCTests` 251, `ProjectFileTests` 171, 1 skipped of 172, `BCLAIMTests` 159, 1 skipped of 160, `MiddleTierMockTests` 152, `NoHqTests` 147,
 `M2APPTTests` 102, `BAUDITTests` 87, `M2ESTTests` 76, `SignatureTests` 55, `BTPTests` 51, 1 skipped of 52, `M2CANTests` 51, `BDBMTests` 42, `BINSHTests` 35, `BMEDTests` 31, `FormatParityTests` 21.
 
+**What the readings before the trial found, of every area (2026-12-25):** 18 tests in `OpenPmsApiTests` (15), `BDBMTests` (1) and `FB2Tests` (2) fail when the fixes are taken out again; what Edit Task says before an attachment was read and built, and no test drives it. Gate, a full build
+with analyzers and 17 suites: 5,803 tests, 5,669 passed, 134 skipped (galleries, devices), none failed: `OpenPmsApiTests` 2,944, 24 skipped of 2,968; `UiRefreshTests` 506, 100 skipped of 606; `FB2Tests` 448, 2 skipped of 450; `ODOPTSTests` 358, 6 skipped of
+364; `BPROCTests` 320; `ProjectFileTests` 173, 1 skipped of 174; `MiddleTierMockTests` 152; `NoHqTests` 147; `MaintenanceTests` 127; `M2APPTTests` 103; `InventoryTests` 89; `BTIMETests` 61; `BTASKTests` 58; `BTPTests` 51, 1 skipped of 52; `BACCTTests` 50; `BDBMTests` 45;
+`FormatParityTests` 37. Nothing was tried against the real service. Not run: `WindowChecksTests`, and `-Mode Full`.
+
 The release-note lines are in [next.md](../release-notes/next.md).

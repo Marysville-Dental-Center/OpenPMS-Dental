@@ -50,7 +50,7 @@ None of it is seen by staff:
 
 For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`; the rows
 to close by the API again at `a8e55bd`, specification `c8f097b`, at `842ec40dd` and at `527b3abb`,
-where 15 is still open). Each difference has the verdict the
+where 15 is still open, and once more at `b716e25c` on 2026-12-25, where 15, 33 and 34 are open). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -70,6 +70,8 @@ where 15 is still open). Each difference has the verdict the
 | 12 | The program's settings | One colon in the log line, not two | BUG 17 of part 2 |
 | 13 | Every list | The other computers are told at each save. The program tells them when the list window closes, so until then, or for good when it ends first, they work with the old list | BUG 24 of part 2 |
 | 15 | Edit Auto Note: new, changed, deleted, dragged | **Refused:** `createAutoNote`, `updateAutoNote` and `deleteAutoNote` are not served yet | CLOSE (API): served with the program's next release, whose table `autonoteproccode` they need. The program's part is done: the note and its procedure codes (`ProcCodes`) are one save |
+| 33 | Database Maintenance, dates of zeros, and Spec Char for the names of definitions | **Not fixed:** `runSetupMaintenanceCheck` is not served yet | CLOSE (API) |
+| 34 | Every save | **Refused** until the service lists `SetupListsArea` on `/definitions` | CLOSE (API), with the specification |
 | 29 | The HL7 Windows service | Does not run: it stops at its start, and no definition can be turned on | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 
 Closed on 2026-12-23 in the program (their numbers are left out above):
@@ -115,6 +117,7 @@ program, whose other areas still write some of them, and a list signalled twice 
 ## Before the area is switched on
 
 - Row 15 of the table above: auto notes are served with the program's next release.
+- `runSetupMaintenanceCheck` is served (row 33), and the feature is listed (row 34).
 - The Central Manager's process answers `IsDirect` (it has no practice session).
 - `DirectWriters.tsv`: these tables become `routed`.
 - **To try on a test system**, with the real service and a copy of the database; the tests' stand-in is not the service:

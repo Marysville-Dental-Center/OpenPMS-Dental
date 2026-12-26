@@ -87,7 +87,7 @@ recompute nothing: `Procedures.ComputeEstimates` and the claims' new references 
 ## Parity
 
 Compared on 2026-12-23: the program's code against the service's (`c591d7e`), save by save, for rows, amounts, dates, log lines, permissions, questions, texts and order; the fixes of Database Maintenance were compared for their queries, log texts and
-`dbmlog` rows. The rows to close by the API were read again on 2026-12-24 in the service's code at `842ec40dd`, which closes them all. Each difference has the verdict the [plan](../specs/api-migration.md) asks for: BUG with its
+`dbmlog` rows. The rows to close by the API were read again on 2026-12-24 in the service's code at `842ec40dd`, which closes them all, and the whole area once more at `b716e25c` on 2026-12-25. Each difference has the verdict the [plan](../specs/api-migration.md) asks for: BUG with its
 number in [section 9 of the design](../specs/api-insurance-setup.md#9-bugs-found), OWNER, or CLOSE. The area is not switched on while a row says CLOSE. With the area off nothing differs.
 
 | # | Save | Difference, routed | Verdict |
@@ -108,6 +108,7 @@ number in [section 9 of the design](../specs/api-insurance-setup.md#9-bugs-found
 | 30 | Every line of the Audit Trail | No hash (`securityloghash`) | OWNER: ["Remove it for API"](../decisions/owner-questions.md#the-openpms-api-and-other-answers-2026-11-28) |
 | 31 | Every line of the Audit Trail | The words are English on every computer | OWNER: ["Yes, English is fine"](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23) |
 | 32 | Edit Fee, a new fee whose box is emptied, then Save | Nothing is stored and nothing entered; the program enters two lines for the fee of 0 it made before the window opened and deletes then (`FormFeeEdit.cs:54`) | BUG 59 |
+| 34 | Edit Clearinghouse, Delete, with Legacy Open Dental claims on | Refused while a claim is being sent through it, or nobody has said whether it went | OWNER: [Legacy Open Dental claims](../specs/legacy-claims-sending.md) |
 
 Closed by the API and used since. 1 with `7c43fd0`: an entry of the Audit Trail names the computer and has the source None, or the 834 import's. The others with the service `842ec40dd`, read in its code:
 
@@ -130,7 +131,7 @@ plan's save too (58); 55 is about the file, which the program reads.
 
 The specification names the area's feature `InsuranceSetupArea` since `fe8ef7e`, as the program expects it, and says what `Plan.CarrierNum` beside `Carrier` means after Blank Plan, as the program sends it.
 
-**Closed in the program.** Bugs 39 to 43, 47, 48 and 53 of the design are fixed in the program too ([BUGS-INSURANCE](BUGS-INSURANCE.md), [BUGS-INSURANCE-2](BUGS-INSURANCE-2.md)), so both do the same. Edit Fee makes a new fee at Save instead of before the window opens; what is stored is the
+**Closed in the program.** Bugs 39 to 43, 47, 48, 53 and 61 of the design are fixed in the program too ([BUGS-INSURANCE](BUGS-INSURANCE.md), [BUGS-INSURANCE-2](BUGS-INSURANCE-2.md)), so both do the same. Edit Fee makes a new fee at Save instead of before the window opens; what is stored is the
 same, since the program deletes it when the window closes without Save.
 
 The allowed fees typed in a claim's payment are saved and logged with the payment by `receiveClaimPayment` and `receiveEraClaim`. `FeeL.SaveAllowedFeesFromClaimPayment`, for a payment the program saves itself, no longer sends them one by one as fees of Edit Fee

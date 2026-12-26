@@ -78,7 +78,7 @@ What is written directly beside the API's part, always after it. None is live: t
 
 Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`db3b082`, specification `7c43fd0`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
-`OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
+`OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. The service was read again at `b716e25c` on 2026-12-25 (read, not run). With the area off nothing differs.
 
 | # | Save | Difference, routed | Verdict |
 |---|---|---|---|
@@ -96,6 +96,8 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 12 | The Trophy folder, when two computers open the same patient at once | Both use the folder the first one stored; in the program the last one wins, and the images are in two folders | BUG 44 |
 | 17 | Provider Setup, Reassign | A patient whose provider was changed since the count keeps it | OWNER: as "Refuse with a message" (row 2) |
 | 18 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Patient` is served. Bugs 35 and 36 go with it | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
+| 20 | Edit Patient, Text OK from Yes to No, with the setting on | One text confirms it to the patient; staff are told when it did not go | OWNER: ["Settings made to work"](../specs/settings-made-to-work.md) |
+| 21 | Every save | **Refused** until the service lists `PatientsArea` on `/patients` | CLOSE (API), with the specification |
 
 Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 
@@ -110,7 +112,9 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
 | Database Maintenance's checks and tools over every table do this area's tables through the API | `runPatientsMaintenanceCheck`, `cleanNotesWhiteSpace`, `cleanInvalidCharacters` (specification `fe8ef7e`; [MA-ROUTE-TASKS](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table)) | `TheChecksOverEveryTable_GoToEachRoutedArea`, `WideMaintenanceDbTests` |
 
-The dates and money of the log's lines have the computer's format since the service `842ec40dd` (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)). Nothing is left to close by the API.
+The dates and money of the log's lines have the computer's format since the service `842ec40dd` (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)). But for the feature (row 21), nothing is left to close by the API.
+
+Closed by the program on 2026-12-25 (19): the two tables of customer references (`custreference`, `custrefentry`) are the program's, so Database Maintenance fixes their dates itself, also with the area on (`WideMaintenanceTablesTests`).
 
 In an import whose rows the API does not take for its line (more than 200, a value over 4,000 characters), the program writes the line of those rows, as before. The rows of the line are in the API's order: the patient's first.
 
@@ -139,3 +143,5 @@ Specification `7c43fd0` (2026-12-23): `PatientImportsTests` has 15 tests and `Pa
 were not driven. Gate of 2026-12-23, a full build with analyzers and 23 suites: 4,726 tests, 4,572 passed, 154 skipped (galleries, devices), none failed. Among them: `OpenPmsApiTests` 2,158 passed, 24 skipped of
 2,182; `UiRefreshTests` 476, 119 skipped of 595; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `MiddleTierMockTests` 152; `NoHqTests` 147; `BPROCTests` 127; `BAUDITTests` 87; `EFormTests` 75; `SheetTests` 31;
 `VBRIDGE2Tests` 64.
+
+What the readings before the trial found (2026-12-25): the tests and the gate are in [MA-ROUTE-CHART](MA-ROUTE-CHART.md#tests).

@@ -202,3 +202,5 @@ signer, which lacks the client's new `saveSheet` and is none of this area's. `Op
 1 skipped of 172; `MiddleTierMockTests` 152; `NoHqTests` 147; `BTASKTests` 57; `BDBMTests` 40. The task window was not driven against the stand-in.
 
 The release-note lines are in [next.md](../release-notes/next.md).
+
+What the readings before the trial found (2026-12-25): the tests and the gate are in [MA-ROUTE-CHART](MA-ROUTE-CHART.md#tests).

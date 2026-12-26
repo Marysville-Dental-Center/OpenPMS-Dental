@@ -47,7 +47,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///or into the test that compares this list with the program's writers (WideMaintenanceTablesTests), with the reason why not. A table stands with the area whose operation looks
 		///at it, not always with the one that saves it: recalls with appointments, statements with the ledger, routine maintenance with the setup lists.</summary>
 		private static readonly WideArea[] _arrayAreas={
-			new WideArea(ApiArea.Patients,ApiOperations.RunPatientsMaintenanceCheck,"address custrefentry custreference ehrpatient employer formpat guardian patfield patient patientlink "
+			new WideArea(ApiArea.Patients,ApiOperations.RunPatientsMaintenanceCheck,"address ehrpatient employer formpat guardian patfield patient patientlink "
 				+"patientnote patientrace patrestriction payortype phonenumber popup question reactivation refattach referral referralcliniclink"),
 			new WideArea(ApiArea.Procedures,ApiOperations.RunProceduresMaintenanceCheck,"codegroup orthocase orthoplanlink orthoproclink orthoschedule proccodenote procedurecode procedurelog "
 				+"procgroupitem procmultivisit procnote"),

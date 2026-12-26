@@ -129,23 +129,24 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 
-  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` and `527b3abb` on 2026-12-24 (read, not run):
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` and `527b3abb` on 2026-12-24; every area but the ledger was read again at `b716e25c`, 2026-12-25 (read, not run):
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
-  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 15 | 9 | 5 | 1 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 17 | 7 | 7 | 3 | 0 |
-  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 14 | 10 | 4 | 0 | 0 |
-  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
-  | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 18 | 10 | 4 | 4 | 0 |
-  | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program), the scans of amendments at `b716e25c` | 43 | 26 | 8 | 9 | 0 |
-  | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021`, the typed notes at `b716e25c` | 24 | 17 | 5 | 2 | 0 |
-  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), served at `9cc367a98` (read on 2026-12-25) | 28 | 18 | 4 | 6 | 0 |
+  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 17 | 9 | 5 | 3 | 0 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 23 | 9 | 7 | 7 | 0 |
+  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity) | 16 | 10 | 5 | 1 | 0 |
+  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 17 | 11 | 3 | 3 | 0 |
+  | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 16 | 9 | 4 | 3 | 0 |
+  | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 17 | 11 | 6 | 0 | 0 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 49 | 28 | 8 | 13 | 0 |
+  | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity) | 31 | 20 | 5 | 6 | 0 |
+  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity) | 31 | 18 | 4 | 9 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; read in the service on 2026-12-25 | 30 | 10 | 6 | 14 | 0 |
-  | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), served at `527b3abb` | 5 | 4 | 1 | 0 | 0 |
+  | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity) | 6 | 5 | 1 | 0 | 0 |
   | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#parity), the first half of M-K, by the specification `fa5e3f7` (not served yet) | 14 | 7 | 6 | 1 | 0 |
 
+  An area's feature that the service does not list yet is counted for setup lists and patients, whose tables have a row for it; none of the areas is listed at `b716e25c`.
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
   What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
 

@@ -171,11 +171,12 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(B.DatabaseMaintenances.AppointmentsNoPattern(false,B.DbmMode.Fix),"AppointmentsNoPattern: not fixed:");
 		}
 
+		///<summary>The API names providers and views itself. A view whose name begins with a number was given another view's name, and one such name ended in an error after the fix was made.</summary>
 		[TestMethod]
-		public void DatabaseMaintenance_NamesTheProvidersAndViews() {
-			Assert.AreEqual("Removed 'Sample, Pat' from Appointment Views: Hygiene, 9\r\nAppointment Views deleted for having no remaining items: Hygiene\r\n",
-				AppointmentMaintenance.NameViews("Removed ProvNum 3 from Appointment Views: 8, 9\r\nAppointment Views deleted for having no remaining items: 8\r\n",
-					x => x==3 ? "Sample, Pat" : "?",x => x==8 ? "Hygiene" : ""));
+		public void DatabaseMaintenance_TheNamesInTheLog_AreTheApis() {
+			const string LOG="Removed 'Sample, Pat' from Appointment Views: 1 Front, 5, Hygiene\r\nAppointment Views deleted for having no remaining items: 5, Hygiene\r\n";
+			_kit.Api.Serve(ApiOperations.RunAppointmentsMaintenanceCheck,call => new JsonObject { ["Log"]=LOG,["NumberFound"]=2 });
+			Assert.AreEqual(LOG,B.DatabaseMaintenances.ProviderHiddenOnAppointmentView(true,B.DbmMode.Fix));
 		}
 		#endregion 29: the operatories' tools and Database Maintenance
 	}

@@ -227,3 +227,5 @@ change, but for the event of the accounts and the kinds of record in `UsedBy`, w
 **The lock of a reconcile, a supplier's password, late punches:** two tests in `FB2Tests` (`TimeCardAndAccountingRightsTests`, the windows themselves, the area off) and one in `TimeClockTests`; each failed before the change. Pictures:
 `SupplierPasswordGallery`, drawn by FitGallery (`FormSupplierEdit#supplier-before`, `#supplier-hidden`, `#supplier-shown`, `FormSuppliers#supplier-before`, `#supplier-list`) at 100% and 150%. Gate of 2026-12-24, a full build with
 analyzers and 16 suites: 6,755 tests, 6,606 passed, 148 skipped, 1 failed: `BINBTests`, `FormSheetFillEdit_ChecksTopazSignaturesBeforeItWritesTheSheet`, which pins the source of a window that this work does not touch.
+
+What the readings before the trial found (2026-12-25): the tests and the gate are in [MA-ROUTE-CHART](MA-ROUTE-CHART.md#tests).
