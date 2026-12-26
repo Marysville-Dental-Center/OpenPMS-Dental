@@ -572,7 +572,7 @@ deleted only after every call succeeded.
 ### S16. Canadian carrier list (OpenPmsDentalBusiness/Misc/ItransNCpl.cs:134) → `importCanadianCarriers`
 
 Hourly at a computer whose default clearinghouse is ITRANS 2.0, and by hand from Carriers. The program (which alone can reach the vendor's program) sends the list; the API
-inserts and updates as lines 137-258 (automatic: `UserNum` 0). Log CarrierCreate `Carrier X imported automatically.` Signal by hand only today: always.
+inserts and updates as lines 137-258 (automatic: `UserNum` 0). Log CarrierCreate `Carrier X imported automatically.` Signal by hand only today: always. What a carrier of the list lacks stays as it is stored, or empty for a new one (bug 65).
 
 ### S17. The fee tools (FRM/FormFeeSchedTools.cs) → `startFeeToolRun`, `getFeeToolRun`, `cancelFeeToolRun`
 
@@ -986,6 +986,9 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
     their order. The API still takes one off each later one (at least 0), so 1, 1, 2 without the first becomes 0, 1: to be fixed there.
 64. **A patient's discount plan, or its adjustment type, that is gone** (`ControlFamily.FillInsData`, `FormDiscountPlanSubEdit`): the Family module did not open for the patient. **Fixed**: it says "Discount plan not found" or "Adjustment type
     not found" and shows the rest, and the plan can be dropped. Nothing to change in the API, which drops it too.
+65. **The Canadian carrier list, a carrier without an address, versions or a name** (`ItransNCpl.UpdateCarriersFromJsonList`): the import stopped there, with the carriers before it changed and those after it not. **Fixed**: what the
+    file lacks stays as it is stored, or empty for a new carrier, and the rest goes on; one without an electronic ID is passed over, and one without a name is not added. The API refuses the whole list for a carrier without
+    a name, an electronic ID or a version, so the program leaves such a carrier out and its row is not brought up to date: to be changed there, with `Versions` and `CarrierName` that may be empty.
 
 ## 10. Questions for the owner
 

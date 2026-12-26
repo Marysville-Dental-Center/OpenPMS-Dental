@@ -452,6 +452,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   ([port note](../port-notes/BUGS-INSURANCE-5.md)).
 - **Dropping insurance** numbers the plans that stay 1, 2, 3 again, also where old data had two primary plans or a gap. It could stop with an error after the plan was dropped, or leave a patient without a primary plan.
 - **Family module:** it opens for a patient whose discount plan, or the plan's adjustment type, no longer exists, and says which was not found. The plan can be dropped there.
+- **Carriers, ITRANS 2.0 import:** a carrier in the list without an address, versions or a French name no longer stops the import halfway. What the list lacks stays as you have it, and the other carriers are brought up to date.
 
 ### Insurance and fees: copies, global updates and appointments
 

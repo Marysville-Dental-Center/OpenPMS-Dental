@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -59,6 +60,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
+				return Lans.g("Clearinghouse","Failed to import json.");
+			}
+			if(iTransNCpl?.ListCarriers==null) {
 				return Lans.g("Clearinghouse","Failed to import json.");
 			}
 			try {
@@ -136,10 +140,12 @@ namespace OpenPmsDentalBusiness {
 		///  using the supported transaction types and supported transaction versions of claim_processors for all carriers in our database with matching ElectID.
 		///The carrier name, address, and phone number do not matter for Canadian eclaims.
 		///These pieces of information are only useful for printed claims (roughly 1% of all claims) and for when the dental office needs to contact the carrier for questions.
+		///The file is another program's: what a carrier in it lacks (an address, versions, a name) stays as it is in the database, or empty for a new one, and the other carriers go on. One without an ElectID is passed over,
+		///and one without a name is not added.
 		///</summary>
 		public static void UpdateCarriersFromJsonList(ItransNCpl iTransNCpl,bool isAutomatic=true,ItransImportFields fieldsToImport=ItransImportFields.None) {
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				ImportCalls.ImportCanadianCarriers(iTransNCpl.ListCarriers.Where(x => x.Versions!=null && x.Versions.Count>0).Select(ToEntry).ToList(),
+				ImportCalls.ImportCanadianCarriers(iTransNCpl.ListCarriers.Where(x => IsWhole(x)).Select(ToEntry).ToList(),
 					Enum.GetValues(typeof(ItransImportFields)).Cast<ItransImportFields>().Where(x => x!=ItransImportFields.None && fieldsToImport.HasFlag(x)).Select(x => x.ToString()).ToList(),
 					isAutomatic);
 				return;
@@ -147,13 +153,19 @@ namespace OpenPmsDentalBusiness {
 			List<CanadianNetwork> listCanadianNetworks=CanadianNetworks.GetDeepCopy();
 			//Loop through all of the carriers present within the n-cpl.json file.
 			foreach(ItransNCpl.Carrier jsonCarrier in iTransNCpl.ListCarriers) {//Update carriers.
+				if(string.IsNullOrWhiteSpace(jsonCarrier?.Bin)) {
+					continue;//It would be taken for every carrier that has no ElectID.
+				}
+				string name=FitCarrier(jsonCarrier.Name?.En,nameof(OpenPmsDentalBusiness.Carrier.CarrierName));
+				string nameFrench=jsonCarrier.Name?.Fr??"";
+				string cdaNetVersion=GetCdaNetVersion(jsonCarrier);//Will be empty string if not found.
 				string jsonCarrierPhone=GetPhoneNumberFromJsonCarrier(jsonCarrier);//Will be empty string if not found.
 				//Find all of the carriers in the database that have a matching ElectID and are flagged as IsCDA.
 				List<OpenPmsDentalBusiness.Carrier> listDbCarriers=Carriers.GetAllByElectId(jsonCarrier.Bin).FindAll(x => x.IsCDA);
 				//There are no carriers with this ElectID in the database with a matching name so insert one with this name.
-				if(fieldsToImport.HasFlag(ItransImportFields.AddMissing)
-					&& (listDbCarriers.IsNullOrEmpty() || !listDbCarriers.Any(x => x.CarrierName.ToLower()==jsonCarrier.Name.En.ToLower()
-					|| x.CarrierName.ToLower()==jsonCarrier.Name.Fr.ToLower())))
+				if(fieldsToImport.HasFlag(ItransImportFields.AddMissing) && !string.IsNullOrWhiteSpace(name)
+					&& (listDbCarriers.IsNullOrEmpty() || !listDbCarriers.Any(x => x.CarrierName.ToLower()==name.ToLower()
+					|| x.CarrierName.ToLower()==nameFrench.ToLower())))
 				{
 					#region Insert new carrier
 					OpenPmsDentalBusiness.Carrier carrierNew=new OpenPmsDentalBusiness.Carrier();
@@ -161,19 +173,11 @@ namespace OpenPmsDentalBusiness {
 					TrySetCanadianNetworkNum(jsonCarrier,carrierNew,listCanadianNetworks);
 					carrierNew.ElectID=jsonCarrier.Bin;
 					carrierNew.IsCDA=true;
-					carrierNew.CarrierName=jsonCarrier.Name.En;
-					carrierNew.Phone=TelephoneNumbers.AutoFormat(jsonCarrierPhone);
-					if(jsonCarrier.Address.Count()>0) {
-						Address add=jsonCarrier.Address.First();
-						carrierNew.Address=add.Street1;
-						carrierNew.Address2=add.Street2;
-						carrierNew.City=add.City;
-						carrierNew.State=add.Province;
-						carrierNew.Zip=add.Postal_Code;
-					}
+					carrierNew.CarrierName=name;
+					carrierNew.Phone=FitCarrier(TelephoneNumbers.AutoFormat(jsonCarrierPhone),nameof(OpenPmsDentalBusiness.Carrier.Phone));
+					SetAddress(carrierNew,jsonCarrier);
 					carrierNew.CanadianSupportedTypes=GetSupportedTypes(jsonCarrier);
-					carrierNew.CDAnetVersion=POut.Int(jsonCarrier.Versions.Max(x => PIn.Int(x))).PadLeft(2,'0');//Version must be in 2 digit format. ex. 02.
-					carrierNew.CarrierName=jsonCarrier.Name.En;
+					carrierNew.CDAnetVersion=cdaNetVersion;
 					try {
 						Carriers.Insert(carrierNew);
 						SecurityLogs.MakeLogEntry(EnumPermType.CarrierCreate,0,"Carrier "+carrierNew.CarrierName+" imported automatically.");
@@ -190,6 +194,46 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>The OpenPMS API refuses the whole list for one carrier without an ElectID, a name or a version, so such a one is left out and stays as it is.</summary>
+		private static bool IsWhole(Carrier jsonCarrier) {
+			return !string.IsNullOrWhiteSpace(jsonCarrier?.Bin) && !string.IsNullOrWhiteSpace(jsonCarrier.Name?.En) && GetVersions(jsonCarrier).Count>0;
+		}
+
+		///<summary>The CDAnet versions of a carrier, 0 to 99. Anything else in the file is passed over.</summary>
+		private static List<int> GetVersions(Carrier jsonCarrier) {
+			List<int> listVersions=new List<int>();
+			foreach(string strVersion in jsonCarrier.Versions??new List<string>()) {
+				if(int.TryParse(strVersion?.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out int version) && version<=99) {
+					listVersions.Add(version);
+				}
+			}
+			return listVersions;
+		}
+
+		///<summary>The newest version in 2 digit format, ex. 02. An empty string when the carrier has none.</summary>
+		private static string GetCdaNetVersion(Carrier jsonCarrier) {
+			List<int> listVersions=GetVersions(jsonCarrier);
+			return listVersions.Count==0 ? "" : POut.Int(listVersions.Max()).PadLeft(2,'0');
+		}
+
+		///<summary>A text of the file as the column of the carrier table stores it. Never null.</summary>
+		private static string FitCarrier(string text,string column) {
+			return TextFit.Start(text,ColumnWidths.Get<OpenPmsDentalBusiness.Carrier>(column));
+		}
+
+		///<summary>The first address of the file. A carrier that has none there keeps its own.</summary>
+		private static void SetAddress(OpenPmsDentalBusiness.Carrier carrier,Carrier jsonCarrier) {
+			Address address=jsonCarrier.Address?.FirstOrDefault();
+			if(address==null || new[] { address.Street1,address.Street2,address.City,address.Province,address.Postal_Code }.All(x => string.IsNullOrEmpty(x))) {
+				return;
+			}
+			carrier.Address=FitCarrier(address.Street1,nameof(carrier.Address));
+			carrier.Address2=FitCarrier(address.Street2,nameof(carrier.Address2));
+			carrier.City=FitCarrier(address.City,nameof(carrier.City));
+			carrier.State=FitCarrier(address.Province,nameof(carrier.State));
+			carrier.Zip=FitCarrier(address.Postal_Code,nameof(carrier.Zip));
+		}
+
 		///<summary>MA-ROUTE-INS: a carrier of the list as the OpenPMS API takes it, which does with it what UpdateCarriersFromJsonList does here.</summary>
 		private static Api.CanadianCarrierEntry ToEntry(Carrier jsonCarrier) {
 			Address address=jsonCarrier.Address?.FirstOrDefault();
@@ -203,8 +247,8 @@ namespace OpenPmsDentalBusiness {
 				City=address?.City??"",
 				State=address?.Province??"",
 				Zip=address?.Postal_Code??"",
-				NetworkFolders=(jsonCarrier.Network??new List<Network>()).Select(x => x.Network_Folder??"").ToList(),
-				Versions=jsonCarrier.Versions.Select(x => PIn.Int(x)).ToList(),
+				NetworkFolders=(jsonCarrier.Network??new List<Network>()).Select(x => x?.Network_Folder??"").ToList(),
+				Versions=GetVersions(jsonCarrier),
 				SupportedTypes=Api.SetupLists.SetupListCalls.ToFlagNames(GetSupportedTypes(jsonCarrier)),
 			};
 		}
@@ -246,7 +290,10 @@ namespace OpenPmsDentalBusiness {
 			//Since Reversals must be done same day and primary claims only, they are not very useful and we can afford to have this flag wrong.
 			odCarrier.CanadianSupportedTypes=odCarrier.CanadianSupportedTypes&~(CanSupTransTypes.ClaimReversal_02|CanSupTransTypes.ClaimReversalResponse_12);
 			odCarrier.CanadianSupportedTypes|=GetSupportedTypes(jsonCarrier);//If the reversal flag is still present, it will be added back here.
-			odCarrier.CDAnetVersion=POut.Int(jsonCarrier.Versions.Max(x => PIn.Int(x))).PadLeft(2,'0');//Version must be in 2 digit format. ex. 02.
+			string cdaNetVersion=GetCdaNetVersion(jsonCarrier);
+			if(cdaNetVersion!="") {
+				odCarrier.CDAnetVersion=cdaNetVersion;
+			}
 			List<ItransImportFields> listFields=Enum.GetValues(typeof(ItransImportFields)).Cast<ItransImportFields>().ToList();
 			foreach(ItransImportFields field in listFields) {
 				if(fieldsToImport==ItransImportFields.None) {
@@ -258,21 +305,18 @@ namespace OpenPmsDentalBusiness {
 				switch(field) {
 					case ItransImportFields.Phone:
 						if(string.IsNullOrEmpty(odCarrier.Phone)) {
-							odCarrier.Phone=TelephoneNumbers.AutoFormat(jsonCarrierPhone);
+							odCarrier.Phone=FitCarrier(TelephoneNumbers.AutoFormat(jsonCarrierPhone),nameof(odCarrier.Phone));
 						}
 						break;
 					case ItransImportFields.Address:
-						if(jsonCarrier.Address.Count()>0 && string.IsNullOrEmpty(odCarrier.Address)) {
-							Address add=jsonCarrier.Address.First();
-							odCarrier.Address=add.Street1;
-							odCarrier.Address2=add.Street2;
-							odCarrier.City=add.City;
-							odCarrier.State=add.Province;
-							odCarrier.Zip=add.Postal_Code;
+						if(string.IsNullOrEmpty(odCarrier.Address)) {
+							SetAddress(odCarrier,jsonCarrier);
 						}
 						break;
 					case ItransImportFields.Name:
-						odCarrier.CarrierName=jsonCarrier.Name.En;
+						if(!string.IsNullOrWhiteSpace(jsonCarrier.Name?.En)) {
+							odCarrier.CarrierName=FitCarrier(jsonCarrier.Name.En,nameof(odCarrier.CarrierName));
+						}
 						break;
 				}
 			}
@@ -289,16 +333,17 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static void TrySetCanadianNetworkNum(Carrier jsonCarrier,OpenPmsDentalBusiness.Carrier odCarrier,List<CanadianNetwork> listCanadianNetworks) {
-			if(jsonCarrier.Network==null || jsonCarrier.Network.Count==0) {
+			List<Network> listNetworks=(jsonCarrier.Network??new List<Network>()).Where(x => x!=null).ToList();
+			if(listNetworks.Count==0) {
 				return;//We need to be careful not to fully trust data coming from other applications.
 			}
 			//Telus B is now the primary network in Canada, includes almost all carriers.
-			Network jsonCarrierNetwork=jsonCarrier.Network.FirstOrDefault(x => x.Network_Folder=="TGB");
+			Network jsonCarrierNetwork=listNetworks.FirstOrDefault(x => x.Network_Folder=="TGB");
 			if(jsonCarrierNetwork==null) {//We have a bypass that treats INSTREAM like Telus B.  Try looking for INSTREAM now.
-				jsonCarrierNetwork=jsonCarrier.Network.FirstOrDefault(x => x.Network_Folder=="INS");
+				jsonCarrierNetwork=listNetworks.FirstOrDefault(x => x.Network_Folder=="INS");
 			}
 			if(jsonCarrierNetwork==null) {//Otherswise default to first value in list.
-				jsonCarrierNetwork=jsonCarrier.Network[0];
+				jsonCarrierNetwork=listNetworks[0];
 			}
 			string odAbbr="";
 			switch(jsonCarrierNetwork.Network_Folder) {
@@ -488,7 +533,7 @@ namespace OpenPmsDentalBusiness {
 
 		public class EnumConverter:StringEnumConverter {
 			public override object ReadJson(JsonReader reader,Type objectType,object existingValue,JsonSerializer serializer) {
-				if(string.IsNullOrEmpty(reader.Value.ToString())) {
+				if(string.IsNullOrEmpty(reader.Value?.ToString())) {
 					return EnumNXYZ.Missing;
 				}
 				return base.ReadJson(reader,objectType,existingValue,serializer);

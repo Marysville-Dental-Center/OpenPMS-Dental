@@ -1,6 +1,6 @@
 # Port note: BUGS-INSURANCE-5, insurance on old rows
 
-Numbers 62 to 64 of section 9 of [insurance setup and fees onto the OpenPMS API](../specs/api-insurance-setup.md#9-bugs-found). The note before is [BUGS-INSURANCE-4](BUGS-INSURANCE-4.md). They were found by the trial that does the
+Numbers 62 to 65 of section 9 of [insurance setup and fees onto the OpenPMS API](../specs/api-insurance-setup.md#9-bugs-found). The note before is [BUGS-INSURANCE-4](BUGS-INSURANCE-4.md). They were found by the trial that does the
 same work directly and through the API on made-up rows such as old databases have: rows that name a record that is gone, and numbers that no window stores today.
 
 | Row | What staff saw | Now |
@@ -13,7 +13,15 @@ Code: `InsSubs.RefreshForFam` has no insurance for a family without members, ins
 who is gone; `PatPlans.Delete`; `DiscountPlans.GetAdjTypeName`. Nothing is repaired by itself: Database Maintenance has its checks for such rows (`PatPlanDeleteWithInvalidPatNum`, `PatPlanOrdinalDuplicates`, `PatPlanOrdinalZeroToOne`,
 `PatPlanOrdinalTwoToOne`).
 
+**The Canadian carrier list** (65), found while its action for the trial was written. A carrier in the ITRANS list without an address, versions or a French name stopped the import with an error, by hand and in the hourly check, whose
+next runs then said that the list had not changed. Now a carrier keeps what the program has for a field that the list lacks (a new one has it empty) and the others follow. Also: a carrier without an electronic ID is passed over (it
+was taken for every Canadian carrier that has none), one without a name is not added, a version is a number from 0 to 99, a transaction type may be `null`, and long texts are cut as the column stores them. Code: `ItransNCpl`.
+Through the API such a carrier is left out until the API takes it, because it refuses the whole list for it.
+
 ## Tests
 
 `OldRowsDbTests` in `M2INSPLANTests`, on its scratch database, synthetic data. Without the fixes 13 of its 15 cases fail; the other two are the ordinary ones, positions 1, 2, 3 with the second or the last
 dropped, which passed before too. With them all 15 pass.
+
+`CanadianCarrierListDbTests`, the same. Without the fix 9 of its 11 cases fail; the other two are a carrier that lacks nothing and texts that are too long, which the database
+cut by itself in the test. With it all 11 pass, and so does `InsuranceImportsTests.CanadianCarriers_AreSentAsTheListHasThem` in `OpenPmsApiTests`, whose list has such carriers now (it fails without).

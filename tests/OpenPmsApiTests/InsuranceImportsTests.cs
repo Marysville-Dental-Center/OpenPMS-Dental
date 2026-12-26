@@ -143,12 +143,13 @@ namespace OpenPmsApi.Tests {
 		public void CanadianCarriers_AreSentAsTheListHasThem() {
 			ItransNCpl itransNCpl=JsonConvert.DeserializeObject<ItransNCpl>("{\"Carriers\":[{\"Name\":{\"En\":\"Example Life\",\"Fr\":\"Exemple Vie\"},\"Bin\":\"000001\",\"Versions\":[\"04\"],\"Claim_11\":\"Y\","
 				+"\"Telephone\":[],\"Address\":[{\"Street1\":\"1 Test St\",\"City\":\"Sampletown\",\"Province\":\"ON\",\"Postal_Code\":\"A1A 1A1\"}],\"Network\":[{\"Network_Folder\":\"TEST\"}]},"
-				+"{\"Name\":{\"En\":\"No version\"},\"Bin\":\"000002\",\"Versions\":[]}]}")!;
+				+"{\"Name\":{\"En\":\"No version\"},\"Bin\":\"000002\",\"Versions\":[]},{\"Name\":{\"En\":\"No version either\"},\"Bin\":\"000003\",\"Versions\":[\"new\",\"123\"]},"
+				+"{\"Name\":{\"Fr\":\"Sans nom\"},\"Bin\":\"000004\",\"Versions\":[\"04\"]},{\"Name\":{\"En\":\"No number\"},\"Versions\":[\"04\"]},null]}")!;
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportCanadianCarriers,"{\"Created\":1,\"Updated\":0,\"Skipped\":0}");
 			ItransNCpl.UpdateCarriersFromJsonList(itransNCpl,isAutomatic:false,ItransImportFields.Phone|ItransImportFields.AddMissing);
 			JsonObject body=listBodies.Single();
 			CollectionAssert.AreEqual(new[] { "Phone","AddMissing" },body["Import"]!.AsArray().Select(x => (string?)x).ToList());
-			Assert.AreEqual(1,body["Carriers"]!.AsArray().Count,"One without a version is left out, as before.");
+			Assert.AreEqual(1,body["Carriers"]!.AsArray().Count,"One without a version, a name or a number is left out: the service would refuse the whole list.");
 			JsonNode carrier=body["Carriers"]![0]!;
 			Assert.AreEqual(("000001","Example Life","Exemple Vie","ON","TEST",4),((string?)carrier["ElectID"],(string?)carrier["CarrierName"],(string?)carrier["CarrierNameFrench"],(string?)carrier["State"],
 				(string?)carrier["NetworkFolders"]![0],(int)carrier["Versions"]![0]!));
