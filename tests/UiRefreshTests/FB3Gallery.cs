@@ -425,12 +425,12 @@ namespace UiRefreshTests {
 		#endregion Procedure buttons
 
 		///<summary>A dialog with its Load run at the scale (FormODBase's layout manager, as WindowBuilder.LayOutAt lays a window out, then the fonts
-		///Windows scales), never shown: its client area.</summary>
+		///Windows scales, the text of its lists, grids and tabs painted at the scale's dpi), never shown: its client area.</summary>
 		internal static Bitmap DrawDialogAt(FormODBase formODBase,float scale,Action<FormODBase> actionBeforeCapture=null) {
 			if(scale==1f) {
 				return DocScreenshots.DrawDialog(formODBase,actionBeforeCapture);
 			}
-			return DocScreenshots.DrawDialog(formODBase,form => {
+			return DesignSheetWindows.DrawAtDpi(scale,() => DocScreenshots.DrawDialog(formODBase,form => {
 				LayoutManagerForms layoutManager=form.GetLayoutManager();
 				layoutManager.SetScaleMS(scale);
 				int widthBorder=(int)Math.Round(8+(5*(layoutManager.GetScaleMS()-1)),MidpointRounding.AwayFromZero);
@@ -448,7 +448,7 @@ namespace UiRefreshTests {
 				GridStyleGallery.ScaleFontsAsWindowsDoes(panelClient??form,scale);
 				DocScreenshots.Settle();
 				actionBeforeCapture?.Invoke(form);
-			});
+			}));
 		}
 	}
 }

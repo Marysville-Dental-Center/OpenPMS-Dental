@@ -416,6 +416,25 @@ namespace UiRefreshTests {
 		///widths LayoutManager's), so a 150% picture shows the tabs' text at the size Windows gives it. Off unless the mocks set it.</summary>
 		public static bool IsTabControlPaintedAtDpi;
 
+		///<summary>The picture funcDraw draws, with the text of lists, grids and tab controls at the size a screen of the scale gives it (PaintDpiScale, IsGridPaintedAtDpi and IsTabControlPaintedAtDpi for
+		///the call): the program makes their fonts from LayoutManager's zoom only, in points, as its labels' and buttons' fonts, and leaves the dpi part to Windows.</summary>
+		public static Bitmap DrawAtDpi(float scale,Func<Bitmap> funcDraw) {
+			float paintDpiScaleBefore=PaintDpiScale;
+			bool isGridBefore=IsGridPaintedAtDpi;
+			bool isTabControlBefore=IsTabControlPaintedAtDpi;
+			PaintDpiScale=scale;
+			IsGridPaintedAtDpi=true;
+			IsTabControlPaintedAtDpi=true;
+			try {
+				return funcDraw();
+			}
+			finally {
+				PaintDpiScale=paintDpiScaleBefore;
+				IsGridPaintedAtDpi=isGridBefore;
+				IsTabControlPaintedAtDpi=isTabControlBefore;
+			}
+		}
+
 		///<summary>The controls painted at the screen's dpi at a scale other than 1 (see PaintDpiScale): their own OnPaint draws all of their
 		///text with GDI+ (Graphics.DrawString) in fonts made from LayoutManager's zoom only.</summary>
 		private static bool IsPaintedAtDpi(Control control) {

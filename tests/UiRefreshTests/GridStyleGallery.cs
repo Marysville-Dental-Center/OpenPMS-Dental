@@ -114,6 +114,7 @@ namespace UiRefreshTests {
 		///the other controls that draw their own text with the font LayoutManager gives them (the zoom only, the dpi part left to Windows): check
 		///boxes, radio buttons, group boxes' titles and buttons, stock and the program's. At 96 dpi the harness drew them at the 100% size beside
 		///inputs at the 150% size; with the font of the scale the labels, the check boxes and the inputs beside them match, as on a 150% screen.
+		///The program's combo box too: it draws its text in the font LayoutManager gives it, so only one inside a group box (whose font it takes) was drawn at the size of the scale.
 		///Two passes: every size is read before any is set, because a control whose font is ambient (LayoutManager sets a font only where it
 		///differs from the parent's) would otherwise take its scaled group box's font and be scaled twice.</summary>
 		internal static void ScaleFontsAsWindowsDoes(Control control,float scale) {
@@ -130,7 +131,8 @@ namespace UiRefreshTests {
 				//UI-CAL-2: MonthCalendarOD too: before UI-CAL-2 it drew its text in points, which Windows draws at its dpi (the harness drew 100%
 				//text in the 150% calendar); since UI-CAL-2 it draws in pixels at its own scale from its 96 dpi size, whatever its font now.
 				if(child is DateTimePicker || child is UpDownBase || child is OpenPmsDental.UI.ComboBoxClinicPicker || child is Label
-					|| child is System.Windows.Forms.ButtonBase || child is OpenPmsDental.UI.CheckBox || child is OpenPmsDental.UI.MonthCalendarOD)
+					|| child is System.Windows.Forms.ButtonBase || child is OpenPmsDental.UI.CheckBox || child is OpenPmsDental.UI.MonthCalendarOD
+					|| child is OpenPmsDental.UI.ComboBox)
 				{
 					listScaled.Add(Tuple.Create(child,child.Font));
 					continue;
