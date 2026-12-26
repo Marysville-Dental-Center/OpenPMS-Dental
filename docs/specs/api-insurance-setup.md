@@ -184,7 +184,7 @@ silently until the next read.
 | `IncrementOrthoNextClaimDates` (212) | `OrthoAutoNextClaimDate`. With claims served, `createClaimsFromProcedures` `OrthoAuto` already writes it in the service (`ortho_auto.rs:218`) and the program writes it again: the program's write goes |
 
 **`Delete`**: `RemoveAssignedUser` (the plan's benefit verification loses its user and assignment date when its user is this coverage's); the row; its own `benefit` rows, **not
-logged**; its verification row; each later coverage's `Ordinal` less 1, logged; estimates with completed procedures (3.2). It does not log the drop itself: the caller does.
+logged**; its verification row; the coverages that stay numbered 1, 2, 3 in their order, each that moves logged (bug 63); estimates with completed procedures (3.2). It does not log the drop itself: the caller does.
 
 ### 3.6 Benefits and substitution links
 
@@ -977,6 +977,15 @@ Found afterwards, about money ([port note](../port-notes/BUGS-INSURANCE-4.md)):
     of a dependent's answer became overrides of the patient whose window was open, so estimates used another member's deductible or maximum. **Fixed** (`BenefitImport.SetOwners`): of another member's answer only the family's benefits are imported, and a
     message says whose plan to open for the rest. The program picks the benefits; the API stores what the window saves, so there is nothing to change there.
 61. **Setup Wizard, a fee file** (`FeeL.ImportFees`): the Audit Trail's line of each fee had a comma with nothing before it ("Procedure: D0120, , New Fee: ..."). **Fixed**: the words of the Fee Tools' import, which the API writes too.
+
+Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
+
+62. **Coverage of a patient who is gone** (`InsSubs.RefreshForFam`, `InsPlans.ComputeEstimatesForPatNums`): a database error stopped saving, verifying or dropping coverage of every plan that such a row is on, after part of it was stored, and
+    Move Subscribers halfway. **Fixed**: that patient has no estimates to work out, and the others' are. The API does the same.
+63. **Dropping coverage when positions are not 1, 2, 3** (`PatPlans.Delete`): the later ones went down by one, so a position that was there twice, or 0, became 0 or stopped the drop halfway. **Fixed**: those that stay are numbered 1, 2, 3 in
+    their order. The API still takes one off each later one (at least 0), so 1, 1, 2 without the first becomes 0, 1: to be fixed there.
+64. **A patient's discount plan, or its adjustment type, that is gone** (`ControlFamily.FillInsData`, `FormDiscountPlanSubEdit`): the Family module did not open for the patient. **Fixed**: it says "Discount plan not found" or "Adjustment type
+    not found" and shows the rest, and the plan can be dropped. Nothing to change in the API, which drops it too.
 
 ## 10. Questions for the owner
 

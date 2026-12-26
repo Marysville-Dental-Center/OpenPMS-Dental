@@ -114,6 +114,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets new List for the specified family.  The only insSubs it misses are for claims with no current coverage.  These are handled as needed.</summary>
 		public static List<InsSub> RefreshForFam(Family family) {
+			if(family.ListPats.IsNullOrEmpty()) {//of a patient who is gone: an old coverage can still name one
+				return new List<InsSub>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsSub>>(MethodBase.GetCurrentMethod(),family);
 			}
@@ -567,7 +570,9 @@ namespace OpenPmsDentalBusiness{
 					List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
 					List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
 					List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
-					Procedures.ComputeEstimatesForAll(patNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,patient.Age,listInsSubs);
+					if(patient!=null) {//an old coverage can name a patient who is gone, who has no estimates to work out
+						Procedures.ComputeEstimatesForAll(patNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,patient.Age,listInsSubs);
+					}
 					Appointments.UpdateInsPlansForPat(patNum);//api-insurance-setup.md, bug 48
 				}
 			}

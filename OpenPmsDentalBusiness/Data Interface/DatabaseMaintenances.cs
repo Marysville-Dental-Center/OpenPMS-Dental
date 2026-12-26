@@ -12586,6 +12586,9 @@ HAVING cnt>1";
 				long patNum=listPatNums[i];
 				Family family=Patients.GetFamily(patNum);
 				Patient patient=family.GetPatient(patNum);
+				if(patient==null) {//as InsPlans.ComputeEstimatesForPatNums
+					continue;
+				}
 				//Only grab the procedures that have not been completed yet.
 				List<Procedure> listProceduresNonCompleted=listProcedures.FindAll(x => x.PatNum==patNum);
 				List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(listProceduresNonCompleted.Select(x => x.ProcNum).ToList());

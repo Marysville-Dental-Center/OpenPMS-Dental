@@ -2054,7 +2054,14 @@ namespace OpenPmsDental{
 				else {
 					discountPlan=_loadData.DiscountPlan;
 				}
-				Def defAdjType=Defs.GetDef(DefCat.AdjTypes,discountPlan.DefNum);
+				//An old row can name a plan or an adjustment type that is gone: the rest of the module is shown, and the plan can be dropped.
+				string nameAdjType="";
+				if(discountPlan==null) {
+					discountPlan=new DiscountPlan { Description=Lan.g("TableDiscountPlans","Discount plan not found"),PlanNote="" };
+				}
+				else {
+					nameAdjType=DiscountPlans.GetAdjTypeName(discountPlan);
+				}
 				GridRow rowDiscount=new GridRow();
 				rowDiscount.Cells.Add(Lan.g("TableDiscountPlans","Description"));
 				rowDiscount.Cells.Add(discountPlan.Description);
@@ -2062,7 +2069,7 @@ namespace OpenPmsDental{
 				gridIns.ListGridRows.Add(rowDiscount);
 				rowDiscount=new GridRow();
 				rowDiscount.Cells.Add(Lan.g("TableDiscountPlans","Adjustment Type"));
-				rowDiscount.Cells.Add(defAdjType.ItemName);
+				rowDiscount.Cells.Add(nameAdjType);
 				gridIns.ListGridRows.Add(rowDiscount);
 				rowDiscount=new GridRow();
 				rowDiscount.Cells.Add(Lan.g("TableDiscountPlans","Fee Schedule"));

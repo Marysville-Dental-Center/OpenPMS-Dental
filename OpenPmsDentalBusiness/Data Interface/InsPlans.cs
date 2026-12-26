@@ -1275,6 +1275,9 @@ namespace OpenPmsDentalBusiness {
 				long patNum=listPatNums[i];
 				Family family=Patients.GetFamily(patNum);
 				Patient patient=family.GetPatient(patNum);
+				if(patient==null) {//an old coverage can name a patient who is gone, who has no estimates to work out; the others on the plan have
+					continue;
+				}
 				List<Procedure> listProcedures=Procedures.Refresh(patNum);
 				//Never waste time computing estimates for deleted procedures.
 				listProcedures.RemoveAll(x => x.ProcStatus==ProcStat.D);

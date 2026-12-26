@@ -161,6 +161,12 @@ namespace OpenPmsDentalBusiness{
 			return Crud.DiscountPlanCrud.SelectOne(discountPlanNum);
 		}
 
+		///<summary>The plan's adjustment type, or that it was not found: an old plan can name one that is gone.</summary>
+		public static string GetAdjTypeName(DiscountPlan discountPlan) {
+			Meth.NoCheckMiddleTierRole();
+			return Defs.GetDef(DefCat.AdjTypes,discountPlan.DefNum)?.ItemName??Lans.g("TableDiscountPlans","Adjustment type not found");
+		}
+
 		///<summary>Gets a list of all DiscountPlans from the database.</summary>
 		public static List<DiscountPlan> GetPlans(){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

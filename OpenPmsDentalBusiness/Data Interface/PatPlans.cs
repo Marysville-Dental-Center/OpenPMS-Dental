@@ -406,7 +406,7 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PatPlanCrud.SelectMany(command);
 		}
 
-		///<summary>Deletes the patplan with the specified patPlanNum.  Rearranges the other patplans for the patient to keep the ordinal sequence contiguous.  Then, recomputes all estimates for this patient because their coverage is now different.  Also sets patient.HasIns to the correct value.</summary>
+		///<summary>Deletes the patplan with the specified patPlanNum.  Numbers the other patplans of the patient 1, 2, 3 in their order, also when an old row had a number twice, 0 or a gap.  Then, recomputes all estimates for this patient because their coverage is now different.  Also sets patient.HasIns to the correct value.</summary>
 		public static void Delete(long patPlanNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patPlanNum);
@@ -422,26 +422,28 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			long patNum=PIn.Long(table.Rows[0][0].ToString());
-			List<PatPlan> patPlans=PatPlans.Refresh(patNum);
-			bool doDecrement=false;
+			List<PatPlan> patPlans=PatPlans.Refresh(patNum).OrderBy(x => x.Ordinal).ThenBy(x => x.PatPlanNum).ToList();
+			int ordinal=0;//of the patplans that stay
 			for(int i=0;i<patPlans.Count;i++) {
-				if(doDecrement) {//patPlan has already been deleted, so decrement the rest.
+				if(patPlans[i].PatPlanNum!=patPlanNum) {
+					ordinal++;
+					if(patPlans[i].Ordinal==ordinal) {
+						continue;
+					}
 					//Create InsEditPatLog for this plan to note the ordinal was changed.
 					PatPlan patPlanCur=patPlans[i].Copy();
-					patPlanCur.Ordinal=(byte)(patPlanCur.Ordinal-1);
+					patPlanCur.Ordinal=(byte)ordinal;
 					InsEditPatLogs.MakeLogEntry<PatPlan>(patPlanCur,patPlans[i],InsEditPatLogType.PatPlan);
-					command="UPDATE patplan SET Ordinal="+POut.Long(patPlans[i].Ordinal-1)
+					command="UPDATE patplan SET Ordinal="+POut.Long(ordinal)
 						+" WHERE PatPlanNum="+POut.Long(patPlans[i].PatPlanNum);
 					Db.NonQ(command);
-					continue;
 				}
-				if(patPlans[i].PatPlanNum==patPlanNum) {
+				else {
 					RemoveAssignedUser(patPlans[i]);
 					command="DELETE FROM patplan WHERE PatPlanNum="+POut.Long(patPlanNum);
 					Db.NonQ(command);
 					command="DELETE FROM benefit WHERE PatPlanNum=" +POut.Long(patPlanNum);
 					Db.NonQ(command);
-					doDecrement=true;
 					InsVerifies.DeleteByFKey(patPlanNum,VerifyTypes.PatientEnrollment);
 				}
 			}

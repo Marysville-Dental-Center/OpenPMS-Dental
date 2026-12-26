@@ -42,7 +42,7 @@ namespace OpenPmsDental {
 			if(DiscountPlanCur!=null) {
 				textDescript.Text=DiscountPlanCur.Description;
 				textFeeSched.Text=FeeScheds.GetFirstOrDefault(x => x.FeeSchedNum==DiscountPlanCur.FeeSchedNum,true)?.Description??"";
-				textAdjustmentType.Text=Defs.GetDef(DefCat.AdjTypes,DiscountPlanCur.DefNum).ItemName;
+				textAdjustmentType.Text=DiscountPlans.GetAdjTypeName(DiscountPlanCur);
 				textPlanNote.Text=DiscountPlanCur.PlanNote;
 				//FormDiscountPlanEdit.cs also uses InsPlanEdit permission for access, DiscountPlanEdit permission is marked as audit trail only.
 				if(!Security.IsAuthorized(EnumPermType.InsPlanEdit,true)) {
