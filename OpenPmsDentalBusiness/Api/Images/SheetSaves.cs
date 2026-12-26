@@ -200,6 +200,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				}
 				bool isChanged=jsonObjectField.ContainsKey(nameof(SheetField.FieldValue));
 				isValueChanged|=isChanged;
+				if(isChanged) {
+					sheetField.FieldValue=SignedTexts.Value(sheetField.FieldValue);//as it is sent: a signature is made over it
+				}
 				listKey.Add(isChanged ? sheetField : sheetFieldStored);
 			}
 			_listFieldsNewSent=new List<SheetField?>();
@@ -211,6 +214,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				listFields.Add(jsonObjectField);
 				_listFieldsNewSent.Add(sheetField);
 				if(!SheetSignatureSigners.IsSigBox(sheetField)) {
+					sheetField.FieldValue=SignedTexts.Value(sheetField.FieldValue);
 					listKey.Add(sheetField);
 					isValueChanged=true;
 				}
@@ -319,6 +323,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		{
 			List<SheetField> listParameters=hasParameters ? Sheets.GetParameterFieldsToSave(sheet) : new List<SheetField>();
 			List<SheetField> listSheetFields=GetFieldsInSaveOrder(sheet);
+			foreach(SheetField sheetFieldValue in listParameters.Concat(listSheetFields).Where(x => !SheetSignatureSigners.IsSigBox(x))) {
+				sheetFieldValue.FieldValue=SignedTexts.Value(sheetFieldValue.FieldValue);//as it is sent: a signature is made over it
+			}
 			List<(SheetField sheetField,JsonObject field)> listFields=listParameters.Concat(listSheetFields).Select(x => (x,ImagesCalls.ToCreate(x))).ToList();
 			foreach((SheetField sheetField,JsonObject field) in listFields.Where(x => SheetSignatureSigners.IsSigBox(x.sheetField))) {
 				field.Remove(nameof(SheetField.FieldValue));

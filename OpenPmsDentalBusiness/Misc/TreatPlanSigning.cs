@@ -18,7 +18,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The user changed the typed name. Always false when the sheet has no field for one.</summary>
 		public bool IsNameChanged;
 		///<summary>Only used when IsNameChanged.</summary>
-		public string TypedName="";
+		public string TypedName {
+			get => _typedName;
+			set => _typedName=SignedTexts.Value(value);//the signature is made over it
+		}
+		private string _typedName="";
 		///<summary>True when the box shows the stored signature, so it can be stored again under another key.</summary>
 		public Func<bool> FuncIsReadable=() => false;
 		///<summary>The box's signature under the hashed key; "" for an empty box.</summary>

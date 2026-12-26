@@ -124,6 +124,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("1ABCDEF",Get(_kit.StoredSheet(sheet.SheetNum),"sig2").FieldValue);
 		}
 
+		///<summary>SIGNED-TEXTS: an emoji is not kept, so the signature is made over what is; the fake refuses another key, as the API does.</summary>
+		[TestMethod]
+		public void AnAnswerWithASignThatIsNotKept_IsSignedAsItIsStored_NewAndLater() {
+			B.Sheet sheet=NewSheet();
+			FormBoxSave Pad(string fieldName) {
+				return new FormBoxSave(Get(sheet,fieldName),keyText => new JsonObject { ["Device"]=new JsonObject { ["Signature"]="ABCDEF",["KeySha256"]=FormSignatures.GetKeySha256(keyText) } });
+			}
+			B.SheetField GetAnswer() => sheet.SheetFields.Single(x => x.FieldType==B.SheetFieldType.InputField);
+			GetAnswer().FieldValue="Yes \u2714 \uD83D\uDE00";
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Pad("sig1"));
+			Assert.AreEqual("Yes \u2714 \uFFFD",_kit.StoredSheet(sheet.SheetNum).SheetFields.Single(x => x.FieldType==B.SheetFieldType.InputField).FieldValue);
+			GetAnswer().FieldValue="No \u2716 \uD83E\uDEE0";
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Pad("sig1"),Pad("sig2"));
+			Assert.AreEqual("1ABCDEF",Get(_kit.StoredSheet(sheet.SheetNum),"sig2").FieldValue);
+		}
+
 		[TestMethod]
 		public void ALostAnswer_MakesNoSecondSheet_AndWhatWasTypedSinceIsSaved() {
 			B.Sheet sheet=NewSheet();

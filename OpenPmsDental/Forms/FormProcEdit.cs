@@ -2826,7 +2826,7 @@ namespace OpenPmsDental {
 			if(!_signatureChanged) {
 				return true;
 			}
-			string keyData=Procedures.GetSignatureKeyData(_procedure, textNotes.Text);
+			string keyData=Procedures.GetSignatureKeyData(_procedure,SignedTexts.Note(textNotes.Text));
 			try {
 				_signatureRead=signatureBoxWrapper.GetSignature(keyData);
 				_keyDataSignatureRead=keyData;
@@ -2843,7 +2843,7 @@ namespace OpenPmsDental {
 
 		private void SaveSignature(){
 			if(_signatureChanged){
-				string keyData=Procedures.GetSignatureKeyData(_procedure, textNotes.Text);
+				string keyData=Procedures.GetSignatureKeyData(_procedure,SignedTexts.Note(textNotes.Text));
 				if(_signatureRead!=null && keyData==_keyDataSignatureRead) {
 					_procedure.Signature=_signatureRead;//read before anything was written (S3a-14g)
 				}

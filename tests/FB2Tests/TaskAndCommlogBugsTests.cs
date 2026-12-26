@@ -456,6 +456,31 @@ namespace FB2Tests {
 			Settle();
 		}
 
+		///<summary>SIGNED-TEXTS: the signature was over the text as typed, and shown as invalid as soon as the entry was opened again, because an emoji is not kept.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASignedCommlogWithAnEmoji_IsValidWhenItIsRead() {
+			Run(new[] { EnumPermType.CommlogCreate,EnumPermType.CommlogEdit },userod => {
+				Prefs.UpdateBool(PrefName.CommLogAutoSave,false);
+				long patNum=PatientT.CreatePatient(lName:"Sampleton",fName:"Signed").PatNum;
+				FrmCommItem frmCommItem=OpenCommlog(NewCommlog(patNum));
+				SetNote(frmCommItem,"Called \u2714 \uD83D\uDE00");
+				object wrapperWpf=typeof(FrmCommItem).GetField("signatureBoxWrapper",FLAGS)!.GetValue(frmCommItem)!;
+				OpenPmsDental.UI.SignatureBoxWrapper signatureBoxWrapper=(OpenPmsDental.UI.SignatureBoxWrapper)wrapperWpf.GetType().GetField("signatureBoxWrapper",FLAGS)!.GetValue(wrapperWpf)!;
+				((OpenPmsDental.UI.SignatureBox)typeof(OpenPmsDental.UI.SignatureBoxWrapper).GetField("signatureBox",FLAGS)!.GetValue(signatureBoxWrapper)!)
+					.SetPointList(new List<PointF> { new PointF(5,5),new PointF(6,7),new PointF(20,22) });
+				typeof(FrmCommItem).GetMethod("signatureBoxWrapper_SignatureChanged",FLAGS)!.Invoke(frmCommItem,new object?[] { null,EventArgs.Empty });
+				typeof(FrmCommItem).GetMethod("butSave_Click",FLAGS)!.Invoke(frmCommItem,new object?[] { null,EventArgs.Empty });
+				Settle();
+				Commlog commlog=Commlogs.Refresh(patNum).Single();
+				Assert.AreEqual("Called \u2714 \uFFFD",commlog.Note);
+				Assert.AreNotEqual("",commlog.Signature);
+				using OpenPmsDental.UI.SignatureBoxWrapper signatureBoxWrapperRead=new OpenPmsDental.UI.SignatureBoxWrapper();
+				signatureBoxWrapperRead.FillSignature(commlog.SigIsTopaz,commlog.UserNum.ToString()+commlog.CommDateTime+commlog.Mode_+commlog.SentOrReceived+commlog.Note,commlog.Signature);
+				Assert.IsTrue(signatureBoxWrapperRead.IsValid);
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void Bug25_AForcedClose_SavesOnlyWhatChanged_AndMayBeSaved() {

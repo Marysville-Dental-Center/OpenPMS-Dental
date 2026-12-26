@@ -59,7 +59,7 @@ edited from Auto Note Edit).
 - `Crud.Insert` and `Crud.Update(row)` write every column. `Crud.Update(new,old)` writes only changed columns and says whether any changed.
 - `Crud.Sync(listNew,listOld)` compares by primary key: all inserts, then updates (changed columns only), then deletes; true when anything changed. "Old" is normally the list
   the window loaded, so a row another computer added meanwhile is untouched.
-- Strings: null is stored as `""`. `StringScrub` (DataConnectionBase/SOut.cs:310) removes emoji and symbol characters. `definition.ItemName` alone here is a `CleanText` column:
+- Strings: null is stored as `""`. `StringScrub` (DataConnectionBase/SOut.cs) puts U+FFFD for each character above U+FFFF and for half of one; symbols stay ([port note SIGNED-TEXTS](../port-notes/SIGNED-TEXTS.md#which-signs-are-kept)). `definition.ItemName` alone here is a `CleanText` column:
   CR, LF and CRLF become CRLF, a run of 100 or more white-space characters becomes one space, NUL is removed (SOut.cs:245).
 - Keys: `AUTO_INCREMENT`, or a random key when the preference `RandomPrimaryKeys` is on (`ReplicationServers.GetKey`).
 - Colours are ARGB integers; "no colour" is 0.

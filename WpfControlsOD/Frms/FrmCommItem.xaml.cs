@@ -164,7 +164,7 @@ namespace OpenPmsDental {
 			}
 			_commlog.Mode_=listMode.GetSelected<CommItemMode>();
 			_commlog.SentOrReceived=listSentOrReceived.GetSelected<CommSentOrReceived>();
-			_commlog.Note=TypedNotes.OfCommlog(textNote.Text,_commlogOld.IsNew ? (Func<string>)null : () => _commlogOld.Note,_commlog.PatNum);//before it is signed
+			_commlog.Note=SignedTexts.Note(TypedNotes.OfCommlog(textNote.Text,_commlogOld.IsNew ? (Func<string>)null : () => _commlogOld.Note,_commlog.PatNum));//before it is signed
 			if(_sigChanged) {
 				string keyData=GetSignatureKey();
 				try {

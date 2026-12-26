@@ -181,6 +181,9 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			EFormMinorRules.ClearHiddenByMinorRule(listEFormFields);
 			for(int i=0;i<listEFormFields.Count;i++) {
+				if(listEFormFields[i].FieldType!=EnumEFormFieldType.SigBox) {
+					listEFormFields[i].ValueString=SignedTexts.Value(listEFormFields[i].ValueString);
+				}
 				if(IsPhoneField(listEFormFields[i]) && TelephoneNumbers.IsNumberValidTenDigit(listEFormFields[i].ValueString)) {
 					listEFormFields[i].ValueString=TelephoneNumbers.AutoFormat(listEFormFields[i].ValueString);
 				}

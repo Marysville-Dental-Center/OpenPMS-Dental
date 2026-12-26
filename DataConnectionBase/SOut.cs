@@ -306,7 +306,11 @@ namespace DataConnectionBase {
 			return myString;
 		}
 
-		///<summary>Removes unsupported UTF-8 characters from the string so that inserting into the database can preserve as much of the string as possible.</summary>
+		///<summary>A character above U+FFFF (two halves in a string: every emoji, a mathematical letter) or a half alone. The program's columns (utf8mb3) and its connection hold neither: what
+		///was not replaced reached the database as "?" or cut the text off. Every other character is held as it is, ticks and symbols too.</summary>
+		private static readonly Regex _regexNotHeld=new Regex(@"[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]",RegexOptions.CultureInvariant);
+
+		///<summary>Replaces each character that the database does not hold with one U+FFFD, the replacement character, so that the rest of the text is kept. The OpenPMS API has the same rule.</summary>
 		private static string StringScrub(string myString) {
 			//Explicitly check for exactly null in order to preserve old behavior of returning an empty string.
 			if(myString==null) {
@@ -316,30 +320,7 @@ namespace DataConnectionBase {
 			if(string.IsNullOrWhiteSpace(myString)) {
 				return myString;
 			}
-			//Had an issue with emojis in text described in TaskNum #1196599. Any text after an emoji would be truncated when saved to db.
-			//The following regular expressions check the entered text for any characters falling within specific unicode ranges and removes them.
-			//Hex codes \u2600 to \u26FF is the range for Miscellaneous Symbols.
-			//Hex codes \u2700 to \u27BF is the range for Dingbats. (there are no hex codes inbetween Misc Symbols and Dingbats)
-			//Hex codes \u27C0 to \u27EF is the range for Miscellaneous Mathementical Symbols-A
-			//Hex codes \u27F0 to \u27FF is the range for Supplemental Arrows-A
-			myString=Regex.Replace(myString,@"[\u2600-\u27FF]","\uFFFD");
-			//Hex code \uFFFD is the "replacement character" 
-			//(The replacement character is the diamond with a ? in it to denote a symbol was entered that the program doesn't know how to interpret)
-			//myString=Regex.Replace(myString,@"\uFFFD","");
-			//The following regular expressions are for unicode symbols that are surrogate pairs
-			//Documentation for surrogates in unicode: https://goo.gl/H9tCKq (MSDN docs link shortened with Google URL shortener)
-			//Surrogate pair, D83C points to a set of unicode symbols, [\uDC00-\uDFFF] is a range of symbols within that set
-			//The D83C surrogate range loosely translates to hex codes \u1F000 to \u1F3FF which covers the following unicode blocks:
-			//Mahjong Tiles, Domino Tiles, Playing Cards, Enclosed Alphanumeric Supplement, Enclosed Ideographic Supplement
-			//and half of Miscellaneous Symbols And Pictographs
-			//The D83D surrogate range loosely translates to hex codes \u1F400 to \u1F7FF which covers the following unicode blocks:
-			//2nd half of Miscellaneous Symbols And Pictographs, Emoticons, Ornamental Dingbats, Transport And Map Symbols,
-			//Alchemical Symbols and Geometric Shapes Extended
-			//The D83E surrogate range loosely translates to hex codes \u1F910 to \u1F9C0 which covers the Supplemental Symbols And Pictographs blocks:
-			myString=Regex.Replace(myString,@"\uD83C[\uDC00-\uDFFF]","\uFFFD");
-			myString=Regex.Replace(myString,@"\uD83D[\uDC00-\uDFFF]","\uFFFD");
-			myString=Regex.Replace(myString,@"\uD83E[\uDD10-\uDDC0]","\uFFFD");
-			return myString;
+			return _regexNotHeld.Replace(myString,"\uFFFD");
 		}
 
 		///<summary>Returns true if some characters would be stripped out of str before appending to a query.</summary>

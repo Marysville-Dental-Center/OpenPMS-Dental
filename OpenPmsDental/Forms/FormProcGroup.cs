@@ -861,7 +861,7 @@ namespace OpenPmsDental{
 			if(!AreTopazSignaturesReachable()) {//S3a-14f: before anything is written (the links below), not only at SaveSignature
 				return;
 			}
-			ProcedureGroup.Note=textNotes.Text;
+			ProcedureGroup.Note=SignedTexts.Note(textNotes.Text);
 			List<Procedure> listProceduresAdded=new List<Procedure>();
 			List<Procedure> listProceduresRemoved=new List<Procedure>();
 			if(_canEditStructure) {

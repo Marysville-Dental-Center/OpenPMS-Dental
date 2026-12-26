@@ -912,6 +912,7 @@ namespace OpenPmsDental {
 			//Get the "translated" name for the signature column.
 			string sigColumnName=_listDisplayFieldsOrth.FirstOrDefault(x => x.InternalName=="Signature")?.Description??"";
 			List<OrthoChart> listOrthoCharts=orthoChartRow.ListOrthoCharts.FindAll(x => x.FieldName!=sigColumnName && x.FieldValue!="");
+			listOrthoCharts.ForEach(x => x.FieldValue=SignedTexts.Value(x.FieldValue));
 			LogOrthoChartsUsedForSigHash(listOrthoCharts,isValidating:false,isForPatNum:false);
 			keyData=OrthoCharts.GetKeyDataForSignatureSaving(listOrthoCharts,dateTime);
 			OrthoSignature orthoSignature=new OrthoSignature();

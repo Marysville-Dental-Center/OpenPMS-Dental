@@ -812,8 +812,10 @@ In Database Maintenance ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md)
     where the signature is made over it, is not counted, and gets the line of 48: `commlog.CommDateTime` with `Signature!=''`; `procedurelog.ProcDate` and `DateEntryC` of a procedure with the code `~GRP~` that has a `procnote`
     signed as in 48; `treatplan.DateTP` with `IFNULL(Signature,'')!='' OR SignaturePractice!=''`; `orthochartrow.DateTimeService` with `Signature!=''`. `securitylog.LogDateTime` is repaired like any other: no hash of the log is
     computed or checked.
-51. The same file, 11751: Spec Char put each character it had found through `POut.String`, which turns the symbols U+2600 to U+27FF into U+FFFD, so they were never removed from `appointment.ProcDescript`, `appointment.Note` and
+51. The same file, 11751: Spec Char put each character it had found through `POut.String`, which turned the symbols U+2600 to U+27FF into U+FFFD then, so they were never removed from `appointment.ProcDescript`, `appointment.Note` and
     `patient.AddrNote`, and the check named them every time. **Fixed**: the character is a query parameter. The API: the same.
+52. `FrmCommItem.xaml.cs`, GetSignatureKey: a commlog was signed over the text as typed, and the database keeps no emoji, so the signature showed as invalid at once. Through the API it would have been refused each time.
+    **Fixed** on both ways, and for the other signed texts: [port note SIGNED-TEXTS](../port-notes/SIGNED-TEXTS.md).
 
 In the service: 5.2, rows 1 to 9.
 

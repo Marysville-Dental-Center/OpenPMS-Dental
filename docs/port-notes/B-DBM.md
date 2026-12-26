@@ -45,8 +45,8 @@ the specs.
 - The SQL prefilter matches the stored bytes with a binary REGEXP (`DbmTextCleaner.GetSqlHasControlChars`), so the result does not depend on
   the column collation. Unpaired surrogates can't be stored in UTF-8 columns, so in practice only the control characters are ever found; the C#
   rule still removes surrogates if a value has them.
-- Values are written through a query parameter (`UpdateTextColumn`), not `POut.String`/CRUD, because those also replace some symbols
-  (U+2600 to U+27FF and some emoji) and line breaks, which a character clean-up must not do.
+- Values are written through a query parameter (`UpdateTextColumn`), not `POut.String`/CRUD, because those also replace emoji
+  and line breaks, which a character clean-up must not do.
 
 ### v25_2-tools-dbm-invalid-chars-gdi: Invalid Characters (GDI+)
 

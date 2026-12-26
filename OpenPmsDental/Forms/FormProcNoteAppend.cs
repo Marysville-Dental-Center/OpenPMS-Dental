@@ -104,7 +104,7 @@ namespace OpenPmsDental {
 			ProcedureCur.UserNum=Security.CurUser.UserNum;
 			string noteBefore=textNotes.Text+"\r\n"
 				+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString()+" "+Security.CurUser.UserName+":  ";
-			ProcedureCur.Note=noteBefore+textAppended.Text;
+			ProcedureCur.Note=SignedTexts.Note(noteBefore+textAppended.Text);
 			try {
 				SaveSignature();
 			}
