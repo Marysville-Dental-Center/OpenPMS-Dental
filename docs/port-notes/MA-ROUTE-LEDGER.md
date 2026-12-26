@@ -134,6 +134,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A new dynamic plan whose first payment is dated in the past | charged from the first period on or after today | the same; periods that a server missed because it was down are still charged | OWNER ("Only from today on", 2026-12-25; [number 91](../specs/api-ledger.md#9-bugs-found), and the rule for [missed periods](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)) |
 | Money paid ahead is given back after the work was completed | the work is owed again (number 89) | the account says it is paid | CLOSE (API) 34 |
 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
+| An older plan whose charges have a clinic number below 0 (rows of earlier versions and imports), saved while no clinic is chosen | each charge keeps its number | the plan has one clinic for all its charges: 0, none | none, CLOSED: no effect, both show no clinic |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
 closing charges are worked out by the API, by the same rule; an older plan's schedule that is made anew has a line in the Audit Trail for each charge, and so has each split that the payment window made itself; what a plan's overpayment becomes is a payment of the overpaying payment's

@@ -121,13 +121,26 @@ namespace InsuranceTests {
 		///<summary>A procedure's stored range, of an earlier version or an import too. What names no tooth is left out and breaks nothing.</summary>
 		[TestMethod]
 		public void GetTeethOfRange_ReadsOldRanges_AndLeavesOutWhatIsNoTooth() {
-			(string stored,string teeth)[] arrayRanges=new[] { ("3,1,C","3,1,C"),("1-4","1,2,3,4"),("20-18,A-C","18,19,20,A,B,C"),("33",""),("1,2,x,33","1,2"),("332","3,32"),("1532","15,32"),("999",""),
+			(string stored,string teeth)[] arrayRanges=new[] { ("3,1,C","3,1,C"),("1-4","1,2,3,4"),("20-18,A-C","18,19,20,A,B,C"),("33",""),("1,2,x,33","1,2"),("332","3,32"),("1718","17,18"),("1751","17,51"),("1132","11,32"),("105","10,5"),("1515",""),("945",""),("999",""),
+				("112",""),("123",""),("151",""),("189",""),("147",""),("351",""),("1532",""),("1432",""),("1,112,5","1,5"),("120","1,20"),("A-5",""),("AB",""),("5,3,5,1","5,3,1"),("2,1-4","2,1,3,4"),
 				("51","51"),(" 7 , 8","7,8"),("",""),(null,"") };
 			foreach((string stored,string teeth) in arrayRanges) {
 				Assert.AreEqual(teeth,string.Join(",",Tooth.GetTeethOfRange(stored)),stored);
 			}
 			Assert.IsTrue(Tooth.IsToothList("3,1,C,51") && Tooth.IsToothList("") && Tooth.IsToothList(null));
 			Assert.IsFalse(Tooth.IsToothList("1-4") || Tooth.IsToothList("1,33") || Tooth.IsToothList("332"));
+		}
+
+		///<summary>What Send Claims says about a range. No commas in it: they separate the things that are missing.</summary>
+		[TestMethod]
+		public void GetRangeMissing_NamesTheEntriesThatNameNoTooth() {
+			foreach(string sendable in new[] { "3,1,C","1-4","332" }) {
+				Assert.AreEqual("",Tooth.GetRangeMissing(sendable),sendable);
+			}
+			foreach(string blank in new[] { "",null," ,"}) {
+				Assert.AreEqual("tooth range",Tooth.GetRangeMissing(blank));
+			}
+			Assert.AreEqual("tooth range names no tooth with \"33\" \"112\"",Tooth.GetRangeMissing("1,33,112"));
 		}
 
 		///<summary>The 1500 claim form lists a range's teeth one by one. A range of primary teeth, or of an international numbering's upper right teeth, broke its printing.</summary>
@@ -142,6 +155,13 @@ namespace InsuranceTests {
 			AssertRange("1,2,3","18-16","18 17 16",ToothNumberingNomenclature.FDI);
 			AssertRange("33","33","33",ToothNumberingNomenclature.Universal);
 			AssertRange("1-4","1-4","1 2 3 4",ToothNumberingNomenclature.Universal);
+			AssertRange("332","3,32","3 32",ToothNumberingNomenclature.Universal);
+			AssertRange("3,3","3","3",ToothNumberingNomenclature.Universal);
+			AssertRange("1-4,2","1-4","1 2 3 4",ToothNumberingNomenclature.Universal);
+			AssertRange("1-3,20","18-16,35","18 17 16 35",ToothNumberingNomenclature.FDI);
+			foreach(string stored in new[] { "33","112","A-5","1, 2, x" }) {//an entry names no tooth: shown as stored, in any numbering
+				Assert.AreEqual(stored,Tooth.DisplayRange(stored,ToothNumberingNomenclature.FDI));
+			}
 			Assert.AreEqual("4-x",string.Join(" ",Tooth.ExpandDisplayRange("4-x",ToothNumberingNomenclature.Universal)),"Neither a tooth nor a range.");
 		}
 

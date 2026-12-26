@@ -433,7 +433,7 @@ namespace OpenPmsDentalBusiness{
 		#endregion Methods - Groupings
 
 		#region Methods - Ranges
-		///<summary>The supplied toothNumbers will be a series of tooth numbers separated by commas.  They will be in American format.  For display purposes, ranges will use dashes, and international numbers will be used.</summary>
+		///<summary>The supplied toothNumbers will be a series of tooth numbers separated by commas.  They will be in American format.  For display purposes, ranges will use dashes, and international numbers will be used. Text with an entry that names no tooth (GetTeethOfRange) shows as it is stored.</summary>
 		public static string DisplayRange(string toothNumbers) {
 			if(toothNumbers==null || toothNumbers.Replace(" ","")=="") {
 				return "";//Without reading the preference, as before.
@@ -447,11 +447,15 @@ namespace OpenPmsDentalBusiness{
 			if(toothNumbers==null) {
 				return "";
 			}
+			string toothNumbersStored=toothNumbers;
 			toothNumbers=toothNumbers.Replace(" ","");//remove all spaces
 			if(toothNumbers=="") {
 				return "";
 			}
-			List<string> listTeeth=toothNumbers.Split(',').ToList();
+			List<string> listTeeth=GetTeethOfRange(toothNumbers);
+			if(listTeeth.Count==0 || GetRangeEntriesWithoutTooth(toothNumbers).Count>0) {//of an earlier version or an import
+				return toothNumbersStored;
+			}
 			if(listTeeth.Count==1) {
 				return Tooth.Display(listTeeth[0],toothNumberingNomenclature);
 			}
@@ -729,7 +733,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>The teeth that a procedure's stored tooth range names. Rows of earlier versions and imports have more than plain lists: "1-4" is read as a typed range is
-		///(ParseToothList), "332" is 3 and 32 without their comma, and an entry that names no tooth ("33", "x") is left out.</summary>
+		///(ParseToothList), and "332" is 3 and 32 without their comma. An entry that names no tooth is left out: "33", "x", a range whose ends are of two kinds ("A-5"), and an entry
+		///without its comma that has two readings ("112" is 1 and 12, or 11 and 2; "189" is 18 and 9, or 1, 8 and 9). A tooth named twice counts
+		///once, where it comes first. The OpenPMS API reads a stored range by the same rule.</summary>
 		public static List<string> GetTeethOfRange(string toothRange) {
 			List<string> listTeeth=new List<string>();
 			List<string> listEntries=GetToothListTeeth(toothRange);
@@ -739,9 +745,8 @@ namespace OpenPmsDentalBusiness{
 					listTeeth.Add(entry);
 					continue;
 				}
-				if(Regex.IsMatch(entry,@"^\d{3,4}$") && IsValidDB(entry.Substring(0,entry.Length-2)) && IsValidDB(entry.Substring(entry.Length-2))) {
-					listTeeth.Add(entry.Substring(0,entry.Length-2));
-					listTeeth.Add(entry.Substring(entry.Length-2));
+				if(Regex.IsMatch(entry,"^[0-9]{3,4}$")) {
+					listTeeth.AddRange(SplitDigits(entry));
 					continue;
 				}
 				try {
@@ -751,7 +756,89 @@ namespace OpenPmsDentalBusiness{
 					continue;//names no tooth
 				}
 			}
-			return listTeeth;
+			return listTeeth.Distinct().ToList();
+		}
+
+		///<summary>The two teeth of an entry of three or four digits that lost its comma: "332" is 3 and 32. Empty when no split gives two valid teeth, or when the entry has another
+		///reading: a second split ("112" is 1 and 12, or 11 and 2), or one tooth for each digit, where all digits differ and none is 0 ("189" is 18 and 9, or 1, 8 and 9). Nobody can tell which
+		///teeth were meant then.</summary>
+		private static List<string> SplitDigits(string entry) {
+			if(!Regex.IsMatch(entry,"^[0-9]{3,4}$")) {
+				return new List<string>();
+			}
+			if(!entry.Contains('0') && entry.Distinct().Count()==entry.Length) {
+				return new List<string>();
+			}
+			List<int> listSplits=Enumerable.Range(1,entry.Length-1).Where(x => IsValidDB(entry.Substring(0,x)) && IsValidDB(entry.Substring(x))
+				&& entry.Substring(0,x)!=entry.Substring(x)).ToList();//the same tooth twice ("1515") is no reading
+			if(listSplits.Count!=1) {
+				return new List<string>();
+			}
+			return new List<string> { entry.Substring(0,listSplits[0]),entry.Substring(listSplits[0]) };
+		}
+
+		///<summary>A stored tooth range as Database Maintenance puts it right (ProcedurelogFixInvalidToothranges); unchanged where nothing can be. A range that is one of the known words (FM, LA, UR...)
+		///becomes its teeth; an entry that lost its comma gets it back when it has one reading only ("332"), and so do two primary teeth ("AB"), unless they are a known word or a
+		///supernumerary tooth ("AS"). Every other entry stays as it is stored.</summary>
+		public static string RepairRange(string toothRange) {
+			if(string.IsNullOrEmpty(toothRange)) {
+				return toothRange;
+			}
+			string teethOfWord=GetTeethOfWord(toothRange);
+			if(teethOfWord!="") {
+				return teethOfWord;
+			}
+			List<string> listEntries=toothRange.Split(',').ToList();
+			for(int i=0;i<listEntries.Count;i++) {
+				string entry=listEntries[i].Trim().ToUpperInvariant();
+				List<string> listTeeth=SplitDigits(entry);
+				if(Regex.IsMatch(entry,"^[A-T]{2}$") && !IsValidDB(entry) && GetTeethOfWord(entry)=="") {
+					listTeeth=new List<string> { entry.Substring(0,1),entry.Substring(1) };
+				}
+				if(listTeeth.Count>0) {
+					listEntries[i]=string.Join(",",listTeeth);
+				}
+			}
+			return string.Join(",",listEntries);
+		}
+
+		///<summary>The teeth of a word that old procedures have as their tooth range, found in live databases. "" for any other text.</summary>
+		private static string GetTeethOfWord(string word) {
+			switch(word.Trim().ToUpperInvariant()) {
+				case "FM"://Full Mouth
+					return string.Join(",",Enumerable.Range(1,32));
+				case "UA"://Upper Arch
+					return string.Join(",",Enumerable.Range(1,16));
+				case "LA"://Lower Arch
+					return string.Join(",",Enumerable.Range(17,16));
+				case "UR"://Upper Right
+					return string.Join(",",Enumerable.Range(1,8));
+				case "UL"://Upper Left
+					return string.Join(",",Enumerable.Range(9,8));
+				case "LL"://Lower Left
+					return string.Join(",",Enumerable.Range(17,8));
+				case "LR"://Lower Right
+					return string.Join(",",Enumerable.Range(25,8));
+				default:
+					return "";
+			}
+		}
+
+		///<summary>The entries of a stored tooth range that name no tooth (GetTeethOfRange). Empty for a blank range.</summary>
+		public static List<string> GetRangeEntriesWithoutTooth(string toothRange) {
+			return GetToothListTeeth(toothRange).FindAll(x => GetTeethOfRange(x).Count==0);
+		}
+
+		///<summary>Why a claim cannot be sent with this tooth range, for the list of what is missing: it is blank, or has an entry that names no tooth. "" when it can.</summary>
+		public static string GetRangeMissing(string toothRange) {
+			if(GetToothListTeeth(toothRange).Count==0) {
+				return "tooth range";
+			}
+			List<string> listEntries=GetRangeEntriesWithoutTooth(toothRange);
+			if(listEntries.Count==0) {
+				return "";
+			}
+			return "tooth range names no tooth with "+string.Join(" ",listEntries.Select(x => "\""+x+"\""));//no commas: they separate what is missing
 		}
 
 		///<summary>The teeth of a range as DisplayRange shows it, one by one and in the same numbering: "1-4,20" is 1, 2, 3, 4 and 20. In an international numbering the first

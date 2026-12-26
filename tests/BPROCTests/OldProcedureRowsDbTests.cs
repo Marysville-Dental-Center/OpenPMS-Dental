@@ -93,7 +93,7 @@ namespace BPROCTests {
 		///<summary>"1-4" and "33" broke the window. A save that leaves the teeth alone leaves the stored text, also one that names no tooth at all.</summary>
 		[TestMethod]
 		public void OldToothRange_Opens_ShowsItsTeeth_AndIsKeptWhileNobodyChangesThem() {
-			foreach((string stored,string selected) in new[] { ("1-4","1,2,3,4"),("1,2,x,33","1,2"),("33",""),("332","3,32") }) {
+			foreach((string stored,string selected) in new[] { ("1-4","1,2,3,4"),("1,2,x,33","1,2"),("33",""),("332","3,32"),("112","") }) {
 				Procedure procedure=NewProcedureOfRange(stored);
 				List<string> listMessages=EditProcedure(procedure,formProcEdit => {
 					Assert.AreEqual(selected,GetSelected(formProcEdit),stored);

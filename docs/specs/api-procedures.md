@@ -482,7 +482,8 @@ where named.
 | `ProcedurelogAttachedToApptWithProcStatusDeleted` 8376, `ProcedurelogAttachedToWrongApptDate` 8453, `ProcedurelogWithInvalidAptNum` 9332 | appointments detached; the last moves a wrong `PlannedAptNum` to an empty `AptNum` |
 | `ProcedurelogBaseUnitsZero` 8499, `ProcedurelogUnitQtyZero` 9261 | `BaseUnits` 0 where the code's is 0; `UnitQty` 0 → 1 |
 | `ProcedurelogCodeNumInvalid` 8557 | code `~BAD~`, made if missing (also run for one patient) |
-| `ProcedurelogFixInvalidToothranges` 8760, `ProcedurelogToothNums` 9000 | known bad values translated; lower case raised, else tooth 1 |
+| `ProcedurelogFixInvalidToothranges` 8760 | a known word that is the whole range (`LA`) becomes its teeth; digits without their comma are split only with one reading (`332`, not `112` or `189`; `Tooth.RepairRange`), two primary teeth (`AB`) too; the rest stays as it is stored and is counted as to be looked at |
+| `ProcedurelogToothNums` 9000 | lower case raised, else tooth 1 |
 | `ProcedurelogLabAttachedToDeletedProc` 8857 | Canada: `ProcNumLab` 0 |
 | `ProcedurelogWithInvalidProvNum` 9297, `ProcedurelogWithInvalidClinicNum` 9391 | the practice's provider; 0 |
 | `SpecialCharactersInNotes` 503, and the character check of `DatabaseMaintenances.InvalidCharsGdi.cs` | `procnote.Note` among others |

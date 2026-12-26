@@ -9199,11 +9199,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>There was a bug introduced that created an invalid tooth range when the user selected teeth from both mandibular and maxillary teeth.
-		///The bug was fixed in v19.2.23 with job #16655 but databases were left in an invalid state.  This method will correct almost all situations.
+		///The bug was fixed in v19.2.23 with job #16655 but databases were left in an invalid state.
 		///In addition, we identified an issue where old procedures would store toothrange information as abbrieviations such as LA (Lower Arch),
 		///UA (Upper Arch), and FM (Full Mouth) these will also be addressed by this fix.  We can correct this issue because we always store tooth ranges 
-		///in US nomenclature (predictable numbers).</summary>
-		[DbmMethodAttr(HasPatNum = true,IsReplicationUnsafe=true)]
+		///in US nomenclature (predictable numbers).
+		///Only what has one reading is changed (Tooth.RepairRange). A range that still has an entry that names no tooth is counted and listed for staff: no claim is sent with it.</summary>
+		[DbmMethodAttr(HasBreakDown = true,HasPatNum = true,IsReplicationUnsafe=true)]
 		public static string ProcedurelogFixInvalidToothranges(bool verbose, DbmMode dbmMode, long patNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode, patNum);
@@ -9213,94 +9214,69 @@ namespace OpenPmsDentalBusiness {
 			}
 			string patWhere="";
 			if(patNum>0){
-				patWhere=" AND PatNum="+POut.Long(patNum);
+				patWhere=" AND procedurelog.PatNum="+POut.Long(patNum);
+			}
+			//Every range that is no plain list of teeth. Most of them name their teeth all the same ("1-4").
+			string regexTooth="([A-T]S?|[1-9]|[12][0-9]|3[0-2]|5[1-9]|[67][0-9]|8[0-2])";
+			string command="SELECT procedurelog.PatNum,procedurelog.ProcNum,procedurelog.ProcDate,procedurelog.ProcStatus,procedurelog.ToothRange,procedurecode.ProcCode "
+				+"FROM procedurelog LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
+				+"WHERE procedurelog.ToothRange!='' AND procedurelog.ToothRange NOT REGEXP '^"+regexTooth+"(,"+regexTooth+")*$'"+patWhere+" "
+				+"ORDER BY procedurelog.PatNum,procedurelog.ProcDate,procedurelog.ProcNum";
+			DataTable table=Db.GetTable(command);
+			List<DataRow> listDataRowsToRepair=new List<DataRow>();
+			List<DataRow> listDataRowsToLookAt=new List<DataRow>();//one row can be in both
+			for(int i=0;i<table.Rows.Count;i++) {
+				string toothRange=PIn.String(table.Rows[i]["ToothRange"].ToString());
+				string toothRangeRepaired=Tooth.RepairRange(toothRange);
+				if(toothRangeRepaired!=toothRange) {
+					listDataRowsToRepair.Add(table.Rows[i]);
+				}
+				if(PIn.Int(table.Rows[i]["ProcStatus"].ToString())!=(int)ProcStat.D && Tooth.GetRangeEntriesWithoutTooth(toothRangeRepaired).Count>0) {//nobody can open a deleted one
+					listDataRowsToLookAt.Add(table.Rows[i]);
+				}
 			}
 			string log="";
-			string command;
 			switch(dbmMode) {
 				case DbmMode.Check:
-					command="SELECT COUNT(*) FROM procedurelog WHERE ToothRange REGEXP '[A-Z]{2}|[0-9]{3}'"+patWhere;//2 letters or 3 numbers
-					int numFound=PIn.Int(Db.GetCount(command));
-					if(numFound>0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Procedures found with invalid ToothRange")+": "+numFound.ToString()+"\r\n";
+					if(listDataRowsToRepair.Count>0 || verbose) {
+						log+=Lans.g("FormDatabaseMaintenance","Procedures found with invalid ToothRange")+": "+listDataRowsToRepair.Count.ToString()+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
 					List<DbmLog> listDbmLogs=new List<DbmLog>();
 					string methodName=MethodBase.GetCurrentMethod().Name;
-					command="SELECT PatNum,ProcNum,ToothRange FROM procedurelog WHERE ToothRange REGEXP '[A-Z]{2}|[0-9]{3}'"+patWhere;
-					DataTable table=Db.GetTable(command);
-					int numFixed=0;
-					if(table.Rows.Count>0) {
-						for(int i=0;i<table.Rows.Count;i++){
-							long procNum=PIn.Long(table.Rows[i]["ProcNum"].ToString());
-							string toothRange=PIn.String(table.Rows[i]["ToothRange"].ToString());
-							List<string> listTeeth=toothRange.Split(',').ToList();
-							string toothRangeUpdate="";
-							#region Separate mandibular and maxillary
-							for(int j=0;j<listTeeth.Count;j++) {
-								if(listTeeth[j].Length==4) { 
-									toothRangeUpdate+=listTeeth[j].Substring(0,2)+","+listTeeth[j].Substring(2,2)+",";
-								}
-								else if(listTeeth[j].Length==3) {
-									toothRangeUpdate+=listTeeth[j].Substring(0,1)+","+listTeeth[j].Substring(1,2)+",";//because numbers are going lower to higher
-								}
-								else if(listTeeth[j].Length==2 && Char.IsLetter(listTeeth[j],0) && Char.IsLetter(listTeeth[j],1)) {
-									toothRangeUpdate+=listTeeth[j].Substring(0,1)+","+listTeeth[j].Substring(1,1)+",";
-								}
-								else {
-									toothRangeUpdate+=listTeeth[j]+",";
-								}
-							}
-							toothRangeUpdate=toothRangeUpdate.TrimEnd(',');
-							#endregion
-							#region Known Invalid ToothRange Values
-							//The following values were found in some live databases.  These are the correct way to translate the values into valid ToothRanges.
-							switch(toothRange.ToUpper()) {
-								case "FM": //Full Mouth stored as FM and should be updated to the correct toothrange
-									toothRangeUpdate="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32";
-									break;
-								case "LA"://Lower Arch
-									toothRangeUpdate="17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32";
-									break;
-								case "UA"://Upper Arch
-									toothRangeUpdate="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16";
-									break;
-								case "UR"://Upper Right
-									toothRangeUpdate="1,2,3,4,5,6,7,8";
-									break;
-								case "UL"://Upper Left
-									toothRangeUpdate="9,10,11,12,13,14,15,16";
-									break;
-								case "LL"://Lower Left
-									toothRangeUpdate="17,18,19,20,21,22,23,24";
-									break;
-								case "LR"://Lower Left
-									toothRangeUpdate="25,26,27,28,29,30,31,32";
-									break;
-								default:
-									//Do nothing.
-									break;
-							}
-							#endregion
-							if(toothRangeUpdate!=toothRange) {
-								command=$"UPDATE procedurelog SET ToothRange='{POut.String(toothRangeUpdate)}' "
-									+"WHERE ProcNum="+POut.Long(procNum)+patWhere;
-								Db.NonQ(command);
-								numFixed++;
-								DbmLog dbmLog=new DbmLog(Security.CurUser.UserNum,procNum,DbmLogFKeyType.Procedure,DbmLogActionType.Update,methodName,
-									"Invalid ToothRange of '"+POut.String(toothRange)+"' changed to '"+POut.String(toothRangeUpdate)+"'");
-								listDbmLogs.Add(dbmLog);
-							}
-						}
+					for(int i=0;i<listDataRowsToRepair.Count;i++) {
+						long procNum=PIn.Long(listDataRowsToRepair[i]["ProcNum"].ToString());
+						string toothRange=PIn.String(listDataRowsToRepair[i]["ToothRange"].ToString());
+						string toothRangeRepaired=Tooth.RepairRange(toothRange);
+						Db.NonQ("UPDATE procedurelog SET ToothRange='"+POut.String(toothRangeRepaired)+"' WHERE ProcNum="+POut.Long(procNum));
+						listDbmLogs.Add(new DbmLog(Security.CurUser.UserNum,procNum,DbmLogFKeyType.Procedure,DbmLogActionType.Update,methodName,
+							"Invalid ToothRange of '"+POut.String(toothRange)+"' changed to '"+POut.String(toothRangeRepaired)+"'"));
 					}
-					if(numFixed>0 || verbose) {
+					if(listDataRowsToRepair.Count>0 || verbose) {
 						Crud.DbmLogCrud.InsertMany(listDbmLogs);
-						log+=Lans.g("FormDatabaseMaintenance","Procedures fixed with invalid ToothRange")+": "+numFixed.ToString()+"\r\n";
+						log+=Lans.g("FormDatabaseMaintenance","Procedures fixed with invalid ToothRange")+": "+listDataRowsToRepair.Count.ToString()+"\r\n";
 					}
 					break;
-				}
-			return log;
+			}
+			if(listDataRowsToLookAt.Count==0 && !verbose) {
+				return log;
+			}
+			log+=Lans.g("FormDatabaseMaintenance","Procedures with a ToothRange that has to be looked at")+": "+listDataRowsToLookAt.Count.ToString();
+			if(listDataRowsToLookAt.Count==0) {
+				return log+"\r\n";
+			}
+			if(dbmMode!=DbmMode.Breakdown) {
+				return log+"\r\n   "+Lans.g("FormDatabaseMaintenance","Manual fix needed.  Double click to see a break down.")+"\r\n";
+			}
+			StringBuilder stringBuilder=new StringBuilder(log+", "+Lans.g("FormDatabaseMaintenance","including")+":\r\n");
+			for(int i=0;i<listDataRowsToLookAt.Count;i++) {
+				DataRow dataRow=listDataRowsToLookAt[i];
+				stringBuilder.Append("   PatNum "+dataRow["PatNum"].ToString()+", ProcNum "+dataRow["ProcNum"].ToString()+", "+PIn.Date(dataRow["ProcDate"].ToString()).ToShortDateString()
+					+", "+PIn.String(dataRow["ProcCode"].ToString())+", ToothRange '"+PIn.String(dataRow["ToothRange"].ToString())+"'\r\n");
+			}
+			stringBuilder.Append(Lans.g("FormDatabaseMaintenance","   They need to be fixed manually.")+"\r\n");
+			return stringBuilder.ToString();
 		}
 
 		[DbmMethodAttr(HasBreakDown=true, IsCanada=true,IsReplicationUnsafe=true)]

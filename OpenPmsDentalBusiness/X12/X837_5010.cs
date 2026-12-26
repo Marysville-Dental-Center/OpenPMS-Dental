@@ -1818,8 +1818,8 @@ namespace OpenPmsDentalBusiness
 							EndSegment(sw);
 						}
 						else if(procCode.TreatArea==TreatmentArea.ToothRange || procCode.AreaAlsoToothRange) {
-							string[] individTeeth=proc.ToothRange.Split(',');
-							for(int t=0;t<individTeeth.Length;t++) {
+							List<string> individTeeth=Tooth.GetTeethOfRange(proc.ToothRange);
+							for(int t=0;t<individTeeth.Count;t++) {
 								sw.Write("TOO"+s
 									+"JP"+s//TOO01 1/3 Code List Qualifier Code: JP=Universal National Tooth Designation System.
 									+individTeeth[t]);//TOO02 1/30 Industry Code: Tooth number.
@@ -3316,9 +3316,9 @@ namespace OpenPmsDentalBusiness
 						Comma(strb);
 						strb.Append(procCode.AbbrDesc+" missing arch");
 					}
-					if((procCode.TreatArea==TreatmentArea.ToothRange || procCode.AreaAlsoToothRange) && proc.ToothRange=="") {
+					if((procCode.TreatArea==TreatmentArea.ToothRange || procCode.AreaAlsoToothRange) && Tooth.GetRangeMissing(proc.ToothRange)!="") {
 						Comma(strb);
-						strb.Append(procCode.AbbrDesc+" tooth range");
+						strb.Append(procCode.AbbrDesc+" "+Tooth.GetRangeMissing(proc.ToothRange));
 					}
 					if(procCode.TreatArea==TreatmentArea.ToothRange && proc.UnitQty>1) {
 						Comma(strb);

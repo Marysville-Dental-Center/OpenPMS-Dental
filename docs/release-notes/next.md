@@ -325,7 +325,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Procedure Codes, Import: a code with a text too long for the database is left out and listed; it was imported with the text cut off.
 - **Old entries whose clinic is stored as -1 (or another number below 0) open again**: procedures, patients, appointments, claims, payments, payment splits, insurance payments, adjustments, payment plans with their charges and templates, prescriptions, clock events, operatories,
   dunning messages and payment terminals. The window shows no clinic, and the stored value stays until you choose one. A new payment plan, prescription or payment of such a patient gets no clinic (0) instead of that number.
-- Edit Procedure no longer breaks on an old tooth range that is no plain list of teeth. "1-4" selects teeth 1 to 4, and an entry that names no tooth ("33") selects none. While you leave the teeth alone, a save keeps the range as it was stored.
+- Edit Procedure no longer breaks on an old tooth range that is no plain list of teeth. "1-4" selects teeth 1 to 4, "332" 3 and 32, and an entry that names no tooth ("33") or can be read in two ways ("112") selects none. While you leave the teeth alone, a save keeps the range as it was stored.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
 - An insurance payment on a claim from an earlier version: Date Finalized is filled in when it is empty in any form. One stored as 0000-00-00 or NULL was left as it was.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
@@ -343,6 +343,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/CLAIMS-MOVE-8.md))
 
 - Adding a procedure for a patient who already has planned procedures no longer makes second insurance estimates for them, which stopped their claim.
+- A claim with an old tooth range that is no plain list of teeth goes out with the teeth it names: "1-4" was sent as one tooth of that name. A tooth named twice in a range counts once. A range with an entry that names no tooth ("33", "112") is shown in Send Claims with the procedure and the entry, as a blank range is, and
+  the claim is not sent: choose the teeth in Edit Procedure. DentalXChange's claim check gets the numbers of the teeth of a range; it got none.
+- DentalXChange's claim check gets the tooth of a filling, with its surface when it has only one, and the teeth of a quadrant or arch code that has teeth too; it got none of them. A filling with several surfaces is checked without them.
 - Printing a 1500 claim form no longer breaks at a range of primary teeth (A-D), or, in an international tooth numbering, at a range of upper right teeth (18-16).
 - Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
   When you changed the same field, it says so and saves nothing.
@@ -397,6 +400,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   chance. **The first run after this release can change fees on treatment plans**, those of inactive plans too, in clinics that were left out.
 - **Database Maintenance, `AuditTrailDeleteDuplicateApptCreate`:** it only counts the appointments with more than one "appointment created" entry. Fix no longer deletes entries of the Audit Trail (owner, 2026-12-25).
 - **Database Maintenance, `BenefitsWithExactDuplicatesForInsPlan`:** Fix no longer deletes a benefit that differs from another only in its teeth. Where it was run before, check the plans' limits for single teeth.
+- **Database Maintenance, `ProcedurelogFixInvalidToothranges`:** Fix changes a tooth range only where its text has one reading: "332" becomes 3 and 32, but "112" is no longer made 1 and 12, because 11 and 2 can be meant too, and "189" stays too: 18 and 9, or 1, 8 and 9. It no longer breaks a good range beside a bad one
+  ("1-16" became "1-,16"). Ranges with an entry that names no tooth, which no claim is sent with, are counted and listed in the breakdown: choose their teeth in Edit Procedure.
 - **Database Maintenance, `FeeDeleteDuplicates`:** with fee schedule groups on, Fix no longer deletes the fee that is to stay and the other clinics' fees.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.
 - Edit Insurance Plan: picking a plan that one other person has no longer changes, or deletes, that person's plan.

@@ -3081,39 +3081,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			else if(treatmentArea==TreatmentArea.Surf) {
 				XConnectTooth xconnectTooth=new XConnectTooth();
-				if(!procedure.Surf.IsNullOrEmpty()) {
-					if(procedure.Surf.Contains("B")) {
-						xconnectTooth.surface="B";
-					}
-					else if(procedure.Surf.Contains("D")) {
-						xconnectTooth.surface="D";
-					}
-					else if(procedure.Surf.Contains("F")) {
-						xconnectTooth.surface="F";
-					}
-					else if(procedure.Surf.Contains("I")) {
-						xconnectTooth.surface="I";
-					}
-					else if(procedure.Surf.Contains("L")) {
-						xconnectTooth.surface="L";
-					}
-					else if(procedure.Surf.Contains("M")) {
-						xconnectTooth.surface="M";
-					}
-					else if(procedure.Surf.Contains("O")) {
-						xconnectTooth.surface="O";
-					}
+				if(!procedure.ToothNum.IsNullOrEmpty()) {
+					xconnectTooth.toothNumber=procedure.ToothNum;
 				}
-
+				//With several surfaces none is sent: how DentalXChange wants several of them is not known here, and one alone would be a wrong surface.
+				if(procedure.Surf!=null && procedure.Surf.Length==1 && "BDFILMO".Contains(procedure.Surf)) {
+					xconnectTooth.surface=procedure.Surf;
+				}
+				listXConnectTeeth.Add(xconnectTooth);
 			}
-			else if(treatmentArea==TreatmentArea.ToothRange) {
-				List<string> listToothNums=procedure.ToothRange.Split(',').ToList();
+			else if(treatmentArea==TreatmentArea.ToothRange || procedureCode.AreaAlsoToothRange) {
+				List<string> listToothNums=Tooth.GetTeethOfRange(procedure.ToothRange);//a claim with an entry that names no tooth is not sent (X837_5010.Validate)
 				for(int i=0;i<listToothNums.Count;i++) {
-					XConnectTooth xconnectTooth=new XConnectTooth();
-					if(!procedure.ToothNum.IsNullOrEmpty()) {
-						xconnectTooth.toothNumber=procedure.ToothNum;
-					}
-					listXConnectTeeth.Add(xconnectTooth);
+					listXConnectTeeth.Add(new XConnectTooth { toothNumber=listToothNums[i] });
 				}
 			}
 			return listXConnectTeeth;

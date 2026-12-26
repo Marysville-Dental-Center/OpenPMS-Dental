@@ -1231,8 +1231,8 @@ namespace OpenPmsDentalBusiness {
 							sw.WriteLine("~");
 						}
 						else if(procCode.TreatArea==TreatmentArea.ToothRange || procCode.AreaAlsoToothRange) {
-							string[] individTeeth=proc.ToothRange.Split(',');
-							for(int t=0;t<individTeeth.Length;t++) {
+							List<string> individTeeth=Tooth.GetTeethOfRange(proc.ToothRange);
+							for(int t=0;t<individTeeth.Count;t++) {
 								seg++;
 								sw.WriteLine("TOO*JP*"//TOO01: JP=National tooth numbering
 									+individTeeth[t]+"~");//TOO02: Tooth number
@@ -1609,7 +1609,7 @@ namespace OpenPmsDentalBusiness {
 				//already checked for blank tooth range
 				//This is the old behavior for tooth range, where it also "helps" the user by sending an arch. 
 				//It doesn't do this in 5010
-				if(Tooth.IsMaxillary(proc.ToothRange.Split(',')[0])) {
+				if(Tooth.IsMaxillary(Tooth.GetTeethOfRange(proc.ToothRange).FirstOrDefault())) {
 					return "01";
 				}
 				else {
@@ -1985,11 +1985,11 @@ namespace OpenPmsDentalBusiness {
 					}
 					strb.Append(procCode.AbbrDesc+" missing arch");
 				}
-				if((procCode.TreatArea==TreatmentArea.ToothRange || procCode.AreaAlsoToothRange) && proc.ToothRange=="") {
+				if((procCode.TreatArea==TreatmentArea.ToothRange || procCode.AreaAlsoToothRange) && Tooth.GetRangeMissing(proc.ToothRange)!="") {
 					if(strb.Length!=0) {
 						strb.Append(",");
 					}
-					strb.Append(procCode.AbbrDesc+" tooth range");
+					strb.Append(procCode.AbbrDesc+" "+Tooth.GetRangeMissing(proc.ToothRange));
 				}
 				if((procCode.TreatArea==TreatmentArea.Tooth || procCode.TreatArea==TreatmentArea.Surf)
 					&& !Tooth.IsValidDB(proc.ToothNum)) {
