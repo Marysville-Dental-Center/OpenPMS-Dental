@@ -228,6 +228,35 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("2026-12-22",(string)body["Claim"]!["DateReceived"]!);
 		}
 
+		///<summary>Two people split the same claim: both windows had saved the crown's Initial, the first one's split took the crown off and set the claim back to No. The second one had seen No when
+		///the window opened, so its Save took it for known and wrote Initial over it: a claim with only a filling was marked as a prosthesis.</summary>
+		[TestMethod]
+		public void SaveClaim_SomebodyElsePutBackAValueTheWindowHadSeenBeforeItsOwnSave_ItStays() {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Fake.Answer("saveClaimEdit",call => {
+				_dictClaimsDb[81].IsProsthesis=(string)call.BodyJson!["Claim"]!["IsProsthesis"]!;
+				return FakeClaimsApi.Json(200,new Claim { ClaimNum=81 });
+			});
+			foreach(bool isFirstToSave in new[] { true,false }) {
+				B.Claim claim=MakeClaim();
+				claim.IsProsthesis="N";
+				B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+				_dictClaimsDb[81]=claim.Copy();
+				if(!isFirstToSave) {
+					_dictClaimsDb[81].IsProsthesis="I";//the other window's first save
+				}
+				claim.IsProsthesis="I";
+				Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
+				_dictClaimsDb[81].IsProsthesis="N";//the other window, after its split
+				claim.IsProsthesis="I";
+				claim.ClaimNote="Typed after the split was refused";
+				Assert.IsTrue(SaveSeen(claim,claimSeen,out errorText),errorText);
+				JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+				Assert.AreEqual("N",(string)body["Claim"]!["IsProsthesis"]!,"This window saved first: "+isFirstToSave);
+				Assert.AreEqual("Typed after the split was refused",(string)body["Claim"]!["ClaimNote"]!);
+			}
+		}
+
 		[TestMethod]
 		public void ClaimSeen_EveryColumnItKeepsIsAFieldOfTheClaim() {
 			B.Claim claim=MakeClaim();

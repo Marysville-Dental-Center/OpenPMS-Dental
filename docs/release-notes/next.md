@@ -440,7 +440,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   new try added another one. When nobody knows whether the claim was made (the OpenPMS API's answer was lost), the message says so, and generating it again makes nothing twice. A procedure that an earlier version
   left without its claim is used for the claim when it is generated.
 - **Ortho Auto Claims** (Tools) needs the permission to view claims, as other windows that open claims do.
-- **Two people on one claim:** when a payment or a split in Edit Claim was refused because somebody else had just changed the claim, the next Save no longer writes over what the other person saved, such as Received.
+- **Two people on one claim:** when a payment or a split in Edit Claim was refused because somebody else had just changed the claim, the next Save no longer writes over what the other person saved, such as Received, or No at Crown, Bridge, or Denture after
+  the crown was split off.
   A payment or Batch refused for that reason says that the claim was changed on another computer, and then why it was refused. This needs an API that compares the claim's procedures; with an older one only the reason is shown.
 - **A claim whose patient no longer exists**, as imports or other programs may leave one: opening, previewing or printing it (Claims to Send, the ERA windows, alerts) ended in an error. A message says so now;
   Database Maintenance can give the claim back to the patient of its procedures.

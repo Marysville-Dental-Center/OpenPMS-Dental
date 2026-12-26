@@ -151,7 +151,8 @@ splits made. At a save it reads the ETag, then the row, and compares:
 | another value | changed too, to something else | refused, naming the column; nothing written |
 
 A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
-meanwhile is somebody else's, and the save keeps it.
+meanwhile is somebody else's, and the save keeps it. Known is only the last value a column had by the window's own doing: when an earlier one stands there again after a save of the window, somebody else
+put it back, and it stays (2026-12-26; two people split one claim, and the second Save marked the claim without its crown as a prosthesis again).
 
 **Somebody else changed the claim, and the payment is refused (2026-12-26).** When the API refuses a payment or Batch, it looks whether a row of the claim changed since the window read it. If one did, it
 answers 412 `precondition_failed` with the program's sentence ("This claim was changed on another computer. Close it and open it again to see the change.") and, on a new line, the reason. This needs a version

@@ -53,12 +53,13 @@ namespace OpenPmsDentalBusiness {
 			_dictBeforeOwn=claimNow==null ? null : ToColumns(claimNow);
 		}
 
-		///<summary>After that call: only the columns it changed are known now. What other work had changed before it stays unknown.</summary>
+		///<summary>After that call: only the columns it changed are known now. What other work had changed before it stays unknown. A value the row had earlier is not known any
+		///more: when it stands there again, somebody else put it back.</summary>
 		public void AfterOwnWrite(Claim? claimNow) {
 			if(claimNow!=null && _dictBeforeOwn!=null) {
 				foreach(KeyValuePair<string,string> pair in ToColumns(claimNow)) {
-					if(pair.Value!=_dictBeforeOwn[pair.Key]) {
-						_dictKnown[pair.Key].Add(pair.Value);
+					if(pair.Value!=_dictBeforeOwn[pair.Key] || _dictKnown[pair.Key].Contains(pair.Value)) {
+						_dictKnown[pair.Key]=new HashSet<string>(StringComparer.Ordinal) { pair.Value };
 					}
 				}
 			}
