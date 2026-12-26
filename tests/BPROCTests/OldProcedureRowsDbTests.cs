@@ -118,6 +118,16 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>The Audit Trail's line names each tooth, as the API does; what names no tooth or has two readings is named as it is stored.</summary>
+		[TestMethod]
+		public void OldToothRange_IsNamedToothByToothInTheAuditTrail() {
+			foreach((string? stored,string logged) in new[] { ((string?)null,""),(" ",""),(",",""),("2,3,14","2,3,14"),("1-4","1,2,3,4"),("20-18","18,19,20"),("A-C","A,B,C"),("332","3,32"),
+				("1-4,2","1,2,3,4"),("1,2,x,33","1,2,x,33"),("112","112"),("A-5","A-5") })
+			{
+				Assert.AreEqual(logged,Procedures.GetTeethForLog(new Procedure { ToothRange=stored }),stored);
+			}
+		}
+
 		[TestMethod]
 		public void OldToothRange_IsWrittenAsTheTeethChosen_OnceSomebodyChangesThem() {
 			Procedure procedure=NewProcedureOfRange("1,2,x,33");

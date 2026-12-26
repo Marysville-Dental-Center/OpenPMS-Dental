@@ -1616,10 +1616,14 @@ namespace OpenPmsDentalBusiness {
 			return;
 		}
 
-		///<summary>Every tooth of a procedure's range, for Edit Procedure's line in the security log (FormProcEditUpdate); "" for a procedure without one.</summary>
+		///<summary>Every tooth of a procedure's range, for Edit Procedure's line in the security log (FormProcEditUpdate); "" for a procedure without one. A range of an old row that is
+		///no plain list ("1-4", "332") is read as everywhere (Tooth.GetTeethOfRange), and stays as it is stored when an entry of it names no tooth. The OpenPMS API writes the same.</summary>
 		public static string GetTeethForLog(Procedure procedure) {
 			Meth.NoCheckMiddleTierRole();
-			return string.IsNullOrWhiteSpace(procedure.ToothRange) ? "" : string.Join(",",procedure.ToothRange.Split(',').Select(x => Tooth.Display(x)));
+			if(Tooth.GetRangeEntriesWithoutTooth(procedure.ToothRange).Count>0) {
+				return procedure.ToothRange.Trim();
+			}
+			return string.Join(",",Tooth.GetTeethOfRange(procedure.ToothRange).Select(x => Tooth.Display(x)));
 		}
 
 		///<summary>Edit Claim's place of service, on those of the claim's procedures that have another. Routed, it is one call, which may be refused (Api.ApiException):

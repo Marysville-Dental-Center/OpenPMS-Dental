@@ -316,7 +316,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-PROCS.md))
 
-- The Audit Trail's line of a changed procedure names every tooth of a tooth range, not only one.
+- The Audit Trail's line of a changed procedure names every tooth of a tooth range, not only one, also of a range that an old row has in another form ("1-4").
 - Manual, on a repeating charge for an orthodontic code, links the procedure to the patient's ortho case, with the case's fee.
 - Procedure Codes, Import (XML): a code the file lists twice is added once.
 - Treatment plans: opening Sign TP and saving no longer invalidates or erases a signature, and signing for the practice no longer invalidates the patient's.
