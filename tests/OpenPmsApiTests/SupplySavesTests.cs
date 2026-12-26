@@ -285,6 +285,83 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_kit.GetBody().ContainsKey("ReasonImplantWithoutLot"));
 		}
 
+		///<summary>An answer that says 200 and lacks what the specification requires: staff are told that it was saved, else they receive the goods twice, and Save pressed again is the
+		///same request. After the window read the order again, the same quantity is another delivery.</summary>
+		[TestMethod]
+		public void ReceivedButTheAnswerCannotBeRead_SaysItWasSaved_AndPressedAgainHasTheSameKey() {
+			_kit.Api.Serve(ApiOperations.ReceiveSupplies,call => new JsonObject { ["Items"]=new JsonArray() });
+			List<B.SupplyReceiveLine> listSupplyReceiveLines=new List<B.SupplyReceiveLine> { new B.SupplyReceiveLine { SupplyOrderItemNum=3,Quantity=2 } };
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Receive(listSupplyReceiveLines));
+			Assert.IsTrue(ex.IsSavedUnread);
+			StringAssert.StartsWith(ex.Message,"It was saved,");
+			Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Receive(listSupplyReceiveLines));
+			Assert.AreEqual(1,GetKeys().Distinct().Count(),"Pressed again.");
+			Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Receive(new List<B.SupplyReceiveLine> { new B.SupplyReceiveLine { SupplyOrderItemNum=3,Quantity=2 } }));
+			Assert.AreEqual(2,GetKeys().Distinct().Count(),"Another delivery.");
+		}
+
+		///<summary>An adjustment is saved without an object that says which one it is: the same one, pressed again right after an answer that did not arrive, is not made twice; after
+		///another save it is a new one.</summary>
+		[TestMethod]
+		public void AnAdjustmentWithoutAUsableAnswer_PressedAgain_HasTheSameKey_UntilAnotherSave() {
+			_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => null);
+			Assert.IsTrue(Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Adjust(41,0,-1.5,"Dropped")).IsSavedUnread);
+			Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Adjust(41,0,-1.5,"Dropped"));
+			Assert.AreEqual(1,GetKeys().Distinct().Count(),"Pressed again.");
+			Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Adjust(41,0,-2,"Dropped"));
+			Assert.ThrowsExactly<ApiException>(() => B.InventoryTracking.Adjust(41,0,-1.5,"Dropped"));
+			Assert.AreEqual(3,GetKeys().Distinct().Count(),"After another save.");
+			_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => new JsonObject { ["SupplyNum"]=41 });
+			B.InventoryTracking.Adjust(41,0,-3,"Dropped");
+			B.InventoryTracking.Adjust(41,0,-3,"Dropped");
+			Assert.AreEqual(5,GetKeys().Distinct().Count(),"The first of the two was answered: the second is another one.");
+		}
+
+		///<summary>A refusal did nothing: the same adjustment pressed again, after a right was given or something was corrected elsewhere, is a new try with a key of its own, also when
+		///the try before the refused one got no answer.</summary>
+		[TestMethod]
+		public void AnAdjustmentThatWasRefused_PressedAgain_IsANewTry() {
+			foreach((int status,string code) in new[] { (400,"validation_failed"),(403,"forbidden"),(409,"conflict"),(412,"precondition_failed"),(422,"not_possible"),(429,"too_many"),(401,"not_signed_in") }) {
+				_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => throw new FakeSetupListsApi.Refusal(status,code,"Not now."));
+				ApiException ex=Assert.Throws<ApiException>(() => B.InventoryTracking.Adjust(41,0,-status,"Dropped"));
+				Assert.AreEqual(status,ex.Status);
+				Assert.IsFalse(ex.IsSavedUnread);
+				_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => new JsonObject { ["SupplyNum"]=41 });
+				int count=GetKeys().Count;
+				B.InventoryTracking.Adjust(41,0,-status,"Dropped");
+				List<string> listKeys=GetKeys();
+				Assert.IsFalse(listKeys.Take(count).Contains(listKeys.Last()),"Pressed again after a "+status+".");
+			}
+		}
+
+		///<summary>An hour later the same adjustment is meant.</summary>
+		[TestMethod]
+		public void AKeptKey_OfASaveWithoutAnObject_IsForgottenAfterTenMinutes() {
+			ManualTimeProvider manualTimeProvider=new ManualTimeProvider();
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(_kit.Server.Address,_kit.ListLog);
+			ApiSession apiSession=ApiSession.Open(apiTransport,manualTimeProvider,AreaKit.UserNumMe,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			_kit.Api.Serve(ApiOperations.RepairSupplyStock,call => null);
+			ApiKeptSave apiKeptSave=new ApiKeptSave("repairSupplyStock","",new JsonObject());
+			Assert.ThrowsExactly<ApiException>(() => ApiKeptSaves.Send<JsonObject>(apiSession,new object(),apiKeptSave,new ApiCall(ApiOperations.RepairSupplyStock)));
+			Assert.AreSame(apiKeptSave,apiSession.KeptSaves.Get(new object(),"repairSupplyStock"));
+			Assert.IsNull(apiSession.KeptSaves.Get(new object(),"repairSupplyStock 2"),"Another save.");
+			Assert.IsNull(apiSession.KeptSaves.Get(new List<long>(),"repairSupplyStock"),"A list of a window's is itself.");
+			manualTimeProvider.Advance(TimeSpan.FromMinutes(11));
+			Assert.IsNull(apiSession.KeptSaves.Get(new object(),"repairSupplyStock"));
+		}
+
+		///<summary>What only reads does not say that it saved.</summary>
+		[TestMethod]
+		public void AReadWithoutAUsableAnswer_DoesNotSayItWasSaved() {
+			ApiException ex=ApiException.MakeUnread(ApiOperations.GetSupplierSignIn.OperationId,200,"The answer could not be read.");
+			Assert.IsFalse(ex.IsSavedUnread);
+			Assert.AreEqual("The answer could not be read.",ex.Message);
+		}
+
+		private List<string> GetKeys() {
+			return _kit.Server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")).Where(x => x!="").ToList();
+		}
+
 		[TestMethod]
 		public void Adjustments_TheQuantityTyped_AndTheRepair() {
 			_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => new JsonObject { ["SupplyNum"]=41 });

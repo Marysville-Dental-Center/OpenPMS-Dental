@@ -208,8 +208,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		public static ApiException MakeInvalidAnswer(string operationId,string what) {
-			return new ApiException(operationId,200,"invalid_answer","","The OpenPMS API's answer to "+operationId+" cannot be used: "+what+" is missing or is not "
-				+"what it should be.");
+			return ApiException.MakeUnread(operationId,200,"The OpenPMS API's answer to "+operationId+" cannot be used: "+what+" is missing or is not what it should be.");
 		}
 
 		private static object? FromNode(ApiRowField apiRowField,JsonNode? jsonNode) {

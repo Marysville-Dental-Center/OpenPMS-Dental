@@ -78,11 +78,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public long UserNum { get; }
 		public long SessionNum { get; private set; }
 		///<summary>API-ROWS: this session's row saves whose answer never came, with the keys that repeat them.</summary>
-		public Rows.ApiKeptSaves KeptSaves { get; private set; }=new Rows.ApiKeptSaves();
+		public Rows.ApiKeptSaves KeptSaves { get; private set; }
 
 		private ApiSession(ApiTransport apiTransport,TimeProvider timeProvider,long userNum) {
 			_apiTransport=apiTransport;
 			_timeProvider=timeProvider;
+			KeptSaves=new Rows.ApiKeptSaves(timeProvider);
 			UserNum=userNum;
 		}
 

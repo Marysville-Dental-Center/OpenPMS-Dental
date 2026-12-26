@@ -58,7 +58,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString()
 				+(apiSigner==null && apiSigner2==null ? "" : " "+ToText(apiSigner?.UserNum??0)+" "+ToText(apiSigner2?.UserNum??0))
 				+string.Concat((listSigners??Array.Empty<ApiSigner>()).Select(x => " "+ToText(x.UserNum)));
-			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}

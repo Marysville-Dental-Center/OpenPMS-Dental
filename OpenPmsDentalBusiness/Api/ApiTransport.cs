@@ -660,20 +660,17 @@ namespace OpenPmsDentalBusiness.Api {
 					return new ApiResponse<T>(status,null,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums };
 				}
 				if(!string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase) || arrayAnswer.Length==0) {
-					throw Fail(new ApiException(apiOperation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "+apiOperation.OperationId
-						+" is not JSON."));
+					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,status,"The OpenPMS API's answer to "+apiOperation.OperationId+" is not JSON."));
 				}
 				T? value;
 				try {
 					value=JsonSerializer.Deserialize<T>(arrayAnswer,ApiJson.Options);
 				}
 				catch(JsonException ex) {
-					throw Fail(new ApiException(apiOperation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "+apiOperation.OperationId
-						+" could not be read.",null,ex));
+					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,status,"The OpenPMS API's answer to "+apiOperation.OperationId+" could not be read.",ex));
 				}
 				if(value==null) {
-					throw Fail(new ApiException(apiOperation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "+apiOperation.OperationId
-						+" is empty."));
+					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,status,"The OpenPMS API's answer to "+apiOperation.OperationId+" is empty."));
 				}
 				return new ApiResponse<T>(status,value,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums };
 			}

@@ -69,7 +69,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			ApiSession apiSession=GetSession();
 			string signature=apiOperation.OperationId+" "+ProcedureCalls.ToText(treatPlanNum)+" "+body.ToJsonString()
 				+(apiSigner==null && apiSigner2==null ? "" : " "+ProcedureCalls.ToText(apiSigner?.UserNum??0)+" "+ProcedureCalls.ToText(apiSigner2?.UserNum??0));
-			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				string eTag=funcReadETag?.Invoke()??"";
 				actionComplete?.Invoke(body);

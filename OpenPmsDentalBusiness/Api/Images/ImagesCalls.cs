@@ -64,7 +64,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			ApiSession apiSession=GetSession();
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ProcedureCalls.ToText(x.Value)))+" "
 				+body?.ToJsonString();
-			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,eTag,body??new JsonObject());
 			}

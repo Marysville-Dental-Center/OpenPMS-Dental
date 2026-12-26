@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			ApiSession apiSession=SetupListCalls.GetSession();
 			JsonObject? jsonObjectBody=body==null ? null : ToBody(body);
 			signature=apiOperation.OperationId+" "+ToText(key)+" "+(signature=="" ? jsonObjectBody?.ToJsonString() : signature);
-			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}

@@ -155,6 +155,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.
 
+### Saving when the OpenPMS API's answer cannot be read
+
+- When something was saved and the program could not use the OpenPMS API's answer, the message said only that the answer could not be read, or that it could not be saved. It now says that it was saved,
+  and to look at what was saved before doing it again.
+- An adjustment of the stock, a copied schedule or another save without a window of its own that got no answer is not made twice when the same is pressed again within ten minutes, before anything else is saved.
+
 ### Computers in another time zone than the practice
 
 ([port note](../port-notes/API-CLOCK.md))

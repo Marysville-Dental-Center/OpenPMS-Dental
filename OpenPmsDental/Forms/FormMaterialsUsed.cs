@@ -22,6 +22,8 @@ namespace OpenPmsDental {
 		///<summary>True to only show the materials (the user may not change confirmed materials, or tracking is off).</summary>
 		public bool IsReadOnly;
 		private List<Procedure> _listProcedures;
+		///<summary>The same list for every OK of the window: with it a confirmation whose answer did not come is known when OK is pressed again (ApiKeptSaves).</summary>
+		private List<long> _listProcNums;
 		///<summary>One line per material per procedure. SupplyLotNum -1: soonest-expiring first, chosen when OK is pressed.</summary>
 		private List<SupplyUsageLine> _listSupplyUsageLines;
 		///<summary>What the procedures held when the panel opened, per supply and lot (the ledger).</summary>
@@ -49,6 +51,7 @@ namespace OpenPmsDental {
 		private void FormMaterialsUsed_Load(object sender,EventArgs e) {
 			_listProcedures=Procedures.GetManyProc(ListProcNums,false);
 			_listProcedures=ListProcNums.Select(x => _listProcedures.Find(y => y.ProcNum==x)).Where(x => x!=null).ToList();
+			_listProcNums=_listProcedures.Select(x => x.ProcNum).ToList();
 			List<long> listProcNumsAwaiting=SupplyProcPendings.GetForProcs(ListProcNums).Select(x => x.ProcNum).ToList();
 			_listHeld=InventoryTracking.GetProcMaterials(ListProcNums);
 			LoadSupplies(_listHeld.Select(x => x.SupplyNum));
@@ -547,7 +550,11 @@ namespace OpenPmsDental {
 			}
 			List<long> listProcNumsSkipped;
 			try {
-				listProcNumsSkipped=InventoryTracking.ConfirmMaterials(_listProcedures.Select(x => x.ProcNum).ToList(),listLines,reasonImplantWithoutLot);
+				listProcNumsSkipped=InventoryTracking.ConfirmMaterials(_listProcNums,listLines,reasonImplantWithoutLot);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.IsSavedUnread) {
+				MessageBox.Show(this,ex.Message);
+				return;
 			}
 			catch(Exception ex) {
 				MessageBox.Show(this,Lan.g(this,"The materials could not be saved. Pressing OK again saves only what is still missing; until then the procedures stay on the Awaiting Materials list.")

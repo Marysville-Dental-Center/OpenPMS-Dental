@@ -57,6 +57,21 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>LEGACY-SEND: an earlier try of the same request went out and got no answer, so the API may have done what it asked, whatever this answer to a later try says.</summary>
 		public bool IsEarlierTryLost { get; internal set; }
 
+		///<summary>The API said that it saved (2xx), and its answer cannot be read or used: it must not be done again as if nothing had happened. A message that says "not saved" is wrong then.</summary>
+		public bool IsSavedUnread => Status>=200 && Status<300 && Code=="invalid_answer" && _hashSetSaves.Contains(OperationId);
+
+		///<summary>The operations that write, by their IDs. A POST without an Idempotency-Key only reads or calculates.</summary>
+		private static readonly HashSet<string> _hashSetSaves=new HashSet<string>(ApiOperations.All.Concat(Rows.ApiRowTables.All
+			.SelectMany(x => new[] { x.Get,x.Create,x.Update,x.Delete,x.GetAll,x.ReplaceAll }).Where(x => x!=null).Select(x => x!))
+			.Where(x => x.Method!="GET" && (x.Method!="POST" || x.TakesIdempotencyKey || x.RequiresIfMatch)).Select(x => x.OperationId),StringComparer.Ordinal);
+
+		///<summary>For an answer that cannot be read or used (invalid_answer): what (a sentence), and for a save that it was done.</summary>
+		public static ApiException MakeUnread(string operationId,int status,string what,Exception? inner=null) {
+			ApiException apiException=new ApiException(operationId,status,"invalid_answer","",what,null,inner);
+			return !apiException.IsSavedUnread ? apiException : new ApiException(operationId,status,"invalid_answer","",
+				Lans.g("ApiException","It was saved, but the program cannot use the OpenPMS API's answer. Look at what was saved before you do it again.")+"\r\n"+what,null,inner);
+		}
+
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)
 		{
