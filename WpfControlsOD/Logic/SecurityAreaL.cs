@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.SecurityArea;
@@ -17,7 +18,8 @@ namespace OpenPmsDental {
 		///<summary>Tests only: answers a question instead of the message box.</summary>
 		public static Func<string,bool>? FuncAskOverride { get; set; }
 
-		///<summary>Runs a save. False when the OpenPMS API refused it or is away, which was shown, or the user answered No to its question: nothing is saved, and the window stays open.
+		///<summary>Runs a save. False when the OpenPMS API or the program's own rule (ApplicationException) refused it, or the API is away, which was shown, or the user answered No to its question:
+		///nothing is saved, and the window stays open.
 		///textAgain: what to do when it is not known whether it was saved; null for "Save again".</summary>
 		public static bool TrySave(Action actionSave,string? textAgain=null) {
 			try {
@@ -29,6 +31,10 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {
 				ShowRefusal(ex,textAgain);
+				return false;
+			}
+			catch(ApplicationException ex) when(!(ex is ODException)) {//as Userods.UpdateBadgeId checks once more what the window has checked
+				Show(ex.Message);
 				return false;
 			}
 		}
@@ -46,6 +52,10 @@ namespace OpenPmsDental {
 			else if(apiException.Status==0) {
 				text+="\r\n"+Lans.g("SecurityAreaL","Nothing was saved.");
 			}
+			Show(text);
+		}
+
+		private static void Show(string text) {
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);
 				return;

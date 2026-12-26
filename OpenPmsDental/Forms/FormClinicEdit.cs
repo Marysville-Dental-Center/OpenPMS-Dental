@@ -188,7 +188,7 @@ namespace OpenPmsDental {
 
 		private ClinicEditRows GetRows() {
 			return new ClinicEditRows { SpecialtyDefNums=ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
-				DefaultBillingType=comboDefaultBillingType.SelectedIndex>0 ? comboDefaultBillingType.GetSelectedDefNum() : 0,IsBenefitToPatient=checkAlwaysAssignBenToPatient.Checked,
+				DefaultBillingType=comboDefaultBillingType.GetSelectedDefNum(),IsBenefitToPatient=checkAlwaysAssignBenToPatient.Checked,
 				AutoReceiveNoAssign=comboInsAutoReceiveNoAssign.SelectedIndex==2 ? (bool?)null : comboInsAutoReceiveNoAssign.SelectedIndex==1,IsMedLabShown=_isMedLabHL7DefEnabled };
 		}
 

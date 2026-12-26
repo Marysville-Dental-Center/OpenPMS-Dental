@@ -115,7 +115,15 @@ namespace ODOPTSTests {
 			Userod userod=new Userod { UserName=userName };
 			userod.SetPassword(Authentication.GenerateLoginDetailsSHA512("Synthetic-1"));
 			actionFill?.Invoke(userod);
-			userod.UserNum=Userods.Insert(userod,new List<long> { userGroupNum },isForCEMT:true);
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for.
+			Userod? userodSignedIn=Security.CurUser;
+			Security.CurUser=null;
+			try {
+				userod.UserNum=Userods.Insert(userod,new List<long> { userGroupNum },isForCEMT:true);
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			RefreshCentral();
 			return userod;
 		}

@@ -199,7 +199,15 @@ namespace BAUDITTests {
 			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroup.UserGroupNum,PermType=EnumPermType.Backup });
 			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroup.UserGroupNum,PermType=EnumPermType.SecurityAdmin });
 			Userod userod=new Userod { UserName="Synthetic "+textStart };
-			userod.UserNum=Userods.Insert(userod,new List<long> { userGroup.UserGroupNum });
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for.
+			Userod userodSignedIn=Security.CurUser;
+			Security.CurUser=null;
+			try {
+				userod.UserNum=Userods.Insert(userod,new List<long> { userGroup.UserGroupNum });
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			UserGroupAttaches.RefreshCache();
 			UserGroups.RefreshCache();
 			GroupPermissions.RefreshCache();

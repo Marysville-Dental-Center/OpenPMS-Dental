@@ -418,6 +418,9 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
+			void WriteLine() {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path");
+			}
 			bool isChanged=false;
 			if(radioSftp.Checked){
 				if(!TrySaveSftp(ref isChanged)) {
@@ -427,6 +430,7 @@ namespace OpenPmsDental{
 					SetupListsL.SetInvalid(InvalidType.Programs);
 				}
 			}
+			bool isSftpChanged=isChanged;
 			isChanged=false;
 			DataStorageType dataStorageTypeOld=PrefC.AtoZfolderUsed;
 			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
@@ -438,6 +442,9 @@ namespace OpenPmsDental{
 				isChanged|=Prefs.UpdateString(PrefName.ExportPath,textExportPath.Text);
 				isChanged|=Prefs.UpdateString(PrefName.LetterMergePath,textLetterMergePath.Text);
 			})) {
+				if(isSftpChanged) {
+					WriteLine();//of what is stored: Save finds it unchanged the next time
+				}
 				return;
 			}
 			if(isChanged) { 
@@ -457,6 +464,9 @@ namespace OpenPmsDental{
 					ReplicationServer replicationServerNew=replicationServer.Copy();
 					replicationServerNew.AtoZpath=textServerPath.Text;
 					if(!SecurityAreaL.TrySave(() => OpenPmsDentalBusiness.Api.SecurityArea.ReplicationSaves.Save(this,replicationServerNew,replicationServer,false,false))) {
+						if(isSftpChanged || isOwnPathChanged || (isChanged && !PrefsL.IsOn())) {
+							WriteLine();//of what is stored: Save finds it unchanged the next time
+						}
 						return;
 					}
 				}
@@ -467,7 +477,7 @@ namespace OpenPmsDental{
 				SecurityAreaL.SetInvalid(InvalidType.ReplicationServers);
 			}
 			if(!PrefsL.IsOn() || radioSftp.Checked || isOwnPathChanged) {//the OpenPMS API's line names the preferences
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path");
+				WriteLine();
 			}
 			DialogResult=DialogResult.OK;
 		}

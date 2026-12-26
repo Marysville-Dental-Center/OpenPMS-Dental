@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		}
 
 		///<summary>Saves the provider. saved: the window, by which a save that got no answer is sent again. providerOld, rowsOld: as the window opened. userodPassword: a password that was typed or
-		///made for the user, with IsPasswordResetRequired of a start password; null for none. provNumInsertBefore: for a new provider, GetInsertBefore; 0 in a dental school. listConfirmed: the
+		///made for the user, with IsPasswordResetRequired of a start password, and their UserNum when they are stored; null for none. provNumInsertBefore: for a new provider, GetInsertBefore; 0 in a dental school. listConfirmed: the
 		///questions that the window asked before, answered yes; it gets those asked here too. funcConfirm: asks one that the API asks; a No throws ApiConfirmDeclinedException, with nothing saved.
 		///provider gets its number. Null when nothing was changed and nothing was sent. A new provider whose first save got no answer, and who was changed since, their user's password too, is first
 		///looked for and then changed, as a new user is (UserEdit.Save).</summary>
@@ -89,8 +89,16 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				sentNew.Provider.ProvNum=sentNew.ProviderSaved.ProvNum;
 				Provider providerChanged=provider.Copy();
 				providerChanged.ProvNum=sentNew.ProviderSaved.ProvNum;
-				ProviderSaved? providerSavedChange=Send(saved,providerChanged,sentNew.Provider,rows,sentNew.Rows,userodPassword?.Password==sentNew.PasswordHash ? null : userodPassword,0,listConfirmed,
-					funcConfirm);
+				ProviderSaved? providerSavedChange;
+				try {
+					providerSavedChange=Send(saved,providerChanged,sentNew.Provider,rows,sentNew.Rows,userodPassword?.Password==sentNew.PasswordHash ? null : userodPassword,0,listConfirmed,funcConfirm);
+				}
+				catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {//the provider is there all the same
+					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,(sentNew.PasswordHash==""
+						? Lans.g("SecurityAreaL","The provider was added with what you entered first. What you changed since is not saved:")
+						: Lans.g("SecurityAreaL","The provider was added with what you entered first, the password too. What you changed since is not saved:"))
+						+" "+(ex.UserDetail!="" ? ex.UserDetail : ex.Message),ex.RetryAfterSeconds,ex);
+				}
 				provider.ProvNum=providerChanged.ProvNum;
 				_conditionalWeakTableSent.Remove(saved);
 				return providerSavedChange??sentNew.ProviderSaved;
@@ -115,7 +123,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			if(!isNew && jsonObjectBody.Count==1) {
 				return null;//ProvNum alone
 			}
-			if(!isNew && userodPassword!=null && provider.ProvNum==Security.CurUser?.ProvNum) {//their own user: the window asked for the present password
+			if(!isNew && userodPassword!=null && userodPassword.UserNum!=0 && userodPassword.UserNum==Security.CurUser?.UserNum) {//their own user: the window asked for the present password
 				PasswordSaves.OpenSessionOfOwn();
 			}
 			while(true) {

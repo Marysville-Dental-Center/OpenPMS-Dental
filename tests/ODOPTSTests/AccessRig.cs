@@ -145,7 +145,15 @@ namespace ODOPTSTests {
 				userod.SetPassword(Authentication.GenerateLoginDetailsSHA512(password));
 			}
 			actionFill?.Invoke(userod);
-			userod.UserNum=Userods.Insert(userod,arrayUserGroupNums.ToList());
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for.
+			Userod? userodSignedIn=Security.CurUser;
+			Security.CurUser=null;
+			try {
+				userod.UserNum=Userods.Insert(userod,arrayUserGroupNums.ToList());
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			Userods.RefreshCache();
 			UserGroupAttaches.RefreshCache();
 			return userod;

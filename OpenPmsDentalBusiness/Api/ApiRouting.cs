@@ -81,7 +81,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///repeatcharge, payterminal, tsitranslog and the card transactions (docs/specs/api-ledger.md, section 7). Not in AreasInThisBuild until the service serves it.</summary>
 		Ledger,
 		///<summary>MA-ROUTE-SECURITY: users, their passwords' hashes, user groups and permissions, a user's own settings (docs/specs/api-security-practice.md, saves in Api/SecurityArea); providers,
-		///clinics, old Audit Trail entries and SSH host keys come with its second half. Not in AreasInThisBuild: switched on last of all and whole. Signing in works without it.</summary>
+		///clinics and their own preferences, replication servers, SSH host keys, old Audit Trail entries and Database Maintenance's checks of these. Not in AreasInThisBuild: switched on last of all and
+		///whole. Signing in works without it.</summary>
 		Security,
 	}
 

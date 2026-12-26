@@ -49,11 +49,12 @@ namespace OpenPmsDental {
 				}
 				passwordTyped=inputBox.StringResult;
 			}
-			if(Authentication.CheckPassword(Security.CurUser,passwordTyped)) {
-				return true;
+			string message=UserLogOn.CheckPresentPassword(Security.CurUser,passwordTyped,isAfterBadge:false);
+			if(message!="") {
+				MessageBox.Show(message);
+				return false;
 			}
-			MsgBox.Show("FormUserPassword","Current password incorrect.");
-			return false;
+			return true;
 		}
 
 		///<summary>Called to change the password for Security.CurUser.

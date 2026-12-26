@@ -54,8 +54,9 @@ namespace CentralManager {
 					userPassCur=user.PasswordHash;
 				}
 				//If user's current password is blank we dont care what they put for the old one.
-				if(userPassCur!="" && !Authentication.CheckPassword(user,textCurrent.Text)) {
-					MessageBox.Show(this,"Current password incorrect.");
+				string message=userPassCur!="" ? UserLogOn.CheckPresentPassword(user,textCurrent.Text,isAfterBadge:false) : "";//as at the log on, where a wrong one counts
+				if(message!="") {
+					MessageBox.Show(message);
 					return;
 				}
 			}

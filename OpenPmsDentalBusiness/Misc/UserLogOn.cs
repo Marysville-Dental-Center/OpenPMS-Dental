@@ -73,11 +73,15 @@ namespace OpenPmsDentalBusiness {
 			return Api.ApiConnection.GetAuthMethod(userod)==Api.ApiAuthMethod.Badge && !Authentication.IsNoPassword(userod.Password);
 		}
 
-		///<summary>Checks the present password of the user, who signed in with a badge, as the log-on window would: a wrong one counts as a failed attempt, and after too many the user is locked.
-		///"" when it is right, else the text for the user.</summary>
-		public static string CheckPresentPassword(Userod userod,string passwordTyped) {
+		///<summary>Checks the present password of the signed-in user, before they choose a new one, as the log-on window would: a wrong one counts as a failed attempt, and after too many the user is
+		///locked. "" when it is right, else the text for the user. Somebody without a stored password has none to show: only an empty box is right.</summary>
+		public static string CheckPresentPassword(Userod userod,string passwordTyped,bool isAfterBadge) {
 			Meth.NoCheckMiddleTierRole();
-			bool isEcw=Programs.UsingEcwTightOrFullMode();
+			string textWrong=Lans.g("FormUserPassword","Current password incorrect.")+(isAfterBadge ? "\r\n"+GetTextPasswordUnknown() : "");
+			if(Authentication.IsNoPassword(userod.Password)) {
+				return passwordTyped=="" ? "" : textWrong;
+			}
+			bool isEcw=Programs.UsingEcwTightOrFullMode() && userod.GetPasswordContainer().HashType==HashTypes.MD5_ECW;//Edit Provider stores the other form also then
 			if(isEcw) {//as the log-on window
 				passwordTyped=Authentication.HashPasswordMD5(passwordTyped,true);
 			}
@@ -92,7 +96,7 @@ namespace OpenPmsDentalBusiness {
 			catch(ApplicationException ex) {//locked
 				return ex.Message;
 			}
-			return Lans.g("FormUserPassword","Current password incorrect.")+"\r\n"+GetTextPasswordUnknown();
+			return textWrong;
 		}
 
 		///<summary>What somebody does who signed in with a badge and doesn't know their password.</summary>

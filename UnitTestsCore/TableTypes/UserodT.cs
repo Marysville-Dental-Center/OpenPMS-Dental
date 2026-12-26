@@ -24,15 +24,25 @@ namespace UnitTestsCore {
 			newUser.ClinicNum=clinicNum;
 			newUser.ClinicIsRestricted=isClinicIsRestricted;
 			newUser.IsHidden=isHidden;
-			do {
-				//In case the username is already taken
-				try {
-					newUser.UserNum=Userods.Insert(newUser,userGroupNumbers);
-				}
-				catch {
-					newUser.UserName="Username"+MiscUtils.CreateRandomAlphaNumericString(8);
-				}
-			}while(newUser.UserNum==0);
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for. The Middle Tier's client signs in with each call.
+			Userod userodSignedIn=Security.CurUser;
+			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT) {
+				Security.CurUser=null;
+			}
+			try {
+				do {
+					//In case the username is already taken
+					try {
+						newUser.UserNum=Userods.Insert(newUser,userGroupNumbers);
+					}
+					catch {
+						newUser.UserName="Username"+MiscUtils.CreateRandomAlphaNumericString(8);
+					}
+				}while(newUser.UserNum==0);
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			Userods.RefreshCache();
 			UserGroupAttaches.RefreshCache();
 			return newUser;

@@ -173,6 +173,7 @@ namespace ODOPTSTests {
 			foreach((string folder,string file) in new[] { ("CentralManager","FormCentralUserPasswordEdit.cs"),("CentralManager","FormCentralUserEdit.cs") }) {
 				StringAssert.Contains(ScratchDb.ReadRepoFile(folder,file),"UserLogOn.GetRefusalOfPassword(",file);
 			}
+			StringAssert.Contains(ScratchDb.ReadRepoFile("CentralManager","FormCentralUserPasswordEdit.cs"),"UserLogOn.CheckPresentPassword(user,textCurrent.Text,isAfterBadge:false)");
 			StringAssert.Contains(ScratchDb.ReadRepoFile("OpenPmsDental","Forms","FormProvEdit.cs"),"UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text)");
 			StringAssert.Contains(ScratchDb.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs"),"SecurityL.AskNewPassword()");
 		}

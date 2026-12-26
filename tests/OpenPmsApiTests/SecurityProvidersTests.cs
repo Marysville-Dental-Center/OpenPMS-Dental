@@ -171,6 +171,67 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_kit.GetLog().Contains(userodNext.Password));
 		}
 
+		///<summary>Who may add a provider may not always change one.</summary>
+		[TestMethod]
+		public void ANewProvider_ChangedAfterALostAnswer_WhenTheChangeIsRefused_IsSaidToBeThere() {
+			foreach(bool hasUser in new[] { false,true }) {
+				_provider=new Provider { Abbr="NEW",LName="Example",FName="Nia",IsInstructor=hasUser };
+				_providerOld=new Provider { IsInstructor=hasUser };
+				_rows=new ProviderEditRows { UserName=hasUser ? "nia" : null };
+				_rowsOld=new ProviderEditRows();
+				Userod? userod=hasUser ? new Userod { PasswordIsStrong=true } : null;
+				userod?.SetPassword(StartPasswords.GetContainer("Synthetic-1"));
+				object window=new object();
+				ProviderSaved? SaveNow() => ProviderEdit.Save(window,_provider,_providerOld,_rows,_rowsOld,userod,0,_listConfirmed,x => throw new AssertFailedException(x.ConfirmReason));
+				_kit.Api.CountAnswersToLose=2;
+				Assert.ThrowsExactly<ApiUnavailableException>(() => SaveNow());
+				Provider providerStored=_provider.Copy();
+				providerStored.ProvNum=31;
+				StoreWhole("/providers/31/Whole",providerStored);
+				_provider.Suffix="DDS";
+				_kit.Api.ActionBeforeWrite=() => _kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not authorized.");
+				ApiException exception=Assert.ThrowsExactly<ApiException>(() => SaveNow());
+				StringAssert.StartsWith(exception.Message,"The provider was added with what you entered first"+(hasUser ? ", the password too." : ".")+" What you changed since is not saved: ");
+				Assert.AreEqual(403,exception.Status);
+				_kit.Api.ActionBeforeWrite=null;
+				_kit.TakeRequests();
+				Assert.AreEqual(31,SaveNow()!.ProvNum);
+				_kit.AssertBody("{'ProvNum':31,'Provider':{'Suffix':'DDS'}}");
+				Assert.AreEqual(31,_provider.ProvNum);
+			}
+		}
+
+		///<summary>The form has a random part, so it is made once: else a save that got no answer would be another request the next time.</summary>
+		[TestMethod]
+		public void ATypedPassword_HasOneStoredForm_UntilAnotherIsTyped() {
+			TypedPassword typedPassword=new TypedPassword();
+			string first=typedPassword.GetContainer("Synthetic-1").ToString();
+			Assert.AreEqual(first,typedPassword.GetContainer("Synthetic-1").ToString());
+			PasswordContainer passwordContainer=typedPassword.GetContainer("Synthetic-2");
+			Assert.AreNotEqual(first,passwordContainer.ToString());
+			Assert.IsTrue(Authentication.CheckPassword("Synthetic-2",passwordContainer));
+		}
+
+		///<summary>Two users can have the same provider: only a password of the signed-in user's own goes in a session opened again for it.</summary>
+		[TestMethod]
+		public void AProvidersUser_IsOnesOwn_ByTheUser() {
+			int countOpened=0;
+			PasswordSaves.FuncOpenAgainOverride=x => {
+				countOpened++;
+				return _kit.Session;
+			};
+			StoreWhole()["User"]=new JsonObject { ["UserNum"]=40,["UserName"]="dee" };
+			_rows.UserName="dee";
+			_rowsOld.UserName="dee";
+			foreach((long userNum,long provNumMine,int countExpected) in new[] { (40L,5L,0),(SecurityKit.UserNumMe,0L,1),(SecurityKit.UserNumMe,5L,2) }) {
+				Security.CurUser.ProvNum=provNumMine;
+				Userod userod=new Userod { UserNum=userNum,PasswordIsStrong=true };
+				userod.SetPassword(StartPasswords.GetContainer("Synthetic-1"));
+				Save(userod);
+				Assert.AreEqual(countExpected,countOpened,userNum+" "+provNumMine);
+			}
+		}
+
 		[TestMethod]
 		public void Questions_AnsweredBefore_AreInTheRequest_AndAnotherIsAsked() {
 			_provider.IsHidden=true;

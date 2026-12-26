@@ -187,7 +187,15 @@ namespace GroupNoteTests {
 				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=arrayPermTypes[i],NewerDate=DateTime.MinValue,NewerDays=0 });
 			}
 			Userod userod=new Userod { UserName="gntest_"+suffix };
-			userod.UserNum=Userods.Insert(userod,new List<long> { userGroupNum });
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for.
+			Userod userodSignedIn=Security.CurUser;
+			Security.CurUser=null;
+			try {
+				userod.UserNum=Userods.Insert(userod,new List<long> { userGroupNum });
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			Cache.Refresh(InvalidType.Security);
 			Security.CurUser=userod;
 			return userod;

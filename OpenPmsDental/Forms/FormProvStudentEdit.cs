@@ -23,6 +23,7 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-SECURITY: the start password of a Save that was not done: Save pressed again gives the same one, for the user may have it already.</summary>
 		private string _startPassword;
 		private PasswordContainer _passwordContainerStart;
+		private readonly TypedPassword _typedPassword=new TypedPassword();
 
 		public FormProvStudentEdit() {
 			InitializeComponent();
@@ -262,8 +263,8 @@ namespace OpenPmsDental {
 				}
 			}
 			if(textPassword.Text!="") {
-				userodPassword=new Userod { PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="" };
-				userodPassword.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
+				userodPassword=new Userod { UserNum=_userodExisting.UserNum,PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="" };
+				userodPassword.SetPassword(_typedPassword.GetContainer(textPassword.Text));
 			}
 			else if(ProviderStudent.ProvNum==0) {
 				if(_startPassword==null) {

@@ -46,15 +46,21 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		///<summary>Before a save that has the signed-in user's own new password with other parts of them (Edit User): the API wants a session opened a moment ago by somebody who knows the present one,
 		///which the window has just checked.</summary>
 		public static void OpenSessionOfOwn() {
+			SecurityCalls.CheckUsable();
+			if(FuncOpenAgainOverride!=null) {
+				FuncOpenAgainOverride(GetAuthMethodOfOwn());
+				return;
+			}
 			if(SecurityCalls.FuncAnswerOverride!=null) {
 				return;
 			}
-			SecurityCalls.CheckUsable();
-			if(FuncOpenAgainOverride!=null) {
-				FuncOpenAgainOverride(ApiAuthMethod.Password);
-				return;
-			}
-			ApiConnection.OpenAgain(ApiAuthMethod.Password);
+			ApiConnection.OpenAgain(GetAuthMethodOfOwn());
+		}
+
+		///<summary>How the signed-in user has shown who they are when they choose a new password: with the present one, which the window asked for. Somebody without a stored password has none to show:
+		///for them it is how they signed in.</summary>
+		public static ApiAuthMethod GetAuthMethodOfOwn() {
+			return Security.CurUser!=null && Authentication.IsNoPassword(Security.CurUser.Password) ? ApiConnection.GetAuthMethod(Security.CurUser) : ApiAuthMethod.Password;
 		}
 
 		private static bool IsStored(long userNum,PasswordContainer passwordContainer) {

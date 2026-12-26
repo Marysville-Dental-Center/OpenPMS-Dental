@@ -25,6 +25,8 @@ namespace ODOPTSTests {
 		private const string TABLES="provider,providerclinic,providercliniclink,providerident,clinic,clinicpref,replicationserver,sshhostkey,userod,usergroupattach";
 		private readonly List<(string operationId,JsonObject? body)> _listCalls=new List<(string,JsonObject?)>();
 		private ApiException? _refusal;
+		///<summary>What the API stores of a save, so that a list read again has it.</summary>
+		private Action<string,JsonObject>? _actionStore;
 		private long _securityLogNum;
 
 		[TestInitialize]
@@ -67,6 +69,7 @@ namespace ODOPTSTests {
 			if(_refusal!=null) {
 				throw _refusal;
 			}
+			_actionStore?.Invoke(apiCall.Operation.OperationId,(apiCall.Body as JsonObject)!);
 			switch(apiCall.Operation.OperationId) {
 				case "saveProvider":
 					return new ProviderSaved { ProvNum=(apiCall.Body as JsonObject)!["ProvNum"]?.GetValue<long>()??987654 };
@@ -96,8 +99,9 @@ namespace ODOPTSTests {
 		}
 
 		private static JsonObject MakeClinicWhole(long clinicNum) {
+			string billingType=DataCore.GetScalar("SELECT ValueString FROM clinicpref WHERE PrefName='PracticeDefaultBillType' AND ClinicNum="+POut.Long(clinicNum));
 			return new JsonObject { ["Clinic"]=ApiRowValues.ToJson(ApiRowTables.Get<Clinic>(),Clinics.GetClinicNoCache(clinicNum)),["MedLabAccountNum"]=null,["SpecialtyDefNums"]=new JsonArray(),
-				["DefaultBillingType"]=null,["IsBenefitToPatient"]=false,["AutoReceiveNoAssign"]=null };
+				["DefaultBillingType"]=string.IsNullOrEmpty(billingType) ? (JsonNode?)null : PIn.Long(billingType),["IsBenefitToPatient"]=false,["AutoReceiveNoAssign"]=null };
 		}
 
 		private static string GetTables() {
@@ -239,6 +243,79 @@ namespace ODOPTSTests {
 			AssertNoLines();
 		}
 
+		///<summary>No answer came: Save again is the same request, a typed password too, and another password is another one.</summary>
+		[TestMethod]
+		public void ATypedPassword_SavedAgain_IsTheSameRequest() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"));
+			SchoolClasses.Insert(new SchoolClass { GradYear=2036,Descript="Synthetic" });
+			SchoolClasses.RefreshCache();
+			SwitchOn();
+			void SaveTwice(Form form) {
+				_listCalls.Clear();
+				SetText(form,"textAbbr",AccessRig.NewName("A"));
+				SetText(form,"textUserName","kim.example");
+				foreach(string password in new[] { "Synthetic-1","Synthetic-1","Synthetic-2" }) {
+					SetText(form,"textPassword",password);
+					_refusal=MakeRefusal("Not now.");
+					AccessRig.Call(form,"butSave_Click");
+				}
+				string[] arrayUsers=_listCalls.Select(x => x.body!["User"]!.ToJsonString()).ToArray();
+				Assert.AreEqual(3,arrayUsers.Length);
+				Assert.AreEqual(arrayUsers[0],arrayUsers[1]);
+				Assert.AreNotEqual(arrayUsers[0],arrayUsers[2]);
+			}
+			AccessRig.Run(() => {
+				using FormProvStudentEdit formProvStudentEdit=new FormProvStudentEdit { ProviderStudent=new Provider { IsNew=true } };
+				AccessRig.Call(formProvStudentEdit,"FormProvStudentEdit_Load");
+				SetText(formProvStudentEdit,"textFirstName","Kim");
+				SetText(formProvStudentEdit,"textLastName","Example");
+				SaveTwice(formProvStudentEdit);
+				using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=new Provider { IsNew=true,IsInstructor=true },IsNew=true };
+				AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+				SetText(formProvEdit,"textFName","Kim");
+				SetText(formProvEdit,"textLName","Example");
+				SaveTwice(formProvEdit);
+			});
+		}
+
+		///<summary>Two users can have the same provider. Only one's own password goes in a session opened again for it.</summary>
+		[TestMethod]
+		public void AnInstructorsPassword_IsOnesOwn_ByTheUser() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"));
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("I"),"Ina","Example",FeeScheds.GetFirst(true).FeeSchedNum);
+			DataCore.NonQ("UPDATE provider SET IsInstructor=1 WHERE ProvNum="+POut.Long(provNum));
+			Providers.RefreshCache();
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.SecurityAdmin,EnumPermType.ProviderEdit,EnumPermType.AdminDentalInstructors);
+			AccessRig.NewUser("Synthetic-9",x => x.ProvNum=provNum,userGroupNum);
+			AccessRig.NewUser("Synthetic-9",x => x.ProvNum=provNum,userGroupNum);
+			Userod userodShown=Providers.GetAttachedUsers(provNum)[0];//the one whose name the window shows
+			Userod userodOther=Providers.GetAttachedUsers(provNum)[1];
+			SwitchOn();
+			int countOpened=0;
+			PasswordSaves.FuncOpenAgainOverride=x => {
+				countOpened++;
+				return null!;
+			};
+			SecurityL.FuncPresentPasswordOverride=() => "Synthetic-9";
+			try {
+				foreach(Userod userod in new[] { userodOther,userodShown }) {
+					Security.CurUser=userod.Copy();
+					AccessRig.Run(() => {
+						using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProvFromDb(provNum) };
+						AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+						SetText(formProvEdit,"textPassword","Synthetic-2");
+						AccessRig.Call(formProvEdit,"butSave_Click");
+						Assert.AreEqual(DialogResult.OK,formProvEdit.DialogResult);
+					});
+					Assert.AreEqual(userod==userodShown ? 1 : 0,countOpened);
+				}
+			}
+			finally {
+				PasswordSaves.FuncOpenAgainOverride=null;
+				SecurityL.FuncPresentPasswordOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void TheOrderOfTheProviders_IsOneSave_AndARefusalKeepsTheStoredOne() {
 			ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Example");
@@ -319,6 +396,113 @@ namespace ODOPTSTests {
 			AssertNoLines();
 		}
 
+		///<summary>A clinic's billing type that is hidden now stays, and can be changed.</summary>
+		[TestMethod]
+		public void EditClinic_AHiddenBillingType_Stays_UntilAnotherIsChosen() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			long defNumHidden=DefT.CreateDefinition(DefCat.BillingTypes,AccessRig.NewName("Hidden "),isHidden:true).DefNum;
+			long defNumOther=DefT.CreateDefinition(DefCat.BillingTypes,AccessRig.NewName("Other ")).DefNum;
+			ClinicPrefs.Insert(new ClinicPref { ClinicNum=clinicNum,PrefName=PrefName.PracticeDefaultBillType,ValueString=POut.Long(defNumHidden) });
+			Defs.RefreshCache();
+			Clinics.RefreshCache();
+			ClinicPrefs.RefreshCache();
+			SwitchOn();
+			foreach((long? defNumChosen,string expected) in new[] { ((long?)null,""),(0L,"null"),(defNumOther,defNumOther.ToString()) }) {
+				_listCalls.Clear();
+				AccessRig.Run(() => {
+					using FormClinicEdit formClinicEdit=new FormClinicEdit(Clinics.GetClinic(clinicNum).Copy());
+					AccessRig.Call(formClinicEdit,"FormClinicEdit_Load");
+					SetText(formClinicEdit,"textSchedRules","Changed "+expected);
+					SetText(formClinicEdit,"textClinicAbbr",AccessRig.NewName("Abbr "));
+					if(defNumChosen!=null) {
+						AccessRig.Get<OpenPmsDental.UI.ComboBox>(formClinicEdit,"comboDefaultBillingType").SetSelectedDefNum(defNumChosen.Value);
+					}
+					AccessRig.Call(formClinicEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formClinicEdit.DialogResult,expected);
+				});
+				JsonObject jsonObject=_listCalls.Single(x => x.operationId=="saveClinic").body!;
+				Assert.AreEqual(expected,jsonObject.ContainsKey("DefaultBillingType") ? jsonObject["DefaultBillingType"]?.ToJsonString()??"null" : "");
+			}
+		}
+
+		///<summary>What was saved is in this computer's lists afterwards, and the program sends no signal of its own.</summary>
+		[TestMethod]
+		public void AfterASave_TheListsAreReadAgain_WithoutASignal() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.SheetsDefaultRx,"0"));
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Example",FeeScheds.GetFirst(true).FeeSchedNum);
+			long sheetDefNum=SheetDefs.InsertOrUpdate(new SheetDef(SheetTypeEnum.Rx) { Description=AccessRig.NewName("Rx "),SheetFieldDefs=new List<SheetFieldDef>(),IsNew=true });
+			SheetDefs.RefreshCache();
+			Clinics.RefreshCache();
+			Providers.RefreshCache();
+			SwitchOn();
+			_actionStore=(operationId,jsonObject) => {
+				switch(operationId) {
+					case "saveClinic":
+						DataCore.NonQ("UPDATE clinic SET Description='"+POut.String(jsonObject["Clinic"]!["Description"]!.GetValue<string>())+"' WHERE ClinicNum="+POut.Long(clinicNum));
+						return;
+					case "saveProvider":
+						DataCore.NonQ("UPDATE provider SET Suffix='"+POut.String(jsonObject["Provider"]!["Suffix"]!.GetValue<string>())+"' WHERE ProvNum="+POut.Long(provNum));
+						return;
+					case "setClinicPrefs":
+						foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray()) {
+							string prefName=POut.String(jsonNode!["PrefName"]!.GetValue<string>());
+							DataCore.NonQ("DELETE FROM clinicpref WHERE ClinicNum="+POut.Long(clinicNum)+" AND PrefName='"+prefName+"'");
+							if(jsonNode["ValueString"]!=null) {
+								DataCore.NonQ("INSERT INTO clinicpref (ClinicNum,PrefName,ValueString) VALUES ("+POut.Long(clinicNum)+",'"+prefName+"','"
+									+POut.String(jsonNode["ValueString"]!.GetValue<string>())+"')");
+							}
+						}
+						return;
+				}
+			};
+			int countSignals=0;
+			void Invalid(object? sender,ValidEventArgs e) {//as the main window
+				countSignals+=e.IsSignalSent || e.ITypes.Contains(InvalidType.Prefs) ? 0 : 1;//the practice's preferences, in Sheet Defaults, are not of this area
+				Cache.Refresh(e.ITypes);
+			}
+			DataValid.EventInvalid+=Invalid;
+			try {
+				AccessRig.Run(() => {
+					using(FormClinicEdit formClinicEdit=new FormClinicEdit(Clinics.GetClinic(clinicNum).Copy())) {
+						AccessRig.Call(formClinicEdit,"FormClinicEdit_Load");
+						SetText(formClinicEdit,"textDescription","Changed here");
+						SetText(formClinicEdit,"textClinicAbbr",AccessRig.NewName("Abbr "));
+						AccessRig.Call(formClinicEdit,"butSave_Click");
+					}
+					using(FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProv(provNum) }) {
+						AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+						SetText(formProvEdit,"textSuffix","DDS");
+						AccessRig.Call(formProvEdit,"butSave_Click");
+						AccessRig.Call(formProvEdit,"FormProvEdit_Closing",null,new CancelEventArgs());
+					}
+					using(FormSheetDefDefaults formSheetDefDefaults=new FormSheetDefDefaults()) {
+						AccessRig.Get<OpenPmsDental.UI.ComboBoxClinicPicker>(formSheetDefDefaults,"comboClinicDefault").ClinicNumSelected=clinicNum;
+						AccessRig.Call(formSheetDefDefaults,"FormSheetDefDefaults_Load");
+						AccessRig.Get<OpenPmsDental.UI.ComboBox>(formSheetDefDefaults,"comboRx").SetSelectedKey<SheetDef>(sheetDefNum,x => x.SheetDefNum);
+						AccessRig.Call(formSheetDefDefaults,"butSave_Click");
+					}
+				});
+				Assert.AreEqual("Changed here",Clinics.GetClinic(clinicNum).Description);
+				Assert.AreEqual("DDS",Providers.GetProv(provNum).Suffix);
+				Assert.AreEqual(sheetDefNum,ClinicPrefs.GetLong(PrefName.SheetsDefaultRx,clinicNum));
+				Assert.AreEqual(0,countSignals);
+			}
+			finally {
+				DataValid.EventInvalid-=Invalid;
+			}
+			//These read their list again themselves (Billing Defaults, Billing Options).
+			BillingDefaultsSettings billingDefaultsSettings=BillingDefaultsByClinic.GetSettings(clinicNum);
+			billingDefaultsSettings.UsePracticeDefaults=false;
+			billingDefaultsSettings.EmailBody="Other text";
+			Assert.IsTrue(BillingDefaultsByClinic.SaveSettings(billingDefaultsSettings,BillingDefaultsByClinic.GetSettings(clinicNum)));
+			Assert.AreEqual("Other text",BillingDefaultsByClinic.GetSettings(clinicNum).EmailBody);
+			Assert.IsTrue(BillingOptionsClinicDefaults.SaveForClinic(clinicNum,new List<KeyValuePair<PrefName,string>> { new KeyValuePair<PrefName,string>(PrefName.BillingAgeOfAccount,"60") },
+				new List<ClinicPref>()));
+			Assert.AreEqual("60",ClinicPrefs.GetWhere(x => x.ClinicNum==clinicNum && x.PrefName==PrefName.BillingAgeOfAccount).Single().ValueString);
+		}
+
 		[TestMethod]
 		public void SheetDefaults_OfAClinic_AreOneSave() {
 			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.SheetsDefaultRx,"0"));
@@ -390,6 +574,44 @@ namespace ODOPTSTests {
 			Assert.AreEqual(tables,GetTables());
 			Assert.AreEqual("0",PrefC.GetString(PrefName.ReplicationUserQueryServer));
 			Assert.IsTrue(_listCalls.Single().body!["IsUserQueryServer"]!.GetValue<bool>());
+		}
+
+		///<summary>The path of this computer is stored before the server's is refused: its line is in the Audit Trail all the same.</summary>
+		[TestMethod]
+		public void DataPaths_TheServersPathRefused_TheLineOfWhatIsStoredIsWritten() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.AtoZfolderUsed,"0"));
+			long serverId=ReplicationServers.GetServerId();
+			string pathWas=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath;
+			OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath="";//as the main window sets it
+			ReplicationServers.SetServerId(77);
+			ReplicationServers.Insert(new ReplicationServer { Descript="server-77",ServerId=77,AtoZpath="" });
+			ReplicationServers.RefreshCache();
+			SwitchOn();
+			try {
+				AccessRig.Run(() => {
+					using FormPath formPath=new FormPath();
+					AccessRig.Call(formPath,"FormPath_Load");
+					SetText(formPath,"textServerPath","images-of-the-server");
+					_refusal=MakeRefusal("Not now.");
+					AccessRig.Call(formPath,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,formPath.DialogResult);
+					CollectionAssert.AreEqual(new string[0],AccessRig.LogTexts(_securityLogNum,EnumPermType.Setup),"Nothing is stored.");
+					SetText(formPath,"textLocalPath","images-of-this-computer");
+					AccessRig.Call(formPath,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,formPath.DialogResult);
+				});
+				Assert.AreEqual("images-of-this-computer",OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath);
+				CollectionAssert.AreEqual(new[] { "Data Path" },AccessRig.LogTexts(_securityLogNum,EnumPermType.Setup));
+				CollectionAssert.AreEqual(new[] { "updateReplicationServer","updateReplicationServer" },_listCalls.Select(x => x.operationId).ToList());
+			}
+			finally {
+				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=pathWas;
+				ComputerPrefs.LocalComputer.AtoZpath=pathWas;
+				ComputerPrefs.Update(ComputerPrefs.LocalComputer);
+				ReplicationServers.SetServerId(serverId);
+				DataCore.NonQ("DELETE FROM replicationserver WHERE ServerId=77");
+				ReplicationServers.RefreshCache();
+			}
 		}
 
 		///<summary>With no key stored for the server the API would take the refused one for its first.</summary>

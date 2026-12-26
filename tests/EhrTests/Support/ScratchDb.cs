@@ -299,7 +299,15 @@ namespace EhrTests {
 			Userod userod=new Userod();
 			userod.UserName=UniqueName("ehruser");
 			userod.SetPassword(Authentication.GenerateLoginDetails(password,HashTypes.SHA3_512));
-			userod.UserNum=Userods.Insert(userod,new List<long> { userGroup.UserGroupNum });
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for.
+			Userod userodSignedIn=Security.CurUser;
+			Security.CurUser=null;
+			try {
+				userod.UserNum=Userods.Insert(userod,new List<long> { userGroup.UserGroupNum });
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			UserGroups.RefreshCache();
 			GroupPermissions.RefreshCache();
 			Userods.RefreshCache();

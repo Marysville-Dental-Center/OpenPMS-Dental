@@ -15,7 +15,7 @@ namespace OpenPmsDental{
 		public PasswordContainer PasswordContainer_;
 		///<summary>In the security windows: no password was typed, and the user shall get a start password (StartPasswords). The caller makes it.</summary>
 		public bool IsStartPassword;
-		///<summary>The user signed in with a badge: the current password is checked as at the log on, where a wrong one counts.</summary>
+		///<summary>The user signed in with a badge: whoever types a wrong current password is told what to do when they don't know it.</summary>
 		public bool IsAfterBadge;
 		///<summary>False where the user name can still change until the user is saved, and the caller compares the two then.</summary>
 		public bool IsUserNameFinal=true;
@@ -71,18 +71,12 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			else if(IsAfterBadge) {
-				string message=UserLogOn.CheckPresentPassword(Security.CurUser,textCurrent.Text);
+			else if(!IsInSecurityWindow) {//checked as at the log on, where a wrong one counts
+				string message=UserLogOn.CheckPresentPassword(Security.CurUser,textCurrent.Text,IsAfterBadge);
 				if(message!="") {
 					MessageBox.Show(message);
 					return;
 				}
-			}
-			else if(!IsInSecurityWindow
-				&& !Authentication.CheckPassword(Security.CurUser,textCurrent.Text))
-			{
-				MsgBox.Show(this,"Current password incorrect.");
-				return;
 			}
 			if(string.IsNullOrWhiteSpace(textPassword.Text)) {
 				if(!IsInSecurityWindow) {

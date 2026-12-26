@@ -52,6 +52,36 @@ namespace OpenPmsDentalBusiness {
 			return isRestricted && listClinicNums.All(x => listClinics.Exists(y => y.ClinicNum==x)) ? "" : GetTextClinics();
 		}
 
+		///<summary>The rules of a new user where one is stored (Userods.Insert), as Userods.UpdateBadgeId has those of a badge; "" when there is nothing to refuse, also while nobody is signed in. A
+		///dental school's students and instructors keep the provider they are made with, and eClinicalWorks brings its own users.</summary>
+		public static string GetRefusalAtInsert(Userod userod,List<long> listUserGroupNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(Security.CurUser==null || IsAdminSignedIn()) {
+				return "";
+			}
+			string refusalBadge=GetRefusalOfBadge(userod,userod.BadgeId);
+			if(refusalBadge!="") {
+				return refusalBadge;
+			}
+			bool IsOnlyIn(long userGroupNum) => listUserGroupNums.Count==1 && listUserGroupNums[0]==userGroupNum;
+			if(userod.ProvNum!=0 && ((Security.IsAuthorized(EnumPermType.AdminDentalStudents,true) && IsOnlyIn(PrefC.GetLong(PrefName.SecurityGroupForStudents)))
+				|| (Security.IsAuthorized(EnumPermType.ProviderAdd,true) && IsOnlyIn(PrefC.GetLong(PrefName.SecurityGroupForInstructors)))))
+			{
+				return "";
+			}
+			if(userod.ProvNum==0 && Programs.UsingEcwTightOrFullMode() && IsOnlyIn(PIn.Long(ProgramProperties.GetPropVal(ProgramName.eClinicalWorks,"DefaultUserGroup")))) {
+				return "";
+			}
+			if(!Security.IsAuthorized(EnumPermType.AddNewUser,true)) {
+				return Lans.g("UserRules","Only a user with Security Admin or Add New User can add a user.");
+			}
+			if(!IsOnlyIn(PrefC.GetLong(PrefName.DefaultUserGroup))) {
+				return Lans.g("FormUserEdit","This user must be assigned to the default user group.");
+			}
+			return UserGroups.GetRefusalAddUser()!="" ? UserGroups.GetRefusalAddUser()
+				: GetRefusalOfNewUser(userod.ProvNum,hasErxIdOfOther:false,userod.ClinicIsRestricted,new List<long> { userod.ClinicNum });
+		}
+
 		public static string GetTextProvider() {
 			Meth.NoCheckMiddleTierRole();
 			return Lans.g("UserRules","Only a user with Security Admin can choose a provider for a new user.");

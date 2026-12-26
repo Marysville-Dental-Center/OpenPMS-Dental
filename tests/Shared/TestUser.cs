@@ -18,7 +18,15 @@ namespace OpenPmsDentalTests {
 			_userGroupNum=UserGroups.Insert(new UserGroup { Description=name });
 			UserGroups.RefreshCache();
 			Userod=new Userod { UserName=name };
-			Userod.UserNum=Userods.Insert(Userod,new List<long> { _userGroupNum });
+			//Made as if nobody were signed in: what a signed-in user may give a new one (UserRules) is not what this is for.
+			Userod? userodSignedIn=Security.CurUser;
+			Security.CurUser=null;
+			try {
+				Userod.UserNum=Userods.Insert(Userod,new List<long> { _userGroupNum });
+			}
+			finally {
+				Security.CurUser=userodSignedIn;
+			}
 			foreach(EnumPermType permType in arrayPermTypes) {
 				Grant(permType);
 			}

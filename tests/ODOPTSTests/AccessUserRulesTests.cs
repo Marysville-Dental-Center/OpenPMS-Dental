@@ -78,6 +78,22 @@ namespace ODOPTSTests {
 			Assert.AreEqual("4712",AccessRig.UserValue("BadgeId",userodAdmin.UserNum));
 		}
 
+		///<summary>Security Badges looks before it saves, and the writer once more: what it refuses is a message, and the window stays open.</summary>
+		[TestMethod]
+		public void ABadgeRefusedByTheWriter_IsAMessage() {
+			Userod userodAdmin=AccessRig.NewUser(arrayUserGroupNums:AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			SignInWith(EnumPermType.BadgeIdEdit);
+			List<string> listShown=new List<string>();
+			SecurityAreaL.ActionShowOverride=listShown.Add;
+			try {
+				Assert.IsFalse(SecurityAreaL.TrySave(() => Userods.UpdateBadgeId(userodAdmin)));
+			}
+			finally {
+				SecurityAreaL.ActionShowOverride=null;
+			}
+			StringAssert.Contains(listShown.Single(),"This user has Security Admin.");
+		}
+
 		///<summary>Add User has a badge box too.</summary>
 		[TestMethod]
 		public void AddUser_WithTheBadgeOfAnAdministrator_IsRefused() {
@@ -144,6 +160,61 @@ namespace ODOPTSTests {
 			CollectionAssert.Contains(listMessages,"Current password incorrect.");
 			Assert.IsTrue(Authentication.CheckPassword(Userods.GetUserNoCache(Security.CurUser.UserNum),"Synthetic-2"));
 			Assert.IsTrue(SecurityL.IsPresentPasswordShown(AccessRig.NewUser()),"Somebody else's is not asked for.");
+		}
+
+		private static string ChangePassword(string passwordPresent) {
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName);
+				AccessRig.Call(formUserPassword,"FormUserPassword_Load");
+				AccessRig.Get<Control>(formUserPassword,"textCurrent").Text=passwordPresent;
+				AccessRig.Get<Control>(formUserPassword,"textPassword").Text="Synthetic-2";
+				AccessRig.Call(formUserPassword,"butSave_Click");
+				dialogResult=formUserPassword.DialogResult;
+			});
+			Assert.AreEqual(listMessages.Count==0,dialogResult==DialogResult.OK);
+			return listMessages.SingleOrDefault()??"";
+		}
+
+		private static string AskInEditProvider(string passwordPresent) {
+			SecurityL.FuncPresentPasswordOverride=() => passwordPresent;
+			bool isShown=false;
+			List<string> listMessages=AccessRig.Run(() => isShown=SecurityL.IsPresentPasswordShown(Security.CurUser));
+			Assert.AreEqual(listMessages.Count==0,isShown);
+			return listMessages.SingleOrDefault()??"";
+		}
+
+		[TestMethod]
+		public void ThePresentPassword_IsCheckedAsInTheLogOnWindow() {
+			foreach(Func<string,string> funcType in new Func<string,string>[] { ChangePassword,AskInEditProvider }) {
+				SignInWith(EnumPermType.SecurityAdmin);
+				Assert.AreEqual("Current password incorrect.",funcType("Synthetic-1"));
+				Assert.AreEqual("1",AccessRig.UserValue("FailedAttempts",Security.CurUser.UserNum));
+				Assert.AreEqual("",funcType("Synthetic-9"));
+				Security.CurUser.SetPassword(Authentication.GenerateLoginDetailsSHA512("Synthetic-9"));
+				Userods.UpdatePassword(Security.CurUser,Security.CurUser.GetPasswordContainer(),true);//the window gave another one
+				Assert.AreEqual("1",AccessRig.UserValue("FailedAttempts",Security.CurUser.UserNum),"As in the log-on window: only time forgets a wrong one.");
+				for(int i=0;i<4;i++) {
+					Assert.AreEqual("Current password incorrect.",funcType("Synthetic-1"));
+				}
+				StringAssert.StartsWith(funcType("Synthetic-9"),"Account has been locked due to failed log in attempts.");
+			}
+			//Somebody without a stored password has none to show.
+			Security.CurUser=AccessRig.NewUser("",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			Assert.AreEqual("Current password incorrect.",ChangePassword("Synthetic-1"));
+			Assert.AreEqual("",ChangePassword(""));
+		}
+
+		///<summary>eClinicalWorks' own form, and the program's, which Edit Provider stores there too.</summary>
+		[TestMethod]
+		public void ThePresentPassword_WithEClinicalWorks_InEitherForm() {
+			AccessRig.WithEcw(true,"0",() => {
+				foreach(HashTypes hashType in new[] { HashTypes.MD5_ECW,HashTypes.SHA3_512 }) {
+					Userod userod=AccessRig.NewUser("",x => x.SetPassword(Authentication.GenerateLoginDetails("Synthetic-1",hashType)));
+					Assert.AreEqual("",UserLogOn.CheckPresentPassword(userod,"Synthetic-1",isAfterBadge:false),hashType.ToString());
+					Assert.AreEqual("Current password incorrect.",UserLogOn.CheckPresentPassword(userod,"Synthetic-2",isAfterBadge:false),hashType.ToString());
+				}
+			});
 		}
 		#endregion One's own password
 
@@ -242,6 +313,63 @@ namespace ODOPTSTests {
 			UserClinics.RefreshCache();
 			CollectionAssert.AreEqual(new[] { clinicOwn.ClinicNum },UserClinics.GetForUser(userodNew.UserNum).Select(x => x.ClinicNum).ToList());
 			Assert.AreEqual(UserRules.GetTextClinics(),UserRules.GetRefusalOfNewUser(0,false,isRestricted:true,new List<long> { clinicOwn.ClinicNum,clinicOther.ClinicNum }));
+		}
+
+		[TestMethod]
+		public void ANewUser_IsCheckedWhereTheyAreStored() {
+			long userGroupNum=AccessRig.NewGroup();
+			long userGroupNumStudents=AccessRig.NewGroup();
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Example");
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.DefaultUserGroup,POut.Long(userGroupNum)),(PrefName.SecurityGroupForStudents,POut.Long(userGroupNumStudents)));
+			Clinic clinicOwn=ClinicT.CreateClinic(AccessRig.NewName("Own "));
+			Clinic clinicOther=ClinicT.CreateClinic(AccessRig.NewName("Other "));
+			Clinics.RefreshCache();
+			AccessRig.NewUser(actionFill:x => x.BadgeId="4711",arrayUserGroupNums:AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			string Add(Action<Userod>? actionFill=null,long userGroupNumOther=0) {
+				Userod userod=new Userod { UserName=AccessRig.NewName("new ") };
+				actionFill?.Invoke(userod);
+				try {
+					Userods.Insert(userod,new List<long> { userGroupNumOther==0 ? userGroupNum : userGroupNumOther });
+				}
+				catch(ApplicationException ex) {
+					Assert.IsNull(Userods.GetUserByNameNoCache(userod.UserName));
+					return ex.Message;
+				}
+				Assert.IsNotNull(Userods.GetUserByNameNoCache(userod.UserName));
+				return "";
+			}
+			SignInWith(EnumPermType.AddNewUser);
+			Assert.AreEqual("",Add());
+			Assert.AreEqual(UserRules.GetTextProvider(),Add(x => x.ProvNum=provNum));
+			StringAssert.StartsWith(Add(x => x.BadgeId="04711"),"This badge belongs to a user with Security Admin.");
+			Assert.AreEqual("This user must be assigned to the default user group.",Add(userGroupNumOther:userGroupNumStudents));
+			Assert.AreEqual(UserRules.GetTextProvider(),Add(x => x.ProvNum=provNum));
+			AccessRig.WithEcw(true,"0",() => {
+				string groupWas=ProgramProperties.GetPropVal(ProgramName.eClinicalWorks,"DefaultUserGroup");
+				void Set(string value) {
+					DataCore.NonQ("UPDATE programproperty SET PropertyValue='"+POut.String(value)+"' WHERE PropertyDesc='DefaultUserGroup' AND ProgramNum="+POut.Long(Programs.GetCur(ProgramName.eClinicalWorks).ProgramNum));
+					ProgramProperties.RefreshCache();
+				}
+				Set(POut.Long(userGroupNumStudents));
+				Assert.AreEqual("",Add(userGroupNumOther:userGroupNumStudents),"A user whom eClinicalWorks brings while somebody is signed in.");
+				Set(groupWas);
+			});
+			//Whoever adds them is restricted to clinics.
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",x => {
+				x.ClinicIsRestricted=true;
+				x.ClinicNum=clinicOwn.ClinicNum;
+			},AccessRig.NewGroup(EnumPermType.AddNewUser));
+			UserClinics.Sync(new List<UserClinic> { new UserClinic(clinicOwn.ClinicNum,Security.CurUser.UserNum) },Security.CurUser.UserNum);
+			UserClinics.RefreshCache();
+			Assert.AreEqual(UserRules.GetTextClinics(),Add());
+			Assert.AreEqual(UserRules.GetTextClinics(),Add(x => (x.ClinicIsRestricted,x.ClinicNum)=(true,clinicOther.ClinicNum)));
+			Assert.AreEqual("",Add(x => (x.ClinicIsRestricted,x.ClinicNum)=(true,clinicOwn.ClinicNum)));
+			//Students are made with their provider, by those who administer them.
+			SignInWith(EnumPermType.AdminDentalStudents);
+			Assert.AreEqual("",Add(x => x.ProvNum=provNum,userGroupNumStudents));
+			StringAssert.StartsWith(Add(x => x.ProvNum=provNum),"Only a user with Security Admin or Add New User");
+			SignInWith(EnumPermType.SecurityAdmin);
+			Assert.AreEqual("",Add(x => (x.ProvNum,x.BadgeId)=(provNum,"4711"),userGroupNumStudents));
 		}
 		#endregion Add User without Security Admin
 

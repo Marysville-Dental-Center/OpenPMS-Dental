@@ -132,7 +132,7 @@ off nothing differs.
 | 20 | Clinics, Replication Setup | One line for each save. The program writes one, "Clinics" or "Replication setup.", whenever the window closes, also when nothing was changed | BUG |
 | 22 | Student Edit, a new one | The user name offered, the next number, stays as shown. The program puts the number the provider then got in its place when it is another one (somebody else added a provider meanwhile) | CLOSE (API) |
 | 23 | Edit Provider | One who is deleted (merged) meanwhile is not changed. The program writes over it | BUG |
-| 24 | Edit Provider | Clinics that the user may not use, or that are hidden, and that the provider keeps are named after the save. The program keeps them and says nothing | BUG |
+| 24 | Edit Provider | Hidden clinics that the user may use and that the provider keeps are named after the save; of clinics the user may not use nothing is said. The program keeps them all and says nothing | BUG |
 | 25 | Clinics, Up and Down | A clinic that somebody else added meanwhile stops it, and the list is read again. The program gives two clinics the same place | BUG |
 | 26 | Values of a clinic | Somebody else's change of the same value stops the save | OWNER: ["Refuse with a message"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
 | 27 | Remove Old Data | A line for each part that was deleted, before it goes. The program writes one when it is done or stopped | CLOSE (API) |
@@ -156,7 +156,6 @@ Found while routing, in the program's own path too, each with a test that failed
 | Edit User: any save took the alert subscriptions at clinics that are hidden, which the window does not show. They stay, unless every clinic is chosen or the category is taken away | `AccessUserTests.EditUser_AlertsOfAHiddenClinic_StayWithTheUser` |
 | Permission tree: the default user group could get Security Admin, though Global Security offers no group with it as the default one. It is refused, with a message that says what to do first (`GroupPermissions.Insert`, so in the Middle Tier too). A group that has both already keeps them; only a user with Security Admin can add a user then, and Add User says why | `AccessUserTests.DefaultUserGroup_DoesNotGetSecurityAdmin`, `AddUser_WhileTheDefaultUserGroupHasSecurityAdmin_IsForSecurityAdminOnly` |
 | Permission tree: Fee Schedule Edit added a second row of the permission that comes with it to a group that had it | `SecurityRoutedWindowTests.PermissionTree_FeeSchedules_AddNoSecondRow` |
-
 | Student Edit: a new student had no fee schedule and no specialty, and Database Maintenance named them (`ProviderWithInvalidFeeSched`). They get the first of each list, as Edit Provider shows | `SecurityRoutedSetupTests.ANewStudent_GetsTheFirstFeeScheduleAndSpecialty` |
 | Sheet Defaults: a refusal of the OpenPMS API as another clinic was picked ended the program with an error; it is shown, and the clinic stays | `SecurityRoutedSetupTests.SheetDefaults_RefusedAsAnotherClinicIsPicked_TheClinicStays` |
 

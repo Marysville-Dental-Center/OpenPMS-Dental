@@ -1062,7 +1062,7 @@ namespace OpenPmsDentalBusiness {
 				throw new Exception(Lans.g("Userods","The current user must be in at least one user group."));
 			}
 			if(SecurityCalls.IsOnForPasswords()) {//MA-ROUTE-SECURITY: the signed-in user's own; an administrator's for another user goes with the user (UserEdit)
-				PasswordSaves.SetOwn(userod,passwordContainer,isPasswordStrong,isResetDone ? Api.ApiConnection.GetAuthMethod(userod) : Api.ApiAuthMethod.Password);
+				PasswordSaves.SetOwn(userod,passwordContainer,isPasswordStrong,isResetDone ? Api.ApiConnection.GetAuthMethod(userod) : PasswordSaves.GetAuthMethodOfOwn());
 				return;
 			}
 			using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
@@ -1099,6 +1099,10 @@ namespace OpenPmsDentalBusiness {
 				return userod.UserNum;
 			}
 			SecurityCalls.CheckDirect("Userods.Insert");//MA-ROUTE-SECURITY: UserEdit
+			string refusal=UserRules.GetRefusalAtInsert(userod,listUserGroupNums);//ANS-ACCESS: which the windows say before
+			if(refusal!="") {
+				throw new ApplicationException(refusal);
+			}
 			if(userod.IsHidden && UserGroups.IsAdminGroup(listUserGroupNums)) {
 				throw new Exception(Lans.g("Userods","Admins cannot be hidden."));
 			}

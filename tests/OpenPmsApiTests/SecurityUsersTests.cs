@@ -208,6 +208,35 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>With the password that is stored; somebody without one has shown none, and it is how they signed in.</summary>
+		[TestMethod]
+		public void OnesOwnPassword_TheSessionSaysHowTheyShowedWhoTheyAre() {
+			List<ApiAuthMethod> listAuthMethods=new List<ApiAuthMethod>();
+			PasswordSaves.FuncOpenAgainOverride=x => {
+				listAuthMethods.Add(x);
+				return _kit.Session;
+			};
+			PasswordContainer passwordContainer=Authentication.GenerateLoginDetailsSHA512("Synthetic-2");
+			_kit.Api.Serve(ApiOperations.SetUserodPasswordHash,call => null);
+			ApiConnection.NoteSignIn(Security.CurUser,ApiAuthMethod.OperatingSystem);
+			try {
+				_userod.UserNum=_userodOld.UserNum=SecurityKit.UserNumMe;
+				_kit.Api.Documents["/userods/"+SecurityKit.UserNumMe+"/Whole"]=_kit.Api.Documents[SecurityKit.PathWhole].DeepClone().AsObject();
+				foreach(bool isStored in new[] { false,true }) {
+					if(isStored) {
+						Security.CurUser.SetPassword(Authentication.GenerateLoginDetailsSHA512("Synthetic-1"));
+					}
+					Save(passwordContainer);
+					Userods.UpdatePassword(Security.CurUser,passwordContainer,isPasswordStrong:true);
+				}
+				CollectionAssert.AreEqual(new[] { ApiAuthMethod.OperatingSystem,ApiAuthMethod.OperatingSystem,ApiAuthMethod.Password,ApiAuthMethod.Password },listAuthMethods);
+			}
+			finally {
+				ApiConnection.EndSession();
+				ApiConnection.NoteSignIn(new Userod(),ApiAuthMethod.Password);
+			}
+		}
+
 		///<summary>A part that is left out of the answer is not taken for somebody else's change.</summary>
 		[TestMethod]
 		public void EditUser_APartLeftOutOfTheAnswer_IsNotCompared() {
