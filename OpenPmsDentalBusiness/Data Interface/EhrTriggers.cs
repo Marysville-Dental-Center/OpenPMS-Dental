@@ -520,7 +520,10 @@ namespace OpenPmsDentalBusiness{
 				listAllergyDefs.Add(AllergyDefs.GetOne(listAllergies[i].AllergyDefNum));
 			}
 			for(int i=0;i<listDiseases.Count;i++){
-				listDiseaseDefs.Add(DiseaseDefs.GetItem(listDiseases[i].DiseaseDefNum));
+				diseaseDef=DiseaseDefs.GetItem(listDiseases[i].DiseaseDefNum);
+				if(diseaseDef!=null) {//an old problem's definition can be gone
+					listDiseaseDefs.Add(diseaseDef);
+				}
 			}
 			for(int i=0;i<listEhrTriggers.Count;i++) {
 				if(listEhrTriggers[i].Cardinality==MatchCardinality.One) {
@@ -546,29 +549,23 @@ namespace OpenPmsDentalBusiness{
 			for(int d=0;d<listDiseaseDefs.Count;d++) {
 				if(listDiseaseDefs[d].ICD9Code!=""
 					&& ehrTrig.ProblemIcd9List.Contains(" "+listDiseaseDefs[d].ICD9Code+" ")) {
-					ICD9 currentICD9=ICD9s.GetByCode(listDiseaseDefs[d].ICD9Code);
-					if(currentICD9!=null) {
-						listObjectMatches.Add(listDiseaseDefs[d]);
-						triggerMessage+="  -(ICD9) "+currentICD9.Description+"\r\n";
-					}
+					ICD9 currentICD9=ICD9s.GetByCode(listDiseaseDefs[d].ICD9Code);//null when the practice did not import the list of codes: the problem still meets the rule
+					listObjectMatches.Add(listDiseaseDefs[d]);
+					triggerMessage+="  -(ICD9) "+(currentICD9?.Description??listDiseaseDefs[d].DiseaseName)+"\r\n";
 					continue;
 				}
 				if(listDiseaseDefs[d].Icd10Code!=""
 					&& ehrTrig.ProblemIcd10List.Contains(" "+listDiseaseDefs[d].Icd10Code+" ")) {
-					Icd10 icd10Cur=Icd10s.GetByCode(listDiseaseDefs[d].Icd10Code);
-					if(icd10Cur!=null) {
-						listObjectMatches.Add(listDiseaseDefs[d]);
-						triggerMessage+="  -(Icd10) "+icd10Cur.Description+"\r\n";
-					}
+					Icd10 icd10Cur=Icd10s.GetByCode(listDiseaseDefs[d].Icd10Code);//null when the practice did not import the list of codes: the problem still meets the rule
+					listObjectMatches.Add(listDiseaseDefs[d]);
+					triggerMessage+="  -(Icd10) "+(icd10Cur?.Description??listDiseaseDefs[d].DiseaseName)+"\r\n";
 					continue;
 				}
 				if(listDiseaseDefs[d].SnomedCode!=""
 					&& ehrTrig.ProblemSnomedList.Contains(" "+listDiseaseDefs[d].SnomedCode+" ")) {
-					Snomed snomedCur=Snomeds.GetByCode(listDiseaseDefs[d].SnomedCode);
-					if(snomedCur!=null) {
-						listObjectMatches.Add(listDiseaseDefs[d]);
-						triggerMessage+="  -(Snomed) "+snomedCur.Description+"\r\n";
-					}
+					Snomed snomedCur=Snomeds.GetByCode(listDiseaseDefs[d].SnomedCode);//null when the practice did not import the list of codes: the problem still meets the rule
+					listObjectMatches.Add(listDiseaseDefs[d]);
+					triggerMessage+="  -(Snomed) "+(snomedCur?.Description??listDiseaseDefs[d].DiseaseName)+"\r\n";
 					continue;
 				}
 				if(ehrTrig.ProblemDefNumList.Contains(" "+listDiseaseDefs[d].DiseaseDefNum+" ")) {
@@ -1058,38 +1055,38 @@ namespace OpenPmsDentalBusiness{
 						cdsTrig=new KnowledgeRequest();
 						ICD9 icd9=ICD9s.GetByCode(((DiseaseDef)objectMatch).ICD9Code);
 						cdsTrig.Type="Problem";
-						cdsTrig.Code=icd9.ICD9Code;
+						cdsTrig.Code=((DiseaseDef)objectMatch).ICD9Code;
 						cdsTrig.CodeSystem=CodeSyst.Icd9;
-						cdsTrig.Description=icd9.Description;
+						cdsTrig.Description=icd9?.Description??((DiseaseDef)objectMatch).DiseaseName;//null when the list of codes was not imported
 						listCDSTrigs.Add(cdsTrig);
 					}
 					if(((DiseaseDef)objectMatch).SnomedCode!="") {
 						cdsTrig=new KnowledgeRequest();
 						Snomed snomed=Snomeds.GetByCode(((DiseaseDef)objectMatch).SnomedCode);
 						cdsTrig.Type="Problem";
-						cdsTrig.Code=snomed.SnomedCode;
+						cdsTrig.Code=((DiseaseDef)objectMatch).SnomedCode;
 						cdsTrig.CodeSystem=CodeSyst.Snomed;
-						cdsTrig.Description=snomed.Description;
+						cdsTrig.Description=snomed?.Description??((DiseaseDef)objectMatch).DiseaseName;//null when the list of codes was not imported
 						listCDSTrigs.Add(cdsTrig);
 					}
 					if(((DiseaseDef)objectMatch).Icd10Code!="") {
 						cdsTrig=new KnowledgeRequest();
 						Icd10 icd10=Icd10s.GetByCode(((DiseaseDef)objectMatch).Icd10Code);
 						cdsTrig.Type="Problem";
-						cdsTrig.Code=icd10.Icd10Code;
+						cdsTrig.Code=((DiseaseDef)objectMatch).Icd10Code;
 						cdsTrig.CodeSystem=CodeSyst.Icd10;
-						cdsTrig.Description=icd10.Description;
+						cdsTrig.Description=icd10?.Description??((DiseaseDef)objectMatch).DiseaseName;//null when the list of codes was not imported
 						listCDSTrigs.Add(cdsTrig);
 					}
 					break;
 				case "Medication":
 					if(((Medication)objectMatch).RxCui!=0) {
 						cdsTrig=new KnowledgeRequest();
-						RxNorm rxNorm=RxNorms.GetByRxCUI(((Medication)objectMatch).RxCui.ToString());
+						RxNorm rxNorm=RxNorms.GetByRxCUI(((Medication)objectMatch).RxCui.ToString());//null when the list of codes was not imported
 						cdsTrig.Type="Medication";
-						cdsTrig.Code=rxNorm.RxCui;
+						cdsTrig.Code=((Medication)objectMatch).RxCui.ToString();
 						cdsTrig.CodeSystem=CodeSyst.RxNorm;
-						cdsTrig.Description=rxNorm.Description;
+						cdsTrig.Description=rxNorm?.Description??((Medication)objectMatch).MedName;
 						listCDSTrigs.Add(cdsTrig);
 					}
 					if(((Medication)objectMatch).RxCui==0) {
@@ -1104,11 +1101,11 @@ namespace OpenPmsDentalBusiness{
 				case "MedicationPat":
 					if(((MedicationPat)objectMatch).RxCui!=0) {
 						cdsTrig=new KnowledgeRequest();
-						RxNorm rxNorm=RxNorms.GetByRxCUI(((MedicationPat)objectMatch).RxCui.ToString());
+						RxNorm rxNorm=RxNorms.GetByRxCUI(((MedicationPat)objectMatch).RxCui.ToString());//null when the list of codes was not imported
 						cdsTrig.Type="Medication";
-						cdsTrig.Code=rxNorm.RxCui;
+						cdsTrig.Code=((MedicationPat)objectMatch).RxCui.ToString();
 						cdsTrig.CodeSystem=CodeSyst.RxNorm;
-						cdsTrig.Description=rxNorm.Description;
+						cdsTrig.Description=rxNorm?.Description??((MedicationPat)objectMatch).MedDescript;
 						listCDSTrigs.Add(cdsTrig);
 					}
 					if(((MedicationPat)objectMatch).MedDescript!="") {

@@ -119,6 +119,62 @@ namespace FB2Tests {
 			});
 		}
 
+		///<summary>A practice need not have imported the lists of codes that its problems name.</summary>
+		private static DiseaseDef NewProblem(string name) {
+			DiseaseDef diseaseDef=new DiseaseDef { DiseaseName=name,ICD9Code="999.1",Icd10Code="Z99.91",SnomedCode="999000111" };
+			diseaseDef.DiseaseDefNum=DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.RefreshCache();
+			return diseaseDef;
+		}
+
+		private static EhrTrigger NewTrigger(MatchCardinality matchCardinality) {
+			return new EhrTrigger { Description="Example rule",ProblemSnomedList="",ProblemIcd9List="",ProblemIcd10List="",ProblemDefNumList="",MedicationNumList="",RxCuiList="",CvxList="",AllergyDefNumList="",
+				DemographicsList="",LabLoincList="",VitalLoincList="",Instructions="",Bibliography="",Cardinality=matchCardinality };
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ARuleOfTheDecisionSupport_WithCodesThatAreNotInTheirLists_Opens() {
+			Run(userod => {
+				DiseaseDef diseaseDef=NewProblem("Example problem");
+				EhrTrigger ehrTrigger=NewTrigger(MatchCardinality.One);
+				ehrTrigger.ProblemDefNumList=" "+diseaseDef.DiseaseDefNum+"  "+GONE+" ";
+				ehrTrigger.ProblemIcd9List=" "+diseaseDef.ICD9Code+" ";
+				ehrTrigger.ProblemIcd10List=" "+diseaseDef.Icd10Code+" ";
+				ehrTrigger.ProblemSnomedList=" "+diseaseDef.SnomedCode+" ";
+				ehrTrigger.RxCuiList=" 99999999 ";
+				ehrTrigger.CvxList=" 997 ";
+				ehrTrigger.AllergyDefNumList=" "+GONE+" ";
+				using FormCdsTriggerEdit formCdsTriggerEdit=new FormCdsTriggerEdit { EhrTriggerCur=ehrTrigger };
+				Call(formCdsTriggerEdit,"FormEhrTriggerEdit_Load");
+				CollectionAssert.AreEqual(new[] { diseaseDef.DiseaseDefNum.ToString(),GONE.ToString(),"999.1","Z99.91","999000111","99999999","997",GONE.ToString() },
+					Find<GridOD>(formCdsTriggerEdit,"gridMain").ListGridRows.Select(x => x.Cells[1].Text).ToArray());
+			});
+		}
+
+		///<summary>The rule names the problem by its codes also, as the window stores it. Without the list of the codes the rule was never met, and a problem whose definition is gone ended the check.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ARuleOfTheDecisionSupport_IsMetByAProblem_WhoseCodesAreNotInTheirLists() {
+			Run(userod => {
+				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Rule");
+				DiseaseDef diseaseDef=NewProblem("Example problem of a rule");
+				AllergyDef allergyDef=new AllergyDef { Description="Example allergy of a rule" };
+				allergyDef.AllergyDefNum=AllergyDefs.Insert(allergyDef);
+				Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=diseaseDef.DiseaseDefNum,PatNote="" });
+				Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=GONE,PatNote="" });
+				Allergies.Insert(new Allergy { PatNum=patient.PatNum,AllergyDefNum=allergyDef.AllergyDefNum,Reaction="",StatusIsActive=true });
+				EhrTrigger ehrTrigger=NewTrigger(MatchCardinality.All);
+				ehrTrigger.ProblemDefNumList=" "+diseaseDef.DiseaseDefNum+" ";
+				ehrTrigger.ProblemSnomedList=" "+diseaseDef.SnomedCode+" ";
+				ehrTrigger.AllergyDefNumList=" "+allergyDef.AllergyDefNum+" ";
+				EhrTriggers.Insert(ehrTrigger);
+				CDSIntervention cdsIntervention=EhrTriggers.TriggerMatch(allergyDef,patient).Single();
+				StringAssert.Contains(cdsIntervention.InterventionMessage,"(Snomed) Example problem of a rule");
+				Assert.IsTrue(cdsIntervention.TriggerObjects.Any(x => x.Code==diseaseDef.SnomedCode && x.Description=="Example problem of a rule"));
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void ReminderRules_OfWhatIsGone_AreListed_AndOpen() {

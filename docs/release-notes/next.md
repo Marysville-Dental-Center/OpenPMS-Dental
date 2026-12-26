@@ -789,6 +789,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Importing an eForm: an allergy, problem or medication the patient already has stays as it is, also when it is typed in capitals or twice.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
 - A result in a message of a laboratory that does not name the laboratory's physician is no longer left out, and a message that leaves out the laboratory or the name of a unit is read.
+- A rule of the Clinical Decision Support opens, and can be made for a problem, also when the practice did not import the list of the problem's ICD-9, ICD-10 or SNOMED codes, and it is met by that problem: before, the window
+  closed with an error and such a rule never gave its alert.
 - The Medical window, a patient's medication and an entry of the medication list open again when a medication, or its generic, is no longer in the list: it is shown as "(medication deleted)". The reminder rules and a patient's
   reminders are shown when what they are about was deleted.
 - A patient's vaccines open again when one of them, or its manufacturer, is no longer in the list of vaccines: it is shown as "(vaccine deleted)" until another one is chosen. The summary of care is made with such a vaccine and

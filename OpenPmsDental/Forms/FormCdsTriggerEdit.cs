@@ -74,6 +74,7 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>A code whose list was not imported, or an entry that is gone, is shown without a description.</summary>
 		private void FillGrid() {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -96,7 +97,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Problem");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Problem Def");
-				row.Cells.Add(DiseaseDefs.GetItem(PIn.Long(arrayString[i])).DiseaseName);
+				row.Cells.Add(DiseaseDefs.GetItem(PIn.Long(arrayString[i]))?.DiseaseName??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemIcd9List---------------------------------------------------------------------------------------------------------------------------
@@ -106,7 +107,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Problem");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("ICD9 CM");
-				row.Cells.Add(ICD9s.GetByCode(arrayString[i]).Description);
+				row.Cells.Add(ICD9s.GetByCode(arrayString[i])?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemIcd10List;
@@ -116,7 +117,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Problem");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("ICD10 CM");
-				row.Cells.Add(Icd10s.GetByCode(arrayString[i]).Description);
+				row.Cells.Add(Icd10s.GetByCode(arrayString[i])?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemSnomedList;
@@ -126,7 +127,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Problem");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("SNOMED CT");
-				row.Cells.Add(Snomeds.GetByCode(arrayString[i]).Description);
+				row.Cells.Add(Snomeds.GetByCode(arrayString[i])?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.MedicationNumList
@@ -146,7 +147,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Medication");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("RxCui");
-				row.Cells.Add(RxNorms.GetByRxCUI(arrayString[i]).Description);
+				row.Cells.Add(RxNorms.GetByRxCUI(arrayString[i])?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.CvxList
@@ -156,7 +157,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Medication");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Cvx");
-				row.Cells.Add(Cvxs.GetByCode(arrayString[i]).Description);
+				row.Cells.Add(Cvxs.GetByCode(arrayString[i])?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.AllergyDefNumList
@@ -166,7 +167,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("Allergy");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Allergy Def");
-				row.Cells.Add(AllergyDefs.GetOne(PIn.Long(arrayString[i])).Description);
+				row.Cells.Add(AllergyDefs.GetOne(PIn.Long(arrayString[i]))?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.DemographicsList
@@ -289,11 +290,11 @@ namespace OpenPmsDental {
 				EhrTriggerCur.ProblemIcd9List+=" "+diseaseDef.ICD9Code+" ";
 			}
 			//Icd10Num
-			if(diseaseDef.Icd10Code!="" && !EhrTriggerCur.ProblemIcd9List.Contains(" "+diseaseDef.Icd10Code+" ")) {
+			if(diseaseDef.Icd10Code!="" && !EhrTriggerCur.ProblemIcd10List.Contains(" "+diseaseDef.Icd10Code+" ")) {
 				EhrTriggerCur.ProblemIcd10List+=" "+diseaseDef.Icd10Code+" ";
 			}
 			//Snomed
-			if(diseaseDef.SnomedCode!="" && !EhrTriggerCur.ProblemIcd9List.Contains(" "+diseaseDef.SnomedCode+" ")) {
+			if(diseaseDef.SnomedCode!="" && !EhrTriggerCur.ProblemSnomedList.Contains(" "+diseaseDef.SnomedCode+" ")) {
 				EhrTriggerCur.ProblemSnomedList+=" "+diseaseDef.SnomedCode+" ";
 			}
 			FillGrid();
