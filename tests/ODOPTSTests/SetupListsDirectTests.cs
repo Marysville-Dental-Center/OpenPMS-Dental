@@ -53,7 +53,7 @@ namespace ODOPTSTests {
 		public void ProcButton_ItsItemsAndVisits_AndTheMoveInItsCategory() {
 			long category=900010;
 			ProcButtons.RefreshCache();
-			int count=ProcButtons.GetCount();
+			int place=ListOrder.GetNext(ProcButtons.GetDeepCopy().Select(x => x.ItemOrder));
 			List<ProcButton> listProcButtons=new List<ProcButton>();
 			for(int i=0;i<2;i++) {
 				ProcButton procButton=new ProcButton { Description="Synthetic "+i,Category=category,ButtonImage="",IsMultiVisit=true };
@@ -62,7 +62,7 @@ namespace ODOPTSTests {
 				ProcButtons.RefreshCache();
 				listProcButtons.Add(procButton);
 			}
-			Assert.AreEqual(count+","+(count+1),listProcButtons[0].ItemOrder+","+listProcButtons[1].ItemOrder,"A new button goes last.");
+			Assert.AreEqual(place+","+(place+1),listProcButtons[0].ItemOrder+","+listProcButtons[1].ItemOrder,"A new button goes last.");
 			string command="SELECT CodeNum,AutoCodeNum,ItemOrder FROM procbuttonitem WHERE ProcButtonNum="+POut.Long(listProcButtons[0].ProcButtonNum)+" ORDER BY AutoCodeNum,ItemOrder";
 			Assert.AreEqual("900001,0,1|900002,0,2|0,900003,1",Read(command));
 			CollectionAssert.AreEqual(new[] { 0,2 },ProcButtonItemVisits.GetCodeVisitsForButton(listProcButtons[0].ProcButtonNum).Select(x => x.Visit).ToArray());

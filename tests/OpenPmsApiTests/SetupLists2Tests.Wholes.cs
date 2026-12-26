@@ -179,8 +179,8 @@ namespace OpenPmsApi.Tests {
 		#region Procedure buttons
 		[TestMethod]
 		public void ProcButton_NewThenMovedToAnotherCategory_WithItsVisits() {
-			ProcButtons.FillCacheFromTable(B.Crud.ProcButtonCrud.ListToTable(new List<B.ProcButton> { new B.ProcButton { ProcButtonNum=1,Category=5 },
-				new B.ProcButton { ProcButtonNum=2,Category=6 },new B.ProcButton { ProcButtonNum=3,Category=6 } },"ProcButton"));
+			ProcButtons.FillCacheFromTable(B.Crud.ProcButtonCrud.ListToTable(new List<B.ProcButton> { new B.ProcButton { ProcButtonNum=1,Category=5,ItemOrder=7 },
+				new B.ProcButton { ProcButtonNum=2,Category=6,ItemOrder=4 },new B.ProcButton { ProcButtonNum=3,Category=6 } },"ProcButton"));
 			B.ProcButton procButton=new B.ProcButton { Category=5,Description="Crown",ButtonImage="" };
 			List<ProcButtonCodeVisit> listCodeVisits=new List<ProcButtonCodeVisit> { new ProcButtonCodeVisit { CodeNum=2740,Visit=1 },new ProcButtonCodeVisit { CodeNum=4119 } };
 			List<ProcButtonCodeVisit> listReversed=listCodeVisits.AsEnumerable().Reverse().ToList();
@@ -188,7 +188,7 @@ namespace OpenPmsApi.Tests {
 			JsonObject jsonObject=GetBodySent();
 			Assert.AreEqual("[{\"CodeNum\":2740,\"Visit\":1},{\"CodeNum\":4119,\"Visit\":null}]",jsonObject["Codes"]!.ToJsonString());
 			Assert.AreEqual("[91,90]",jsonObject["AutoCodeNums"]!.ToJsonString());
-			Assert.AreEqual(3,(int)jsonObject["ItemOrder"]!,"After every other button, as the window saves a new one.");
+			Assert.AreEqual(8,(int)jsonObject["ItemOrder"]!,"After every other button, whatever holes a deleted one left (bug 29).");
 			CollectionAssert.AreEqual(new[] { "POST /procbuttons/Save" },TakeRequests());
 			Assert.IsTrue(procButton.ProcButtonNum>0);
 			//Its codes in another order are a change; its place is not sent while its category stays.
@@ -201,7 +201,7 @@ namespace OpenPmsApi.Tests {
 			procButtonEdit=new ProcButtonEdit(procButton,listReversed,new long[] { 91,90 });
 			procButton.Category=6;
 			procButtonEdit.Save(listReversed,new List<long> { 91,90 });
-			Assert.AreEqual(2,(int)GetBodySent()["ItemOrder"]!,"Last in its new category.");
+			Assert.AreEqual(5,(int)GetBodySent()["ItemOrder"]!,"Last in its new category, whatever holes it has.");
 			TakeRequests();
 			ProcButtons.Delete(procButton);
 			CollectionAssert.AreEqual(new[] { "GET /procbuttons/"+procButton.ProcButtonNum+"/Whole","DELETE /procbuttons/"+procButton.ProcButtonNum },TakeRequests());

@@ -31,10 +31,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			bool isNew=_procButton.ProcButtonNum==0;
 			if(_procButton.Category!=_procButtonOld.Category) {
 				//This will put it at the end of the order in the new category
-				_procButton.ItemOrder=ProcButtons.GetForCat(_procButton.Category).Length;
+				_procButton.ItemOrder=ListOrder.GetNext(ProcButtons.GetForCat(_procButton.Category).Select(x => x.ItemOrder));
 			}
 			if(isNew) {
-				_procButton.ItemOrder=ProcButtons.GetCount();
+				_procButton.ItemOrder=ListOrder.GetNext(ProcButtons.GetDeepCopy().Select(x => x.ItemOrder));
 			}
 			if(ApiRouting.IsRouted(ApiArea.SetupLists)) {
 				JsonObject jsonObject=MakeBody(listCodeVisits,listAutoCodeNums);

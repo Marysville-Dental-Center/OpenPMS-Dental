@@ -8,6 +8,7 @@ using System.Data;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using UnitTestsCore;
 
 namespace BPROCTests {
@@ -184,6 +185,47 @@ namespace BPROCTests {
 			InsFilingCodes.RefreshCache();
 			ShowThenMove("insfilingcode","FormInsFilingCodes_Load",() => new OpenPmsDental.FormInsFilingCodes(),SelectInGrid(0),"butDown_Click");
 			Assert.AreEqual("B,0|A,1|C,2",ReadOrder("insfilingcode","Descript"));
+		}
+
+		///<summary>api-insurance-setup.md, bug 66: it took the number of codes, so after a deletion the place of another one.</summary>
+		[TestMethod]
+		public void FilingCodes_ANewOneAfterADeletion_GoesAfterEveryOther() {
+			DataCore.NonQ("DELETE FROM insfilingcode");
+			foreach((string name,int place) in new[] { ("A",0),("B",1),("C",2) }) {
+				OpenPmsDentalBusiness.Crud.InsFilingCodeCrud.Insert(new InsFilingCode { Descript=name,EclaimCode="CI",ItemOrder=place });
+			}
+			DataCore.NonQ("DELETE FROM insfilingcode WHERE Descript='B'");
+			InsFilingCodes.RefreshCache();
+			InsFilingCode? insFilingCode=null;
+			WindowRig.Run(() => {
+				using OpenPmsDental.FormInsFilingCodes formInsFilingCodes=new OpenPmsDental.FormInsFilingCodes();
+				Assert.AreNotEqual(IntPtr.Zero,formInsFilingCodes.Handle);
+				WindowRig.Call(formInsFilingCodes,"FormInsFilingCodes_Load");
+				insFilingCode=(InsFilingCode)formInsFilingCodes.GetType().GetMethod("MakeNew",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formInsFilingCodes,null)!;
+			});
+			Assert.AreEqual(3,insFilingCode!.ItemOrder);
+		}
+
+		///<summary>api-setup-lists-2.md, bug 29: a new button took the number of buttons as its place, and one moved to another category the number of buttons there.</summary>
+		[TestMethod]
+		public void ProcedureButtons_ANewAndAMovedOneAfterADeletion_GoAfterEveryOther() {
+			DataCore.NonQ("DELETE FROM procbutton");
+			foreach((string name,long category,int place) in new[] { ("A",900010L,0),("B",900010L,1),("C",900010L,2),("D",900011L,7),("E",900011L,3) }) {
+				ProcButtons.Insert(new ProcButton { Description=name,Category=category,ItemOrder=place,ButtonImage="" });
+			}
+			DataCore.NonQ("DELETE FROM procbutton WHERE Description='B'");
+			ProcButtons.RefreshCache();
+			ProcButton procButtonNew=new ProcButton { Description="N",Category=900010,ButtonImage="" };
+			new ProcButtonEdit(procButtonNew,new ProcButtonCodeVisit[0],new long[0]).Save(new List<ProcButtonCodeVisit>(),new List<long>());
+			ProcButtons.RefreshCache();
+			ProcButton procButtonMoved=ProcButtons.GetForCat(900011).Single(x => x.Description=="E").Copy();
+			ProcButtonEdit procButtonEdit=new ProcButtonEdit(procButtonMoved,new ProcButtonCodeVisit[0],new long[0]);
+			procButtonMoved.Category=900010;
+			procButtonEdit.Save(new List<ProcButtonCodeVisit>(),new List<long>());
+			Assert.AreEqual("A,0|C,2|D,7|N,8|E,9",ReadOrder("procbutton","Description"));
+			DataCore.NonQ("DELETE FROM procbutton");
+			ProcButtons.RefreshCache();
 		}
 
 		[TestMethod]

@@ -109,6 +109,7 @@ number in [section 9 of the design](../specs/api-insurance-setup.md#9-bugs-found
 | 31 | Every line of the Audit Trail | The words are English on every computer | OWNER: ["Yes, English is fine"](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23) |
 | 32 | Edit Fee, a new fee whose box is emptied, then Save | Nothing is stored and nothing entered; the program enters two lines for the fee of 0 it made before the window opened and deletes then (`FormFeeEdit.cs:54`) | BUG 59 |
 | 34 | Edit Clearinghouse, Delete, with Legacy Open Dental claims on | Refused while a claim is being sent through it, or nobody has said whether it went | OWNER: [Legacy Open Dental claims](../specs/legacy-claims-sending.md) |
+| 35 | Filing Codes, Add, after a code was deleted | The new code goes last, at the highest place + 1. The program took the number of codes, the place of another code; it does the same as the API now | BUG 66 |
 
 Closed by the API and used since. 1 with `7c43fd0`: an entry of the Audit Trail names the computer and has the source None, or the 834 import's. The others with the service `842ec40dd`, read in its code:
 

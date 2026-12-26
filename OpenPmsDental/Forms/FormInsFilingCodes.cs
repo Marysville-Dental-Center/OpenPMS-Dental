@@ -69,10 +69,14 @@ namespace OpenPmsDental {
 			gridMain.EndUpdate();
 		}
 
+		///<summary>A new code goes after every other, whatever holes a deleted one left.</summary>
+		private InsFilingCode MakeNew() {
+			return new InsFilingCode { ItemOrder=ListOrder.GetNext(_listInsFilingCodes.ConvertAll(x => x.ItemOrder)) };
+		}
+
 		private void butAdd_Click(object sender, System.EventArgs e) {
 			using FormInsFilingCodeEdit formInsFilingCodeEdit=new FormInsFilingCodeEdit();
-			formInsFilingCodeEdit.InsFilingCodeCur=new InsFilingCode();
-			formInsFilingCodeEdit.InsFilingCodeCur.ItemOrder=_listInsFilingCodes.Count;
+			formInsFilingCodeEdit.InsFilingCodeCur=MakeNew();
 			formInsFilingCodeEdit.InsFilingCodeCur.IsNew=true;
 			formInsFilingCodeEdit.ShowDialog();
 			FillGrid();

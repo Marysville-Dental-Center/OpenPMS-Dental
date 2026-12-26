@@ -100,9 +100,13 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>A new field goes after every other, hidden ones too, whatever holes a deleted one left.</summary>
+		private ApptFieldDef MakeNew() {
+			return new ApptFieldDef { ItemOrder=ListOrder.GetNext(_listApptFieldDefs.Select(x => x.ItemOrder)) };
+		}
+
 		private void butAdd_Click(object sender, System.EventArgs e) {
-			ApptFieldDef apptFieldDef=new ApptFieldDef();
-			apptFieldDef.ItemOrder=_listApptFieldDefs.Count;
+			ApptFieldDef apptFieldDef=MakeNew();
 			FrmApptFieldDefEdit frmApptFieldDefEdit=new FrmApptFieldDefEdit();
 			frmApptFieldDefEdit.ApptFieldDef=apptFieldDef;
 			frmApptFieldDefEdit.IsNew=true;

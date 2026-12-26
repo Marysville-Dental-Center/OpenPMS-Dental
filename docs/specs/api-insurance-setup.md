@@ -989,6 +989,8 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
 65. **The Canadian carrier list, a carrier without an address, versions or a name** (`ItransNCpl.UpdateCarriersFromJsonList`): the import stopped there, with the carriers before it changed and those after it not. **Fixed**: what the
     file lacks stays as it is stored, or empty for a new carrier, and the rest goes on; one without an electronic ID is passed over, and one without a name is not added. The API refuses the whole list for a carrier without
     a name, an electronic ID or a version, so the program leaves such a carrier out and its row is not brought up to date: to be changed there, with `Versions` and `CarrierName` that may be empty.
+66. **A new filing code took the number of codes as its place** (`F/FormInsFilingCodes.cs`, Add): after a deletion it had the place of another, until Up or Down numbered the list. **Fixed**: the highest place + 1. For the
+    API: the same for a code that is sent without a place, where it counts the codes.
 
 ## 10. Questions for the owner
 

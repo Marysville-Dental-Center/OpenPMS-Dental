@@ -776,8 +776,16 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
     Chart's NewCrop check stored a disabled `providererx` row. **Fixed**: showing writes nothing; a move numbers the whole list (`ListOrder`), a new row goes last, and eRx Setup, which lists every provider itself, stores
     the row it enables. The same was so in lists of other areas, and is **fixed** there in the same way: appointment views, insurance filing codes (through the API too), orthodontic hardware and prescriptions
     and problems ([api-chart-clinical.md](api-chart-clinical.md), 51), supplies; and closing Definitions wrote, and logged, each one whose category had a hole.
+26. **Up and Down with one place twice, or a gap**: `DI/QuestionDefs.cs` and `DI/SigElementDefs.cs` (`MoveUp`, `MoveDown`) and `DI/ImagingDevices.cs` (`Move`) raise one place and lower the other. Of three rows on one place,
+    the last one moved up becomes the first; with a gap a row lands on the place of another. **Fixed in the API**: `reorderQuestionDefs`, `reorderSigElementDefs` and `reorderImagingDevices` count every place from 0, in the
+    order shown (3.3).
+27. **`MessageButtonDuplicateButtonIndex`** groups by the computer's name as it is stored: a button with NULL and one with a blank name are both for all computers, and stay on one place. **Fixed in the API**: they count together.
+28. **A new appointment field through the API** (`F/FormApptFieldDefs.cs`, Add): it took the number of fields as its place. When the window writes to the database it numbers the fields again; through the API it does not, so after a
+    deletion the new field had the place of another. **Fixed**: the highest place + 1, hidden fields too.
+29. **A procedure button took the number of buttons as its place** (`ProcButtonEdit.Save`): a new one of all buttons, one moved to another category of those there, so after a deletion it had the place of another. **Fixed**: the
+    highest place + 1, of all buttons or of those of the category.
 
-All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17, 24) are in the program; the API reproduces the program as it is now and adds those.
+All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17, 24, 26, 27) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the owner
 

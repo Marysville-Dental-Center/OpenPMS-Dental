@@ -317,6 +317,24 @@ namespace OpenPmsApi.Tests {
 		#endregion The write guard
 
 		#region What windows show
+		///<summary>Bug 28: the window numbers the fields again only when it writes to the database itself, so through the API a new field took the place of another one
+		///once a field had been deleted. A hidden field counts too.</summary>
+		[TestMethod]
+		public void AppointmentField_ANewOneAfterADeletion_GoesAfterEveryOther() {
+			FieldDefLinks.FillCacheFromTable(B.Crud.FieldDefLinkCrud.ListToTable(new List<FieldDefLink> { new FieldDefLink { FieldDefLinkNum=1,FieldDefNum=63,
+				FieldDefType=FieldDefTypes.Appointment,FieldLocation=FieldLocations.AppointmentEdit } },"FieldDefLink"));
+			ApptFieldDef? apptFieldDef=null;
+			BPROCTests.WindowRig.Run(() => {
+				using FormApptFieldDefs formApptFieldDefs=new FormApptFieldDefs();
+				BPROCTests.WindowRig.Set(formApptFieldDefs,"_listApptFieldDefs",new List<ApptFieldDef> { new ApptFieldDef { ApptFieldDefNum=61,FieldName="A" },
+					new ApptFieldDef { ApptFieldDefNum=62,FieldName="B",ItemOrder=1 },new ApptFieldDef { ApptFieldDefNum=63,FieldName="Hidden",ItemOrder=3 } });
+				formApptFieldDefs.GetType().GetMethod("FillListMain",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formApptFieldDefs,null);
+				apptFieldDef=(ApptFieldDef)formApptFieldDefs.GetType().GetMethod("MakeNew",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formApptFieldDefs,null)!;
+			});
+			Assert.AreEqual(4,apptFieldDef!.ItemOrder);
+		}
+
 		[TestMethod]
 		public void InvalidLists_RefreshThisComputerAlone_WhenTheApiSignals() {
 			List<ValidEventArgs> listArgs=new List<ValidEventArgs>();
