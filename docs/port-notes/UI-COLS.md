@@ -352,5 +352,6 @@ Both grids now leave `GridColumnResize.WidthVScroll96` at their scale, whatever 
 column; the next fill or change of size leaves room for it. Open Dental's comments at the property say the same, and that it stays. The program has it in two places:
 
 - the Account's two small lists that show while the mouse is over the unearned amount and over the insurance estimate (`ControlAccount.gridUnearnedBreakdown`, `gridInsEstOpenClaims`). They are made as high as their rows plus 24 pixels for the
-  header. Those 24 were not scaled, while the header takes 18 at 100% and 27 at 150%: from 125% on the rows did not fit and the bar showed. **Fixed**: the 24 are scaled (`ControlAccount.SizeBreakdown`; `AccountBreakdownTests`);
+  header. Those 24 were not scaled, while the header takes 18 at 100% and 27 at 150%: from 125% on the rows did not fit and the bar showed. **Fixed**: the 24 are scaled (`ControlAccount.EndUpdateBreakdown`; `AccountBreakdownTests`).
+  Their rows were also measured before the list had its width, so the first time a list was filled an amount took two lines and each row was twice as high. **Fixed**: the width comes first;
 - the grids that are measured and drawn for sheets (`SheetUtil`, `SheetDrawingJob`): they are as high as their rows, so they have no scroll bar.

@@ -3351,15 +3351,17 @@ namespace OpenPmsDental {
 				row.Cells.Add(sumForType.ToStringNetFx("N2"));
 				gridUnearnedBreakdown.ListGridRows.Add(row);
 			}
-			gridUnearnedBreakdown.EndUpdate();
-			SizeBreakdown(gridUnearnedBreakdown);
+			EndUpdateBreakdown(gridUnearnedBreakdown);
 			LayoutManager.MoveLocation(gridUnearnedBreakdown,new Point(groupBoxFamilyIns.Left-1,groupBoxFamilyIns.Top-1));
 			gridUnearnedBreakdown.BringToFront();
 		}
 
-		///<summary>Makes one of the two small lists that show under the mouse as wide as its columns and as high as its header and rows, so that no scroll bar shows.</summary>
-		private void SizeBreakdown(GridOD gridOD) {
+		///<summary>Ends the filling of one of the two small lists that show under the mouse: as wide as its columns and as high as its header and rows, so that no scroll bar shows. The width comes first, because the
+		///rows are measured with it: at the width of an empty list the last column is too narrow for an amount, and the amount takes two lines.</summary>
+		private void EndUpdateBreakdown(GridOD gridOD) {
 			int width=LayoutManager.Scale(gridOD.Columns.Sum(x => x.ColWidth));
+			LayoutManager.MoveWidth(gridOD,width);
+			gridOD.EndUpdate();
 			int height=gridOD.ListGridRows.Sum(x => x.State.HeightTotal)+LayoutManager.Scale(24);//24 for header height 15 plus 3 extra pixels for line spacing + 6 for font increments that would cause a scrollbar; at the scale, as the header (18 at 100%, 27 at 150%)
 			LayoutManager.MoveSize(gridOD,new Size(width,height));
 		}
@@ -3402,8 +3404,7 @@ namespace OpenPmsDental {
 				rowTotal.Cells.Add(totalWriteOff.ToStringNetFx("c"));
 				gridInsEstOpenClaims.ListGridRows.Add(rowTotal);
 			}
-			gridInsEstOpenClaims.EndUpdate();
-			SizeBreakdown(gridInsEstOpenClaims);
+			EndUpdateBreakdown(gridInsEstOpenClaims);
 			LayoutManager.MoveLocation(gridInsEstOpenClaims,new Point(labelInsEst.Right-(gridInsEstOpenClaims.Width/2)-(labelInsEst.Width/2),panelAging.Bottom+1));
 			gridInsEstOpenClaims.BringToFront();
 		}

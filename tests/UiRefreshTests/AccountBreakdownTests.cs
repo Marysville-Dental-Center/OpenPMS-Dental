@@ -1,5 +1,5 @@
 // The Account module's two small lists, which show while the mouse is over the unearned amount and over the insurance estimate: they are as high as their header and rows at every scale, so no scroll bar lies
-// over their last column (docs/port-notes/UI-COLS.md, section 8). The test uses no database. The gallery draws the two lists in the module on DocScreenshots' fictional practice in a scratch database; it is
+// over their last column, and their rows are measured at their width (docs/port-notes/UI-COLS.md, section 8). The test uses no database. The gallery draws the two lists in the module on DocScreenshots' fictional practice in a scratch database; it is
 // opt-in: OPMS_ACCOUNT_BREAKDOWN_GALLERY names the folder, OPMS_ACCOUNT_BREAKDOWN_NAME is "before" or "after". Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -25,7 +25,7 @@ namespace UiRefreshTests {
 		private static readonly string[] _arrayGrids=new[] { "gridUnearnedBreakdown","gridInsEstOpenClaims" };
 
 		[TestMethod]
-		public void TheListsUnderTheMouse_ShowEveryRowWithoutAScrollBar_AtEveryScale() {
+		public void TheListsUnderTheMouse_ShowEveryRowOnOneLine_WithoutAScrollBar_AtEveryScale() {
 			List<string> listProblems=new List<string>();
 			StaRunner.Run(() => {
 				foreach(float scale in new[] { 1f,1.25f,1.5f }) {
@@ -41,8 +41,11 @@ namespace UiRefreshTests {
 							foreach(int countRows in new[] { 1,2,9 }) {
 								GridOD gridOD=GetGrid(controlAccount,name);
 								Fill(gridOD,countRows);
-								typeof(ControlAccount).GetMethod("SizeBreakdown",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(controlAccount,new object[] { gridOD });
+								typeof(ControlAccount).GetMethod("EndUpdateBreakdown",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(controlAccount,new object[] { gridOD });
 								string place=name+" with "+countRows+" rows at "+scale.ToString(CultureInfo.InvariantCulture)+": ";
+								if(gridOD.ListGridRows.Any(x => x.State.HeightTotal>24*scale)) {//17 for one line at 100%, 32 for two
+									listProblems.Add(place+"a row of two lines");
+								}
 								if(gridOD.Controls.OfType<VScrollBar>().Single().Enabled) {
 									listProblems.Add(place+"a scroll bar");
 								}
@@ -55,7 +58,7 @@ namespace UiRefreshTests {
 			Assert.AreEqual("",string.Join("; ",listProblems));
 		}
 
-		///<summary>Filled anew, as the module does for each patient: the size the list had before must not count.</summary>
+		///<summary>Filled anew, as the module does for each patient, up to its EndUpdate: the size the list had before must not count.</summary>
 		private static void Fill(GridOD gridOD,int countRows) {
 			gridOD.BeginUpdate();
 			gridOD.Columns.Clear();
@@ -63,9 +66,8 @@ namespace UiRefreshTests {
 			gridOD.Columns.Add(new GridColumn("Amount",80,HorizontalAlignment.Right));
 			gridOD.ListGridRows.Clear();
 			for(int i=0;i<countRows;i++) {
-				gridOD.ListGridRows.Add(new GridRow("Prepayment","125.00"));
+				gridOD.ListGridRows.Add(new GridRow("Prepayment","1,125.50"));
 			}
-			gridOD.EndUpdate();
 		}
 
 		private static GridOD GetGrid(object controlAccount,string name) {

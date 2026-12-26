@@ -272,7 +272,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A program link's protected settings stay protected after they are edited, a new link keeps this computer's path, and X-Charge's Auth Key is stored encrypted.
 - **Lists on screens over 100%:** when a window moved to a screen of another scale, when the zoom changed, or after a list was printed, the end of its last column lay under the scroll bar (the last digit of an amount, for example) until the
   list was filled again. The columns now end at the scroll bar, and a list printed from such a screen has the same column widths as one printed from a 100% screen ([port note](../port-notes/UI-COLS.md#8-the-scroll-bar-at-another-scale)).
-- **Account:** on screens over 100%, the two small lists that show while the mouse is over the unearned amount and over the insurance estimate had a scroll bar over the end of their amounts. They are now as high as their rows.
+- **Account:** on screens over 100%, the two small lists that show while the mouse is over the unearned amount and over the insurance estimate had a scroll bar over the end of their amounts. They are now as high as their rows. At any scale,
+  their rows could be twice as high as they need to be for the first patient looked at; they are one line now.
 - Cancel in a progress window no longer freezes it for a second when the work was just reporting its progress.
 - XDR setup opens on your own clinic.
 - The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
