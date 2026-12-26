@@ -73,8 +73,10 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled && ClinicNum>0) {
 				_listOperatories.RemoveAll(x => x.ClinicNum!=ClinicNum);
 			}
+			//The schedule's own operatories stay in the list when they were hidden since or are another clinic's. Without them the schedule could end up with none, which means not specified.
+			_listOperatories.AddRange(Operatories.GetWhere(x => ScheduleCur.Ops.Contains(x.OperatoryNum) && !_listOperatories.Exists(y => y.OperatoryNum==x.OperatoryNum)));
 			for(int i=0;i<_listOperatories.Count;i++) {
-				listBoxOps.Items.Add(_listOperatories[i].OpName);
+				listBoxOps.Items.Add(_listOperatories[i].OpName+(_listOperatories[i].IsHidden ? " "+Lan.g("Defs","(hidden)") : ""));
 				if(ScheduleCur.Ops.Contains(_listOperatories[i].OperatoryNum)) {
 					listBoxOps.SetSelected(listBoxOps.Items.Count-1);
 				}

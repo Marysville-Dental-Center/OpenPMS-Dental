@@ -371,10 +371,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"The value in postcards per sheet must be 1, 3, or 4");
 				return;
 			}
-			if(comboStatusMailedRecall.SelectedIndex==-1
-				|| comboStatusEmailedRecall.SelectedIndex==-1
-				|| comboStatusTextedRecall.SelectedIndex==-1
-				|| comboStatusEmailTextRecall.SelectedIndex==-1) 
+			if(comboStatusMailedRecall.GetSelectedDefNum()==0
+				|| comboStatusEmailedRecall.GetSelectedDefNum()==0
+				|| comboStatusTextedRecall.GetSelectedDefNum()==0
+				|| comboStatusEmailTextRecall.GetSelectedDefNum()==0) 
 			{
 				MsgBox.Show(this,"All status options on the left must be set.");
 				return;
@@ -411,11 +411,11 @@ namespace OpenPmsDental{
 				Prefs.UpdateBool(PrefName.RecallExcludeIfAnyFutureAppt,radioExcludeFutureYes.Checked);
 				Prefs.UpdateDouble(PrefName.RecallAdjustRight,PIn.Double(textRight.Text));
 				Prefs.UpdateDouble(PrefName.RecallAdjustDown,PIn.Double(textDown.Text));
-				//combo boxes These have already been checked for -1
-				Prefs.UpdateLong(PrefName.RecallStatusEmailed,comboStatusEmailedRecall.GetSelected<Def>().DefNum);
-				Prefs.UpdateLong(PrefName.RecallStatusMailed,comboStatusMailedRecall.GetSelected<Def>().DefNum);
-				Prefs.UpdateLong(PrefName.RecallStatusTexted,comboStatusTextedRecall.GetSelected<Def>().DefNum);
-				Prefs.UpdateLong(PrefName.RecallStatusEmailedTexted,comboStatusEmailTextRecall.GetSelected<Def>().DefNum);
+				//combo boxes These have already been checked
+				Prefs.UpdateLong(PrefName.RecallStatusEmailed,comboStatusEmailedRecall.GetSelectedDefNum());
+				Prefs.UpdateLong(PrefName.RecallStatusMailed,comboStatusMailedRecall.GetSelectedDefNum());
+				Prefs.UpdateLong(PrefName.RecallStatusTexted,comboStatusTextedRecall.GetSelectedDefNum());
+				Prefs.UpdateLong(PrefName.RecallStatusEmailedTexted,comboStatusEmailTextRecall.GetSelectedDefNum());
 				string recalltypes = string.Join(",",listTypes.SelectedIndices.OfType<int>().Select(x => listRecallTypesCache[x].RecallTypeNum));
 				Prefs.UpdateString(PrefName.RecallTypesShowingInList,recalltypes);
 				if(string.IsNullOrEmpty(textDaysFirstReminder.Text)) {

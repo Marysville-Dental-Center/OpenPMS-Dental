@@ -17,7 +17,6 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		///<summary></summary>
 		private List<long> _listAccountNums;
-		private List<Def> _listDefsPaymentTypes;
 
 		///<summary></summary>
 		public FormAccountingAutoPayEdit()
@@ -31,12 +30,9 @@ namespace OpenPmsDental{
 			if(AccountingAutoPayCur==null) {
 				MessageBox.Show("Autopay cannot be null.");//just for debugging
 			}
-			_listDefsPaymentTypes=Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
-			for(int i=0;i<_listDefsPaymentTypes.Count;i++){
-				comboPayType.Items.Add(_listDefsPaymentTypes[i].ItemName);
-				if(_listDefsPaymentTypes[i].DefNum==AccountingAutoPayCur.PayType){
-					comboPayType.SelectedIndex=i;
-				}
+			comboPayType.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PaymentTypes,true));
+			if(AccountingAutoPayCur.PayType!=0) {
+				comboPayType.SetSelectedDefNum(AccountingAutoPayCur.PayType);
 			}
 			if(AccountingAutoPayCur.PickList==null){
 				AccountingAutoPayCur.PickList="";
@@ -85,7 +81,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
-			if(comboPayType.SelectedIndex==-1){
+			if(comboPayType.GetSelectedDefNum()==0){
 				MsgBox.Show(this,"Please select a pay type first.");
 				return;
 			}
@@ -96,7 +92,7 @@ namespace OpenPmsDental{
 			if(TextLimits.IsTooLong<AccountingAutoPay>(string.Join(",",_listAccountNums),nameof(AccountingAutoPay.PickList),Lan.g(this,"Pick List"))) {
 				return;//an account number cut short would be another account
 			}
-			AccountingAutoPayCur.PayType=_listDefsPaymentTypes[comboPayType.SelectedIndex].DefNum;
+			AccountingAutoPayCur.PayType=comboPayType.GetSelectedDefNum();
 			AccountingAutoPayCur.PickList="";
 			for(int i=0;i<_listAccountNums.Count;i++){
 				if(i>0){

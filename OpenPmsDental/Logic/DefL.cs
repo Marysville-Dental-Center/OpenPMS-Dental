@@ -646,7 +646,7 @@ namespace OpenPmsDental {
 					return false;
 				}
 				else if(Defs.IsPaymentTypeInUse(def)) {
-					MsgBox.Show(_lanThis,"You cannot hide a payment type when it is the default payment type for PayConnect, PaySimple, EdgeExpress, or XCharge.");
+					MsgBox.Show(_lanThis,"You cannot hide a payment type when it is the default payment type for PayConnect, PaySimple, EdgeExpress, XCharge, or CareCredit.");
 					return false;
 				}
 				else {

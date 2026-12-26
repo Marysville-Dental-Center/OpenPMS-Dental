@@ -849,7 +849,7 @@ namespace OpenPmsDentalBusiness {
 			if(def.Category!=DefCat.PaymentTypes) {
 				return false;
 			}
-			List<ProgramProperty> listProgramProperties=ProgramProperties.GetWhere(x=>x.PropertyDesc.In("PaymentType","PaySimple Payment Type CC","PaySimple Payment Type ACH","EdgeExpressPaymentType"));
+			List<ProgramProperty> listProgramProperties=ProgramProperties.GetWhere(x=>x.PropertyDesc.In("PaymentType","PaySimple Payment Type CC","PaySimple Payment Type ACH","EdgeExpressPaymentType",ProgramProperties.PropertyDescs.CareCredit.CareCreditPaymentType));
 			if(listProgramProperties.Any(x=>x.PropertyValue==def.DefNum.ToString())) {
 				return true;
 			}

@@ -159,6 +159,10 @@ namespace OpenPmsDental {
 						_listAllergyDefs=AllergyDefs.GetAll(false);
 					}
 					listMedical.Items.AddList(_listAllergyDefs, x => x.Description);
+					AllergyDef allergyDefStored=AllergyDefs.GetAll(true).Find(x => x.IsHidden && x.Description==medSelection);
+					if(allergyDefStored!=null && !_listAllergyDefs.Any(x => x.Description==medSelection)) {//the field keeps its own
+						listMedical.Items.Add(allergyDefStored.Description+" "+Lan.g("Defs","(hidden)"),allergyDefStored);
+					}
 					for(int i=0; i<listMedical.Items.Count; i++){
 						if(((AllergyDef)listMedical.Items.GetObjectAt(i)).Description==medSelection) {
 							listMedical.SetSelected(i);
@@ -168,6 +172,10 @@ namespace OpenPmsDental {
 					break;
 				case MedicalListType.problem:
 					listMedical.Items.AddList(_listDiseaseDefs, x => x.DiseaseName);
+					DiseaseDef diseaseDefStored=DiseaseDefs.GetFirstOrDefault(x => x.IsHidden && x.DiseaseName==medSelection);
+					if(diseaseDefStored!=null && !_listDiseaseDefs.Any(x => x.DiseaseName==medSelection)) {
+						listMedical.Items.Add(diseaseDefStored.DiseaseName+" "+Lan.g("Defs","(hidden)"),diseaseDefStored);
+					}
 					for(int i=0; i<listMedical.Items.Count; i++){
 						if(((DiseaseDef)listMedical.Items.GetObjectAt(i)).DiseaseName==medSelection) {
 							listMedical.SetSelected(i);

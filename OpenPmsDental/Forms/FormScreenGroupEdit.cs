@@ -49,9 +49,9 @@ namespace OpenPmsDental{
 			textScreenDate.Text=_screenGroup.SGDate.ToShortDateString();
 			textDescription.Text=_screenGroup.Description;
 			textProvName.Text=_screenGroup.ProvName;//has to be filled before provnum
-			_listProviders=Providers.GetDeepCopy(true);
+			_listProviders=Providers.GetWhere(x => !x.IsHidden || x.ProvNum==_screenGroup.ProvNum);//the group keeps a provider who was hidden since
 			for(int i=0;i<_listProviders.Count;i++) {
-				comboProv.Items.Add(_listProviders[i].Abbr);
+				comboProv.Items.Add(_listProviders[i].GetAbbr());
 				if(_screenGroup.ProvNum==_listProviders[i].ProvNum) {
 					comboProv.SelectedIndex=i;
 				}

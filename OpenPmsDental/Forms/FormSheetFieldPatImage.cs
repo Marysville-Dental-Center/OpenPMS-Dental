@@ -19,7 +19,6 @@ namespace OpenPmsDental {
 		///<summary>Ignored. Available for mobile but all fields are relevant</summary>
 		public bool IsEditMobile;
 		public bool IsReadOnly;
-		private List<Def> _listDefsImageCat;
 
 		public FormSheetFieldPatImage() {
 			InitializeComponent();
@@ -42,12 +41,10 @@ namespace OpenPmsDental {
 
 		private void FillCombo(){
 			comboImageCategory.Items.Clear();
-			_listDefsImageCat=Defs.GetDefsForCategory(DefCat.ImageCats,true);
-			for(int i=0;i<_listDefsImageCat.Count;i++) {
-				comboImageCategory.Items.Add(_listDefsImageCat[i].ItemName);
-				if(SheetFieldDefCur.FieldName==_listDefsImageCat[i].DefNum.ToString()) {
-					comboImageCategory.SelectedIndex=i;
-				}
+			comboImageCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ImageCats,true));
+			long defNum=PIn.Long(SheetFieldDefCur.FieldName,false);
+			if(defNum!=0) {
+				comboImageCategory.SetSelectedDefNum(defNum);
 			}
 		}
 
@@ -65,11 +62,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
-			if(comboImageCategory.SelectedIndex<0) {
+			if(comboImageCategory.GetSelectedDefNum()==0) {
 				MsgBox.Show(this,"Please select an image category first.");
 				return;
 			}
-			SheetFieldDefCur.FieldName=_listDefsImageCat[comboImageCategory.SelectedIndex].DefNum.ToString();
+			SheetFieldDefCur.FieldName=comboImageCategory.GetSelectedDefNum().ToString();
 			SheetFieldDefCur.XPos=PIn.Int(textXPos.Text);
 			SheetFieldDefCur.YPos=PIn.Int(textYPos.Text);
 			SheetFieldDefCur.Width=PIn.Int(textWidth.Text);

@@ -15,7 +15,6 @@ namespace OpenPmsDental {
 		private DiscountPlan _discountPlanOld;
 		///<summary>FeeSched for the current DiscountPlan.  May be null if the DiscountPlan is new.</summary>
 		private FeeSched _feeSchedCur;
-		private List<Def> _listDefsAdjTypes;
 		private List<string> _listPatNames;
 		private int _countPats;
 
@@ -40,14 +39,11 @@ namespace OpenPmsDental {
 			textDiscountPerioFreq.Text=FormatUnlimitedValueToString(DiscountPlanCur.PerioFreqLimit);
 			textDiscountLimitedFreq.Text=FormatUnlimitedValueToString(DiscountPlanCur.LimitedExamFreqLimit);
 			textDiscountPAFreq.Text=FormatUnlimitedValueToString(DiscountPlanCur.PAFreqLimit);
-			_feeSchedCur=FeeScheds.GetFirstOrDefault(x => x.FeeSchedNum==DiscountPlanCur.FeeSchedNum,true);
-			textFeeSched.Text=_feeSchedCur!=null ? _feeSchedCur.Description : "";
-			_listDefsAdjTypes=Defs.GetDiscountPlanAdjTypes().ToList();
-			for(int i=0;i<_listDefsAdjTypes.Count;i++) {
-				comboBoxAdjType.Items.Add(_listDefsAdjTypes[i].ItemName);
-				if(_listDefsAdjTypes[i].DefNum==DiscountPlanCur.DefNum) {
-					comboBoxAdjType.SelectedIndex=i;
-				}
+			_feeSchedCur=FeeScheds.GetFirstOrDefault(x => x.FeeSchedNum==DiscountPlanCur.FeeSchedNum);//also one that was hidden since: the plan keeps it
+			textFeeSched.Text=FeeScheds.GetDescription(DiscountPlanCur.FeeSchedNum);
+			comboBoxAdjType.Items.AddDefs(Defs.GetDiscountPlanAdjTypes());
+			if(DiscountPlanCur.DefNum!=0) {
+				comboBoxAdjType.SetSelectedDefNum(DiscountPlanCur.DefNum);
 			}
 			//populate patient information
 			_countPats=DiscountPlans.GetPatCountForPlan(DiscountPlanCur.DiscountPlanNum);
@@ -132,9 +128,9 @@ namespace OpenPmsDental {
 		private string GetSecurityLogMessage() {
 			StringBuilder stringBuilder=new StringBuilder();
 			string feeSchedDescriptionCur=FeeScheds.GetFirstOrDefault(x => x.FeeSchedNum==DiscountPlanCur.FeeSchedNum,true)?.Description??"";
-			string adjustmentTypeCur=_listDefsAdjTypes.FirstOrDefault(x => x.DefNum==DiscountPlanCur.DefNum)?.ItemName??"";
+			string adjustmentTypeCur=Defs.GetName(DefCat.AdjTypes,DiscountPlanCur.DefNum);
 			string feeSchedDescriptionOld=FeeScheds.GetFirstOrDefault(x => x.FeeSchedNum==_discountPlanOld.FeeSchedNum,true)?.Description??"";
-			string adjustmentTypeOld=_listDefsAdjTypes.FirstOrDefault(x => x.DefNum==_discountPlanOld.DefNum)?.ItemName??"";
+			string adjustmentTypeOld=Defs.GetName(DefCat.AdjTypes,_discountPlanOld.DefNum);
 			bool isNew=DiscountPlanCur.IsNew;
 			if(isNew) {
 				stringBuilder.AppendLine("New discount plan added:");
@@ -181,7 +177,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a fee schedule.");
 				return;
 			}
-			if(comboBoxAdjType.SelectedIndex==-1) {
+			if(comboBoxAdjType.GetSelectedDefNum()==0) {
 				MsgBox.Show(this,"Please select an adjustment type.\r\nYou may need to create discount plan adjustment types within definition setup.");
 				return;
 			}
@@ -215,7 +211,7 @@ namespace OpenPmsDental {
 			DiscountPlanCur.PAFreqLimit=FormatUnlimitedValueToInt(textDiscountPAFreq.Text);
 			DiscountPlanCur.Description=textDescript.Text;
 			DiscountPlanCur.FeeSchedNum=_feeSchedCur.FeeSchedNum;
-			DiscountPlanCur.DefNum=_listDefsAdjTypes[comboBoxAdjType.SelectedIndex].DefNum;
+			DiscountPlanCur.DefNum=comboBoxAdjType.GetSelectedDefNum();
 			DiscountPlanCur.IsHidden=checkHidden.Checked;
 			DiscountPlanCur.PlanNote=textPlanNote.Text;
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the log

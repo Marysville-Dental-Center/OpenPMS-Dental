@@ -145,6 +145,10 @@ namespace OpenPmsDental{
 			}
 			_listClinics=Clinics.GetDeepCopy(true);
 			_listAlertSubsUserTypesOld=AlertSubs.GetAllForUser(UserodCur.UserNum);
+			if(!_isFromCentralUserEdit) {//Hidden clinics that are the user's stay in the lists, or a save would take them from the user, or ask for another default clinic.
+				List<long> listClinicNumsOfUser=UserClinics.GetForUser(UserodCur.UserNum).Select(x => x.ClinicNum).Concat(_listAlertSubsUserTypesOld.Select(x => x.ClinicNum)).ToList();
+				_listClinics.AddRange(Clinics.GetWhere(x => x.IsHidden && (x.ClinicNum==UserodCur.ClinicNum || listClinicNumsOfUser.Contains(x.ClinicNum))));
+			}
 			List<long> listClinicNumsSubscribed;
 			bool isAllClinicsSubscribed=false;
 			if(_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).Contains(-1)) {//User subscribed to all clinics
@@ -185,9 +189,10 @@ namespace OpenPmsDental{
 				List<UserClinic> listUserClinics=UserClinics.GetForUser(UserodCur.UserNum);
 				_listClinicNumsOld=listUserClinics.Select(x => x.ClinicNum).Where(IsClinicShown).ToList();
 				for(int i=0;i<_listClinics.Count;i++) {
-					listClinic.Items.Add(_listClinics[i].Abbr);
-					listClinicMulti.Items.Add(_listClinics[i].Abbr);
-					listAlertSubsClinicsMulti.Items.Add(_listClinics[i].Abbr);
+					string abbr=_listClinics[i].Abbr+(_listClinics[i].IsHidden ? " "+Lan.g("Defs","(hidden)") : "");
+					listClinic.Items.Add(abbr);
+					listClinicMulti.Items.Add(abbr);
+					listAlertSubsClinicsMulti.Items.Add(abbr);
 					if(UserodCur.ClinicNum==_listClinics[i].ClinicNum) {
 						listClinic.SetSelected(i+1);
 					}

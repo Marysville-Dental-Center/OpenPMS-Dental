@@ -102,13 +102,15 @@ namespace OpenPmsDental {
 				.Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries)
 				.Select(x => PIn.Long(x)).ToList();
 			comboBillTypes.IncludeAll=true;
-			if(_listBillTypesNoColl.All(x => !listDefaultBillTypes.Contains(x.DefNum))) {
+			List<Def> listDefsBillTypes=new List<Def>(_listBillTypesNoColl);
+			listDefsBillTypes.AddRange(Defs.GetDefsForCategory(DefCat.BillingTypes).FindAll(x => x.IsHidden && listDefaultBillTypes.Contains(x.DefNum)));//saved ones that were hidden since stay
+			if(listDefsBillTypes.All(x => !listDefaultBillTypes.Contains(x.DefNum))) {
 				comboBillTypes.IsAllSelected=true;//select All if no valid defaults are set
 			}
-			for(int i=0;i<_listBillTypesNoColl.Count;i++) {
-				comboBillTypes.Items.Add(_listBillTypesNoColl[i].ItemName,_listBillTypesNoColl[i]);
-				if(listDefaultBillTypes.Contains(_listBillTypesNoColl[i].DefNum)) {
-					comboBillTypes.SetSelected(comboBillTypes.Items.Count-1,true);
+			comboBillTypes.Items.AddDefs(listDefsBillTypes);
+			for(int i=0;i<listDefsBillTypes.Count;i++) {
+				if(listDefaultBillTypes.Contains(listDefsBillTypes[i].DefNum)) {
+					comboBillTypes.SetSelected(i,true);
 				}
 			}
 			#endregion Unsent Tab Bill Type Combo

@@ -128,11 +128,10 @@ namespace OpenPmsDental{
 			checkPatientPortalPayEnabled.Checked=PIn.Bool(ProgramProperties.GetPropValFromList(_listProgramProperties,PayConnect.ProgramProperties.PatientPortalPaymentsEnabled,clinicNum));
 			comboPaymentType.Items.Clear();
 			_listDefsPaymentType=Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
-			for(int i=0;i<_listDefsPaymentType.Count;i++) {
-				comboPaymentType.Items.Add(_listDefsPaymentType[i].ItemName);
-				if(_listDefsPaymentType[i].DefNum.ToString()==payTypeDefNum) {
-					comboPaymentType.SelectedIndex=i;
-				}
+			comboPaymentType.Items.AddDefs(_listDefsPaymentType);
+			comboPaymentType.SelectedIndex=-1;
+			if(PIn.Long(payTypeDefNum,false)!=0) {
+				comboPaymentType.SetSelectedDefNum(PIn.Long(payTypeDefNum,false));
 			}
 			comboDefaultProcessing.Items.Clear();
 			comboDefaultProcessing.Items.Add(Lan.g(this,PayConnectProcessingMethod.WebService.GetDescription()));
@@ -204,8 +203,8 @@ namespace OpenPmsDental{
 				return false;
 			}
 			string payTypeSelected="";
-			if(comboPaymentType.SelectedIndex>-1) {
-				payTypeSelected=_listDefsPaymentType[comboPaymentType.SelectedIndex].DefNum.ToString();
+			if(comboPaymentType.GetSelectedDefNum()!=0) {
+				payTypeSelected=comboPaymentType.GetSelectedDefNum().ToString();
 			}
 			string processingMethodSelected=comboDefaultProcessing.SelectedIndex.ToString();
 			//set the values in the list for this clinic. The PayConnect 1.0 rows (Username, Password, the force-duplicates default and the patient-portal

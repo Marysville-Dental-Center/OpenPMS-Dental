@@ -58,7 +58,6 @@ namespace OpenPmsDental{
 			checkAppendToSpecial.Checked=RecallTypeCur.AppendToSpecial;
 			_listDefsOld=Defs.GetDefsByDefLinkFKey(DefCat.BlockoutTypes,RecallTypeCur.RecallTypeNum,DefLinkType.RecallType);
 			_listDefsCur=ListTools.DeepCopy<Def,Def>(_listDefsOld);
-			_listDefsCur.RemoveAll(x => x.IsHidden);
 			FillProcs();
 			FillBlockoutTypeValues();
 		}
@@ -240,7 +239,7 @@ namespace OpenPmsDental{
 		
 		private void FillBlockoutTypeValues() {
 			textRestrictToBlockouts.Clear();
-			textRestrictToBlockouts.Text=string.Join(",",_listDefsCur.Select(x => x.ItemName));
+			textRestrictToBlockouts.Text=string.Join(",",_listDefsCur.Select(x => x.ItemName+(x.IsHidden ? " "+Lan.g("Defs","(hidden)") : "")));//one that was hidden since stays
 		}
 
 		private void butSelectBlockouts_Click(object sender,EventArgs e) {

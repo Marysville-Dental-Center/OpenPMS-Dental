@@ -98,7 +98,10 @@ namespace OpenPmsDental {
 			comboPaymentType.Items.Clear();
 			_listDefs=Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
 			comboPaymentType.Items.AddDefs(_listDefs);
-			comboPaymentType.SelectedIndex=_listDefs.FindIndex(x => x.DefNum.ToString()==payTypeDefNum);
+			comboPaymentType.SelectedIndex=-1;
+			if(PIn.Long(payTypeDefNum,false)!=0) {
+				comboPaymentType.SetSelectedDefNum(PIn.Long(payTypeDefNum,false));
+			}
 			//Other text boxes and check boxes
 			textXWebID.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.XWebID,clinicNum);
 			textTerminalID.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.TerminalID,clinicNum);
@@ -242,8 +245,8 @@ namespace OpenPmsDental {
 			string hqTerminalID=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.TerminalID,0);//HQ TerminalID before updating to value in textbox
 			string hqPayType=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.PaymentType,0);//HQ PaymentType before updating to combo box selection
 			string strPayTypeDefNum="";
-			if(comboPaymentType.SelectedIndex>-1) {
-				strPayTypeDefNum=_listDefs[comboPaymentType.SelectedIndex].DefNum.ToString();
+			if(comboPaymentType.GetSelectedDefNum()!=0) {
+				strPayTypeDefNum=comboPaymentType.GetSelectedDefNum().ToString();
 			}
 			//for each distinct ClinicNum in the prog property list for EdgeExpress except HQ
 			List<long> listClinicNums=_listProgramProperties.FindAll(x => x.ClinicNum>0).Select(x => x.ClinicNum).Distinct().ToList();
@@ -289,8 +292,8 @@ namespace OpenPmsDental {
 		///<summary>authKeyStored is the encrypted Auth Key from the text box (TryProtectAuthKey).</summary>
 		private void UpdateAllProperties(long clinicNum,string authKeyStored) {
 			string strPayTypeDefNum="";
-			if(comboPaymentType.SelectedIndex>-1) {
-				strPayTypeDefNum=_listDefs[comboPaymentType.SelectedIndex].DefNum.ToString();
+			if(comboPaymentType.GetSelectedDefNum()!=0) {
+				strPayTypeDefNum=comboPaymentType.GetSelectedDefNum().ToString();
 			}
 			UpdateProperty(clinicNum,EdgeExpressProps.PromptSignature,POut.Bool(checkPromptSig.Checked));
 			UpdateProperty(clinicNum,EdgeExpressProps.PrintReceipt,POut.Bool(checkPrintReceipt.Checked));

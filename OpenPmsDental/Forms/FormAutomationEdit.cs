@@ -42,7 +42,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormAutomationEdit_Load(object sender, System.EventArgs e) {
-			_listDefs=Defs.GetDefsForCategory(DefCat.CommLogTypes,true);
+			_listDefs=Defs.GetDefsForCategory(DefCat.CommLogTypes).FindAll(x => !x.IsHidden || x.DefNum==_automation.CommType);//keeps its own, also when it was hidden since
 			textDescription.Text=_automation.Description;
 			_listAppointmentTypes=new List<AppointmentType>() { new AppointmentType() { AppointmentTypeName="none" } };
 			AppointmentTypes.GetWhere(x => !x.IsHidden || x.AppointmentTypeNum==_automation.AppointmentTypeNum)
@@ -125,7 +125,7 @@ namespace OpenPmsDental{
 					labelActionObject.Visible=true;
 					labelActionObject.Text=Lan.g(this,"Commlog Type");
 					comboActionObject.Visible=true;
-					_listDefs.ForEach(x => comboActionObject.Items.Add(x.ItemName));
+					comboActionObject.Items.AddDefs(_listDefs);
 					comboActionObject.SelectedIndex=_listDefs.FindIndex(x => x.DefNum==_automation.CommType);
 					labelMessage.Visible=true;
 					textMessage.Visible=true;

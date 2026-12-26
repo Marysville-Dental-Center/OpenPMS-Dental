@@ -15,7 +15,6 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private List<RecallType> _listRecallTypes;
-		private List<Def> _listDefsRecallUnschedStatus;
 
 		//private Patient PatCur;
 
@@ -74,15 +73,9 @@ namespace OpenPmsDental{
 			textWeeks.Text=RecallCur.RecallInterval.Weeks.ToString();
 			textDays.Text=RecallCur.RecallInterval.Days.ToString();
 			textPattern.Text=RecallCur.TimePatternOverride;
-			comboStatus.Items.Add(Lan.g(this,"None"));
-			comboStatus.SelectedIndex=0;
-			_listDefsRecallUnschedStatus=Defs.GetDefsForCategory(DefCat.RecallUnschedStatus,true);
-			for(int i=0;i<_listDefsRecallUnschedStatus.Count;i++){
-				comboStatus.Items.Add(_listDefsRecallUnschedStatus[i].ItemName);
-				if(_listDefsRecallUnschedStatus[i].DefNum==RecallCur.RecallStatus){
-					comboStatus.SelectedIndex=i+1;
-				}
-			}
+			comboStatus.Items.AddDefNone();
+			comboStatus.Items.AddDefs(Defs.GetDefsForCategory(DefCat.RecallUnschedStatus,true));
+			comboStatus.SetSelectedDefNum(RecallCur.RecallStatus);
 			textNote.Text=RecallCur.Note;
 		}
 
@@ -178,12 +171,7 @@ namespace OpenPmsDental{
 			RecallCur.RecallInterval.Weeks=PIn.Int(textWeeks.Text);
 			RecallCur.RecallInterval.Days=PIn.Int(textDays.Text);
 			RecallCur.TimePatternOverride=PIn.String(textPattern.Text);
-			if(comboStatus.SelectedIndex==0){
-				RecallCur.RecallStatus=0;
-			}
-			else{
-				RecallCur.RecallStatus=_listDefsRecallUnschedStatus[comboStatus.SelectedIndex-1].DefNum;
-			}
+			RecallCur.RecallStatus=comboStatus.GetSelectedDefNum();//also one that was hidden since
 			RecallCur.Note=textNote.Text;
 			RecallCur.Priority=RecallPriority.Normal;
 			if(checkASAP.Checked) {

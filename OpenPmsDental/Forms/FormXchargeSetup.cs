@@ -114,8 +114,11 @@ namespace OpenPmsDental{
 			string payTypeDefNum=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",clinicNum);
 			comboPaymentType.Items.Clear();
 			_listDefsPayTypes=Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
-			_listDefsPayTypes.ForEach(x => comboPaymentType.Items.Add(x.ItemName));
-			comboPaymentType.SelectedIndex=_listDefsPayTypes.FindIndex(x => x.DefNum.ToString()==payTypeDefNum);
+			comboPaymentType.Items.AddDefs(_listDefsPayTypes);
+			comboPaymentType.SelectedIndex=-1;
+			if(PIn.Long(payTypeDefNum,false)!=0) {
+				comboPaymentType.SetSelectedDefNum(PIn.Long(payTypeDefNum,false));
+			}
 			//Other text boxes and check boxes
 			textUsername.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,"Username",clinicNum);
 			textXWebID.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,"XWebID",clinicNum);
@@ -151,8 +154,8 @@ namespace OpenPmsDental{
 				passwordEncrypted=CodeBase.MiscUtils.Encrypt(textPassword.Text.Trim());
 			}			
 			string strDefNumPayType="";
-			if(comboPaymentType.SelectedIndex>-1) {
-				strDefNumPayType=_listDefsPayTypes[comboPaymentType.SelectedIndex].DefNum.ToString();
+			if(comboPaymentType.GetSelectedDefNum()!=0) {
+				strDefNumPayType=comboPaymentType.GetSelectedDefNum().ToString();
 			}
 			List<ProgramProperty> listProgramPropertiesPropertyDesc;
 			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="Username");
@@ -363,8 +366,8 @@ namespace OpenPmsDental{
 			string hqPayType=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",0);//HQ PaymentType before updating to combo box selection
 			//IsOnlinePaymentsEnabled will not be synced with HQ so specific clinics can be disabled for patient portal payments.
 			string strDefNumPayType="";
-			if(comboPaymentType.SelectedIndex>-1) {
-				strDefNumPayType=_listDefsPayTypes[comboPaymentType.SelectedIndex].DefNum.ToString();
+			if(comboPaymentType.GetSelectedDefNum()!=0) {
+				strDefNumPayType=comboPaymentType.GetSelectedDefNum().ToString();
 			}
 			string passwordEncrypted="";
 			if(textPassword.Text.Trim().Length>0) {
@@ -491,8 +494,8 @@ namespace OpenPmsDental{
 				passwordEncrypted=CodeBase.MiscUtils.Encrypt(textPassword.Text.Trim());
 			}			
 			string strDefNumPayType="";
-			if(comboPaymentType.SelectedIndex>-1) {
-				strDefNumPayType=_listDefsPayTypes[comboPaymentType.SelectedIndex].DefNum.ToString();
+			if(comboPaymentType.GetSelectedDefNum()!=0) {
+				strDefNumPayType=comboPaymentType.GetSelectedDefNum().ToString();
 			}
 			List<ProgramProperty> listProgramPropertiesPropertyDesc;
 			//set the values in the list for this clinic

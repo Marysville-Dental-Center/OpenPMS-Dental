@@ -31,9 +31,10 @@ namespace OpenPmsDental {
 			if(PrefC.GetString(PrefName.LanguagesUsedByPatients)!="") {
 				_listLanguages=PrefC.GetString(PrefName.LanguagesUsedByPatients).Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries).ToList();
 			}
-			_listDefsBillingTypes=Defs.GetDefsForCategory(DefCat.BillingTypes,true);
+			//The condition keeps values that were hidden since.
+			_listDefsBillingTypes=Defs.GetDefsForCategory(DefCat.BillingTypes).FindAll(x => !x.IsHidden || HasStoredValue(RequiredFieldName.BillingType,x.DefNum));
 			_listClinics=Clinics.GetDeepCopy();
-			_listProviders=Providers.GetDeepCopy(true);
+			_listProviders=Providers.GetWhere(x => !x.IsHidden || HasStoredValue(RequiredFieldName.PrimaryProvider,x.ProvNum));
 			comboOperator1.Items.Add(">");
 			comboOperator1.Items.Add("<");
 			comboOperator1.Items.Add("\u2265");//Greater than or equal to
@@ -216,7 +217,7 @@ namespace OpenPmsDental {
 				case RequiredFieldName.BillingType:
 					SetFieldVisibleHelper(true);
 					for(int i=0;i<_listDefsBillingTypes.Count;i++) {
-						listConditionValues.Items.Add(_listDefsBillingTypes[i].ItemName);
+						listConditionValues.Items.Add(_listDefsBillingTypes[i].ItemName+(_listDefsBillingTypes[i].IsHidden ? " "+Lan.g("Defs","(hidden)") : ""));
 					}
 					ListValuesSetIndices();
 					break;
@@ -266,6 +267,10 @@ namespace OpenPmsDental {
 				listRelationships.Items.Add("And");
 				listRelationships.Items.Add("Or");
 			}
+		}
+
+		private bool HasStoredValue(RequiredFieldName requiredFieldName,long num) {
+			return RequiredFieldName_==requiredFieldName && ListRequiredFieldConditions.Exists(x => x.ConditionValue==num.ToString());
 		}
 
 		private void ListValuesSetIndices() {

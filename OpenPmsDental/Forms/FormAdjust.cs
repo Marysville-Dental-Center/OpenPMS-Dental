@@ -567,7 +567,8 @@ namespace OpenPmsDental {
 			else {
 				_listDefsAdjPosCats=_listDefsAdjPosCats.FindAll(x=> !_listTsiExcludedAdjDefNums.Contains(x.DefNum));
 			}
-			_listDefsAdjPosCats.ForEach(x => listTypePos.Items.Add(x.ItemName));
+			AddStoredAdjType(_listDefsAdjPosCats,"+");
+			_listDefsAdjPosCats.ForEach(x => listTypePos.Items.Add(x.ItemName+(x.IsHidden ? " "+Lan.g("Defs","(hidden)") : "")));
 			listTypePos.SelectedIndex=_listDefsAdjPosCats.FindIndex(x => x.DefNum==_adjustment.AdjType);//can be -1
 			//Negative adjustment types
 			_listDefsAdjNegCats=Defs.GetNegativeAdjTypes(considerPermission:true);
@@ -577,10 +578,23 @@ namespace OpenPmsDental {
 			else {
 				_listDefsAdjNegCats=_listDefsAdjNegCats.FindAll(x=> !_listTsiExcludedAdjDefNums.Contains(x.DefNum));
 			}
-			_listDefsAdjNegCats.ForEach(x => listTypeNeg.Items.Add(x.ItemName));
+			AddStoredAdjType(_listDefsAdjNegCats,"-");
+			_listDefsAdjNegCats.ForEach(x => listTypeNeg.Items.Add(x.ItemName+(x.IsHidden ? " "+Lan.g("Defs","(hidden)") : "")));
 			listTypeNeg.SelectedIndex=_listDefsAdjNegCats.FindIndex(x => x.DefNum==_adjustment.AdjType);//can be -1
 			listTypeNeg.SelectedIndexChanged+=listTypeNeg_SelectedIndexChanged;
 			listTypePos.SelectedIndexChanged+=listTypePos_SelectedIndexChanged;
+		}
+
+		///<summary>A stored adjustment's own type stays in its list, also when it was hidden since or belongs to the types that aren't listed now. Without it nothing could be saved before another
+		///type was chosen, and the amount counted as 0. A user who may not use the type can't save the adjustment (Load).</summary>
+		private void AddStoredAdjType(List<Def> listDefs,string sign) {
+			if(IsNew || listDefs.Any(x => x.DefNum==_adjustment.AdjType)) {
+				return;
+			}
+			Def def=Defs.GetDef(DefCat.AdjTypes,_adjustment.AdjType);
+			if(def!=null && def.ItemValue==sign && GroupPermissions.HasPermissionForAdjType(def)) {
+				listDefs.Add(def);
+			}
 		}
 
 		private void checkOnlyTsiExcludedAdjTypes_Checked(object sender,EventArgs e) {

@@ -47,7 +47,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormProcCodeNoteEdit_Load(object sender,EventArgs e) {
-			_listProviders=Providers.GetDeepCopy(true);
+			_listProviders=Providers.GetWhere(x => !x.IsHidden || x.ProvNum==ProcCodeNoteCur.ProvNum);//the note keeps a provider who was hidden since
 			_stringBuilderTime=new StringBuilder(ProcCodeNoteCur.ProcTime);
 			for(int i=0;i<_listProviders.Count;i++){
 				listProv.Items.Add(_listProviders[i].GetLongDesc());

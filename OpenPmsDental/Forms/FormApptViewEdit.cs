@@ -86,7 +86,7 @@ namespace OpenPmsDental{
 			Routed_KeepLoaded();
 			_listApptViewItemsDef=_listApptViewItems.FindAll(x => x.OpNum==0 && x.ProvNum==0);
 			FillOperatories();
-			_listProviders=Providers.GetDeepCopy(true);
+			_listProviders=Providers.GetWhere(x => !x.IsHidden || _listApptViewItems.Exists(y => y.ProvNum==x.ProvNum));//the view keeps those that were hidden since, for when they are shown again
 			for(int i=0;i<_listProviders.Count;i++) {
 				listProv.Items.Add(_listProviders[i].GetLongDesc());
 				if(_listApptViewItems.Select(x => x.ProvNum).Contains(_listProviders[i].ProvNum)) {
@@ -263,13 +263,13 @@ namespace OpenPmsDental{
 			listOps.ClearSelected();
 			listOps.Items.Clear();
 			_listOpNums=new List<long>();
-			List<Operatory> listOperatories=Operatories.GetDeepCopy(true);
+			List<Operatory> listOperatories=Operatories.GetWhere(x => !x.IsHidden || _listApptViewItems.Exists(y => y.OpNum==x.OperatoryNum));
 			for(int i=0;i<listOperatories.Count;i++) {
 				if(!PrefC.HasClinicsEnabled //add op to list of ops available for the view if the clinics show feature is turned off
 					|| comboClinic.ClinicNumSelected==0 //or this view is not assigned to a clinic
 					|| listOperatories[i].ClinicNum==comboClinic.ClinicNumSelected) //or the operatory is assigned to same clinic as this view
 				{
-					listOps.Items.Add(listOperatories[i].OpName);
+					listOps.Items.Add(listOperatories[i].OpName+(listOperatories[i].IsHidden ? " "+Lan.g("Defs","(hidden)") : ""));
 					_listOpNums.Add(listOperatories[i].OperatoryNum);
 					if(_listApptViewItems.Select(x => x.OpNum).Contains(listOperatories[i].OperatoryNum)) {
 						listOps.SetSelected(listOps.Items.Count-1,true);

@@ -67,7 +67,7 @@ namespace OpenPmsDental {
 		#region Methods - Private
 		///<summary>One of the three statuses that stamp a time. Only a change of it adds the new status to the lists that follow them.</summary>
 		private bool UpdateTrigger(PrefName prefName,UI.ComboBox comboBox,string label) {
-			long defNum=comboBox.SelectedIndex>0 ? comboBox.GetSelectedDefNum() : 0;
+			long defNum=comboBox.GetSelectedDefNum();
 			return EditedPrefs.UpdateLong(prefName,defNum,label,() => ApptStatusTriggers.AddToLists(prefName,defNum));
 		}
 		#endregion Methods - Private

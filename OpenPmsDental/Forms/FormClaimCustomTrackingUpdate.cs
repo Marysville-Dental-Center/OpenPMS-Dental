@@ -61,32 +61,23 @@ namespace OpenPmsDental {
 		}
 
 		private void FillComboErrorCode() {
-			Def[] defArrayErrorCodes = Defs.GetDefsForCategory(DefCat.ClaimErrorCode,true).ToArray();
+			List<Def> listDefsErrorCodes=Defs.GetDefsForCategory(DefCat.ClaimErrorCode,true);
 			comboErrorCode.Items.Clear();
 			//Add "none" option.
-			comboErrorCode.Items.Add(Lan.g(this,"None"),new Def() {ItemValue="",DefNum=0});
-			comboErrorCode.SelectedIndex=0;
-			if(defArrayErrorCodes.Length==0) {
+			comboErrorCode.Items.AddDefNone();
+			comboErrorCode.Items.AddDefs(listDefsErrorCodes);
+			comboErrorCode.SetSelectedDefNum(ListClaimTrackingsNew.FirstOrDefault()?.TrackingErrorDefNum??0);
+			if(listDefsErrorCodes.Count==0) {
 				//if the list is empty, then disable the comboBox.
 				comboErrorCode.Enabled=false;
-				return;
-			}
-			//Fill comboErrorCode.
-			ClaimTracking claimTracking=ListClaimTrackingsNew.FirstOrDefault();
-			for(int i=0;i<defArrayErrorCodes.Length;i++) {
-				//hooray for using new ODBoxItems!
-				comboErrorCode.Items.Add(defArrayErrorCodes[i].ItemName,defArrayErrorCodes[i]);
-				if(claimTracking?.TrackingErrorDefNum==defArrayErrorCodes[i].DefNum) {
-					comboErrorCode.SelectedIndex=i+1;//adding 1 to the index because we have added a 'none' option above
-				}
 			}
 		}
 
 		///<summary>Sets the read-only textbox with the description of the selected ClaimErrorCode.</summary>
 		private void SetTextErrorDesc() {
 			textErrorDesc.Text="";
-			if(comboErrorCode.Enabled && comboErrorCode.GetSelected<Def>()!=null) {
-				textErrorDesc.Text=comboErrorCode.GetSelected<Def>().ItemValue.ToString();
+			if(comboErrorCode.Enabled) {
+				textErrorDesc.Text=Defs.GetValue(DefCat.ClaimErrorCode,comboErrorCode.GetSelectedDefNum());
 			}
 		}
 
@@ -95,13 +86,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(comboCustomTracking.SelectedIndex==-1) {
+			if(comboCustomTracking.SelectedIndex==-1 && comboCustomTracking.GetSelectedDefNum()==0) {//a status that was hidden since stays
 				//Defaults to -1 when editing and old ClaimTracking where TrackingDefNum is 0 ('None') and ClaimTrackingStatusExcludesNone is true.
 				MsgBox.Show(this,"You must specify a Custom Track Status.");
 				return;
 			}
 			if(PrefC.GetBool(PrefName.ClaimTrackingRequiresError) 
-				&& comboErrorCode.GetSelected<Def>()==null 
+				&& comboErrorCode.SelectedIndex==-1 && comboErrorCode.GetSelectedDefNum()==0
 				&& comboErrorCode.Enabled)
 			{
 				MsgBox.Show(this,"You must specify an error code."); //Do they have to specify an error code even if they set the status to None?
@@ -113,7 +104,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			Def defErrorCode=comboErrorCode.GetSelected<Def>();
+			long defNumErrorCode=comboErrorCode.GetSelectedDefNum();
 			//CLAIMS-MOVE-3 (docs/specs/claims-move-program.md, section 4.3): new entries through the OpenPMS API's updateClaimsCustomTracking when it
 			//serves the claims area. CLAIMS-MOVE-7: an existing entry's edit through updateClaimTracking (its ETag from getClaimTracking), which sets
 			//the claim's custom tracking with the entry's status as below (G24 of docs/specs/claims-move-program.md); the claim in memory as below.
@@ -124,7 +115,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				try {
-					ClaimsEditRouted.UpdateClaimTracking(ListClaimTrackingsNew[0],textNotes.Text,comboCustomTracking.GetSelectedDefNum(),defErrorCode?.DefNum??0,
+					ClaimsEditRouted.UpdateClaimTracking(ListClaimTrackingsNew[0],textNotes.Text,comboCustomTracking.GetSelectedDefNum(),defNumErrorCode,
 						Security.CurUser.UserNum);
 					_listClaims[0].CustomTracking=comboCustomTracking.GetSelectedDefNum();
 				}
@@ -139,7 +130,7 @@ namespace OpenPmsDental {
 			if(isServed) {
 				try {
 					List<ClaimTracking> listClaimTrackings=ClaimsAreaRouted.UpdateClaimsCustomTracking(_listClaims,textNotes.Text,
-						comboCustomTracking.GetSelectedDefNum(),defErrorCode?.DefNum??0);
+						comboCustomTracking.GetSelectedDefNum(),defNumErrorCode);
 					for(int i=0;i<listClaimTrackings.Count;i++) {
 						ListClaimTrackingsNew[i]=listClaimTrackings[i];
 					}
@@ -163,7 +154,7 @@ namespace OpenPmsDental {
 				}
 				claimTrackingCur.Note=textNotes.Text;
 				claimTrackingCur.TrackingDefNum=comboCustomTracking.GetSelectedDefNum();
-				claimTrackingCur.TrackingErrorDefNum=defErrorCode.DefNum;
+				claimTrackingCur.TrackingErrorDefNum=defNumErrorCode;
 				claimTrackingCur.UserNum=Security.CurUser.UserNum;
 				if(claimTrackingCur.ClaimTrackingNum==0) { //new claim tracking status.
 					ClaimTrackings.Insert(claimTrackingCur);

@@ -17,7 +17,6 @@ namespace OpenPmsDental {
 		//private List<Provider> _listProv;
 		///<summary>True if an HL7Def is enabled with the type HL7InternalType.MedLabv2_3, otherwise false.</summary>
 		private bool _isMedLabHL7DefEnabled;
-		private List<Def> _listDefsRegions;
 		///<summary>DefLink.FKey is ClinicNum to link to defs representing specialties for that clinic.</summary>
 		public List<DefLink> ListDefLinksSpecialties;
 		///<summary>What Save leaves for SaveSpecialtiesAndPrefs: the clinic's own value, null for the practice's. Empty until then.</summary>
@@ -108,15 +107,9 @@ namespace OpenPmsDental {
 			ListDefLinksSpecialties=DefLinks.GetDefLinksForClinicSpecialties(ClinicCur.ClinicNum);
 			FillSpecialty();
 			comboRegion.Items.Clear();
-			comboRegion.Items.Add(Lan.g(this,"None"));
-			comboRegion.SelectedIndex=0;
-			_listDefsRegions=Defs.GetDefsForCategory(DefCat.Regions,true);
-			for(int i=0;i<_listDefsRegions.Count;i++) {
-				comboRegion.Items.Add(_listDefsRegions[i].ItemName);
-				if(_listDefsRegions[i].DefNum==ClinicCur.Region) {
-					comboRegion.SelectedIndex=i+1;
-				}
-			}
+			comboRegion.Items.AddDefNone();
+			comboRegion.Items.AddDefs(Defs.GetDefsForCategory(DefCat.Regions,true));
+			comboRegion.SetSelectedDefNum(ClinicCur.Region);
 			//Pre-select billing type if there is a clinicpref associated to the chosen clinic, otherwise "Use Global Preference".
 			comboDefaultBillingType.Items.AddDefNone(Lan.g(this,"Use Global Preference"));
 			comboDefaultBillingType.Items.AddDefs(Defs.GetDefsForCategory(DefCat.BillingTypes,true));
@@ -287,7 +280,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Abbreviation cannot be blank.");
 				return;
 			}
-			if(radioInsBillingProvSpecific.Checked && comboInsBillingProv.SelectedIndex==-1){ 
+			if(radioInsBillingProvSpecific.Checked && comboInsBillingProv.GetSelectedProvNum()==0){//a provider who was hidden since stays 
 				MsgBox.Show(this,"You must select a provider.");
 				return;
 			}
@@ -379,11 +372,7 @@ namespace OpenPmsDental {
 			ClinicCur.IsHidden=checkHidden.Checked;
 			ClinicCur.ExternalID=externalID;
 			ClinicCur.EmailAliasOverride=textClinicEmailAliasOverride.Text.Trim();
-			long defNumRegion=0;
-			if(comboRegion.SelectedIndex>0){
-				defNumRegion=_listDefsRegions[comboRegion.SelectedIndex-1].DefNum;
-			}
-			ClinicCur.Region=defNumRegion;
+			ClinicCur.Region=comboRegion.GetSelectedDefNum();
 			if(radioInsBillingProvDefault.Checked){//default=0
 				ClinicCur.InsBillingProv=0;
 			}
@@ -402,7 +391,7 @@ namespace OpenPmsDental {
 				ClinicCur.TimeZone=comboBoxTimeZone.GetSelected<TimeZoneInfo>().Id;
 			}
 			//Stored by SaveSpecialtiesAndPrefs, once the clinic has a number. Null: the practice's value, so no row.
-			_dictionaryPrefs[PrefName.PracticeDefaultBillType]=comboDefaultBillingType.SelectedIndex>0 ? POut.Long(comboDefaultBillingType.GetSelectedDefNum()) : null;
+			_dictionaryPrefs[PrefName.PracticeDefaultBillType]=comboDefaultBillingType.GetSelectedDefNum()!=0 ? POut.Long(comboDefaultBillingType.GetSelectedDefNum()) : null;
 			//If checked, a row that says no. Unchecked is not a value of its own.
 			_dictionaryPrefs[PrefName.InsDefaultAssignBen]=checkAlwaysAssignBenToPatient.Checked ? "0" : null;
 			_dictionaryPrefs[PrefName.InsAutoReceiveNoAssign]=comboInsAutoReceiveNoAssign.SelectedIndex==2 ? null : POut.Int(comboInsAutoReceiveNoAssign.SelectedIndex);//2=Use Global Preference

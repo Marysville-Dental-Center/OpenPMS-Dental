@@ -139,7 +139,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The value in postcards per sheet must be 1, 3, or 4");
 				return;
 			}
-			if(comboStatusMailedReactivation.SelectedIndex==-1 || comboStatusEmailedReactivation.SelectedIndex==-1) {
+			if(comboStatusMailedReactivation.GetSelectedDefNum()==0 || comboStatusEmailedReactivation.GetSelectedDefNum()==0) {//statuses that were hidden since stay
 				MsgBox.Show(this,"All status options on the left must be set.");
 				return;
 			}
@@ -171,9 +171,9 @@ namespace OpenPmsDental {
 				else {
 					didChange |= Prefs.UpdateLong(PrefName.ReactivationCountContactMax,textMaxReminders.Value);
 				}
-				//combo boxes These have already been checked for -1
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusEmailed,comboStatusEmailedReactivation.GetSelected<Def>().DefNum);
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusMailed,comboStatusMailedReactivation.GetSelected<Def>().DefNum);
+				//combo boxes These have already been checked
+				didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusEmailed,comboStatusEmailedReactivation.GetSelectedDefNum());
+				didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusMailed,comboStatusMailedReactivation.GetSelectedDefNum());
 			})) {
 				return;
 			}

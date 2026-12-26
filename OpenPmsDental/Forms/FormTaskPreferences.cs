@@ -73,14 +73,9 @@ namespace OpenPmsDental {
 			long defNumImageCategory=PrefC.GetLong(PrefName.TaskAttachmentCategory);
 			List<Def> listDefsImageCategories=Defs.GetDefsForCategory(DefCat.ImageCats).FindAll(x => x.ItemValue.Contains("Y"));//Image categories that have task attachment usage
 			comboImageCategoryFolders.Items.Clear();
-			comboImageCategoryFolders.Items.Add("none");
-			int selectedIndex=0;
-			if(listDefsImageCategories.Count==0) {
-				comboImageCategoryFolders.SetSelected(selectedIndex);
-				return;
-			}
+			comboImageCategoryFolders.Items.AddDefNone(Lan.g(this,"none"));
 			comboImageCategoryFolders.Items.AddDefs(listDefsImageCategories);
-			comboImageCategoryFolders.SetSelectedDefNum(defNumImageCategory);
+			comboImageCategoryFolders.SetSelectedDefNum(defNumImageCategory);//also one that lost its usage since
 		}
 
 		private void comboGlobalFilter_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -141,7 +136,7 @@ namespace OpenPmsDental {
 				//Turning this off only hides the Category drop-down and column. Task categories already assigned are kept.
 				isChanged |= Prefs.UpdateBool(PrefName.TaskCategoryShow,checkTaskCategoryShow.Checked);
 				isChanged |= Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)comboFilterDefault.GetSelected<EnumTaskFilterType>());
-				isChanged |= Prefs.UpdateLong(PrefName.TaskAttachmentCategory,comboImageCategoryFolders.GetSelected<Def>()?.DefNum??0);//If 'none' is selected, def will be null so set the pref to 0
+				isChanged |= Prefs.UpdateLong(PrefName.TaskAttachmentCategory,comboImageCategoryFolders.GetSelectedDefNum());//0 for none
 			})) {
 				return;
 			}

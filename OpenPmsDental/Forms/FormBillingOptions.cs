@@ -60,8 +60,15 @@ namespace OpenPmsDental{
 				}
 			}
 			_listDefsBillingType=Defs.GetDefsForCategory(DefCat.BillingTypes,true);
+			//Types that saved defaults name stay in the list when they were hidden since. Without them the defaults could end up with none, which means all.
+			List<string> listDefNumsSaved=PrefC.GetString(PrefName.BillingSelectBillingTypes).Split(",",StringSplitOptions.RemoveEmptyEntries).ToList();
+			if(_dictionaryClinicPrefs!=null) {
+				listDefNumsSaved.AddRange(_dictionaryClinicPrefs.Values.SelectMany(x => x).Where(x => x.PrefName==PrefName.BillingSelectBillingTypes)
+					.SelectMany(x => x.ValueString.Split(",",StringSplitOptions.RemoveEmptyEntries)));
+			}
+			_listDefsBillingType.AddRange(Defs.GetDefsForCategory(DefCat.BillingTypes).FindAll(x => x.IsHidden && listDefNumsSaved.Contains(x.DefNum.ToString())));
 			listBillType.Items.Add(Lan.g(this,"(all)"));
-			listBillType.Items.AddList(_listDefsBillingType.Select(x => x.ItemName).ToArray(), x => x);
+			listBillType.Items.AddList(_listDefsBillingType,x => x.ItemName+(x.IsHidden ? " "+Lan.g("Defs","(hidden)") : ""));
 			InsFilingCodes.RefreshCache();
 			_listInsFilingCodes=InsFilingCodes.GetDeepCopy();
 			comboInsFilingCodes.Items.Add(Lan.g(this,"None"));
@@ -114,7 +121,7 @@ namespace OpenPmsDental{
 				string[] stringArrayselectedBillTypes=PrefC.GetString(PrefName.BillingSelectBillingTypes).Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries);
 				for(int i = 0;i<stringArrayselectedBillTypes.Length;++i) { 
 					try{
-						int order=Defs.GetOrder(DefCat.BillingTypes,Convert.ToInt64(stringArrayselectedBillTypes[i]));
+						int order=_listDefsBillingType.FindIndex(x => x.DefNum==Convert.ToInt64(stringArrayselectedBillTypes[i]));
 						if(order==-1) {
 							continue;
 						}
@@ -199,7 +206,7 @@ namespace OpenPmsDental{
 					.ValueString.Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries);
 				for(int i = 0;i<stringArraySelectedBillTypes.Length;++i) {
 					try {
-						int order=Defs.GetOrder(DefCat.BillingTypes,Convert.ToInt64(stringArraySelectedBillTypes[i]));
+						int order=_listDefsBillingType.FindIndex(x => x.DefNum==Convert.ToInt64(stringArraySelectedBillTypes[i]));
 						if(order==-1) {
 							continue;
 						}

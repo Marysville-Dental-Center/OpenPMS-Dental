@@ -39,6 +39,10 @@ namespace OpenPmsDental {
 			_listFeeScheds=FeeScheds.GetDeepCopy(true);
 			//Global fee schedules cannot be localized, so there can't be clinic overrides for them. This block also exists in FormFeeSchedEdit.cs
 			_listFeeScheds.RemoveAll(x => x.IsGlobal==true);
+			FeeSched feeSchedStored=FeeScheds.GetFirstOrDefault(x => x.FeeSchedNum==_feeSchedGroup.FeeSchedNum);
+			if(feeSchedStored!=null && !_listFeeScheds.Any(x => x.FeeSchedNum==feeSchedStored.FeeSchedNum)) {//the group keeps its own, also when it was hidden since
+				_listFeeScheds.Add(feeSchedStored);
+			}
 		}
 
 		private void FormFeeSchedGroupEdit_Load(object sender,EventArgs e) {

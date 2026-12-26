@@ -21,7 +21,7 @@ namespace OpenPmsDental {
 		///<summary>Hook in CheckUIState: shows the button only when Global Payments V2 is enabled and set up for the payment's clinic, and the payment has a
 		///payment type (ground rule 7: nothing shows before the office enables it).</summary>
 		private void FillGlobalPaymentsV2Button() {
-			bool isVisible=!checkPayTypeNone.Checked && GlobalPaymentsV2.ShowButton(_payment.ClinicNum,_listDefsPaymentType);
+			bool isVisible=!checkPayTypeNone.Checked && GlobalPaymentsV2.ShowButton(_payment.ClinicNum,GetDefsPaymentTypeShown());
 			if(!isVisible) {
 				if(_butGlobalPaymentsV2!=null) {
 					_butGlobalPaymentsV2.Visible=false;

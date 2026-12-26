@@ -34,6 +34,12 @@ namespace OpenPmsDental {
 					listCategory.SelectedIndex=i;
 				}
 			}
+			Def def=Defs.GetDef(DefCat.ImageCats,MountCur.DocCategory);
+			if(listCategory.SelectedIndex==-1 && def!=null) {//hidden since: the mount stays in it until another category is chosen
+				_listDefsImageCats.Add(def);
+				listCategory.Items.Add(def.ItemName+" "+Lang.g("Defs","(hidden)"));
+				listCategory.SelectedIndex=_listDefsImageCats.Count-1;
+			}
 			textDate.Text=MountCur.DateCreated.ToShortDateString();
 			textTime.Text=MountCur.DateCreated.ToShortTimeString();
 			comboProv.Items.AddProvNone();

@@ -479,10 +479,7 @@ namespace OpenPmsDental {
 
 		///<summary>Updates each clinic's property values with the values on the form. Validation should happen before calling this method.</summary>
 		private void UpdatePropertiesInMemory(long clinicNum) {
-			string payTypeSelected="0";
-			if(comboPaymentType.SelectedIndex>-1) {
-				payTypeSelected=comboPaymentType.GetSelectedDefNum().ToString();
-			}
+			string payTypeSelected=comboPaymentType.GetSelectedDefNum().ToString();//0 for none
 			int days=DEFAULT_DAYS;
 			if(comboBoxDaysOut.SelectedIndex>-1) {
 				int.TryParse(comboBoxDaysOut.GetSelectedKey<int>(x => x).ToString(),out days);
@@ -564,7 +561,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsValid(long clinicNum) {
-			if(comboPaymentType.SelectedIndex<0) {
+			if(comboPaymentType.SelectedIndex<0) {//also for one that was hidden since: CareCredit can't make a payment with it (FormPayment)
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"No default payment type set. Set a default automatically?","CareCredit")) {
 					return false;//They want to set the default payment type.
 				}

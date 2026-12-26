@@ -44,12 +44,18 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			FillSettings();
+		}
+
+		///<summary>The saved defaults and the last run.</summary>
+		private void FillSettings() {
 			listBillType.Items.Clear();
 			listBillType.Items.AddList(Defs.GetDefsForCategory(DefCat.BillingTypes,true),x => x.ItemName);
 			List<long> listDefaultBillTypes=PrefC.GetString(PrefName.LateChargeDefaultBillingTypes)
 				.Split(new char[] {','},StringSplitOptions.RemoveEmptyEntries)
 				.Select(x => PIn.Long(x,false))
 				.ToList();
+			listBillType.AddHidden<Def>(listDefaultBillTypes,x => x.DefNum,x => Defs.GetDef(DefCat.BillingTypes,x),x => x.ItemName);//saved ones that were hidden since stay
 			for(int i=0;i<listBillType.Items.Count;i++) {
 				if(listDefaultBillTypes.Contains(((Def)listBillType.Items.GetObjectAt(i)).DefNum)) {
 					listBillType.SetSelected(i,true);

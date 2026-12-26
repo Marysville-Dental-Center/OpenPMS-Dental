@@ -602,7 +602,7 @@
 			// 
 			this.listPayType.Location = new System.Drawing.Point(489, 56);
 			this.listPayType.Name = "listPayType";
-			this.listPayType.Size = new System.Drawing.Size(120, 95);
+			this.listPayType.Size = new System.Drawing.Size(180, 95);
 			this.listPayType.TabIndex = 4;
 			this.listPayType.Click += new System.EventHandler(this.listPayType_Click);
 			// 

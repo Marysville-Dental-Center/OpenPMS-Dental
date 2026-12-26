@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 			if(!IsMultiSelectionMode) {
 				gridMain.SelectionMode=GridSelectionMode.OneRow;
 			}
-			if(_listDefsInitialSelected.Any(x => x.IsHidden==true)){
+			if(HasShowHiddenOption && _listDefsInitialSelected.Any(x => x.IsHidden==true)){
 				checkShowHidden.Checked=true;
 			}
 			FillGrid();
@@ -86,11 +86,11 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listDefsShowing.Count;i++) {
 				//even if "Show Hidden" is not checked, show hidden defs if they were passed in in the initial list.
-				if(_listDefsShowing[i].IsHidden && !checkShowHidden.Checked){
+				if(_listDefsShowing[i].IsHidden && !checkShowHidden.Checked && !_listDefsInitialSelected.Any(x => x.DefNum==_listDefsShowing[i].DefNum)){
 					continue;
 				}
 				row=new GridRow();
-				row.Cells.Add(_listDefsShowing[i].ItemName);
+				row.Cells.Add(_listDefsShowing[i].ItemName+(_listDefsShowing[i].IsHidden && !HasShowHiddenOption ? " "+Lan.g("Defs","(hidden)") : ""));//else it has a column
 				//for auto note categories, the ItemValue is stored as the long of the parent DefNum, so we have to get the name from the list.  But always
 				//default to the ItemValue if the num cannot be found in the list.
 				if(_listDefsShowing[i].Category==DefCat.AutoNoteCats && !string.IsNullOrWhiteSpace(_listDefsShowing[i].ItemValue)) {

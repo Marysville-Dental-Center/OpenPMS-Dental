@@ -73,6 +73,7 @@ namespace OpenPmsDental {
 		private List<PaySplit> _listPaySplitsForSecLog=new List<PaySplit>();
 		///<summary>The original splits that existed when this window was opened.  Empty for new payments.</summary>
 		private List<PaySplit> _listPaySplitsOld;
+		///<summary>The rows of listPayType. The last can be a hidden one, the stored payment's own.</summary>
 		private List<Def> _listDefsPaymentType;
 		///<summary>A current list of splits showing on the left grid.</summary>
 		private List<PaySplit> _listPaySplits=new List<PaySplit>();
@@ -262,14 +263,15 @@ namespace OpenPmsDental {
 			textBankBranch.Text=_payment.BankBranch;
 			textSurcharge.Text=_payment.MerchantFee.ToStringNetFx("F");
 			_listDefsPaymentType=Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
-			for(int i = 0;i<_listDefsPaymentType.Count;i++) {
-				listPayType.Items.Add(_listDefsPaymentType[i].ItemName);
-				if(IsNew && PrefC.GetBool(PrefName.PaymentsPromptForPayType)) {//skip auto selecting payment type if preference is enabled and payment is new
-					continue;//user will be forced to selectan indexbefore closing or clicking ok
+			listPayType.Items.AddList(_listDefsPaymentType,x => x.ItemName);
+			if(IsNew) {
+				if(!PrefC.GetBool(PrefName.PaymentsPromptForPayType)) {//skip auto selecting payment type if preference is enabled and payment is new. User will be forced to select one before closing or clicking ok
+					listPayType.SelectedIndex=_listDefsPaymentType.FindIndex(x => x.DefNum==_payment.PayType);
 				}
-				if(_listDefsPaymentType[i].DefNum==_payment.PayType) {
-					listPayType.SelectedIndex=i;
-				}
+			}
+			else {
+				listPayType.SetSelectedDefNum(DefCat.PaymentTypes,_payment.PayType);//a stored payment keeps a type that was hidden since: it's the last row then
+				_listDefsPaymentType=listPayType.Items.GetAll<Def>();//the same rows
 			}
 			textNote.Text=_payment.PayNote;
 			Deposit deposit=null;
@@ -874,7 +876,7 @@ namespace OpenPmsDental {
 		}
 
 		private void listPayType_Click(object sender,EventArgs e) {
-			if(Plugins.HookMethod(this,"FormPayment.listPayType_Click",listPayType.SelectedItem)) {
+			if(Plugins.HookMethod(this,"FormPayment.listPayType_Click",listPayType.GetStringSelectedItems())) {
 				return;
 			}
 			textDepositAccount.Visible=false;
@@ -1279,7 +1281,7 @@ namespace OpenPmsDental {
 			}
 			butCareCredit.Visible=PaymentWindowRules.ShowCareCredit();
 			//Show every processor that is enabled and set up for this clinic. User could have all enabled.
-			butPayConnect.Visible=PaymentWindowRules.ShowPayConnect(_payment.ClinicNum,_listDefsPaymentType);
+			butPayConnect.Visible=PaymentWindowRules.ShowPayConnect(_payment.ClinicNum,GetDefsPaymentTypeShown());
 			if(butPayConnect.Visible && programPayConnect!=null) {
 				string programVersion=ProgramProperties.GetValOrDefault(programPayConnect.ProgramNum,PayConnect.ProgramProperties.ProgramVersion,
 					_payment.ClinicNum);
@@ -1312,12 +1314,12 @@ namespace OpenPmsDental {
 					string paymentType=ProgramProperties.GetPropVal(_programX.ProgramNum,"PaymentType",_payment.ClinicNum);
 					if(!string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Username",_payment.ClinicNum))
 						&& !string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Password",_payment.ClinicNum))
-						&& _listDefsPaymentType.Any(x => x.DefNum.ToString()==paymentType)) {
+						&& GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 						panelXcharge.Visible=true;
 					}
 				}
 			}
-			butPaySimple.Visible=PaymentWindowRules.ShowPaySimple(_payment.ClinicNum,_listDefsPaymentType);
+			butPaySimple.Visible=PaymentWindowRules.ShowPaySimple(_payment.ClinicNum,GetDefsPaymentTypeShown());
 		}
 
 		///<summary>Shows the read-only ACH status of a PaySimple ACH payment next to the PaySimple button, and offers "Check ACH status" in the
@@ -2407,7 +2409,7 @@ namespace OpenPmsDental {
 					isSetupRequired=true;
 				}
 				string paymentType=ProgramProperties.GetPropVal(program.ProgramNum,"PaymentType",_payment.ClinicNum);
-				if(!_listDefsPaymentType.Any(x => x.DefNum.ToString()==paymentType)) {
+				if(!GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 					isSetupRequired=true;
 				}	
 			}
@@ -2440,7 +2442,7 @@ namespace OpenPmsDental {
 				string paymentType=ProgramProperties.GetValOrDefault(program.ProgramNum,PaySimple.PropertyDescs.PaySimplePayTypeCC,_payment.ClinicNum);
 				//The user name and a readable key (the key is stored encrypted).
 				if(!PaySimple.HasCredentials(_payment.ClinicNum)
-					|| !_listDefsPaymentType.Any(x => x.DefNum.ToString()==paymentType)) {
+					|| !GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 					isSetupRequired=true;
 				}
 			}
@@ -2477,7 +2479,7 @@ namespace OpenPmsDental {
 				string paymentType=ProgramProperties.GetPropVal(_programX.ProgramNum,"PaymentType",_payment.ClinicNum);
 				if(string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Username",_payment.ClinicNum))
 					|| string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Password",_payment.ClinicNum))
-					|| !_listDefsPaymentType.Any(x => x.DefNum.ToString()==paymentType)) {
+					|| !GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 					isSetupRequired=true;
 				}
 			}
@@ -3282,6 +3284,11 @@ namespace OpenPmsDental {
 			for(int i = 0;i<listPaySplits.Count;i++) {
 				SelectPaySplit(listPaySplits[i]);
 			}
+		}
+
+		///<summary>The payment types a new payment can have. A card program needs one of these.</summary>
+		private List<Def> GetDefsPaymentTypeShown() {
+			return _listDefsPaymentType.FindAll(x => !x.IsHidden);
 		}
 
 		///<summary>Call this method when listPayType changes.</summary>

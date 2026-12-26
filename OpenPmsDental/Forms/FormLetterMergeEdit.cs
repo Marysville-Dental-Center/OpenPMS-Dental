@@ -18,7 +18,6 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		private LetterMerge _letterMerge;
 		private string mergePath;
-		private List<Def> _listDefsLetterMergeCat;
 
 		//private ArrayList ALpatSelect;
 
@@ -41,12 +40,9 @@ namespace OpenPmsDental{
 			textPath.Text=mergePath;
 			textTemplateName.Text=_letterMerge.TemplateName;
 			textDataFileName.Text=_letterMerge.DataFileName;
-			_listDefsLetterMergeCat=Defs.GetDefsForCategory(DefCat.LetterMergeCats,true);
-			for(int i=0;i<_listDefsLetterMergeCat.Count;i++){
-				comboCategory.Items.Add(_listDefsLetterMergeCat[i].ItemName);
-				if(_letterMerge.Category==_listDefsLetterMergeCat[i].DefNum){
-					comboCategory.SelectedIndex=i;
-				}
+			comboCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.LetterMergeCats,true));
+			if(_letterMerge.Category!=0) {
+				comboCategory.SetSelectedDefNum(_letterMerge.Category);
 			}
 			comboImageFolder.Items.Clear();
 			comboImageFolder.Items.AddDefNone();
@@ -300,7 +296,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Filenames cannot be left blank.");
 				return;
 			}
-			if(comboCategory.SelectedIndex==-1){
+			if(comboCategory.GetSelectedDefNum()==0){
 				MsgBox.Show(this,"Please select a category");
 				return;
 			}
@@ -315,7 +311,7 @@ namespace OpenPmsDental{
 			_letterMerge.Description=textDescription.Text;
 			_letterMerge.TemplateName=textTemplateName.Text;
 			_letterMerge.DataFileName=textDataFileName.Text;
-			_letterMerge.Category=_listDefsLetterMergeCat[comboCategory.SelectedIndex].DefNum;
+			_letterMerge.Category=comboCategory.GetSelectedDefNum();
 			_letterMerge.ImageFolder=comboImageFolder.GetSelectedDefNum();
 			List<string> listFieldNames=new List<string>();
 			for(int i=0;i<listPatSelect.SelectedIndices.Count;i++){

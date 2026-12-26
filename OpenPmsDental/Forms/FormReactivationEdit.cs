@@ -58,10 +58,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			Def defSelectedStatus=comboStatus.GetSelected<Def>();//Null when 'None' is selected.
+			long defNumStatus=comboStatus.GetSelectedDefNum();//0 for None. A status that was hidden since stays, and is no change.
 			Reactivation reactivationOld=SetupListsL.Copy(ReactivationCur);
-			bool didStatusChange=(ReactivationCur.ReactivationStatus!=(defSelectedStatus?.DefNum??0));
-			ReactivationCur.ReactivationStatus=defSelectedStatus==null?0:defSelectedStatus.DefNum;
+			bool didStatusChange=(ReactivationCur.ReactivationStatus!=defNumStatus);
+			ReactivationCur.ReactivationStatus=defNumStatus;
 			ReactivationCur.ReactivationNote=textNote.Text;
 			ReactivationCur.DoNotContact=checkBoxDNC.Checked;
 			if(ReactivationCur.IsNew) {

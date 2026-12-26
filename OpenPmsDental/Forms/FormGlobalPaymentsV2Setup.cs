@@ -125,7 +125,10 @@ namespace OpenPmsDental {
 			textAppId.Text=clinicSettings.AppId;
 			textAppKey.Text=clinicSettings.AppKeyEntered;
 			textAccountName.Text=clinicSettings.AccountName;
-			comboPaymentType.SelectedIndex=_listDefsPaymentType.FindIndex(x => x.DefNum==clinicSettings.PaymentTypeDefNum);
+			comboPaymentType.SelectedIndex=-1;
+			if(clinicSettings.PaymentTypeDefNum!=0) {
+				comboPaymentType.SetSelectedDefNum(clinicSettings.PaymentTypeDefNum);
+			}
 			checkPrintReceipt.Checked=clinicSettings.PrintReceipt;
 			checkPreventSavingNewCC.Checked=clinicSettings.PreventSavingNewCC;
 			checkForceDuplicates.Checked=clinicSettings.ForceDuplicates;
@@ -155,7 +158,7 @@ namespace OpenPmsDental {
 			clinicSettings.AppId=textAppId.Text.Trim();
 			clinicSettings.AppKeyEntered=textAppKey.Text.Trim();
 			clinicSettings.AccountName=textAccountName.Text.Trim();
-			clinicSettings.PaymentTypeDefNum=(comboPaymentType.SelectedIndex>=0) ? _listDefsPaymentType[comboPaymentType.SelectedIndex].DefNum : 0;
+			clinicSettings.PaymentTypeDefNum=comboPaymentType.GetSelectedDefNum();
 			clinicSettings.PrintReceipt=checkPrintReceipt.Checked;
 			clinicSettings.PreventSavingNewCC=checkPreventSavingNewCC.Checked;
 			clinicSettings.ForceDuplicates=checkForceDuplicates.Checked;
