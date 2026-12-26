@@ -247,6 +247,15 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(24,(int)body["OrthoMonthsTreat"]!);
 		}
 
+		///<summary>The procedure of each automatic claim kept a second estimate, without a claim: the window worked it out, and then the API again.</summary>
+		[TestMethod]
+		public void OrthoAuto_Served_TheEstimateIsLeftToTheApi() {
+			B.ClaimProc claimProc=B.Claims.ComputeOrthoAutoEstimate(new B.Procedure { ProcNum=31,PatNum=7,ProcStatus=B.ProcStat.C },new B.Patient { PatNum=7 },new B.PatPlan { PatPlanNum=51,PatNum=7,Ordinal=1 },
+				new B.InsPlan { PlanNum=61 },new B.InsSub { InsSubNum=62,PlanNum=61 },new List<B.Benefit>());
+			Assert.IsNull(claimProc);
+			Assert.AreEqual(0,Fake.Calls.Count);
+		}
+
 		[TestMethod]
 		public void OrthoAuto_Refused_ApplicationExceptionInTheApisWords() {
 			Fake.AnswerProblem("createClaimsFromProcedures",422,"claim_not_made","No claim was made.");

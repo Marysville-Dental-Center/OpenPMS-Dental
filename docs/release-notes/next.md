@@ -405,6 +405,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Split Procs in the ERA payment window** asks for the procedures' Ins Pay to be 0 first, as Split in Edit Claim does. Before, the amounts of the ERA were taken off the first claim although it did not have them yet, and a split
   followed by closing the window without Save left that claim with a payment, a write-off or a deductible below zero. Now each claim's totals are those of its own procedures, saved or not. **A claim split like this before:** enter its
   payment; Save works its totals out again.
+- **Ortho Auto Claims:** each automatic procedure kept a second estimate that belonged to no claim, since version 0.5. It has one now. The claims and the balances were right, but the Account said "(unsent)" beside the procedure, and New Claim without a selection could stop with "Not allowed to send a procedure to the same insurance company twice." Database Maintenance removes the old ones ("Duplicate ClaimProc estimates for the same InsPlan").
 
 ### Insurance plans and fees
 

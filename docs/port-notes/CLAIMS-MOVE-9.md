@@ -55,8 +55,33 @@ With the claims switch true (`ApiClaims.IsClaimsAreaServed`; false: the program'
   it after their own tables, so a refusal there leaves the program's part done (see the merge's Retry, [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md);
   corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md)).
 - **The family balancer's overpayments** are worked out again by the API from the database; the numbers it answers are taken by position.
-- **Ortho Auto Claims** computes the estimates twice with the switch true (the window's own recompute, then `createClaimsFromProcedures`);
-  a row whose claim type the window leaves empty is refused by the API and counted as failed.
+- **Ortho Auto Claims** leaves the estimate to `createClaimsFromProcedures` with the switch true (`Claims.ComputeOrthoAutoEstimate`; 2026-12-26). It was worked out twice, by the window and by the API, and one of the two rows stayed
+  behind as an estimate without a claim (found by the [API trial](../specs/api-trial.md)); a row whose claim type the window leaves empty is refused by the API and counted as failed.
+  - **What the leftover changes.** The automatic procedure has no fee, so the leftover is 0. It changes no amount: not the balance, the
+    estimated insurance or the patient's portion, and not the benefits used, which leave estimates out. A treatment plan has no completed
+    procedures. Procedures Not Billed leaves out a procedure without a fee. Two things do show. The Account says "(unsent)" beside a
+    procedure that is on a claim. And New Claim without a selection picks that procedure when its row is listed, and stops with "Not
+    allowed to send a procedure to the same insurance company twice.", so no claim is made for the other work until staff select it.
+  - **If somebody gives the procedure a fee** and its estimates are worked out again, the leftover gets an amount too. Edit Procedure, the
+    payment windows and payment plans then count the insurance twice, so the patient's portion is too low there; the Account and the
+    family's balance still count only the claim's. Procedures Not Billed lists the procedure, and a billing that leaves out patients with
+    unsent procedures leaves the patient out for up to six months. (Read in the code, not tried.)
+  - **Taking the leftovers away:** Database Maintenance has the check, `ClaimProcDeleteDuplicateEstimateForSameInsPlan`, "Duplicate
+    ClaimProc estimates for the same InsPlan"; Fix deletes them and logs each. The API's check is the same. This counts them and changes
+    nothing; run it on a practice's database only when the owner says so. It counts the leftovers of any cause, not only this one.
+
+    ```sql
+    SELECT 'Estimates without a claim beside a claim of the same insurance' AS What,COUNT(*) AS HowMany,
+      COALESCE(SUM(proc.ProcFee<>0),0) AS OfTheseWithAFee
+    FROM claimproc est
+    INNER JOIN procedurelog proc ON proc.ProcNum=est.ProcNum
+    WHERE est.Status=6 AND est.ClaimNum=0
+    AND EXISTS (SELECT 1 FROM claimproc onclaim WHERE onclaim.ProcNum=est.ProcNum AND onclaim.PatNum=est.PatNum AND onclaim.PlanNum=est.PlanNum
+      AND onclaim.InsSubNum=est.InsSubNum AND onclaim.ClaimNum<>0 AND onclaim.Status IN (0,1));
+    ```
+
+    Tried on a scratch database with made-up rows: it counted an estimate beside a claim's open row and one beside a received row, and not
+    an estimate alone, one beside a preauthorization, or one of another insurance.
 - **Multi-visit's Changed** returns the claims the API changed, where the program returned every claim of the group's procedures.
 - **Merge providers' count** leaves out the `etrans` rows the API changes; **Combine carriers** makes one call per carrier.
 - **Database Maintenance's log** is the API's text (IDs only), not the program's per-row lines.

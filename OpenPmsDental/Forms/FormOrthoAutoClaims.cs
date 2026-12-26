@@ -170,9 +170,7 @@ namespace OpenPmsDental {
 				InsSub insSub = listInsSubsSelected.FirstOrDefault(x => x.InsSubNum==insSubNum);
 				List<Benefit> listBenefits=listBenefitsAll.FindAll(x => x.PatPlanNum==patPlan.PatPlanNum || x.PlanNum==insSub.PlanNum);
 				//create a claimproc
-				List<ClaimProc> listClaimProcs=new List<ClaimProc>();
-				Procedures.ComputeEstimates(procedure,patNum,ref listClaimProcs,true,new List<InsPlan> { insPlan },
-					new List<PatPlan> { patPlan },listBenefits,null,null,true,patient.Age,new List<InsSub> { insSub },isForOrtho:true);
+				ClaimProc claimProc=Claims.ComputeOrthoAutoEstimate(procedure,patient,patPlan,insPlan,insSub,listBenefits);
 				//make the feebilled == the insplan feebilled or patplan feebilled
 				double feeBilled = patPlan.OrthoAutoFeeBilledOverride == -1 ? insPlan.OrthoAutoFeeBilled : patPlan.OrthoAutoFeeBilledOverride;
 				//create a claim with that claimproc
@@ -188,7 +186,7 @@ namespace OpenPmsDental {
 				DateSpan dateSpanMonthsRem=new DateSpan(PIn.Date(row["DateBanding"].ToString()).AddMonths(PIn.Int(row["MonthsTreat"].ToString())),DateTime.Today);
 				try {
 					Claims.CreateClaimForOrthoProc(claimType,patPlan,insPlan,insSub,
-						ClaimProcs.GetForProcWithOrdinal(procedure.ProcNum,patPlan.Ordinal),procedure,feeBilled,PIn.Date(row["DateBanding"].ToString()),
+						claimProc,procedure,feeBilled,PIn.Date(row["DateBanding"].ToString()),
 						PIn.Int(row["MonthsTreat"].ToString()),((dateSpanMonthsRem.YearsDiff * 12) + dateSpanMonthsRem.MonthsDiff));
 				}
 				catch(ApplicationException ex) {

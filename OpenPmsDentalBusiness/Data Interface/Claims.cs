@@ -1427,6 +1427,19 @@ namespace OpenPmsDentalBusiness{
 			return claim;
 		}
 		
+		///<summary>Ortho Auto Claims: the estimate of the automatic procedure that its claim is made with. Null with the claims area served by the OpenPMS API, which works it out itself when it makes the claim
+		///(createClaimsFromProcedures with Source OrthoAuto): worked out here too, the procedure kept a second estimate that no claim had.</summary>
+		public static ClaimProc ComputeOrthoAutoEstimate(Procedure procedure,Patient patient,PatPlan patPlan,InsPlan insPlan,InsSub insSub,List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				return null;
+			}
+			List<ClaimProc> listClaimProcs=new List<ClaimProc>();
+			Procedures.ComputeEstimates(procedure,patient.PatNum,ref listClaimProcs,true,new List<InsPlan> { insPlan },new List<PatPlan> { patPlan },listBenefits,null,null,true,patient.Age,
+				new List<InsSub> { insSub },isForOrtho:true);
+			return ClaimProcs.GetForProcWithOrdinal(procedure.ProcNum,patPlan.Ordinal);
+		}
+
 		///<summary>Create claim for the automatic ortho procedure.</summary>
 		public static Claim CreateClaimForOrthoProc(string claimType,PatPlan patPlan,InsPlan insPlan,InsSub insSub,
 			ClaimProc claimProc,Procedure procedure, double feeBilled, DateTime dateBanding, int totalMonths, int monthsRem) {
