@@ -44,6 +44,22 @@ UPDATE sheet x INNER JOIN patient p ON p.PatNum=x.PatNum SET x.ClinicNum=p.Clini
    trial.oneclinic   as the front desk, restricted to the Harbor Clinic */
 SET @admins=(SELECT MIN(UserGroupNum) FROM grouppermission WHERE PermType=24);
 SET @regulars=(SELECT MIN(UserGroupNum) FROM usergroup WHERE Description='Regular Users');
+/* The administrators' group has every permission: one row for each type, without a date or days and for every record. In a new database it lacks about a hundred, and
+   what it lacks both sides would refuse without trying it. Not here: AdjustmentTypeDeny (222), which takes types of adjustment away, and the types that the program
+   reserves and ignores (GroupPermissions.IsReserved). A test compares the rows with EnumPermType: a new type goes on in @last_type, or in the second list. */
+SET @last_type=277;
+DELETE FROM grouppermission WHERE UserGroupNum=@admins AND PermType=222;
+DELETE d FROM grouppermission d INNER JOIN grouppermission k ON k.UserGroupNum=d.UserGroupNum AND k.PermType=d.PermType AND k.GroupPermNum<d.GroupPermNum WHERE d.UserGroupNum=@admins;
+UPDATE grouppermission SET NewerDate='0001-01-01',NewerDays=0,FKey=0 WHERE UserGroupNum=@admins;
+INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  WITH RECURSIVE types AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM types WHERE n<@last_type)
+  SELECT 6001000+n,'0001-01-01',0,@admins,n,0 FROM types
+  WHERE n NOT IN (50,166,167,168,172,176,177,222,240,244,250,251,254,268,269,274,276) AND n NOT IN (SELECT PermType FROM grouppermission WHERE UserGroupNum=@admins) ORDER BY n;
+DELETE d FROM forkgrouppermission d INNER JOIN forkgrouppermission k ON k.UserGroupNum=d.UserGroupNum AND k.PermType=d.PermType AND k.ForkGroupPermNum<d.ForkGroupPermNum WHERE d.UserGroupNum=@admins;
+UPDATE forkgrouppermission SET NewerDate='0001-01-01',NewerDays=0,FKey=0 WHERE UserGroupNum=@admins;
+INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  WITH types AS (SELECT 10000 AS n UNION ALL VALUES (10001),(10050),(10100),(10150),(10200),(10201),(10202),(10203),(10204),(10205),(10206))
+  SELECT 6000000+n,'0001-01-01',0,@admins,n,0 FROM types WHERE n NOT IN (SELECT PermType FROM forkgrouppermission WHERE UserGroupNum=@admins) ORDER BY n;
 INSERT INTO usergroup (UserGroupNum,Description,UserGroupNumCEMT) VALUES
   (6000001,'Trial, without permissions',0),
   (6000002,'Trial, with a limit in days',0);

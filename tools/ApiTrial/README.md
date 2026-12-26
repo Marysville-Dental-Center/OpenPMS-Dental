@@ -49,7 +49,7 @@ SELECT KeyNum FROM openpms_trial_row WHERE Kind='zero-date' AND TableName='proce
 
 | User | Number | Rights |
 |---|---|---|
-| `trial.admin` | 6000001 | the group with every permission |
+| `trial.admin` | 6000001 | the group with every permission: each type that the program grants, without a date limit |
 | `trial.frontdesk` | 6000002 | the group Regular Users of a new database |
 | `trial.nopermission` | 6000003 | a group without a permission |
 | `trial.dayslimit` | 6000004 | as the front desk; where a permission takes a limit, it is 7 days |

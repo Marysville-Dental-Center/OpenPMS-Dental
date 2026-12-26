@@ -168,6 +168,21 @@ namespace InitSqlTests {
 			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM userod WHERE Password<>''"),"No password, not even a made-up one.");
 		}
 
+		///<summary>One whole grant for each type there is, so that no action of the trial is refused for a permission that a new database does not give its administrators. A type that was added since
+		///belongs in practice.sql.</summary>
+		[TestMethod]
+		public void TrialAdmin_HasEveryPermission() {
+			List<(EnumPermType permType,string grant)> listGrants=new List<(EnumPermType,string)>();
+			foreach(string table in new[] { "grouppermission","forkgrouppermission" }) {
+				listGrants.AddRange(DataCore.GetTable("SELECT p.PermType,CONCAT(p.NewerDate,' ',p.NewerDays,' ',p.FKey) FROM userod u INNER JOIN usergroupattach a ON a.UserNum=u.UserNum "
+					+"INNER JOIN "+table+" p ON p.UserGroupNum=a.UserGroupNum WHERE u.UserName='trial.admin'").Rows.Cast<DataRow>().Select(x => ((EnumPermType)Convert.ToInt32(x[0]),x[1].ToString()!)));
+			}
+			List<EnumPermType> listExpected=Enum.GetValues<EnumPermType>().Where(x => x!=EnumPermType.None && x!=EnumPermType.AdjustmentTypeDeny && !GroupPermissions.IsReserved(x)).ToList();
+			Assert.AreEqual("",string.Join(", ",listExpected.Where(x => listGrants.Count(y => y.permType==x)!=1).Select(x => (int)x+" "+x)),"Not there once.");
+			Assert.AreEqual("",string.Join(", ",listGrants.Where(x => !listExpected.Contains(x.permType) && !GroupPermissions.IsReserved(x.permType)).Select(x => x.permType)),"Not a permission to give.");
+			Assert.AreEqual("0001-01-01 0 0",string.Join(", ",listGrants.Select(x => x.grant).Distinct()));
+		}
+
 		private static string GetOutside(string hl7Folder) {
 			string sql=File.ReadAllText(PathOf("outside-connections.sql"),new UTF8Encoding(false)).Replace("\r\n","\n").TrimEnd().TrimEnd(';');
 			return string.Join("\n",DataCore.GetTable("SET @trial_hl7='"+POut.String(hl7Folder)+"';"+sql).Rows.Cast<DataRow>().Select(x => x[0].ToString()));
