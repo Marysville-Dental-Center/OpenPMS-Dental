@@ -3880,3 +3880,15 @@ Asked as cards.
 - **A forced password change after a sign-in with only a badge** asks for the old password first; whoever forgot it asks an administrator for a new one: "Yes, ask for it (Recommended)".
 - **Oryx User Settings** (gallery G-ROUTE-SECURITY): the stored password is not shown as dots; the box is empty, and leaving it empty keeps the password: "Approve (Recommended)".
 - **Database Maintenance's check for duplicate "appointment created" entries of the Audit Trail** counts them and never deletes one: "Only count them (Recommended)".
+
+## Who may change what of a user, badges, and a payment plan dated back (2026-12-25)
+
+Asked as cards. For the program and the OpenPMS API alike.
+
+- **A sign-in with a PIN on a shared device** goes on giving every permission of that user: "No, keep it as it is" (recommended was to leave out rights, users, badges, backups and setup).
+- **An administrator's badge** is changed by administrators only: "Yes, only administrators (Recommended)". For everybody else Badge ID Edit is enough, as before.
+- **One's own password** always asks for the current one first, for an administrator in Edit User too: "Yes, always ask (Recommended)". Another person's password is as before.
+- **Adding a user without Security Admin:** no provider for the new user, no e-prescribing ID that somebody else has, and no clinics that the person adding them can't use: "Yes, administrators only (Recommended)".
+- **The window for a new password after a badge** (gallery G-BADGE-PASSWORD): "Approve (Recommended)".
+- **A badge does not sign in a user who has no password yet**; an administrator gives the first one: "Yes, refuse it (Recommended)".
+- **A new payment plan whose first payment is dated in the past** is charged only from today on: "Only from today on (Recommended)". Periods missed while the server was down are still charged (2026-12-13).
