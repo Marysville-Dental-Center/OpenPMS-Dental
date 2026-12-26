@@ -88,17 +88,26 @@ With the claims switch true, each writer is routed where the program's own code 
   right: the program makes it too, and staff see it; with all its amounts set to 0 both claims come out right (tried, both ways).
   Auto Process splits before it works the rows out, so it has no such row. The trial compared it: a claim of 200.00 and 1200.00, the crown denied with a code that is not posted by itself (CO-97), the ERA paying 100.00 for the filling, and the
   automatic split on; the claims, their rows and the family's balance were alike.
+  How staff correct a claim that already has such a row (each way tried, by the program's own code and through the API, with the same end):
+  - *Not on an insurance payment:* open the claim, delete the row that belongs to no procedure (or set its amounts to 0), and save. Then open the split-off claim and enter its payment.
+  - *On a finished insurance payment:* its window has no Detach. Open the payment, Edit, type another amount and confirm that it becomes a partial payment; Detach is there now. Detach the claim, delete the row in the claim, and enter the
+    payment of the split-off claim. Open the payment again, attach both claims, and type the right amount: the claims add up to it, and it is finished again. Its amount stays what the payer sent.
+  - *On a deposit slip too:* the program and the API refuse another amount, and a slip can't be changed after it was made. It has to be deleted and made again, or the payment stays where it is and only the write-off of the row is set to 0,
+    which a finished payment allows. This is read in both sources, not tried; each such claim is decided by itself.
+
   How many claims to look at, with either row; it only reads and only counts, and is run only when the owner says so. A payment that staff entered knowingly after a split is counted too:
 
   ```sql
   SELECT 'Claims with an ERA payment row after a split' AS What,COUNT(DISTINCT cp.ClaimNum) AS HowMany,
   	COUNT(DISTINCT CASE WHEN cp.ProcNum<>0 THEN cp.ClaimNum END) AS OfTheseBySupplementalRow,
-  	COUNT(DISTINCT CASE WHEN cp.ClaimPaymentNum<>0 THEN cp.ClaimNum END) AS OfTheseOnACheck
+  	COUNT(DISTINCT CASE WHEN cp.ClaimPaymentNum<>0 THEN cp.ClaimNum END) AS OfTheseOnACheck,
+  	COUNT(DISTINCT CASE WHEN pay.DepositNum<>0 THEN cp.ClaimNum END) AS OfTheseOnADeposit
   FROM claimproc cp
   INNER JOIN claim first ON first.ClaimNum=cp.ClaimNum
   INNER JOIN etrans835attach af ON af.ClaimNum=first.ClaimNum
   INNER JOIN etrans835attach an ON an.EtransNum=af.EtransNum AND an.ClpSegmentIndex=af.ClpSegmentIndex AND an.ClaimNum>af.ClaimNum
   INNER JOIN claim new ON new.ClaimNum=an.ClaimNum AND new.PatNum=first.PatNum AND new.DateService=first.DateService
+  LEFT JOIN claimpayment pay ON pay.ClaimPaymentNum=cp.ClaimPaymentNum
   WHERE cp.Status IN (1,4)
   AND (cp.ProcNum=0 OR EXISTS (SELECT 1 FROM claimproc moved WHERE moved.ClaimNum=new.ClaimNum AND moved.ProcNum=cp.ProcNum))
   AND (cp.InsPayAmt<>0 OR cp.WriteOff<>0 OR cp.DedApplied<>0)
