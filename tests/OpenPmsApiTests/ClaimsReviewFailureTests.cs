@@ -287,6 +287,7 @@ namespace OpenPmsApi.Tests {
 		#region F6: the appointment's fee update and the Treatment Plan module
 		[TestMethod]
 		public void SecondaryFeeUpdate_OutageAnd422_NoException_Shown() {
+			using PrefsFilled prefsFilled=new PrefsFilled();//a new Procedure reads a preference
 			List<(B.Procedure procedure,double procFeeOld)> listProcedures=new List<(B.Procedure,double)> {
 				(new B.Procedure { ProcNum=31,PatNum=7,ProcFee=120,ProcStatus=B.ProcStat.C },100) };
 			_isOutage=true;
@@ -323,6 +324,7 @@ namespace OpenPmsApi.Tests {
 		#region F7: insurance history
 		[TestMethod]
 		public void InsHist_InsertedFailing_TheNewProcedureDeleted_TheApisWordsThrown() {
+			using PrefsFilled prefsFilled=new PrefsFilled();//a new Procedure reads a preference
 			Answer422("saveInsuranceHistoryClaimProcs");
 			List<long> listProcNumsUndone=new List<long>();
 			B.ClaimsAreaFailedException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.SaveInsHistOrUndo(
