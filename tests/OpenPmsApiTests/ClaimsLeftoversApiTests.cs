@@ -26,8 +26,11 @@ namespace OpenPmsApi.Tests {
 		private readonly List<B.ClaimProc> _listClaimProcsDb=new List<B.ClaimProc>();
 		private FakeClaimsApi Fake => _server.Claims!;
 
+		private PrefsFilled _prefsFilled=null!;
+
 		[TestInitialize]
 		public void TestInitialize() {
+			_prefsFilled=new PrefsFilled();
 			_server=ApiTestKit.StartServer();
 			_server.Claims=new FakeClaimsApi();
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
@@ -45,6 +48,7 @@ namespace OpenPmsApi.Tests {
 			ApiClaims.FuncGetSessionOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
+			_prefsFilled.Dispose();
 		}
 
 		private void AnswerNoContent(string operationId) {
