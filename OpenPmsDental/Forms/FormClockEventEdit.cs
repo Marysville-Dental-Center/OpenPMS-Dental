@@ -452,6 +452,12 @@ namespace OpenPmsDental{
 				MessageBox.Show(message+groupBox1.Text+messageTwo);
 				return;
 			}
+			if(_listTimeClockStatusesShown[listStatus.SelectedIndex]==TimeClockStatus.Break) {//hours by hand of a break count nowhere: a span that becomes one loses them
+				textAdjust.Text="";
+				textOTimeHours.Text="";
+				textRate2Hours.Text="";
+				textRate3Hours.Text="";
+			}
 			TimeSpan timeSpanOvertime=TimeSpan.Zero;
 			TimeSpan timeSpanAdjust=TimeSpan.Zero;
 			TimeSpan timeSpanRate2=TypedHours.TimeSpanNone;

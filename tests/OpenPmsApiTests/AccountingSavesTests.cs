@@ -308,6 +308,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Fixed: 2\r\n",B.DatabaseMaintenances.JournalEntryInvalidAccountNum(true,B.DbmMode.Fix));
 			ClinicalKit.AssertJson("{\"Check\":\"JournalEntryInvalidAccountNum\",\"Mode\":\"Fix\",\"Verbose\":true}",_kit.GetBody());
 			Assert.AreEqual("Fixed: 2\r\n",B.DatabaseMaintenances.JournalEntryInvalidTransactionNum(false,B.DbmMode.Fix));
+			B.DatabaseMaintenances.TransactionsNotBalanced(false,B.DbmMode.Check);
+			ClinicalKit.AssertJson("{\"Check\":\"TransactionsNotBalanced\",\"Mode\":\"Check\"}",_kit.GetBody());
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","No");
 			StringAssert.StartsWith(B.DatabaseMaintenances.JournalEntryInvalidTransactionNum(false,B.DbmMode.Fix),"JournalEntryInvalidTransactionNum: not fixed:");
 			foreach(Action action in new Action[] { () => B.Transactions.Update(new B.Transaction()),() => B.Transactions.UpdateInvoiceNum(1,1),

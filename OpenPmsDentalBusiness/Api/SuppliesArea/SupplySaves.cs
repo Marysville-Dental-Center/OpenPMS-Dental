@@ -151,9 +151,10 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			return SupplyCalls.Area.Save<SupplierPassword>(new object(),ApiOperations.ShowSupplierPassword,null,SetupListCalls.Path("SupplierNum",supplierNum)).Value!.Password;
 		}
 
-		///<summary>Up or Down: the supplies go past supplyNumPast, the one shown above or below them.</summary>
-		public static void Move(List<long> listSupplyNums,long supplyNumPast,bool isUp) {
-			SupplyCalls.Area.Save<ApiEmpty>(new object(),ApiOperations.MoveSupplies,new MoveSuppliesRequest { SupplyNums=listSupplyNums,SupplyNumPast=supplyNumPast,
+		///<summary>Up or Down: the supplies go past supplyNumPast, the one shown above or below them. saved: the list shown, so that the same move after an answer that never came
+		///is known again and is no second step.</summary>
+		public static void Move(object saved,List<long> listSupplyNums,long supplyNumPast,bool isUp) {
+			SupplyCalls.Area.Save<ApiEmpty>(saved,ApiOperations.MoveSupplies,new MoveSuppliesRequest { SupplyNums=listSupplyNums,SupplyNumPast=supplyNumPast,
 				Direction=isUp ? "Up" : "Down" });
 		}
 
@@ -165,15 +166,15 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 		#endregion Supplies and suppliers
 
 		#region Orders
-		///<summary>New Order: without items, not placed.</summary>
-		public static void CreateOrder(long supplierNum) {
-			SupplyCalls.Area.Save<JsonObject>(new object(),ApiRowTables.Get<SupplyOrder>().Create!,new JsonObject { ["SupplierNum"]=supplierNum });
+		///<summary>New Order: without items, not placed. saved: the window's, so that the button pressed again after an answer that never came makes no second one.</summary>
+		public static void CreateOrder(object saved,long supplierNum) {
+			SupplyCalls.Area.Save<JsonObject>(saved,ApiRowTables.Get<SupplyOrder>().Create!,new JsonObject { ["SupplierNum"]=supplierNum });
 		}
 
 		///<summary>Create Orders: one order for each supplier of these supplies, each with its quantity to order. isFromOrderQty: only those that have one, which is then used
-		///up. Returns how many orders were made.</summary>
-		public static int CreateOrders(List<long> listSupplyNums,bool isFromOrderQty) {
-			return SupplyCalls.Area.Save<SupplyOrdersCreated>(new object(),ApiOperations.CreateSupplyOrders,new CreateSupplyOrdersRequest { SupplyNums=listSupplyNums,
+		///up. Returns how many orders were made. saved: as for CreateOrder.</summary>
+		public static int CreateOrders(object saved,List<long> listSupplyNums,bool isFromOrderQty) {
+			return SupplyCalls.Area.Save<SupplyOrdersCreated>(saved,ApiOperations.CreateSupplyOrders,new CreateSupplyOrdersRequest { SupplyNums=listSupplyNums,
 				FromOrderQty=isFromOrderQty ? true : (bool?)null },timeout:_timeoutLong).Value!.Items.Count;
 		}
 

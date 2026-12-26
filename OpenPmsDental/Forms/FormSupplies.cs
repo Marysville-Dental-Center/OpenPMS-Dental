@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 		private List<Supplier> _listSuppliers;
 		/// <summary>Supplies currently being displayed</summary>
 		private List<Supply> _listSupplies;
+		///<summary>What Create Orders saves, for as long as the window is open: pressed again after an answer that never came, it is the same save (MA-ROUTE-ACCT).</summary>
+		private readonly object _savedOrders=new object();
 		private int _pagesPrinted;
 		private bool _isHeadingPrinted;
 		private int _heightHeadingPrint;
@@ -332,7 +334,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already at top of category.");
 				return;
 			}
-			if(!SetupListsL.TrySave(() => Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[0]-1],isUp:true))) {
+			if(!SetupListsL.TrySave(() => Supplies.MoveGroup(_listSupplies,listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[0]-1],isUp:true))) {
 				return;
 			}
 			int previousSelectedColumn=gridMain.SelectedCell.X;
@@ -381,7 +383,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already at bottom of category.");
 				return;
 			}
-			if(!SetupListsL.TrySave(() => Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[listSelected.Count-1]+1],isUp:false))) {
+			if(!SetupListsL.TrySave(() => Supplies.MoveGroup(_listSupplies,listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[listSelected.Count-1]+1],isUp:false))) {
 				return;
 			}
 			int previousSelectedColumn=gridMain.SelectedCell.X;
@@ -560,7 +562,7 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-ACCT: an order for each supplier, with its items, its total and its line in the log, in one save.</summary>
 		private void CreateOrdersRouted(List<long> listSupplyNums,bool isFromOrderQty) {
 			int count=0;
-			if(!SetupListsL.TrySave(() => count=SupplySaves.CreateOrders(listSupplyNums,isFromOrderQty))) {
+			if(!SetupListsL.TrySave(() => count=SupplySaves.CreateOrders(_savedOrders,listSupplyNums,isFromOrderQty))) {
 				return;
 			}
 			MessageBox.Show(Lan.g(this,"Done. Added ")+count.ToString()+Lan.g(this," orders.  Manage orders from Orders window"));

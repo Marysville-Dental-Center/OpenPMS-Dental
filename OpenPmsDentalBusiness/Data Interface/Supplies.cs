@@ -141,11 +141,11 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Up or Down: the supplies, next to each other in the list, trade places with supplyOther, the one shown above or below them. The whole category gets its
-		///places, hidden supplies too, whose order among the others stays.</summary>
-		public static void MoveGroup(List<Supply> listSupplies,Supply supplyOther,bool isUp) {
+		///places, hidden supplies too, whose order among the others stays. listShown: the list they are moved in.</summary>
+		public static void MoveGroup(List<Supply> listShown,List<Supply> listSupplies,Supply supplyOther,bool isUp) {
 			Meth.NoCheckMiddleTierRole();
 			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
-				SupplySaves.Move(listSupplies.ConvertAll(x => x.SupplyNum),supplyOther.SupplyNum,isUp);
+				SupplySaves.Move(listShown,listSupplies.ConvertAll(x => x.SupplyNum),supplyOther.SupplyNum,isUp);
 				return;
 			}
 			List<Supply> listSuppliesCat=GetList(null,true,"",new List<long> { supplyOther.Category });

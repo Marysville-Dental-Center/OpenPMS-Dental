@@ -274,6 +274,28 @@ namespace FB2Tests {
 			Assert.AreEqual((""," ot -01:00:00 adj 00:00:00 r2 00:00:00 r3 -01:00:00"),EditEvent(TimeSpan.Zero,"textRate2Hours=0"));
 		}
 
+		///<summary>MA-ROUTE-ACCT, Parity: hours by hand of a worked span that is changed to a break count nowhere, and the OpenPMS API takes none for a break.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AWorkedSpan_ChangedToABreak_LosesItsHoursByHand() {
+			Run(new[] { EnumPermType.TimecardsEditAll,EnumPermType.TimecardDeleteEntry },() => {
+				Prefs.UpdateBool(PrefName.ClockEventAllowBreak,true);
+				ClockEvent clockEvent=NewEvent(NewEmployee("Hal"),new DateTime(2026,3,4,13,0,0),new DateTime(2026,3,4,15,0,0));
+				clockEvent.OTimeHours=TimeSpan.FromHours(1);
+				clockEvent.AdjustIsOverridden=true;
+				clockEvent.Adjust=TimeSpan.FromMinutes(-10);
+				clockEvent.Rate2Hours=TimeSpan.FromHours(1);
+				ClockEvents.Update(clockEvent);
+				FormClockEventEdit formClockEventEdit=new FormClockEventEdit(clockEvent);
+				Show(formClockEventEdit);
+				OpenPmsDental.UI.ListBox listStatus=(OpenPmsDental.UI.ListBox)Find(formClockEventEdit,"listStatus");
+				listStatus.SelectedIndex=listStatus.Items.Count-1;//Break is the last
+				Press(formClockEventEdit,"butSave");
+				Assert.AreEqual("2 0 ot -01:00:00 adj 00:00:00 r2 -01:00:00 r3 -01:00:00",
+					Scalar("SELECT CONCAT(ClockStatus,' ',AdjustIsOverridden,' ot ',OTimeHours,' adj ',Adjust,' r2 ',Rate2Hours,' r3 ',Rate3Hours) FROM clockevent"));
+			});
+		}
+
 		///<summary>Rate 2 by hand sets Rate 3 to 0, also where none was entered: a weekend span would get both otherwise.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -443,6 +465,37 @@ namespace FB2Tests {
 				Assert.AreEqual(DialogResult.None,formTransactionEdit.DialogResult);
 			});
 			CollectionAssert.AreEqual(new[] { "A transaction needs at least two entries. To remove it, use Delete." },listMessages);
+		}
+
+		///<summary>What a save that stopped half-way leaves is found by Database Maintenance, which changes nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void DatabaseMaintenance_ListsTheTransactionsThatDoNotBalance() {
+			Run(new[] { EnumPermType.AccountingCreate },() => {
+				Fb2Db.Execute("DELETE FROM journalentry");
+				Fb2Db.Execute("DELETE FROM transaction");
+				long NewTransaction(params (double Debit,double Credit)[] arrayEntries) {
+					Transaction transaction=new Transaction { UserNum=Security.CurUser.UserNum };
+					Transactions.Insert(transaction);
+					foreach((double debit,double credit) in arrayEntries) {
+						JournalEntries.Insert(new JournalEntry { TransactionNum=transaction.TransactionNum,AccountNum=1,DebitAmt=debit,CreditAmt=credit,DateDisplayed=new DateTime(2026,3,4),
+							Memo="",Splits="",CheckNumber="" });
+					}
+					return transaction.TransactionNum;
+				}
+				NewTransaction((60,0),(0,59.9),(0,0.1));//balances, with cents
+				Assert.AreEqual("",DatabaseMaintenances.TransactionsNotBalanced(false,DbmMode.Check));
+				StringAssert.Contains(DatabaseMaintenances.TransactionsNotBalanced(true,DbmMode.Check),"fewer than two entries: 0");
+				long transactionNumOut=NewTransaction((60,0),(0,40));
+				long transactionNumOne=NewTransaction((0,0));
+				long transactionNumNone=NewTransaction();
+				string log=DatabaseMaintenances.TransactionsNotBalanced(false,DbmMode.Fix);
+				StringAssert.Contains(log,"fewer than two entries: 3\r\n");
+				StringAssert.Contains(log,"Transaction "+transactionNumOut+" of "+new DateTime(2026,3,4).ToShortDateString()+", debits "+60d.ToString("c")+", credits "+40d.ToString("c")+", entries: 2\r\n");
+				StringAssert.Contains(log,"Transaction "+transactionNumOne+" of ");
+				StringAssert.Contains(log,"Transaction "+transactionNumNone+" of "+DateTime.Today.ToShortDateString());
+				Assert.AreEqual("4 6",Scalar("SELECT CONCAT((SELECT COUNT(*) FROM transaction),' ',(SELECT COUNT(*) FROM journalentry))"),"It only looks.");
+			});
 		}
 
 		///<summary>Number 41: without a date they were stored on 1/1/0001, where no list or journal shows them.</summary>

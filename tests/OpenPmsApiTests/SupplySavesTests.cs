@@ -146,7 +146,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Places_Materials_NeededSupplies() {
 			_kit.Api.Serve(ApiOperations.MoveSupplies,call => null);
-			B.Supplies.MoveGroup(new List<B.Supply> { MakeSupply() },new B.Supply { SupplyNum=40,Category=3 },isUp:true);
+			B.Supplies.MoveGroup(new List<B.Supply>(),new List<B.Supply> { MakeSupply() },new B.Supply { SupplyNum=40,Category=3 },isUp:true);
 			ClinicalKit.AssertJson("{\"SupplyNums\":[41],\"SupplyNumPast\":40,\"Direction\":\"Up\"}",_kit.GetBody());
 			_kit.Api.Serve(ApiOperations.ReplaceSupplyProcCodes,call => new JsonObject { ["Items"]=new JsonArray() });
 			B.SupplyProcCodes.SyncForCode(77,new List<B.SupplyProcCode> { new B.SupplyProcCode { SupplyNum=41,Quantity=1.5 } });
@@ -165,6 +165,35 @@ namespace OpenPmsApi.Tests {
 		#endregion Supplies and suppliers
 
 		#region Orders
+		///<summary>A button pressed again after an answer that never came is the same save: no second order, no second step.</summary>
+		[TestMethod]
+		public void OrdersAndPlaces_AgainAfterNoAnswer_AreTheSameSave() {
+			object saved=new object();
+			List<B.Supply> listShown=new List<B.Supply>();
+			_kit.Api.Serve(ApiOperations.CreateSupplyOrders,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["SupplyOrderNum"]=8 }) });
+			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrder>().Create!,call => ClinicalKit.ToJson(new B.SupplyOrder { SupplyOrderNum=9,SupplierNum=5,Note="" }));
+			_kit.Api.Serve(ApiOperations.MoveSupplies,call => null);
+			foreach(Action action in new Action[] {
+				() => SupplySaves.CreateOrders(saved,new List<long> { 41,42 },isFromOrderQty:false),
+				() => SupplySaves.CreateOrder(saved,5),
+				() => B.Supplies.MoveGroup(listShown,new List<B.Supply> { MakeSupply() },new B.Supply { SupplyNum=40,Category=3 },isUp:true) })
+			{
+				_kit.TakeRequests();
+				int countBefore=GetKeys().Count;
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(503,"unavailable","Away");
+				Assert.Throws<ApiException>(action);
+				action();
+				List<string> listKeys=GetKeys().Skip(countBefore).ToList();
+				Assert.IsGreaterThan(1,listKeys.Count);
+				Assert.AreEqual(1,listKeys.Distinct().Count());
+				action();
+				Assert.AreEqual(2,GetKeys().Skip(countBefore).Distinct().Count(),"Pressed once more after it was saved.");
+			}
+			List<string> GetKeys() {
+				return _kit.Server.GetRequests().Where(x => x.Method=="POST").Select(x => x.GetHeader("Idempotency-Key")).ToList();
+			}
+		}
+
 		///<summary>"Not placed" is no date there, and a date after 2200 here.</summary>
 		[TestMethod]
 		public void AnOrder_ThatIsPlaced_SendsItsDate_AndMarksItsItems() {
@@ -207,10 +236,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Orders_AreMadeAndFilled_InOneCallEach() {
 			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrder>().Create!,call => new JsonObject { ["SupplyOrderNum"]=8 });
-			SupplySaves.CreateOrder(5);
+			SupplySaves.CreateOrder(new object(),5);
 			ClinicalKit.AssertJson("{\"SupplierNum\":5}",_kit.GetBody());
 			_kit.Api.Serve(ApiOperations.CreateSupplyOrders,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["SupplyOrderNum"]=8 },new JsonObject { ["SupplyOrderNum"]=9 }) });
-			Assert.AreEqual(2,SupplySaves.CreateOrders(new List<long> { 41,42 },isFromOrderQty:true));
+			Assert.AreEqual(2,SupplySaves.CreateOrders(new object(),new List<long> { 41,42 },isFromOrderQty:true));
 			ClinicalKit.AssertJson("{\"SupplyNums\":[41,42],\"FromOrderQty\":true}",_kit.GetBody());
 			_kit.Api.Serve(ApiOperations.AddSupplyOrderItems,call => new JsonObject { ["SupplyOrderNum"]=8 });
 			SupplySaves.AddItems(8,new List<long> { 41 });

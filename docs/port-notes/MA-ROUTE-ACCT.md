@@ -101,6 +101,12 @@ below) or by the program. There is none to close by the program.
 | **No Materials** or **Materials** for more than 100 procedures at once | done | refused | CLOSE, API 5 |
 | A needed supply added without a date | stored without | today's | CLOSE, API 6 |
 | A new reconcile is locked, and one of its entries gets another amount in the same moment | the lock is stored with the old sum | the save is refused, but the reconcile stays stored, open; pressed again, Save finds its entries taken by it | CLOSE, API 7 |
+| Calculate or clear in Manage Time Cards, with a user's own card closed to them (time card security) and their card among those selected | all are done, theirs too | refused, for everyone | CLOSE, API 8 |
+| Entries left out of a stored transaction, and a stop before they are deleted | out of balance until somebody sees it | out of balance until the save is finished; a reconcile that clears one of them just then keeps it so | CLOSE, API 9 |
+| The Audit Trail's line of a changed payee that had a card number | masked | quoted as it was stored | CLOSE, API 10 |
+
+Closed by the program on 2026-12-25: a worked span with hours by hand that is made a break loses them at Save, with and without the API, since they count nowhere and the API takes none for a break; Create Orders, New Order, Up and Down pressed again after a lost
+answer are the same save; and Database Maintenance lists the transactions that do not balance (`TransactionsNotBalanced`), which a save that stopped can leave: it only looks.
 
 Done another way, and seen by nobody: the Audit Trail's line of a punch has the clock event's number in `securitylog.FKey`, where the program writes 0. The API finds the line of a punch that was cut short by it; nothing in the program reads it.
 
@@ -111,7 +117,7 @@ shows in the same order; a reconcile that is unlocked and deleted in one sitting
 
 ## To close by the API
 
-Read at `9cc367a98`; the files are under `crates/api/src/routes/core/`. The API takes 2 to 7 by these rules; `deleteSupply` and `deleteSupplier` get `UsedBy` and the count with their 409 `in_use` as well, their sentences unchanged
+Read at `9cc367a98`, and all again at `b716e25c` on 2026-12-25, where 2 to 7 are open; the files are under `crates/api/src/routes/core/`. The API takes 2 to 10 by these rules; `deleteSupply` and `deleteSupplier` get `UsedBy` and the count with their 409 `in_use` as well, their sentences unchanged
 (the program goes by the kinds when they are there, else by the words).
 
 1. The capabilities name none of the areas' features (`crates/api/src/routes/mod.rs:134-183`, `FEATURES`): the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
@@ -125,6 +131,11 @@ Read at `9cc367a98`; the files are under `crates/api/src/routes/core/`. The API 
 6. `createSupplyNeeded` (`supplies.rs:167`): without `DateAdded`, or with null, today's date is stored. The window starts with today's; one that was emptied is stored without. Rule: null is no date; today's only when it is left out.
 7. `saveReconcile` (`accounting_reconciles.rs:491-507`): when the sum changed between the check and the lock, the answer is 422 `not_matching`, but the reconcile and its entries stay stored, open. For a **new** one the program knows no number, so Save again is refused
    with `entry_taken`, by the reconcile it just made. Rule: a new one is taken back, as `take_back` does for an entry that was lost (`:470`).
+
+8. `calculateClockEventOvertime`, `clearClockEventCalculations` (`timeclock_calc.rs:129`, `:436`): refused when the user's own card is among those named and is closed to them. Rule: with `TimecardsEditAll` every card may be calculated and cleared, the user's own
+   included; the window that opens one card refuses by itself.
+9. `saveTransaction` (`accounting_transactions.rs`, `Step::Entries` and `Step::Delete`): entries left out of a stored transaction go in a second statement. Rule: they get 0.00 in the first, so that the transaction balances after each.
+10. `saveTransaction`: the line in the log quotes a stored payee with its card number. Rule: masked, as the texts of the entries.
 
 Closed: the lock of a reconcile is logged in the program's words, `runSuppliesMaintenanceCheck` has `DatesNoZeros`, `postSupplyCount` answers `LinesAdjusted`, `showSupplierPassword` logs a look and answers the password. All are served, and the program calls them.
 

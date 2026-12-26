@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 	public partial class FormSupplyOrders:FormODBase {
 		private List<Supplier> _listSuppliers;
 		private List<SupplyOrder> _listSupplyOrders;
+		///<summary>What New Order saves: pressed again after an answer that never came, it is the same save (MA-ROUTE-ACCT).</summary>
+		private readonly object _savedNewOrder=new object();
 		///<summary>Order Items are easier to process as a DataTable, with columns from multiple db tables.</summary>
 		private DataTable _tableOrderItems;
 		private int _pagesPrinted;
@@ -285,7 +287,7 @@ namespace OpenPmsDental {
 			supplyOrder.Note="";
 			supplyOrder.UserNum=0;//This will get set when the order is placed.
 			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
-				if(!SetupListsL.TrySave(() => SupplySaves.CreateOrder(supplyOrder.SupplierNum))) {
+				if(!SetupListsL.TrySave(() => SupplySaves.CreateOrder(_savedNewOrder,supplyOrder.SupplierNum))) {
 					return;
 				}
 			}

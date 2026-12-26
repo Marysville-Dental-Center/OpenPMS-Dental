@@ -6371,6 +6371,42 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
+		///<summary>Transactions of accounting whose debits and credits differ, or with fewer than two entries, as a save that stopped half-way leaves them. It only looks: nobody
+		///but a person knows what is missing. The words are those of the OpenPMS API's check of the same name, which is asked when accounting goes through it.</summary>
+		[DbmMethodAttr()]
+		public static string TransactionsNotBalanced(bool verbose,DbmMode dbmMode) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT
+				return AccountingMaintenance.Run(nameof(TransactionsNotBalanced),verbose,dbmMode);
+			}
+			string command="SELECT t.TransactionNum,COUNT(j.JournalEntryNum) Entries,COALESCE(MIN(j.DateDisplayed),DATE(t.DateTimeEntry)) DateShown,"
+				+"COALESCE(SUM(j.DebitAmt),0) Debits,COALESCE(SUM(j.CreditAmt),0) Credits "
+				+"FROM transaction t LEFT JOIN journalentry j ON j.TransactionNum=t.TransactionNum GROUP BY t.TransactionNum "
+				+"HAVING COUNT(j.JournalEntryNum)<2 OR ROUND(SUM(j.DebitAmt)-SUM(j.CreditAmt),2)<>0 ORDER BY t.TransactionNum";
+			DataTable table=Db.GetTable(command);
+			string log="";
+			if(table.Rows.Count>0 || verbose) {
+				log+=Lans.g("FormDatabaseMaintenance","Transactions that do not balance or have fewer than two entries")+": "+table.Rows.Count+"\r\n";
+			}
+			const int maxNamed=100;
+			for(int i=0;i<Math.Min(table.Rows.Count,maxNamed);i++) {
+				DataRow row=table.Rows[i];
+				log+="   "+Lans.g("FormDatabaseMaintenance","Transaction")+" "+row["TransactionNum"]+" "+Lans.g("FormDatabaseMaintenance","of")+" "+PIn.Date(row["DateShown"].ToString()).ToShortDateString()
+					+", "+Lans.g("FormDatabaseMaintenance","debits")+" "+PIn.Double(row["Debits"].ToString()).ToStringNetFx("c")
+					+", "+Lans.g("FormDatabaseMaintenance","credits")+" "+PIn.Double(row["Credits"].ToString()).ToStringNetFx("c")
+					+", "+Lans.g("FormDatabaseMaintenance","entries")+": "+row["Entries"]+"\r\n";
+			}
+			if(table.Rows.Count>maxNamed) {
+				log+="   "+Lans.g("FormDatabaseMaintenance","and more")+": "+(table.Rows.Count-maxNamed)+"\r\n";
+			}
+			if(table.Rows.Count>0) {
+				log+=Lans.g("FormDatabaseMaintenance","   They need to be fixed manually.")+"\r\n";
+			}
+			return log;
+		}
+
 		[DbmMethodAttr(IsReplicationUnsafe=true)]
 		public static string LabCaseWithInvalidLaboratory(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

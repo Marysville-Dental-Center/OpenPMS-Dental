@@ -334,14 +334,14 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 		}
 
 		///<summary>The program's log text as the API answers it, or, when the API cannot run the check, a line naming it and the API's words.</summary>
-		public static string Run(string checkName,bool verbose) {
+		public static string Run(string checkName,bool verbose,DbmMode dbmMode=DbmMode.Fix) {
 			try {
 				return AccountingCalls.Area.GetSession().Send<AccountingMaintenanceCheckResult>(new ApiCall(ApiOperations.RunAccountingMaintenanceCheck) { Timeout=TimeSpan.FromMinutes(5),
-					Body=new RunAccountingMaintenanceCheckRequest { Check=checkName,Mode=nameof(DbmMode.Fix),Verbose=verbose ? true : (bool?)null } }).Value!.Log;
+					Body=new RunAccountingMaintenanceCheckRequest { Check=checkName,Mode=dbmMode.ToString(),Verbose=verbose ? true : (bool?)null } }).Value!.Log;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-ACCT: runAccountingMaintenanceCheck "+checkName+" refused: "+ex.ToLogLine());
-				return checkName+": "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n";
+				return checkName+": "+Lans.g("FormDatabaseMaintenance",dbmMode==DbmMode.Fix ? "not fixed:" : "not checked:")+" "+ex.Message+"\r\n";
 			}
 		}
 	}

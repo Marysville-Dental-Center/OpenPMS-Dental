@@ -606,6 +606,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Printed time cards show the week of January 1 as one week.
 - Clocking in at another place (home or office) after a break works also when the time card was corrected to a clock-out during the break; it ended the break with an error, and the employee was not clocked in.
 - Edit Clock Event: with hours at Rate 2 typed, an emptied Rate 3 box is stored as 0, and the other way round; the automatic hours of the other rate were added.
+- Edit Clock Event: a clock event that is made a break loses the adjustment, overtime, Rate 2 and Rate 3 typed for it. They stayed hidden in the break and came back when it was made a clock event again.
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
 - **Look at who may set up decision support** (EHR, Decision Support, Setup): the headings `Show i` and `Edit CDS` were exchanged, so a user who was to see the info button may have the right to change the triggers. The
   headings are right now; the marks are as they were stored.
@@ -620,6 +621,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Dental school: in Requirements Needed, changing or deleting a requirement added a moment ago no longer takes another new one. Detaching the patient of a student's requirement detaches the appointment too. A grading
   scale that an evaluation uses can no longer be changed when that evaluation has no rows.
 - **Database Maintenance, `SummaryOfCaresWithoutReferralsAttached`:** one referral without a date no longer stops the check with an error. That referral is left out and the others are repaired.
+- **Database Maintenance, `TransactionsNotBalanced`** (new): lists the accounting transactions whose debits and credits differ, or that have fewer than two entries, as a save that stopped half-way leaves them. It changes nothing; correct them by hand.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events, time adjustments, adjustments, payments, payment splits and payment plan charges too.
 - Database Maintenance: a date of zeros in an e-mail message is now repaired by the OpenPMS API, which keeps the messages. When its version cannot do that yet, the log says so. What the API refuses or leaves as it is is no longer
   counted as fixed.
