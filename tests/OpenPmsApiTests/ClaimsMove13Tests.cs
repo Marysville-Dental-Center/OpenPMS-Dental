@@ -195,6 +195,19 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "Recalculate" },call.BodyJson!.AsObject().Select(x => x.Key).ToArray());
 		}
 
+		///<summary>Staff read "The insurance payment cannot be deleted" and not why. A send's refusal keeps its title alone (ClaimsSendOutcomeTests).</summary>
+		[TestMethod]
+		public void ARefusalSaysWhy() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=5 },"\"4\"");
+			Fake.AnswerProblem("deleteClaimPayment",409,"claimpayment_delete_refused","The insurance payment cannot be deleted",detail:"Not allowed to delete a payment attached to a deposit.");
+			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=5 }));
+			Assert.AreEqual("The insurance payment cannot be deleted\r\nNot allowed to delete a payment attached to a deposit.",applicationException.Message);
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=82 },"\"4\"");
+			Fake.AnswerProblem("receiveClaimPayment",422,"payment_refused","The payment cannot be entered",detail:"Payment date cannot be for the future.");
+			Assert.IsFalse(B.ClaimsPaymentRouted.ReceiveClaimPayment(82,new ClaimPaymentEntry { Mode="ByTotal" },x => null,out string errorText));
+			Assert.AreEqual("The payment cannot be entered\r\nPayment date cannot be for the future.",errorText);
+		}
+
 		///<summary>Every refused write of the window's claim is told by ShowRefusal, which knows a claim that somebody deleted (FB2Tests, ClaimEditReadOnlyTests).</summary>
 		[TestMethod]
 		public void EditClaim_Wiring_ARefusalIsToldInOnePlace() {

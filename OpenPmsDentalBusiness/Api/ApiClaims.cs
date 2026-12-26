@@ -67,6 +67,15 @@ namespace OpenPmsDentalBusiness.Api {
 			"updateSecondaryClaimFees",
 		};
 
+		///<summary>Those whose refusals show their title alone, but for the codes that ApiTransport names: a send is about a batch of claims, whose reasons are told claim by claim.</summary>
+		private static readonly string[] _arrayOperationIdsTitleOnly={ "sendClaims","resendClaim","retryClaim","validateClaims","requestEligibility" };
+
+		///<summary>Whether a refusal of the operation says why in the problem's detail, in the program's words, which are then shown to the user: "The insurance payment cannot be deleted" alone does
+		///not say that it is on a deposit.</summary>
+		internal static bool IsDetailForUser(string operationId) {
+			return OperationIds.Contains(operationId) && !_arrayOperationIdsTitleOnly.Contains(operationId);
+		}
+
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>
 		public static string[] OperationIdsOwner { get; }=new[] { "getClaimsOwner","setClaimsOwner" };
 

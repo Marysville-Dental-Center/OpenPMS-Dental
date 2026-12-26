@@ -756,13 +756,14 @@ namespace OpenPmsDentalBusiness.Api {
 		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,
 			ApiOperations.RetryClaim.OperationId };
 
-		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC) or of
-		///insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise.</summary>
+		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC), of
+		///claims but for their sends, or of insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise.</summary>
 		private static string GetUserDetail(ApiOperation apiOperation,string code,Problem? problem) {
 			return CodesWithUserDetail.Contains(code) || (code==ApiClaims.CodeAlreadySent && _hashSetClaimSends.Contains(apiOperation.OperationId)) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
+				|| ApiClaims.IsDetailForUser(apiOperation.OperationId)
 				|| ApiClaims.IsLegacyDetailForUser(apiOperation.OperationId,code)
 				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId)
 				|| (code==SetupLists.SetupListCalls.CodeConfirmRequired && apiOperation==ApiOperations.SaveProgramLink)//the fingerprint that the question is about

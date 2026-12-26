@@ -397,6 +397,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Edit Claim:** the log says "Claim sent" only when it was, and a resent claim gets its new dates only then.
 - **The next insurance's estimates after a payment:** after the first insurance's claim was received, Edit Claim could not work out the next insurance's claim again; it said "Only the recalculation is saved in this context", and the
   estimates stayed as they were before the payment. They are worked out again now. **Claims received like this before:** open the next insurance's claim and press Recalculate Estimates.
+- **A refusal says why:** when something of a claim or an insurance payment could not be saved or deleted, only the first line of the reason was shown, "The insurance payment cannot be deleted" for example. Now also: "Not allowed to delete
+  a payment attached to a deposit."
 - **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
 
 ### Insurance plans and fees
