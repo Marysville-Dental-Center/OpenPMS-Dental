@@ -2123,6 +2123,96 @@ INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDa
   (7003302,7003301,7999999,7999999,@day - INTERVAL 20 DAY,50.0,'',7000001,7000001,0,@day - INTERVAL 50 DAY,0,0),
   (7003303,7003302,7003301,7003301,@day - INTERVAL 50 DAY,50.0,'',7000001,7000001,7003303,@day - INTERVAL 50 DAY,7003303,2);
 
+/* 34. Tooth ranges in forms that the program does not write today, on completed and on planned procedures; two on claims that wait to be sent, one of them readable
+   Met by: Procedures, Claims. */
+INSERT INTO patient (PatNum,LName,FName,Gender,Birthdate,Address,City,State,Zip,HmPhone,Guarantor,PriProv,BillingType,AddrNote,FamFinUrgNote,
+  DateFirstVisit,ClinicNum,Title,SecDateEntry) VALUES
+  (7003401,'Oldrow34','RangesComplete',1,'1980-05-02','101 Fictional Street','Ambervale','WA','98101','(206)555-0101',7003401,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02'),
+  (7003402,'Oldrow34','RangesPlanned',0,'1980-05-03','102 Fictional Street','Ambervale','WA','98101','(206)555-0102',7003402,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02'),
+  (7003403,'Oldrow34','RangeOnClaim',1,'1980-05-04','103 Fictional Street','Ambervale','WA','98101','(206)555-0103',7003403,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02'),
+  (7003404,'Oldrow34','RangeUnreadable',0,'1980-05-05','104 Fictional Street','Ambervale','WA','98101','(206)555-0104',7003404,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02');
+INSERT INTO patplan (PatPlanNum,PatNum,Ordinal,Relationship,InsSubNum) VALUES
+  (7003403,7003403,1,0,7000001),
+  (7003404,7003404,1,0,7000001);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,Surf,ToothNum,ToothRange,ProcStatus,ProvNum,DateEntryC,ClinicNum,CodeNum,CodeMod1,CodeMod2,CodeMod3,
+  CodeMod4,RevCode,UnitQty,DateTP,SecDateEntry,DateComplete) VALUES
+  (7003401,7003401,@day - INTERVAL 60 DAY,500.0,'','','20-18',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003402,7003401,@day - INTERVAL 60 DAY,500.0,'','','A-C',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003403,7003401,@day - INTERVAL 60 DAY,500.0,'','','332',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003404,7003401,@day - INTERVAL 60 DAY,500.0,'','','1718',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003405,7003401,@day - INTERVAL 60 DAY,500.0,'','','112',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003406,7003401,@day - INTERVAL 60 DAY,500.0,'','','123',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003407,7003401,@day - INTERVAL 60 DAY,500.0,'','','A-5',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003408,7003401,@day - INTERVAL 60 DAY,500.0,'','','1-4,2',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003409,7003401,@day - INTERVAL 60 DAY,500.0,'','','3, 4',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003410,7003401,@day - INTERVAL 60 DAY,500.0,'','',',,,',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003411,7003402,@day - INTERVAL 60 DAY,500.0,'','','20-18',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003412,7003402,@day - INTERVAL 60 DAY,500.0,'','','A-C',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003413,7003402,@day - INTERVAL 60 DAY,500.0,'','','332',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003414,7003402,@day - INTERVAL 60 DAY,500.0,'','','1718',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003415,7003402,@day - INTERVAL 60 DAY,500.0,'','','112',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003416,7003402,@day - INTERVAL 60 DAY,500.0,'','','123',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003417,7003402,@day - INTERVAL 60 DAY,500.0,'','','A-5',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003418,7003402,@day - INTERVAL 60 DAY,500.0,'','','1-4,2',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003419,7003402,@day - INTERVAL 60 DAY,500.0,'','','3, 4',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003420,7003402,@day - INTERVAL 60 DAY,500.0,'','',',,,',1,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003425,7003403,@day - INTERVAL 60 DAY,500.0,'','','1-4',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003426,7003404,@day - INTERVAL 60 DAY,500.0,'','','112',2,7000001,@day - INTERVAL 60 DAY,7000001,7000005,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY);
+INSERT INTO claim (ClaimNum,PatNum,DateService,ClaimStatus,PlanNum,ProvTreat,ClaimFee,InsPayEst,ClaimNote,ClaimType,ProvBill,PatRelat,ClinicNum,AttachedFlags,AttachmentID,
+  InsSubNum,ClaimIdentifier,SecDateEntry) VALUES
+  (7003425,7003403,@day - INTERVAL 60 DAY,'W',7000001,7000001,500.0,400.0,'','P',7000001,0,7000001,'','',7000001,'7003403/7003425',@day - INTERVAL 60 DAY),
+  (7003426,7003404,@day - INTERVAL 60 DAY,'W',7000001,7000001,500.0,400.0,'','P',7000001,0,7000001,'','',7000001,'7003404/7003426',@day - INTERVAL 60 DAY);
+INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,InsPayEst,Status,InsPayAmt,ClaimPaymentNum,PlanNum,DateCP,CodeSent,AllowedOverride,BaseEst,
+  ProcDate,DateEntry,DedEst,DedEstOverride,InsEstTotal,InsEstTotalOverride,PaidOtherInsOverride,WriteOffEst,WriteOffEstOverride,ClinicNum,InsSubNum,
+  SecDateEntry) VALUES
+  (7003425,7003425,7003425,7003403,7000001,500.0,400.0,0,0,0,7000001,@day - INTERVAL 60 DAY,'OR050',-1.0,400.0,@day - INTERVAL 60 DAY,'0001-01-01',0.0,-1.0,400.0,-1.0,-1.0,-1.0,-1.0,7000001,7000001,@day - INTERVAL 60 DAY),
+  (7003426,7003426,7003426,7003404,7000001,500.0,400.0,0,0,0,7000001,@day - INTERVAL 60 DAY,'OR050',-1.0,400.0,@day - INTERVAL 60 DAY,'0001-01-01',0.0,-1.0,400.0,-1.0,-1.0,-1.0,-1.0,7000001,7000001,@day - INTERVAL 60 DAY);
+
+/* 35. ClinicNum -1 where blocks 03, 15, 22 and 26 have none: claims and what is paid on them, payments, payment plans, the history of appointments, cards, schedules, prescriptions, sheets
+   Met by: Claims, Ledger, Appointments, Clinical, Forms. */
+INSERT INTO patient (PatNum,LName,FName,Gender,Birthdate,Address,City,State,Zip,HmPhone,Guarantor,PriProv,BillingType,AddrNote,FamFinUrgNote,
+  DateFirstVisit,ClinicNum,Title,SecDateEntry) VALUES
+  (7003501,'Oldrow35','ClinicNegative',1,'1980-05-02','101 Fictional Street','Ambervale','WA','98101','(206)555-0101',7003501,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02');
+INSERT INTO patplan (PatPlanNum,PatNum,Ordinal,Relationship,InsSubNum) VALUES
+  (7003501,7003501,1,0,7000001);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,Surf,ToothNum,ProcStatus,ProvNum,DateEntryC,ClinicNum,CodeNum,CodeMod1,CodeMod2,CodeMod3,
+  CodeMod4,RevCode,UnitQty,DateTP,SecDateEntry,DateComplete) VALUES
+  (7003501,7003501,@day - INTERVAL 60 DAY,100.0,'MO','14',2,7000001,@day - INTERVAL 60 DAY,7000001,7000002,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY);
+INSERT INTO claim (ClaimNum,PatNum,DateService,DateSent,ClaimStatus,DateReceived,PlanNum,ProvTreat,ClaimFee,InsPayEst,InsPayAmt,ClaimNote,ClaimType,ProvBill,PatRelat,ClinicNum,
+  AttachedFlags,AttachmentID,InsSubNum,ClaimIdentifier,SecDateEntry,DateSentOrig) VALUES
+  (7003501,7003501,@day - INTERVAL 60 DAY,@day - INTERVAL 59 DAY,'R',@day - INTERVAL 20 DAY,7000001,7000001,100.0,80.0,80.0,'','P',7000001,0,-1,'','',7000001,'7003501/7003501',@day - INTERVAL 60 DAY,@day - INTERVAL 59 DAY);
+INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,ClinicNum,CarrierName,PayType) VALUES
+  (7003501,@day - INTERVAL 20 DAY,80.0,'35001','',-1,'Old Rows Insurance',7000022);
+INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,InsPayEst,Status,InsPayAmt,ClaimPaymentNum,PlanNum,DateCP,CodeSent,AllowedOverride,BaseEst,
+  ProcDate,DateEntry,DedEst,DedEstOverride,InsEstTotal,InsEstTotalOverride,PaidOtherInsOverride,WriteOffEst,WriteOffEstOverride,ClinicNum,InsSubNum,
+  SecDateEntry) VALUES
+  (7003501,7003501,7003501,7003501,7000001,100.0,80.0,1,80.0,7003501,7000001,@day - INTERVAL 20 DAY,'OR020',-1.0,80.0,@day - INTERVAL 60 DAY,@day - INTERVAL 20 DAY,0.0,-1.0,80.0,-1.0,-1.0,-1.0,-1.0,-1,7000001,@day - INTERVAL 60 DAY);
+INSERT INTO payment (PayNum,PayType,PayDate,PayAmt,CheckNum,PatNum,ClinicNum,DateEntry) VALUES
+  (7003501,7000012,@day - INTERVAL 30 DAY,20.0,'101',7003501,-1,@day - INTERVAL 30 DAY);
+INSERT INTO paysplit (SplitNum,SplitAmt,PatNum,ProcDate,PayNum,ProvNum,DatePay,ProcNum,DateEntry,ClinicNum) VALUES
+  (7003501,20.0,7003501,@day - INTERVAL 30 DAY,7003501,7000001,@day - INTERVAL 30 DAY,7003501,@day - INTERVAL 30 DAY,7000001);
+INSERT INTO payplan (PayPlanNum,PatNum,Guarantor,PayPlanDate,Note,CompletedAmt,PayAmt,NumberOfPayments,DatePayPlanStart) VALUES
+  (7003501,7003501,7003501,@day - INTERVAL 50 DAY,'',50.0,50.0,1,@day - INTERVAL 50 DAY);
+INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDate,Principal,Note,ProvNum,ClinicNum,SecDateTEntry) VALUES
+  (7003501,7003501,7003501,7003501,@day - INTERVAL 50 DAY,50.0,'',7000001,-1,@day - INTERVAL 50 DAY);
+INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,AptDateTime,ProcDescript,ClinicNum,SecDateTEntry) VALUES
+  (7003501,7003501,1,'/XXXX/',7000014,7000001,'',7000001,@day + INTERVAL 33 DAY + INTERVAL 660 MINUTE,'',7000001,@day - INTERVAL 60 DAY);
+INSERT INTO histappointment (HistApptNum,HistUserNum,HistDateTStamp,HistApptAction,AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,ProvNum,AptDateTime,ClinicNum,SecDateTEntry) VALUES
+  (7003501,7000001,@day - INTERVAL 60 DAY + INTERVAL 540 MINUTE,0,7003501,7003501,1,'/XXXX/',7000014,7000001,7000001,@day + INTERVAL 33 DAY + INTERVAL 660 MINUTE,-1,@day - INTERVAL 60 DAY);
+INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMasked,CCExpiration,PayPlanNum,Procedures,ClinicNum) VALUES
+  (7003501,7003501,'','','','XXXXXXXXXXXX1235','2019-01-31',0,'',-1);
+INSERT INTO schedule (ScheduleNum,SchedDate,StartTime,StopTime,SchedType,ProvNum,Note,ClinicNum) VALUES
+  (7003501,@day + INTERVAL 39 DAY,'08:00:00','12:00:00',1,7000001,'',-1);
+INSERT INTO rxpat (RxNum,PatNum,RxDate,Drug,Sig,Disp,Refills,ProvNum,ClinicNum,UserNum) VALUES
+  (7003501,7003501,@day - INTERVAL 60 DAY,'Synthetic tablet','1 a day','10','0',7000001,-1,7000001);
+INSERT INTO sheet (SheetNum,SheetType,PatNum,DateTimeSheet,FontSize,FontName,Width,Height,InternalNote,Description,ClinicNum) VALUES
+  (7003501,6,7003501,@day - INTERVAL 10 DAY + INTERVAL 540 MINUTE,9.0,'Arial',850,1100,'','Old rows sheet',-1);
+
+/* 36. NULL where a new row has a number: the place of an insurance filing code in its list
+   Met by: Insurance setup. */
+INSERT INTO insfilingcode (InsFilingCodeNum,Descript,EclaimCode,ItemOrder) VALUES
+  (7003601,'Old rows filing code','',NULL);
+
 /* The rows by the name of their kind, so that an action of the trial can ask for "a procedure with a zero date" (KeyNum is the primary key).
    The table is the trial's: no database of the program has it, and the comparison leaves it out. */
 CREATE TABLE openpms_trial_row (
@@ -2766,7 +2856,45 @@ INSERT INTO openpms_trial_row (Kind,TableName,KeyNum) VALUES
   ('with-a-gone-code','appointment',7003302),
   ('with-a-gone-code','appointment',7003303),
   ('with-a-gone-code','statement',7003302),
-  ('with-a-gone-code','payplan',7003302);
+  ('with-a-gone-code','payplan',7003302),
+  ('tooth-range-backwards','procedurelog',7003401),
+  ('tooth-range-backwards-planned','procedurelog',7003411),
+  ('tooth-range-letters-only','procedurelog',7003402),
+  ('tooth-range-letters-only-planned','procedurelog',7003412),
+  ('tooth-range-run-together-332','procedurelog',7003403),
+  ('tooth-range-run-together-332-planned','procedurelog',7003413),
+  ('tooth-range-run-together-1718','procedurelog',7003404),
+  ('tooth-range-run-together-1718-planned','procedurelog',7003414),
+  ('tooth-range-run-together-112','procedurelog',7003405),
+  ('tooth-range-run-together-112-planned','procedurelog',7003415),
+  ('tooth-range-run-together-123','procedurelog',7003406),
+  ('tooth-range-run-together-123-planned','procedurelog',7003416),
+  ('tooth-range-letter-to-number','procedurelog',7003407),
+  ('tooth-range-letter-to-number-planned','procedurelog',7003417),
+  ('tooth-range-span-and-tooth','procedurelog',7003408),
+  ('tooth-range-span-and-tooth-planned','procedurelog',7003418),
+  ('tooth-range-with-a-blank','procedurelog',7003409),
+  ('tooth-range-with-a-blank-planned','procedurelog',7003419),
+  ('tooth-range-commas-only','procedurelog',7003410),
+  ('tooth-range-commas-only-planned','procedurelog',7003420),
+  ('tooth-range-readable-on-a-claim','procedurelog',7003425),
+  ('tooth-range-readable-on-a-claim','claim',7003425),
+  ('tooth-range-unreadable-on-a-claim','procedurelog',7003426),
+  ('tooth-range-unreadable-on-a-claim','claim',7003426),
+  ('clinic-negative','claim',7003501),
+  ('clinic-negative','claimproc',7003501),
+  ('clinic-negative','claimpayment',7003501),
+  ('clinic-negative','payment',7003501),
+  ('clinic-negative','payplancharge',7003501),
+  ('clinic-negative','histappointment',7003501),
+  ('clinic-negative','creditcard',7003501),
+  ('clinic-negative','schedule',7003501),
+  ('clinic-negative','rxpat',7003501),
+  ('clinic-negative','sheet',7003501),
+  ('clinic-negative','smstomobile',7002201),
+  ('clinic-negative','clockevent',7002604),
+  ('clinic-negative','timeadjust',7002602),
+  ('null-number','insfilingcode',7003601);
 
 SET SESSION timestamp=DEFAULT;
 SET SESSION sql_mode=@old_sql_mode;

@@ -102,6 +102,10 @@ namespace InitSqlTests {
 				Assert.IsTrue(GetRow(table,key).ItemArray.Any(x => x.ToString()!.Contains(KEY_OF_NOTHING.ToString(),StringComparison.Ordinal) || x.ToString()!.Contains("GONE",StringComparison.Ordinal))
 					|| table=="patfield",kind+" "+table+" "+key);
 			}
+			foreach((string kind,string table,long key) in GetRows("Kind='clinic-negative'")) {
+				Assert.AreEqual("-1",GetRow(table,key)["ClinicNum"].ToString(),table);
+			}
+			Assert.AreEqual(DBNull.Value,GetRow("insfilingcode",GetRows("Kind='null-number'").Single().key)["ItemOrder"]);
 			Assert.AreEqual("1",DataCore.GetScalar("SELECT Status FROM schedule WHERE ScheduleNum="+GetRows("Kind='old-value' AND TableName='schedule'").Single().key));
 		}
 
