@@ -1016,6 +1016,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     both so already.
 41. `M/ControlChart.cs` (`CanadianLabFeeHelper`), `F/FormProcEdit.cs` (`FormProcEdit_FormClosing`): Canada: deleting a completed procedure that has a lab's procedure computes the estimates again only from Edit Procedure and the Chart, not from
     the appointment or the treatment plan. **Fixed by the move**: the API does it for every delete.
+42. `F/FormProcEdit.cs`: a priority, prognosis or billing type that was hidden since showed as none, and every Save of the window took it away. **Fixed**: it is shown with "(hidden)" and stays until another is chosen
+    ([HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md)). The API: nothing; `updateProcedure` gets the stored value again.
 
 ## 10. Questions for the owner
 

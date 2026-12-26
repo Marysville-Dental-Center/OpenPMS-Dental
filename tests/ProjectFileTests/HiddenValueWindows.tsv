@@ -1,0 +1,68 @@
+# HiddenValueTests: files that fill a list without the hidden entries and save a choice by its place in the list or by the chosen object, and were judged right
+# (docs/port-notes/HIDDEN-VALUES.md): file, how many places, why a stored value that was hidden since is not lost. Tab separated.
+OpenPmsDental/Forms/FormAdjMulti.cs	2	New adjustments only: a type is chosen each time.
+OpenPmsDental/Forms/FormAdjust.cs	2	The adjustment's own type is in the list, hidden or not (AddStoredAdjType).
+OpenPmsDental/Forms/FormApptEdit.cs	3	The appointment's own type is in the list, hidden or not; these only apply what a chosen type brings. Saved with GetSelectedKey.
+OpenPmsDental/Forms/FormAutomationEdit.cs	2	Both lists have the automation's own entry, hidden or not.
+OpenPmsDental/Forms/FormBenefitFrequencyEdit.cs	1	New benefits only.
+OpenPmsDental/Forms/FormBillingOptions.cs	3	The list has the types that saved defaults name, hidden or not.
+OpenPmsDental/Forms/FormCanadaPaymentReconciliation.cs	2	Shows an office number; nothing is saved.
+OpenPmsDental/Forms/FormCareCredit.cs	1	Chooses whose merchant number is used; nothing is saved.
+OpenPmsDental/Forms/FormCertificationSetup.cs	1	A new certification gets the category that is chosen on the left.
+OpenPmsDental/Forms/FormCertifications.cs	1	A filter.
+OpenPmsDental/Forms/FormClaimEdit.PayInPlace.cs	1	Writes only a cell that the person chose.
+OpenPmsDental/Forms/FormClaimEdit.cs	1	The row above in the claim's grid, not a list of choices.
+OpenPmsDental/Forms/FormClaimPayEdit.cs	1	Written only when a group is chosen; a hidden one stays.
+OpenPmsDental/Forms/FormClaimPayEditOld.cs	1	Nothing opens this window.
+OpenPmsDental/Forms/FormClaimPayTotal.cs	1	A tracking that was hidden since has index -1 and stays.
+OpenPmsDental/Forms/FormClaimProc.cs	2	Written only when a provider is chosen; a hidden one stays.
+OpenPmsDental/Forms/FormConfirmList.cs	1	A filter.
+OpenPmsDental/Forms/FormContactEdit.cs	1	Opened only from the list of a category that is shown.
+OpenPmsDental/Forms/FormContacts.cs	1	A new contact gets the category that is shown.
+OpenPmsDental/Forms/FormCreditCardEdit.cs	1	Payment plans: a closed plan is not charged any more.
+OpenPmsDental/Forms/FormEhrMedicalOrderLabEdit.cs	1	Written only when a provider is chosen; a hidden one stays.
+OpenPmsDental/Forms/FormEhrMedicalOrderRadEdit.cs	1	Written only when a provider is chosen; a hidden one stays.
+OpenPmsDental/Forms/FormEhrVaccinePatEdit.cs	2	Vaccines and units can't be hidden.
+OpenPmsDental/Forms/FormEncounterEdit.cs	1	Only what the provider picker starts with; a hidden provider stays.
+OpenPmsDental/Forms/FormEtrans835ClaimPay.cs	1	A tracking that was hidden since has index -1 and stays.
+OpenPmsDental/Forms/FormFeeSchedGroupEdit.cs	1	The group's own fee schedule is in the list, hidden or not.
+OpenPmsDental/Forms/FormHL7DefEdit.cs	1	Written only when a category is chosen; a hidden one stays.
+OpenPmsDental/Forms/FormInsPlan.cs	6	Written only when one is chosen: Save asks about a hidden fee schedule and keeps it, and the plan's own claim form is in the list.
+OpenPmsDental/Forms/FormInsVerificationList.cs	1	A filter.
+OpenPmsDental/Forms/FormLabCaseEdit.cs	2	The case's own laboratory and provider are in the lists, hidden or not.
+OpenPmsDental/Forms/FormLetterMerges.cs	1	A new letter gets the category that is shown.
+OpenPmsDental/Forms/FormMedPat.cs	1	Written only when a provider is chosen; a hidden one stays.
+OpenPmsDental/Forms/FormPatientEdit.cs	4	Sites can't be hidden; the patient's own fee schedule and billing type are in the lists, hidden or not.
+OpenPmsDental/Forms/FormPaySplitEdit.cs	2	The family's patients; and the unearned type as it was, saved with GetSelectedDefNum.
+OpenPmsDental/Forms/FormPayment.cs	2	A stored payment's own type is in the list, hidden or not.
+OpenPmsDental/Forms/FormPerioEdit.cs	1	The exam's own provider is in the list, hidden or not.
+OpenPmsDental/Forms/FormProcButtonEdit.cs	1	The button's own auto codes are in the list, hidden or not.
+OpenPmsDental/Forms/FormProcCodeEdit.cs	1	Opened with the hidden categories when the code's own is hidden.
+OpenPmsDental/Forms/FormProcCodeNew.cs	1	New codes only.
+OpenPmsDental/Forms/FormProcCodeNoteEdit.cs	1	The note's own provider is in the list, hidden or not.
+OpenPmsDental/Forms/FormProcCodes2.cs	2	A filter.
+OpenPmsDental/Forms/FormProcEditAll.cs	2	Null, for one that isn't in the list, means unchanged here.
+OpenPmsDental/Forms/FormProvEdit.cs	2	School classes can't be hidden; the other is only checked, and read with GetSelectedProvNum.
+OpenPmsDental/Forms/FormRecallEdit.cs	1	Recall types can't be hidden.
+OpenPmsDental/Forms/FormReqAppt.cs	1	School courses can't be hidden.
+OpenPmsDental/Forms/FormReqFieldCondEdit.cs	4	The condition's own values are in the lists, hidden or not.
+OpenPmsDental/Forms/FormRxEdit.cs	1	The patient's procedures.
+OpenPmsDental/Forms/FormSchedule.cs	2	Chooses whose schedules are shown.
+OpenPmsDental/Forms/FormScheduleDayEdit.cs	2	New entries for those who are chosen.
+OpenPmsDental/Forms/FormScheduleEdit.cs	1	The schedule's own operatories are in the list, hidden or not.
+OpenPmsDental/Forms/FormScreenGroupEdit.cs	2	The group's own provider is in the list, hidden or not; sheets can't be hidden.
+OpenPmsDental/Forms/FormSupplies.cs	1	A new supply gets the supplier that is chosen.
+OpenPmsDental/Forms/FormTimeCardRuleEdit.cs	2	The rule's own employee is in the list, hidden or not.
+OpenPmsDental/Forms/FormUserEdit.cs	5	The user's own employee, provider and clinics are in the lists, hidden or not.
+OpenPmsDental/Forms/FormXWebTransactions.cs	2	A filter.
+OpenPmsDental/Main Modules/ControlChart.cs	1	Which procedure buttons are shown.
+OpenPmsDental/Main Modules/ControlManage.cs	5	Messages to send, not stored choices.
+OpenPmsDental/User Controls/ContrFamilyEcw.cs	1	Written only when the person chooses.
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPractice.cs	1	Written only when a provider is chosen; a hidden one stays.
+WpfControlsOD/Frms/FrmCommItem.xaml.cs	1	Written only when a type is chosen; a hidden one stays.
+WpfControlsOD/Frms/FrmDocInfo.xaml.cs	1	Written only when a category is chosen; a hidden one stays.
+WpfControlsOD/Frms/FrmFormsDueRuleEdit.xaml.cs	1	The list has the rule's own entries, hidden or not.
+WpfControlsOD/Frms/FrmMountEdit.xaml.cs	1	The mount's own category is in the list, hidden or not.
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	17	New patients only.
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	1	Sheets can't be hidden.
+WpfControlsOD/UI/Controls/ComboClinic.xaml.cs	1	The control itself: it keeps a clinic that isn't in its list.

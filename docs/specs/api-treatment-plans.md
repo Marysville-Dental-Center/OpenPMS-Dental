@@ -630,6 +630,8 @@ bugs twice, but they do need to be fixed in the end").
     the program: such rows are left.
 27. **A saved plan with the date of a wrong clock** (`TreatPlans.CreateArchivedTreatPlan`): Save TP takes the computer's day whatever it is, and the date is part of what is signed. **Fixed in the API**, not in the program: a
     day that is more than one from the server's is refused, with the reason.
+28. **A row of a saved plan lost a hidden priority** (`FormProcTPEdit`): a priority that was hidden since showed as none, and Save of anything else took it away. **Fixed**: it is shown with "(hidden)" and stays until another
+    is chosen ([HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md)).
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).

@@ -207,7 +207,7 @@ The category description is `DefCat`'s Description text, for example "Treat' Pla
 | In use and one of the four `RecallStatus...` preferences | "You cannot hide a definition that is used as a status in the Setup Recall window." | refuse |
 | In use and `PracticeDefaultBillType` | "You cannot hide a billing type when it is selected as the practice default billing type." | refuse |
 | In use and a clinic's `PracticeDefaultBillType` (`clinicpref`) | "You cannot hide a billing type when it is selected as a clinic's default billing type." | refuse |
-| In use and a payment program's default (`Defs.IsPaymentTypeInUse`) | "You cannot hide a payment type when it is the default payment type for PayConnect, PaySimple, EdgeExpress, or XCharge." | refuse |
+| In use and a payment program's default (`Defs.IsPaymentTypeInUse`) | "You cannot hide a payment type when it is the default payment type for PayConnect, PaySimple, EdgeExpress, XCharge, or CareCredit." (CareCredit: `CareCreditPaymentType`, since [HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md)) | refuse |
 | In use otherwise | "Warning: This definition is currently in use within the program." | OK/Cancel |
 | PaySplitUnearnedType: the only shown one with a blank value | "Must have at least one definition that shows in Account" | refuse |
 | BillingTypes and `Patients.IsBillingTypeInUse` | "Warning: Billing type is currently in use by patients, insurance plans, or preferences." | OK/Cancel |
@@ -266,7 +266,7 @@ Down number the category (part 2, bug 25). Signal Defs 14.
 
 | Where | What | Log and signal | Area |
 |---|---|---|---|
-| `Defs.GetByExactNameNeverZero` (BI/Defs.cs:108) | the category is empty: inserts one named as asked. Callers: F/FormProvEdit.cs:547 (specialty), BI/Procedures.cs:5591 ("Adjunctive General Services"), BI/RecurringCharges.cs:1310 ("Credit Card"), BI/DatabaseMaintenances.cs:8583 ("Never Used") | created; no signal | the caller's |
+| `Defs.GetByExactNameNeverZero` (BI/Defs.cs:108) | the category is empty: inserts one named as asked. Callers: BI/Procedures.cs:5591 ("Adjunctive General Services"), BI/RecurringCharges.cs:1310 ("Credit Card"), BI/DatabaseMaintenances.cs:8583 ("Never Used") | created; no signal | the caller's |
 | F/FormAutoNotes.cs:205 | drag a category under another (`ItemValue`); DefEdit | edited; Defs | A1 |
 | F/FormBillingTypeMerge.cs:63 | merge two billing types (S3) | hidden, plus its own line | A1, with B, C, F, K |
 | F/FormImageCatMerge.cs:70 | merge two image categories (S4) | hidden, plus its own line | A1, with H, A2 |

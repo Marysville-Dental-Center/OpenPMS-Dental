@@ -804,3 +804,13 @@ too long at Save (an auto note, for example), the window names the box and stays
 - E-mail with the images in cloud storage: the pictures of an HTML message arrive.
 - **Pearl gets every X-ray** of an image category set for automatic sending, 16-bit ones too, as an ordinary picture; the 16-bit file never leaves the practice. Send to Pearl from a mount no longer applies
   the brightness and contrast twice.
+- **A value that was hidden since is not lost any more.** When a definition, a provider, an employee or another entry of a list was hidden after it was used, windows no longer had it in the list, and Save of anything else
+  took it away. It now stays, shown with "(hidden)", until you choose another one ([HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md), with a query for benefits that lost their category). In these windows:
+  - insurance and money: **Edit Benefit** (without its category the benefit was the whole plan's), Edit Repeating Charge (it took from every prepayment), dunning messages (they went to every billing type), Edit Claim (claim
+    form), payment tracking in Edit Claim Procedure, By Procedure and the ERA payment window, a payment of 0.00, the saved defaults of Billing Options, Late Charges and the A/R Manager;
+  - appointments and treatment: Edit Appointment (the assistant), Edit Blockout (it took the list's first type), Edit Schedule, appointment views, recalls, reactivations (they also got a commlog entry), recall types, Edit
+    Procedure and the rows of saved treatment plans;
+  - setup: Edit Provider (it took the list's first fee schedule), Practice Info (the first provider), procedure buttons, conditions of required fields, screening groups, alerts of a user, Task Preferences.
+- **Windows that would not save because of a hidden value** save now: Edit Payment, Edit Adjustment, discount plans, Edit Clinic, claim custom tracking, Reactivation Setup, mounts, users with a hidden default clinic, fee
+  schedule groups, procedure code notes, letter merge, automations, accounting auto pay and three kinds of sheet fields. They asked for another choice without saying why.
+- CareCredit's payment type can't be hidden, as those of the other card programs.
