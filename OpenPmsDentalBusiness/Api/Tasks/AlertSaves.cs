@@ -112,8 +112,9 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			return apiResponse.ETag;
 		}
 
-		public static void CopyCategory(long alertCategoryNum) {
-			TaskCalls.Save<ApiAlertCategory>(new object(),ApiOperations.CopyAlertCategory,null,TaskCalls.Path("AlertCategoryNum",alertCategoryNum));
+		///<summary>saved: what the window keeps while no answer came, so that the same copy asked for again is not made twice.</summary>
+		public static void CopyCategory(object saved,long alertCategoryNum) {
+			TaskCalls.Save<ApiAlertCategory>(saved,ApiOperations.CopyAlertCategory,null,TaskCalls.Path("AlertCategoryNum",alertCategoryNum));
 		}
 
 		///<summary>With its links and every user's subscription to it.</summary>

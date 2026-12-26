@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 					return false;
 				}
 			}
-			else if(!SetupListsL.TrySave(() => taskAnswer=TaskSaves.Copy(_taskClip.TaskNum,taskNew))) {
+			else if(!SetupListsL.TrySave(() => taskAnswer=TaskSaves.Copy(_taskClip,taskNew))) {
 				return false;
 			}
 			RefillLocalTaskGrids(taskAnswer!.Task,TaskNotes.GetForTask(taskAnswer.Task.TaskNum),taskAnswer.ListSignalNums);
@@ -48,7 +48,7 @@ namespace OpenPmsDental {
 		///<summary>taskListNew: the list of the clipboard as it is to be here. isInMainOrUser: the lists below keep their dates.</summary>
 		private bool Routed_MoveList(TaskList taskListNew,bool isInMainOrUser) {
 			long parentOld=_taskListClip.Parent;
-			if(!SetupListsL.TrySave(() => TaskListSaves.Move(taskListNew,parentOld,isClearingDates:!isInMainOrUser))) {
+			if(!SetupListsL.TrySave(() => TaskListSaves.Move(_taskListClip,taskListNew,parentOld,isClearingDates:!isInMainOrUser))) {
 				FillGrid();
 				return false;
 			}

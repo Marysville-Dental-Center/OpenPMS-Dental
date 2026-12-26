@@ -766,6 +766,10 @@ namespace OpenPmsDental {
 		}
 
 		private void listObjectType_MouseDown(object sender,System.Windows.Forms.MouseEventArgs e) {
+			if(TaskCalls.IsOn() && !Routed_CanChangePatient()) {
+				FillObject();
+				return;
+			}
 			if(TaskCur.KeyNum>0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"The linked object will no longer be attached.  Continue?")) {
 					FillObject();
@@ -795,6 +799,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butChange_Click(object sender,System.EventArgs e) {
+			if(TaskCalls.IsOn() && !Routed_CanChangePatient()) {
+				return;
+			}
 			FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogCancel) {
@@ -883,6 +890,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butAttachmnents_Click(object sender,EventArgs e) {
+			if(TaskCalls.IsOn() && !Routed_CanOpenAttachments()) {
+				return;
+			}
 			TaskCur.IsNew=IsNew;
 			//26.1: non-modal and owned by this window; one per task (a second click brings it to the front). If the user does not heave edit read
 			//only permission, and the task it read only, set attachment form to read only.

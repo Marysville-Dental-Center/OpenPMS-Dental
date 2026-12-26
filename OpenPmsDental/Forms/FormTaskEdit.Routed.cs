@@ -29,6 +29,24 @@ namespace OpenPmsDental {
 			return IsPending ? _taskPending.ListTaskNotes : TaskNotes.GetForTask(TaskCur.TaskNum);
 		}
 
+		///<summary>An attachment goes on the task as it is stored: while another patient or kind was picked and not saved, it could not be added. A new task keeps its attachments until Save.</summary>
+		private bool Routed_CanOpenAttachments() {
+			if(IsPending || checkIsReadOnly.Checked || (TaskCur.ObjectType==_taskOld.ObjectType && TaskCur.KeyNum==_taskOld.KeyNum)) {
+				return true;
+			}
+			MsgBox.Show(this,"You changed whom this task is about. Save the task first, then open it again to add attachments.");
+			return false;
+		}
+
+		///<summary>A document of an attachment is one patient's, so a new task stays about that patient while it has one.</summary>
+		private bool Routed_CanChangePatient() {
+			if(!IsPending || !GetTaskAttachments().Exists(x => x.DocNum>0)) {
+				return true;
+			}
+			MsgBox.Show(this,"This task has a document of its patient attached. Delete that attachment first, then change whom the task is about.");
+			return false;
+		}
+
 		private List<TaskAttachment> GetTaskAttachments() {
 			return IsPending ? _taskPending.ListTaskAttachments : TaskAttachments.GetManyByTaskNum(TaskCur.TaskNum);
 		}

@@ -217,7 +217,7 @@ namespace OpenPmsApi.Tests {
 			TaskSaves.Update(new object(),task,taskOld,new TaskChangeOptions { Reason=TaskChangeReason.SentToMe });
 			_kit.AssertBody("{'TaskListNum':13,'Reason':'SentToMe'}");
 			_kit.TakeRequests();
-			TaskAnswer taskAnswer=TaskSaves.Copy(31,new B.Task { TaskListNum=14,DateTask=new DateTime(2026,3,5),DateType=B.TaskDateType.Day });
+			TaskAnswer taskAnswer=TaskSaves.Copy(new B.Task { TaskNum=31 },new B.Task { TaskListNum=14,DateTask=new DateTime(2026,3,5),DateType=B.TaskDateType.Day });
 			_kit.AssertBody("{'TaskListNum':14,'DateTask':'2026-03-05','DateType':'Day','IsRepeating':false}");
 			_kit.AssertRequests("POST /tasks/31/Copy");
 			Assert.AreEqual("As it is now",taskAnswer.Task.Descript);

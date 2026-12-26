@@ -51,8 +51,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		}
 
 		///<summary>Moves the list with everything in it to where it says (its Parent, date, date type and whether it repeats), unless it is no longer where it was cut (parentOld).
-		///isClearingDates: the lists below lose their dates.</summary>
-		public static void Move(TaskList taskList,long parentOld,bool isClearingDates) {
+		///isClearingDates: the lists below lose their dates. saved: the clipboard's list, so that the same move after an answer that never came is known again.</summary>
+		public static void Move(object saved,TaskList taskList,long parentOld,bool isClearingDates) {
 			ApiOperation apiOperation=ApiOperations.MoveTaskList;
 			JsonObject body=new JsonObject { ["Parent"]=SetupListCalls.ToKey(taskList.Parent),["FromParent"]=SetupListCalls.ToKey(parentOld),
 				["DateTL"]=taskList.DateTL.Year<1880 ? null : taskList.DateTL.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),["DateType"]=taskList.DateType.ToString(),
@@ -61,7 +61,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				body["ClearDates"]=true;
 			}
 			try {
-				Take(taskList,TaskCalls.Save<JsonObject>(new object(),apiOperation,body,TaskCalls.Path(_pathName,taskList.TaskListNum)).Value!,apiOperation);
+				Take(taskList,TaskCalls.Save<JsonObject>(saved,apiOperation,body,TaskCalls.Path(_pathName,taskList.TaskListNum)).Value!,apiOperation);
 			}
 			catch(ApiException ex) when(ex.Code=="into_itself") {
 				throw TaskCalls.MakeRefused(apiOperation,ex.Status,ex.Code,

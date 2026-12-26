@@ -61,7 +61,7 @@ namespace OpenPmsApi.Tests {
 			B.TaskLists.Update(taskList,taskListOld);//its answer was lost: it is as it was to be
 			_kit.AssertRequests("GET /tasklists/11");
 			taskList.Parent=0;
-			TaskListSaves.Move(taskList,3,isClearingDates:true);
+			TaskListSaves.Move(taskList,taskList,3,isClearingDates:true);
 			_kit.AssertBody("{'Parent':null,'FromParent':3,'DateTL':null,'DateType':'None','IsRepeating':false,'ClearDates':true}");
 			_kit.TakeRequests();
 			B.TaskLists.Archive(taskList);
@@ -70,6 +70,31 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("POST /tasklists/11/Archive","POST /tasklists/11/Unarchive");
 			B.TaskLists.Delete(taskList);
 			_kit.AssertRequests("GET /tasklists/11","DELETE /tasklists/11");
+		}
+
+		///<summary>No answer came, and the user pastes, moves or copies again: the same request goes with the same key, so nothing is there twice. After an answer the next one is another.</summary>
+		[TestMethod]
+		public void AfterALostAnswer_ThePasteTheMoveAndTheCopy_AreKnownAgain() {
+			B.TaskList taskListClip=StoredList();
+			B.TaskList taskListNew=taskListClip.Copy();
+			taskListNew.Parent=0;
+			_kit.Api.Serve(ApiOperations.CopyTask,call => TasksKit.ToJson(new B.Task { TaskNum=99,Descript="Copy" }));
+			_kit.Api.Serve(ApiOperations.CopyAlertCategory,call => new JsonObject { ["AlertCategoryNum"]=6,["Description"]="Clinical(Copy)",["InternalName"]="",["IsHQCategory"]=false });
+			B.Task taskClip=new B.Task { TaskNum=31 };
+			object savedCopy=new object();
+			foreach(Action action in new Action[] { () => TaskListSaves.Move(taskListClip,taskListNew.Copy(),3,isClearingDates:false),() => TaskSaves.Copy(taskClip,new B.Task { TaskListNum=14 }),
+				() => AlertSaves.CopyCategory(savedCopy,5) })
+			{
+				_kit.Server.ClearRequests();
+				_kit.Api.CountAnswersToLose=10;
+				Assert.Throws<ApiException>(action);
+				_kit.Api.CountAnswersToLose=0;
+				action();
+				List<string> listKeys=_kit.Server.GetRequests().Where(x => x.Method=="POST").Select(x => x.GetHeader("Idempotency-Key")).ToList();
+				Assert.AreEqual(1,listKeys.Distinct().Count(),"one save, however often it was sent");
+				action();
+				Assert.AreNotEqual(listKeys[0],_kit.Server.GetRequests().Last(x => x.Method=="POST").GetHeader("Idempotency-Key"),"another paste");
+			}
 		}
 
 		[TestMethod]
@@ -90,7 +115,7 @@ namespace OpenPmsApi.Tests {
 		public void TheRefusals_AreTheProgramsWords() {
 			B.TaskList taskList=StoredList();
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"into_itself","No");
-			StringAssert.StartsWith(Assert.ThrowsExactly<ApiException>(() => TaskListSaves.Move(taskList,3,false)).Message,"Cannot cut and paste a task list into itself.");
+			StringAssert.StartsWith(Assert.ThrowsExactly<ApiException>(() => TaskListSaves.Move(taskList,taskList,3,false)).Message,"Cannot cut and paste a task list into itself.");
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"is_inbox","No");
 			Assert.AreEqual("Not allowed to delete task list because it is attached to a user inbox.",Assert.ThrowsExactly<ApiException>(() => B.TaskLists.Delete(taskList)).Message);
 			foreach((string kind,string text) in new[] { ("TaskList","child lists"),("Task","child tasks") }) {

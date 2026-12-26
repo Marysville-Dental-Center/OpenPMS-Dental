@@ -118,9 +118,12 @@ namespace OpenPmsDental {
 			InsertCopyAlertCategory(_listAlertCategoriesCustom[gridCustom.GetSelectedIndex()].Copy());
 		}
 
+		///<summary>MA-ROUTE-TASKS: a copy that got no answer is not made twice when it is asked for again.</summary>
+		private readonly object _savedCopy=new object();
+
 		private void InsertCopyAlertCategory(AlertCategory alertCategory) {
 			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
-				if(SetupListsL.TrySave(() => AlertSaves.CopyCategory(alertCategory.AlertCategoryNum))) {
+				if(SetupListsL.TrySave(() => AlertSaves.CopyCategory(_savedCopy,alertCategory.AlertCategoryNum))) {
 					DataValid.SetInvalidNoSignal(InvalidType.AlertCategories,InvalidType.AlertCategoryLinks);
 				}
 				FillGrids();

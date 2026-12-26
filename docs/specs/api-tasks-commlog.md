@@ -816,6 +816,9 @@ In Database Maintenance ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md)
     `patient.AddrNote`, and the check named them every time. **Fixed**: the character is a query parameter. The API: the same.
 52. `FrmCommItem.xaml.cs`, GetSignatureKey: a commlog was signed over the text as typed, and the database keeps no emoji, so the signature showed as invalid at once. Through the API it would have been refused each time.
     **Fixed** on both ways, and for the other signed texts: [port note SIGNED-TEXTS](../port-notes/SIGNED-TEXTS.md).
+53. `DI/Tasks.cs`, Insert: a new repeating task sent with Send To to a list that does not repeat is stored there: it repeats nowhere, and its window does not let it be done. **Fixed by the move**: `createTask` refuses it.
+54. `F/FormTaskEdit.cs`, SaveCur: a new task whose Date/Time Entry was emptied is stored without one, and the window then shows the time of each opening. **Fixed by the move**: the time of saving.
+55. `F/FormTaskAttachmentEdit.cs`, butSave: every Save writes the description into the document, over one changed in Imaging since. **Fixed by the move**: an attachment without a change writes nothing.
 
 In the service: 5.2, rows 1 to 9.
 

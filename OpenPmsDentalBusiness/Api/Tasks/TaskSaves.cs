@@ -112,12 +112,13 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			}
 		}
 
-		///<summary>Pastes a copy of the task, as it is now, where taskThere says: its list, date, date type and whether it repeats.</summary>
-		public static TaskAnswer Copy(long taskNum,Task taskThere) {
+		///<summary>Pastes a copy of the task, as it is now, where taskThere says: its list, date, date type and whether it repeats. taskClip: the clipboard's task, so that the same paste after an answer that
+		///never came makes no second copy.</summary>
+		public static TaskAnswer Copy(Task taskClip,Task taskThere) {
 			JsonObject body=new JsonObject { ["TaskListNum"]=SetupListCalls.ToKey(taskThere.TaskListNum),
 				["DateTask"]=taskThere.DateTask.Year<1880 ? null : taskThere.DateTask.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
 				["DateType"]=taskThere.DateType.ToString(),["IsRepeating"]=taskThere.IsRepeating };
-			return Take(TaskCalls.Save<JsonObject>(new object(),ApiOperations.CopyTask,body,TaskCalls.Path(_pathName,taskNum)).Value!,ApiOperations.CopyTask,null);
+			return Take(TaskCalls.Save<JsonObject>(taskClip,ApiOperations.CopyTask,body,TaskCalls.Path(_pathName,taskClip.TaskNum)).Value!,ApiOperations.CopyTask,null);
 		}
 		#endregion Added
 
@@ -349,7 +350,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				isCreating:true).Value!,apiOperation).TaskAttachmentNum;
 		}
 
-		///<summary>The same for a changed one. Its description is always sent, so that the document gets it, as with every save of the window.</summary>
+		///<summary>The same for a changed one. Its description is always sent; one that did not change writes nothing, so a description that the document got in Imaging since stays (api-tasks-commlog.md, section
+		///9, 55).</summary>
 		public static void UpdateAttachment(TaskAttachment taskAttachment,TaskAttachment taskAttachmentOld) {
 			taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,() => taskAttachmentOld.Description,taskAttachment.TaskNum);
 			taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,() => taskAttachmentOld.TextValue,taskAttachment.TaskNum);

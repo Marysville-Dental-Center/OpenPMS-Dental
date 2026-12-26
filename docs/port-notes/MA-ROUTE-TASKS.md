@@ -67,8 +67,8 @@ Some checks and tools of Database Maintenance write nearly every table. With an 
   available in this version of the OpenPMS API.` and the program does not write the table.
 - **Clinics below zero** are looked for in the same tables with an area routed or not: adjustments, payments, splits and payment plan charges were in neither, so that with the ledger routed nobody would have looked.
 - **Spec Char**: `SpecialCharactersInNotes`, Fix, of the same operations; for `definition.ItemName` it is `runSetupMaintenanceCheck`'s and takes out the character 0, as the program does.
-- **Notes White Space, Invalid Characters (GDI+)**: `cleanNotesWhiteSpace` and `cleanInvalidCharacters` with the columns of the routed areas in one call, the rest by the program. A refusal of the first is a line of its log,
-  one of the second leaves everything as it was. The API enters its columns of the second in the security log, the program its own.
+- **Notes White Space, Invalid Characters (GDI+)**: `cleanNotesWhiteSpace` and `cleanInvalidCharacters` with the columns of the routed areas in one call, the rest by the program. A refusal of the first is a line of its log. When the second refuses, each column goes alone:
+  what is refused is named with the reason, and the others are done. The wiki's pages are cleaned by the program always. The API enters its columns of the second in the security log, the program its own.
 
 Checking and scanning only read, and stay the program's. Tests: A, `WideMaintenanceDbTests` in `BDBMTests`, and `WideMaintenanceTablesTests`, which compares the tables of each area with those the program writes there. Users,
 permissions and preferences have no such operation and keep the program's fix.
@@ -78,7 +78,7 @@ permissions and preferences have no such operation and keep the program's fix.
 | Part | Tables | What is missing |
 |---|---|---|
 | Reads of lists, counts, tabs, the commlogs of the Chart and the Account, the alerts menu | none written | they move with [the reads](../specs/api-migration.md#7-reads). `listTaskListCounts` was compared only |
-| Database Maintenance, Invalid Characters (GDI+) for sheets and the wiki | `sheetfield`, `wikipage` | the API refuses these two columns until it writes their tables |
+| Database Maintenance, Invalid Characters (GDI+) for the wiki | `wikipage` | the wiki is not routed. The API takes `sheetfield` after `b716e25c`; until then it refuses that column, and the log names it |
 | Setup > Tasks > Inboxes: `userod.TaskListInBox` | the users' area | theirs |
 | The Central Manager's sync | writes no `alertsub` (bug 24) | nothing |
 
@@ -123,9 +123,23 @@ number in the list below), or **CLOSE (program)**.
 | 23 | Alert subscriptions someone else changed since Edit User was opened | mixed with these | refused, the rest of the user is saved | OWNER, as 1 |
 | 25 | What may stand between a word for a card's code (CVV, CID) and the code | up to five signs of any kind | up to three spaces, colons and # | CLOSE (API) 2 |
 | 26 | An ID whose digits stand in several runs with dashes or spaces between them (`30569309025904-01`), typed only with one of them | stays | masked; a signed entry is refused, with a message | CLOSE (API) 3 |
+| 27 | A new task of the kind Patient without a patient, as the toolbar's Tasks makes it when none is selected | saved | refused | CLOSE (API) 4 |
+| 29 | The alert for a medical lab with another name or birth date, while labs are imported by the program | raised | lost, a line in the log | CLOSE (API) 5 |
+| 33 | Copy User: categories subscribed to at different clinics | copied as they are | every category at every clinic | CLOSE (API) 7 |
+| 34 | A list with a list put into it meanwhile, deleted | "child lists" | "child tasks" | CLOSE (API) 6 |
+| 35 | A repeating task sent to a list that does not repeat | stored there; it repeats nowhere and cannot be done in its window | refused | BUG 53 |
+| 36 | A new task with an empty Date/Time Entry | none stored; the window shows the time of opening | the time of saving | BUG 54 |
+| 37 | An attachment saved without a change | its description goes over a newer one of the document | the document stays | BUG 55 |
 
-24 differences (19 and 24 are closed): 17 bugs of the program, 5 of the owner, 2 to close by the API (25 and 26, read at the service `b716e25c`, 2026-12-25). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
+31 differences (19, 24, 28 and 30 to 32 are closed): 20 bugs of the program, 5 of the owner, 6 to close by the API (read again at `b716e25c` on 2026-12-25 (read, not run)). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
 the reminders' next ones, who gets a mark and a pop-up for each button, permissions and the date limit, the questions and refusals' words, what a paste does in each tab, the inbox rules.
+
+Closed by the program on 2026-12-25:
+
+- 28: a commlog is signed over the text as it is stored, so an emoji does not make it invalid, on either way ([SIGNED-TEXTS](SIGNED-TEXTS.md)).
+- 30: a document cannot be attached to a stored task before a patient that was just picked is saved, and a new task keeps its patient while it has documents; the window says so at once.
+- 31: the texts of alerts, staff messages and alert categories are cleaned as those of rows are (`ApiTexts`).
+- 32: Paste of a task, Move of a list and Copy of an alert category pressed again after a lost answer are the same save.
 
 ## To close by the API
 
@@ -135,7 +149,12 @@ Of the typed notes, read at `b716e25c`:
 2. Between the word and the code: up to five signs that are no letters, digits or line ends, as in the program (`crates/core/src/card_numbers.rs:302`, `GAP`).
 3. Each run of an ID's digits stays, besides those of a stretch between letters and all together (`typed.rs`, `over_but`). Served for runs with letters between them; not for those with a dash or a space.
 
-Nothing else. The service serves the area since its commit `3cc52021`, which no practice runs before the release that names it.
+4. `createTask`: the kind Patient with `KeyNum` 0 is taken, as `updateTask` does.
+5. `createAlertItem`: `FormType` `FormMedLabEdit`, which the specification has.
+6. `deleteTaskList`: 409 `in_use` names what holds it.
+7. A user's alert subscriptions copied to another as they are. `replaceAlertSubs` stores every category at every clinic, so the program cannot do it with the operations there are. Edit User makes only full sets; older rows alone are different.
+
+And the area's feature, `TasksCommlogArea` on `/tasks`, which is not listed at `b716e25c`. The service serves the area since its commit `3cc52021`, which no practice runs before the release that names it.
 
 Closed by the service (specification `8790ed0`): a note with `KeepDone` on a task that is not done tells its readers at once, marks and pop-up, as the program does; the program sends `Notify` only when the window opens a done task again.
 

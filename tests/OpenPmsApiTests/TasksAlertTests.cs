@@ -87,7 +87,7 @@ namespace OpenPmsApi.Tests {
 			AlertSaves.SaveCategory(alertCategory,"Clinical",new List<B.AlertType> { B.AlertType.SignatureCleared },new List<B.AlertType> { B.AlertType.Generic });
 			_kit.AssertBody("{'Description':'Clinical notes','AlertTypes':['SignatureCleared'],'ShownAlertTypes':['Generic']}");
 			_kit.TakeRequests();
-			AlertSaves.CopyCategory(5);
+			AlertSaves.CopyCategory(new object(),5);
 			AlertSaves.DeleteCategory(5);
 			_kit.AssertRequests("POST /alertcategories/5/Copy","GET /alertcategories/5","DELETE /alertcategories/5");
 			StoreCategory("Theirs");
