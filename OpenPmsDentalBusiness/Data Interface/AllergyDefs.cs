@@ -264,7 +264,7 @@ namespace OpenPmsDentalBusiness{
 			return result;
 		}
 
-		///<summary>Returns the name of the allergy. Returns an empty string if allergyDefNum=0.</summary>
+		///<summary>Returns the name of the allergy. Returns an empty string if allergyDefNum=0 or if there is none with that number.</summary>
 		public static string GetDescription(long allergyDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),allergyDefNum);
@@ -272,7 +272,11 @@ namespace OpenPmsDentalBusiness{
 			if(allergyDefNum==0) {
 				return "";
 			}
-			return Crud.AllergyDefCrud.SelectOne(allergyDefNum).Description;
+			AllergyDef allergyDef=Crud.AllergyDefCrud.SelectOne(allergyDefNum);
+			if(allergyDef==null) {
+				return "";
+			}
+			return allergyDef.Description;
 		}
 
 		///<summary>Returns the AllergyDef with the corresponding SNOMED allergyTo code. Returns null if codeValue is empty string.</summary>

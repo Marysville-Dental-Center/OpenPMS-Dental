@@ -148,6 +148,16 @@ namespace M2MEDTests {
 			Assert.AreEqual(1,Count("allergydef"));
 		}
 
+		///<summary>Setup, Preferences (Chart) shows the "None" allergy this way: with a number that no allergy has any more, none of its pages could be opened.</summary>
+		[TestMethod]
+		public void GetDescription_IsEmptyWhenTheAllergyIsGone() {
+			AllergyDef allergyDef=InsertDef("Latex");
+			Assert.AreEqual("Latex",AllergyDefs.GetDescription(allergyDef.AllergyDefNum));
+			DataCore.NonQ("DELETE FROM allergydef");
+			Assert.AreEqual("",AllergyDefs.GetDescription(allergyDef.AllergyDefNum));
+			Assert.AreEqual("",AllergyDefs.GetDescription(0));
+		}
+
 		[TestMethod]
 		public void SetAllergyDefNum_ChangesOnlyTheGivenRows() {
 			AllergyDef allergyDefA=InsertDef("Latex");

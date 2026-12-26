@@ -322,6 +322,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Treatment plans: opening Sign TP and saving no longer invalidates or erases a signature, and signing for the practice no longer invalidates the patient's.
 - Treatment plans: a note or a change made at the desk no longer erases a signature the patient made on a tablet or the website meanwhile; the program says when a plan was signed while it was open.
 - Treatment plans: a cleared signature no longer shows a signing date.
+- **Setup > Preferences** opens again when the allergy chosen on its page Chart as "Indicator patient has no allergies" was deleted; that box is empty then. Before, the window broke off with an error until Database Maintenance was run.
 - Treatment plans: a saved plan whose presenter is not a user of the program any more opens again, with "(unknown)" as its presenter. Saving it keeps the presenter's number unless you pick another.
 - Treatment plans: on a computer whose region writes decimals with a comma, signatures made on the website or a tablet no longer show as invalid.
 - Treatment plans: saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go before the last visit.
