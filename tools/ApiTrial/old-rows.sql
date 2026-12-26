@@ -1962,6 +1962,167 @@ INSERT INTO hl7msg (HL7MsgNum,HL7Status,MsgText,AptNum,PatNum,Note) VALUES
   (7003102,3,'MSH|^~\\&|OLD|OLD|||20120305093000||ADT^A04|1|P|2.3\rPID|1||7999999||OLDROW31^NOBODY\r',7999999,7999999,'Failed'),
   (7003103,99,NULL,0,0,'A status that is not known');
 
+/* 32. Tables that the blocks before leave empty: statement and visit links, EOB scans, labs, the insurance log, notes and automations, views, coverage, vaccines, vital signs, medicines
+   Met by: Ledger, Procedures, Claims, Clinical, Insurance setup, Setup lists, Appointments. */
+INSERT INTO patient (PatNum,LName,FName,Gender,Birthdate,Address,City,State,Zip,HmPhone,Guarantor,PriProv,BillingType,AddrNote,FamFinUrgNote,
+  DateFirstVisit,ClinicNum,Title,SecDateEntry) VALUES
+  (7003201,'Oldrow32','Tables',1,'1980-05-02','101 Fictional Street','Ambervale','WA','98101','(206)555-0101',7003201,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02');
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,Surf,ToothNum,ProcStatus,ProvNum,DateEntryC,ClinicNum,CodeNum,CodeMod1,CodeMod2,CodeMod3,
+  CodeMod4,RevCode,UnitQty,DateTP,SecDateEntry,DateComplete) VALUES
+  (7003201,7003201,@day - INTERVAL 60 DAY,100.0,'MO','14',2,7000001,@day - INTERVAL 60 DAY,7000001,7000002,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003202,7003201,@day - INTERVAL 40 DAY,300.0,'','3',2,7000001,@day - INTERVAL 40 DAY,7000001,7000003,'','','','','',1,@day - INTERVAL 40 DAY,@day - INTERVAL 40 DAY,@day - INTERVAL 40 DAY),
+  (7003203,7003201,@day - INTERVAL 40 DAY,300.0,'','3',1,7000001,@day - INTERVAL 40 DAY,7000001,7000003,'','','','','',1,@day - INTERVAL 40 DAY,@day - INTERVAL 40 DAY,'0001-01-01'),
+  (7003204,7003201,@day - INTERVAL 30 DAY,300.0,'','30',1,7000001,@day - INTERVAL 30 DAY,7000001,7000003,'','','','','',1,@day - INTERVAL 30 DAY,@day - INTERVAL 30 DAY,'0001-01-01');
+INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,ProcDate,DateEntry,ClinicNum) VALUES
+  (7003201,@day - INTERVAL 30 DAY,5.0,7003201,7000039,7000001,'Late charge',@day - INTERVAL 30 DAY,@day - INTERVAL 30 DAY,7000001);
+INSERT INTO statement (StatementNum,PatNum,DateSent,DateRangeFrom,DateRangeTo,Note,NoteBold,IsSent,StatementType,InsEst,BalTotal) VALUES
+  (7003201,7003201,@day - INTERVAL 30 DAY,@day - INTERVAL 90 DAY,@day - INTERVAL 30 DAY,'','',1,'NotSet',0,100.0);
+INSERT INTO statementprod (StatementProdNum,StatementNum,FKey,ProdType,LateChargeAdjNum,DocNum) VALUES
+  (7003201,7003201,7003201,0,7003201,0),
+  (7003202,7003201,7999999,0,0,7999999),
+  (7003203,7999999,7003201,0,0,0),
+  (7003204,7003201,7003201,1,7999999,0),
+  (7003205,7003201,7999999,2,0,0),
+  (7003206,0,7003202,0,0,0);
+INSERT INTO procmultivisit (ProcMultiVisitNum,GroupProcMultiVisitNum,ProcNum,ProcStatus,IsInProcess,SecDateTEntry,PatNum) VALUES
+  (7003201,7003201,7003202,2,1,@day - INTERVAL 40 DAY + INTERVAL 540 MINUTE,7003201),
+  (7003202,7003201,7003203,1,1,@day - INTERVAL 40 DAY + INTERVAL 540 MINUTE,7003201),
+  (7003203,7003203,7003204,2,0,'0001-01-01 00:00:00',7003201),
+  (7003204,7999999,7999999,1,1,'0001-01-01 00:00:00',7003201),
+  (7003205,0,7003201,2,0,'0001-01-01 00:00:00',0);
+INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,ClinicNum,CarrierName,PayType) VALUES
+  (7003201,@day - INTERVAL 20 DAY,0.0,'32001','',7000001,'Old Rows Insurance',7000022);
+INSERT INTO eobattach (EobAttachNum,ClaimPaymentNum,DateTCreated,FileName,RawBase64,ClaimNumPreAuth) VALUES
+  (7003201,7003201,@day - INTERVAL 20 DAY + INTERVAL 540 MINUTE,'','',0),
+  (7003202,7003201,@day - INTERVAL 20 DAY + INTERVAL 541 MINUTE,'old eob, file gone.pdf','',0),
+  (7003203,7999999,@day - INTERVAL 20 DAY + INTERVAL 542 MINUTE,'7003203.jpg','',0),
+  (7003204,0,@day - INTERVAL 20 DAY + INTERVAL 543 MINUTE,'7003204.gif','R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',7999999);
+INSERT INTO labpanel (LabPanelNum,PatNum,RawMessage,LabNameAddress,SpecimenCondition,SpecimenSource,ServiceId,ServiceName,MedicalOrderNum) VALUES
+  (7003201,7003201,'','Old Rows Laboratory^1 Fictional Street','','','24331-1','Lipid 1996 panel',0),
+  (7003202,7999999,'not a message','','','','','',7999999);
+INSERT INTO labresult (LabResultNum,LabPanelNum,DateTimeTest,TestName,TestID,ObsValue,ObsUnits,ObsRange,AbnormalFlag) VALUES
+  (7003201,7003201,@day - INTERVAL 60 DAY + INTERVAL 540 MINUTE,'Cholesterol','14647-2','over 200','mg/dL','',3),
+  (7003202,7003201,'0001-01-01 00:00:00','','','','','',0),
+  (7003203,7999999,@day - INTERVAL 60 DAY + INTERVAL 540 MINUTE,'Glucose','2339-0','95','mg/dL','70-100',2);
+INSERT INTO medlab (MedLabNum,SendingApp,SendingFacility,PatNum,ProvNum,PatIDLab,PatIDAlt,PatAge,PatAccountNum,PatFasting,SpecimenID,SpecimenIDFiller,ObsTestID,ObsTestDescript,
+  ObsTestLoinc,ObsTestLoincText,DateTimeCollected,TotalVolume,ActionCode,ClinicalInfo,DateTimeEntered,OrderingProvNPI,OrderingProvLocalID,OrderingProvLName,OrderingProvFName,
+  SpecimenIDAlt,DateTimeReported,ResultStatus,ParentObsID,ParentObsTestID,NotePat,NoteLab,FileName,OriginalPIDSegment) VALUES
+  (7003201,'OLD','OLDLAB',7003201,7000001,'','','','',0,'OLD-32-1','OLD-32-1','001','Old rows test','','',@day - INTERVAL 60 DAY + INTERVAL 480 MINUTE,'','','',@day - INTERVAL 60 DAY + INTERVAL 490 MINUTE,
+    '','','','','',@day - INTERVAL 59 DAY + INTERVAL 480 MINUTE,'F','','','','','',''),
+  (7003202,'OLD','OLDLAB',0,0,'','','','',0,'OLD-32-2','','002','Of nobody yet','','','0001-01-01 00:00:00','','','','0001-01-01 00:00:00','','','','','','0001-01-01 00:00:00','','','','','',
+    'old file, gone.hl7','PID|1||7999999||OLDROW32^NOBODY'),
+  (7003203,'OLD','OLDLAB',7999999,7999999,'','','','',0,'OLD-32-3','OLD-32-3','003','Of a patient who is gone','','',@day - INTERVAL 60 DAY,'','','',@day - INTERVAL 60 DAY,'','','','','',
+    @day - INTERVAL 59 DAY,'P','','','','','','');
+INSERT INTO medlabspecimen (MedLabSpecimenNum,MedLabNum,SpecimenID,SpecimenDescript,DateTimeCollected) VALUES
+  (7003201,7003201,'OLD-32-1','Serum',@day - INTERVAL 60 DAY + INTERVAL 480 MINUTE),
+  (7003202,7999999,'','','0001-01-01 00:00:00');
+INSERT INTO medlabresult (MedLabResultNum,MedLabNum,ObsID,ObsText,ObsLoinc,ObsLoincText,ObsIDSub,ObsValue,ObsSubType,ObsUnits,ReferenceRange,AbnormalFlag,ResultStatus,DateTimeObs,FacilityID,DocNum,Note) VALUES
+  (7003201,7003201,'001','Old rows value','','','','12','','mg/dL','10-20','','F',@day - INTERVAL 59 DAY + INTERVAL 480 MINUTE,'OL',0,''),
+  (7003202,7003201,'002','','','','','','','','','XX','','0001-01-01 00:00:00','',7999999,''),
+  (7003203,7999999,'003','','','','','','','','','','','0001-01-01 00:00:00','',0,'');
+INSERT INTO inseditlog (InsEditLogNum,FKey,LogType,FieldName,OldValue,NewValue,UserNum,ParentKey,Description) VALUES
+  (7003201,7000001,0,'GroupName','Old Rows','Old Rows Plan',7000001,0,'OLD-1 - Old Rows Plan'),
+  (7003202,7999999,2,'Percent','80','50',7999999,7000001,''),
+  (7003203,7000001,1,'CarrierName','','Old Rows Insurance',0,0,''),
+  (7003204,7999999,0,'PlanNum','7999999','DELETED',7000001,0,''),
+  (7003205,7000001,3,'','','',7000001,0,'');
+INSERT INTO autonotecontrol (AutoNoteControlNum,Descript,ControlType,ControlLabel,ControlOptions) VALUES
+  (7003201,'Old rows shade','OneResponse','Which shade?','A1\r\nA2\r\n\r\nA3'),
+  (7003202,'Old rows without options','MultiResponse','','');
+INSERT INTO autonote (AutoNoteNum,AutoNoteName,MainText,Category) VALUES
+  (7003201,'Old rows note','Shade [Prompt:"Old rows shade"].\r\nThen [Prompt:"Old rows prompt, gone"].',0),
+  (7003202,'Old rows note, category gone','',7999999),
+  (7003203,'','A note without a name',0),
+  (7003204,'Old rows note','A second note of this name',0);
+INSERT INTO automation (AutomationNum,Description,Autotrigger,ProcCodes,AutoAction,SheetDefNum,CommType,MessageContent,AptStatus,AppointmentTypeNum,PatStatus) VALUES
+  (7003201,'Old rows: a note to the lab fee',0,'OR070',4,0,0,'The old rows lab fee is complete.',0,0,0),
+  (7003202,'Old rows: a letter, form gone',0,'OR060',0,7999999,0,'',0,0,0),
+  (7003203,'Old rows: a commlog, type gone',0,' OR060, ,GONE,',1,0,7999999,'',0,0,0),
+  (7003204,'',0,'',7,0,0,'',0,7999999,0);
+INSERT INTO automationcondition (AutomationConditionNum,AutomationNum,CompareField,Comparison,CompareString) VALUES
+  (7003201,7003201,4,1,'0'),
+  (7003202,7003202,4,2,'not a number'),
+  (7003203,7999999,0,0,'');
+INSERT INTO apptview (ApptViewNum,Description,ItemOrder,RowsPerIncr,ClinicNum) VALUES
+  (7003201,'Old Rows View',900,1,7000001),
+  (7003202,'',901,0,7999999),
+  (7003203,'Old Rows View, empty',902,1,0);
+INSERT INTO apptviewitem (ApptViewItemNum,ApptViewNum,OpNum,ProvNum,ElementDesc,ElementOrder,ApptFieldDefNum,PatFieldDefNum) VALUES
+  (7003201,7003201,7000001,0,'',0,0,0),
+  (7003202,7003201,7999999,0,'',0,0,0),
+  (7003203,7003201,0,7999999,'',0,0,0),
+  (7003204,7003201,0,7000001,'',0,0,0),
+  (7003205,7003201,0,0,'PatientName',0,0,0),
+  (7003206,7003201,0,0,'OldElement',1,0,0),
+  (7003207,7003201,0,0,'',2,7999999,0),
+  (7003208,7999999,7000001,0,'',0,0,0);
+INSERT INTO userodapptview (UserodApptViewNum,UserNum,ClinicNum,ApptViewNum) VALUES
+  (7003201,7000001,7000001,7003201),
+  (7003202,7000001,7000001,7999999),
+  (7003203,7999999,7000001,7003201),
+  (7003204,7000001,7999999,7003203);
+INSERT INTO covcat (CovCatNum,Description,DefaultPercent,CovOrder,IsHidden,EbenefitCat) VALUES
+  (7003201,'Old Rows Coverage',-1,900,1,0),
+  (7003202,'',101,900,1,0);
+INSERT INTO covspan (CovSpanNum,CovCatNum,FromCode,ToCode) VALUES
+  (7003201,7003201,'OR010','OR050'),
+  (7003202,7003201,'OR050','OR010'),
+  (7003203,7003202,'',''),
+  (7003204,7999999,'OR060','OR060');
+INSERT INTO drugmanufacturer (DrugManufacturerNum,ManufacturerName,ManufacturerCode) VALUES
+  (7003201,'Old Rows Maker','ORM');
+INSERT INTO vaccinedef (VaccineDefNum,CVXCode,VaccineName,DrugManufacturerNum) VALUES
+  (7003201,'999','Old rows vaccine',7003201),
+  (7003202,'','Old rows vaccine, maker gone',7999999);
+INSERT INTO vaccinepat (VaccinePatNum,VaccineDefNum,DateTimeStart,DateTimeEnd,AdministeredAmt,DrugUnitNum,LotNumber,PatNum,Note,FilledCity,FilledST,CompletionStatus,AdministrationNoteCode,
+  UserNum,ProvNumOrdering,ProvNumAdminister,DateExpire,RefusalReason,ActionCode,AdministrationRoute,AdministrationSite) VALUES
+  (7003201,7003201,@day - INTERVAL 60 DAY + INTERVAL 540 MINUTE,@day - INTERVAL 60 DAY + INTERVAL 545 MINUTE,0.5,0,'OLD-LOT',7003201,'','','',0,0,7000001,7000001,7000002,@day + INTERVAL 100 DAY,0,0,0,0),
+  (7003202,7999999,NULL,NULL,0,7999999,'',7003201,'','','',2,0,7999999,7999999,7999999,'0001-01-01',0,0,0,0),
+  (7003203,7003202,@day - INTERVAL 60 DAY,NULL,-1,0,'',7999999,'','','',0,0,0,0,0,'0001-01-01',0,2,0,0);
+INSERT INTO vitalsign (VitalsignNum,PatNum,Height,Weight,BpSystolic,BpDiastolic,DateTaken,Documentation,WeightCode,HeightExamCode,WeightExamCode,BMIExamCode,EhrNotPerformedNum,PregDiseaseNum,BMIPercentile,Pulse) VALUES
+  (7003201,7003201,68,160,120,80,@day - INTERVAL 60 DAY,'','','','','',0,0,-1,72),
+  (7003202,7003201,0,0,0,0,@day - INTERVAL 60 DAY,'','','','','',0,0,-1,0),
+  (7003203,7003201,6800,-1,80,120,@day + INTERVAL 400 DAY,'','','','','',7999999,7999999,200,-5),
+  (7003204,7999999,68,160,120,80,@day - INTERVAL 60 DAY,'','','','','',0,0,-1,72);
+INSERT INTO rxdef (RxDefNum,Drug,Sig,Disp,Refills,Notes,IsControlled,RxCui,IsProcRequired,PatientInstruction) VALUES
+  (7003201,'Old rows medicine 500 mg','One tablet, three times a day','21','0','',0,0,0,''),
+  (7003202,'','','','as needed','',1,7999999,1,''),
+  (7003203,'Old rows medicine 500 mg','','','','A second one of this name',0,0,0,'');
+INSERT INTO rxalert (RxAlertNum,RxDefNum,DiseaseDefNum,AllergyDefNum,MedicationNum,NotificationMsg,IsHighSignificance) VALUES
+  (7003201,7003201,7999999,0,0,'',0),
+  (7003202,7999999,0,7999999,0,'',1);
+
+/* 33. One thing gone and all the rest in order: the patient of a procedure, an appointment, a statement and a payment plan; the code of a procedure, and what hangs on that procedure
+   Met by: Procedures, Appointments, Ledger. */
+INSERT INTO patient (PatNum,LName,FName,Gender,Birthdate,Address,City,State,Zip,HmPhone,Guarantor,PriProv,BillingType,AddrNote,FamFinUrgNote,
+  DateFirstVisit,ClinicNum,Title,SecDateEntry) VALUES
+  (7003301,'Oldrow33','CodeGone',1,'1980-05-02','101 Fictional Street','Ambervale','WA','98101','(206)555-0101',7003301,7000001,7000010,'','','2015-03-02',7000001,'','2015-03-02');
+INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,AptDateTime,ProcDescript,ClinicNum,SecDateTEntry) VALUES
+  (7003301,7999999,1,'/XXXX/',7000014,7000001,'',7000001,@day + INTERVAL 33 DAY + INTERVAL 540 MINUTE,'Filling',7000001,@day - INTERVAL 60 DAY),
+  (7003302,7003301,1,'/XXXX/',7000014,7000001,'',7000001,@day + INTERVAL 33 DAY + INTERVAL 600 MINUTE,'',7000001,@day - INTERVAL 60 DAY),
+  (7003303,7003301,2,'/XXXX/',7000014,7000001,'',7000001,@day - INTERVAL 60 DAY + INTERVAL 600 MINUTE,'',7000001,@day - INTERVAL 90 DAY);
+INSERT INTO procedurelog (ProcNum,PatNum,AptNum,ProcDate,ProcFee,Surf,ToothNum,ProcStatus,ProvNum,DateEntryC,ClinicNum,CodeNum,CodeMod1,CodeMod2,CodeMod3,
+  CodeMod4,RevCode,UnitQty,DateTP,SecDateEntry,DateComplete) VALUES
+  (7003301,7999999,0,@day - INTERVAL 60 DAY,100.0,'MO','14',2,7000001,@day - INTERVAL 60 DAY,7000001,7000002,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003302,7999999,7003301,@day - INTERVAL 60 DAY,100.0,'MO','15',1,7000001,@day - INTERVAL 60 DAY,7000001,7000002,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01'),
+  (7003303,7003301,7003303,@day - INTERVAL 60 DAY,100.0,'MO','14',2,7000001,@day - INTERVAL 60 DAY,7000001,7999999,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY),
+  (7003304,7003301,7003302,@day - INTERVAL 60 DAY,100.0,'MO','15',1,7000001,@day - INTERVAL 60 DAY,7000001,7999999,'','','','','',1,@day - INTERVAL 60 DAY,@day - INTERVAL 60 DAY,'0001-01-01');
+INSERT INTO statement (StatementNum,PatNum,DateSent,DateRangeFrom,DateRangeTo,Note,NoteBold,IsSent,StatementType,InsEst,BalTotal) VALUES
+  (7003301,7999999,@day - INTERVAL 30 DAY,@day - INTERVAL 90 DAY,@day - INTERVAL 30 DAY,'','',1,'NotSet',0,100.0),
+  (7003302,7003301,@day - INTERVAL 30 DAY,@day - INTERVAL 90 DAY,@day - INTERVAL 30 DAY,'','',1,'NotSet',0,100.0);
+INSERT INTO statementprod (StatementProdNum,StatementNum,FKey,ProdType,LateChargeAdjNum,DocNum) VALUES
+  (7003301,7003301,7003301,0,0,0),
+  (7003302,7003302,7003303,0,0,0);
+INSERT INTO payplan (PayPlanNum,PatNum,Guarantor,PayPlanDate,Note,CompletedAmt,PayAmt,NumberOfPayments,IsDynamic,ChargeFrequency,DatePayPlanStart) VALUES
+  (7003301,7999999,7999999,@day - INTERVAL 50 DAY,'',100.0,50.0,2,0,3,@day - INTERVAL 50 DAY),
+  (7003302,7003301,7003301,@day - INTERVAL 50 DAY,'',100.0,50.0,0,1,3,@day - INTERVAL 50 DAY);
+INSERT INTO payplanlink (PayPlanLinkNum,PayPlanNum,LinkType,FKey,SecDateTEntry) VALUES
+  (7003301,7003302,2,7003303,@day - INTERVAL 50 DAY);
+INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDate,Principal,Note,ProvNum,ClinicNum,ProcNum,SecDateTEntry,FKey,LinkType) VALUES
+  (7003301,7003301,7999999,7999999,@day - INTERVAL 50 DAY,50.0,'',7000001,7000001,0,@day - INTERVAL 50 DAY,0,0),
+  (7003302,7003301,7999999,7999999,@day - INTERVAL 20 DAY,50.0,'',7000001,7000001,0,@day - INTERVAL 50 DAY,0,0),
+  (7003303,7003302,7003301,7003301,@day - INTERVAL 50 DAY,50.0,'',7000001,7000001,7003303,@day - INTERVAL 50 DAY,7003303,2);
+
 /* The rows by the name of their kind, so that an action of the trial can ask for "a procedure with a zero date" (KeyNum is the primary key).
    The table is the trial's: no database of the program has it, and the comparison leaves it out. */
 CREATE TABLE openpms_trial_row (
@@ -2511,7 +2672,101 @@ INSERT INTO openpms_trial_row (Kind,TableName,KeyNum) VALUES
   ('zero-date','userod',7002506),
   ('zero-date','clockevent',7002607),
   ('zero-date','dispsupply',7002701),
-  ('zero-date','supplyneeded',7002701);
+  ('zero-date','supplyneeded',7002701),
+  ('statement-product','statementprod',7003201),
+  ('product-gone','statementprod',7003202),
+  ('statement-gone','statementprod',7003203),
+  ('late-charge-gone','statementprod',7003204),
+  ('product-gone','statementprod',7003205),
+  ('statement-zero','statementprod',7003206),
+  ('in-several-visits','procmultivisit',7003201),
+  ('in-several-visits','procmultivisit',7003202),
+  ('visits-disagree','procmultivisit',7003203),
+  ('procedure-gone','procmultivisit',7003204),
+  ('visits-without-group','procmultivisit',7003205),
+  ('file-name-empty','eobattach',7003201),
+  ('file-gone','eobattach',7003202),
+  ('claimpayment-gone','eobattach',7003203),
+  ('picture-in-the-database','eobattach',7003204),
+  ('lab','labpanel',7003201),
+  ('patient-gone','labpanel',7003202),
+  ('lab','labresult',7003201),
+  ('lab-empty','labresult',7003202),
+  ('lab-gone','labresult',7003203),
+  ('lab','medlab',7003201),
+  ('patient-zero','medlab',7003202),
+  ('patient-gone','medlab',7003203),
+  ('lab','medlabspecimen',7003201),
+  ('lab-gone','medlabspecimen',7003202),
+  ('lab','medlabresult',7003201),
+  ('invalid-code','medlabresult',7003202),
+  ('lab-gone','medlabresult',7003203),
+  ('insurance-log','inseditlog',7003201),
+  ('benefit-gone','inseditlog',7003202),
+  ('insurance-log','inseditlog',7003203),
+  ('plan-gone','inseditlog',7003204),
+  ('without-field','inseditlog',7003205),
+  ('prompt','autonotecontrol',7003201),
+  ('prompt-without-options','autonotecontrol',7003202),
+  ('note-with-prompts','autonote',7003201),
+  ('category-gone','autonote',7003202),
+  ('name-empty','autonote',7003203),
+  ('double','autonote',7003201),
+  ('double','autonote',7003204),
+  ('automation','automation',7003201),
+  ('form-gone','automation',7003202),
+  ('definition-gone','automation',7003203),
+  ('appointment-type-gone','automation',7003204),
+  ('automation','automationcondition',7003201),
+  ('invalid-value','automationcondition',7003202),
+  ('automation-gone','automationcondition',7003203),
+  ('view','apptview',7003201),
+  ('name-empty','apptview',7003202),
+  ('view-without-items','apptview',7003203),
+  ('operatory-gone','apptviewitem',7003202),
+  ('provider-gone','apptviewitem',7003203),
+  ('old-value','apptviewitem',7003206),
+  ('definition-gone','apptviewitem',7003207),
+  ('view-gone','apptviewitem',7003208),
+  ('view-of-a-user','userodapptview',7003201),
+  ('view-gone','userodapptview',7003202),
+  ('double','userodapptview',7003201),
+  ('double','userodapptview',7003202),
+  ('user-gone','userodapptview',7003203),
+  ('clinic-gone','userodapptview',7003204),
+  ('percent-odd','covcat',7003201),
+  ('percent-odd','covcat',7003202),
+  ('span','covspan',7003201),
+  ('span-backwards','covspan',7003202),
+  ('span-empty','covspan',7003203),
+  ('category-gone','covspan',7003204),
+  ('vaccine','vaccinedef',7003201),
+  ('definition-gone','vaccinedef',7003202),
+  ('vaccine','vaccinepat',7003201),
+  ('definition-gone','vaccinepat',7003202),
+  ('patient-gone','vaccinepat',7003203),
+  ('measurement','vitalsign',7003201),
+  ('measurement-zero','vitalsign',7003202),
+  ('invalid-measurement','vitalsign',7003203),
+  ('patient-gone','vitalsign',7003204),
+  ('medicine','rxdef',7003201),
+  ('name-empty','rxdef',7003202),
+  ('double','rxdef',7003201),
+  ('double','rxdef',7003203),
+  ('definition-gone','rxalert',7003201),
+  ('medicine-gone','rxalert',7003202),
+  ('only-patient-gone','procedurelog',7003301),
+  ('only-patient-gone','procedurelog',7003302),
+  ('only-patient-gone','appointment',7003301),
+  ('only-patient-gone','statement',7003301),
+  ('only-patient-gone','payplan',7003301),
+  ('only-patient-gone','payplancharge',7003301),
+  ('only-code-gone','procedurelog',7003303),
+  ('only-code-gone','procedurelog',7003304),
+  ('with-a-gone-code','appointment',7003302),
+  ('with-a-gone-code','appointment',7003303),
+  ('with-a-gone-code','statement',7003302),
+  ('with-a-gone-code','payplan',7003302);
 
 SET SESSION timestamp=DEFAULT;
 SET SESSION sql_mode=@old_sql_mode;
