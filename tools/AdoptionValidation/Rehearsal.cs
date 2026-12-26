@@ -52,8 +52,9 @@ namespace AdoptionValidation {
 		public const string DbPrefix="synth_m1z_";
 		///<summary>The tables that hold the time of adoption. The report comparisons can only allow them whole, so the runs and the second pass are
 		///compared on them row by row (RowComparer), from a snapshot taken right after adoption (the run's _snap database). securityloghash is not one
-		///of them since SECLOGHASH: the program writes no hash rows, so it is compared by its report like every other table.</summary>
-		public static readonly string[] ArraySnapshotTables={ "preference","securitylog" };
+		///of them since SECLOGHASH: the program writes no hash rows, so it is compared by its report like every other table. forksetting is one since step 2026122520, which stores
+		///when quarterly repeating charges began to be billed every three months; the second pass writes nothing there and compares it by its report.</summary>
+		public static readonly string[] ArraySnapshotTables={ "preference","securitylog","forksetting" };
 
 		///<summary>The rules that let two adoptions of the same database differ in the time of adoption: the tables that hold it (ArraySnapshotTables,
 		///whole, with the given reason; they are compared row by row elsewhere), and each new timestamp column the ALTER TABLE fills with its own time
@@ -837,7 +838,7 @@ namespace AdoptionValidation {
 			}
 			List<string> listBaselineDiffs=new List<string>();
 			List<string> listAdoptedDiffs=new List<string>();
-			//The reports compare every table but the two that hold the time of adoption (preference, securitylog); those are compared row by row below. The new timestamp
+			//The reports compare every table but the three that hold the time of adoption (ArraySnapshotTables); those are compared row by row below. The new timestamp
 			//columns that hold the time of the ALTER TABLE (insbluebook.DateTStamp) are allowed to differ too; adopt's row check holds each run's to
 			//one time in every row.
 			AllowedDifferences allowedTimes=new AllowedDifferences { Rules=GetTimeOfAdoptionRules("compared row by row instead") };
@@ -857,9 +858,9 @@ namespace AdoptionValidation {
 					: string.Join("; ",listBaselineDiffs.Take(20)) });
 			rehearsalResult.ListCrossRunChecks.Add(new CheckResult { Id="X2",Name="Every run ends with an identical adopted database, apart from the time of adoption",
 				Passed=listAdoptedDiffs.Count==0,
-				Detail=listAdoptedDiffs.Count==0 ? listAdopted.Count+" adopted databases identical: every table except preference and securitylog "
-					+"by its report (row counts, CHECKSUM TABLE, every column checksum, every total); those two row by row, where they differ only in the time "
-					+"of adoption: the value of ForkAdoptedFrom and securitylog.LogDateTime ("+countLogTimes+" rows)"+(Migration26_1Plan.GetAlterTimeColumns().Count==0 ? ""
+				Detail=listAdoptedDiffs.Count==0 ? listAdopted.Count+" adopted databases identical: every table except "+string.Join(", ",ArraySnapshotTables)
+					+" by its report (row counts, CHECKSUM TABLE, every column checksum, every total); those row by row, where they differ only in the time "
+					+"of adoption: the values of ForkAdoptedFrom and "+ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS+", and securitylog.LogDateTime ("+countLogTimes+" rows)"+(Migration26_1Plan.GetAlterTimeColumns().Count==0 ? ""
 						: "; and "+string.Join(", ",Migration26_1Plan.GetAlterTimeColumns())+", which the ALTER TABLE that adds it fills with its own time")
 					: string.Join("; ",listAdoptedDiffs.Take(20)) });
 			List<string> listOutcomes=rehearsalResult.ListRuns.Select(x => string.Join(",",x.ListChecks.Select(y => y.Id+"="+y.Passed))).Distinct().ToList();
@@ -871,21 +872,12 @@ namespace AdoptionValidation {
 		private void CompareSnapshots(List<string> listSnapshots,List<string> listAdoptedDiffs,ref long countLogTimes) {
 			using(Db db=Db.Open(_options.Server)) {
 				for(int i=1;i<listSnapshots.Count;i++) {
-					//Row by row: preference may differ only in ForkAdoptedFrom's value, securitylog only in LogDateTime. Everything else in them, every row
-					//and every other column, must be identical.
-					RowComparer.TableDiff diffPreference=RowComparer.Compare(db,listSnapshots[0],listSnapshots[i],"preference");
-					foreach(RowComparer.ChangedRow changed in diffPreference.ListChanged) {
-						string name=Convert.ToString(db.Scalar("SELECT PrefName FROM `"+listSnapshots[0]+"`.preference WHERE PrefNum="
-							+changed.Key.ToString(CultureInfo.InvariantCulture)));
-						if(name!=ForkVersions.PREF_FORK_ADOPTED_FROM || changed.ListColumns.Count!=1 || changed.ListColumns[0]!="ValueString") {
-							listAdoptedDiffs.Add("run "+(i+1)+": preference "+name+" (PrefNum "+changed.Key+") differs in "+string.Join(", ",changed.ListColumns));
-						}
-					}
-					if(diffPreference.CountOnlyFirst>0 || diffPreference.CountOnlySecond>0 || diffPreference.ListColumnsInOneOnly.Count>0
-						|| diffPreference.CountChanged>diffPreference.ListChanged.Count)
-					{
-						listAdoptedDiffs.Add("run "+(i+1)+": "+diffPreference.Describe());
-					}
+					//Row by row: preference may differ only in ForkAdoptedFrom's value, forksetting only in the time that step 2026122520 stores, securitylog only in
+					//LogDateTime. Everything else in them, every row and every other column, must be identical.
+					listAdoptedDiffs.AddRange(CompareSettings(db,listSnapshots[0],listSnapshots[i],"preference","PrefNum","PrefName","ValueString",ForkVersions.PREF_FORK_ADOPTED_FROM)
+						.Select(x => "run "+(i+1)+": "+x));
+					listAdoptedDiffs.AddRange(CompareSettings(db,listSnapshots[0],listSnapshots[i],"forksetting","ForkSettingNum","SettingKey","SettingValue",
+						ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS).Select(x => "run "+(i+1)+": "+x));
 					RowComparer.TableDiff diffLog=RowComparer.Compare(db,listSnapshots[0],listSnapshots[i],"securitylog",new[] { "LogDateTime" });
 					if(!diffLog.IsIdentical) {
 						listAdoptedDiffs.Add("run "+(i+1)+": "+diffLog.Describe());
@@ -894,6 +886,22 @@ namespace AdoptionValidation {
 						+"USING(SecurityLogNum) WHERE NOT (a.LogDateTime<=>b.LogDateTime)");
 				}
 			}
+		}
+
+		///<summary>What differs in a table of settings of two databases, row by row, but for the value of the one setting that holds the time of adoption (nameOfTime).</summary>
+		internal static List<string> CompareSettings(Db db,string first,string second,string table,string columnKey,string columnName,string columnValue,string nameOfTime) {
+			List<string> listDiffs=new List<string>();
+			RowComparer.TableDiff tableDiff=RowComparer.Compare(db,first,second,table);
+			foreach(RowComparer.ChangedRow changed in tableDiff.ListChanged) {
+				string name=Convert.ToString(db.Scalar("SELECT "+columnName+" FROM `"+first+"`."+table+" WHERE "+columnKey+"="+changed.Key.ToString(CultureInfo.InvariantCulture)));
+				if(name!=nameOfTime || changed.ListColumns.Count!=1 || changed.ListColumns[0]!=columnValue) {
+					listDiffs.Add(table+" "+name+" ("+columnKey+" "+changed.Key+") differs in "+string.Join(", ",changed.ListColumns));
+				}
+			}
+			if(tableDiff.CountOnlyFirst>0 || tableDiff.CountOnlySecond>0 || tableDiff.ListColumnsInOneOnly.Count>0 || tableDiff.CountChanged>tableDiff.ListChanged.Count) {
+				listDiffs.Add(tableDiff.Describe());
+			}
+			return listDiffs;
 		}
 
 		private void Cleanup(params string[] arrayDatabases) {

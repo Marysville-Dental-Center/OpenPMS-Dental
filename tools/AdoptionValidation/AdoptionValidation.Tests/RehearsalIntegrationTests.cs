@@ -1508,6 +1508,47 @@ namespace AdoptionValidation.Tests {
 			}
 		}
 
+		///<summary>Two adoptions of one database may differ in the time that step 2026122520 stores in forksetting, and in nothing else of that table: another key's value, a key more and
+		///another name of the same row are reported.</summary>
+		[TestMethod]
+		public void CompareSettings_LetsOnlyTheTimeOfAdoptionDiffer() {
+			SkipIfNeeded();
+			const string timeKey=OpenPmsDentalBusiness.ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS;
+			string first=Rehearsal.DbPrefix+Tag+"_settingsa";
+			string second=Rehearsal.DbPrefix+Tag+"_settingsb";
+			using(Db db=Db.Open(_server)) {
+				List<string> Compare() {
+					return Rehearsal.CompareSettings(db,first,second,"forksetting","ForkSettingNum","SettingKey","SettingValue",timeKey);
+				}
+				try {
+					foreach(string database in new[] { first,second }) {
+						db.Execute("CREATE DATABASE `"+database+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci");
+						db.Execute("CREATE TABLE `"+database+"`.forksetting LIKE `"+Adopted(1)+"`.forksetting");
+						db.Execute("INSERT INTO `"+database+"`.forksetting SELECT * FROM `"+Adopted(1)+"`.forksetting");
+					}
+					Assert.AreEqual(1L,db.ScalarLong("SELECT COUNT(*) FROM `"+first+"`.forksetting WHERE SettingKey='"+timeKey+"'"),"The step wrote its row.");
+					Assert.IsTrue(db.ScalarLong("SELECT COUNT(*) FROM `"+first+"`.forksetting WHERE SettingKey<>'"+timeKey+"'")>0,"There is another key.");
+					Assert.AreEqual("",string.Join("; ",Compare()));
+					db.Execute("UPDATE `"+second+"`.forksetting SET SettingValue='2001-02-03 04:05:06' WHERE SettingKey='"+timeKey+"'");
+					Assert.AreEqual("",string.Join("; ",Compare()),"Only the time differs.");
+					db.Execute("UPDATE `"+second+"`.forksetting SET SettingValue=CONCAT(SettingValue,'x') WHERE SettingKey<>'"+timeKey+"' ORDER BY ForkSettingNum LIMIT 1");
+					List<string> listDiffs=Compare();
+					Assert.AreEqual(1,listDiffs.Count,string.Join("; ",listDiffs));
+					StringAssert.Contains(listDiffs[0],"differs in SettingValue");
+					db.Execute("UPDATE `"+second+"`.forksetting b INNER JOIN `"+first+"`.forksetting a USING(ForkSettingNum) SET b.SettingValue=a.SettingValue WHERE b.SettingKey<>'"+timeKey+"'");
+					db.Execute("INSERT INTO `"+second+"`.forksetting (SettingKey,SettingValue) VALUES ('KeyOfTheTest','1')");
+					Assert.AreEqual(1,Compare().Count,"A key more.");
+					db.Execute("DELETE FROM `"+second+"`.forksetting WHERE SettingKey='KeyOfTheTest'");
+					db.Execute("UPDATE `"+second+"`.forksetting SET SettingKey='KeyOfTheTest' WHERE SettingKey='"+timeKey+"'");
+					Assert.AreEqual(1,Compare().Count,"Another name of the row.");
+				}
+				finally {
+					db.Execute("DROP DATABASE IF EXISTS `"+first+"`");
+					db.Execute("DROP DATABASE IF EXISTS `"+second+"`");
+				}
+			}
+		}
+
 		///<summary>Carry-over C1: an adoption interrupted before Adoption.Run writes ForkSchemaLevel (here after it deleted the update files, its step 3)
 		///is finished by running adopt again, and ends like an uninterrupted one. One interrupted after it (here in the fork migration, step 7) is not:
 		///adopt fails, closed. The runbook does neither: it drops such a copy and makes a new one (step 4), which is shown last.</summary>
