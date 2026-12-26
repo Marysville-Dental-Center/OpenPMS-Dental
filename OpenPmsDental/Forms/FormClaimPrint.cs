@@ -4984,13 +4984,14 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(PrintClaim()) {
+				//Before the claim is marked, since the paper is out: with the claims area served, the lines of its receipt come with the mark.
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Preview window."),
+					_claim.ClaimNum,_claim.SecDateTEdit);
 				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out); the claim
 				//was then not marked sent.
 				WasSent=ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(ClaimNum,_claim.ClaimStatus,_claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
 					ClaimNum,text => MessageBox.Show(this,text));
 				//Claims.UpdateStatus(ThisClaimNum,"P");
-				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Preview window."),
-					_claim.ClaimNum,_claim.SecDateTEdit);
 				DialogResult=DialogResult.OK;
 			}
 			else{

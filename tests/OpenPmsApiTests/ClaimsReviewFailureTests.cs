@@ -422,6 +422,12 @@ namespace OpenPmsApi.Tests {
 			string sourcePrint=ReadSource("OpenPmsDental","Forms","FormClaimPrint.cs");
 			Assert.AreEqual(2,Regex.Matches(sourcePrint,Regex.Escape("ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(")).Count);
 		}
+
+		///<summary>The API writes the lines of a claim's receipt while it marks the claim printed, so the print's own line is written first.</summary>
+		[TestMethod]
+		public void Print_FromThePreview_IsInTheAuditTrail_BeforeTheClaimIsMarked() {
+			AssertBefore(MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimPrint.cs"),"private void butPrint_Click("),"\"Claim printed from Claim Preview window.\"","ClaimsSendRouted.SetClaimPrintedShown(");
+		}
 		#endregion F11 and F12
 
 		#region F10 and F13: the ERA window
