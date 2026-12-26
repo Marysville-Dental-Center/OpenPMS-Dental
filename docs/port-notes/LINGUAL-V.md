@@ -45,3 +45,6 @@ Procedure's surface buttons with B5 and with L5 chosen, and on a scratch databas
 L5, B5 and F5 fillings; `tests/ToothChartImageTests/LingualClassVToothGallery.cs`: the tooth chart with L (before) and L5 (after) on #19 and
 #9. The before pictures of the buttons were drawn from the program before this package. Approved by the owner on 2026-12-23; its fourteen
 after pictures are in approved.tsv.
+
+**Through the OpenPMS API** ([MA-ROUTE-PROC](MA-ROUTE-PROC.md), row 26; that area is not switched on yet) the mark goes with the procedure (`IsLingualClassV`: Edit Procedure, the Chart's entry, Add Procedures of the Treatment Plan module), sent only when it is set or changes. The API writes the
+table then, and `ProcLingualClassVs.Set` stops; the program goes on reading it.

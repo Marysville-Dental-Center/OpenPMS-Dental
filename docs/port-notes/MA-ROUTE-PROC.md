@@ -57,7 +57,7 @@ the income transfer's own procedure. The treatment plans' audit went with [MA-RO
 
 ## Parity
 
-Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); the rows to close again against the service at `842ec40dd` and at `527b3abb` (2026-12-24), whose code is
+Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); the rows to close again against the service at `842ec40dd` and at `527b3abb` (2026-12-24), and the whole area step by step at `b716e25c` (2026-12-25), whose code is
 read, not run; what it takes the program sends already, tested on the stand-in (`ProceduresRoundThreeTests`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
@@ -76,7 +76,13 @@ read, not run; what it takes the program sends already, tested on the stand-in (
 | 10 | Edit Procedure's line for a tooth range | Names every tooth of the range. The program passes the upper list box's text, which was one tooth until it was fixed | BUG, 31 |
 | 11 | The manual charge of a repeating charge, a code of an orthodontic case | Linked to the case. The program leaves out the discount because it belongs to the case, and then does not link it, as its own nightly run does (BI/RepeatCharges.cs:545, 325); fixed in the program too | BUG, 32 |
 | 25 | The imports of codes from a file | Procedure Code Tools and Other Procedure Codes refuse the same rows with and without the API (`ProcCodeImports.Validate`, `ProcCodesOther.CreatePlan`), and a category that is gone is made. One case was left, Import of Procedure Codes: a row with a text longer than its column, in a file edited by hand, which the API refuses. The database cut the text and the code was imported so | BUG 34, fixed in the program too: it leaves the row out and lists it |
-| 26 | Lingual Class V | The program writes `proclingualclassv` itself after the save (F/FormProcEdit.Routed.cs:185) | CLOSE (API): **not specified**: `IsLingualClassV` is in no operation, and the table `proclingualclassv` needs its schema step on the API's side |
+| 26 | Lingual Class V | The mark goes with the procedure's save (`IsLingualClassV`, specification `07fadf5`), and the program writes `proclingualclassv` no longer. The service at `b716e25c` does not know the field and refuses such an entry | CLOSE (API): written since, to be read |
+| 40 | Discount in the Treatment Plan module | Stored with fractions of a cent (7.5% of 133.00 is 9.975), which the adjustment at completion takes over; the program rounds to cents (`proc_tools.rs`, `discount_locked`) | CLOSE (API) |
+| 41 | A procedure entered in the Chart through its Edit Procedure window, for a patient without a date of first visit | The date stays empty unless the procedure is complete; the program sets today with any entry of the Chart (M/ControlChart.cs; `proc_create.rs`, `from_windows`) | CLOSE (API) |
+| 42 | Canada: a completed procedure with a lab's procedure deleted | The estimates are computed again after every delete; the program does it from Edit Procedure and the Chart only, not from the appointment or the treatment plan | BUG 41 |
+| 43 | A completed procedure behind the global lock date, whose code passes the lock at a fee of 0, deleted | Refused; Edit Procedure offers it (`proc_delete.rs`, `one_locked`) | CLOSE (API) |
+| 44 | The Audit Trail's lines of procedures added from the plan or dictated, and of an edited one | Teeth and surfaces as stored; the program shows them in the practice's numbering, and a Class V as F5 or B5 (`proc_sources.rs`, `proc_engine.rs`) | CLOSE (API) |
+| 45 | A completion undone, with a payment on its adjustment alone | The payment counts as not allocated again; in the program its split keeps the number of the adjustment that is gone | BUG 24 of [the ledger](../specs/api-ledger.md) |
 | 28 | HL7 `PR1` | Not taken: the HL7 service and its reader stop. `createProcedures` has the source `Hl7` | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 | 35 | A procedure entered as complete in the Chart through its Edit Procedure window | One line; the program writes two, the window's with the procedure's tooth and the Chart's with the teeth selected (M/ControlChart.cs:8506) | BUG 36 |
 | 36 | Canada: the estimates of a procedure with labs | The labs get theirs with the procedure's, by the program's rule (`crates/core/src/estimates/labs.rs:78`). A **new** row of a lab, made for a pre-authorization or a received claim, has `FeeBilled` 0 (`:138`, `:189`); the program stores the lab's fee (BI/ClaimProcs.cs, `CanadianLabBaseEstHelper`) | CLOSE (API): the fee on a new row, whatever its status |
@@ -115,6 +121,8 @@ before the claim, which that save may mark as sent (`ProcedureSaves.SaveClaimWit
 until the procedure is stored; and 27, `EtransNum` (`AnEligibilityAnswersDate_...`). 39, one save
 and one line for a click with a charge signed on a pad (`QuickCharge_SignedOnAPad_...`, `QuickCharge_ANoteThatIsNotTheOneSigned_...`); no window stores a charge of several by itself any more, and what was dictated into its note is accepted once it is stored. The buttons of 31 stay off in the
 account's own entries, whose window shows only when their save was refused.
+
+Closed by the program on 2026-12-25: Delete in the Treatment Plan module names the code of each procedure that the API refuses to delete, as without it (`TreatPlanDelete_SkipsWithTheProgramsReasons_OrRefusesTheWhole`).
 
 The bugs of the design's [section 9](../specs/api-procedures.md#9-bugs-found) that are fixed in the program too are no difference. Not differences either: the four code imports stay (OWNER, [2026-12-22](../decisions/owner-questions.md#the-accounts-claim-deliveries-the-arrival-time-and-the-code-imports-2026-12-22)); a code button whose auto code is declined opens Edit Procedure in the Chart as before; Change User takes whoever may sign in
 to the program, which a service account of the practice's other systems is not.

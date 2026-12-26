@@ -72,6 +72,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum,isLingualClassV);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcLingualClassVs.Set");//MA-ROUTE-PROC: with the procedure's save (IsLingualClassV)
 			if(procNum<=0) {
 				return;
 			}

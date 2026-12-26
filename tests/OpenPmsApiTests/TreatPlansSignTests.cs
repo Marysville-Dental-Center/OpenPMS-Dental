@@ -347,13 +347,31 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(_kit.GetStored().Signature,treatPlanSignAnswer.TreatPlan.Signature);
 		}
 
-		///<summary>A PDF the API would refuse must not cost the signature.</summary>
+		///<summary>A PDF that is too large for the request goes first, by itself; the signature names it.</summary>
 		[TestMethod]
-		public void APdfTooLarge_IsNotSent_ThePlanIsSigned() {
+		public void ALargePdf_IsGivenFirst_AndThePlanIsSignedWithIt() {
 			TreatPlan treatPlan=OpenPlan();
+			JsonObject? document=null;
+			_kit.Api.Serve(ApiOperations.UploadDocumentFile,call => {
+				document=call.Body;
+				return new JsonObject { ["PatNum"]=call.Body["PatNum"]!.DeepClone(),["Folder"]="",["FileName"]="copy.pdf",["Path"]="copy.pdf",["FileKey"]=call.Body["FileKey"]!.DeepClone(),
+					["Size"]=TreatPlanSignCalls.PDF_BYTES_MAX+1,["Sha256"]=call.Body["Sha256"]!.DeepClone() };
+			});
 			Sign(treatPlan,Drawn(),funcMakePdf:() => new byte[TreatPlanSignCalls.PDF_BYTES_MAX+1]);
-			Assert.IsFalse(_kit.GetBody().ContainsKey("Pdf"));
+			Assert.AreEqual(treatPlan.PatNum+" .pdf TreatPlanCopy",document!["PatNum"]+" "+document["Extension"]+" "+document["Purpose"]);
+			JsonObject body=_kit.GetBody();
+			Assert.IsFalse(body.ContainsKey("Pdf"));
+			Assert.AreEqual((string)document["FileKey"]!,(string)body["PdfFileKey"]!);
 			Assert.AreNotEqual("",_kit.GetStored().Signature);
+		}
+
+		///<summary>The copy was refused: nothing was signed, and the refusal is shown. Save can be pressed again.</summary>
+		[TestMethod]
+		public void ALargePdf_ThatIsRefused_SignsNothing() {
+			TreatPlan treatPlan=OpenPlan();
+			_kit.Api.Serve(ApiOperations.UploadDocumentFile,call => throw new FakeSetupListsApi.Refusal(422,"file_too_large","The file is too large"));
+			Assert.AreEqual("file_too_large",Assert.Throws<ApiException>(() => Sign(treatPlan,Drawn(),funcMakePdf:() => new byte[TreatPlanSignCalls.PDF_BYTES_MAX+1])).Code);
+			Assert.AreEqual("",_kit.GetStored().Signature);
 		}
 
 		///<summary>Nothing signed, only the missing copy filed again.</summary>

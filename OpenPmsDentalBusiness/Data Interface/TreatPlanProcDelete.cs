@@ -115,10 +115,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the procedures that pass the checks, writes the Chart's security log entry for each, and synchronises the patient's
 		///recalls. Nothing is deleted when the selection is refused as a whole (result.Refusal). The permission is checked silently; the window
-		///reports the skipped ones (GetSkippedMessage).</summary>
-		public static TpDeleteResult Delete(long patNum,List<long> listProcNums) {
+		///reports the skipped ones (GetSkippedMessage). listProceduresShown: the same as the window has them, for the codes of those that the OpenPMS API refuses.</summary>
+		public static TpDeleteResult Delete(long patNum,List<long> listProcNums,List<Procedure> listProceduresShown=null) {
 			if(ProceduresArea.IsOn()) {
-				return DeleteRouted(listProcNums);
+				return DeleteRouted(listProcNums,listProceduresShown??new List<Procedure>());
 			}
 			TpDeleteResult result=new TpDeleteResult();
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums.Distinct().ToList(),false).FindAll(x => x.PatNum==patNum);
@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W25): Delete through the OpenPMS API, which makes the checks, the deletes, the recalls and the log.
 		///</summary>
-		private static TpDeleteResult DeleteRouted(List<long> listProcNums) {
+		private static TpDeleteResult DeleteRouted(List<long> listProcNums,List<Procedure> listProceduresShown) {
 			TpDeleteResult result=new TpDeleteResult();
 			if(listProcNums.Count==0) {
 				return result;
@@ -191,7 +191,8 @@ namespace OpenPmsDentalBusiness {
 				result.DictSkipped.TryGetValue(skip,out int count);
 				result.DictSkipped[skip]=count+1;
 				if(skip==EnumTpDeleteSkip.Refused) {
-					result.ListRefusedMessages.Add(proceduresDeletedSkippedItem.Detail);
+					Procedure procedure=listProceduresShown.Find(x => x.ProcNum==proceduresDeletedSkippedItem.ProcNum);
+					result.ListRefusedMessages.Add((procedure==null ? "" : ProcedureCodes.GetStringProcCode(procedure.CodeNum)+": ")+proceduresDeletedSkippedItem.Detail);
 				}
 			}
 			return result;

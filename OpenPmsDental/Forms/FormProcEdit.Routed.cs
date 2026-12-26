@@ -204,13 +204,13 @@ namespace OpenPmsDental {
 			}
 			ProcStat procStatOld=_procedureOld.ProcStatus;
 			bool isSurf=_procedureCode.TreatArea==TreatmentArea.Surf;
-			string surfDisplayed=textSurfaces.Text;
 			Procedure procedure=_procedure;
+			if(isSurf) {//LINGUAL-V: the API keeps the mark; it is sent when it changes
+				bool isLingualClassV=(procedure.Surf??"").Contains("L") && Tooth.HasLingualClassV(textSurfaces.Text);
+				bool isMarked=!IsUnsaved && ProcLingualClassVs.GetForProcs(new List<long> { procedure.ProcNum }).Contains(procedure.ProcNum);
+				procedureSave.IsLingualClassV=isLingualClassV==isMarked ? (bool?)null : isLingualClassV;
+			}
 			void AfterStored() {
-				if(isSurf) {
-					//LINGUAL-V: the API does not keep this table yet, so the program writes it after the save.
-					ProcLingualClassVs.SetFromDisplay(procedure.ProcNum,procedure.Surf,surfDisplayed);
-				}
 				if(_isNoBillInsClicked && AutomationDoNotBillIns.DoesFire(_isNoBillInsAtLoad,procedure.NoBillIns)) {
 					AutomationL.Trigger(EnumAutomationTrigger.DoNotBillInsuranceCheck,null,procedure.PatNum,triggerObj:procedure);
 				}

@@ -2919,7 +2919,7 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,TreatPlanProcDelete.GetQuestion(listProcedures))) {
 				return;
 			}
-			TpDeleteResult result=TreatPlanProcDelete.Delete(PatientCur.PatNum,listProcNums);
+			TpDeleteResult result=TreatPlanProcDelete.Delete(PatientCur.PatNum,listProcNums,listProcedures);
 			if(result.Refusal!="") {
 				MsgBox.Show(result.Refusal);
 				return;

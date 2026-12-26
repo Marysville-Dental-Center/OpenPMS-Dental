@@ -53,7 +53,7 @@ Four tables are the program's to write: `treatplan`, `proctp`, `treatplanattach`
 ## Every difference from the program
 
 The owner wants the routed area to do what the program does, unless that is a bug of the program. Each difference is therefore one of three: a **bug** the move fixes (its number in section 9 of the
-[design](../specs/api-treatment-plans.md#9-bugs-found)), the **owner**'s decision, or to **close**, by the API (its number in the list below) or by the program, which has nothing left to close.
+[design](../specs/api-treatment-plans.md#9-bugs-found)), the **owner**'s decision, or to **close**, by the API (its number in the list below) or by the program, which has nothing left to close. The service was read again at `b716e25c` on 2026-12-25 (read, not run).
 
 | What | The program | Routed | Verdict |
 |---|---|---|---|
@@ -64,16 +64,14 @@ The owner wants the routed area to do what the program does, unless that is a bu
 | Two computers open a patient without an active plan | two active plans can come of it | one | BUG 21 |
 | An inactive plan is deleted | its links to procedures stay | they go, and a procedure left on no plan goes to "Unassigned" | BUG 9 |
 | An inactive plan is deleted that was made active elsewhere | the active plan is deleted | "Cannot delete active treatment plan." | BUG 22 |
-| Make Active, with a completed procedure of a multi-visit group on another plan | the completed one is marked as inactive planned in the group | left as it is | BUG 23 |
 | A Canadian lab fee without a plan | goes to its procedure's plan only on a computer set to Canada | always | BUG 24 |
 | The presenter is taken away | not logged | logged | BUG 18 |
 | Save TP after the note, the type or the responsible party was changed elsewhere | saves the old one the module had read | saves what is stored | BUG 5 |
 | The PDF cannot be made after signing | an error; the signature is stored, and "Sign TP" is not logged | signed and logged; the API files its own drawing of the plan | BUG 25 |
 | Database Maintenance: rows of plan number 0 | a new plan under another number at every run | left | BUG 26 |
 | An electronic signature, on a computer whose program is translated | its words in that language | English; the date and the time have the computer's form | CLOSE (API), 2 |
-| Images kept in the database or in cloud storage | the PDF is filed there | the API files on its disk only | CLOSE (API), 3 |
-| A PDF over 11 MB | filed | the API files its own drawing | CLOSE (API), 3 |
-| Save TP, a lingual Class V | `L5` | as the other lingual surfaces, until the service reads `proclingualclassv` | CLOSE (API), 4 |
+| Images kept in the database or in cloud storage | the PDF is filed there | none is filed, and a message says so after each signature | CLOSE (API), 3 |
+| Save TP, a lingual Class V | `L5` | as the other lingual surfaces at `b716e25c` | CLOSE (API), 4: written since, to be read |
 | Save TP on a computer whose clock is more than a day off | saved with that date | refused, with the reason | BUG 27 |
 
 Everything else was compared and is the same: rows, order, amounts and rounding of Save TP ([field by field](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23)), headings, dates of signatures, permissions
@@ -88,9 +86,12 @@ and their date limits, the refusals' words, the log lines of saved plans, their 
 
 1. Closed with the service `527b3abb`: the line of a changed fee has the computer's decimal separator (`crates/api/src/routes/core/tp_rows.rs`, by `crates/core/src/wording.rs:58`).
 2. `signTreatPlan`: the words of an electronic signature ("Digitally Signed by", "Date Signed") as the person saw them, where the program is translated. At `527b3abb` they are English on purpose (`tp_sign.rs:323`): what is signed says them. Nothing is built for it; if they stay English, that is a decision like that for the log's lines.
-3. `signTreatPlan`: file the PDF where the practice keeps its images (the database, cloud storage; with the images area), and take one over 11 MB (at `527b3abb` still a limit, `tp_sign.rs:41`).
-4. `saveTreatPlan`: `L5` from `proclingualclassv`, which the service reads once that table is released.
-5. The capabilities do not name the area's feature yet (nor at `527b3abb`): the program expects `TreatmentPlansArea` on `/treatplans`.
+3. `signTreatPlan`: file the PDF where the practice keeps its images (the database, cloud storage; with the images area): refused at `b716e25c` (`documents.rs`, `files_there`).
+4. `saveTreatPlan`: `L5` from `proclingualclassv`: written since specification `07fadf5`, to be read again.
+5. The capabilities do not name the area's feature yet (nor at `b716e25c`): the program expects `TreatmentPlansArea` on `/treatplans`.
+
+Closed by the program on 2026-12-25: a PDF over 11 MB is given to the service first (`uploadDocumentFile` with `Purpose` `TreatPlanCopy`), and the signature names it (`PdfFileKey`); and the time of an electronic signature is sent with the practice's offset
+([API-CLOCK](API-CLOCK.md)), so that a computer in another time zone can sign. Bug 23 is fixed in the program too, so it is no difference any more.
 
 Closed with the service `842ec40dd`: dates and money of the security log's lines have the computer's format, in every area (`LogCulture` and `LogFormat` of the session; without them that of `en-US`), and so have the date and the time of an electronic signature. The words
 of the lines stay English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)).

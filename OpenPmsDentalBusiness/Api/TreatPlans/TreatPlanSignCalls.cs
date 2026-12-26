@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 	}
 
 	public static class TreatPlanSignCalls {
-		///<summary>The largest PDF the API takes. A larger one is not sent, and the API then files its own copy.</summary>
+		///<summary>The largest PDF that goes with the signature. A larger one is given to the API first, by itself.</summary>
 		public const int PDF_BYTES_MAX=11*1024*1024;
 
 		///<summary>Saves what was done in the two boxes of Sign TP, each by the signed-in user or by who signed in with Change User. clinicNum: the clinic the user
@@ -65,9 +65,14 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 						return;
 					}
 					byte[]? arrayPdf=funcMakePdf();
-					if(arrayPdf!=null && arrayPdf.Length>0 && arrayPdf.Length<=PDF_BYTES_MAX) {
-						body["Pdf"]=Convert.ToBase64String(arrayPdf);
+					if(arrayPdf==null || arrayPdf.Length==0) {
+						return;
 					}
+					if(arrayPdf.Length<=PDF_BYTES_MAX) {
+						body["Pdf"]=Convert.ToBase64String(arrayPdf);
+						return;
+					}
+					body["PdfFileKey"]=SendPdf(treatPlanOld.PatNum,arrayPdf);
 				},
 				apiSigner:GetSigner(signBoxPatient),apiSigner2:GetSigner(signBoxPractice)).Value!;
 			TreatPlan treatPlanStored=TreatPlanCalls.ToPlan(jsonObjectAnswer,apiOperation);
@@ -75,6 +80,15 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				ProcedureSaves.RefreshMultiVisits();//the chosen plan can have become the active one
 			}
 			return new TreatPlanSignAnswer(treatPlanStored,new[] { "ArchiveProblem","ChoiceProblem" }.Select(x => GetText(jsonObjectAnswer[x])).Where(x => x!="").ToList());
+		}
+
+		///<summary>Gives the API the copy, which waits there apart from the patient's images until the signature takes it; without one it is removed after a day. Returns its key. A refusal stops the signature:
+		///nothing is stored then, and Save can be pressed again.</summary>
+		private static string SendPdf(long patNum,byte[] arrayPdf) {
+			Guid fileKey=Guid.NewGuid();
+			ImagesArea.ImagesCalls.SendFile<DocumentFileStored>(TreatPlanCalls.GetSession(),ImagesArea.ImagesCalls.MakeFileCall(ApiOperations.UploadDocumentFile,"Document",
+				new JsonObject { ["PatNum"]=patNum,["Extension"]=".pdf",["Purpose"]="TreatPlanCopy" },arrayPdf,fileKey,null));
+			return fileKey.ToString("D");
 		}
 
 		private static string GetText(JsonNode? jsonNode) {

@@ -83,7 +83,8 @@ namespace OpenPmsDental {
 				//The groups go with the request when nothing of the click was stored by a window; else they are made afterwards, as the program does.
 				proceduresEntered=ProcedureSaves.EnterClick(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
 					x => procButton!=null && procButton.IsMultiVisit && _listProceduresCharted.IsNullOrEmpty() ? ChartEntry.GetMultiVisitGroups(x,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,
-					(apiQuestion,procedure) => ProceduresQuestionL.For(Pd.Patient,x => procedure)(apiQuestion),_toothChartRelay.SelectedTeeth.ToList());
+					(apiQuestion,procedure) => ProceduresQuestionL.For(Pd.Patient,x => procedure)(apiQuestion),_toothChartRelay.SelectedTeeth.ToList(),
+					_listProceduresLingualClassV.ToList());//LINGUAL-V: charted as L5
 			}
 			catch(ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
@@ -91,9 +92,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			foreach(Procedure procedure in proceduresEntered.Entered) {
-				if(_listProceduresLingualClassV.Remove(procedure)) {
-					ProcLingualClassVs.Set(procedure.ProcNum,true);//LINGUAL-V: charted as L5; the API does not keep this table yet
-				}
+				_listProceduresLingualClassV.Remove(procedure);
 				ChartEntry_Entered(procedure);
 			}
 			proceduresEntered.Refused.ForEach(x => _listProceduresLingualClassV.Remove(x.procedure));

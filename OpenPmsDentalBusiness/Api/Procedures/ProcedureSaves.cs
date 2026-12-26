@@ -43,6 +43,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public bool? NoBillIns { get; set; }
 		///<summary>Whose note and signature it is, null for the signed-in user (Change User).</summary>
 		public ApiSigner? Signer { get; set; }
+		///<summary>LINGUAL-V: whether the L of its surfaces is a Class V (L5), null when the mark stays as it is. The API keeps the mark, in proclingualclassv.</summary>
+		public bool? IsLingualClassV { get; set; }
 		///<summary>With a procedure that is stored after its window closed (a quick charge of several): the window's people, whom whoever stores it signs out.</summary>
 		public ApiSigners? Signers { get; set; }
 		///<summary>With a new procedure: a pad's or digital signature, made with the key its note will have (Note is sent with it, changed or not). It is stored with the note, or nothing is.</summary>
@@ -88,6 +90,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>The ProcNum of a new procedure while its Edit Procedure window is open: nothing is stored before its save, and no row has this number (0 has: a
 		///claim's totals, a payment on no procedure).</summary>
 		public const long PROCNUM_UNSAVED=-1;
+		private const string IS_LINGUAL_CLASS_V="IsLingualClassV";
 		///<summary>What a save never sends: whose the procedure is, a lab's parent and the appointments are changed by other operations (the API takes a deleted
 		///appointment off by itself), and the CPOE mark is the API's.</summary>
 		private static readonly string[] _arrayColumnsNotSent=new[] { "PatNum","ProcNumLab","AptNum","PlannedAptNum","IsCpoe" };
@@ -127,6 +130,11 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 			if(jsonObjectChanges.Count>0) {
 				body["Procedure"]=jsonObjectChanges;
+			}
+			if(procedureSave.IsLingualClassV!=null) {//no column of the procedure's row, so not among the changes that are compared
+				JsonObject jsonObjectProcedure=jsonObjectChanges.DeepClone().AsObject();
+				jsonObjectProcedure[IS_LINGUAL_CLASS_V]=procedureSave.IsLingualClassV.Value;
+				body["Procedure"]=jsonObjectProcedure;
 			}
 			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(procedure,ApiOperations.SaveProcedure,body,funcAsk,
 				ProcedureCalls.Path("ProcNum",procedure.ProcNum),() => ReadETag(procedure,procedureSave.ProcedureOld,jsonObjectChanges),
@@ -176,6 +184,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			JsonObject jsonObjectEntry=ToEntry(procedureSave.Procedure);
 			if(!string.IsNullOrEmpty(procedureSave.Note)) {
 				jsonObjectEntry["Note"]=procedureSave.Note;
+			}
+			if(procedureSave.IsLingualClassV==true) {
+				jsonObjectEntry[IS_LINGUAL_CLASS_V]=true;
 			}
 			return jsonObjectEntry;
 		}
@@ -333,9 +344,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///program's defaults (its provider, fee, place of service, ...), its Note the first note; its ProcNum and columns are set to what is stored.
 		///listMultiVisitGroups: groups of places in listProcedures. source: who enters them (ProcedureSources), null for the chart.
 		///dateAppt: with ProcedureSources.Appointment, the day of the appointment. listTeethSelected: the chart's, which the Audit Trail names for a completed one; null for each
-		///procedure's own.</summary>
+		///procedure's own. listLingualClassV: those of listProcedures whose L is a Class V (L5).</summary>
 		public static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,
-			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime),List<string>? listTeethSelected=null)
+			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime),List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null)
 		{
 			if(listProcedures.Count==0) {
 				return;
@@ -345,6 +356,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				JsonObject jsonObjectEntry=ToEntry(procedure);
 				if(!string.IsNullOrEmpty(procedure.Note)) {
 					jsonObjectEntry["Note"]=procedure.Note;
+				}
+				if(listLingualClassV!=null && listLingualClassV.Contains(procedure)) {
+					jsonObjectEntry[IS_LINGUAL_CLASS_V]=true;
 				}
 				jsonArrayEntries.Add((JsonNode)jsonObjectEntry);
 			}
@@ -375,9 +389,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>The procedures of one click of the chart, as the program enters them: one that is refused does not keep the others out. They go in one request; refused as a
 		///whole, each goes alone, so that the refusal is of the right one. funcGetGroups: the multi-visit groups of the procedures given, null for none; groups go only with
 		///the one request. funcAsk: puts a question about a procedure to the user, null for the answer to stop: a declined auto code leaves that procedure out. Throws when
-		///the one request got no answer; when the API goes away later, those not entered yet are among the refused.</summary>
+		///the one request got no answer; when the API goes away later, those not entered yet are among the refused. listLingualClassV: as for Add.</summary>
 		public static ProceduresEntered EnterClick(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,Func<List<Procedure>,List<List<int>>?> funcGetGroups,
-			Func<ApiQuestion,Procedure,string?> funcAsk,List<string>? listTeethSelected=null)
+			Func<ApiQuestion,Procedure,string?> funcAsk,List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null)
 		{
 			ProceduresEntered proceduresEntered=new ProceduresEntered();
 			List<Procedure> listLeft=listProcedures.ToList();
@@ -392,7 +406,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 							entryDeclined=entry;
 						}
 						return answer;
-					},listTeethSelected:listTeethSelected);
+					},listTeethSelected:listTeethSelected,listLingualClassV:listLingualClassV);
 					proceduresEntered.Entered.AddRange(listLeft);
 					proceduresEntered.IsGrouped=listGroups!=null && listGroups.Count>0;
 					return proceduresEntered;
@@ -412,7 +426,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			for(int i=0;i<listLeft.Count;i++) {
 				Procedure procedure=listLeft[i];
 				try {
-					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure),listTeethSelected:listTeethSelected);
+					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure),listTeethSelected:listTeethSelected,listLingualClassV:listLingualClassV);
 					proceduresEntered.Entered.Add(procedure);
 				}
 				catch(SetupLists.ApiConfirmDeclinedException ex) {

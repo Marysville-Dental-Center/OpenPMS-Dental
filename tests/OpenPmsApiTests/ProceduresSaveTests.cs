@@ -317,6 +317,28 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests();
 		}
 
+		///<summary>LINGUAL-V: the mark that an L is a Class V goes with the procedure, and the program writes its table no longer. Left out, it stays as it is.</summary>
+		[TestMethod]
+		public void ALingualClassV_GoesWithTheProcedure() {
+			_kit.ServeCreate();
+			List<B.Procedure> listProcedures=new List<B.Procedure> { MakeProcedure(0,x => x.Surf="L"),MakeProcedure(0,x => x.Surf="L") };
+			ProcedureSaves.EnterClick(5,listProcedures,null,x => null,(x,procedure) => null,null,new List<B.Procedure> { listProcedures[1] });
+			JsonArray jsonArrayEntries=_kit.GetBody()["Entries"]!.AsArray();
+			Assert.IsFalse(jsonArrayEntries[0]!.AsObject().ContainsKey("IsLingualClassV"));
+			Assert.IsTrue((bool)jsonArrayEntries[1]!["IsLingualClassV"]!);
+			B.Procedure procedureNew=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED,x => x.Surf="L");
+			ProcedureSaves.Create(new ProcedureSave(procedureNew,procedureNew.Copy()) { IsLingualClassV=true },null);
+			Assert.IsTrue((bool)_kit.GetBody()["Entries"]![0]!["IsLingualClassV"]!);
+			B.Procedure procedure=MakeProcedure(41,x => x.Surf="MOL");
+			_kit.Store(procedure);
+			_kit.ServeSave();
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedure.Copy()) { IsLingualClassV=false },null);
+			AssertJson("{'IsLingualClassV':false}",_kit.GetBody()["Procedure"]);
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedure.Copy()) { Note="Words" },null);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("Procedure"));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.ProcLingualClassVs.Set(41,true));
+		}
+
 		[TestMethod]
 		public void MultiVisitButton_GroupsByTooth_ThoseWithNone_OrAllOfABridge() {
 			B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new List<B.ProcedureCode> {
@@ -397,6 +419,11 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,result.DictSkipped[B.EnumTpDeleteSkip.OrthoCase]);
 			Assert.AreEqual(1,result.DictSkipped[B.EnumTpDeleteSkip.Refused]);
 			CollectionAssert.AreEqual(new List<string> { "Not allowed to delete a procedure with referrals attached." },result.ListRefusedMessages);
+			B.Procedure procedureShown=MakeProcedure(43);
+			B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new List<B.ProcedureCode> { new B.ProcedureCode { CodeNum=procedureShown.CodeNum,ProcCode="Z0001" } },"ProcedureCode"));
+			result=B.TreatPlanProcDelete.Delete(5,new List<long> { 41,42,43 },new List<B.Procedure> { procedureShown });
+			CollectionAssert.AreEqual(new List<string> { "Z0001: Not allowed to delete a procedure with referrals attached." },
+				result.ListRefusedMessages,"Which of them stayed.");
 			_kit.Api.RefusalNext=Refused(409,"appointment_empty","At least one procedure must be attached to the appointment.");
 			Assert.AreEqual("At least one procedure must be attached to the appointment.",B.TreatPlanProcDelete.Delete(5,new List<long> { 41 }).Refusal);
 		}

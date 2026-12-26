@@ -532,12 +532,11 @@ namespace OpenPmsDentalBusiness {
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
 				ProcedureSaves.Add(patientData.PatNum,procAddResult.ListProcedures,treatPlanActive==null ? null : new List<long> { treatPlanActive.TreatPlanNum },null,
-					ProcedureSources.TreatmentPlan,funcAsk);
+					ProcedureSources.TreatmentPlan,funcAsk,listLingualClassV:listProceduresLingualClassV);//LINGUAL-V: the API keeps the mark
 			}
 			catch(Api.ApiException ex) {
 				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
 			}
-			listProceduresLingualClassV.ForEach(x => ProcLingualClassVs.Set(x.ProcNum,true));//LINGUAL-V: the API does not keep this table yet
 			procAddResult.IsTreatPlanCreated=treatPlanActive==null;
 			procAddResult.TreatPlanActive=treatPlanActive??TreatPlans.GetActiveForPat(patientData.PatNum)??new TreatPlan();
 		}
