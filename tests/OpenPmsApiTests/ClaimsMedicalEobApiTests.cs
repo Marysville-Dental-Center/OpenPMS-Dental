@@ -177,7 +177,7 @@ namespace OpenPmsApi.Tests {
 		public void AttachFileRouted_Refused_TheCopyRemoved_TheApisWords() {
 			Fake.AnswerProblem("createClaimAttach",422,"unprocessable","The claim has been deleted by another user.");
 			ODException ex=Assert.ThrowsExactly<ODException>(() => B.ClaimsMedicalEob.AttachFileRouted(90,_fileEob,"MedicalEOB_eob-synthetic.pdf"));
-			Assert.AreEqual("The claim has been deleted by another user.",ex.Message);
+			Assert.AreEqual("The claim has been deleted by another user.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			Assert.AreEqual(0,Directory.GetFiles(_dirAttach).Length,"The copied file removed again.");
 			Assert.ThrowsExactly<ODException>(() => B.ClaimsMedicalEob.AttachFileRouted(90,Path.Combine(_dirTemp,"missing.pdf"),""));
 		}

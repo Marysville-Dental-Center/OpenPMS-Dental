@@ -170,35 +170,42 @@ namespace FB2Tests {
 			}
 		}
 
-		///<summary>Shows the window, refuses its save with these words, and returns what staff read; the window is closed at the end.</summary>
+		///<summary>Shows the window, refuses its save with these words, and returns what staff read; the window is closed at the end. On a thread of its own, as the
+		///program's: from any other the message box opens on another thread, where nobody answers it.</summary>
 		private static List<string> Refuse(ClaimSample claimSample,bool isDeleted,bool isNew,out bool isClosed,out DialogResult dialogResult) {
 			List<string> listMessages=new List<string>();
-			FormClaimEdit formClaimEdit=Open(claimSample);
-			formClaimEdit.IsNew=isNew;
-			if(isDeleted) {
-				ClaimL.DeleteClaimHelper(Claims.GetClaim(claimSample.Claim.ClaimNum));
-			}
-			ODBuild.IsUnitTest=false;//the real message boxes
-			using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
-			timer.Tick+=(sender,e) => {
-				FormUiMessageBox? formUiMessageBox=Application.OpenForms.OfType<FormUiMessageBox>().LastOrDefault();
-				if(formUiMessageBox!=null) {
-					listMessages.Add(formUiMessageBox.AccessibleDescription??"");
-					formUiMessageBox.Controls.OfType<System.Windows.Forms.Button>().First().PerformClick();
+			bool isWindowClosed=false;
+			DialogResult dialogResultWindow=DialogResult.None;
+			StaRunner.Run(() => {
+				FormClaimEdit formClaimEdit=Open(claimSample);
+				formClaimEdit.IsNew=isNew;
+				if(isDeleted) {
+					ClaimL.DeleteClaimHelper(Claims.GetClaim(claimSample.Claim.ClaimNum));
 				}
-			};
-			timer.Start();
-			try {
-				typeof(FormClaimEdit).GetMethod("ShowRefusal",FLAGS)!.Invoke(formClaimEdit,new object[] { "Not found" });
-				Settle();
-				isClosed=formClaimEdit.IsDisposed || !formClaimEdit.Visible;
-				dialogResult=formClaimEdit.DialogResult;
-			}
-			finally {
-				timer.Stop();
-				ODBuild.IsUnitTest=true;
-				CloseQuietly(formClaimEdit);
-			}
+				ODBuild.IsUnitTest=false;//the real message boxes
+				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
+				timer.Tick+=(sender,e) => {
+					FormUiMessageBox? formUiMessageBox=Application.OpenForms.OfType<FormUiMessageBox>().LastOrDefault();
+					if(formUiMessageBox!=null) {
+						listMessages.Add(formUiMessageBox.AccessibleDescription??"");
+						formUiMessageBox.Controls.OfType<System.Windows.Forms.Button>().First().PerformClick();
+					}
+				};
+				timer.Start();
+				try {
+					typeof(FormClaimEdit).GetMethod("ShowRefusal",FLAGS)!.Invoke(formClaimEdit,new object[] { "Not found" });
+					Settle();
+					isWindowClosed=formClaimEdit.IsDisposed || !formClaimEdit.Visible;
+					dialogResultWindow=formClaimEdit.DialogResult;
+				}
+				finally {
+					timer.Stop();
+					ODBuild.IsUnitTest=true;
+					CloseQuietly(formClaimEdit);
+				}
+			});
+			isClosed=isWindowClosed;
+			dialogResult=dialogResultWindow;
 			return listMessages;
 		}
 

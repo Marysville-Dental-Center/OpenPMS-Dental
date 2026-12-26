@@ -116,7 +116,7 @@ namespace OpenPmsApi.Tests {
 			Answer422("reassignClaimReferences");
 			B.ClaimsAreaFailedException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(
 				() => B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(41,"Not allowed to delete: ",funcAsk:Asker(true)));
-			Assert.AreEqual("Not allowed to delete: The claims could not be changed for this record.",ex.Message);
+			Assert.AreEqual("Not allowed to delete: The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			Assert.AreEqual(0,_listAsked.Count);
 			Assert.AreEqual(1,Fake.Calls.Count);
 		}
@@ -149,7 +149,7 @@ namespace OpenPmsApi.Tests {
 			Answer422("reassignClaimReferences");
 			B.ClaimsAreaFailedException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(
 				() => B.ClaimsOutsideRouted.ReassignReferencesFirst(ApiClaims.ReferenceKindProvider,11,12,Asker(true)));
-			Assert.AreEqual("The claims could not be changed for this record.",ex.Message);
+			Assert.AreEqual("The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			Assert.AreEqual(0,_listAsked.Count);
 			Assert.AreEqual(0,_listShown.Count,"Thrown for the merge window to show; nothing shown twice.");
 		}
@@ -184,7 +184,7 @@ namespace OpenPmsApi.Tests {
 		public void PlanMerge_Refused_ShownCaught_TheCallerGoesOn() {
 			Fake.AnswerProblem("reassignClaimReferences",409,"conflict","The plan's claims are being changed by another user.");
 			Assert.AreEqual(0L,B.ClaimsOutsideRouted.ReassignReferences(ApiClaims.ReferenceKindPlan,61,62,funcAsk:Asker(true)));
-			CollectionAssert.AreEqual(new[] { "The plan's claims are being changed by another user." },_listShown);
+			CollectionAssert.AreEqual(new[] { "The plan's claims are being changed by another user.\r\n"+FakeClaimsApi.DetailUnnamed },_listShown);
 			Assert.AreEqual(0,_listAsked.Count);
 		}
 
@@ -196,7 +196,7 @@ namespace OpenPmsApi.Tests {
 			List<long> listMoved=B.ClaimsOutsideRouted.ReassignCarriers(new List<long> { 31,32,33 },30,Asker(false));
 			CollectionAssert.AreEqual(new long[] { 31 },listMoved);
 			Assert.AreEqual(3,Fake.Calls.Count);
-			CollectionAssert.AreEqual(new[] { "The claims could not be changed for this record." },_listShown,"The refusal shown; No is staff's choice.");
+			CollectionAssert.AreEqual(new[] { "The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed },_listShown,"The refusal shown; No is staff's choice.");
 			Assert.AreEqual(1,_listAsked.Count,"The 503 is offered to retry.");
 			string body=MethodBody(ReadSource("OpenPmsDentalBusiness","Data Interface","Carriers.cs"),"public static void Combine(");
 			AssertBefore(body,"ClaimsOutsideRouted.ReassignCarriers(","InsEditLogs.InsertMany(listInsEditLogs);");
@@ -225,7 +225,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_listAsked.Count);
 			Assert.AreEqual(2,_listShown.Count);
 			Assert.AreNotEqual("",_listShown[0],"The 403 in the transport's words for a permission refusal.");
-			Assert.AreEqual("The plan is gone.",_listShown[1]);
+			Assert.AreEqual("The plan is gone.\r\n"+FakeClaimsApi.DetailUnnamed,_listShown[1]);
 			Assert.AreEqual(2,Fake.Calls.Count,"Each asked once.");
 		}
 
@@ -258,7 +258,7 @@ namespace OpenPmsApi.Tests {
 			Answer422("reassignClaimReferences");
 			Assert.IsFalse(B.ClaimsOutsideRouted.TryReassignReferences(ApiClaims.ReferenceKindSubscriberPlan,41,61,null,out _,Asker(true),
 				isOutageQuiet:true));
-			CollectionAssert.AreEqual(new[] { "The claims could not be changed for this record." },_listShown);
+			CollectionAssert.AreEqual(new[] { "The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed },_listShown);
 			string bodySynch=MethodBody(ReadSource("OpenPmsDentalBusiness","Data Interface","InsSubs.cs"),"public static void SynchPlanNumsForNewPlan(");
 			StringAssert.Contains(bodySynch,"isOutageQuiet:!isPlanChanged");
 			string formInsPlan=ReadSource("OpenPmsDental","Forms","FormInsPlan.cs");
@@ -279,7 +279,7 @@ namespace OpenPmsApi.Tests {
 				_listShown.Clear();
 				Answer422("updateMultiVisitClaims");
 				Assert.AreEqual(0,B.ClaimsOutsideRouted.UpdateMultiVisitClaims(kind,new long[] { 31 }).Count,kind);
-				CollectionAssert.AreEqual(new[] { "The claims could not be changed for this record." },_listShown,kind);
+				CollectionAssert.AreEqual(new[] { "The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed },_listShown,kind);
 			}
 		}
 		#endregion F5
@@ -294,7 +294,7 @@ namespace OpenPmsApi.Tests {
 			_isOutage=false;
 			Answer422("updateSecondaryClaimFees");
 			Assert.AreEqual(0,B.ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChangeShown(7,listProcedures).Count);
-			CollectionAssert.AreEqual(new[] { _textOutage,"The claims could not be changed for this record." },_listShown);
+			CollectionAssert.AreEqual(new[] { _textOutage,"The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed },_listShown);
 			string body=MethodBody(ReadSource("OpenPmsDentalBusiness","Data Interface","Procedures.cs"),"public static void SetProvidersInAppointment(");
 			AssertBefore(body,"Sync(listProcNew,listProcOrig);","ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChangeShown(");
 		}
@@ -313,7 +313,7 @@ namespace OpenPmsApi.Tests {
 			_isOutage=false;
 			Answer422("recomputeClaimEstimates");
 			B.ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(7,listClaimProcs,listProcedures);
-			CollectionAssert.AreEqual(new[] { _textOutage,"The claims could not be changed for this record." },_listShown);
+			CollectionAssert.AreEqual(new[] { _textOutage,"The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed },_listShown);
 			string source=ReadSource("OpenPmsDentalBusiness","Db Multi Table","TreatmentPlanModules.cs");
 			Assert.AreEqual(2,Regex.Matches(source,Regex.Escape("ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(")).Count,"Both branches.");
 			Assert.IsFalse(source.Contains("ClaimEstimatesRouted.SaveTreatPlanEstimates("),"No call that throws.");
@@ -327,7 +327,10 @@ namespace OpenPmsApi.Tests {
 			List<long> listProcNumsUndone=new List<long>();
 			B.ClaimsAreaFailedException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.SaveInsHistOrUndo(
 				() => B.ClaimProcs.InsertClaimProcForInsHist(new B.Procedure { ProcNum=31,PatNum=7 },0,41),31,"inserted",listProcNumsUndone.Add));
-			Assert.AreEqual("The claims could not be changed for this record.",ex.Message);
+			Assert.AreEqual("The claims could not be changed for this record.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
+			Assert.IsFalse(ex.GetLogText().Contains("Synthetic detail"),"The reason is shown and never logged: "+ex.GetLogText());
+			StringAssert.Contains(ex.GetLogText(),"422");
+			StringAssert.Contains(ReadSource("OpenPmsDentalBusiness","X12","EB271.cs"),"dateInsHist,ex.Message,ex.GetLogText());","An eligibility answer's list shows it, its log does not.");
 			CollectionAssert.AreEqual(new long[] { 31 },listProcNumsUndone);
 		}
 
@@ -388,7 +391,7 @@ namespace OpenPmsApi.Tests {
 		public void Undo_TwoTransactions_OneCall_A422InTheApisWords() {
 			Fake.AnswerProblem("undoClaimSends",422,"undo_one_at_a_time","That type of transaction cannot be undone as a group.  Please undo one at a time.");
 			Assert.IsFalse(B.ClaimsSendRouted.Undo(new List<long> { 71,72 },out string errorText));
-			Assert.AreEqual("That type of transaction cannot be undone as a group.  Please undo one at a time.",errorText);
+			Assert.AreEqual("That type of transaction cannot be undone as a group.  Please undo one at a time.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 			FakeClaimsApi.Call call=Fake.Calls.Single();
 			CollectionAssert.AreEqual(new long[] { 71,72 },call.BodyJson!["EtransNums"]!.AsArray().Select(x => (long)x!).ToArray());
 			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimsSend.cs"),"private void Undo_Click(");

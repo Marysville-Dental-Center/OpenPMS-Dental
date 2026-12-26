@@ -137,7 +137,7 @@ namespace OpenPmsApi.Tests {
 			_server.Claims=new FakeClaimsApi();
 			Fake.AnswerProblem("previewEraClaim",422,"unprocessable","The claim is not matched to this ERA claim.");
 			Assert.IsNull(B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out errorText));
-			Assert.AreEqual("The claim is not matched to this ERA claim.",errorText);
+			Assert.AreEqual("The claim is not matched to this ERA claim.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 		}
 
 		[TestMethod]
@@ -183,7 +183,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("receiveEraClaim",422,"unprocessable",
 				"Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.");
 			Assert.IsFalse(B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,true,x => null,out string errorText));
-			Assert.AreEqual("Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.",errorText);
+			Assert.AreEqual("Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 			JsonNode body=Fake.Calls.Last().BodyJson!;
 			Assert.AreEqual("ByProcedure",(string)body["Payment"]!["Mode"]!);
 			Assert.IsNull(body["InsPayPlanNum"],"No plan: left out.");
@@ -271,7 +271,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0L,B.ClaimsPaymentRouted.SplitEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,
 				new List<B.ClaimProc> { eraClaimPayRouted.ListClaimProcs[2] },x => null,out string errorText,out bool isClaimProcsChanged));
 			Assert.IsTrue(isClaimProcsChanged);
-			Assert.AreEqual("Status of procedures was changed back to preauth to match status of claim.",errorText);
+			Assert.AreEqual("Status of procedures was changed back to preauth to match status of claim.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 		}
 
 		[TestMethod]
@@ -472,7 +472,7 @@ namespace OpenPmsApi.Tests {
 		public void ApplyNextInsuranceClaims_Refused_TheProgramsWords_NothingAsked() {
 			Fake.AnswerProblem("applyNextInsuranceClaims",422,"unprocessable","The selected claim must be received before claims of the next insurance can be sent.");
 			Assert.IsFalse(B.ClaimsEraRouted.ApplyNextInsuranceClaims(41,7,81,out string errorText,x => { Assert.Fail("Nothing asked."); return null; }));
-			Assert.AreEqual("The selected claim must be received before claims of the next insurance can be sent.",errorText);
+			Assert.AreEqual("The selected claim must be received before claims of the next insurance can be sent.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 		}
 
 		[TestMethod]

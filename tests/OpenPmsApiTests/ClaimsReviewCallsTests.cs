@@ -131,7 +131,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=5 },"\"3\"");
 			Fake.AnswerProblem("deleteClaimProc",409,"conflict","Not allowed to delete the last procedure from a claim.  The entire claim would have to be deleted.");
 			Assert.IsFalse(B.ClaimsEditRouted.DeleteClaimProc(new B.ClaimProc { ClaimProcNum=5 },out string errorText,ApiClaims.ContextClaimProcWindow));
-			Assert.AreEqual("Not allowed to delete the last procedure from a claim.  The entire claim would have to be deleted.",errorText);
+			Assert.AreEqual("Not allowed to delete the last procedure from a claim.  The entire claim would have to be deleted.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimProc.cs"),"private void butDelete_Click(");
 			AssertBefore(body,"ClaimProcs.IsInsWriteOffEditAuthorized(_claimProc","OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow");
 			AssertBefore(body,"OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow","MessageBox.Show(errorText);\r\n\t\t\t\t\treturn;");
@@ -184,7 +184,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("createClaimPayment",422,"unprocessable","The deposit's amount no longer matches.");
 			B.ClaimPayment claimPayment=new B.ClaimPayment { CheckAmt=80,DepositNum=33 };
 			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Insert(claimPayment));
-			Assert.AreEqual("The deposit's amount no longer matches.",ex.Message);
+			Assert.AreEqual("The deposit's amount no longer matches.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			Assert.AreEqual(0L,claimPayment.ClaimPaymentNum);
 			Assert.AreEqual(1,Fake.Calls.Count,"No follow-up update.");
 		}

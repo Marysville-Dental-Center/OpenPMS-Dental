@@ -134,11 +134,11 @@ namespace OpenPmsApi.Tests {
 			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),
 				x => ApiClaims.GetChoiceValue(x,"OK"));
 			Assert.AreEqual(2,Fake.Calls.Count);
-			Assert.AreEqual("A question.",claimsRoutedCreate.ErrorText);
+			Assert.AreEqual("A question.\r\n"+FakeClaimsApi.DetailUnnamed,claimsRoutedCreate.ErrorText);
 		}
 
 		[TestMethod]
-		public void CreateClaims_ClaimNotMade_ShowsTheProgramsWords_OtherDetailsNever() {
+		public void CreateClaims_Refused_ShowsTheProgramsWords() {
 			Fake.AnswerProblem("createClaimsFromProcedures",422,ApiClaims.CodeClaimNotMade,"The claim was not made.",null,
 				"No primary claim will be created due to all procedures being marked as NoBillIns.");
 			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),
@@ -146,9 +146,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("The claim was not made.\r\nNo primary claim will be created due to all procedures being marked as NoBillIns.",
 				claimsRoutedCreate.ErrorText);
 			_server.Claims=new FakeClaimsApi();//The first answer would stay the fake's last.
-			Fake.AnswerProblem("createClaimsFromProcedures",422,"preauth","Not allowed.");
+			Fake.AnswerProblem("createClaimsFromProcedures",422,"preauth","Not allowed.",null,"A preauthorization has no payment.");
 			claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),x => null);
-			Assert.AreEqual("Not allowed.",claimsRoutedCreate.ErrorText,"Any other problem's detail never reaches the user.");
+			Assert.AreEqual("Not allowed.\r\nA preauthorization has no payment.",claimsRoutedCreate.ErrorText,"Any other refusal says why too.");
 		}
 
 		[TestMethod]
@@ -236,7 +236,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("cancelNewClaim",409,"payment_entered","Not allowed to cancel because an insurance payment was entered.");
 			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
 			Assert.AreEqual("payment_entered",ex.Code);
-			Assert.AreEqual("Not allowed to cancel because an insurance payment was entered.",B.ClaimsAreaRouted.GetUserText(ex));
+			Assert.AreEqual("Not allowed to cancel because an insurance payment was entered.\r\n"+FakeClaimsApi.DetailUnnamed,B.ClaimsAreaRouted.GetUserText(ex));
 		}
 
 		[TestMethod]
@@ -275,7 +275,7 @@ namespace OpenPmsApi.Tests {
 				listFieldErrors:listFieldErrors));
 			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
 			string text=B.ClaimsAreaRouted.GetUserText(ex,x => new B.RecordNameBook());
-			StringAssert.StartsWith(text,"The request is not valid\r\nWhat was not valid:\r\n");
+			StringAssert.StartsWith(text,"The request is not valid\r\n"+FakeClaimsApi.DetailUnnamed+"\r\nWhat was not valid:\r\n");
 			StringAssert.Contains(text,"- Procedure 1 > Procedure > Appointment number: a key, or null");
 			StringAssert.Contains(text,"- Claim > Date service: a date");
 			StringAssert.Contains(text,"- Claim proc 1 > Ins pay amt: ");
@@ -303,12 +303,12 @@ namespace OpenPmsApi.Tests {
 				Assert.Fail("a record the API named is not read from the database");
 				return B.RecordNameBook.Empty;
 			});
-			Assert.AreEqual("Not allowed to cancel "+nameClaim+": an insurance payment was entered.\r\nNumbers: claim 81.",text);
-			Assert.AreEqual("Not allowed to cancel claim 81: an insurance payment was entered.",B.ClaimsAreaRouted.GetPlainText(ex));
+			Assert.AreEqual("Not allowed to cancel "+nameClaim+": an insurance payment was entered.\r\n"+FakeClaimsApi.DetailUnnamed+"\r\nNumbers: claim 81.",text);
+			Assert.AreEqual("Not allowed to cancel claim 81: an insurance payment was entered.\r\n"+FakeClaimsApi.DetailUnnamed,B.ClaimsAreaRouted.GetPlainText(ex));
 			Assert.IsFalse(ex.ToLogLine().Contains("Sampleton"),"the log line keeps numbers only");
 			Assert.IsFalse(ex.Message.Contains("Sampleton"));
 			ApplicationException exRefused=B.ClaimsOutsideRouted.Refused("cancelNewClaim","claim 81",ex,"Prefix: ");
-			Assert.AreEqual("Prefix: Not allowed to cancel claim 81: an insurance payment was entered.",exRefused.Message,"an exception's message: numbers only");
+			Assert.AreEqual("Prefix: Not allowed to cancel claim 81: an insurance payment was entered.\r\n"+FakeClaimsApi.DetailUnnamed,exRefused.Message,"an exception's message: numbers only");
 			Assert.IsFalse(exRefused.ToString().Contains("Sampleton"),"nor anything a crash report writes of it");
 			Assert.AreEqual("Prefix: "+text,((B.ClaimsAreaFailedException)exRefused).GetUserText(),"the message box names the claim");
 		}
@@ -330,8 +330,8 @@ namespace OpenPmsApi.Tests {
 				Assert.Fail("a withheld record is not read from the database");
 				return B.RecordNameBook.Empty;
 			});
-			Assert.AreEqual("Not allowed to cancel the claim: an insurance payment was entered.\r\nNumbers: claim 81.",text);
-			Assert.AreEqual("Not allowed to cancel claim 81: an insurance payment was entered.",B.ClaimsAreaRouted.GetPlainText(ex));
+			Assert.AreEqual("Not allowed to cancel the claim: an insurance payment was entered.\r\n"+FakeClaimsApi.DetailUnnamed+"\r\nNumbers: claim 81.",text);
+			Assert.AreEqual("Not allowed to cancel claim 81: an insurance payment was entered.\r\n"+FakeClaimsApi.DetailUnnamed,B.ClaimsAreaRouted.GetPlainText(ex));
 		}
 	}
 }

@@ -258,6 +258,18 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiException>(() => OldSecurityLogs.DeleteUpTo(new DateTime(2025,1,31),x => { }),"It would never end.");
 		}
 
+		///<summary>503 not_set_up is a code of its own, with a sentence for people. Any other failure of the server keeps its detail to itself, though this area shows a refusal's.</summary>
+		[TestMethod]
+		public void OldEntries_AServerThatIsNotSetUp_SaysWhatHasToBeDone() {
+			_kit.Api.Serve(ApiOperations.DeleteOldSecurityLogs,call => new JsonObject());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(503,"not_set_up","The server is not set up to delete Audit Trail entries",x => x["detail"]="Whoever runs the server has to prepare it once.");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => OldSecurityLogs.DeleteUpTo(new DateTime(2025,1,31),x => { }));
+			Assert.AreEqual("The server is not set up to delete Audit Trail entries\r\nWhoever runs the server has to prepare it once.",ClaimsAreaRouted.GetUserText(ex));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(503,"busy","The server is busy",x => x["detail"]="Synthetic detail of a failure.");
+			ex=Assert.ThrowsExactly<ApiException>(() => OldSecurityLogs.DeleteUpTo(new DateTime(2025,1,31),x => { }));
+			Assert.AreEqual("The server is busy",ClaimsAreaRouted.GetUserText(ex));
+		}
+
 		[TestMethod]
 		public void TheChecksFixes_AreTheApis_AndARefusalSaysSo() {
 			_kit.Api.Serve(ApiOperations.RunSecurityMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["NumberFound"]=2,["Log"]="Fixed: 2\r\n" });

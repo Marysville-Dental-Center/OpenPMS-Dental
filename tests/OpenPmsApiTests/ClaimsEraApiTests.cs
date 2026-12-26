@@ -151,7 +151,7 @@ namespace OpenPmsApi.Tests {
 		public void AutoProcess_Refused_InTheProgramsWords() {
 			Fake.AnswerProblem("autoProcessEra",409,"era_not_processable","Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.");
 			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.ClaimsEraRouted.AutoProcess(41,"",""));
-			Assert.AreEqual("Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.",B.ClaimsAreaRouted.GetUserText(ex));
+			Assert.AreEqual("Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.\r\n"+FakeClaimsApi.DetailUnnamed,B.ClaimsAreaRouted.GetUserText(ex));
 		}
 
 		private static ProblemQuestion DetachPreauthsQuestion() {
@@ -185,7 +185,7 @@ namespace OpenPmsApi.Tests {
 			_server.Claims=new FakeClaimsApi();
 			Fake.AnswerProblem("finalizeEraPayment",409,"era_claims_not_received","One or more claims are not received.");
 			Assert.IsNull(B.ClaimsEraRouted.FinalizeBatchPartial(41,x => null,x => null,out errorText));
-			Assert.AreEqual("One or more claims are not received.",errorText);
+			Assert.AreEqual("One or more claims are not received.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 		}
 
 		[TestMethod]

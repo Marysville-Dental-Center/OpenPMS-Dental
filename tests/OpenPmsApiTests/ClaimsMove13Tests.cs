@@ -208,6 +208,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("The payment cannot be entered\r\nPayment date cannot be for the future.",errorText);
 		}
 
+		///<summary>The reason is for the screen alone: neither the client's log nor the exception's message holds it.</summary>
+		[TestMethod]
+		public void ARefusalsReason_NeverInTheLog() {
+			Fake.AnswerProblem("cancelNewClaim",409,"payment_entered","An insurance payment was entered");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(82));
+			Assert.AreEqual("An insurance payment was entered\r\n"+FakeClaimsApi.DetailUnnamed,B.ClaimsAreaRouted.GetUserText(ex));
+			Assert.IsFalse(ex.ToLogLine().Contains("Synthetic detail") || ex.Message.Contains("Synthetic detail"),"The log: "+ex.ToLogLine());
+		}
+
+		///<summary>A failure of the server is no refusal: its detail is for the API's own log, in every area (ApiTransport.GetUserDetail). A code that is named there shows it all the same:
+		///SecurityClinicsTests, OldEntries_AServerThatIsNotSetUp_SaysWhatHasToBeDone.</summary>
+		[TestMethod]
+		[DataRow(500,"internal")]
+		[DataRow(503,"busy")]
+		[DataRow(409,"")]
+		public void AFailureOrAnAnswerWithoutACode_ItsDetailIsNotShown(int status,string code) {
+			Fake.AnswerProblem("cancelNewClaim",status,code,"Not done");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(82));
+			Assert.AreEqual("",ex.UserDetail);
+			Assert.AreEqual("Not done",B.ClaimsAreaRouted.GetUserText(ex));
+		}
+
 		///<summary>Every refused write of the window's claim is told by ShowRefusal, which knows a claim that somebody deleted (FB2Tests, ClaimEditReadOnlyTests).</summary>
 		[TestMethod]
 		public void EditClaim_Wiring_ARefusalIsToldInOnePlace() {

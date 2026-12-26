@@ -138,11 +138,14 @@ namespace OpenPmsApi.Tests {
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(value,value.GetType(),ApiJson.Options),ETag=eTag };
 		}
 
+		///<summary>The detail of a problem whose test names none: a refusal shows it on the screen, no log ever holds it.</summary>
+		public const string DetailUnnamed="Synthetic detail that must never reach the log.";
+
 		public static FakeAnswer Problem(int status,string code,string title,ProblemQuestion? problemQuestion,string? detail=null,
 			List<FieldError>? listFieldErrors=null)
 		{
 			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance="req-"+status,
-				Detail=detail??"Synthetic detail that must never reach the log.",Question=problemQuestion,Errors=listFieldErrors };
+				Detail=detail??DetailUnnamed,Question=problemQuestion,Errors=listFieldErrors };
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(problem,ApiJson.Options),ContentType="application/problem+json" };
 		}
 	}

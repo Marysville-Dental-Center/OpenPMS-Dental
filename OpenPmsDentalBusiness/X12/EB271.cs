@@ -990,7 +990,7 @@ namespace OpenPmsDentalBusiness
 				}
 				catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the OpenPMS API could not save the history row; skipped with its words.
 					LogMoved();//a moved procedure keeps its new date
-					LogSkippedInsHist(listSkipped,patNum,listEb271s[i],dateInsHist,ex.Message);
+					LogSkippedInsHist(listSkipped,patNum,listEb271s[i],dateInsHist,ex.Message,ex.GetLogText());
 					continue;
 				}
 				LogMoved();
@@ -1005,11 +1005,13 @@ namespace OpenPmsDentalBusiness
 		}
 
 		///<summary>Adds a skipped insurance history line to listSkipped (when not null) and to the verbose log.</summary>
-		private static void LogSkippedInsHist(List<string> listSkipped,long patNum,EB271 eb271,DateTime dateInsHist,string reason) {
-			string line=Lans.g("EB271","Insurance history date from eligibility not saved")+": "+eb271.GetInsHistDescription()+" "
-				+dateInsHist.ToShortDateString()+", "+reason+" (PatNum "+patNum+")";
-			listSkipped?.Add(line);
-			Logger.LogVerbose(line,"InsHistory");
+		private static void LogSkippedInsHist(List<string> listSkipped,long patNum,EB271 eb271,DateTime dateInsHist,string reason,string reasonLog=null) {
+			string MakeLine(string why) {
+				return Lans.g("EB271","Insurance history date from eligibility not saved")+": "+eb271.GetInsHistDescription()+" "
+					+dateInsHist.ToShortDateString()+", "+why+" (PatNum "+patNum+")";
+			}
+			listSkipped?.Add(MakeLine(reason));
+			Logger.LogVerbose(MakeLine(reasonLog??reason),"InsHistory");//reasonLog: a refusal of the OpenPMS API without its reason
 		}
 
 	public class EB01 {

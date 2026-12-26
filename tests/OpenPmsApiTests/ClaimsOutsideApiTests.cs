@@ -89,7 +89,7 @@ namespace OpenPmsApi.Tests {
 		public void SubscriberDeleted_409_TheProgramsWordsAfterItsPrefix() {
 			Fake.AnswerProblem("reassignClaimReferences",409,"conflict","Subscriber has existing claims and so the subscriber cannot be deleted.");
 			ApplicationException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(41,"Not allowed to delete: "));
-			Assert.AreEqual("Not allowed to delete: Subscriber has existing claims and so the subscriber cannot be deleted.",ex.Message);
+			Assert.AreEqual("Not allowed to delete: Subscriber has existing claims and so the subscriber cannot be deleted.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			JsonNode body=Fake.Calls.Single().BodyJson!;
 			Assert.AreEqual("SubscriberDeleted",(string)body["Kind"]!);
 			Assert.IsNull(body["IntoNum"],"No target for a deleted subscriber.");
@@ -104,7 +104,7 @@ namespace OpenPmsApi.Tests {
 			B.ClaimsOutsideRouted.DeleteProcedureClaimProcs(31,isForce:true);
 			Assert.IsTrue((bool)Fake.Calls.Single().BodyJson!["Force"]!);
 			Exception ex=Assert.ThrowsExactly<Exception>(() => B.ClaimsOutsideRouted.DeleteProcedureClaimProcs(31,isForce:false));
-			Assert.AreEqual("Not allowed to delete a procedure that is attached to a claim.",ex.Message);
+			Assert.AreEqual("Not allowed to delete a procedure that is attached to a claim.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			Assert.IsNull(Fake.Calls[1].BodyJson!["Force"],"Not forced: the API's default, the checks run.");
 		}
 
@@ -192,7 +192,7 @@ namespace OpenPmsApi.Tests {
 		public void DetachFromPayPlan_409_TheProgramsWordsAsApplicationException() {
 			Fake.AnswerProblem("detachClaimProcsFromPayPlan",409,"conflict","You cannot delete a payment plan with insurance payments attached.  Unattach the payments first.");
 			ApplicationException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.DetachClaimProcsFromPayPlan(21));
-			Assert.AreEqual("You cannot delete a payment plan with insurance payments attached.  Unattach the payments first.",ex.Message);
+			Assert.AreEqual("You cannot delete a payment plan with insurance payments attached.  Unattach the payments first.\r\n"+FakeClaimsApi.DetailUnnamed,ex.Message);
 			Assert.AreEqual(21L,(long)Fake.Calls.Single().BodyJson!["PayPlanNum"]!);
 		}
 		#endregion Account and payment plans (G11)

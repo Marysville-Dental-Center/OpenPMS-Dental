@@ -233,7 +233,7 @@ namespace OpenPmsApi.Tests {
 			_dictClaimsDb[81]=MakeClaim();
 			Fake.AnswerProblem("saveClaimEdit",422,"plan_dropped","You cannot recalculate estimates for an insurance plan that has been dropped.");
 			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(MakeClaim(),null,null,null,null,Ask,out string errorText,isRecalculate:true));
-			Assert.AreEqual("You cannot recalculate estimates for an insurance plan that has been dropped.",errorText);
+			Assert.AreEqual("You cannot recalculate estimates for an insurance plan that has been dropped.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 		}
 
 		[TestMethod]
@@ -280,7 +280,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",errorText);
 			Assert.AreEqual(0,claim.Attachments[0].ClaimNum,"Nothing saved.");
 			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out errorText));
-			Assert.AreEqual("You need Claim Sent Edit for this sent claim.",errorText);
+			Assert.AreEqual("You need Claim Sent Edit for this sent claim.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 		}
 
 		[TestMethod]
@@ -311,7 +311,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("splitClaim",409,"conflict","A procedure with a payment cannot be split off.");
 			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=8,ProcNum=30,ClaimNum=81 } };
 			Assert.IsNull(B.ClaimsEditRouted.SplitClaim(claim,listClaimProcs,out string errorText));
-			Assert.AreEqual("A procedure with a payment cannot be split off.",errorText);
+			Assert.AreEqual("A procedure with a payment cannot be split off.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 			Assert.AreEqual(81L,listClaimProcs[0].ClaimNum);
 		}
 		#endregion Edit Claim
@@ -338,7 +338,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=7 },"\"4\"");
 			Fake.AnswerProblem("deleteClaimProc",409,"conflict","This claim procedure is attached to an insurance payment.");
 			Assert.IsFalse(B.ClaimsEditRouted.DeleteClaimProc(new B.ClaimProc { ClaimProcNum=7 },out string errorText));
-			Assert.AreEqual("This claim procedure is attached to an insurance payment.",errorText);
+			Assert.AreEqual("This claim procedure is attached to an insurance payment.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
 			Assert.AreEqual("\"4\"",Fake.Calls.Last().IfMatch);
 			Assert.AreEqual("/claimprocs/7",Fake.Calls.Last().Path);
 		}
@@ -431,7 +431,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("/claimpayments/90",Fake.Calls.Last().Path);
 			Assert.IsFalse(claimPayment.IsPartial);
 			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Update(claimPayment));
-			Assert.AreEqual("Not allowed to change the amount on checks attached to deposits.",applicationException.Message);
+			Assert.AreEqual("Not allowed to change the amount on checks attached to deposits.\r\n"+FakeClaimsApi.DetailUnnamed,applicationException.Message);
 		}
 
 		[TestMethod]
@@ -444,7 +444,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("\"8\"",Fake.Calls.Last().IfMatch);
 			B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 });
 			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 }));
-			Assert.AreEqual("Not allowed to delete this payment because EOBs are attached.",applicationException.Message);
+			Assert.AreEqual("Not allowed to delete this payment because EOBs are attached.\r\n"+FakeClaimsApi.DetailUnnamed,applicationException.Message);
 		}
 
 		[TestMethod]

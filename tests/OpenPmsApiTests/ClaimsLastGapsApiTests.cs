@@ -364,7 +364,7 @@ namespace OpenPmsApi.Tests {
 			finally {
 				B.ClaimsOutsideRouted.ActionShowProgram=actionShowProgram;
 			}
-			CollectionAssert.AreEqual(new[] { "Not allowed." },listShown);
+			CollectionAssert.AreEqual(new[] { "Not allowed.\r\n"+FakeClaimsApi.DetailUnnamed },listShown);
 		}
 
 		[TestMethod]

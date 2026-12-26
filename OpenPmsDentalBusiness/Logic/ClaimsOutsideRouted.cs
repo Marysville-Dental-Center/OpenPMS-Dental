@@ -26,6 +26,11 @@ namespace OpenPmsDentalBusiness {
 		public string GetUserText() {
 			return InnerException is ApiException apiException ? _prefix+ClaimsAreaRouted.GetUserText(apiException) : Message;
 		}
+
+		///<summary>For a log: the API's code and request, never the reason of its refusal, which Message carries for the screen.</summary>
+		public string GetLogText() {
+			return InnerException is ApiException apiException ? apiException.ToLogLine() : Message;
+		}
 	}
 
 	public static class ClaimsOutsideRouted {

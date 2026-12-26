@@ -703,11 +703,11 @@ namespace OpenPmsDentalBusiness.Api {
 					isDateLimit|=code==CodeDateLimit;
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,
 						GetForbiddenMessage(apiOperation,code,title,CleanLines(problem?.Detail,1000),listPermissions,isDateLimit)) {
-						IsPermissionNamed=listPermissions.Count>0,UserDetail=AddPermissions(GetUserDetail(apiOperation,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
+						IsPermissionNamed=listPermissions.Count>0,UserDetail=AddPermissions(GetUserDetail(apiOperation,status,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
 			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
-				string detailInUse=GetUserDetail(apiOperation,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
+				string detailInUse=GetUserDetail(apiOperation,status,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
 				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count) {
 					UserDetail=detailInUse,References=GetShownReferences(problem,message,detailInUse),UsedByKinds=GetUsedByKinds(problem) });
 			}
@@ -720,7 +720,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
 				apiException.Clients=GetTextsMember(arrayAnswer,"Clients",20,200);
 			}
-			apiException.UserDetail=GetUserDetail(apiOperation,code,problem);
+			apiException.UserDetail=GetUserDetail(apiOperation,status,code,problem);
 			if(apiOperation==ApiOperations.CreatePatientClone) {
 				apiException.PatNumClone=GetMember(arrayAnswer,"PatNumClone",0);
 			}
@@ -747,9 +747,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CLAIMS-MOVE-4: the problem codes whose detail is the program's words for staff (the specification: claim_not_made, "the program's
 		///words in the problem's detail"). Every other detail never reaches the log, and the user only with a 403 that no permission would have changed (GetForbiddenMessage). PAYER-FREQ: payer_history_off and nothing_to_read
 		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail). file_in_use: a file that is open
-		///somewhere; its title only says that it was not deleted.</summary>
+		///somewhere; its title only says that it was not deleted. not_set_up (a 503 of deleteOldSecurityLogs): whoever runs the server has to prepare it once. Shown at any status.</summary>
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
-			"payer_history_off","nothing_to_read","file_in_use" };
+			"payer_history_off","nothing_to_read","file_in_use","not_set_up" };
 
 		///<summary>A send refused with already_sent says in its detail what the claim's earlier send is at: that its letter waits to be printed, for example, and since when (specification
 		///4e7c43a). Without it staff read only that the claim was sent.</summary>
@@ -757,9 +757,16 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiOperations.RetryClaim.OperationId };
 
 		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC), of
-		///claims but for their sends, or of insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise.</summary>
-		private static string GetUserDetail(ApiOperation apiOperation,string code,Problem? problem) {
-			return CodesWithUserDetail.Contains(code) || (code==ApiClaims.CodeAlreadySent && _hashSetClaimSends.Contains(apiOperation.OperationId)) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
+		///claims but for their sends, or of insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise. A failure of the server (5xx) and an answer
+		///without a problem's code are no refusals: of those only a code of CodesWithUserDetail shows its detail, no area as a whole does.</summary>
+		private static string GetUserDetail(ApiOperation apiOperation,int status,string code,Problem? problem) {
+			if(CodesWithUserDetail.Contains(code)) {
+				return CleanLines(problem?.Detail,1000);
+			}
+			if(status>=500 || code=="") {
+				return "";
+			}
+			return (code==ApiClaims.CodeAlreadySent && _hashSetClaimSends.Contains(apiOperation.OperationId)) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
