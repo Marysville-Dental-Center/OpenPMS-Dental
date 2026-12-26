@@ -2861,7 +2861,7 @@ namespace OpenPmsDental.UI {
 				}
 			}
 			//Scrollbars could use 96dpi or scaled dpi.  We decided to use scaled, which means we can use scroll values directly for drawing, without scaling them
-			vScroll.Width=ScaleI(17);//scroll width is 17 at 96dpi
+			vScroll.Width=ScaleI(GridColumnResize.WidthVScroll96);
 			hScroll.Height=ScaleI(17);
 			vScroll.Location=new Point(this.Width-vScroll.Width-1,OriginY()+1);
 			if(IsHScrollShown) {//GRID-RESIZE-2: also when staff-sized columns are wider than the list
@@ -4120,7 +4120,7 @@ namespace OpenPmsDental.UI {
 				if(sumDynamic>0){
 					int widthExtra=Width-2-widthFixedSum;
 					if(vScroll.Visible){// && vScroll.Enabled){
-						widthExtra-=vScroll.Width;
+						widthExtra-=ScaleI(GridColumnResize.WidthVScroll96);
 					}
 					for(int i=0;i<Columns.Count;i++){
 						if(Columns[i].IsWidthDynamic){
@@ -4132,7 +4132,7 @@ namespace OpenPmsDental.UI {
 				else if(Columns.Count>0 && !IsForSheets) {//resize the last column automatically
 					int widthExtra=Width-2-widthFixedSum+ScaleI(Columns[Columns.Count-1].ColWidth);
 					if(vScroll.Visible){
-						widthExtra-=vScroll.Width;
+						widthExtra-=ScaleI(GridColumnResize.WidthVScroll96);
 					}
 					if(widthExtra>0){
 						Columns[Columns.Count-1].State.Width=widthExtra;

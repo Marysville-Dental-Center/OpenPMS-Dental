@@ -333,3 +333,17 @@ FormOpenDental.LayoutControls and FillSignalButtons do; docs/screenshots and sit
 **Gallery G-UI3-uicols2** (`.git/od-tools/test-results/G-UI3-uicols2`): GridColumnGallery with `Data/grid-col-gallery.tsv` now listing
 the grids UI-COLS-2 changed, strips at 100% and 150%; before drawn from the same build with the product sources of aeac6c48c (the
 strips take their widths from the source), the Account module and Edit Appointment before from G-UI3-uicols' after pictures.
+
+## 8. The scroll bar at another scale
+
+At 150% the pictures of Edit Payment had the last digit of Amount and of AmtEnd under the vertical scroll bar. Reading the code showed why, and that it was not only the pictures:
+
+- `GridOD.ComputeColumns` took the scroll bar's own width off the columns, but `SetScaleAndZoom` laid the columns out before the scroll bar. After a change of scale the columns left the bar's old width: 17 pixels, not the 26 of 150%. The
+  last column (or the fill column) was 9 pixels too wide until the list was filled again or changed its size; from 150% to 100%, 9 too narrow. `GridOld` had the same order.
+- A window that opens on a 150% screen was right: `FormODBase.OnLoad` sets the scale before the window's Load fills its lists. The pictures load the window at 100% and scale it then.
+- Wrong on screen were the lists of a window that is moved to a screen of another scale, or whose screen's scale or the program's zoom changes while it is open, and a list that was just printed on a computer over 100% (a printout goes to 100%
+  and back). Such a printout also had its last or fill column 9 hundredths of an inch narrower than a printout from a 100% screen.
+- `GridColumnFit` measures each column's own width and knows no scroll bar. The display-field check of section 4 takes 17 at the scale off, by its own formula, so it did not see this either.
+
+Both grids now leave `GridColumnResize.WidthVScroll96` at their scale, whatever the bar has at that moment. A window as it opens looks as before, at every scale. Tests: `GridODColumnResizeTests` (`GridOD_ScaleChanged_TheColumnsEndAtTheScrollBar`,
+`GridOld_ScaleChanged_TheColumnsEndAtTheScrollBar`, `GridOD_PrintedAt150_PrintsAsAt100_AndKeepsItsColumns`).

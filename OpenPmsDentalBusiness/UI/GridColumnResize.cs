@@ -18,6 +18,9 @@ namespace OpenPmsDental.UI {
 		public const int WidthHeadingPad96=20;
 		///<summary>Room beside a cell's text (96 DPI): the text starts 2 in and is drawn 1 narrower than the column; a few more so it is not cut.</summary>
 		public const int WidthCellPad96=6;
+		///<summary>The vertical scroll bar's width (96 DPI). The columns are laid out before the scroll bars, so they leave this at the grid's scale, not the bar's own width: after a change of scale that is still
+		///the old one's.</summary>
+		public const int WidthVScroll96=17;
 
 		private readonly Dictionary<string,int> _dictWidths96=new Dictionary<string,int>(StringComparer.Ordinal);
 		///<summary>The column being dragged, or -1.</summary>

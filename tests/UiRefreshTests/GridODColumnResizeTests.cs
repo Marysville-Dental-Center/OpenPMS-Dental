@@ -2,7 +2,8 @@
 // of the Chart module's progress notes) on a form that is never shown: the widths with a sized column (GridColumnResize.ComputeWidthsSized),
 // the edge's hit test and arrow in the header only, a drag at least 20, the double-click's fit, a column built again keeping its width,
 // the horizontal scroll bar for columns wider than the list, the width kept at 96 DPI at 150%, and a sheet or a list turned off keeping
-// the program's widths; the WPF grid on by default. No database.
+// the program's widths; the WPF grid on by default. A list whose scale changes, or that is printed at 150%, has its columns end at the scroll
+// bar. No database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -207,6 +208,98 @@ namespace UiRefreshTests {
 			IconRendererTests.RunSta(() => {
 				Assert.IsTrue(new WpfControls.UI.Grid().ColumnsResizable,"every WPF list too");
 			});
+		}
+
+		///<summary>The columns end at the vertical scroll bar when a filled list's scale changes (its window moves to another screen, the program's zoom, a printout at 150%), as when it is filled at that scale: its
+		///bounds first, then the scale, as LayoutManagerForms lays a window out. The bar's width of the scale before was left, so the last column's last digit was under the bar.</summary>
+		[TestMethod]
+		public void GridOD_ScaleChanged_TheColumnsEndAtTheScrollBar() {
+			IconRendererTests.RunSta(() => {
+				foreach(string kind in new[] { "fill column","last column stretched","sized column" }) {
+					using Form form=NewForm(out GridOD gridOD,1f);
+					if(kind=="last column stretched") {
+						gridOD.Columns[1].IsWidthDynamic=false;
+						gridOD.BeginUpdate();
+						gridOD.EndUpdate();
+					}
+					if(kind=="sized column") {
+						int right=gridOD.Columns[0].State.Right;
+						int yHeader=GetHeaderY(gridOD.GetResizeEdgeCol,right);
+						gridOD.ResizeMouseDownAt(right,yHeader,1);
+						gridOD.ResizeMouseMoveTo(right+30,yHeader,isLeftPressed:true);
+						gridOD.ResizeMouseUp();
+					}
+					AssertEndsAtScrollBar(gridOD,gridOD.Columns.Select(x => x.State.Right).Last(),kind+" at 100%");
+					foreach((float scaleMS,float zoom) in new[] { (1.5f,1f),(1.5f,1.2f),(1f,1f),(1f,1.2f) }) {
+						gridOD.Bounds=new Rectangle(0,0,(int)Math.Round(WIDTH_GRID*scaleMS*zoom),(int)Math.Round(HEIGHT_GRID*scaleMS*zoom));
+						gridOD.SetScaleAndZoom(scaleMS,zoom);
+						AssertEndsAtScrollBar(gridOD,gridOD.Columns.Select(x => x.State.Right).Last(),kind+" at "+scaleMS+" and zoom "+zoom);
+					}
+				}
+			});
+		}
+
+		///<summary>The same for the older list.</summary>
+		[TestMethod]
+		public void GridOld_ScaleChanged_TheColumnsEndAtTheScrollBar() {
+			IconRendererTests.RunSta(() => {
+				using GridOld gridOld=new GridOld();//on no form: it leaves room only for a scroll bar that is visible, and none is on a form that is never shown
+				gridOld.TranslationName="";
+				gridOld.Bounds=new Rectangle(0,0,WIDTH_GRID,HEIGHT_GRID);
+				gridOld.BeginUpdate();
+				gridOld.Columns.Add(new GridColumn("Date",150));
+				gridOld.Columns.Add(new GridColumn("Note",100) { IsWidthDynamic=true });
+				gridOld.Columns.Add(new GridColumn("Amount",60));
+				gridOld.EndUpdate();
+				AssertEndsAtScrollBar(gridOld,gridOld.Columns.Last().State.Right,"at 100%");
+				foreach(float scale in new[] { 1.5f,1f }) {
+					gridOld.Bounds=new Rectangle(0,0,(int)(WIDTH_GRID*scale),(int)(HEIGHT_GRID*scale));
+					gridOld.SetScaleAndFont(scale,1f);
+					AssertEndsAtScrollBar(gridOld,gridOld.Columns.Last().State.Right,"at "+scale);
+				}
+			});
+		}
+
+		///<summary>A list printed at 150% has the printout of the same list at 100%, and its columns on screen afterwards are the ones from before.</summary>
+		[TestMethod]
+		public void GridOD_PrintedAt150_PrintsAsAt100_AndKeepsItsColumns() {
+			IconRendererTests.RunSta(() => {
+				List<string> listPrintouts=new List<string>();
+				foreach(float scale in new[] { 1f,1.5f }) {
+					using Form form=NewForm(out GridOD gridOD,scale);
+					int[] arrayWidths=gridOD.Columns.Select(x => x.State.Width).ToArray();
+					using Bitmap bitmap=new Bitmap(850,400);
+					using(Graphics g=Graphics.FromImage(bitmap)) {
+						g.Clear(Color.White);
+						Assert.AreNotEqual(-1,gridOD.PrintPage(g,0,new Rectangle(50,50,750,300),0),"One page.");
+					}
+					listPrintouts.Add(string.Join(",",GetVerticalLines(bitmap)));
+					CollectionAssert.AreEqual(arrayWidths,gridOD.Columns.Select(x => x.State.Width).ToArray(),"On screen after the printout, at "+scale);
+				}
+				Assert.AreNotEqual("",listPrintouts[0]);
+				Assert.AreEqual(listPrintouts[0],listPrintouts[1],"The printout's lines between the columns.");
+			});
+		}
+
+		///<summary>The x positions with a line from top to bottom of the printed rows: at least 25 dark or gray pixels one under the other.</summary>
+		private static List<int> GetVerticalLines(Bitmap bitmap) {
+			List<int> listX=new List<int>();
+			for(int x=0;x<bitmap.Width;x++) {
+				int countRun=0;
+				int countMost=0;
+				for(int y=0;y<bitmap.Height;y++) {
+					countRun=bitmap.GetPixel(x,y).GetBrightness()<0.95f ? countRun+1 : 0;
+					countMost=Math.Max(countMost,countRun);
+				}
+				if(countMost>=25) {
+					listX.Add(x);
+				}
+			}
+			return listX;
+		}
+
+		private static void AssertEndsAtScrollBar(Control grid,int right,string message) {
+			Assert.AreEqual(grid.Controls.OfType<VScrollBar>().Single().Left,right+1,message);//the columns start one pixel in
 		}
 
 		private static Form NewForm(out GridOD gridOD,float scale) {

@@ -147,7 +147,7 @@ namespace OpenPmsDental.UI {
 			}
 			int widthAvailable=Width-2;
 			if(vScroll.Visible) {
-				widthAvailable-=vScroll.Width;
+				widthAvailable-=ScaleI(GridColumnResize.WidthVScroll96);
 			}
 			List<int> listMinFill=new List<int>();
 			using(Graphics g=CreateGraphics()) {
