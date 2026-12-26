@@ -3892,3 +3892,14 @@ Asked as cards. For the program and the OpenPMS API alike.
 - **The window for a new password after a badge** (gallery G-BADGE-PASSWORD): "Approve (Recommended)".
 - **A badge does not sign in a user who has no password yet**; an administrator gives the first one: "Yes, refuse it (Recommended)".
 - **A new payment plan whose first payment is dated in the past** is charged only from today on: "Only from today on (Recommended)". Periods missed while the server was down are still charged (2026-12-13).
+
+## Quarterly charges, money given back, signatures, and the order of providers (2026-12-25)
+
+Asked as cards. For the program and the OpenPMS API alike.
+
+- **A repeating charge set to Quarterly** runs every three months, as Open Dental's manual says and payment plans do, counted from each patient's last charge; the program ran it every four: "Yes, every three (Recommended)".
+- **Money that was paid ahead for work and is given back after the work was completed:** the work is owed again, by a correction dated the day it is given back, so closed months stay as they are: "The crown is owed again (Recommended)".
+- **The words of an electronic signature on a treatment plan** ("Digitally Signed by", "Date Signed") stay English on every computer: "Yes, always English (Recommended)".
+- **The order of the providers** (Up and Down in Provider Setup) needs the permission to add or edit providers: "Yes, ask for it (Recommended)".
+- **A value whose list entry was hidden later** stays and shows "(hidden)" (gallery G-HIDDEN-VALUES, Edit Benefit and Edit Payment): "Approve (Recommended)".
+- **Enterprise settings without a lock** show Lock Date and Lock Days empty (gallery G-ENTERPRISE-LOCK): "Approve (Recommended)".
