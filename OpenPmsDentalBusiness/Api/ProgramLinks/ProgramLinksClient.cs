@@ -172,9 +172,14 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 
 		#region CareCredit
 		///<summary>Asks the API for a CareCredit hosted page: it checks the program link, the merchant number and the location, records the row and
-		///returns the page's address, which the program opens.</summary>
+		///returns the page's address, which the program opens. The request's Source goes only to an API that lists it (an older one refuses it).</summary>
 		public SystemCareCreditPage OpenCareCreditPage(SystemCareCreditPageRequest systemCareCreditPageRequest) {
 			CheckServed(PartCareCredit);
+			if(systemCareCreditPageRequest.Source!=null
+				&& !ApiRouting.IsFeatureServed(GetCapabilities(),CareCreditPageSource.ResourcePath,CareCreditPageSource.Feature))
+			{
+				systemCareCreditPageRequest.Source=null;
+			}
 			return Send<SystemCareCreditPage>(new ApiCall(ApiOperations.OpenCareCreditPage) { Body=systemCareCreditPageRequest });
 		}
 

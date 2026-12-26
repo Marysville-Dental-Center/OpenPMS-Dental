@@ -729,7 +729,7 @@ namespace OpenPmsDental {
 				PayConnectReturn();
 			}
 			else if(_careCreditWebResponse!=null) {
-				CareCreditL.RefundTransaction(_careCreditWebResponse);
+				CareCreditL.RefundTransaction(_careCreditWebResponse,OpenPmsDentalBusiness.Api.ProgramLinks.CareCreditPageSource.Payment);
 				DialogResult=DialogResult.OK;//Close FormPayment window now so the user will not have the option to hit Cancel
 			}
 		}

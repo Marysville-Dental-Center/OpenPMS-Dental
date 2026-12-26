@@ -35,6 +35,10 @@ package built.
   `acknowledgeCareCreditErrors`. The Synchrony client (`CareCreditApiClient`, `ICareCreditApiClient`), the jobs (`CareCreditJobs`), the
   credentials, the tested-settings fingerprint and the job rows of `CareCreditSettings` moved to the API with their tests; the program keeps
   the reads (merchant numbers, the stored results, the location rule) and the destination check for a user without the permission.
+- **Where a refund comes from:** the request for a refund's page says which window asks (`Source`: `TransactionList` from CareCredit
+  Transactions, `Payment` from the payment window), so that the API can ask the permission that window asks. It is sent only to an API that
+  lists the feature `CareCreditPageSource` on `/carecredit/pages`; an older one gets the request without it (`CareCreditPageSource.cs`; the
+  field is written by hand until the generated client has it).
 - **PaySimple:** desk transactions (sale, authorization, void, return, saved cards, the missing customer) are unchanged. **Check ACH
   statuses now** starts `checkPaySimpleAchPayments` and shows the run's summary when it ends (up to 90 seconds; otherwise Workflow, Runs);
   the payment window's **Check ACH status** calls `checkPaySimpleAchPayment`; the webhook review lists and deletes through the API.

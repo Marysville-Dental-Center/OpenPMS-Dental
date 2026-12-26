@@ -127,7 +127,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			CareCreditWebResponse careCreditWebResponseSelected=getGrid().SelectedTag<CareCreditWebResponse>();
-			CareCreditL.RefundTransaction(careCreditWebResponseSelected);
+			CareCreditL.RefundTransaction(careCreditWebResponseSelected,OpenPmsDentalBusiness.Api.ProgramLinks.CareCreditPageSource.TransactionList);
 			FillGrids();
 		}
 

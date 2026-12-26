@@ -21,6 +21,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The features listed on /programlinks (all five the program uses unless a test removes one).</summary>
 		public HashSet<string> Features { get; }=new HashSet<string>(StringComparer.Ordinal) { "Podium","CareCredit","PaySimple","PaySimpleAchStatus",
 			"Transworld","TransworldSync" };
+		///<summary>The features listed on /carecredit/pages: none, as an API before them.</summary>
+		public HashSet<string> FeaturesCareCreditPages { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>The links, by ProgramNum.</summary>
 		public Dictionary<long,SystemProgramLink> DictLinks { get; }=new Dictionary<long,SystemProgramLink>();
 		///<summary>Every credential value sent: (ProgramNum, ClinicNum, Name, Value or null to clear). The API keeps them; it never answers them back.
@@ -63,6 +65,8 @@ namespace OpenPmsApi.Tests {
 			listOperationIds.Add(ApiOperations.ListSystemProgramLinks.OperationId);
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path=ProgramLinksClient.ResourcePath,Since="1.0",Operations=listOperationIds,
 				Features=Features.ToList() });
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path=CareCreditPageSource.ResourcePath,Since="1.0",
+				Features=FeaturesCareCreditPages.ToList() });
 			systemCapabilities.Parts.Add(systemPart);
 		}
 

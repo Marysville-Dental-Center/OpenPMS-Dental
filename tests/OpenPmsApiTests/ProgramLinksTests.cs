@@ -223,9 +223,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("5348120000000001",systemCareCreditPageRequest.MerchantNumber,"The admin page of a chosen merchant number.");
 			Assert.IsNull(systemCareCreditPageRequest.ProvNum);
 			Assert.IsNull(systemCareCreditPageRequest.PatNum);
-			systemCareCreditPageRequest=ProgramLinkRules.GetCareCreditRefundRequest(512,2);
+			systemCareCreditPageRequest=ProgramLinkRules.GetCareCreditRefundRequest(512,2,CareCreditPageSource.Payment);
 			Assert.AreEqual("RF",systemCareCreditPageRequest.LandingPage);
 			Assert.AreEqual(512,systemCareCreditPageRequest.RefundOfCareCreditWebResponseNum);
+		}
+
+		///<summary>The window a refund comes from, for the permission the API asks: sent to an API that lists the feature, left out for an older one.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void CareCredit_RefundSaysItsWindow_OnlyToAnApiThatTakesIt(bool isListed) {
+			using Rig rig=new Rig(x => {
+				if(isListed) {
+					x.FeaturesCareCreditPages.Add("CareCreditPageSource");
+				}
+			});
+			foreach(string source in new[] { CareCreditPageSource.TransactionList,CareCreditPageSource.Payment }) {
+				rig.Client.OpenCareCreditPage(ProgramLinkRules.GetCareCreditRefundRequest(512,2,source));
+				Assert.AreEqual(isListed ? source : null,rig.Fake.ListPageRequests.Last().Source);
+				Assert.AreEqual(512,rig.Fake.ListPageRequests.Last().RefundOfCareCreditWebResponseNum);
+			}
+			Assert.HasCount(2,rig.Fake.ListPageRequests);
 		}
 
 		[TestMethod]

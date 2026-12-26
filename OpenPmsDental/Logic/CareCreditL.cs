@@ -99,8 +99,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Opens the CareCredit Refund request page for a recorded transaction: the API takes its patient, amount, payment, reference and
-		///merchant number from the row.</summary>
-		public static void RefundTransaction(CareCreditWebResponse careCreditWebResponse) {
+		///merchant number from the row. source: the window that asks, one of CareCreditPageSource.</summary>
+		public static void RefundTransaction(CareCreditWebResponse careCreditWebResponse,string source) {
 			if(careCreditWebResponse==null) {
 				MsgBox.Show("FormPayment","CareCreditWebResponse is null or no longer exists. Request could not be completed.");
 				return;
@@ -109,7 +109,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			SystemCareCreditPageRequest systemCareCreditPageRequest=ProgramLinkRules.GetCareCreditRefundRequest(
-				careCreditWebResponse.CareCreditWebResponseNum,careCreditWebResponse.ClinicNum);
+				careCreditWebResponse.CareCreditWebResponseNum,careCreditWebResponse.ClinicNum,source);
 			SystemCareCreditPage systemCareCreditPage=OpenPage(systemCareCreditPageRequest);
 			if(systemCareCreditPage!=null) {
 				ShowPage(systemCareCreditPage,Patients.GetPat(careCreditWebResponse.PatNum));

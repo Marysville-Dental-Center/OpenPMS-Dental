@@ -295,13 +295,15 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			return systemCareCreditPageRequest;
 		}
 
-		///<summary>The refund page for a recorded CareCredit row: the API takes its patient, amount, payment, reference and merchant number.</summary>
-		public static SystemCareCreditPageRequest GetCareCreditRefundRequest(long careCreditWebResponseNum,long clinicNum) {
+		///<summary>The refund page for a recorded CareCredit row: the API takes its patient, amount, payment, reference and merchant number. source: the
+		///window that asks, one of CareCreditPageSource.</summary>
+		public static SystemCareCreditPageRequest GetCareCreditRefundRequest(long careCreditWebResponseNum,long clinicNum,string source) {
 			return new SystemCareCreditPageRequest {
 				LandingPage="RF",
 				ServiceType="C",
 				ClinicNum=clinicNum,
 				RefundOfCareCreditWebResponseNum=careCreditWebResponseNum,
+				Source=source,
 			};
 		}
 
