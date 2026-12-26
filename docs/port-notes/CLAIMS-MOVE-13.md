@@ -41,7 +41,8 @@ payment window):**
   provider, clinic and date (`ProcFieldsToRows`, what changed) go through `updateClaimProc` with their case and fields only, with no
   permission and no log, as the program writes them. Before the close's recompute Edit Procedure sends each stored row whose provider
   (`TrySetProvFromProc`) or clinic changed (F18), against the rows as stored when the save began.
-- **S12:** Edit Claim's OK recalculating the next insurance's claims sends `Context` `NextInsuranceRecalc` (`ClaimView`, no log).
+- **S12:** Edit Claim's OK recalculating the next insurance's claims sends `Context` `NextInsuranceRecalc` (`ClaimView`, no log). The body is
+  `Recalculate` alone: the API refuses this context with anything beside it (`422`, `recalculation_only`), and until this was corrected it refused every one.
 - **S13:** Split makes no follow-up save of the new claim: `splitClaim` sets it `I` to `W` itself; the original claim's `I` to `W` goes
   with the window's own save, as the program's does.
 - **S14:** Resend asks the next insurance's question the API asks back (`resendClaim` with `Answers`), as Send Claims asks it, a Print

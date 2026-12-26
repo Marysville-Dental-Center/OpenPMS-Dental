@@ -218,8 +218,10 @@ namespace OpenPmsDentalBusiness {
 						claimSeen.BeforeOwnWrite(claimNow);
 					}
 				}
-				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,
-					claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate),funcAsk,context,eTagRead);
+				//The API refuses the whole save when the recalculation of the next insurance's claims brings anything beside it.
+				JsonObject jsonObjectSave=context==ApiClaims.ContextNextInsuranceRecalc ? new JsonObject { ["Recalculate"]=true }
+					: MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate);
+				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,jsonObjectSave,funcAsk,context,eTagRead);
 				claimApi=apiResponse==null ? null : (apiResponse.Value ?? new Api.Claim());
 				eTagSaved=apiResponse?.ETag??"";
 			}

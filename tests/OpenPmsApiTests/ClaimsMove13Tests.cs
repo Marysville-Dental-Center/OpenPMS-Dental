@@ -183,6 +183,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",Fake.Calls.Last().Query.TrimStart('?'),"The save as published: no Context.");
 		}
 
+		///<summary>The API refuses this context's save with 422 when it brings more than the recalculation, and the estimates stayed old.</summary>
+		[TestMethod]
+		public void SaveClaim_NextInsuranceRecalc_SendsTheRecalculationOnly() {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=82 },"\"4\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=82 });
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(new B.Claim { ClaimNum=82,ClaimIdentifier="1/82",Attachments=new List<B.ClaimAttach>() },null,null,null,null,
+				apiQuestion => null,out _,isRecalculate:true,context:ApiClaims.ContextNextInsuranceRecalc));
+			FakeClaimsApi.Call call=Fake.Calls.Last(x => x.OperationId=="saveClaimEdit");
+			Assert.AreEqual("?Context=NextInsuranceRecalc",call.Query);
+			CollectionAssert.AreEqual(new[] { "Recalculate" },call.BodyJson!.AsObject().Select(x => x.Key).ToArray());
+		}
+
 		///<summary>Every refused write of the window's claim is told by ShowRefusal, which knows a claim that somebody deleted (FB2Tests, ClaimEditReadOnlyTests).</summary>
 		[TestMethod]
 		public void EditClaim_Wiring_ARefusalIsToldInOnePlace() {
