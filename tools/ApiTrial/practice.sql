@@ -37,37 +37,43 @@ UPDATE rxpat x INNER JOIN patient p ON p.PatNum=x.PatNum SET x.ClinicNum=p.Clini
 UPDATE sheet x INNER JOIN patient p ON p.PatNum=x.PatNum SET x.ClinicNum=p.ClinicNum;
 
 /* The trial's users, without a password: whoever loads the dump sets how they sign in.
-   trial.admin       the group with every permission
-   trial.frontdesk   the group of regular users
+   trial.admin       the trial's own group with every permission, and nobody else in it
+   trial.frontdesk   the trial's own group of a front desk: the seven modules and the everyday rights, no setup and no security
    trial.nopermission a group without a permission
    trial.dayslimit   as the front desk, but where a permission takes a limit it is 7 days
    trial.oneclinic   as the front desk, restricted to the Harbor Clinic */
-SET @admins=(SELECT MIN(UserGroupNum) FROM grouppermission WHERE PermType=24);
 SET @regulars=(SELECT MIN(UserGroupNum) FROM usergroup WHERE Description='Regular Users');
-/* The administrators' group has every permission: one row for each type, without a date or days and for every record. In a new database it lacks about a hundred, and
-   what it lacks both sides would refuse without trying it. Not here: AdjustmentTypeDeny (222), which takes types of adjustment away, and the types that the program
-   reserves and ignores (GroupPermissions.IsReserved). A test compares the rows with EnumPermType: a new type goes on in @last_type, or in the second list. */
-SET @last_type=277;
-DELETE FROM grouppermission WHERE UserGroupNum=@admins AND PermType=222;
-DELETE d FROM grouppermission d INNER JOIN grouppermission k ON k.UserGroupNum=d.UserGroupNum AND k.PermType=d.PermType AND k.GroupPermNum<d.GroupPermNum WHERE d.UserGroupNum=@admins;
-UPDATE grouppermission SET NewerDate='0001-01-01',NewerDays=0,FKey=0 WHERE UserGroupNum=@admins;
-INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
-  WITH RECURSIVE types AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM types WHERE n<@last_type)
-  SELECT 6001000+n,'0001-01-01',0,@admins,n,0 FROM types
-  WHERE n NOT IN (50,166,167,168,172,176,177,222,240,244,250,251,254,268,269,274,276) AND n NOT IN (SELECT PermType FROM grouppermission WHERE UserGroupNum=@admins) ORDER BY n;
-DELETE d FROM forkgrouppermission d INNER JOIN forkgrouppermission k ON k.UserGroupNum=d.UserGroupNum AND k.PermType=d.PermType AND k.ForkGroupPermNum<d.ForkGroupPermNum WHERE d.UserGroupNum=@admins;
-UPDATE forkgrouppermission SET NewerDate='0001-01-01',NewerDays=0,FKey=0 WHERE UserGroupNum=@admins;
-INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
-  WITH types AS (SELECT 10000 AS n UNION ALL VALUES (10001),(10050),(10100),(10150),(10200),(10201),(10202),(10203),(10204),(10205),(10206))
-  SELECT 6000000+n,'0001-01-01',0,@admins,n,0 FROM types WHERE n NOT IN (SELECT PermType FROM forkgrouppermission WHERE UserGroupNum=@admins) ORDER BY n;
 INSERT INTO usergroup (UserGroupNum,Description,UserGroupNumCEMT) VALUES
   (6000001,'Trial, without permissions',0),
-  (6000002,'Trial, with a limit in days',0);
+  (6000002,'Trial, front desk with a limit in days',0),
+  (6000003,'Trial, front desk',0),
+  (6000004,'Trial, every permission',0);
+/* Every permission: one row for each type, without a date or days and for every record. The administrators' group of a new database lacks about a hundred, and what it lacks
+   both sides would refuse without trying it; that group stays as it is. Not here: AdjustmentTypeDeny (222), which takes types of adjustment away. A test compares the
+   rows with EnumPermType: a new type goes on in @last_type, or in the second list. */
+SET @last_type=277;
 INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
-  SELECT 6000000+GroupPermNum,'0001-01-01',IF(PermType IN (14,15,16,17,18,23,30,31,32,37,38,40,41,42,43,44,45,49,79,89,95,118,119,125,145,153,162,163,174,185,186,187,188,189,201,259),7,0),
-    6000002,PermType,FKey FROM grouppermission WHERE UserGroupNum=@regulars;
+  WITH RECURSIVE types AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM types WHERE n<@last_type)
+  SELECT 6001000+n,'0001-01-01',0,6000004,n,0 FROM types WHERE n<>222 ORDER BY n;
 INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
-  SELECT 6000000+ForkGroupPermNum,'0001-01-01',0,6000002,PermType,FKey FROM forkgrouppermission WHERE UserGroupNum=@regulars;
+  WITH types AS (SELECT 10000 AS n UNION ALL VALUES (10001),(10050),(10100),(10150),(10200),(10201),(10202),(10203),(10204),(10205),(10206))
+  SELECT 6000000+n,'0001-01-01',0,6000004,n,0 FROM types ORDER BY n;
+/* The front desk: what the regular users of a new database have, and what that group lacks for a day at the desk. The regular users themselves have no module, so
+   nothing could be tried as one of them; that group stays as a new database has it. By number (EnumPermType): the modules 1-7; Schedules, blockouts 12 13 272 273; prescriptions
+   9 76; claims and what insurance pays 14 36 37 55 125 137 140 153 159; payments and adjustments 15 16 17 18 47; Reports 22 (0: every report); procedures 23 49 103 163
+   185-189 270; payment plans 149 208 267; tasks, web forms and statements 194 223 227 228. */
+INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  WITH types AS (SELECT DISTINCT PermType AS n FROM grouppermission WHERE UserGroupNum=@regulars UNION VALUES (1),(2),(3),(4),(5),(6),(7),(9),(12),(13),(14),(15),(16),(17),(18),(22),(23),(36),
+    (37),(47),(49),(55),(76),(103),(125),(137),(140),(149),(153),(159),(163),(185),(186),(187),(188),(189),(194),(208),(223),(227),(228),(267),(270),(272),(273))
+  SELECT 6002000+n,'0001-01-01',0,6000003,n,0 FROM types ORDER BY n;
+INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  SELECT DISTINCT 6020000+PermType,'0001-01-01',0,6000003,PermType,0 FROM forkgrouppermission WHERE UserGroupNum=@regulars;
+/* The same rights, each that takes a date or days (GroupPermissions.PermTakesDates) with 7 days. */
+INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  SELECT 6003000+PermType,'0001-01-01',IF(PermType IN (14,15,16,17,18,23,30,31,32,37,38,40,41,42,43,44,45,49,79,89,95,118,119,125,145,153,162,163,174,185,186,187,188,189,201,259),7,0),
+    6000002,PermType,FKey FROM grouppermission WHERE UserGroupNum=6000003;
+INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  SELECT 6030000+PermType,'0001-01-01',0,6000002,PermType,FKey FROM forkgrouppermission WHERE UserGroupNum=6000003;
 INSERT INTO employee (EmployeeNum,LName,FName,MiddleI,ClockStatus,PayrollID) VALUES
   (6000001,'Brindleworth','Ansa','','Home','TRIAL1'),
   (6000002,'Quorndale','Belio','','Home','TRIAL2'),
@@ -79,11 +85,11 @@ INSERT INTO userod (UserNum,UserName,Password,EmployeeNum,ClinicNum,ClinicIsRest
   (6000004,'trial.dayslimit','',6000002,0,0),
   (6000005,'trial.oneclinic','',6000003,6000001,1);
 INSERT INTO usergroupattach (UserGroupAttachNum,UserNum,UserGroupNum) VALUES
-  (6000001,6000001,@admins),
-  (6000002,6000002,@regulars),
+  (6000001,6000001,6000004),
+  (6000002,6000002,6000003),
   (6000003,6000003,6000001),
   (6000004,6000004,6000002),
-  (6000005,6000005,@regulars);
+  (6000005,6000005,6000003);
 INSERT INTO userclinic (UserClinicNum,UserNum,ClinicNum) VALUES
   (6000001,6000005,6000001);
 

@@ -54,11 +54,13 @@ SELECT KeyNum FROM openpms_trial_row WHERE Kind='zero-date' AND TableName='proce
 
 | User | Number | Rights |
 |---|---|---|
-| `trial.admin` | 6000001 | the group with every permission: each type that the program grants, without a date limit |
-| `trial.frontdesk` | 6000002 | the group Regular Users of a new database |
-| `trial.nopermission` | 6000003 | a group without a permission |
+| `trial.admin` | 6000001 | a group of the trial's own, with nobody else in it: every permission type of `grouppermission` and `forkgrouppermission` but AdjustmentTypeDeny, which takes rights away; no limit of a date or days |
+| `trial.frontdesk` | 6000002 | a group of the trial's own: the seven modules and the everyday rights of a front desk (appointments, patients, procedures, claims, payments, commlogs, insurance, reports), without a date limit; no setup and no security |
+| `trial.nopermission` | 6000003 | a group without a permission, for trying what is refused |
 | `trial.dayslimit` | 6000004 | as the front desk; where a permission takes a limit, it is 7 days |
 | `trial.oneclinic` | 6000005 | as the front desk, restricted to the Harbor Clinic (6000001) |
+
+The group Regular Users of a new database has none of the seven modules, so no user of the trial is in it. The groups of a new database stay as they are.
 
 None has a password: the kit sets how they sign in. The clinics are Harbor (6000001), Hillside (6000002) and Old Mill (6000003); a family is in one of them, an operatory too.
 

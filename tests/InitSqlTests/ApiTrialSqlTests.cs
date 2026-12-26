@@ -190,6 +190,13 @@ namespace InitSqlTests {
 			Assert.IsTrue(IsValid(listFields.Single(x => x["FieldType"].ToString()=="9")["FieldValue"].ToString()!.Substring(1),SigBox.GetSignatureKeySheets(listFields)));
 		}
 
+		///<summary>The trial's kit signs in by these five names.</summary>
+		[TestMethod]
+		public void TheTrialsUsers_AreTheseFive() {
+			Assert.AreEqual("trial.admin,trial.frontdesk,trial.nopermission,trial.dayslimit,trial.oneclinic",
+				DataCore.GetScalar("SELECT GROUP_CONCAT(UserName ORDER BY UserNum) FROM userod WHERE UserName LIKE 'trial.%' AND IsHidden=0"));
+		}
+
 		[TestMethod]
 		public void TheTrialsUsers_HaveTheirRights() {
 			List<string> GetGrants(string userName,string where="1=1") {
@@ -200,7 +207,20 @@ namespace InitSqlTests {
 			List<string> listFrontDesk=GetGrants("trial.frontdesk");
 			Assert.IsTrue(listFrontDesk.Count>50);
 			CollectionAssert.DoesNotContain(listFrontDesk,((int)EnumPermType.SecurityAdmin).ToString());
+			CollectionAssert.DoesNotContain(listFrontDesk,((int)EnumPermType.Setup).ToString());
+			EnumPermType[] arrayModules={ EnumPermType.AppointmentsModule,EnumPermType.FamilyModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ChartModule,EnumPermType.ImagingModule,
+				EnumPermType.ManageModule };
+			foreach(string userName in new[] { "trial.admin","trial.frontdesk","trial.dayslimit","trial.oneclinic" }) {
+				List<string> listGrants=GetGrants(userName);
+				Assert.AreEqual("",string.Join(", ",arrayModules.Where(x => !listGrants.Contains(((int)x).ToString()))),userName+" lacks a module: a run as this user would show only refusals.");
+			}
+			Assert.AreEqual(0,GetGrants("trial.frontdesk","(p.NewerDays<>0 OR p.NewerDate<>'0001-01-01')").Count);
+			CollectionAssert.AreEqual(listFrontDesk,GetGrants("trial.oneclinic"));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM usergroupattach a INNER JOIN usergroup g ON g.UserGroupNum=a.UserGroupNum INNER JOIN userod u ON u.UserNum=a.UserNum "
+				+"WHERE g.Description='Regular Users' AND u.UserName LIKE 'trial.%'"));
 			Assert.AreEqual(0,GetGrants("trial.nopermission").Count);
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM userod u INNER JOIN usergroupattach a ON a.UserNum=u.UserNum INNER JOIN forkgrouppermission p ON p.UserGroupNum=a.UserGroupNum "
+				+"WHERE u.UserName='trial.nopermission'"));
 			CollectionAssert.AreEqual(listFrontDesk,GetGrants("trial.dayslimit"));
 			CollectionAssert.AreEqual(listFrontDesk.Where(x => GroupPermissions.PermTakesDates((EnumPermType)int.Parse(x))).ToList(),GetGrants("trial.dayslimit","p.NewerDays=7"));
 			Assert.AreEqual("1 HARBOR",DataCore.GetScalar("SELECT CONCAT(u.ClinicIsRestricted,' ',GROUP_CONCAT(c.Abbr)) FROM userod u INNER JOIN userclinic x ON x.UserNum=u.UserNum "
@@ -217,10 +237,13 @@ namespace InitSqlTests {
 				listGrants.AddRange(DataCore.GetTable("SELECT p.PermType,CONCAT(p.NewerDate,' ',p.NewerDays,' ',p.FKey) FROM userod u INNER JOIN usergroupattach a ON a.UserNum=u.UserNum "
 					+"INNER JOIN "+table+" p ON p.UserGroupNum=a.UserGroupNum WHERE u.UserName='trial.admin'").Rows.Cast<DataRow>().Select(x => ((EnumPermType)Convert.ToInt32(x[0]),x[1].ToString()!)));
 			}
-			List<EnumPermType> listExpected=Enum.GetValues<EnumPermType>().Where(x => x!=EnumPermType.None && x!=EnumPermType.AdjustmentTypeDeny && !GroupPermissions.IsReserved(x)).ToList();
+			List<EnumPermType> listExpected=Enum.GetValues<EnumPermType>().Where(x => x!=EnumPermType.None && x!=EnumPermType.AdjustmentTypeDeny).ToList();
 			Assert.AreEqual("",string.Join(", ",listExpected.Where(x => listGrants.Count(y => y.permType==x)!=1).Select(x => (int)x+" "+x)),"Not there once.");
-			Assert.AreEqual("",string.Join(", ",listGrants.Where(x => !listExpected.Contains(x.permType) && !GroupPermissions.IsReserved(x.permType)).Select(x => x.permType)),"Not a permission to give.");
+			Assert.AreEqual("",string.Join(", ",listGrants.Where(x => !listExpected.Contains(x.permType)).Select(x => x.permType)),"Not a permission to give.");
 			Assert.AreEqual("0001-01-01 0 0",string.Join(", ",listGrants.Select(x => x.grant).Distinct()));
+			//The kit adds a missing type to this group, which must change no other user's rights.
+			Assert.AreEqual("trial.admin",DataCore.GetScalar("SELECT GROUP_CONCAT(COALESCE(u.UserName,a.UserNum)) FROM usergroupattach a LEFT JOIN userod u ON u.UserNum=a.UserNum "
+				+"WHERE a.UserGroupNum IN (SELECT x.UserGroupNum FROM usergroupattach x INNER JOIN userod y ON y.UserNum=x.UserNum WHERE y.UserName='trial.admin')"));
 		}
 
 		private static string GetOutside(string hl7Folder) {
