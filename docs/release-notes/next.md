@@ -213,6 +213,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Discount plans:** a subscription without an end counts as current when the program asks for the plan of a certain day. The discount itself was always right, and no fee changes.
 - **Database Maintenance:** an image without a date that can't be deleted is found and corrected.
 - **Central Manager:** a permission granted long ago can be taken back.
+- **Edit Repeating Charge saves for a patient without a billing cycle day.** The program gives every patient day 1, but a patient added by another program can have 0. Then a repeating charge the patient already had could not be saved: the
+  window said "Please fix data entry errors first", and where charges don't follow the billing cycle day, as is usual, the box in question isn't even shown. 0 is now read as the 1st, there and in the Account
+  ([port note](../port-notes/EMPTY-DATES.md#a-billing-cycle-day-of-0)).
 
 ### Appointments and schedule
 

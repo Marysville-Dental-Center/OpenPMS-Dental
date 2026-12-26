@@ -492,7 +492,10 @@ namespace OpenPmsDentalBusiness {
 			if(retVal.IsNullOrEmpty()) {
 				return retVal;
 			}
-			if(!PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
+			if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
+				billingCycleDay=Patients.GetBillingDay(billingCycleDay);
+			}
+			else {
 				billingCycleDay=repeatCharge.DateStart.Day;
 			}
 			//This loop fixes the day of the month while taking a billing cycle day that falls past the end of the month.
@@ -709,7 +712,7 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
 				pat=pat??Patients.GetPat(repeatCharge.PatNum);
-				if(pat.BillingCycleDay!=existingProcedureDate.Day
+				if(Patients.GetBillingDay(pat.BillingCycleDay)!=existingProcedureDate.Day
 					&& possibleBillingDate.AddMonths(-1).Month==existingProcedureDate.Month 
 					&& possibleBillingDate.AddMonths(-1).Year==existingProcedureDate.Year
 					&& existingProcedureDate>=repeatCharge.DateStart) 

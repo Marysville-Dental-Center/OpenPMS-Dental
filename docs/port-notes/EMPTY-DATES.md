@@ -56,3 +56,27 @@ WHERE (DateTerm IS NULL OR DateTerm < '1880-01-01') AND NOT (DateTerm <=> '0001-
 
 `EmptyDatesDbTests` (tests/BDBMTests) writes `0000-00-00` into one row for each place and asks the function; each fails without its fix. The test databases have a blank `sql_mode`, as the program sets it, so a zero date can be stored;
 each test first checks that it is. `VerifyGridKeyTests` has the one for the Insurance Verification List, and `QuerySourceTests` its new query.
+
+## A billing cycle day of 0
+
+The program and the column's default give a patient `BillingCycleDay` 1. A row another program made can hold 0, a day no date has. `Patients.GetBillingDay` now reads a day below 1 as the 1st, in every place that uses the day. The
+preference `BillingUseBillingCycleDay`, off in a new database and without a place in Preferences, says whether charges follow the day. The rows stay as they are; whoever saves Edit Repeating Charge with the billing cycle day shown stores the day in the box, as before.
+
+| Reader | With day 0, until now | Who reaches it |
+|---|---|---|
+| Edit Repeating Charge | the box showed 0 and takes 1 to 31, so no repeating charge the patient had could be saved, and no second one added ("Please fix data entry errors first"). With `BillingUseBillingCycleDay` off the box is hidden, but checked all the same. Only a patient's first active charge went through: it takes today's day | staff |
+| The Account's Repeat Charges heading | "Billing Day 0" | staff |
+| `RepeatCharges.GetBillingDatesHelper` | an exception, with the preference on | tests only |
+| `RepeatCharges.IsRepeatDateHelper` | the same answer as for 1: it differs only for a procedure of the 1st, and that is a whole month back | tests only |
+| `CreditCards.TotalRecurringCharges`, from `RecurringChargerator.FillCharges` | an exception, with the preference on and procedures on the card. A day above 31 was never a problem there | tests only |
+
+### What one such patient does to everybody else
+
+Nothing in the program today: the windows Repeating Charges and Recurring Charges both ask the OpenPMS API for the run and for the list, in the last release too, and nothing else in the program calls the two functions that threw. What they did, as
+long as they were the program's:
+
+- **The run** (`RunRepeatingCharges`): the exception ended the loop. The charges before the patient were made, those of the patient and of everybody after them were not, and the aging of the ones made was left out. The error was
+  in the run's result, which the window showed, but the run's date was set all the same, so it did not start again by itself that day.
+- **The list** (`FillCharges`): the exception left the function, so there was no list at all, for nobody.
+
+Both now take such a patient as one with day 1, and are tested with one among others. How many such patients there are is counted by the OpenPMS API's own document on the defaults of new records, new-record-defaults-check.md.

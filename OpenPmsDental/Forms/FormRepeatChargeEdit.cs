@@ -137,7 +137,7 @@ namespace OpenPmsDental{
 				textBillingDay.Text=DateTime.Today.Day.ToString();
 			}
 			else {
-				textBillingDay.Text=patient.BillingCycleDay.ToString();
+				textBillingDay.Text=Patients.GetBillingDay(patient.BillingCycleDay).ToString();//0 is not valid in the box: the window could not be saved
 			}
 			if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
 				labelBillingCycleDay.Visible=true;
@@ -339,7 +339,7 @@ namespace OpenPmsDental{
 			_repeatCharge.PatNum=frmPatientSelect.PatNumSelected;
 			SetPatient();
 			Patient patient=Patients.GetPat(_repeatCharge.PatNum);
-			textBillingDay.Text=patient.BillingCycleDay.ToString();
+			textBillingDay.Text=Patients.GetBillingDay(patient.BillingCycleDay).ToString();//0 is not valid in the box: the window could not be saved
 		}
 
 		private void butDelete_Click(object sender, EventArgs e) {

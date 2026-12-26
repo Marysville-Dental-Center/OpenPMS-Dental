@@ -519,6 +519,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetDouble(MethodBase.GetCurrentMethod(),patNum,procedures,billingDay);
 			}
+			billingDay=Patients.GetBillingDay(billingDay);
 			//Find the beginning of the current billing cycle, use that date to total charges between now and then for this cycle only.
 			//Include that date only when we are not on the first day of the current billing cycle.
 			DateTime dateStartBillingCycle;

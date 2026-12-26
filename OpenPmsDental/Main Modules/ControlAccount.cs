@@ -4107,7 +4107,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
-				gridRepeat.Title=Lan.g(gridRepeat,"Repeat Charges")+" - Billing Day "+_patient.BillingCycleDay;
+				gridRepeat.Title=Lan.g(gridRepeat,"Repeat Charges")+" - Billing Day "+Patients.GetBillingDay(_patient.BillingCycleDay);
 			}
 			else {
 				gridRepeat.Title=Lan.g(gridRepeat,"Repeat Charges");

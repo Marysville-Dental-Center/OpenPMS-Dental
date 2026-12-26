@@ -1463,6 +1463,13 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>The day of the month to bill a patient with this patient.BillingCycleDay. The program and the column's default say 1, but a row another program made can hold 0: that is the 1st, for no
+		///date has a day 0. A day that a month doesn't have is left to the caller.</summary>
+		public static int GetBillingDay(int billingCycleDay) {
+			Meth.NoCheckMiddleTierRole();
+			return Math.Max(billingCycleDay,1);
+		}
+
 		/// <summary>Get the patient's Billing Cycle Day of the month.  Will return 0 if it doesn't exist.</summary>
 		public static int GetBillingCycleDayForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
