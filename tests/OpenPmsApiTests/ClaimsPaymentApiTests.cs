@@ -239,6 +239,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(80d,claim.ClaimFee,"The claim's totals as InsertSplitClaim leaves them.");
 		}
 
+		///<summary>After Split Procs the window's Save names every row that is left in the window, the total row and those with zeros too, and no other: the API's rule that a row its own preview would
+		///make now, and the request does not name, is not written rests on it.</summary>
+		[TestMethod]
+		public void ReceiveEraClaim_AfterASplit_EveryRowOfTheWindow_AndNoOther() {
+			Fake.AnswerJson("previewEraClaim",MakePreview());
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			eraClaimPayRouted.ListClaimProcs[0].InsPayAmt=0;//the total row, set to 0 by staff
+			eraClaimPayRouted.ListClaimProcs[2].InsPayAmt=0;//typed, so that the procedure may be split off
+			Fake.AnswerJson("splitEraClaim",new ClaimSplitResult { Claim=new Claim { ClaimNum=81 },NewClaim=new Claim { ClaimNum=82 } });
+			List<B.ClaimProc> listClaimProcsSplit=new List<B.ClaimProc> { eraClaimPayRouted.ListClaimProcs[2] };
+			Assert.AreEqual(82L,B.ClaimsPaymentRouted.SplitEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,listClaimProcsSplit,x => null,out _,out _));
+			eraClaimPayRouted.ListClaimProcs.RemoveAll(x => listClaimProcsSplit.Contains(x));//as the window does
+			Fake.Answer("receiveEraClaim",call => new FakeAnswer { Status=204,Body="" });
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,false,x => null,out string errorText),errorText);
+			JsonNode body=Fake.Calls.Last().BodyJson!;
+			Assert.AreEqual(81L,(long)body["ClaimNum"]!);
+			JsonArray jsonArrayRows=body["Payment"]!["Procedures"]!.AsArray();
+			CollectionAssert.AreEqual(new[] { "0 total","0 supp-501" },jsonArrayRows.Select(x => (long)x!["ClaimProcNum"]!+" "+(string?)x["RowKey"]).ToList(),"The split row is not named.");
+			Assert.AreEqual(0m,(decimal)jsonArrayRows[0]!["InsPayAmt"]!,"A row of zeros is named with its zeros.");
+			Assert.AreEqual(0m,(decimal)jsonArrayRows[0]!["WriteOff"]!);
+			Assert.AreEqual(0m,(decimal)jsonArrayRows[0]!["DedApplied"]!);
+		}
+
 		[TestMethod]
 		public void SplitEraClaim_Preauth_ClaimProcsChanged_NothingSplit() {
 			Fake.AnswerJson("previewEraClaim",MakePreview());

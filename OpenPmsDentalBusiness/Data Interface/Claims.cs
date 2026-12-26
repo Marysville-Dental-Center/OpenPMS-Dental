@@ -1672,9 +1672,18 @@ namespace OpenPmsDentalBusiness{
 			return Patients.ReplacePatient(PrefC.GetString(PrefName.ClaimIdPrefix),patient)+claim.ClaimNum;
 		}
 
+		///<summary>Whether a procedure picked for a split has an insurance payment. Such a split is refused, in Edit Claim and in the ERA payment window: InsertSplitClaim takes the amounts of the
+		///picked rows off the claim, and a payment that was only typed is not in the claim's total yet, which would go below zero. A total payment is no procedure and has its own refusal.</summary>
+		public static bool HasPaymentToSplit(List<ClaimProc> listClaimProcsToSplit) {
+			Meth.NoCheckMiddleTierRole();
+			return listClaimProcsToSplit.Any(x => x.ProcNum!=0 && x.InsPayAmt!=0);
+		}
+
 		///<summary>Caller should validate claim and listClaimProcsToSplit prior to calling.
-		///Inserts and updates a new split claim. Also updates the given claimOriginal to reflect new values.</summary>
-		public static Claim InsertSplitClaim(Claim claimOriginal,List<ClaimProc> listClaimProcsToSplit,Patient patient=null) {
+		///Inserts and updates a new split claim. Also updates the given claimOriginal to reflect new values.
+		///The rows are moved as they are stored. A window whose rows hold amounts that are not stored yet (the ERA payment window) passes the claim's rows as stored in listClaimProcsStored: the totals
+		///of both claims are then made of those, since the claim's own totals have nothing of what was typed.</summary>
+		public static Claim InsertSplitClaim(Claim claimOriginal,List<ClaimProc> listClaimProcsToSplit,Patient patient=null,List<ClaimProc> listClaimProcsStored=null) {
 			Claim claimNew=claimOriginal.Copy();
 			claimNew.ClaimFee=0;
 			claimNew.DedApplied=0;
@@ -1700,12 +1709,18 @@ namespace OpenPmsDentalBusiness{
 				ClaimProc claimProcOld=listClaimProcsToSplit[i].Copy();
 				listClaimProcsToSplit[i].ClaimNum=claimNew.ClaimNum;
 				listClaimProcsToSplit[i].PayPlanNum=0;//detach from payplan if previously attached, claimprocs from two claims cannot be attached to the same payplan
+				ClaimProc claimProcAmounts=listClaimProcsToSplit[i];//the amounts that are in the claim's totals
+				if(listClaimProcsStored!=null) {
+					claimProcAmounts=listClaimProcsStored.Find(x => x.ClaimProcNum==claimProcOld.ClaimProcNum)??new ClaimProc();
+					//A supplemental row is stored with the procedure's fee when the ERA payment window opens, and has none from then on: no claim has that fee twice.
+					claimProcOld.FeeBilled=claimProcAmounts.FeeBilled;
+				}
 				ClaimProcs.Update(listClaimProcsToSplit[i],claimProcOld);//moves it to the new claim
 				claimNew.ClaimFee+=listClaimProcsToSplit[i].FeeBilled;
-				claimNew.DedApplied+=listClaimProcsToSplit[i].DedApplied;
-				claimNew.InsPayEst+=listClaimProcsToSplit[i].InsPayEst;
-				claimNew.InsPayAmt+=listClaimProcsToSplit[i].InsPayAmt;
-				claimNew.WriteOff+=listClaimProcsToSplit[i].WriteOff;
+				claimNew.DedApplied+=claimProcAmounts.DedApplied;
+				claimNew.InsPayEst+=claimProcAmounts.InsPayEst;
+				claimNew.InsPayAmt+=claimProcAmounts.InsPayAmt;
+				claimNew.WriteOff+=claimProcAmounts.WriteOff;
 			}
 			Claims.Update(claimNew);
 			ClaimTrackings.CopyToClaim(claimOriginal.ClaimNum,claimNew.ClaimNum);

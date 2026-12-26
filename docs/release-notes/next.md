@@ -396,11 +396,15 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Every connection:** a claim that may have been sent has a warning in Send Claims, and Open PMS asks before it is sent again.
 - **Edit Claim:** the log says "Claim sent" only when it was, and a resent claim gets its new dates only then.
 - **The next insurance's estimates after a payment:** after the first insurance's claim was received, Edit Claim could not work out the next insurance's claim again; it said "Only the recalculation is saved in this context", and the
-  estimates stayed as they were before the payment. They are worked out again now. **Claims received like this before:** open the next insurance's claim and press Recalculate Estimates.
+  estimates stayed as they were before the payment, also in version 0.5.3. They are worked out again now. **Claims received like this before:** open the next insurance's claim, as long as it is not received, and press Recalculate
+  Estimates.
 - **A refusal says why:** when something of a claim or an insurance payment could not be saved or deleted, only the first line of the reason was shown, "The insurance payment cannot be deleted" for example. Now also: "Not allowed to delete
   a payment attached to a deposit."
 - **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
 - **ERAs:** deleting one no longer ends with "Not found". The question about a supplemental payment is asked once, not a second time at Save. After Auto Process the message says again which claims were split by themselves.
+- **Split Procs in the ERA payment window** asks for the procedures' Ins Pay to be 0 first, as Split in Edit Claim does. Before, the amounts of the ERA were taken off the first claim although it did not have them yet, and a split
+  followed by closing the window without Save left that claim with a payment, a write-off or a deductible below zero. Now each claim's totals are those of its own procedures, saved or not. **A claim split like this before:** enter its
+  payment; Save works its totals out again.
 
 ### Insurance plans and fees
 

@@ -757,6 +757,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<ClaimProc> listClaimProcsSelected=listRowsSelected.Select(x => x.Tag as ClaimProc).ToList();
+			if(Claims.HasPaymentToSplit(listClaimProcsSelected)) {//As in Edit Claim. The split is stored at once, also when this window is then closed without Save. The grid keeps what was typed.
+				MsgBox.Show(this,"All selected procedures must have zero insurance payment amounts.");
+				return;
+			}
 			if(isServed && !SplitProcsRouted(listClaimProcsSelected)) {
 				return;
 			}
@@ -787,7 +791,7 @@ namespace OpenPmsDental {
 				//Point of no return-------------------------------------------------------------------------
 				//Selection validation logic ensures these are only procs that are eligible to split from this claim.
 				//InsertSplitClaim() changes the database immediately.  If the user cancels the current window, changes will be saved anyway.
-				Claim claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsSelected);
+				Claim claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsSelected,listClaimProcsStored:_listClaimProcsDb);
 				#region Split Etrans835Attach
 				//Insert a Etrans835Attach row to allow us to associate the split claim back to the original ERA/Claim it is split from.
 				//The split attach is inserted immediately.  If the user cancels the current window, changes will be saved anyway.

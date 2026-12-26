@@ -68,6 +68,45 @@ With the claims switch true, each writer is routed where the program's own code 
   `Claims.InsertSplitClaim` does, a plain `etrans835attach` row for it (not moved), and the multi-visit groups of every row that was on the
   claim updated as `ProcMultiVisits.UpdateGroupForProc` does, inside the operation; so the window neither calls `updateMultiVisitClaims`
   nor updates the groups itself when served. After a split the claim's totals are read back.
+  *Bug fixes* (2026-12-26; the program's own, `tests/BPROCTests/EraSplitProcsDbTests.cs`; `splitEraClaim` is to do the same):
+  - A picked row of a procedure whose insurance payment is not 0 (`InsPayAmt`; a preauthorization's estimate does not count) stops the split before anything is written: "All selected procedures must have zero insurance payment
+    amounts.", Edit Claim's rule and words (`Claims.HasPaymentToSplit`). The program checks it before the operation is sent.
+  - The totals of both claims are made of the rows **as stored**, never of what the ERA filled in or staff typed, because the split is stored at once and the window may then be closed without Save. The first claim loses, for each picked
+    row, the deductible, estimate, payment and write-off that row had as stored; the new claim's totals are the sums of its rows as they are stored after the split. The rows themselves move unchanged but for the claim, the payment
+    plan and a supplemental row's fee, which is 0. A row that the window's opening added (a supplemental one) had nothing in the first claim's totals, so nothing is taken off for it, and it brings the new claim a total of 0.
+  - Example: a claim of two procedures of 100.00, each stored with a deductible of 4.00, an estimate of 66.00 and a write-off of 15.00 (the claim: fee 200.00, deductible 8.00, estimate 132.00, paid 0.00, write-off 30.00). The ERA gives
+    each 70.00 paid, 10.00 deductible, 20.00 write-off. The second procedure is picked with 0 typed as its payment. The program left the first claim with a deductible of -2.00 and a write-off of 10.00, and the new one with 10.00 and 20.00,
+    while its row had 4.00 and 15.00; with nothing stored before, the first claim had -10.00 and -20.00. Now both claims have fee 100.00, deductible 4.00, estimate 66.00, paid 0.00, write-off 15.00, also when the window is closed without
+    Save. After Save (`receiveEraClaim`) the first claim has deductible 10.00, estimate 66.00, paid 70.00, write-off 20.00, and the new claim is unchanged.
+  *A condition of the next release: a payment row that nobody saw* (the API's fault, in version 0.5.3 too; found by the [API trial](../specs/api-trial.md), 2026-12-26). `receiveEraClaim` works the window's rows out again from the
+  claim as it is **after** the split. The ERA's line of the split-off procedure belongs to no row of the claim any more, so a total payment row is made for it; the request does not name that row, and a row left out kept the API's values,
+  so it was saved. Example: a claim of 200.00 and 1200.00, of which the ERA pays 100.00 and 500.00 with write-offs of 100.00 and 700.00; the second procedure is typed to 0, split off, and the window saved. The claim that stays had paid
+  100.00 and write-off 100.00 when the program saved; through the API it had paid 600.00 and write-off 800.00, and the family owed 0.00 instead of 1200.00. With total payments not allowed (`EraAllowTotalPayments`) nothing is saved, and
+  the refusal is about a row that is not on the screen. With a supplemental payment it is a supplemental row for the split-off procedure on the claim it left: that claim had paid 650.00 instead of 150.00, and the family owed 750.00
+  instead of 1250.00. **What is needed of the API before the release:** a row the save itself made (a `RowKey` without a `ClaimProcNum`) that the request does not name is not written; a stored row left
+  out keeps its values. The program names every row of its window and no other (`ClaimsPaymentApiTests.ReceiveEraClaim_AfterASplit_EveryRowOfTheWindow_AndNoOther`). When the ERA is opened again after a split, the total payment row is
+  right: the program makes it too, and staff see it; with all its amounts set to 0 both claims come out right (tried, both ways).
+  Auto Process splits before it works the rows out, so it has no such row. The trial compared it: a claim of 200.00 and 1200.00, the crown denied with a code that is not posted by itself (CO-97), the ERA paying 100.00 for the filling, and the
+  automatic split on; the claims, their rows and the family's balance were alike.
+  How many claims to look at, with either row; it only reads and only counts, and is run only when the owner says so. A payment that staff entered knowingly after a split is counted too:
+
+  ```sql
+  SELECT 'Claims with an ERA payment row after a split' AS What,COUNT(DISTINCT cp.ClaimNum) AS HowMany,
+  	COUNT(DISTINCT CASE WHEN cp.ProcNum<>0 THEN cp.ClaimNum END) AS OfTheseBySupplementalRow,
+  	COUNT(DISTINCT CASE WHEN cp.ClaimPaymentNum<>0 THEN cp.ClaimNum END) AS OfTheseOnACheck
+  FROM claimproc cp
+  INNER JOIN claim first ON first.ClaimNum=cp.ClaimNum
+  INNER JOIN etrans835attach af ON af.ClaimNum=first.ClaimNum
+  INNER JOIN etrans835attach an ON an.EtransNum=af.EtransNum AND an.ClpSegmentIndex=af.ClpSegmentIndex AND an.ClaimNum>af.ClaimNum
+  INNER JOIN claim new ON new.ClaimNum=an.ClaimNum AND new.PatNum=first.PatNum AND new.DateService=first.DateService
+  WHERE cp.Status IN (1,4)
+  AND (cp.ProcNum=0 OR EXISTS (SELECT 1 FROM claimproc moved WHERE moved.ClaimNum=new.ClaimNum AND moved.ProcNum=cp.ProcNum))
+  AND (cp.InsPayAmt<>0 OR cp.WriteOff<>0 OR cp.DedApplied<>0)
+  AND cp.SecDateEntry>=DATE(an.DateTimeEntry);
+  ```
+
+  Tried on a scratch database with made-up rows: it counted a claim with such a payment, one with only the write-off (on a check) and one with a supplemental row of the procedure that left, and not a total payment without a split, one of zeros, one older than the split, or a claim whose ERA
+  line is matched to another patient's claim too.
 - **The Claim Procedure window** opened from it deletes a row the preview made (`ClaimProcNum` 0) only from the window's list.
 - *Deviations:* Split Procs checks the grid's values before the overpaid procedures (the program checks the overpaid procedures first); the
   next insurance's question is asked before the receive is written (the API asks every question first). The medical EOB prompt, not offered
