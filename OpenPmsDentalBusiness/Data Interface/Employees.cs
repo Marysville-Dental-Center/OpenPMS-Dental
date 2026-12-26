@@ -61,6 +61,9 @@ namespace OpenPmsDentalBusiness{
 			command=DbHelper.LimitOrderBy(command,1);
 			ClockEvent clockEvent=Crud.ClockEventCrud.SelectOne(command);
 			Employee employee=GetEmpFromDB(employeeNum);
+			if(employee==null) {
+				return;//the clock event is of an employee who is gone: there is no status to keep
+			}
 			Employee employeeOld=employee.Copy();
 			if(clockEvent!=null && clockEvent.TimeDisplayed2>DateTime.Now) {//Future time manual clock out.
 				employee.ClockStatus=Lans.g("ContrStaff","Manual Entry");

@@ -180,6 +180,16 @@ namespace BTIMETests {
 			Assert.AreEqual(EnumTimeCardTotalsFormat.Decimal,TimeCardTotals.GetDefaultFormat());
 		}
 
+		///<summary>Edit Clock Event broke after the save, before its line in the Audit Trail, on an old clock event whose employee is gone.</summary>
+		[TestMethod]
+		public void AClockEventOfNobody_IsSaved_AndNoOnesStatusChanges() {
+			long employeeNum=InsertEmployee("Mia",0);
+			DataCore.NonQ("UPDATE employee SET ClockStatus='Lunch' WHERE EmployeeNum="+employeeNum);
+			InsertClockEvent(987654,DateTime.Today.AddDays(-3).AddHours(8),DateTime.Today.AddDays(-3).AddHours(17),TimeClockStatus.Home);
+			Employees.UpdateClockStatus(987654);
+			Assert.AreEqual("Lunch",Employees.GetEmpFromDB(employeeNum).ClockStatus);
+		}
+
 		[TestMethod]
 		public void ReportsTo_FromTheEmployeeCache_HiddenSupervisorFallsBackToAll() {
 			long employeeNumBoss=InsertEmployee("Ida",0);
