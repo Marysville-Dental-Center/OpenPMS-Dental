@@ -103,18 +103,28 @@ namespace EhrTests {
 			StringAssert.Contains(ex.Message,"0x01");
 		}
 
-		///<summary>A vaccine that the list no longer has, and one that was not given: both are in the document, without a code.</summary>
+		///<summary>A vaccine that the list no longer has, one that was not given and one that was refused: all are in the document, without a code, and it says which were not given.</summary>
 		[TestMethod]
-		public void HieExport_AVaccineWithoutItsDefinition_IsInTheDocument() {
+		public void HieExport_VaccinesWithoutADefinition_AreInTheDocument_WithWhatBecameOfThem() {
 			Patient patient=Patients.GetPat(PAT_NUM);
-			const string TEMPLATE="Immunization Activity Template";
-			int count=EhrCCD.GenerateSummaryOfCare(patient,out string _,canValidate:false).Split(new[] { TEMPLATE },StringSplitOptions.None).Length;
+			Assert.AreEqual(0,VaccinePats.Refresh(PAT_NUM).Count,"the seed's patient has no vaccine, for which the document has one empty entry");
+			static int Count(string text,string part) {
+				return text.Split(new[] { part },StringSplitOptions.None).Length-1;
+			}
+			string xmlBefore=EhrCCD.GenerateSummaryOfCare(patient,out string _,canValidate:false);
 			List<long> listVaccinePatNums=new List<long>();
 			try {
-				listVaccinePatNums.Add(VaccinePats.Insert(new VaccinePat { PatNum=PAT_NUM,VaccineDefNum=987654321,DateTimeStart=new DateTime(2025,3,4,9,0,0),LotNumber="",Note="",FilledCity="",FilledST="" }));
-				listVaccinePatNums.Add(VaccinePats.Insert(new VaccinePat { PatNum=PAT_NUM,CompletionStatus=VaccineCompletionStatus.NotAdministered,LotNumber="",Note="Synthetic: not wanted",FilledCity="",FilledST="" }));
+				foreach(VaccineCompletionStatus vaccineCompletionStatus in new[] { VaccineCompletionStatus.Complete,VaccineCompletionStatus.NotAdministered,VaccineCompletionStatus.Refused }) {
+					listVaccinePatNums.Add(VaccinePats.Insert(new VaccinePat { PatNum=PAT_NUM,VaccineDefNum=vaccineCompletionStatus==VaccineCompletionStatus.NotAdministered ? 0 : 987654321,
+						DateTimeStart=new DateTime(2025,3,4,9,0,0),CompletionStatus=vaccineCompletionStatus,LotNumber="",Note="Synthetic",FilledCity="",FilledST="" }));
+				}
 				string xml=EhrCCD.GenerateSummaryOfCare(patient,out string _,canValidate:false);
-				Assert.AreEqual(count+2,xml.Split(new[] { TEMPLATE },StringSplitOptions.None).Length);
+				Assert.AreEqual(1,Count(xmlBefore,"Immunization Activity Template"));
+				Assert.AreEqual(3,Count(xml,"Immunization Activity Template"));
+				Assert.AreEqual(2,Count(xml,"negationInd=\"true\"")-Count(xmlBefore,"negationInd=\"true\""),"not given");
+				foreach(string status in new[] { "Completed","Not administered","Refused" }) {
+					Assert.AreEqual(1,Count(xml,"<td>"+status+"</td>")-Count(xmlBefore,"<td>"+status+"</td>"),status);
+				}
 			}
 			finally {
 				foreach(long vaccinePatNum in listVaccinePatNums) {

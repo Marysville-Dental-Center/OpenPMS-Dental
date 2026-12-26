@@ -1266,7 +1266,7 @@ Immunizations
 					else {
 						DateText("td",listVaccinePatsFiltered[i].DateTimeStart);
 					}
-					_w.WriteElementString("td","Completed");
+					_w.WriteElementString("td",GetVaccineStatus(listVaccinePatsFiltered[i].CompletionStatus));
 					End("tr");
 				}
 				End("tbody");
@@ -1289,7 +1289,7 @@ Immunizations
 					vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum)??new VaccineDef();//not administered, or deleted from the list of vaccines
 				}
 				Start("entry","typeCode","DRIV");
-				Start("substanceAdministration","classCode","SBADM","moodCode","EVN","negationInd",(listVaccinePatsFiltered[i].CompletionStatus==VaccineCompletionStatus.NotAdministered)?"true":"false");
+				Start("substanceAdministration","classCode","SBADM","moodCode","EVN","negationInd",listVaccinePatsFiltered[i].CompletionStatus.In(VaccineCompletionStatus.NotAdministered,VaccineCompletionStatus.Refused)?"true":"false");//true: it was not given
 				TemplateId("2.16.840.1.113883.10.20.22.4.52");
 				_w.WriteComment("Immunization Activity Template");
 				Guid();
@@ -1324,6 +1324,20 @@ Immunizations
 			}
 			End("section");
 			End("component");
+		}
+
+		///<summary>What the table of the document says of a vaccine.</summary>
+		private static string GetVaccineStatus(VaccineCompletionStatus vaccineCompletionStatus) {
+			switch(vaccineCompletionStatus) {
+				case VaccineCompletionStatus.Refused:
+					return "Refused";
+				case VaccineCompletionStatus.NotAdministered:
+					return "Not administered";
+				case VaccineCompletionStatus.PartiallyAdministered:
+					return "Partially administered";
+				default:
+					return "Completed";
+			}
 		}
 
 		///<summary>Helper for GenerateCCD().</summary>
