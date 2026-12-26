@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>NAMES-API: the refusal's words with its records by number (ClaimsAreaRouted.GetPlainText), for an exception or a log: ErrorText may
 		///name a patient.</summary>
 		public string ErrorTextPlain { get; set; }="";
+		///<summary>Why the request made no claim; null when it was answered.</summary>
+		public ApiException? Failure { get; set; }
 		///<summary>CLAIMS-MOVE-13 follow-up (Q3, OpenPMS-Dental-API 15880a3): a refusal after claims were made (Step Others: the tertiary refused
 		///after the secondary), in the program's words, with its heading ("Tertiary Claim Error"); empty when nothing was refused.</summary>
 		public string PartialErrorText { get; set; }="";
@@ -141,11 +143,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>CLAIMS-MOVE-4: the program's claim creation through createClaimsFromProcedures, its questions asked through funcAsk; the claims it
 		///made read back. A refusal is logged with its code and given back in staff's words, never thrown.</summary>
-		public static ClaimsRoutedCreate CreateClaims(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,Func<ApiQuestion,string?> funcAsk) {
+		public static ClaimsRoutedCreate CreateClaims(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,Func<ApiQuestion,string?> funcAsk,
+			string? idempotencyKey=null)
+		{
 			ClaimsRoutedCreate claimsRoutedCreate=new ClaimsRoutedCreate();
 			ClaimCreateResult? claimCreateResult;
 			try {
-				claimCreateResult=ApiClaims.CreateClaimsFromProcedures(createClaimsFromProceduresRequest,funcAsk);
+				claimCreateResult=ApiClaims.CreateClaimsFromProcedures(createClaimsFromProceduresRequest,funcAsk,idempotencyKey);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: createClaimsFromProcedures ("+(createClaimsFromProceduresRequest.Source??ApiClaims.SourceAccount)+", "
@@ -153,6 +157,7 @@ namespace OpenPmsDentalBusiness {
 					+" made no claim: "+ex.ToLogLine());
 				claimsRoutedCreate.ErrorText=GetUserText(ex);
 				claimsRoutedCreate.ErrorTextPlain=GetPlainText(ex);
+				claimsRoutedCreate.Failure=ex;
 				return claimsRoutedCreate;
 			}
 			if(claimCreateResult==null) {

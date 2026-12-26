@@ -2634,6 +2634,10 @@ namespace OpenPmsDentalBusiness {
 			procedure.SecDateEntry=DateTime.Today;
 			procedure.ProcFee=0;
 			procedure.PlaceService=Clinics.GetPlaceService(clinicNum);
+			if(ProceduresArea.IsRouted()) {//W31
+				ProcedureSaves.EnterOrthoAuto(procedure);
+				return procedure;
+			}
 			procedure.ProcNum = Procedures.Insert(procedure);
 			return procedure;
 		}

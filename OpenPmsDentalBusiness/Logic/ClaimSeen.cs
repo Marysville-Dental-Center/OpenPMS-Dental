@@ -65,6 +65,25 @@ namespace OpenPmsDentalBusiness {
 			_dictBeforeOwn=null;
 		}
 
+		///<summary>A call of the window's own that writes the claim: funcRead reads the row before and after it, funcWrite makes it and says whether it was done. After a refusal
+		///nothing counts as the window's own: what changed meanwhile is somebody else's, and the save must not write over it.</summary>
+		public bool OwnWrite(Func<Claim?> funcRead,Func<bool> funcWrite) {
+			BeforeOwnWrite(funcRead());
+			bool isWritten=false;
+			try {
+				isWritten=funcWrite();
+			}
+			finally {
+				if(!isWritten) {
+					_dictBeforeOwn=null;
+				}
+			}
+			if(isWritten) {
+				AfterOwnWrite(funcRead());
+			}
+			return isWritten;
+		}
+
 		///<summary>Before the save of claim, the row as the window has it now: claimNow is the row in the database. A column other work changed takes the
 		///database's value in claim when the window left it as shown. Returns the words of the columns changed in both, for the refusal; then claim is
 		///as it was. Empty: the save may go.</summary>

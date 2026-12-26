@@ -23,10 +23,12 @@ namespace OpenPmsApi.Tests {
 		private Dictionary<long,B.Claim> _dictClaimsDb=null!;
 		private Dictionary<long,B.ClaimProc> _dictClaimProcsDb=null!;
 		private int _countProcCodeRefreshes;
+		private PrefsFilled _prefsFilled=null!;
 		private FakeClaimsApi Fake => _server.Claims!;
 
 		[TestInitialize]
 		public void TestInitialize() {
+			_prefsFilled=new PrefsFilled();
 			_server=ApiTestKit.StartServer();
 			_server.Claims=new FakeClaimsApi();
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
@@ -52,6 +54,7 @@ namespace OpenPmsApi.Tests {
 			ApiClaims.FuncGetSessionOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
+			_prefsFilled.Dispose();
 		}
 
 		private static long[] Nums(JsonNode? jsonNode) {
@@ -259,8 +262,94 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void OrthoAuto_Refused_ApplicationExceptionInTheApisWords() {
 			Fake.AnswerProblem("createClaimsFromProcedures",422,"claim_not_made","No claim was made.");
-			Assert.ThrowsExactly<ApplicationException>(() => B.Claims.CreateClaimForOrthoProc("P",new B.PatPlan { PatPlanNum=51 },new B.InsPlan { PlanNum=61 },
-				new B.InsSub { InsSubNum=62 },null!,new B.Procedure { ProcNum=31,PatNum=7 },120,new DateTime(2026,2,10),24,14));
+			B.OrthoAutoClaimException ex=Assert.ThrowsExactly<B.OrthoAutoClaimException>(() => CreateOrthoClaim(NewOrthoProcedure()));
+			Assert.IsTrue(ex.IsSurelyNotMade);
+			StringAssert.Contains(ex.GetUserText(),"No claim was made.");
+		}
+
+		private static B.Procedure NewOrthoProcedure() {
+			return new B.Procedure { ProcNum=31,PatNum=7 };
+		}
+
+		private static void CreateOrthoClaim(B.Procedure procedure) {
+			B.Claims.CreateClaimForOrthoProc("P",new B.PatPlan { PatPlanNum=51 },new B.InsPlan { PlanNum=61 },new B.InsSub { InsSubNum=62 },null!,procedure,120,new DateTime(2026,2,10),24,14);
+		}
+
+		///<summary>The claim was refused: the completed procedure made for it stayed on the account, and each try added one more.</summary>
+		[TestMethod]
+		public void OrthoAuto_Refused_TheProcedureJustMadeIsTakenBack_OneOfAnEarlierTryStays() {
+			Fake.AnswerProblem("createClaimsFromProcedures",422,"claim_not_made","No claim was made.");
+			List<long> listRemoved=new List<long>();
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),NewOrthoProcedure,CreateOrthoClaim,x => listRemoved.Add(x.ProcNum));
+			Assert.IsFalse(orthoAutoMade.IsMade);
+			Assert.IsFalse(orthoAutoMade.IsUnknown);
+			CollectionAssert.AreEqual(new long[] { 31 },listRemoved);
+			string text=B.OrthoAutoClaims.GetText(new List<(string,B.OrthoAutoMade)> { ("Example, Avery",orthoAutoMade) });
+			StringAssert.Contains(text,"Example, Avery: ");
+			StringAssert.Contains(text,"No claim was made.");
+			orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(NewOrthoProcedure(),false),() => throw new AssertFailedException("A second procedure."),CreateOrthoClaim,
+				x => listRemoved.Add(x.ProcNum));
+			Assert.IsFalse(orthoAutoMade.IsMade);
+			Assert.AreEqual(1,listRemoved.Count,"The one that was there before stays.");
+		}
+
+		[TestMethod]
+		public void OrthoAuto_Refused_AProcedureThatCannotGoStays_TheReasonIsTheClaims() {
+			Fake.AnswerProblem("createClaimsFromProcedures",422,"claim_not_made","No claim was made.");
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),NewOrthoProcedure,CreateOrthoClaim,x => throw new ApplicationException("On a claim."));
+			Assert.IsFalse(orthoAutoMade.IsUnknown);
+			StringAssert.Contains(orthoAutoMade.Reason,"No claim was made.");
+		}
+
+		///<summary>The answer got lost: the claim may exist, so the procedure stays, and the next try sends the same request with the same key before it makes anything new.</summary>
+		[TestMethod]
+		public void OrthoAuto_TheAnswerIsLost_TheProcedureStays_TheSameRequestGoesAgain() {
+			Fake.Answer("createClaimsFromProcedures",call => new FakeAnswer { IsAbort=true });
+			int countMade=0;
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),() => { countMade++; return NewOrthoProcedure(); },CreateOrthoClaim,
+				x => throw new AssertFailedException("The procedure may be on a claim."));
+			Assert.IsTrue(orthoAutoMade.IsUnknown);
+			StringAssert.Contains(B.OrthoAutoClaims.GetText(new List<(string,B.OrthoAutoMade)> { ("Example, Avery",orthoAutoMade) }),"may have been made");
+			Fake.AnswerJson("createClaimsFromProcedures",new ClaimCreateResult { Claims=new List<Claim> { new Claim { ClaimNum=81 } } });
+			_dictClaimsDb[81]=new B.Claim { ClaimNum=81,ClaimStatus="W" };
+			//The first answer stays the fake's while it is the only one left: asked until the second one comes.
+			orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(NewOrthoProcedure(),false),() => { countMade++; return NewOrthoProcedure(); },CreateOrthoClaim,
+				x => throw new AssertFailedException("The procedure is on a claim."));
+			Assert.IsTrue(orthoAutoMade.IsMade,orthoAutoMade.Reason);
+			Assert.AreEqual(1,countMade);
+			Assert.IsTrue(Fake.Calls.Count>=2);
+			Assert.AreEqual(1,Fake.Calls.Select(x => x.Body).Distinct().Count());
+			CollectionAssert.AreEqual(new[] { "opms-orthoauto31-51" },Fake.Calls.Select(x => x.IdempotencyKey).Distinct().ToList());
+		}
+
+		[TestMethod]
+		public void OrthoAuto_AnEarlierTryMadeTheClaim_NothingIsMadeAgain() {
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,true),() => throw new AssertFailedException("A second procedure."),CreateOrthoClaim,
+				x => throw new AssertFailedException("The procedure is on a claim."));
+			Assert.IsTrue(orthoAutoMade.IsMade);
+			Assert.AreEqual(0,Fake.Calls.Count);
+		}
+
+		///<summary>What is no refusal of the API's leaves the procedure: the claim may exist.</summary>
+		[DataTestMethod]
+		[DataRow(422,"claim_not_made",true)]
+		[DataRow(403,"forbidden",true)]
+		[DataRow(409,"record_busy",false)]
+		[DataRow(409,"idempotency_in_progress",false)]
+		[DataRow(422,"idempotency_mismatch",false)]
+		[DataRow(404,"",false)]
+		[DataRow(500,"internal",false)]
+		public void OrthoAuto_SurelyNotMade_OnlyAfterARefusalOfTheApis(int status,string code,bool isSurelyNotMade) {
+			Fake.AnswerProblem("createClaimsFromProcedures",status,code,"Example");
+			B.OrthoAutoClaimException ex=Assert.ThrowsExactly<B.OrthoAutoClaimException>(() => CreateOrthoClaim(NewOrthoProcedure()));
+			Assert.AreEqual(isSurelyNotMade,ex.IsSurelyNotMade);
+		}
+
+		[TestMethod]
+		public void OrthoAuto_AnAnswerWithoutAClaim_IsNotSurelyNotMade() {
+			Fake.AnswerJson("createClaimsFromProcedures",new ClaimCreateResult { Claims=new List<Claim>() });
+			B.OrthoAutoClaimException ex=Assert.ThrowsExactly<B.OrthoAutoClaimException>(() => CreateOrthoClaim(NewOrthoProcedure()));
+			Assert.IsFalse(ex.IsSurelyNotMade);
 		}
 
 		[TestMethod]

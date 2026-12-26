@@ -69,6 +69,8 @@ namespace OpenPmsDental{
 		private ClaimEdit.LoadData _loadData;
 		/// <summary>Claim status based on preference and claim type. Used to fill comboClaimStatus too.</summary>
 		private List<ClaimStatus> _listClaimStatuses;
+		///<summary>The claim's patient does not exist any more: the window says so and closes, and nothing is asked or saved.</summary>
+		private bool _isPatientGone;
 		///<summary>Call GetBlueBookEstimateData() instead of using this directly. Holds all data needed to make blue book estimates.</summary>
 		private BlueBookEstimateData _blueBookEstimateData;
 		///<summary>Clearinghouse for current claim set in load method and then used to skip any unneccessary flag setting logic in UpdateClaim()</summary>
@@ -151,6 +153,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClaimEdit_Shown(object sender,EventArgs e) {
+			if(_isPatientGone) {
+				return;
+			}
 			List<ClaimProc> listClaimProcsForClaim=_listClaimProcsForClaim.ToList();
 			EnumAutomationTrigger automationTrigger=EnumAutomationTrigger.ClaimOpen;
 			if(IsNew) {
@@ -197,6 +202,13 @@ namespace OpenPmsDental{
 		}
 		
 		private void FormClaimEdit_Load(object sender, System.EventArgs e) {
+			if(_patient==null) {
+				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+				_isPatientGone=true;
+				DialogResult=DialogResult.Cancel;
+				CloseIfBesideProgram();
+				return;
+			}
 			PayInPlace_Init();//FB-2a.5: payments typed into the procedure grid
 			DoCalculateClientArea=true;
 			if(Height!=_heightCalculated) {
@@ -2323,11 +2335,13 @@ namespace OpenPmsDental{
 			//Selection validation logic ensures these are only procs that are eligible to split from this claim.
 			List<ClaimProc> listClaimProcsToSplit=gridProc.SelectedTags<ClaimProc>().ToList();
 			bool isServed=IsClaimsAreaServedNow();
-			Claim claimSplit;
+			Claim claimSplit=null;
 			if(isServed) {//CLAIMS-MOVE-7: splitClaim
-				_claimSeen.BeforeOwnWrite(Claims.GetClaim(_claim.ClaimNum));
-				claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out string errorText);
-				_claimSeen.AfterOwnWrite(Claims.GetClaim(_claim.ClaimNum));
+				string errorText="";
+				_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),() => {
+					claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out errorText);
+					return claimSplit!=null;
+				});
 				if(claimSplit==null) {
 					MessageBox.Show(this,errorText);
 					return;
@@ -4766,7 +4780,7 @@ namespace OpenPmsDental{
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}
-			if(_claim==null || _isClaimGone) {
+			if(_claim==null || _isClaimGone || _isPatientGone) {
 				return;
 			}
 			if(!_isClosingWithoutQuestion && !Narrative_CanClose()) {//SCRIBE-7

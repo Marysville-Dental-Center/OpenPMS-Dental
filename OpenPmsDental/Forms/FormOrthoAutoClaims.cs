@@ -129,6 +129,7 @@ namespace OpenPmsDental {
 			List<PatPlan> listPatPlansSelected=PatPlans.GetPatPlans(listPatPlanNums);
 			List<InsSub> listInsSubsSelected=InsSubs.GetMany(listInsSubNums);
 			List<DataRow> listRowsSucceeded=new List<DataRow>();
+			List<(string patient,OrthoAutoMade orthoAutoMade)> listNotMade=new List<(string,OrthoAutoMade)>();
 			int rowsFailed=0;
 			List<Patient> listPatientsFailed=new List<Patient>();
 			List<Benefit> listBenefitsAll=Benefits.Refresh(listPatPlansSelected,listInsSubsSelected);
@@ -164,13 +165,10 @@ namespace OpenPmsDental {
 					listPatientsFailed.Add(patient);
 					continue;
 				}
-				Procedure procedure = Procedures.CreateOrthoAutoProcsForPat(patNum,codeNum,provNum,clinicNum,dateTimeDue);
 				InsPlan insPlan = InsPlans.GetPlan(insPlanNum,listInsPlansSelected);
 				PatPlan patPlan = listPatPlansSelected.FirstOrDefault(x => x.PatPlanNum == patPlanNum);
 				InsSub insSub = listInsSubsSelected.FirstOrDefault(x => x.InsSubNum==insSubNum);
 				List<Benefit> listBenefits=listBenefitsAll.FindAll(x => x.PatPlanNum==patPlan.PatPlanNum || x.PlanNum==insSub.PlanNum);
-				//create a claimproc
-				ClaimProc claimProc=Claims.ComputeOrthoAutoEstimate(procedure,patient,patPlan,insPlan,insSub,listBenefits);
 				//make the feebilled == the insplan feebilled or patplan feebilled
 				double feeBilled = patPlan.OrthoAutoFeeBilledOverride == -1 ? insPlan.OrthoAutoFeeBilled : patPlan.OrthoAutoFeeBilledOverride;
 				//create a claim with that claimproc
@@ -184,18 +182,25 @@ namespace OpenPmsDental {
 						break;
 				}
 				DateSpan dateSpanMonthsRem=new DateSpan(PIn.Date(row["DateBanding"].ToString()).AddMonths(PIn.Int(row["MonthsTreat"].ToString())),DateTime.Today);
-				try {
-					Claims.CreateClaimForOrthoProc(claimType,patPlan,insPlan,insSub,
-						claimProc,procedure,feeBilled,PIn.Date(row["DateBanding"].ToString()),
-						PIn.Int(row["MonthsTreat"].ToString()),((dateSpanMonthsRem.YearsDiff * 12) + dateSpanMonthsRem.MonthsDiff));
-				}
-				catch(ApplicationException ex) {
-					//CLAIMS-MOVE-9 (G5): the OpenPMS API refused the claim (it logged the reason); the row counts as failed and stays in the list.
-					ex.DoNothing();
+				//The procedure and its claim. A row without a claim counts as failed and stays in the list; the next try goes on with the procedure that is left (OrthoAutoClaims).
+				OrthoAutoMade orthoAutoMade=OrthoAutoClaims.Make(OrthoAutoClaims.GetEarlier(patNum,codeNum,dateTimeDue,insSubNum),
+					() => Procedures.CreateOrthoAutoProcsForPat(patNum,codeNum,provNum,clinicNum,dateTimeDue),
+					procedure => {
+						//create a claimproc
+						ClaimProc claimProc=Claims.ComputeOrthoAutoEstimate(procedure,patient,patPlan,insPlan,insSub,listBenefits);
+						Claims.CreateClaimForOrthoProc(claimType,patPlan,insPlan,insSub,
+							claimProc,procedure,feeBilled,PIn.Date(row["DateBanding"].ToString()),
+							PIn.Int(row["MonthsTreat"].ToString()),((dateSpanMonthsRem.YearsDiff * 12) + dateSpanMonthsRem.MonthsDiff));
+					},
+					OrthoAutoClaims.Remove);
+				if(!orthoAutoMade.IsMade) {
+					listNotMade.Add((patient.GetNameLF(),orthoAutoMade));
 					rowsFailed++;
 					continue;
 				}
-				InsuranceL.TrySave(() => PatPlans.IncrementOrthoNextClaimDates(patPlan,insPlan,monthsTreat,patientNote));
+				if(patPlan.OrthoAutoNextClaimDate.Date==dateTimeDue.Date) {//else moved on already, with the claim that an earlier try made
+					InsuranceL.TrySave(() => PatPlans.IncrementOrthoNextClaimDates(patPlan,insPlan,monthsTreat,patientNote));
+				}
 				listRowsSucceeded.Add(row);
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,patient.PatNum
 						,Lan.g(this,"Automatic ortho procedure and claim generated for")+" "+dateTimeDue.ToShortDateString());
@@ -209,6 +214,7 @@ namespace OpenPmsDental {
 				message+="\r\n"+Lan.g(this,"Claims could not be made for these patients because of deleted ortho procedures")
 					+$": {string.Join(", ",listPatientsFailed.Select(x => x.FName+" "+x.LName).ToList())}";
 			}
+			message+=OrthoAutoClaims.GetText(listNotMade);
 			MsgBox.Show(message);
 			for(int i=0;i<listRowsSucceeded.Count;i++) {
 				_table.Rows.Remove(listRowsSucceeded[i]);

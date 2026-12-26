@@ -19,6 +19,7 @@ namespace OpenPmsApi.Tests {
 			public string Path="";
 			public string Body="";
 			public string IfMatch="";
+			public string IdempotencyKey="";
 			///<summary>The query string with its "?", "" for none (CLAIMS-MOVE-11: the caller's case, Context).</summary>
 			public string Query="";
 			public JsonNode? BodyJson => Body=="" ? null : JsonNode.Parse(Body);
@@ -84,12 +85,12 @@ namespace OpenPmsApi.Tests {
 			return path.StartsWith("/claim",StringComparison.Ordinal) || path.StartsWith("/etranss",StringComparison.Ordinal);
 		}
 
-		public FakeAnswer Answer(string method,string path,string body,string ifMatch,string query="") {
+		public FakeAnswer Answer(string method,string path,string body,string ifMatch,string query="",string idempotencyKey="") {
 			ApiOperation? apiOperation=Operations.FirstOrDefault(x => x.Method==method && IsMatch(x.PathTemplate,path));
 			if(apiOperation==null) {
 				return Problem(404,"not_found","No such operation in the fake claims area.",null);
 			}
-			Call call=new Call { OperationId=apiOperation.OperationId,Path=path,Body=body,IfMatch=ifMatch,Query=query };
+			Call call=new Call { OperationId=apiOperation.OperationId,Path=path,Body=body,IfMatch=ifMatch,Query=query,IdempotencyKey=idempotencyKey };
 			Func<Call,FakeAnswer>? funcAnswer=null;
 			lock(_lock) {
 				_listCalls.Add(call);

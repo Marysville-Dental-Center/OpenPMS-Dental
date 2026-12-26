@@ -409,6 +409,13 @@ An old database can hold an empty date in another form than Open PMS writes toda
   followed by closing the window without Save left that claim with a payment, a write-off or a deductible below zero. Now each claim's totals are those of its own procedures, saved or not. **A claim split like this before:** enter its
   payment; Save works its totals out again.
 - **Ortho Auto Claims:** each automatic procedure kept a second estimate that belonged to no claim, since version 0.5. It has one now. The claims and the balances were right, but the Account said "(unsent)" beside the procedure, and New Claim without a selection could stop with "Not allowed to send a procedure to the same insurance company twice." Database Maintenance removes the old ones ("Duplicate ClaimProc estimates for the same InsPlan").
+- **Ortho Auto Claims, when a claim is refused:** the message at the end names each patient with the reason. The completed procedure made for the refused claim is taken back; before, it stayed on the account, and each
+  new try added another one. When nobody knows whether the claim was made (the OpenPMS API's answer was lost), the message says so, and generating it again makes nothing twice. A procedure that an earlier version
+  left without its claim is used for the claim when it is generated.
+- **Two people on one claim:** when a payment or a split in Edit Claim was refused because somebody else had just changed the claim, the next Save no longer writes over what the other person saved, such as Received.
+- **A claim whose patient no longer exists**, as imports or other programs may leave one: opening, previewing or printing it (Claims to Send, the ERA windows, alerts) ended in an error. A message says so now;
+  Database Maintenance can give the claim back to the patient of its procedures.
+- **Edit Insurance Payment** whose payment type no longer exists: Save asks for another type; it ended in an error.
 
 ### Insurance plans and fees
 

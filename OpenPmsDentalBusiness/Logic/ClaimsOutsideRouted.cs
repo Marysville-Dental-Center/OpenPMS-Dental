@@ -383,10 +383,13 @@ namespace OpenPmsDentalBusiness {
 				ProcNums=new List<long> { procedure.ProcNum },ClaimType=claimType,Source=ApiClaims.SourceOrthoAuto,PatPlanNum=patPlan.PatPlanNum,
 				PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum,PatRelat=patPlan.Relationship.ToString(),
 				OrthoDateBanding=dateBanding.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(dateBanding),OrthoMonthsTreat=Math.Max(0,Math.Min(255,totalMonths)) };
-			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(request,apiQuestion => null);
-			if(claimsRoutedCreate.ErrorText!="" || claimsRoutedCreate.IsCancelled || claimsRoutedCreate.ListClaims.Count==0) {
-				throw new ApplicationException(claimsRoutedCreate.ErrorText!="" ? claimsRoutedCreate.ErrorTextPlain
-					: "The OpenPMS API made no automatic ortho claim for "+RecordReferenceText.Of(RecordKind.Procedure,procedure.ProcNum)+".");//NAMES-2: named where shown
+			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(request,apiQuestion => null,OrthoAutoClaims.MakeKey(procedure.ProcNum,patPlan.PatPlanNum));
+			if(claimsRoutedCreate.Failure!=null) {
+				throw new OrthoAutoClaimException(claimsRoutedCreate.ErrorTextPlain,claimsRoutedCreate.Failure,OrthoAutoClaims.IsSurelyNotMade(claimsRoutedCreate.Failure));
+			}
+			if(claimsRoutedCreate.IsCancelled || claimsRoutedCreate.ListClaims.Count==0) {//a question nobody can be asked here made nothing; an answer without a claim says too little
+				throw new OrthoAutoClaimException("The OpenPMS API made no automatic ortho claim for "+RecordReferenceText.Of(RecordKind.Procedure,procedure.ProcNum)+".",null,
+					claimsRoutedCreate.IsCancelled);
 			}
 			return claimsRoutedCreate.ListClaims[0];
 		}

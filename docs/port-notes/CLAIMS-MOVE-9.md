@@ -36,7 +36,7 @@ With the claims switch true (`ApiClaims.IsClaimsAreaServed`; false: the program'
   (`ClaimsMaintenanceRouted.IsAreaTable`) through the API. A refusal is one log line naming the check.
 - **Ortho Auto Claims and repeat charges (G5).** `Claims.CreateClaimForOrthoProc` calls `createClaimsFromProcedures` with `Source`
   `OrthoAuto`, the window's patient plan, plan, subscriber, relationship, banding date and months of treatment; a refusal counts the row as
-  failed in the window. `RepeatCharges.AddClaimsHelper` calls it with `Source` `RepeatCharge` and the claim type it works out; the claims are
+  failed in the window ("A row without its claim", below). `RepeatCharges.AddClaimsHelper` calls it with `Source` `RepeatCharge` and the claim type it works out; the claims are
   read back.
 - **Edit All Procedures' save** (CLAIMS-MOVE-8's leftover). The rows whose provider, clinic or date the save changes go through
   `saveClaimProc` after their procedure is saved; a date change recomputes the estimates through `recomputeClaimEstimates`, which saves them
@@ -47,6 +47,26 @@ With the claims switch true (`ApiClaims.IsClaimsAreaServed`; false: the program'
   history in memory, multi-visit's empty group, Edit All Procedures' changed rows, the transfers' numbers, the maintenance fix and its
   refusal line, the area's tables, Ortho Auto Claims' request and refusal, repeat charges; not served: no call);
   `ClaimsAreaSwitchTests` (57).
+
+## Ortho Auto Claims: a row without its claim (2026-12-26)
+
+The window makes a completed procedure and then its claim. When the claim was refused, the procedure stayed on the account, each new try made
+one more, and the window said only how many failed. Now (`OrthoAutoClaims`):
+
+- **An earlier try is looked for first:** the patient's completed procedure of the code, without a fee, on the day the claim is due. On a claim
+  of this coverage: the row is done, and only its next date moves on. On no claim: it is used again. On another coverage's claim: it is that
+  coverage's, and a new one is made.
+- **Surely no claim** (the API refused the request, or never got it): a procedure made in this try is deleted; one that was there before stays.
+- **Nobody knows** (the answer was lost, cannot be read or names no claim; a failure of the server; the first request still running): the
+  procedure stays, and the message says so. The next try sends the same request with the same `Idempotency-Key` (the procedure and the
+  patient's plan) before anything new is made.
+- The message at the end names each patient with the reason.
+
+With the procedures area on, the procedure is made and taken back through the API (W31 of [api-procedures.md](../specs/api-procedures.md)).
+Canada's second claim, made by the program's own sending, no longer writes the multiple-visit group of its procedures when the group stays as it
+is (`ProcMultiVisits.UpdateGroupForProc`): with that area on, it stopped there and left the second claim half done.
+
+Tests: `ClaimsOutsideApiTests` and `ProceduresSourcesTests` (`OrthoAuto_...`), `BPAYTests.ClaimWindowsOldRowsTests`.
 
 ## Deviations
 

@@ -150,6 +150,9 @@ splits made. At a save it reads the ETag, then the row, and compares:
 | another value | as shown | keeps the database's value |
 | another value | changed too, to something else | refused, naming the column; nothing written |
 
+A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
+meanwhile is somebody else's, and the save keeps it.
+
 Attachments, value codes and condition codes are written whole, as before. With Legacy Open Dental claims on, the program writes the row itself as before, until the claims area is the API's
 ([legacy-claims-sending.md](legacy-claims-sending.md)).
 

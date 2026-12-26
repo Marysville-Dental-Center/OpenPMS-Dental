@@ -119,6 +119,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("SalesTax",(string?)_kit.GetBody()["Source"]);
 		}
 
+		///<summary>Ortho Auto Claims wrote its monthly procedure to the database itself, which stops once the area is saved through the API.</summary>
+		[TestMethod]
+		public void OrthoAuto_TheMonthlyProcedure_IsEnteredThroughTheApi_AndTakenBackThroughIt() {
+			_kit.ServeCreate();
+			B.Procedure procedure=new B.Procedure { PatNum=5,CodeNum=31,ProvNum=4,ClinicNum=3,ProcStatus=B.ProcStat.C,ProcDate=new DateTime(2026,12,1),ProcFee=0,Surf="",ToothNum="" };
+			ProcedureSaves.EnterOrthoAuto(procedure);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("OrthoAuto",(string?)body["Source"]);
+			JsonObject jsonObjectEntry=body["Entries"]!.AsArray().Single()!.AsObject();
+			Assert.AreEqual(("C","2026-12-01",31L,4L,3L),((string?)jsonObjectEntry["ProcStatus"],(string?)jsonObjectEntry["ProcDate"],(long)jsonObjectEntry["CodeNum"]!,
+				(long)jsonObjectEntry["ProvNum"]!,(long)jsonObjectEntry["ClinicNum"]!));
+			Assert.AreEqual(0m,(decimal)jsonObjectEntry["ProcFee"]!,"Sent, or the API takes the fee schedule's.");
+			Assert.IsTrue(procedure.ProcNum>0);
+			_kit.AssertRequests("POST /procedurelogs/Batch");
+		}
+
+		///<summary>The API does not take the procedure: no claim is asked for, and nothing is taken back.</summary>
+		[TestMethod]
+		public void OrthoAuto_TheProcedureIsRefused_NoClaimIsAskedFor() {
+			_kit.ServeCreate(call => throw Refused(403,"not_granted","Not authorized for Complete Procedure Create."));
+			B.OrthoAutoMade orthoAutoMade=B.OrthoAutoClaims.Make(new B.OrthoAutoEarlier(null,false),() => {
+				B.Procedure procedure=new B.Procedure { PatNum=5,CodeNum=31,ProvNum=4,ProcStatus=B.ProcStat.C,ProcDate=new DateTime(2026,12,1),Surf="",ToothNum="" };
+				ProcedureSaves.EnterOrthoAuto(procedure);
+				return procedure;
+			},x => throw new AssertFailedException("A claim."),x => throw new AssertFailedException("Taken back."));
+			Assert.IsFalse(orthoAutoMade.IsMade);
+			Assert.IsFalse(orthoAutoMade.IsUnknown);
+			StringAssert.Contains(orthoAutoMade.Reason,"Not authorized for Complete Procedure Create.");
+		}
+
 		[TestMethod]
 		public void Dictation_IsSaidOfNewOnes_AndOfThoseItCompletes() {
 			_kit.ServeCreate();

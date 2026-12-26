@@ -313,6 +313,10 @@ namespace OpenPmsDental {
 			}
 			//From this point on claim is not null.
 			Patient patient=Patients.GetPat(claim.PatNum);
+			if(patient==null) {
+				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+				return;
+			}
 			bool doesPatientNameMatch=hx835_Claim.DoesPatientNameMatch(patient);
 			if(!doesPatientNameMatch) {
 				MsgBox.Show(this,"A matching claim was found, but the patient name the carrier sent does not match the patient on the claim.");

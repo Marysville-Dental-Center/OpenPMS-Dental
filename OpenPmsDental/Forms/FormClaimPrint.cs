@@ -85,7 +85,21 @@ namespace OpenPmsDental{
 			//butPrint.Location=new Point(ClientRectangle.Width-100,ClientRectangle.Height-140);
 		}
 
+		///<summary>Says so when the claim's patient does not exist any more (a row of another program or of an earlier version; Send Claims lists such a claim): there is nothing to print,
+		///and the claim does not count as printed.</summary>
+		private bool IsPatientGone() {
+			if(DoPrintBlank || Patients.GetPat(PatNum)!=null) {
+				return false;
+			}
+			MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+			return true;
+		}
+
 		private void FormClaimPrint_Load(object sender, System.EventArgs e) {
+			if(IsPatientGone()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			CreateODprintout("",PrintSituation.Default,0);
 			if(ODprintout.CurPrintout.SettingsErrorCode==PrintoutErrorCode.Success) {
 				Preview2.Document=ODprintout.CurPrintout.PrintDoc;
@@ -108,6 +122,9 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"No default claim form set.  Set a default in Setup | Family / Insurance | Claim Forms.");
 					return false;
 				}
+			}
+			if(IsPatientGone()) {
+				return false;
 			}
 			PrinterSettings printerSettings=(PrinterSettings)ODprintout.CurPrintout?.PrintDoc?.PrinterSettings?.Clone();
 			PageSettings pageSettings=(PageSettings)ODprintout.CurPrintout?.PrintDoc?.DefaultPageSettings?.Clone();
@@ -313,11 +330,11 @@ namespace OpenPmsDental{
 			}
 			Family family=Patients.GetFamily(PatNum);
 			Patient patient=family.GetPatient(PatNum);
-			//if(patient==null) {//impossible, you can't delete patients
-			//	MsgBox.Show(this,"Unable to find patient.");
-			//	butPrint.Enabled=false;
-			//	return false;
-			//}
+			if(patient==null) {
+				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+				butPrint.Enabled=false;
+				return false;
+			}
 			List<Claim> listClaims=Claims.Refresh(patient.PatNum);
 			_claim=Claims.GetFromList(listClaims,ClaimNum);
 				//((Claim)Claims.HList[ThisClaimNum]).Clone();

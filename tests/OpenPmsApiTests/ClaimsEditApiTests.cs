@@ -198,6 +198,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("PAYER-0001",(string)body["OrigRefNum"]!);
 		}
 
+		///<summary>Two people paid the same claim: the second one's payment was refused, and that window took what the first one had just saved as its own work. Its Save set the claim back to
+		///sent, though both rows were paid.</summary>
+		[TestMethod]
+		public void SaveClaim_AfterTheWindowsOwnPaymentWasRefused_WhatSomebodyElseSavedDuringItStays() {
+			B.Claim claim=MakeClaim();
+			claim.ClaimStatus="S";
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			_dictClaimsDb[81]=claim.Copy();
+			Fake.Answer("receiveClaimPayment",call => {
+				_dictClaimsDb[81].ClaimStatus="R";//the other person's Save lands while this one's payment is on its way
+				_dictClaimsDb[81].DateReceived=new DateTime(2026,12,22);
+				return FakeClaimsApi.Problem(412,"etag_mismatch","The claim changed.",null);
+			});
+			Assert.IsFalse(claimSeen.OwnWrite(() => _dictClaimsDb[81].Copy(),
+				() => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,new ClaimPaymentEntry(),question => null,out string _)));
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
+			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual("R",(string)body["Claim"]!["ClaimStatus"]!);
+			Assert.AreEqual("2026-12-22",(string)body["Claim"]!["DateReceived"]!);
+		}
+
 		[TestMethod]
 		public void ClaimSeen_EveryColumnItKeepsIsAFieldOfTheClaim() {
 			B.Claim claim=MakeClaim();

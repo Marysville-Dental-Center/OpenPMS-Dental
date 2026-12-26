@@ -124,6 +124,21 @@ namespace OpenPmsApi.Tests {
 				"Switch the chart's area on with patients, or before it (docs/port-notes/MA-ROUTE-PAT.md).");
 		}
 
+		///<summary>These areas' own saves write procedures to the database in their old way. With procedures saved through the API and one of these not, such a save stops in the middle
+		///(ProceduresArea.CheckDirect), or its plain SQL writes procedurelog beside the API.</summary>
+		[DataTestMethod]
+		[DataRow(ApiArea.Appointments,"Edit Appointment, moving, breaking and recall appointments add, change and delete procedures")]
+		[DataRow(ApiArea.InsuranceSetup,"dropping or changing a discount plan and the write-off update of all patients change procedures")]
+		[DataRow(ApiArea.TreatmentPlans,"reading or saving a treatment plan changes the priorities, statuses and discount amounts of procedures")]
+		[DataRow(ApiArea.SetupLists,"merging billing types writes procedurelog")]
+		[DataRow(ApiArea.Patients,"merging referral sources writes procedurelog")]
+		[DataRow(ApiArea.Statements,"deleting statements writes procedurelog")]
+		public void Procedures_IsNotSwitchedOnWithoutTheAreasThatWriteProcedures(ApiArea apiArea,string reason) {
+			Assert.IsTrue(!ApiRouting.AreasInThisBuild.Contains(ApiArea.Procedures) || ApiRouting.AreasInThisBuild.Contains(apiArea),
+				"Procedures is in ApiRouting.AreasInThisBuild without "+apiArea+": "+reason+", which would stop or write beside the API. Switch both on in the same release "
+				+"(docs/specs/api-migration.md, section 5).");
+		}
+
 		///<summary>A source file of the repository, for what a window does that no test can drive.</summary>
 		internal static string ReadSource(params string[] arrayParts) {
 			return System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot(),System.IO.Path.Combine(arrayParts)));

@@ -422,7 +422,8 @@ namespace OpenPmsApi.Tests {
 			//CLAIMS-MOVE: the claims area, when a test gave the server it (FakeClaimsApi).
 			if(Claims!=null && FakeClaimsApi.IsPath(path)) {
 				string queryClaims=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
-				FakeAnswer fakeAnswer=Claims.Answer(method,path,recordedRequest.Body,recordedRequest.GetHeader("If-Match"),queryClaims);
+				FakeAnswer fakeAnswer=Claims.Answer(method,path,recordedRequest.Body,recordedRequest.GetHeader("If-Match"),queryClaims,
+					recordedRequest.GetHeader("Idempotency-Key"));
 				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,fakeAnswer.IsAbort);
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {

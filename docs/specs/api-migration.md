@@ -90,6 +90,8 @@ HL7 messages write the tables of most of these areas, so they have a design of t
 
 **What the inventories changed:** M-B, M-D and M-E write each other's rows in ordinary use (reading the Treatment Plan module brings the plans in step with the procedures; moving an appointment re-dates its procedures), and cloning
 or adding a whole family writes coverage. So M-B, M-D and M-E are switched on in one release, and M-C with M-F in one. They are still built and reviewed one by one.
+M-B needs M-A, M-C and M-F in the same release or before it too: a discount plan's change, the write-off update of all patients and the merges of billing types and referral sources write procedures.
+`ApiAreaTests.Procedures_IsNotSwitchedOnWithoutTheAreasThatWriteProcedures` holds this.
 M-I (tasks, commlogs, alerts) is switched on with M-C or after it: Add Family and the referral sources write commlogs in one step with the patients area's rows.
 
 `preference` is one table with many owners: each key moves with the area whose behaviour it sets, and what is left moves with M-K. The security log is written by the API for what the API does from the

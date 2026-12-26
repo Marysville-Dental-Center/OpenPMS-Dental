@@ -143,6 +143,9 @@ namespace OpenPmsDentalBusiness{
 				.ThenBy(x => x.PatName).ToList();
 		}
 
+		///<summary>Where a claim is opened whose patient does not exist any more (Database Maintenance, ClaimWithInvalidPatNum, corrects it).</summary>
+		public const string MESSAGE_PATIENT_GONE="The patient of this claim no longer exists. Run Database Maintenance: it can give the claim back to the patient of its procedures.";
+
 		/// <summary>Gets all 'claims' attached to the claimpayment.</summary>
 		public static List<ClaimPaySplit> GetAttachedToPayment(long claimPaymentNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

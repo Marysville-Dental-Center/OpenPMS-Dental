@@ -138,6 +138,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			Patient patient=Patients.GetPat(claim.PatNum);
+			if(patient==null) {
+				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+				return;
+			}
 			Family family=Patients.GetFamily(patient.PatNum);
 			PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 			if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes

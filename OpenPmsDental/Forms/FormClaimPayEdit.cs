@@ -672,6 +672,10 @@ namespace OpenPmsDental{
 			//Create an Auto Deposit if the claim payment is new or does not have an attached Auto Deposit. 
 			//Auto deposits will NOT be made for Payment Types marked 'N' (not selected for deposit).
 			Def defPaymentType=Defs.GetDef(DefCat.InsurancePaymentType,defNumPaymentType);
+			if(defPaymentType==null) {
+				MsgBox.Show(this,"The payment type of this insurance payment no longer exists. Choose one, then save again.");
+				return;
+			}
 			bool isDepositNeeded=_hasAutoDeposit && !_isAutoDepositDeleted && _depositOld==null && defPaymentType.ItemValue.ToLower()!="n";
 			if(isDepositNeeded || (_depositOld!=null && _depositOld.DepositNum==_depositNumInserted)) {//Checked here, stored below once nothing can stop the save any more.
 				Deposit depositCur=GetDepositCur();

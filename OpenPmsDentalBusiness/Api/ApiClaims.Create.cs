@@ -109,13 +109,14 @@ namespace OpenPmsDentalBusiness.Api {
 
 		#region Making claims
 		///<summary>createClaimsFromProcedures: the claims made, in the order the program makes them, and what the program would have shown afterwards.
-		///Null when staff cancelled one of its questions. Throws ApiException (422 claim_not_made with the program's words in UserDetail).</summary>
+		///Null when staff cancelled one of its questions. Throws ApiException (422 claim_not_made with the program's words in UserDetail). idempotencyKey: only for a
+		///request that is asked nothing back, so that it can be sent again after a lost answer.</summary>
 		public static ClaimCreateResult? CreateClaimsFromProcedures(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,
-			Func<ApiQuestion,string?> funcAsk)
+			Func<ApiQuestion,string?> funcAsk,string? idempotencyKey=null)
 		{
 			return SendAnswering(dictAnswers => {
 				createClaimsFromProceduresRequest.Answers=dictAnswers;
-				return Send<ClaimCreateResult>(new ApiCall(ApiOperations.CreateClaimsFromProcedures) { Body=createClaimsFromProceduresRequest }).Value
+				return Send<ClaimCreateResult>(new ApiCall(ApiOperations.CreateClaimsFromProcedures) { Body=createClaimsFromProceduresRequest,IdempotencyKey=idempotencyKey }).Value
 					?? new ClaimCreateResult();
 			},funcAsk);
 		}

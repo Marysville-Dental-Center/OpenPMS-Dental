@@ -650,7 +650,7 @@ with the arguments each path passes. Omitted = the operation's default.
 | W23 Update Fees | each TP, TPi | false | none | the new fee saved first; blue book |
 | W27 auto code | the one | true | none | |
 | W30 repeating, manual | none | | | |
-| W31 Ortho Auto Claims | the one | true | none | `PlanNums` one, `IsForOrtho` |
+| W31 Ortho Auto Claims | none with the procedure: `createClaimsFromProcedures` makes it with the claim | true | none | `PlanNums` one, `IsForOrtho` |
 | W32 insurance history | none: `saveInsuranceHistoryClaimProcs`' row | | | |
 | W36 screening | each made; also for a TP completed | true | none | |
 | W37 HL7 | the one | true | none | `PlanNums` empty: no row |
@@ -870,6 +870,7 @@ repeating charge, and the HL7 message of a completed appointment.
 
 | Gap | Routed, the program |
 |---|---|
+| Ortho Auto Claims' monthly procedure (W31): `createProcedures` needs the `Source` `OrthoAuto`: completed entries only, unattended, no suggested code; the row as `claims/create/ortho_auto.rs` writes it (the fee 0 and the other fields as sent, nothing filled in from the code), no estimate (`createClaimsFromProcedures` makes it) and no log line of its own (the program writes `Automatic ortho procedure and claim generated for <date>` once the claim is there). None of the sources served fits: `Chart` estimates on every plan and asks the chart's setting, `RepeatingCharge` needs a repeating charge | sends `Source` `OrthoAuto` (2026-12-26). Until it is served the row is refused with the API's words, and nothing is made. **To be served before the area is switched on** |
 | a completed procedure of a screening needs `ProcComplCreate` | shows the refusal in the screening window. The same without the API since [ANS-ACCESS](../port-notes/ANS-ACCESS.md), in the same words ([owner, 2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
 
 Closed by `a71cb52`, served at `842ec40dd`: the procedure's own Do Not Bill to Ins mark (`IsNoBillInsOwnOnly`), the lab fees of a save (`LabFees`), one line for a click of several quick charges (`EditedEntries`), the ETags of `discountProcedures`, and one line for a run of several of Procedure Code

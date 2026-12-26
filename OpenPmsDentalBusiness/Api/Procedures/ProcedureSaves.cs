@@ -74,6 +74,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public const string SalesTax="SalesTax";
 		public const string Screening="Screening";
 		public const string RepeatingCharge="RepeatingCharge";
+		///<summary>The monthly procedure of Ortho Auto Claims, completed and without a fee.</summary>
+		public const string OrthoAuto="OrthoAuto";
 	}
 
 	///<summary>What became of the procedures of one click of the chart.</summary>
@@ -471,6 +473,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			JsonObject jsonObjectEntry=ToEntry(procedure);
 			jsonObjectEntry["RepeatChargeNum"]=repeatChargeNum;
 			Enter(procedure,jsonObjectEntry,ProcedureSources.RepeatingCharge,window);
+		}
+
+		///<summary>The monthly procedure of Ortho Auto Claims (W31), with every field the window gives it. Its estimate comes with its claim (createClaimsFromProcedures), and the window
+		///writes the Audit Trail's line when the claim is there.</summary>
+		public static void EnterOrthoAuto(Procedure procedure) {
+			Enter(procedure,ToEntry(procedure),ProcedureSources.OrthoAuto);
 		}
 		#endregion Chart entry
 

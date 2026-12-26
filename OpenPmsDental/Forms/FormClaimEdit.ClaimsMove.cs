@@ -86,9 +86,9 @@ namespace OpenPmsDental {
 
 		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words.</summary>
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
-			_claimSeen.BeforeOwnWrite(Claims.GetClaim(_claim.ClaimNum));
-			bool isReceived=ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out string errorText);
-			_claimSeen.AfterOwnWrite(Claims.GetClaim(_claim.ClaimNum));
+			string errorText="";
+			bool isReceived=_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),
+				() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText));
 			if(!isReceived) {
 				ShowRefusal(errorText);
 				return false;

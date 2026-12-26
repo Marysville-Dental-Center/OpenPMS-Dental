@@ -243,7 +243,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				Delete(pmv.ProcMultiVisitNum);
 			}
-			else {
+			else if(pmv.ProcStatus!=stat) {//the same status: a claim was made or split, only the claims below change (Update stops when the procedures area is on)
 				ProcMultiVisit oldPmv=pmv.Copy();
 				pmv.ProcStatus=stat;
 				Update(pmv,oldPmv);
