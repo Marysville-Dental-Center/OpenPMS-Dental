@@ -1179,6 +1179,7 @@ namespace OpenPmsDental {
 			//Show formPayment with the new generated paySplits
 			using FormPayment formPayment=new FormPayment(_patient,_family,paymentRefund,false);
 			formPayment.IsNew=true;
+			formPayment.DatePayRefunded=paymentExisting.PayDate;
 			if(LedgerCalls.IsOn()) {
 				formPayment.PayNumRefunded=paymentExisting.PayNum;
 				formPayment.ListPaySplitsRefund=listPaySplitsRefund;

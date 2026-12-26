@@ -132,6 +132,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A split without a provider and without an unearned type that the window made itself | saved | the same, but one that is on nothing is refused | none, CLOSED 32 |
 | An insurer's card approved for a user without the Account module | recorded | the same | none, CLOSED 33 |
 | A new dynamic plan whose first payment is dated in the past | charged from the first period on or after today | the same; periods that a server missed because it was down are still charged | OWNER ("Only from today on", 2026-12-25; [number 91](../specs/api-ledger.md#9-bugs-found), and the rule for [missed periods](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)) |
+| Money paid ahead is given back after the work was completed | the work is owed again (number 89) | the account says it is paid | CLOSE (API) 34 |
 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
@@ -221,6 +222,8 @@ Every operation above waits for the service's commit: they are specified at `7e0
 29. A transfer that is the one the program works out by itself is not limited; the limit is for splits that somebody typed or changed.
 30. The adjustments of a refund have the checks of the refund's own window and no more.
 31. The clinic of a card transaction need not be one of the user's, as for a check: only that it exists.
+34. Work that was paid ahead with a hidden unearned type is owed again when the money is given back after its completion ([number 89](../specs/api-ledger.md#9-bugs-found)): `recordCardTransactionResult`, `refundPayment`, `deletePayment` and
+    `savePayment` write the transfer with their own rows. The program's windows say so before the save, with the area on too, so the area can't be switched on before this is closed.
 
 The numbers up to 24 but 18 are the plans' and the charges', read in the service on 2026-12-25; 25 to 33 are the payments', read the same day (32 and 33 are closed). Found by that reading and closed by the program: the recurring charge and what becomes of a plan's
 overpayment go in a card's draft (`startCardTransaction`, `openCareCreditPage`); the OK to "Remaining amount is negative" goes with the save, for as much as it was given to, so the API doesn't ask it again without saying for which split;

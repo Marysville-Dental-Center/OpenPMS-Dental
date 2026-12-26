@@ -3211,6 +3211,9 @@ namespace OpenPmsDental {
 			else {
 				_payment.IsSplit=false;
 			}
+			if(!IsPrepaymentReturnAllowed()) {
+				return false;
+			}
 			if(LedgerCalls.IsOn()) {
 				return SaveRouted(checkPayTypeNone.Checked ? -1 : accountingNewAcct);
 			}
@@ -3249,6 +3252,7 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,_payment.PatNum,Payments.GetSecuritylogEntryText(_payment,_paymentOld,IsNew,_listDefsPaymentType),
 					0,_paymentOld.SecDateTEdit);
 			}
+			SavePrepaymentReturns();
 			if(hasChanged) {
 				string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits.Union(_listPaySplitsOld).ToList());
 				if(!string.IsNullOrEmpty(strErrorMsg)) {
@@ -3774,11 +3778,13 @@ namespace OpenPmsDental {
 				textNote.AppendText(Environment.NewLine);
 			}
 			if(!LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer (FormXWeb)
-				Payment paymentReturn=Payments.InsertReturnXWebPayment(GetPaymentToVoid(),formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
+				List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
+				Payment paymentReturn=Payments.InsertReturnXWebPayment(GetPaymentToVoid(),formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount),listReturns:listReturns);
 				formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
 				XWebResponses.Update(formXWeb.XWebResponse_);
 				SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
 					RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
+				ShowReturned(this,listReturns);
 			}
 			butVoid.Visible=true;
 			LayoutManager.MoveHeight(groupXWeb,85);
@@ -4831,7 +4837,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This payment is attached to a deposit.  Not allowed to delete.");
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will delete the entire payment and all splits.")) {
+			List<PrepaymentReturn> listReturns=GetReturnsOfWholePayment();
+			if(listReturns.Count>0 && Security.IsGlobalDateLock(EnumPermType.PaymentCreate,DateTime.Today)) {//the work is owed again from today on
+				return;
+			}
+			if(!MsgBox.Show(MsgBoxButtons.OKCancel,AddReturnSentence(Lan.g(this,"This will delete the entire payment and all splits."),listReturns))) {
 				return;
 			}
 			Payment paymentStored=Payments.GetPayment(_payment.PayNum);
@@ -4967,7 +4977,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Successful CC payment
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This will void the transaction that has just been completed. Are you sure you want to continue?")) {
+			List<PrepaymentReturn> listReturns=GetReturnsOfWholePayment();
+			_isReturnTold=listReturns.Exists(x => x.IsTakenOff);
+			if(!MsgBox.Show(MsgBoxButtons.YesNo,AddReturnSentence(Lan.g(this,"This will void the transaction that has just been completed. Are you sure you want to continue?"),listReturns))) {
+				_isReturnTold=false;
 				e.Cancel=true;//Stop the form from closing
 				return;
 			}

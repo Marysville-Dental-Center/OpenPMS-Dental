@@ -88,7 +88,7 @@ namespace OpenPmsDentalBusiness {
 				payment.PayAmt=0;
 				payment.PayDate=DateTime.Today;
 				payment.ClinicNum=use.PaySplitPrepaid.ClinicNum;
-				payment.PayNote="Automatic transfer from treatment planned procedure prepayment.";
+				payment.PayNote=PrepaymentsGivenBack.NOTE_TRANSFER;
 				payment.PatNum=use.PaySplitPrepaid.PatNum;//ultimately where the payment ends up.
 				payment.PayType=0;
 				Payments.Insert(payment);

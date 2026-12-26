@@ -149,11 +149,13 @@ namespace OpenPmsDental {
 					return false;
 				}
 				if(formXWeb.ShowDialog()==DialogResult.OK) {
-					Payment paymentReturn=Payments.InsertReturnXWebPayment(payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
+					List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
+					Payment paymentReturn=Payments.InsertReturnXWebPayment(payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount),listReturns:listReturns);
 					formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
 					XWebResponses.Update(formXWeb.XWebResponse_);
 					SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
 						RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
+					FormPayment.ShowReturned(owner,listReturns);
 					return true;
 				}
 				return false;

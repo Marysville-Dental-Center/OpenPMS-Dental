@@ -527,8 +527,9 @@ namespace OpenPmsDentalBusiness{
 			return payNum;
 		}
 
-		/// <summary>Inserts and returns a Payment object that returns the payment passed in specifically for XWeb. Optionally set a credit card processing company needs specific values for returning payments.</summary>
-		public static Payment InsertReturnXWebPayment(Payment payment,string payNote,double payAmt,ProcessStat processStat=ProcessStat.OfficeProcessed) {
+		/// <summary>Inserts and returns a Payment object that returns the payment passed in specifically for XWeb. Optionally set a credit card processing company needs specific values for returning payments.
+		///When the money was paid ahead for work that is completed by now, that work is owed again (PrepaymentsGivenBack); listReturns, when given, gets what was taken off.</summary>
+		public static Payment InsertReturnXWebPayment(Payment payment,string payNote,double payAmt,ProcessStat processStat=ProcessStat.OfficeProcessed,List<PrepaymentReturn> listReturns=null) {
 			Payment paymentReturn=payment.Clone();
 			paymentReturn.DepositNum=0;//The original's deposit is made already; this one goes on one of its own.
 			bool isPartial=false;
@@ -569,13 +570,19 @@ namespace OpenPmsDentalBusiness{
 				listClonedPaySplits.Add(paySplitCopy);
 			}
 			PaySplits.InsertMany(listClonedPaySplits);
+			List<PrepaymentReturn> listReturnsWritten=PrepaymentsGivenBack.Write(PrepaymentsGivenBack.ForVoid(listPaySplits,listClonedPaySplits,payment.PayDate),paymentReturn.PayDate,
+				RecordReferenceText.Of(RecordKind.Payment,payment.PayNum)+" refunded");
+			listReturns?.AddRange(listReturnsWritten);
 			return paymentReturn;
 		}
 
 
 		///<summary>Inserts and returns a Payment object that voids the payment passed in, on the day of the void whatever the payment's own date is (owner, 2026-12-23: "The day of the void"): a
-		///month that is closed doesn't change. Optionally set a custom payAmt when the credit card processing company needs specific values for voiding payments.</summary>
-		public static Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,ProcessStat processStat=ProcessStat.OfficeProcessed,double payAmt=0) {
+		///month that is closed doesn't change. Optionally set a custom payAmt when the credit card processing company needs specific values for voiding payments.
+		///When the money was paid ahead for work that is completed by now, that work is owed again (PrepaymentsGivenBack); listReturns, when given, gets what was taken off.</summary>
+		public static Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,ProcessStat processStat=ProcessStat.OfficeProcessed,double payAmt=0,
+			List<PrepaymentReturn> listReturns=null)
+		{
 			Payment paymentVoid=payment.Clone();
 			paymentVoid.DepositNum=0;//The original's deposit is made already; this one goes on one of its own.
 			paymentVoid.PayDate=DateTime.Today;
@@ -598,6 +605,9 @@ namespace OpenPmsDentalBusiness{
 				listClonedPaySplits[i].DatePay=paymentVoid.PayDate;
 			}
 			PaySplits.InsertMany(listClonedPaySplits);
+			List<PrepaymentReturn> listReturnsWritten=PrepaymentsGivenBack.Write(PrepaymentsGivenBack.ForVoid(listPaySplits,listClonedPaySplits,payment.PayDate),paymentVoid.PayDate,
+				RecordReferenceText.Of(RecordKind.Payment,payment.PayNum)+" voided");
+			listReturns?.AddRange(listReturnsWritten);
 			return paymentVoid;
 		}
 
@@ -747,7 +757,7 @@ namespace OpenPmsDentalBusiness{
 			Delete(pay.PayNum);
 		}
 
-		///<summary>Deletes the payment as well as all splits.
+		///<summary>Deletes the payment as well as all splits. Work that is completed by now and that its money was paid ahead for is owed again (PrepaymentsGivenBack), dated today.
 		///Surround with try catch, throws an exception if trying to delete a payment attached to a deposit.</summary>
 		public static void Delete(long payNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -755,7 +765,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Api.Ledger.LedgerCalls.CheckDirect("Payments.Delete");
-			string command="SELECT DepositNum,PayAmt FROM payment WHERE PayNum="+POut.Long(payNum);
+			string command="SELECT DepositNum,PayAmt,PayType,PayDate FROM payment WHERE PayNum="+POut.Long(payNum);
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0){
 				return;
@@ -765,6 +775,9 @@ namespace OpenPmsDentalBusiness{
 			{
 				throw new ApplicationException(Lans.g("Payments","Not allowed to delete a payment attached to a deposit."));
 			}
+			//An income transfer gives nothing back.
+			bool isTransfer=table.Rows[0]["PayType"].ToString()=="0" && CompareDouble.IsZero(PIn.Double(table.Rows[0]["PayAmt"].ToString()));
+			List<PaySplit> listPaySplits=isTransfer ? new List<PaySplit>() : PaySplits.GetForPayment(payNum);
 			command= "DELETE from payment WHERE PayNum = "+POut.Long(payNum);
  			Db.NonQ(command);
 			//this needs to be improved to handle EstBal
@@ -772,6 +785,8 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 			command="UPDATE recurringcharge SET PayNum=0 WHERE PayNum="+POut.Long(payNum);
 			Db.NonQ(command);
+			PrepaymentsGivenBack.Write(PrepaymentsGivenBack.ForDelete(listPaySplits,PIn.Date(table.Rows[0]["PayDate"].ToString())),DateTime.Today,
+				RecordReferenceText.Of(RecordKind.Payment,payNum)+" deleted");
 		}
 		#endregion
 
@@ -1267,7 +1282,7 @@ namespace OpenPmsDentalBusiness{
 			Payment transferPayment=new Payment();
 			transferPayment.PayDate=DateTime.Today;
 			transferPayment.ClinicNum=procOriginal.ClinicNum;
-			transferPayment.PayNote="Automatic transfer from treatment planned procedure prepayment.";
+			transferPayment.PayNote=PrepaymentsGivenBack.NOTE_TRANSFER;
 			transferPayment.PatNum=procAttaching.PatNum;//ultimately where the payment ends up.
 			transferPayment.PayType=0;
 			Insert(transferPayment);

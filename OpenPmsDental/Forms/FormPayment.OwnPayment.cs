@@ -171,6 +171,8 @@ namespace OpenPmsDental {
 			}
 			LogCardCharge(payment.PayNum,payment.PayAmt);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,payment.PatNum,Payments.GetSecuritylogEntryText(payment,payment,true,_listDefsPaymentType));
+			ShowReturned(this,PrepaymentsGivenBack.Write(PrepaymentsGivenBack.ForNew(listPaySplits,DateTime.MinValue),payment.PayDate,
+				RecordReferenceText.Of(RecordKind.Payment,payment.PayNum)+", a refund"));
 			LinkOwnPayment(payment);
 			string error=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,listPaySplits);
 			if(!string.IsNullOrEmpty(error)) {

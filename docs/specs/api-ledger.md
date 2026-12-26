@@ -1072,8 +1072,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 89. `DI/Payments.cs`, `CreateTransferForTpProcs`, with `GetSplitsForVoid`, `GetNegativePaymentsRefund` and `Payments.Delete`: money that was paid ahead for planned work and is given back after the work is completed disappears from the
     balance. When the procedure is completed the prepayment's split is taken off it and keeps its hidden unearned type; a transfer takes the money out of that type and puts it on the procedure. A void, a refund or a delete of the
     **first** payment afterwards goes back to that hidden type, which the balance leaves out (`Ledgers.GetTransQueryString`). Example: $80 paid by card for a planned crown, the crown is completed, the card is voided. The patient has the
-    $80 back, the account still says that the crown is paid, and -$80 stands in the hidden unearned money, where the question about a negative unearned amount doesn't look either. Read in the code, not tried yet. **Open:** where the money
-    is to go (visible unearned money, or off the procedure) is the owner's to say; then the program and the API, with a test. In the API: the program's behaviour today, until then.
+    $80 back, the account still says that the crown is paid, and -$80 stands in the hidden unearned money, where the question about a negative unearned amount doesn't look either. **Fixed** (owner, 2026-12-25: "The crown is owed again");
+    the rule is below, under the owner's decisions of that day.
 90. `F/FormPayment.cs`, `SavePaymentToDb`: "Apply to Recurring Charge", checked on a payment that was stored before, marked the payment without the row in `recurringcharge` that joins it to the card. The recurring charges' run knows a
     card's last payment by that row (`CreditCards.GetRecurringChargeList`), so it charged the card again for the same period. **Fixed** (`RecurringCharges.ApplyPayment`): the row is made whenever somebody checks the box, for the card
     that is chosen then, with the date that is chosen, and once for a payment and a card. Marked for another card, the first card's row is kept without its payment, as when a payment is deleted, or the first card would count as paid too.
@@ -1084,6 +1084,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
     about a server that was down. Example: a monthly plan made today with a first payment exactly three months back gets one charge, today's, from the program, and would have got four from the API. **Not a fault of the program**
     (owner, 2026-12-25: "Only from today on"): a plan dated back is charged only from today on, as the program does; periods that a server missed because it was down are still charged. In the API: its run and its schedule for the
     window leave out the periods that were over when the plan was made, by the day its first link or charge was entered and not by the plan's date, which staff type.
+92. `B/Misc/FamilyBalancer.cs` 105: a transfer enters its payment first and its splits after it. When the second fails, a payment of $0.00 without splits stays. No window calls this code any more: the run is the API's, which stores both in
+    one transaction. **Fixed by the move.**
 
 The owner decided on 2026-12-25:
 88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the
@@ -1095,6 +1097,22 @@ The owner decided on 2026-12-25:
       2026-12-01 is not charged any more, and the next is 2027-03-01. With 2027-01-01 charged by the old count: nothing for 2026-12-01, and the next is 2027-04-01.
     - Monthly and yearly charges, the stop date (number 87) and everything else are as before. No window or report shows a next date, and a saved card that pays for the charge goes by its own frequency and by the procedures that are there.
     - In the API, whose run posts these charges: the same; until its version has it, nothing changes.
+89. (the fault is above) Money that was paid ahead with a hidden unearned type is given back after the work was completed. **Fixed** (owner, 2026-12-25: "The crown is owed again"; `PrepaymentsGivenBack`): with the void, the refund or the
+    delete, the program writes an income transfer that takes the money off the work again and puts it back into the hidden type, so that this type is at what it was and the balance has the amount.
+    - **Which work:** the automatic transfer that used the money (`CreateTransferForTpProcs`, or a missed visit's), of the same patient, provider and type and not older than the payment. When there are several: the one of the same amount
+      first, then the work completed last. A part given back takes off that part.
+    - **Not more than stands on the procedure.** What was moved on since comes off the patient's visible unearned money (the type for prepayments; with a provider only where the preference allows one), and so does the unused part of a
+      missed visit.
+    - **Its day** is the day of the void or the delete, or the refund's own date, with the clinic of the first transfer. That transfer is not touched, so an older month doesn't change. `paysplit.FSplitNum`, which nothing else fills in
+      now, holds the split that each one takes back, so that nothing is taken back twice.
+    - **The refund voided or deleted:** the same the other way round, as far as the hidden type has the money.
+    - **Edit Payment:** a prepayment's split that is lowered, taken off or put on the work by hand does the same on the day it is saved, for the difference.
+    - **Never refused** for a void or a refund that the card company has made. A delete, and a change in Edit Payment, ask today's lock date first.
+    - **What staff read** before they delete, before Add Refund or Edit Payment is saved, and before a charge of the same window is voided: "This money was paid ahead for work that is completed: D2740 of 12/10/2026 will be owed again, $80.00."
+      For a void or a refund made in the card company's own window it comes afterwards ("is owed again"). The Audit Trail has a line for each procedure, without names.
+    - **Not concerned:** an office whose type for prepayments of planned work is shown on the account (the balance has the money already), a prepayment whose work isn't completed yet, and a void from the list of X-Web payments, whose
+      payment has splits of its own, which the balance counts.
+    - In the API: the same, as a step of the void, the refund, the delete and the save of a payment (item 34 of the [port note](../port-notes/MA-ROUTE-LEDGER.md#to-close-by-the-api)).
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

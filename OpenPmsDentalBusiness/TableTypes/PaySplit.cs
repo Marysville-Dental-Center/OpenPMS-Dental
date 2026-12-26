@@ -47,7 +47,7 @@ namespace OpenPmsDentalBusiness{
 		///updates.  Not user editable with the UI.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.TimeStamp)]
 		public DateTime SecDateTEdit;
-		///<summary>No longer used.</summary>
+		///<summary>FK to paysplit.SplitNum.  0, but in the transfers of PrepaymentsGivenBack: the split that this one takes back.  Older versions filled it in for every transfer.</summary>
 		public long FSplitNum;
 		///<summary>FK to adjustment.AdjNum.  Can be 0.  Indicates that this paysplit is meant to counteract an Adjustment.</summary>
 		public long AdjNum;

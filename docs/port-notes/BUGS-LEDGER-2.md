@@ -295,3 +295,35 @@ ORDER BY r.PatNum;
 ```
 
 The next charge is dated three months after the month of `LastCharge`, on the day of the start date (or the billing cycle day).
+
+## Afterwards: number 89
+
+[Section 9](../specs/api-ledger.md#9-bugs-found), 2026-12-25: work that was paid ahead is owed again when the money is given back after it was completed. No schema change, no layout change; the texts are in section 9.
+
+`PrepaymentsGivenBack` (`OpenPmsDentalBusiness/Misc`): `Plan` has the rules, on lists and without a database; `Write` reads, plans and stores. It is called by `Payments.InsertVoidPayment`, `InsertReturnXWebPayment` and `Delete`, and by Edit
+Payment (`FormPayment.GivenBack.cs`) for a refund and for a changed split. For $80.00 paid ahead and voided after the completion:
+
+| Payment | Split | On | Type | Balance | Hidden type |
+|---|---|---|---|---|---|
+| the prepayment | +80.00 | nothing any more | hidden | | |
+| the completion's transfer | -80.00 and +80.00 | nothing, the crown | hidden, none | 0.00 | 0.00 |
+| the void | -80.00 | nothing | hidden | 0.00, as before | -80.00, as before |
+| **new:** the transfer that takes it back | +80.00 and -80.00 | nothing, the crown | hidden, none | **80.00** | **0.00** |
+
+Tests in `tests/BPAYTests`: `PrepaidGivenBackFirstTests` (3) shows the fault itself, on the program's own rows without the new transfer, and needs nothing of the fix; `PrepaidGivenBackTests` has the rules, the words, and the void, the return
+and the delete with the balance; `PrepaidGivenBackWindowTests.cs` has the window: Cancel, a refund with its own date, a cancelled refund, a split lowered and raised, and a void in PayConnect's window.
+
+Families whose hidden unearned money is below zero have had this, or staff moved money there by hand. For an administrator, read-only; look at each account first, nothing is changed by itself:
+
+```sql
+SELECT patient.Guarantor,ROUND(SUM(paysplit.SplitAmt),2) AS Hidden
+FROM paysplit
+INNER JOIN patient ON patient.PatNum=paysplit.PatNum
+INNER JOIN definition ON definition.DefNum=paysplit.UnearnedType AND definition.Category=29 AND definition.ItemValue<>''
+WHERE paysplit.ProcNum=0
+AND paysplit.AdjNum=0
+AND paysplit.PayPlanNum=0
+GROUP BY patient.Guarantor
+HAVING Hidden<0
+ORDER BY Hidden;
+```

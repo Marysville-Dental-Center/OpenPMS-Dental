@@ -143,8 +143,12 @@ namespace OpenPmsDental {
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 				return RecordVoidRouted(payment,receipt,payNote,payAmt);
 			}
-			Payment paymentVoid=Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt);
+			List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
+			Payment paymentVoid=Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt,listReturns:listReturns);
 			CardVoidL.MakeAccountingTransaction(payment.PayNum,paymentVoid);
+			if(!_isReturnTold) {//made in the card company's own window, which asks nothing about it
+				ShowReturned(this,listReturns);
+			}
 			return paymentVoid;
 		}
 

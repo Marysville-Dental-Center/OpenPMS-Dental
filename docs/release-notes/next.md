@@ -579,6 +579,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
   is charged twice, and older months are not made up for: the first run adds at most one charge, for a date up to one month and 20 days back. Example: the last charge was on September 1. A first run on December 28 adds the charge of
   December 1, and the next one is dated March 1. This too needs the OpenPMS API's next version. **What to do:** before the update, tell the patients who agreed to a charge every four months, or change their amount. An administrator finds
   the quarterly charges with the query in the [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-number-88).
+- **Work that was paid ahead is owed again when the money is given back.** Example: a patient pays $80 ahead for a planned crown, the crown is completed, and later the $80 is voided, refunded or deleted. Before, the account still said that
+  the crown was paid. Now it is owed again from that day on, and the older month doesn't change. Before you delete or refund, Open PMS says which work it is. The same goes for a prepayment that you lower in Edit Payment later. This is for
+  offices whose unearned type for treatment plan prepayments is hidden on the account. **What to look at:** money given back before this release is not put right by itself; the [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-number-89)
+  has a query that finds these families.
 - **Apply to Recurring Charge works on a payment that was saved before.** Before, checking the box on such a payment didn't tell the recurring charges which card it was for, so the card was charged again for the same month. Now the payment
   counts for the card you choose, and that card isn't charged again. If you clear the box, the card is due again. **What to look at:** payments on which the box was checked later. An administrator finds them with the second query in the
   [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90), which also says how to put them right before the next run.
