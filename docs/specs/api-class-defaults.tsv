@@ -1,0 +1,505 @@
+# What a new row starts with in the program, where that is not the empty value of the column's type (0, an empty text, 0001-01-01). Made by ClassDefaultsTests; write it anew with OPMS_WRITE_CLASS_DEFAULTS=1.
+# Tab-separated: table, column, set by, value.
+# Set by "class": the value the table class gives a new object, as it is stored. A create that is not sent the column stores this.
+# Set by "insert": the generated insert writes it whatever the object holds: "now", or "database" for a time stamp.
+# Set by a file and its method: the source text that gives the column another value there. An Insert of the business layer is listed for every column; another method, a window's for example, only
+# where it makes the object itself and the class gives the column a value.
+activeinstance	DateTRecorded	OpenPmsDentalBusiness/Data Interface/ActiveInstances.cs Insert	DateTime.Now
+adjustment	AdjNote	OpenPmsDentalBusiness/Data Interface/Adjustments.cs Insert	VendorDirect.CardNote.WithoutCardNumbers(adjustment.AdjNote,null)
+adjustment	DateEntry	insert	now
+adjustment	SecDateTEdit	insert	database
+adjustment	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Adjustments.cs Insert	Security.CurUser.UserNum
+alertitem	SecDateTEntry	insert	now
+allergy	DateTStamp	insert	database
+allergydef	DateTStamp	insert	database
+appointment	Confirmed	OpenPmsDentalBusiness/Data Interface/Appointments.cs InsertIncludeAptNum	Defs.GetFirstForCategory(DefCat.ApptConfirmed,true).DefNum
+appointment	DateTStamp	insert	database
+appointment	Note	OpenPmsDentalBusiness/Data Interface/Appointments.cs InsertIncludeAptNum	TypedNotes.OfAppointment(appointment.Note,null,appointment.PatNum)
+appointment	ProvNum	OpenPmsDentalBusiness/Data Interface/Appointments.cs InsertIncludeAptNum	Providers.GetFirst(true).ProvNum
+appointment	SecDateTEntry	insert	now
+appointment	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Appointments.cs InsertIncludeAptNum	Security.CurUser.UserNum
+appointment	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Appointments.cs InsertIncludeAptNum	secUserNum
+apptgeneralmessagesent	DateTimeEntry	insert	now
+apptgeneralmessagesent	MessageType	class	-1
+apptnewpatthankyousent	DateTimeEntry	insert	now
+apptnewpatthankyousent	MessageType	class	-1
+apptreminderrule	AggEmailTemplateType	class	Regular
+apptreminderrule	EmailTemplateType	class	Regular
+apptreminderrule	IsEnabled	class	1
+apptreminderrule	SendOrder	class	0,1,2
+apptremindersent	DateTimeEntry	insert	now
+apptremindersent	MessageType	class	-1
+apptthankyousent	DateTimeEntry	insert	now
+apptthankyousent	MessageType	class	-1
+asapcomm	DateTimeEntry	insert	now
+asapcomm	EmailTemplateType	class	Regular
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormBenefitEdit.Redesign.cs FillPreview	amount
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormBenefitEdit.cs butSave_Click	monetaryAmt
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormBenefitFrequencies.cs MakeFrequencyBenefit	-1
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textAnnualMax.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textAnnualMaxFam.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductDiag.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductDiagFam.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductPrevent.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductPreventFam.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductXray.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductXrayFam.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductible.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textDeductibleFam.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Double(textOrthoMax.Text)
+benefit	MonetaryAmt	OpenPmsDental/Forms/FormSheetImport.cs ValidateAndImportInsurance	0
+benefit	MonetaryAmt	OpenPmsDental/Main Modules/ControlFamily.cs ToolButIns_Click	0
+benefit	MonetaryAmt	OpenPmsDentalBusiness/Data Interface/Benefits.cs CreateAgeLimitationBenefit	-1
+benefit	MonetaryAmt	OpenPmsDentalBusiness/Data Interface/Benefits.cs CreateFrequencyBenefit	-1
+benefit	MonetaryAmt	OpenPmsDentalBusiness/Data Interface/InsPendings.cs AddDefaultBenefits	0
+benefit	MonetaryAmt	OpenPmsDentalBusiness/X12/EB271.cs EB271	PIn.Double(Segment.Get(7))
+benefit	MonetaryAmt	WpfControlsOD/Bridges/Trojan.cs ProcessTextToObject	0
+benefit	MonetaryAmt	WpfControlsOD/Bridges/Trojan.cs ProcessTextToObject	PIn.Double(fields[2])
+benefit	MonetaryAmt	WpfControlsOD/Bridges/Trojan.cs ProcessTextToObject	amt
+benefit	MonetaryAmt	WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs butSave_Click	-1
+benefit	MonetaryAmt	WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs butSave_Click	0
+benefit	MonetaryAmt	class	-1
+benefit	Percent	OpenPmsDental/Forms/FormBenefitEdit.Redesign.cs FillPreview	percent
+benefit	Percent	OpenPmsDental/Forms/FormBenefitEdit.cs butSave_Click	percent
+benefit	Percent	OpenPmsDental/Forms/FormBenefitFrequencies.cs MakeFrequencyBenefit	-1
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textAccident.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textCrowns.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textDiagnostic.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textEndo.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textMaxProsth.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textOralSurg.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textOrthoPercent.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textPerio.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textProsth.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textRestorative.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textRoutinePrev.Text)
+benefit	Percent	OpenPmsDental/Forms/FormInsBenefits.cs ConvertFormToBenefits	PIn.Int(textXray.Text)
+benefit	Percent	OpenPmsDental/Forms/FormSheetImport.cs ValidateAndImportInsurance	-1
+benefit	Percent	OpenPmsDental/Forms/FormSheetImport.cs ValidateAndImportInsurance	listCovCats[i].DefaultPercent
+benefit	Percent	OpenPmsDental/Main Modules/ControlFamily.cs ToolButIns_Click	-1
+benefit	Percent	OpenPmsDental/Main Modules/ControlFamily.cs ToolButIns_Click	listCovCats[i].DefaultPercent
+benefit	Percent	OpenPmsDentalBusiness/Data Interface/Benefits.cs CreateAgeLimitationBenefit	-1
+benefit	Percent	OpenPmsDentalBusiness/Data Interface/Benefits.cs CreateFrequencyBenefit	-1
+benefit	Percent	OpenPmsDentalBusiness/Data Interface/InsPendings.cs AddDefaultBenefits	-1
+benefit	Percent	OpenPmsDentalBusiness/Data Interface/InsPendings.cs AddDefaultBenefits	listCovCats[i].DefaultPercent
+benefit	Percent	OpenPmsDentalBusiness/X12/EB271.cs EB271	(int)(PIn.Double(Segment.Get(8))*100)
+benefit	Percent	OpenPmsDentalBusiness/X12/EB271.cs EB271	100-(int)(PIn.Double(Segment.Get(8))*100)
+benefit	Percent	WpfControlsOD/Bridges/Trojan.cs ProcessTextToObject	percent
+benefit	Percent	WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs butSave_Click	-1
+benefit	Percent	WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs butSave_Click	listCovCats[i].DefaultPercent
+benefit	Percent	class	-1
+benefit	SecDateTEdit	insert	database
+benefit	SecDateTEntry	insert	now
+carecreditwebresponse	DateTimeEntry	insert	now
+carecreditwebresponse	ProcessingStatus	class	Created
+carecreditwebresponse	ServiceType	class	Batch
+carecreditwebresponse	TransType	class	None
+carrier	SecDateEntry	insert	now
+carrier	SecDateTEdit	insert	database
+carrier	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Carriers.cs Insert	Security.CurUser.UserNum
+claim	SecDateEntry	insert	now
+claim	SecDateTEdit	insert	database
+claim	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Claims.cs Insert	Security.CurUser.UserNum
+claimform	Height	class	1100
+claimform	Width	class	850
+claimpayment	Note	OpenPmsDentalBusiness/Data Interface/ClaimPayments.cs Insert	GetNoteToStore(claimPayment)
+claimpayment	SecDateEntry	insert	now
+claimpayment	SecDateTEdit	insert	database
+claimpayment	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/ClaimPayments.cs Insert	Security.CurUser.UserNum
+claimproc	ClaimNum	OpenPmsDentalBusiness/Data Interface/Claims.cs InsertSplitClaim	claimNew.ClaimNum
+claimproc	DateSuppReceived	OpenPmsDentalBusiness/Data Interface/ClaimProcs.cs Insert	DateTime.MinValue
+claimproc	DateSuppReceived	OpenPmsDentalBusiness/Data Interface/ClaimProcs.cs Insert	DateTime.Today
+claimproc	PayPlanNum	OpenPmsDentalBusiness/Data Interface/Claims.cs InsertSplitClaim	0
+claimproc	SecDateEntry	insert	now
+claimproc	SecDateTEdit	insert	database
+claimproc	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/ClaimProcs.cs Insert	Security.CurUser.UserNum
+claimsnapshot	DateTEntry	insert	now
+claimtracking	DateTimeEntry	insert	database
+claimtracking	TrackingType	OpenPmsDentalBusiness/Data Interface/ClaimTrackings.cs Assign	ClaimTrackingType.ClaimUser
+claimtracking	TrackingType	OpenPmsDentalBusiness/Data Interface/ClaimTrackings.cs InsertClaimProcReceived	ClaimTrackingType.ClaimProcReceived
+claimtracking	TrackingType	class	StatusHistory
+clearinghouse	HqClearinghouseNum	OpenPmsDentalBusiness/Data Interface/Clearinghouses.cs Insert	clearinghouse.ClearinghouseNum
+clearinghouse	HqClearinghouseNum	OpenPmsDentalBusiness/Data Interface/Clearinghouses.cs Insert	clearinghouseNum
+clinicpref	PrefName	OpenPmsDental/UI/ClinicSelector/ClinicPrefHelper.cs ClinicPrefHelper	prefName
+clinicpref	PrefName	OpenPmsDental/UI/ClinicSelector/ClinicPrefHelper.cs ValChangedByUser	prefName
+clinicpref	PrefName	OpenPmsDentalBusiness/Data Interface/ClinicPrefs.cs GetPrefAllClinics	prefName
+clinicpref	PrefName	OpenPmsDentalBusiness/Data Interface/ClinicPrefs.cs InsertPref	prefName
+clinicpref	PrefName	class	NotApplicable
+clockevent	OTimeHours	class	-01:00:00
+clockevent	Rate2Hours	class	-01:00:00
+clockevent	Rate3Hours	class	-01:00:00
+clockevent	TimeDisplayed1	insert	now
+clockevent	TimeEntered1	insert	now
+commlog	DateTEntry	insert	now
+commlog	DateTStamp	insert	database
+commlog	Note	OpenPmsDentalBusiness/Data Interface/Commlogs.cs Insert	TypedNotes.OfCommlog(commlog.Note,null,commlog.PatNum)
+computerpref	ComputerOS	class	Win32S
+confirmationrequest	DateTimeEntry	insert	now
+confirmationrequest	MessageType	class	-1
+creditcard	CCNumberMasked	OpenPmsDentalBusiness/Data Interface/CreditCards.cs Insert	CardNumberMask.Mask(creditCard.CCNumberMasked)
+creditcard	IsRecurringActive	OpenPmsDentalBusiness/Api/Ledger/CreditCardSaves.cs ToCreditCard	savedCard.IsRecurringActive??false
+creditcard	IsRecurringActive	class	1
+creditcard	Note	OpenPmsDentalBusiness/Data Interface/CreditCards.cs Insert	CardNote.WithoutCardNumbers(creditCard.Note,null)
+dashboardcell	CellType	class	NotDefined
+dbmlog	DateTimeEntry	insert	now
+deletedobj	DateTEntry	insert	now
+discountplan	AnnualMax	class	-1
+discountplan	ExamFreqLimit	class	-1
+discountplan	FluorideFreqLimit	class	-1
+discountplan	LimitedExamFreqLimit	class	-1
+discountplan	PAFreqLimit	class	-1
+discountplan	PerioFreqLimit	class	-1
+discountplan	ProphyFreqLimit	class	-1
+discountplan	XrayFreqLimit	class	-1
+disease	DateTStamp	insert	database
+diseasedef	DateTStamp	insert	database
+document	DateTStamp	insert	database
+document	ExternalSource	class	None
+document	FileName	OpenPmsDentalBusiness/Data Interface/Documents.cs Insert	"x"+document.FileName
+document	FileName	OpenPmsDentalBusiness/Data Interface/Documents.cs Insert	GenerateUniqueFileName(document.FileName,patient,document.DocNum.ToString())
+eformfield	SpaceBelow	OpenPmsDentalBusiness/Data Interface/EFormFields.cs FromDef	eFormFieldDef.SpaceBelow
+eformfield	SpaceBelow	class	-1
+eformfield	SpaceToRight	OpenPmsDentalBusiness/Data Interface/EFormFields.cs FromDef	eFormFieldDef.SpaceToRight
+eformfield	SpaceToRight	class	-1
+eformfielddef	SpaceBelow	OpenPmsDentalBusiness/Data Interface/EFormFields.cs ToDef	eFormField.SpaceBelow
+eformfielddef	SpaceBelow	class	-1
+eformfielddef	SpaceToRight	OpenPmsDentalBusiness/Data Interface/EFormFields.cs ToDef	eFormField.SpaceToRight
+eformfielddef	SpaceToRight	class	-1
+ehrlab	OrderControlCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70119)Enum.Parse(typeof(HL70119),fields[1])
+ehrlab	OrderControlCode	class	CA
+ehrlab	OrderingProviderIdentifierTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70203)Enum.Parse(typeof(HL70203),fields[12].Split('^')[12])
+ehrlab	OrderingProviderIdentifierTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70203)Enum.Parse(typeof(HL70203),stringRCT.Split('^')[12])
+ehrlab	OrderingProviderIdentifierTypeCode	class	AN
+ehrlab	OrderingProviderNameTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70200)Enum.Parse(typeof(HL70200),fields[12].Split('^')[9])
+ehrlab	OrderingProviderNameTypeCode	class	C
+ehrlab	ResultStatus	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70123)Enum.Parse(typeof(HL70123),fields[25])
+ehrlab	ResultStatus	class	A
+ehrlab	SpecimenActionCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70065)Enum.Parse(typeof(HL70065),fields[11])
+ehrlab	SpecimenActionCode	class	A
+ehrlabresult	MedicalDirectorIdentifierTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70203)Enum.Parse(typeof(HL70203),fields[25].Split('^')[12])
+ehrlabresult	MedicalDirectorIdentifierTypeCode	class	AN
+ehrlabresult	MedicalDirectorNameTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70200)Enum.Parse(typeof(HL70200),fields[25].Split('^')[9])
+ehrlabresult	MedicalDirectorNameTypeCode	class	C
+ehrlabresult	ObservationResultStatus	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70085)Enum.Parse(typeof(HL70085),fields[11])
+ehrlabresult	ObservationResultStatus	class	D
+ehrlabresult	PerformingOrganizationAddressAddressType	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70190)Enum.Parse(typeof(HL70190),fields[24].Split('^')[6])
+ehrlabresult	PerformingOrganizationAddressAddressType	class	BA
+ehrlabresult	PerformingOrganizationAddressStateOrProvince	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(USPSAlphaStateCode)Enum.Parse(typeof(USPSAlphaStateCode),fields[24].Split('^')[3])
+ehrlabresult	PerformingOrganizationAddressStateOrProvince	class	AL
+ehrlabresult	PerformingOrganizationIdentifierTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70203)Enum.Parse(typeof(HL70203),fields[23].Split('^')[7])
+ehrlabresult	PerformingOrganizationIdentifierTypeCode	class	AN
+ehrlabresult	ValueType	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70125)Enum.Parse(typeof(HL70125),fields[2])
+ehrlabresult	ValueType	class	CE
+ehrlabresultscopyto	CopyToIdentifierTypeCode	class	AN
+ehrlabresultscopyto	CopyToNameTypeCode	OpenPmsDentalBusiness/Data Interface/EhrLabs.cs ProcessHl7Message	(HL70200)Enum.Parse(typeof(HL70200),stringRCT.Split('^')[9])
+ehrlabresultscopyto	CopyToNameTypeCode	class	C
+emailhostingtemplate	EmailTemplateType	class	Regular
+emailhostingtemplate	TemplateType	class	Manual
+emailmessage	MsgType	OpenPmsDental/Dictation/DocumentWindows.cs MakeEmail	EmailMessageSource.Manual
+emailmessage	MsgType	OpenPmsDental/Forms/FormConfirmList.cs butEmail_Click	EmailMessageSource.Confirmation
+emailmessage	MsgType	OpenPmsDental/Forms/FormDepositEdit.cs butEmailPDF_Click	EmailMessageSource.Sheet
+emailmessage	MsgType	OpenPmsDental/Forms/FormEhrClinicalSummary.cs butSendToPortal_Click	EmailMessageSource.WebMail
+emailmessage	MsgType	OpenPmsDental/Forms/FormEhrSummaryOfCare.cs butSendEmail_Click	EmailMessageSource.EHR
+emailmessage	MsgType	OpenPmsDental/Forms/FormEmailInbox.cs butCompose_Click	EmailMessageSource.Manual
+emailmessage	MsgType	OpenPmsDental/Forms/FormPayment.cs butEmailReceipt_Click	EmailMessageSource.PaymentReceipt
+emailmessage	MsgType	OpenPmsDental/Forms/FormRecallList.cs butEmail_Click	EmailMessageSource.Recall
+emailmessage	MsgType	OpenPmsDental/Forms/FormSheetFillEdit.cs EmailSheet	emailMessageSource
+emailmessage	MsgType	OpenPmsDental/Main Modules/ControlTreat.cs ToolBarMainEmail_Click	EmailMessageSource.TreatmentPlan
+emailmessage	MsgType	OpenPmsDental/Main Modules/FormOpenDental.cs menuEmail_Click	EmailMessageSource.Manual
+emailmessage	MsgType	OpenPmsDental/Main Modules/FormOpenDental.cs toolButEmail_Click	EmailMessageSource.Manual
+emailmessage	MsgType	OpenPmsDentalBusiness/Data Interface/EmailMessages.cs CreateForward	EmailMessageSource.Forward
+emailmessage	MsgType	OpenPmsDentalBusiness/Data Interface/EmailMessages.cs CreateReply	EmailMessageSource.Reply
+emailmessage	MsgType	OpenPmsDentalBusiness/Data Interface/EmailMessages.cs SendTestUnsecure	EmailMessageSource.EHR
+emailmessage	MsgType	OpenPmsDentalBusiness/Data Interface/RecurringChargeFailEmails.cs SendForDeclinedCharge	EmailMessageSource.PaymentReceipt
+emailmessage	MsgType	OpenPmsDentalBusiness/Data Interface/Statements.cs GetEmailMessageForStatement	EmailMessageSource.Statement
+emailmessage	MsgType	WpfControlsOD/Frms/FrmReferralsPatient.xaml.cs sendSummaryOfCare	EmailMessageSource.WebMail
+emailmessage	MsgType	class	Undefined
+emailmessage	SecDateTEdit	insert	database
+emailmessage	SecDateTEntry	insert	now
+emailsecure	DateTEntry	insert	now
+emailsecure	SecDateTEdit	insert	database
+emailsecureattach	DateTEntry	insert	now
+emailsecureattach	SecDateTEdit	insert	database
+entrylog	EntryDateTime	insert	now
+eobattach	FileName	OpenPmsDentalBusiness/Data Interface/EobAttaches.cs Insert	DateTime.Now.ToString("yyyyMMdd_HHmmss_")+eobAttach.EobAttachNum.ToString()+extension
+erouting	SecDateTEntry	insert	now
+eroutingactiondef	SecDateTEntry	insert	now
+eroutingdef	SecDateTEntered	insert	now
+erxlog	DateTStamp	insert	database
+eservicelog	LogDateTime	insert	now
+eserviceshortguid	DateTEntry	insert	now
+eserviceshortguid	EServiceCode	class	Undefined
+eserviceshortguid	FKeyType	class	Undefined
+etrans	DateTimeTrans	insert	now
+etrans835attach	DateTimeEntry	insert	now
+evaluation	GradeOverride	class	-1
+evaluationcriterion	EvaluationNum	OpenPmsDentalBusiness/Data Interface/Evaluations.cs InsertWithCriterions	evaluation.EvaluationNum
+fee	SecDateEntry	insert	now
+fee	SecDateTEdit	insert	database
+fee	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Fees.cs Insert	Security.CurUser.UserNum
+fee	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Fees.cs InsertMany	Security.CurUser.UserNum
+feesched	SecDateEntry	insert	now
+feesched	SecDateTEdit	insert	database
+feesched	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/FeeScheds.cs Insert	Security.CurUser.UserNum
+feeschednote	ClinicNums	OpenPmsDentalBusiness/Data Interface/FeeSchedNotes.cs Insert	feeSchedNote.ClinicNums??""
+feeschednote	Note	OpenPmsDentalBusiness/Data Interface/FeeSchedNotes.cs Insert	feeSchedNote.Note??""
+feeschednote	SecDateEntry	insert	now
+feeschednote	SecDateTEdit	insert	database
+feeschednote	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/FeeSchedNotes.cs Insert	Security.CurUser?.UserNum??0
+histappointment	DateTStamp	insert	database
+histappointment	HistDateTStamp	insert	now
+hl7def	InternalType	OpenPmsDentalBusiness/HL7/InternalCentricity.cs GetDeepInternal	HL7InternalType.Centricity
+hl7def	InternalType	OpenPmsDentalBusiness/HL7/InternalEcwFull.cs GetDeepInternal	HL7InternalType.eCWFull
+hl7def	InternalType	OpenPmsDentalBusiness/HL7/InternalEcwStandalone.cs GetDeepInternal	HL7InternalType.eCWStandalone
+hl7def	InternalType	OpenPmsDentalBusiness/HL7/InternalEcwTight.cs GetDeepInternal	HL7InternalType.eCWTight
+hl7def	InternalType	OpenPmsDentalBusiness/HL7/InternalHL7v2_6.cs GetDeepInternal	HL7InternalType.HL7v2_6
+hl7def	InternalType	OpenPmsDentalBusiness/HL7/MedLabv2_3.cs GetDeepInternal	HL7InternalType.MedLabv2_3
+hl7def	InternalType	class	eCWFull
+hl7deffield	DataType	class	CE
+hl7defmessage	EventType	class	NotDefined
+hl7defmessage	MessageStructure	class	NotDefined
+hl7defmessage	MessageType	class	NotDefined
+hl7defsegment	SegmentName	class	AIG
+hl7msg	DateTStamp	insert	database
+icd9	DateTStamp	insert	database
+insbluebook	DateTEntry	insert	now
+insbluebook	DateTStamp	insert	database
+insbluebooklog	DateTEntry	insert	now
+inseditlog	DateTStamp	insert	database
+inseditpatlog	DateTStamp	insert	database
+insplan	HasPpoSubstWriteoffs	class	1
+insplan	IsBlueBookEnabled	class	1
+insplan	SecDateEntry	insert	now
+insplan	SecDateTEdit	insert	database
+insplan	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/InsPlans.cs Insert	Security.CurUser.UserNum
+inssub	SecDateEntry	insert	now
+inssub	SecDateTEdit	insert	database
+inssub	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/InsSubs.cs Insert	Security.CurUser.UserNum
+installmentplan	Note	OpenPmsDentalBusiness/Data Interface/InstallmentPlans.cs Insert	VendorDirect.CardNote.WithoutCardNumbers(installmentPlan.Note,null)
+insverify	DateLastAssigned	OpenPmsDentalBusiness/Data Interface/InsVerifyHists.cs InsertFromInsVerify	DateTime.MinValue
+insverify	DateLastVerified	OpenPmsDentalBusiness/Data Interface/InsVerifyHists.cs InsertFromInsVerify	insVerify.AppointmentDateTime
+insverify	DateTimeEntry	insert	now
+insverify	DefNum	OpenPmsDentalBusiness/Data Interface/InsVerifyHists.cs InsertFromInsVerify	0
+insverify	Note	OpenPmsDentalBusiness/Data Interface/InsVerifyHists.cs InsertFromInsVerify	""
+insverify	SecDateTEdit	insert	database
+insverify	UserNum	OpenPmsDentalBusiness/Data Interface/InsVerifyHists.cs InsertFromInsVerify	0
+insverifyhist	SecDateTEdit	insert	database
+journalentry	SecDateTEdit	insert	database
+journalentry	SecDateTEntry	insert	now
+journalentry	SecUserNumEdit	OpenPmsDentalBusiness/Data Interface/JournalEntries.cs Insert	Security.CurUser.UserNum
+journalentry	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/JournalEntries.cs Insert	Security.CurUser.UserNum
+labcase	DateTStamp	insert	database
+labpanel	DateTStamp	insert	database
+labresult	DateTStamp	insert	database
+loginattempt	DateTFail	insert	now
+maintitem	SecDateTEdit	insert	database
+maintitem	SecDateTEntry	insert	now
+maintitem	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/MaintItems.cs Insert	Security.CurUser?.UserNum??0
+maintrecord	CorrectiveActions	OpenPmsDentalBusiness/Data Interface/MaintRecords.cs Insert	MaintValues.GetCorrectiveActionsToSave(maintRecord.IsFlagged,maintRecord.CorrectiveActions)
+maintrecord	IsFlagged	OpenPmsDentalBusiness/Data Interface/MaintRecords.cs Insert	listMaintRecordValues.Any(x => x.IsFlagged)
+maintrecord	SecDateTEntry	insert	now
+maintrecord	UserNum	OpenPmsDentalBusiness/Data Interface/MaintRecords.cs Insert	Security.CurUser?.UserNum??0
+maintrecordvalue	ItemOrder	OpenPmsDentalBusiness/Data Interface/MaintRecords.cs Insert	i
+maintrecordvalue	MaintRecordNum	OpenPmsDentalBusiness/Data Interface/MaintRecords.cs Insert	maintRecord.MaintRecordNum
+medication	DateTStamp	insert	database
+medicationpat	DateTStamp	insert	database
+medlab	ActionCode	class	None
+medlab	ResultStatus	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs ProcessMSH	ResultStatus.F
+medlab	ResultStatus	OpenPmsDentalBusiness/WebServiceTests.cs GetListMedLabsSpecialChars	ResultStatus.P
+medlab	ResultStatus	class	C
+medlabresult	AbnormalFlag	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs InsertResultForFile	AbnormalFlag.None
+medlabresult	AbnormalFlag	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs ProcessOBX	FieldParserMedLab.AbnormalFlagParse(obxSeg.GetFieldComponent(fieldDefCur.OrdinalPos))
+medlabresult	AbnormalFlag	class	None
+medlabresult	ObsSubType	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs InsertResultForFile	DataSubtype.PDF
+medlabresult	ObsSubType	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs ProcessOBX	dataSubType
+medlabresult	ObsSubType	OpenPmsDentalBusiness/WebServiceTests.cs GetListMedLabsSpecialChars	DataSubtype.PDF
+medlabresult	ObsSubType	class	Unknown
+medlabresult	ResultStatus	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs InsertResultForFile	ResultStatus.F
+medlabresult	ResultStatus	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs ProcessOBX	FieldParserMedLab.ResultStatusParse(obxSeg.GetFieldComponent(fieldDefCur.OrdinalPos))
+medlabresult	ResultStatus	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs ProcessOBX	ResultStatus.F
+medlabresult	ResultStatus	class	C
+mobilebrandingprofile	DateTStamp	insert	database
+mobiledatabyte	DateTimeEntry	insert	now
+msgtopaysent	DateTimeEntry	insert	now
+msgtopaysent	MessageType	class	-1
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/FieldParser.cs ProvParse	IdentifierType.Provider
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParser.cs Process	IdentifierType.Patient
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParser.cs ProcessARQ	IdentifierType.Appointment
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParser.cs ProcessGT1	IdentifierType.Patient
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParser.cs ProcessPID	IdentifierType.Patient
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParser.cs ProcessPR1	IdentifierType.Procedure
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParser.cs ProcessPRB	IdentifierType.Problem
+oidexternal	IDType	OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs GetPatFromPID	IdentifierType.Patient
+oidexternal	IDType	OpenPmsDentalBusiness/WebBridges/Erx/DoseSpot.cs CreateOIDForPatient	IdentifierType.Patient
+oidexternal	IDType	OpenPmsDentalBusiness/WebBridges/Erx/DoseSpot.cs GetDoseSpotRoot	IdentifierType.Root
+oidexternal	IDType	class	Root
+oidinternal	IDType	OpenPmsDentalBusiness/Data Interface/OIDInternals.cs AddMissing	identifierType
+oidinternal	IDType	OpenPmsDentalBusiness/Data Interface/OIDInternals.cs GetForType	IDType
+oidinternal	IDType	class	Root
+operatory	DateTStamp	insert	database
+orthocase	SecDateTEdit	insert	database
+orthocase	SecDateTEntry	insert	now
+orthoplanlink	SecDateTEntry	insert	now
+orthoproclink	SecDateTEntry	insert	now
+orthoschedule	SecDateTEdit	insert	database
+patfield	SecDateEntry	insert	now
+patfield	SecDateTEdit	insert	database
+patfield	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/PatFields.cs Insert	Security.CurUser.UserNum
+patient	BillingCycleDay	class	1
+patient	DateTStamp	insert	database
+patient	SecDateEntry	insert	now
+patient	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Patients.cs Insert	Security.CurUser.UserNum
+patientlink	DateTimeLink	insert	now
+patientnote	OrthoMonthsTreatOverride	class	-1
+patientnote	SecDateTEdit	insert	database
+patientnote	SecDateTEntry	insert	now
+patientportalinvite	DateTimeEntry	insert	now
+patientportalinvite	MessageType	class	-1
+patientrace	Race	class	-1
+patplan	OrthoAutoFeeBilledOverride	class	-1
+patplan	SecDateTEdit	insert	database
+patplan	SecDateTEntry	insert	now
+payconnectresponseweb	DateTimeEntry	insert	now
+payconnectresponseweb	ProcessingStatus	class	Created
+payconnectresponseweb	TransType	class	SALE
+payment	DateEntry	insert	now
+payment	SecDateTEdit	insert	database
+payment	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Payments.cs Insert	Security.CurUser.UserNum
+payplan	Note	OpenPmsDentalBusiness/Data Interface/PayPlans.cs Insert	VendorDirect.CardNote.WithoutCardNumbers(payPlan.Note,null)
+payplancharge	SecDateTEdit	insert	database
+payplancharge	SecDateTEntry	insert	now
+payplanlink	SecDateTEntry	insert	now
+paysplit	DateEntry	insert	now
+paysplit	SecDateTEdit	insert	database
+paysplit	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/PaySplits.cs Insert	Security.CurUser.UserNum
+payterminal	CCIntegration	OpenPmsDentalBusiness/Data Interface/PayTerminals.cs Insert	CCIntegrationPayConnect
+perioexam	DateTMeasureEdit	insert	now
+periomeasure	SecDateTEdit	insert	database
+periomeasure	SecDateTEntry	insert	now
+pharmacy	DateTStamp	insert	database
+popup	DateTimeEntry	insert	now
+procedurecode	DateTStamp	insert	database
+procedurecode	ProcTime	OpenPmsDentalBusiness/Data Interface/ProcCodeImports.cs ToProcedureCode	procCodeImportRow.ProcTime.ToUpperInvariant()
+procedurecode	ProcTime	class	/X/
+procedurelog	DateComplete	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	DateTime.MinValue
+procedurelog	DateComplete	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	DateTime.Today
+procedurelog	DateEntryC	insert	now
+procedurelog	DateTStamp	insert	database
+procedurelog	DiscountPlanAmt	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	GetDiscountAmountForDiscountPlanAndValidate(procedure)
+procedurelog	IcdVersion	class	preference DxIcdVersion
+procedurelog	ProcDate	OpenPmsDentalBusiness/Data Interface/InsHistCategories.cs InsertOrUpdateProcedure	date
+procedurelog	ProcDate	OpenPmsDentalBusiness/Data Interface/Procedures.cs InsertOrUpdateInsHistProcedure	date
+procedurelog	SecDateEntry	insert	now
+procedurelog	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	Security.CurUser.UserNum
+procedurelog	TaxAmt	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	(double)AvaTax.GetEstimate(procedure.CodeNum,procedure.PatNum,procedure.ProcFee)
+procedurelog	UnitQty	OpenPmsDental/Main Modules/ControlAccount.cs AddProcAndValidate	1
+procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/Procedures.cs GetCompletedForDateRangeLimited	PIn.Int(row["UnitQty"].ToString())
+procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/Procedures.cs GetForProcTPs	PIn.Int(row["UnitQty"].ToString())
+procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/SalesTaxProcs.cs CreateSalesTaxProcedure	1
+procedurelog	UnitQty	OpenPmsDentalBusiness/Speech/Charting/ObservationItems.Treatment.cs CreateTreatment	item.Units
+procedurelog	UnitQty	class	1
+procmultivisit	SecDateTEdit	insert	database
+procmultivisit	SecDateTEntry	insert	now
+procnote	EntryDateTime	insert	now
+proctp	SecDateEntry	insert	now
+proctp	SecDateTEdit	insert	database
+proctp	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/ProcTPs.cs Insert	Security.CurUser.UserNum
+promotion	DateTimeCreated	insert	now
+promotionlog	DateTimeEntry	insert	now
+promotionlog	MessageType	class	-1
+provider	DateTStamp	insert	database
+recall	DateTStamp	insert	database
+refattach	DateTStamp	insert	database
+referral	DateTStamp	insert	database
+repeatcharge	ChargeAmtAlt	class	-1
+requiredfield	FieldName	OpenPmsDentalBusiness/Data Interface/RequiredFields.cs InsertMany	listRequiredFieldNames[i]
+requiredfield	FieldName	class	Address
+requiredfieldcondition	ConditionType	OpenPmsDental/Forms/FormReqFieldCondEdit.cs MakeConditions	requiredFieldName
+requiredfieldcondition	ConditionType	OpenPmsDentalBusiness/Data Interface/RequiredFieldConditions.cs GetRangeConditions	conditionType
+requiredfieldcondition	ConditionType	class	Address
+rxpat	DateTStamp	insert	database
+rxpat	ErxGuid	OpenPmsDentalBusiness/Data Interface/MedicationPats.cs InsertOrUpdateMedOrderForRx	Erx.UnsentPrefix+medPatNumAsInt
+schedule	DateTStamp	insert	database
+scheduledprocess	FrequencyToRun	class	Daily
+scheduledprocess	ScheduledAction	class	RecallSync
+schoolapproval	SecDateEntry	insert	now
+schoolapproval	SecDateTEdit	insert	database
+schoolcourseenrollee	GradeNumber	class	-1
+schoolcourseenrollee	GradeOverride	class	-1
+securitylog	LogDateTime	insert	now
+sheet	DateTSheetEdited	insert	now
+sheetdef	DateTCreated	OpenPmsDentalBusiness/Data Interface/SheetDefs.cs InsertOrUpdate	MiscData.GetNowDateTime()
+sheetdef	PageCount	class	1
+sigmessage	MessageDateTime	insert	now
+signalod	FKeyType	OpenPmsDental/Forms/FormPatientMerge.cs MergeThroughApi	KeyType.Task
+signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs DataValid_BecameInvalid	KeyType.Task
+signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs DataValid_BecameInvalid	KeyType.UserOd
+signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs PreprocessForTasks	KeyType.Undefined
+signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs lightSignalGrid1_ButtonClick	KeyType.SigMessage
+signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDentalTasks.cs TakeTaskSignals	x.FKeyType
+signalod	FKeyType	OpenPmsDentalBusiness/Api/Tasks/TaskReads.cs MakeSignals	KeyType.Task
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalid	KeyType.UserOd
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalid	fKeyType
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalidAppt	KeyType.Operatory
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalidAppt	KeyType.PatNum
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalidAppt	KeyType.Provider
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalidSched	KeyType.Operatory
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalidSched	KeyType.Provider
+signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalidSchedForOps	KeyType.Operatory
+signalod	FKeyType	class	Undefined
+signalod	SigDateTime	insert	now
+smsfrommobile	SecDateTEdit	insert	database
+smstomobile	SecDateTEdit	insert	database
+statement	DateTStamp	insert	database
+statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemInvoice_Click	StmtType.NotSet
+statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemLimitedCustom_Click	StmtType.NotSet
+statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemReceipt_Click	StmtType.NotSet
+statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemStatementEmail_Click	StmtType.NotSet
+statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemStatementMore_Click	StmtType.NotSet
+statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemStatementWalkout_Click	StmtType.NotSet
+statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs CreateLimitedStatement	StmtType.LimitedStatement
+statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs CreateReceiptStatement	StmtType.NotSet
+statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs GenerateStatement	StmtType.NotSet
+statement	StatementType	OpenPmsDentalBusiness/Db Multi Table/AccountModules.cs GetAccount	StmtType.NotSet
+statement	StatementType	class	NotSet
+supply	LevelOnHand	OpenPmsDentalBusiness/Data Interface/Supplies.cs Insert	(float)qtyOpening
+supply	LevelOnHand	OpenPmsDentalBusiness/Data Interface/Supplies.cs Insert	0
+supplycount	DateTimeEntry	insert	now
+supplycountline	DateTimeEntry	insert	now
+supplyledger	DateTimeEntry	insert	now
+supplylot	DateTimeEntry	insert	now
+supplyprocpending	DateTimeEntry	insert	now
+task	DateTimeOriginal	insert	now
+task	Descript	OpenPmsDentalBusiness/Data Interface/Tasks.cs Insert	TypedNotes.OfTask(task.Descript,null,task)
+task	DescriptOverride	OpenPmsDentalBusiness/Data Interface/Tasks.cs Insert	TypedNotes.OfTask(task.DescriptOverride,null,task)
+task	SecDateTEdit	insert	database
+taskattachment	Description	OpenPmsDentalBusiness/Data Interface/TaskAttachments.cs Insert	TypedNotes.OfTask(taskAttachment.Description,null,taskAttachment.TaskNum)
+taskattachment	TextValue	OpenPmsDentalBusiness/Data Interface/TaskAttachments.cs Insert	TypedNotes.OfTask(taskAttachment.TextValue,null,taskAttachment.TaskNum)
+taskhist	DateTStamp	insert	now
+taskhist	SecDateTEdit	insert	database
+tasklist	DateTimeEntry	insert	now
+tasknote	DateTimeNote	insert	now
+tasknote	Note	OpenPmsDentalBusiness/Data Interface/TaskNotes.cs Insert	TypedNotes.OfTask(taskNote.Note,null,taskNote.TaskNum)
+toothinitial	SecDateTEdit	insert	database
+toothinitial	SecDateTEntry	insert	now
+transaction	DateTimeEntry	insert	now
+transaction	NeedsReview	OpenPmsDentalBusiness/Data Interface/Transactions.cs Insert	false
+transaction	SecDateTEdit	insert	database
+transaction	SecUserNumEdit	OpenPmsDentalBusiness/Data Interface/Transactions.cs Insert	Security.CurUser.UserNum
+treatplan	SecDateEntry	insert	now
+treatplan	SecDateTEdit	insert	database
+treatplan	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/TreatPlans.cs Insert	Security.CurUser.UserNum
+tsitranslog	TransDateTime	insert	now
+updatehistory	DateTimeUpdated	insert	now
+userod	UserNumCEMT	OpenPmsDentalBusiness/Data Interface/Userods.cs Insert	userNum
+webforms_log	DateTStamp	insert	database
+webschedrecall	DateTimeEntry	insert	now
+webschedrecall	MessageType	class	-1
+wikipage	DateTimeSaved	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAndArchive	MiscData.GetNowDateTime()
+wikipage	DateTimeSaved	insert	now
+wikipage	IsDraft	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAndArchive	false
+wikipage	IsDraft	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAsDraft	true
+wikipage	PageContentPlainText	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAndArchive	MarkupEdit.ConvertToPlainText(wikiPage.PageContent)
+xwebresponse	CCSource	class	2
+xwebresponse	DateTEntry	insert	now
+xwebresponse	XWebResponseCode	class	Approval
