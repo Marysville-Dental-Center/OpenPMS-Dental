@@ -4,6 +4,7 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormEhrProviderKeyEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EhrProvKey _keyCur;
 		///<summary>What is saved, the same object each time Save is clicked: a save whose answer was lost is then not made twice.</summary>
 		private EhrProvKey _keySaving;
@@ -12,6 +13,9 @@ namespace OpenPmsDental {
 		public FormEhrProviderKeyEdit(EhrProvKey keyCur) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrProvKey>(textLName,nameof(EhrProvKey.LName));
+			_textLimits.Set<EhrProvKey>(textFName,nameof(EhrProvKey.FName));
+			_textLimits.Set<EhrProvKey>(textKey,nameof(EhrProvKey.ProvKey));
 			Lan.F(this);
 			_keyCur=keyCur;
 		}
@@ -58,6 +62,9 @@ namespace OpenPmsDental {
 		///permission (section 5.1). EhrProvKeys.SaveChecked checks both again, turns the radiology procedures alert on for the table's first row, as
 		///before, and writes the Setup security log entry.</summary>
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textYear.Text==""){
 				MessageBox.Show("Please enter a year.");
 				return;

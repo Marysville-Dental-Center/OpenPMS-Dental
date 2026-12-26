@@ -115,6 +115,9 @@ namespace OpenPmsDental {
 
 		///<summary>Saves the exam's note when it was changed. The box is read only with the chart. True when it changed.</summary>
 		private bool SaveNote() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(_perioExam==null || textExamNotes.ReadOnly) {
 				return false;
 			}

@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormXDRSetup:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Program _program;
 		private ProgramProperty _programPropertyPatNumOrChartNum;
 		private ProgramProperty _programPropertyInfoFilePath;
@@ -30,6 +31,8 @@ namespace OpenPmsDental {
 		public FormXDRSetup() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProgramProperty>(textLocationID,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<Program>(textPath,nameof(Program.Path));
 			Lan.F(this);
 		}
 
@@ -250,6 +253,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!SetupListsL.TrySaveProgramLink(_program,SaveProgram)) {
 				return;
 			}

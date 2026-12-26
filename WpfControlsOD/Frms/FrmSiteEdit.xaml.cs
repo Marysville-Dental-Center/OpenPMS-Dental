@@ -15,6 +15,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmSiteEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public Site SiteCur;
 		private List<ZipCode> _listZipCodes;
@@ -23,6 +24,13 @@ namespace OpenPmsDental {
 		public FrmSiteEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<ZipCode>(textZip,nameof(ZipCode.ZipCodeDigits));
+			_textLimits.Set<Site>(textDescription,nameof(Site.Description));
+			_textLimits.Set<Site>(textAddress,nameof(Site.Address));
+			_textLimits.Set<Site>(textAddress2,nameof(Site.Address2));
+			_textLimits.Set<Site>(textCity,nameof(Site.City));
+			_textLimits.Set<Site>(textState,nameof(Site.State));
+			_textLimits.Set<Site>(textNote,nameof(Site.Note));
 			Load+=FrmSiteEdit_Load;
 			comboZip.SelectionChangeCommitted+=comboZip_SelectionChangeCommitted;
 			textZip.TextChanged+=textZip_TextChanged;
@@ -202,6 +210,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MessageBox.Show(Lang.g(this,"Description cannot be blank."));
 				return;

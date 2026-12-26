@@ -124,6 +124,10 @@ namespace OpenPmsDentalBusiness {
 		///the procedure's total write-off on the claim goes below zero. funcOtherWriteOffTotal gives, for a row index, the write-off already received
 		///on the claim for its procedure outside these rows (ClaimProcs.GetClaimWriteOffTotal). Returns the message to show, or "" when valid.</summary>
 		public static string GetRowsError(IList<ClaimProc> listClaimProcs,IList<ClaimPayEntryRow> listRows,Func<int,double> funcOtherWriteOffTotal) {
+			ClaimPayEntryRow rowTooLong=listRows.FirstOrDefault(x => !ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)).Fits(x.Remarks));
+			if(rowTooLong!=null) {
+				return TextFit.GetTooLongText(Lans.g("TableClaimProc","Remarks"),rowTooLong.Remarks,ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
+			}
 			for(int i=0;i<listRows.Count;i++) {
 				if(!AreNumbersValid(listRows[i])) {
 					return Lans.g(_lanSource,"Invalid number.  It needs to be in 0.00 form.");

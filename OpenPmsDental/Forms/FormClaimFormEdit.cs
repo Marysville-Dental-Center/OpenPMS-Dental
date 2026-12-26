@@ -17,6 +17,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormClaimFormEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		//private bool shiftIsDown;
 		private bool _isControlDown;
 		private bool _isMouseDown;
@@ -44,6 +45,7 @@ namespace OpenPmsDental{
 			//UI-2a-1: the claim form design canvas is a document: the font mapping leaves its fields and stored fonts alone. Before InitializeLayoutManager.
 			LayoutManagerForms.MarkContent(panel1);
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimForm>(textDescription,nameof(ClaimForm.Description));
 			Lan.F(this);
 			_claimFormOld=claimForm;
 			_claimForm=claimForm.Copy();
@@ -932,6 +934,9 @@ namespace OpenPmsDental{
 		}
 
 		private bool ValidateFields(){
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!textOffsetX.IsValid() || !textOffsetY.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return false;

@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormElectIDEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		///<summary>Must be set before calling Show() or ShowDialog().</summary>
 		public ElectID ElectIDCur;
@@ -20,6 +21,9 @@ namespace OpenPmsDental {
 		public FormElectIDEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ElectID>(textPayerID,nameof(ElectID.PayorID));
+			_textLimits.Set<ElectID>(textCarrierName,nameof(ElectID.CarrierName));
+			_textLimits.Set<ElectID>(textComments,nameof(ElectID.Comments));
 			Lan.F(this);
 		}
 
@@ -81,6 +85,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textPayerID.Text=="") {
 				MsgBox.Show(this,"Payer ID cannot be blank.");
 				return;

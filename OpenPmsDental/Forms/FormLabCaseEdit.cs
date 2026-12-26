@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormLabCaseEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public LabCase LabCaseCur;
@@ -31,6 +32,8 @@ namespace OpenPmsDental{
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			_textLimits.Set<LabCase>(textInstructions,nameof(LabCase.Instructions));
+			_textLimits.Set<LabCase>(textInvoiceNumber,nameof(LabCase.InvoiceNum));
 			BuildDictated();//SCRIBE-6
 			InitializeLayoutManager();
 			//CRM-3c (docs/specs/click-to-call.md): the lab list's menu calls the selected laboratory (its items show the lab's phone). The menu
@@ -304,6 +307,9 @@ namespace OpenPmsDental{
 
 		/// <summary>Returns false if not able to save.</summary>
 		private bool SaveToDb() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(listLab.SelectedIndex==-1){
 				MsgBox.Show(this,"Please select a lab first.");
 				return false;

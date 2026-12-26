@@ -13,11 +13,13 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmApptFieldEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private ApptField _field;
 
 		///<summary></summary>
 		public FrmApptFieldEdit(ApptField field) {
 			InitializeComponent();
+			_textLimits.Set<ApptField>(textValue,nameof(ApptField.FieldValue));
 			_field=field;
 			KeyDown+=Frm_KeyDown;
 			Load+=FrmApptFieldEdit_Load;
@@ -43,6 +45,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			_field.FieldValue=textValue.Text;
 			if(_field.FieldValue=="") {//if blank, then delete
 				if(_field.IsNew) {

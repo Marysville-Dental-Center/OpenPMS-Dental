@@ -10,12 +10,14 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormFamilyHealthEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public FamilyHealth FamilyHealthCur;
 		private DiseaseDef _diseaseDef;
 
 		public FormFamilyHealthEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<FamilyHealth>(textName,nameof(FamilyHealth.PersonName));
 			Lan.F(this);
 		}
 
@@ -66,6 +68,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(listRelationship.SelectedIndex<0) {
 				MsgBox.Show(this,"Relationship required.");
 				return;

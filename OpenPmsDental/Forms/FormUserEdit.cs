@@ -14,6 +14,7 @@ using CodeBase;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormUserEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -57,6 +58,10 @@ namespace OpenPmsDental{
 		public FormUserEdit(Userod userod,bool isFromAddUser=false,bool isFromCentralUserEdit=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<UserOdPref>(textDoseSpotUserID,nameof(UserOdPref.ValueString));
+			_textLimits.Set<UserOdPref>(textLogOffAfterMinutes,nameof(UserOdPref.ValueString));
+			_textLimits.Set<Userod>(textUserName,nameof(Userod.UserName));
+			_textLimits.Set<Userod>(textBadgeId,nameof(Userod.BadgeId));
 			Lan.F(this);
 			UserodCur=userod.Copy();
 			_userodOld=userod.Copy();
@@ -506,6 +511,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textUserName.Text==""){
 				MsgBox.Show(this,"Please enter a username.");
 				return;

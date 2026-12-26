@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormGradingScaleEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private List<GradingScaleItem> _listGradingScaleItems;
 		private GradingScale _gradingScale;
 		///<summary>False when grading scale is in use by an evaluation.</summary>
@@ -22,6 +23,7 @@ namespace OpenPmsDental {
 		public FormGradingScaleEdit(GradingScale gradingScale) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<GradingScale>(textDescription,nameof(GradingScale.Description));
 			Lan.F(this);
 			_gradingScale=gradingScale;
 		}
@@ -170,6 +172,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text=="") {
 				MsgBox.Show(this,"Please input a description.");
 				return;

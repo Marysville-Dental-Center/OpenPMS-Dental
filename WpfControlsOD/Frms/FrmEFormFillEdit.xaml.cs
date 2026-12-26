@@ -25,6 +25,7 @@ using PdfSharp.Pdf;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmEFormFillEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields
 		///<summary>This is the object we are editing.</summary>
 		public EForm EFormCur;
@@ -45,6 +46,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmEFormFillEdit() {
 			InitializeComponent();
+			_textLimits.Set<EForm>(textDescription,nameof(EForm.Description));
 			Load+=FrmEFormFillEdit_Load;
 			SizeChanged+=FrmEFormFillEdit_SizeChanged;
 			FormClosing+=FrmEFormFillEdit_FormClosing;
@@ -302,6 +304,10 @@ namespace OpenPmsDental {
 
 		///<summary>3 variables track the result.</summary>
 		private void TryToSaveData() {
+			if(_textLimits.IsTooLong()) {
+				_wasError=true;
+				return;
+			}
 			_wasError=false;
 			_wasUnchanged=false;
 			_wasSaved=false;

@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FormPharmacyEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Current pharmacy that is being edited.</summary>
 		public Pharmacy PharmacyCur;
 
@@ -18,6 +19,15 @@ namespace OpenPmsDental {
 		public FormPharmacyEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Pharmacy>(textStoreName,nameof(Pharmacy.StoreName));
+			_textLimits.Set<Pharmacy>(textPhone,nameof(Pharmacy.Phone));
+			_textLimits.Set<Pharmacy>(textFax,nameof(Pharmacy.Fax));
+			_textLimits.Set<Pharmacy>(textAddress,nameof(Pharmacy.Address));
+			_textLimits.Set<Pharmacy>(textAddress2,nameof(Pharmacy.Address2));
+			_textLimits.Set<Pharmacy>(textCity,nameof(Pharmacy.City));
+			_textLimits.Set<Pharmacy>(textState,nameof(Pharmacy.State));
+			_textLimits.Set<Pharmacy>(textZip,nameof(Pharmacy.Zip));
+			_textLimits.Set<Pharmacy>(textNote,nameof(Pharmacy.Note));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the pharmacy's phone field.
 			ClickToCall.AddToField(textPhone,CallKind.Pharmacy);
 			Lan.F(this);
@@ -65,6 +75,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textStoreName.Text==""){
 				MessageBox.Show(Lan.g(this,"Store name cannot be blank."));
 				return;

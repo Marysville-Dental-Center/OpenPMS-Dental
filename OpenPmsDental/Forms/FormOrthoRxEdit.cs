@@ -9,11 +9,14 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormOrthoRxEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public OrthoRx OrthoRxCur;
 
 		public FormOrthoRxEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<OrthoRx>(textDescription,nameof(OrthoRx.Description));
+			_textLimits.Set<OrthoRx>(textToothRange,nameof(OrthoRx.ToothRange));
 			Lan.F(this);
 		}
 
@@ -138,6 +141,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Please enter a description first.");
 				return;

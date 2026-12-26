@@ -115,7 +115,7 @@ namespace OpenPmsDental{
 			inputBoxParam.Text=FormPatCur.QuestionList[e.Row].Answer;
 			InputBox inputBox=new InputBox(inputBoxParam);
 			inputBox.ShowDialog();
-			if(inputBox.IsDialogOK){
+			if(inputBox.IsDialogOK && !TextLimits.IsTooLong<Question>(inputBox.StringResult,nameof(Question.Answer),Lan.g(this,"Answer"))){
 				Question questionOld=SetupListsL.Copy(FormPatCur.QuestionList[e.Row]);
 				FormPatCur.QuestionList[e.Row].Answer=inputBox.StringResult;
 				SetupListsL.TrySave(() => Questions.Update(FormPatCur.QuestionList[e.Row]),FormPatCur.QuestionList[e.Row],questionOld);

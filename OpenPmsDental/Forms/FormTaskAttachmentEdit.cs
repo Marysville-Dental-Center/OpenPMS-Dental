@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	public partial class FormTaskAttachmentEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Stores the task that the attachment belongs to or will belong to.</summary>
 		private Task _task;
 		///<summary>Stores the document if one current is linked to the attachment or one is imported to the attachment.</summary>
@@ -28,6 +29,8 @@ namespace OpenPmsDental {
 		public FormTaskAttachmentEdit(Task task) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<TaskAttachment>(textDescription,nameof(TaskAttachment.Description));
+			_textLimits.Set<TaskAttachment>(textValue,nameof(TaskAttachment.TextValue));
 			Lan.F(this);
 			_task=task;
 		}
@@ -220,6 +223,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(IsTaskDeletedDiscard()) {
 				return;
 			}

@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormInsCatEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary>A list of CovSpans just for this category</summary>
@@ -21,6 +22,7 @@ namespace OpenPmsDental {
 		public FormInsCatEdit(CovCat covCat) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<CovCat>(textDescription,nameof(CovCat.Description));
 			_covCat=covCat.Copy();
 			Lan.F(this);
 		}
@@ -42,6 +44,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textPercent.IsValid())
 			//|| !textPriBasicPercent.IsValid()
 			{

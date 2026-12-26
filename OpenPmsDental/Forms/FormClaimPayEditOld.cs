@@ -11,6 +11,7 @@ using CodeBase;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormClaimPayEditOld:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		//private bool ControlDown;
 		///<summary></summary>
 		public bool IsNew;
@@ -26,6 +27,10 @@ namespace OpenPmsDental{
 		public FormClaimPayEditOld(ClaimPayment claimPaymentCur) {
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimPayment>(textCheckNum,nameof(ClaimPayment.CheckNum));
+			_textLimits.Set<ClaimPayment>(textBankBranch,nameof(ClaimPayment.BankBranch));
+			_textLimits.Set<ClaimPayment>(textCarrierName,nameof(ClaimPayment.CarrierName));
+			_textLimits.Set<ClaimPayment>(textNote,nameof(ClaimPayment.Note));
 			ClaimPaymentCur=claimPaymentCur;
 			splits=new List<ClaimPaySplit>();
 			Lan.F(this);
@@ -161,6 +166,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDate.Text=="") {
 				MsgBox.Show(this,"Please enter a date first.");
 				return;

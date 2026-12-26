@@ -44,8 +44,9 @@ namespace OpenPmsDental {
 			if(columnWidth.IsBytes) {
 				return;
 			}
-			textBox.MaxLength=(int)columnWidth.Max;
-			PasteWatch pasteWatch=new PasteWatch(textBox,columnWidth);
+			ColumnWidth columnWidthBox=GetOfBox(columnWidth,textBox.MaxLength);
+			textBox.MaxLength=(int)columnWidthBox.Max;
+			PasteWatch pasteWatch=new PasteWatch(textBox,columnWidthBox);
 			textBox.Disposed+=(sender,e) => pasteWatch.Dispose();
 		}
 
@@ -54,18 +55,24 @@ namespace OpenPmsDental {
 			if(columnWidth.IsBytes) {
 				return;
 			}
-			textBox.MaxLength=(int)columnWidth.Max;
+			ColumnWidth columnWidthBox=GetOfBox(columnWidth,textBox.MaxLength);
+			textBox.MaxLength=(int)columnWidthBox.Max;
 			DataObject.AddPastingHandler(textBox.textBox,(sender,e) => {
 				string? pasted=e.DataObject.GetData(DataFormats.UnicodeText) as string;
-				string? fitting=GetFitting(pasted,textBox.Text,textBox.SelectedText,columnWidth);
+				string? fitting=GetFitting(pasted,textBox.Text,textBox.SelectedText,columnWidthBox);
 				if(fitting==null) {
 					return;
 				}
 				e.CancelCommand();
 				textBox.SelectedText=fitting;
 				textBox.Select(textBox.SelectionStart+textBox.SelectionLength,0);
-				ShowLine(textBox,columnWidth);
+				ShowLine(textBox,columnWidthBox);
 			});
+		}
+
+		///<summary>A box that is to take less than its column keeps its own limit. maxLength 0: none.</summary>
+		private static ColumnWidth GetOfBox(ColumnWidth columnWidth,int maxLength) {
+			return maxLength<=0 || maxLength>=columnWidth.Max ? columnWidth : new ColumnWidth(columnWidth.Table,columnWidth.Column,maxLength,isBytes:false);
 		}
 
 		///<summary>A TextRich has no limit of its own: Save alone finds what is too long.</summary>

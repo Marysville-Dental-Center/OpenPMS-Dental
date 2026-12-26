@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormDiscountPlanEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public DiscountPlan DiscountPlanCur;
 		private DiscountPlan _discountPlanOld;
 		///<summary>FeeSched for the current DiscountPlan.  May be null if the DiscountPlan is new.</summary>
@@ -21,6 +22,8 @@ namespace OpenPmsDental {
 		public FormDiscountPlanEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<DiscountPlan>(textDescript,nameof(DiscountPlan.Description));
+			_textLimits.Set<DiscountPlan>(textPlanNote,nameof(DiscountPlan.PlanNote));
 			Lan.F(this);
 		}
 
@@ -169,6 +172,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescript.Text.Trim()=="") {
 				MsgBox.Show(this,"Please enter a description.");
 				return;

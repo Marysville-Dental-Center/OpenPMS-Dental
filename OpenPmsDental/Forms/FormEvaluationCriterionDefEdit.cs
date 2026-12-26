@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationCriterionDefEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EvaluationCriterionDef _evaluationCriterionDef;
 		///<summary>MA-ROUTE-CHART: Delete was clicked, for the form's window, which keeps the rows until it is saved.</summary>
 		public bool IsDeleted;
@@ -18,6 +19,7 @@ namespace OpenPmsDental {
 		public FormEvaluationCriterionDefEdit(EvaluationCriterionDef evaluationCriterionDef) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EvaluationCriterionDef>(textDescript,nameof(EvaluationCriterionDef.CriterionDescript));
 			Lan.F(this);
 			_evaluationCriterionDef=evaluationCriterionDef;
 		}
@@ -76,6 +78,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescript.Text=="") {
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

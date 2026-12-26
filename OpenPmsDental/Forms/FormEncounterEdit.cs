@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEncounterEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Encounter _encounter;
 		///<summary>As it was opened: the code buttons change _encounter at once.</summary>
 		private Encounter _encounterOld;
@@ -21,6 +22,7 @@ namespace OpenPmsDental {
 		public FormEncounterEdit(Encounter encounter) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Encounter>(textNote,nameof(Encounter.Note));
 			_encounter=encounter;
 			_encounterOld=encounter.Clone();
 		}
@@ -160,6 +162,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			bool isStoredWithoutDate=!_encounter.IsNew && _encounterOld.DateEncounter.Year<1880;
 			if(!textDateEnc.IsValid() || (textDateEnc.Text=="" && !isStoredWithoutDate)) {
 				MsgBox.Show(this,"You must enter a valid date");

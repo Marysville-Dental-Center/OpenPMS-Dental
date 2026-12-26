@@ -503,6 +503,7 @@ namespace OpenPmsDental {
 			inputBoxParam.LabelText=Lan.g(this,"Filename");
 			EmailAttach emailAttach=_listEmailAttachDisplayed[gridAttachments.SelectedIndices[0]];
 			inputBoxParam.Text=emailAttach.DisplayedFileName;
+			inputBoxParam.MaxLengthText=(int)ColumnWidths.Get<EmailAttach>(nameof(EmailAttach.DisplayedFileName)).Max;
 			InputBox inputBox=new InputBox(inputBoxParam);
 			inputBox.ShowDialog();
 			if(inputBox.IsDialogCancel) {

@@ -12,12 +12,14 @@ using OpenPmsDental.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FormHL7MsgEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public HL7Msg HL7MsgCur;
 
 		///<summary></summary>
 		public FormHL7MsgEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<HL7Msg>(textNote,nameof(HL7Msg.Note));
 			Lan.F(this);
 		}
 
@@ -36,6 +38,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!SetupSaveL.TrySave(() => HL7Msgs.UpdateNote(HL7MsgCur.HL7MsgNum,textNote.Text))) {
 				return;
 			}

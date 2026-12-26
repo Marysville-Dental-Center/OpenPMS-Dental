@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	///<summary>Display fields specifically for the ortho chart.</summary>
 	public partial class FormDisplayFieldsOrthoChart : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private bool _changed;
 		///<summary>The outer list represents each tab.  Within each tab, there can be multiple display fields.
 		///An individual display field record can be associated to multiple tabs (the exact same object can exist in multiple lists).</summary>
@@ -23,6 +24,7 @@ namespace OpenPmsDental{
 		public FormDisplayFieldsOrthoChart() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<DisplayField>(textCustomField,nameof(DisplayField.Description));
 			Lan.F(this);
 		}
 
@@ -227,6 +229,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butLeft_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(listAvailable.SelectedIndices.Count==0 && textCustomField.Text=="") {
 				MsgBox.Show(this,"Please select an item in the list on the right or create a new field first.");
 				return;

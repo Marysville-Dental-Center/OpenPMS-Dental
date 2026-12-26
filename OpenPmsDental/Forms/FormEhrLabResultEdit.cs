@@ -12,12 +12,18 @@ using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormEhrLabResultEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		public LabResult LabCur;
 		
 		public FormEhrLabResultEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<LabResult>(textTestID,nameof(LabResult.TestID));
+			_textLimits.Set<LabResult>(textTestName,nameof(LabResult.TestName));
+			_textLimits.Set<LabResult>(textObsValue,nameof(LabResult.ObsValue));
+			_textLimits.Set<LabResult>(textObsUnits,nameof(LabResult.ObsUnits));
+			_textLimits.Set<LabResult>(textObsRange,nameof(LabResult.ObsRange));
 		}
 
 		private void FormLabResultEdit_Load(object sender,EventArgs e) {
@@ -51,6 +57,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDateTimeTest.Text=="") {
 				MessageBox.Show("Please input a valid date.");
 				return;

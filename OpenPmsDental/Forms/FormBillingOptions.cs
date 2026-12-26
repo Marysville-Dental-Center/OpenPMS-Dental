@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api.PreferencesArea;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormBillingOptions : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		//private FormQuery FormQuery2;
@@ -46,6 +47,7 @@ namespace OpenPmsDental{
 		public FormBillingOptions(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Statement>(textNote,nameof(Statement.Note));
 			Lan.F(this);
 		}
 
@@ -581,6 +583,9 @@ namespace OpenPmsDental{
 
 		///<summary>Creates statements.</summary>
 		private void butCreate_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textExcludeLessThan.IsValid()
 				|| !textLastStatement.IsValid()
 				|| !textDateStart.IsValid()

@@ -15,12 +15,15 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmMountItemEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public MountItem MountItemCur;
 		///<summary>In layout mode, the delete button is available.</summary>
 		public bool IsLayout=false;
 
 		public FrmMountItemEdit() {
 			InitializeComponent();
+			_textLimits.Set<MountItem>(textToothNumbers,nameof(MountItem.ToothNumbers));
+			_textLimits.Set<MountItem>(textTextShowing,nameof(MountItem.TextShowing));
 			Load+=FrmMountItemEdit_Load;
 			PreviewKeyDown+=FrmMountItemEdit_PreviewKeyDown;
 		}
@@ -79,6 +82,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textXpos.IsValid()
 				|| !textYpos.IsValid()
 				|| !textWidth.IsValid()

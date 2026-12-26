@@ -19,6 +19,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmZipCodeEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		///<summary></summary>
 		public bool IsNew;
@@ -29,6 +30,9 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmZipCodeEdit() {
 			InitializeComponent();
+			_textLimits.Set<ZipCode>(textCity,nameof(ZipCode.City));
+			_textLimits.Set<ZipCode>(textState,nameof(ZipCode.State));
+			_textLimits.Set<ZipCode>(textZip,nameof(ZipCode.ZipCodeDigits));
 			KeyDown+=Frm_KeyDown;
 			Load+=FrmZipCodeEdit_Load;
 			textCity.TextChanged+=textCity_TextChanged;
@@ -102,6 +106,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textZip.Text=="" || textCity.Text=="" || textState.Text==""){
 				MsgBox.Show(this,"City,State, or Zip Cannot be left blank");
 				return;

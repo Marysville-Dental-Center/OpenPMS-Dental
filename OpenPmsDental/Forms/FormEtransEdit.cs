@@ -13,6 +13,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormEtransEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Etrans EtransCur;
 		private Etrans _etransAck;
 		//private bool headingPrinted;
@@ -27,6 +28,9 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Etrans>(textNote,nameof(Etrans.Note));
+			_textLimits.Set<Etrans>(textAckCode,nameof(Etrans.AckCode));
+			_textLimits.Set<Etrans>(textAckNote,nameof(Etrans.Note));
 			Lan.F(this);
 		}
 
@@ -138,6 +142,9 @@ namespace OpenPmsDental{
 		//}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//EtransCur.AckCode=textAckCode.Text;
 			EtransCur.Note=textNote.Text;
 			if(_etransAck!=null){

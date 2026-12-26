@@ -7,12 +7,14 @@ using OpenPmsDentalBusiness.Api.Clinical;
 namespace OpenPmsDental {
 	///<summary>Only used for editing smoking documentation.</summary>
 	public partial class FormEhrMeasureEventEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EhrMeasureEvent _measureEventCur;
 		public string MeasureDescript;
 
 		public FormEhrMeasureEventEdit(EhrMeasureEvent measureEventCur) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrMeasureEvent>(textMoreInfo,nameof(EhrMeasureEvent.MoreInfo));
 			_measureEventCur=measureEventCur;
 		}
 
@@ -104,6 +106,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//Updates, and inserts of an explanation that is given for no patient (FormEHR).
 			DateTime dateTEvent=PIn.DateT(textDateTime.Text);
 			bool isStoredWithoutDate=!_measureEventCur.IsNew && _measureEventCur.DateTEvent.Year<1880;

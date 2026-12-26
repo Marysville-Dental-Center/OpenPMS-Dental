@@ -10,11 +10,14 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormCertificationEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Cert CertCur;
 
 		public FormCertificationEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Cert>(textDescription,nameof(Cert.Description));
+			_textLimits.Set<Cert>(textWikiPage,nameof(Cert.WikiPageLink));
 			Lan.F(this);
 		}
 
@@ -68,6 +71,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

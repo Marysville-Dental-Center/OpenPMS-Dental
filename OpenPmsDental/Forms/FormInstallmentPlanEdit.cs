@@ -12,6 +12,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormInstallmentPlanEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public InstallmentPlan InstallmentPlanCur;
 		public bool IsNew;
 		///<summary>As the window opened with it.</summary>
@@ -20,6 +21,7 @@ namespace OpenPmsDental {
 		public FormInstallmentPlanEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<InstallmentPlan>(textNote,nameof(InstallmentPlan.Note));
 			Lan.F(this);
 		}
 
@@ -49,6 +51,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDateAgreement.IsValid() || !textDateFirstPay.IsValid()) {
 				MsgBox.Show(this,"Please enter valid dates.");
 				return;

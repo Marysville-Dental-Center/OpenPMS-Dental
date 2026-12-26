@@ -10,6 +10,7 @@ using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormPayorTypeEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		private PayorType _payorType;
 		private int _indexSelected;//used to keep track of the selected index in the comboSopCode drop down box since we are setting the text differently than the contents of the drop down list
@@ -18,6 +19,7 @@ namespace OpenPmsDental {
 		public FormPayorTypeEdit(PayorType payorType) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PayorType>(textNote,nameof(PayorType.Note));
 			Lan.F(this);
 			_payorType=payorType;
 			_listSops=Sops.GetDeepCopy();
@@ -61,6 +63,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDate.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

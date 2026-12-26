@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormSigButDefEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		private SigElementDef[] _arraySigElementDefUser;
 		private SigElementDef[] _arraySigElementDefExtras;
@@ -25,6 +26,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SigButDef>(textButtonText,nameof(SigButDef.ButtonText));
 			Lan.F(this);
 			_sigButDef=sigButDef;
 			_sigButDefOld=SetupListsL.Copy(sigButDef);
@@ -88,6 +90,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textSynchIcon.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

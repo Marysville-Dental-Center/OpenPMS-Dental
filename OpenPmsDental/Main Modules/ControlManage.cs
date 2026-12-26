@@ -18,6 +18,7 @@ namespace OpenPmsDental{
 
 	///<summary></summary>
 	public partial class ControlManage : UserControl{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - Public
 		public FormAccounting FormAccounting;
 		///<summary></summary>
@@ -53,6 +54,7 @@ namespace OpenPmsDental{
 		public ControlManage(){
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.Start);
 			InitializeComponent();
+			_textLimits.Set<SigMessage>(textMessage,nameof(SigMessage.SigText));
 			Font=LayoutManagerForms.FontInitial;
 			this.listBoxStatus.Click += new System.EventHandler(this.listStatus_Click);
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.End);
@@ -557,6 +559,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSend_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textMessage.Text=="") {
 				MsgBox.Show(this,"Please type in a message first.");
 				return;

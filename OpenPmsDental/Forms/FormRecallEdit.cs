@@ -10,6 +10,7 @@ using CodeBase;
 namespace OpenPmsDental{
 	///<summary>Summary description for FormRecallEdit.</summary>
 	public partial class FormRecallEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The recall object to edit.</summary>
 		public Recall RecallCur;
 		///<summary></summary>
@@ -25,6 +26,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Recall>(textPattern,nameof(Recall.TimePatternOverride));
+			_textLimits.Set<Recall>(textNote,nameof(Recall.Note));
 			Lan.F(this);
 		}
 
@@ -135,6 +138,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(comboType.SelectedIndex==-1){
 				MsgBox.Show(this,"Please pick a type first.");
 				return;

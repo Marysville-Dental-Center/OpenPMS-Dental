@@ -13,6 +13,7 @@ namespace OpenPmsDental {
 	///create the subscription, choose the ordinal, and optionally convert the same insurance for other family members. Conversion needs CarrierCreate
 	///when a carrier is created, and InsPlanEdit (InsPendings.GetPermissionsForConvert).</summary>
 	public partial class FrmInsPendingReview:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private long _insPendingNum;
 		private InsPending _insPending;
 		private Family _family;
@@ -32,6 +33,12 @@ namespace OpenPmsDental {
 
 		public FrmInsPendingReview(long insPendingNum) {
 			InitializeComponent();
+			_textLimits.Set<InsPending>(textCarrierName,nameof(InsPending.CarrierName));
+			_textLimits.Set<InsPending>(textPhone,nameof(InsPending.Phone));
+			_textLimits.Set<InsPending>(textGroupName,nameof(InsPending.GroupName));
+			_textLimits.Set<InsPending>(textGroupNum,nameof(InsPending.GroupNum));
+			_textLimits.Set<InsPending>(textEmployer,nameof(InsPending.Employer));
+			_textLimits.Set<InsPending>(textSubscriberID,nameof(InsPending.SubscriberID));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the pending plan's phone field (the carrier picker's numbers are exempt).
 			ClickToCallWpf.AddToField(textPhone,CallKind.Carrier);
 			_insPendingNum=insPendingNum;
@@ -86,6 +93,9 @@ namespace OpenPmsDental {
 
 		///<summary>Reads the edit boxes into a copy of the row. Returns null and tells the user if something is wrong.</summary>
 		private InsPending GetFromUI() {
+			if(_textLimits.IsTooLong()) {
+				return null;
+			}
 			if(!textVIntOrdinal.IsValid()) {
 				MsgBox.Show(this,"Please fix the wanted ordinal first.");
 				return null;

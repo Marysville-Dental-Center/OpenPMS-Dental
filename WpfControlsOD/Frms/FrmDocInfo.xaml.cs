@@ -17,6 +17,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 ///<summary></summary>
 	public partial class FrmDocInfo : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Patient _patient;
 		private Document _document;
 		///<summary>If the image is stored in the db, it would be a waste of time to update the image if just changing a few fields in this window, so a synch is used.</summary>
@@ -38,6 +39,8 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmDocInfo(Patient patient,Document document,bool isOkDisabled=false,bool isDocCreate=false){
 			InitializeComponent();
+			_textLimits.Set<Document>(textToothNumbers,nameof(Document.ToothNumbers));
+			_textLimits.Set<Document>(textDescript,nameof(Document.Description));
 			_patient=patient;
 			_document=document;
 			_documentOld=_document.Copy();
@@ -282,6 +285,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDate.IsValid()) {
 				MessageBox.Show(Lang.g(this,"Please fix data entry errors first."));
 				return;

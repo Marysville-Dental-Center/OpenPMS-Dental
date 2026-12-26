@@ -11,6 +11,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormSchoolCourseEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private SchoolCourse _schoolCourse;
@@ -23,6 +24,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SchoolCourse>(textCourseID,nameof(SchoolCourse.CourseID));
+			_textLimits.Set<SchoolCourse>(textDescript,nameof(SchoolCourse.Descript));
 			_schoolCourse=schoolCourseCur.Copy();
 			Lan.F(this);
 		}
@@ -51,6 +54,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			SchoolCourse schoolCourseOld=_schoolCourse.Copy();
 			_schoolCourse.CourseID=textCourseID.Text;
 			_schoolCourse.Descript=textDescript.Text;

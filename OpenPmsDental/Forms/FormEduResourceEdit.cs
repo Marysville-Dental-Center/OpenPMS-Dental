@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEduResourceEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		public EduResource EduResourceCur;
 		///<summary>As it was opened: the buttons that pick what it is about change EduResourceCur at once.</summary>
@@ -20,6 +21,10 @@ namespace OpenPmsDental {
 		public FormEduResourceEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EduResource>(textLabResultsID,nameof(EduResource.LabResultID));
+			_textLimits.Set<EduResource>(textLabTestName,nameof(EduResource.LabResultName));
+			_textLimits.Set<EduResource>(textCompareValue,nameof(EduResource.LabResultCompare));
+			_textLimits.Set<EduResource>(textUrl,nameof(EduResource.ResourceUrl));
 		}
 
 		private void FormEduResourceEdit_Load(object sender,EventArgs e) {
@@ -145,6 +150,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//validation
 			if(EduResourceCur.DiseaseDefNum==0 && EduResourceCur.MedicationNum==0 && EduResourceCur.SmokingSnoMed==""
 				&& textLabResultsID.Text=="" && textLabTestName.Text=="" && textCompareValue.Text=="")

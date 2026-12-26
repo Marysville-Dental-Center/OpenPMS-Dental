@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDental {
 	public partial class FormTreatPlanCurEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Set before showing. A plan that exists is read again when the window opens, so the caller's object never changes; after Save, use its
 		///TreatPlanNum.</summary>
 		public TreatPlan TreatPlanCur;
@@ -35,6 +36,8 @@ namespace OpenPmsDental {
 		public FormTreatPlanCurEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<TreatPlan>(textHeading,nameof(TreatPlan.Heading));
+			_textLimits.Set<TreatPlan>(textNote,nameof(TreatPlan.Note));
 			Lan.F(this);
 		}
 
@@ -298,6 +301,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			#region Validation
 			if(string.IsNullOrWhiteSpace(textHeading.Text)) {
 				MsgBox.Show(this,"Header name cannot be empty.");

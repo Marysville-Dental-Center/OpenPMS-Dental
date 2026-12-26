@@ -13,6 +13,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary>Allows user to edit account. Form can be found at Manage->Accounting->Click on any Account->Edit</summary>
 	public partial class FrmAccountEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Account _account;
@@ -22,6 +23,8 @@ namespace OpenPmsDental {
 		public FrmAccountEdit(Account accountCur)
 		{
 			InitializeComponent();
+			_textLimits.Set<Account>(textDescription,nameof(Account.Description));
+			_textLimits.Set<Account>(textBankNumber,nameof(Account.BankNumber));
 			_account=accountCur;
 			Load+=FrmAccountEdit_Load;
 			PreviewKeyDown+=FrmAccountEdit_PreviewKeyDown;
@@ -88,6 +91,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!AccountingAccess.IsEditAllowed()) {
 				return;
 			}

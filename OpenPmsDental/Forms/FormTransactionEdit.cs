@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.AccountingArea;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormTransactionEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Transaction _transaction;
 		private List<JournalEntry> _listJournalEntries;
 		private List<JournalEntry> _listJournalEntriesOld;
@@ -31,6 +32,10 @@ namespace OpenPmsDental{
 		public FormTransactionEdit(Transaction transaction,long accountNum){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<JournalEntry>(textMemo,nameof(JournalEntry.Memo));
+			_textLimits.Set<JournalEntry>(textCheckNumber,nameof(JournalEntry.CheckNumber));
+			_textLimits.Set<JournalEntry>(textPayee,nameof(JournalEntry.Payee));
+			_textLimits.Set<JournalEntry>(textNotes,nameof(JournalEntry.Notes));
 			Lan.F(this);
 			_transaction=transaction;
 			_accountOfOrigin=Accounts.GetAccount(accountNum);
@@ -799,6 +804,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(SaveTransaction()) {
 				DialogResult=DialogResult.OK;
 			}

@@ -14,12 +14,14 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmAlertCategoryEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private List<AlertType> _listAlertTypesShown;
 		private List<AlertCategoryLink> _listAlertCategoryLinksOld;//New list generated on OK click.
 		private AlertCategory _alertCategory;
 
 		public FrmAlertCategoryEdit(AlertCategory alertCategory) {
 			InitializeComponent();
+			_textLimits.Set<AlertCategory>(textDesc,nameof(AlertCategory.Description));
 			_alertCategory=alertCategory;
 			Load+=FrmAlertCategoryEdit_Load;
 			listBoxAlertTypes.MouseDown+=listBoxAlertTypes_MouseDown;
@@ -64,6 +66,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			string descriptionOld=_alertCategory.Description;
 			_alertCategory.Description=textDesc.Text;
 			List<AlertType> listAlertTypesSelected=listBoxAlertTypes.SelectedIndices

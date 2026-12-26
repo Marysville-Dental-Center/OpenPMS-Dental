@@ -12,11 +12,13 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmOrthoChartTabEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		private OrthoChartTab _orthoChartTab=null;
 
 		public FrmOrthoChartTabEdit(OrthoChartTab orthoChartTab) {
 			InitializeComponent();
+			_textLimits.Set<OrthoChartTab>(textTabName,nameof(OrthoChartTab.TabName));
 			_orthoChartTab=orthoChartTab;
 			Load+=FrmOrthoChartTabEdit_Load;
 			PreviewKeyDown+=FrmOrthoChartTabEdit_PreviewKeyDown;
@@ -36,6 +38,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textTabName.Text.Trim()=="") {
 				MsgBox.Show(this,"Tab Name cannot be blank.");
 				return;

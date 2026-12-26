@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness.Api.TimeClock;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormTimeAdjustEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private TimeAdjust _timeAdjust;
@@ -21,6 +22,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<TimeAdjust>(textNote,nameof(TimeAdjust.Note));
 			Lan.F(this);
 			_timeAdjust=timeAdjust.Copy();
 			_timeAdjustOld=timeAdjust.Copy();
@@ -115,6 +117,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			DateTime dateTimeEntry;
 			try {
 				dateTimeEntry=DateTime.Parse(textTimeEntry.Text);

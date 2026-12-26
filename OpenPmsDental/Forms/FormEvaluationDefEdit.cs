@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationDefEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EvaluationDef _evaluationDef;
 		private List<EvaluationCriterionDef> _listEvaluationCriterionDefs;
 		private List<GradingScale> _listGradingScales;
@@ -22,6 +23,7 @@ namespace OpenPmsDental {
 		public FormEvaluationDefEdit(EvaluationDef evaluationDef) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EvaluationDef>(textTitle,nameof(EvaluationDef.EvalTitle));
 			Lan.F(this);
 			_evaluationDef=evaluationDef;
 		}
@@ -270,6 +272,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(_evaluationDef.SchoolCourseNum==0) {
 				MsgBox.Show(this,"A school course must be selected for this evaluation def before it can be saved.");
 				return;

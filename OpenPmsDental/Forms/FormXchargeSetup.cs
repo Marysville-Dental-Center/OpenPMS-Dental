@@ -15,6 +15,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormXchargeSetup : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Program _program;
 		///<summary>List of X-Charge prog props for all clinics.  Includes props with ClinicNum=0 for headquarters/props unassigned to a clinic.</summary>
 		private List<ProgramProperty> _listProgramProperties;
@@ -32,6 +33,11 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProgramProperty>(textUsername,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<ProgramProperty>(textXWebID,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<ProgramProperty>(textAuthKey,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<ProgramProperty>(textTerminalID,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<Program>(textPath,nameof(Program.Path));
 			Lan.F(this);
 		}
 
@@ -428,6 +434,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//OS-BILLING: the credentials as saved before, to send what this Save changes to the OpenPMS API.
 			Dictionary<(long clinicNum,string name),string> dictCredentialsBefore=BillingChargesL.ReadCredentials(ProgramName.Xcharge);
 			#region Validation and Update Local List

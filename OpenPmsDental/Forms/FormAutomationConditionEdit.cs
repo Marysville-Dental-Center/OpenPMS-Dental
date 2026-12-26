@@ -11,6 +11,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormAutomationConditionEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		///<summary>Changed only by Save. Nothing is written here: Edit Automation saves its conditions with the automation.</summary>
 		public AutomationCondition AutomationConditionCur;
@@ -27,6 +28,7 @@ namespace OpenPmsDental {
 		public FormAutomationConditionEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<AutomationCondition>(textCompareString,nameof(AutomationCondition.CompareString));
 			Lan.F(this);
 		}
 
@@ -225,6 +227,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(GetFieldSelected()==AutoCondField.InsuranceNotEffective
 				|| GetFieldSelected()==AutoCondField.IsProcRequired
 				|| GetFieldSelected()==AutoCondField.IsControlled

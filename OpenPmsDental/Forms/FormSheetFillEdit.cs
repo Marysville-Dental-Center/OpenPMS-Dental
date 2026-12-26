@@ -21,6 +21,7 @@ namespace OpenPmsDental {
 	public delegate void SaveStatementToDocDelegate(Statement stmt,Sheet sheet,DataSet dataSet,string pdfFileName="");
 
 	public partial class FormSheetFillEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - private
 		///<summary>Statements use Sheets needs access to the entire Account data set for measuring grids.  See RefreshPanel(). Optionally set before opening form.</summary>
 		public DataSet DataSet_=null;
@@ -89,6 +90,8 @@ namespace OpenPmsDental {
 			//UI-2a-1: the filled sheet is a document: the font mapping leaves its fields and stored fonts alone. Before InitializeLayoutManager.
 			LayoutManagerForms.MarkContent(panelMain);
 			InitializeLayoutManager();
+			_textLimits.Set<Sheet>(textDescription,nameof(Sheet.Description));
+			_textLimits.Set<Sheet>(textNote,nameof(Sheet.InternalNote));
 			MouseWheel+=FormSheetFillEdit_MouseWheelScroll;
 			Lan.F(this);
 		}
@@ -2205,6 +2208,9 @@ namespace OpenPmsDental {
 
 		///<summary>If an error won't allow, then it shows a MsgBox and then returns false.</summary>
 		private bool TryToSaveData() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(IsStatement) {
 				FillFieldsFromComboBoxes();
 				return true;//We don't actually save a statement sheet to the database.

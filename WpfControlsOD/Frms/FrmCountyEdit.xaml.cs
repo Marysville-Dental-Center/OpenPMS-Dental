@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FrmCountyEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public County CountyCur;
@@ -23,6 +24,8 @@ namespace OpenPmsDental {
 		public FrmCountyEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<County>(textCountyName,nameof(County.CountyName));
+			_textLimits.Set<County>(textCountyCode,nameof(County.CountyCode));
 			Load+=FrmCountyEdit_Load;
 			textCountyName.TextChanged+=textCountyName_TextChanged;
 			PreviewKeyDown+=FrmCountyEdit_PreviewKeyDown;
@@ -48,6 +51,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//Checked before CountyCur changes: it is the row in the list behind this window, and a refused name left in it would be the one Delete uses.
 			string nameProblem=Counties.GetNameProblem(textCountyName.Text,IsNew ? 0 : CountyCur.CountyNum);
 			if(nameProblem!="") {

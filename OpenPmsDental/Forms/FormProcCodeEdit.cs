@@ -17,6 +17,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormProcCodeEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private bool _isMouseDown;
@@ -35,6 +36,19 @@ namespace OpenPmsDental{
 		public FormProcCodeEdit(ProcedureCode procedureCode){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<ProcCodeNote>(textTpNote,nameof(ProcCodeNote.Note));
+			_textLimits.Set<ProcCodeNote>(textNote,nameof(ProcCodeNote.Note));
+			_textLimits.Set<ProcedureCode>(textAlternateCode1,nameof(ProcedureCode.AlternateCode1));
+			_textLimits.Set<ProcedureCode>(textMedicalCode,nameof(ProcedureCode.MedicalCode));
+			_textLimits.Set<ProcedureCode>(textSubstitutionCode,nameof(ProcedureCode.SubstitutionCode));
+			_textLimits.Set<ProcedureCode>(textDescription,nameof(ProcedureCode.Descript));
+			_textLimits.Set<ProcedureCode>(textAbbrev,nameof(ProcedureCode.AbbrDesc));
+			_textLimits.Set<ProcedureCode>(textLaymanTerm,nameof(ProcedureCode.LaymanTerm));
+			_textLimits.Set<ProcedureCode>(textDefaultClaimNote,nameof(ProcedureCode.DefaultClaimNote));
+			_textLimits.Set<ProcedureCode>(textPaintText,nameof(ProcedureCode.PaintText));
+			_textLimits.Set<ProcedureCode>(textDrugNDC,nameof(ProcedureCode.DrugNDC));
+			_textLimits.Set<ProcedureCode>(textRevenueCode,nameof(ProcedureCode.RevenueCodeDefault));
+			_textLimits.Set<ProcedureCode>(textDiagnosticCodes,nameof(ProcedureCode.DiagnosticCodes));
 			tbTime.CellClicked += new OpenPmsDental.ContrTable.CellEventHandler(tbTime_CellClicked);
 			Lan.F(this);
 			_procedureCode=procedureCode;
@@ -412,6 +426,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textMedicalCode.Text!="" && !ProcedureCodes.GetContainsKey(textMedicalCode.Text)){
 				MsgBox.Show(this,"Invalid medical code.  It must refer to an existing procedure code entered separately");
 				return;

@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormDisplayFieldOrthoEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private DisplayField _displayField;
 		///<summary>Used to make sure the user is not adding a duplicate field.</summary>
 		private List<DisplayField> _listDisplayFields;
@@ -29,6 +30,9 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<DisplayField>(textDescription,nameof(DisplayField.Description));
+			_textLimits.Set<DisplayField>(textDescriptionOverride,nameof(DisplayField.DescriptionOverride));
+			_textLimits.Set<DisplayField>(textPickList,nameof(DisplayField.PickList));
 			Lan.F(this);
 		}
 
@@ -269,6 +273,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textWidth.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

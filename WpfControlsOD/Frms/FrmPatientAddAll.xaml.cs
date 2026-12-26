@@ -19,6 +19,7 @@ using OpenPmsDentalBusiness.Softphone;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental {
 	public partial class FrmPatientAddAll:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public string LName;
 		public string FName;
 		public DateTime Birthdate;
@@ -68,6 +69,45 @@ namespace OpenPmsDental {
 
 		public FrmPatientAddAll() {
 			InitializeComponent();
+			_textLimits.Set<ZipCode>(textZip,nameof(ZipCode.ZipCodeDigits));
+			_textLimits.Set<Patient>(textHmPhone,nameof(Patient.HmPhone));
+			_textLimits.Set<Patient>(textAddress,nameof(Patient.Address));
+			_textLimits.Set<Patient>(textAddress2,nameof(Patient.Address2));
+			_textLimits.Set<Patient>(textCity,nameof(Patient.City));
+			_textLimits.Set<Patient>(textState,nameof(Patient.State));
+			_textLimits.Set<Patient>(textCountry,nameof(Patient.Country));
+			_textLimits.Set<Patient>(textAddrNotes,nameof(Patient.AddrNote));
+			_textLimits.Set<Patient>(textLName1,nameof(Patient.LName));
+			_textLimits.Set<Patient>(textFName1,nameof(Patient.FName));
+			_textLimits.Set<Patient>(textSSN1,nameof(Patient.SSN));
+			_textLimits.Set<Patient>(textEmail1,nameof(Patient.Email));
+			_textLimits.Set<Patient>(textWirelessPhone1,nameof(Patient.WirelessPhone));
+			_textLimits.Set<Patient>(textLName2,nameof(Patient.LName));
+			_textLimits.Set<Patient>(textFName2,nameof(Patient.FName));
+			_textLimits.Set<Patient>(textSSN2,nameof(Patient.SSN));
+			_textLimits.Set<Patient>(textEmail2,nameof(Patient.Email));
+			_textLimits.Set<Patient>(textWirelessPhone2,nameof(Patient.WirelessPhone));
+			_textLimits.Set<Patient>(textLName3,nameof(Patient.LName));
+			_textLimits.Set<Patient>(textFName3,nameof(Patient.FName));
+			_textLimits.Set<Patient>(textSSN3,nameof(Patient.SSN));
+			_textLimits.Set<Patient>(textEmail3,nameof(Patient.Email));
+			_textLimits.Set<Patient>(textWirelessPhone3,nameof(Patient.WirelessPhone));
+			_textLimits.Set<Patient>(textLName4,nameof(Patient.LName));
+			_textLimits.Set<Patient>(textFName4,nameof(Patient.FName));
+			_textLimits.Set<Patient>(textSSN4,nameof(Patient.SSN));
+			_textLimits.Set<Patient>(textEmail4,nameof(Patient.Email));
+			_textLimits.Set<Patient>(textWirelessPhone4,nameof(Patient.WirelessPhone));
+			_textLimits.Set<Patient>(textLName5,nameof(Patient.LName));
+			_textLimits.Set<Patient>(textFName5,nameof(Patient.FName));
+			_textLimits.Set<Patient>(textSSN5,nameof(Patient.SSN));
+			_textLimits.Set<Patient>(textEmail5,nameof(Patient.Email));
+			_textLimits.Set<Patient>(textWirelessPhone5,nameof(Patient.WirelessPhone));
+			_textLimits.Set<InsPlan>(textGroupName1,nameof(InsPlan.GroupName));
+			_textLimits.Set<InsPlan>(textGroupNum1,nameof(InsPlan.GroupNum));
+			_textLimits.Set<InsSub>(textSubscriberID1,nameof(InsSub.SubscriberID));
+			_textLimits.Set<InsPlan>(textGroupName2,nameof(InsPlan.GroupName));
+			_textLimits.Set<InsPlan>(textGroupNum2,nameof(InsPlan.GroupNum));
+			_textLimits.Set<InsSub>(textSubscriberID2,nameof(InsSub.SubscriberID));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the phone fields (the new family's numbers and the carriers').
 			ClickToCallWpf.AddToField(textHmPhone,CallKind.Home);
 			ClickToCallWpf.AddToField(textWirelessPhone1,CallKind.Wireless);
@@ -2585,6 +2625,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(Plugins.HookMethod(this,"FormPatientAddAll.butOK_Click_start")) {
 				return;
 			}

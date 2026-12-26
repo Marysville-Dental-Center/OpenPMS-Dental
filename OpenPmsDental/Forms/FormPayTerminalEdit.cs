@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormPayTerminalEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private PayTerminal _payTerminalCur;
 		private bool _isNew;
 		///<summary>For a new terminal: the clinic to preselect, or -1 for the picker's default.</summary>
@@ -19,6 +20,8 @@ namespace OpenPmsDental {
 		public FormPayTerminalEdit(PayTerminal payTerminalCur=null,string ccIntegration="",long clinicNumNew=-1) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PayTerminal>(textName,nameof(PayTerminal.Name));
+			_textLimits.Set<PayTerminal>(textId,nameof(PayTerminal.TerminalID));
 			Lan.F(this);
 			if(payTerminalCur!=null) {
 				_payTerminalCur=payTerminalCur;
@@ -56,6 +59,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textId.Text.Trim().IsNullOrEmpty()) {
 				MsgBox.Show(this,"Terminal ID is required.");
 				return;

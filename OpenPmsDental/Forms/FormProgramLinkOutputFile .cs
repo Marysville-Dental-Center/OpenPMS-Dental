@@ -9,12 +9,15 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormProgramLinkOutputFile:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		private Program _program;
 
 		public FormProgramLinkOutputFile(Program program) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Program>(textPath,nameof(Program.FilePath));
+			_textLimits.Set<Program>(textTemplate,nameof(Program.FileTemplate));
 			Lan.F(this);
 			_program=program;
 		}
@@ -38,6 +41,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			_program.FilePath=textPath.Text;
 			_program.FileTemplate=textTemplate.Text;
 			DialogResult=DialogResult.OK;

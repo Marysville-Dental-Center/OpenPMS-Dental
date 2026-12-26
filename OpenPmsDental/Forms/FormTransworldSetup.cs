@@ -14,6 +14,7 @@ namespace OpenPmsDental {
 	///credential (setSystemProgramLinkCredentials, per clinic; 0 is Headquarters), shown only as set or not set; Test connection is the API's
 	///(testSystemProgramLink); the API sends the account updates at the send time and repeat set here.</summary>
 	public partial class FormTransworldSetup:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Program _program;
 		///<summary>Local cache of all of the clinic nums the current user has permission to access at the time the form loads.  Filled at the same time
 		///as comboClinic and is used to set programproperty.ClinicNum when saving.</summary>
@@ -37,6 +38,10 @@ namespace OpenPmsDental {
 		public FormTransworldSetup() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProgramProperty>(textSftpAddress,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<ProgramProperty>(textSftpUsername,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<ProgramProperty>(textClientIdAccelerator,nameof(ProgramProperty.PropertyValue));
+			_textLimits.Set<ProgramProperty>(textClientIdCollection,nameof(ProgramProperty.PropertyValue));
 			Lan.F(this);
 		}
 
@@ -400,6 +405,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textSftpPort.IsValid()) {
 				MsgBox.Show(this,"Please enter a valid integer for the Sftp Server Port.");
 				return;

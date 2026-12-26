@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormRxAlertEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private RxAlert _rxAlert;
 		private RxDef _rxDef;
 		private RxDefEdit _rxDefEdit;
@@ -17,6 +18,7 @@ namespace OpenPmsDental {
 		public FormRxAlertEdit(RxAlert rxAlert,RxDef rxDef,RxDefEdit rxDefEdit) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<RxAlert>(textMessage,nameof(RxAlert.NotificationMsg));
 			Lan.F(this);
 			_rxAlert=rxAlert;
 			_rxDef=rxDef;
@@ -42,6 +44,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			_rxAlert.NotificationMsg=PIn.String(textMessage.Text);
 			_rxAlert.IsHighSignificance=checkIsHighSignificance.Checked;
 			_rxDefEdit.UpdateAlert(_rxAlert);

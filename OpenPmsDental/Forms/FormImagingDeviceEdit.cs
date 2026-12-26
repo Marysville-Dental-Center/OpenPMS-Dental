@@ -11,11 +11,14 @@ using ImagingDeviceManager;
 
 namespace OpenDentalImaging {
 	public partial class FormImagingDeviceEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public ImagingDevice ImagingDeviceCur;
 
 		public FormImagingDeviceEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ImagingDevice>(textDescription,nameof(ImagingDevice.Description));
+			_textLimits.Set<ImagingDevice>(textComputerName,nameof(ImagingDevice.ComputerName));
 			Lan.F(this);
 		}
 
@@ -93,6 +96,9 @@ namespace OpenDentalImaging {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Please enter a description.");
 				return;

@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	///<summary>Edits one lab case product in memory. Delete sets IsDeleted; the caller removes the product from its list.</summary>
 	public partial class FormLabCaseProductEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public LabCaseProduct LabCaseProductCur;
 		public bool IsNew;
 		///<summary>The teeth of the procedures of the lab case's appointment, formatted for display (LabCaseProducts.GetToothRangeFromProcs), or "".
@@ -19,6 +20,10 @@ namespace OpenPmsDental {
 		public FormLabCaseProductEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<LabCaseProduct>(textMaterial,nameof(LabCaseProduct.Material));
+			_textLimits.Set<LabCaseProduct>(textShade,nameof(LabCaseProduct.Shade));
+			_textLimits.Set<LabCaseProduct>(textToothRange,nameof(LabCaseProduct.ToothRange));
+			_textLimits.Set<LabCaseProduct>(textNotes,nameof(LabCaseProduct.Notes));
 			Lan.F(this);
 		}
 
@@ -55,6 +60,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textMaterial.Text.Trim()=="" && textShade.Text.Trim()=="" && textToothRange.Text.Trim()=="" && textNotes.Text.Trim()=="") {
 				MsgBox.Show(this,"Enter the material, shade, teeth or notes of the product.");
 				return;

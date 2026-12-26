@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness.Api.SecurityArea;
 namespace OpenPmsDental {
 	/// <summary>Used for user-specific settings that are unique to the Oryx bridge.</summary>
 	public partial class FormOryxUserSettings:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>User pref holding the user's Oryx username.</summary>
 		private UserOdPref _userNamePref;
 		///<summary>User pref holding the user's Oryx password.</summary>
@@ -19,6 +20,7 @@ namespace OpenPmsDental {
 		public FormOryxUserSettings() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<UserOdPref>(textUsername,nameof(UserOdPref.ValueString));
 			Lan.F(this);
 		}
 
@@ -59,6 +61,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(SecurityCalls.IsOn()) {
 				SaveRouted();
 				return;

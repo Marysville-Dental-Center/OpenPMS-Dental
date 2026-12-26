@@ -9,11 +9,13 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormPayPlanTemplateEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private PayPlanTemplate _payPlanTemplate;
 
 		public FormPayPlanTemplateEdit(PayPlanTemplate payPlanTemplate) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PayPlanTemplate>(textTemplateName,nameof(PayPlanTemplate.PayPlanTemplateName));
 			if(payPlanTemplate==null) {
 				_payPlanTemplate=new PayPlanTemplate() { IsNew=true };
 				_payPlanTemplate.ChargeFrequency=PayPlanFrequency.Monthly;//Setting the charge frequency to monthly by default.
@@ -187,6 +189,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//Validate before saving to DB.
 			if(!ValidateTemplate()) {
 				return;

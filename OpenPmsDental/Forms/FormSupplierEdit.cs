@@ -12,11 +12,19 @@ using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FormSupplierEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Supplier SupplierCur;
 
 		public FormSupplierEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Supplier>(textName,nameof(Supplier.Name));
+			_textLimits.Set<Supplier>(textPhone,nameof(Supplier.Phone));
+			_textLimits.Set<Supplier>(textCustomerId,nameof(Supplier.CustomerId));
+			_textLimits.Set<Supplier>(textWebsite,nameof(Supplier.Website));
+			_textLimits.Set<Supplier>(textUserName,nameof(Supplier.UserName));
+			_textLimits.Set<Supplier>(textPassword,nameof(Supplier.Password));
+			_textLimits.Set<Supplier>(textNote,nameof(Supplier.Note));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the supplier's phone field.
 			ClickToCall.AddToField(textPhone,CallKind.Supplier);
 			Lan.F(this);
@@ -74,6 +82,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//if(textDate.errorProvider1.GetError(textDate)!=""){
 			//	MsgBox.Show(this,"Please fix data entry errors first.");
 			//	return;

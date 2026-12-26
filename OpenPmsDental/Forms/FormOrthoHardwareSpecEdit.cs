@@ -8,11 +8,13 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormOrthoHardwareSpecEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public OrthoHardwareSpec OrthoHardwareSpecCur;
 
 		public FormOrthoHardwareSpecEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<OrthoHardwareSpec>(textDescription,nameof(OrthoHardwareSpec.Description));
 			Lan.F(this);
 		}
 
@@ -50,6 +52,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Please enter a description.");
 				return;

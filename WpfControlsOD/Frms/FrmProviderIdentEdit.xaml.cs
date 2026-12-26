@@ -12,6 +12,7 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmProviderIdentEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Set this field externally before using this window.</summary>
 		public ProviderIdent ProviderIdentCur;
 		///<summary></summary>
@@ -21,6 +22,8 @@ namespace OpenPmsDental {
 		public FrmProviderIdentEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<ProviderIdent>(textPayorID,nameof(ProviderIdent.PayorID));
+			_textLimits.Set<ProviderIdent>(textIDNumber,nameof(ProviderIdent.IDNumber));
 			Load+=FrmProviderIdentEdit_Load;
 			PreviewKeyDown+=FrmProviderIdentEdit_PreviewKeyDown;
 		}
@@ -40,6 +43,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			ProviderIdentCur.PayorID=textPayorID.Text;
 			ProviderIdentCur.SuppIDType=listType.GetSelected<ProviderSupplementalID>();
 			ProviderIdentCur.IDNumber=textIDNumber.Text;

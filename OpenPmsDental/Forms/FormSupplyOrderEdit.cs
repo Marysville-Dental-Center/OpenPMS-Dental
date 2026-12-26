@@ -12,6 +12,7 @@ using System.Linq;
 
 namespace OpenPmsDental {
 	public partial class FormSupplyOrderEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private SupplyOrder _supplyOrderOld;
 		public SupplyOrder SupplyOrderCur;
 		public List<Supplier> ListSuppliersAll;
@@ -20,6 +21,7 @@ namespace OpenPmsDental {
 		public FormSupplyOrderEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SupplyOrder>(textNote,nameof(SupplyOrder.Note));
 			Lan.F(this);
 		}
 
@@ -65,6 +67,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDatePlaced.IsValid()
 				|| !textAmountTotal.IsValid()
 				|| !textShippingCharge.IsValid()

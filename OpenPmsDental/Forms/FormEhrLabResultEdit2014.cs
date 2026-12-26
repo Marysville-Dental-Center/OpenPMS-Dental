@@ -8,6 +8,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormEhrLabResultEdit2014:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public EhrLabResult EhrLabResultCur;
 		public bool IsImport;
 		public bool IsViewOnly;
@@ -15,6 +16,54 @@ namespace OpenPmsDental {
 		public FormEhrLabResultEdit2014() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrLabResult>(textObsID,nameof(EhrLabResult.ObservationIdentifierID));
+			_textLimits.Set<EhrLabResult>(textObsIDText,nameof(EhrLabResult.ObservationIdentifierText));
+			_textLimits.Set<EhrLabResult>(textObsIDCodeSystemName,nameof(EhrLabResult.ObservationIdentifierCodeSystemName));
+			_textLimits.Set<EhrLabResult>(textObsIDAlt,nameof(EhrLabResult.ObservationIdentifierIDAlt));
+			_textLimits.Set<EhrLabResult>(textObsIDTextAlt,nameof(EhrLabResult.ObservationIdentifierTextAlt));
+			_textLimits.Set<EhrLabResult>(textObsIDCodeSystemNameAlt,nameof(EhrLabResult.ObservationIdentifierCodeSystemNameAlt));
+			_textLimits.Set<EhrLabResult>(textObsIDOrigText,nameof(EhrLabResult.ObservationIdentifierTextOriginal));
+			_textLimits.Set<EhrLabResult>(textObsSub,nameof(EhrLabResult.ObservationIdentifierSub));
+			_textLimits.Set<EhrLabResult>(textObsDateTime,nameof(EhrLabResult.ObservationDateTime));
+			_textLimits.Set<EhrLabResult>(textAnalysisDateTime,nameof(EhrLabResult.AnalysisDateTime));
+			_textLimits.Set<EhrLabResult>(textReferenceRange,nameof(EhrLabResult.referenceRange));
+			_textLimits.Set<EhrLabResult>(textObsValue,nameof(EhrLabResult.ObservationValueDateTime));
+			_textLimits.Set<EhrLabResult>(textObsElementID,nameof(EhrLabResult.ObservationValueCodedElementID));
+			_textLimits.Set<EhrLabResult>(textObsElementText,nameof(EhrLabResult.ObservationValueCodedElementText));
+			_textLimits.Set<EhrLabResult>(textObsElementCodeSystem,nameof(EhrLabResult.ObservationValueCodedElementCodeSystemName));
+			_textLimits.Set<EhrLabResult>(textObsElementIDAlt,nameof(EhrLabResult.ObservationValueCodedElementIDAlt));
+			_textLimits.Set<EhrLabResult>(textObsElementTextAlt,nameof(EhrLabResult.ObservationValueCodedElementTextAlt));
+			_textLimits.Set<EhrLabResult>(textObsElementCodeSystemAlt,nameof(EhrLabResult.ObservationValueCodedElementCodeSystemNameAlt));
+			_textLimits.Set<EhrLabResult>(textObsElementOrigText,nameof(EhrLabResult.ObservationValueCodedElementTextOriginal));
+			_textLimits.Set<EhrLabResult>(textStructNumComp,nameof(EhrLabResult.ObservationValueComparator));
+			_textLimits.Set<EhrLabResult>(textStructNumSeparator,nameof(EhrLabResult.ObservationValueSeparatorOrSuffix));
+			_textLimits.Set<EhrLabResult>(textObsUnitsID,nameof(EhrLabResult.UnitsID));
+			_textLimits.Set<EhrLabResult>(textObsUnitsText,nameof(EhrLabResult.UnitsText));
+			_textLimits.Set<EhrLabResult>(textObsUnitsCodeSystem,nameof(EhrLabResult.UnitsCodeSystemName));
+			_textLimits.Set<EhrLabResult>(textObsUnitsIDAlt,nameof(EhrLabResult.UnitsIDAlt));
+			_textLimits.Set<EhrLabResult>(textObsUnitsTextAlt,nameof(EhrLabResult.UnitsTextAlt));
+			_textLimits.Set<EhrLabResult>(textObsUnitsCodeSystemAlt,nameof(EhrLabResult.UnitsCodeSystemNameAlt));
+			_textLimits.Set<EhrLabResult>(textObsUnitsTextOrig,nameof(EhrLabResult.UnitsTextOriginal));
+			_textLimits.Set<EhrLabResult>(textPerfOrgName,nameof(EhrLabResult.PerformingOrganizationName));
+			_textLimits.Set<EhrLabResult>(textPerfOrgNamespaceID,nameof(EhrLabResult.PerformingOrganizationNameAssigningAuthorityNamespaceId));
+			_textLimits.Set<EhrLabResult>(textPerfOrgUniversalID,nameof(EhrLabResult.PerformingOrganizationNameAssigningAuthorityUniversalId));
+			_textLimits.Set<EhrLabResult>(textPerfOrgAssignIdType,nameof(EhrLabResult.PerformingOrganizationNameAssigningAuthorityUniversalIdType));
+			_textLimits.Set<EhrLabResult>(textPerfOrgIdentifier,nameof(EhrLabResult.PerformingOrganizationIdentifier));
+			_textLimits.Set<EhrLabResult>(textPerfOrgStreet,nameof(EhrLabResult.PerformingOrganizationAddressStreet));
+			_textLimits.Set<EhrLabResult>(textPerfOrgOtherDesignation,nameof(EhrLabResult.PerformingOrganizationAddressOtherDesignation));
+			_textLimits.Set<EhrLabResult>(textPerfOrgCity,nameof(EhrLabResult.PerformingOrganizationAddressCity));
+			_textLimits.Set<EhrLabResult>(textPerfOrgZip,nameof(EhrLabResult.PerformingOrganizationAddressZipOrPostalCode));
+			_textLimits.Set<EhrLabResult>(textPerfOrgCountry,nameof(EhrLabResult.PerformingOrganizationAddressCountryCode));
+			_textLimits.Set<EhrLabResult>(textPerfOrgCounty,nameof(EhrLabResult.PerformingOrganizationAddressCountyOrParishCode));
+			_textLimits.Set<EhrLabResult>(textMedDirIdentifier,nameof(EhrLabResult.MedicalDirectorID));
+			_textLimits.Set<EhrLabResult>(textMedDirLastName,nameof(EhrLabResult.MedicalDirectorLName));
+			_textLimits.Set<EhrLabResult>(textMedDirFirstName,nameof(EhrLabResult.MedicalDirectorFName));
+			_textLimits.Set<EhrLabResult>(textMedDirMiddleName,nameof(EhrLabResult.MedicalDirectorMiddleNames));
+			_textLimits.Set<EhrLabResult>(textMedDirSuffix,nameof(EhrLabResult.MedicalDirectorSuffix));
+			_textLimits.Set<EhrLabResult>(textMedDirPrefix,nameof(EhrLabResult.MedicalDirectorPrefix));
+			_textLimits.Set<EhrLabResult>(textMedDirNamespaceID,nameof(EhrLabResult.MedicalDirectorAssigningAuthorityNamespaceID));
+			_textLimits.Set<EhrLabResult>(textMedDirUniversalID,nameof(EhrLabResult.MedicalDirectorAssigningAuthorityUniversalID));
+			_textLimits.Set<EhrLabResult>(textMedDirAssignIdType,nameof(EhrLabResult.MedicalDirectorAssigningAuthorityIDType));
 		}
 
 		private void FormLabResultEdit_Load(object sender,EventArgs e) {
@@ -307,6 +356,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!EntriesAreValid()) {
 				return;
 			}

@@ -14,12 +14,15 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FrmGradingScaleItemEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private GradingScaleItem _gradingScaleItem;
 		///<summary>MA-ROUTE-CHART: Delete was clicked, for the scale's window, which keeps the grades until it is saved.</summary>
 		public bool IsDeleted;
 
 		public FrmGradingScaleItemEdit(GradingScaleItem gradingScaleItem) {
 			InitializeComponent();
+			_textLimits.Set<GradingScaleItem>(textGradeShowing,nameof(GradingScaleItem.GradeShowing));
+			_textLimits.Set<GradingScaleItem>(textDescription,nameof(GradingScaleItem.Description));
 			_gradingScaleItem=gradingScaleItem;
 			Load+=FrmGradingScaleItemEdit_Load;
 			PreviewKeyDown+=FrmGradingScaleItemEdit_PreviewKeyDown;
@@ -54,6 +57,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textGradeNumber.Text=="") {
 				MsgBox.Show(this,"Grade Number is a required field and cannot be empty.");
 				return;

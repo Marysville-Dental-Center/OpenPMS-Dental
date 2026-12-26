@@ -12,6 +12,7 @@ using CodeBase;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormAutomationEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Automation _automation;
@@ -38,6 +39,9 @@ namespace OpenPmsDental{
 			_automationOld=automation.Copy();
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Automation>(textDescription,nameof(Automation.Description));
+			_textLimits.Set<Automation>(textProcCodes,nameof(Automation.ProcCodes));
+			_textLimits.Set<Automation>(textMessage,nameof(Automation.MessageContent));
 			Lan.F(this);
 		}
 
@@ -255,6 +259,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description not allowed to be blank.");
 				return;

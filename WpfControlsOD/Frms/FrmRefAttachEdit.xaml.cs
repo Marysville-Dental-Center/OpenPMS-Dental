@@ -14,6 +14,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmRefAttachEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
     public bool IsNew;
 		///<summary></summary>
@@ -27,6 +28,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmRefAttachEdit(){
 			InitializeComponent();
+			_textLimits.Set<RefAttach>(textNote,nameof(RefAttach.Note));
 			Load+=FormRefAttachEdit_Load;
 			listSheets.MouseDoubleClick+=listSheets_DoubleClick;
 			listRefType.SelectedIndexChanged+=listRefType_SelectedIndexChanged;
@@ -230,6 +232,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd)) {//Without it the window only shows the referral.
 				return;
 			}

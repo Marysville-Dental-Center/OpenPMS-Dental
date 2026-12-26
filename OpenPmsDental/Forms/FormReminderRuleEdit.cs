@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormReminderRuleEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public ReminderRule ReminderRuleCur = new ReminderRule();
 		//both the RuleCur.ReminderCriterion and RuleCur.CriterionFK will be altered below in response to user actions.
 		public bool IsNew;
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 		public FormReminderRuleEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ReminderRule>(textCriterionValue,nameof(ReminderRule.CriterionValue));
+			_textLimits.Set<ReminderRule>(textReminderMessage,nameof(ReminderRule.Message));
 			Lan.F(this);
 		}
 
@@ -170,6 +173,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//Validate
 			ReminderRuleCur.ReminderCriterion=(EhrCriterion)comboReminderCriterion.SelectedIndex;
 			if(ReminderRuleCur.ReminderCriterion==EhrCriterion.Problem 

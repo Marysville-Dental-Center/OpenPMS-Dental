@@ -15,6 +15,7 @@ using WpfControls;
 namespace OpenPmsDental {
 	/// <summary>This editor is for the EFormFieldDef, not the EFormField attached to a patient. There's no editor for that because it's only used as part of a patient facing layout.</summary>
 	public partial class FrmEFormRadioButtonsEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>This is the object being edited.</summary>
 		public EFormField EFormFieldCur;
 		///<summary></summary>
@@ -38,6 +39,10 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmEFormRadioButtonsEdit() {
 			InitializeComponent();
+			textMedAllerProb.MaxLength=(int)ColumnWidths.Get<EFormField>(nameof(EFormField.DbLink)).Max-"allergy:".Length;//stored with allergy: or problem: before it
+			_textLimits.Set<EFormField>(textLabel,nameof(EFormField.ValueLabel));
+			_textLimits.Set<EFormField>(textMedAllerProb,nameof(EFormField.DbLink));
+			_textLimits.Set<EFormField>(textReportableName,nameof(EFormField.ReportableName));
 			Load+=FrmEFormsRadioButtonsEdit_Load;
 			PreviewKeyDown+=FrmEFormRadioButtonsEdit_PreviewKeyDown;
 			comboDbLink.SelectionTrulyChanged+=ComboDbLink_SelectionTrulyChanged;
@@ -601,6 +606,9 @@ Any or all items are allowed to have no label by leaving that value in the first
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
 			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
 			if(labelProblem!=""){

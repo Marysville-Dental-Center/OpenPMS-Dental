@@ -14,6 +14,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary>The editor is for the EFormField even though we're really editing the EFormFieldDef. This editor is not patient facing.</summary>
 	public partial class FrmEFormSigBoxEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>This is the object being edited.</summary>
 		public EFormField EFormFieldCur;
 		///<summary>We need access to a few other fields of the EFormDef.</summary>
@@ -31,6 +32,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmEFormSigBoxEdit() {
 			InitializeComponent();
+			_textLimits.Set<EFormField>(textLabel,nameof(EFormField.ValueLabel));
 			Load+=FrmEFormsSigBoxEdit_Load;
 			PreviewKeyDown+=FrmEFormSigBoxEdit_PreviewKeyDown;
 		}
@@ -90,6 +92,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
 			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
 			if(labelProblem!=""){

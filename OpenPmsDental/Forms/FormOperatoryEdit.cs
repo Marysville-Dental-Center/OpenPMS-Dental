@@ -12,6 +12,7 @@ using CodeBase;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormOperatoryEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Operatory _operatory;
@@ -25,6 +26,8 @@ namespace OpenPmsDental{
 			ControlApptRef=null;
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Operatory>(textOpName,nameof(Operatory.OpName));
+			_textLimits.Set<Operatory>(textAbbrev,nameof(Operatory.Abbrev));
 			Lan.F(this);
 		}
 
@@ -152,6 +155,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textOpName.Text==""){
 				MsgBox.Show(this,"Operatory name cannot be blank.");
 				return;

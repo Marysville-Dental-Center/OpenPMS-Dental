@@ -11,6 +11,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormSchoolClassEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public SchoolClass SchoolClassCur;
@@ -22,6 +23,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SchoolClass>(textDescript,nameof(SchoolClass.Descript));
 			Lan.F(this);
 		}
 
@@ -52,6 +54,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textGradYear.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

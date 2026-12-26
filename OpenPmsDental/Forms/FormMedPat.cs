@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormMedPat : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public MedicationPat MedicationPatCur;
@@ -28,6 +29,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MedicationPat>(textPatNote,nameof(MedicationPat.PatNote));
 			Lan.F(this);
 		}
 
@@ -203,6 +205,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDateStart.IsValid() || !textDateStop.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

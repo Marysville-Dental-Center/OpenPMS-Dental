@@ -192,6 +192,11 @@ namespace OpenPmsDental
 				}
 			}
 			for(int i=0;i<ListClaimProcs.Count;i++){
+				if(!ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)).Fits(gridMain.ListGridRows[i].Cells[5-toothIndexOffset].Text)) {
+					throw new ApplicationException(TextFit.GetTooLongText(Lan.g("TableClaimProc","Remarks"),gridMain.ListGridRows[i].Cells[5-toothIndexOffset].Text,ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks))));
+				}
+			}
+			for(int i=0;i<ListClaimProcs.Count;i++){
 				ListClaimProcs[i].InsPayEst=PIn.Double(gridMain.ListGridRows[i].Cells[4-toothIndexOffset].Text);
 				ListClaimProcs[i].Remarks=gridMain.ListGridRows[i].Cells[5-toothIndexOffset].Text;
 			}

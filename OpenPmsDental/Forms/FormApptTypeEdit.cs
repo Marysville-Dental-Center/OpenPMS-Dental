@@ -11,6 +11,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormApptTypeEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public AppointmentType AppointmentTypeCur;
 		///<summary>Saved through the OpenPMS API: the user agreed that future appointments take the new color, which is done with the save of the list.</summary>
 		public bool IsFutureColorUpdated;
@@ -26,6 +27,7 @@ namespace OpenPmsDental {
 		public FormApptTypeEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<AppointmentType>(textName,nameof(AppointmentType.AppointmentTypeName));
 			Lan.F(this);
 		}
 
@@ -252,6 +254,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			List<long> listBlockoutTypeDefNums=listBoxBlockoutTypes.GetListSelected<Def>().Select(x=>x.DefNum).ToList();
 			string blockoutTypes=String.Join(",",listBlockoutTypeDefNums);
 			if(TextLimits.IsTooLong<AppointmentType>(blockoutTypes,nameof(AppointmentType.BlockoutTypes),Lan.g(this,"Blockout Types"))

@@ -13,11 +13,14 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FrmDrugUnitEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public DrugUnit DrugUnitCur;
 		public bool IsNew;
 
 		public FrmDrugUnitEdit() {
 			InitializeComponent();
+			_textLimits.Set<DrugUnit>(textUnitIdentifier,nameof(DrugUnit.UnitIdentifier));
+			_textLimits.Set<DrugUnit>(textUnitText,nameof(DrugUnit.UnitText));
 			Load+=FrmDrugUnitEdit_Load;
 			PreviewKeyDown+=FrmDrugUnitEdit_PreviewKeyDown;
 		}
@@ -55,6 +58,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textUnitIdentifier.Text=="" || textUnitText.Text=="") {
 				MsgBox.Show(this,"Bank fields are not allowed.");
 				return;

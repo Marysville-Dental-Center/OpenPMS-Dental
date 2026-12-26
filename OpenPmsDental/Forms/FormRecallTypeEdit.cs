@@ -15,6 +15,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormRecallTypeEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public RecallType RecallTypeCur;
@@ -32,6 +33,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<RecallType>(textDescription,nameof(RecallType.Description));
+			_textLimits.Set<RecallType>(textPattern,nameof(RecallType.TimePattern));
 			Lan.F(this);
 		}
 
@@ -292,6 +295,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

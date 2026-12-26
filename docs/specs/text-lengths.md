@@ -41,10 +41,11 @@ Three rules:
   so Save looks at the texts themselves: "'Sig' is too long to save: it can have 255 characters and has 281. Please shorten it." The box gets the focus, nothing was changed or
   saved, the window stays open. The name is the text of the box's label.
 - **A text that is in no box** (a list of codes a window puts together, an input box) is asked for with the static `IsTooLong<T>`.
+- A box that takes less than its column on purpose keeps its own limit.
 - A box never gets a limit below what is stored: what is stored fits its column. An old record can always be opened and saved.
 - **Boxes of `text` columns** have no limit while typing; only Save looks.
 
-A test reads the source of every window and lists the boxes that are stored in a `varchar` column and have no limit or a wrong one. The list of those still to do only gets shorter.
+`TextLimitSourceTests` reads the source of every window for boxes that are stored in a `varchar` column and have no limit from it. Those few without one are in `tests/UiRefreshTests/Data/text-limits-left.tsv`, with the reason; the list only gets shorter.
 
 ## 4. What the program puts together: `TextFit`
 
@@ -53,6 +54,7 @@ A test reads the source of every window and lists the boxes that are stored in a
 | Kind | Way | Method |
 |---|---|---|
 | A text people read: remarks, a description, a note | cut at the end of a word, with "..." after it | `AtWord` |
+| A note the program adds lines to (Trojan's benefits) | the oldest lines go, with "..." before the rest | `Newest` |
 | A name whose end must stay: a number, "(Copy)" | the beginning is shortened, the end stays | `WithEnd` |
 | The name of a stored file | see below | `FileName`, `FileNameWithEnd`, `FileNameLetters` |
 | A name or number that is compared with stored ones: a plan's group name and number from an import | the beginning, as the database always stored it, on both sides of the comparison | `Start` |

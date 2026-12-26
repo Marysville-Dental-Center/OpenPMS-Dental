@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormDiseaseDefEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public DiseaseDef DiseaseDefCur;
@@ -27,6 +28,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<DiseaseDef>(textName,nameof(DiseaseDef.DiseaseName));
 			Lan.F(this);
 			DiseaseDefCur=diseaseDef;
 			_isSheetField=isSheetField;
@@ -130,6 +132,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textName.Text=="") {
 				MsgBox.Show(this,"Not allowed to create a Disease Definition without a description.");
 				return;

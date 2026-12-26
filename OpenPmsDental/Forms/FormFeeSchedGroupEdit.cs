@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental {
 	///<summary>Clinics are assumed to be unrestricted by the time we get to this form.  If the user is restricted to a subset of clinics, bad things could occur.</summary>
 	public partial class FormFeeSchedGroupEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>_feeSchedGroupCur is held by reference from the calling form when it is passed in.
 		///All changes to this variable are immediately available to the calling form, so we should only write to this when we are hitting OK.</summary>
 		private FeeSchedGroup _feeSchedGroup;
@@ -24,6 +25,7 @@ namespace OpenPmsDental {
 		public FormFeeSchedGroupEdit(FeeSchedGroup feeSchedGroup) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<FeeSchedGroup>(textDescription,nameof(FeeSchedGroup.Description));
 			Lan.F(this);
 			_feeSchedGroup=feeSchedGroup;
 			if(_feeSchedGroup.ListClinicNumsAll==null) {
@@ -223,6 +225,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!ValidateUserInput()) {
 				return;
 			}

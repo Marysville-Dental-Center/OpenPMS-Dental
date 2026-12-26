@@ -11,6 +11,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormReqNeededEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public ReqNeeded ReqNeededCur;
@@ -23,6 +24,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ReqNeeded>(textDescript,nameof(ReqNeeded.Descript));
 			Lan.F(this);
 		}
 
@@ -66,6 +68,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescript.Text==""){
 				MsgBox.Show(this,"Please enter a description first.");
 				return;

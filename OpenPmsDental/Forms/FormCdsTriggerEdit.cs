@@ -17,6 +17,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormCdsTriggerEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		public EhrTrigger EhrTriggerCur;
 		///<summary>As it was opened: the buttons that add a condition change EhrTriggerCur at once.</summary>
@@ -25,6 +26,9 @@ namespace OpenPmsDental {
 		public FormCdsTriggerEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrTrigger>(textDescription,nameof(EhrTrigger.Description));
+			_textLimits.Set<EhrTrigger>(textInstruction,nameof(EhrTrigger.Instructions));
+			_textLimits.Set<EhrTrigger>(textBibliography,nameof(EhrTrigger.Bibliography));
 			Lan.F(this);
 		}
 
@@ -523,6 +527,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			EhrTriggerCur.Description=textDescription.Text;
 			EhrTriggerCur.Instructions=textInstruction.Text;
 			EhrTriggerCur.Bibliography=textBibliography.Text;

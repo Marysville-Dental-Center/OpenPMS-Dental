@@ -13,6 +13,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmUserGroupEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		private UserGroup _userGroup;
 		///<summary></summary>
@@ -22,6 +23,7 @@ namespace OpenPmsDental {
 		public FrmUserGroupEdit(UserGroup curGroup)
 		{
 			InitializeComponent();
+			_textLimits.Set<UserGroup>(textDescription,nameof(UserGroup.Description));
 			_userGroup=curGroup;
 			Load+=FrmUserGroupEdit_Load;
 			PreviewKeyDown+=FrmUserGroupEdit_PreviewKeyDown;
@@ -64,6 +66,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Please enter a description.");
 				return;

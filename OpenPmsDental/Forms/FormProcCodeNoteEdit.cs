@@ -11,6 +11,7 @@ using System.Collections.Generic;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormProcCodeNoteEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		private StringBuilder _stringBuilderTime;
 		public ProcCodeNote ProcCodeNoteCur;
@@ -30,6 +31,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProcCodeNote>(textNote,nameof(ProcCodeNote.Note));
 			Lan.F(this);
 			tbTime.CellClicked += new OpenPmsDental.ContrTable.CellEventHandler(tbTime_CellClicked);
 		}
@@ -41,6 +43,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProcCodeNote>(textNote,nameof(ProcCodeNote.Note));
 			Lan.F(this);
 			tbTime.CellClicked+=new OpenPmsDental.ContrTable.CellEventHandler(tbTime_CellClicked);
 			_isTp=isTp;
@@ -135,6 +138,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(listProv.SelectedIndex==-1){
 				MsgBox.Show(this,"Please select a provider first.");
 				return;

@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public partial class FormProvStudentEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private long _autoUserName;
 		private bool _isGeneratingAbbr=true;
 		private Userod _userodExisting;
@@ -19,6 +20,10 @@ namespace OpenPmsDental {
 		public FormProvStudentEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Provider>(textFirstName,nameof(Provider.FName));
+			_textLimits.Set<Provider>(textLastName,nameof(Provider.LName));
+			_textLimits.Set<Provider>(textAbbr,nameof(Provider.Abbr));
+			_textLimits.Set<Userod>(textUserName,nameof(Userod.UserName));
 			Lan.F(this);
 		}
 
@@ -98,6 +103,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textFirstName.Text=="") {
 				MsgBox.Show(this,"Please fill in a first name.");
 				return;

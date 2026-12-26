@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 
 	public partial class FormPatFieldDefEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public bool HasChanged;
@@ -29,6 +30,7 @@ namespace OpenPmsDental {
 			// Required for Windows Form Designer support
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PatFieldDef>(textName,nameof(PatFieldDef.FieldName));
 			Lan.F(this);
 		}
 
@@ -116,6 +118,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(_fieldNameOld!=textName.Text && !IsNew) {
 				if(_listPatFieldTypesCareCredit.Contains(PatFieldDefCur.FieldType) && PatFields.IsFieldNameInUse(_fieldNameOld)) {
 					MsgBox.Show(this,"CareCredit field name currently being used. Cannot rename.");

@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormAutoNoteControlEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		///<summary>The current AutoNoteControl that is being edited, whether new or not.</summary>
 		public AutoNoteControl AutoNoteControlCur;
@@ -18,6 +19,9 @@ namespace OpenPmsDental {
 		public FormAutoNoteControlEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<AutoNoteControl>(textBoxControlDescript,nameof(AutoNoteControl.Descript));
+			_textLimits.Set<AutoNoteControl>(textBoxControlLabel,nameof(AutoNoteControl.ControlLabel));
+			_textLimits.Set<AutoNoteControl>(textOptions,nameof(AutoNoteControl.ControlOptions));
 			Lan.F(this);
 		}
 
@@ -205,6 +209,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textBoxControlDescript.Text.ToString()=="" 
 				|| comboType.SelectedIndex==-1) 
 			{

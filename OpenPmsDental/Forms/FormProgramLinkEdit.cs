@@ -17,6 +17,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	/// <summary> </summary>
 	public partial class FormProgramLinkEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		/// <summary>This Program link is new.</summary>
 		public bool IsNew;
 		public Program ProgramCur;
@@ -37,6 +38,13 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Program>(textProgName,nameof(Program.ProgName));
+			_textLimits.Set<Program>(textProgDesc,nameof(Program.ProgDesc));
+			_textLimits.Set<Program>(textPath,nameof(Program.Path));
+			_textLimits.Set<Program>(textCommandLine,nameof(Program.CommandLine));
+			_textLimits.Set<Program>(textPluginDllName,nameof(Program.PluginDllName));
+			_textLimits.Set<Program>(textNote,nameof(Program.Note));
+			_textLimits.Set<ToolButItem>(textButtonText,nameof(ToolButItem.ButtonText));
 			Lan.F(this);
 		}
 
@@ -458,6 +466,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(checkEnabled.Checked && textPluginDllName.Text!="") {
 				string dllPath=ODFileUtils.CombinePaths(Application.StartupPath,textPluginDllName.Text);
 				if(dllPath.Contains("[VersionMajMin]")) {

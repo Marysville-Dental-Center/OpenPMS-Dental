@@ -15,6 +15,7 @@ using System.Linq;
 namespace OpenPmsDental{
 	///<summary>Form that displays the editable fields of a payplan charge.</summary>
 	public partial class FormPayPlanChargeEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -32,6 +33,7 @@ namespace OpenPmsDental{
 		public FormPayPlanChargeEdit(PayPlanCharge payPlanCharge,PayPlan payPlan,DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData=null){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PayPlanCharge>(textNote,nameof(PayPlanCharge.Note));
 			PayPlanChargeCur=payPlanCharge;
 			_payPlanChargeCurOld=payPlanCharge.Copy();
 			_payPlan=payPlan;
@@ -124,6 +126,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDate.IsValid()
 				|| !textPrincipal.IsValid()
 				|| !textInterest.IsValid())

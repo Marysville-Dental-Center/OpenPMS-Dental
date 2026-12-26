@@ -14,6 +14,7 @@ namespace OpenPmsDental {
 	///status was not changed. DialogResult.Abort indicates the user clicked "Delete" to explicitly remove the reactivation. DialogResult.Cancel
 	///indicates the user clicked Cancel or closed normally.</summary>
 	public partial class FormReactivationEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Reactivation ReactivationCur;
 
 		///<summary></summary>
@@ -23,6 +24,7 @@ namespace OpenPmsDental {
 			reactivation.IsNew=true;
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Reactivation>(textNote,nameof(Reactivation.ReactivationNote));
 			Lan.F(this);
 			ReactivationCur=reactivation;
 		}
@@ -31,6 +33,7 @@ namespace OpenPmsDental {
 		public FormReactivationEdit(Reactivation reactivation) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Reactivation>(textNote,nameof(Reactivation.ReactivationNote));
 			Lan.F(this);
 			ReactivationCur=reactivation;
 		}
@@ -58,6 +61,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			long defNumStatus=comboStatus.GetSelectedDefNum();//0 for None. A status that was hidden since stays, and is no change.
 			Reactivation reactivationOld=SetupListsL.Copy(ReactivationCur);
 			bool didStatusChange=(ReactivationCur.ReactivationStatus!=defNumStatus);

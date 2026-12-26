@@ -13,6 +13,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmEmployerEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public Employer EmployerCur;
@@ -21,6 +22,7 @@ namespace OpenPmsDental {
 		public FrmEmployerEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<Employer>(textEmp,nameof(Employer.EmpName));
 			KeyDown+=Frm_KeyDown;
 			Load+=FrmEmployerEdit_Load;
 			PreviewKeyDown+=FrmEmployerEdit_PreviewKeyDown;
@@ -45,6 +47,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(String.IsNullOrWhiteSpace(textEmp.Text)) {
 				MsgBox.Show(this,"Please enter an employer name.");
 				return;

@@ -14,6 +14,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormScreenGroupEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private ScreenGroup _screenGroup;
 		private List<OpenPmsDentalBusiness.Screen> _listScreens;
 		private List<ScreenPat> _listScreenPats;
@@ -29,6 +30,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ScreenGroup>(textDescription,nameof(ScreenGroup.Description));
+			_textLimits.Set<ScreenGroup>(textProvName,nameof(ScreenGroup.ProvName));
 			gridScreenPats.ContextMenuStrip=patContextMenu;
 			gridScreenPats.DoAddGridItemsToContextMenuStrip=true;
 			Lan.F(this);
@@ -704,6 +707,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text=="") {
 				MsgBox.Show(this,"Description field cannot be blank.");
 				textDescription.Focus();

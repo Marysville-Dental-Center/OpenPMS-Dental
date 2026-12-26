@@ -11,6 +11,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormEhrLabOrderEdit2014:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The picture of the grid's info button column (UI-9b-4): 0 Info. The grid takes a list at its own scale (GridColumn.ImageListFactory).</summary>
 		public static readonly EnumIcons[] ArrayIconsImageListInfoButton=new EnumIcons[] { EnumIcons.Info };
 		private ImageList _imageListInfoButton;
@@ -31,6 +32,38 @@ namespace OpenPmsDental {
 
 		public FormEhrLabOrderEdit2014() {
 			InitializeComponent();
+			_textLimits.Set<EhrLab>(textPlacerOrderNum,nameof(EhrLab.PlacerOrderNum));
+			_textLimits.Set<EhrLab>(textPlacerOrderNamespace,nameof(EhrLab.PlacerOrderNamespace));
+			_textLimits.Set<EhrLab>(textPlacerOrderUniversalID,nameof(EhrLab.PlacerOrderUniversalID));
+			_textLimits.Set<EhrLab>(textPlacerOrderUniversalIDType,nameof(EhrLab.PlacerOrderUniversalIDType));
+			_textLimits.Set<EhrLab>(textFillerOrderNum,nameof(EhrLab.FillerOrderNum));
+			_textLimits.Set<EhrLab>(textFillerOrderNamespace,nameof(EhrLab.FillerOrderNamespace));
+			_textLimits.Set<EhrLab>(textFillerOrderUniversalID,nameof(EhrLab.FillerOrderUniversalID));
+			_textLimits.Set<EhrLab>(textFillerOrderUniversalIDType,nameof(EhrLab.FillerOrderUniversalIDType));
+			_textLimits.Set<EhrLab>(textPlacerGroupNum,nameof(EhrLab.PlacerGroupNum));
+			_textLimits.Set<EhrLab>(textPlacerGroupNamespace,nameof(EhrLab.PlacerGroupNamespace));
+			_textLimits.Set<EhrLab>(textPlacerGroupUniversalID,nameof(EhrLab.PlacerGroupUniversalID));
+			_textLimits.Set<EhrLab>(textPlacerGroupUniversalIDType,nameof(EhrLab.PlacerGroupUniversalIDType));
+			_textLimits.Set<EhrLab>(textOrderingProvIdentifier,nameof(EhrLab.OrderingProviderID));
+			_textLimits.Set<EhrLab>(textOrderingProvLastName,nameof(EhrLab.OrderingProviderLName));
+			_textLimits.Set<EhrLab>(textOrderingProvFirstName,nameof(EhrLab.OrderingProviderFName));
+			_textLimits.Set<EhrLab>(textOrderingProvMiddleName,nameof(EhrLab.OrderingProviderMiddleNames));
+			_textLimits.Set<EhrLab>(textOrderingProvSuffix,nameof(EhrLab.OrderingProviderSuffix));
+			_textLimits.Set<EhrLab>(textOrderingProvPrefix,nameof(EhrLab.OrderingProviderPrefix));
+			_textLimits.Set<EhrLab>(textOrderingProvAANID,nameof(EhrLab.OrderingProviderAssigningAuthorityNamespaceID));
+			_textLimits.Set<EhrLab>(textOrderingProvAAUID,nameof(EhrLab.OrderingProviderAssigningAuthorityUniversalID));
+			_textLimits.Set<EhrLab>(textOrderingProvAAUIDType,nameof(EhrLab.OrderingProviderAssigningAuthorityIDType));
+			_textLimits.Set<EhrLab>(textUsiID,nameof(EhrLab.UsiID));
+			_textLimits.Set<EhrLab>(textUsiText,nameof(EhrLab.UsiText));
+			_textLimits.Set<EhrLab>(textUsiCodeSystemName,nameof(EhrLab.UsiCodeSystemName));
+			_textLimits.Set<EhrLab>(textUsiIDAlt,nameof(EhrLab.UsiIDAlt));
+			_textLimits.Set<EhrLab>(textUsiTextAlt,nameof(EhrLab.UsiTextAlt));
+			_textLimits.Set<EhrLab>(textUsiCodeSystemNameAlt,nameof(EhrLab.UsiCodeSystemNameAlt));
+			_textLimits.Set<EhrLab>(textUsiTextOriginal,nameof(EhrLab.UsiTextOriginal));
+			_textLimits.Set<EhrLab>(textObservationDateTimeStart,nameof(EhrLab.ObservationDateTimeStart));
+			_textLimits.Set<EhrLab>(textObservationDateTimeEnd,nameof(EhrLab.ObservationDateTimeEnd));
+			_textLimits.Set<EhrLab>(textResultDateTime,nameof(EhrLab.ResultDateTime));
+			_textLimits.Set<EhrLab>(textTQ1Stop,nameof(EhrLab.TQ1DateTimeEnd));
 			Disposed+=(sender,e) => _imageListInfoButton?.Dispose();//UI-9b-4
 			InitializeLayoutManager();
 		}
@@ -573,6 +606,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(IsImport || IsViewOnly) {
 				DialogResult=DialogResult.OK;
 				return;

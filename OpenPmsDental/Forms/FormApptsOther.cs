@@ -16,6 +16,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormApptsOther:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - Public
 		///<summary>Set to true to allow selecting appointments.</summary>
 		public bool AllowSelectOnly;
@@ -60,6 +61,7 @@ namespace OpenPmsDental {
 		public FormApptsOther(long patNum,List<long> listPinboardApptNums) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Patient>(textApptModNote,nameof(Patient.ApptModNote));
 			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
 			ClickToCall.AddToGrid(gridMain,x => x>=0 && x<gridMain.ListGridRows.Count ? ClickToCall.GetPatientTargets(_patient?.PatNum??0) : null);//the window's patient's appointments
 			_family=Patients.GetFamily(patNum);
@@ -590,6 +592,9 @@ namespace OpenPmsDental {
 		}
 
 		private void UpdateTextApptModNote() {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textApptModNote.Text!=_patient.ApptModNote) {
 				Patient patientOld=_patient.Copy();
 				Patient patient=_patient.Copy();

@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormProcButtonEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private ProcButton _procButton;
@@ -24,6 +25,7 @@ namespace OpenPmsDental{
 		public FormProcButtonEdit(ProcButton procButton){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProcButton>(textDescript,nameof(ProcButton.Description));
 			Lan.F(this);
 			_procButton=procButton;
 		}
@@ -206,6 +208,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescript.Text==""){
 				MessageBox.Show(Lan.g(this,"You must type in a description."));
 				return; 

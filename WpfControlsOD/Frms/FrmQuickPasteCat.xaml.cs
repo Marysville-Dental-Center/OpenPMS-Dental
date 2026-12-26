@@ -13,12 +13,14 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary> </summary>
 	public partial class FrmQuickPasteCat : FrmODBase{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public QuickPasteCat QuickPasteCatCur;
 
 		///<summary>The QuickPasteCat passed into this constructor is directly manipulated.</summary>
 		public FrmQuickPasteCat(QuickPasteCat quickPasteCat){
 			QuickPasteCatCur=quickPasteCat.Copy();
 			InitializeComponent();
+			_textLimits.Set<QuickPasteCat>(textDescription,nameof(QuickPasteCat.Description));
 			Load+=FrmQuickPasteCat_Load;
 			PreviewKeyDown+=FrmQuickPasteCat_PreviewKeyDown;
 		}
@@ -62,6 +64,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text=="") {
 				MsgBox.Show(this,"Description cannot be blank");
 				return;

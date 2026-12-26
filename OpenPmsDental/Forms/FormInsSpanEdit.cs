@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormInsSpanEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private CovSpan _covSpan;
@@ -19,6 +20,8 @@ namespace OpenPmsDental{
 		public FormInsSpanEdit(CovSpan covSpan){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<CovSpan>(textFrom,nameof(CovSpan.FromCode));
+			_textLimits.Set<CovSpan>(textTo,nameof(CovSpan.ToCode));
 			_covSpan=covSpan.Copy();
 			Lan.F(this);
 		}
@@ -30,6 +33,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(CultureInfo.CurrentCulture.Name=="en-US"){
 				//if not match to D****
 				if(!Regex.IsMatch(textFrom.Text,@"^D\w{4}$") || !Regex.IsMatch(textTo.Text,@"^D\w{4}$")){

@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormAllergyEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Allergy AllergyCur;
 		private List<AllergyDef> _listAllergyDefs;
 		private Snomed _snomedReaction;
@@ -19,6 +20,7 @@ namespace OpenPmsDental {
 		public FormAllergyEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Allergy>(textReaction,nameof(Allergy.Reaction));
 			Lan.F(this);
 		}
 
@@ -127,6 +129,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//Validate
 			if(textDate.Text!="") {
 				try {

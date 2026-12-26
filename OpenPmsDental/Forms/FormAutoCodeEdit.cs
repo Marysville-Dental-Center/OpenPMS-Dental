@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormAutoCodeEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
     public bool IsNew;
 		///<summary>Set this before opening the form.</summary>
@@ -24,6 +25,7 @@ namespace OpenPmsDental{
 		public FormAutoCodeEdit(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<AutoCode>(textDescript,nameof(AutoCode.Description));
 			Lan.F(this);
 		}
 
@@ -94,6 +96,9 @@ namespace OpenPmsDental{
 		}  
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 		  if(textDescript.Text==""){
         MessageBox.Show(Lan.g(this,"The Description cannot be blank"));
         return;

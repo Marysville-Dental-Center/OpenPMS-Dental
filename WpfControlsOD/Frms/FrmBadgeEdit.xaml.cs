@@ -19,6 +19,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmBadgeEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public Userod UserodCur;
 		///<summary>Fills the box when a card is swiped in it.</summary>
@@ -27,6 +28,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmBadgeEdit() {
 			InitializeComponent();
+			_textLimits.Set<Userod>(textBadgeID,nameof(Userod.BadgeId));
 			Load+=FrmBadgeEdit_Load;
 			textBadgeID.PreviewTextInput+=textBadgeID_PreviewTextInput;
 		}
@@ -51,6 +53,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			UserodCur.BadgeId=textBadgeID.Text;
 			if(!SecurityAreaL.TrySave(() => Userods.UpdateBadgeId(UserodCur))) {//MA-ROUTE-SECURITY
 				return;

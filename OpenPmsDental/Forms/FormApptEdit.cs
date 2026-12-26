@@ -23,6 +23,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental{
 	///<summary>_appointment.AptNum cannot be trusted fully inside of this form. This form can create new appointments without inserting them into the DB. Due to this, make sure you consider new appointments and handle accordingly. See _isInsertRequired. Edit window for appointments.  Will have a DialogResult of Cancel if the appointment was marked as new and is deleted.</summary>
 	public partial class FormApptEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - Public
 		///<summary>Procedure were attached/detached from appt and the user clicked cancel or closed the form.  Used in ApptModule to tell if we need to refresh.</summary>
 		public bool HasProcsChangedAndCancel;
@@ -105,6 +106,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Appointment>(textNote,nameof(Appointment.Note));
 			//CRM-3c (docs/specs/click-to-call.md): the patient grid's phone rows get the call button and their Call menu items.
 			ClickToCall.AddToDetailsGrid(gridPatient,x => _dictCallTargetsPatient.TryGetValue(x,out CallTarget callTarget) ? callTarget : null,columnValue:1);
 			Lan.F(this);
@@ -2347,6 +2349,9 @@ namespace OpenPmsDental{
 
 		///<summary>Validates and saves appointment and procedure information to DB.</summary>
 		private bool UpdateListAndDB(bool isClosing = true,bool doCreateSecLog = false,bool doInsertHL7 = false) {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			DateTime datePrevious=_appointment.DateTStamp;
 			_dictAnswers.Clear();
 			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);//We need to refresh so we can check for concurrency issues.

@@ -46,6 +46,26 @@ namespace OpenPmsDentalBusiness {
 			return columnWidth.Fits(text) ? text??"" : Cut(text!,columnWidth.Max,columnWidth.IsBytes);
 		}
 
+		///<summary>For a note that lines are added to by the program: its end, from the beginning of a line, with mark before it. The oldest lines go.</summary>
+		public static string Newest(string? text,ColumnWidth columnWidth) {
+			if(columnWidth.Fits(text)) {
+				return text??"";
+			}
+			string start=MARK+"\r\n";
+			int index=text!.Length;
+			long length=columnWidth.GetLength(start);
+			while(index>0) {
+				int chars=index>1 && char.IsSurrogatePair(text[index-2],text[index-1]) ? 2 : 1;
+				length+=columnWidth.GetLength(text.Substring(index-chars,chars));
+				if(length>columnWidth.Max) {
+					break;
+				}
+				index-=chars;
+			}
+			int indexLine=text.IndexOf('\n',index);
+			return start+text.Substring(indexLine<0 || indexLine+1>=text.Length ? index : indexLine+1);
+		}
+
 		///<summary>start and end joined; when they are too long, start is shortened, never end (a number, what makes the name another one).</summary>
 		public static string WithEnd(string? start,string end,ColumnWidth columnWidth) {
 			if(columnWidth.Fits(start+end)) {

@@ -15,6 +15,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmPopupEdit : FrmODBase{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		public Popup PopupCur;
 		public Popup PopupAudit;
@@ -26,6 +27,7 @@ namespace OpenPmsDental {
 		public FrmPopupEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<Popup>(textDescription,nameof(Popup.Description));
 			Load+=FrmPopupEdit_Load;
 			PreviewKeyDown+=FrmPopupEdit_PreviewKeyDown;
 		}
@@ -138,6 +140,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Please enter text first");
 				return;

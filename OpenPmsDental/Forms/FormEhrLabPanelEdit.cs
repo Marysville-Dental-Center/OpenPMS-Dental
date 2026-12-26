@@ -12,6 +12,7 @@ using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormEhrLabPanelEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public List<LabResult> listResults;
 		public LabPanel PanelCur;
 		public bool IsNew;
@@ -19,6 +20,12 @@ namespace OpenPmsDental {
 		public FormEhrLabPanelEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<LabPanel>(textServiceID,nameof(LabPanel.ServiceId));
+			_textLimits.Set<LabPanel>(textServiceName,nameof(LabPanel.ServiceName));
+			_textLimits.Set<LabPanel>(textLabName,nameof(LabPanel.LabNameAddress));
+			_textLimits.Set<LabPanel>(textSpecimenCondition,nameof(LabPanel.SpecimenCondition));
+			_textLimits.Set<LabPanel>(textSpecimenSourceCode,nameof(LabPanel.SpecimenSource));
+			_textLimits.Set<LabPanel>(textSpecimenLocation,nameof(LabPanel.SpecimenSource));
 		}
 
 		private void FormLabPanelEdit_Load(object sender,EventArgs e) {
@@ -111,6 +118,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textSpecimenSourceCode.Text!="" && textSpecimenLocation.Text=="") {
 				MessageBox.Show("If specimen code is entered, then specimen location must be entered."); 
 				return;

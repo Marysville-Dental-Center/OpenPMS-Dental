@@ -13,6 +13,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormMedicationEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -34,6 +35,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Medication>(textMedName,nameof(Medication.MedName));
+			_textLimits.Set<Medication>(textNotes,nameof(Medication.Notes));
 			Lan.F(this);
 		}
 
@@ -143,6 +146,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//generic num already handled
 			MedicationCur.MedName=textMedName.Text;
 			if(MedicationCur.MedName=="") {

@@ -14,6 +14,7 @@ using System.Collections.Generic;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormLetterMergeEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private LetterMerge _letterMerge;
@@ -26,6 +27,9 @@ namespace OpenPmsDental{
 		{
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<LetterMerge>(textDescription,nameof(LetterMerge.Description));
+			_textLimits.Set<LetterMerge>(textTemplateName,nameof(LetterMerge.TemplateName));
+			_textLimits.Set<LetterMerge>(textDataFileName,nameof(LetterMerge.DataFileName));
 			_letterMerge=letterMerge;
 			Lan.F(this);
 		}
@@ -286,6 +290,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Please enter a description");
 				return;

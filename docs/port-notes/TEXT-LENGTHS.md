@@ -2,7 +2,7 @@
 
 Date: 2026-12-25. Design: [text-lengths.md](../specs/text-lengths.md). No schema change, no setting, no layout change.
 
-The database cut a text that is longer than its column without a word. This package comes in two parts: the texts where the lost end matters most, then the boxes of the other windows.
+The database cut a text that is longer than its column without a word. This package has two parts: the texts where the lost end matters most, and the boxes of all windows.
 
 ## Built
 
@@ -38,11 +38,21 @@ The database cut a text that is longer than its column without a word. This pack
 | Every row saved through the row adapter | would be refused by the API | refused before it is sent, with the field and the limit |
 | The API's refusal of a long text | its message alone | the field in words and the limit, in every window |
 
+## Part 2: the boxes of all windows
+
+About 740 boxes of 224 windows have their limit from the column's width, and the Save of each window looks at them: varchar columns stop the typing, notes (`text`) are looked at when saving, in bytes. A box that takes less than its column
+on purpose keeps its own limit. Beside the boxes:
+
+- the Remarks column where a claim's payment is entered (By Procedure, in Edit Claim, Finalize ERA, and the estimates of a predetermination), a file's name in the attachments, the name of an image preset, a questionnaire's answer;
+- Trojan's benefits in Edit Insurance Plan: each fetch adds all of them, so the oldest lines go when there is no more room; before, the newest were lost.
+
+`TextLimitSourceTests` (`UiRefreshTests`) reads the source of every window: a new box of a varchar column without its limit fails, and so does a window that sets limits and does not ask at Save.
+
 [IMG-NAMES](IMG-NAMES.md) checks a stored name before the file is used; this package makes the names that are stored. Names stored before are not changed.
 
 ## Tests
 
-`FormatParityTests`: `TextLengthsTests` (the widths against the SQL file; every way of fitting; file names; directions and notes). `OpenPmsApiTests`: `TextLimitWindowTests` (paste, Save, the real windows over a scratch database) and
+`UiRefreshTests`: `TextLimitSourceTests` (every window's boxes). `FormatParityTests`: `TextLengthsTests` (the widths against the SQL file; every way of fitting; file names; directions and notes). `OpenPmsApiTests`: `TextLimitWindowTests` (paste, Save, the real windows over a scratch database) and
 `ApiRowsTests.ATextLongerThanItsColumn_IsRefused_NotCut`. `BPROCTests`: the two services' syncs, twice, with what staff typed in between. `M2INSPLANTests`: the 834's long group number. `ImagingTests`: attachments, folders and
 files with long names and with characters the column cannot hold.
 
@@ -50,4 +60,4 @@ files with long names and with characters the column cannot hold.
 
 - Texts that were cut before cannot be brought back; [section 7](../specs/text-lengths.md#7-stored-texts-that-were-cut-before) has a query that finds prescriptions to look at.
 - `syncErxPrescriptions` gets directions and notes cut to 255 characters until the pinned specification takes them whole.
-- The boxes of the other windows: part 2.
+- A few boxes without a limit, each with its reason: `tests/UiRefreshTests/Data/text-limits-left.tsv`.

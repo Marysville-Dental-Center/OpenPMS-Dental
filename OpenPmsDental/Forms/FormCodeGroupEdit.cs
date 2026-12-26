@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormCodeGroupEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The code group being edited. This object in memory will be updated with any changes made in this window if the user clicks OK. Otherwise, it is left alone. Leave null if adding a new code group.</summary>
 		public CodeGroup CodeGroup;
 		///<summary>The list of EnumCodeGroupFixed values that have already been used in another code group. Users will be blocked from using these values when editing the code group passed in.</summary>
@@ -20,6 +21,7 @@ namespace OpenPmsDental {
 		public FormCodeGroupEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<CodeGroup>(textGroupName,nameof(CodeGroup.GroupName));
 			Lan.F(this);
 		}
 
@@ -126,6 +128,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(string.IsNullOrWhiteSpace(textGroupName.Text)) {
 				MsgBox.Show(this,"Group Name is required.");
 				return;

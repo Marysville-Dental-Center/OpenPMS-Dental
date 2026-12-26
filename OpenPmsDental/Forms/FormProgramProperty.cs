@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	/// <summary>/// </summary>
 	public partial class FormProgramProperty : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>If true, the program property value will be decrypted when displayed to the user and encrypted when saved to the database.///</summary>
 		private bool _isPassword;
 		public ProgramProperty ProgramPopertyCur;
@@ -24,6 +25,7 @@ namespace OpenPmsDental{
 			_isPassword=isPassword;
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProgramProperty>(textValue,nameof(ProgramProperty.PropertyValue));
 			Lan.F(this);
 		}
 
@@ -47,6 +49,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			string progName=Programs.GetProgram(ProgramPopertyCur.ProgramNum).ProgName;
 			ProgramProperty programPropertyOld=ProgramPopertyCur.Copy();
 			if(_isPassword) {

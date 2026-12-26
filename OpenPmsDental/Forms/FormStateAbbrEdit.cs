@@ -5,6 +5,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormStateAbbrEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private StateAbbr _stateAbbr;
 		///<summary>As loaded.</summary>
 		private readonly StateAbbr _stateAbbrOld;
@@ -14,6 +15,8 @@ namespace OpenPmsDental {
 			_stateAbbrOld=SetupListRefusal.CopyOf(stateAbbr);
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<StateAbbr>(textDescription,nameof(StateAbbr.Description));
+			_textLimits.Set<StateAbbr>(textAbbr,nameof(StateAbbr.Abbr));
 			Lan.F(this);
 		}
 
@@ -47,6 +50,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text=="") {
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

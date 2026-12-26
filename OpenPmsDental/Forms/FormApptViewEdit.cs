@@ -15,6 +15,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormApptViewEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary>24.4 Copy View: the view is a fresh copy of another view. Set with IsNew, so Cancel deletes it, but the copied settings are kept
@@ -53,6 +54,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ApptView>(textDescription,nameof(ApptView.Description));
 			Lan.F(this);
 		}
 
@@ -648,6 +650,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(listProv.SelectedIndices.Count==0){
 				MsgBox.Show(this,"At least one provider must be selected.");
 				return;

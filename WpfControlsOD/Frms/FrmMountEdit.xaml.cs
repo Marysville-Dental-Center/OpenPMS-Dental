@@ -15,12 +15,15 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmMountEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Mount MountCur=null;
 		List<Def> _listDefsImageCats;
 
 		///<summary></summary>
 		public FrmMountEdit(){
 			InitializeComponent();
+			_textLimits.Set<Mount>(textDescription,nameof(Mount.Description));
+			_textLimits.Set<Mount>(textNote,nameof(Mount.Note));
 			Load+=FrmMountEdit_Load;
 			PreviewKeyDown+=FrmMountEdit_PreviewKeyDown;
 		}
@@ -132,6 +135,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(listCategory.SelectedIndex==-1){
 				MsgBox.Show(this,"Please select a category.");
 				return;

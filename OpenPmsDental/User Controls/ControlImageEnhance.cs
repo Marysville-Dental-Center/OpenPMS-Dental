@@ -269,7 +269,8 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ImageAdjustPresets)){
 				return;
 			}
-			InputBox inputBox=new InputBox(Lan.g(this,"Name of the new preset"));
+			InputBox inputBox=new InputBox(new InputBoxParam { InputBoxType_=InputBoxType.TextBox,LabelText=Lan.g(this,"Name of the new preset"),
+				MaxLengthText=(int)ColumnWidths.Get<ImageAdjustPreset>(nameof(ImageAdjustPreset.Description)).Max });
 			inputBox.ShowDialog();
 			if(inputBox.IsDialogCancel || string.IsNullOrWhiteSpace(inputBox.StringResult)){
 				return;

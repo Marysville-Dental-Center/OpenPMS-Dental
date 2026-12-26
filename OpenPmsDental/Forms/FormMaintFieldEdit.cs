@@ -10,11 +10,14 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	///<summary>Edits a result field in memory: name, type, and for a number its unit and optional limits; required. The item window saves it.</summary>
 	public partial class FormMaintFieldEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private MaintField _maintField;
 
 		public FormMaintFieldEdit(MaintField maintField) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MaintField>(textName,nameof(MaintField.FieldName));
+			_textLimits.Set<MaintField>(textUnit,nameof(MaintField.Unit));
 			Lan.F(this);
 			_maintField=maintField;
 		}
@@ -72,6 +75,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			bool isNumber=GetFieldType()==EnumMaintFieldType.Number;
 			double valueMin=0;
 			double valueMax=0;

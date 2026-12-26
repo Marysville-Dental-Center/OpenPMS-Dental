@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormMountItemDefEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public MountItemDef MountItemDefCur;
 		///<summary>FB-1: the type of the whole mount, chosen on the mount (FormMountDefEdit). An X-ray mount's slots are radiographs, so
 		///there is no kind to pick; a photo mount's slot is an intraoral or an extraoral photo. A mount can no longer mix the two.</summary>
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 		public FormMountItemDefEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MountItemDef>(textToothNumbers,nameof(MountItemDef.ToothNumbers));
+			_textLimits.Set<MountItemDef>(textTextShowing,nameof(MountItemDef.TextShowing));
 			Lan.F(this);
 		}
 
@@ -98,6 +101,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textXpos.IsValid()
 				|| !textYpos.IsValid()
 				|| !textWidth.IsValid()

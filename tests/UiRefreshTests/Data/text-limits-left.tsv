@@ -1,0 +1,12 @@
+﻿# TEXT-LENGTHS (TextLimitSourceTests): boxes whose text goes into a varchar column and that have no limit from it: window, box, column, width. The list only gets shorter.
+# FormCarriers and FormProviderSetup: search boxes, whose text fills the window of a new carrier or provider, which has its limits. FormChooseDatabase: the connection's
+# settings, stored on this computer. FormPaySimple: a card's zip code. FormClaimEdit: a value code of two characters, filled by a list.
+FormCarriers textCarrier carrier.CarrierName 255
+FormChooseDatabase textPassword centralconnection.MySqlPassword 255
+FormChooseDatabase textPassword2 centralconnection.OdPassword 255
+FormChooseDatabase textUser centralconnection.MySqlUser 255
+FormChooseDatabase textUser2 centralconnection.OdUser 255
+FormClaimEdit textBoxVCCode claimvalcodelog.ValCode 2
+FormPaySimple textZipCode creditcard.Zip 255
+FormProviderSetup textFirstName provider.FName 100
+FormProviderSetup textLastName provider.LName 100

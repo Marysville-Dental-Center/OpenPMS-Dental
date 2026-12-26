@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormCertEmployee:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public CertEmployee CertEmployee;
 		public Cert Cert;
 		public Employee Employee;
@@ -17,6 +18,7 @@ namespace OpenPmsDental {
 		public FormCertEmployee() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<CertEmployee>(textNote,nameof(CertEmployee.Note));
 			Lan.F(this);
 		}
 
@@ -53,6 +55,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDateCompleted.IsValid() || textDateCompleted.Text=="") {
 				MsgBox.Show(this,"Please enter a valid date.");
 				return;

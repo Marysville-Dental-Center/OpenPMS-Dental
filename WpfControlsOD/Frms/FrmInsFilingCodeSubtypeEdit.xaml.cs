@@ -14,12 +14,14 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmInsFilingCodeSubtypeEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public InsFilingCodeSubtype InsFilingCodeSubtypeCur;
 
 		///<summary></summary>
 		public FrmInsFilingCodeSubtypeEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<InsFilingCodeSubtype>(textDescription,nameof(InsFilingCodeSubtype.Descript));
 			Load+=FrmInsFilingCodeSubtypeEdit_Load;
 			PreviewKeyDown+=FrmInsFilingcodeSubtypeEdit_PreviewKeyDown;
 		}
@@ -53,6 +55,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(this.textDescription.Text==""){
 				MessageBox.Show(Lans.g(this,"Please enter a description."));
 				return;

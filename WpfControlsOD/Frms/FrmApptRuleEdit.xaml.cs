@@ -13,6 +13,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmApptRuleEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private AppointmentRule _appointmentRule;
@@ -28,6 +29,9 @@ namespace OpenPmsDental {
 			_appointmentRule=appointmentRule.Clone();
 			_appointmentRuleOld=appointmentRule.Clone();
 			InitializeComponent();
+			_textLimits.Set<AppointmentRule>(textRuleDesc,nameof(AppointmentRule.RuleDesc));
+			_textLimits.Set<AppointmentRule>(textCodeStart,nameof(AppointmentRule.CodeStart));
+			_textLimits.Set<AppointmentRule>(textCodeEnd,nameof(AppointmentRule.CodeEnd));
 			Load+=FrmApptRuleEdit_Load;
 			PreviewKeyDown+=FrmApptRuleEdit_PreviewKeyDown;
 		}
@@ -61,6 +65,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textRuleDesc.Text==""){
 				MsgBox.Show(this,"Description not allowed to be blank.");
 				return;

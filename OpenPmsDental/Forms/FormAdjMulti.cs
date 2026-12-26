@@ -14,6 +14,7 @@ using System.Windows.Media.TextFormatting;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormAdjMulti:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - Private
 		///<summary>The list of new adjustments that the user is trying to add. Procedures associated to these procedures will always display regardless of filters.</summary>
 		private List<Adjustment> _listAdjustments;
@@ -40,6 +41,7 @@ namespace OpenPmsDental {
 		public FormAdjMulti(Patient patient,List<long> listProcNums=null,List<Adjustment> listAdjustments=null) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Adjustment>(textNote,nameof(Adjustment.AdjNote));
 			Lan.F(this);
 			_patient=patient;
 			_listProcNums=listProcNums??new List<long>();
@@ -219,6 +221,9 @@ namespace OpenPmsDental {
 		#region Methods - Private
 		///<summary>Adds a singular unassigned adjustment if no procedure is currently selected otherwise adds one adjustment per procedure selected. Every adjustment created utilizes the values set in the current UI. Returns false if the UI is in an invalid state, otherwise returns true.</summary>
 		private bool AddAdjustments() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!IsValid()) {
 				return false;
 			}

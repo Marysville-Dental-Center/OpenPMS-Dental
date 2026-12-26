@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness.Api.AppointmentsArea;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormScheduleBlockEdit : FormODBase	{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Schedule _schedule;
@@ -26,6 +27,7 @@ namespace OpenPmsDental{
 		public FormScheduleBlockEdit(Schedule schedule, long clinicNum, List<Def> listDefsToShow=null) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Schedule>(textNote,nameof(Schedule.Note));
 			_schedule=schedule;
 			_clinicNum=clinicNum;
 			_listDefsBlockoutCategories=listDefsToShow;
@@ -106,6 +108,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) { 
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(listOp.SelectedIndices.Count==0){
 				MsgBox.Show(this,"Please select at least one operatory first.");
 				return;

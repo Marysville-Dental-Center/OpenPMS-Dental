@@ -21,6 +21,7 @@ using EmailAddress=OpenPmsDentalBusiness.EmailAddress;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormEmailAddressEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EmailAddress _emailAddress;
 		private bool _isNew;
 		private OAuthType _authenticationType=OAuthType.None;
@@ -39,6 +40,11 @@ namespace OpenPmsDental{
 		public FormEmailAddressEdit(EmailAddress emailAddress,bool isOpenedFromEmailSetup=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EmailAddress>(textSMTPserver,nameof(EmailAddress.SMTPserver));
+			_textLimits.Set<EmailAddress>(textUsername,nameof(EmailAddress.EmailUsername));
+			_textLimits.Set<EmailAddress>(textSender,nameof(EmailAddress.SenderAddress));
+			_textLimits.Set<EmailAddress>(textSMTPserverIncoming,nameof(EmailAddress.Pop3ServerIncoming));
+			_textLimits.Set<EmailAddress>(textParams,nameof(EmailAddress.QueryString));
 			Lan.F(this);
 			_emailAddress=emailAddress;
 			_authenticationType=emailAddress.AuthenticationType;
@@ -742,6 +748,9 @@ namespace OpenPmsDental{
 		///(setEmailAddressPassword, write-only). The window stays open: Save closes it, a sign-in goes on. Returns false, with the reason shown, if
 		///nothing was saved.</summary>
 		private bool SaveAddress() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			try {
 				PIn.Int(textPort.Text);
 			}

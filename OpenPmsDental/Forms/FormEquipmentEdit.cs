@@ -11,6 +11,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormEquipmentEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Equipment EquipmentCur;
 		public bool IsNew;
 		///<summary>As loaded.</summary>
@@ -19,6 +20,11 @@ namespace OpenPmsDental {
 		public FormEquipmentEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Equipment>(textDescription,nameof(Equipment.Description));
+			_textLimits.Set<Equipment>(textSerialNumber,nameof(Equipment.SerialNumber));
+			_textLimits.Set<Equipment>(textModelYear,nameof(Equipment.ModelYear));
+			_textLimits.Set<Equipment>(textLocation,nameof(Equipment.Location));
+			_textLimits.Set<Equipment>(textStatus,nameof(Equipment.Status));
 			Lan.F(this);
 		}
 
@@ -73,6 +79,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDatePurchased.IsValid()
 				|| !textDateSold.IsValid()
 				|| !textPurchaseCost.IsValid()

@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormInterventionEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Intervention InterventionCur;
 		///<summary>This bool will determine if we show every intervention type we support or only a specific subset related to the form we launch from.  Currently only set to true when adding an intervention from FormInterventions when pressing the Add button.</summary>
 		public bool IsAllTypes;
@@ -20,6 +21,7 @@ namespace OpenPmsDental {
 		public FormInterventionEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Intervention>(textNote,nameof(Intervention.Note));
 			Lan.F(this);
 		}
 
@@ -180,6 +182,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//validate--------------------------------------
 			DateTime date;
 			if(textDate.Text=="") {

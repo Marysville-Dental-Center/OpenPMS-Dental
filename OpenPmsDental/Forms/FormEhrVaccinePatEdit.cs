@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrVaccinePatEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public VaccinePat VaccinePatCur;
 		public bool IsNew;
 		private long _provNumSelectedOrdering;
@@ -27,6 +28,10 @@ namespace OpenPmsDental {
 		public FormEhrVaccinePatEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<VaccinePat>(textLotNum,nameof(VaccinePat.LotNumber));
+			_textLimits.Set<VaccinePat>(textNote,nameof(VaccinePat.Note));
+			_textLimits.Set<VaccinePat>(textFilledCity,nameof(VaccinePat.FilledCity));
+			_textLimits.Set<VaccinePat>(textFilledSt,nameof(VaccinePat.FilledST));
 		}
 
 		private void FormVaccinePatEdit_Load(object sender,EventArgs e) {
@@ -326,6 +331,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDateExpiration.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;

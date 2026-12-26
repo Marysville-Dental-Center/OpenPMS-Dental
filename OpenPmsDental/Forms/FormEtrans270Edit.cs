@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans270Edit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Etrans EtransCur;
 		private Etrans _etransAck271;
 		private string _msgText;
@@ -47,6 +48,7 @@ namespace OpenPmsDental {
 		public FormEtrans270Edit(long patPlanNum,long planNum,long subNum,bool isDependent,long subPatNum,bool isCoinsuranceInverted) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Etrans>(textNote,nameof(Etrans.Note));
 			Lan.F(this);
 			_patPlanNum=patPlanNum;
 			_planNum=planNum;
@@ -491,6 +493,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			EtransCur.Note=textNote.Text;
 			//CLAIMS-MOVE-10 (E10): with the claims area served the note through updateEtransNote; a refusal is shown and the window stays open.
 			bool isServed;

@@ -17,6 +17,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormCarrierEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public Carrier CarrierCur;
@@ -28,6 +29,14 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Carrier>(textCarrierName,nameof(Carrier.CarrierName));
+			_textLimits.Set<Carrier>(textPhone,nameof(Carrier.Phone));
+			_textLimits.Set<Carrier>(textAddress,nameof(Carrier.Address));
+			_textLimits.Set<Carrier>(textAddress2,nameof(Carrier.Address2));
+			_textLimits.Set<Carrier>(textCity,nameof(Carrier.City));
+			_textLimits.Set<Carrier>(textState,nameof(Carrier.State));
+			_textLimits.Set<Carrier>(textZip,nameof(Carrier.Zip));
+			_textLimits.Set<Carrier>(textElectID,nameof(Carrier.ElectID));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the carrier's phone field.
 			ClickToCall.AddToField(textPhone,CallKind.Carrier);
 			Lan.F(this);
@@ -268,6 +277,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(Carriers.IsNameBlank(textCarrierName.Text)){
 				MessageBox.Show(Lan.g(this,"Carrier Name cannot be blank."));
 				return;

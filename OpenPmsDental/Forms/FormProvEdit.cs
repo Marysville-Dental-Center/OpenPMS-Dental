@@ -17,6 +17,7 @@ using System.Text;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormProvEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Provider Identifiers showing in the list for this provider.</summary>
 		private ProviderIdent[] ProviderIdentArray;
 		private List<SchoolClass> _listSchoolClasses;
@@ -38,6 +39,24 @@ namespace OpenPmsDental{
 		public FormProvEdit(){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<ProviderClinic>(textDEANum,nameof(ProviderClinic.DEANum));
+			_textLimits.Set<ProviderClinic>(textStateLicense,nameof(ProviderClinic.StateLicense));
+			_textLimits.Set<ProviderClinic>(textStateRxID,nameof(ProviderClinic.StateRxID));
+			_textLimits.Set<ProviderClinic>(textStateWhereLicensed,nameof(ProviderClinic.StateWhereLicensed));
+			_textLimits.Set<Provider>(textAbbr,nameof(Provider.Abbr));
+			_textLimits.Set<Provider>(textLName,nameof(Provider.LName));
+			_textLimits.Set<Provider>(textFName,nameof(Provider.FName));
+			_textLimits.Set<Provider>(textMI,nameof(Provider.MI));
+			_textLimits.Set<Provider>(textSuffix,nameof(Provider.Suffix));
+			_textLimits.Set<Provider>(textPreferredName,nameof(Provider.PreferredName));
+			_textLimits.Set<Provider>(textSSN,nameof(Provider.SSN));
+			_textLimits.Set<Provider>(textMedicaidID,nameof(Provider.MedicaidID));
+			_textLimits.Set<Provider>(textNationalProvID,nameof(Provider.NationalProvID));
+			_textLimits.Set<Provider>(textCanadianOfficeNum,nameof(Provider.CanadianOfficeNum));
+			_textLimits.Set<Provider>(textCustomID,nameof(Provider.CustomID));
+			_textLimits.Set<Provider>(textSchedRules,nameof(Provider.SchedNote));
+			_textLimits.Set<Provider>(textTaxonomyOverride,nameof(Provider.TaxonomyCodeOverride));
+			_textLimits.Set<Userod>(textUserName,nameof(Userod.UserName));
 			Lan.F(this);
 			//ProvCur=provCur;
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
@@ -370,6 +389,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!dateTerm.IsValid()) {
 				MsgBox.Show(this,"Term Date invalid.");
 				return;

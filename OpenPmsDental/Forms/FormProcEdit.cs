@@ -19,6 +19,7 @@ using OpenPmsDentalBusiness.Api.Speech;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormProcEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Mostly used for permissions.</summary>
 		public bool IsNew;
 		public List<ClaimProcHist> ListClaimProcHists;
@@ -106,6 +107,8 @@ namespace OpenPmsDental {
 			//HistList=null;
 			//LoopList=null;
 			InitializeComponent();
+			_textLimits.Set<Procedure>(textBillingNote,nameof(Procedure.BillingNote));
+			_textLimits.Set<Procedure>(textClaimNote,nameof(Procedure.ClaimNote));
 			_apiSigners=SignerL.Open(this);
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -2471,6 +2474,9 @@ namespace OpenPmsDental {
 
 		///<summary>MUST call EntriesAreValid first.  Used from OK_Click and from butSetComplete_Click</summary>
 		private void SaveAndClose() {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(_dictationNoteBox?.CanSave()==false) { return; }//SCRIBE-1c: its dictation is recorded, or its text not in the note yet
 			if(!NoteMerge_TryResolve()) { return; }//25.4 Procedure Note Merge (M2-NOTES), FormProcEdit.NoteMerge.cs
 			if(!IsTopazSignatureReachable()) {//S3a-14f: before anything is written (the claimprocs below), not only at SaveSignature

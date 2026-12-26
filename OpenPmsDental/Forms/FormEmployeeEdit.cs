@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormEmployeeEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public Employee EmployeeCur;
@@ -21,6 +22,13 @@ namespace OpenPmsDental{
 		public FormEmployeeEdit(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Employee>(textLName,nameof(Employee.LName));
+			_textLimits.Set<Employee>(textFName,nameof(Employee.FName));
+			_textLimits.Set<Employee>(textMI,nameof(Employee.MiddleI));
+			_textLimits.Set<Employee>(textPayrollID,nameof(Employee.PayrollID));
+			_textLimits.Set<Employee>(textWirelessPhone,nameof(Employee.WirelessPhone));
+			_textLimits.Set<Employee>(textEmailWork,nameof(Employee.EmailWork));
+			_textLimits.Set<Employee>(textEmailPersonal,nameof(Employee.EmailPersonal));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the employee's wireless phone and extension fields.
 			ClickToCall.AddToField(textWirelessPhone,CallKind.Employee);
 			ClickToCall.AddToField(textPhoneExt,CallKind.Extension);
@@ -68,6 +76,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			Employee employeeOld=EmployeeCur.Copy();
 			EmployeeCur.IsHidden=checkIsHidden.Checked;
 			EmployeeCur.LName=textLName.Text.Trim();//remove any leading/trailing whitespace

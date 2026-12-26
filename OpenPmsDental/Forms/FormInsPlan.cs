@@ -25,6 +25,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 ///<summary></summary>
 	public partial class FormInsPlan : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The InsPlan is always inserted before opening this form.</summary>
 		public bool IsNewPlan;
 		///<summary>The PatPlan is always inserted before opening this form.</summary>
@@ -100,6 +101,26 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Carrier>(textCarrier,nameof(Carrier.CarrierName));
+			_textLimits.Set<Carrier>(textPhone,nameof(Carrier.Phone));
+			_textLimits.Set<Carrier>(textAddress,nameof(Carrier.Address));
+			_textLimits.Set<Carrier>(textAddress2,nameof(Carrier.Address2));
+			_textLimits.Set<Carrier>(textCity,nameof(Carrier.City));
+			_textLimits.Set<Carrier>(textState,nameof(Carrier.State));
+			_textLimits.Set<Carrier>(textZip,nameof(Carrier.Zip));
+			_textLimits.Set<Carrier>(textElectID,nameof(Carrier.ElectID));
+			_textLimits.Set<InsSub>(textSubscriberID,nameof(InsSub.SubscriberID));
+			_textLimits.Set<InsSub>(textSubscNote,nameof(InsSub.SubscNote));
+			_textLimits.Set<InsPlan>(textGroupName,nameof(InsPlan.GroupName));
+			_textLimits.Set<InsPlan>(textGroupNum,nameof(InsPlan.GroupNum));
+			_textLimits.Set<InsPlan>(textBIN,nameof(InsPlan.RxBIN));
+			_textLimits.Set<InsPlan>(textDivisionNo,nameof(InsPlan.DivisionNo));
+			_textLimits.Set<InsPlan>(textPlanFlag,nameof(InsPlan.CanadianPlanFlag));
+			_textLimits.Set<InsPlan>(textCanadianDiagCode,nameof(InsPlan.CanadianDiagnosticCode));
+			_textLimits.Set<InsPlan>(textCanadianInstCode,nameof(InsPlan.CanadianInstitutionCode));
+			_textLimits.Set<InsPlan>(textTrojanID,nameof(InsPlan.TrojanID));
+			_textLimits.Set<InsPlan>(textPlanNote,nameof(InsPlan.PlanNote));
+			_textLimits.Set<PatPlan>(textPatID,nameof(PatPlan.PatID));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the carrier's phone field.
 			ClickToCall.AddToField(textPhone,CallKind.Carrier);
 			_insPlan=insPlan;
@@ -1452,7 +1473,8 @@ namespace OpenPmsDental {
 			if(_insSub.BenefitNotes!="") {
 				_insSub.BenefitNotes+="\r\n--------------------------------\r\n";
 			}
-			_insSub.BenefitNotes+=trojanObject.BenefitNotes;
+			//Each fetch adds all of it: the oldest go when there is no more room.
+			_insSub.BenefitNotes=TextFit.Newest(_insSub.BenefitNotes+trojanObject.BenefitNotes,ColumnWidths.Get<InsSub>(nameof(InsSub.BenefitNotes)));
 			if(trojanObject.PlanNote!="") {
 				if(textPlanNote.Text=="") {
 					textPlanNote.Text=trojanObject.PlanNote;
@@ -2654,6 +2676,9 @@ namespace OpenPmsDental {
 		///isSaving: also asks about the received claims of a carrier whose name changes.  A new carrier, employer or fee schedule is made at the end,
 		///after every check and question, so that Cancel or No leaves nothing behind.</summary>
 		private bool FillPlanCurFromForm(bool isSaving=false) {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!textDateEffect.IsValid()
 				|| !textDateTerm.IsValid()
 				|| !textDateLastVerifiedBenefits.IsValid()

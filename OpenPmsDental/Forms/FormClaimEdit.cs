@@ -18,6 +18,7 @@ using OpenPmsDentalBusiness.Eclaims;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormClaimEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary>If this claim edit window is accessed from the batch ins window, then set this to true to hide the batch button in this window and prevent loop.</summary>
@@ -109,6 +110,32 @@ namespace OpenPmsDental{
 			_listClaimProcsForClaim=new List<ClaimProc>();
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<Claim>(textPriorAuth,nameof(Claim.PriorAuthorizationNumber));
+			_textLimits.Set<Claim>(textPredeterm,nameof(Claim.PreAuthString));
+			_textLimits.Set<Claim>(textReasonUnder,nameof(Claim.ReasonUnderPaid));
+			_textLimits.Set<Claim>(textNote,nameof(Claim.ClaimNote));
+			_textLimits.Set<Claim>(textRefNum,nameof(Claim.RefNumString));
+			_textLimits.Set<Claim>(textAccidentST,nameof(Claim.AccidentST));
+			_textLimits.Set<Claim>(textClaimIdentifier,nameof(Claim.ClaimIdentifier));
+			_textLimits.Set<Claim>(textOrigRefNum,nameof(Claim.OrigRefNum));
+			_textLimits.Set<Claim>(textAttachID,nameof(Claim.AttachmentID));
+			_textLimits.Set<Claim>(textEDSAttachmentID,nameof(Claim.AttachmentID));
+			_textLimits.Set<Claim>(textReferralProvider,nameof(Claim.CanadianReferralProviderNum));
+			_textLimits.Set<Claim>(textBillType,nameof(Claim.UniformBillType));
+			_textLimits.Set<Claim>(textAdmissionType,nameof(Claim.AdmissionTypeCode));
+			_textLimits.Set<Claim>(textAdmissionSource,nameof(Claim.AdmissionSourceCode));
+			_textLimits.Set<Claim>(textPatientStatus,nameof(Claim.PatientStatusCode));
+			_textLimits.Set<ClaimCondCodeLog>(textCode0,nameof(ClaimCondCodeLog.Code0));
+			_textLimits.Set<ClaimCondCodeLog>(textCode1,nameof(ClaimCondCodeLog.Code1));
+			_textLimits.Set<ClaimCondCodeLog>(textCode2,nameof(ClaimCondCodeLog.Code2));
+			_textLimits.Set<ClaimCondCodeLog>(textCode3,nameof(ClaimCondCodeLog.Code3));
+			_textLimits.Set<ClaimCondCodeLog>(textCode4,nameof(ClaimCondCodeLog.Code4));
+			_textLimits.Set<ClaimCondCodeLog>(textCode5,nameof(ClaimCondCodeLog.Code5));
+			_textLimits.Set<ClaimCondCodeLog>(textCode6,nameof(ClaimCondCodeLog.Code6));
+			_textLimits.Set<ClaimCondCodeLog>(textCode7,nameof(ClaimCondCodeLog.Code7));
+			_textLimits.Set<ClaimCondCodeLog>(textCode8,nameof(ClaimCondCodeLog.Code8));
+			_textLimits.Set<ClaimCondCodeLog>(textCode9,nameof(ClaimCondCodeLog.Code9));
+			_textLimits.Set<ClaimCondCodeLog>(textCode10,nameof(ClaimCondCodeLog.Code10));
 			SetBounds();//this calculates the height but does not set it.
 			//tbPay.CellDoubleClicked += new OpenPmsDental.ContrTable.CellEventHandler(tbPay_CellDoubleClicked);
 			//tbProc.CellClicked += new OpenPmsDental.ContrTable.CellEventHandler(tbProc_CellClicked);
@@ -3028,6 +3055,7 @@ namespace OpenPmsDental{
 			inputBoxParam.InputBoxType_=InputBoxType.TextBox;
 			inputBoxParam.LabelText=Lan.g(this,"Filename");
 			inputBoxParam.Text=_claim.Attachments[selectedIndex].DisplayedFileName;
+			inputBoxParam.MaxLengthText=(int)ColumnWidths.Get<ClaimAttach>(nameof(ClaimAttach.DisplayedFileName)).Max;
 			InputBox inputBox=new InputBox(inputBoxParam);
 			inputBox.ShowDialog();
 			if(inputBox.IsDialogCancel) {
@@ -3726,6 +3754,9 @@ namespace OpenPmsDental{
 		
 		/// <summary>Also handles Canadian warnings.</summary>
 		private bool ClaimIsValid() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(	 !textDateService.IsValid()
 				|| !textDateSent.IsValid()
 				|| !textDateSentOrig.IsValid()

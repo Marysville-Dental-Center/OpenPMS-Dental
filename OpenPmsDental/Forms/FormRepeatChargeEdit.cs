@@ -14,6 +14,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormRepeatChargeEdit :FormODBase{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private RepeatCharge _repeatCharge;
@@ -40,6 +41,11 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<RepeatCharge>(textCode,nameof(RepeatCharge.ProcCode));
+			_textLimits.Set<RepeatCharge>(textNpi,nameof(RepeatCharge.Npi));
+			_textLimits.Set<RepeatCharge>(textErxAccountId,nameof(RepeatCharge.ErxAccountId));
+			_textLimits.Set<RepeatCharge>(textNote,nameof(RepeatCharge.Note));
+			_textLimits.Set<RepeatCharge>(textProvName,nameof(RepeatCharge.ProviderName));
 			Lan.F(this);
 			_repeatCharge=repeatCur;
 			_repeatChargeOld=repeatCur.Copy();
@@ -357,6 +363,9 @@ namespace OpenPmsDental{
 
 		///<summary>Updates the repeatCharge with the values entered on the form.</summary>
 		private bool UpdateRepeatCharge(RepeatCharge repeatCharge) {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!textChargeAmt.IsValid()
 				|| !textDateStart.IsValid()
 				|| !textDateStop.IsValid()

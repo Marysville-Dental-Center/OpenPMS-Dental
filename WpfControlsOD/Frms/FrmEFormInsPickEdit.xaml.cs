@@ -11,6 +11,7 @@ namespace OpenPmsDental {
 	///the three option labels (PickListVis), Auto Import, layout and conditional logic. There is no Required box: an empty answer means None, which
 	///is always a valid answer. Not patient facing.</summary>
 	public partial class FrmEFormInsPickEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>This is the object being edited.</summary>
 		public EFormField EFormFieldCur;
 		///<summary>All the siblings.</summary>
@@ -26,6 +27,7 @@ namespace OpenPmsDental {
 
 		public FrmEFormInsPickEdit() {
 			InitializeComponent();
+			_textLimits.Set<EFormField>(textLabel,nameof(EFormField.ValueLabel));
 			Load+=FrmEFormInsPickEdit_Load;
 			PreviewKeyDown+=FrmEFormInsPickEdit_PreviewKeyDown;
 			comboSlot.SelectionChangeCommitted+=comboSlot_SelectionChangeCommitted;
@@ -118,6 +120,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
 			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
 			if(labelProblem!=""){

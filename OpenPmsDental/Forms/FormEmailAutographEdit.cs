@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	///<summary>Email autograph edit.</summary>
 	public partial class FormEmailAutographEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -22,6 +23,9 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EmailAutograph>(textDescription,nameof(EmailAutograph.Description));
+			_textLimits.Set<EmailAutograph>(textEmailAddress,nameof(EmailAutograph.EmailAddress));
+			_textLimits.Set<EmailAutograph>(textAutographText,nameof(EmailAutograph.AutographText));
 			Lan.F(this);
 			EmailAutographCur=emailAutograph;
 			IsNew=isNew;
@@ -34,6 +38,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textAutographText.Text=="") {
 				MsgBox.Show(this,"Autograph Text cannot be blank.");
 				return;

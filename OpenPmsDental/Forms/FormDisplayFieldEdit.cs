@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormDisplayFieldEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The grid's header font (GridOD's _fontHeader is FontGridBold), to measure the column's minimum width. The shared token: never
 		///dispose it (UI-2a-4).</summary>
 		private Font _font=UiTheme.FontGridBold;
@@ -24,6 +25,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<DisplayField>(textDescription,nameof(DisplayField.Description));
+			_textLimits.Set<DisplayField>(textDescriptionOverride,nameof(DisplayField.DescriptionOverride));
 			Lan.F(this);
 		}
 
@@ -79,6 +82,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textWidth.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

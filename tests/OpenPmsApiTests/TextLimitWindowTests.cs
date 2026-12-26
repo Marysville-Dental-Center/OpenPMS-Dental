@@ -138,6 +138,19 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A box that takes less on purpose keeps its own limit.</summary>
+		[TestMethod]
+		public void ABoxsOwnShorterLimit_Stays() {
+			WpfGalleryKit.RunSta(() => {
+				using TextBox textBox=new TextBox { MaxLength=5 };
+				new TextLimits().Set(textBox,new ColumnWidth("example","Ten",10,isBytes:false),"Example");
+				Assert.AreEqual(5,textBox.MaxLength);
+				WpfControls.UI.TextBox textBoxWpf=new WpfControls.UI.TextBox { MaxLength=12 };
+				new TextLimits().Set(textBoxWpf,new ColumnWidth("example","Ten",10,isBytes:false),"Example");
+				Assert.AreEqual(10,textBoxWpf.MaxLength);
+			});
+		}
+
 		[TestMethod]
 		public void Paste_ThatFits_IsTheBoxsOwn() {
 			WpfGalleryKit.RunSta(() => {

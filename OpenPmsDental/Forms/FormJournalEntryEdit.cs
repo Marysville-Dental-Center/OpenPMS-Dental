@@ -9,6 +9,7 @@ using CodeBase;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormJournalEntryEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		//private ArrayList PosIndex=new ArrayList();
@@ -23,6 +24,10 @@ namespace OpenPmsDental{
 		public FormJournalEntryEdit(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<JournalEntry>(textMemo,nameof(JournalEntry.Memo));
+			_textLimits.Set<JournalEntry>(textCheckNumber,nameof(JournalEntry.CheckNumber));
+			_textLimits.Set<JournalEntry>(textPayee,nameof(JournalEntry.Payee));
+			_textLimits.Set<JournalEntry>(textNotes,nameof(JournalEntry.Notes));
 			Lan.F(this);
 		}
 
@@ -121,6 +126,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDebit.IsValid() || !textCredit.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

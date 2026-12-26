@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmApptFieldDefEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public ApptFieldDef ApptFieldDef;
@@ -23,6 +24,8 @@ namespace OpenPmsDental {
 		public FrmApptFieldDefEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<ApptFieldDef>(textName,nameof(ApptFieldDef.FieldName));
+			_textLimits.Set<ApptFieldDef>(textPickList,nameof(ApptFieldDef.PickList));
 			KeyDown+=Frm_KeyDown;
 			PreviewKeyDown+=FrmApptFieldDefEdit_PreviewKeyDown;
 			Load+=FrmApptFieldDefEdit_Load;
@@ -93,6 +96,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(string.IsNullOrWhiteSpace(textName.Text)) {
 				MsgBox.Show(this,"Please enter a field name.");
 				return;

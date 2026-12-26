@@ -13,10 +13,12 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmSupplyNeededEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public SupplyNeeded SupplyNeededCur;
 
 		public FrmSupplyNeededEdit() {
 			InitializeComponent();
+			_textLimits.Set<SupplyNeeded>(textDescription,nameof(SupplyNeeded.Description));
 			KeyDown+=Frm_KeyDown;
 			Load+=FrmSupplyNeededEdit_Load;
 			PreviewKeyDown+=FrmSupplyNeededEdit_PreviewKeyDown;
@@ -52,6 +54,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textVDate.IsValid()){
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

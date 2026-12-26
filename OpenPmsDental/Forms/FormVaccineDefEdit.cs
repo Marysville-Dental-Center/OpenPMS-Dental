@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormVaccineDefEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public VaccineDef VaccineDefCur;
 		public bool IsNew;
 		private List<DrugManufacturer> _listDrugManufacturers;
@@ -17,6 +18,8 @@ namespace OpenPmsDental {
 		public FormVaccineDefEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<VaccineDef>(textCVXCode,nameof(VaccineDef.CVXCode));
+			_textLimits.Set<VaccineDef>(textVaccineName,nameof(VaccineDef.VaccineName));
 			Lan.F(this);
 		}
 
@@ -64,6 +67,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textCVXCode.Text=="" || textVaccineName.Text=="") {
 				MsgBox.Show(this,"Blank fields are not allowed.");
 				return;

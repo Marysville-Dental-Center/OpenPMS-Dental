@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 	///and the result fields. A new item's first due date (the anchor) is today unless the caller set one. Saving logs the change under
 	///MaintenanceSetup. The caller checks MaintenanceSetup before opening it.</summary>
 	public partial class FormMaintItemEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private MaintItem _maintItem;
 		private MaintItem _maintItemOld;
 		private bool _isNew;
@@ -36,6 +37,8 @@ namespace OpenPmsDental {
 		public FormMaintItemEdit(MaintItem maintItem,bool isNew) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MaintItem>(textName,nameof(MaintItem.ItemName));
+			_textLimits.Set<MaintItem>(textDescription,nameof(MaintItem.Description));
 			Lan.F(this);
 			_maintItem=maintItem;
 			_maintItemOld=maintItem.Copy();
@@ -564,6 +567,9 @@ namespace OpenPmsDental {
 
 		#region Save and delete
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textCount.IsValid() || !textLead.IsValid() || !textAnchor.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

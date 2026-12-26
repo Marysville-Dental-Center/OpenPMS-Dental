@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormSigElementDefEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Required to be set before opening this form.</summary>
 		public SigElementDef SigElementDefCur;
 		public bool IsNew;
@@ -27,6 +28,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SigElementDef>(textSigText,nameof(SigElementDef.SigText));
 			Lan.F(this);
 		}
 
@@ -170,6 +172,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textLightRow.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

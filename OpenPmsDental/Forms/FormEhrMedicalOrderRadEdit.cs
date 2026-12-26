@@ -6,6 +6,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrMedicalOrderRadEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public MedicalOrder MedOrderCur;
 		public bool IsNew;
 		private List<Provider> _listProviders;
@@ -13,6 +14,7 @@ namespace OpenPmsDental {
 		public FormEhrMedicalOrderRadEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MedicalOrder>(textDescription,nameof(MedicalOrder.Description));
 		}
 
 		private void FormMedicalOrderRadEdit_Load(object sender,EventArgs e) {
@@ -48,6 +50,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text=="") {
 				MessageBox.Show(this,"Please enter a description.");
 				return;

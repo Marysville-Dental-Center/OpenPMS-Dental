@@ -13,6 +13,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary> </summary>
 	public partial class FrmQuickPasteNoteEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public QuickPasteNote QuickPasteNoteCur;
 		public bool IsReadOnly;
 
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 		public FrmQuickPasteNoteEdit(QuickPasteNote quickPasteNote){
 			QuickPasteNoteCur=quickPasteNote.Copy();
 			InitializeComponent();
+			_textLimits.Set<QuickPasteNote>(textAbbreviation,nameof(QuickPasteNote.Abbreviation));
+			_textLimits.Set<QuickPasteNote>(textNote,nameof(QuickPasteNote.Note));
 			Load+=FrmQuickPasteNoteEdit_Load;
 			textNote.TextChanged+=textNote_TextChanged;
 			PreviewKeyDown+=FrmQuickPasteNoteEdit_PreviewKeyDown;
@@ -54,6 +57,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textAbbreviation.Text.Contains("?")) {
 				MsgBox.Show(this,"Question mark not allowed in abbreviation.  Use the question mark later when trying to insert a quick note.");
 				return;

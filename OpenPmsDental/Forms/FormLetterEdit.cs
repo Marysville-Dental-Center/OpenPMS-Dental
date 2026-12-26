@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormLetterEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public Letter LetterCur;
@@ -24,6 +25,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Letter>(textDescription,nameof(Letter.Description));
+			_textLimits.Set<Letter>(textBody,nameof(Letter.BodyText));
 			Lan.F(this);
 		}
 
@@ -34,6 +37,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			LetterCur.Description=textDescription.Text;
 			LetterCur.BodyText=textBody.Text;
 			bool isSaved=SetupSaveL.TrySave(() => {

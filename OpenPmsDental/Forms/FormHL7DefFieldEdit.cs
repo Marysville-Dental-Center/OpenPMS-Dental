@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FormHL7DefFieldEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public HL7DefField HL7DefFieldCur;
 		private List<FieldNameAndType> _listFieldNameAndTypes;
 		public bool IsHL7DefInternal;
@@ -22,6 +23,8 @@ namespace OpenPmsDental {
 		public FormHL7DefFieldEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<HL7DefField>(textTableId,nameof(HL7DefField.TableId));
+			_textLimits.Set<HL7DefField>(textFixedText,nameof(HL7DefField.FixedText));
 			Lan.F(this);
 		}
 
@@ -83,6 +86,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//This button is disabled if IsHL7DefInternal
 			if(!textItemOrder.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry error first.");

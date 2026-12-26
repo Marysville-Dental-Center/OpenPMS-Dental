@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormEbillSetup:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<Ebill> _listEbills;
@@ -35,6 +36,9 @@ namespace OpenPmsDental {
 		public FormEbillSetup() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Ebill>(textClientAcctNumber,nameof(Ebill.ClientAcctNumber));
+			_textLimits.Set<Ebill>(textUserName,nameof(Ebill.ElectUserName));
+			_textLimits.Set<Ebill>(textPassword,nameof(Ebill.ElectPassword));
 			Lan.F(this);
 		}
 
@@ -324,6 +328,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			int methodIndex=listElectBilling.SelectedIndex;
 			if(methodIndex<0) {
 				methodIndex=0;

@@ -14,6 +14,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormContactEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public Contact ContactCur;
@@ -29,6 +30,11 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Contact>(textLName,nameof(Contact.LName));
+			_textLimits.Set<Contact>(textFName,nameof(Contact.FName));
+			_textLimits.Set<Contact>(textWkPhone,nameof(Contact.WkPhone));
+			_textLimits.Set<Contact>(textFax,nameof(Contact.Fax));
+			_textLimits.Set<Contact>(textNotes,nameof(Contact.Notes));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the contact's work phone field (not the fax).
 			ClickToCall.AddToField(textWkPhone,CallKind.Contact);
 			Lan.F(this);
@@ -80,6 +86,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textLName.Text==""){
 				MessageBox.Show(Lan.g(this,"Last Name cannot be blank."));
 				return;

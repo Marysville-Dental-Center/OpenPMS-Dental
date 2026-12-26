@@ -15,6 +15,7 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 ///<summary></summary>
 	public partial class FrmDocSign:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		//<summary></summary>
 		//public bool IsNew;
 		//private Patient PatCur;
@@ -32,6 +33,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmDocSign(Document document,Patient patient) {
 			InitializeComponent();
+			_textLimits.Set<Document>(textNote,nameof(Document.Note));
 			_document=document;
 			_documentOld=document.Copy();
 			_patient=patient;
@@ -109,6 +111,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//S3a-14g: a Topaz signature the 32-bit helper lost stops the save here, with the message, before the document is written; the window
 			//stays open, so the user can clear the box and sign again. Before, GetSignature's failure ended the program.
 			string noteOld=_document.Note;

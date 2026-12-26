@@ -5,11 +5,14 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrAmendmentEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EhrAmendment _ehrAmendment;
 
 		public FormEhrAmendmentEdit(EhrAmendment ehrAmendment) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrAmendment>(textSourceName,nameof(EhrAmendment.SourceName));
+			_textLimits.Set<EhrAmendment>(textDescription,nameof(EhrAmendment.Description));
 			_ehrAmendment=ehrAmendment;
 		}
 
@@ -107,6 +110,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!TryFillFromWindow(out EhrAmendment ehrAmendmentOld)) {
 				return;
 			}

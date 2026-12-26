@@ -10,6 +10,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormTaskListEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private TaskList _taskList;
 		///<summary>The list as the window loaded it.</summary>
 		private readonly TaskList _taskListOld;
@@ -24,6 +25,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<TaskList>(textDescript,nameof(TaskList.Descript));
 			_taskList=taskList;
 			_taskListOld=taskList.Copy();
 			Lan.F(this);
@@ -97,6 +99,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDateTL.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;

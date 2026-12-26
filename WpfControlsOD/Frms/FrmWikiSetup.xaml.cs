@@ -21,6 +21,7 @@ using OpenPmsDentalBusiness.Api.PreferencesArea;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmWikiSetup:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>The master page as loaded, to tell whether Save changed it.</summary>
@@ -30,6 +31,7 @@ namespace OpenPmsDental {
 
 		public FrmWikiSetup() {
 			InitializeComponent();
+			_textLimits.Set<WikiPage>(textMaster,nameof(WikiPage.PageContent));
 			Load+=FrmWikiSetup_Load;
 			PreviewKeyDown+=FrmWikiSetup_PreviewKeyDown;
 		}
@@ -153,6 +155,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//Read-only copy settings are checked first, so a bad folder stops the save before anything is written.
 			bool isReadOnlyOn=(checkReadOnly.Checked==true);
 			string exportPath=(isReadOnlyOn ? textReadOnlyPath.Text.Trim() : "");

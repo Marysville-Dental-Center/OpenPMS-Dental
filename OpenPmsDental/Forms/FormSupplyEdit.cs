@@ -11,6 +11,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormSupplyEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Supply SupplyCur;
 		public List<Supplier> ListSuppliers;
 		///<summary>Inventory tracking settings of the supply (the defaults when it has no row).</summary>
@@ -26,6 +27,9 @@ namespace OpenPmsDental {
 		public FormSupplyEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Supply>(textCatalogNumber,nameof(Supply.CatalogNumber));
+			_textLimits.Set<Supply>(textDescript,nameof(Supply.Descript));
+			_textLimits.Set<Supply>(textBarcode,nameof(Supply.BarCodeOrID));
 			Lan.F(this);
 		}
 
@@ -110,6 +114,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textLevelDesired.IsValid()
 				|| !textPrice.IsValid()
 				|| !textOrderQty.IsValid()

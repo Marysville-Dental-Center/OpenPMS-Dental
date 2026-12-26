@@ -13,11 +13,13 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmEFormDef : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public EFormDef EFormDefCur;
 
 		///<summary></summary>
 		public FrmEFormDef() {
 			InitializeComponent();
+			_textLimits.Set<EFormDef>(textDescription,nameof(EFormDef.Description));
 			Load+=FrmEFormDef_Load;
 		}
 
@@ -51,6 +53,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			int spaceBelow=-1;
 			if(textSpaceBelow.Text!=""){
 				try{

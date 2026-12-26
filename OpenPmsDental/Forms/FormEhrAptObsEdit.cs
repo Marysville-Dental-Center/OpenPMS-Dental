@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrAptObsEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		private EhrAptObs _ehrAptObsCur=null;
 		private Appointment _appt=null;
@@ -21,6 +22,7 @@ namespace OpenPmsDental {
 		public FormEhrAptObsEdit(EhrAptObs ehrAptObs) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrAptObs>(textValue,nameof(EhrAptObs.ValReported));
 			Lan.F(this);
 			_ehrAptObsCur=ehrAptObs;
 		}
@@ -189,6 +191,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			EhrAptObsIdentifier ehrAptObsId=(EhrAptObsIdentifier)comboObservationQuestion.SelectedIndex;
 			if(listValueType.SelectedIndex==(int)EhrAptObsType.Address && ehrAptObsId!=EhrAptObsIdentifier.TreatFacilityLocation ||
 				listValueType.SelectedIndex!=(int)EhrAptObsType.Address && ehrAptObsId==EhrAptObsIdentifier.TreatFacilityLocation) {

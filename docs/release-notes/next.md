@@ -751,7 +751,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ### Long texts
 
 A text that was longer than its place in the database lost its end without a word. Now a box takes no more than can be stored. When a pasted text does not fit, one line under the box says that its end was left out. When something is still
-too long at Save (an auto note, for example), the window names the box and stays open with the text ([port note](../port-notes/TEXT-LENGTHS.md)). In this version for the places where the end matters most:
+too long at Save (an auto note, for example), the window names the box and stays open with the text ([port note](../port-notes/TEXT-LENGTHS.md)). This holds in every window. Where the lost end mattered most:
 
 - **Prescriptions:** directions (Sig), notes, drug, amount and refills, also in the templates. The chart could have less than the printed prescription. **Look at older ones:** a prescription whose directions or notes are exactly 255
   characters long may have lost their end. A query that finds them, and changes nothing, is in [the design](../specs/text-lengths.md#7-stored-texts-that-were-cut-before).
@@ -763,6 +763,8 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **Lists that got too long** (procedures of a recall type, clinics of a fee schedule group, accounts of automatic payment entries, an appointment type's lists, a tooth range): the window says so. The last code or number was cut, and
   meant another one.
 - **An SSN with dashes in Edit Referral** keeps all its digits.
+- **Remarks of an insurance payment** (By Procedure, Finalize ERA) that are longer than 255 characters are not saved without their end: the window says so.
+- **Trojan's benefits** in Edit Insurance Plan: after many fetches the newest were lost. Now the oldest go.
 - **Files with long names, or with a character such as an emoji:** an attachment or image could not be opened again, or could not be saved. Its name is shortened now, and keeps its ending. Such a file put into a patient's folder by
   hand is no longer added again each time Imaging opens.
 - **A patient with a very long name** always has an image folder of their own.

@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormLaboratoryEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public Laboratory LaboratoryCur;
@@ -28,6 +29,15 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Laboratory>(textDescription,nameof(Laboratory.Description));
+			_textLimits.Set<Laboratory>(textPhone,nameof(Laboratory.Phone));
+			_textLimits.Set<Laboratory>(textWirelessPhone,nameof(Laboratory.WirelessPhone));
+			_textLimits.Set<Laboratory>(textAddress,nameof(Laboratory.Address));
+			_textLimits.Set<Laboratory>(textCity,nameof(Laboratory.City));
+			_textLimits.Set<Laboratory>(textState,nameof(Laboratory.State));
+			_textLimits.Set<Laboratory>(textZip,nameof(Laboratory.Zip));
+			_textLimits.Set<Laboratory>(textEmail,nameof(Laboratory.Email));
+			_textLimits.Set<Laboratory>(textNotes,nameof(Laboratory.Notes));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the laboratory's phone fields.
 			ClickToCall.AddToField(textPhone,CallKind.Lab);
 			ClickToCall.AddToField(textWirelessPhone,CallKind.Lab);
@@ -132,6 +142,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

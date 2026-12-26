@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormClaimCustomTrackingUpdate:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		/// <summary>List of claims selected from outstanding claim report</summary>
 		private List<Claim> _listClaims;
 		///<summary>When creating a new claimTracking this list contains 1 for every claim in _listClaims. Otherwise null</summary>
@@ -16,6 +17,7 @@ namespace OpenPmsDental {
 		public FormClaimCustomTrackingUpdate(List<Claim> listClaims) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimTracking>(textNotes,nameof(ClaimTracking.Note));
 			Lan.F(this);
 			_listClaims=listClaims;
 			ListClaimTrackingsNew=new List<ClaimTracking>(new ClaimTracking[_listClaims.Count]);
@@ -25,6 +27,7 @@ namespace OpenPmsDental {
 		public FormClaimCustomTrackingUpdate(Claim claimCur,string noteText) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimTracking>(textNotes,nameof(ClaimTracking.Note));
 			Lan.F(this);
 			_listClaims=new List<Claim>() {claimCur};
 			ListClaimTrackingsNew=new List<ClaimTracking>(new ClaimTracking[_listClaims.Count]);//Default to list of nulls.
@@ -35,6 +38,7 @@ namespace OpenPmsDental {
 		public FormClaimCustomTrackingUpdate(Claim claimCur,ClaimTracking claimTracking) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimTracking>(textNotes,nameof(ClaimTracking.Note));
 			Lan.F(this);
 			_listClaims=new List<Claim>() { claimCur };
 			ListClaimTrackingsNew=new List<ClaimTracking>() { claimTracking };
@@ -86,6 +90,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(comboCustomTracking.SelectedIndex==-1 && comboCustomTracking.GetSelectedDefNum()==0) {//a status that was hidden since stays
 				//Defaults to -1 when editing and old ClaimTracking where TrackingDefNum is 0 ('None') and ClaimTrackingStatusExcludesNone is true.
 				MsgBox.Show(this,"You must specify a Custom Track Status.");

@@ -9,6 +9,7 @@ using System.Collections.Generic;
 
 namespace OpenPmsDental {
 	public partial class FormSheetDef:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>This holds the default values of the sheet dimensions, but once we click ok the users settings will override.</summary>
 		public SheetDef SheetDefCur;
 		//private List<SheetFieldDef> AvailFields;
@@ -25,6 +26,7 @@ namespace OpenPmsDental {
 		public FormSheetDef() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SheetDef>(textDescription,nameof(SheetDef.Description));
 			Lan.F(this);
 		} 
 
@@ -255,6 +257,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textWidth.IsValid() || !textHeight.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

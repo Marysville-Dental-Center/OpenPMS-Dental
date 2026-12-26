@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FormHL7DefEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public HL7Def HL7DefCur;
 		private List<Def> _listDefsImageCat;
 
@@ -21,6 +22,20 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<HL7Def>(textHL7Server,nameof(HL7Def.HL7Server));
+			_textLimits.Set<HL7Def>(textHL7ServiceName,nameof(HL7Def.HL7ServiceName));
+			_textLimits.Set<HL7Def>(textInternalTypeVersion,nameof(HL7Def.InternalTypeVersion));
+			_textLimits.Set<HL7Def>(textDescription,nameof(HL7Def.Description));
+			_textLimits.Set<HL7Def>(textFieldSep,nameof(HL7Def.FieldSeparator));
+			_textLimits.Set<HL7Def>(textRepSep,nameof(HL7Def.RepetitionSeparator));
+			_textLimits.Set<HL7Def>(textCompSep,nameof(HL7Def.ComponentSeparator));
+			_textLimits.Set<HL7Def>(textSubcompSep,nameof(HL7Def.SubcomponentSeparator));
+			_textLimits.Set<HL7Def>(textEscChar,nameof(HL7Def.EscapeCharacter));
+			_textLimits.Set<HL7Def>(textNote,nameof(HL7Def.Note));
+			_textLimits.Set<HL7Def>(textInPathOrSocket,nameof(HL7Def.IncomingFolder));
+			_textLimits.Set<HL7Def>(textOutPathSocketOrDir,nameof(HL7Def.OutgoingFolder));
+			_textLimits.Set<HL7Def>(textSftpUsername,nameof(HL7Def.SftpUsername));
+			_textLimits.Set<HL7Def>(textSftpPassword,nameof(HL7Def.SftpPassword));
 			Lan.F(this);
 		}
 
@@ -535,6 +550,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!ValidateData()) {
 				return;
 			}

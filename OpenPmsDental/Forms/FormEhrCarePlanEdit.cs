@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrCarePlanEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		private EhrCarePlan _ehrCarePlan;
 		private Snomed _snomedGoal;
@@ -16,6 +17,7 @@ namespace OpenPmsDental {
 		public FormEhrCarePlanEdit(EhrCarePlan ehrCarePlan) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrCarePlan>(textInstructions,nameof(EhrCarePlan.Instructions));
 			Lan.F(this);
 			_ehrCarePlan=ehrCarePlan;
 		}
@@ -50,6 +52,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			DateTime date;
 			try {
 				date=DateTime.Parse(textDate.Text);

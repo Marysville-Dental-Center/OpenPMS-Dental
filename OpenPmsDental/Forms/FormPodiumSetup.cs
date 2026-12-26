@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 	///practice is a property here (required, no default, never Open Dental's); the API token goes to the API (setSystemProgramLinkCredentials) and is
 	///shown only as set or not set. The computer name and "use service" are gone.</summary>
 	public partial class FormPodiumSetup:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Program _program;
 		private ProgramProperty _programPropertyIntegrationName;
 		//list is used to store changes for each clinic to be updated or inserted when saving to DB.
@@ -37,6 +38,7 @@ namespace OpenPmsDental {
 		public FormPodiumSetup() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProgramProperty>(textLocationID,nameof(ProgramProperty.PropertyValue));
 			Lan.F(this);
 		}
 
@@ -323,6 +325,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textApptSetComplete.IsValid()
 				|| !textApptTimeArrived.IsValid()
 				|| !textApptTimeDismissed.IsValid()) 

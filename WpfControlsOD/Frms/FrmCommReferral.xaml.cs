@@ -13,6 +13,7 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmCommReferral:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Commlog CommlogCur;
 		private Commlog _commlogOld;
 		///<summary>Open Dental 26.2: the CommType of each item of listType, in order. 0 is None.</summary>
@@ -20,6 +21,7 @@ namespace OpenPmsDental {
 
 		public FrmCommReferral() {
 			InitializeComponent();
+			_textLimits.Set<Commlog>(textNote,nameof(Commlog.Note));
 			Load+=FrmCommReferral_Load;
 			PreviewKeyDown+=FrmCommReferral_PreviewKeyDown;
 		}
@@ -73,6 +75,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(String.IsNullOrEmpty(textNote.Text)) {//Don't bother saving if there's nothing in the note field.
 				IsDialogOK=false;
 				return;

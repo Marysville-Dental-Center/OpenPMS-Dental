@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormProcBroken:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		public bool IsProcDeleted;
 		///<summary>MA-ROUTE-APPT: the procedure is not stored: it goes with the break of its appointment, through the OpenPMS API. The window only gathers its
@@ -26,6 +27,7 @@ namespace OpenPmsDental {
 			_isNonRefundable=isNonRefundable;
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Procedure>(textAccountNotes,nameof(Procedure.BillingNote));
 			Lan.F(this);
 		}
 
@@ -84,6 +86,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textProcDate.IsValid() || !textAmount.IsValid())
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");

@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FormInsFilingCodeEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public InsFilingCode InsFilingCodeCur;
 		private List<InsFilingCodeSubtype> _listInsFilingCodeSubtypes;
 
@@ -22,6 +23,8 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<InsFilingCode>(textDescription,nameof(InsFilingCode.Descript));
+			_textLimits.Set<InsFilingCode>(textEclaimCode,nameof(InsFilingCode.EclaimCode));
 			Lan.F(this);
 		}
 
@@ -126,6 +129,9 @@ namespace OpenPmsDental {
 		}
 
 		private void SaveFilingCode(){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			InsFilingCode insFilingCodeOld=SetupListRefusal.CopyOf(InsFilingCodeCur);
 			InsFilingCodeCur.Descript=textDescription.Text;
 			InsFilingCodeCur.EclaimCode=textEclaimCode.Text;

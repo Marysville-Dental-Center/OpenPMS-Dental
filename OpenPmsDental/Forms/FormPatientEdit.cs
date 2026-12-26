@@ -54,6 +54,7 @@ End of Checklist================================================================
 */
 ///<summary></summary>
 	public partial class FormPatientEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Family Family;
 		///<summary>Set true if this is a new patient. Patient must have been already inserted. If users clicks cancel, this patient will be deleted.</summary>
 		public bool IsNew;
@@ -127,6 +128,38 @@ End of Checklist================================================================
 		public FormPatientEdit(){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<ZipCode>(textZip,nameof(ZipCode.ZipCodeDigits));
+			_textLimits.Set<Patient>(textLName,nameof(Patient.LName));
+			_textLimits.Set<Patient>(textFName,nameof(Patient.FName));
+			_textLimits.Set<Patient>(textMiddleI,nameof(Patient.MiddleI));
+			_textLimits.Set<Patient>(textPreferred,nameof(Patient.Preferred));
+			_textLimits.Set<Patient>(textTitle,nameof(Patient.Title));
+			_textLimits.Set<Patient>(textSalutation,nameof(Patient.Salutation));
+			_textLimits.Set<EhrPatient>(textMotherMaidenFname,nameof(EhrPatient.MotherMaidenFname));
+			_textLimits.Set<EhrPatient>(textMotherMaidenLname,nameof(EhrPatient.MotherMaidenLname));
+			_textLimits.Set<Patient>(textSSN,nameof(Patient.SSN));
+			_textLimits.Set<Patient>(textHmPhone,nameof(Patient.HmPhone));
+			_textLimits.Set<Patient>(textWkPhone,nameof(Patient.WkPhone));
+			_textLimits.Set<Patient>(textWirelessPhone,nameof(Patient.WirelessPhone));
+			_textLimits.Set<Patient>(textEmail,nameof(Patient.Email));
+			_textLimits.Set<Patient>(textAddress,nameof(Patient.Address));
+			_textLimits.Set<Patient>(textAddress2,nameof(Patient.Address2));
+			_textLimits.Set<Patient>(textCity,nameof(Patient.City));
+			_textLimits.Set<Patient>(textState,nameof(Patient.State));
+			_textLimits.Set<Patient>(textCountry,nameof(Patient.Country));
+			_textLimits.Set<Patient>(textMedicaidID,nameof(Patient.MedicaidID));
+			_textLimits.Set<EhrPatient>(textMedicaidState,nameof(EhrPatient.MedicaidState));
+			_textLimits.Set<EhrPatient>(textSpecifySexOrientation,nameof(EhrPatient.SexualOrientationNote));
+			_textLimits.Set<EhrPatient>(textSpecifyGender,nameof(EhrPatient.GenderIdentityNote));
+			_textLimits.Set<Patient>(textChartNumber,nameof(Patient.ChartNumber));
+			_textLimits.Set<Patient>(textSchool,nameof(Patient.SchoolName));
+			_textLimits.Set<Patient>(textCreditType,nameof(Patient.CreditType));
+			_textLimits.Set<Patient>(textAddrNotes,nameof(Patient.AddrNote));
+			_textLimits.Set<Patient>(textCounty,nameof(Patient.County));
+			_textLimits.Set<Patient>(textTrophyFolder,nameof(Patient.TrophyFolder));
+			_textLimits.Set<Patient>(textWard,nameof(Patient.Ward));
+			_textLimits.Set<PatientNote>(textIceName,nameof(PatientNote.ICEName));
+			_textLimits.Set<PatientNote>(textIcePhone,nameof(PatientNote.ICEPhone));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the patient's phone fields.
 			ClickToCall.AddToField(textHmPhone,CallKind.Home,() => Patient?.PatNum??0);
 			ClickToCall.AddToField(textWkPhone,CallKind.Work,() => Patient?.PatNum??0);
@@ -2511,6 +2544,9 @@ End of Checklist================================================================
 		}
 
 		private void butSave_Click(object sender ,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			bool isValid=true;
 			SetRequiredFields();
 			object[] objectArrayParameters=new object[] { isValid,Patient };

@@ -11,6 +11,7 @@ namespace OpenPmsDental {
 	///<summary>Adds, edits or deletes one fee schedule note. Needs FeeSchedEdit to save or delete. The entering user and entry date are set when the
 	///note is inserted and never change; the Date box is the note's own date.</summary>
 	public partial class FrmFeeSchedNoteEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Required. For a new note, set FeeSchedNum (and optionally DateEntry and ClinicNums) and IsNew.</summary>
 		public FeeSchedNote FeeSchedNoteCur;
 		public bool IsNew;
@@ -21,6 +22,7 @@ namespace OpenPmsDental {
 
 		public FrmFeeSchedNoteEdit() {
 			InitializeComponent();
+			_textLimits.Set<FeeSchedNote>(textNote,nameof(FeeSchedNote.Note));
 			Load+=FrmFeeSchedNoteEdit_Load;
 			PreviewKeyDown+=FrmFeeSchedNoteEdit_PreviewKeyDown;
 		}
@@ -82,6 +84,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(IsReadOnly) {
 				return;
 			}

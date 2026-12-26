@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Evaluation _evaluation;
 		private Provider _providerInstructor;
 		private Provider _providerStudent;
@@ -29,6 +30,8 @@ namespace OpenPmsDental {
 		public FormEvaluationEdit(Evaluation evaluation,List<EvaluationCriterion> listEvaluationCriterionsNew=null) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Evaluation>(textGradeShowing,nameof(Evaluation.OverallGradeShowing));
+			_textLimits.Set<Evaluation>(textGradeShowingOverride,nameof(Evaluation.OverallGradeShowing));
 			Lan.F(this);
 			_evaluation=evaluation;
 			_listEvaluationCriterions=listEvaluationCriterionsNew;
@@ -365,6 +368,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDate.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

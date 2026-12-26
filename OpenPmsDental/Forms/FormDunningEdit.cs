@@ -9,6 +9,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormDunningEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Dunning _dunning;
@@ -22,6 +23,10 @@ namespace OpenPmsDental{
 			_dunning=dunning.Copy();
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Dunning>(textDunMessage,nameof(Dunning.DunMessage));
+			_textLimits.Set<Dunning>(textMessageBold,nameof(Dunning.MessageBold));
+			_textLimits.Set<Dunning>(textEmailBody,nameof(Dunning.EmailBody));
+			_textLimits.Set<Dunning>(textEmailSubject,nameof(Dunning.EmailSubject));
 			Lan.F(this);
 		}
 
@@ -123,6 +128,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDaysInAdvance.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

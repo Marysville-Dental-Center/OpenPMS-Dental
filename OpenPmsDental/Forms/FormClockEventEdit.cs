@@ -13,6 +13,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormClockEventEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private ClockEvent _clockEvent;
 		///<summary>The event as it was when the window opened. The text boxes change _clockEvent as the user types.</summary>
 		private ClockEvent _clockEventOld;
@@ -27,6 +28,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ClockEvent>(textNote,nameof(ClockEvent.Note));
 			Lan.F(this);
 			_clockEvent=clockEvent.Copy();
 			_clockEventOld=clockEvent.Copy();
@@ -371,6 +373,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//if(textAmountBonus.errorProvider1.GetError(textAmountBonus)!="") {
 			//  MsgBox.Show(this,"Please enter in a valid dollar amount for Bonus.");
 			//  return;

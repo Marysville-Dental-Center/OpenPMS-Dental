@@ -21,6 +21,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormDepositEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Deposit _depositCur;
 		private Deposit _depositOld;
 		///<summary></summary>
@@ -66,6 +67,9 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Deposit>(textBankAccountInfo,nameof(Deposit.BankAccountInfo));
+			_textLimits.Set<Deposit>(textMemo,nameof(Deposit.Memo));
+			_textLimits.Set<Deposit>(textBatch,nameof(Deposit.Batch));
 			Lan.F(this);
 			_depositCur=depositCur;
 			_depositOld=depositCur.Copy();
@@ -590,6 +594,9 @@ namespace OpenPmsDental{
 
 		///<summary>Saves the selected rows to database.</summary>
 		private bool SaveToDB(bool isDraft=false){
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!textDate.IsValid()){
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return false;

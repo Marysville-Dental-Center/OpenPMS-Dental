@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	/// <summary>This control should not be resized, except by the user. Dentists can enter sensitive information in the area below what is normally shown.</summary>
 	public partial class FormPopupDisplay:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Popup PopupCur;
 
 		///<summary>Will be zero unless user successfully clicked a disable time interval.  Accepted range is 1 to 1440 (24hrs)</summary>
@@ -17,6 +18,7 @@ namespace OpenPmsDental{
 		public FormPopupDisplay() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Popup>(textDescription,nameof(Popup.Description));
 			Lan.F(this);
 		}
 
@@ -56,6 +58,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(PopupCur.Description.Replace("\r","")!=textDescription.Text.Replace("\r","")) {//if user changed the note. remove "\r" to homogenize line returns because "\r\n" is the same as "\n"
 				if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Save changes to note?")) {
 					Popup popupOld=PopupCur.Copy();

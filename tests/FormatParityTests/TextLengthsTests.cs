@@ -86,6 +86,14 @@ namespace FormatParityTests {
 		}
 
 		[TestMethod]
+		public void Newest_KeepsTheLastLines() {
+			ColumnWidth columnWidth=new ColumnWidth("example","Bytes",20,isBytes:true);
+			Assert.AreEqual("one\r\ntwo",TextFit.Newest("one\r\ntwo",columnWidth));
+			Assert.AreEqual("...\r\nthree\r\nfour",TextFit.Newest("one\r\ntwo\r\nthree\r\nfour",columnWidth));
+			Assert.AreEqual("...\r\n"+new string('x',15),TextFit.Newest(new string('x',60),columnWidth),"one long line");
+		}
+
+		[TestMethod]
 		public void WithEnd_KeepsTheEnd() {
 			Assert.AreEqual("Letter 12",TextFit.WithEnd("Letter ","12",_columnWidthTen));
 			Assert.AreEqual("Welco12345",TextFit.WithEnd("Welcome letter","12345",_columnWidthTen));

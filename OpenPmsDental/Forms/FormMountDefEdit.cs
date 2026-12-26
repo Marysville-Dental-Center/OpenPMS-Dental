@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormMountDefEdit : FormODBase{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - Public
 		public MountDef MountDefCur;
 		#endregion Fields - Public
@@ -47,6 +48,8 @@ namespace OpenPmsDental{
 			//Required for Windows Form Designer support
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MountDef>(textDescription,nameof(MountDef.Description));
+			_textLimits.Set<MountDef>(textUnits,nameof(MountDef.ScaleValue));
 			Lan.F(this);
 		}
 		#endregion Constructor
@@ -567,6 +570,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MessageBox.Show(Lan.g(this,"Description cannot be blank."));
 				return;

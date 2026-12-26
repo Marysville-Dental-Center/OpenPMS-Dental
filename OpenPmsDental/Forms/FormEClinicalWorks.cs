@@ -17,6 +17,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 	/// <summary> </summary>
 	public partial class FormEClinicalWorks:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		/// <summary>This Program link is new.</summary>
 		public bool IsNew;
 		public Program ProgramCur;
@@ -32,6 +33,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Program>(textProgDesc,nameof(Program.ProgDesc));
 			Lan.F(this);
 		}
 
@@ -213,6 +215,9 @@ namespace OpenPmsDental{
 		}
 
 		private bool SaveToDb() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if((radioModeTight.Checked || radioModeFull.Checked) && comboDefaultUserGroup.SelectedIndex==-1) {
 				MsgBox.Show(this,"Please select a default user group first.");
 				return false;

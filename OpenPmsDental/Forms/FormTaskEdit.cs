@@ -18,6 +18,7 @@ namespace OpenPmsDental {
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormTaskEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Task TaskCur;
 		private Task _taskOld;
 		///<summary>NAMES-2 (record-names-2.md, section 5.5, choice A): the description box shows the records it names by name and saves their references.</summary>
@@ -87,6 +88,7 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Task>(textDescriptOverride,nameof(Task.DescriptOverride));
 			TaskCur=task;
 			if(taskOld==null) {
 				_taskOld=task.Copy();
@@ -935,6 +937,9 @@ namespace OpenPmsDental {
 
 		///<summary>Does validation and then updates the _taskCur object with the current content of the TaskEdit window.</summary>
 		private bool SaveCur() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!textDateTask.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return false;

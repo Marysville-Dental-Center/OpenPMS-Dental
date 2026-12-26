@@ -12,6 +12,7 @@ namespace OpenPmsDental {
 	///against the stored hash (Match or No Match); the provider's signature; and a PDF copy for the Imaging module. Changes here never write a
 	///new version and never change the user who last changed the content. Old versions and deleted letters open read-only.</summary>
 	public partial class FrmChartLetterProperties:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Document _document;
 		private Document _documentOld;
 		private Patient _patient;
@@ -25,6 +26,7 @@ namespace OpenPmsDental {
 
 		public FrmChartLetterProperties(Document document,Patient patient) {
 			InitializeComponent();
+			_textLimits.Set<Document>(textDescript,nameof(Document.Description));
 			_document=document;
 			_documentOld=document.Copy();
 			_patient=patient;
@@ -146,6 +148,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(_isReadOnly) {
 				return;
 			}

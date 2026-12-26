@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormTranslationEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private bool _isNew;
 		//private bool IsNewCulTran;
 		private Language _language;
@@ -22,6 +23,8 @@ namespace OpenPmsDental{
 		public FormTranslationEdit(Language language,LanguageForeign languageForeign,string otherTrans){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<LanguageForeign>(textTranslation,nameof(LanguageForeign.Translation));
+			_textLimits.Set<LanguageForeign>(textComments,nameof(LanguageForeign.Comments));
 			//no need to translate anything here
 			_language=language;
 			_languageForeign=languageForeign;
@@ -48,6 +51,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textTranslation.Text=="" && textComments.Text==""){
 				//If only the translation is "", then the Lan.g routine will simply ignore it and use English.
 				if(!_isNew){

@@ -14,6 +14,7 @@ using CodeBase;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormAdjust : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Patient _patient;
@@ -45,6 +46,7 @@ namespace OpenPmsDental {
 		public FormAdjust(Patient patient,Adjustment adjustment,bool isTsiAdj=false){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Adjustment>(textNote,nameof(Adjustment.AdjNote));
 			_patient=patient;
 			_adjustment=adjustment;
 			_adjustmentOld=adjustment.Clone();
@@ -319,6 +321,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textAdjDate.IsValid() || !textProcDate.IsValid() || !textAmount.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry error first."));
 				return;

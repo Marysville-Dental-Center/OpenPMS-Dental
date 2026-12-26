@@ -21,6 +21,7 @@ using WpfControls.UI;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormPerio : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - private
 		private bool _isLocalDefsChanged;
 		private bool _isTenDown;
@@ -49,6 +50,7 @@ namespace OpenPmsDental{
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			_textLimits.Set<PerioExam>(textExamNotes,nameof(PerioExam.Note));
 			SetUpFullScreen();
 			InitializeLayoutManager();
 			LayoutMenu();

@@ -6,11 +6,14 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormVaccineObsEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private VaccineObs _vaccineObsCur;
 
 		public FormVaccineObsEdit(VaccineObs vaccineObs) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<VaccineObs>(textValue,nameof(VaccineObs.ValReported));
+			_textLimits.Set<VaccineObs>(textMethodCode,nameof(VaccineObs.MethodCode));
 			Lan.F(this);
 			_vaccineObsCur=vaccineObs;
 		}
@@ -99,6 +102,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textValue.Text.Trim()=="") {
 				MsgBox.Show(this,"Missing value.");
 				return;

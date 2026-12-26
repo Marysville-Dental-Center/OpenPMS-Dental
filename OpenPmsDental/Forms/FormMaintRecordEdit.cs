@@ -21,6 +21,7 @@ namespace OpenPmsDental {
 	///the changes, sets who corrected it and when, and logs each old and new value. The caller checks MaintRecords.CanCorrect before opening it;
 	///Correct checks it again.</para></summary>
 	public partial class FormMaintRecordEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private MaintItem _maintItem;
 		private DateTime _dateDue;
 		private DateTime _dateToday;
@@ -50,6 +51,8 @@ namespace OpenPmsDental {
 		public FormMaintRecordEdit(MaintItem maintItem,DateTime dateDue,DateTime dateToday) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MaintRecord>(textNote,nameof(MaintRecord.Note));
+			_textLimits.Set<MaintRecord>(textCorrective,nameof(MaintRecord.CorrectiveActions));
 			Lan.F(this);
 			_maintItem=maintItem;
 			_dateDue=dateDue;
@@ -60,6 +63,8 @@ namespace OpenPmsDental {
 		public FormMaintRecordEdit(MaintItem maintItem,MaintRecord maintRecord) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<MaintRecord>(textNote,nameof(MaintRecord.Note));
+			_textLimits.Set<MaintRecord>(textCorrective,nameof(MaintRecord.CorrectiveActions));
 			Lan.F(this);
 			_maintItem=maintItem;
 			_maintRecordCorrect=maintRecord;
@@ -451,6 +456,9 @@ namespace OpenPmsDental {
 
 		#region Save
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(IsCorrection) {
 				SaveCorrection();
 				return;

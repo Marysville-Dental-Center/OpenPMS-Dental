@@ -8,12 +8,16 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormQueryEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public UserQuery UserQueryCur;
 
 		///<summary></summary>
 		public FormQueryEdit(){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<UserQuery>(textTitle,nameof(UserQuery.Description));
+			_textLimits.Set<UserQuery>(textQuery,nameof(UserQuery.QueryText));
+			_textLimits.Set<UserQuery>(textFileName,nameof(UserQuery.FileName));
 			Lan.F(this);
 		}
 
@@ -32,6 +36,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textTitle.Text==""){
 				MessageBox.Show(Lan.g(this,"Please enter a title first."));
 				return;

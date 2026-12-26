@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormQuestionDefEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private QuestionDef _questionDef;
@@ -21,6 +22,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<QuestionDef>(textQuestion,nameof(QuestionDef.Description));
 			Lan.F(this);
 			_questionDef=questionDef;
 			_questionDefOld=SetupListsL.Copy(questionDef);
@@ -44,6 +46,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			_questionDef.QuestType=listType.GetSelected<QuestionType>();
 			_questionDef.Description=textQuestion.Text;
 			bool isSaved=SetupListsL.TrySave(() => {

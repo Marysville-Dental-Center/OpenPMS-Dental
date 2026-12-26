@@ -16,6 +16,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmFeeSchedEdit:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public FeeSched FeeSchedCur;
 		public Clinic ClinicCur;
 
@@ -23,6 +24,7 @@ namespace OpenPmsDental {
 		public FrmFeeSchedEdit()
 		{
 			InitializeComponent();
+			_textLimits.Set<FeeSched>(textDescription,nameof(FeeSched.Description));
 			Load+=FrmFeeSchedEdit_Load;
 			PreviewKeyDown+=FrmFeeSchedEdit_PreviewKeyDown;
 		}
@@ -154,6 +156,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

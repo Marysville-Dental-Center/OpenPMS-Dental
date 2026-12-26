@@ -11,6 +11,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormProcApptColorEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public ProcApptColor ProcApptColorCur;
 		public ApptViewItem ApptViewItemCur;
 		private ProcApptColor _procApptColorOld;
@@ -19,6 +20,7 @@ namespace OpenPmsDental{
 		public FormProcApptColorEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProcApptColor>(textCodeRange,nameof(ProcApptColor.CodeRange));
 			Lan.F(this);
 		}
 
@@ -66,6 +68,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textCodeRange.Text.Trim()=="") {
 				MessageBox.Show(Lan.g(this,"Code range cannot be blank."));
 				return;

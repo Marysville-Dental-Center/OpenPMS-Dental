@@ -17,6 +17,7 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmCommItem : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Set to true to not load default selections for Type, Mode_, and SentOrReceived controls.</summary>
 		public bool DoOmitDefaults=false;
 		///<summary>Set to true if opening from the FormCommItemHistory window. Indicates that the passed in Commlog is actually derived from a CommlogHist and should not be editable.</summary>
@@ -46,6 +47,7 @@ namespace OpenPmsDental {
 
 		public FrmCommItem(Commlog commlog) {
 			InitializeComponent();
+			_textLimits.Set<Commlog>(textNote,nameof(Commlog.Note));
 			Lang.F(this);
 			_commlog=commlog;
 			_commlogOld=commlog.Copy();
@@ -148,6 +150,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool SyncCommlogWithUI(bool showMsg) {
+			if(showMsg && _textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!IsValid(showMsg)) {
 				return false;
 			}

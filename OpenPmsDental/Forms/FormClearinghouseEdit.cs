@@ -20,6 +20,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormClearinghouseEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary></summary>
@@ -59,6 +60,27 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Clearinghouse>(textDescription,nameof(Clearinghouse.Description));
+			_textLimits.Set<Clearinghouse>(textISA02,nameof(Clearinghouse.ISA02));
+			_textLimits.Set<Clearinghouse>(textISA04,nameof(Clearinghouse.ISA04));
+			_textLimits.Set<Clearinghouse>(textISA05,nameof(Clearinghouse.ISA05));
+			_textLimits.Set<Clearinghouse>(textSenderTIN,nameof(Clearinghouse.SenderTIN));
+			_textLimits.Set<Clearinghouse>(textSenderName,nameof(Clearinghouse.SenderName));
+			_textLimits.Set<Clearinghouse>(textSenderTelephone,nameof(Clearinghouse.SenderTelephone));
+			_textLimits.Set<Clearinghouse>(textISA07,nameof(Clearinghouse.ISA07));
+			_textLimits.Set<Clearinghouse>(textISA08,nameof(Clearinghouse.ISA08));
+			_textLimits.Set<Clearinghouse>(textISA15,nameof(Clearinghouse.ISA15));
+			_textLimits.Set<Clearinghouse>(textGS03,nameof(Clearinghouse.GS03));
+			_textLimits.Set<Clearinghouse>(textSeparatorData,nameof(Clearinghouse.SeparatorData));
+			_textLimits.Set<Clearinghouse>(textISA16,nameof(Clearinghouse.ISA16));
+			_textLimits.Set<Clearinghouse>(textSeparatorSegment,nameof(Clearinghouse.SeparatorSegment));
+			_textLimits.Set<Clearinghouse>(textLoginID,nameof(Clearinghouse.LoginID));
+			_textLimits.Set<Clearinghouse>(textPassword,nameof(Clearinghouse.Password));
+			_textLimits.Set<Clearinghouse>(textExportPath,nameof(Clearinghouse.ExportPath));
+			_textLimits.Set<Clearinghouse>(textResponsePath,nameof(Clearinghouse.ResponsePath));
+			_textLimits.Set<Clearinghouse>(textClientProgram,nameof(Clearinghouse.ClientProgram));
+			_textLimits.Set<Clearinghouse>(textPayors,nameof(Clearinghouse.Payors));
+			_textLimits.Set<Clearinghouse>(textLocationID,nameof(Clearinghouse.LocationID));
 			Lan.F(this);
 			Lan.C(this, new System.Windows.Forms.Control[]
 			{
@@ -346,6 +368,9 @@ namespace OpenPmsDental{
 		///<summary>All cached clearinghouses' passwords are NOT hashed. 
 		///Hashing in this form only happens when transferring data between the database and the program.</summary>
 		private bool SaveToCache() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!ValidateFields()) {
 				return false;
 			}

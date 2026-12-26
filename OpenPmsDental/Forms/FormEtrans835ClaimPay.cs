@@ -570,6 +570,9 @@ namespace OpenPmsDental {
 						throw new ApplicationException(Lan.g(this,"Writeoff cannot be negative: ")+gridPayments.ListGridRows[i].Cells[_idxWriteoff].Text);
 					}
 				}
+				if(!ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)).Fits(gridPayments.ListGridRows[i].Cells[_idxRemarks].Text)) {
+					throw new ApplicationException(TextFit.GetTooLongText(Lan.g("TableClaimProc","Remarks"),gridPayments.ListGridRows[i].Cells[_idxRemarks].Text,ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks))));
+				}
 			}
 			for(int i=0;i<gridPayments.ListGridRows.Count;i++) {
 				ClaimProc claimProc=(ClaimProc)gridPayments.ListGridRows[i].Tag;

@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormAllergyDefEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public AllergyDef AllergyDefCur;
 		///<summary>A new allergy to convert a patient's "Other" one to: one the list has by that name, also a hidden one, is taken instead of making a second.</summary>
 		public bool IsForConvert;
@@ -17,6 +18,8 @@ namespace OpenPmsDental {
 		public FormAllergyDefEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<AllergyDef>(textDescription,nameof(AllergyDef.Description));
+			_textLimits.Set<AllergyDef>(textUnii,nameof(AllergyDef.UniiCode));
 			Lan.F(this);
 		}
 
@@ -69,6 +72,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescription.Text.Trim()=="") {
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;

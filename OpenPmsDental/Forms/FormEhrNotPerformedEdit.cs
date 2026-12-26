@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrNotPerformedEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public EhrNotPerformed EhrNotPerfCur;
 		public int SelectedItemIndex;
 		public bool IsDateReadOnly;
@@ -22,6 +23,7 @@ namespace OpenPmsDental {
 		public FormEhrNotPerformedEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EhrNotPerformed>(textNote,nameof(EhrNotPerformed.Note));
 			SelectedItemIndex=-1;//this will be set to the value of the enum EhrNotPerformedItem when this form is called
 			Lan.F(this);
 		}
@@ -268,6 +270,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//validate--------------------------------------
 			DateTime date;
 			if(textDate.Text=="") {

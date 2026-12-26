@@ -12,6 +12,7 @@ namespace OpenPmsDental {
 	/// Summary description for FormClaimFormItemEdit.
 	/// </summary>
 	public partial class FormClaimFormItemEdit : FormODBase,IFormClaimFormItemEdit {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public string[] FieldNames { get; set; }
 		///<summary></summary>
@@ -29,6 +30,8 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimFormItem>(textImageFileName,nameof(ClaimFormItem.ImageFileName));
+			_textLimits.Set<ClaimFormItem>(textFormatString,nameof(ClaimFormItem.FormatString));
 			Lan.F(this);
 		}
 
@@ -365,6 +368,9 @@ namespace OpenPmsDental {
 		}
 
 		private void SaveAndClose(){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			ClaimFormItemCur.ImageFileName=textImageFileName.Text;
 			ClaimFormItemCur.FormatString=textFormatString.Text;
 			if(listFieldName.SelectedIndex==-1){

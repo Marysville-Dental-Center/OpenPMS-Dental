@@ -11,6 +11,7 @@ using System.Collections.Generic;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormProcCodeNew : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsChanged;
 		private List<Def> _listDefsProcCodeCat;
 
@@ -18,6 +19,9 @@ namespace OpenPmsDental{
 		public FormProcCodeNew(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProcedureCode>(textNewCode,nameof(ProcedureCode.ProcCode));
+			_textLimits.Set<ProcedureCode>(textDescription,nameof(ProcedureCode.Descript));
+			_textLimits.Set<ProcedureCode>(textAbbreviation,nameof(ProcedureCode.AbbrDesc));
 			Lan.F(this);
 		}
 		
@@ -313,6 +317,9 @@ namespace OpenPmsDental{
 		}
 
 		private bool AddProc(){
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(textNewCode.Text=="") {
 				MsgBox.Show(this,"Code not allowed to be blank.");
 				return false;

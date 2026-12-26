@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormDefEditImages:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		private Def _def;
@@ -21,6 +22,7 @@ namespace OpenPmsDental{
 		public FormDefEditImages(Def defCur) {
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<Def>(textName,nameof(Def.ItemName));
 			Lan.F(this);
 			_def=defCur.Copy();
 			_defOld=defCur.Copy();
@@ -218,6 +220,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textName.Text==""){
 				MsgBox.Show(this,"Name required.");
 				return;

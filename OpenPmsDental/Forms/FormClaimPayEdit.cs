@@ -16,6 +16,7 @@ using EdgeExpressProps = OpenPmsDentalBusiness.ProgramProperties.PropertyDescs.E
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormClaimPayEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public ClaimPayment ClaimPaymentCur;
@@ -46,6 +47,11 @@ namespace OpenPmsDental{
 		public FormClaimPayEdit(ClaimPayment claimPaymentCur) {
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<Deposit>(textBoxBatchNum,nameof(Deposit.Batch));
+			_textLimits.Set<ClaimPayment>(textCheckNum,nameof(ClaimPayment.CheckNum));
+			_textLimits.Set<ClaimPayment>(textBankBranch,nameof(ClaimPayment.BankBranch));
+			_textLimits.Set<ClaimPayment>(textCarrierName,nameof(ClaimPayment.CarrierName));
+			_textLimits.Set<ClaimPayment>(textNote,nameof(ClaimPayment.Note));
 			ClaimPaymentCur=claimPaymentCur;
 			_depositOld=Deposits.GetOne(claimPaymentCur.DepositNum);
 			_claimPaymentOld=claimPaymentCur.Copy();
@@ -612,6 +618,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			SetRequiredFields();//Required field validation
 			if(textDate.Text=="") {
 				MsgBox.Show(this,"Please enter a date.");

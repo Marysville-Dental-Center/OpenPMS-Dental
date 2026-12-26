@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDental {
 	public partial class FormCreditCardEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Patient _patient;
 		private List<PayPlan> _listPayPlans;
 		private CreditCard _creditCard;
@@ -36,6 +37,10 @@ namespace OpenPmsDental {
 		public FormCreditCardEdit(Patient patient, bool isDuplicate=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<CreditCard>(textAddress,nameof(CreditCard.Address));
+			_textLimits.Set<CreditCard>(textCardNumber,nameof(CreditCard.CCNumberMasked));
+			_textLimits.Set<CreditCard>(textZip,nameof(CreditCard.Zip));
+			_textLimits.Set<CreditCard>(textNote,nameof(CreditCard.Note));
 			Lan.F(this);
 			_patient=patient;
 			_isEdgeExpressEnabled=Programs.IsEnabled(ProgramName.EdgeExpress);
@@ -700,6 +705,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!IsUpdatedFrequencyValid()) {
 				return;
 			}

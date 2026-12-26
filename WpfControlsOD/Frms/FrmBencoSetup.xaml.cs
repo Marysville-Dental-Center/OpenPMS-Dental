@@ -12,11 +12,15 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	public partial class FrmBencoSetup:FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Program _program;
 		private List<ToolButItem> _listToolButItems;
 
 		public FrmBencoSetup() {
 			InitializeComponent();
+			_textLimits.Set<Program>(textProgDesc,nameof(Program.ProgDesc));
+			_textLimits.Set<Program>(textPath,nameof(Program.Path));
+			_textLimits.Set<ToolButItem>(textButText,nameof(ToolButItem.ButtonText));
 			_program=Programs.GetCur(ProgramName.BencoPracticeManagement);
 			_listToolButItems=ToolButItems.GetForProgram(_program.ProgramNum); //Initially only set up for Main Toolbar
 			Load+=FrmBencoSetup_Load;
@@ -53,6 +57,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
 				//Program
 				_program.Enabled=checkEnable.Checked.Value;

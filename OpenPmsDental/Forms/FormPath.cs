@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.PreferencesArea;
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormPath : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>If this is set to true before opening this form, then the program cannot find the AtoZ path and needs user input.</summary>
@@ -38,6 +39,7 @@ namespace OpenPmsDental{
 		public FormPath(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ReplicationServer>(textServerPath,nameof(ReplicationServer.AtoZpath));
 			Lan.F(this);
 			//We only show the tabs in the designer for development purposes.  We want to hide them for our users.
 			//Because the tab control is in "flat buttons" appearance and "fixed size" style the tabs will not show even if they are one pixel tall.
@@ -365,6 +367,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//remember that user might be using a website or a linux box to store images, therefore must allow forward slashes.
 			if(radioUseFolder.Checked){
 				if(textLocalPath.Text!="") {

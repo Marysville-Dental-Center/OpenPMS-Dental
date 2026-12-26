@@ -11,6 +11,7 @@ namespace OpenPmsDental {
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormEmailTemplateEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -31,6 +32,9 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<EmailTemplate>(textSubject,nameof(EmailTemplate.Subject));
+			_textLimits.Set<EmailTemplate>(textBodyText,nameof(EmailTemplate.BodyText));
+			_textLimits.Set<EmailTemplate>(textDescription,nameof(EmailTemplate.Description));
 			Lan.F(this);
 			webViewHtml.LinkClicked+=webViewHtml_LinkClicked;
 		}
@@ -158,6 +162,7 @@ namespace OpenPmsDental {
 			inputBoxParam.LabelText=Lan.g(this,"Filename");
 			EmailAttach emailAttach=_listEmailAttachesDisplayed[gridAttachments.SelectedIndices[0]];
 			inputBoxParam.Text=emailAttach.DisplayedFileName;
+			inputBoxParam.MaxLengthText=(int)ColumnWidths.Get<EmailAttach>(nameof(EmailAttach.DisplayedFileName)).Max;
 			InputBox inputBox=new InputBox(inputBoxParam);
 			inputBox.ShowDialog();
 			if(inputBox.IsDialogCancel) {
@@ -245,6 +250,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textSubject.Text=="" && textBodyText.Text==""){
 				MsgBox.Show(this,"Both the subject and body of the template cannot be left blank.");
 				return;

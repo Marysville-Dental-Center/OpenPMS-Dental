@@ -15,6 +15,7 @@ using WpfControls;
 namespace OpenPmsDental {
 	/// <summary>The editor is for the EFormField even though we're really editing the EFormFieldDef. This editor is not patient facing.</summary>
 	public partial class FrmEFormTextBoxEdit : FrmODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>This is the object being edited.</summary>
 		public EFormField EFormFieldCur;
 		///<summary></summary>
@@ -34,6 +35,8 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmEFormTextBoxEdit() {
 			InitializeComponent();
+			_textLimits.Set<EFormField>(textLabel,nameof(EFormField.ValueLabel));
+			_textLimits.Set<EFormField>(textReportableName,nameof(EFormField.ReportableName));
 			Load+=FrmEFormsTextBoxEdit_Load;
 			PreviewKeyDown+=FrmEFormTextBoxEdit_PreviewKeyDown;
 			comboDbLink.SelectionTrulyChanged+=ComboDbLink_SelectionTrulyChanged;
@@ -266,6 +269,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
 			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
 			if(labelProblem!=""){

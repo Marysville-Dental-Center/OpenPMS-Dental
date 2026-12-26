@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormChartView : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private bool _changed;
 		private List<DisplayField> _listDisplayFieldsShowing;
 		public ChartView ChartViewCur;
@@ -23,6 +24,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ChartView>(textBoxViewDesc,nameof(ChartView.Description));
 			Lan.F(this);
 		}
 
@@ -382,6 +384,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textBoxViewDesc.Text.Trim()=="") {
 				MsgBox.Show(this,"View description cannot be blank.");
 				return;

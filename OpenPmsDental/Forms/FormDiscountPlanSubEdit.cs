@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormDiscountPlanSubEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public DiscountPlan DiscountPlanCur;
 		public long PatNum;
 		///<summary>The discount sub being edited. Will be null when dropped.</summary>
@@ -17,6 +18,8 @@ namespace OpenPmsDental {
 		public FormDiscountPlanSubEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<DiscountPlanSub>(textSubNote,nameof(DiscountPlanSub.SubNote));
+			_textLimits.Set<DiscountPlan>(textPlanNote,nameof(DiscountPlan.PlanNote));
 			Lan.F(this);
 		}
 
@@ -115,6 +118,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textDateEffective.IsValid() || !textDateTerm.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

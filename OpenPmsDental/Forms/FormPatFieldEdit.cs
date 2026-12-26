@@ -10,6 +10,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormPatFieldEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public bool IsLaunchedFromOrtho;
@@ -20,6 +21,7 @@ namespace OpenPmsDental{
 		public FormPatFieldEdit(PatField patField) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PatField>(textValue,nameof(PatField.FieldValue));
 			Lan.F(this);
 			_patField=patField;
 			_patFieldOld=_patField.Copy();
@@ -42,6 +44,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			_patField.FieldValue=textValue.Text;
 			if(_patField.FieldValue==""){//if blank, then delete
 				if(IsNew) {

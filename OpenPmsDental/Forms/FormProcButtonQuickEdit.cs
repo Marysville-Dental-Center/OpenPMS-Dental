@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormProcButtonQuickEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public ProcButtonQuick ProcButtonQuickCur;
 		public bool IsNew;
 
@@ -15,6 +16,9 @@ namespace OpenPmsDental {
 		public FormProcButtonQuickEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ProcButtonQuick>(textDescript,nameof(ProcButtonQuick.Description));
+			_textLimits.Set<ProcButtonQuick>(textProcedureCode,nameof(ProcButtonQuick.CodeValue));
+			_textLimits.Set<ProcButtonQuick>(textSurfaces,nameof(ProcButtonQuick.Surf));
 			Lan.F(this);
 		}
 
@@ -62,6 +66,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			ProcButtonQuickCur.Description=textDescript.Text;
 			ProcButtonQuickCur.CodeValue=textProcedureCode.Text;
 			ProcButtonQuickCur.Surf=textSurfaces.Text;

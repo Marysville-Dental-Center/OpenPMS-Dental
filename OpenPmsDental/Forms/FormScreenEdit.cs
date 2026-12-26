@@ -4,10 +4,12 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using Screen=OpenPmsDentalBusiness.Screen;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormScreenEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
 		public OpenPmsDentalBusiness.Screen ScreenCur;
@@ -26,6 +28,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Screen>(textComments,nameof(Screen.Comments));
 			Lan.F(this);
 		}
 
@@ -227,6 +230,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//the first 6 fields are handled when the ScreenGroup is saved.
 			if(!_isValid) {//If validation failed and they still want to continue, do Cancel instead.
 				DialogResult=DialogResult.Cancel;

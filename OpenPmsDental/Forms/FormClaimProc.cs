@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental {
 	///<summary>Summary description for FormClaimProcEdit.</summary>
 	public partial class FormClaimProc : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private ClaimProc _claimProc;
 		///<summary>If user hits cancel, then the claimproc is reset using this.  Do not modify the values in this claimproc anywhere in this form.</summary>
 		private ClaimProc _claimProcOld;
@@ -86,6 +87,7 @@ namespace OpenPmsDental {
 			_doSaveToDb=doSaveToDb;
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<ClaimProc>(textRemarks,nameof(ClaimProc.Remarks));
 			//can't use Lan.F because of complexity of label use
 			Lan.C(this, new System.Windows.Forms.Control[]
 				{
@@ -1296,6 +1298,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//no security check here because if attached to a payment, nobody is allowed to change the date or amount anyway.
 			if(!AllAreValid()){
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));

@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 
 	public partial class FormAutoNoteEdit :FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public bool IsNew;
 		public AutoNote AutoNoteCur;
 		private int _textSelectionStartNum;
@@ -25,6 +26,8 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<AutoNote>(textBoxAutoNoteName,nameof(AutoNote.AutoNoteName));
+			_textLimits.Set<AutoNote>(textMain,nameof(AutoNote.MainText));
 			Lan.F(this);
 			FormClosed+=(sender,e) => _toolTip.Dispose();
 		}
@@ -168,6 +171,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			string procCodes=AutoNoteProcCodes.Tidy(textProcCodes.Text,out string errorProcCodes);//AUTONOTE-ARRIVE
 			if(procCodes==null) {
 				MsgBox.Show(errorProcCodes);

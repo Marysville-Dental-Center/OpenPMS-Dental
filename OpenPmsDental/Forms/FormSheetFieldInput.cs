@@ -13,6 +13,7 @@ using System.Linq;
 
 namespace OpenPmsDental {
 	public partial class FormSheetFieldInput:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>This is the object we are editing.</summary>
 		public SheetFieldDef SheetFieldDefCur;
 		///<summary>We need access to a few other fields of the sheetDef.</summary>
@@ -25,6 +26,9 @@ namespace OpenPmsDental {
 		public FormSheetFieldInput() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<SheetFieldDef>(textAutoNote,nameof(SheetFieldDef.FieldName));
+			_textLimits.Set<SheetFieldDef>(textReportableName,nameof(SheetFieldDef.ReportableName));
+			_textLimits.Set<SheetFieldDef>(textUiLabelMobile,nameof(SheetFieldDef.UiLabelMobile));
 			Lan.F(this);
 		}
 
@@ -182,6 +186,9 @@ namespace OpenPmsDental {
 		}
 
 		private void SaveAndClose(){
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(!textXPos.IsValid()
 				|| !textYPos.IsValid()
 				|| !textWidth.IsValid()

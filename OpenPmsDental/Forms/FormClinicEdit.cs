@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormClinicEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Clinic ClinicCur;
 		//private List<Provider> _listProv;
 		///<summary>True if an HL7Def is enabled with the type HL7InternalType.MedLabv2_3, otherwise false.</summary>
@@ -39,6 +40,27 @@ namespace OpenPmsDental {
 			}
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Clinic>(textClinicAbbr,nameof(Clinic.Abbr));
+			_textLimits.Set<Clinic>(textDescription,nameof(Clinic.Description));
+			_textLimits.Set<Clinic>(textAddress,nameof(Clinic.Address));
+			_textLimits.Set<Clinic>(textAddress2,nameof(Clinic.Address2));
+			_textLimits.Set<Clinic>(textCity,nameof(Clinic.City));
+			_textLimits.Set<Clinic>(textState,nameof(Clinic.State));
+			_textLimits.Set<Clinic>(textZip,nameof(Clinic.Zip));
+			_textLimits.Set<Clinic>(textBillingAddress,nameof(Clinic.BillingAddress));
+			_textLimits.Set<Clinic>(textBillingAddress2,nameof(Clinic.BillingAddress2));
+			_textLimits.Set<Clinic>(textBillingCity,nameof(Clinic.BillingCity));
+			_textLimits.Set<Clinic>(textBillingST,nameof(Clinic.BillingState));
+			_textLimits.Set<Clinic>(textBillingZip,nameof(Clinic.BillingZip));
+			_textLimits.Set<Clinic>(textPayToAddress,nameof(Clinic.PayToAddress));
+			_textLimits.Set<Clinic>(textPayToAddress2,nameof(Clinic.PayToAddress2));
+			_textLimits.Set<Clinic>(textPayToCity,nameof(Clinic.PayToCity));
+			_textLimits.Set<Clinic>(textPayToST,nameof(Clinic.PayToState));
+			_textLimits.Set<Clinic>(textPayToZip,nameof(Clinic.PayToZip));
+			_textLimits.Set<Clinic>(textBankNumber,nameof(Clinic.BankNumber));
+			_textLimits.Set<Clinic>(textClinicEmailAliasOverride,nameof(Clinic.EmailAliasOverride));
+			_textLimits.Set<Clinic>(textMedLabAcctNum,nameof(Clinic.MedLabAccountNum));
+			_textLimits.Set<Clinic>(textSchedRules,nameof(Clinic.SchedNote));
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the clinic's phone field.
 			ClickToCall.AddToField(textPhone,CallKind.Clinic);
 			Lan.F(this);
@@ -271,6 +293,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			#region Validation 
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description cannot be blank.");

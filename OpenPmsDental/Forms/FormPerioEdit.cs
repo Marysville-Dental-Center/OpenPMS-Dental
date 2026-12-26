@@ -11,6 +11,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormPerioEdit : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public PerioExam PerioExamCur;
 		private List<Provider> _listProviders;
 
@@ -22,6 +23,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PerioExam>(textBoxNotes,nameof(PerioExam.Note));
 			Lan.F(this);
 		}
 
@@ -46,6 +48,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(string.IsNullOrEmpty(textDate.Text) || !textDate.IsValid()){
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;

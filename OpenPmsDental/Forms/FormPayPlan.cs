@@ -21,6 +21,7 @@ using OpenPmsDentalBusiness.WebTypes;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormPayPlan : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Patient _patient;
 		private PayPlan _payPlan;
 		private PayPlan _payPlanOld;
@@ -69,6 +70,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<PayPlan>(textNote,nameof(PayPlan.Note));
+			_textLimits.Set<PayPlanCharge>(textInsPlan,nameof(PayPlanCharge.Note));
 			_patient=Patients.GetPat(payPlan.PatNum);
 			_payPlan=payPlan.Copy();
 			_payPlanOld=_payPlan.Copy();
@@ -1249,6 +1252,9 @@ namespace OpenPmsDental{
 
 		///<summary></summary>
 		private bool SaveData(bool isPrinting=false,bool isClosing=false) {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(textAPR.Text=="") {
 				textAPR.Text="0";
 			}

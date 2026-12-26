@@ -10,11 +10,14 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormReplicationEdit:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public ReplicationServer ReplicationServerCur;
 
 		public FormReplicationEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<ReplicationServer>(textDescript,nameof(ReplicationServer.Descript));
+			_textLimits.Set<ReplicationServer>(textAtoZpath,nameof(ReplicationServer.AtoZpath));
 			Lan.F(this);
 		}
 
@@ -65,6 +68,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			if(textDescript.Text=="") {
 				//I guess we don't need to force descript to have a value
 			}

@@ -16,6 +16,7 @@ using OpenPmsDentalBusiness.WebTypes;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormStatementOptions : FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private bool _wasInitiallySent;
 		private Patient _patientSuperHead;
 		private List<Def> _listDefsImageCat;
@@ -41,12 +42,16 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Statement>(textNote,nameof(Statement.Note));
+			_textLimits.Set<Statement>(textNoteBold,nameof(Statement.NoteBold));
 			Lan.F(this);
 		}
 
 		public FormStatementOptions(bool isFromBilling=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Statement>(textNote,nameof(Statement.Note));
+			_textLimits.Set<Statement>(textNoteBold,nameof(Statement.NoteBold));
 			Lan.F(this);
 			if(isFromBilling) {
 				checkSinglePatient.Enabled=false;
@@ -1373,6 +1378,9 @@ namespace OpenPmsDental{
 		}
 
 		private bool SaveToDb(){
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			bool isError;
 			//Validate Date-------------------------------------------------------------------------------
 			isError=false;

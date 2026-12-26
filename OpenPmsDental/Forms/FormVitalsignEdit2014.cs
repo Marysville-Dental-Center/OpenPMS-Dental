@@ -15,6 +15,7 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormVitalsignEdit2014:FormODBase {
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Vitalsign VitalsignCur;
 		///<summary>The patient's age on the day taken, in whole years (Vitalsigns.GetAgeForVitalSignWindow): the BMI percentile at 3 to 17, the over-
 		///or underweight class from 18, the child counseling group under 18 (EHR-7, E-35; before, the age "before January 1" of the year taken, so
@@ -38,6 +39,7 @@ namespace OpenPmsDental {
 		public FormVitalsignEdit2014() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Vitalsign>(textNotes,nameof(Vitalsign.Documentation));
 		}
 
 		private void FormVitalsignEdit2014_Load(object sender,EventArgs e) {
@@ -748,6 +750,9 @@ Do you want to remove the pregnancy diagnosis?"))
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			#region Validate
 			DateTime date;
 			if(textDateTaken.Text=="") {

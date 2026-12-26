@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormScheduleEdit : FormODBase	{
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Schedule ScheduleCur;
 		///<summary>Filters the list of operatories available to the clinic passed in.  Set to 0 to show all operatories.  Also the clinic selected by
 		///default for holidays and provider notes.</summary>
@@ -23,6 +24,7 @@ namespace OpenPmsDental{
 		public FormScheduleEdit(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_textLimits.Set<Schedule>(textNote,nameof(Schedule.Note));
 			Lan.F(this);
 		}
 
@@ -86,6 +88,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			#region Validation
 			DateTime dateTStart=DateTime.MinValue;
 			DateTime dateTStop=DateTime.MinValue;
