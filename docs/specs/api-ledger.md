@@ -1088,6 +1088,13 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
     one transaction. **Fixed by the move.**
 93. `B/Db Multi Table/PaymentEdit.cs`, `GetFauxEntriesForPayPlans`: the procedure of a payment plan is looked for among all account entries with its number. When it is deleted and an adjustment on it is left, the adjustment is found, and a payment window
     for the family broke off while it opened, for a dynamic plan. Only entries of procedures are looked at now, for both kinds of plans. The API has the same search and takes the adjustment for the work.
+94. `B/Db Multi Table/Ledgers.cs`, `ComputeAging`: a guarantor who has another guarantor (A's guarantor is B, B's is C; old rows only, Database Maintenance's `PatientBadGuarantorWithAnotherGuarantor` repairs them). The three ways of aging differ:
+    the run for all families stores A's balance on B; aging C's family, or a list without B, sets B to 0; aging B's family does not write B. So A's debt came and went with the last aging, and with it the line in Create List.
+    **Corrected in the API only**, which serves aging already; the program's own queries run in tests only and stay as they are. In every way of aging:
+    - Whoever is named as guarantor by somebody carries the sum of those who name them (B has A's, C has B's and C's), everybody else 0; each patient's rows count once. Aging one family writes its guarantor's row and sets to 0 only those
+      nobody names.
+    - **Intended difference:** a statement or charge for B would go by B's own guarantor, so by C's account. The runs (Create List, dunning messages, finance charges, late charges) leave out B alone until the repair, say so in their result,
+      and one alert names the patients and the repair; it clears itself. C's family is billed as always, and a statement a person makes for one patient is as before.
 
 The owner decided on 2026-12-25:
 88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the
