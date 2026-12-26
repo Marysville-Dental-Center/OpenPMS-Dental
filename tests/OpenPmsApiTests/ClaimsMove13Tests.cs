@@ -183,6 +183,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",Fake.Calls.Last().Query.TrimStart('?'),"The save as published: no Context.");
 		}
 
+		///<summary>Every refused write of the window's claim is told by ShowRefusal, which knows a claim that somebody deleted (FB2Tests, ClaimEditReadOnlyTests).</summary>
+		[TestMethod]
+		public void EditClaim_Wiring_ARefusalIsToldInOnePlace() {
+			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs");
+			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"ShowRefusal(errorText);");
+			AssertBefore(MethodBody(source,"private ClaimEdit.UpdateData? UpdateClaimRouted("),"_isClaimSaveRefused=true;","ShowRefusal(errorTextSave);");
+			AssertBefore(MethodBody(source,"private bool SaveClaimRouted("),"if(isThisClaim) {","ShowRefusal(errorText);");
+			StringAssert.Contains(MethodBody(source,"private bool DeleteClaimRouted("),"ShowRefusal(errorText);");
+		}
+
 		[TestMethod]
 		public void EditClaim_Wiring_MarkAllReceivedAtThePayment_OrthoAuto_NextInsurance_Split() {
 			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");

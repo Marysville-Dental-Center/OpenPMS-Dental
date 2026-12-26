@@ -395,6 +395,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **MercuryDE and Denti-Cal reports:** one that fails to download is fetched the next time, and none is imported twice because of it.
 - **Every connection:** a claim that may have been sent has a warning in Send Claims, and Open PMS asks before it is sent again.
 - **Edit Claim:** the log says "Claim sent" only when it was, and a resent claim gets its new dates only then.
+- **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
 
 ### Insurance plans and fees
 

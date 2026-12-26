@@ -170,6 +170,59 @@ namespace FB2Tests {
 			}
 		}
 
+		///<summary>Shows the window, refuses its save with these words, and returns what staff read; the window is closed at the end.</summary>
+		private static List<string> Refuse(ClaimSample claimSample,bool isDeleted,bool isNew,out bool isClosed,out DialogResult dialogResult) {
+			List<string> listMessages=new List<string>();
+			FormClaimEdit formClaimEdit=Open(claimSample);
+			formClaimEdit.IsNew=isNew;
+			if(isDeleted) {
+				ClaimL.DeleteClaimHelper(Claims.GetClaim(claimSample.Claim.ClaimNum));
+			}
+			ODBuild.IsUnitTest=false;//the real message boxes
+			using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
+			timer.Tick+=(sender,e) => {
+				FormUiMessageBox? formUiMessageBox=Application.OpenForms.OfType<FormUiMessageBox>().LastOrDefault();
+				if(formUiMessageBox!=null) {
+					listMessages.Add(formUiMessageBox.AccessibleDescription??"");
+					formUiMessageBox.Controls.OfType<System.Windows.Forms.Button>().First().PerformClick();
+				}
+			};
+			timer.Start();
+			try {
+				typeof(FormClaimEdit).GetMethod("ShowRefusal",FLAGS)!.Invoke(formClaimEdit,new object[] { "Not found" });
+				Settle();
+				isClosed=formClaimEdit.IsDisposed || !formClaimEdit.Visible;
+				dialogResult=formClaimEdit.DialogResult;
+			}
+			finally {
+				timer.Stop();
+				ODBuild.IsUnitTest=true;
+				CloseQuietly(formClaimEdit);
+			}
+			return listMessages;
+		}
+
+		///<summary>A save of a claim that somebody else deleted meanwhile said only "Not found", and the window stayed open on a claim that is gone.</summary>
+		[TestMethod]
+		[DataRow(false,DialogResult.OK)]//as after Delete: what is behind the window is filled again
+		[DataRow(true,DialogResult.Cancel)]
+		public void DeletedByAnother_TheSaveSaysSo_AndTheWindowCloses(bool isNew,DialogResult dialogResultExpected) {
+			ClaimSample claimSample=NewClaim();
+			Fb2Db.LogInWith(_arrayPerms);
+			List<string> listMessages=Refuse(claimSample,isDeleted:true,isNew,out bool isClosed,out DialogResult dialogResult);
+			CollectionAssert.AreEqual(new[] { "Somebody else deleted this claim while this window was open. Nothing was saved, and the window closes." },listMessages);
+			Assert.IsTrue(isClosed);
+			Assert.AreEqual(dialogResultExpected,dialogResult);
+		}
+
+		[TestMethod]
+		public void RefusedForAnotherReason_TheReasonIsShown_AndTheWindowStays() {
+			ClaimSample claimSample=NewClaim();
+			Fb2Db.LogInWith(_arrayPerms);
+			CollectionAssert.AreEqual(new[] { "Not found" },Refuse(claimSample,isDeleted:false,isNew:false,out bool isClosed,out DialogResult _));
+			Assert.IsFalse(isClosed);
+		}
+
 		[TestMethod]
 		public void HeldByAnother_SecurityAdmin_SeesRelease() {
 			ClaimSample claimSample=NewClaim();

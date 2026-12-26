@@ -4766,7 +4766,7 @@ namespace OpenPmsDental{
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}
-			if(_claim==null) {
+			if(_claim==null || _isClaimGone) {
 				return;
 			}
 			if(!_isClosingWithoutQuestion && !Narrative_CanClose()) {//SCRIBE-7

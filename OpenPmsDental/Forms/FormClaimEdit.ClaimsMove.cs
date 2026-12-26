@@ -32,6 +32,8 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-7: true when the last UpdateClaim was refused by the API (the window's buttons then stop, as the save did not happen).
 		///Always false with the area not served.</summary>
 		private bool _isClaimSaveRefused;
+		///<summary>Somebody else deleted the claim, and staff have been told: closing asks and writes nothing.</summary>
+		private bool _isClaimGone;
 		///<summary>CLAIMS-MOVE-7: true during OK's save, which tells saveClaimEdit IsNew for a new claim (the API logs "New claim created").</summary>
 		private bool _isOkSave;
 		///<summary>CLAIM-SEEN: what the window knows of the claim's row, so that its save undoes nothing the API's own work wrote meanwhile. Made again
@@ -54,6 +56,23 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Why a write of this window's claim was refused, "" for nothing to say (a question cancelled). When somebody deleted the claim while the
+		///window was open, that is said in place of the API's "Not found", and the window closes as after a delete, so that what is behind it is
+		///filled again.</summary>
+		private void ShowRefusal(string errorText) {
+			if(errorText=="") {
+				return;
+			}
+			if(Claims.GetClaim(_claim.ClaimNum)!=null) {
+				MessageBox.Show(this,errorText);
+				return;
+			}
+			MsgBox.Show(this,"Somebody else deleted this claim while this window was open. Nothing was saved, and the window closes.");
+			_isClaimGone=true;
+			DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;//as Delete: a new claim's caller goes on only after OK
+			CloseIfBesideProgram();
+		}
+
 		///<summary>CLAIMS-MOVE-7 follow-up (G23): a payment window's rows saved through receiveClaimPayment in the mode given (a row deleted in the
 		///Claim Procedure window is left out, as the program's update of it writes nothing); for InPlace each row's SecDateTEdit as typed on. The
 		///questions are asked first; a refusal is shown in the API's words. False when nothing was written. CLAIMS-MOVE-13 (S1): listClaimProcsOld,
@@ -71,9 +90,7 @@ namespace OpenPmsDental {
 			bool isReceived=ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out string errorText);
 			_claimSeen.AfterOwnWrite(Claims.GetClaim(_claim.ClaimNum));
 			if(!isReceived) {
-				if(errorText!="") {
-					MessageBox.Show(this,errorText);
-				}
+				ShowRefusal(errorText);
 				return false;
 			}
 			return true;
@@ -94,17 +111,10 @@ namespace OpenPmsDental {
 				}
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
+			string errorTextSave="";
 			bool SaveClaim() {
-				if(ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
-					ClaimsApiQuestionL.Ask,out string errorText,out _eTagSaved,isNew:IsNew && _isOkSave,
-					claimSeen:_claimSeen))
-				{
-					return true;
-				}
-				if(errorText!="") {
-					MessageBox.Show(this,errorText);
-				}
-				return false;
+				return ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
+					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen);
 			}
 			bool isSaved=false;
 			if(OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {
@@ -117,6 +127,7 @@ namespace OpenPmsDental {
 			}
 			if(!isSaved) {
 				_isClaimSaveRefused=true;
+				ShowRefusal(errorTextSave);
 				return null;
 			}
 			_listClaimProcsReceivedPending.Clear();
@@ -135,7 +146,10 @@ namespace OpenPmsDental {
 			if(!ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out string errorText,
 				out _,isRecalculate:isRecalculate,context:context,claimSeen:isThisClaim ? _claimSeen : null))
 			{
-				if(errorText!="") {
+				if(isThisClaim) {
+					ShowRefusal(errorText);
+				}
+				else if(errorText!="") {
 					MessageBox.Show(this,errorText);
 				}
 				return false;
@@ -191,7 +205,7 @@ namespace OpenPmsDental {
 			if(ClaimsLeftoversRouted.DeleteClaim(_claim.ClaimNum,out string errorText)) {
 				return true;
 			}
-			MessageBox.Show(this,errorText);
+			ShowRefusal(errorText);
 			return false;
 		}
 
