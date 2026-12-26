@@ -1222,10 +1222,16 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Marks an existing task done, for the task lists, the reminders in the Appointments module and the Chart: the task, everyone's unread
 		///marks and a history row. The caller sends the signals. Throws, with the words for the user and nothing written, when the task was changed by
-		///someone else or is read only and not this user's to finish (IsFinishAllowed); the task passed in is then as it was.</summary>
+		///someone else or is read only and not this user's to finish (IsFinishAllowed); the task passed in is then as it was. One that is done already loses
+		///its unread marks and nothing else: it keeps its finished time, and nothing was changed that the history could tell.</summary>
 		public static void MarkDone(Task task) {
 			Meth.NoCheckMiddleTierRole();
 			Task taskOld=task.Copy();
+			if(taskOld.TaskStatus==TaskStatusEnum.Done) {
+				Validate(task,taskOld);//somebody may have opened it again meanwhile
+				TaskUnreads.DeleteForTask(task);
+				return;
+			}
 			task.TaskStatus=TaskStatusEnum.Done;//global even if new status is tracked by user
 			task.DateTimeFinished=GetDateTimeFinished(TaskStatusEnum.Done,taskOld,taskOld.DateTimeFinished,DateTime.Now);
 			try {

@@ -670,7 +670,7 @@ exactly what the API must do.
     **Fixed.** `AddUnreads` no longer sets the flag for the author's mark. In someone else's inbox the window still holds the owner's mark in it, as that list shows it.
 5. `UC/UserControlTasks.cs:2526-2534`: deleting from the list looks at `taskList`, which is always null there, so the log always says "Deleted task from tasklist. Task list no
    longer exists." Rule: the list's name, as the window does. (API)
-    **Fixed in the API**, not in the program: `Deleted task from tasklist <list name>.`; `Deleted task from tasklist. Task list no longer exists.` only when the list is gone; `Deleted task` from the
+    **Fixed**, in the program and in the API: `Deleted task from tasklist <list name>.`; `Deleted task from tasklist. Task list no longer exists.` only when the list is gone; `Deleted task` from the
     trunk.
 6. `UC/UserControlTasks.cs:2359-2372`: a list moved into a list below itself leaves the ancestors of every task in it and in the lists below as they were: counts, marks and pop-ups
    follow the old place. Rule: rebuild them all. (API)
@@ -822,6 +822,10 @@ In Database Maintenance ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md)
 55. `F/FormTaskAttachmentEdit.cs`, butSave: every Save writes the description into the document, over one changed in Imaging since. **Fixed by the move**: an attachment without a change writes nothing.
 56. `DI/TaskLists.cs`, `DI/TaskAncestors.cs`, `F/FormTaskListSelect.cs`, `F/FormTaskListBlock.cs`: every walk from a list to the top went on for ever where lists are each other's parent (Database Maintenance's
     `TaskListsWithCircularParentChild` knows them), so Send To in Edit Task, and the tasks list, stopped the whole program. **Fixed in the program**: each list is passed once (`TaskBugDbTests`).
+57. `UC/UserControlTasks.cs`, Done and the priority in a list; `DI/Tasks.cs`, `MarkDoneAndSignal`: only the task is signalled. A computer that shows the list above has no row for it, so the count of new tasks behind the
+    name of the task's list stays as it was until something else refreshes it; saving in the task's window signals the list too. **Fixed in the API**, not in the program: every change of a task signals the task and its list.
+58. `DI/Tasks.cs`, `MarkDone`: Done on a task that is done already wrote a history entry though nothing changed, and the present time as finished where it had none (rows of earlier versions).
+    **Fixed**, in the program: it loses its unread marks, is signalled, and is otherwise as it was. `finishTask` does the same.
 
 In the service: 5.2, rows 1 to 9.
 

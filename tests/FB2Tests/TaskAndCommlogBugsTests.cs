@@ -516,6 +516,100 @@ namespace FB2Tests {
 				}
 			});
 		}
+
+		///<summary>The Tasks window on the Main tab in this list, off the screen.</summary>
+		private static void InList(long taskListNum,bool isShowingFinished,Action<UserControlTasks,OpenPmsDental.UI.GridOD> action) {
+			using Form form=new Form { Size=new Size(900,600) };
+			UserControlTasks userControlTasks=new UserControlTasks { Dock=DockStyle.Fill };
+			form.Controls.Add(userControlTasks);
+			Show(form);
+			userControlTasks.InitializeOnStartup();
+			userControlTasks.TaskTab=UserControlTasksTab.Main;
+			Set(userControlTasks,"_isShowFinishedTasks",isShowingFinished);
+			Set(userControlTasks,"_dateTimeStartShowFinished",DateTime.MinValue);
+			Set(userControlTasks,"_listTaskListTreeHistory",new List<TaskList> { TaskLists.GetOne(taskListNum) });
+			Refresh(userControlTasks,null);
+			action(userControlTasks,(OpenPmsDental.UI.GridOD)typeof(UserControlTasks).GetField("gridMain",FLAGS)!.GetValue(userControlTasks)!);
+		}
+
+		///<summary>As the program does when signals of other computers come in; null reads everything again.</summary>
+		private static void Refresh(UserControlTasks userControlTasks,List<Signalod>? listSignalods) {
+			typeof(UserControlTasks).GetMethod("FillGrid",FLAGS)!.Invoke(userControlTasks,new object?[] { listSignalods,false,false });
+		}
+
+		private static void SelectTask(OpenPmsDental.UI.GridOD gridMain,long taskNum) {
+			gridMain.SetSelected(gridMain.ListGridRows.FindIndex(x => x.Tag is Task task && task.TaskNum==taskNum),true);
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug5_ATaskDeletedInItsList_IsLoggedWithTheListsName() {
+			Run(new[] { EnumPermType.TaskEdit,EnumPermType.TaskDelete },userod => {
+				Task task=NewTask(NewList("Lab calls"),userod.UserNum);
+				InList(task.TaskListNum,isShowingFinished:false,(userControlTasks,gridMain) => {
+					SelectTask(gridMain,task.TaskNum);
+					Invoke(userControlTasks,"Delete_Clicked");
+				});
+				Assert.IsNull(Tasks.GetOne(task.TaskNum));
+				Assert.AreEqual("Deleted task from tasklist Lab calls.",
+					Fb2Db.Scalar("SELECT GROUP_CONCAT(LogText) FROM securitylog WHERE PermType="+(int)EnumPermType.TaskEdit+" AND FKey="+task.TaskNum));
+			});
+		}
+
+		///<summary>Another computer shows the list above, with the count of new tasks behind the name of the list the task is in. Done in a list sends a signal of the task
+		///alone, which that computer has no row for. The OpenPMS API signals the task's list too, as the task's window does.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug57_ATaskDoneInItsList_IsStillCountedInTheListAbove_UntilTheListIsSignalled() {
+			Run(new[] { EnumPermType.TaskEdit },userod => {
+				bool isByUserBefore=PrefC.GetBool(PrefName.TasksNewTrackedByUser);
+				Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,false);
+				try {
+					long taskListNumAbove=NewList("Office");
+					long taskListNum=TaskLists.Insert(new TaskList { Descript="Lab calls",Parent=taskListNumAbove,DateTimeEntry=DateTime.Now });
+					Task task=NewTask(taskListNum,userod.UserNum);
+					InList(taskListNumAbove,isShowingFinished:false,(userControlTasks,gridMain) => {
+						int GetCount() {
+							return gridMain.ListGridRows.Select(x => x.Tag).OfType<TaskList>().Single(x => x.TaskListNum==taskListNum).NewTaskCount;
+						}
+						Assert.AreEqual(1,GetCount());
+						List<long> listSignalNums=Tasks.MarkDoneAndSignal(task);//on the other computer: this one is told of its signals only
+						List<Signalod> listSignalods=listSignalNums.Select(x => OpenPmsDentalBusiness.Crud.SignalodCrud.SelectOne(x)).ToList();
+						Assert.AreEqual(InvalidType.Task,listSignalods.Single().IType);
+						Refresh(userControlTasks,listSignalods);
+						Assert.AreEqual(1,GetCount(),"done, and still counted");
+						Refresh(userControlTasks,new List<Signalod> { new Signalod { IType=InvalidType.TaskList,FKeyType=KeyType.Undefined,FKey=taskListNum } });
+						Assert.AreEqual(0,GetCount(),"with the signal the API sends");
+					});
+				}
+				finally {
+					Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,isByUserBefore);
+				}
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug58_ADoneTaskMarkedDoneAgain_LosesItsMarksAndNothingElse() {
+			Run(new[] { EnumPermType.TaskEdit },userod => {
+				Userod userodReader=NewUser();
+				long taskListNum=NewList("Lab calls");
+				Task task=NewTask(taskListNum,userod.UserNum,x => x.TaskStatus=TaskStatusEnum.Done);//a row of an earlier version: done, without a time
+				Task taskTimed=NewTask(taskListNum,userod.UserNum,x => { x.TaskStatus=TaskStatusEnum.Done; x.DateTimeFinished=new DateTime(2026,5,6,9,30,0); });
+				InList(taskListNum,isShowingFinished:true,(userControlTasks,gridMain) => {
+					foreach(Task taskDone in new[] { task,taskTimed }) {
+						Fb2Db.Scalar("INSERT INTO taskunread (TaskNum,UserNum) VALUES ("+taskDone.TaskNum+","+userodReader.UserNum+")");
+						string row=TaskRow(taskDone.TaskNum);
+						gridMain.SetAll(false);
+						SelectTask(gridMain,taskDone.TaskNum);
+						Invoke(userControlTasks,"Done_Clicked");
+						Assert.AreEqual(row,TaskRow(taskDone.TaskNum),"its finished time stays, or stays none");
+						Assert.AreEqual(0,TaskHists.GetArchivesForTask(taskDone.TaskNum).Count);
+						Assert.AreEqual(0,CountMarks(taskDone.TaskNum,userodReader.UserNum));
+					}
+				});
+			});
+		}
 		#endregion The reminders in the Appointments module, and the task list
 
 		#region Commlog

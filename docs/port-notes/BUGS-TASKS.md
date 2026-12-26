@@ -20,11 +20,13 @@ history. A removed one: "A one-time routine needs to be run. ...".
 | 2 A refused save had already deleted everybody's marks | `Tasks.SaveFromTaskEdit`: the task, then the marks; the Chart's Set Complete too | `Tasks.cs`, `FormTaskEdit.cs`, `ControlChart.cs` | `Bug2_...` (3) |
 | 3 A task twice for a user subscribed to a list and to one above it | Once | `Tasks.cs` | `Bug3_...` |
 | 4 A task shown as new to the user who wrote its note | The author's mark no longer sets the flag | `TaskUnreads.cs` | `Bug4_...` |
+| 5 (later) Deleting from the list logged "Task list no longer exists" always | The list's name | `UserControlTasks.cs` | `Bug5_...` |
 | 7 Pasting a list with filters on stopped with an error | The lists below it, at any depth | `TaskLists.cs` | `Bug7_...` |
 | 8 After Cut, a dated tab moved the repeating list instead of copying it (API: here because it loses the list) | Always a copy | `UserControlTasks.cs` | `Bug8_...` |
 | 10 A repeating reminder with frequency 0, or weekly without a day, hung the program | They count as 1, and as its own weekday | `Tasks.cs` | `Bug10_...` |
 | 11 A reminder on the 29th to 31st stayed on February's last day | It goes back to the highest day of its group | `Tasks.cs` | `Bug11_...` (3) |
 | 12 The history stopped with an error at a priority from or to none | "none", or "(DELETED)" | `TaskHists.cs` | `Bug12_...` |
+| 13 (later) A task whose new appointment was deleted could not be saved | Saved, "(appointment deleted)" in the line | `Tasks.cs` | `Bug13_...` |
 | 14 Delete and paste named the acting user as the task's author (API: here because the author is lost for good) | `UserNumHist` holds who did it | `FormTaskEdit.cs`, `UserControlTasks.cs` | `Bug14_...` |
 | 16 An attachment whose document was deleted could not be saved | Saved; a document that exists gets its description only, not its whole row | `TaskAttachments.cs`, `FormTaskAttachmentEdit.cs` | `Bug16_...` |
 | 17 A new task deleted in its window was copied to the other lists | It is not | `FormTaskEdit.cs`, `FormTaskSearch.cs`, `ControlChart.DictatedLists.cs` | `Bug17_...` |
@@ -42,6 +44,7 @@ history. A removed one: "A one-time routine needs to be run. ...".
 | 36 (new) Saving a commlog of a hidden type removed its type | It keeps it | `FrmCommItem.xaml.cs` | `Bug36_...` |
 | 37 (new) A task list with a task of no priority did not show when no priority is the default | It sorts below the others | `Tasks.cs` | `Bug37_...` |
 | 38 (new) After Done, the next change from the list was refused as "altered by someone else" | The finished time to the second, as the row has it | `Tasks.cs` | `MarkDone_WritesTheTaskTheMarksAndTheHistory` |
+| 58 (later) Done on a done task added to its history, and gave one without a finished time the present time | It loses its unread marks and nothing else | `Tasks.cs` | `Bug58_...` |
 
 Read-only tasks: `ReadOnly_...` (2 in `BTASKTests`), `ReadOnlyTask_...` (2 in `FB2Tests`). The tests are in `tests/BTASKTests/TaskBugDbTests.cs` (business layer, scratch database), `tests/FB2Tests/TaskAndCommlogBugsTests.cs`
 (the windows themselves, scratch database), `UnitTests` and `tests/ForkMigrationTests/TaskAncestorsRoutineStepTests.cs`.
@@ -50,10 +53,8 @@ Read-only tasks: `ReadOnly_...` (2 in `BTASKTests`), `ReadOnlyTask_...` (2 in `F
 
 | Bug | What the API does (in full in section 9) |
 |---|---|
-| 5 Delete from the list logs "Task list no longer exists" always | The list's name |
 | 6 A list moved into one below it leaves its tasks' ancestors | Written again for every task moved |
 | 9 Subscribing to an inbox leaves its future reminders unmarked | The subscriber's own marks |
-| 13 A task whose new appointment was deleted cannot be saved | Saved, "(appointment deleted)" in the line |
 | 15 Copies' notes get the time of sending, and no "New task added" | The notes' own times, and the line |
 | 21 Archiving leaves the lists below with subscribers, reminders and inboxes | The whole tree |
 | 22 The task of a withdrawn predetermination does not pop up | As any new task |
@@ -63,6 +64,7 @@ Read-only tasks: `ReadOnly_...` (2 in `BTASKTests`), `ReadOnlyTask_...` (2 in `F
 | 28 A text's commlog logged as an edit | As a create |
 | 30 Lists taken out of a ring keep their tasks' ancestors | Written again |
 | 31 The pop-up signal before the marks | Marks first |
+| 57 A task done, or given another priority, in its list is still counted in the list above on other computers | The list is signalled too (`Bug57_...` in `FB2Tests` shows both) |
 
 ## Not a bug
 

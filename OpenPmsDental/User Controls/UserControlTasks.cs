@@ -2538,6 +2538,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					string logText=Lan.g(this,"Deleted task from tasklist");
+					taskList=TaskLists.GetOne(task.TaskListNum);//null until here: a task is selected, not a list
 					if(taskList!=null) {
 						logText+=" "+taskList.Descript;
 					}
