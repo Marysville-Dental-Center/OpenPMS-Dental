@@ -18,8 +18,10 @@ namespace BPAYTests {
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		///<summary>Runs the action on its own STA thread. funcAnswer gets each message box's text, null closes it; funcDialog gets each other modal window once,
-		///true when the test worked it itself. Returns the texts of the message boxes, in order.</summary>
-		public static List<string> Run(Action action,Func<string,DialogResult?>? funcAnswer=null,Func<Form,bool>? funcDialog=null) {
+		///true when the test worked it itself. Returns the texts of the message boxes, in order. Fails after timeSpanLimit (2 minutes) with the windows that nothing closed, and takes them
+		///away, so that the tests after it run.</summary>
+		public static List<string> Run(Action action,Func<string,DialogResult?>? funcAnswer=null,Func<Form,bool>? funcDialog=null,TimeSpan? timeSpanLimit=null) {
+			using ManualResetEventSlim manualResetEventSlimOver=new ManualResetEventSlim();
 			ExceptionDispatchInfo? exceptionDispatchInfo=null;
 			List<string> listMessages=new List<string>();
 			HashSet<Form> hashSetForms=new HashSet<Form>();
@@ -30,6 +32,11 @@ namespace BPAYTests {
 				Thread.CurrentThread.CurrentUICulture=new CultureInfo("en-US");
 				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=30 };
 				timer.Tick+=(sender,e) => {
+					if(manualResetEventSlimOver.IsSet) {
+						timer.Stop();
+						Application.ExitThread();//takes every window of this thread away without asking it
+						return;
+					}
 					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
 						bool isMessage=form.GetType().Name=="FormUiMessageBox";
 						if(form.Text=="Progress" && !isMessage) {
@@ -71,7 +78,15 @@ namespace BPAYTests {
 			thread.SetApartmentState(ApartmentState.STA);
 			thread.IsBackground=true;
 			thread.Start();
-			thread.Join();
+			TimeSpan timeSpan=timeSpanLimit??TimeSpan.FromMinutes(2);
+			if(!thread.Join(timeSpan)) {//a window that nothing closes would hold the whole run
+				string text="After "+timeSpan.TotalSeconds+" seconds still open: "+string.Join(", ",Application.OpenForms.Cast<Form>().Select(x => x.GetType().Name))
+					+". Messages: "+string.Join(" | ",listMessages.ToArray())+(exceptionDispatchInfo==null ? "" : ". First error: "+exceptionDispatchInfo.SourceException);
+				manualResetEventSlimOver.Set();
+				bool isEnded=thread.Join(TimeSpan.FromSeconds(20));
+				ODBuild.IsUnitTest=isUnitTestWas;
+				Assert.Fail(text+(isEnded ? "" : ". They could not be closed: the tests after this one may fail too."));
+			}
 			ODBuild.IsUnitTest=isUnitTestWas;
 			exceptionDispatchInfo?.Throw();
 			return listMessages;
