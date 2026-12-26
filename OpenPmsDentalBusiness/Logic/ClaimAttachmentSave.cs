@@ -14,6 +14,7 @@ namespace OpenPmsDentalBusiness {
 	public sealed class ClaimAttachmentSave {
 		public const string TextNotSaved="The attachments could not be saved on the claim:";
 		public const string TextVendorHasThem="The clearinghouse has them under this attachment ID:";
+		public const string TextNothingSent="Nothing was sent to the clearinghouse.";
 		public const string TextClaimGone="The claim has been deleted by another user.";
 		private const int TRIES_MAX=3;
 		///<summary>Tests only: the claim as it is stored, without a database.</summary>
@@ -45,14 +46,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Saves what the window changed. Throws ODException, for staff, when the claim is gone or the OpenPMS API refuses or does not answer: with the attachment ID, which the clearinghouse
-		///knows them by and which nothing else on this computer keeps.</summary>
-		public void Save() {
+		///knows them by and which nothing else on this computer keeps. isAtClearinghouse false: the attachments go only after this save (EDS), so when it fails nothing was sent.</summary>
+		public void Save(bool isAtClearinghouse=true) {
 			try {
 				bool isKeptByApi=ApiClaims.IsClaimsAreaServed();
 				for(int i=1;;i++) {
 					string? eTag=isKeptByApi ? ApiClaims.GetClaimETag(_claim.ClaimNum) : null;//before the claim is read, so that no change in between is missed
 					Claim claimStored=(FuncReadClaimForTests!=null ? FuncReadClaimForTests(_claim.ClaimNum) : Claims.GetClaim(_claim.ClaimNum))
-						??throw new ODException(MakeText(Lans.g("ClaimAttachmentSave",TextClaimGone)));
+						??throw new ODException(MakeText(Lans.g("ClaimAttachmentSave",TextClaimGone),isAtClearinghouse));
 					Claim claimNew=claimStored.Copy();
 					claimNew.Attachments=(claimStored.Attachments??new List<ClaimAttach>()).ToList();
 					Apply(claimNew);
@@ -67,7 +68,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					try {
 						if(ApiClaims.SaveClaimEditAnswered(_claim.ClaimNum,jsonObjectSave,x => null,eTagRead:eTag)==null) {
-							throw new ODException(MakeText(Lans.g("ClaimAttachmentSave","The OpenPMS API asked a question that this window cannot answer.")));
+							throw new ODException(MakeText(Lans.g("ClaimAttachmentSave","The OpenPMS API asked a question that this window cannot answer."),isAtClearinghouse));
 						}
 						break;
 					}
@@ -77,14 +78,17 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: the attachments of claim "+_claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" were not saved: "+ex.ToLogLine());
-				throw new ODException(MakeText(ClaimsAreaRouted.GetPlainText(ex)),ex);
+				throw new ODException(MakeText(ClaimsAreaRouted.GetPlainText(ex),isAtClearinghouse),ex);
 			}
 			Remember();
 		}
 
-		private string MakeText(string reason) {
-			return Lans.g("ClaimAttachmentSave",TextNotSaved)+"\r\n"+reason
-				+(string.IsNullOrWhiteSpace(_claim.AttachmentID) ? "" : "\r\n\r\n"+Lans.g("ClaimAttachmentSave",TextVendorHasThem)+" "+_claim.AttachmentID);
+		private string MakeText(string reason,bool isAtClearinghouse) {
+			string text=Lans.g("ClaimAttachmentSave",TextNotSaved)+"\r\n"+reason;
+			if(!isAtClearinghouse) {
+				return text+"\r\n\r\n"+Lans.g("ClaimAttachmentSave",TextNothingSent);
+			}
+			return text+(string.IsNullOrWhiteSpace(_claim.AttachmentID) ? "" : "\r\n\r\n"+Lans.g("ClaimAttachmentSave",TextVendorHasThem)+" "+_claim.AttachmentID);
 		}
 
 		///<summary>Puts what the window changed on the claim as it is now. What others changed stays, also another flag or file.</summary>

@@ -82,7 +82,7 @@ namespace BCLAIMTests {
 			Claims.Delete(claimSaved);
 			claimWindow.Attachments.Add(MakeAttach("e.jpg"));
 			string count=CountAttachRows();
-			StringAssert.EndsWith(Assert.ThrowsExactly<CodeBase.ODException>(claimAttachmentSave.Save).Message,ClaimAttachmentSave.TextClaimGone);
+			StringAssert.EndsWith(Assert.ThrowsExactly<CodeBase.ODException>(() => claimAttachmentSave.Save()).Message,ClaimAttachmentSave.TextClaimGone);
 			Assert.AreEqual(count,CountAttachRows());
 		}
 
@@ -97,6 +97,10 @@ namespace BCLAIMTests {
 				int indexMade=source.IndexOf("_claimAttachmentSave=new ClaimAttachmentSave(",StringComparison.Ordinal);
 				Assert.IsTrue(indexLoad>0 && indexMade>indexLoad && indexMade-indexLoad<900,form);
 			}
+			//EDS: saved before the images go, and said so; every other window has sent them by then.
+			string eds=File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDental\Forms\FormClaimAttachment.cs"));
+			int indexSave=eds.IndexOf("_claimAttachmentSave.Save(isAtClearinghouse:false);",StringComparison.Ordinal);
+			Assert.IsTrue(indexSave>0 && indexSave<eds.IndexOf("EDS.SaveAttachments(attachmentIdResponse",StringComparison.Ordinal));
 			string edit=File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDental\Forms\FormClaimEdit.cs"));
 			Assert.IsFalse(Regex.IsMatch(edit,@"AttachedFlags=[^;]+;\s*Claims\.Update\("));
 		}

@@ -712,7 +712,7 @@ namespace OpenPmsDental {
 				//when the claim is generated as an 837.
 				_claim.AttachedFlags="Misc";
 				try {
-					_claimAttachmentSave.Save();//before the images go
+					_claimAttachmentSave.Save(isAtClearinghouse:false);//before the images go
 				}
 				catch(ODException) {//nothing is sent, so Edit Claim must not save the new ID either
 					_claimAttachmentSave.Revert();

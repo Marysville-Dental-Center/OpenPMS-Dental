@@ -258,14 +258,19 @@ namespace OpenPmsApi.Tests {
 			B.ClaimAttachmentSave claimAttachmentSave=new B.ClaimAttachmentSave(claimWindow);
 			claimWindow.AttachmentID="DXC-1";
 			Fake.AnswerProblem("saveClaimEdit",409,"claim_being_sent","The claim is being sent to the insurance");
-			string message=Assert.ThrowsExactly<CodeBase.ODException>(claimAttachmentSave.Save).Message;
+			string message=Assert.ThrowsExactly<CodeBase.ODException>(() => claimAttachmentSave.Save()).Message;
 			StringAssert.StartsWith(message,B.ClaimAttachmentSave.TextNotSaved+"\r\nThe claim is being sent to the insurance");
 			StringAssert.EndsWith(message,B.ClaimAttachmentSave.TextVendorHasThem+" DXC-1");
+			//EDS: the images go after the save, so nothing was sent.
+			message=Assert.ThrowsExactly<CodeBase.ODException>(() => claimAttachmentSave.Save(isAtClearinghouse:false)).Message;
+			StringAssert.StartsWith(message,B.ClaimAttachmentSave.TextNotSaved+"\r\nThe claim is being sent to the insurance");
+			StringAssert.EndsWith(message,"\r\n\r\n"+B.ClaimAttachmentSave.TextNothingSent);
+			Assert.IsFalse(message.Contains(B.ClaimAttachmentSave.TextVendorHasThem) || message.Contains("DXC-1"),message);
 			claimAttachmentSave.Revert();
 			Assert.AreEqual("",claimWindow.AttachmentID);
 			claimWindow.Narrative="n";
 			claimStored=null!;
-			Assert.AreEqual(B.ClaimAttachmentSave.TextNotSaved+"\r\n"+B.ClaimAttachmentSave.TextClaimGone,Assert.ThrowsExactly<CodeBase.ODException>(claimAttachmentSave.Save).Message);
+			Assert.AreEqual(B.ClaimAttachmentSave.TextNotSaved+"\r\n"+B.ClaimAttachmentSave.TextClaimGone,Assert.ThrowsExactly<CodeBase.ODException>(() => claimAttachmentSave.Save()).Message);
 		}
 
 		#region The next insurance
