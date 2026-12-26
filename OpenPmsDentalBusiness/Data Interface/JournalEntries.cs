@@ -299,12 +299,16 @@ namespace OpenPmsDentalBusiness{
 			return false;
 		}
 
-		///<summary>Called from FormTransactionEdit.</summary>
+		///<summary>Called from FormTransactionEdit. DateTime.MinValue when the reconcile no longer exists.</summary>
 		public static DateTime GetReconcileDate(List<JournalEntry> listJournalEntries) {
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listJournalEntries.Count;i++) {
-				if(listJournalEntries[i].ReconcileNum!=0) {
-					return Reconciles.GetOne(listJournalEntries[i].ReconcileNum).DateReconcile;
+				if(listJournalEntries[i].ReconcileNum==0) {
+					continue;
+				}
+				Reconcile reconcile=Reconciles.GetOne(listJournalEntries[i].ReconcileNum);
+				if(reconcile!=null) {//null: it was deleted, and an old row still names it
+					return reconcile.DateReconcile;
 				}
 			}
 			return DateTime.MinValue;

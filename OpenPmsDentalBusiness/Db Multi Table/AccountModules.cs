@@ -14,6 +14,8 @@ using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness {
 	public class AccountModules {
+		///<summary>Before the description of a lab fee: it belongs to the procedure above it.</summary>
+		private const string LAB_FEE_MARK="^ ^ ";
 
 		///<summary>Data that is needed to load the Account module.</summary>
 		public class LoadData {
@@ -1267,7 +1269,7 @@ namespace OpenPmsDentalBusiness {
 					listDataRows.Add(dataRow);
 				}
 				else {
-					dataRow["description"]="^ ^ "+dataRow["description"].ToString();
+					dataRow["description"]=LAB_FEE_MARK+dataRow["description"].ToString();
 					labRows.Add(dataRow);//these will be added in the loop at the end
 				}
 			}
@@ -2300,6 +2302,13 @@ namespace OpenPmsDentalBusiness {
 					statement.StatementType,listPayPlanNumsExclude,true,totalPlannedFee:totPlannedFee));
 			}
 			#endregion Installment Plans
+			//A lab fee whose procedure is not in the list (deleted, or not completed any more) is a line of its own, at its date: it is owed, and the aging counts it.
+			HashSet<string> hashSetProcNums=listDataRows.Select(x => x["ProcNum"].ToString()).ToHashSet();
+			foreach(DataRow labRow in labRows.FindAll(x => !hashSetProcNums.Contains(x["ProcNumLab"].ToString()))) {
+				labRow["description"]=labRow["description"].ToString().Substring(LAB_FEE_MARK.Length);
+				listDataRows.Add(labRow);
+				labRows.Remove(labRow);
+			}
 			//Sorting-----------------------------------------------------------------------------------------
 			//Sales tax rows go last within their date (Open Dental 25.1).
 			SalesTaxLedgerOrder salesTaxLedgerOrder=SalesTaxLedgerOrder.CreateFromRawAdjustments(rawAdj);

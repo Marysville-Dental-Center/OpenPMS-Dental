@@ -246,6 +246,21 @@ namespace AccountingTests {
 		}
 		#endregion
 
+		///<summary>Edit Transaction asked for the date of a reconcile that was deleted, and ended in an error.</summary>
+		[TestMethod]
+		public void TheDateOfAReconcileThatWasDeleted_IsBlank_AndAnotherEntrysIsFound() {
+			long transactionNum=LinkPayment(44,50);
+			long reconcileNum=InsertReconcile(_accountChecking,isLocked:false);
+			Attach(transactionNum,_accountChecking,reconcileNum);
+			Assert.AreEqual(_date,JournalEntries.GetReconcileDate(JournalEntries.GetForTrans(transactionNum)));
+			DataCore.NonQ("DELETE FROM reconcile");
+			List<JournalEntry> listJournalEntries=JournalEntries.GetForTrans(transactionNum);
+			Assert.IsTrue(JournalEntries.AttachedToReconcile(listJournalEntries));
+			Assert.AreEqual(DateTime.MinValue,JournalEntries.GetReconcileDate(listJournalEntries));
+			listJournalEntries.Single(x => x.AccountNum==_accountIncome.AccountNum).ReconcileNum=InsertReconcile(_accountIncome,isLocked:false);
+			Assert.AreEqual(_date,JournalEntries.GetReconcileDate(listJournalEntries));
+		}
+
 		#region 23: the running month of the A/R graph
 		private static void InsertCharge(long patNum,DateTime date,double amount) {
 			DataCore.NonQ("INSERT INTO adjustment (PatNum,AdjDate,ProcDate,AdjAmt,AdjNote,DateEntry) VALUES("+patNum+","+POut.Date(date)+","+POut.Date(date)+","

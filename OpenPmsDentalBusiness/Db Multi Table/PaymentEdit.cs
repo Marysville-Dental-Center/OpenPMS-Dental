@@ -680,7 +680,7 @@ namespace OpenPmsDentalBusiness {
 				FauxAccountEntry fauxAccountEntry=new FauxAccountEntry(listPayPlanChargeCredits[i],true);
 				//Prefer the patient, provider, and clinic combo from the procedure if present.
 				if(listPayPlanChargeCredits[i].ProcNum > 0) {
-					AccountEntry accountEntryProc=listAccountEntries.FirstOrDefault(x => x.ProcNum > 0 && x.ProcNum==listPayPlanChargeCredits[i].ProcNum);
+					AccountEntry accountEntryProc=listAccountEntries.FirstOrDefault(x => x.GetType()==typeof(Procedure) && x.ProcNum > 0 && x.ProcNum==listPayPlanChargeCredits[i].ProcNum);//not an adjustment on a procedure that was deleted
 					if(accountEntryProc!=null) {
 						//Payment plans need to know exactly how much this procedure is worth. This includes any explicitly linked adjustments and insurance.
 						ExplicitlyLinkPositiveAdjustmentsToProcedure(accountEntryProc,listAccountEntries);
@@ -716,7 +716,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				else {//Procedure
-					AccountEntry accountEntryProc=listAccountEntries.FirstOrDefault(x => x.ProcNum > 0 && x.ProcNum==fauxAccountEntryCredit.ProcNum);
+					AccountEntry accountEntryProc=listAccountEntries.FirstOrDefault(x => x.GetType()==typeof(Procedure) && x.ProcNum > 0 && x.ProcNum==fauxAccountEntryCredit.ProcNum);//not an adjustment on a procedure that was deleted
 					if(accountEntryProc==null) {
 						continue;//Do NOT add this FauxAccountEntry to the list of payment plan account entries because the associated proc was not found.
 					}

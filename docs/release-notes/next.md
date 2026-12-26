@@ -608,6 +608,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-LEDGER-2.md))
 
+- **The Account and statements list a completed lab fee** whose procedure was deleted or is not completed any more, as a line of its own. Before, the fee was left out: the balance under the lines was lower than the aging, which counted it.
+- **Payment, and other windows that list what a family owes,** open when a payment plan's procedure was deleted and an adjustment on it was left. Before, with a dynamic payment plan the window ended in an error, and with any other plan the
+  adjustment was taken for the procedure.
 - **CC Recurring Charges:** when a charge that nobody is sure about was moved to another clinic, or its card was deleted, after the list was read, the window says that it isn't in your clinics any more and reads the list again. Before, it said only
   that the run could not be done: Not found.
 - **A second card charge or a refund no longer replaces the first payment.** When a payment already has an approved card transaction, the new one is saved as a payment of its own, dated today, and the program says so. Before, with
@@ -659,6 +662,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-TIME.md))
 
+- **Edit Transaction** opens when the reconcile that an old transaction belongs to no longer exists; the reconcile's date is blank. Before, the window ended in an error.
 - **Time cards: check your overtime.** Hours entered by hand with "Overtime Adjustment" were counted a second time by Calc Weekly. Example: 46 hours worked, 5 of them moved to overtime by hand: the program paid 11 hours of overtime and
   35 regular, and now 6 and 40. Overtime entered on the clock event itself was right.
 - **Time cards: Rate 2 and Rate 3.** With three or more clock events in a day, Rate 2 of the third and later ones included the others' (2:00 instead of 1:30 in a day with 1:30 after 17:00). A long break in the hours before the Rate 2 time was

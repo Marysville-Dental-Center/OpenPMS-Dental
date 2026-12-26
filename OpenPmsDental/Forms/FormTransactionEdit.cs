@@ -89,7 +89,8 @@ namespace OpenPmsDental{
 			else if(JournalEntries.AttachedToReconcile(_listJournalEntries)){
 				labelReconcileDate.Visible=true;
 				textReconcileDate.Visible=true;
-				textReconcileDate.Text=JournalEntries.GetReconcileDate(_listJournalEntries).ToShortDateString();
+				DateTime dateReconcile=JournalEntries.GetReconcileDate(_listJournalEntries);
+				textReconcileDate.Text=dateReconcile.Year<1880 ? "" : dateReconcile.ToShortDateString();
 				checkSimple.Checked=false;
 				checkSimple.Visible=false;//don't allow user to switch back to simple view
 				FillCompound();
