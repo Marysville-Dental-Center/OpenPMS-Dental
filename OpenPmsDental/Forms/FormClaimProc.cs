@@ -45,7 +45,6 @@ namespace OpenPmsDental {
 		private double _writeOffOtherIns;
 		private bool _doSaveToDb;
 		private List<InsSub> _listInsSub;
-		private List<Def> _listDefsPayTracks;
 		private List<Provider> _listProviders;
 		///<summary>Holds all data needed to calculate a blue book allowed amount.</summary>
 		public BlueBookEstimateData BlueBookEstimateData_=null;
@@ -442,17 +441,9 @@ namespace OpenPmsDental {
 			else {
 				checkPayPlan.Checked=true;
 			}
-			_listDefsPayTracks=Defs.GetDefsForCategory(DefCat.ClaimPaymentTracking,true);
-			comboPayTracker.Items.Add("None");
-			for(int i=0;i<_listDefsPayTracks.Count;i++) {
-				comboPayTracker.Items.Add(_listDefsPayTracks[i].ItemName);
-				if(_listDefsPayTracks[i].DefNum==_claimProc.ClaimPaymentTracking) {
-					comboPayTracker.SelectedIndex=i+1;
-				}
-			}
-			if(comboPayTracker.SelectedIndex==-1) {
-				comboPayTracker.SelectedIndex=0;
-			}
+			comboPayTracker.Items.AddDefNone();
+			comboPayTracker.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ClaimPaymentTracking,true));
+			comboPayTracker.SetSelectedDefNum(_claimProc.ClaimPaymentTracking);
 			//Not allowed to change status if attached to a claim payment.
 			if(_claimProcOld.ClaimPaymentNum > 0) {
 				comboStatus.Enabled=false;
@@ -1372,7 +1363,7 @@ namespace OpenPmsDental {
 					_claimProc.DateEntry=DateTime.Now;
 				}
 			}
-			_claimProc.ClaimPaymentTracking=comboPayTracker.SelectedIndex==0 ? 0 : _listDefsPayTracks[comboPayTracker.SelectedIndex-1].DefNum;
+			_claimProc.ClaimPaymentTracking=comboPayTracker.GetSelectedDefNum();//also one that was hidden since
 			if(_doSaveToDb) {
 				//Fix pre-auth statuses.
 				Claim claim=Claims.GetClaim(_claimProc.ClaimNum);

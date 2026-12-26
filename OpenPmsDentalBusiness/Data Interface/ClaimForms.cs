@@ -191,6 +191,16 @@ namespace OpenPmsDentalBusiness{
 			return GetFirstOrDefault(x => x.ClaimFormNum==claimFormNum);
 		}
 
+		///<summary>The description with "(hidden)", for a list without the hidden claim forms that has to show one that was chosen before. Empty when there's no such form.</summary>
+		public static string GetDescriptHidden(long claimFormNum) {
+			Meth.NoCheckMiddleTierRole();
+			ClaimForm claimForm=GetFirstOrDefault(x => x.ClaimFormNum==claimFormNum);
+			if(claimForm==null) {
+				return "";
+			}
+			return claimForm.Description+" "+Lans.g("Defs","(hidden)");
+		}
+
 		///<summary>Returns a list of all internal claims within the OpenPmsDentalBusiness resources.  Throws exceptions.</summary>
 		public static List<ClaimForm> GetInternalClaims() {
 			Meth.NoCheckMiddleTierRole();

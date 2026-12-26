@@ -47,18 +47,14 @@ namespace OpenPmsDental{
 			if(!IsNew && !Security.IsAuthorized(BlockoutPerms.GetPermType(BlockoutAction.Delete,_schedule.BlockoutType),true)) {
 				butDelete.Enabled=false;
 			}
-			for(int i=0;i<_listDefsBlockoutCategories.Count;i++){
-				listType.Items.Add(_listDefsBlockoutCategories[i].ItemName);
-				if(_schedule.BlockoutType==_listDefsBlockoutCategories[i].DefNum){
-					listType.SelectedIndex=i;
-				}
-			}
+			listType.Items.AddList(_listDefsBlockoutCategories,x => x.ItemName);
+			listType.SetSelectedDefNum(DefCat.BlockoutTypes,_schedule.BlockoutType);
 			if(listType.Items.Count==0){
 				MsgBox.Show(this,"You must setup blockout types first in Setup-Definitions.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			if(listType.SelectedIndex==-1){
+			if(listType.GetSelectedDefNum()==0){
 				listType.SelectedIndex=0;
 			}
 			listOp.Items.Clear();
@@ -122,7 +118,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Incorrect time format");
 				return;
 			}
-			long blockoutTypeNew=_listDefsBlockoutCategories[listType.SelectedIndex].DefNum;
+			long blockoutTypeNew=listType.GetSelectedDefNum();//also one that was hidden since
 			//25.1: the new type's permission, and on an edit also the original type's permission (changing between kinds needs both).
 			//25.4: for an unflagged type that is Blockout Add on a new blockout and Blockout Edit on an existing one.
 			BlockoutAction blockoutAction=IsNew ? BlockoutAction.Create : BlockoutAction.Edit;

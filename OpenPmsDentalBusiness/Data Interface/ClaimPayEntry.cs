@@ -16,7 +16,7 @@ namespace OpenPmsDentalBusiness {
 		public string InsPay="";
 		public string WriteOff="";
 		public string Remarks="";
-		///<summary>The pay tracking definition, 0 for none. Null when the column is not shown: the claim procedure keeps its value.</summary>
+		///<summary>The pay tracking definition, 0 for none. Null when the column is not shown, or shows one that was hidden since: the claim procedure keeps its value.</summary>
 		public long? PayTrackingDefNum;
 
 		///<summary>The row as the claim procedure holds it now, in the grid's 0.00 form.</summary>

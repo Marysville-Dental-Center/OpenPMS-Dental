@@ -14,7 +14,6 @@ namespace OpenPmsDental{
 	public partial class FormPractice : FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
-		private List<Def> _listDefsBillingType;
 
 		///<summary></summary>
 		public FormPractice(){
@@ -65,13 +64,8 @@ namespace OpenPmsDental{
 			comboProv.Items.AddProvsFull(Providers.GetDeepCopy(true));
 			comboProv.SetSelectedProvNum(PrefC.GetLong(PrefName.PracticeDefaultProv));
 			listBillType.Items.Clear();
-			_listDefsBillingType=Defs.GetDefsForCategory(DefCat.BillingTypes,true);
-			for(int i=0;i<_listDefsBillingType.Count;i++){
-				listBillType.Items.Add(_listDefsBillingType[i].ItemName);
-				if(_listDefsBillingType[i].DefNum==PrefC.GetLong(PrefName.PracticeDefaultBillType)) {
-					listBillType.SelectedIndex=i;
-				}
-			}
+			listBillType.Items.AddList(Defs.GetDefsForCategory(DefCat.BillingTypes,true),x => x.ItemName);
+			listBillType.SetSelectedDefNum(DefCat.BillingTypes,PrefC.GetLong(PrefName.PracticeDefaultBillType));
 			if(PrefC.GetBool(PrefName.EasyHidePublicHealth)){
 				labelPlaceService.Visible=false;
 				listPlaceService.Visible=false;
@@ -114,7 +108,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Invalid Fax. Must contain exactly ten digits.");
 				return;
 			}
-			if(radioInsBillingProvSpecific.Checked && comboInsBillingProv.SelectedIndex ==-1){
+			if(radioInsBillingProvSpecific.Checked && comboInsBillingProv.GetSelectedProvNum()==0){//a provider who was hidden since stays
 				MsgBox.Show(this,"You must select a provider.");
 				return;
 			}
@@ -122,10 +116,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Database must have at least one provider entered, first.");
 				return;
 			}
-			if(comboProv.SelectedIndex==-1){//practice really needs a default prov
+			if(comboProv.GetSelectedProvNum()==0){//practice really needs a default prov. One who was hidden since stays.
 				comboProv.SelectedIndex=0;
 			}
-			if(Providers.GetProv(comboProv.GetSelectedProvNum()).FeeSched==0){
+			if(Providers.GetProv(comboProv.GetSelectedProvNum())?.FeeSched==0){
 				MsgBox.Show(this,"The selected provider must have a fee schedule set before they can be the default provider.");
 				return;
 			}
@@ -159,8 +153,8 @@ namespace OpenPmsDental{
 					isChanged|=Prefs.UpdateString(PrefName.BankAddress,textBankAddress.Text);
 				}
 				isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultProv,comboProv.GetSelectedProvNum());
-				if(listBillType.SelectedIndex!=-1){
-					isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultBillType,_listDefsBillingType[listBillType.SelectedIndex].DefNum);
+				if(listBillType.GetSelectedDefNum()!=0){
+					isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultBillType,listBillType.GetSelectedDefNum());
 				}
 				isChanged|=Prefs.UpdateLong(PrefName.DefaultProcedurePlaceService,listPlaceService.SelectedIndex);
 				if(radioInsBillingProvDefault.Checked){//default=0

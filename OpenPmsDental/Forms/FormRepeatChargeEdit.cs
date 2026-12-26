@@ -17,6 +17,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private RepeatCharge _repeatCharge;
+		///<summary>Unearned types of the charge that no definition has any more. They can't be shown, and are saved again.</summary>
+		private List<long> _listDefNumsUnearnedGone=new List<long>();
 		private RepeatCharge _repeatChargeOld;
 		///<summary>The questions that were answered with Yes, sent with the save.</summary>
 		private readonly List<string> _listAnswered=new List<string>();
@@ -148,6 +150,10 @@ namespace OpenPmsDental{
 				.Select(x => PIn.Long(x,false)).ToList();
 			List<Def> listDefs=new List<Def>();
 			listDefs.AddRange(Defs.GetUnearnedDefs(isShort:true));
+			//The charge's own types stay in the list when they were hidden, or marked not to show on the account, since. Without them the charge could end up with none, which means all.
+			List<Def> listDefsStored=Defs.GetDefs(DefCat.PaySplitUnearnedType,listDefNumsUnearnedTypeCur);
+			listDefs.AddRange(listDefsStored.FindAll(x => !listDefs.Any(y => y.DefNum==x.DefNum)));
+			_listDefNumsUnearnedGone=listDefNumsUnearnedTypeCur.FindAll(x => !listDefsStored.Any(y => y.DefNum==x));
 			comboUnearnedTypes.IncludeAll=true;
 			comboUnearnedTypes.Items.AddDefs(listDefs);
 			for(int i=0;i<listDefNumsUnearnedTypeCur.Count;i++) {//There isn't an easy way to set selected multiple defs, so loop through each one that was selected on the RepeatCharge and set it selected if it matches an item from the list of all defs(listUnread)
@@ -415,7 +421,7 @@ namespace OpenPmsDental{
 			repeatCharge.UsePrepay=checkUseUnearned.Checked;
 			repeatCharge.UnearnedTypes="";//If 'All' is selected. An empty database column indicates all unearned types are to be used.
 			if(!comboUnearnedTypes.IsAllSelected) {
-				repeatCharge.UnearnedTypes=string.Join(",",comboUnearnedTypes.GetListSelected<Def>().Select(x => x.DefNum));
+				repeatCharge.UnearnedTypes=string.Join(",",comboUnearnedTypes.GetListSelected<Def>().Select(x => x.DefNum).Concat(_listDefNumsUnearnedGone));
 			}
 			if((IsForZipwhip() || _isMassEmail) && textZipwhipChargeAmount.Text.Trim()!="") {
 				repeatCharge.ChargeAmtAlt=Currency.Round(PIn.Double(textZipwhipChargeAmount.Text));

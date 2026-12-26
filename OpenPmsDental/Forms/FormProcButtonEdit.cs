@@ -16,8 +16,7 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		private ProcButton _procButton;
 		///<summary>Deep copy of all AutoCode items in the cache that are not hidden (short).</summary>
-		private List<AutoCode> _listAutoCodesShortDeep;
-		private List<Def> _listDefsProcButtonCat;
+		private List<AutoCode> _listAutoCodesShown;
 		///<summary>FB-3e: the button's procedure codes in order, each with its visit (0: none); the grid shows them.</summary>
 		private List<ProcButtonCodeVisit> _listCodeVisits=new List<ProcButtonCodeVisit>();
 
@@ -41,14 +40,9 @@ namespace OpenPmsDental{
 				this.Text=Lan.g(this,"Edit Procedure Button");
 			}
 			textDescript.Text=_procButton.Description;
-			_listDefsProcButtonCat=Defs.GetDefsForCategory(DefCat.ProcButtonCats,true);
-			for(int i=0;i<_listDefsProcButtonCat.Count;i++){
-				comboCategory.Items.Add(_listDefsProcButtonCat[i].ItemName);
-				if(_procButton.Category==_listDefsProcButtonCat[i].DefNum){
-					comboCategory.SelectedIndex=i;
-				}
-			}
-			if(comboCategory.SelectedIndex==-1){
+			comboCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ProcButtonCats,true));
+			comboCategory.SetSelectedDefNum(_procButton.Category);
+			if(comboCategory.GetSelectedDefNum()==0){
 				comboCategory.SelectedIndex=0;//we know that there will always be at least one cat. Validated in FormProcButtons
 			}
 			pictureBox.Image=PIn.Bitmap(_procButton.ButtonImage);
@@ -63,11 +57,12 @@ namespace OpenPmsDental{
 			}
 			FillGridCodes();
 			listAutoCodes.Items.Clear();
-			_listAutoCodesShortDeep=AutoCodes.GetListDeep(true);
-			for(int i=0;i<_listAutoCodesShortDeep.Count;i++) {
-				listAutoCodes.Items.Add(_listAutoCodesShortDeep[i].Description);
+			listAutoCodes.Items.AddList(AutoCodes.GetListDeep(true),x => x.Description);
+			listAutoCodes.AddHidden<AutoCode>(longArrayAuto,x => x.AutoCodeNum,x => AutoCodes.GetContainsKey(x) ? AutoCodes.GetOne(x) : null,x => x.Description);
+			_listAutoCodesShown=listAutoCodes.Items.GetAll<AutoCode>();
+			for(int i=0;i<_listAutoCodesShown.Count;i++) {
 				for(int j=0;j<longArrayAuto.Length;j++){
-					if(longArrayAuto[j]==_listAutoCodesShortDeep[i].AutoCodeNum) {
+					if(longArrayAuto[j]==_listAutoCodesShown[i].AutoCodeNum) {
 						listAutoCodes.SetSelected(i);
 						break;
 					}
@@ -220,7 +215,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			for(int i=0;i<listAutoCodes.SelectedIndices.Count;i++){
-				AutoCode autoCode=_listAutoCodesShortDeep[listAutoCodes.SelectedIndices[i]];
+				AutoCode autoCode=_listAutoCodesShown[listAutoCodes.SelectedIndices[i]];
 				if(AutoCodeItems.GetListForCode(autoCode.AutoCodeNum).Count==0) {
 					//This AutoCode was saved with no AutoCodeItems attached, which is invalid.
 					MessageBox.Show(this,Lan.g(this,"The following AutoCode has no associated Procedure Codes: ")+"\r\n"+autoCode.Description+"\r\n"
@@ -230,12 +225,12 @@ namespace OpenPmsDental{
 			}
 			//Point of no return.
 			_procButton.Description=textDescript.Text;
-			_procButton.Category=_listDefsProcButtonCat[comboCategory.SelectedIndex].DefNum;
+			_procButton.Category=comboCategory.GetSelectedDefNum();//also one that was hidden since
 			_procButton.ButtonImage=POut.Bitmap((Bitmap)pictureBox.Image,System.Drawing.Imaging.ImageFormat.Png);
 			_procButton.IsMultiVisit=checkMultiVisit.Checked;
 			List<long> listAutoCodeNums=new List<long>();
 			for(int i=0;i<listAutoCodes.SelectedIndices.Count;i++){
-				listAutoCodeNums.Add(_listAutoCodesShortDeep[listAutoCodes.SelectedIndices[i]].AutoCodeNum);
+				listAutoCodeNums.Add(_listAutoCodesShown[listAutoCodes.SelectedIndices[i]].AutoCodeNum);
 			}
 			if(!SetupListsL.TrySave(() => _procButtonEdit.Save(_listCodeVisits,listAutoCodeNums))) {
 				return;

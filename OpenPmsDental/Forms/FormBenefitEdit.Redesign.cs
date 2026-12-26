@@ -136,8 +136,9 @@ namespace OpenPmsDental {
 				benefit.TreatArea=(TreatmentArea)listTreatArea.SelectedIndex;
 			}
 			string categoryName="";
-			if(radioCategory.Checked && listCategory.SelectedIndex>0) {
-				categoryName=listCategory.GetSelected<CovCat>()?.Description??"";
+			long covCatNum=listCategory.GetSelectedKey<CovCat>(x => x.CovCatNum);//Also a category that was hidden since.
+			if(radioCategory.Checked && covCatNum!=0) {
+				categoryName=CovCats.GetCovCat(covCatNum)?.Description??"";
 			}
 			string procCode="";
 			if(radioProcCode.Checked) {

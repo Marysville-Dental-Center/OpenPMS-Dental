@@ -331,13 +331,7 @@ namespace OpenPmsDental{
 			comboAssistant.Items.AddNone<Employee>();
 			List<Employee> listEmployees=Employees.GetDeepCopy(isShort: true);
 			comboAssistant.Items.AddList(listEmployees,x=>x.FName);
-			if(_appointment.Assistant==0) {
-				comboAssistant.SetSelected(0);
-			}
-			else {
-				int index=listEmployees.FindIndex(x => x.EmployeeNum==_appointment.Assistant);
-				comboAssistant.SetSelected(index+1);//+1 to skip none
-			}
+			comboAssistant.SetSelectedKey<Employee>(_appointment.Assistant,x => x.EmployeeNum,x => Employees.GetNameHidden(x));
 			textLabCase.Text=GetLabCaseDescript();
 			textTimeArrived.ContextMenuStrip=contextMenuTimeArrived;
 			textTimeSeated.ContextMenuStrip=contextMenuTimeSeated;
@@ -2647,12 +2641,7 @@ namespace OpenPmsDental{
 			_appointment.ProvNum=comboProv.GetSelectedProvNum();
 			_appointment.ProvHyg=comboProvHyg.GetSelectedProvNum();
 			_appointment.IsHygiene=checkIsHygiene.Checked;
-			if(comboAssistant.SelectedIndex==0) {//none
-				_appointment.Assistant=0;
-			}
-			else {
-				_appointment.Assistant=comboAssistant.GetSelected<Employee>().EmployeeNum;
-			}
+			_appointment.Assistant=comboAssistant.GetSelectedKey<Employee>(x => x.EmployeeNum);//also one who was hidden since
 			_appointment.IsNewPatient=checkIsNewPatient.Checked;
 			_appointment.IsMirrored=checkIsMirrored.Checked;//25.3 mirroring. The change is listed in the AppointmentEdit audit entry.
 			_appointment.DateTimeAskedToArrive=dateTimeAskedToArrive;

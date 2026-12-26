@@ -229,9 +229,10 @@ namespace OpenPmsDental {
 							break;
 						}
 					}
-					if(!isDefPresent) { //The ClaimPaymentTracking definition has been hidden or ClaimPaymentTracking==0 (not possible to hide last pay tracking def)
-						row.Cells.Add("");
-						row.Cells[row.Cells.Count-1].ComboSelectedIndex=0;
+					if(!isDefPresent) {
+						long defNumTracking=ClaimProcArray[i].ClaimPaymentTracking;
+						row.Cells.Add(defNumTracking==0 ? "" : Defs.GetNameWithHidden(defNumTracking));
+						row.Cells[row.Cells.Count-1].ComboSelectedIndex=defNumTracking==0 ? 0 : -1;//-1: hidden since, and kept until another is chosen (GetRow)
 					}
 				}
 				row.Cells.Add(ClaimProcArray[i].Remarks);
@@ -314,7 +315,7 @@ namespace OpenPmsDental {
 				int idxCol=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Pay Tracking"));
 				if(idxCol>-1 && idxCol<gridRow.Cells.Count) {
 					int idx=gridRow.Cells[idxCol].ComboSelectedIndex;
-					row.PayTrackingDefNum=idx==0 ? 0 : _listDefs[idx-1].DefNum;
+					row.PayTrackingDefNum=idx<0 ? (long?)null : idx==0 ? 0 : _listDefs[idx-1].DefNum;//null: the claim procedure keeps its own, which was hidden since
 				}
 			}
 			return row;

@@ -384,8 +384,8 @@ namespace OpenPmsDental {
 				if(PrefC.GetBool(PrefName.ClaimEditShowPayTracking)) {
 					Def defClaimPaymentTracking=_listDefsClaimPaymentTracking.FirstOrDefault(x => x.DefNum==claimProc.ClaimPaymentTracking);
 					if(defClaimPaymentTracking==null) {
-						row.Cells.Add("");
-						row.Cells[row.Cells.Count-1].ComboSelectedIndex=0;
+						row.Cells.Add(claimProc.ClaimPaymentTracking==0 ? "" : Defs.GetNameWithHidden(claimProc.ClaimPaymentTracking));
+						row.Cells[row.Cells.Count-1].ComboSelectedIndex=claimProc.ClaimPaymentTracking==0 ? 0 : -1;//-1: hidden since, and kept until another is chosen
 					}
 					else {
 						row.Cells.Add(defClaimPaymentTracking.ItemName);
@@ -589,8 +589,10 @@ namespace OpenPmsDental {
 				claimProc.WriteOff=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxWriteoff].Text);
 				if(PrefC.GetBool(PrefName.ClaimEditShowPayTracking)) {
 					int index=gridPayments.ListGridRows[i].Cells[_idxClaimPaymentTracking].ComboSelectedIndex;
-					claimProc.ClaimPaymentTracking=0;//Set to 0 if combo index is 0.
-					if(index!=0) {//Otherwise set to chosen DefNum.
+					if(index==0) {//None
+						claimProc.ClaimPaymentTracking=0;
+					}
+					else if(index>0) {//Otherwise set to chosen DefNum. -1 is one that was hidden since: it stays.
 						claimProc.ClaimPaymentTracking=_listDefsClaimPaymentTracking[index-1].DefNum;
 					}
 				}

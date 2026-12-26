@@ -13,7 +13,6 @@ namespace OpenPmsDental{
 	public partial class FormProcTPEdit : FormODBase {
 		private DateTime _dateTP;
 		private bool _isSigned;
-		private List<Def> _listDefsTxPriority;
 		public ProcTP ProcTPCur;
 		///<summary>The row as this window got it, to save only what the user changed.</summary>
 		private readonly ProcTP _procTPOld;
@@ -54,15 +53,9 @@ namespace OpenPmsDental{
 				butSave.Enabled=false;
 				butDelete.Enabled=false;
 			}
-			comboPriority.Items.Add(Lan.g(this,"none"));
-			comboPriority.SelectedIndex=0;
-			_listDefsTxPriority=Defs.GetDefsForCategory(DefCat.TxPriorities,true);
-			for(int i=0;i<_listDefsTxPriority.Count;i++){
-				comboPriority.Items.Add(_listDefsTxPriority[i].ItemName);
-				if(ProcTPCur.Priority==_listDefsTxPriority[i].DefNum){
-					comboPriority.SelectedIndex=i+1;
-				}
-			}
+			comboPriority.Items.AddDefNone(Lan.g(this,"none"));
+			comboPriority.Items.AddDefs(Defs.GetDefsForCategory(DefCat.TxPriorities,true));
+			comboPriority.SetSelectedDefNum(ProcTPCur.Priority);//shows and keeps one that was hidden since
 			textToothNumTP.Text=ProcTPCur.ToothNumTP;
 			textSurf.Text=ProcTPCur.Surf;//already converted to international format before saved to db.
 			textCode.Text=ProcTPCur.ProcCode;
@@ -130,12 +123,7 @@ namespace OpenPmsDental{
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
-			if(comboPriority.SelectedIndex==0){
-				ProcTPCur.Priority=0;
-			}
-			else{
-				ProcTPCur.Priority=_listDefsTxPriority[comboPriority.SelectedIndex-1].DefNum;
-			}
+			ProcTPCur.Priority=comboPriority.GetSelectedDefNum();
 			ProcTPCur.ToothNumTP=textToothNumTP.Text;
 			ProcTPCur.Surf=textSurf.Text;
 			ProcTPCur.ProcCode=textCode.Text;

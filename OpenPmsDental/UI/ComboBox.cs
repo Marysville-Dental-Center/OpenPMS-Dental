@@ -453,6 +453,7 @@ namespace OpenPmsDental.UI{
 				}
 				_listSelectedIndices.Clear();
 				_overrideText="";
+				_selectedKey=0;//else GetSelectedKey would still give the one that was cleared
 				if(value!=-1){
 					_listSelectedIndices.Add(value);
 				}

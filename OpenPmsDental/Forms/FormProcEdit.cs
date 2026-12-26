@@ -76,10 +76,6 @@ namespace OpenPmsDental {
 		///<summary>True only when modifications to this canadian lab proc will affect the attached parent proc ins estimate.</summary>
 		private bool _isEstimateRecompute=false;
 		private OrthoProcLink _orthoProcLink;
-		private List<Def> _listDefsDiagnosis;
-		private List<Def> _listDefsPrognosis;
-		private List<Def> _listDefsTxPriority;
-		private List<Def> _listDefsBillingType;
 		///<summary>Most of the data necessary to load this form.</summary>
 		private ProcEdit.LoadData _loadData;
 		///<summary>There are a number of places in this form that need fees, but none of them are heavily used.  This will help a little.  Lazy loaded, do not directly use this variable, use the property instead.</summary>
@@ -502,49 +498,17 @@ namespace OpenPmsDental {
 				butAddAdjust.Enabled=false;
 			}
 			//if clinical is hidden, then there's a chance that no item is selected at this point.
-			_listDefsDiagnosis=Defs.GetDefsForCategory(DefCat.Diagnosis,true);
-			_listDefsPrognosis=Defs.GetDefsForCategory(DefCat.Prognosis,true);
-			_listDefsTxPriority=Defs.GetDefsForCategory(DefCat.TxPriorities,true);
-			_listDefsBillingType=Defs.GetDefsForCategory(DefCat.BillingTypes,true);
+			//Each keeps and shows the procedure's own value also when it was hidden since.
 			comboDx.Items.Clear();
-			for(int i=0;i<_listDefsDiagnosis.Count;i++){
-				comboDx.Items.Add(_listDefsDiagnosis[i].ItemName);
-				if(_listDefsDiagnosis[i].DefNum==_procedure.Dx)
-					comboDx.SelectedIndex=i;
+			comboDx.Items.AddDefs(Defs.GetDefsForCategory(DefCat.Diagnosis,true));
+			if(_procedure.Dx!=0) {
+				comboDx.SetSelectedDefNum(_procedure.Dx);
 			}
-			comboPrognosis.Items.Clear();
-			comboPrognosis.Items.Add(Lan.g(this,"no prognosis"));
-			comboPrognosis.SelectedIndex=0;
-			for(int i=0;i<_listDefsPrognosis.Count;i++) {
-				comboPrognosis.Items.Add(_listDefsPrognosis[i].ItemName);
-				if(_listDefsPrognosis[i].DefNum==_procedure.Prognosis)
-					comboPrognosis.SelectedIndex=i+1;
-			}
+			FillComboDefs(comboPrognosis,DefCat.Prognosis,Lan.g(this,"no prognosis"),_procedure.Prognosis);
 			checkHideGraphics.Checked=_procedure.HideGraphics;
-			comboPriority.Items.Clear();
-			comboPriority.Items.Add(Lan.g(this,"no priority"));
-			comboPriority.SelectedIndex=0;
-			for(int i=0;i<_listDefsTxPriority.Count;i++){
-				comboPriority.Items.Add(_listDefsTxPriority[i].ItemName);
-				if(_listDefsTxPriority[i].DefNum==_procedure.Priority)
-					comboPriority.SelectedIndex=i+1;
-			}
-			comboBillingTypeOne.Items.Clear();
-			comboBillingTypeOne.Items.Add(Lan.g(this,"none"));
-			comboBillingTypeOne.SelectedIndex=0;
-			for(int i=0;i<_listDefsBillingType.Count;i++) {
-				comboBillingTypeOne.Items.Add(_listDefsBillingType[i].ItemName);
-				if(_listDefsBillingType[i].DefNum==_procedure.BillingTypeOne)
-					comboBillingTypeOne.SelectedIndex=i+1;
-			}
-			comboBillingTypeTwo.Items.Clear();
-			comboBillingTypeTwo.Items.Add(Lan.g(this,"none"));
-			comboBillingTypeTwo.SelectedIndex=0;
-			for(int i=0;i<_listDefsBillingType.Count;i++) {
-				comboBillingTypeTwo.Items.Add(_listDefsBillingType[i].ItemName);
-				if(_listDefsBillingType[i].DefNum==_procedure.BillingTypeTwo)
-					comboBillingTypeTwo.SelectedIndex=i+1;
-			}
+			FillComboDefs(comboPriority,DefCat.TxPriorities,Lan.g(this,"no priority"),_procedure.Priority);
+			FillComboDefs(comboBillingTypeOne,DefCat.BillingTypes,Lan.g(this,"none"),_procedure.BillingTypeOne);
+			FillComboDefs(comboBillingTypeTwo,DefCat.BillingTypes,Lan.g(this,"none"),_procedure.BillingTypeTwo);
 			textBillingNote.Text=_procedure.BillingNote;
 			textNotes.Text=_procedure.Note;
 			comboPlaceService.Items.Clear();
@@ -2615,14 +2579,12 @@ namespace OpenPmsDental {
 			#region Additional UI syncing (_procedure fields).
 			Procedures.SetNote(_procedure,_procedureOld,textNotes.Text);
 			_procedure.HideGraphics=checkHideGraphics.Checked;
-			if(comboDx.SelectedIndex!=-1) {
-				_procedure.Dx=_listDefsDiagnosis[comboDx.SelectedIndex].DefNum;
-			}
-			_procedure.Prognosis=comboPrognosis.SelectedIndex==0 ? 0 : _listDefsPrognosis[comboPrognosis.SelectedIndex - 1].DefNum;
-			_procedure.Priority=comboPriority.SelectedIndex==0 ? 0 : _listDefsTxPriority[comboPriority.SelectedIndex-1].DefNum;
+			_procedure.Dx=comboDx.GetSelectedDefNum();
+			_procedure.Prognosis=comboPrognosis.GetSelectedDefNum();
+			_procedure.Priority=comboPriority.GetSelectedDefNum();
 			_procedure.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
-			_procedure.BillingTypeOne=comboBillingTypeOne.SelectedIndex==0 ? 0 : _listDefsBillingType[comboBillingTypeOne.SelectedIndex-1].DefNum;
-			_procedure.BillingTypeTwo=comboBillingTypeTwo.SelectedIndex==0 ? 0 : _listDefsBillingType[comboBillingTypeTwo.SelectedIndex-1].DefNum;
+			_procedure.BillingTypeOne=comboBillingTypeOne.GetSelectedDefNum();
+			_procedure.BillingTypeTwo=comboBillingTypeTwo.GetSelectedDefNum();
 			_procedure.BillingNote=textBillingNote.Text;
 			//ProcCur.HideGraphical=checkHideGraphical.Checked;
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
@@ -2839,6 +2801,13 @@ namespace OpenPmsDental {
 				ex.DoNothing();//SaveSignature reads it again and says "Error saving signature.", as before S3a-14g.
 			}
 			return true;
+		}
+
+		private static void FillComboDefs(UI.ComboBox comboBox,DefCat defCat,string textNone,long defNum) {
+			comboBox.Items.Clear();
+			comboBox.Items.AddDefNone(textNone);
+			comboBox.Items.AddDefs(Defs.GetDefsForCategory(defCat,true));
+			comboBox.SetSelectedDefNum(defNum);
 		}
 
 		private void SaveSignature(){

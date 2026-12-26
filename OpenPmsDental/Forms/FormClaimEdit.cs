@@ -62,7 +62,6 @@ namespace OpenPmsDental{
 		///<summary>When true, a supplemental payment will get automatically created on Shown().</summary>
 		private bool _isForOrthoAutoPay;
 		private bool _isDeleting;
-		private List<ClaimForm> _listClaimForms;
 		///<summary>Set true if user entered payment.</summary>
 		private bool _isPaymentEntered;
 		///<summary>Data necessary to load the form.</summary>
@@ -673,15 +672,9 @@ namespace OpenPmsDental{
 			}
 			comboMedType.SelectedIndex=(int)_claim.MedType;
 			comboClaimForm.Items.Clear();
-			comboClaimForm.Items.Add(Lan.g(this,"None"));
-			comboClaimForm.SelectedIndex=0;
-			_listClaimForms=ClaimForms.GetDeepCopy(true);
-			for(int i=0;i<_listClaimForms.Count;i++){
-				comboClaimForm.Items.Add(_listClaimForms[i].Description);
-				if(_claim.ClaimForm==_listClaimForms[i].ClaimFormNum){
-					comboClaimForm.SelectedIndex=i+1;
-				}
-			}
+			comboClaimForm.Items.AddNone<ClaimForm>();
+			comboClaimForm.Items.AddList(ClaimForms.GetDeepCopy(true),x => x.Description);
+			comboClaimForm.SetSelectedKey<ClaimForm>(_claim.ClaimForm,x => x.ClaimFormNum,x => ClaimForms.GetDescriptHidden(x));
 			comboClinic.ClinicNumSelected=_claim.ClinicNum;
 			if(Defs.GetDefsForCategory(DefCat.ClaimCustomTracking,true).Count==0) {  // Disable Add button if all defs are hidden (nothing to add)
 				butAdd.Enabled=false;
@@ -3989,12 +3982,7 @@ namespace OpenPmsDental{
 			}
 			//claimType can't be changed here.
 			_claim.MedType=(EnumClaimMedType)comboMedType.SelectedIndex;
-			if(comboClaimForm.SelectedIndex==0){
-				_claim.ClaimForm=0;
-			}
-			else{
-				_claim.ClaimForm=_listClaimForms[comboClaimForm.SelectedIndex-1].ClaimFormNum;
-			}
+			_claim.ClaimForm=comboClaimForm.GetSelectedKey<ClaimForm>(x => x.ClaimFormNum);//also one that was hidden since
 			if(textDateRec.Text==""){
 				_claim.DateReceived=DateTime.MinValue;
 			}

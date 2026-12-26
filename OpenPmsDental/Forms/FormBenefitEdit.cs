@@ -40,8 +40,8 @@ namespace OpenPmsDental {
 			listCategory.Items.Clear();
 			listCategory.Items.AddNone<CovCat>();
 			listCategory.Items.AddList<CovCat>(listCovCats,x => x.Description);
-			int selectedIndex=listCovCats.FindIndex(x => x.CovCatNum==BenefitCur.CovCatNum);
-			listCategory.SelectedIndex=selectedIndex+1;//Add one due to the 'none' option always being first.
+			//None is a benefit of the whole plan, so a category that was hidden since must stay (HIDDEN-VALUES).
+			listCategory.SetSelectedKey<CovCat>(BenefitCur.CovCatNum,x => x.CovCatNum,x => CovCats.GetCovCat(x)?.Description+" "+Lan.g("Defs","(hidden)"));
 			textProcCode.Text=ProcedureCodes.GetStringProcCode(BenefitCur.CodeNum);
 			CodeGroup codeGroupNone=new CodeGroup();
 			codeGroupNone.CodeGroupNum=0;

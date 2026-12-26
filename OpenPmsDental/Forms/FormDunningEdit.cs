@@ -12,7 +12,6 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private Dunning _dunning;
-		private List<Def> _listDefsBillingTypes;
 
 		///<summary></summary>
 		public FormDunningEdit(Dunning dunning)
@@ -39,15 +38,9 @@ namespace OpenPmsDental{
 				checkSuperFamily.Visible=true;
 				checkSuperFamily.Checked=_dunning.IsSuperFamily;
 			}
-			listBillType.Items.Add(Lan.g(this,"all"));
-			listBillType.SetSelected(0,true);
-			_listDefsBillingTypes=Defs.GetDefsForCategory(DefCat.BillingTypes,true);
-			for(int i=0;i<_listDefsBillingTypes.Count;i++){
-				listBillType.Items.Add(_listDefsBillingTypes[i].ItemName);
-				if(_dunning.BillingType==_listDefsBillingTypes[i].DefNum){
-					listBillType.SetSelected(i+1,true);
-				}
-			}
+			listBillType.Items.Add(Lan.g(this,"all"),new Def());
+			listBillType.Items.AddList(Defs.GetDefsForCategory(DefCat.BillingTypes,true),x => x.ItemName);
+			listBillType.SetSelectedDefNum(DefCat.BillingTypes,_dunning.BillingType);
 			switch(_dunning.AgeAccount){
 				case 0:
 					radioAny.Checked=true;
@@ -147,10 +140,7 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"The email body is not valid HTML. Fix it with Edit HTML, or choose Plain Text.")+"\r\n"+emailBodyError);
 				return;
 			}
-			_dunning.BillingType=0;
-			if(listBillType.SelectedIndex>0) {
-				_dunning.BillingType=_listDefsBillingTypes[listBillType.SelectedIndex-1].DefNum;
-			}
+			_dunning.BillingType=listBillType.GetSelectedDefNum();//0 is all
 			_dunning.AgeAccount=(byte)(30*new List<RadioButton> { radioAny,radio30,radio60,radio90 }.FindIndex(x => x.Checked));//0, 30, 60, or 90
 			_dunning.InsIsPending=(YN)new List<RadioButton> { radioU,radioY,radioN }.FindIndex(x => x.Checked);//0=Unknown, 1=Yes, 2=No
 			_dunning.DaysInAdvance=0;//default will be 0

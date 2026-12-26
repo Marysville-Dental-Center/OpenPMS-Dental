@@ -135,6 +135,58 @@ namespace BPROCTests {
 			Assert.IsTrue(Procedures.GetOneProc(procedure.ProcNum,false).NoBillIns,"Saved, it stays.");
 		}
 
+		///<summary>Procedures 42: a priority, a prognosis or a billing type that was hidden since showed as none, and Save of anything else took it away. What the save through the API sends
+		///is what differs from the procedure as it was opened, so it asks nothing about them either.</summary>
+		[TestMethod]
+		[DataRow(ProcStat.TP)]
+		[DataRow(ProcStat.C)]
+		public void EditProcedure_KeepsValuesThatWereHiddenSince(ProcStat procStat) {
+			string tag=Guid.NewGuid().ToString("N").Substring(0,6);
+			Def defPriority=DefT.CreateDefinition(DefCat.TxPriorities,"Next year "+tag,isHidden:true);
+			Def defPrognosis=DefT.CreateDefinition(DefCat.Prognosis,"Guarded "+tag,isHidden:true);
+			Def defOne=DefT.CreateDefinition(DefCat.BillingTypes,"First "+tag,isHidden:true);
+			Def defTwo=DefT.CreateDefinition(DefCat.BillingTypes,"Second "+tag,isHidden:true);
+			Cache.Refresh(InvalidType.Defs);
+			Patient patient=NewPatient("Hidden");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7311",procStat,"",50,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Procedure procedureOld=procedure.Copy();
+			procedure.Priority=defPriority.DefNum;
+			procedure.Prognosis=defPrognosis.DefNum;
+			procedure.BillingTypeOne=defOne.DefNum;
+			procedure.BillingTypeTwo=defTwo.DefNum;
+			procedure.Prosthesis="";//its code is none
+			Procedures.Update(procedure,procedureOld);
+			EditProcedure(patient,procedure,formProcEdit => {
+				string Shown(string combo) {
+					return WindowRig.Get<string>(WindowRig.Get<object>(formProcEdit,combo),"_overrideText");
+				}
+				Assert.AreEqual(defPriority.ItemName+" (hidden)",Shown("comboPriority"));
+				Assert.AreEqual(defPrognosis.ItemName+" (hidden)",Shown("comboPrognosis"));
+				Assert.AreEqual(defOne.ItemName+" (hidden)",Shown("comboBillingTypeOne"));
+				Assert.AreEqual(defTwo.ItemName+" (hidden)",Shown("comboBillingTypeTwo"));
+				WindowRig.Get<System.Windows.Forms.Control>(formProcEdit,"textBillingNote").Text="Changed";
+				WindowRig.Call(formProcEdit,"SaveAndClose");
+				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formProcEdit.DialogResult);
+				Procedure procedureWindow=WindowRig.Get<Procedure>(formProcEdit,"_procedure");
+				Procedure procedureOpened=WindowRig.Get<Procedure>(formProcEdit,"_procedureOld");
+				Assert.AreEqual("BillingNote",string.Join(",",OpenPmsDentalBusiness.Api.Rows.ApiRowTable.GetDbFields(typeof(Procedure))
+					.Where(x => !Equals(x.GetValue(procedureWindow)??"",x.GetValue(procedureOpened)??"")).Select(x => x.Name)));
+			});
+			Procedure procedureStored=Procedures.GetOneProc(procedure.ProcNum,true);
+			Assert.AreEqual("Changed",procedureStored.BillingNote);
+			Assert.AreEqual((defPriority.DefNum,defPrognosis.DefNum,defOne.DefNum,defTwo.DefNum),
+				(procedureStored.Priority,procedureStored.Prognosis,procedureStored.BillingTypeOne,procedureStored.BillingTypeTwo));
+			Def defOther=DefT.CreateDefinition(DefCat.TxPriorities,"Now "+tag);
+			Cache.Refresh(InvalidType.Defs);
+			EditProcedure(patient,procedure,formProcEdit => {
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formProcEdit,"comboPriority").SetSelectedDefNum(defOther.DefNum);
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formProcEdit,"comboPrognosis").SelectedIndex=0;
+				WindowRig.Call(formProcEdit,"SaveAndClose");
+			});
+			procedureStored=Procedures.GetOneProc(procedure.ProcNum,true);
+			Assert.AreEqual((defOther.DefNum,0L,defOne.DefNum),(procedureStored.Priority,procedureStored.Prognosis,procedureStored.BillingTypeOne),"Another one, and none, chosen.");
+		}
+
 		///<summary>Procedures 33: Cancel of a new procedure deletes the adjustments made in its window, not one that was there before and was put on it.</summary>
 		[TestMethod]
 		public void EditProcedure_New_AddExistingAdj_ThenCancel_PutsTheAdjustmentBack() {

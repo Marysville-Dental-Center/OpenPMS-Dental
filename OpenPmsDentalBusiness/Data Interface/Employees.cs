@@ -265,6 +265,16 @@ namespace OpenPmsDentalBusiness{
 			return (employee.FName+" "+employee.MiddleI+" "+employee.LName);
 		}
 
+		///<summary>The first name with "(hidden)", for a list without the hidden employees that has to show one who was chosen before. Empty when there's no such employee.</summary>
+		public static string GetNameHidden(long employeeNum) {
+			Meth.NoCheckMiddleTierRole();
+			Employee employee=GetEmp(employeeNum);
+			if(employee==null) {
+				return "";
+			}
+			return employee.FName+" "+Lans.g("Defs","(hidden)");
+		}
+
 		///<summary>Returns FNameL, where L is the first letter of the last name.</summary>
 		public static string GetNameCondensed(Employee employee) {
 			Meth.NoCheckMiddleTierRole();

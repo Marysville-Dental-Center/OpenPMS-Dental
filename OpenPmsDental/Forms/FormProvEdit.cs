@@ -190,21 +190,15 @@ namespace OpenPmsDental{
 				textBirthdate.Text=ProviderCur.Birthdate.ToShortDateString();
 			}
 			listFeeSched.Items.AddList(FeeScheds.GetDeepCopy(true),x => x.Description);
-			for(int i=0;i<listFeeSched.Items.Count;i++){
-				if(((FeeSched)listFeeSched.Items.GetObjectAt(i)).FeeSchedNum==ProviderCur.FeeSched){
-					listFeeSched.SelectedIndex=i;
-				}
-			}
-			if(listFeeSched.SelectedIndex==-1){
+			listFeeSched.SetSelectedKeyWithHidden<FeeSched>(ProviderCur.FeeSched,x => x.FeeSchedNum,x => FeeScheds.GetFirstOrDefault(y => y.FeeSchedNum==x),x => x.Description);
+			if(ProviderCur.FeeSched==0 && (IsNew || ProviderCur.IsNew)){//only a new provider starts with the first one
 				listFeeSched.SelectedIndex=0;
 			}
 			listSpecialty.Items.Clear();
-			Def[] defArray=Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true).ToArray();
-			for(int i=0;i<defArray.Length;i++) {
-				listSpecialty.Items.Add(Lan.g("enumDentalSpecialty",defArray[i].ItemName));
-				if(i==0 || ProviderCur.Specialty==defArray[i].DefNum) {//default to the first item in the list
-					listSpecialty.SelectedIndex=i;
-				}
+			listSpecialty.Items.AddList(Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true),x => Lan.g("enumDentalSpecialty",x.ItemName));
+			listSpecialty.SetSelectedDefNum(DefCat.ProviderSpecialties,ProviderCur.Specialty);
+			if(ProviderCur.Specialty==0) {
+				listSpecialty.SelectedIndex=0;//default to the first item in the list
 			}
 			textTaxonomyOverride.Text=ProviderCur.TaxonomyCodeOverride;
 			FillGridProvIdent();
@@ -546,11 +540,8 @@ namespace OpenPmsDental{
 					ProviderCur.SchoolClassNum=_listSchoolClasses[comboSchoolClass.SelectedIndex].SchoolClassNum;
 				}
 			}
-			if(listFeeSched.SelectedIndex!=-1) {
-				ProviderCur.FeeSched=listFeeSched.GetSelected<FeeSched>().FeeSchedNum;
-			}
-			//default to first specialty in the list if it can't find the specialty by exact name
-			ProviderCur.Specialty=Defs.GetByExactNameNeverZero(DefCat.ProviderSpecialties,listSpecialty.SelectedItem.ToString());//selected index defaults to 0
+			ProviderCur.FeeSched=listFeeSched.GetSelectedKey<FeeSched>(x => x.FeeSchedNum);//also one that was hidden since
+			ProviderCur.Specialty=listSpecialty.GetSelectedDefNum();
 			ProviderCur.TaxonomyCodeOverride=textTaxonomyOverride.Text;
 			if(radAnesthSurg.Checked) {
 				ProviderCur.AnesthProvType=1;

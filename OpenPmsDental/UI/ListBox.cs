@@ -214,6 +214,7 @@ namespace OpenPmsDental.UI {
 				}
 				_listSelectedIndices.Clear();
 				_overrideText="";
+				_selectedKey=0;//else GetSelectedKey would still give the one that was cleared
 				if(value!=-1){
 					_listSelectedIndices.Add(value);
 				}
@@ -635,6 +636,7 @@ namespace OpenPmsDental.UI {
 		///<summary>Same as using SetAll(false), but this is here to mirror MS listBoxes.</summary>
 		public void ClearSelected(){
 			_listSelectedIndices.Clear();
+			_selectedKey=0;
 			SelectedIndexChanged?.Invoke(this, new EventArgs());
 			Invalidate();
 		}
@@ -676,6 +678,11 @@ namespace OpenPmsDental.UI {
 				return 0;
 			}
 			return funcSelectKey((T)Items.GetObjectAt(_listSelectedIndices[0]));
+		}
+
+		///<summary>Only for a list of Defs, as the combo box has it. A specific use of GetSelectedKey.</summary>
+		public long GetSelectedDefNum(){
+			return GetSelectedKey<Def>(x=>x.DefNum);
 		}
 
 		///<summary>Gets a string of all selected items, separated by commas.</summary>
@@ -781,6 +788,38 @@ namespace OpenPmsDental.UI {
 				return;
 			}
 			SetSelected(idx);
+		}
+
+		///<summary>For a list that is filled without the hidden entries (docs/port-notes/HIDDEN-VALUES.md): adds the ones of these keys that it doesn't have, because they were hidden since, at the end and with "(hidden)", so that what is stored can be seen, selected and saved again. funcGetItem gets an entry from the cache, hidden or not, null when it's gone. Returns the keys of those that are gone.</summary>
+		public List<long> AddHidden<T>(IEnumerable<long> listKeys,Func<T,long> funcSelectKey,Func<long,T> funcGetItem,Func<T,string> funcItemToString) where T:class {
+			List<long> listKeysGone=new List<long>();
+			foreach(long key in listKeys.Distinct()) {
+				if(key==0 || Enumerable.Range(0,Items.Count).Any(x => Items.GetObjectAt(x) is T itemShown && funcSelectKey(itemShown)==key)) {
+					continue;
+				}
+				T item=funcGetItem(key);
+				if(item==null) {
+					listKeysGone.Add(key);
+					continue;
+				}
+				string text=funcItemToString(item);
+				if(!text.EndsWith("(hidden)",StringComparison.Ordinal)) {//a provider's name has it already
+					text+=" "+Lan.g("Defs","(hidden)");
+				}
+				Items.Add(text,item);
+			}
+			return listKeysGone;
+		}
+
+		///<summary>SetSelectedKey for a list that is filled without the hidden entries: an entry that was hidden since is added and selected (AddHidden). A list box shows nothing but its rows, so here the text of SetSelectedKey is never seen. Of an entry that's gone nothing is selected, and GetSelectedKey still gives its key. Read it with GetSelectedKey, never by SelectedIndex and a list of one's own.</summary>
+		public void SetSelectedKeyWithHidden<T>(long key,Func<T,long> funcSelectKey,Func<long,T> funcGetItem,Func<T,string> funcItemToString) where T:class {
+			AddHidden<T>(new long[] { key },funcSelectKey,funcGetItem,funcItemToString);
+			SetSelectedKey<T>(key,funcSelectKey);
+		}
+
+		///<summary>Only for a list of Defs: SetSelectedKeyWithHidden. Read it with GetSelectedDefNum.</summary>
+		public void SetSelectedDefNum(DefCat defCat,long defNum){
+			SetSelectedKeyWithHidden<Def>(defNum,x=>x.DefNum,x=>Defs.GetDef(defCat,x),x=>x.ItemName);
 		}
 
 		///<summary>Uses key like PatNum to set the selected index. funcSelectKey is a func that gets the key from objects in the list for comparison. If the item is not currently in the listBox and can't be matched, then selectedIndex is set to -1, and the key is stored internally for reference. It will remember that key and return it back in any subsequent GetSelectedKey as long as selectedIndex is still -1. In that case, it also needs text to display, which is set using funcOverrideText. This all works even if the key is garbage, in which case, it will show the key number in the listbox.  If you are confident that your key is going to be in the listBox, you can omit funcOverrideText, with the worst consequence that the display might be a number.</summary>
