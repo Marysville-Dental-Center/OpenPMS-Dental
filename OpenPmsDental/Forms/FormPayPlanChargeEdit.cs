@@ -59,7 +59,7 @@ namespace OpenPmsDental{
 			textInterest.Text=PayPlanChargeCur.Interest.ToStringNetFx("n");
 			textNote.Text=PayPlanChargeCur.Note;
 			if(PrefC.HasClinicsEnabled) {
-				comboBoxClinic.ClinicNumSelected=PayPlanChargeCur.ClinicNum;
+				comboBoxClinic.SelectClinicOfRow(PayPlanChargeCur.ClinicNum,PayPlanChargeCur.IsNew);
 			}
 			if(_payPlan.IsDynamic) {
 				comboBoxClinic.Enabled=true;
@@ -184,7 +184,7 @@ namespace OpenPmsDental{
 			if(PayPlanChargeCur.ProvNum!=comboBoxProv.GetSelectedProvNum()) {
 				ListChangeLog.Add("Provider");
 			}
-			if(PayPlanChargeCur.ClinicNum!=comboBoxClinic.ClinicNumSelected) {
+			if(PayPlanChargeCur.ClinicNum!=comboBoxClinic.GetClinicNumToStore(PayPlanChargeCur.ClinicNum)) {
 				ListChangeLog.Add("Clinic");
 			}
 			PayPlanChargeCur.ChargeDate=chargeDate;
@@ -194,7 +194,7 @@ namespace OpenPmsDental{
 			//Patient payment plans are not allowed to change provnum or clinicNum here.
 			if(_payPlan.IsDynamic) {
 				PayPlanChargeCur.ProvNum=comboBoxProv.GetSelectedProvNum();
-				PayPlanChargeCur.ClinicNum=comboBoxClinic.ClinicNumSelected;
+				PayPlanChargeCur.ClinicNum=comboBoxClinic.GetClinicNumToStore(PayPlanChargeCur.ClinicNum);
 			}
 			DialogResult=DialogResult.OK;
 		}

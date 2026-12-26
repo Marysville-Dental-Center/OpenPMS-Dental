@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 			foreach(ClaimProc claimProc in _listClaimProcsReceivedPending) {
 				dictClaimProcs[claimProc.ClaimProcNum]=claimProc.Copy();
 			}
-			foreach(ClaimProc claimProc in _listClaimProcsForClaim.Where(x => x.ClinicNum!=_claim.ClinicNum)) {
+			foreach(ClaimProc claimProc in _listClaimProcsForClaim.Where(x => _claim.ClinicNum>=0 && x.ClinicNum!=_claim.ClinicNum)) {
 				if(!dictClaimProcs.ContainsKey(claimProc.ClaimProcNum)) {
 					dictClaimProcs[claimProc.ClaimProcNum]=claimProc.Copy();
 				}

@@ -77,6 +77,8 @@ namespace OpenPmsDental {
 		///<summary>True only when modifications to this canadian lab proc will affect the attached parent proc ins estimate.</summary>
 		private bool _isEstimateRecompute=false;
 		private OrthoProcLink _orthoProcLink;
+		///<summary>The teeth of the range as the window selected them (GetToothSelection).</summary>
+		private string _toothSelectionLoaded="";
 		///<summary>Most of the data necessary to load this form.</summary>
 		private ProcEdit.LoadData _loadData;
 		///<summary>There are a number of places in this form that need fees, but none of them are heavily used.  This will help a little.  Lazy loaded, do not directly use this variable, use the property instead.</summary>
@@ -315,7 +317,7 @@ namespace OpenPmsDental {
 				SetOrderingReferral(referral);
 			}
 			FillComboClinic();
-			comboClinic.ClinicNumSelected=_procedure.ClinicNum;
+			comboClinic.SelectClinicOfRow(_procedure.ClinicNum,IsNew);
 			FillComboProv();
 			comboProv.SetSelectedProvNum(_procedure.ProvNum);
 			_isStartingUp=true;
@@ -835,10 +837,7 @@ namespace OpenPmsDental {
 				//First add teeth flagged as primary teeth for this specific patient from the Chart into _listPriTeeth.
 				_listPriTeeths=ToothInitials.GetPriTeeth(_listToothInitialsPat);
 				//Preserve tooth range history for this procedure by ensuring that the UI shows the values from the database for the relevant teeth.
-				string[] stringArrayToothNums=new string[0];
-				if(!string.IsNullOrWhiteSpace(_procedure.ToothRange)){
-					stringArrayToothNums=_procedure.ToothRange.Split(',');//in Universal (American) nomenclature
-				}
+				string[] stringArrayToothNums=Tooth.GetTeethOfRange(_procedure.ToothRange).ToArray();//in Universal (American) nomenclature
 				for(int i=0;i<stringArrayToothNums.Length;i++) {
 					if(Tooth.IsPrimary(stringArrayToothNums[i])) {
 						_listPriTeeths.Add(Tooth.ToInt(stringArrayToothNums[i]).ToString());//Convert the primary tooth to a permanent tooth.
@@ -867,24 +866,15 @@ namespace OpenPmsDental {
 				}
 				//Select tooth numbers in each arch depending on the database data stored in the procedure ToothRange.
 				for(int i=0;i<stringArrayToothNums.Length;i++) {
-					if(Tooth.IsMaxillary(stringArrayToothNums[i])) {//Works for primary or permanent tooth numbers.
-						int toothIndex=Tooth.ToInt(stringArrayToothNums[i])-1;//Works for primary or permanent tooth numbers.
-						listBoxTeeth.SetSelected(toothIndex,true);
+					int toothInt=Tooth.ToInt(stringArrayToothNums[i]);//1 to 32, also for a primary tooth
+					if(toothInt<=16) {
+						listBoxTeeth.SetSelected(toothInt-1,true);
 					}
 					else {//Mandibular
-						int toothIndex=32-Tooth.ToInt(stringArrayToothNums[i]);//Works for primary or permanent tooth numbers.
-						if(toothIndex<0) {
-							//Tooth Range could be 3 to 4 digits (outside of range).  Split the numbers in order to select the correct teeth.
-							toothIndex=Tooth.ToInt(stringArrayToothNums[i].Remove(stringArrayToothNums[i].Length-2))-1;
-							int toothIndex2=32-Tooth.ToInt(stringArrayToothNums[i].Substring(stringArrayToothNums[i].Length-2,2));
-							listBoxTeeth.SetSelected(toothIndex,true);
-							listBoxTeeth2.SetSelected(toothIndex2,true);
-						}
-						else {
-							listBoxTeeth2.SetSelected(toothIndex,true);
-						}
+						listBoxTeeth2.SetSelected(32-toothInt,true);
 					}
 				}//forloop
+				_toothSelectionLoaded=GetToothSelection();
 			}//if toothrange
 			textProcFee.Text=_procedure.ProcFee.ToStringNetFx("n");
 		}
@@ -2537,7 +2527,7 @@ namespace OpenPmsDental {
 				_snomedBodySite,checkIcdVersion.Checked,GetListDiagnosticCodes(),checkIsPrincDiag.Checked,_provNumSelectedOrder,_referralOrdering,
 				textCodeMod1.Text,textCodeMod2.Text,textCodeMod3.Text,textCodeMod4.Text,PIn.Int(textUnitQty.Text),(ProcUnitQtyType)comboUnitType.SelectedIndex,
 				textRevCode.Text,(EnumProcDrugUnit)comboDrugUnit.SelectedIndex,PIn.Float(textDrugQty.Text),(checkIsEmergency.Checked?ProcUrgency.Emergency:ProcUrgency.Normal),
-				comboProv.GetSelectedProvNum(),comboClinic.ClinicNumSelected
+				comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(_procedure.ClinicNum)
 			);
 			//CLAIMS-MOVE-13 (S11, F18): served, the rows as stored, so the date, provider and clinic carried to them send only what changed.
 			bool isServedRows=IsClaimsAreaServedNow();
@@ -2560,9 +2550,12 @@ namespace OpenPmsDental {
 			_procedure.ProcFee=PIn.Double(textProcFee.Text);
 			#endregion Additional UI syncing (_procedure dates and fee).
 			#region Tooth UI cleanup and validation, set various tooth fields for _procedure.
+			//An old range that is no plain list of teeth ("1-4", "33") stays as it is stored while nobody changes the selection.
+			string toothRangeKept=!Tooth.IsToothList(_procedureOld.ToothRange) && _procedure.ToothRange==_procedureOld.ToothRange && _procedure.CodeNum==_procedureOld.CodeNum
+				&& GetToothSelection()==_toothSelectionLoaded ? _procedureOld.ToothRange : null;
 			ClearAdultToothSelections();
 			if(!Procedures.SetAndValidateToothData(_procedureCode,_procedure,textTooth.Text,textSurfaces.Text,
-				listBoxTeeth.SelectedIndices.Cast<int>().ToList(),listBoxTeeth2.SelectedIndices.Cast<int>().ToList(),_listPriTeeths,translationSource,actionMsgBox))
+				listBoxTeeth.SelectedIndices.Cast<int>().ToList(),listBoxTeeth2.SelectedIndices.Cast<int>().ToList(),_listPriTeeths,translationSource,actionMsgBox,toothRangeKept))
 			{
 				return;
 			}
@@ -2678,7 +2671,7 @@ namespace OpenPmsDental {
 					ProcTPFeeEdit.GetLogText(_procedureCode.ProcCode,_procedureOld.ProcFee,_procedure.ProcFee),_procedure.ProcNum,DateTime.MinValue);
 			}
 			for(int i=0;i<_listClaimProcs.Count;i++) {
-				_listClaimProcs[i].ClinicNum=comboClinic.ClinicNumSelected;//These changes save in Form_Closing ComputeEstimates depending on DialogResult
+				_listClaimProcs[i].ClinicNum=comboClinic.GetClinicNumToStore(_listClaimProcs[i].ClinicNum);//These changes save in Form_Closing ComputeEstimates depending on DialogResult
 			}
 			//CLAIMS-MOVE-13 (S11, F18): served, the rows whose ProvNum (TrySetProvFromProc) or ClinicNum changed sent before the close's recompute
 			//(updateClaimProc, Context ProcFieldsToRows), as the program's close saves them on rows the recompute skips.
@@ -2718,6 +2711,10 @@ namespace OpenPmsDental {
 				diagnosticCodes.Add(textDiagnosisCode4.Text);
 			}
 			return diagnosticCodes;
+		}
+
+		private string GetToothSelection() {
+			return string.Join(",",listBoxTeeth.SelectedIndices.Cast<int>())+"/"+string.Join(",",listBoxTeeth2.SelectedIndices.Cast<int>());
 		}
 
 		private void ClearAdultToothSelections() {

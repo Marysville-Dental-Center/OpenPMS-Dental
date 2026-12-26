@@ -4943,23 +4943,7 @@ namespace OpenPmsDental{
 		///Obligatory "Beware ye who enter here".</summary>
 		private List<string> RemoveToothRangeFormat(string toothRange) {
 			//There may be multiple toothranges formatted with a '-'. E.g. 1-5,20-25
-			//Each must be broken apart and added to the return value
-			string[] stringArrayToothRanges=toothRange.Split(',');
-			//List of toothNums
-			List<string> listStringsRetVals=new List<string>();
-			foreach(string toothRangeVal in stringArrayToothRanges) {
-				if(toothRangeVal.Contains("-")) {
-					string[] arrayRange=toothRangeVal.Split('-');
-					int start=PIn.Int(arrayRange[0]);
-					int end=PIn.Int(arrayRange[1]);
-					//Create a list of ints given the starting number and total count of ints needed. Then comma delimit the list and add it to the return value.
-					listStringsRetVals.AddRange(Enumerable.Range(start,(end-start)+1).Select(x => x.ToString()));
-				}
-				else if(toothRangeVal.Trim()!="") {
-					listStringsRetVals.Add(toothRangeVal);
-				}
-			}
-			return listStringsRetVals;
+			return Tooth.ExpandDisplayRange(toothRange,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 		}
 
 		private void butBack_Click(object sender, System.EventArgs e){

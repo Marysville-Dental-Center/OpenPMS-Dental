@@ -49,7 +49,7 @@ namespace OpenPmsDental{
 				checkIsWorkingHome.Visible=false;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=_clockEvent.ClinicNum;
+				comboClinic.SelectClinicOfRow(_clockEvent.ClinicNum);
 			}
 			//Set Text Fields----------------
 			FillInitialControlsHelper();
@@ -549,7 +549,7 @@ namespace OpenPmsDental{
 			_clockEvent.Note=textNote.Text;
 			_clockEvent.IsWorkingHome=checkIsWorkingHome.Checked;
 			if(PrefC.HasClinicsEnabled) {
-				_clockEvent.ClinicNum=comboClinic.ClinicNumSelected;
+				_clockEvent.ClinicNum=comboClinic.GetClinicNumToStore(_clockEvent.ClinicNum);
 			}
 			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: what differs, refused when someone changed the row meanwhile
 				if(SetupListsL.TrySave(() => TimeClockSaves.UpdateClockEvent(_clockEvent,_clockEventOld,clockEventFutureDate==EnumClockEventFutureDate.ClockOutConfirm))) {

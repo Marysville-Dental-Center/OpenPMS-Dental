@@ -361,7 +361,7 @@ namespace OpenPmsDental{
 			//medical data
 			_listClaimValCodeLogs=_loadData.ListClaimValCodes;
 			_claimCondCodeLog=_loadData.ClaimCondCodeLogCur;
-			comboClinic.ClinicNumSelected=_claim.ClinicNum;
+			comboClinic.SelectClinicOfRow(_claim.ClinicNum,IsNew);
 			SetOrderingProvider(null);//Clears both the internal ordering and referral ordering providers.
 			if(_claim.ProvOrderOverride!=0) {
 				SetOrderingProvider(Providers.GetProv(_claim.ProvOrderOverride));
@@ -702,7 +702,7 @@ namespace OpenPmsDental{
 			comboClaimForm.Items.AddNone<ClaimForm>();
 			comboClaimForm.Items.AddList(ClaimForms.GetDeepCopy(true),x => x.Description);
 			comboClaimForm.SetSelectedKey<ClaimForm>(_claim.ClaimForm,x => x.ClaimFormNum,x => ClaimForms.GetDescriptHidden(x));
-			comboClinic.ClinicNumSelected=_claim.ClinicNum;
+			comboClinic.SelectClinicOfRow(_claim.ClinicNum,IsNew);
 			if(Defs.GetDefsForCategory(DefCat.ClaimCustomTracking,true).Count==0) {  // Disable Add button if all defs are hidden (nothing to add)
 				butAdd.Enabled=false;
 				labelHistoryNone.Visible=true;
@@ -4066,7 +4066,7 @@ namespace OpenPmsDental{
 			}
 			//AccidentDate is further down
 			_claim.AccidentST=textAccidentST.Text;
-			_claim.ClinicNum=comboClinic.ClinicNumSelected;
+			_claim.ClinicNum=comboClinic.GetClinicNumToStore(_claim.ClinicNum);
 			_claim.CorrectionType=(ClaimCorrectionType)Enum.GetValues(typeof(ClaimCorrectionType)).GetValue(comboCorrectionType.SelectedIndex);
 			_claim.ClaimIdentifier=string.IsNullOrWhiteSpace(textClaimIdentifier.Text) ? Claims.ConvertClaimId(_claim,_patient) : textClaimIdentifier.Text;
 			_claim.OrigRefNum=textOrigRefNum.Text;
@@ -4272,7 +4272,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<listProceduresToUpdatePlaceOfService.Count;i++) {
 				listProceduresToUpdatePlaceOfService[i].PlaceService=_claim.PlaceService;
 			}
-			if(_listClaimProcsForClaim.Any(x => x.ClinicNum!=_claim.ClinicNum)) {
+			if(_claim.ClinicNum>=0 && _listClaimProcsForClaim.Any(x => x.ClinicNum!=_claim.ClinicNum)) {//an old claim's number below 0 goes to no other row
 				ClaimProcs.UpdateClinicNumForClaim(_claim.ClaimNum,_claim.ClinicNum);
 			}
 			return updateData;

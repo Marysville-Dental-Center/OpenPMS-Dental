@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 			textDateEntry.Text=_procedure.DateEntryC.ToShortDateString();
 			textProcDate.Text=_procedure.ProcDate.ToShortDateString();
 			textAmount.Text=_procedure.ProcFee.ToStringNetFx("f");
-			comboClinic.ClinicNumSelected=_procedure.ClinicNum;
+			comboClinic.SelectClinicOfRow(_procedure.ClinicNum,IsNew || IsUnsaved);
 			fillComboProv();
 			comboProv.SetSelectedProvNum(_procedure.ProvNum);
 			textUser.Text=Userods.GetName(_procedure.UserNum);
@@ -121,7 +121,7 @@ namespace OpenPmsDental {
 			_procedure.Note=textChartNotes.Text;
 			_procedure.BillingNote=textAccountNotes.Text;
 			_procedure.ProvNum=comboProv.GetSelectedProvNum();
-			_procedure.ClinicNum=comboClinic.ClinicNumSelected;
+			_procedure.ClinicNum=comboClinic.GetClinicNumToStore(_procedure.ClinicNum);
 			if(IsUnsaved) {
 				DialogResult=DialogResult.OK;
 				return;

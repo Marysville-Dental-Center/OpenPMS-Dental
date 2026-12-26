@@ -25,7 +25,7 @@ namespace OpenPmsDental {
 				ListCharges=_listPayPlanCharges,
 				ListChargesOld=_listPayPlanChargesStored,
 				ProvNum=comboProv.GetSelectedProvNum(),
-				ClinicNum=comboClinic.ClinicNumSelected,
+				ClinicNum=comboClinic.GetClinicNumToStore(0),//one clinic for every charge: with nothing selected, none
 				ListAdjustments=_listAdjustments,
 				IsNewSchedule=_isNewSchedule,
 				IsClosing=isClosing

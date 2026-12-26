@@ -324,7 +324,7 @@ namespace OpenPmsDental{
 			for(int i = 0;i<_listDefsApptProcsQuickAdd.Count;i++) {
 				listQuickAdd.Items.Add(_listDefsApptProcsQuickAdd[i].ItemName);
 			}
-			comboClinic.ClinicNumSelected=_appointment.ClinicNum;
+			comboClinic.SelectClinicOfRow(_appointment.ClinicNum,IsNew);
 			FillCombosProv();
 			comboProv.SetSelectedProvNum(ProvNumDictated!=0 ? ProvNumDictated : _appointment.ProvNum);
 			comboProvHyg.SetSelectedProvNum(_appointment.ProvHyg);//ok if 0
@@ -2642,7 +2642,7 @@ namespace OpenPmsDental{
 			_appointment.TimeLocked=checkTimeLocked.Checked;
 			_appointment.ColorOverride=butColor.BackColor;
 			_appointment.Note=textNote.Text;
-			_appointment.ClinicNum=comboClinic.ClinicNumSelected;
+			_appointment.ClinicNum=comboClinic.GetClinicNumToStore(_appointment.ClinicNum);
 			_appointment.ProvNum=comboProv.GetSelectedProvNum();
 			_appointment.ProvHyg=comboProvHyg.GetSelectedProvNum();
 			_appointment.IsHygiene=checkIsHygiene.Checked;

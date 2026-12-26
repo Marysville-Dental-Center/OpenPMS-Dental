@@ -70,7 +70,8 @@ namespace OpenPmsDental {
 				_defUnearnedOld=comboUnearnedTypes.GetSelected<Def>();
 			}
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=PaySplitCur.ClinicNum;
+				comboClinic.SelectClinicOfRow(PaySplitCur.ClinicNum,IsNew);
+				PaySplitCur.ClinicNum=comboClinic.GetClinicNumToStore(PaySplitCur.ClinicNum);//0 for a new split of a payment or patient with a number below 0
 			}
 			FillComboProv();//also sets the combo to PaySplitCur.ProvNum. Handles 0
 			if(PaySplitCur.PayPlanNum==0){
@@ -129,7 +130,7 @@ namespace OpenPmsDental {
 		}
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
-			PaySplitCur.ClinicNum=comboClinic.ClinicNumSelected;
+			PaySplitCur.ClinicNum=comboClinic.GetClinicNumToStore(PaySplitCur.ClinicNum);
 			FillComboProv();
 		}
 
@@ -362,7 +363,7 @@ namespace OpenPmsDental {
 				textProcPrevPaid.Text=procPrevPaid.ToStringNetFx("F");
 			}
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=PaySplitCur.ClinicNum;
+				comboClinic.SelectClinicOfRow(PaySplitCur.ClinicNum);
 			}
 			butAttachProc.Enabled=false;
 			if(!_isEditAnyway && PrefC.GetInt(PrefName.RigorousAccounting)==(int)RigorousAccounting.EnforceFully) {
@@ -383,7 +384,7 @@ namespace OpenPmsDental {
 			//Find the combo option for the procedure's clinic and provider.  If they don't exist in the list (are hidden) then it will set the text of the combo box instead.
 			comboProvider.SetSelectedProvNum(PaySplitCur.ProvNum);
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=PaySplitCur.ClinicNum;//not sure why this is here again
+				comboClinic.SelectClinicOfRow(PaySplitCur.ClinicNum);//not sure why this is here again
 			}
 			//Proc selected will always be for the pat this paysplit was made for
 			listPatient.SelectedIndex=_family.ListPats.ToList().FindIndex(x => x.PatNum==PaySplitCur.PatNum);
@@ -444,7 +445,7 @@ namespace OpenPmsDental {
 			//Find the combo option for the adjustment's clinic and provider.  If they don't exist in the list (are hidden) then it will set the text of the combo box instead.
 			comboProvider.SetSelectedProvNum(_adjustment.ProvNum);
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=_adjustment.ClinicNum;
+				comboClinic.SelectClinicOfRow(_adjustment.ClinicNum<0 ? PaySplitCur.ClinicNum : _adjustment.ClinicNum);
 			}
 			//Proc selected will always be for the pat this paysplit was made for
 			listPatient.SelectedIndex=_family.ListPats.ToList().FindIndex(x => x.PatNum==_adjustment.PatNum);
@@ -523,7 +524,7 @@ namespace OpenPmsDental {
 			}
 			_procedure=formProcSelect.ListProceduresSelected[0];
 			PaySplitCur.ProvNum=formProcSelect.ListProceduresSelected[0].ProvNum;
-			PaySplitCur.ClinicNum=formProcSelect.ListProceduresSelected[0].ClinicNum;
+			PaySplitCur.ClinicNum=Math.Max(0,formProcSelect.ListProceduresSelected[0].ClinicNum);//an old row's number below 0 goes to no other row
 			if(_procedure.ProcStatus==ProcStat.TP) {
 				PaySplitCur.UnearnedType=PrefC.GetLong(PrefName.TpUnearnedType);//use default tp unearned for tp procedures.
 				comboUnearnedTypes.SetSelectedDefNum(PaySplitCur.UnearnedType);
@@ -562,7 +563,7 @@ namespace OpenPmsDental {
 			}
 			_adjustment=formAdjustSelect.AdjustmentSelected;
 			PaySplitCur.ProvNum=_adjustment.ProvNum;
-			PaySplitCur.ClinicNum=_adjustment.ClinicNum;
+			PaySplitCur.ClinicNum=Math.Max(0,_adjustment.ClinicNum);
 			PaySplitCur.UnearnedType=0;
 			KeepOrDetachPayPlanForProduction();
 			SetEnabledProc();

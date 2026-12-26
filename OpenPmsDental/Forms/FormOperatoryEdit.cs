@@ -35,7 +35,7 @@ namespace OpenPmsDental{
 			textOpName.Text=_operatory.OpName;
 			textAbbrev.Text=_operatory.Abbrev;
 			checkIsHidden.Checked=_operatory.IsHidden;
-			comboClinic.ClinicNumSelected=_operatory.ClinicNum;//can be 0
+			comboClinic.SelectClinicOfRow(_operatory.ClinicNum,IsNew);//can be 0
 			FillCombosProv();
 			comboProv.SetSelectedProvNum(_operatory.ProvDentist);
 			comboHyg.SetSelectedProvNum(_operatory.ProvHygienist);
@@ -99,7 +99,7 @@ namespace OpenPmsDental{
 			if(operatory.OpName!=textOpName.Text
 				|| operatory.Abbrev!=textAbbrev.Text
 				|| operatory.IsHidden!=checkIsHidden.Checked
-				|| operatory.ClinicNum!=comboClinic.ClinicNumSelected
+				|| operatory.ClinicNum!=comboClinic.GetClinicNumToStore(operatory.ClinicNum)
 				|| operatory.ProvDentist!=comboProv.GetSelectedProvNum()
 				|| operatory.ProvHygienist!=comboHyg.GetSelectedProvNum()
 				|| operatory.IsHygiene!=checkIsHygiene.Checked
@@ -171,7 +171,7 @@ namespace OpenPmsDental{
 			_operatory.OperatoryType=comboOpType.GetSelectedDefNum();
 			_operatory.Abbrev=textAbbrev.Text;
 			_operatory.IsHidden=checkIsHidden.Checked;
-			_operatory.ClinicNum=comboClinic.ClinicNumSelected;
+			_operatory.ClinicNum=comboClinic.GetClinicNumToStore(_operatory.ClinicNum);
 			_operatory.ProvDentist=comboProv.GetSelectedProvNum();
 			_operatory.ProvHygienist=comboHyg.GetSelectedProvNum();
 			_operatory.IsHygiene=checkIsHygiene.Checked;

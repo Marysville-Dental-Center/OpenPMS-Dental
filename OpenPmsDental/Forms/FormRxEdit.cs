@@ -54,7 +54,7 @@ namespace OpenPmsDental{
 				labelView.Visible=false;
 				_sheet=null;
 				_userProvider=Providers.GetProv(Security.CurUser.ProvNum);
-				comboClinic.ClinicNumSelected=_patient.ClinicNum;
+				comboClinic.SelectClinicOfRow(_patient.ClinicNum,isNew:true);
 				if(PrefC.GetBool(PrefName.ElectronicRxClinicUseSelected)){
 					comboClinic.ClinicNumSelected=Clinics.ClinicNum;
 				}
@@ -68,7 +68,7 @@ namespace OpenPmsDental{
 			}
 			else {
 				_sheet=Sheets.GetRx(_rxPat.PatNum,_rxPat.RxNum);
-				comboClinic.ClinicNumSelected=_rxPat.ClinicNum;
+				comboClinic.SelectClinicOfRow(_rxPat.ClinicNum);
 				if(_sheet==null){
 					butView.Visible=false;
 					labelView.Visible=false;
@@ -291,7 +291,7 @@ namespace OpenPmsDental{
 			_rxPat.Notes=textNotes.Text;
 			_rxPat.SendStatus=(RxSendStatus)comboSendStatus.SelectedIndex;
 			_rxPat.PatientInstruction=textPatInstructions.Text;
-			_rxPat.ClinicNum=(comboClinic.ClinicNumSelected==-1 ? _rxPat.ClinicNum : comboClinic.ClinicNumSelected);//If no selection, don't change the ClinicNum
+			_rxPat.ClinicNum=comboClinic.GetClinicNumToStore(_rxPat.ClinicNum);//If no selection, don't change the ClinicNum
 			// hook for additional authorization before prescription is saved
 			bool[] boolArrayAuthorized=new bool[1] { false };
 			if(Plugins.HookMethod(this,"FormRxEdit.SaveRx_Authorize",boolArrayAuthorized,Providers.GetProv(selectedProvNum),_rxPat,_rxPatOld)) {
@@ -339,7 +339,7 @@ namespace OpenPmsDental{
 				}
 			}
 			//If there is not a link for the current PharmClinic combo, make one.
-			if(!isPharmClinicSaved && Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
+			if(!isPharmClinicSaved && _rxPat.ClinicNum>=0 && Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
 				SetupSaveL.TrySave(() => PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)));//refused, the prescription is saved all the same
 			}
 			if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (IsNew || MedOrderNum!=0)) {

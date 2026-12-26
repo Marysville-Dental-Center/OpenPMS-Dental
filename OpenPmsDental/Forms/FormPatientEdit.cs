@@ -461,7 +461,7 @@ End of Checklist================================================================
 				textReferredFrom.Enabled=false;
 				butSave.Enabled=false;
 			}
-			comboClinic.ClinicNumSelected=Patient.ClinicNum;
+			comboClinic.SelectClinicOfRow(Patient.ClinicNum,IsNew);
 			FillCombosProv();
 			comboPriProv.SetSelectedProvNum(Patient.PriProv);
 			comboSecProv.SetSelectedProvNum(Patient.SecProv);
@@ -1241,7 +1241,7 @@ End of Checklist================================================================
 		private void SetRequiredClinic(bool areConditionsMet){
 			//no easy way to show clinic is required. We don't add and remove star from label.
 			if(areConditionsMet) {
-				if(comboClinic.ClinicNumSelected==0){
+				if(comboClinic.ClinicNumSelected<=0){//none, or nothing selected
 					_isMissingRequiredFields=true;
 					if(_isValidating) {
 						_errorProvider.SetError(comboClinic,Lan.g(this,"Selection cannot be 'Unassigned'."));
@@ -2821,7 +2821,7 @@ End of Checklist================================================================
 				Patient.FeeSched=comboFeeSched.GetSelected<FeeSched>().FeeSchedNum;
 			}
 			Patient.BillingType=comboBillType.GetSelectedDefNum();
-			Patient.ClinicNum=comboClinic.ClinicNumSelected;
+			Patient.ClinicNum=comboClinic.GetClinicNumToStore(Patient.ClinicNum);
 			if(!_isUsingNewRaceFeature) {
 				_listPatientRaces=new List<PatientRace>();
 				for(int i=0;i<comboBoxMultiRace.SelectedIndices.Count;i++) {

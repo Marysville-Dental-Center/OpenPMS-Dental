@@ -723,6 +723,57 @@ namespace OpenPmsDentalBusiness{
 			return toothList.Split(',').Select(x => x.Trim()).Where(x => x!="").ToList();
 		}
 
+		///<summary>Whether each entry is a tooth in the database's own numbering; true for a blank list.</summary>
+		public static bool IsToothList(string toothList) {
+			return GetToothListTeeth(toothList).All(x => IsValidDB(x));
+		}
+
+		///<summary>The teeth that a procedure's stored tooth range names. Rows of earlier versions and imports have more than plain lists: "1-4" is read as a typed range is
+		///(ParseToothList), "332" is 3 and 32 without their comma, and an entry that names no tooth ("33", "x") is left out.</summary>
+		public static List<string> GetTeethOfRange(string toothRange) {
+			List<string> listTeeth=new List<string>();
+			List<string> listEntries=GetToothListTeeth(toothRange);
+			for(int i=0;i<listEntries.Count;i++) {
+				string entry=listEntries[i];
+				if(IsValidDB(entry)) {
+					listTeeth.Add(entry);
+					continue;
+				}
+				if(Regex.IsMatch(entry,@"^\d{3,4}$") && IsValidDB(entry.Substring(0,entry.Length-2)) && IsValidDB(entry.Substring(entry.Length-2))) {
+					listTeeth.Add(entry.Substring(0,entry.Length-2));
+					listTeeth.Add(entry.Substring(entry.Length-2));
+					continue;
+				}
+				try {
+					listTeeth.AddRange(GetToothListTeeth(ParseToothList(entry,ToothNumberingNomenclature.Universal)));
+				}
+				catch(ApplicationException) {
+					continue;//names no tooth
+				}
+			}
+			return listTeeth;
+		}
+
+		///<summary>The teeth of a range as DisplayRange shows it, one by one and in the same numbering: "1-4,20" is 1, 2, 3, 4 and 20. In an international numbering the first
+		///tooth of a range can have the higher number ("18-16"), and primary teeth have letters ("A-D"). An entry that is neither a tooth nor a range stays as it is.</summary>
+		public static List<string> ExpandDisplayRange(string toothRange,ToothNumberingNomenclature toothNumberingNomenclature) {
+			List<string> listTeeth=new List<string>();
+			List<string> listEntries=GetToothListTeeth(toothRange);
+			for(int i=0;i<listEntries.Count;i++) {
+				if(!listEntries[i].Contains("-")) {
+					listTeeth.Add(listEntries[i]);
+					continue;
+				}
+				try {
+					listTeeth.AddRange(GetToothListTeeth(ParseToothList(listEntries[i],toothNumberingNomenclature)).Select(x => Display(x,toothNumberingNomenclature)));
+				}
+				catch(ApplicationException) {
+					listTeeth.Add(listEntries[i]);
+				}
+			}
+			return listTeeth;
+		}
+
 		///<summary>Whether a procedure's teeth touch a stored tooth list: true when its tooth, or any tooth of its tooth range (bridges, partials), is in
 		///the list. A procedure with no tooth (mouth, quadrant, arch) is not in any list. Callers decide what a blank list means.</summary>
 		public static bool IsAnyToothInList(string toothList,string toothNum,string toothRange) {

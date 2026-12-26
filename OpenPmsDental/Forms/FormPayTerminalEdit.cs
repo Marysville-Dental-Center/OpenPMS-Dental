@@ -36,7 +36,7 @@ namespace OpenPmsDental {
 		}
 		private void FormPayTerminalEdit_Load(object sender,EventArgs e) {
 			if(!_isNew) {
-				comboClinic.ClinicNumSelected=_payTerminalCur.ClinicNum;
+				comboClinic.SelectClinicOfRow(_payTerminalCur.ClinicNum);
 				textName.Text=_payTerminalCur.Name;
 				textId.Text=_payTerminalCur.TerminalID;
 			}
@@ -68,7 +68,7 @@ namespace OpenPmsDental {
 			}
 			_payTerminalCur.Name=textName.Text;
 			_payTerminalCur.TerminalID=textId.Text.Trim();
-			_payTerminalCur.ClinicNum=comboClinic.ClinicNumSelected;
+			_payTerminalCur.ClinicNum=comboClinic.GetClinicNumToStore(_payTerminalCur.ClinicNum);
 			if(!LedgerL.TrySave(this,() => {
 				if(_isNew) {
 					PayTerminals.Insert(_payTerminalCur);

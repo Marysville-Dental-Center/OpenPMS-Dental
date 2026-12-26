@@ -118,13 +118,13 @@ namespace OpenPmsDental{
 			}
 			if(PrefC.HasClinicsEnabled) {
 				if(IsNew) {
-					comboClinic.ClinicNumSelected=_patient.ClinicNum;
+					comboClinic.SelectClinicOfRow(_patient.ClinicNum,isNew:true);
 				}
 				else if(_listPayPlanCharges.Count==0) {
 					comboClinic.ClinicNumSelected=0;
 				}
 				else {
-					comboClinic.ClinicNumSelected=_listPayPlanCharges[0].ClinicNum;
+					comboClinic.SelectClinicOfRow(_listPayPlanCharges[0].ClinicNum);
 				}
 			}
 			FillComboProv();
@@ -665,7 +665,7 @@ namespace OpenPmsDental{
 
 		///<summary>Adds a debit.</summary>
 		private void butAdd_Click(object sender,System.EventArgs e) {
-			PayPlanCharge payPlanCharge=PayPlanEdit.CreateDebitCharge(_payPlan,_family,comboProv.GetSelectedProvNum(),comboClinic.ClinicNumSelected,0,0,DateTime.Today,"");
+			PayPlanCharge payPlanCharge=PayPlanEdit.CreateDebitCharge(_payPlan,_family,comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(0),0,0,DateTime.Today,"");
 			using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(payPlanCharge,_payPlan);
 			formPayPlanChargeEdit.IsNew=true;
 			formPayPlanChargeEdit.ShowDialog();
@@ -982,12 +982,12 @@ namespace OpenPmsDental{
 			_isNewSchedule=true;//MA-ROUTE-LEDGER
 			if(isRecalculate) {
 				PayPlanEdit.PayPlanRecalculationData payPlanRecalculationData=PayPlanEdit.PayPlanRecalculationData.CreateRecalculationData(payPlanTerms,_payPlan,_family
-					,comboProv.GetSelectedProvNum(),comboClinic.ClinicNumSelected,_listPayPlanCharges,_listPaySplits,_formPayPlanRecalculate.IsPrepay,
+					,comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(0),_listPayPlanCharges,_listPaySplits,_formPayPlanRecalculate.IsPrepay,
 					_formPayPlanRecalculate.IsRecalculateInterest);
 				PayPlanEdit.RecalculateScheduleCharges(payPlanTerms,payPlanRecalculationData);
 			}
 			else{
-				PayPlanEdit.CreateScheduleCharges(payPlanTerms,_payPlan,_family,comboProv.GetSelectedProvNum(),comboClinic.ClinicNumSelected,_listPayPlanCharges);
+				PayPlanEdit.CreateScheduleCharges(payPlanTerms,_payPlan,_family,comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(0),_listPayPlanCharges);
 			}
 			AreTermsValid(payPlanTerms.AreTermsValid);
 			FillCharges();
@@ -1161,7 +1161,7 @@ namespace OpenPmsDental{
 				adjustment.AdjNote=Lan.g(this,"Payment plan adjustment");
 				adjustment.SecUserNumEntry=Security.CurUser.UserNum;
 				adjustment.SecDateTEdit=DateTime.Now;
-				adjustment.ClinicNum=comboClinic.ClinicNumSelected;
+				adjustment.ClinicNum=comboClinic.GetClinicNumToStore(0);
 				if(Defs.GetDef(DefCat.AdjTypes,PrefC.GetLong(PrefName.PayPlanAdjType))!=null) {
 					adjustment.AdjType=Defs.GetDef(DefCat.AdjTypes,PrefC.GetLong(PrefName.PayPlanAdjType)).DefNum;
 				}
@@ -1322,7 +1322,7 @@ namespace OpenPmsDental{
 				_payPlanOld.SheetDefNum=_payPlan.SheetDefNum;
 			}
 			for(int i=0;i<_listPayPlanCharges.Count;i++) {
-				_listPayPlanCharges[i].ClinicNum=comboClinic.ClinicNumSelected;
+				_listPayPlanCharges[i].ClinicNum=comboClinic.GetClinicNumToStore(_listPayPlanCharges[i].ClinicNum);
 				_listPayPlanCharges[i].ProvNum=comboProv.GetSelectedProvNum();
 			}
 			PayPlanCharges.Sync(_listPayPlanCharges,_payPlan.PayPlanNum);

@@ -123,7 +123,7 @@ namespace OpenPmsDental {
 			else if(Defs.GetValue(DefCat.AdjTypes,_adjustment.AdjType)=="dp") {//Discount Plan (neg)
 				textAmount.Text=(-_adjustment.AdjAmt).ToStringNetFx("F");//shows without the neg sign
 			}
-			comboClinic.ClinicNumSelected=_adjustment.ClinicNum;
+			comboClinic.SelectClinicOfRow(_adjustment.ClinicNum,IsNew);
 			comboProv.SetSelectedProvNum(_adjustment.ProvNum);
 			FillComboProv();
 			if(_adjustment.ProcNum!=0 && PrefC.GetInt(PrefName.RigorousAdjustments)==(int)RigorousAdjustments.EnforceFully) {
@@ -281,7 +281,7 @@ namespace OpenPmsDental {
 			}
 			if(PrefC.GetInt(PrefName.RigorousAdjustments)<2) {//Enforce Linking
 				//_selectedProvNum=FormPS.ListSelectedProcs[0].ProvNum;
-				comboClinic.ClinicNumSelected=formProcSelect.ListProceduresSelected[0].ClinicNum;
+				comboClinic.SelectClinicOfRow(formProcSelect.ListProceduresSelected[0].ClinicNum,isNew:true);
 				comboProv.SetSelectedProvNum(formProcSelect.ListProceduresSelected[0].ProvNum);
 				if(PrefC.GetInt(PrefName.RigorousAdjustments)==(int)RigorousAdjustments.EnforceFully && !_isEditAnyway) {
 					if(Security.IsAuthorized(EnumPermType.Setup,true)) {
@@ -437,7 +437,7 @@ namespace OpenPmsDental {
 			_adjustment.AdjDate=PIn.Date(textAdjDate.Text);
 			_adjustment.ProcDate=PIn.Date(textProcDate.Text);
 			_adjustment.ProvNum=comboProv.GetSelectedProvNum();
-			_adjustment.ClinicNum=comboClinic.ClinicNumSelected;
+			_adjustment.ClinicNum=comboClinic.GetClinicNumToStore(_adjustment.ClinicNum);
 			if(listTypePos.SelectedIndex!=-1) {
 				_adjustment.AdjType=_listDefsAdjPosCats[listTypePos.SelectedIndex].DefNum;
 				_adjustment.AdjAmt=GetAmountEntered();

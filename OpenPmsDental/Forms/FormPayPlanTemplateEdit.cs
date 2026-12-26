@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 				comboBoxClinic.ClinicNumSelected=listUserClinics[0].ClinicNum;
 			}
 			else {
-				comboBoxClinic.ClinicNumSelected=_payPlanTemplate.ClinicNum;
+				comboBoxClinic.SelectClinicOfRow(_payPlanTemplate.ClinicNum,_payPlanTemplate.IsNew);
 			}
 			textAPR.Text=_payPlanTemplate.APR.ToStringNetFx();
 			ToggleInterestDelayFieldsHelper();
@@ -198,7 +198,7 @@ namespace OpenPmsDental {
 			}
 			_payPlanTemplate.PayPlanTemplateName=textTemplateName.Text;
 			if(PrefC.HasClinicsEnabled) {
-				_payPlanTemplate.ClinicNum=comboBoxClinic.GetSelectedClinic().ClinicNum;
+				_payPlanTemplate.ClinicNum=comboBoxClinic.GetClinicNumToStore(_payPlanTemplate.ClinicNum);//also a clinic this user may not choose
 			}
 			_payPlanTemplate.APR=PIn.Double(textAPR.Text);
 			_payPlanTemplate.InterestDelay=PIn.Int(textInterestDelay.Text);

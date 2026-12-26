@@ -323,6 +323,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Procedure: Cancel after clicking Do Not Bill to Ins now puts it back, with the estimates; the procedure stayed unbilled before.
 - Edit Procedure: Cancel in the window of a new procedure no longer deletes an adjustment that was there before and was put on it with Add Existing Adj; it is of no procedure again.
 - Procedure Codes, Import: a code with a text too long for the database is left out and listed; it was imported with the text cut off.
+- **Old entries whose clinic is stored as -1 (or another number below 0) open again**: procedures, patients, appointments, claims, payments, payment splits, insurance payments, adjustments, payment plans with their charges and templates, prescriptions, clock events, operatories,
+  dunning messages and payment terminals. The window shows no clinic, and the stored value stays until you choose one. A new payment plan, prescription or payment of such a patient gets no clinic (0) instead of that number.
+- Edit Procedure no longer breaks on an old tooth range that is no plain list of teeth. "1-4" selects teeth 1 to 4, and an entry that names no tooth ("33") selects none. While you leave the teeth alone, a save keeps the range as it was stored.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
 - An insurance payment on a claim from an earlier version: Date Finalized is filled in when it is empty in any form. One stored as 0000-00-00 or NULL was left as it was.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
@@ -340,6 +343,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/CLAIMS-MOVE-8.md))
 
 - Adding a procedure for a patient who already has planned procedures no longer makes second insurance estimates for them, which stopped their claim.
+- Printing a 1500 claim form no longer breaks at a range of primary teeth (A-D), or, in an international tooth numbering, at a range of upper right teeth (18-16).
 - Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
   When you changed the same field, it says so and saves nothing.
 - Edit Claim: when a claim could not be sent, the window stays open and nothing says it was sent; when the OpenPMS API's answer is lost, Open PMS looks whether the claim went and tells you ([port note](../port-notes/LEGACY-LS0.md)).

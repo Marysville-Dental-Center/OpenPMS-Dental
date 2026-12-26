@@ -69,7 +69,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=ClaimPaymentCur.ClinicNum;
+				comboClinic.SelectClinicOfRow(ClaimPaymentCur.ClinicNum,IsNew);
 			}
 			else {
 				labelClinic.Visible=false;
@@ -219,7 +219,7 @@ namespace OpenPmsDental{
 			if(!PrefC.HasClinicsEnabled) {
 				return 0;
 			}
-			return comboClinic.ClinicNumSelected;
+			return comboClinic.GetClinicNumToStore(0);
 		}
 
 		private void butCarrierSelect_Click(object sender,EventArgs e) {
@@ -766,7 +766,7 @@ namespace OpenPmsDental{
 			}
 			#endregion
 			if(PrefC.HasClinicsEnabled) {
-				ClaimPaymentCur.ClinicNum=comboClinic.ClinicNumSelected;
+				ClaimPaymentCur.ClinicNum=comboClinic.GetClinicNumToStore(ClaimPaymentCur.ClinicNum);
 			}
 			ClaimPaymentCur.PayType=defPaymentType.DefNum;
 			if(comboPayGroup.SelectedIndex!=-1) {//If they didn't select anything, leave what was originally there

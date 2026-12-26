@@ -118,6 +118,33 @@ namespace InsuranceTests {
 		#endregion Code ranges
 
 		#region Tooth lists
+		///<summary>A procedure's stored range, of an earlier version or an import too. What names no tooth is left out and breaks nothing.</summary>
+		[TestMethod]
+		public void GetTeethOfRange_ReadsOldRanges_AndLeavesOutWhatIsNoTooth() {
+			(string stored,string teeth)[] arrayRanges=new[] { ("3,1,C","3,1,C"),("1-4","1,2,3,4"),("20-18,A-C","18,19,20,A,B,C"),("33",""),("1,2,x,33","1,2"),("332","3,32"),("1532","15,32"),("999",""),
+				("51","51"),(" 7 , 8","7,8"),("",""),(null,"") };
+			foreach((string stored,string teeth) in arrayRanges) {
+				Assert.AreEqual(teeth,string.Join(",",Tooth.GetTeethOfRange(stored)),stored);
+			}
+			Assert.IsTrue(Tooth.IsToothList("3,1,C,51") && Tooth.IsToothList("") && Tooth.IsToothList(null));
+			Assert.IsFalse(Tooth.IsToothList("1-4") || Tooth.IsToothList("1,33") || Tooth.IsToothList("332"));
+		}
+
+		///<summary>The 1500 claim form lists a range's teeth one by one. A range of primary teeth, or of an international numbering's upper right teeth, broke its printing.</summary>
+		[TestMethod]
+		public void ExpandDisplayRange_GivesEachTooth_InTheSameNumbering() {
+			void AssertRange(string teeth,string shown,string expanded,ToothNumberingNomenclature numbering) {
+				Assert.AreEqual(shown,Tooth.DisplayRange(teeth,numbering));
+				Assert.AreEqual(expanded,string.Join(" ",Tooth.ExpandDisplayRange(shown,numbering)));
+			}
+			AssertRange("1,2,3,4,20","1-4,20","1 2 3 4 20",ToothNumberingNomenclature.Universal);
+			AssertRange("A,B,C,D","A-D","A B C D",ToothNumberingNomenclature.Universal);
+			AssertRange("1,2,3","18-16","18 17 16",ToothNumberingNomenclature.FDI);
+			AssertRange("33","33","33",ToothNumberingNomenclature.Universal);
+			AssertRange("1-4","1-4","1 2 3 4",ToothNumberingNomenclature.Universal);
+			Assert.AreEqual("4-x",string.Join(" ",Tooth.ExpandDisplayRange("4-x",ToothNumberingNomenclature.Universal)),"Neither a tooth nor a range.");
+		}
+
 		[TestMethod]
 		public void ParseToothList_SinglesAndRanges_Universal() {
 			Assert.AreEqual("2,15",Tooth.ParseToothList("2,15",ToothNumberingNomenclature.Universal));

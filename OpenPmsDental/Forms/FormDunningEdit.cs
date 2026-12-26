@@ -36,7 +36,7 @@ namespace OpenPmsDental{
 					comboClinics.IsAllSelected=true;
 				}
 				else {
-					comboClinics.ClinicNumSelected=_dunning.ClinicNum;
+					comboClinics.SelectClinicOfRow(_dunning.ClinicNum,IsNew);
 				}
 			}
 			if(PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
@@ -162,7 +162,7 @@ namespace OpenPmsDental{
 			_dunning.EmailType=comboEmailType.GetSelected<EmailType>();
 			_dunning.IsSuperFamily=checkSuperFamily.Checked;
 			if(PrefC.HasClinicsEnabled) {
-				_dunning.ClinicNum=comboClinics.ClinicNumSelected;
+				_dunning.ClinicNum=comboClinics.GetClinicNumToStore(_dunning.ClinicNum);
 			}
 			try {
 				if(IsNew){

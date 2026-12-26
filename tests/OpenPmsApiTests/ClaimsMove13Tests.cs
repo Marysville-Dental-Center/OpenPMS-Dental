@@ -211,7 +211,7 @@ namespace OpenPmsApi.Tests {
 				"ClaimProcs.TrySetProvFromProc(_procedure,_listClaimProcs);");
 			AssertBefore(bodySave,"SendProcFieldsToRowsRouted(new List<ClaimProc> { _listClaimProcs[i] },new List<ClaimProc> { claimProcOld });",
 				"ClaimProcs.Update(_listClaimProcs[i],claimProcOld);");
-			AssertBefore(bodySave,"_listClaimProcs[i].ClinicNum=comboClinic.ClinicNumSelected;","SendProcFieldsToRowsRouted(_listClaimProcs,listClaimProcsStored);");
+			AssertBefore(bodySave,"_listClaimProcs[i].ClinicNum=comboClinic.GetClinicNumToStore(_listClaimProcs[i].ClinicNum);","SendProcFieldsToRowsRouted(_listClaimProcs,listClaimProcsStored);");
 			AssertBefore(bodySave,"SendProcFieldsToRowsRouted(_listClaimProcs,listClaimProcsStored);","Recalls.Synch(_procedure.PatNum);");
 			StringAssert.Contains(MethodBody(ReadSource("OpenPmsDental","Forms","FormProcEdit.ClaimsMove.cs"),"private void SaveNoBillInsRouted("),
 				"OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEditNoBillIns");

@@ -5511,10 +5511,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Return true if given procedureCode TreatArea is NOT associated to a tooth range (TreatArea or AreaAlsoToothRange).
 		///Also returns true when given procedureCode IS associated to a tooth range and tooth selection can be validated.
-		///This method can modify procedure; ToothRange, ToothNum and Surf.</summary>
+		///This method can modify procedure; ToothRange, ToothNum and Surf. toothRangeKept: an old range that names no plain list of teeth and that nobody changed, kept as it is;
+		///null for the teeth selected.</summary>
 		public static bool SetAndValidateToothData(ProcedureCode procedureCode, Procedure procedure,string textTooth,string textSurfaces,
 			List<int> listBoxTeethSelectedIndices,List<int> listBoxTeeth2SelectedIndices,List<string> listPriTeeth,
-			string translationSource,Action<string> actionOnFailure=null)
+			string translationSource,Action<string> actionOnFailure=null,string toothRangeKept=null)
 		{
 			if(procedureCode.TreatArea==TreatmentArea.None
 				|| procedureCode.TreatArea==TreatmentArea.Mouth)
@@ -5545,7 +5546,7 @@ namespace OpenPmsDentalBusiness {
 			if(procedureCode.TreatArea==TreatmentArea.ToothRange
 				|| procedureCode.AreaAlsoToothRange)
 			{
-				if(listBoxTeethSelectedIndices.Count<1 && listBoxTeeth2SelectedIndices.Count<1) {
+				if(toothRangeKept==null && listBoxTeethSelectedIndices.Count<1 && listBoxTeeth2SelectedIndices.Count<1) {
 					actionOnFailure?.Invoke(Lans.g(translationSource, "Must pick at least 1 tooth"));
 					return false;
 				}
@@ -5564,7 +5565,7 @@ namespace OpenPmsDentalBusiness {
 						listSelectedToothNums[j]=Tooth.PermToPri(listSelectedToothNums[j]);
 					}
 				}
-				procedure.ToothRange=String.Join(",",listSelectedToothNums);
+				procedure.ToothRange=toothRangeKept??String.Join(",",listSelectedToothNums);
 				procedure.ToothNum="";	
 				if(procedureCode.AreaAlsoToothRange){
 					//arch or quad stored in surf

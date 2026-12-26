@@ -236,7 +236,8 @@ namespace OpenPmsDental {
 				DisablePaymentControls();
 			}
 			if(PrefC.HasClinicsEnabled) {
-				comboClinic.ClinicNumSelected=_payment.ClinicNum;
+				comboClinic.SelectClinicOfRow(_payment.ClinicNum,IsNew);
+				_payment.ClinicNum=comboClinic.GetClinicNumToStore(_payment.ClinicNum);//0 for a new payment of a patient with a number below 0
 				_listClinics=Clinics.GetDeepCopy();
 			}
 			else {//clinics not enabled
@@ -414,7 +415,7 @@ namespace OpenPmsDental {
 			paySplit.DatePay=_payment.PayDate;
 			paySplit.PayNum=_payment.PayNum;
 			paySplit.ProvNum=Patients.GetProvNum(_patient);
-			paySplit.ClinicNum=_payment.ClinicNum;
+			paySplit.ClinicNum=Math.Max(0,_payment.ClinicNum);
 			paySplit.IsNew=true;
 			using FormPaySplitEdit formPaySplitEdit=new FormPaySplitEdit(GetFamilyOrSuperFamily());
 			formPaySplitEdit.ListPaySplits=_listPaySplits;
@@ -702,7 +703,7 @@ namespace OpenPmsDental {
 			paySplit.PayNum=_payment.PayNum;
 			paySplit.SplitAmt=PIn.Double(textAmount.Text);
 			paySplit.DatePay=DateTime.Now;
-			paySplit.ClinicNum=_payment.ClinicNum;
+			paySplit.ClinicNum=Math.Max(0,_payment.ClinicNum);
 			paySplit.UnearnedType=PrefC.GetLong(PrefName.PrepaymentUnearnedType);
 			_listPaySplits.Add(paySplit);
 			Reinitialize();
@@ -1027,6 +1028,9 @@ namespace OpenPmsDental {
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
 			//_listUserClinicNums contains all clinics the user has access to as well as ClinicNum 0 for 'none'
+			if(comboClinic.ClinicNumSelected==-1) {
+				return;//the list was closed without a choice, and nothing was selected before
+			}
 			_payment.ClinicNum=comboClinic.ClinicNumSelected;
 			if(_listPaySplits.Count>0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Change clinic for all splits?")) {
@@ -1187,7 +1191,7 @@ namespace OpenPmsDental {
 				paySplit.ProvNum=0;
 				paySplit.UnearnedType=PrefC.GetLong(PrefName.PrepaymentUnearnedType);//Use default unallocated type
 			}
-			paySplit.ClinicNum=_payment.ClinicNum;
+			paySplit.ClinicNum=Math.Max(0,_payment.ClinicNum);
 			paySplit.SplitAmt=PIn.Double(textAmount.Text);
 			return paySplit;
 		}

@@ -38,9 +38,9 @@ namespace OpenPmsDental.UI {
 //In the UI, set these properties:
 //   IncludeUnassigned=true
 //   HqDescription="None" //depending on situation
-//comboClinic.ClinicNumSelected=adj.ClinicNum;
+//comboClinic.SelectClinicOfRow(adj.ClinicNum,IsNew);
 //...
-//adj.ClinicNum=comboClinic.ClinicNumSelected;
+//adj.ClinicNum=comboClinic.GetClinicNumToStore(adj.ClinicNum);
 //
 //Common Pattern#2, Clinic as report filter----------------------------------------------------------------------------
 //In the UI, set these properties:
@@ -461,6 +461,26 @@ namespace OpenPmsDental.UI {
 				return null;
 			}
 			return _listClinics[_indexSelected];
+		}
+
+		///<summary>Selects the clinic of a stored row. Rows of earlier versions and imports can have a number below 0, which is no clinic: nothing is selected then. isNew: the row is new,
+		///also where it takes its clinic from the patient or another row; a number below 0 becomes 0 (none) then, so that no new row gets it. Goes with GetClinicNumToStore.</summary>
+		public void SelectClinicOfRow(long clinicNum,bool isNew=false) {
+			if(clinicNum>=0) {
+				ClinicNumSelected=clinicNum;
+			}
+			else if(isNew) {
+				ClinicNumSelected=CLINIC_NUM_UNASSIGNED;
+			}
+			else {
+				IsNothingSelected=true;
+			}
+		}
+
+		///<summary>The number to store in a row: the selected clinic's, or, with nothing selected, the row's own, which stays as it is. Pass 0 for a row that has none yet.</summary>
+		public long GetClinicNumToStore(long clinicNumOfRow) {
+			long clinicNumSelected=ClinicNumSelected;
+			return clinicNumSelected==-1 ? clinicNumOfRow : clinicNumSelected;
 		}
 
 		///<summary>Gets a string of all selected clinic Abbr's, separated by commas.  If "All" is selected, then it simply returns "All Clinics", which might not be techinically true.  If ListSelectedClinicNums was used instead of testing IsAllSelected, then it could only include clinics that user has permission for.</summary>
