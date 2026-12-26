@@ -4,6 +4,7 @@ Owner, 2026-12-26: "Move all features out of OD experimental. We don't have this
 
 **Status:** parts 1 and 2 are built; the owner approved the menu and the rule of section 3 on 2026-12-26 (rule U11 of
 [ui-organization.md](ui-organization.md)). The settings that break the rule are listed for the owner first; none moves before that.
+Port note: [SETUP-MENU](../port-notes/SETUP-MENU.md).
 
 ## 1. No experimental settings
 

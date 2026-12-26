@@ -155,7 +155,7 @@ owner approved it. It goes after Manage. A feature is never a module because it 
 The same name in the Setup menu and in a module is the setup and the daily part of one feature (Tasks, 2.7). In an alphabetical list an
 element takes its alphabetical place; in an ordered group (a toolbar, the Manage buttons) it goes at the end of the group it belongs to.
 No new top-level menu; the menu bar's right side takes only a live status item, as Alerts (n) is. *Example:* **Setup > Manage > Softphone** in the
-flat list between Sheets and Spell Check.
+group its daily part belongs to ([setup-menu.md](setup-menu.md)).
 
 **U8. Visibility is decided at sign-in from local facts, never from a background check.** An element is hidden only when this computer
 cannot use the feature at all: it is turned off for this workstation (the softphone), the computer has no OpenPMS API address, the program
