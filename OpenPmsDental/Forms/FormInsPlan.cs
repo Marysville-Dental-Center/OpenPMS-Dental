@@ -2007,7 +2007,16 @@ namespace OpenPmsDental {
 				string error;
 				Etrans etrans;
 				//CLAIMS-MOVE-11 (G29): with the claims area served the request goes through the OpenPMS API's requestEligibility, also off the UI thread.
-				if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi || ClaimsOutsideRouted.IsServedNow()) {
+				if(clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi && OpenPmsDentalBusiness.Api.ApiClaims.IsProgramSendingForApi()) {
+					//LEGACY-SEND, slice LS-5: through the practice's own connection, and the OpenPMS API before and after: off the UI thread. The connections cannot be stopped.
+					Etrans etransAsked=null;
+					string errorAsked="";
+					ClaimL.RunWaiting(Lan.g(this,"Waiting for the payer's answer..."),false,null,
+						() => etransAsked=x270Controller.RequestBenefits(clearinghouseClin,_insPlan,_patPlan.PatNum,_carrier,_insSub,out errorAsked));
+					etrans=etransAsked;
+					error=errorAsked;
+				}
+				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi || ClaimsOutsideRouted.IsServedNow()) {
 					//CH-API (docs/specs/clearinghouse-openpms-api.md, 5): off the UI thread with Cancel, because a payer's site can take a minute or more.
 					//After Cancel the answer comes with Get Reports and is kept with the request.
 					Etrans etransWorker=null;

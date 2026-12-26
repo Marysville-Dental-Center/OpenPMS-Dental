@@ -25,7 +25,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//CLAIMS-MOVE-11 (G29; design sections 4.6 and 8): with the claims area served the eligibility transactions and the batch number are the
 			//API's to write: requestEligibility builds, sends and records the 270 and its answer as the code below does, the only path then (neither
 			//this code nor the OpenPMS API connection's transport runs). The clinic is the one whose clearinghouse settings the caller applied.
-			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+			//LEGACY-SEND, slice LS-5: while the program sends and the API keeps the claims, the request goes through the practice's own connection (owner, 2026-12-22), and the API writes its rows; through the
+			//OpenPMS API only when that is the connection chosen for eligibility.
+			OpenPmsDentalBusiness.Api.ClaimsSender claimsSender=OpenPmsDentalBusiness.Api.ApiClaims.GetSender();
+			bool isAskingApi=claimsSender==OpenPmsDentalBusiness.Api.ClaimsSender.ProgramAskingApi && clearinghouseClin!=null && clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi;
+			if(claimsSender!=OpenPmsDentalBusiness.Api.ClaimsSender.Program && !isAskingApi) {
 				//CLAIMS-MOVE-12 (F28): with the window's Cancel, as the OpenPMS API connection's transport below takes it.
 				return ClaimsLeftoversRouted.RequestBenefits(patNum,plan,insSub,carrier,clearinghouseClin?.ClinicNum??0,out error,cancellationToken);
 			}
@@ -37,6 +41,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			string validationResult=X270.Validate(clearinghouseClin,carrier,billProv,clinic,plan,subsc,insSub,pat);
 			if(validationResult != "") {
 				throw new Exception(Lans.g("FormInsPlan","Please fix the following errors first:")+"\r\n"+validationResult);
+			}
+			if(isAskingApi) {
+				return LegacyRequests.RequestBenefits(clearinghouseClin,plan,insSub,patNum,x => X270.GenerateMessageText(clearinghouseClin,carrier,billProv,clinic,plan,subsc,insSub,pat,x),
+					x => {
+						string response=Ask270(clearinghouseClin,x,out string html);
+						object[] parametersAsked={clearinghouseClin,x,response};
+						Plugins.HookAddCode(null,"x270Controller.RequestBenefits_benefits270",parametersAsked);
+						return ((string)parametersAsked[2],html);
+					},out error);
 			}
 			//create a 270 message---------------------------------------------------------------
 			string x12message=X270.GenerateMessageText(clearinghouseClin,carrier,billProv,clinic,plan,subsc,insSub,pat);
@@ -58,19 +71,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			Etrans etransHtml=null;
 			//a connection error here needs to bubble up
 			try {
-				if(!String.IsNullOrWhiteSpace(FakeResponseOverride271)) {
-					x12response=FakeResponseOverride271;
+				if(clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi || !String.IsNullOrWhiteSpace(FakeResponseOverride271)) {
+					x12response=Ask270(clearinghouseClin,x12message,out string html);
+					etransHtml=InsertHtml(clearinghouseClin,html);
 				}
-				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect) {
-					x12response=ClaimConnect.Benefits270(clearinghouseClin,x12message,out etransHtml);
-				}
-				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EDS) {
-					x12response=EDS.Benefits270(clearinghouseClin,x12message,out etransHtml);
-				}
-				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD) {
-					x12response=WebMD.Benefits270(clearinghouseClin,x12message);
-				}
-				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				else {
 					//CH-API: the 270's batch number (GS06) on its etrans, so an answer that comes later with Get Reports finds it.
 					etrans.BatchNumber=OpenPmsApiClearinghouse.GetGroupControlNumber(x12message)??0;
 					Etranss.Update(etrans);
@@ -96,6 +101,35 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw new ApplicationException(Lans.g("FormInsPlan","Connection Error:")+"\r\n"+ex.GetType().Name+"\r\n"+ex.Message);
 			}
 			return ProcessResponse(etrans,clearinghouseClin,x12response,etransHtml,out error);
+		}
+
+		///<summary>The answer of one of the program's own connections; "" for one that has no eligibility. html: the benefits page that came with it, null for none. Writes nothing.</summary>
+		private static string Ask270(Clearinghouse clearinghouseClin,string x12message,out string html) {
+			html=null;
+			if(!String.IsNullOrWhiteSpace(FakeResponseOverride271)) {
+				return FakeResponseOverride271;
+			}
+			switch(clearinghouseClin.CommBridge) {
+				case EclaimsCommBridge.ClaimConnect:
+					return ClaimConnect.Benefits270(clearinghouseClin,x12message,out html);
+				case EclaimsCommBridge.EDS:
+					return EDS.Benefits270(clearinghouseClin,x12message,out html);
+				case EclaimsCommBridge.WebMD:
+					return WebMD.Benefits270(clearinghouseClin,x12message);
+				default:
+					return "";
+			}
+		}
+
+		///<summary>A benefits page as a transaction of its own; null for none.</summary>
+		internal static Etrans InsertHtml(Clearinghouse clearinghouseClin,string html) {
+			if(html==null) {
+				return null;
+			}
+			Etrans etransHtml=Etranss.CreateEtrans(DateTime.Now,clearinghouseClin.HqClearinghouseNum,html,Security.CurUser.UserNum);
+			etransHtml.Etype=EtransType.HTML;
+			Etranss.Insert(etransHtml);
+			return etransHtml;
 		}
 
 		///<summary>CH-API: the handling of the answer to a 270 (the 271, or a 999, 997, 277, 835 or TA1 in its place), as RequestBenefits did it inline:

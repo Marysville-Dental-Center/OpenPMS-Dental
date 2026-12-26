@@ -357,10 +357,25 @@ namespace OpenPmsDental {
 			bool isClaimConnect=(clearinghouse?.CommBridge==EclaimsCommBridge.ClaimConnect);
 			//CLAIMS-MOVE-10 (E10): with the claims area served an earlier ClaimConnect request's benefits page is not fetched (it writes an etrans and
 			//asks ClaimConnect, which the program does not offer then): the request is printed as for the other connections.
-			if(isClaimConnect && OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+			//LEGACY-SEND, slice LS-5: while the program sends, it is fetched and shown; it is not kept with the answer, for the OpenPMS API writes that and has no operation for it.
+			bool isClaimsAreaTheApis=OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
+			if(isClaimConnect && isClaimsAreaTheApis && OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsSendingTheApis()) {
 				isClaimConnect=false;
 			}
-			if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {
+			if(isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)) {
+				string x12Asked=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
+				string html=null;
+				try {
+					ClaimL.RunWaiting(Lan.g(this,"Asking ClaimConnect for the benefits page..."),true,null,
+						() => ClaimConnect.Benefits270(clearinghouse,x12Asked,out html,OpenPmsDentalBusiness.Dentalxchange2016.Format.HTML));
+					_htmlResponse=html;
+				}
+				catch(Exception ex) {
+					FrmFriendlyException frmFriendlyException=new FrmFriendlyException(Lans.g("FormInsPlan","Connection Error:")+"\r\n"+ex.GetType().Name,ex,isUnhandledException:false);
+					frmFriendlyException.Show();
+				}
+			}
+			else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {
 				string x12message=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 				Etrans etransHtml=null;
 				string x12response="";

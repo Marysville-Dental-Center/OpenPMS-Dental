@@ -1,6 +1,6 @@
 # Legacy Open Dental claims: sending only (LEGACY-SEND)
 
-Status (2026-12-25): **slices LS-0 and LS-4 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md)); LS-4 is off at every practice until the service lists the feature and the second row of section 9 exists (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
+Status (2026-12-25): **slices LS-0, LS-4 and LS-5 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md), [LS-5](../port-notes/LEGACY-LS5.md)); LS-4 and LS-5 are off at every practice until the service lists the feature and the second row of section 9 exists (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
 [claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day, and
 the API's session those of section 12 the day after.
@@ -355,6 +355,8 @@ the program does (section 2.4). `Kind`:
 | `OutstandingTransactions` | any signed-in user (section 11, 2) | the answer matched by its sequence number, then as section 7 |
 | `PaymentReconciliation`, `SummaryReconciliation` | `ClaimSend`, as the window that opens them | nothing |
 
+**The benefits page** (LS-5) that the 270's window fetches from ClaimConnect later is shown and not kept: no operation adds it to an answer.
+
 They take no claim and block nothing. A request without its finish is closed by the API as "failed" after `DateTimeExpected`: asking twice does no harm. A reversal without
 its finish keeps the claim's number, so it can be tried again the same day.
 
@@ -371,6 +373,7 @@ its finish keeps the claim's number, so it can be tried again the same day.
   always filed.
 - An ERA imported and not posted (an error while posting) stays imported; the work list shows it as any ERA waiting for staff.
 - The rows carry the signed-in user, as today (Clearinghouses.cs:807).
+- **A file leaves the report folder only once the API has it** (LS-5); one key for one file. With the API away nothing is fetched: some clearinghouses give a report only once.
 
 ## 7. Canada: an answer that carries the payment
 
@@ -665,7 +668,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 | LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |
 | LS-4 | **Built** ([port note](../port-notes/LEGACY-LS4.md)), off until the feature and the second row are there. The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests, the version with the heartbeat, Canada refused. An acknowledgement of `submitClearinghouseBatch` is always this batch's own (specification `fe8ef7e`): the same 837 asked for again, also with other dates and times in `ISA`, `GS` and `BHT`, gets its first one. Another batch with the same numbers within 14 days is `409` `batch_number_in_use`: not sent, and the claims go with the next number. The service also answers `409` `record_busy` while a batch with the same numbers is being taken in (ask again), and a rejected batch holds no numbers; the specification does not say either yet. The program does both (`OpenPmsApiClearinghouse.SendBatch`) | LS-1, the stand-in API |
-| LS-5 | The program: reports, attachments' saves, eligibility | LS-4 |
+| LS-5 | **Built** ([port note](../port-notes/LEGACY-LS5.md)), off as LS-4 is, but for the attachments' save. The program: reports, attachments' saves, eligibility | LS-4 |
 | LS-6 | The windows, the texts, the alert, the how-to guide, the gallery | LS-4 |
 | LS-7 | Canada: the service's rules, then sending, answers, reversal, outstanding transactions | its own step, later (section 11, 1) |
 | LS-8 | The step-by-step review of sections 2 to 4 against both sides; the program against the real service on a scratch database; the schema step, last, with the release | all but LS-7 |

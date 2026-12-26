@@ -125,6 +125,17 @@ namespace BCLAIMTests {
 				"OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ShowLeft(x => MessageBox.Show(x));");
 		}
 
+		///<summary>LS-5: Get Reports, eligibility and the benefits page ask who sends.</summary>
+		[TestMethod]
+		public void ReportsAndEligibility_AskWhoSends() {
+			string shown=GetMethod(@"OpenPmsDental\Forms\FormClaimReports.cs","private void FormClaimReports_Shown(","\n\t\t}\n");
+			AssertOrder(shown,"IsClaimsAreaTheApis() && !","IsSendingTheApis()","ClaimL.RunWaiting(","Clearinghouses.RetrieveAndImport(","else {","Clearinghouses.RetrieveAndImport(");
+			string retrieve=GetMethod(@"OpenPmsDental\Forms\FormClaimReports.cs","private void butRetrieve_Click(","\n\t\t}\n");
+			AssertOrder(retrieve,"claimsSender=OpenPmsDentalBusiness.Api.ApiClaims.GetSender();","claimsSender==OpenPmsDentalBusiness.Api.ClaimsSender.Api","Connect to clearinghouse to retrieve reports?");
+			string print=GetMethod(@"OpenPmsDental\Forms\FormEtrans270Edit.cs","private void butPrint_Click(","\n\t\t}\n");
+			AssertOrder(print,"IsSendingTheApis()","isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)","out html,","else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {","out etransHtml,");
+		}
+
 		///<summary>LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): the places that ask who sends, and not whose the area is, and what they tell the send.</summary>
 		[TestMethod]
 		public void WhoSends_IsAskedWhereItMatters() {

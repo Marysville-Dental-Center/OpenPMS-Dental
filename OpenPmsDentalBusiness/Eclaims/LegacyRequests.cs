@@ -1,6 +1,6 @@
 // LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 6.6): a request of the program's own connections that is no claim's send, at a practice whose claims the OpenPMS API keeps:
 // begun before it goes, for the batch number, and finished with the answer, of which the API writes the rows the program wrote (beginLegacyRequest, finishLegacyRequest). A claim's validation at
-// ClaimConnect or XConnect here; the eligibility request (Eligibility270) comes with slice LS-5. A request holds no claim, and asking twice does no harm: one that is never finished ends by itself.
+// ClaimConnect or XConnect, and (slice LS-5) an eligibility request. A request holds no claim, and asking twice does no harm: one that is never finished ends by itself.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsDentalBusiness.Eclaims {
 	public static class LegacyRequests {
 		public const string KindClaimValidation="ClaimValidation";
+		public const string KindEligibility="Eligibility270";
 		public const string TypeClaimConnect="ClaimConnect";
 		public const string TypeXConnect="XConnect";
 		public const string ResultAnswered="Answered";
@@ -51,5 +52,63 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return null;
 			}
 		}
+
+		#region Eligibility
+		public const string TextNotRecorded="The payer answered, but the answer could not be recorded. Ask again. That does no harm.";
+
+		///<summary>A 270 through one of the program's own connections (docs/specs/legacy-claims-sending.md, section 6.6): the API gives the number and writes the request's row, the answer's and the
+		///note, as x270Controller.RequestBenefits writes them when the program owns the claims. funcMakeText: the 270 with that number. funcAsk: what the connection answers, and its benefits page.
+		///Returns the 270 read back with its answer, or null with error (an answer that is an error). Throws ApplicationException as RequestBenefits does.</summary>
+		internal static Etrans? RequestBenefits(Clearinghouse clearinghouseClin,InsPlan insPlan,InsSub insSub,long patNum,Func<Func<int>,string> funcMakeText,
+			Func<string,(string response,string? html)> funcAsk,out string error)
+		{
+			error="";
+			ILegacySendApi legacySendApi=LegacySender.MakeApi(isBackground:false);
+			LegacyRequest? legacyRequest=null;
+			string x12message=funcMakeText(() => {
+				try {
+					legacyRequest=legacySendApi.BeginRequest(new BeginLegacyRequestRequest { Kind=KindEligibility,ClearinghouseNum=clearinghouseClin.HqClearinghouseNum,
+						ComputerName=ODEnvironment.MachineName,PatNum=patNum,PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum });
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("LEGACY-SEND: beginLegacyRequest for an eligibility request failed: "+ex.ToLogLine());
+					throw new ApplicationException(ClaimsAreaRouted.GetPlainText(ex),ex);
+				}
+				return legacyRequest.BatchNumber??0;
+			});
+			void Fail(string reason) {
+				try {
+					legacySendApi.FinishRequest(legacyRequest!.LegacyRequestNum,new FinishLegacyRequestRequest { Result=ResultFailed,Reason=LegacyFinish.GetReason(reason) });
+				}
+				catch(ApiException ex) {//the API ends it by itself
+					ApiLog.Write("LEGACY-SEND: a failed eligibility request was not recorded: "+ex.ToLogLine());
+				}
+			}
+			string x12response;
+			string? html;
+			try {
+				(x12response,html)=funcAsk(x12message);
+			}
+			catch(Exception ex) {
+				Fail(ex.GetType().Name);
+				throw new ApplicationException(Lans.g("FormInsPlan","Connection Error:")+"\r\n"+ex.GetType().Name+"\r\n"+ex.Message);
+			}
+			if(!X12object.IsX12(x12response)) {//the connection's words: a login that is wrong, a service that is not contracted
+				Fail("The answer is not X12.");
+				throw new ApplicationException(Lans.g("FormInsPlan","Error:")+"\r\n"+x12response);
+			}
+			LegacyRequest legacyRequestDone;
+			try {
+				legacyRequestDone=legacySendApi.FinishRequest(legacyRequest!.LegacyRequestNum,new FinishLegacyRequestRequest { Result=ResultAnswered,MessageText=LegacyFinish.GetText(x12message),
+					ResponseText=x12response,ResponseHtml=LegacyFinish.GetText(html) });
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: the answer to an eligibility request was not recorded: "+ex.ToLogLine());
+				throw new ApplicationException(Lans.g("FormInsPlan",TextNotRecorded)+"\r\n"+ClaimsAreaRouted.GetPlainText(ex),ex);
+			}
+			return ClaimsLeftoversRouted.MakeEligibilityResult(patNum,insPlan,insSub,new RequestEligibilityResponse { EtransNum=legacyRequestDone.EtransNum??0,AckEtransNum=legacyRequestDone.AckEtransNum,
+				AckEtype=legacyRequestDone.AckEtype,Error=legacyRequestDone.Error,Note=legacyRequestDone.Note,X12=x12response },out error);
+		}
+		#endregion Eligibility
 	}
 }

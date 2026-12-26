@@ -271,7 +271,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Uses the DwsService() endpoint per DentalXChange's request.</summary>
 		public static string Benefits270(Clearinghouse clearinghouseClin,string x12message,out Etrans etransHtml,Dentalxchange2016.Format outputFormat=Dentalxchange2016.Format.EDI) {
-			etransHtml=null;
+			string strResponse=Benefits270(clearinghouseClin,x12message,out string htmlResponse,outputFormat);
+			etransHtml=x270Controller.InsertHtml(clearinghouseClin,htmlResponse);
+			return strResponse;
+		}
+
+		///<summary>LEGACY-SEND, slice LS-5: writes nothing: htmlResponse is the benefits page when it was asked for (outputFormat HTML), null for none.</summary>
+		public static string Benefits270(Clearinghouse clearinghouseClin,string x12message,out string htmlResponse,Dentalxchange2016.Format outputFormat=Dentalxchange2016.Format.EDI) {
+			htmlResponse=null;
 			if(!DxcPartnerIdentity.GetCur().IsConfigured) {
 				return DxcPartnerIdentity.GetNotConfiguredMessage();
 			}
@@ -301,9 +308,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				strResponse=response.Content;
 				if(outputFormat==Dentalxchange2016.Format.HTML) {//response.Content does not need formatting, already in table node.
-					etransHtml=Etranss.CreateEtrans(DateTime.Now,clearinghouseClin.HqClearinghouseNum,strResponse,Security.CurUser.UserNum);
-					etransHtml.Etype=EtransType.HTML;
-					Etranss.Insert(etransHtml);
+					htmlResponse=strResponse;
 					return strResponse;
 				}
 			}

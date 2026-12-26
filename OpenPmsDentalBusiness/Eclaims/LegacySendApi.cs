@@ -19,6 +19,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		List<LegacyClaimSend> ListOpen(long claimNum);
 		LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest);
 		LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest);
+		ImportLegacyReportResponse ImportReport(ImportLegacyReportRequest importLegacyReportRequest,string idempotencyKey);
 	}
 
 	///<summary>The OpenPMS API of this computer, for the signed-in user. isBackground: the program asks by itself.</summary>
@@ -55,6 +56,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		public LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest) {
 			return ApiClaims.FinishLegacyRequest(legacyRequestNum,finishLegacyRequestRequest);
+		}
+
+		public ImportLegacyReportResponse ImportReport(ImportLegacyReportRequest importLegacyReportRequest,string idempotencyKey) {
+			return ApiClaims.ImportLegacyReport(importLegacyReportRequest,idempotencyKey,_isBackground);
 		}
 	}
 

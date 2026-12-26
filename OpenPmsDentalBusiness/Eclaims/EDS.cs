@@ -34,8 +34,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Sends an X12 270 request and returns X12 271 response or an error message.</summary>
 		public static string Benefits270(Clearinghouse clearinghouseClin,string x12message,out Etrans etransHtml) {//called from x270Controller. Clinic-level clearinghouse passed in.
+			string retVal=Benefits270(clearinghouseClin,x12message,out string htmlResponse);
+			etransHtml=x270Controller.InsertHtml(clearinghouseClin,htmlResponse);
+			return retVal;
+		}
+
+		///<summary>LEGACY-SEND, slice LS-5: writes nothing: htmlResponse is the benefits page that came with the answer, null for none.</summary>
+		public static string Benefits270(Clearinghouse clearinghouseClin,string x12message,out string htmlResponse) {
 			string retVal="";
-			etransHtml=null;
+			htmlResponse=null;
 			try {
 				HttpWebRequest webReq;
 				WebResponse webResponseXml;
@@ -81,9 +88,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				string htmlMessage=xmlDoc.SelectSingleNode(@"content/body/htmlData")?.InnerText.ToString();//can be null
 				if(!string.IsNullOrEmpty(htmlMessage)) {
-					etransHtml=Etranss.CreateEtrans(DateTime.Now,clearinghouseClin.HqClearinghouseNum,htmlMessage,Security.CurUser.UserNum);
-					etransHtml.Etype=EtransType.HTML;
-					Etranss.Insert(etransHtml);
+					htmlResponse=htmlMessage;
 				}
 				retVal=xmlDoc.SelectSingleNode(@"content/body/ediData").InnerText.ToString();
 			}

@@ -273,6 +273,17 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.ClaimAttachmentSave.TextNotSaved+"\r\n"+B.ClaimAttachmentSave.TextClaimGone,Assert.ThrowsExactly<CodeBase.ODException>(() => claimAttachmentSave.Save()).Message);
 		}
 
+		///<summary>LS-5: a report as the program fetched it.</summary>
+		[TestMethod]
+		public void AReport_AsSpecified() {
+			Fake.AnswerJson("importLegacyReport",new ImportLegacyReportResponse { Etype="Acknowledge_999",EtransNums=new List<long> { 900 } });
+			ImportLegacyReportResponse importLegacyReportResponse=new LegacySendApi(isBackground:true).ImportReport(new ImportLegacyReportRequest { ClearinghouseNum=3,MessageText="ISA*",
+				DateTimeReport=new DateTimeOffset(2026,12,1,8,30,0,TimeSpan.Zero) },"opms-report3-1");
+			Assert.AreEqual(900L,importLegacyReportResponse.EtransNums.Single());
+			AssertJson("{\"ClearinghouseNum\":3,\"MessageText\":\"ISA*\",\"DateTimeReport\":\"2026-12-01T08:30:00+00:00\"}",Fake.Calls.Single());
+			Assert.AreEqual("opms-report3-1",_server.GetRequests().Last().GetHeader("Idempotency-Key"));
+		}
+
 		#region The next insurance
 		///<summary>While the program sends, the API only sets the claims of a Send answer waiting, for every operation that asks: the program sends them, as it prints a Print answer's.</summary>
 		[TestMethod]

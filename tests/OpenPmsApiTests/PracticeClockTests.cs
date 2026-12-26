@@ -164,6 +164,7 @@ namespace OpenPmsApi.Tests {
 				["Api/Email/EmailCertificateWindow.cs"]="the end of a certificate",
 				["Api/SetupLists/ProgramLinkSave.cs"]="the end of a token, in UTC",
 				["Api/Workflow/PredetClient.cs"]="a fixed moment",
+				["Eclaims/LegacyReports.cs"]="when a report file was made on this computer: a moment",
 				["Eclaims/LegacySendJournal.cs"]="a file's time, in UTC",
 			};
 			Regex regex=new Regex(@"new DateTimeOffset\(|LocalDateTime|\.ToLocalTime\(\)|TimeZoneInfo\.Local\b|DateTimeKind\.Local|sszzz");

@@ -1,6 +1,6 @@
 // LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 6): the operations round the program's own sends, for a practice whose claims area is the OpenPMS API's while the
 // program sends (Legacy Open Dental claims on). beginLegacyClaimSend before anything leaves the computer, finishLegacyClaimSend after it, settleLegacyClaimSend for a person's word, the
-// reads, and the two calls round a request that is no claim's send. importLegacyReport comes with the reports (slice LS-5).
+// reads, the two calls round a request that is no claim's send, and the import of a report that one of the connections fetched.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -98,6 +98,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public static LegacyRequest FinishLegacyRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest) {
 			return Send<LegacyRequest>(new ApiCall(ApiOperations.FinishLegacyRequest) { PathValues=new Dictionary<string,long> { { "LegacyRequestNum",legacyRequestNum } },
 				Body=finishLegacyRequestRequest,Timeout=_timeoutLegacySend }).Value!;
+		}
+
+		///<summary>importLegacyReport: a report that one of the program's own connections fetched, read whole before anything is written. Throws ApiException (422 report_unreadable: nothing was
+		///written).</summary>
+		public static ImportLegacyReportResponse ImportLegacyReport(ImportLegacyReportRequest importLegacyReportRequest,string idempotencyKey,bool isBackground=false) {
+			return Send<ImportLegacyReportResponse>(new ApiCall(ApiOperations.ImportLegacyReport) { Body=importLegacyReportRequest,IdempotencyKey=idempotencyKey,Timeout=_timeoutLegacySend,
+				IsBackground=isBackground }).Value!;
 		}
 		#endregion The program's requests
 	}

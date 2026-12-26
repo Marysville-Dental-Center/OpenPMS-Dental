@@ -16,12 +16,15 @@ namespace OpenPmsDentalBusiness
 
 		///<summary>In progress.  Probably needs a different name.  Info must be validated first.
 		///Set dependent to the currently selected patient, compares dependent.PatNum to subscriber.PatNum to either contruct a subscriber based or dependent based benefit request.</summary>
-		public static string GenerateMessageText(Clearinghouse clearinghouseClin,Carrier carrier,Provider billProv,Clinic clinic,InsPlan insPlan,Patient subscriber,InsSub insSub,Patient patForRequest) {
+		///funcGetBatchNumber: gives the batch number, asked once the sender is known to be complete. Null: the clearinghouse's next one, as always.
+		public static string GenerateMessageText(Clearinghouse clearinghouseClin,Carrier carrier,Provider billProv,Clinic clinic,InsPlan insPlan,Patient subscriber,InsSub insSub,Patient patForRequest,
+			Func<int> funcGetBatchNumber=null)
+		{
 			bool isSubscriberRequest=(subscriber.PatNum==patForRequest.PatNum);
 			//X12-SENDER: the clearinghouse's Sender TIN, or the practice's TIN when it is blank. Throws an ODException before the batch number is
 			//taken when the practice's TIN, name or telephone is missing (Validate names them first).
 			X12Sender sender=X12Sender.GetSender(clearinghouseClin,clinic==null ? 0 : clinic.ClinicNum);
-			int batchNum=Clearinghouses.GetNextBatchNumber(clearinghouseClin);
+			int batchNum=funcGetBatchNumber==null ? Clearinghouses.GetNextBatchNumber(clearinghouseClin) : funcGetBatchNumber();
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
 				//CH-270: the OpenPMS API connection asks in 5010. Other connections keep the 4010 270 below, which they accept today.
 				return GenerateMessageText5010(clearinghouseClin,carrier,billProv,clinic,insPlan,subscriber,insSub,patForRequest,sender,batchNum,DateTime.Now);

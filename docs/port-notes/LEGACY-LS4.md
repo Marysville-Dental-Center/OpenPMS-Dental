@@ -34,7 +34,7 @@ in doubt goes again, and the check of a predetermination the program sends by it
 6. The claims of the next insurance that the API set waiting are printed or sent by the program, with a send of their own. The same holds for the question of every other operation that asks it.
 
 **Every connection answers with one of three results** (`ClaimLaunchResult`): sent, not sent with the reason, or nobody knows. The static `ErrorMessage` of the connections is gone, but for the three whose report
-retrieval still uses one (LS-5). `Eclaims.MakeFile` and `Eclaims.HandOver` serve both ways of recording a send.
+retrieval of reports uses one of its own ([LS-5](LEGACY-LS5.md)). `Eclaims.MakeFile` and `Eclaims.HandOver` serve both ways of recording a send.
 
 **The OpenPMS API as the connection:** without a sure answer (a connection that breaks, "in progress", busy, a server error) the same batch is asked for again under its own key until 130 seconds after the first try
 began: an acknowledgement or a refusal is sure then. Else nobody knows, and the recovery looks for the batch later, by its number (`ClearinghouseApiClient.GetBatchTaken`, `listClearinghouseBatches`). `ApiException.IsEarlierTryLost` says that the transport's first try got no answer
@@ -111,9 +111,7 @@ refusal nobody saw, a setting that cannot be read, the fee with the setting off,
 
 ## What the next slices find
 
-- **LS-5, reports:** `OpenPmsApiClearinghouse.IsClaimsAreaTheApis` still answers for the retrieval (`Clearinghouses`, Get Reports, `RetrieveReports`, the 270 window), so with the row there nothing is fetched and nothing
-  written directly. `IsSendingTheApis` is the question to ask there, then `importLegacyReport`, for which `ILegacySendApi` has its place.
-- **LS-5, eligibility:** `x270Controller` goes to `requestEligibility`; `LegacyRequests` takes the kind `Eligibility270`.
+- **LS-5** is built: [reports, attachments and eligibility](LEGACY-LS5.md).
 - **LS-6:** `ApiClaims.SettleLegacyClaimSend` and `ListLegacyClaimSendsOpen` are there and tested; no window calls the first. The texts of a send are in `LegacySender`, and the setting's line in Clearinghouses
   (`ClaimsLegacySetting.TextLegacyHelp`) is the old one.
 - **LS-8:** the schema step, then the note in [api-migration.md](../specs/api-migration.md) and the documents the design's section 15 names.

@@ -496,8 +496,10 @@ namespace OpenPmsDentalBusiness {
 		///the program's event stream retrieves for now (the OpenPMS API's, while the stream is connected), skipped; null skips none.</summary>
 		public static void RetrieveReportsAutomatic(bool isAllClinics,Func<Clearinghouse,bool> funcIsSkipped=null) {
 			Meth.NoCheckMiddleTierRole();
-			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
-				return;//CLAIMS-MOVE-10 (E11): with the claims area served the API imports every report; the program retrieves and imports none.
+			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
+				//CLAIMS-MOVE-10 (E11): the API imports every report of the claims it sends; the program retrieves and imports none. LEGACY-SEND: also when the API keeps the claims and does not answer
+				//now: what was fetched could not be imported, so it is due again at the next turn.
+				return;
 			}
 			List<long> listClinicNums=new List<long>();
 			if(isAllClinics) {
@@ -770,8 +772,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Takes any files found in the reports folder for the clearinghouse, and imports them into the database.
 		///Moves the original file into an Archive sub folder.
-		///Returns a string with any errors that occurred.</summary>
-		private static string ImportReportFiles(Clearinghouse clearinghouseClin,IODProgressExtended odProgressExtended=null) { //uses clinic-level clearinghouse where necessary.
+		///Returns a string with any errors that occurred.
+		///LEGACY-SEND: isThroughApi, the OpenPMS API keeps the claims and imports them (LegacyReports).</summary>
+		private static string ImportReportFiles(Clearinghouse clearinghouseClin,IODProgressExtended odProgressExtended=null,bool isThroughApi=false,bool isAutomaticMode=false) { //uses clinic-level clearinghouse where necessary.
 			odProgressExtended=odProgressExtended??new ODProgressExtendedNull();
 			if(!Directory.Exists(clearinghouseClin.ResponsePath)) {
 				return Lans.g("FormClaimReports","Report directory does not exist")+": "+clearinghouseClin.ResponsePath+"\r\n"+Lans.g("FormClaimReports","Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
@@ -806,6 +809,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {
 				odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"No files to import."));
+			}
+			if(isThroughApi) {
+				return LegacyReports.ImportFiles(LegacySender.MakeApi(isBackground:isAutomaticMode),clearinghouseClin.HqClearinghouseNum,listFiles,pathToArchiveDir,x => {
+					odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"Importing")+" "+x+" / "+listFiles.Count,"import",x*100/listFiles.Count+"%",x*100/listFiles.Count);
+					return odProgressExtended.IsPauseOrCancel();
+				});
 			}
 			for(int i=0;i<listFiles.Count;i++) {
 				int percentUpdated=(i/listFiles.Count)*100;
@@ -853,8 +862,15 @@ namespace OpenPmsDentalBusiness {
 		{
 			Meth.NoCheckMiddleTierRole();
 			odProgressExtended=odProgressExtended??new ODProgressExtendedNull();
-			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
-				//CLAIMS-MOVE-10 (E11): with the claims area served the API imports every report; nothing is retrieved or read from a folder here.
+			Api.ClaimsSender claimsSender;
+			try {
+				claimsSender=Api.ApiClaims.GetSender();
+			}
+			catch(Api.ApiAreaUnavailableException ex) {//LEGACY-SEND: nothing is fetched that could not be imported
+				return isAutomaticMode ? "" : ex.Message;
+			}
+			if(claimsSender==Api.ClaimsSender.Api) {
+				//CLAIMS-MOVE-10 (E11): the API imports every report of the claims it sends; nothing is retrieved or read from a folder here.
 				return isAutomaticMode ? "" : Lans.g("FormClaimReports",OpenPmsApiClearinghouse.MessageReportsImportedByApi);
 			}
 			Result result=IsTimeToRetrieveReports(isAutomaticMode,odProgressExtended);
@@ -883,7 +899,7 @@ namespace OpenPmsDentalBusiness {
 				//CH-API: the OpenPMS API's reports were imported as they came; there is no folder to read.
 				return errorMessage;
 			}
-			string importErrors=ImportReportFiles(clearinghouse,odProgressExtended);
+			string importErrors=ImportReportFiles(clearinghouse,odProgressExtended,claimsSender==Api.ClaimsSender.ProgramAskingApi,isAutomaticMode);
 			if(!string.IsNullOrWhiteSpace(importErrors)) {
 				if(string.IsNullOrWhiteSpace(errorMessage)) {
 					errorMessage=importErrors;

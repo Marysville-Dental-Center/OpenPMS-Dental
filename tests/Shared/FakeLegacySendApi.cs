@@ -180,6 +180,20 @@ namespace Shared.Tests {
 
 		public readonly List<Request> ListRequests=new List<Request>();
 
+		///<summary>The reports as the API took them, with their keys; and what the next one is answered with (a test may throw).</summary>
+		public readonly List<(ImportLegacyReportRequest request,string key)> ListReports=new List<(ImportLegacyReportRequest,string)>();
+		public Func<ImportLegacyReportRequest,ImportLegacyReportResponse>? FuncReport;
+		///<summary>What a request's finish answers with beside its number and result.</summary>
+		public Action<LegacyRequest>? ActionFinished;
+
+		public ImportLegacyReportResponse ImportReport(ImportLegacyReportRequest importLegacyReportRequest,string idempotencyKey) {
+			return Do("importLegacyReport",() => {
+				ImportLegacyReportResponse importLegacyReportResponse=FuncReport?.Invoke(importLegacyReportRequest)??new ImportLegacyReportResponse { Etype="TextReport",EtransNums=new List<long> { 1 } };
+				ListReports.Add((importLegacyReportRequest,idempotencyKey));
+				return importLegacyReportResponse;
+			});
+		}
+
 		public LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest) {
 			return Do("beginLegacyRequest",() => {
 				ListRequests.Add(new Request { Begin=beginLegacyRequestRequest });
@@ -191,7 +205,9 @@ namespace Shared.Tests {
 		public LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest) {
 			return Do("finishLegacyRequest",() => {
 				ListRequests[(int)legacyRequestNum-1].Finish=finishLegacyRequestRequest;
-				return new LegacyRequest { LegacyRequestNum=legacyRequestNum,State=finishLegacyRequestRequest.Result };
+				LegacyRequest legacyRequest=new LegacyRequest { LegacyRequestNum=legacyRequestNum,State=finishLegacyRequestRequest.Result };
+				ActionFinished?.Invoke(legacyRequest);
+				return legacyRequest;
 			});
 		}
 
