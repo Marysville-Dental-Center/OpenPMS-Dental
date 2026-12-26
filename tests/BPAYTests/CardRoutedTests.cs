@@ -87,7 +87,9 @@ namespace BPAYTests {
 			+"\"OrderId\":null,\"PaymentDate\":\"2026-10-01T06:00:00Z\"}}";
 
 		///<summary>Runs a sale of 50.00 from a new payment and what follows in the open window.</summary>
-		private List<string> Sell(Patient patient,Action<FormPayment> actionCharge,Action<FormPayment> actionAfter,Action? actionAsked=null,Func<string,DialogResult?>? funcAnswer=null) {
+		private List<string> Sell(Patient patient,Action<FormPayment> actionCharge,Action<FormPayment> actionAfter,Action? actionAsked=null,Func<string,DialogResult?>? funcAnswer=null,
+			Func<Form,bool>? funcDialog=null)
+		{
 			Payment payment=MakeUnstored(patient);
 			AnswerSales(actionAsked);
 			return WithRcm(() => {
@@ -100,7 +102,7 @@ namespace BPAYTests {
 					actionCharge(formPayment);
 					actionAfter(formPayment);
 				});
-			},funcAnswer,PressSaveOnAny));
+			},funcAnswer,funcDialog??PressSaveOnAny));
 		}
 		#endregion The rig
 

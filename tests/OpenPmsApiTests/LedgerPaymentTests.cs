@@ -315,13 +315,13 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void TransferForClaim_IsTheApis_AndA403IsNothingToDo() {
 			_kit.Api.Serve(ApiOperations.CreateIncomeTransfer,call => new JsonObject { ["Payment"]=null,["Splits"]=new JsonArray(),["Warnings"]=new JsonArray(),["Errors"]=new JsonArray("Plan 12"),["Basis"]="" });
-			PaymentSaves.TransferForClaim(new object(),5,8);
-			AssertJson("{'PatNum':5,'Logic':'ClaimReceived','ClaimNum':8}",_kit.GetBody());
+			PaymentSaves.TransferForClaim(new object(),5,8,3);
+			AssertJson("{'PatNum':5,'ClinicNum':3,'Logic':'ClaimReceived','ClaimNum':8}",_kit.GetBody());
 			_kit.AssertRequests("POST /payments/IncomeTransfer");
 			_kit.Api.RefusalNext=ProceduresApiKit.Refused(403,"forbidden","Not allowed.");
-			PaymentSaves.TransferForClaim(new object(),5,8);
+			PaymentSaves.TransferForClaim(new object(),5,8,3);
 			_kit.Api.RefusalNext=ProceduresApiKit.Refused(422,"claim_not_received","The claim is not received.");
-			Assert.Throws<ApiException>(() => PaymentSaves.TransferForClaim(new object(),5,8));
+			Assert.Throws<ApiException>(() => PaymentSaves.TransferForClaim(new object(),5,8,3));
 		}
 
 		[TestMethod]

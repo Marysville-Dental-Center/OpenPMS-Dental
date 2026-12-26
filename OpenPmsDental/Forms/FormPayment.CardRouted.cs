@@ -139,11 +139,24 @@ namespace OpenPmsDental {
 			if(isOwn) {
 				listPaySplits.ForEach(x => x.SplitNum=0);
 			}
-			return new PaymentToSave(payment,isOwn ? null : _paymentStored,listPaySplits,_listPaySplitsStored) {
+			PaymentToSave paymentToSave=new PaymentToSave(payment,isOwn ? null : _paymentStored,listPaySplits,_listPaySplitsStored) {
 				FuncIsEditAnyway=x => _hashSetEditAnyway.Contains(new PaySplitHelper(x)),
 				AccountNumDeposit=isOwn ? GetAccountNumOfAutoPay(payType) : GetAccountNumForPayType(payType),
 				IsFromCollections=IsFromCollections
 			};
+			if(!isOwn) {
+				payment.IsRecurringCC=_paymentStored?.IsRecurringCC??false;
+				payment.RecurringChargeDate=_paymentStored?.RecurringChargeDate??DateTime.MinValue;
+				if(kind!=CardKinds.Refund && kind!=CardKinds.Void && checkRecurring.Checked && _creditCardRecurring!=null) {//Apply to Recurring Charge: the approval writes the payment, so it has to know
+					payment.IsRecurringCC=true;
+					payment.RecurringChargeDate=_payment.RecurringChargeDate;
+					paymentToSave.CreditCardNum=_creditCardRecurring.CreditCardNum;
+				}
+			}
+			if(IsOverpaidConfirmed(listPaySplits)) {
+				paymentToSave.ListAnswered.Add(AdjustmentSaves.CodeOverpaidProcedure);
+			}
+			return paymentToSave;
 		}
 
 		///<summary>X-Charge's transaction types, by their place in its window.</summary>

@@ -110,18 +110,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(paymentToSave.AccountNumDeposit!=-1) {//left out: no change
 				body["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
 			}
-			bool isRecurringChanged=payment.IsRecurringCC!=(paymentToSave.PaymentOld?.IsRecurringCC??false);
-			bool hasRecurringCard=payment.IsRecurringCC && paymentToSave.CreditCardNum!=0;//also on a stored payment, or for another card: the API joins the payment to it
-			if(isRecurringChanged || hasRecurringCard) {
-				body["IsRecurringCharge"]=payment.IsRecurringCC;
-			}
-			if(hasRecurringCard) {
-				body["CreditCardNum"]=paymentToSave.CreditCardNum;
-			}
-			//Also when the box was unchecked and checked again for another month in the same window.
-			if(payment.IsRecurringCC && payment.RecurringChargeDate.Year>1880 && (isRecurringChanged || payment.RecurringChargeDate.Date!=paymentToSave.PaymentOld?.RecurringChargeDate.Date)) {
-				body["RecurringChargeDate"]=ToDate(payment.RecurringChargeDate);
-			}
+			AddRecurring(body,paymentToSave);
 			if(paymentToSave.IsFromCollections) {
 				body["IsFromCollections"]=true;
 			}
@@ -140,7 +129,25 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return body;
 		}
 
-		///<summary>The payment a card transaction makes or completes when the card company approves it. PayDate, type, splits and account are checked by the API now, before money moves.</summary>
+		///<summary>"Apply to Recurring Charge": the mark, its date and the card, when they are not stored so already.</summary>
+		private static void AddRecurring(JsonObject body,PaymentToSave paymentToSave) {
+			Payment payment=paymentToSave.PaymentCur;
+			bool isRecurringChanged=payment.IsRecurringCC!=(paymentToSave.PaymentOld?.IsRecurringCC??false);
+			bool hasRecurringCard=payment.IsRecurringCC && paymentToSave.CreditCardNum!=0;//also on a stored payment, or for another card: the API joins the payment to it
+			if(isRecurringChanged || hasRecurringCard) {
+				body["IsRecurringCharge"]=payment.IsRecurringCC;
+			}
+			if(hasRecurringCard) {
+				body["CreditCardNum"]=paymentToSave.CreditCardNum;
+			}
+			//Also when the box was unchecked and checked again for another month in the same window.
+			if(payment.IsRecurringCC && payment.RecurringChargeDate.Year>1880 && (isRecurringChanged || payment.RecurringChargeDate.Date!=paymentToSave.PaymentOld?.RecurringChargeDate.Date)) {
+				body["RecurringChargeDate"]=ToDate(payment.RecurringChargeDate);
+			}
+		}
+
+		///<summary>The payment a card transaction makes or completes when the card company approves it. PayDate, type, splits and account are checked by the API now, before money moves. With the mark of a
+		///recurring charge: the approval writes the payment, and the recurring charges' run must not charge the card again, also when the window is never saved.</summary>
 		internal static JsonObject ToDraft(PaymentToSave paymentToSave) {
 			Payment payment=paymentToSave.PaymentCur;
 			JsonObject jsonObject=new JsonObject();
@@ -161,6 +168,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(paymentToSave.AccountNumDeposit!=-1) {
 				jsonObject["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
 			}
+			AddRecurring(jsonObject,paymentToSave);
 			if(paymentToSave.IsFromCollections) {
 				jsonObject["IsFromCollections"]=true;
 			}
@@ -297,11 +305,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Edit Claim closed on a received claim whose payment was entered: the money that the claim leaves over is moved between its procedures and the family's unearned money, as
 		///PaymentEdit.MakeIncomeTransferForClaimProcs did, where the practice wants it. After saveClaimEdit. Without the right to make a payment today nothing is done and nothing said. What could not be
-		///moved is only in the log: the program showed nothing either. saved: the window.</summary>
-		public static void TransferForClaim(object saved,long patNum,long claimNum) {
+		///moved is only in the log: the program showed nothing either. saved: the window. clinicNum: the one that staff work in; the API goes by the practice's setting for a payment's clinic.</summary>
+		public static void TransferForClaim(object saved,long patNum,long claimNum,long clinicNum) {
 			try {
 				IncomeTransferMade incomeTransferMade=LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,
-					new JsonObject { ["PatNum"]=patNum,["Logic"]="ClaimReceived",["ClaimNum"]=claimNum },isCreating:true,what:"account").Value!;
+					new JsonObject { ["PatNum"]=patNum,["ClinicNum"]=clinicNum,["Logic"]="ClaimReceived",["ClaimNum"]=claimNum },isCreating:true,what:"account").Value!;
 				if(incomeTransferMade.Errors?.Count>0) {
 					ApiLog.Write("MA-ROUTE-LEDGER: the income transfer of claim "+claimNum+" left "+incomeTransferMade.Errors.Count+" thing(s) as they were.");
 				}

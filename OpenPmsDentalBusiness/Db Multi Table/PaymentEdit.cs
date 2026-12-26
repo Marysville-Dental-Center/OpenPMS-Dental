@@ -3406,7 +3406,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API makes it, by the same rules
 				try {
-					Api.Ledger.PaymentSaves.TransferForClaim(new object(),patNum,listClaimProcs[0].ClaimNum);
+					Api.Ledger.PaymentSaves.TransferForClaim(new object(),patNum,listClaimProcs[0].ClaimNum,Clinics.ClinicNum);
 				}
 				catch(Api.ApiException ex) {//the claim is saved; nobody may be there to tell (an ERA)
 					Api.ApiLog.Write("MA-ROUTE-LEDGER: no income transfer for claim "+listClaimProcs[0].ClaimNum+": "+ex.ToLogLine());

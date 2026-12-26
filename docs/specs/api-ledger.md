@@ -1069,11 +1069,21 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 87. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: the stop date was looked at for monthly repeating charges only. A quarterly or yearly one was billed after it, for up to three months (then `RunRepeatingCharges` leaves the charge out).
     **Fixed:** no billing date after the stop date, for every frequency; the stop date itself is still billed. The partial month that a monthly charge gets after its stop date when billing cycle days are used stays a rule of the monthly
     ones. In the API, whose run posts these charges: the same.
+89. `DI/Payments.cs`, `CreateTransferForTpProcs`, with `GetSplitsForVoid`, `GetNegativePaymentsRefund` and `Payments.Delete`: money that was paid ahead for planned work and is given back after the work is completed disappears from the
+    balance. When the procedure is completed the prepayment's split is taken off it and keeps its hidden unearned type; a transfer takes the money out of that type and puts it on the procedure. A void, a refund or a delete of the
+    **first** payment afterwards goes back to that hidden type, which the balance leaves out (`Ledgers.GetTransQueryString`). Example: $80 paid by card for a planned crown, the crown is completed, the card is voided. The patient has the
+    $80 back, the account still says that the crown is paid, and -$80 stands in the hidden unearned money, where the question about a negative unearned amount doesn't look either. Read in the code, not tried yet. **Open:** where the money
+    is to go (visible unearned money, or off the procedure) is the owner's to say; then the program and the API, with a test. In the API: the program's behaviour today, until then.
 90. `F/FormPayment.cs`, `SavePaymentToDb`: "Apply to Recurring Charge", checked on a payment that was stored before, marked the payment without the row in `recurringcharge` that joins it to the card. The recurring charges' run knows a
     card's last payment by that row (`CreditCards.GetRecurringChargeList`), so it charged the card again for the same period. **Fixed** (`RecurringCharges.ApplyPayment`): the row is made whenever somebody checks the box, for the card
     that is chosen then, with the date that is chosen, and once for a payment and a card. Marked for another card, the first card's row is kept without its payment, as when a payment is deleted, or the first card would count as paid too.
     The mark taken off: the payment counts for no card, the row stays as a record, and the card is due again; that was so before. A payment that is marked already, and only saved, gets no row: its window can't know the card.
-    Payments to look at: [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90). In the API: `savePayment` does the same for a stored payment that is sent with `CreditCardNum`.
+    Payments to look at: [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90). In the API: `savePayment` does the same for a stored payment that is sent with `CreditCardNum`, and an approval for a draft with it.
+91. `PPE` 1136, `CalcPeriodsForFrequency`: a new dynamic plan whose first payment is dated in the past. The program makes charges only from the first period on or after today: the periods before it are never charged by themselves, and
+    what they would have charged goes into later periods, so the plan ends later. The OpenPMS API was to make a charge for every past period at once, each on its own date, by the owner's rule for missed periods (2026-12-13), which was
+    about a server that was down. Example: a monthly plan made today with a first payment exactly three months back gets one charge, today's, from the program, and would have got four from the API. **Not a fault of the program**
+    (owner, 2026-12-25: "Only from today on"): a plan dated back is charged only from today on, as the program does; periods that a server missed because it was down are still charged. In the API: its run and its schedule for the
+    window leave out the periods that were over when the plan was made, by the day its first link or charge was entered and not by the plan's date, which staff type.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date
@@ -1086,6 +1096,7 @@ The owner decided on 2026-12-24:
     - **Not a fault:** a charge moved onto another period's date and deleted there skips both periods, and one moved there and back again skips that other period, since each date had its charge and lost it.
     - In the API, from its next version on (until then a routed delete does not hold: item 15 of the [port note](../port-notes/MA-ROUTE-LEDGER.md#to-close-by-the-api)): `deletePayPlanCharges` and an `updatePayPlanCharge` that changes the date write the row before, `issueDynamicPayPlanCharges`, `listProjectedPayPlanCharges` and `createPayPlanCharge` with `Next` read it, and
       `deletePayPlan` deletes the plan's.
+    - While the API can't read the table (a missing right, an older database), its nightly run charges no plan at all and raises one alert (`payment_plans_not_charged`): a charge that staff deleted must not come back.
     - **Missed periods** (catching up after downtime is the API's alone; the program only makes periods that are not before today): they begin after the latest of the plan's stored charges, down payments left out, and of its
       skipped periods. A row stands where a charge stood, and that charge had moved the start already: deleting or moving it must not bring an older period back. What was not charged stays owed and goes into later periods.
 

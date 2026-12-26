@@ -112,6 +112,88 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(send("Mother pays.",true));
 		}
 
+		///<summary>"Apply to Recurring Charge" goes with the start and with CareCredit's page: the approval writes the payment, and without the card's row the nightly run would charge the card again.
+		///On a stored payment too, but not what is stored so already.</summary>
+		[TestMethod]
+		public void TheMarkOfARecurringCharge_GoesWithTheDraft() {
+			_kit.Api.Serve(ApiOperations.OpenCareCreditPage,call => new JsonObject { ["CareCreditWebResponseNum"]=5,["CardTransactionNum"]=6,["PageUrl"]="https://carecredit.example.com/page" });
+			PaymentToSave makeMarked(bool isStored,bool isMarkedBefore=false) {
+				PaymentToSave paymentToSave=MakeStart().Payment!;
+				B.Payment payment=paymentToSave.PaymentCur;
+				if(isStored) {
+					payment.PayNum=71;
+					payment.IsRecurringCC=isMarkedBefore;
+					payment.RecurringChargeDate=isMarkedBefore ? new DateTime(2026,11,15) : DateTime.MinValue;
+					_kit.StorePayment(payment);
+					paymentToSave=new PaymentToSave(payment,payment.Clone(),paymentToSave.ListPaySplits,new List<B.PaySplit>());
+				}
+				payment.IsRecurringCC=true;
+				payment.RecurringChargeDate=new DateTime(2026,11,15);
+				paymentToSave.CreditCardNum=isMarkedBefore ? 0 : 15;
+				return paymentToSave;
+			}
+			string getFields(JsonObject body) {
+				JsonObject payment=body["Payment"]!.AsObject();
+				return string.Join(" ",new[] { "IsRecurringCharge","RecurringChargeDate","CreditCardNum" }.Where(payment.ContainsKey).Select(x => x+"="+payment[x]));
+			}
+			const string MARKED="IsRecurringCharge=true RecurringChargeDate=2026-11-15 CreditCardNum=15";
+			foreach(bool isStored in new[] { false,true }) {
+				CardStart cardStart=MakeStart();
+				cardStart.Payment=makeMarked(isStored);
+				CardTransactionCalls.Start(cardStart,_kit.Yes);
+				Assert.AreEqual(MARKED,getFields(_kit.GetBodies().Last(x => x.ContainsKey("Kind"))));
+			}
+			CardStart cardStartBefore=MakeStart();
+			cardStartBefore.Payment=makeMarked(true,isMarkedBefore:true);
+			CardTransactionCalls.Start(cardStartBefore,_kit.Yes);
+			Assert.AreEqual("",getFields(_kit.GetBodies().Last(x => x.ContainsKey("Kind"))));
+			CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			Assert.AreEqual("",getFields(_kit.GetBodies().Last(x => x.ContainsKey("Kind"))));
+			CardTransactionCalls.OpenCareCreditPage(makeMarked(false),new SystemCareCreditPageRequest { LandingPage="PR",ServiceType="C",PatNum=5,ClinicNum=3,PurchaseAmount=50 },_kit.Yes);
+			Assert.AreEqual(MARKED,getFields(_kit.GetBody()));
+		}
+
+		///<summary>A plan's overpayment is asked about before the card is run: the answer is a member of the draft. The stand-in refuses a field that the operation doesn't have, as the service does.
+		///</summary>
+		[TestMethod]
+		public void WhatBecomesOfAPlansOverpayment_IsAnsweredInTheDraft() {
+			_kit.Api.Serve(ApiOperations.OpenCareCreditPage,call => new JsonObject { ["CareCreditWebResponseNum"]=5,["CardTransactionNum"]=6,["PageUrl"]="https://carecredit.example.com/page" });
+			string? answer(ApiQuestion apiQuestion) {
+				_kit.ListAsked.Add(apiQuestion.Code);
+				return "Prepayment";
+			}
+			_kit.Api.RefusalNext=ProceduresApiKit.Question(PaymentSaves.CodePlanOverpaid,"Overpaid.");
+			CardTransactionCalls.Start(MakeStart(),answer);
+			JsonObject body=_kit.GetBodies().Last(x => x.ContainsKey("Kind"));
+			Assert.AreEqual("Prepayment",(string?)body["Payment"]!["PlanOverpayment"]);
+			Assert.IsFalse(body.ContainsKey("PlanOverpayment"));
+			_kit.Api.RefusalNext=ProceduresApiKit.Question(PaymentSaves.CodePlanOverpaid,"Overpaid.");
+			CardTransactionCalls.OpenCareCreditPage(MakeStart().Payment!,new SystemCareCreditPageRequest { LandingPage="PR",ServiceType="C",PatNum=5,ClinicNum=3,PurchaseAmount=50 },answer);
+			Assert.AreEqual("Prepayment",(string?)_kit.GetBody()["Payment"]!["PlanOverpayment"]);
+			CollectionAssert.AreEqual(new[] { PaymentSaves.CodePlanOverpaid,PaymentSaves.CodePlanOverpaid },_kit.ListAsked);
+		}
+
+		///<summary>Every operation that has the answer to a plan's overpayment gets it where the specification has it.</summary>
+		[TestMethod]
+		public void WhatBecomesOfAPlansOverpayment_IsWhereEachOperationHasIt() {
+			List<string> listOperations=new List<string>();
+			foreach(ApiOperation apiOperation in ApiOperations.All.Where(x => x.TypeRequest!=null)) {
+				bool isInPayment=apiOperation.TypeRequest!.GetProperty("Payment")?.PropertyType.GetProperty("PlanOverpayment")!=null;
+				if(!isInPayment && apiOperation.TypeRequest.GetProperty("PlanOverpayment")==null) {
+					continue;
+				}
+				listOperations.Add(apiOperation.OperationId);
+				JsonObject body=new JsonObject();
+				if(isInPayment) {
+					body["Payment"]=new JsonObject();
+				}
+				LedgerCalls.SetAnswer(body,PaymentSaves.CodePlanOverpaid,"Principal");
+				Assert.AreEqual("Principal",(string?)(isInPayment ? body["Payment"]! : body)["PlanOverpayment"],apiOperation.OperationId);
+				Assert.AreEqual(1,body.Count,apiOperation.OperationId);
+			}
+			CollectionAssert.IsSubsetOf(new[] { "savePayment","startCardTransaction","openCareCreditPage" },listOperations);
+		}
+
 		///<summary>What a part of the payment was for is gone when the approval is put on the account: staff are told at once, also of an answer that is recorded later.</summary>
 		[TestMethod]
 		public void APartThatBecameAPrepayment_IsSaid() {

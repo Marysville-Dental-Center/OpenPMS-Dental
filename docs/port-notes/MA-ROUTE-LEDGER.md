@@ -116,7 +116,6 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
 | A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
 | A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again: the API doesn't write or read the table yet | CLOSE (API) 15 |
-| A new adjustment with the clinic "Unassigned", or without a provider | stored so | with the clinic and the provider of the procedure, or of the patient (`adjustments.rs:258`) | CLOSE (API) 18 |
 | A dynamic plan that waits for treatment, with an item that is gone | each item by its own status | by its neighbour's | CLOSE (API) 19 |
 | An older plan is closed with a procedure of an inactive treatment plan on it | not owed | owed | CLOSE (API) 20 |
 | A new charge of an older plan whose guarantor is in the patient's family | stands with the patient | with the guarantor | CLOSE (API) 21 |
@@ -124,11 +123,20 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A charge of a closed dynamic plan is changed, deleted or zeroed | done | refused until the plan is open | CLOSE (API) 23 |
 | A payment outside the plan on an adjustment since it was put on the plan, when the plan is saved or closed | not taken off its share | taken off | CLOSE (API) 24 |
 | Apply to Recurring Charge, checked on a stored payment | joined to the card that is chosen (number 90) | marked only: the card is charged again | CLOSE (API) 25 |
-| A new dynamic plan dated back | the charge of today's period | every period since | OWNER ([missed periods are charged](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13), 2026-12-13; to be confirmed for a plan that staff date back) |
+| Unearned money with a provider, where prepayments have none by the preference: transferred, refunded or voided | stays unearned | loses its unearned type, or is refused | CLOSE (API) 26 |
+| Add Refund for work not performed, of a payment that covers another patient of the family | an adjustment for each patient | refused | CLOSE (API) 27 |
+| Audit Trail, a changed split | "amount changed from '50.00' to '60.00'" | "changed back to '50.00' from '60.00'" | CLOSE (API) 28 |
+| The Transfer button's own splits, with manual income transfers limited | not limited | limited like typed ones | CLOSE (API) 29 |
+| Add Refund for work not performed: its adjustments | the window's checks | the checks of an adjustment that somebody types: refused for older work, an adjustment's split, a hidden type | CLOSE (API) 30 |
+| A card run for a payment whose clinic is not one of the user's | run | refused | CLOSE (API) 31 |
+| A split without a provider and without an unearned type that the window made itself | saved | the same, but one that is on nothing is refused | none, CLOSED 32 |
+| An insurer's card approved for a user without the Account module | recorded | the same | none, CLOSED 33 |
+| A new dynamic plan whose first payment is dated in the past | charged from the first period on or after today | the same; periods that a server missed because it was down are still charged | OWNER ("Only from today on", 2026-12-25; [number 91](../specs/api-ledger.md#9-bugs-found), and the rule for [missed periods](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)) |
 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
-closing charges are worked out by the API, by the same rule; an older plan's schedule that is made anew has a line in the Audit Trail for each charge; more than 100 overcharged items go in several requests, one after the other: when one is
+closing charges are worked out by the API, by the same rule; an older plan's schedule that is made anew has a line in the Audit Trail for each charge, and so has each split that the payment window made itself; what a plan's overpayment becomes is a payment of the overpaying payment's
+clinic, in the same amounts; Save after a card charge asks Payment Edit when another day than the charge's was typed, as specified; more than 100 overcharged items go in several requests, one after the other: when one is
 refused, those before it stay done, the window says how many, and Fix again goes on with the list as it is then. Everything else in the windows was kept: the order of the checks, the questions and their words, the permissions and their dates, the amounts to the cent, what is printed and when.
 
 ## Closed by the API
@@ -153,9 +161,13 @@ What the first round left open is in the specification since `8bd0e09`, and the 
 14. `Adjustments` in the start of a refund, their notes again with the result.
 15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)): in the specification only, see [below](#to-close-by-the-api).
 16. The capabilities: `LedgerArea` on `/payments`, `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
-
 17. The void of a refund takes off the adjustments that the refund's approval wrote and that were entered on the same day. Those of an earlier day, and those that somebody has changed, paid, put on a payment plan or
     locked since, stay: the void's answer names them (`KeptAdjNums`) and staff see which.
+18. `createAdjustment` and `createAdjustments`: `0` for `ProvNum` or `ClinicNum` means none, as in `issueNextPayPlanCharge`; only a field that is left out gets the procedure's or the patient's.
+32. A split without a provider and without an unearned type is refused only when it is on nothing: no procedure, adjustment or plan. The split's own window keeps its check for every split that a person types.
+33. A card's approval is refused for no permission: the card is charged by then. One that somebody else than the starter reports waits for a person.
+
+32 and 33 as the API's side gave them on 2026-12-25; not read in its code here.
 
 ### The number that a company gets
 
@@ -193,7 +205,7 @@ Every operation above waits for the service's commit: they are specified at `7e0
 ## To close by the API
 
 15. A charge of a dynamic plan that is deleted, or moved to another date, on its own day skips its period, and nothing makes a charge for a skipped one: not when the plan is opened, not in the nightly run, not in what is still to come.
-18. `createAdjustment` and `createAdjustments`: `0` for `ProvNum` or `ClinicNum` means none, as in `issueNextPayPlanCharge`; only a field that is left out gets the procedure's or the patient's.
+    While the table can't be read, the nightly run charges no plan and raises one alert (`payment_plans_not_charged`).
 19. A dynamic plan that waits for treatment looks at each item's own procedure, also when another item's procedure is gone.
 20. The closing of an older patient plan leaves out every procedure that is not completed, those of inactive treatment plans too.
 21. A new debit of an older patient plan has the patient as its guarantor when the plan's guarantor is in the patient's family, as a dynamic plan's has.
@@ -202,6 +214,17 @@ Every operation above waits for the service's commit: they are specified at `7e0
 24. A payment on an adjustment counts for a plan's share by the day the adjustment was put on the plan (the stored link's own), not by today.
 25. `savePayment` of a stored payment with `CreditCardNum`: the row in `recurringcharge` for that card, once for a payment and a card, and the row of another card without its payment
     ([number 90](../specs/api-ledger.md#9-bugs-found)). The program sends `IsRecurringCharge` and `CreditCardNum` whenever somebody checked the box.
+    An approval writes the row of its draft too; when the saved card is gone by then, it is recorded without the row, and a person is told: an approval is never refused for it.
+26. The unearned type of a split is stored as it is sent, those of a void and a refund too. Only the split's own window takes it off, and the program has done that before it sends.
+27. The adjustments of a refund are each for a patient of the refunded payment's splits; what is left of a procedure is worked out for each patient.
+28. The line of a changed split says what the program's says: "changed from ... to ...".
+29. A transfer that is the one the program works out by itself is not limited; the limit is for splits that somebody typed or changed.
+30. The adjustments of a refund have the checks of the refund's own window and no more.
+31. The clinic of a card transaction need not be one of the user's, as for a check: only that it exists.
+
+The numbers up to 24 but 18 are the plans' and the charges', read in the service on 2026-12-25; 25 to 33 are the payments', read the same day (32 and 33 are closed). Found by that reading and closed by the program: the recurring charge and what becomes of a plan's
+overpayment go in a card's draft (`startCardTransaction`, `openCareCreditPage`); the OK to "Remaining amount is negative" goes with the save, for as much as it was given to, so the API doesn't ask it again without saying for which split;
+the transfer after a claim was received has the clinic that staff work in; more than 100 overcharged items.
 
 An insurance payment that is finished in the batch window belongs to the claims: [CLAIMS-MOVE-7](CLAIMS-MOVE-7.md#deviations-recorded-in-the-design).
 
@@ -209,7 +232,7 @@ An insurance payment that is finished in the batch window belongs to the claims:
 
 At `527b3abb`, 2026-12-24: `crates/api/src/routes/core/adjustments.rs`, `installments.rs`, `ledger_saves.rs` and `crates/api/src/ledger_saves.rs`, field by field against `AdjustmentSaves`, `LedgerCalls`, F/FormAdjust, F/FormAdjMulti and
 F/FormInstallmentPlanEdit. The members of the requests, the codes of the questions and their answers, `Skipped` and its reasons, `CountCredits`, the permissions and their dates, the remaining amount of a procedure (`adjustments.rs:382`), the lines of the log and what a stopped
-save answers fit; the difference is in the table. Fixed here:
+save answers fit; the difference was number 18. Fixed here:
 
 - Edit Adjustment, Save without a change, sent an empty body, which the API refuses (`plain.rs:1484`). Nothing is sent now, and the program writes its line, as it does for every Save.
 - A save that had stopped, and that the API then can't finish because somebody changed what it wrote (`record_changed`) or closed it (`save_closed`), keeps its `Idempotency-Key`: with a new one the next Save would have made a second adjustment.
@@ -329,6 +352,9 @@ decline, a void, a refund, an answer that does not reach the API, and bugs 72 to
 
 **Not driven against the stand-in:** every other window (deposits, payment plans, adjustments, finance and late charges, saved cards); they were built, and the saves they call are tested. No card company was called, and nothing was
 tried against the real service.
+
+**Each request is read as the service reads it:** the stand-in refuses a field that the operation's request type doesn't have, for every operation, so a wrong field is found as soon as a test sends it. The answer to a plan's overpayment had
+no test for a card's start; now one asks every operation of the specification that takes it.
 
 Found by these tests and fixed: the window's splits stood twice after a recorded card; a refund to the card lost its adjustments.
 

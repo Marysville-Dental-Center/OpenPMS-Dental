@@ -162,8 +162,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Puts an answer into a request that has Answers.</summary>
 		public static void SetAnswer(JsonObject body,string code,string value) {
-			if(code==PaymentSaves.CodePlanOverpaid) {
-				body["PlanOverpayment"]=value;//a member of its own
+			if(code==PaymentSaves.CodePlanOverpaid) {//a member of the payment: of the draft in startCardTransaction and openCareCreditPage, else the request is the payment
+				(body["Payment"] as JsonObject??body)["PlanOverpayment"]=value;
 				return;
 			}
 			if(!(body["Answers"] is JsonObject jsonObjectAnswers)) {

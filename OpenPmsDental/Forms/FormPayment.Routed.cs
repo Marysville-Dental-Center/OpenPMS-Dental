@@ -30,6 +30,8 @@ namespace OpenPmsDental {
 		///<summary>What becomes of a plan's overpayment: principal, a prepayment, or null when nothing is overpaid.</summary>
 		private bool? _isOverpaymentOnPrincipal;
 		private readonly HashSet<PaySplitHelper> _hashSetEditAnyway=new HashSet<PaySplitHelper>();
+		///<summary>The splits staff said OK to in their window though their procedure has less left, with the procedure and the amount they said it to.</summary>
+		private readonly Dictionary<PaySplitHelper,(long procNum,double amount)> _dictOverpaidConfirmed=new Dictionary<PaySplitHelper,(long,double)>();
 
 		private void SetStoredAtLoad() {
 			_paymentStored=_payment.PayNum==0 ? null : _paymentOld;
@@ -39,10 +41,22 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void RememberEditAnyway(PaySplit paySplit,bool isEditAnyway) {
-			if(isEditAnyway) {
+		///<summary>What staff said in the split's own window, for the save.</summary>
+		private void RememberAnswers(PaySplit paySplit,FormPaySplitEdit formPaySplitEdit) {
+			if(formPaySplitEdit.IsEditAnyway) {
 				_hashSetEditAnyway.Add(new PaySplitHelper(paySplit));
 			}
+			_dictOverpaidConfirmed.Remove(new PaySplitHelper(paySplit));
+			if(formPaySplitEdit.PaySplitCur!=null && formPaySplitEdit.IsOverpaidConfirmed) {
+				_dictOverpaidConfirmed[new PaySplitHelper(paySplit)]=(paySplit.ProcNum,paySplit.SplitAmt);
+			}
+		}
+
+		///<summary>Whether a split that is saved takes more than its procedure has left, and staff said OK to that when they typed it: the API is told, and doesn't ask the same again. Not for more than
+		///they said it to.</summary>
+		private bool IsOverpaidConfirmed(List<PaySplit> listPaySplits) {
+			return listPaySplits.Exists(x => _dictOverpaidConfirmed.TryGetValue(new PaySplitHelper(x),out (long procNum,double amount) confirmed) && confirmed.procNum==x.ProcNum
+				&& !CompareDouble.IsGreaterThan(x.SplitAmt,confirmed.amount));
 		}
 
 		private bool IsAnsweredYes(string code,string question) {
@@ -69,6 +83,9 @@ namespace OpenPmsDental {
 				paymentToSave.IsProcessed=checkProcessed.Checked;
 			}
 			paymentToSave.ListAnswered.AddRange(_listAnswered);
+			if(IsOverpaidConfirmed(_listPaySplits)) {
+				paymentToSave.ListAnswered.Add(AdjustmentSaves.CodeOverpaidProcedure);
+			}
 			return paymentToSave;
 		}
 
@@ -107,6 +124,7 @@ namespace OpenPmsDental {
 			_listPaySplitsStored=paymentStored.ListPaySplits;
 			_listPaySplits=paymentStored.ListPaySplits.Select(x => x.Copy()).ToList();
 			_hashSetEditAnyway.Clear();
+			_dictOverpaidConfirmed.Clear();
 		}
 
 		private void TellAccountingSkipped() {

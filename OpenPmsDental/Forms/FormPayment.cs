@@ -421,7 +421,7 @@ namespace OpenPmsDental {
 						_dictPatients[paySplit.PatNum]=patient;
 					}
 				}
-				RememberEditAnyway(paySplit,formPaySplitEdit.IsEditAnyway);
+				RememberAnswers(paySplit,formPaySplitEdit);
 				_listPaySplits.Add(paySplit);
 				Reinitialize();
 			}
@@ -837,7 +837,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//paySplit contains all the info we want.
-			RememberEditAnyway(paySplit,formPaySplitEdit.IsEditAnyway);
+			RememberAnswers(paySplit,formPaySplitEdit);
 			DeleteSelected(doCreateSecLog: false);
 			if(paySplit!=null && !_dictPatients.ContainsKey(paySplit.PatNum)) {
 				//add new patnum to _dictPatients

@@ -158,5 +158,70 @@ namespace BPAYTests {
 			Assert.AreEqual(payment.PayNum,GetRecurringCharges(creditCard).Single().PayNum);
 			Assert.IsFalse(IsDue(creditCard));
 		}
+
+		///<summary>With the ledger saved through the API the approval writes the payment: the recurring charge goes with the card's start, before the window is saved, if it ever is.</summary>
+		[TestMethod]
+		public void Routed_ASaleForARecurringCharge_NamesItsCardBeforeTheCardIsRun() {
+			Patient patient=BPayDb.CreatePatient("RecurRouted");
+			BPayDb.CreateProcedure(patient,ProcStat.C,200);
+			SetUpPayConnect();
+			CreditCard creditCard=CreateRecurringCard(patient,"tok-1");
+			WithApi(kit => {
+				List<string> listMessages=Sell(patient,x => { SetMark(x,true,creditCard); x.MakePayConnectTransaction(); },x => { },funcDialog:x => PressThisMonth(x) || PressSaveOnAny(x));
+				System.Text.Json.Nodes.JsonNode payment=GetBodies(kit,"/Start").Single()["Payment"]!;
+				string messages=payment.ToJsonString()+"\n"+string.Join("\n",listMessages);
+				Assert.AreEqual(true,(bool?)payment["IsRecurringCharge"],messages);
+				Assert.AreEqual(creditCard.CreditCardNum,(long?)payment["CreditCardNum"],messages);
+				Assert.AreEqual(DateTime.Today.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),(string?)payment["RecurringChargeDate"],messages);
+			});
+		}
+
+		///<summary>"Remaining amount is negative" was answered in the split's own window: the save and the card's start say so, and the API doesn't ask it again. Not when the split is on another
+		///procedure since, or is for more.</summary>
+		[TestMethod]
+		public void Routed_ASplitThatOverpaysAndWasConfirmed_IsNotAskedAboutAgain() {
+			(Patient patient,Payment payment)=NewPayment(300);
+			long procNum=PIn.Long(DataCore.GetScalar("SELECT ProcNum FROM procedurelog WHERE PatNum="+POut.Long(patient.PatNum)));
+			long provNum=ProviderT.CreateProvider("OV"+Guid.NewGuid().ToString("N").Substring(0,4));
+			Cache.Refresh(InvalidType.Providers);
+			DataCore.NonQ("UPDATE procedurelog SET ProvNum="+POut.Long(provNum)+" WHERE ProcNum="+POut.Long(procNum));
+			PaySplitT.CreateOne(patient.PatNum,300,payment.PayNum,provNum,procNum:procNum,datePay:DateTime.Today);
+			int countAsked=0;
+			string messages="";
+			LedgerWindowRig.Run(() => {
+				FormPayment formPayment=new FormPayment(patient,Patients.GetFamily(patient.PatNum),Payments.GetPayment(payment.PayNum),false) { IsNew=false };
+				LedgerWindowRig.WithOpen(formPayment,() => {
+					bool isAnswered(string method,params object?[] arrayArgs) {
+						return ((PaymentToSave)LedgerWindowRig.Call(formPayment,method,arrayArgs)!).ListAnswered.Contains(AdjustmentSaves.CodeOverpaidProcedure);
+					}
+					List<PaySplit> listPaySplits=LedgerWindowRig.Get<List<PaySplit>>(formPayment,"_listPaySplits");
+					PaySplit paySplit=listPaySplits.Single();
+					Assert.IsFalse(isAnswered("MakePaymentToSave",-1L),"Nobody was asked.");
+					FormPaySplitEdit formPaySplitEdit=new FormPaySplitEdit(Patients.GetFamily(patient.PatNum)) { ListPaySplits=listPaySplits,PaySplitCur=paySplit };
+					LedgerWindowRig.WithOpen(formPaySplitEdit,() => {
+						Assert.AreEqual(true,LedgerWindowRig.Call(formPaySplitEdit,"IsValid"),messages);
+						Assert.IsTrue(formPaySplitEdit.IsOverpaidConfirmed);
+						LedgerWindowRig.Call(formPayment,"RememberAnswers",paySplit,formPaySplitEdit);
+					});
+					Assert.IsTrue(isAnswered("MakePaymentToSave",-1L));
+					Assert.IsTrue(isAnswered("MakeCardDraft",CardKinds.Sale,CreditCardSource.PayConnect,300m));
+					Assert.IsTrue(isAnswered("MakeCardDraft",CardKinds.Sale,CreditCardSource.PayConnect,250m),"Less than they said it to.");
+					Assert.IsFalse(isAnswered("MakeCardDraft",CardKinds.Sale,CreditCardSource.PayConnect,310m),"More than that.");
+					paySplit.SplitAmt=310;
+					Assert.IsFalse(isAnswered("MakePaymentToSave",-1L));
+					paySplit.SplitAmt=300;
+					paySplit.ProcNum++;
+					Assert.IsFalse(isAnswered("MakePaymentToSave",-1L));
+				});
+			},text => {
+				messages+=text+"\n";
+				if(!text.Contains("Remaining amount is negative")) {
+					return null;
+				}
+				countAsked++;
+				return DialogResult.OK;
+			});
+			Assert.AreEqual(1,countAsked);
+		}
 	}
 }

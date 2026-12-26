@@ -27,6 +27,8 @@ namespace OpenPmsDental {
 		private bool _isEditAnyway;
 		///<summary>Staff edited the split with Edit Anyway.</summary>
 		public bool IsEditAnyway => _isEditAnyway;
+		///<summary>Staff said OK to "Remaining amount is negative", for the split as it was saved here.</summary>
+		public bool IsOverpaidConfirmed { get; private set; }
 		private decimal _remainAmt;
 		private decimal _patPort;
 		private Family _family;
@@ -677,6 +679,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsValid() {
+			IsOverpaidConfirmed=false;
 			if(!textAmount.IsValid() || !textDatePay.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return false;
@@ -716,6 +719,7 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Remaining amount is negative.  Continue?","Overpaid Procedure Warning")) {
 					return false;
 				}
+				IsOverpaidConfirmed=true;
 			}
 			if(PrefC.GetInt(PrefName.RigorousAccounting)==(int)RigorousAccounting.EnforceFully && _procedure==null && PaySplitCur.UnearnedType==0 
 					&& _adjustment==null && PaySplitCur.PayPlanChargeNum==0) 
