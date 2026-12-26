@@ -205,9 +205,9 @@ namespace OpenPmsDental {
 			}
 			checkShowCommlogsInChart.Checked=PIn.Bool(_programPropertyShowCommlogsInChartAndAccount.PropertyValue);
 			checkEnabled.Checked=_program.Enabled;
-			textApptSetComplete.Text=_programPropertyApptSetCompleteMins.PropertyValue;
-			textApptTimeArrived.Text=_programPropertyApptTimeArrivedMins.PropertyValue;
-			textApptTimeDismissed.Text=_programPropertyApptTimeDismissedMins.PropertyValue;
+			textApptSetComplete.Text=PrefC.GetDoubleText(_programPropertyApptSetCompleteMins.PropertyValue);
+			textApptTimeArrived.Text=PrefC.GetDoubleText(_programPropertyApptTimeArrivedMins.PropertyValue);
+			textApptTimeDismissed.Text=PrefC.GetDoubleText(_programPropertyApptTimeDismissedMins.PropertyValue);
 			textIntegrationName.Text=ProgramLinkRules.GetIdentifierShown(_programPropertyIntegrationName.PropertyValue,isPodium:true);
 			textAPIToken.Text="";//Write-only: the token is the API's; a typed one is sent on Save.
 			ProgramProperty programProperty=_listProgramPropertiesChanged.Find(x => x.ClinicNum==_clinicNum);
@@ -291,9 +291,9 @@ namespace OpenPmsDental {
 			SaveClinicCurProgramPropertiesToList();
 			_program.Enabled=checkEnabled.Checked;
 			UpdateProgramProperty(_programPropertyShowCommlogsInChartAndAccount,POut.Bool(checkShowCommlogsInChart.Checked));
-			UpdateProgramProperty(_programPropertyApptSetCompleteMins,textApptSetComplete.Text);
-			UpdateProgramProperty(_programPropertyApptTimeArrivedMins,textApptTimeArrived.Text);
-			UpdateProgramProperty(_programPropertyApptTimeDismissedMins,textApptTimeDismissed.Text);
+			UpdateProgramProperty(_programPropertyApptSetCompleteMins,PrefC.ToStoredDouble(textApptSetComplete.Text));
+			UpdateProgramProperty(_programPropertyApptTimeArrivedMins,PrefC.ToStoredDouble(textApptTimeArrived.Text));
+			UpdateProgramProperty(_programPropertyApptTimeDismissedMins,PrefC.ToStoredDouble(textApptTimeDismissed.Text));
 			UpdateProgramProperty(_programPropertyIntegrationName,textIntegrationName.Text.Trim());
 			UpdateProgramProperty(_programPropertyNewPatTriggerType,POut.Int((int)_reviewInvitationTriggerNewPat));
 			UpdateProgramProperty(_programPropertyExistingPatTriggerType,POut.Int((int)_reviewInvitationTriggerExistingPat));

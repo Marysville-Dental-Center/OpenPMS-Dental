@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using System.IO;
@@ -220,10 +221,40 @@ namespace OpenPmsDentalBusiness {
 			return PIn.Double(valueString??"");
 		}
 
+		///<summary>What a number box's text is stored as in a preference, a clinic's own preference or a program property: the number with a point and without marks of
+		///thousands ("1,000" is 1000), which the program reads in every culture and the OpenPMS API reads as well. Blank stays blank, and what is no number stays as it is.
+		///</summary>
+		public static string ToStoredDouble(string text) {
+			Meth.NoCheckMiddleTierRole();
+			string value=(text??"").Trim();
+			if(value=="") {
+				return "";
+			}
+			NumberFormatInfo numberFormatInfo=CultureInfo.CurrentCulture.NumberFormat;
+			bool isGroupPoint=numberFormatInfo.NumberGroupSeparator==".";
+			bool isPlain=Regex.IsMatch(value,@"^-?[0-9]+(\.[0-9]+)?$",RegexOptions.CultureInvariant);
+			if(isPlain && !(isGroupPoint && Regex.IsMatch(value,@"\.[0-9]{3}$",RegexOptions.CultureInvariant))) {
+				return value;
+			}
+			if(!double.TryParse(value,NumberStyles.Float|NumberStyles.AllowThousands,CultureInfo.CurrentCulture,out double number) || !double.IsFinite(number)) {
+				return text;
+			}
+			string stored=number.ToStringNetFx("0.##########",CultureInfo.InvariantCulture);
+			if(isGroupPoint && Regex.IsMatch(stored,@"\.[0-9]{3}$",RegexOptions.CultureInvariant)) {
+				stored+="0";//1.125 would be read as 1125 where a point is the mark of thousands
+			}
+			return stored;
+		}
+
 		///<summary>A preference that holds a number as it was typed, for a box: with this computer's decimal separator, blank when it is blank.</summary>
 		public static string GetDoubleText(PrefName prefName) {
 			Meth.NoCheckMiddleTierRole();
-			string value=GetString(prefName);
+			return GetDoubleText(GetString(prefName));
+		}
+
+		///<summary>The same for a number that is stored elsewhere as ToStoredDouble writes it (a clinic's own preference, a program property).</summary>
+		public static string GetDoubleText(string value) {
+			Meth.NoCheckMiddleTierRole();
 			if(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator=="." || !value.Contains(".")) {
 				return value;
 			}

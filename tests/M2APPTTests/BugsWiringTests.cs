@@ -35,6 +35,17 @@ namespace M2APPTTests {
 			Assert.IsFalse(Method("Forms","FormApptEdit.cs","FormApptEdit_FormClosing").Contains("CheckFrequencies()"),"asked after the save");
 		}
 
+		///<summary>api-appointments.md, section 9: an appointment of the Unscheduled List kept the time its old day asked the patient to arrive.</summary>
+		[TestMethod]
+		public void AnAppointmentPutAtAnotherTime_HasNoTimeToArriveOfItsOldDay() {
+			DateTime aptDateTime=new DateTime(2026,3,4,11,0,0);
+			Assert.AreEqual(aptDateTime.AddMinutes(-15),OpenPmsDentalBusiness.Appointments.GetAskedToArrive(new OpenPmsDentalBusiness.Patient { AskToArriveEarly=15 },aptDateTime));
+			Assert.AreEqual(DateTime.MinValue,OpenPmsDentalBusiness.Appointments.GetAskedToArrive(new OpenPmsDentalBusiness.Patient(),aptDateTime));
+			AssertInOrder(Method("Forms","FormApptsOther.cs","MakeAppointment"),"appointment.AptDateTime=DateTimeClicked;","appointment.DateTimeAskedToArrive=Appointments.GetAskedToArrive(_patient,appointment.AptDateTime);",
+				"Appointments.Update(appointment,appointmentOld);");
+			AssertInOrder(Method("Forms","FormApptsOther.Routed.cs","Routed_PlaceUnscheduled"),"appointment.AptDateTime=DateTimeClicked;","appointment.DateTimeAskedToArrive=Appointments.GetAskedToArrive(_patient,appointment.AptDateTime);");
+		}
+
 		[TestMethod]
 		public void EditAppointment_RemoveProcedures_DeletesPlannedAppointmentsAfterTheProcedures() {
 			string method=Method("Forms","FormApptEdit.cs","butDeleteProc_Click");

@@ -378,6 +378,36 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>api-preferences.md, section 6: an amount was stored as it was typed, and the API's statements read "1,000" as 0.</summary>
+		[TestMethod]
+		public void AnAmount_IsStoredAsAPlainNumber() {
+			CultureInfo cultureInfoWas=CultureInfo.CurrentCulture;
+			try {
+				CultureInfo.CurrentCulture=new CultureInfo("en-US");
+				foreach((string text,string stored) in new[] { ("1,000","1000"),("1,234.5","1234.5"),(" 25 ","25"),("5.00","5.00"),(".5","0.5"),("-1,000","-1000"),("",""),("+3","3"),("abc","abc") }) {
+					Assert.AreEqual(stored,PrefC.ToStoredDouble(text),text);
+				}
+				CultureInfo.CurrentCulture=new CultureInfo("de-DE");
+				foreach((string text,string stored,double number) in new[] { ("1.000","1000",1000),("1.234,5","1234.5",1234.5),("5,00","5",5),("1,125","1.1250",1.125),("25.50","25.50",25.5) }) {
+					Assert.AreEqual(stored,PrefC.ToStoredDouble(text),text);
+					ApiRouting.FuncIsRoutedOverride=x => false;
+					Assert.AreEqual(number,PrefC.ParseStoredDouble(stored),text);
+				}
+				Assert.AreEqual("1234,5",PrefC.GetDoubleText("1234.5"),"A clinic's own, in its box.");
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Preferences;
+				CultureInfo.CurrentCulture=new CultureInfo("en-US");
+				foreach(PrefName prefName in new[] { PrefName.BillingExcludeLessThan,PrefName.BillingChargeAmount,PrefName.FinanceChargeAtLeast,PrefName.FinanceChargeOnlyIfOver,PrefName.LateChargeMin }) {
+					Prefs.UpdateString(prefName,"1,000");
+					Assert.AreEqual("1000",_dictStored[prefName.ToString()],prefName.ToString());
+				}
+				Prefs.UpdateString(PrefName.PracticeTitle,"1,000 Smiles");
+				Assert.AreEqual("1,000 Smiles",_dictStored[nameof(PrefName.PracticeTitle)]);
+			}
+			finally {
+				CultureInfo.CurrentCulture=cultureInfoWas;
+			}
+		}
+
 		///<summary>Bug 22: a stored number is the number it is, whatever the culture; the area may be off.</summary>
 		[TestMethod]
 		public void AStoredNumber_IsReadInEveryCulture() {

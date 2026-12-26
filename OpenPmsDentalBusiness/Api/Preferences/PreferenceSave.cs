@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading;
 using CodeBase;
 using DataConnectionBase;
@@ -368,13 +369,13 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			}
 		}
 
-		///<summary>The value as savePreferences takes it: a number with a point in every culture, a date without a time.</summary>
+		private static readonly Regex s_regexPlainNumber=new Regex(@"^-?[0-9]+(\.[0-9]+)?$",RegexOptions.CultureInvariant);
+
+		///<summary>The value as savePreferences takes it: a plain number with a point in every culture (never "1,000"), a date without a time.</summary>
 		private static string ToApiValue(string prefName,string value) {
 			PreferenceKey? preferenceKey=PreferenceKeys.Find(prefName);
-			if(preferenceKey?.Type=="double" && value!="" && CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator!="."
-				&& value.Contains(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator) && double.TryParse(value,NumberStyles.Any,CultureInfo.CurrentCulture,out double number))
-			{
-				return number.ToStringNetFx("R",CultureInfo.InvariantCulture);
+			if(preferenceKey?.Type=="double" && !s_regexPlainNumber.IsMatch(value)) {//a plain number stays as it is, whatever a point means in this culture
+				return PrefC.ToStoredDouble(value);
 			}
 			const string midnight=" 00:00:00";
 			if(preferenceKey?.Type=="date" && !preferenceKey.Notes.Contains("date and time") && value.EndsWith(midnight,StringComparison.Ordinal)) {

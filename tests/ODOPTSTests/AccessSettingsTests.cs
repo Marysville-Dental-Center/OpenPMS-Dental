@@ -146,6 +146,19 @@ namespace ODOPTSTests {
 			Assert.AreEqual("1",ScratchDb.GetPrefRaw("EnterpriseCommlogOmitDefaults"),"The page's other settings are saved.");
 		}
 
+		///<summary>The page showed 1/1/0001 and 0 when there is no lock, until Change was pressed.</summary>
+		[TestMethod]
+		public void EnterpriseGeneral_WithoutALock_ShowsNoDateAndNoDays() {
+			foreach((string date,string days,string shown) in new[] { ("0001-01-01","0","|"),("2026-03-04","0",new DateTime(2026,3,4).ToShortDateString()+"|"),("0001-01-01","30","|30") }) {
+				using PrefsFor prefsFor=new PrefsFor((PrefName.SecurityLockDate,date),(PrefName.SecurityLockDays,days));
+				AccessRig.Run(() => {
+					using UserControlEnterpriseGeneral userControlEnterpriseGeneral=new UserControlEnterpriseGeneral();
+					userControlEnterpriseGeneral.FillEnterpriseGeneral();
+					Assert.AreEqual(shown,AccessRig.Get<Control>(userControlEnterpriseGeneral,"textSecurityLockDate").Text+"|"+AccessRig.Get<Control>(userControlEnterpriseGeneral,"textSecurityLockDays").Text);
+				});
+			}
+		}
+
 		[TestMethod]
 		public void EnterpriseGeneral_WithSecurityAdmin_SavesAndLogsThem() {
 			using PrefsFor prefsFor=new PrefsFor((PrefName.EnterpriseCommlogOmitDefaults,"0"));

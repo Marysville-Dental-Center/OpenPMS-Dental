@@ -1014,6 +1014,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
 40. `DI/ClaimProcs.cs`, `CanadianLabBaseEstHelper`, and the lab's part of `ComputeBaseEst` (Canada): a computation that saves nothing (a plan looked at as of another day or one that is not active, the check of frequency limits) saved the estimates of the
     labs, and those of the procedure of a lab. **Fixed**: the labs' rows are changed in the caller's list, which saves them with the others or not (the Treatment Plan module as of today, the recalculation of a claim, Edit Multiple Procedures). The API does
     both so already.
+41. `M/ControlChart.cs` (`CanadianLabFeeHelper`), `F/FormProcEdit.cs` (`FormProcEdit_FormClosing`): Canada: deleting a completed procedure that has a lab's procedure computes the estimates again only from Edit Procedure and the Chart, not from
+    the appointment or the treatment plan. **Fixed by the move**: the API does it for every delete.
 
 ## 10. Questions for the owner
 

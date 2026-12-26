@@ -813,6 +813,8 @@ Found by the API's builder and by the parity audit (2026-12-23):
     **Fixed**: it keeps its length.
 37. A resize on the schedule that ends at the length there was (the lower edge clicked, or dragged back) is stored as a change: a row of the appointment's history and the line "Appointment resized from the appointment module."
     (`ControlApptPanel.cs:1250`). **Fixed in the API**, not in the program: nothing changed, so nothing is written.
+38. Make Appointment, from a double click on the schedule, with one of the Unscheduled List: the time the patient was asked to arrive stayed that of the old day (`FormApptsOther.cs`, MakeAppointment), for a patient whose chart has no minutes to
+    arrive early. **Fixed** (`Appointments.GetAskedToArrive`): it is worked out for the new time or taken away, as when an appointment is dropped from the pinboard.
 
 ## 10. Questions for the owner
 

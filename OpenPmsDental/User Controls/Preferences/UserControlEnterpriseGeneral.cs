@@ -54,6 +54,14 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Empty when there is none, as in Global Security.</summary>
+		private void ShowSecurityLock() {
+			int daysLock=PrefC.GetInt(PrefName.SecurityLockDays);
+			DateTime dateLock=PrefC.GetDate(PrefName.SecurityLockDate);
+			textSecurityLockDays.Text=daysLock>0 ? daysLock.ToString() : "";
+			textSecurityLockDate.Text=dateLock.Year>1880 ? dateLock.ToShortDateString() : "";
+		}
+
 		private void butChange_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {//as for FormGlobalSecurity, the other way to this window
 				return;
@@ -61,18 +69,7 @@ namespace OpenPmsDental {
 			//Copied from FormGlobalSecurity.
 			using FormSecurityLock formSecurityLock=new FormSecurityLock();
 			formSecurityLock.ShowDialog();//prefs are set invalid within that form if needed.
-			if(PrefC.GetInt(PrefName.SecurityLockDays)>0) {
-				textSecurityLockDays.Text=PrefC.GetInt(PrefName.SecurityLockDays).ToString();
-			}
-			else {
-				textSecurityLockDays.Text="";
-			}
-			if(PrefC.GetDate(PrefName.SecurityLockDate).Year>1880) {
-				textSecurityLockDate.Text=PrefC.GetDate(PrefName.SecurityLockDate).ToShortDateString();
-			}
-			else {
-				textSecurityLockDate.Text="";
-			}
+			ShowSecurityLock();
 			checkSecurityLockIncludesAdmin.Checked=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
 		}
 
@@ -278,8 +275,7 @@ namespace OpenPmsDental {
 			checkSecurityLockIncludesAdmin.Checked=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
 			textSecurityLogOffAfterMinutes.Text=PrefC.GetInt(PrefName.SecurityLogOffAfterMinutes).ToString();
 			checkUserNameManualEntry.Checked=PrefC.GetBool(PrefName.UserNameManualEntry);
-			textSecurityLockDate.Text=PrefC.GetDate(PrefName.SecurityLockDate).ToShortDateString();
-			textSecurityLockDays.Text=PrefC.GetInt(PrefName.SecurityLockDays).ToString();
+			ShowSecurityLock();
 			//long signalInactiveMinutes=PrefC.GetLong(PrefName.SignalInactiveMinutes);
 			//textSignalInactiveMinutes.Text=(signalInactiveMinutes==0 ? "" : signalInactiveMinutes.ToString());
 			//long sigIntervalSeconds=PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs);

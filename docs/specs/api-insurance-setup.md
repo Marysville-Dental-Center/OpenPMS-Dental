@@ -976,6 +976,7 @@ Found afterwards, about money ([port note](../port-notes/BUGS-INSURANCE-4.md)):
 60. **History of electronic benefits: another family member's benefits were imported for this patient** (`FormBenefitElectHistory.cs`, `FormEtrans270Edit.cs`, Import). The list has the answers about every member on the plan, and the individual benefits
     of a dependent's answer became overrides of the patient whose window was open, so estimates used another member's deductible or maximum. **Fixed** (`BenefitImport.SetOwners`): of another member's answer only the family's benefits are imported, and a
     message says whose plan to open for the rest. The program picks the benefits; the API stores what the window saves, so there is nothing to change there.
+61. **Setup Wizard, a fee file** (`FeeL.ImportFees`): the Audit Trail's line of each fee had a comma with nothing before it ("Procedure: D0120, , New Fee: ..."). **Fixed**: the words of the Fee Tools' import, which the API writes too.
 
 ## 10. Questions for the owner
 

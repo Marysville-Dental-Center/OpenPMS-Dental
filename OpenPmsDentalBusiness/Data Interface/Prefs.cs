@@ -407,6 +407,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateString(PrefName prefName,string newValue) {
+			newValue=ToStored(prefName.ToString(),newValue);
 			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
 				return Api.PreferencesArea.PreferenceSave.SetText(prefName.ToString(),newValue??"");
 			}
@@ -432,6 +433,12 @@ namespace OpenPmsDentalBusiness{
 			return retVal;
 		}
 
+		///<summary>An amount that is saved as its box has it is stored as a plain number (PrefC.ToStoredDouble); any other value is stored as it is.</summary>
+		public static string ToStored(string prefName,string newValue) {
+			Meth.NoCheckMiddleTierRole();
+			return Api.PreferencesArea.PreferenceKeys.Find(prefName)?.Type=="double" ? PrefC.ToStoredDouble(newValue) : newValue;
+		}
+
 		///<summary>Updates a pref string without using the cache classes.  Useful for multithreaded connections.</summary>
 		public static void UpdateStringNoCache(PrefName prefName,string newValue) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -448,6 +455,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Used for prefs that are non-standard.  Especially by outside programmers. Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateRaw(string prefName,string newValue) {
+			newValue=ToStored(prefName,newValue);
 			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName)) {//MA-ROUTE-PREFS
 				return Api.PreferencesArea.PreferenceSave.SetText(prefName,newValue??"");
 			}

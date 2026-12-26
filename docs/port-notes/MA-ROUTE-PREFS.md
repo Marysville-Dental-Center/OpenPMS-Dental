@@ -81,8 +81,9 @@ Each is a **bug** the move fixes (its number in [section 6](../specs/api-prefere
 | The backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
 | A new recall type refused for its settings | (cannot happen) | the type stays, and Save sends the settings again | the same outcome once saved |
 | A record somebody hid or deleted while the window was open | saved | refused, in the API's words; one that is stored already stays | the same: no window offers a hidden one |
+| An amount typed with a comma ("1,000") in Billing Options or Finance Charges | stored as typed until bug 23 | refused as no number | Closed: it is sent as a plain number |
 
-Five differences: four bugs of the program (2, 9, 16 with 20, and 22) and one decision; none is left to close. The rows marked "the same" end as before.
+Six differences: five bugs of the program (2, 9, 16 with 20, 22 and 23) and one decision; none is left to close. The rows marked "the same" end as before.
 
 ## To close by the API
 

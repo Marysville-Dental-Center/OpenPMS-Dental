@@ -353,7 +353,7 @@ namespace OpenPmsDental{
 			FinanceChargeAudit.LogRun(GetFinanceChargeRun(date,isCancelled:false));
 			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request; ...ChargeLastRun is runFinanceCharges'
 				if(radioFinanceCharge.Checked) {
-					if(Prefs.UpdateString(PrefName.FinanceChargeAPR,textAPR.Text) 
+					if(Prefs.UpdateString(PrefName.FinanceChargeAPR,textAPR.Text.Trim()=="" ? "0" : textAPR.Text)//blank is charged as 0
 						| Prefs.UpdateString(PrefName.FinanceChargeLastRun,POut.Date(date,false))
 						| Prefs.UpdateString(PrefName.FinanceChargeAtLeast,textAtLeast.Text)
 						| Prefs.UpdateString(PrefName.FinanceChargeOnlyIfOver,textOver.Text)

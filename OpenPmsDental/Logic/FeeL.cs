@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 					}
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcFeeEdit,0,"Procedure: "+fields[0]+", "
 						+feeOldStr
-						+", New Fee: "+fee.Amount.ToStringNetFx("c")+", "
+						+"New Fee: "+fee.Amount.ToStringNetFx("c")+", "
 						+"Fee Schedule: "+FeeScheds.GetDescription(feeSchedNum)+". "
 						+"Fee changed using the Import button in the Fee Tools window.",codeNum,
 						DateTime.MinValue);

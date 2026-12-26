@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 			Appointment appointmentOld=appointment.Copy();
 			appointment.AptDateTime=DateTimeClicked;
 			appointment.Op=OpNumClicked;
-			appointment.DateTimeAskedToArrive=_patient.AskToArriveEarly>0 ? appointment.AptDateTime.AddMinutes(-_patient.AskToArriveEarly) : DateTime.MinValue;
+			appointment.DateTimeAskedToArrive=Appointments.GetAskedToArrive(_patient,appointment.AptDateTime);
 			appointment=Appointments.AssignFieldsForOperatory(appointment);
 			AppointmentPlacedResult appointmentPlacedResult=null;
 			if(!AppointmentL.TrySave(this,() => {

@@ -111,7 +111,7 @@ namespace OpenPmsDentalBusiness {
 				if(!ListPrefNames.Contains(pair.Key)) {
 					continue;
 				}
-				string value=pair.Value??"";
+				string value=Prefs.ToStored(pair.Key.ToString(),pair.Value??"");
 				ClinicPref clinicPref=listClinicPrefsNew.FirstOrDefault(x => x.PrefName==pair.Key);
 				if(clinicPref!=null) {
 					clinicPref.ValueString=value;

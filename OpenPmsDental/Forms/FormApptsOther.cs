@@ -506,9 +506,7 @@ namespace OpenPmsDental {
 					Appointment appointmentOld=appointment.Copy();
 					appointment.AptDateTime=DateTimeClicked;
 					appointment.Op=OpNumClicked;
-					if(_patient!=null && _patient.AskToArriveEarly>0) {
-						appointment.DateTimeAskedToArrive=appointment.AptDateTime.AddMinutes(-_patient.AskToArriveEarly);
-					}
+					appointment.DateTimeAskedToArrive=Appointments.GetAskedToArrive(_patient,appointment.AptDateTime);//not the time of the day it was on before
 					appointment=Appointments.AssignFieldsForOperatory(appointment);
 					appointment.AptStatus=ApptStatus.Scheduled;
 					//25.3 audit detail: old and new date/time, operatory, provider and hygienist.

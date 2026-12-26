@@ -96,7 +96,7 @@ namespace P262BillingTests {
 
 		///<summary>What Billing Options' Save Defaults does with one clinic selected: it reads the clinic rows as the window does when it opens and
 		///after each save (RefreshClinicPrefs, which writes nothing) and saves the selected clinic's filter defaults with this General Message.</summary>
-		private static bool SaveBillingOptionsDefaults(long clinicNum,string generalMessage,string ageOfAccount="60") {
+		private static bool SaveBillingOptionsDefaults(long clinicNum,string generalMessage,string ageOfAccount="60",string excludeLessThan="5") {
 			BillingOptionsClinicDefaults.GetFilledDefaults(BillingOptionsClinicDefaults.GetRowsByClinic());
 			List<KeyValuePair<PrefName,string>> listValues=new List<KeyValuePair<PrefName,string>>() {
 				new KeyValuePair<PrefName,string>(PrefName.BillingIncludeChanged,"1"),
@@ -108,7 +108,7 @@ namespace P262BillingTests {
 				new KeyValuePair<PrefName,string>(PrefName.BillingExcludeNegative,"1"),
 				new KeyValuePair<PrefName,string>(PrefName.BillingExcludeInsPending,"0"),
 				new KeyValuePair<PrefName,string>(PrefName.BillingExcludeIfUnsentProcs,"0"),
-				new KeyValuePair<PrefName,string>(PrefName.BillingExcludeLessThan,"5"),
+				new KeyValuePair<PrefName,string>(PrefName.BillingExcludeLessThan,excludeLessThan),
 				new KeyValuePair<PrefName,string>(PrefName.BillingIgnoreInPerson,"0"),
 				new KeyValuePair<PrefName,string>(PrefName.BillingShowTransSinceBalZero,"0"),
 				new KeyValuePair<PrefName,string>(PrefName.BillingDefaultsNote,generalMessage),
@@ -577,6 +577,22 @@ namespace P262BillingTests {
 			Assert.AreEqual(1,CountAllRows(_clinicNumA));
 			Assert.IsFalse(BillingDefaultsByClinic.HasOwnSettings(_clinicNumA));
 			Assert.IsFalse(SaveBillingOptionsDefaults(_clinicNumB,"Clinic B message"),"Nothing changes the second time.");
+		}
+
+		///<summary>"Exclude if Balance is less than" 1,000 was stored with its comma, and the OpenPMS API's statements read that as 0.</summary>
+		[TestMethod]
+		public void BillingOptionsSave_AnAmountWithAComma_IsStoredAsAPlainNumber() {
+			SaveBillingOptionsDefaults(_clinicNumB,"Clinic B message",excludeLessThan:"1,000");
+			Assert.AreEqual("1000",DataCore.GetScalar("SELECT ValueString FROM clinicpref WHERE PrefName='BillingExcludeLessThan' AND ClinicNum="+POut.Long(_clinicNumB)));
+			string valueWas=PrefC.GetString(PrefName.BillingExcludeLessThan);
+			try {
+				Prefs.UpdateString(PrefName.BillingExcludeLessThan,"1,000");
+				Assert.AreEqual("1000",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='BillingExcludeLessThan'"));
+				Assert.AreEqual(1000,PrefC.GetDouble(PrefName.BillingExcludeLessThan));
+			}
+			finally {
+				Prefs.UpdateString(PrefName.BillingExcludeLessThan,valueWas);
+			}
 		}
 
 		[TestMethod]

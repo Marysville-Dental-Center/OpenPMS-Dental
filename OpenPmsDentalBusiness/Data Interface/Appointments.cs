@@ -5398,6 +5398,12 @@ namespace OpenPmsDentalBusiness{
 			return ReplaceTags.Finish(template.ToString(),isLast);
 		}
 
+		///<summary>When the patient of an appointment that was just given this time is asked to arrive: so many minutes before it as the patient's chart says, MinValue when it says none.</summary>
+		public static DateTime GetAskedToArrive(Patient patient,DateTime aptDateTime) {
+			Meth.NoCheckMiddleTierRole();
+			return patient!=null && patient.AskToArriveEarly>0 ? aptDateTime.AddMinutes(-patient.AskToArriveEarly) : DateTime.MinValue;
+		}
+
 		///<summary>Assigns the ProvNum, ProvHyg, IsHygiene, and ClinicNum to the appointment based on the appointment's operatory.
 		///Returns the updated appointment.</summary>
 		public static Appointment AssignFieldsForOperatory(Appointment appointmentNow) {
