@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				InsFilingCodeSubtypes.Update(frmInsFilingCodeSubtypeEdit.InsFilingCodeSubtypeCur);
+				frmInsFilingCodeSubtypeEdit.UpdateSubtype();
 			} 
 			catch(Exception ex){
 				MessageBox.Show(InsuranceCalls.GetUserText(ex));

@@ -427,6 +427,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Trojan:** a line that is not complete no longer stops the list; the program says how many lines it skipped. Plans that you do not have no longer add insurance companies to your list.
 - **834 import:** an insurance company without a name in the file is not imported; the result says so, and its patients stay in the file.
 - An insurance company needs a name: spaces alone are refused.
+- **Setup, Insurance Filing Codes:** a deleted subtype leaves the list at once, without "Not found", when insurance setup is saved through the OpenPMS API.
 - **Insurance plan, History of electronic benefits:** Import no longer gives this patient another family member's deductible, maximum or percentages. From another dependent's answer it takes only the family's benefits, and says whose plan to open for the rest.
   **Please check** plans where a dependent has individual benefits of their own that look like a brother's or sister's: the estimates use them. An administrator can list them ([how](../port-notes/BUGS-INSURANCE-4.md)).
 - **Insurance history:** when an eligibility answer changes a date of a patient's insurance history, the Audit Trail says so, as it does for a change made in the Insurance History window.

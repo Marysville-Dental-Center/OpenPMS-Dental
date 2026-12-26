@@ -146,6 +146,26 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(listBodies[0].ToJsonString().Contains("\"InsFilingCodeNum\":1"),"Only what moves.");
 		}
 
+		///<summary>Edit Filing Code stores the subtype when its window closes with OK, as Delete does too. A deleted one was stored again: "Not found", and the list kept it.</summary>
+		[TestMethod]
+		public void FilingCodesSubtype_DeletedInItsWindow_IsNotStoredAfterwards() {
+			InsFilingCodeSubtype insFilingCodeSubtype=_kit.Add(new InsFilingCodeSubtype { InsFilingCodeNum=3,Descript="Sub" });
+			long insFilingCodeSubtypeNum=insFilingCodeSubtype.InsFilingCodeSubtypeNum;
+			Userod userod=Security.CurUser;
+			WpfGalleryKit.RunSta(() => {
+				Security.CurUser=userod;//it is the thread's own
+				OpenPmsDental.FrmInsFilingCodeSubtypeEdit frmInsFilingCodeSubtypeEdit=new OpenPmsDental.FrmInsFilingCodeSubtypeEdit { InsFilingCodeSubtypeCur=insFilingCodeSubtype };
+				insFilingCodeSubtype.Descript="Changed";
+				frmInsFilingCodeSubtypeEdit.UpdateSubtype();
+				Assert.AreEqual("Changed",(string?)_kit.Get<InsFilingCodeSubtype>(insFilingCodeSubtypeNum)!["Descript"]);
+				frmInsFilingCodeSubtypeEdit.DeleteSubtype();
+				Assert.IsNull(_kit.Get<InsFilingCodeSubtype>(insFilingCodeSubtypeNum));
+				_kit.TakeRequests();
+				frmInsFilingCodeSubtypeEdit.UpdateSubtype();
+			});
+			_kit.AssertRequests();
+		}
+
 		[TestMethod]
 		public void PayerIds_OfAConnection_AndMedicaid() {
 			ElectID electID=InsuranceKit.Filled(new ElectID { PayorID="00001",CarrierName="Example Dental" });

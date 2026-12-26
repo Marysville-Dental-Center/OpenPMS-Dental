@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmInsFilingCodeSubtypeEdit:FrmODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
+		///<summary>Null once it was deleted here.</summary>
 		public InsFilingCodeSubtype InsFilingCodeSubtypeCur;
 
 		///<summary></summary>
@@ -40,12 +41,25 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				InsFilingCodeSubtypes.Delete(InsFilingCodeSubtypeCur.InsFilingCodeSubtypeNum);
+				DeleteSubtype();
 				IsDialogOK=true;
 			}
 			catch(Exception ex){
 				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 			}
+		}
+
+		public void DeleteSubtype() {
+			InsFilingCodeSubtypes.Delete(InsFilingCodeSubtypeCur.InsFilingCodeSubtypeNum);
+			InsFilingCodeSubtypeCur=null;
+		}
+
+		///<summary>Stores what was changed in the window, after it closed with OK. There is nothing to store of a subtype that was deleted: the OpenPMS API answers that it is not found.</summary>
+		public void UpdateSubtype() {
+			if(InsFilingCodeSubtypeCur==null) {
+				return;
+			}
+			InsFilingCodeSubtypes.Update(InsFilingCodeSubtypeCur);
 		}
 
 		private void FrmInsFilingcodeSubtypeEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
