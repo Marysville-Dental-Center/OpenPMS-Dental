@@ -41,14 +41,16 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   `deleteStatements`.
 - **Account module** (`ControlAccount`): invoices (`createStatementInvoice`, cancel deletes it), Limited and Limited Custom
   (`createLimitedStatement`), and the receipt, walkout, statement, e-mail and print paths (`createStatement`, `createStatementDocument`,
-  `getStatementPdf`). Deleting an image that a statement points to detaches it first (`detachStatementDocument`, only for statement
-  documents).
-- **Create List with "All" clinics** sends no clinic numbers (`StatementRunText.GetClinicNumsToSend`): only an empty `ClinicNums` makes the API take the dunning messages of "All" clinics (`ClinicNum` -2),
-  as the program did. Until this fix the window sent every clinic's number, and such a message was on no statement. For a user who is limited to some clinics "All" means those, so they are still sent.
+  `getStatementPdf`). Deleting an image that a statement points to takes it off the statement afterwards (`detachStatementDocument`, only for statement
+  documents): the API refuses it (409 `document_exists`) while the document is there. Until this fix the program asked first, so no statement's document could be deleted in Imaging.
+  A camera session deletes its photos in the same order (`OdPhotoStore.DeleteDocument`). `BillingL.PrintBatch` detaches a document that stays, for an electronic statement without a PDF, which the API would refuse;
+  no way leads there with statements routed: `BillingL.SendStatements` has one caller, the Billing List's Send, which goes to `sendStatements` before it.
 - **Electronic Billing** (`FormEbillSetup`): the e-bill rows through the API, the sign-ins through `setEbillCredentials` into the API's key
   store. They are never shown back: the boxes are empty, with "(kept)" in grey when the API holds one, and left blank keep it. The
   API takes the stored ones over at its deploy and empties the database columns.
 - **Dunning messages** (`FormDunningEdit`, `FormDunningSetup`): `createDunning`, `updateDunning`, `deleteDunning`.
+- **Create List with "All" clinics** sends no clinic numbers (`StatementRunText.GetClinicNumsToSend`): only an empty `ClinicNums` makes the API take the dunning messages of "All" clinics (`ClinicNum` -2),
+  as the program did. Until this fix the window sent every clinic's number, and such a message was on no statement. For a user who is limited to some clinics "All" means those, so they are still sent.
 - **Late charges** (`FormLateCharges`): `setStatementProdsLateCharge` and `clearStatementProdsLateCharge`. The statement products (the
   rows Late Charges reads) are now written for statements sent from the Billing List as well, which Open Dental's Billing sends never did
   (owner, 2026-12-12, "Fix the bug, consistently"; electronic statements sent without a PDF get rows with DocNum 0), so Late Charges may now

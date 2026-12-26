@@ -159,7 +159,7 @@ the refusals of bug 2; "Move selected item to the other patient?"; the rows and 
 to <task>. Detach document from this task before deleting the document."; to a lab order: "This image is attached to a lab order for this patient on <date>. Detach image from
 this lab order before deleting the image."; the other image of a pair goes too, after the same checks ("The other image of this X-ray (<category>, <date>) may not be deleted by
 you (Image Delete for its date), so neither image was deleted.", "... is attached to <task>. Detach it first; neither image was deleted.", "... is attached to a lab order. ...").
-Then the question; statements let go of it (`detachStatementDocument`, already the API's). Per document: shown on a sheet (a patient image field with this `DocNum`, or a referral
+Then the question. Statements let go of it once it is deleted (`detachStatementDocument`, already the API's, which refuses it before). Per document: shown on a sheet (a patient image field with this `DocNum`, or a referral
 letter's `DocNum`; not deleted sheets): "Cannot delete image, it is referenced by sheets with the following dates:" and each date; the file, "Could not delete file.  It may be in
 use by another program, flagged as read-only, or you might not have sufficient permissions."; log `ImageDelete` `Document Deleted: ...` **only when a file was there in a folder
 store**; the thumbnail; rows `document`, `documentadjust`, `documentpair`, `imagedraw`, `pearlrequest` by `DocNum`; `SignedImageEdit` `Signed image deleted: ...`. A stop leaves a

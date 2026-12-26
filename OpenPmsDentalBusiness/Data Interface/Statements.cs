@@ -425,6 +425,26 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetLong("SELECT COUNT(*) FROM statement WHERE DocNum="+POut.Long(docNum))>0;
 		}
 
+		///<summary>SP-STMT: those of the documents that are the copy of a statement, to be taken off it once they are deleted (DetachDeletedDocs). Most images are of none, and need no OpenPMS API. Throws an ApiException
+		///when there are some and the API can't be used, so that nothing is deleted.</summary>
+		public static List<long> GetDocNumsToDetach(IEnumerable<long> listDocNums) {
+			List<long> listDocNumsOfStatements=listDocNums.Where(x => HasStatementForDoc(x)).ToList();
+			if(listDocNumsOfStatements.Count>0) {
+				Api.ApiRouting.IsRouted(Api.ApiArea.Statements);
+			}
+			return listDocNumsOfStatements;
+		}
+
+		///<summary>SP-STMT: takes the deleted ones of the documents off their statements. After the delete, as the OpenPMS API refuses it (409 document_exists) for a document that is still there; one that could not be
+		///deleted stays on its statement. actionDetach is DetachDocFromStatements; a test gives its own.</summary>
+		public static void DetachDeletedDocs(List<long> listDocNums,Action<long> actionDetach) {
+			foreach(long docNum in listDocNums) {
+				if(Documents.GetByNum(docNum,doReturnNullIfNotFound:true)==null) {
+					actionDetach(docNum);
+				}
+			}
+		}
+
 		public static void DetachDocFromStatements(long docNum) {
 			if(docNum==0) {
 				return;//Avoid MiddleTier.

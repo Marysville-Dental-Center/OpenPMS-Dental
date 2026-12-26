@@ -28,6 +28,7 @@ namespace BPROCTests {
 		[TestInitialize]
 		public void TestInitialize() {
 			ProcDb.Begin();
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//a statement lets go of its document in this database, as the API would
 			_userodBefore=Security.CurUser;
 			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.InDatabase);
 			_patient=PatientT.CreatePatient(suffix:"Findings",lName:"Sample",fName:"Jane");
@@ -47,6 +48,7 @@ namespace BPROCTests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
 			Security.CurUser=_userodBefore;
 			PrefT.RevertPrefChanges();
 		}
@@ -124,6 +126,46 @@ namespace BPROCTests {
 				Assert.IsNotNull(Documents.GetByNum(docNum,doReturnNullIfNotFound:true),"It was not deleted.");
 				Assert.AreEqual(docNum,x.GetDocumentShowing(0)?.DocNum??0,"So it is still shown.");
 			},"it is referenced by sheets");
+		}
+
+		private long MakeStatementOf(long docNum) {
+			return Statements.Insert(new Statement { PatNum=_patient.PatNum,DateSent=DateTime.Today,IsSent=true,Mode_=StatementMode.InPerson,DocNum=docNum,Note="",NoteBold="",EmailSubject="",EmailBody="" });
+		}
+
+		private static long GetDocNumOfStatement(long statementNum) {
+			return PIn.Long(DataCore.GetTable("SELECT DocNum FROM statement WHERE StatementNum="+POut.Long(statementNum)).Rows[0][0].ToString());
+		}
+
+		///<summary>SP-STMT: the statement was asked to let go of its document before the delete. The OpenPMS API refuses that for a document that is still there, so no copy of a statement could be deleted.</summary>
+		[TestMethod]
+		public void TheCopyOfAStatementIsDeleted_AndThenTheStatementLetsGoOfIt() {
+			long docNum=MakeImage(_listSlots[0]);
+			long statementNum=MakeStatementOf(docNum);
+			int count=0;
+			OnDisplay(x => {
+				x.ActionDetachFromStatements=docNumDetached => {
+					Assert.AreEqual(docNum,docNumDetached);
+					Assert.IsNull(Documents.GetByNum(docNum,doReturnNullIfNotFound:true),"The document is gone by then.");
+					Statements.DetachDocFromStatements(docNumDetached);
+					count++;
+				};
+				WindowRig.Set(x,"_idxSelectedInMount",0);
+				x.DeleteDocument(isVerbose:false,doSecurityCheck:false,x.GetDocumentShowing(0));
+			});
+			Assert.AreEqual(1,count);
+			Assert.AreEqual(0,GetDocNumOfStatement(statementNum));
+		}
+
+		[TestMethod]
+		public void TheCopyOfAStatementThatCannotBeDeleted_StaysOnItsStatement() {
+			long docNum=MakeImage(_listSlots[0]);
+			long statementNum=MakeStatementOf(docNum);
+			ShowInASheet(docNum);
+			OnDisplay(x => {
+				WindowRig.Set(x,"_idxSelectedInMount",0);
+				x.DeleteDocument(isVerbose:false,doSecurityCheck:false,x.GetDocumentShowing(0));
+			},"it is referenced by sheets");
+			Assert.AreEqual(docNum,GetDocNumOfStatement(statementNum));
 		}
 
 		///<summary>MA-ROUTE-IMAGES, bug 71: the bar of the unmounted images let the refusal go, and the program's error window came instead of the reason.</summary>

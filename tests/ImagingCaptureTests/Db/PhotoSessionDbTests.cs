@@ -87,9 +87,23 @@ namespace ImagingCapture.Tests.Db {
 			Assert.AreEqual(-1,mountItemUnmounted.ItemOrder,"Unmounted, not deleted.");
 			Assert.IsFalse(store.GetMountState(mount.MountNum).ListSlots[3].IsFilled);
 			Assert.AreEqual(1,CaptureDb.GetLogsForPatient(EnumPermType.ImageEdit,patient.PatNum).Count(x => x.LogText.StartsWith("Camera session retake: ")));
-			//Delete: the row is gone.
-			store.DeleteDocument(documentRetaken,patient.PatNum);
+			//Delete: the row is gone, and only then does a statement let go of it (SP-STMT: the OpenPMS API refuses it before).
+			long statementNum=OpenPmsDentalBusiness.Crud.StatementCrud.Insert(new Statement { PatNum=patient.PatNum,DateSent=DateTime.Today,IsSent=true,DocNum=document.DocNum,Note="",NoteBold="",EmailSubject="",EmailBody="" });
+			List<long> listDetached=new List<long>();
+			store.ActionDetachFromStatements=x => {
+				Assert.IsNull(store.GetDocument(x),"The document is gone by then.");
+				listDetached.Add(x);
+			};
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+			try {
+				store.DeleteDocument(documentRetaken,patient.PatNum);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
+			}
 			Assert.IsNull(store.GetDocument(document.DocNum));
+			CollectionAssert.AreEqual(new[] { document.DocNum },listDetached);
+			DataCore.NonQ("DELETE FROM statement WHERE StatementNum="+POut.Long(statementNum));
 		}
 
 		///<summary>An image with an AI finding taken out of its slot by Retake, in the camera session (the store) and as the X-ray session does it (its

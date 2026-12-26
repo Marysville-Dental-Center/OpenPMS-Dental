@@ -194,6 +194,8 @@ namespace ImagingCapture.Photo {
 	///<summary>IPhotoStore through OpenPmsDentalBusiness.</summary>
 	public sealed class OdPhotoStore:IPhotoStore,ICaptureFiler {
 		public bool IsRouted => ImagesCalls.IsOn();
+		///<summary>Takes a deleted document (its DocNum) off the statements it was the copy of. A test puts its own here.</summary>
+		public Action<long> ActionDetachFromStatements { get; set; }=Statements.DetachDocFromStatements;
 
 		public CaptureFiled FileCapture(CaptureToFile captureToFile) {
 			return CaptureSaves.File(captureToFile);
@@ -293,10 +295,14 @@ namespace ImagingCapture.Photo {
 				throw new ApplicationException("The patient was not found.");
 			}
 			string patFolder=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-			if(Statements.HasStatementForDoc(document.DocNum)) {//SP-STMT: only a statement's document needs the OpenPMS API.
-				Statements.DetachDocFromStatements(document.DocNum);
-			}
+			List<long> listDocNumsOfStatements=Statements.GetDocNumsToDetach(new[] { document.DocNum });//SP-STMT: only a statement's document needs the OpenPMS API
 			ImageStore.DeleteDocuments(new List<Document> { document },patFolder);
+			try {
+				Statements.DetachDeletedDocs(listDocNumsOfStatements,ActionDetachFromStatements);//after the delete: the API refuses it for a document that is still there
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the photo is deleted, so this must not say that it could not be
+				OpenPmsDentalBusiness.Api.ApiLog.Write("SP-STMT: document "+document.DocNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" is deleted, but its statement still refers to it: "+ex.Message);
+			}
 		}
 
 		public void LogEdit(long patNum,string logText,long docNum) {

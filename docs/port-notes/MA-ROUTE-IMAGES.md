@@ -121,7 +121,7 @@ texts (`runImagesMaintenanceCheck`). Everything else asks Image Create in the pr
 |---|---|---|
 | Import, then Item Info; Cancel | nothing: two requests | cancelled: `deleteDocument` with `Reason: Cancelled` |
 | A file of the folder that is watched, when the mount is full | nothing: `createDocument`, then `dropImageIntoMount` | it is a single image, which shows |
-| Delete of an image that a statement shows | before it: the statement lets go of it (statements' own area) | as today |
+| Delete of an image that a statement shows | after it: the statement lets go of it (statements' own area; the API refuses it for a document that is still there) | as today |
 
 ## Parity
 

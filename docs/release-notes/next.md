@@ -582,6 +582,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - **Dunning messages of "All" clinics are on the statements again:** in a practice with clinics, Create List with "All" clinics left out the dunning messages set up for "All" clinics, since statements are made through the
   OpenPMS API (0.4). Messages set up for one clinic were not affected. Statements that were sent without the message stay as they are ([port note](../port-notes/SP-STMT.md)).
+- **The stored copy of a statement can be deleted in Imaging again:** since the same version the answer was "The document still exists", and nothing was deleted.
 
 ### Card charges, deposits, adjustments and payment plans
 

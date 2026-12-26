@@ -64,6 +64,8 @@ Here is the desired behavior:
 		public Patient PatientCur=null;
 		public bool IsPrinting=false;
 		public bool ShowError=false;
+		///<summary>Takes a deleted document (its DocNum) off the statements it was the copy of. A test puts its own here.</summary>
+		public Action<long> ActionDetachFromStatements=Statements.DetachDocFromStatements;
 		#endregion Fields - Public
 		
 		#region Fields - Private
@@ -369,24 +371,29 @@ Here is the desired behavior:
 			return listPartners;
 		}
 
-		///<summary>Deletes the specified document from the database and refreshes the tree view. Set securityCheck false when creating a new document that might get cancelled.  Document is passed in because it might not be in the tree if the image folder it belongs to is now hidden.</summary>
-		///<summary>SP-STMT: takes the documents off the statements they archive (detachStatementDocument, through the OpenPMS API, only for those that
-		///archive one). False with the reason shown when the API refused: nothing is deleted then.</summary>
-		private bool DetachFromStatements(IEnumerable<Document> documents) {
+		///<summary>SP-STMT: those of the documents that are the copy of a statement; most images are of none. Null with the reason shown when the OpenPMS API, which takes them off their statements, can't be used:
+		///nothing is deleted then.</summary>
+		private List<long> GetDocNumsOfStatements(IEnumerable<Document> documents) {
 			try {
-				foreach(Document documentDetach in documents) {
-					if(Statements.HasStatementForDoc(documentDetach.DocNum)) {//Most images archive no statement: no call then.
-						Statements.DetachDocFromStatements(documentDetach.DocNum);
-					}
-				}
-				return true;
+				return Statements.GetDocNumsToDetach(documents.Select(x => x.DocNum));
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);
-				return false;
+				return null;
 			}
 		}
 
+		///<summary>SP-STMT: takes the deleted ones of the documents off their statements (Statements.DetachDeletedDocs), after the delete.</summary>
+		private void DetachFromStatements(List<long> listDocNums) {
+			try {
+				Statements.DetachDeletedDocs(listDocNums,ActionDetachFromStatements);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,Lan.g(this,"The document is deleted, but its statement still refers to it.")+"\r\n"+ex.Message);
+			}
+		}
+
+		///<summary>Deletes the specified document from the database and refreshes the tree view. Set securityCheck false when creating a new document that might get cancelled.  Document is passed in because it might not be in the tree if the image folder it belongs to is now hidden.</summary>
 		public void DeleteDocument(bool isVerbose,bool doSecurityCheck,Document document) {
 			if(doSecurityCheck) {
 				//24.4: a signed image also needs SignedImageEdit.
@@ -440,7 +447,8 @@ Here is the desired behavior:
 					}
 				}
 			}
-			if(!DetachFromStatements(new[] { document }.Concat(listPartners))) {
+			List<long> listDocNumsOfStatements=GetDocNumsOfStatements(new[] { document }.Concat(listPartners));
+			if(listDocNumsOfStatements==null) {
 				return;
 			}
 			if(_controlVideoPlayer?.Document!=null && _controlVideoPlayer.Document.DocNum==document.DocNum) {
@@ -453,9 +461,11 @@ Here is the desired behavior:
 			}
 			catch(Exception ex) {  //Image could not be deleted, in use.
 				MessageBox.Show(this,ex.Message);
-				EventFillTree?.Invoke(this,true);//of a pair the other image may be gone
+				DetachFromStatements(listDocNumsOfStatements);//of a pair the other image may be gone
+				EventFillTree?.Invoke(this,true);
 				return;//it is still there, and stays on the screen
 			}
+			DetachFromStatements(listDocNumsOfStatements);
 			if(IsDocumentShowing()){
 				EventFillTree?.Invoke(this,false);
 				ClearObjects();
@@ -2453,6 +2463,7 @@ Here is the desired behavior:
 					+string.Join("\r\n",listSheets.Select(x => x.DateTimeSheet.ToShortDateString())));
 				return;
 			}
+			List<long> listDocNumsOfStatements=new List<long>();
 			if(!isEmpty){
 				if(!Security.IsAuthorized(EnumPermType.ImageDelete,_mountShowing.DateCreated)) {
 					return;
@@ -2471,21 +2482,25 @@ Here is the desired behavior:
 				if(!MsgBox.Show(MsgBoxButtons.YesNo,question)){
 					return;
 				}
-				if(!DetachFromStatements(_documentArrayShowing.Where(x => x!=null).Concat(listPartners))) {//overkill
+				listDocNumsOfStatements=GetDocNumsOfStatements(_documentArrayShowing.Where(x => x!=null).Concat(listPartners));//overkill
+				if(listDocNumsOfStatements==null) {
 					return;
 				}
 				try {
 					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else they go with the mount, below
 						ImageStore.DeleteDocuments(_documentArrayShowing.Concat(listPartners).ToArray(),PatFolder);
+						DetachFromStatements(listDocNumsOfStatements);
 					}
 				}
 				catch(Exception ex) {  //Image could not be deleted, in use.
 					MessageBox.Show(this,ex.Message);
+					DetachFromStatements(listDocNumsOfStatements);//those that are gone
 					return;
 				}
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: all of it in one save, logged by the API
 				if(TryDeleteMountRouted()) {
+					DetachFromStatements(listDocNumsOfStatements);
 					EventFillTree?.Invoke(this,false);
 					EventSelectTreeNode?.Invoke(this,nodeTypeAndKeyAbove);
 				}
