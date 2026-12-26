@@ -237,6 +237,56 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new[] { "0:"+id },GetDoseSpotIds(formUserEdit!.UserodCur.UserNum));
 			Assert.IsFalse(GetDoseSpotIds(userodOther.UserNum).Contains("0:"+id));
 		}
+
+		///<summary>Types an ID for a clinic in the window that Additional opens.</summary>
+		internal static void TypeDoseSpotIdOfClinic(Form form,string clinicAbbr,string id) {
+			OpenPmsDental.UI.GridOD gridOD=AccessRig.Get<OpenPmsDental.UI.GridOD>(form,"gridUserProperties");
+			int row=gridOD.ListGridRows.FindIndex(x => x.Cells[0].Text==clinicAbbr);
+			gridOD.ListGridRows[row].Cells[1].Text=id;
+			AccessRig.Call(form,"gridProvProperties_CellLeave",null,new OpenPmsDental.UI.ODGridClickEventArgs(1,row,MouseButtons.Left));
+			AccessRig.Call(form,"butOK_Click");
+		}
+
+		[TestMethod]
+		public void EditUser_DoseSpotIds_AreStoredAndCompared_WithoutBlanksAroundThem() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			Clinic clinic=ClinicT.CreateClinic(AccessRig.NewName("Clinic "));
+			Clinics.RefreshCache();
+			foreach((bool isForClinic,long clinicNumOther,string start,string startOther) in new[] { (false,0L," ",""),(true,0L," ",""),(false,clinic.ClinicNum,""," "),(true,0L,""," ") }) {
+				string what=isForClinic+" "+clinicNumOther+" '"+start+"' '"+startOther+"'";
+				Userod userod=AccessRig.NewUser();
+				Userod userodOther=AccessRig.NewUser();
+				string id=AccessRig.NewName("d");
+				InsertDoseSpotId(userodOther.UserNum,clinicNumOther,startOther+id+startOther);
+				List<string> Save(DialogResult[] arrayAnswers) {
+					return AccessRig.Run(() => {
+						using FormUserEdit formUserEdit=OpenUserEdit(userod);
+						if(isForClinic) {
+							AccessRig.Call(formUserEdit,"butDoseSpotAdditional_Click");
+						}
+						else {
+							AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text=start+id+start;
+						}
+						AccessRig.Call(formUserEdit,"butSave_Click");
+					},arrayAnswers,form => TypeDoseSpotIdOfClinic(form,clinic.Abbr,start+id+start));
+				}
+				StringAssert.Contains(Save(_arrayCancel).Single(),"Duplicate DoseSpot ID(s) found on multiple users.",what);
+				Assert.AreEqual(0,GetDoseSpotIds(userod.UserNum).Count,what);
+				Assert.AreEqual(1,Save(new[] { DialogResult.OK }).Count,what);
+				CollectionAssert.AreEqual(new[] { (isForClinic ? clinic.ClinicNum : 0)+":"+id },GetDoseSpotIds(userod.UserNum),what);
+				CollectionAssert.DoesNotContain(GetDoseSpotIds(userodOther.UserNum),clinicNumOther+":"+startOther+id+startOther,what);
+				UserOdPrefs.RefreshCache();
+			}
+		}
+
+		[TestMethod]
+		public void ADoseSpotId_IsFound_WhateverBlanksAreStoredAroundIt() {
+			Userod userod=AccessRig.NewUser();
+			string id=AccessRig.NewName("d");
+			InsertDoseSpotId(userod.UserNum,0," "+id+" ");
+			Assert.AreEqual(userod.UserNum,DoseSpot.FindUserId(id)!.UserNum);
+			Assert.IsNull(DoseSpot.FindUserId(id+"1"));
+		}
 		#endregion Edit User (5, 13, 15, 16)
 
 		#region The other windows (4, 13)

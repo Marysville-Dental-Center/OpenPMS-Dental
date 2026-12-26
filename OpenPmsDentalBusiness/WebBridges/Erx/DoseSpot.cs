@@ -261,8 +261,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else {
 					//The prescriber ID for each medication is the doctor that approved the prescription.
-					UserOdPref userOdPref=UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program)
-					.FirstOrDefault(x => x.ValueString==doseSpotMedicationWrapper.PrescriberId.ToString());
+					UserOdPref userOdPref=FindUserId(doseSpotMedicationWrapper.PrescriberId.ToString());
 					if(userOdPref==null) {//The Dose Spot User ID from this medication is not present in this database.
 						continue;//I don't know if we want to do anything with this.  Maybe we want to just get the ErxLog from before this medication was made.
 					}
@@ -444,7 +443,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The provider of a DoseSpot user, as SyncPrescriptionsFromDoseSpot finds it: the user's own, or the patient's for staff. Null when nobody here has that DoseSpot
 		///user; provider 0 keeps the one the prescription has.</summary>
 		private static (long provNum,bool isProvider)? GetPrescriber(string prescriberId,Patient patient) {
-			UserOdPref userOdPref=UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program).FirstOrDefault(x => x.ValueString==prescriberId);
+			UserOdPref userOdPref=FindUserId(prescriberId);
 			if(userOdPref==null) {
 				return null;
 			}
@@ -607,7 +606,27 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(Lans.g("DoseSpot","User")+" "+userod.UserName+" "+Lans.g("DoseSpot","has no DoseSpot user ID. "
 					+"DoseSpot issues one for each prescriber and proxy user; enter it in Security > User Edit."));
 			}
-			return userOdPref.ValueString.Trim();
+			return TrimUserId(userOdPref.ValueString);
+		}
+
+		///<summary>A DoseSpot user ID as it is stored, compared and sent: without blanks around it. "" for none.</summary>
+		public static string TrimUserId(string userId) {
+			Meth.NoCheckMiddleTierRole();
+			return (userId??"").Trim();
+		}
+
+		///<summary>The stored row, a user's default or one for a clinic, with this DoseSpot user ID; null when nobody has it.</summary>
+		public static UserOdPref FindUserId(string userId) {
+			Meth.NoCheckMiddleTierRole();
+			return UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program).FirstOrDefault(x => TrimUserId(x.ValueString)==TrimUserId(userId));
+		}
+
+		///<summary>The rows of other users than userNum that have one of these DoseSpot user IDs, as their default or for a clinic. One user can have the same ID at several clinics.</summary>
+		public static List<UserOdPref> GetUserIdsOfOthers(long userNum,IEnumerable<string> enumerableUserIds) {
+			Meth.NoCheckMiddleTierRole();
+			HashSet<string> hashSetUserIds=new HashSet<string>(enumerableUserIds.Select(TrimUserId).Where(x => x!=""));
+			return UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program)
+				.FindAll(x => x.UserNum!=userNum && hashSetUserIds.Contains(TrimUserId(x.ValueString)));
 		}
 
 		///<summary>Parses the passed in queryString for the value of the passed in parameter name.

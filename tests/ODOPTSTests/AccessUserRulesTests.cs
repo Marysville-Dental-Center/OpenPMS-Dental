@@ -148,14 +148,14 @@ namespace ODOPTSTests {
 		#endregion One's own password
 
 		#region Add User without Security Admin
-		private static List<string> AddUser(string userName,Action<FormUserEdit> actionFill) {
+		private static List<string> AddUser(string userName,Action<FormUserEdit> actionFill,Action<Form>? actionWindow=null) {
 			return AccessRig.Run(() => {
 				using FormUserEdit formUserEdit=new FormUserEdit(new Userod(),isFromAddUser:true) { IsNew=true };
 				AccessRig.Call(formUserEdit,"FormUserEdit_Load");
 				AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userName;
 				actionFill(formUserEdit);
 				AccessRig.Call(formUserEdit,"butSave_Click");
-			});
+			},actionWindow:actionWindow);
 		}
 
 		[TestMethod]
@@ -182,6 +182,35 @@ namespace ODOPTSTests {
 			//An administrator chooses one.
 			SignInWith(EnumPermType.SecurityAdmin);
 			Assert.AreEqual(0,AddUser(AccessRig.NewName("new "),x => AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listProv").SelectedIndex=1).Count);
+		}
+
+		[TestMethod]
+		public void AddUser_DoseSpotIds_AreComparedWithoutBlanksAroundThem() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.DefaultUserGroup,POut.Long(AccessRig.NewGroup())));
+			Clinic clinic=ClinicT.CreateClinic(AccessRig.NewName("Clinic "));
+			Clinics.RefreshCache();
+			Userod[] arrayUserods={ AccessRig.NewUser(),AccessRig.NewUser() };
+			string[] arrayIds={ AccessRig.NewName("d"),AccessRig.NewName("d") };
+			UserOdPref MakePref(int i,long clinicNum,string valueString) {
+				return new UserOdPref { UserNum=arrayUserods[i].UserNum,Fkey=Programs.GetCur(ProgramName.eRx).ProgramNum,FkeyType=UserOdFkeyType.Program,ClinicNum=clinicNum,ValueString=valueString };
+			}
+			UserOdPrefs.Insert(MakePref(0,0,arrayIds[0]));
+			UserOdPrefs.Insert(MakePref(1,clinic.ClinicNum," "+arrayIds[1]+" "));
+			UserOdPrefs.RefreshCache();
+			SignInWith(EnumPermType.AddNewUser);
+			string userName=AccessRig.NewName("new ");
+			const string REFUSAL="Another user has this DoseSpot User ID.";
+			StringAssert.Contains(AddUser(userName,x => {
+				AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listClinic").SelectedIndex=0;
+				AccessRig.Call(x,"butDoseSpotAdditional_Click");
+			},form => AccessUserTests.TypeDoseSpotIdOfClinic(form,clinic.Abbr," "+arrayIds[0])).Single(),REFUSAL);
+			foreach(string text in new[] { " "+arrayIds[0]+" ",arrayIds[1] }) {
+				StringAssert.Contains(AddUser(userName,x => {
+					AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listClinic").SelectedIndex=0;
+					AccessRig.Get<Control>(x,"textDoseSpotUserID").Text=text;
+				}).Single(),REFUSAL,text);
+			}
+			Assert.IsNull(Userods.GetUserByNameNoCache(userName));
 		}
 
 		[TestMethod]

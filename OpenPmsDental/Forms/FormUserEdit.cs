@@ -431,7 +431,6 @@ namespace OpenPmsDental{
 				AlertCategoryNums=_listAlertSubsUserTypesOld.Select(x => x.AlertCategoryNum).Distinct().ToList(),
 				AlertClinicNums=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).Distinct().Where(x => x<=0 || IsClinicShown(x)).ToList() };
 			GetAlertSubsNew(out List<long> listAlertCategoryNums,out List<long> listAlertClinicNums,out bool isAlertsChanged);
-			_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text.Trim();
 			UserEditRows rows=new UserEditRows { UserGroupNums=listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList(),ClinicNums=listClinicNums,IsRestricted=isRestricted,
 				LogOffAfterMinutes=ToMinutes(textLogOffAfterMinutes.Text),DictErxIds=ToErxIds(_listUserOdPrefsDoseSpotNew),AlertCategoryNums=listAlertCategoryNums,
 				AlertClinicNums=listAlertClinicNums,IsAlertsChanged=isAlertsChanged };
@@ -638,12 +637,10 @@ namespace OpenPmsDental{
 			}
 			UserodCur.BadgeId=textBadgeId.Text;
 			//Asked before anything is saved, so that Cancel leaves everything as it was.
-			//Get eRx prefs for all other users. The same user can use the same ID at multiple clinics so we don't want to compare against the prefs of the currently selected user.
-			List<UserOdPref> listOtherUserOdPrefs=UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program).FindAll(x => x.UserNum!=UserodCur.UserNum);
-			//This list is filled on load with all of the prefs for the current user and contains any changes made in FormUserPrefAdditional.
-			List<string> listIDsForUser=_listUserOdPrefsDoseSpotNew.FindAll(x => x!=_userOdPrefDoseSpotDefault).Select(x => x.ValueString).Distinct().ToList();
-			listIDsForUser.Add(textDoseSpotUserID.Text.Trim());
-			List<UserOdPref> listUserOdPrefsSameID=listOtherUserOdPrefs.FindAll(x => listIDsForUser.Contains(x.ValueString) && !x.ValueString.IsNullOrEmpty());
+			//This list is filled on load with all of the prefs for the current user and contains any changes made in FormUserPrefAdditional. The IDs are stored without blanks around them.
+			_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text;
+			_listUserOdPrefsDoseSpotNew.ForEach(x => x.ValueString=DoseSpot.TrimUserId(x.ValueString));
+			List<UserOdPref> listUserOdPrefsSameID=DoseSpot.GetUserIdsOfOthers(UserodCur.UserNum,_listUserOdPrefsDoseSpotNew.Select(x => x.ValueString));
 			string refusalNewUser=_isFromAddUser ? UserRules.GetRefusalOfNewUser(UserodCur.ProvNum,listUserOdPrefsSameID.Count>0,isStillRestricted,listClinicNumsPicked) : "";
 			if(refusalNewUser!="") {
 				MessageBox.Show(refusalNewUser);
@@ -653,7 +650,7 @@ namespace OpenPmsDental{
 				List<Userod> listUsers=Userods.GetUsers(listUserOdPrefsSameID.Select(x => x.UserNum).Distinct().ToList());
 				string message=$@"Duplicate DoseSpot ID(s) found on multiple users.
 DoseSpot ID(s):
-{string.Join(", ",listUserOdPrefsSameID.Select(x => x.ValueString).ToArray())}
+{string.Join(", ",listUserOdPrefsSameID.Select(x => DoseSpot.TrimUserId(x.ValueString)).Distinct())}
 Affected users:
 {string.Join(", ",listUsers.Select(x => x.UserName))}
 Click OK to remove the DoseSpot ID(s) from all other users. Only the current user, {UserodCur.UserName}, will have the listed ID(s). Click Cancel to manually remove the listed ID(s) from the current user before continuing.";
@@ -754,12 +751,11 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				UserOdPrefs.Sync(listOtherUsersCleared,listUserOdPrefsSameID);
 				string logText="";
 				for(int i=0;i<listUserOdPrefsSameID.Count;i++) {
-					logText+=$"DoseSpot ID {listUserOdPrefsSameID[i].ValueString} removed from user {Userods.GetUser(listUserOdPrefsSameID[i].UserNum).UserName}\r\n";
+					logText+=$"DoseSpot ID {DoseSpot.TrimUserId(listUserOdPrefsSameID[i].ValueString)} removed from user {Userods.GetUser(listUserOdPrefsSameID[i].UserNum).UserName}\r\n";
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,logText+$"The DoseSpot ID(s) have been added to {UserodCur.UserName}.");
 			}
 			//DoseSpot User ID Insert/Update/Delete
-			_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text.Trim();
 			//Only IDs are stored. The sync below deletes the row of one that was cleared; the user's IDs for other clinics stay.
 			_listUserOdPrefsDoseSpotNew.RemoveAll(x => string.IsNullOrWhiteSpace(x.ValueString));
 			DataValid.SetInvalid(InvalidType.Security);

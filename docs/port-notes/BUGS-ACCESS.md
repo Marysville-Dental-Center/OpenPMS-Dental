@@ -20,7 +20,7 @@ Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the
 |---|---|---|---|
 | Edit User, Save | writes what was changed in the window; what another computer changed meanwhile stays. The user's provider is written only when the user is given another one or none, and then only its instructor mark. A hidden provider or employee stays with the user | `FormUserEdit`, `Userods.UpdateChanged`, `Providers.ClearIsInstructor`; the Central Manager's Edit User | `AccessUserTests.EditUser_...` (10) |
 | Edit User, Unlock | forgets the failed attempts; what was typed in the window waits for Save | the same | the same |
-| Edit User, DoseSpot IDs | an ID another user has is asked about before anything is saved; clearing the default ID keeps those of the clinics; no empty row is stored | `FormUserEdit` | the same |
+| Edit User, DoseSpot IDs | an ID another user has is asked about before anything is saved; clearing the default ID keeps those of the clinics; no empty row is stored; IDs are stored and compared without blanks around them | `FormUserEdit`, `DoseSpot` | the same |
 | Edit a student or an instructor | an empty password box keeps the password, as the window says | `Userods.UpdateNameAndPassword`, `FormProvStudentEdit`, `FormProvEdit` | `AccessUserTests.Student_...`, `Instructor_...` |
 | Audit Trail, under Security Admin | a password changed (never the password); a user hidden, shown, unlocked, copied; a user group added, renamed, deleted; Set All, Set None; each changed setting of Global Security with its old and new value ("Lock includes administrators" in Preferences under the global lock's own permission, as its window logs it) | `AccessLog`, `SecuritySettings` | `AccessUserTests`, `AccessSettingsTests` |
 

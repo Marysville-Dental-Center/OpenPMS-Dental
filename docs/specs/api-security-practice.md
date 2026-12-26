@@ -92,7 +92,8 @@ row; `SecurityLogs.DeleteWithMaxPriKey` (removed 2026-12-25); every writer of `D
 - From Add User without Admin, any other choice than the group in `DefaultUserGroup`: `This user must be assigned to the default user group.`
 - `Invalid 'Automatic logoff time in minutes'.` + line break + `Must be blank, 0, or a positive integer.`
 - Clinics picked and the default clinic not among them: `User cannot have a default clinic that they are not restricted to.`
-- Then the question `Duplicate DoseSpot ID(s) found on multiple users. ...` with those users. OK takes the IDs from the others; Cancel saves nothing.
+- Then the question `Duplicate DoseSpot ID(s) found on multiple users. ...` with those users. OK takes the IDs from the others; Cancel saves nothing. An ID is stored and compared without
+  blanks around it.
 
 **What Edit User writes, in its order:** `userod` (what was changed), with `ClinicIsRestricted` = at least one clinic picked; `usergroupattach`; the former provider's `IsInstructor` 0 when the user gets another provider or
 none; `userclinic`; the other users' DoseSpot IDs, taken; the log-off override; `alertsub`; the user's DoseSpot IDs. An override saved while `SecurityLogOffAllowUserOverride` is off is saved, and says:
