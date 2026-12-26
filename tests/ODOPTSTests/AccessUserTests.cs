@@ -238,6 +238,36 @@ namespace ODOPTSTests {
 			Assert.IsFalse(GetDoseSpotIds(userodOther.UserNum).Contains("0:"+id));
 		}
 
+		///<summary>An old database can hold the ID of a user who is not in the table any more. The window stopped with an error after the ID was taken from that user, and stored it for nobody.</summary>
+		[TestMethod]
+		public void EditUser_DoseSpotIdOfAUserWhoIsGone_IsMoved() {
+			Userod userod=AccessRig.NewUser();
+			Userod userodOther=AccessRig.NewUser();
+			Userod userodGone=AccessRig.NewUser();
+			string id=AccessRig.NewName("d");
+			InsertDoseSpotId(userodGone.UserNum,0,id);
+			InsertDoseSpotId(userodOther.UserNum,0,id);
+			DataCore.NonQ("DELETE FROM userod WHERE UserNum="+POut.Long(userodGone.UserNum));
+			Userods.RefreshCache();
+			_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(Userods.GetUserNoCache(userod.UserNum));
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text=id;
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			string question=listMessages.Single();
+			StringAssert.Contains(question,"(unknown)");
+			StringAssert.Contains(question,userodOther.UserName);
+			CollectionAssert.AreEqual(new[] { "0:"+id },GetDoseSpotIds(userod.UserNum));
+			Assert.IsFalse(GetDoseSpotIds(userodOther.UserNum).Contains("0:"+id));
+			Assert.IsFalse(GetDoseSpotIds(userodGone.UserNum).Contains("0:"+id));
+			string log=LogTexts().Single();
+			StringAssert.Contains(log,"DoseSpot ID "+id+" removed from user (unknown)\r\n");
+			StringAssert.Contains(log,"DoseSpot ID "+id+" removed from user "+userodOther.UserName+"\r\n");
+			StringAssert.EndsWith(log,"The DoseSpot ID(s) have been added to "+userod.UserName+".");
+		}
+
 		///<summary>Types an ID for a clinic in the window that Additional opens.</summary>
 		internal static void TypeDoseSpotIdOfClinic(Form form,string clinicAbbr,string id) {
 			OpenPmsDental.UI.GridOD gridOD=AccessRig.Get<OpenPmsDental.UI.GridOD>(form,"gridUserProperties");

@@ -158,6 +158,7 @@ Found while routing, in the program's own path too, each with a test that failed
 | Permission tree: Fee Schedule Edit added a second row of the permission that comes with it to a group that had it | `SecurityRoutedWindowTests.PermissionTree_FeeSchedules_AddNoSecondRow` |
 | Student Edit: a new student had no fee schedule and no specialty, and Database Maintenance named them (`ProviderWithInvalidFeeSched`). They get the first of each list, as Edit Provider shows | `SecurityRoutedSetupTests.ANewStudent_GetsTheFirstFeeScheduleAndSpecialty` |
 | Sheet Defaults: a refusal of the OpenPMS API as another clinic was picked ended the program with an error; it is shown, and the clinic stays | `SecurityRoutedSetupTests.SheetDefaults_RefusedAsAnotherClinicIsPicked_TheClinicStays` |
+| Edit User, a DoseSpot ID that is also a user's who is gone (old rows): the window stopped with an error after it had taken the ID from the others, so nobody had it. The ID is moved; the question and the Audit Trail say "(unknown)" for that user | `AccessUserTests.EditUser_DoseSpotIdOfAUserWhoIsGone_IsMoved` |
 
 A user group whose new name was refused had the new name in the list until the window was opened again; it keeps the old one.
 

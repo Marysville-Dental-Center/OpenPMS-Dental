@@ -276,7 +276,7 @@ setup window closes: `SecurityAdmin` `Security Window`; `Setup` `Preferences`, `
 | | `User group '<name>' added`; `User group '<name>' renamed from '<old>'`; `User group '<name>' deleted` |
 | | `Permission '<PermType>' granted to '<group>'`; `Permission '<PermType>' revoked from '<group>'`; `Permission '<PermType>' changes made for '<group>'` (reports, denied adjustment types) |
 | | `All permissions granted to '<group>'`; `All permissions revoked from '<group>'`; `Report permissions have been changed.` |
-| | a line `DoseSpot ID <id> removed from user <UserName>` for each, then `The DoseSpot ID(s) have been added to <UserName>.` |
+| | a line `DoseSpot ID <id> removed from user <UserName>` for each (`(unknown)` for a user who is gone, whose row in an old database can still be there), then `The DoseSpot ID(s) have been added to <UserName>.` |
 | `BadgeIdEdit` | `The BadgeId for <UserName> was edited.` |
 | `ProviderAdd`, `ProviderEdit` | `Provider: <Abbr> added.`; `Provider: <Abbr> edited.`, `FKey` the provider |
 | `ProviderMerge` | `Providers merged: <from> merged into <into>.` + line break + `Rows changed: <n>` (served) |

@@ -423,6 +423,11 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>The user's name for the question and the Audit Trail line of the DoseSpot IDs. An ID can be left of a user who is not among the users any more (an old database).</summary>
+		private string GetNameOrUnknown(long userNum) {
+			return Userods.GetUser(userNum)?.UserName ?? "(unknown)";
+		}
+
 		///<summary>MA-ROUTE-SECURITY: the user with everything of this window, as one save through the OpenPMS API, which writes the Audit Trail and tells the other computers. listClinicNums: the
 		///clinics picked in the list. Refused, the window stays open with what was typed. isErxAsked: the question of the DoseSpot IDs was answered with OK.</summary>
 		private void SaveRouted(List<long> listClinicNums,bool isRestricted,bool isErxAsked,string startPassword) {
@@ -647,12 +652,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(listUserOdPrefsSameID.Count>0) {
-				List<Userod> listUsers=Userods.GetUsers(listUserOdPrefsSameID.Select(x => x.UserNum).Distinct().ToList());
+				List<long> listUserNums=listUserOdPrefsSameID.Select(x => x.UserNum).Distinct().ToList();
 				string message=$@"Duplicate DoseSpot ID(s) found on multiple users.
 DoseSpot ID(s):
 {string.Join(", ",listUserOdPrefsSameID.Select(x => DoseSpot.TrimUserId(x.ValueString)).Distinct())}
 Affected users:
-{string.Join(", ",listUsers.Select(x => x.UserName))}
+{string.Join(", ",listUserNums.Select(x => GetNameOrUnknown(x)))}
 Click OK to remove the DoseSpot ID(s) from all other users. Only the current user, {UserodCur.UserName}, will have the listed ID(s). Click Cancel to manually remove the listed ID(s) from the current user before continuing.";
 				if(!MsgBox.Show(MsgBoxButtons.OKCancel,message,"Duplicate DoseSpot IDs found")) {
 					return;
@@ -751,7 +756,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				UserOdPrefs.Sync(listOtherUsersCleared,listUserOdPrefsSameID);
 				string logText="";
 				for(int i=0;i<listUserOdPrefsSameID.Count;i++) {
-					logText+=$"DoseSpot ID {DoseSpot.TrimUserId(listUserOdPrefsSameID[i].ValueString)} removed from user {Userods.GetUser(listUserOdPrefsSameID[i].UserNum).UserName}\r\n";
+					logText+=$"DoseSpot ID {DoseSpot.TrimUserId(listUserOdPrefsSameID[i].ValueString)} removed from user {GetNameOrUnknown(listUserOdPrefsSameID[i].UserNum)}\r\n";
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,logText+$"The DoseSpot ID(s) have been added to {UserodCur.UserName}.");
 			}

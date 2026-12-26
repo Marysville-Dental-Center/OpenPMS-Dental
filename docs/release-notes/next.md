@@ -484,6 +484,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A password you must change at log-on is stored in one step; Cancel closes the program and changes nothing.
 - Edit User saves only what you changed, Unlock only unlocks, and clearing a user's DoseSpot ID keeps those of the clinics.
 - Edit User: blanks around a DoseSpot User ID are removed.
+- Edit User: a DoseSpot User ID that a user who no longer exists still has can be given to another user. The window stopped with an error, and nobody had the ID afterwards. The question and the Audit Trail name that user as "(unknown)".
 - The Audit Trail shows changed passwords (never the password), users hidden, shown, unlocked and copied, user groups added, renamed and deleted, Set All, Set None, and every change in Global Security.
 - Turning strong passwords on reaches the other computers at once, and saving Global Security no longer puts off the backup reminder.
 - A refused save in Edit Provider no longer removes the provider's future schedule.
