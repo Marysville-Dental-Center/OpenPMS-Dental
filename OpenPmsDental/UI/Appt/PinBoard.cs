@@ -292,7 +292,7 @@ namespace OpenPmsDental.UI {
 		#endregion Events - Mouse
 
 		#region Events - Other
-		void menuItemProv_Click(object sender,EventArgs e) {
+		private void menuItemProv_Click(object sender,EventArgs e) {
 			Appointment apt=Appointments.GetOneApt(ListPinBoardItems[SelectedIndex].AptNum);
 			if(apt==null) {
 				ClearAt(SelectedIndex);
@@ -330,7 +330,7 @@ namespace OpenPmsDental.UI {
 				}
 			}
 			#endregion Provider Term Date Check
-			List<Procedure> procsForSingleApt=Procedures.GetProcsForSingle(apt.AptNum,false);
+			List<Procedure> procsForSingleApt=Procedures.GetProcsForSingle(apt.AptNum,apt.AptStatus==ApptStatus.Planned);
 			if(Security.IsAuthorized(EnumPermType.AppointmentResize,suppressMessage:true) && MsgBox.Show(this,MsgBoxButtons.YesNo,"Change length for new provider?")){
 				List<long> codeNums=new List<long>();
 				for(int p=0;p<procsForSingleApt.Count;p++) {

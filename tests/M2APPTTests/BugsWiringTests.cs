@@ -35,6 +35,14 @@ namespace M2APPTTests {
 			Assert.IsFalse(Method("Forms","FormApptEdit.cs","FormApptEdit_FormClosing").Contains("CheckFrequencies()"),"asked after the save");
 		}
 
+		///<summary>Found by the API trial: the procedures of a planned appointment are attached to it as planned. Without them its length was worked out for no procedure, and they kept
+		///the old provider.</summary>
+		[TestMethod]
+		public void AnotherProviderOnThePinboard_IsForTheProceduresOfAPlannedAppointmentToo() {
+			string method=RepoFiles.StripLineComments(RepoFiles.GetMethod(RepoFiles.Read("OpenPmsDental","UI","Appt","PinBoard.cs"),"menuItemProv_Click"));
+			AssertInOrder(method,"Procedures.GetProcsForSingle(apt.AptNum,apt.AptStatus==ApptStatus.Planned)","Appointments.CalculatePattern(","Procedures.SetProvidersInAppointment(apt,procsForSingleApt,");
+		}
+
 		///<summary>api-appointments.md, section 9: an appointment of the Unscheduled List kept the time its old day asked the patient to arrive.</summary>
 		[TestMethod]
 		public void AnAppointmentPutAtAnotherTime_HasNoTimeToArriveOfItsOldDay() {
