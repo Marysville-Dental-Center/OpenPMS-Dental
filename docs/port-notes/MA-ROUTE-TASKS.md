@@ -105,7 +105,6 @@ number in the list below), or **CLOSE (program)**.
 | 4 | Audit Trail, every line | words in the computer's language | English | OWNER ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
 | 5 | A task moved in or out of a list below another | the lists above it are not all right | right | BUG 6 |
 | 6 | A subscription to a list that is someone's inbox | the owner's marks | the subscriber's | BUG 9 |
-| 7 | A task on an appointment that was deleted meanwhile | "Object reference not set", not saved | saved, "(appointment deleted)" in the line | BUG 13 |
 | 8 | A task sent to several lists: its notes; the line `New task added` | the time of sending; no line | the notes' own time; a line for each | BUG 15 |
 | 9 | A list archived with lists below it | those keep subscribers, reminders and inboxes | the whole tree | BUG 21 |
 | 10 | The withdraw task of a predetermination | no pop-up, no mark, no line | as any new task | BUG 22 |

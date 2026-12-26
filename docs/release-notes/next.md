@@ -866,6 +866,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A task about a patient who is no longer in the database opens again; it says "(patient deleted)". The reminders of the Appointments module are shown with such a task too.
 - Two task lists that are each other's parent, as an old database can have them, no longer close the program when tasks are shown or sent. Database Maintenance puts such lists right.
 - A task attachment whose image was deleted can be saved again.
+- A task that gets an appointment somebody deleted meanwhile is saved; the Audit Trail says "(appointment deleted)". Before, Save stopped with an error.
+- The Audit Trail's line of a task whose patient or appointment was changed holds the patients' numbers, no longer their names. Lines written before stay as they are.
 - Commlogs: when the program closes, only those you changed are saved, and an entry you chose not to save is not kept. An entry of a type that is hidden now keeps its type.
 - A commlog that could not be saved when the program was closed for you (all workstations shut down, an automatic log off) is no longer lost: it is kept on that computer and offered when you sign in there again.
 - A new referral that is not added after all, because one of the same name exists, no longer leaves its commlogs behind.

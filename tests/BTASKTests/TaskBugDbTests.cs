@@ -128,7 +128,7 @@ namespace BTASKTests {
 			}
 		}
 
-		#region The save and its marks (bugs 1, 2, 4, 18, 20)
+		#region The save and its marks (bugs 1, 2, 4, 13, 18, 20)
 		[TestMethod]
 		public void Bug1_AChangedDescription_PopsUp_TheShortOneDoesNot() {
 			Task taskOld=NewTask(_taskListNum);
@@ -229,7 +229,46 @@ namespace BTASKTests {
 			Tasks.Insert(taskNew);
 			Assert.IsFalse(Tasks.WasTaskAltered(taskNew));
 		}
-		#endregion The save and its marks (bugs 1, 2, 4, 18, 20)
+
+		[TestMethod]
+		public void AChangedPatientOrAppointment_IsLoggedByNumber_WithoutTheName() {
+			long patNumA=PatientT.CreatePatient(suffix:"LogA",lName:"Samplelog",fName:"Jane").PatNum;
+			long patNumB=PatientT.CreatePatient(suffix:"LogB",lName:"Samplelog",fName:"John").PatNum;
+			DateTime dateTimeApt=new DateTime(2026,5,6,9,30,0);
+			long aptNum=AppointmentT.CreateAppointment(patNumB,dateTimeApt,0,0,procDescript:"Exam, PA").AptNum;
+			string about="appointment for patient #"+patNumB+"  "+dateTimeApt.ToString()+"  Exam, PA";
+			AssertObjectLog(TaskObjectType.None,0,TaskObjectType.Patient,patNumA,"none","patient #"+patNumA,patNumA);
+			AssertObjectLog(TaskObjectType.Patient,patNumA,TaskObjectType.Patient,patNumB,"patient #"+patNumA,"patient #"+patNumB,patNumB);
+			AssertObjectLog(TaskObjectType.Patient,patNumA,TaskObjectType.None,0,"patient #"+patNumA,"none.",0);
+			AssertObjectLog(TaskObjectType.Patient,patNumA,TaskObjectType.Appointment,aptNum,"patient #"+patNumA,about,patNumB);
+			AssertObjectLog(TaskObjectType.Appointment,aptNum,TaskObjectType.Patient,patNumA,about,"patient #"+patNumA,patNumA);
+		}
+
+		[TestMethod]
+		public void Bug13_AnAppointmentDeletedMeanwhile_IsSaved_AndLoggedAsDeleted() {
+			long patNum=PatientT.CreatePatient(suffix:"LogC",lName:"Samplelog",fName:"Jane").PatNum;
+			long aptNum=AppointmentT.CreateAppointment(patNum,new DateTime(2026,5,6,9,30,0),0,0,procDescript:"Exam").AptNum;
+			DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+aptNum);
+			AssertObjectLog(TaskObjectType.None,0,TaskObjectType.Appointment,aptNum,"none","appointment for (appointment deleted)",0);
+			AssertObjectLog(TaskObjectType.Appointment,aptNum,TaskObjectType.Patient,patNum,"appointment for (appointment deleted)","patient #"+patNum,patNum);
+		}
+
+		///<summary>Saves a task whose patient or appointment changed, as Edit Task does, and checks the row and the one line of the Audit Trail.</summary>
+		private void AssertObjectLog(TaskObjectType objectTypeOld,long keyNumOld,TaskObjectType objectType,long keyNum,string from,string to,long patNumLog) {
+			Task taskOld=NewTask(_taskListNum,x => { x.ObjectType=objectTypeOld; x.KeyNum=keyNumOld; });
+			Task task=taskOld.Copy();
+			task.ObjectType=objectType;
+			task.KeyNum=keyNum;
+			Assert.AreEqual("",GetRefusal(() => Tasks.Update(task,taskOld)));
+			Task taskDb=Tasks.GetOne(task.TaskNum);
+			Assert.AreEqual(objectType,taskDb.ObjectType);
+			Assert.AreEqual(keyNum,taskDb.KeyNum);
+			System.Data.DataRow row=DataCore.GetTable("SELECT PatNum,LogText FROM securitylog WHERE PermType="+(int)EnumPermType.TaskEdit
+				+" AND FKey="+task.TaskNum).Rows.Cast<System.Data.DataRow>().Single();
+			Assert.AreEqual("Task object type changed from "+from+" to object type "+to,row["LogText"].ToString());
+			Assert.AreEqual(patNumLog,PIn.Long(row["PatNum"].ToString()));
+		}
+		#endregion The save and its marks (bugs 1, 2, 4, 13, 18, 20)
 
 		#region Read-only tasks
 		[TestMethod]

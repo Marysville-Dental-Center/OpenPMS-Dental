@@ -1488,59 +1488,8 @@ namespace OpenPmsDentalBusiness{
 				TaskEditCreateLog(Lans.g("Tasks","Changed user from")+" "+Userods.GetName(taskOld.UserNum),task);//+" To "+Userods.GetName(task.UserNum)),task);
 			}
 			if(task.KeyNum!=taskOld.KeyNum) {//We know at this point that SOMETHING with the task association changed.
-				Patient patientOld=null;
-				Patient patientNew=null;
-				string log="";
-				#region Old Task Object Type
-				if(taskOld.KeyNum > 0) {//Old task had a patient/appointment
-					if(taskOld.ObjectType==TaskObjectType.Patient) {//It was a patient
-						patientOld=Patients.GetLim(taskOld.KeyNum);
-						log+=Lans.g("Tasks","Task object type changed from patient")+" "+patientOld.GetNameFL()+" ";
-					}
-					else {//It was an appointment
-						log+=Lans.g("Tasks","Task object type changed from appointment for")+" ";
-						Appointment appointmentOld=Appointments.GetOneApt(taskOld.KeyNum);
-						if(appointmentOld==null) {
-							log+=Lans.g("Tasks","(appointment deleted)")+" ";
-						}
-						else {
-							patientOld=Patients.GetLim(appointmentOld.PatNum);
-							log+=Lans.g("Tasks",patientOld.GetNameLF()
-								+"  "+appointmentOld.AptDateTime.ToString()
-								+"  "+appointmentOld.ProcDescript+" ");
-						}
-					}
-				}
-				else {//Old task had "None"
-					log+=Lans.g("Tasks","Task object type changed from none")+" ";
-				}
-				#endregion
-				#region New Task Object Type
-				if(task.KeyNum > 0) {//New task has a patient/appointment
-					if(task.ObjectType==TaskObjectType.Patient) {//It was a patient
-						patientNew=Patients.GetLim(task.KeyNum);
-						log+=Lans.g("Tasks","to object type patient")+" "+patientNew.GetNameFL();
-					}
-					else {//It was an appointment
-						log+=Lans.g("Tasks","to object type appointment for")+" ";
-						Appointment appointmentNew=Appointments.GetOneApt(task.KeyNum);
-						patientNew=Patients.GetLim(appointmentNew.PatNum);
-						if(appointmentNew==null) {
-							log+=Lans.g("Tasks","(appointment deleted)");
-						}
-						else {
-							log+=Lans.g("Tasks",patientNew.GetNameLF()
-								+"  "+appointmentNew.AptDateTime.ToString()
-								+"  "+appointmentNew.ProcDescript);
-						}
-					}
-				}
-				else {
-					log+=Lans.g("Tasks","to object type none.");
-				}
-				#endregion
-				//Make a log depending on what happened with the object type association.
-				TaskEditCreateLog(log,task);
+				TaskEditCreateLog(Lans.g("Tasks","Task object type changed from")+" "+GetObjectForLog(taskOld,"none")
+					+" "+Lans.g("Tasks","to object type")+" "+GetObjectForLog(task,"none."),task);
 			}
 			if(task.TaskListNum!=taskOld.TaskListNum && taskOld.TaskListNum==0) {
 				TaskEditCreateLog(Lans.g("Tasks","Task moved from Main"),task);
@@ -1550,6 +1499,24 @@ namespace OpenPmsDentalBusiness{
 				TaskList taskListOld = TaskLists.GetOne(taskOld.TaskListNum)??new TaskList() { Descript=RecordReferenceText.Of(RecordKind.TaskList,taskOld.TaskListNum) };//NAMES-2
 				TaskEditCreateLog(Lans.g("Tasks","Task moved from")+" "+taskListOld.Descript,task);
 			}
+		}
+
+		///<summary>What a task is about, in the words of the log line that says it changed: the patient by number, never by name (NAMES-2; the Audit
+		///Trail stores ids), an appointment by its patient, time and procedures. The OpenPMS API writes the same words.</summary>
+		private static string GetObjectForLog(Task task,string textNone) {
+			if(task.KeyNum<=0) {
+				return Lans.g("Tasks",textNone);
+			}
+			if(task.ObjectType==TaskObjectType.Patient) {
+				return RecordReferenceText.Of(RecordKind.Patient,task.KeyNum);
+			}
+			Appointment appointment=Appointments.GetOneApt(task.KeyNum);
+			if(appointment==null) {//deleted, perhaps while the task's window was open
+				return Lans.g("Tasks","appointment for")+" "+Lans.g("Tasks","(appointment deleted)");
+			}
+			return (Lans.g("Tasks","appointment for")+" "+RecordReferenceText.Of(RecordKind.Patient,appointment.PatNum)
+				+"  "+appointment.AptDateTime.ToString()
+				+"  "+appointment.ProcDescript).TrimEnd();
 		}
 
 		///<summary>This update method doesn't do any of the typical checks for the Task update.Do not use this method. Instead use Update(Task task,Task oldTask).</summary>

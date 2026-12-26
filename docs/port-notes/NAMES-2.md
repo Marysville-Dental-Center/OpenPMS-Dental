@@ -52,7 +52,7 @@ Every text the program writes that names a record now carries its reference, wri
 - **Patient names in the Audit Trail** (design 6.4; the owner, 2026-12-20: "Audit trail store ids"): the inherited entries that wrote a
   patient's name (adjustments, claims created, saved, previewed, cancelled and deleted, insurance and patient payments, voids and returns,
   recurring charges, payment plan guarantors, the superfamily disbanded, Rx from a procedure group, the capture recovery's assign, reassign
-  and discard) write "patient #N". Old entries are never rewritten. Employee, referral and user names stay as they are.
+  and discard; a task's patient or appointment changed, found later) write "patient #N". Old entries are never rewritten. Employee, referral and user names stay as they are.
 
 - **The Database Maintenance log** (dbmlog), a log: "Added new claim from ClaimProcWithInvalidClaimNum. patient #N", without the name
   (Open Dental wrote "N - First Last"); the maintenance window's own result lines, which the administrator reads, keep the name.

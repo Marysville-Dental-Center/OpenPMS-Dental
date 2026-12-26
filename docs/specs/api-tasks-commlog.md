@@ -136,7 +136,7 @@ Patient: the task's patient, or its appointment's (0 when that is gone). `FKey` 
 | `Task marked done`, `Task marked new` | the status changed to it (nothing for Viewed) |
 | `Task description edited` | |
 | `Changed user from <old user name>` | |
-| `Task object type changed from patient <first last> to object type patient <first last>`; `... from appointment for <last, first>  <date time>  <procedures> ...`; `(appointment deleted)`; `from none`; `to object type none.` | the patient or appointment changed. **Names are stored in the log:** the API writes record references (`RecordReferenceText`) instead, by the standing rule that logs hold numbers |
+| `Task object type changed from patient #<number> to object type patient #<number>`; `... from appointment for patient #<number>  <date time>  <procedures> ...`; `(appointment deleted)`; `from none`; `to object type none.` | the patient or appointment changed. The patients are record references (`RecordReferenceText`), in the program and in the API: logs hold numbers. The program stored their names until bug 13 was fixed |
 | `Task moved from Main`; `Task moved from <list name>` | the list changed (a deleted list: its record reference) |
 | `Deleted task` (from the trunk); `Deleted task from tasklist <list name>.`; `Deleted task from tasklist. Task list no longer exists.` | before the delete |
 | `TaskDelete`, patient 0, `FKey` 0: `Task <n> deleted` | after it (`RecordReferenceText`, first letter raised), also for a new task that was cancelled |
@@ -698,7 +698,8 @@ exactly what the API must do.
     **Fixed.** "none" for no priority, "(DELETED)" for a deleted definition, as for a deleted list.
 13. `DI/Tasks.cs:1346-1348`: attaching an appointment that was deleted meanwhile reads its patient before the null check; staff see "Object reference not set..." and cannot save.
     Rule: what the code means: the task is saved, with "(appointment deleted)" in the line. (API)
-    **Fixed in the API**, not in the program: the task is saved, and the line says `to object type appointment for (appointment deleted)`; its patient is 0.
+    **Fixed**, in the program and in the API: the task is saved, and the line says `to object type appointment for (appointment deleted)`; its patient is 0.
+    The line names the patients by number in both (`Task object type changed from patient #1 to object type patient #2`); the program wrote their names until then (NAMES-2).
 14. `F/FormTaskEdit.cs:1219`, `UC/UserControlTasks.cs:2184,2548`: delete and paste put the acting user in the history's `UserNum`, the author, not in `UserNumHist`: the author is
     lost from that row, and the next row reads "Task author changed". (API)
     **Fixed**, here because the deleted task's history is the only record of its author: `UserNum` stays the author, `UserNumHist` is who deleted or pasted it. Rows written before stay as they are.
