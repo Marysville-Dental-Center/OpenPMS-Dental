@@ -254,7 +254,7 @@ Down number the category (part 2, bug 25). Signal Defs 14.
 - **BlockoutTypes** (F/FormDefEditBlockout.cs:45): "Name required."; the value from two boxes, `DC` first, then `NS`; colour; Hidden with the hide rules of 3.1.3 (bug 4, fixed).
 - **ImageCats** (F/FormDefEditImages.cs:215-297), in order:
   1. The row is the preference `TaskAttachmentCategory` and Task Attachments is unticked: asks "This image category is currently being used to store task attachments. You will
-     have to select a new image category in Setup->Tasks to continue using task attachments. Continue?". Yes sets the preference to 0 once the checks below pass; the API sends Prefs (bug 5).
+     have to select a new image category in Setup > Manage > Tasks to continue using task attachments. Continue?". Yes sets the preference to 0 once the checks below pass; the API sends Prefs (bug 5).
   2. Hidden newly ticked: the hide rules of 3.1.3 (bug 4, fixed).
   3. "Name required."
   4. The value: letters in the order `X M F L P S T R A C B U Y N`. At most one of `P S T R A C B U Y N` (each box unticks the others); `X M F L` are free.

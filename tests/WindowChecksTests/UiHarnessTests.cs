@@ -344,7 +344,7 @@ namespace WindowChecksTests {
 		[TestMethod]
 		public void WindowsTsv_MenuRows_AreTheMainMenusItems_AndOpenTheirWindow() {
 			List<string[]> listItems=GetMainMenuItems();
-			Assert.IsTrue(listItems.Any(x => x[0]=="Schedules" && x[1]=="menuItemSched_Click" && x[2]=="Setup"),"the menu parser finds Setup > Appointments > Schedules");
+			Assert.IsTrue(listItems.Any(x => x[0]=="Schedules" && x[1]=="menuItemSched_Click" && x[2]=="Appointments"),"the menu parser finds Setup > Appointments > Schedules");
 			string sourceMain=ClassSource("FormOpenDental");
 			Assert.IsTrue(CreatesWindow(sourceMain,"menuItemSched_Click","FormSchedule"));
 			Assert.IsFalse(CreatesWindow(sourceMain,"menuItemSched_Click","FormDefinitions"),"another window is not taken for the handler's");

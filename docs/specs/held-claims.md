@@ -26,7 +26,7 @@ The end-of-day claims check already lists held claims as not sent; nothing chang
   Manage module's **Send Claims**), at the end of its electronic-claims group (after **Get Reports**, U7). Held claims are the claims
   Send E-Claims handed to the API, so their home is beside it (U11 allows a fork button in Open Dental's window). The button is shown when
   this computer has an OpenPMS API address (U8); when the API does not offer deliveries, the window says so.
-- **Clearinghouse Payers** (setup part, U2 and U9): a new window, opened from a **Payers** button in **Setup > Family/Insurance >
+- **Clearinghouse Payers** (setup part, U2 and U9): a new window, opened from a **Payers** button in **Setup > Family / Insurance >
   Clearinghouses**, shown when this computer has an OpenPMS API address. The setting is kept by the API (its owner); the window is only
   where staff change it.
 - No main-toolbar count (U4 allows three, and a queue of held claims is checked when claims are sent, from Send Claims).

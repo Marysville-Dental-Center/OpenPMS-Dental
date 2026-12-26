@@ -81,7 +81,7 @@ By [ui-organization.md](ui-organization.md) (section 6.1's list):
   alerts (n)**; it is answered from that alert in the Manage module's **Workflow**, Alerts tab (question 3). No new count, window or menu.
   (ALERTS-ONE, [consistency-fixes.md](consistency-fixes.md) section 4: the alert is now in the Alerts window and counted in Alerts (n); its
   **Open** answers it.)
-- **Setup part, payers** (U2, U9): **Setup > Family/Insurance > Clearinghouses > Payers** (HELD-CLAIMS), gaining **Add** and **Edit**.
+- **Setup part, payers** (U2, U9): **Setup > Family / Insurance > Clearinghouses > Payers** (HELD-CLAIMS), gaining **Add** and **Edit**.
   The API keeps the settings; the window is where they are changed.
 - **Claim attachments** (U11, U12): Open Dental's claim window, Attachments tab, the one place a claim's images are attached; changed only
   for the API connection, with the owner's approval (question 5).

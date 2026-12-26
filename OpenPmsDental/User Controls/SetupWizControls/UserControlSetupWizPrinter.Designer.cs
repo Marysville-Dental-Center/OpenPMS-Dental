@@ -566,7 +566,7 @@
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(376, 34);
 			this.label7.TabIndex = 46;
-			this.label7.Text = "Further changes can be made by going to \r\nSetup -> Images -> Imaging Quality or c" +
+			this.label7.Text = "Further changes can be made by going to \r\nSetup -> Imaging -> Scanning or c" +
     "licking \'Advanced\'.\r\n";
 			this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 

@@ -169,7 +169,7 @@ namespace OpenPmsDental{
 			MenuItemOD menuItemAppts=new MenuItemOD("Appointments");
 			menuItemSetup.Add(menuItemAppts);
 			LayoutSubMenuAppts(menuItemAppts);
-			//Family/Insurance------------------------------------------------------------------------------------------------
+			//Family / Insurance----------------------------------------------------------------------------------------------
 			MenuItemOD menuItemFamIns=new MenuItemOD("Family / Insurance");
 			menuItemSetup.Add(menuItemFamIns);
 			LayoutSubMenuFamIns(menuItemFamIns);
@@ -235,7 +235,7 @@ namespace OpenPmsDental{
 			menuItemAppts.Add("Schedules",menuItemSched_Click);
 		}
 
-		///<summary>Setup: Family/Insurance</summary>
+		///<summary>Setup: Family / Insurance</summary>
 		private void LayoutSubMenuFamIns(MenuItemOD menuItemFamIns) {
 			menuItemFamIns.Add("Claim Forms",menuItemClaimForms_Click);
 			menuItemFamIns.Add("Clearinghouses",menuItemClearinghouses_Click);

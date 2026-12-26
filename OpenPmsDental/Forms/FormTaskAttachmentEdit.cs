@@ -122,7 +122,7 @@ namespace OpenPmsDental {
 		private bool TryImportDoc(string filePath) {
 			long imageCategory=PrefC.GetLong(PrefName.TaskAttachmentCategory);
 			if(imageCategory==0) {
-				MsgBox.Show(this,"No image category to store attachments has been set in Setup->Tasks.");
+				MsgBox.Show(this,"No image category to store attachments has been set in Setup > Manage > Tasks.");
 				return false;
 			}
 			try {

@@ -286,7 +286,7 @@ namespace UiRefreshTests {
 				using Form form=new Form();
 				form.Controls.Add(menuOD);
 				menuOD.CreateControl();
-				MenuItemOD menuItemFamIns=new MenuItemOD("Family/Insurance");
+				MenuItemOD menuItemFamIns=new MenuItemOD("Family / Insurance");
 				menuOD.Add(menuItemFamIns);
 				typeof(FormOpenDental).GetMethod("LayoutSubMenuFamIns",FLAGS)!.Invoke(formOpenDental,new object[] { menuItemFamIns });
 				//RefreshMenuFrontDesk on a computer with an OpenPMS API address (the field is not on main).

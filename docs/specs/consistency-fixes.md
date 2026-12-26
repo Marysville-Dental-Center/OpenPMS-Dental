@@ -375,7 +375,7 @@ Alerts, at 100% and 150%.
 
 ## 5. F10: one payer list, Clearinghouse Payers (PAYERS-ONE)
 
-**The problem.** **Setup > Family/Insurance > Payer IDs** (`OpenPmsDental/Main Modules/FormOpenDentalMenus.cs:275`, `FormElectIDs`, table
+**The problem.** **Setup > Family / Insurance > Payer IDs** (`OpenPmsDental/Main Modules/FormOpenDentalMenus.cs:275`, `FormElectIDs`, table
 `electid`) lists the payer IDs carriers pick their electronic ID from (Insurance Plan's **Search IDs**, `OpenPmsDental/Forms/FormInsPlan.cs:1319`,
 and the payer names beside the ID, `:773`). **Clearinghouses > Payers** (`FormClearinghousePayers`, the API's) lists the payers the API
 reaches, with their IDs and carriers. A payer added to one is not in the other; staff have two payer lists.
@@ -385,7 +385,7 @@ other clearinghouses and links to it.")
 
 **What staff see.** When the API is the default dental clearinghouse and this computer has an API address (local facts at sign-in, U8):
 
-- **Setup > Family/Insurance > Payer IDs** opens **Clearinghouse Payers**, the one list (U12; Open Dental's menu item keeps its name and
+- **Setup > Family / Insurance > Payer IDs** opens **Clearinghouse Payers**, the one list (U12; Open Dental's menu item keeps its name and
   place, U11 with the owner's approval). Clearinghouses > Payers stays as its shortcut (U5).
 - **Clearinghouse Payers** gains a **Medicaid** column, and **Other clearinghouses' payer IDs...**, opening Open Dental's Payer IDs window,
   shown when a clearinghouse other than the API is set up (the medical default, for example).

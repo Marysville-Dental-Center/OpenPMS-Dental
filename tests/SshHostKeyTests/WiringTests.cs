@@ -134,9 +134,9 @@ namespace SshHostKeyTests {
 		[TestMethod]
 		public void Window_MenuAndButton_NeedSecurityAdmin() {
 			string menus=TestDb.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDentalMenus.cs");
-			StringAssert.Contains(menus,"menuItemSetup.Add(\"SSH Host Keys\",menuItemSshHostKeys_Click);");
-			Assert.IsTrue(menus.IndexOf("\"Spell Check\"")<menus.IndexOf("\"SSH Host Keys\"") && menus.IndexOf("\"SSH Host Keys\"")<menus.IndexOf("\"Tasks\""),
-				"In the Setup list, in its place.");
+			StringAssert.Contains(menus,"menuItemAdvSetup.Add(\"SSH Host Keys\",menuItemSshHostKeys_Click);");
+			Assert.IsTrue(menus.IndexOf("\"Scheduled Processes\"")<menus.IndexOf("\"SSH Host Keys\"") && menus.IndexOf("\"SSH Host Keys\"")<menus.IndexOf("\"Spell Check\""),
+				"In Setup > Advanced Setup, the last one (SETUP-MENU).");
 			string formOpenDental=TestDb.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs");
 			AssertHandlerChecksSecurityAdmin(formOpenDental,"private void menuItemSshHostKeys_Click(");
 			string formPath=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormPath.cs");

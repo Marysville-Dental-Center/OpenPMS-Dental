@@ -89,8 +89,9 @@ namespace NoHqTests {
 			"Export Now",//the wiki's Setup button
 			"Jobs",//Workflow Setup's tab, a column of the Alerts window
 		};
-		private static readonly Regex _regexTextPath=new Regex(@"(?<![\w/])(?<![>|] )(?<!Advanced )Setup(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
-		private static readonly Regex _regexTextNext=new Regex(@"^(?: ?[>|] ?|, )(?=[A-Z]|eForms)");
+		private static readonly Regex _regexTextPath=new Regex(@"(?<![\w/])(?<![>|] )(?<!Advanced )Setup(?: ?(?:->|[>|]) ?|, )(?=[A-Z]|eForms)");
+		private static readonly Regex _regexTextJoin=new Regex(@"""[ \t]*(?:\r?\n[ \t]*\+|\+[ \t]*\r?\n)[ \t]*""");
+		private static readonly Regex _regexTextNext=new Regex(@"^(?: ?(?:->|[>|]) ?|, )(?=[A-Z]|eForms)");
 
 		[TestMethod]
 		public void TextRule_ReadsPathsHoweverTheyAreParted() {
@@ -105,6 +106,14 @@ namespace NoHqTests {
 			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"go to Setup > Miscellaneous.\""));
 			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"In Setup, Security, give each one\""));
 			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"Setup | Preferences | Chart - Procedures.\""));
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"Further changes: Setup -> Images -> Imaging Quality\""));
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,"\"set in Setup->Tasks.\""));
+			Assert.AreEqual("",CheckText(menuNodeSetup,"\"Setup -> Advanced Setup -> Show Features, or\""));
+			string[] arrayLines=ReadLines("x=1;\r\ny=\"in Setup > \"\r\n\t+\"Family/Insurance > Clearinghouses.\";\r\nz=2;");
+			Assert.AreEqual(4,arrayLines.Length,"A line keeps its number.");
+			Assert.AreNotEqual("",CheckText(menuNodeSetup,arrayLines[1]),"A text written over two lines is read as one.");
+			arrayLines=ReadLines("y=\"in Setup > Family / \"+\r\n\t\"Insurance > Clearinghouses.\";");
+			Assert.AreEqual("",CheckText(menuNodeSetup,arrayLines[0]));
 		}
 
 		[TestMethod]
@@ -119,11 +128,7 @@ namespace NoHqTests {
 					if(Regex.IsMatch(pathRelative,"/(bin|obj|Generated)/")) {
 						continue;
 					}
-					string text=File.ReadAllText(path);
-					if(!_regexTextPath.IsMatch(text)) {
-						continue;
-					}
-					string[] arrayLines=text.Split('\n');
+					string[] arrayLines=ReadLines(File.ReadAllText(path));
 					for(int i=0;i<arrayLines.Length;i++) {
 						if(!_regexTextPath.IsMatch(arrayLines[i])) {
 							continue;
@@ -138,6 +143,16 @@ namespace NoHqTests {
 			}
 			Assert.IsTrue(countPaths>100,"Expected the program's texts with a Setup path, found "+countPaths+".");
 			Assert.AreEqual(0,listProblems.Count,"Texts of the program that name a menu path it does not have:\r\n"+string.Join("\r\n",listProblems));
+		}
+
+		///<summary>The lines of the source; a text written over several lines ("..." + "...") is whole on its first line, the others are empty.</summary>
+		private static string[] ReadLines(string source) {
+			List<string> listLines=new List<string>();
+			foreach(string line in _regexTextJoin.Replace(source,"\u0001").Split('\n')) {
+				listLines.Add(line.Replace("\u0001",""));
+				listLines.AddRange(Enumerable.Repeat("",line.Count(x => x=='\u0001')));
+			}
+			return listLines.ToArray();
 		}
 
 		///<summary>"" when each Setup path in the line's string literals exists, else what is missing. Comments are not checked.</summary>

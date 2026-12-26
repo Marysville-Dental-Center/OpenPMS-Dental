@@ -577,7 +577,7 @@ namespace OpenPmsDental {
 		public const string TEXT_BILLING_TYPE_IN_USE="Warning: Billing type is currently in use by patients, insurance plans, or preferences.";
 		public const string TEXT_AUTO_NOTES_UNCATEGORIZED="Deleting this Auto Note Category will uncategorize some auto notes.  Delete anyway?";
 		public const string TEXT_TASK_ATTACHMENTS="This image category is currently being used to store task attachments. "
-			+"You will have to select a new image category in Setup->Tasks to continue using task attachments. Continue?";
+			+"You will have to select a new image category in Setup > Manage > Tasks to continue using task attachments. Continue?";
 
 		///<summary>Returns true if definition can be hidden or is already hidden. Displays error message and returns false if not. listReasonsAsked, when given, gets
 		///the questions the user answered yes, by the OpenPMS API's names (GetConfirm).</summary>

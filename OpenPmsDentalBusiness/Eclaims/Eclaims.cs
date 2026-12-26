@@ -201,7 +201,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 
 		internal static string GetNoFormatMessage(Clearinghouse clearinghouseClin) {
 			return Lans.g("Eclaims","The claims were not sent.")+"\r\n"+clearinghouseClin.Description+" "+Lans.g("Eclaims","has no claim format. Go to Setup, "
-				+"Family/Insurance, Clearinghouses, and double-click it to choose one.");
+				+"Family / Insurance, Clearinghouses, and double-click it to choose one.");
 		}
 
 		internal static EtransType GetEtransType(Clearinghouse clearinghouseClin) {

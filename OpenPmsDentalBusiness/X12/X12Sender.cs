@@ -153,7 +153,7 @@ namespace OpenPmsDentalBusiness {
 				+Lans.g("X12Sender","has no Sender TIN, so the practice is the sender of the batch. Missing:")+"\r\n"
 				+"- "+string.Join("\r\n- ",listMissing)+"\r\n"
 				+Lans.g("X12Sender","Fill in what is missing, or enter the Sender TIN, name and telephone your clearinghouse gave you in Setup > "
-				+"Family/Insurance > Clearinghouses.");
+				+"Family / Insurance > Clearinghouses.");
 		}
 	}
 

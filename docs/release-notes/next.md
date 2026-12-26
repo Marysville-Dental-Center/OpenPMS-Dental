@@ -409,7 +409,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   whether the claims went.
 - **Checking a claim with DentalXChange no longer writes to it:** with Legacy Open Dental claims off, making the claim's file for the check wrote the claim's fee again, and with it the rest of the claim as this computer had read it.
 - **Use Claim Export Path off:** a clearinghouse whose program picks up a file got none, and the claims were marked sent. Open PMS no longer sends them then: they stay waiting to be sent, and the message says what to turn on
-  in Setup, Family/Insurance, Clearinghouses. EDS and the OpenPMS API need no file, and with a plug-in that does the sending all is as before.
+  in Setup, Family / Insurance, Clearinghouses. EDS and the OpenPMS API need no file, and with a plug-in that does the sending all is as before.
 - **When the claims setting cannot be read** from the practice's database, no claim is sent, and Open PMS says so. It took the setting for on. Other work with claims (saving, receiving, printing) is refused too until it can be read.
 - **RAMQ:** Open PMS cannot upload to RAMQ, and says so now. It makes the file for you to upload, and the claims wait until you set them to Sent. **Claims it marked sent before were not sent by it: check them with RAMQ.**
 - **CDAnet:** when no answer comes, the claim's message is taken back and Open PMS says that it does not know whether it went; a rejected reversal is told.
