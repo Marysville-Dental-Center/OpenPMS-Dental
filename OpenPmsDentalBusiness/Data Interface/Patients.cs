@@ -2490,6 +2490,7 @@ namespace OpenPmsDentalBusiness {
 			patientGuarantor.FamFinUrgNote="";
 			Patients.Update(patientGuarantor,patientGuarantorOld);
 			//Move family financial note to current patient:
+			PatientNotes.Refresh(patient.PatNum,patient.Guarantor);//makes the row of a patient who has none yet; without it the note was lost
 			string command="SELECT FamFinancial FROM patientnote "
 				+"WHERE PatNum = "+POut.Long(patient.Guarantor);
 			DataTable table=Db.GetTable(command);

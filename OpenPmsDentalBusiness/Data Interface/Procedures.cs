@@ -5512,11 +5512,14 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Return true if given procedureCode TreatArea is NOT associated to a tooth range (TreatArea or AreaAlsoToothRange).
 		///Also returns true when given procedureCode IS associated to a tooth range and tooth selection can be validated.
 		///This method can modify procedure; ToothRange, ToothNum and Surf. toothRangeKept: an old range that names no plain list of teeth and that nobody changed, kept as it is;
-		///null for the teeth selected.</summary>
+		///null for the teeth selected. An old row without a code, or with one that is gone, keeps its tooth, surfaces and range: nothing says which of them it needs.</summary>
 		public static bool SetAndValidateToothData(ProcedureCode procedureCode, Procedure procedure,string textTooth,string textSurfaces,
 			List<int> listBoxTeethSelectedIndices,List<int> listBoxTeeth2SelectedIndices,List<string> listPriTeeth,
 			string translationSource,Action<string> actionOnFailure=null,string toothRangeKept=null)
 		{
+			if(procedureCode.CodeNum==0) {
+				return true;
+			}
 			if(procedureCode.TreatArea==TreatmentArea.None
 				|| procedureCode.TreatArea==TreatmentArea.Mouth)
 			{

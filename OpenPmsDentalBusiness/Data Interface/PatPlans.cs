@@ -522,7 +522,7 @@ namespace OpenPmsDentalBusiness{
 					patient.PatNum,
 					carrier.CarrierName,
 					patplan.OrthoAutoNextClaimDate, 
-					IF(patientnote.OrthoMonthsTreatOverride=-1,
+					IF(COALESCE(patientnote.OrthoMonthsTreatOverride,-1)=-1,
 						"+orthoMonthsTreat+@",
 						patientnote.OrthoMonthsTreatOverride) MonthsTreat,
 					patclaims.LastSent, 

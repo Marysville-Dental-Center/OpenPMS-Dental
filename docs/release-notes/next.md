@@ -328,6 +328,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Procedure no longer breaks on an old tooth range that is no plain list of teeth. "1-4" selects teeth 1 to 4, "332" 3 and 32, and an entry that names no tooth ("33") or can be read in two ways ("112") selects none. While you leave the teeth alone, a save keeps the range as it was stored.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
 - An insurance payment on a claim from an earlier version: Date Finalized is filled in when it is empty in any form. One stored as 0000-00-00 or NULL was left as it was.
+- Set as Guarantor keeps the family's financial note when nobody had opened the new guarantor's chart yet; it was lost.
+- Auto Ortho Claims shows the practice's months of treatment for a patient whose chart nobody had opened yet, not none.
+- Edit Procedure on a procedure without a code, or whose code is gone, keeps its tooth, surfaces and range; a save emptied them.
+- Edit Procedure closed with Cancel no longer makes every computer read the Billing List again.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.
 - The sales tax of a completed appointment has the right date and clinic, and none is left when the broken appointment procedure is cancelled.

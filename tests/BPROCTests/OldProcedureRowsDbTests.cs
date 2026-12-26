@@ -133,5 +133,38 @@ namespace BPROCTests {
 			Assert.AreEqual("3,C,18",Procedures.GetOneProc(procedure.ProcNum,false).ToothRange);
 		}
 		#endregion Tooth ranges
+
+		#region No procedure code
+		///<summary>Nothing says whether it needs a tooth, surfaces or a range, so a save of something else leaves all three. They were emptied.</summary>
+		[TestMethod]
+		public void WithoutACode_ToothSurfacesAndRangeAreKept() {
+			foreach(long codeNum in new[] { 0L,987654321L }) {//no code, and one that is gone
+				Patient patient=PatientT.CreatePatient(suffix:"NoCode",lName:"Sample",fName:"Jane");
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7932",ProcStat.TP,"14",50,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				DataCore.NonQ("UPDATE procedurelog SET CodeNum="+POut.Long(codeNum)+",ToothNum='14',Surf='MO',ToothRange='1,2' WHERE ProcNum="+POut.Long(procedure.ProcNum));
+				EditProcedure(procedure,Save);
+				Procedure procedureDb=Procedures.GetOneProc(procedure.ProcNum,false);
+				Assert.AreEqual("14/MO/1,2",procedureDb.ToothNum+"/"+procedureDb.Surf+"/"+procedureDb.ToothRange,"CodeNum "+codeNum);
+				Assert.AreEqual(77.7,procedureDb.ProcFee);
+			}
+		}
+		#endregion No procedure code
+
+		#region The Billing List's signal
+		///<summary>Cancel saves nothing, so other computers have nothing to read again. A save still tells them.</summary>
+		[TestMethod]
+		public void Cancel_DoesNotSignalTheBillingList() {
+			Patient patient=PatientT.CreatePatient(suffix:"Cancel",lName:"Sample",fName:"Jane");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7933",ProcStat.TP,"",50,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			long CountSignals() {
+				return PIn.Long(DataCore.GetScalar("SELECT COUNT(*) FROM signalod WHERE IType="+POut.Int((int)InvalidType.BillingList)));
+			}
+			long countBefore=CountSignals();
+			EditProcedure(procedure,formProcEdit => formProcEdit.Close());
+			Assert.AreEqual(countBefore,CountSignals());
+			EditProcedure(procedure,Save);
+			Assert.AreEqual(countBefore+1,CountSignals());
+		}
+		#endregion The Billing List's signal
 	}
 }

@@ -111,6 +111,42 @@ namespace BAUDITTests {
 			Assert.AreEqual(0,GetLogs(guarantor.PatNum).Count);
 		}
 
+		///<summary>A patient whose chart nobody has opened has no patientnote row.</summary>
+		[TestMethod]
+		public void MakeGuarantor_OfAPatientWithoutANoteRow_KeepsTheFamilysFinancialNote() {
+			LogInWith(EnumPermType.PatientEdit);
+			Patient guarantor=AddPatient();
+			Patient member=AddPatient(guarantor.PatNum);
+			PatientNotes.Refresh(guarantor.PatNum,guarantor.PatNum);
+			DataCore.NonQ("UPDATE patientnote SET FamFinancial='Pays on Fridays' WHERE PatNum="+POut.Long(guarantor.PatNum));
+			DataCore.NonQ("DELETE FROM patientnote WHERE PatNum="+POut.Long(member.PatNum));
+			Assert.IsTrue(Patients.MakeGuarantor(Fam(member),Fresh(member)));
+			Assert.AreEqual("Pays on Fridays",DataCore.GetScalar("SELECT FamFinancial FROM patientnote WHERE PatNum="+POut.Long(member.PatNum)));
+			Assert.AreEqual("",DataCore.GetScalar("SELECT FamFinancial FROM patientnote WHERE PatNum="+POut.Long(guarantor.PatNum)));
+		}
+
+		///<summary>Auto Ortho Claims: the practice's months of treatment, not 0, for a patient without a patientnote row, as for one whose row has no override.</summary>
+		[TestMethod]
+		public void OutstandingOrtho_OfAPatientWithoutANoteRow_HasThePracticesMonths() {
+			LogInWith(EnumPermType.PatientEdit);
+			Patient patient=AddPatient();
+			long carrierNum=OpenPmsDentalBusiness.Crud.CarrierCrud.Insert(new Carrier { CarrierName="Synthetic Carrier" });
+			long planNum=OpenPmsDentalBusiness.Crud.InsPlanCrud.Insert(new InsPlan { CarrierNum=carrierNum,OrthoType=OrthoClaimType.InitialPlusPeriodic });
+			long insSubNum=OpenPmsDentalBusiness.Crud.InsSubCrud.Insert(new InsSub { PlanNum=planNum,Subscriber=patient.PatNum });
+			OpenPmsDentalBusiness.Crud.PatPlanCrud.Insert(new PatPlan { PatNum=patient.PatNum,InsSubNum=insSubNum,Ordinal=1,OrthoAutoNextClaimDate=DateTime.Today });
+			string GetMonths() {
+				return PatPlans.GetOutstandingOrtho().Select("PatNum="+POut.Long(patient.PatNum)).Single()["MonthsTreat"].ToString()!;
+			}
+			string months=PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat).ToString(System.Globalization.CultureInfo.InvariantCulture);
+			Assert.AreNotEqual("0",months);
+			DataCore.NonQ("DELETE FROM patientnote WHERE PatNum="+POut.Long(patient.PatNum));
+			Assert.AreEqual(months,GetMonths(),"No row.");
+			PatientNotes.Refresh(patient.PatNum,patient.PatNum);
+			Assert.AreEqual(months,GetMonths(),"A row without an override.");
+			DataCore.NonQ("UPDATE patientnote SET OrthoMonthsTreatOverride=18 WHERE PatNum="+POut.Long(patient.PatNum));
+			Assert.AreEqual("18",GetMonths());
+		}
+
 		[TestMethod]
 		public void Move_ToANewAndToAnotherFamily_OneLineEach() {
 			LogInWith(EnumPermType.PatientEdit);

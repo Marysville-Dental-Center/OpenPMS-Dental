@@ -2967,11 +2967,11 @@ namespace OpenPmsDental {
 					}
 					Adjustments.Delete(_listAdjustments[i]);
 				}
+				Signalods.SetInvalid(InvalidType.BillingList);
 			}
 			else {
-				NoBillIns_Restore();
+				NoBillIns_Restore();//nothing was saved, so nothing to tell the Billing List
 			}
-			Signalods.SetInvalid(InvalidType.BillingList);
 		}
 
 	}
