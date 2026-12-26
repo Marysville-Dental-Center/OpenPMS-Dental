@@ -3352,10 +3352,16 @@ namespace OpenPmsDental {
 				gridUnearnedBreakdown.ListGridRows.Add(row);
 			}
 			gridUnearnedBreakdown.EndUpdate();
-			int gridWidth=LayoutManager.Scale(gridUnearnedBreakdown.Columns.Sum(x => x.ColWidth));
-			LayoutManager.MoveSize(gridUnearnedBreakdown,new Size(gridWidth,gridUnearnedBreakdown.ListGridRows.Sum(x => x.State.HeightTotal)+24));//+24 for header height 15 plus 3 extra pixels for line spacing + 6 for font increments that would cause a scrollbar
+			SizeBreakdown(gridUnearnedBreakdown);
 			LayoutManager.MoveLocation(gridUnearnedBreakdown,new Point(groupBoxFamilyIns.Left-1,groupBoxFamilyIns.Top-1));
 			gridUnearnedBreakdown.BringToFront();
+		}
+
+		///<summary>Makes one of the two small lists that show under the mouse as wide as its columns and as high as its header and rows, so that no scroll bar shows.</summary>
+		private void SizeBreakdown(GridOD gridOD) {
+			int width=LayoutManager.Scale(gridOD.Columns.Sum(x => x.ColWidth));
+			int height=gridOD.ListGridRows.Sum(x => x.State.HeightTotal)+LayoutManager.Scale(24);//24 for header height 15 plus 3 extra pixels for line spacing + 6 for font increments that would cause a scrollbar; at the scale, as the header (18 at 100%, 27 at 150%)
+			LayoutManager.MoveSize(gridOD,new Size(width,height));
 		}
 
 		private void FillInsEstBreakdown() {
@@ -3397,9 +3403,8 @@ namespace OpenPmsDental {
 				gridInsEstOpenClaims.ListGridRows.Add(rowTotal);
 			}
 			gridInsEstOpenClaims.EndUpdate();
-			int gridWidth=LayoutManager.Scale(gridInsEstOpenClaims.Columns.Sum(x => x.ColWidth));
-			LayoutManager.MoveSize(gridInsEstOpenClaims,new Size(gridWidth,gridInsEstOpenClaims.ListGridRows.Sum(x => x.State.HeightTotal)+24));//+24 for header height 15 plus 3 extra pixels for line spacing + 6 for font increments that would cause a scrollbar
-			LayoutManager.MoveLocation(gridInsEstOpenClaims,new Point(labelInsEst.Right-(gridWidth/2)-(labelInsEst.Width/2),panelAging.Bottom+1));
+			SizeBreakdown(gridInsEstOpenClaims);
+			LayoutManager.MoveLocation(gridInsEstOpenClaims,new Point(labelInsEst.Right-(gridInsEstOpenClaims.Width/2)-(labelInsEst.Width/2),panelAging.Bottom+1));
 			gridInsEstOpenClaims.BringToFront();
 		}
 
