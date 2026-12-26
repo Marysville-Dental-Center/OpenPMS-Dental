@@ -4597,8 +4597,9 @@ namespace OpenPmsDental{
 						//Misc replaces the check box flags; Submitted, Unsup and other program-set keywords stay.
 						string attachedFlagsMisc=ClaimAttaches.RebuildFromCheckBoxes(_claim.AttachedFlags,new List<string> { ClaimAttaches.FlagMisc });
 						if(_claim.AttachedFlags!=attachedFlagsMisc) {//No need to visit the database again if this is already the case
+							ClaimAttachmentSave claimAttachmentSave=new ClaimAttachmentSave(_claim);
 							_claim.AttachedFlags=attachedFlagsMisc;
-							Claims.Update(_claim);
+							ClaimL.SaveAttachments(claimAttachmentSave);
 						}
 						//Do not open Claim Attachment window for ClaimConnect
 						//if(MsgBox.Show(this,MsgBoxButtons.YesNo,"An attachment is required for this claim. Would you like to open the claim attachment form?")) {
@@ -4611,8 +4612,9 @@ namespace OpenPmsDental{
 						//No attachments: Mail. UpdateClaim() has already dropped the Submitted flag (Open Dental 24.4: it goes when every attachment is gone).
 						string attachedFlagsMail=ClaimAttaches.RebuildFromCheckBoxes(_claim.AttachedFlags,new List<string> { ClaimAttaches.FlagMail });
 						if(_claim.AttachedFlags!=attachedFlagsMail) {
+							ClaimAttachmentSave claimAttachmentSave=new ClaimAttachmentSave(_claim);
 							_claim.AttachedFlags=attachedFlagsMail;
-							Claims.Update(_claim);
+							ClaimL.SaveAttachments(claimAttachmentSave);
 						}
 					}
 					if(validateClaimResponse!=null && validateClaimResponse.ValidationErrors.Any(x=>x.ToLower().Contains("payer does not support attachments"))
@@ -4620,8 +4622,9 @@ namespace OpenPmsDental{
 					{
 						List<string> listAttachedFlags=ClaimAttaches.ParseAttachedFlags(_claim.AttachedFlags);
 						listAttachedFlags.Add(ClaimAttaches.FlagUnsup);
+						ClaimAttachmentSave claimAttachmentSave=new ClaimAttachmentSave(_claim);
 						_claim.AttachedFlags=ClaimAttaches.JoinAttachedFlags(listAttachedFlags);
-						Claims.Update(_claim);
+						ClaimL.SaveAttachments(claimAttachmentSave);
 					}
 				}
 				else if(IsNew && EdsValidationL.IsEds(clearinghouseClin)) {

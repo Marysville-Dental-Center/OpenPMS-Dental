@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormClaimAttachHistory:FormODBase {
 		public Claim ClaimCur;
+		///<summary>LEGACY-SEND, slice LS-5: what this window changes on the claim, and nothing else of it, is saved.</summary>
+		private ClaimAttachmentSave _claimAttachmentSave;
 		public Patient PatientCur;
 
 		public FormClaimAttachHistory() {
@@ -27,6 +29,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimAttachHistory_Load(object sender,EventArgs e) {
+			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
 			ValidateClaimDXC();
 			textNarrative.Text=ClaimCur.Narrative;
 			if(ClaimCur.AttachmentID=="") {
@@ -58,7 +61,10 @@ namespace OpenPmsDental {
 			ClaimCur.Narrative="";//Clear narrative for new attachment
 			ClaimCur.Attachments=new List<ClaimAttach>();//Empty ClaimAttach list
 			DateTime secDateTEdit=ClaimCur.SecDateTEdit;//Preserve the date prior to any claim updates affecting it.
-			Claims.Update(ClaimCur);
+			if(!ClaimL.SaveAttachments(_claimAttachmentSave)) {
+				_claimAttachmentSave.Revert();
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,ClaimCur.PatNum
 				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,ClaimCur.ClaimNum)}",ClaimCur.ClaimNum,secDateTEdit);
 		}
@@ -272,7 +278,7 @@ namespace OpenPmsDental {
 				return;//form will close. Fails silently.
 			}
 			ClaimCur.Narrative=textNarrative.Text;
-			Claims.Update(ClaimCur);
+			ClaimL.SaveAttachments(_claimAttachmentSave);
 		}
 	}
 }

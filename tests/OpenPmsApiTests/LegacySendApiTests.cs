@@ -38,6 +38,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			B.ClaimAttachmentSave.FuncReadClaimForTests=null;
 			B.ClaimsNextInsurance.ActionSendProgram=null;
 			B.ClaimsNextInsurance.ActionPrintProgram=null;
 			ApiClaims.FuncIsSendingTheApisOverride=null;
@@ -203,6 +204,69 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Close this window and open it again.",Assert.ThrowsExactly<ApiException>(() => ApiClaims.SendClaims(new List<long> { 81 },x => null)).UserDetail);
 		}
 		#endregion The requests
+
+		///<summary>LS-5, the claims kept by the API: an attachment window's save sends only what the window changed, on the claim as it is by then; the setting of who sends has no part in it.</summary>
+		[TestMethod]
+		public void TheAttachmentsSave_SendsOnlyWhatTheWindowChanged() {
+			B.ClaimAttach MakeAttach(string fileName) => new B.ClaimAttach { ActualFileName=fileName,DisplayedFileName="Picture "+fileName,ImageReferenceId=7 };
+			B.Claim claimStored=new B.Claim { ClaimNum=81,ClaimStatus="W",ClaimNote="",AttachedFlags="Mail",AttachmentID="",Narrative="" };
+			claimStored.Attachments.Add(MakeAttach("a.jpg"));
+			B.Claim claimWindow=claimStored.Copy();
+			B.ClaimAttachmentSave.FuncReadClaimForTests=x => x==81 ? claimStored.Copy() : null;
+			B.ClaimAttachmentSave claimAttachmentSave=new B.ClaimAttachmentSave(claimWindow);
+			//Nothing changed: nothing is saved.
+			claimAttachmentSave.Save();
+			CollectionAssert.AreEqual(new[] { "getClaim" },Fake.Calls.Select(x => x.OperationId).ToList());
+			//Meanwhile somebody else sent the claim, wrote a narrative, set a flag and attached a file.
+			claimStored.ClaimStatus="S";
+			claimStored.ClaimNote="Somebody's note";
+			claimStored.Narrative="Somebody's narrative";
+			claimStored.AttachedFlags="Perio,Mail";
+			claimStored.Attachments.Add(MakeAttach("b.jpg"));
+			claimWindow.AttachedFlags="Misc,Submitted";
+			claimWindow.AttachmentID="DXC-1";
+			claimWindow.Attachments.Add(MakeAttach("c.jpg"));
+			int count=Fake.Calls.Count;
+			int countSaved=0;
+			Fake.Answer("saveClaimEdit",x => {
+				if(countSaved++==0) {//and saves once more, just now
+					claimStored.Attachments.Add(MakeAttach("d.jpg"));
+					return FakeClaimsApi.Problem(412,"precondition_failed","Changed",null);
+				}
+				return FakeClaimsApi.Json(200,new Claim { ClaimNum=81 },"\"6\"");
+			});
+			claimAttachmentSave.Save();
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls.Skip(count).ToList();
+			CollectionAssert.AreEqual(new[] { "getClaim","saveClaimEdit","getClaim","saveClaimEdit" },listCalls.Select(x => x.OperationId).ToList());
+			string FileJson(string fileName) => "{\"ActualFileName\":\""+fileName+"\",\"DisplayedFileName\":\"Picture "+fileName+"\",\"ImageReferenceId\":7}";
+			AssertJson("{\"Claim\":{\"AttachedFlags\":\"Perio,Misc,Submitted\",\"AttachmentID\":\"DXC-1\"},"
+				+"\"Attachments\":["+string.Join(",",new[] { "a.jpg","b.jpg","d.jpg","c.jpg" }.Select(FileJson))+"]}",listCalls[3]);
+			Assert.AreEqual("\"1\"",listCalls[3].IfMatch);
+			//The next save of the same window begins from this one: only the narrative.
+			count=Fake.Calls.Count;
+			claimWindow.Narrative="n";
+			claimAttachmentSave.Save();
+			AssertJson("{\"Claim\":{\"Narrative\":\"n\"}}",Fake.Calls.Skip(count).Last());
+		}
+
+		///<summary>A refusal keeps the number the clearinghouse knows the attachments by. A claim that is gone is said so.</summary>
+		[TestMethod]
+		public void TheAttachmentsSave_Refused() {
+			B.Claim claimStored=new B.Claim { ClaimNum=81,ClaimStatus="W",AttachedFlags="Mail" };
+			B.ClaimAttachmentSave.FuncReadClaimForTests=x => claimStored?.Copy();
+			B.Claim claimWindow=claimStored.Copy();
+			B.ClaimAttachmentSave claimAttachmentSave=new B.ClaimAttachmentSave(claimWindow);
+			claimWindow.AttachmentID="DXC-1";
+			Fake.AnswerProblem("saveClaimEdit",409,"claim_being_sent","The claim is being sent to the insurance");
+			string message=Assert.ThrowsExactly<CodeBase.ODException>(claimAttachmentSave.Save).Message;
+			StringAssert.StartsWith(message,B.ClaimAttachmentSave.TextNotSaved+"\r\nThe claim is being sent to the insurance");
+			StringAssert.EndsWith(message,B.ClaimAttachmentSave.TextVendorHasThem+" DXC-1");
+			claimAttachmentSave.Revert();
+			Assert.AreEqual("",claimWindow.AttachmentID);
+			claimWindow.Narrative="n";
+			claimStored=null!;
+			Assert.AreEqual(B.ClaimAttachmentSave.TextNotSaved+"\r\n"+B.ClaimAttachmentSave.TextClaimGone,Assert.ThrowsExactly<CodeBase.ODException>(claimAttachmentSave.Save).Message);
+		}
 
 		#region The next insurance
 		///<summary>While the program sends, the API only sets the claims of a Send answer waiting, for every operation that asks: the program sends them, as it prints a Print answer's.</summary>

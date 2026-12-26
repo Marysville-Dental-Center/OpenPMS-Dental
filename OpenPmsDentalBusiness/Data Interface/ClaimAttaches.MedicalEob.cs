@@ -135,9 +135,10 @@ namespace OpenPmsDentalBusiness {
 			claimAttach.ClaimNum=claim.ClaimNum;
 			claimAttach.DisplayedFileName=string.IsNullOrWhiteSpace(displayedFileName) ? Path.GetFileName(sourceFilePath) : displayedFileName;
 			claimAttach.ActualFileName=actualFileName;
+			ClaimAttachmentSave claimAttachmentSave=new ClaimAttachmentSave(claim);
 			claim.Attachments.Add(claimAttach);
 			claim.AttachedFlags=AddEobFlag(claim.AttachedFlags);
-			Claims.Update(claim);//Rewrites the claim's attachment rows from claim.Attachments.
+			claimAttachmentSave.Save();//LEGACY-SEND: by the OpenPMS API while it keeps the claims
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,claim.PatNum,"Medical EOB attached to the claim from "+claim.DateService.ToShortDateString()
 				+": "+claimAttach.DisplayedFileName,claim.ClaimNum,claim.SecDateTEdit);
 			return claimAttach;

@@ -33,6 +33,8 @@ namespace OpenPmsDental {
 		private List<EDS.ImageAttachment> _listImageAttachmentsEDS;
 		private bool _areAttachmentsRequired=false;
 		private EclaimsCommBridge _eclaimsCommBridge;
+		///<summary>LEGACY-SEND, slice LS-5: what this window changes on the claim, and nothing else of it, is saved.</summary>
+		private ClaimAttachmentSave _claimAttachmentSave;
 
 		///<summary>Initialize the form and refresh the claim we are adding attachments to.</summary>
 		public FormClaimAttachment(Claim claim,EclaimsCommBridge eClaimsCommBridge) {
@@ -60,6 +62,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isAlreadyOpen=true;
+			_claimAttachmentSave=new ClaimAttachmentSave(_claim);
 			_patient=Patients.GetPat(_claim.PatNum);
 			List<Def> listDefsClaimAttachments=CheckImageCatDefs();
 			if(listDefsClaimAttachments.Count<1) {//At least one Claim Attachment image definition exists.
@@ -704,12 +707,17 @@ namespace OpenPmsDental {
 				//Create/Retrieve the attachment id for this claim.
 				EDS.AttachmentIDResponse attachmentIdResponse;
 				attachmentIdResponse=EDS.GetAttachmentID(_claim);
-				Claim claimOld=_claim.Copy();
 				_claim.AttachmentID=attachmentIdResponse.AttachmentID;
 				//Set the claims attached flag to 'Misc' so that the attachmentID will write to the PWK segment
 				//when the claim is generated as an 837.
 				_claim.AttachedFlags="Misc";
-				Claims.Update(_claim,claimOld);
+				try {
+					_claimAttachmentSave.Save();//before the images go
+				}
+				catch(ODException) {//nothing is sent, so Edit Claim must not save the new ID either
+					_claimAttachmentSave.Revert();
+					throw;
+				}
 				//Save the images in the grid to said attachment id. This works like a directory in EDS and will be used to keep track of attachments on their side.
 				EDS.SaveAttachments(attachmentIdResponse.AttachmentID,listImageAttachments,_claim.ClinicNum);
 			}
@@ -732,7 +740,7 @@ namespace OpenPmsDental {
 		private void AddAttachments(List<ClaimConnect.ImageAttachment> listImageAttachments) {
 			//Opens, fills and submits the attachment, or adds to the existing one, and sets AttachedFlags (Misc and, once sent, Submitted).
 			_listImageReferenceIds=ClaimConnect.SendAttachmentImages(_claim,listImageAttachments,textNarrative.Text);
-			Claims.Update(_claim);
+			_claimAttachmentSave.Save();
 		}
 
 		///<summary>Wipes out the existing attachmentID, makes a securitylog for the old ID, and clears the 'Misc' attached flag on the claim.
@@ -744,9 +752,12 @@ namespace OpenPmsDental {
 			string oldAttachmentID=_claim.AttachmentID;
 			_claim.AttachmentID="";
 			_claim.Narrative="";//Clear out narrative when changing attachments
-			textNarrative.Text="";
 			DateTime claimSecDateTEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
-			Claims.Update(_claim);
+			if(!ClaimL.SaveAttachments(_claimAttachmentSave)) {
+				_claimAttachmentSave.Revert();
+				return;
+			}
+			textNarrative.Text="";
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_claim.PatNum
 				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,_claim.ClaimNum)}",_claim.ClaimNum,claimSecDateTEdit);
 		}
@@ -850,7 +861,9 @@ namespace OpenPmsDental {
 			}
 			//Keep a running list of attachments sent to DXC for the claim. This will show in the attachments listbox.
 			_claim.Attachments.AddRange(listClaimAttachments);
-			Claims.Update(_claim);
+			if(!ClaimL.SaveAttachments(_claimAttachmentSave)) {
+				return;
+			}
 			MsgBox.Show(this,"Attachments sent successfully!");
 			DialogResult=DialogResult.OK;
 			Close();

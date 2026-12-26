@@ -16,6 +16,35 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ClaimAttachCrud.Insert(claimAttach);
 		}
 
+		///<summary>Deletes and inserts what differs between a claim's list as it was read and as it is to be. The others stay as they are.</summary>
+		public static void SaveChanges(Claim claimRead,Claim claimNew) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listClaimAttachNums=claimRead.Attachments.Where(x => !claimNew.Attachments.Contains(x)).Select(x => x.ClaimAttachNum).ToList();
+			if(listClaimAttachNums.Count>0) {
+				DeleteForClaim(claimRead.ClaimNum,listClaimAttachNums);
+			}
+			foreach(ClaimAttach claimAttach in claimNew.Attachments.Where(x => !claimRead.Attachments.Contains(x))) {
+				claimAttach.ClaimNum=claimRead.ClaimNum;
+				Insert(claimAttach);
+			}
+		}
+
+		///<summary>Deletes these attachments of the claim; all of them when the list is null. An empty list deletes nothing.</summary>
+		public static void DeleteForClaim(long claimNum,List<long> listClaimAttachNums) {
+			if(listClaimAttachNums!=null && listClaimAttachNums.Count==0) {
+				return;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimNum,listClaimAttachNums);
+				return;
+			}
+			string command="DELETE FROM claimattach WHERE ClaimNum="+POut.Long(claimNum);
+			if(listClaimAttachNums!=null) {
+				command+=" AND ClaimAttachNum IN("+string.Join(",",listClaimAttachNums.Select(x => POut.Long(x)))+")";
+			}
+			Db.NonQ(command);
+		}
+
 		#region claim.AttachedFlags
 		//claim.AttachedFlags is a comma list of keywords. The Edit Claim check boxes manage EoB, Note, Perio and Misc, and the Mail/Elect radio buttons.
 		//Other keywords are set by the program: Unsup (the payer does not support attachments) and, since Open Dental 24.4, Submitted (the claim's

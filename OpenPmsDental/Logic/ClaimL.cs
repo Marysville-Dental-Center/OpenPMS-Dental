@@ -1179,6 +1179,22 @@ namespace OpenPmsDental {
 			return validateClaimResponse;
 		}
 
+		///<summary>LEGACY-SEND, slice LS-5: saves what an attachment window changed on its claim (ClaimAttachmentSave), and asks to try again when that fails: the clearinghouse has the attachments by
+		///then, and sending them again would not help. False when the user gave up.</summary>
+		public static bool SaveAttachments(ClaimAttachmentSave claimAttachmentSave) {
+			while(true) {
+				try {
+					claimAttachmentSave.Save();
+					return true;
+				}
+				catch(ODException ex) {
+					if(MessageBox.Show(ex.Message+"\r\n\r\n"+Lan.g("ClaimL","Try again?"),"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes) {
+						return false;
+					}
+				}
+			}
+		}
+
 		///<summary>A question that warns, with No as the default. True for Yes.</summary>
 		public static bool AskWarning(string question) {
 			return MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;

@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 	///<summary>This image picker shows all images and mounts for a specific patient and lets you send one to DXC. The code in this form was basically just copied in chunks from FormImagePickerPatient.</summary>
 	public partial class FormImagePickerDXC:FormODBase {
 		public Claim ClaimCur;
+		///<summary>LEGACY-SEND, slice LS-5: what this window changes on the claim, and nothing else of it, is saved.</summary>
+		private ClaimAttachmentSave _claimAttachmentSave;
 		public Patient PatientCur;
 		private ClaimConnect.ImageAttachment _claimConnectImageAttachment;
 		private long _docNumSelected;
@@ -53,6 +55,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormImagePickerPatient_Load(object sender,EventArgs e) {
+			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
 			//Jordan wants not visible for now
 			checkIsXrayMirrored.Visible=false;
 			if(ClaimAttaches.IsDxcAttachmentSubmitted(ClaimCur.AttachedFlags)) {
@@ -203,7 +206,7 @@ namespace OpenPmsDental {
 			listClaimConnectImageAttachments.Add(_claimConnectImageAttachment);
 			//Opens, fills and submits the attachment, or adds to the existing one, and sets AttachedFlags (Misc and, once sent, Submitted).
 			_listImageReferenceIds=ClaimConnect.SendAttachmentImages(ClaimCur,listClaimConnectImageAttachments,textNarrative.Text);
-			Claims.Update(ClaimCur);
+			_claimAttachmentSave.Save();
 		}
 
 		///<summary>Sends attachments to DXC and saves locally. Mostly copied from FormClaimAttachSnipDXC.</summary>
@@ -387,7 +390,9 @@ namespace OpenPmsDental {
 			listClaimAttaches.Add(claimAttach);
 			//Keep a running list of attachments sent to DXC for the claim. This will show in the attachments listbox.
 			ClaimCur.Attachments.AddRange(listClaimAttaches);
-			Claims.Update(ClaimCur);
+			if(!ClaimL.SaveAttachments(_claimAttachmentSave)) {
+				return false;
+			}
 			MsgBox.Show(this,"Attachment sent successfully!");
 			bitmap?.Dispose();//Null for a PDF.
 			return true;

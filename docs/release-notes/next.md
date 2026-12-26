@@ -315,6 +315,9 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
   When you changed the same field, it says so and saves nothing.
 - Edit Claim: when a claim could not be sent, the window stays open and nothing says it was sent; when the OpenPMS API's answer is lost, Open PMS looks whether the claim went and tells you ([port note](../port-notes/LEGACY-LS0.md)).
+- **Attachments (DentalXChange, EDS, a medical EOB on the dental claim):** adding, clearing or commenting on them changes only the claim's attachments, attachment ID and narrative. Before, the window saved the whole claim as
+  it had read it, so what somebody else had changed meanwhile was lost: that the claim was sent, a note, another attachment. When they cannot be saved after the clearinghouse took them, Open PMS says so with the
+  attachment ID and offers to try again.
 
 ### Sending claims with Legacy Open Dental claims on
 

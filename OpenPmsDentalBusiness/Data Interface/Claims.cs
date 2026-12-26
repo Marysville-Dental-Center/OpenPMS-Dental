@@ -385,8 +385,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			Crud.ClaimCrud.Update(claim);
 			//now, delete all attachments and recreate.
-			string command="DELETE FROM claimattach WHERE ClaimNum="+POut.Long(claim.ClaimNum);
-			Db.NonQ(command);
+			ClaimAttaches.DeleteForClaim(claim.ClaimNum,null);
 			for(int i=0;i<claim.Attachments.Count;i++) {
 				claim.Attachments[i].ClaimNum=claim.ClaimNum;
 				ClaimAttaches.Insert(claim.Attachments[i]);

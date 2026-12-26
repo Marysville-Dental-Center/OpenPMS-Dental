@@ -17,6 +17,8 @@ namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormClaimAttachPasteDXC:FormODBase {
 		public Claim ClaimCur;
+		///<summary>LEGACY-SEND, slice LS-5: what this window changes on the claim, and nothing else of it, is saved.</summary>
+		private ClaimAttachmentSave _claimAttachmentSave;
 		public Patient PatientCur;
 		///<summary>Stores list of attachment information for DXC</summary>
 		private List<AttachmentItem> _listAttachmentItems=new List<AttachmentItem>();
@@ -33,6 +35,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimAttachPasteDXC_Load(object sender,EventArgs e) {
+			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
 			if(ClaimAttaches.IsDxcAttachmentSubmitted(ClaimCur.AttachedFlags)) {
 				Text+=" - "+Lan.g(this,"attachments already submitted");
 			}
@@ -254,7 +257,7 @@ namespace OpenPmsDental {
 		private void AddAttachments(List<ClaimConnect.ImageAttachment> listImageAttachments) {
 			//Opens, fills and submits the attachment, or adds to the existing one, and sets AttachedFlags (Misc and, once sent, Submitted).
 			_listImageReferenceIds=ClaimConnect.SendAttachmentImages(ClaimCur,listImageAttachments,textNarrative.Text);
-			Claims.Update(ClaimCur);
+			_claimAttachmentSave.Save();
 		}
 
 		///<summary>Mimics AddAttachments() but is split out for simplicity as this method will be rarely called. Sends every attachment one-by-one to DentalXChange. Sets the claims attachmentID to the response from Dentalxchange for the first attachment sent.</summary>
@@ -348,7 +351,9 @@ namespace OpenPmsDental {
 			}
 			//Keep a running list of attachments sent to DXC for the claim. This will show in the attachments listbox.
 			ClaimCur.Attachments.AddRange(listClaimAttaches);
-			Claims.Update(ClaimCur);
+			if(!ClaimL.SaveAttachments(_claimAttachmentSave)) {
+				return false;
+			}
 			MsgBox.Show(this,"Attachment sent successfully!");
 			return true;
 		}

@@ -99,6 +99,20 @@ namespace OpenPmsDentalBusiness {
 				("DateSuppReceived",claimProc.DateSuppReceived),("DateInsFinalized",claimProc.DateInsFinalized) });
 		}
 
+		///<summary>The claim's attached images, all of them: a save replaces the list.</summary>
+		public static JsonArray MakeAttachmentsJson(Claim claim,IReadOnlyDictionary<string,ImageType>? dictImageTypes) {
+			JsonArray jsonArrayAttachments=new JsonArray();
+			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
+				JsonObject jsonObjectAttach=new JsonObject { ["ActualFileName"]=claimAttach.ActualFileName??"",
+					["DisplayedFileName"]=claimAttach.DisplayedFileName??"",["ImageReferenceId"]=claimAttach.ImageReferenceId };
+				if(dictImageTypes!=null && claimAttach.ActualFileName!=null && dictImageTypes.TryGetValue(claimAttach.ActualFileName,out ImageType imageType)) {
+					jsonObjectAttach["ImgType"]=imageType.ToString();
+				}
+				jsonArrayAttachments.Add(jsonObjectAttach);
+			}
+			return jsonArrayAttachments;
+		}
+
 		///<summary>What Edit Claim's save writes (ClaimEdit.UpdateClaim): the claim, its attached images (all of them, each with the kind recorded
 		///while the window was open, else left as recorded), the value codes and condition codes when the window has them (null leaves them), and the
 		///claim procedures the window changed. IsNew (G14) only at the OK of a window opened on a new claim: the API then logs "New claim created",
@@ -119,16 +133,7 @@ namespace OpenPmsDentalBusiness {
 			if(isRecalculate) {
 				jsonObject["Recalculate"]=true;//Claims.CalculateAndUpdate after the save (Recalculate, the next insurance's claims); the plain save does not
 			}
-			JsonArray jsonArrayAttachments=new JsonArray();
-			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
-				JsonObject jsonObjectAttach=new JsonObject { ["ActualFileName"]=claimAttach.ActualFileName??"",
-					["DisplayedFileName"]=claimAttach.DisplayedFileName??"",["ImageReferenceId"]=claimAttach.ImageReferenceId };
-				if(dictImageTypes!=null && claimAttach.ActualFileName!=null && dictImageTypes.TryGetValue(claimAttach.ActualFileName,out ImageType imageType)) {
-					jsonObjectAttach["ImgType"]=imageType.ToString();
-				}
-				jsonArrayAttachments.Add(jsonObjectAttach);
-			}
-			jsonObject["Attachments"]=jsonArrayAttachments;
+			jsonObject["Attachments"]=MakeAttachmentsJson(claim,dictImageTypes);
 			if(listClaimValCodeLogs!=null) {
 				JsonArray jsonArrayValCodes=new JsonArray();
 				foreach(ClaimValCodeLog claimValCodeLog in listClaimValCodeLogs) {

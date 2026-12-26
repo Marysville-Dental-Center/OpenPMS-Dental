@@ -121,7 +121,7 @@ namespace CLAIMDCMTests {
 			string eds=send.Substring(idxEds);
 			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","EDS.GetAttachmentID(_claim)",
 				"The guard runs before EDS is asked for an attachment id.");
-			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","Claims.Update(_claim,claimOld)",
+			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","_claimAttachmentSave.Save();",
 				"The guard runs before the claim is saved with the attachment id.");
 			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","_claim.AttachmentID=",
 				"The guard runs before the claim in memory changes.");

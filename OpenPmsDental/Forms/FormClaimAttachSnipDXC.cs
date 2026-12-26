@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormClaimAttachSnipDXC:FormODBase {
 		public Claim ClaimCur;
+		///<summary>LEGACY-SEND, slice LS-5: what this window changes on the claim, and nothing else of it, is saved.</summary>
+		private ClaimAttachmentSave _claimAttachmentSave;
 		public Patient Patient;
 		private ClaimConnect.ImageAttachment _claimConnectImageAttachment;
 		///<summary>Stores a list of the image Ids from DXC to be saved locally.</summary>
@@ -39,6 +41,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimAttachmentItemEdit_Load(object sender,EventArgs e) {
+			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
 			//Jordan wants not visible for now
 			checkIsXrayMirrored.Visible=false;
 			List<Def> listDefsClaimAttachments=GetImageCatDefs();
@@ -327,7 +330,7 @@ namespace OpenPmsDental {
 			listClaimConnectImageAttachments.Add(_claimConnectImageAttachment);
 			//Opens, fills and submits the attachment, or adds to the existing one, and sets AttachedFlags (Misc and, once sent, Submitted).
 			_listImageReferenceIds=ClaimConnect.SendAttachmentImages(ClaimCur,listClaimConnectImageAttachments,textNarrative.Text);
-			Claims.Update(ClaimCur);
+			_claimAttachmentSave.Save();
 		}
 
 		private bool SendAttachmentToDXCAndSaveLocally() {
@@ -406,7 +409,9 @@ namespace OpenPmsDental {
 			listClaimAttaches.Add(claimAttach);
 			//Keep a running list of attachments sent to DXC for the claim. This will show in the attachments listbox.
 			ClaimCur.Attachments.AddRange(listClaimAttaches);
-			Claims.Update(ClaimCur);
+			if(!ClaimL.SaveAttachments(_claimAttachmentSave)) {
+				return false;
+			}
 			MsgBox.Show(this,"Attachment sent successfully!");
 			return true;
 		}
