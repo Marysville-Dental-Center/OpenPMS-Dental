@@ -59,6 +59,7 @@ namespace OpenPmsApi.Tests {
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
 			SetupListsL.ActionShowOverride=null;
+			SetupListsL.FuncAskOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
 			foreach(string secret in new[] { "alpha","beta","gamma","delta","osd1$" }) {
@@ -201,6 +202,45 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,actionWrites));
 			Assert.AreEqual("3",(string)GetBodySent()["Properties"]![0]!["Value"]!);
 			Assert.AreEqual(1,countLogged,"The API writes the lines of credentials itself.");
+		}
+
+		///<summary>The API asks whether a stored SSH host key is the server's: No saves nothing and leaves the window open; Yes sends the same request with the answer.</summary>
+		[TestMethod]
+		public void AStoredHostKey_IsAsked_NoSavesNothing_YesSendsTheSameRequestWithTheAnswer() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			Action actionWrites=() => {
+				program.Enabled=true;
+				Programs.Update(program);
+			};
+			JsonObject MakeQuestion() {
+				JsonObject problem=FakeSetupWholesApi.MakeProblem(409,"confirm_required","Accept the stored key?");
+				problem["Reason"]="stored_host_key";
+				problem["detail"]="sftp.example.com: ssh-ed25519 SHA256:exampleFingerprint";
+				return problem;
+			}
+			List<string> listAsked=new List<string>();
+			bool isYes=false;
+			SetupListsL.FuncAskOverride=x => {
+				listAsked.Add(x);
+				return isYes;
+			};
+			_server.SetupWholes!.NextRefusal=MakeQuestion();
+			Assert.IsFalse(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.AreEqual((1,0,false),(listAsked.Count,_listShown.Count,program.Enabled));
+			StringAssert.Contains(listAsked[0],"SHA256:exampleFingerprint");
+			StringAssert.Contains(listAsked[0],"by telephone");
+			JsonObject jsonObjectFirst=GetBodySent();
+			isYes=true;
+			_server.SetupWholes!.NextRefusal=MakeQuestion();
+			_server.ClearRequests();
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			List<RecordedRequest> listSaves=_server.GetRequests().Where(x => x.Method=="POST").ToList();
+			Assert.AreEqual(2,listSaves.Count);
+			Assert.AreEqual(jsonObjectFirst.ToJsonString(),listSaves[0].Body);
+			jsonObjectFirst["Confirm"]=new JsonArray("stored_host_key");
+			Assert.AreEqual(jsonObjectFirst.ToJsonString(),listSaves[1].Body);
+			Assert.AreNotEqual(listSaves[0].GetHeader("Idempotency-Key"),listSaves[1].GetHeader("Idempotency-Key"));
+			Assert.AreEqual(listSaves[0].GetHeader("If-Match"),listSaves[1].GetHeader("If-Match"));
 		}
 
 		///<summary>Parity: the lines the API writes with a save are there once, also when there was nothing to save.</summary>

@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -264,6 +265,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),providerClinic);
 				return;
 			}
+			SecurityCalls.CheckDirect("ProviderClinics.Update");//MA-ROUTE-SECURITY: with the provider (ProviderEdit)
 			Crud.ProviderClinicCrud.Update(providerClinic);
 		}
 		#endregion
@@ -274,6 +276,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,listOld);
 			}
+			SecurityCalls.CheckDirect("ProviderClinics.Sync");//MA-ROUTE-SECURITY: with the provider
 			return Crud.ProviderClinicCrud.Sync(listNew,listOld);
 		}
 

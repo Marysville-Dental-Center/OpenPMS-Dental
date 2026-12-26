@@ -26,6 +26,8 @@ namespace OpenPmsDental{
 		///(P262-BILLING). Each list holds every preference of BillingOptionsClinicDefaults.ListPrefNames, with the practice value for a row the clinic
 		///lacks. Save Defaults writes the selected clinic's rows only, through BillingOptionsClinicDefaults.SaveForClinic.</summary>
 		private Dictionary<long,List<ClinicPref>> _dictionaryClinicPrefs;
+		///<summary>MA-ROUTE-SECURITY: the rows themselves, as they were when the list above was filled.</summary>
+		private Dictionary<long,List<ClinicPref>> _dictionaryClinicPrefRows=new Dictionary<long,List<ClinicPref>>();
 		///<summary>When creating list for all clinics, this stores text we show after completed.</summary>
 		private string _popUpMessage;
 		///<summary>List of Defs for Billing Types.</summary>
@@ -92,7 +94,8 @@ namespace OpenPmsDental{
 			//A clinic that saved filter defaults before a preference joined the list lacks that row, and a clinic that Billing Defaults set back to the
 			//practice defaults lacks its General Message row: the list shows the practice value of such a row. A clinic whose only row is the General
 			//Message (saved by Billing Defaults) has no filter defaults of its own and is left out, so it shows the practice filters (P262-BILLING).
-			_dictionaryClinicPrefs=BillingOptionsClinicDefaults.GetFilledDefaults(BillingOptionsClinicDefaults.GetRowsByClinic());
+			_dictionaryClinicPrefRows=BillingOptionsClinicDefaults.GetRowsByClinic();
+			_dictionaryClinicPrefs=BillingOptionsClinicDefaults.GetFilledDefaults(_dictionaryClinicPrefRows);
 		}
 
 		///<summary>The General Message of the selection: the clinic's own (its Billing Defaults message, or the one saved here with its filter
@@ -369,8 +372,13 @@ namespace OpenPmsDental{
 				new KeyValuePair<PrefName,string>(PrefName.BillingDefaultsNote,textNote.Text),
 				new KeyValuePair<PrefName,string>(PrefName.BillingSelectInsFilingCodes,selectedInsFilingCodes),
 			};
-			if(BillingOptionsClinicDefaults.SaveForClinic(clinicNum,listValues)) {
-				DataValid.SetInvalid(InvalidType.ClinicPrefs);
+			_dictionaryClinicPrefRows.TryGetValue(clinicNum,out List<ClinicPref> listClinicPrefsShown);
+			bool isChanged=false;
+			if(!SecurityAreaL.TrySave(() => isChanged=BillingOptionsClinicDefaults.SaveForClinic(clinicNum,listValues,listClinicPrefsShown??new List<ClinicPref>()))) {//MA-ROUTE-SECURITY
+				return;
+			}
+			if(isChanged) {
+				SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);
 				RefreshClinicPrefs();
 			}
 			MsgBox.Show(this,"Settings saved.");

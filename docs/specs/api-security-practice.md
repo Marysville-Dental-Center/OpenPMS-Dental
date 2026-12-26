@@ -1,7 +1,7 @@
 # Users, permissions, providers, clinics and the security log onto the OpenPMS API (M-K): inventory and design
 
-Status (2026-12-25): inventory and design. Served today: [5.1](#51-served-used-as-they-are). Users, passwords, user groups, permissions and own settings are specified (`fa5e3f7`) and routed in the program, switched off
-([7.6](#76-as-built-the-first-half), [port note](../port-notes/MA-ROUTE-SECURITY.md)); the preferences and the merge of providers are routed too. The rest is still to be specified and built.
+Status (2026-12-25): inventory and design. Served today: [5.1](#51-served-used-as-they-are). The whole area but the Central Manager's push is specified (`07fadf5`) and routed in the program, switched off
+([7.6](#76-as-built-the-first-half), [7.7](#77-as-built-the-second-half), [port note](../port-notes/MA-ROUTE-SECURITY.md)); the preferences and the merge of providers are routed too. The service has yet to serve it.
 Read against the program at `894ce6a36`, the specification at `ddf94331e` and the service at `3fd7900fc`. It details track M-K of the [migration plan](api-migration.md). Three parts of the track have documents of their
 own: the two tables of grants ([fork-rows.md](fork-rows.md)), the preferences ([api-preferences.md](api-preferences.md)) and the program's own settings (`forksetting`, [setup lists, part 2](api-setup-lists-2.md), 3.14).
 
@@ -644,7 +644,17 @@ MA-ROUTE-SECURITY, 2026-12-25, off: users, passwords, user groups, permissions, 
 - **Dashboard Setup, on close,** asks whether to close without saving when the API refuses or is away, as the windows of settings do.
 - **eClinicalWorks in its tight or full mode** keeps the practice's passwords, and the API takes none then (`passwords_kept_elsewhere`): Edit User, Copy User, Create Users and one's own password are saved as before there.
 - **What signing in writes** is a list in a test (`SecurityUsersTests.EveryWriter_IsRouted_Stopped_OrNamedHere`), and every other direct write names its reason in code (`SecurityDirect`).
-- **Student Edit and Edit Provider** write their user directly until `saveProvider`, and so do three fixes of Database Maintenance until `runSecurityMaintenanceCheck`: the area is not switched on before.
+
+### 7.7 As built, the second half
+
+Providers, clinics and their preferences, old Audit Trail entries, SSH host keys, replication servers and the maintenance checks; the details are in the [port note](../port-notes/MA-ROUTE-SECURITY.md) too. Different from the
+design above:
+
+- **A new provider's place** is named by the provider they come before (`InsertBeforeProvNum`), which Provider Setup works out from the one selected; Up and Down send the whole list.
+- **The numbers of a hidden clinic** are left out of the save and stay; the API answers none of them.
+- **A clinic's values** go in one request for each clinic, not one for the window: a refusal in the middle leaves the clinics before it saved.
+- **Providers that a message of another program names** are still written by the service that reads the messages (`SecurityDirect.Hl7Messages`), and the lab bridge's account by its window (`LabBridge`).
+- **The dates of the Audit Trail and the maintenance log** are never written over: `DatesNoZeros` names them.
 
 ## 8. Ties to other areas
 

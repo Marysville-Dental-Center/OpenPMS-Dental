@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -87,6 +88,7 @@ namespace OpenPmsDentalBusiness{
 			if(refusal!="") {
 				throw new ApplicationException(refusal);
 			}
+			SecurityCalls.CheckDirect("SecurityLogs.DeleteBeforeDateInclusive");//MA-ROUTE-SECURITY: OldSecurityLogs, from the window of Remove Old Data
 			int countDeleted=0;
 			try {
 				DeleteUpTo(date,ref countDeleted);

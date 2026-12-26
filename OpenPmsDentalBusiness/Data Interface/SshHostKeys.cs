@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using OpenPmsDentalStorage;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>The host key the program remembers for each SSH server (sshhostkey). Every SSH connection of the program checks the server's key
@@ -57,6 +58,9 @@ namespace OpenPmsDentalBusiness {
 			if(host=="" || string.IsNullOrEmpty(fingerprintSha256)) {
 				throw new ApplicationException("An SSH host key needs a host and a fingerprint.");
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: throws when the API cannot be asked, and the connection is then closed (SshHostKeyCheck): an unknown server is not trusted
+				return SshHostKeySaves.Record(host,port,keyType??"",fingerprintSha256);
+			}
 			SshHostKey sshHostKeyExisting=GetForServer(host,port);
 			if(sshHostKeyExisting!=null) {
 				return sshHostKeyExisting;
@@ -101,6 +105,10 @@ namespace OpenPmsDentalBusiness {
 			fingerprintSha256=fingerprintSha256??"";
 			SshHostKey sshHostKeyOld=GetForServer(host,port);
 			if(sshHostKeyOld==null || IsSameKey(sshHostKeyOld.KeyType,sshHostKeyOld.FingerprintSha256,keyType,fingerprintSha256)) {
+				return;//Also routed: with no row the API would take the refused key for the server's first one.
+			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				SshHostKeySaves.Record(SshHostKeyCheck.NormalizeHost(host),port,keyType,fingerprintSha256);
 				return;
 			}
 			bool isNewRefusal=!IsSameKey(sshHostKeyOld.RefusedKeyType,sshHostKeyOld.RefusedFingerprintSha256,keyType,fingerprintSha256);
@@ -125,6 +133,10 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			CheckSecurityAdmin();
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				SshHostKeySaves.Accept(sshHostKeyNum,refusedKeyType??"",refusedFingerprintSha256??"");
+				return;
+			}
 			SshHostKey sshHostKeyOld=GetOne(sshHostKeyNum);
 			if(sshHostKeyOld==null) {
 				throw new ApplicationException(Lans.g("SshHostKeys","This SSH host key was not found. It may have been removed."));
@@ -158,6 +170,10 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			CheckSecurityAdmin();
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
+				SshHostKeySaves.Delete(sshHostKeyNum);
+				return;
+			}
 			SshHostKey sshHostKey=GetOne(sshHostKeyNum);
 			if(sshHostKey==null) {
 				throw new ApplicationException(Lans.g("SshHostKeys","This SSH host key was not found. It may have been removed."));

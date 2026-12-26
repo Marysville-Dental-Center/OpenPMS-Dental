@@ -372,7 +372,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		private static readonly Regex s_regexPlainNumber=new Regex(@"^-?[0-9]+(\.[0-9]+)?$",RegexOptions.CultureInvariant);
 
 		///<summary>The value as savePreferences takes it: a plain number with a point in every culture (never "1,000"), a date without a time.</summary>
-		private static string ToApiValue(string prefName,string value) {
+		internal static string ToApiValue(string prefName,string value) {
 			PreferenceKey? preferenceKey=PreferenceKeys.Find(prefName);
 			if(preferenceKey?.Type=="double" && !s_regexPlainNumber.IsMatch(value)) {//a plain number stays as it is, whatever a point means in this culture
 				return PrefC.ToStoredDouble(value);

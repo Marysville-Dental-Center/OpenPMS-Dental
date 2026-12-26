@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Refreshed with local data.</summary>
@@ -71,6 +72,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pi);
 				return;
 			}
+			SecurityCalls.CheckDirect("ProviderIdents.Update");//MA-ROUTE-SECURITY: with the provider (ProviderEdit)
 			Crud.ProviderIdentCrud.Update(pi);
 		}
 
@@ -80,6 +82,7 @@ namespace OpenPmsDentalBusiness{
 				pi.ProviderIdentNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pi);
 				return pi.ProviderIdentNum;
 			}
+			SecurityCalls.CheckDirect("ProviderIdents.Insert");//MA-ROUTE-SECURITY: with the provider
 			return Crud.ProviderIdentCrud.Insert(pi);
 		}
 
@@ -89,6 +92,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pi);
 				return;
 			}
+			SecurityCalls.CheckDirect("ProviderIdents.Delete");//MA-ROUTE-SECURITY: with the provider
 			string command= "DELETE FROM providerident "
 				+"WHERE ProviderIdentNum = "+POut.Long(pi.ProviderIdentNum);
  			Db.NonQ(command);
@@ -112,6 +116,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("ProviderIdents.DeleteAllForProv");//MA-ROUTE-SECURITY
 			string command= "DELETE from providerident WHERE provnum = '"+POut.Long(provNum)+"'";
  			Db.NonQ(command);
 		}

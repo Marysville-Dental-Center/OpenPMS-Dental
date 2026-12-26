@@ -158,7 +158,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,WideMaintenance.GetAreas(B.DbmMode.Check).Count+WideMaintenance.GetAreas(B.DbmMode.Breakdown).Count,"they only read");
 			List<WideArea> listWideAreas=WideMaintenance.GetAreas(B.DbmMode.Fix);
 			CollectionAssert.AreEqual(new[] { ApiArea.Patients,ApiArea.Procedures,ApiArea.Appointments,ApiArea.Clinical,ApiArea.Images,ApiArea.Ledger,ApiArea.TasksCommlog,
-				ApiArea.TimeClock,ApiArea.Accounting,ApiArea.Supplies,ApiArea.TreatmentPlans,ApiArea.SetupLists },listWideAreas.Select(x => x.Area).ToArray());
+				ApiArea.TimeClock,ApiArea.Accounting,ApiArea.Supplies,ApiArea.TreatmentPlans,ApiArea.SetupLists,ApiArea.Security },listWideAreas.Select(x => x.Area).ToArray());
 			foreach(WideArea wideArea in listWideAreas) {
 				_kit.Api.Serve(wideArea.Operation,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["Log"]="Fixed",["NumberFound"]=3 });
 				List<string> listChecks=new List<string> { "DatesNoZeros" };

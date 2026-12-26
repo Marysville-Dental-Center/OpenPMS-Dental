@@ -122,6 +122,13 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please add at least one replication server to the list first"));
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API divides them the same way
+				if(SecurityAreaL.TrySave(OpenPmsDentalBusiness.Api.SecurityArea.ReplicationSaves.SetRanges)) {
+					_isChanged=true;
+				}
+				FillGrid();
+				return;
+			}
 			//long serverCount=ReplicationServers.Listt.Count;
 			long offset=10000;
 			long maxValue=9000000000000000000;//use 9 quintillion instead of max long to ensure a buffer for the ranges.
@@ -257,7 +264,7 @@ namespace OpenPmsDental {
 
 		private void FormReplicationSetup_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_isChanged) {
-				DataValid.SetInvalid(InvalidType.ReplicationServers);
+				SecurityAreaL.SetInvalid(InvalidType.ReplicationServers);
 			}
 		}
 

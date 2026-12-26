@@ -127,9 +127,11 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			using FormClinicEdit FormCE = new FormClinicEdit(new Clinic() { IsNew=true });
 			FormCE.ShowDialog();
 			if(FormCE.DialogResult==DialogResult.OK) {
-				long clinicNum=Clinics.Insert(FormCE.ClinicCur);
-				FormCE.SaveSpecialtiesAndPrefs(clinicNum);
-				DataValid.SetInvalid(InvalidType.Providers);
+				if(!FormCE.IsSavedByApi) {//MA-ROUTE-SECURITY
+					long clinicNum=Clinics.Insert(FormCE.ClinicCur);
+					FormCE.SaveSpecialtiesAndPrefs(clinicNum);
+				}
+				SecurityAreaL.SetInvalid(InvalidType.Providers);
 				FillGrid();
 			}
 		}
@@ -143,9 +145,11 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			using FormClinicEdit FormCE = new FormClinicEdit(clinCur);
 			FormCE.ShowDialog();
 			if(FormCE.DialogResult==DialogResult.OK) {
-				Clinics.Update(FormCE.ClinicCur,clinOld);
-				FormCE.SaveSpecialtiesAndPrefs(clinOld.ClinicNum);
-				DataValid.SetInvalid(InvalidType.Providers);
+				if(!FormCE.IsSavedByApi) {//MA-ROUTE-SECURITY
+					Clinics.Update(FormCE.ClinicCur,clinOld);
+					FormCE.SaveSpecialtiesAndPrefs(clinOld.ClinicNum);
+				}
+				SecurityAreaL.SetInvalid(InvalidType.Providers);
 				FillGrid();
 			}
 		}

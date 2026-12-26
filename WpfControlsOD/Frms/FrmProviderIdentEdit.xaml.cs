@@ -17,6 +17,8 @@ namespace OpenPmsDental {
 		public ProviderIdent ProviderIdentCur;
 		///<summary></summary>
 		public bool IsNew;
+		///<summary>MA-ROUTE-SECURITY: Save only puts the values into ProviderIdentCur; the caller saves it with the provider.</summary>
+		public bool IsKeptByCaller;
 
 		///<summary></summary>
 		public FrmProviderIdentEdit()
@@ -49,6 +51,10 @@ namespace OpenPmsDental {
 			ProviderIdentCur.PayorID=textPayorID.Text;
 			ProviderIdentCur.SuppIDType=listType.GetSelected<ProviderSupplementalID>();
 			ProviderIdentCur.IDNumber=textIDNumber.Text;
+			if(IsKeptByCaller) {
+				IsDialogOK=true;
+				return;
+			}
 			if(IsNew){
 				ProviderIdents.Insert(ProviderIdentCur);
 			}

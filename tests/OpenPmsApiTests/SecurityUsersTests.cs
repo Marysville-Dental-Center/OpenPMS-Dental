@@ -61,20 +61,15 @@ namespace OpenPmsApi.Tests {
 		#region The area
 		[TestMethod]
 		public void TheArea_IsOff_WithItsFeatureAndOperations() {
-			CollectionAssert.DoesNotContain(ApiRouting.AreasInThisBuild.ToList(),ApiArea.Security,"Switched on last of all, whole, once providers and clinics are routed too.");
+			CollectionAssert.DoesNotContain(ApiRouting.AreasInThisBuild.ToList(),ApiArea.Security,"Switched on last of all, with the release that routes it.");
 			Assert.AreEqual(("/userods","SecurityArea"),ApiRouting.GetFeature(ApiArea.Security));
 			List<string> listOperationIds=ApiRouting.GetOperationIds(ApiArea.Security).ToList();
 			CollectionAssert.AllItemsAreUnique(listOperationIds);
 			CollectionAssert.AreEquivalent(new[] { "getUserodWhole","saveUserod","copyUserod","unlockUserod","setUserodBadgeId","setUserodInboxes","createProviderUsers","setUserodPasswordHash",
 				"getUserGroup","createUserGroup","updateUserGroup","deleteUserGroup","setDentalSchoolUserGroup","listGroupPermissions","setUserGroupPermissions","setItemPermissions",
-				"setUserOdPrefs" },listOperationIds);
-		}
-
-		///<summary>A provider's window and three fixes of Database Maintenance still write users and permissions themselves (docs/port-notes/MA-ROUTE-SECURITY.md, "Not routed, and why").</summary>
-		[TestMethod]
-		public void TheArea_IsNotSwitchedOn_BeforeItsSecondHalf() {
-			string[] arrayLeft=Enum.GetNames<SecurityDirect>().Where(x => x=="ProviderWindow" || x=="DatabaseMaintenance").ToArray();
-			Assert.IsTrue(arrayLeft.Length==0 || !ApiRouting.AreasInThisBuild.Contains(ApiArea.Security),"Still written directly: "+string.Join(", ",arrayLeft));
+				"setUserOdPrefs","getProviderWhole","saveProvider","reorderProviders","setProviderColors","ensureErxUnknownProvider","getClinicWhole","saveClinic","reorderClinics","setClinicPrefs",
+				"deleteOldSecurityLogs","recordSshHostKey","acceptSshHostKey","getSshHostKey","deleteSshHostKey","getReplicationServer","createReplicationServer","updateReplicationServer",
+				"deleteReplicationServer","setReplicationRanges","runSecurityMaintenanceCheck" },listOperationIds);
 		}
 
 		///<summary>What the database's writers of the area do with the area on: each names itself and stops, but in the named exceptions.</summary>
@@ -115,13 +110,21 @@ namespace OpenPmsApi.Tests {
 				["Userods.UpdateColumns"]="the callers: UpdateDateTLastLogin is signing in's; UpdateBadgeId, UpdateTaskListInBox, Unlock and UpdatePassword are routed or stopped",
 				["Userods.UpdateCEMT"]="the Central Manager's sync, never called by this program",
 				["Userods.InsertNoCache"]="the Central Manager's sync, never called by this program",
+				["Providers.RemoveProvsFromFutureSchedule"]="hours on the schedule: the appointments' area",
+				["Providers.Merge"]="the caller, the merge window, is routed (mergeProviders, ProviderMergeApi)",
+				["SecurityLogs.DeleteUpTo"]="the caller, DeleteBeforeDateInclusive, is stopped",
+				["SecurityLogs.Insert"]="the lines of what the program does itself (not of what the API saves)",
+				["SecurityLogs.InsertNoCache"]="the same",
 				["GroupPermissions.InsertIntoTable"]="the callers: Insert and GiveUserGroupPermissionAll, both stopped",
 				["GroupPermissions.UpdateInTable"]="the callers: Update and UpdateNoCache, both stopped",
 			};
 			List<string> listFound=new List<string>();
 			List<string> listProblems=new List<string>();
-			foreach(string className in new[] { "Userods","UserGroups","UserGroupAttaches","UserClinics","GroupPermissions","UserOdPrefs" }) {
+			foreach(string className in new[] { "Userods","UserGroups","UserGroupAttaches","UserClinics","GroupPermissions","UserOdPrefs","Providers","ProviderIdents","ProviderClinics","ProviderClinicLinks",
+				"Clinics","ClinicPrefs","SshHostKeys","ReplicationServers","SecurityLogs" })
+			{
 				string text=File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDentalBusiness","Data Interface",className+".cs")).Replace("\r\n","\n");
+				text=Regex.Replace(text,@"\n\s*/\*.*?\*/","",RegexOptions.Singleline);//what is commented out
 				foreach(Match match in Regex.Matches(text,@"\n\t\t(?:public|private|internal) static [^\n(=]*?(\w+)\([^{]*\)\s*\{\n(.*?)\n\t\t\}\n",RegexOptions.Singleline)) {
 					string body=Regex.Replace(match.Groups[2].Value,@"(?m)^\s*//.*$","");
 					if(!Regex.IsMatch(body,@"Crud\.(Insert|Update|Delete|Sync)\w*\(|""(UPDATE|DELETE|INSERT)|\$@""(UPDATE|DELETE|INSERT)")) {
@@ -134,7 +137,7 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 			}
-			Assert.IsTrue(listFound.Count>35,"Found only: "+string.Join(", ",listFound));
+			Assert.IsTrue(listFound.Count>60,"Found only: "+string.Join(", ",listFound));
 			Assert.AreEqual("",string.Join(", ",listProblems),"A write beside the API.");
 			Assert.AreEqual("",string.Join(", ",dictDirect.Keys.Where(x => !listFound.Contains(x))),"No longer there: take it out of the list.");
 			//The Central Manager's own are called from nowhere else.

@@ -16,6 +16,9 @@ namespace OpenPmsDental {
 
 		///<summary>Tests only: takes the text of a refusal instead of the message box.</summary>
 		public static Action<string>? ActionShowOverride { get; set; }
+		///<summary>Tests only: answers a question instead of the message box.</summary>
+		public static Func<string,bool>? FuncAskOverride { get; set; }
+		private const string REASON_STORED_HOST_KEY="stored_host_key";
 
 		///<summary>Runs a save. A refusal of the OpenPMS API is shown and false is returned: the caller stays open. row, when given with the row as it was
 		///loaded, gets its values back, since it is often the list's own object: nothing unsaved is shown as saved. Without the API nothing here changes
@@ -29,7 +32,9 @@ namespace OpenPmsDental {
 				if(row!=null && rowOld!=null) {
 					Restore(row,rowOld);
 				}
-				ShowRefusal(ex);
+				if(!(ex is ApiConfirmDeclinedException)) {//the user answered No, and knows
+					ShowRefusal(ex);
+				}
 				return false;
 			}
 		}
@@ -44,9 +49,22 @@ namespace OpenPmsDental {
 		///sent.</summary>
 		public static bool TrySaveProgramLink(Program program,Action actionWrites,out bool isLoggedByApi) {
 			bool isSent=false;
-			bool isSaved=TrySave(() => isSent=ProgramLinkSave.Run(program,actionWrites),program,Copy(program));
+			bool isSaved=TrySave(() => isSent=ProgramLinkSave.Run(program,actionWrites,Confirm),program,Copy(program));
 			isLoggedByApi=isSent;
 			return isSaved;
+		}
+
+		///<summary>A question the API asks before it saves a program link. True for Yes.</summary>
+		private static bool Confirm(ApiException apiException) {
+			string text=apiException.UserDetail!="" ? apiException.UserDetail : apiException.Message;
+			if(apiException.ConfirmReason==REASON_STORED_HOST_KEY) {
+				text=Lans.g("SetupListsL","The OpenPMS API will send this practice's files to the server at this address. A key of that server is stored already, but no administrator has accepted it yet:")
+					+"\r\n\r\n"+text+"\r\n\r\n"
+					+Lans.g("SetupListsL","Before you go on, the person who looks after the connection compares this fingerprint, character by character, with the one that the company who runs the server "
+					+"gives them. Ask that company by telephone, at a number the practice has from its contract, or look on the company's own website; an e-mail is not enough.")+"\r\n\r\n"
+					+Lans.g("SetupListsL","Are the two fingerprints the same? With No nothing is saved. If they are different, an administrator removes the stored key in SSH Host Keys.");
+			}
+			return FuncAskOverride!=null ? FuncAskOverride(text) : MsgBox.Show(MsgBoxButtons.YesNo,text);
 		}
 
 		public static void ShowRefusal(ApiException apiException) {

@@ -763,6 +763,7 @@ namespace OpenPmsDentalBusiness.Api {
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
 				|| ApiClaims.IsLegacyDetailForUser(apiOperation.OperationId,code)
 				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId)
+				|| (code==SetupLists.SetupListCalls.CodeConfirmRequired && apiOperation==ApiOperations.SaveProgramLink)//the fingerprint that the question is about
 				|| SecurityArea.SecurityOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
 		}
 

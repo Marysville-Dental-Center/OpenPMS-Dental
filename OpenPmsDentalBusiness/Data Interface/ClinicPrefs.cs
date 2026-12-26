@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -80,6 +81,7 @@ namespace OpenPmsDentalBusiness{
 				clinicPref.ClinicPrefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),clinicPref);
 				return clinicPref.ClinicPrefNum;
 			}
+			SecurityCalls.CheckDirect("ClinicPrefs.Insert");//MA-ROUTE-SECURITY: ClinicPrefSaves
 			return Crud.ClinicPrefCrud.Insert(clinicPref);
 		}
 
@@ -89,6 +91,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinicPref);
 				return;
 			}
+			SecurityCalls.CheckDirect("ClinicPrefs.Update");//MA-ROUTE-SECURITY: ClinicPrefSaves
 			Crud.ClinicPrefCrud.Update(clinicPref);
 		}
 
@@ -97,6 +100,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinicPrefNew,clinicPrefOld);
 				return;
 			}
+			SecurityCalls.CheckDirect("ClinicPrefs.Update");//MA-ROUTE-SECURITY: ClinicPrefSaves
 			Crud.ClinicPrefCrud.Update(clinicPrefNew,clinicPrefOld);
 		}
 
@@ -106,6 +110,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinicPrefNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("ClinicPrefs.Delete");//MA-ROUTE-SECURITY: ClinicPrefSaves
 			Crud.ClinicPrefCrud.Delete(clinicPrefNum);
 		}
 
@@ -115,6 +120,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listClinicPrefsNew,listClinicPrefOld);
 			}
+			SecurityCalls.CheckDirect("ClinicPrefs.Sync");//MA-ROUTE-SECURITY: ClinicPrefSaves
 			return Crud.ClinicPrefCrud.Sync(listClinicPrefsNew,listClinicPrefOld);
 		}
 
@@ -276,6 +282,7 @@ namespace OpenPmsDentalBusiness{
 			if(listClinicPrefs.Count==0) {
 				return 0;
 			}
+			SecurityCalls.CheckDirect("ClinicPrefs.DeletePrefs");//MA-ROUTE-SECURITY: ClinicPrefSaves
 			string command="DELETE FROM clinicpref WHERE ClinicPrefNum IN("+string.Join(",",listClinicPrefs.Select(x => x.ClinicPrefNum))+")";
 			return Db.NonQ(command);
 		}

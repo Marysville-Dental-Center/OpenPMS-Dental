@@ -117,6 +117,9 @@ namespace OpenPmsDental {
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-SECURITY
+				SecurityAreaL.ShowRefusal(ex);
+			}
 			FillGrid();
 		}
 
@@ -137,6 +140,9 @@ namespace OpenPmsDental {
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-SECURITY
+				SecurityAreaL.ShowRefusal(ex);
 			}
 			FillGrid();
 		}

@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 
@@ -160,6 +161,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provider);
 				return;
 			}
+			SecurityCalls.CheckDirect("Providers.Update");//MA-ROUTE-SECURITY: ProviderEdit
 			Crud.ProviderCrud.Update(provider);
 		}
 
@@ -168,6 +170,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),provider,providerOld);
 			}
+			SecurityCalls.CheckDirect("Providers.Update");//MA-ROUTE-SECURITY: ProviderSaves.SetColors
 			return Crud.ProviderCrud.Update(provider,providerOld);
 		}
 
@@ -177,6 +180,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("Providers.ClearIsInstructor");//MA-ROUTE-SECURITY: with the user (UserEdit)
 			Db.NonQ("UPDATE provider SET IsInstructor=0 WHERE ProvNum="+POut.Long(provNum));
 		}
 
@@ -185,6 +189,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listProvNums);
 			}
+			SecurityCalls.CheckDirect("Providers.UpdateItemOrders");//MA-ROUTE-SECURITY: ProviderSaves.Reorder
 			bool hasChanged=false;
 			DataTable table=Db.GetTable("SELECT ProvNum,ItemOrder FROM provider");
 			for(int i=0;i<table.Rows.Count;i++) {
@@ -205,6 +210,7 @@ namespace OpenPmsDentalBusiness{
 				provider.ProvNum=Meth.GetLong(MethodBase.GetCurrentMethod(),provider);
 				return provider.ProvNum;
 			}
+			SecurityCalls.CheckDirect("Providers.Insert");//MA-ROUTE-SECURITY: ProviderEdit
 			return Crud.ProviderCrud.Insert(provider);
 		}
 
@@ -224,6 +230,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provider);
 				return;
 			}
+			SecurityCalls.CheckDirect("Providers.MoveDownBelow");//MA-ROUTE-SECURITY: with the new provider
 			//Add 1 to all item orders equal to or greater than new provider's item order
 			Db.NonQ("UPDATE provider SET ItemOrder=ItemOrder+1"
 				+" WHERE ProvNum!="+provider.ProvNum
@@ -236,6 +243,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prov);
 				return;
 			}
+			SecurityCalls.CheckDirect("Providers.Delete");//MA-ROUTE-SECURITY
 			string command="DELETE from provider WHERE provnum = '"+prov.ProvNum.ToString()+"'";
  			Db.NonQ(command);
 		}

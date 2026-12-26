@@ -3,7 +3,8 @@
 To be specified in the API's specification and built by the service. The design: [api-security-practice.md](api-security-practice.md) (read against the specification ddf94331e and the service 3fd7900fc). 29 operations are missing, 5 specified ones are to be
 served as well. The area is switched on last and whole, with the feature `SecurityArea`.
 
-Users, user groups, their permissions and own settings (1 to 10, and those served as specified beside them) are in the specification since `ed55d3b` (2026-12-25), which holds where it differs from the text below:
+All of them but `applyCentralSecurity` are in the specification: users, user groups, their permissions and own settings (1 to 10, and those served as specified beside them) since `ed55d3b`, the rest since `07fadf5` (2026-12-25). The
+specification holds where it differs from the text below:
 
 - `getUserodWhole` needs `SecurityAdmin`. `AddNewUser` alone makes a user of the default group only while that group has no `SecurityAdmin` (`default_group_admin`), and the server sets `IsPasswordResetRequired`.
 - `saveUserod`: an empty `ClinicNums` does not end a restriction; `ClinicIsRestricted` false does. Hidden clinics that are missing stay, and `KeptClinicNums` names them. An eRx ID is taken away by a blank one.

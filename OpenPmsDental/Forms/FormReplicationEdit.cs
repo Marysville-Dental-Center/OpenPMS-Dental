@@ -7,6 +7,7 @@ using System.Net;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public partial class FormReplicationEdit:FormODBase {
@@ -22,6 +23,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormReplicationEdit_Load(object sender,EventArgs e) {
+			if(SecurityCalls.IsOn()) {
+				ReplicationServerCur=ReplicationServerCur.Copy();//MA-ROUTE-SECURITY: a Save that is refused leaves the caller's as it is
+			}
 			textDescript.Text=ReplicationServerCur.Descript;
 			textServerId.Text=ReplicationServerCur.ServerId.ToString();
 			if(PrefC.GetBool(PrefName.RandomPrimaryKeys)) {
@@ -56,6 +60,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
+				return;
+			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: with the preference
+				if(!SecurityAreaL.TrySave(() => ReplicationSaves.Delete(ReplicationServerCur.ReplicationServerNum))) {
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs);
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			if(ReplicationServerCur.ReplicationServerNum==PrefC.GetLong(PrefName.ReplicationUserQueryServer)) {//Current report server.
@@ -117,12 +129,23 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The end of the range must be less than or equal to nine quintillion.");
 				return;
 			}
+			ReplicationServer replicationServerOld=ReplicationServerCur.Copy();
 			ReplicationServerCur.Descript=textDescript.Text;
 			ReplicationServerCur.ServerId=serverid;//will be valid and greater than 0.
 			ReplicationServerCur.RangeStart=rangeStart;
 			ReplicationServerCur.RangeEnd=rangeEnd;
 			ReplicationServerCur.AtoZpath=textAtoZpath.Text;
 			ReplicationServerCur.UpdateBlocked=checkUpdateBlocked.Checked;
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: with the preference
+				bool isUserQueryServerOld=replicationServerOld.ReplicationServerNum!=0 && replicationServerOld.ReplicationServerNum==PrefC.GetLong(PrefName.ReplicationUserQueryServer);
+				if(!SecurityAreaL.TrySave(() => ReplicationSaves.Save(this,ReplicationServerCur,replicationServerOld,checkTempTablesAllowedServer.Checked,isUserQueryServerOld))) {
+					ReplicationServerCur=replicationServerOld;//as it is stored
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs);
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			if(ReplicationServerCur.IsNew) {
 				ReplicationServers.Insert(ReplicationServerCur);
 			}

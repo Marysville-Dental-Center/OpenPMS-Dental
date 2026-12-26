@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -16,6 +17,12 @@ namespace OpenPmsDental {
 		///<summary>Set this when selecting a pre-existing Student.</summary>
 		public Provider ProviderStudent;
 		private List<SchoolClass> _listSchoolClasses;
+		///<summary>MA-ROUTE-SECURITY: whether the OpenPMS API saves what this window has, with its lines in the Audit Trail.</summary>
+		public bool IsSavedByApi;
+		private Provider _providerOld;
+		///<summary>MA-ROUTE-SECURITY: the start password of a Save that was not done: Save pressed again gives the same one, for the user may have it already.</summary>
+		private string _startPassword;
+		private PasswordContainer _passwordContainerStart;
 
 		public FormProvStudentEdit() {
 			InitializeComponent();
@@ -42,6 +49,11 @@ namespace OpenPmsDental {
 			if(ProviderStudent==null) {
 				ProviderStudent=new Provider();
 			}
+			IsSavedByApi=SecurityCalls.IsOnForPasswords();
+			if(IsSavedByApi) {
+				ProviderStudent=ProviderStudent.Copy();//a Save that is refused leaves the caller's as it is
+			}
+			_providerOld=ProviderStudent.Copy();
 			//From the add button - Select as much pre-given info as possible
 			if(ProviderStudent.IsNew) {
 				labelPassDescription.Visible=false;
@@ -130,7 +142,15 @@ namespace OpenPmsDental {
 			ProviderStudent.LName=textLastName.Text;
 			ProviderStudent.Abbr=textAbbr.Text;
 			ProviderStudent.SchoolClassNum=_listSchoolClasses[comboClass.SelectedIndex].SchoolClassNum;
-			using IDisposable keptDirect=SecurityCalls.KeepDirect(SecurityDirect.ProviderWindow);//MA-ROUTE-SECURITY: with the provider, in its second half
+			if(ProviderStudent.IsNew) {//as Edit Provider does, whose lists start with these; without a fee schedule Database Maintenance names the student
+				ProviderStudent.FeeSched=ProviderStudent.FeeSched==0 ? FeeScheds.GetFirstOrDefault(x => true,true)?.FeeSchedNum??0 : ProviderStudent.FeeSched;
+				ProviderStudent.Specialty=ProviderStudent.Specialty==0 ? Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true).FirstOrDefault()?.DefNum??0 : ProviderStudent.Specialty;
+			}
+			if(IsSavedByApi) {
+				SaveRouted();
+				return;
+			}
+			using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;//MA-ROUTE-SECURITY
 			Userod userodNew=new Userod();
 			string startPassword=null;
 			if(ProviderStudent.IsNew) {
@@ -214,6 +234,51 @@ namespace OpenPmsDental {
 				}
 				MessageBox.Show(ex.Message);
 				return;
+			}
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-SECURITY: the student and their user in one request. Refused, the window stays open with nothing saved.</summary>
+		private void SaveRouted() {
+			Userod userodPassword=null;
+			string startPassword=null;
+			if(ProviderStudent.ProvNum==0) {
+				if(textUserName.Text!=textUserName.Text.TrimEnd()) {
+					MsgBox.Show(this,"User Name cannot end with white space.");
+					return;
+				}
+				long provNumNext=Providers.GetNextAvailableProvNum();
+				if(_autoUserName.ToString()==textUserName.Text && !PrefC.GetBool(PrefName.RandomPrimaryKeys) && _autoUserName!=provNumNext) {
+					MsgBox.Show(this,"The default user name was already taken.  The next available user name was used.");
+					_autoUserName=provNumNext;
+					textUserName.Text=_autoUserName.ToString();
+					if(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text)!="") {
+						MessageBox.Show(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text));
+						return;
+					}
+				}
+			}
+			if(textPassword.Text!="") {
+				userodPassword=new Userod { PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="" };
+				userodPassword.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
+			}
+			else if(ProviderStudent.ProvNum==0) {
+				if(_startPassword==null) {
+					_startPassword=StartPasswords.Create();
+					_passwordContainerStart=StartPasswords.GetContainer(_startPassword);
+				}
+				startPassword=_startPassword;
+				userodPassword=new Userod();
+				StartPasswords.GiveTo(userodPassword,_passwordContainerStart);
+			}
+			ProviderEditRows providerEditRowsOld=new ProviderEditRows { UserName=_userodExisting.UserNum==0 ? null : _userodExisting.UserName };
+			ProviderEditRows providerEditRows=new ProviderEditRows { UserName=ProviderStudent.ProvNum==0 || _userodExisting.UserNum!=0 ? textUserName.Text : null };
+			if(!SecurityAreaL.TrySave(() => ProviderEdit.Save(this,ProviderStudent,_providerOld,providerEditRows,providerEditRowsOld,userodPassword,0,new List<string>(),SecurityAreaL.Confirm))) {
+				return;
+			}
+			DataValid.SetInvalidNoSignal(InvalidType.Security);
+			if(startPassword!=null) {
+				StartPasswordL.Show(textUserName.Text,startPassword);
 			}
 			DialogResult=DialogResult.OK;
 		}

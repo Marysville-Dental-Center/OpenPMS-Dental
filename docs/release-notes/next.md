@@ -473,6 +473,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Turning strong passwords on reaches the other computers at once, and saving Global Security no longer puts off the backup reminder.
 - A refused save in Edit Provider no longer removes the provider's future schedule.
 - Setting colours for students changes the selected ones; a clinic's specialties are saved from the Setup Wizard and the DoseSpot window too.
+- Dental school: a new student gets the first fee schedule and specialty of the lists, as other new providers do. Before, they had none, and Database Maintenance named them.
 - Dental School Setup: **Update all existing students to this user group?** (and the instructors') now does so, with a line in the Audit Trail for each user. Before, only the group for new ones was stored.
   When one of them can't be moved, every computer shows those moved before
   ([port note](../port-notes/MA-ROUTE-SECURITY.md#fixed-in-the-program-with-it)).

@@ -7,6 +7,7 @@ using System.Net;
 using System.Reflection;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -87,6 +88,7 @@ namespace OpenPmsDentalBusiness{
 				replicationServer.ReplicationServerNum=Meth.GetLong(MethodBase.GetCurrentMethod(),replicationServer);
 				return replicationServer.ReplicationServerNum;
 			}
+			SecurityCalls.CheckDirect("ReplicationServers.Insert");//MA-ROUTE-SECURITY: ReplicationSaves
 			return Crud.ReplicationServerCrud.Insert(replicationServer);
 		}
 
@@ -96,6 +98,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),replicationServer);
 				return;
 			}
+			SecurityCalls.CheckDirect("ReplicationServers.Update");//MA-ROUTE-SECURITY: ReplicationSaves
 			Crud.ReplicationServerCrud.Update(replicationServer);
 		}
 
@@ -104,6 +107,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),replicationServerNum);
 				return;
 			}
+			SecurityCalls.CheckDirect("ReplicationServers.DeleteObject");//MA-ROUTE-SECURITY: ReplicationSaves
 			Crud.ReplicationServerCrud.Delete(replicationServerNum);
 		}
 		

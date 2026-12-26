@@ -5271,7 +5271,9 @@ namespace OpenPmsDental{
 			}
 			using FormReplicationSetup formReplicationSetup=new FormReplicationSetup();
 			formReplicationSetup.ShowDialog();
-			SecurityLogs.MakeLogEntry(EnumPermType.ReplicationSetup,0,"Replication setup.");
+			if(!OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API writes it with each save
+				SecurityLogs.MakeLogEntry(EnumPermType.ReplicationSetup,0,"Replication setup.");
+			}
 		}
 		
 		private void menuItemReports_Click(object sender,EventArgs e) {
@@ -5496,7 +5498,9 @@ namespace OpenPmsDental{
 			formClinics.DoIncludeHQInList=true;
 			formClinics.IsMultiSelect=true;
 			formClinics.ShowDialog();
-			SecurityLogs.MakeLogEntry(EnumPermType.ClinicEdit,0,"Clinics");
+			if(!OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API writes it with each save
+				SecurityLogs.MakeLogEntry(EnumPermType.ClinicEdit,0,"Clinics");
+			}
 			//this menu item is only visible if the clinics show feature is enabled (!EasyNoClinics)
 			//Check if Clinic has been deleted and clinic is not headquarters.
 			if(Clinics.GetDesc(Clinics.ClinicNum)=="" && Clinics.ClinicNum!=0) {//will be empty string if ClinicNum is not valid, in case they deleted the clinic

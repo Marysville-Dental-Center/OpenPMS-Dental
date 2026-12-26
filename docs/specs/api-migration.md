@@ -144,7 +144,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity) | 31 | 18 | 4 | 9 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; read in the service on 2026-12-25 | 30 | 10 | 6 | 14 | 0 |
   | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity) | 6 | 5 | 1 | 0 | 0 |
-  | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#parity), the first half of M-K, by the specification `fa5e3f7` (not served yet) | 14 | 7 | 6 | 1 | 0 |
+  | [Users, permissions, providers and clinics](../port-notes/MA-ROUTE-SECURITY.md#parity), by the specifications `fa5e3f7` and `07fadf5` (not served yet); one is open | 28 | 14 | 9 | 4 | 0 |
 
   An area's feature that the service does not list yet is counted for setup lists and patients, whose tables have a row for it; none of the areas is listed at `b716e25c`.
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
@@ -155,7 +155,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | Area | What | What it needs |
   |---|---|---|
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |
-  | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#not-routed-and-why) | the second half: providers, clinics, old Audit Trail entries, SSH host keys, the maintenance checks | its operations' specification |
+  | [Users, permissions, providers and clinics](../port-notes/MA-ROUTE-SECURITY.md#not-routed-and-why) | the Central Manager's push (`applyCentralSecurity`) | its operation's specification |
   | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database ([api-trial.md](api-trial.md), design).

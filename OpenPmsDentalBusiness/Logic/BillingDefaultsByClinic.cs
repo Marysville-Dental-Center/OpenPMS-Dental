@@ -112,6 +112,7 @@ namespace OpenPmsDentalBusiness {
 			settings.EmailType=string.IsNullOrWhiteSpace(emailType) ? EmailType.Regular : BillingEmailHtml.ToEmailType(PIn.Int(emailType,hasExceptions:false));
 			settings.IncludeAutograph=PIn.Bool(GetRowOrDefault(PrefName.BillingEmailIncludeAutograph,settings.ClinicNum));
 			settings.InvoiceNote=GetRowOrDefault(PrefName.BillingDefaultsInvoiceNote,settings.ClinicNum);
+			settings.OwnValues=settings.ClinicNum>0 ? Api.SecurityArea.ClinicPrefSaves.GetOwn(settings.ClinicNum,ListPrefNames) : new Dictionary<PrefName,string>();
 			return settings;
 		}
 
@@ -155,7 +156,12 @@ namespace OpenPmsDentalBusiness {
 				return isChanged;
 			}
 			bool isClinicChanged=false;
-			if(settings.UsePracticeDefaults) {
+			if(Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: one request, with the values the window showed. Throws ApiException.
+				Dictionary<PrefName,string> dictValues=settings.UsePracticeDefaults ? settingsOld.OwnValues.Keys.ToDictionary(x => x,x => (string)null)
+					: listValues.FindAll(x => GetPrefNamesToWrite(settings,settingsOld).Contains(x.Key)).ToDictionary(x => x.Key,x => x.Value);
+				isClinicChanged=Api.SecurityArea.ClinicPrefSaves.Set(settings,settings.ClinicNum,dictValues,settingsOld.OwnValues,isAllSent:true);
+			}
+			else if(settings.UsePracticeDefaults) {
 				isClinicChanged=ClinicPrefs.DeletePrefs(settings.ClinicNum,ListPrefNames)>0;
 			}
 			else {
@@ -292,6 +298,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IncludeAutograph;
 		///<summary>PrefName.BillingDefaultsInvoiceNote.</summary>
 		public string InvoiceNote="";
+		///<summary>The clinic's own values of these preferences as they were read, whatever was edited since. Empty for the practice.</summary>
+		public Dictionary<PrefName,string> OwnValues=new Dictionary<PrefName,string>();
 
 		public BillingDefaultsSettings Copy() {
 			return (BillingDefaultsSettings)MemberwiseClone();

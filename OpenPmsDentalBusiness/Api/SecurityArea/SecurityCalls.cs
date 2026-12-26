@@ -18,16 +18,17 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		EClinicalWorks,
 		///<summary>An administrator chooses a password while no administrator has a way to log on. It is the way back in, so it depends on nothing else.</summary>
 		AdminWithoutPassword,
-		///<summary>The user of a dental school's student or instructor, saved by the provider's window. Until that window saves through saveProvider: the area is not switched on before.</summary>
-		ProviderWindow,
-		///<summary>The fixes of users and permissions in Database Maintenance, until the API has them (runSecurityMaintenanceCheck): the area is not switched on before.</summary>
-		DatabaseMaintenance,
+		///<summary>Providers that a message of another program names (HL7, eClinicalWorks): made, or their name kept in step, by the service that reads the messages, until these go through the API
+		///(docs/specs/api-hl7.md).</summary>
+		Hl7Messages,
+		///<summary>The Glidewell bridge's account of a provider (provider.GlidewellAcctNum), one column that no save of the API takes, with the bridge's own window.</summary>
+		LabBridge,
 		///<summary>A wiki page renamed or archived, which is some users' home page. The wiki is not moved to the API: it is removed (docs/specs/wiki-removal.md).</summary>
 		Wiki,
 	}
 
 	public static class SecurityCalls {
-		private static readonly AreaCalls _areaCalls=new AreaCalls(ApiArea.Security,"users, user groups and permissions are");
+		private static readonly AreaCalls _areaCalls=new AreaCalls(ApiArea.Security,"users, user groups, permissions, providers and clinics are");
 		private static readonly AsyncLocal<int> _asyncLocalKeptDirect=new AsyncLocal<int>();
 		///<summary>1 once the program wrote a row of the area itself, until the API's next save.</summary>
 		private static int _isWrittenDirectly;
@@ -106,14 +107,14 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		#region Calls
 		///<summary>AreaCalls.Save, one save with its Idempotency-Key kept while no answer came. Throws ApiException.</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,
-			bool isCreating=false,string what="item") where T:class
+			bool isCreating=false,string what="item",TimeSpan? timeout=null) where T:class
 		{
 			ApiResponse<T> apiResponse;
 			if(FuncAnswerOverride!=null) {
 				apiResponse=Answer<T>(new ApiCall(apiOperation) { PathValues=pathValues,Body=body,IfMatch=funcReadETag?.Invoke() });
 			}
 			else {
-				apiResponse=_areaCalls.Save<T>(saved,apiOperation,body,pathValues,funcReadETag,isCreating,what);
+				apiResponse=_areaCalls.Save<T>(saved,apiOperation,body,pathValues,funcReadETag,isCreating,what,timeout);
 			}
 			Interlocked.Exchange(ref _isWrittenDirectly,0);
 			return apiResponse;

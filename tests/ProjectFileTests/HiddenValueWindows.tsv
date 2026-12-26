@@ -43,6 +43,7 @@ OpenPmsDental/Forms/FormProcCodeNoteEdit.cs	1	The note's own provider is in the 
 OpenPmsDental/Forms/FormProcCodes2.cs	2	A filter.
 OpenPmsDental/Forms/FormProcEditAll.cs	2	Null, for one that isn't in the list, means unchanged here.
 OpenPmsDental/Forms/FormProvEdit.cs	2	School classes can't be hidden; the other is only checked, and read with GetSelectedProvNum.
+OpenPmsDental/Forms/FormProvStudentEdit.cs	1	School classes can't be hidden.
 OpenPmsDental/Forms/FormRecallEdit.cs	1	Recall types can't be hidden.
 OpenPmsDental/Forms/FormReqAppt.cs	1	School courses can't be hidden.
 OpenPmsDental/Forms/FormReqFieldCondEdit.cs	4	The condition's own values are in the lists, hidden or not.

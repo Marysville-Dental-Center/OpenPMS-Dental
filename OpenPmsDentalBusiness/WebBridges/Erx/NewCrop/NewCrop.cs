@@ -354,7 +354,7 @@ namespace OpenPmsDentalBusiness {
 							provUnknown.FName="ERX";
 							provUnknown.LName="UNKNOWN";
 							provUnknown.IsHidden=true;
-							rx.ProvNum=Providers.Insert(provUnknown);
+							rx.ProvNum=Api.SecurityArea.SecurityCalls.IsOn() ? Api.SecurityArea.ProviderSaves.EnsureErxUnknown() : Providers.Insert(provUnknown);//MA-ROUTE-SECURITY
 							Providers.RefreshCache();
 						}
 					}

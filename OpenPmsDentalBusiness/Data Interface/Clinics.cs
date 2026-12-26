@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Use ListLong or ListShort to get a cached list of clinics that you can then filter upon.</summary>
@@ -151,6 +152,7 @@ namespace OpenPmsDentalBusiness{
 				clinic.ClinicNum=Meth.GetLong(MethodBase.GetCurrentMethod(),clinic,useExistingPK);
 				return clinic.ClinicNum;
 			}
+			SecurityCalls.CheckDirect("Clinics.Insert");//MA-ROUTE-SECURITY: ClinicEdit
 			return Crud.ClinicCrud.Insert(clinic,useExistingPK);
 		}
 
@@ -369,6 +371,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinic);
 				return;
 			}
+			SecurityCalls.CheckDirect("Clinics.Update");//MA-ROUTE-SECURITY: ClinicEdit
 			Crud.ClinicCrud.Update(clinic);
 		}
 
@@ -377,6 +380,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),clinic,clinicOld);
 			}
+			SecurityCalls.CheckDirect("Clinics.Update");//MA-ROUTE-SECURITY: ClinicEdit
 			return Crud.ClinicCrud.Update(clinic,clinicOld);
 		}
 
@@ -386,6 +390,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinic);
 				return;
 			}
+			SecurityCalls.CheckDirect("Clinics.Delete");//MA-ROUTE-SECURITY: no window deletes a clinic
 			//Check FK dependencies.
 			#region Patients
 			string command="SELECT LName,FName FROM patient WHERE ClinicNum ="
@@ -596,6 +601,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listClinicsNew,listClinicsOld);
 			}
+			SecurityCalls.CheckDirect("Clinics.Sync");//MA-ROUTE-SECURITY: ClinicEdit
 			return Crud.ClinicCrud.Sync(listClinicsNew,listClinicsOld);
 		}
 

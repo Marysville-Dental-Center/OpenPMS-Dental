@@ -30,6 +30,8 @@ namespace OpenPmsDental {
 		private List<Clinics.ClinicCount> _listClinicCounts;
 		private List<DefLink> _listDefLinksSpecialties;
 		private bool _clinicChanged;
+		///<summary>MA-ROUTE-SECURITY: whether Up or Down was used.</summary>
+		private bool _isOrderChanged;
 		///<summary>Pass in a list of clinics that should be pre-selected. 
 		///When this form is closed, this list will be the list of clinics that the user selected.</summary>
 		public List<long> ListClinicNumsSelected=new List<long>();
@@ -158,7 +160,13 @@ namespace OpenPmsDental {
 			clinic.ItemOrder=gridMain.ListGridRows.Count-(DoIncludeHQInList?1:0);//Set it last in the last position (minus 1 for HQ)
 			using FormClinicEdit formClinicEdit=new FormClinicEdit(clinic,ListClinics);
 			if(formClinicEdit.ShowDialog()==DialogResult.OK) {
-				clinic.ClinicNum=Clinics.Insert(clinic);//inserting this here so we have a ClinicNum; the user cannot cancel and undo this anyway
+				if(formClinicEdit.IsSavedByApi) {//MA-ROUTE-SECURITY
+					clinic=formClinicEdit.ClinicCur;
+					clinic.ItemOrder=ListClinics.Select(x => x.ItemOrder).DefaultIfEmpty(0).Max()+1;//the last one
+				}
+				else {
+					clinic.ClinicNum=Clinics.Insert(clinic);//inserting this here so we have a ClinicNum; the user cannot cancel and undo this anyway
+				}
 				ListClinics.Add(clinic);
 				_listClinicsOld.Add(clinic.Copy());//add to both lists so the sync doesn't try to insert it again or delete it.
 				Clinics.ClinicCount clinicCount=new Clinics.ClinicCount();
@@ -166,7 +174,9 @@ namespace OpenPmsDental {
 				clinicCount.Count=0;
 				_listClinicCounts.Add(clinicCount);
 				ListClinics.Sort(ClinicSort);
-				formClinicEdit.SaveSpecialtiesAndPrefs(clinic.ClinicNum);
+				if(!formClinicEdit.IsSavedByApi) {
+					formClinicEdit.SaveSpecialtiesAndPrefs(clinic.ClinicNum);
+				}
 				_clinicChanged=true;
 			}
 			FillGrid();
@@ -200,7 +210,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					//Delete DefLinks that have been removed, and insert those that aren't already in database
-					if(formClinicEdit.SaveSpecialtiesAndPrefs(clinicNew.ClinicNum)) {
+					if(formClinicEdit.IsSavedByApi || formClinicEdit.SaveSpecialtiesAndPrefs(clinicNew.ClinicNum)) {
 						_clinicChanged=true;
 					}
 					ListClinics[ListClinics.IndexOf(clinicOld)]=clinicNew;
@@ -315,6 +325,7 @@ namespace OpenPmsDental {
 				clinicSource.ItemOrder=clinicDest.ItemOrder;
 				clinicDest.ItemOrder=sourceOrder;
 			}
+			_isOrderChanged=true;
 			//Move selected clinic up
 			ListClinics.Sort(ClinicSort);
 			FillGrid();
@@ -341,6 +352,7 @@ namespace OpenPmsDental {
 				clinicSource.ItemOrder=clinicDest.ItemOrder;
 				clinicDest.ItemOrder=sourceOrder;
 			}
+			_isOrderChanged=true;
 			//Move selected clinic down
 			ListClinics.Sort(ClinicSort);
 			FillGrid();
@@ -405,6 +417,32 @@ namespace OpenPmsDental {
 			return Clinics.Sync(listClinicsAllNew,listClinicsAllDbs);
 		}
 
+		///<summary>MA-ROUTE-SECURITY: Sync and CorrectItemOrders through the OpenPMS API: the clinics that this user may use, in the order of this window when it was changed here, else in the stored one.
+		///Nothing is sent when every clinic has its number already. Throws ApiException.</summary>
+		private bool ReorderRouted() {
+			if(checkOrderAlphabetical.Checked) {
+				return false;
+			}
+			bool isHqInList=DoIncludeHQInList;
+			DoIncludeHQInList=false;
+			List<Clinic> listClinicsStored=Clinics.GetClinicsNoCache();
+			listClinicsStored.Sort(ClinicSort);
+			List<Clinic> listClinicsWindow=ListClinics.FindAll(x => x.ClinicNum!=0);
+			listClinicsWindow.Sort(ClinicSort);
+			DoIncludeHQInList=isHqInList;
+			if(!_isOrderChanged && Enumerable.Range(0,listClinicsStored.Count).All(x => listClinicsStored[x].ItemOrder==x+1)) {
+				return false;
+			}
+			HashSet<long> hashSetClinicNumsUser=new HashSet<long>(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum));
+			List<long> listClinicNums=listClinicsStored.Select(x => x.ClinicNum).Where(x => !Security.CurUser.ClinicIsRestricted || hashSetClinicNumsUser.Contains(x)).ToList();
+			if(_isOrderChanged) {//one that somebody else added meanwhile is the last
+				listClinicNums=listClinicsWindow.Select(x => x.ClinicNum).Where(listClinicNums.Contains).Union(listClinicNums).ToList();
+			}
+			OpenPmsDentalBusiness.Api.SecurityArea.ClinicEdit.Reorder(this,listClinicNums);
+			_isOrderChanged=false;
+			return true;
+		}
+
 		private void checkShowHidden_CheckedChanged(object sender,EventArgs e) {
 			FillGrid();
 		}
@@ -444,8 +482,16 @@ namespace OpenPmsDental {
 				e.Cancel=true;
 				return;
 			}
-			_clinicChanged|=Clinics.Sync(ListClinics,_listClinicsOld);//returns true if clinics were updated/inserted/deleted
-			_clinicChanged|=CorrectItemOrders();
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: each clinic was saved in its own window
+				if(!SecurityAreaL.TrySaveClosing(() => _clinicChanged|=ReorderRouted())) {
+					e.Cancel=true;
+					return;
+				}
+			}
+			else {
+				_clinicChanged|=Clinics.Sync(ListClinics,_listClinicsOld);//returns true if clinics were updated/inserted/deleted
+				_clinicChanged|=CorrectItemOrders();
+			}
 			//Joe - Now that we have called sync on ListClinics we want to make sure that each clinic has program properties for PayConnect and XCharge
 			//We are doing this because of a previous bug that caused some customers to have over 3.4 million duplicate rows in their programproperty table
 			long payConnectProgNum=Programs.GetProgramNum(ProgramName.PayConnect);
@@ -462,7 +508,7 @@ namespace OpenPmsDental {
 				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			if(_clinicChanged) {
-				DataValid.SetInvalid(InvalidType.Providers);
+				SecurityAreaL.SetInvalid(InvalidType.Providers);
 			}
 		}
 

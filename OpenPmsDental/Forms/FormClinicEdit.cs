@@ -9,6 +9,7 @@ using OpenPmsDental.UI;
 using System.Text.RegularExpressions;
 using System.ComponentModel;
 using OpenPmsDentalBusiness.Softphone;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -24,10 +25,16 @@ namespace OpenPmsDental {
 		private readonly Dictionary<PrefName,string> _dictionaryPrefs=new Dictionary<PrefName,string>();
 		///<summary>List of clinics that will be used for validation. Hidden clinics and ClinicCur will not be present in this list. Some clinics in this list may not reflect what is in the cache or the database.</summary>
 		private List<Clinic> _listClinicsForValidation;
+		///<summary>MA-ROUTE-SECURITY: whether Save stored the clinic with everything of this window through the OpenPMS API. Else whoever opened the window stores it (SaveSpecialtiesAndPrefs).</summary>
+		public bool IsSavedByApi;
+		///<summary>MA-ROUTE-SECURITY: the clinic and what goes with it as the window opened.</summary>
+		private readonly Clinic _clinicOld;
+		private ClinicEditRows _clinicEditRowsOld;
 
 		///<summary>Provide the clinic that will be edited. Optionally provide a list of clinics with local changes if in the middle of editing multiple clinics in memory.</summary>
 		public FormClinicEdit(Clinic clinic,List<Clinic> listClinics=null) {
-			ClinicCur=clinic;
+			ClinicCur=SecurityCalls.IsOn() ? clinic.Copy() : clinic;//routed, a Save that is refused leaves the caller's as it is
+			_clinicOld=clinic.Copy();
 			//Initialize the list of clinics for validation with all non-hidden clinics in the cache.
 			_listClinicsForValidation=Clinics.GetWhere(x => x.ClinicNum!=ClinicCur.ClinicNum,isShort:true);
 			//Override any cached clinics with the list of clinics that were passed in. A user could be in the middle of editing the entire list of all clinics in memory.
@@ -176,6 +183,13 @@ namespace OpenPmsDental {
 					comboBoxTimeZone.SetSelected(index);
 				}
 			}
+			_clinicEditRowsOld=GetRows();
+		}
+
+		private ClinicEditRows GetRows() {
+			return new ClinicEditRows { SpecialtyDefNums=ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
+				DefaultBillingType=comboDefaultBillingType.SelectedIndex>0 ? comboDefaultBillingType.GetSelectedDefNum() : 0,IsBenefitToPatient=checkAlwaysAssignBenToPatient.Checked,
+				AutoReceiveNoAssign=comboInsAutoReceiveNoAssign.SelectedIndex==2 ? (bool?)null : comboInsAutoReceiveNoAssign.SelectedIndex==1,IsMedLabShown=_isMedLabHL7DefEnabled };
 		}
 
 		private void butPickInsBillingProv_Click(object sender,EventArgs e) {
@@ -421,6 +435,13 @@ namespace OpenPmsDental {
 			_dictionaryPrefs[PrefName.InsDefaultAssignBen]=checkAlwaysAssignBenToPatient.Checked ? "0" : null;
 			_dictionaryPrefs[PrefName.InsAutoReceiveNoAssign]=comboInsAutoReceiveNoAssign.SelectedIndex==2 ? null : POut.Int(comboInsAutoReceiveNoAssign.SelectedIndex);//2=Use Global Preference
 			#endregion Set Values
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: in one request, for whoever opened the window
+				if(!SecurityAreaL.TrySave(() => ClinicEdit.Save(this,ClinicCur,_clinicOld,GetRows(),_clinicEditRowsOld))) {
+					return;
+				}
+				IsSavedByApi=true;
+				DataValid.SetInvalidNoSignal(InvalidType.Providers,InvalidType.ClinicPrefs,InvalidType.Programs);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

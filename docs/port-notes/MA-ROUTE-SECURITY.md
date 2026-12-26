@@ -1,18 +1,18 @@
-# Port note: MA-ROUTE-SECURITY, users, user groups and permissions through the OpenPMS API, switched off
+# Port note: MA-ROUTE-SECURITY, users, permissions, providers and clinics through the OpenPMS API, switched off
 
 Design: [api-security-practice.md](../specs/api-security-practice.md), with its [operations](../specs/api-security-operations.md), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own.
-Specification: OpenPMS-Dental-API `fa5e3f7`. This is the area's **first half**: users, passwords, user groups, permissions, a dental school's groups, a user's own settings. Providers, clinics, old Audit Trail entries,
-SSH host keys, replication servers and the maintenance checks are the second half.
+Specification: OpenPMS-Dental-API, `fa5e3f7` for the **first half** (users, passwords, user groups, permissions, a dental school's groups, a user's own settings) and `07fadf5` for the **second** (providers, clinics and their
+preferences, old Audit Trail entries, SSH host keys, replication servers, the maintenance checks).
 
 **The program is unchanged:** `ApiArea.Security` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on last of all areas, whole
-([the design](../specs/api-security-practice.md#43-nobody-is-locked-out), "The first switch-on"), and only when none of the [reasons that end](#not-routed-and-why) is left.
+([the design](../specs/api-security-practice.md#43-nobody-is-locked-out), "The first switch-on").
 
 Routed, a save makes no direct write, tells no other computer and writes no line in the Audit Trail that the API writes. A refusal is shown in the program's words and the window stays open with what was typed.
 
 ## Saves
 
 The code is in `OpenPmsDentalBusiness/Api/SecurityArea`; the windows share `WpfControlsOD/Logic/SecurityAreaL.cs`. The tests: **U** `SecurityUsersTests`, **G** `SecurityGroupsTests`, **P** `SecurityPasswordTests`,
-**S** `SecuritySettingsTests`, **I** `SecuritySignInTests` (`tests/OpenPmsApiTests`), **W** `SecurityRoutedWindowTests` (`tests/ODOPTSTests`).
+**S** `SecuritySettingsTests`, **I** `SecuritySignInTests`, **V** `SecurityProvidersTests`, **C** `SecurityClinicsTests` (`tests/OpenPmsApiTests`), **W** `SecurityRoutedWindowTests`, **R** `SecurityRoutedSetupTests` (`tests/ODOPTSTests`).
 
 | Save | Routed in | Operation | Tests |
 |---|---|---|---|
@@ -31,6 +31,17 @@ The code is in `OpenPmsDentalBusiness/Api/SecurityArea`; the windows share `WpfC
 | Report Setup and Dashboard Setup, who may use which | `GroupPermissions.Sync` | `setItemPermissions`, all groups that changed in one request; one group a request for somebody with Setup alone, who allows a dashboard they just made | G |
 | Dental School Setup, a user group picked | `GroupSaves.CountMoved`, `SetDentalSchoolGroup` | `setDentalSchoolUserGroup`, first with `IsDryRun` | G |
 | A user's own settings (`userodpref`), every kind | `UserOdPrefs`, each writer | `setUserOdPrefs` | S, W |
+| Edit Provider and Student Edit, Save: `provider`, the numbers (`providerclinic`), the clinics (`providercliniclink`), the supplemental IDs (`providerident`), the user of a student or an instructor | `ProviderEdit.Save` | `getProviderWhole`, `saveProvider` | V, R |
+| Provider Setup, Up, Down, Alphabetize | `ProviderSaves.Reorder`, `Alphabetize` | `reorderProviders` | V, R |
+| Student Bulk Edit | `ProviderSaves.SetColors` | `setProviderColors` | V |
+| The provider of an electronic prescription whose prescriber nobody here is | `ProviderSaves.EnsureErxUnknown` | `ensureErxUnknownProvider` | V |
+| Edit Clinic, the Setup Wizard's and DoseSpot's clinic: `clinic`, its specialties (`deflink`), its own billing type and assignment preferences, a new one's card settings | `ClinicEdit.Save` | `getClinicWhole`, `saveClinic` | C, R |
+| Clinics, Up, Down | `ClinicEdit.Reorder` | `reorderClinics` | C, R |
+| Billing Defaults, Billing Options (Save Defaults) and Sheet Defaults of a clinic (`clinicpref`) | `ClinicPrefSaves.Set` | `setClinicPrefs`, one request for each clinic | C, R |
+| SSH host keys: a key that a server showed, Accept New Key, Remove Key | `SshHostKeys`, each writer (`SshHostKeySaves`) | `recordSshHostKey`, `acceptSshHostKey`, `deleteSshHostKey` | C |
+| Replication: a server added, changed, deleted, Set Ranges | `ReplicationSaves` | `createReplicationServer`, `updateReplicationServer`, `deleteReplicationServer`, `setReplicationRanges` | C, R |
+| Remove Old Data, the Audit Trail | `OldSecurityLogs.DeleteUpTo` | `deleteOldSecurityLogs`, until none is left | C |
+| Database Maintenance: `ClinicNumMissingInvalid`, `GroupPermissionInvalidNewerDays`, `PreferenceInsBillingProv`, `PreferencePracticeProv`, `ProviderMissingFromDB`, `ProviderWithInvalidFeeSched`, `UserodInvalidClinicNum`, `UserodInvalidRestrictedClinic`; the area's tables in `DatesNoZeros` | `SecurityMaintenance.Run`, `WideMaintenance` | `runSecurityMaintenanceCheck` | C |
 
 - **Edit User** sends only what the administrator changed. A part of the user that somebody else changed since the window opened stops the save when it is one of these; any other stays as it is now. The question of the DoseSpot
   IDs is asked before, as always; whether to hide a user that other programs work as is the API's question. A Yes counts for what it was about: with other IDs, or hidden or not, it is asked again.
@@ -45,6 +56,18 @@ The code is in `OpenPmsDentalBusiness/Api/SecurityArea`; the windows share `WpfC
   that wait for an answer there; one that the API ended before its time is not replaced.
 - **A session is its own user's** (`ApiSignInSession`), for every area: when somebody else is signed in, it is ended and not handed out, and work asked in the former sign-in is refused. The log-on window ends it too when a new
   password was refused and nobody is signed in. It names the clinic once the sign-in has chosen it (`Clinics.GetClinicNumOf`), and how the user signed in as it was: password, badge or Windows (`ApiConnection.NoteSignIn`).
+- **Edit Provider, Student Edit and Edit Clinic** send only what the person changed. What somebody else changed since the window opened stops the save when it is a part of these; any other stays as it is now. A supplemental ID and a
+  specialty wait for the window's Save. The windows ask and refuse first, in their own words; a question or a refusal that is left is the API's. Clinics and numbers that the window does not show stay, and the window names the
+  clinics that the provider keeps (`KeptClinicNums`). A new provider whose first save got no answer, and who was changed since, is first looked for and then changed, as a new user is. A new provider's place in the list is named by the
+  provider they come before (`InsertBeforeProvNum`).
+- **The values of a clinic** go with the value that the window showed, one request for each clinic. Refused for one clinic, the clinics before it are saved, the window stays open and Save goes on where it stopped. An e-mail's text
+  and its type go together.
+- **An SSH host key** is stored only after the server took the user name and password, as before. While the API is away, a server whose key is not stored yet is not trusted, and the connection is refused with a message; a
+  server with a stored key is compared with it and connected.
+- **Old Audit Trail entries** go in parts. Cancel stops between two requests; what is deleted stays deleted. The API writes the lines.
+- **Transworld's address** (setup lists): when the API asks whether a stored host key that nobody accepted is the server's (`stored_host_key`), the window shows the fingerprint and says who compares it with what; Yes sends the same
+  request with the answer, No saves nothing (`ProgramLinkSaveTests.AStoredHostKey_...`).
+- **A field that is left out** of an answer is not known here, not empty: [api-rows.md](../specs/api-rows.md).
 - **Who may see the menus** is still decided from the caches, which are read from the database.
 
 ## Signing in
@@ -68,20 +91,21 @@ A password that must be changed, while the API is away or refuses it: the user i
 
 | Reason | What | Ends |
 |---|---|---|
-| `EClinicalWorks` | with eClinicalWorks in its tight or full mode, which keeps the practice's passwords, the API takes none: Edit User, Copy User, Create Users and one's own password are saved as before; and a user it names at the start | with that bridge's own design |
+| `EClinicalWorks` | with eClinicalWorks in its tight or full mode, which keeps the practice's passwords, the API takes none: Edit User, Copy User, Create Users, one's own password, and the window of a student or an instructor, whole, are saved as before; and a user it names at the start | with that bridge's own design |
 | `AdminWithoutPassword` | above | stays |
-| `ProviderWindow` | the user of a student or an instructor, in Student Edit and Edit Provider | second half: `saveProvider` |
-| `DatabaseMaintenance` | the fixes `UserodInvalidClinicNum`, `UserodInvalidRestrictedClinic`, `GroupPermissionInvalidNewerDays` | second half: `runSecurityMaintenanceCheck` |
+| `Hl7Messages` | a provider that a message of another program names, made or renamed by the service that reads the messages | with [HL7's own move](../specs/api-hl7.md) |
+| `LabBridge` | the Glidewell bridge's account of a provider, one column that no save of the API takes | with that bridge's own design |
 | `Wiki` | users' home pages when a page is renamed or archived | with the wiki ([it is removed](../specs/wiki-removal.md)) |
 
-The area is not switched on while `ProviderWindow` or `DatabaseMaintenance` is used. With the second half too: `ApiArea.Security`'s tables in the checks that Database Maintenance runs over every table (`WideMaintenance`).
+Never changed by anyone: `securitylog`, `dbmlog` and `entrylog`. With the area on, `DatesNoZeros` names the dates of zeros in them and leaves them. `AuditTrailDeleteDuplicateApptCreate` counts and deletes nothing, area on or off.
 
 Of other areas, and stopped here: strong passwords turned off (`savePreferences`), a task list archived (tasks), a layout deleted (images and forms), inventory tracking turned on (`updateProgramSettings`). The Central Manager
-writes its own database and the practices' as before (`PreferenceSave.IsOtherProgram`); its push is `applyCentralSecurity`, later. HL7 writes providers only, so it is no matter of this half.
+writes its own database and the practices' as before (`PreferenceSave.IsOtherProgram`); its push is `applyCentralSecurity`, later. The hours of a provider who is hidden are the appointments' area's; the merge of providers has been
+routed already ([procedures](MA-ROUTE-PROC.md)).
 
 ## Parity
 
-Read save by save against the program and the specification `fa5e3f7`; the service has none of it yet, so it is read again when it has. Each difference has the verdict the [plan](../specs/api-migration.md) asks for. With the area
+Read save by save against the program and the specification (`fa5e3f7`; from number 17 on `07fadf5`); the service has none of it yet, so it is read again when it has. Each difference has the verdict the [plan](../specs/api-migration.md) asks for. With the area
 off nothing differs.
 
 | # | Save | Difference, routed | Verdict |
@@ -99,9 +123,23 @@ off nothing differs.
 | 13 | Dental School Setup | Says first how many users would get the group, and whether they can | OWNER: a step that changes the whole practice says so first ([RISKY-STEPS](RISKY-STEPS.md)) |
 | 14 | Create Users | The API makes the names by the program's rule. One that would end with a blank: the program refuses it; the specification does not say | CLOSE (API) |
 | 15 | Own settings | Rows that say the same twice go with the next change of that setting | BUG |
+| 17 | Edit Provider, Student Edit, Edit Clinic | All or nothing. The program saves the provider, the user, the numbers and the clinics one after another, and a clinic before its specialties and preferences; a failure between leaves some | BUG |
+| 18 | Edit Provider, supplemental IDs; Edit Clinic, specialties | Saved with the window's Save. The program saves an ID at once, also when Edit Provider is then cancelled | BUG |
+| 19 | Provider Setup | One line in the Audit Trail for a save that changed something. The program writes "Provider: ... edited." also when nothing did | BUG |
+| 20 | Clinics, Replication Setup | One line for each save. The program writes one, "Clinics" or "Replication setup.", whenever the window closes, also when nothing was changed | BUG |
+| 21 | Provider Setup, Up and Down | Needs Provider Add or Provider Edit. In the program the buttons ask for nothing | OPEN |
+| 22 | Student Edit, a new one | The user name offered, the next number, stays as shown. The program puts the number the provider then got in its place when it is another one (somebody else added a provider meanwhile) | CLOSE (API) |
+| 23 | Edit Provider | One who is deleted (merged) meanwhile is not changed. The program writes over it | BUG |
+| 24 | Edit Provider | Clinics that the user may not use, or that are hidden, and that the provider keeps are named after the save. The program keeps them and says nothing | BUG |
+| 25 | Clinics, Up and Down | A clinic that somebody else added meanwhile stops it, and the list is read again. The program gives two clinics the same place | BUG |
+| 26 | Values of a clinic | Somebody else's change of the same value stops the save | OWNER: ["Refuse with a message"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
+| 27 | Remove Old Data | A line for each part that was deleted, before it goes. The program writes one when it is done or stopped | CLOSE (API) |
+| 28 | SSH host keys | While the API is away an unknown server is refused | OWNER: ["Unavailable until back"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
+| 29 | `DatesNoZeros` | Names a date of zeros in the Audit Trail and the maintenance log, and leaves it. The program writes it over | OWNER: their entries never change |
+| 30 | `PreferenceDateDepositsStarted` | The fix asks for Deposit Slips, as the preference does (`savePreferences`), and says so when it is missing | CLOSE (API) |
 | 16 | Oryx User Settings | The password box is empty and says that a password is stored; an empty box changes nothing | OWNER: [2026-12-25](../decisions/owner-questions.md#passwords-a-badge-oryx-and-duplicates-in-the-audit-trail-2026-12-25) |
 
-BUG 7, OWNER 6 (rows 1, 2, 6, 12, 13, 16), CLOSE by the API 1 (row 14), by the program 0; what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
+BUG 14, OWNER 9 (rows 1, 2, 6, 12, 13, 16, 26, 28, 29), CLOSE by the API 4 (rows 14, 22, 27, 30), by the program 0, open 1 (row 21); what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
 user's name, is [refused by the program too](ANS-ACCESS.md#new-passwords). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
 
 ## Fixed in the program with it
@@ -115,6 +153,9 @@ Found while routing, in the program's own path too, each with a test that failed
 | Edit User: any save took the alert subscriptions at clinics that are hidden, which the window does not show. They stay, unless every clinic is chosen or the category is taken away | `AccessUserTests.EditUser_AlertsOfAHiddenClinic_StayWithTheUser` |
 | Permission tree: the default user group could get Security Admin, though Global Security offers no group with it as the default one. It is refused, with a message that says what to do first (`GroupPermissions.Insert`, so in the Middle Tier too). A group that has both already keeps them; only a user with Security Admin can add a user then, and Add User says why | `AccessUserTests.DefaultUserGroup_DoesNotGetSecurityAdmin`, `AddUser_WhileTheDefaultUserGroupHasSecurityAdmin_IsForSecurityAdminOnly` |
 | Permission tree: Fee Schedule Edit added a second row of the permission that comes with it to a group that had it | `SecurityRoutedWindowTests.PermissionTree_FeeSchedules_AddNoSecondRow` |
+
+| Student Edit: a new student had no fee schedule and no specialty, and Database Maintenance named them (`ProviderWithInvalidFeeSched`). They get the first of each list, as Edit Provider shows | `SecurityRoutedSetupTests.ANewStudent_GetsTheFirstFeeScheduleAndSpecialty` |
+| Sheet Defaults: a refusal of the OpenPMS API as another clinic was picked ended the program with an error; it is shown, and the clinic stays | `SecurityRoutedSetupTests.SheetDefaults_RefusedAsAnotherClinicIsPicked_TheClinicStays` |
 
 A user group whose new name was refused had the new name in the list until the window was opened again; it keeps the old one.
 

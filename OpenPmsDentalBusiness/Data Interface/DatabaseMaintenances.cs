@@ -407,6 +407,12 @@ namespace OpenPmsDentalBusiness {
 			bool hasAreaRows=false;
 			bool isInsuranceFixRouted=InsuranceMaintenance.IsFixRouted(dbmMode);//MA-ROUTE-INS: the same for insurance setup and fees
 			bool hasInsuranceRows=false;
+			//MA-ROUTE-SECURITY: the entries of the Audit Trail and of this tool never change once the OpenPMS API keeps them: named, not fixed.
+			bool IsNeverChanged(string tableName) {
+				return Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode) && new[] { "securitylog","dbmlog","entrylog" }.Contains(tableName.ToLower());
+			}
+			List<string> listColumnsLeft=new List<string>();
+			int countNeverChanged=0;
 			List<Api.WideArea> listWideAreas=Api.WideMaintenance.GetAreas(dbmMode);//the same for the other routed areas
 			List<Api.WideArea> listWideAreasWithRows=new List<Api.WideArea>();
 			List<(string operationId,string column,string commandCount)> listColumnsRouted=new List<(string,string,string)>();
@@ -439,7 +445,11 @@ namespace OpenPmsDentalBusiness {
 						string priKeys = String.Join(",",tableInvalid.Rows.Cast<DataRow>().Select(x => x[0]).ToList());
 						string commandCount="SELECT COUNT(*) FROM "+tableName+" WHERE "+whereZero;
 						listInvalidColNames.Add(tableName+"."+columnName+": Keys ("+priKeys+")");
-						if(isAreaFixServed && ClaimsMaintenanceRouted.IsAreaTable(tableName)) {
+						if(IsNeverChanged(tableName)) {
+							listColumnsLeft.Add(tableName+"."+columnName);
+							countNeverChanged+=tableInvalid.Rows.Count;
+						}
+						else if(isAreaFixServed && ClaimsMaintenanceRouted.IsAreaTable(tableName)) {
 							hasAreaRows=true;
 							listColumnsRouted.Add((Api.ApiOperations.RunClaimsMaintenanceCheck.OperationId,tableName+"."+columnName,commandCount));
 						}
@@ -490,6 +500,10 @@ namespace OpenPmsDentalBusiness {
 							Db.NonQ(listDbCommands[i]);
 						}
 						string logArea="";
+						countTotal-=countNeverChanged;
+						for(int i=0;i<listColumnsLeft.Count;i++) {
+							logArea+=listColumnsLeft[i]+": "+Lans.g("FormDatabaseMaintenance","not fixed, since these entries never change.")+"\r\n";
+						}
 						//The API decides which columns are the area's: one it leaves is not counted as fixed, and is named; after a refusal its words say why.
 						void subtractLeft(Api.ApiOperation apiOperation,bool isRefused) {
 							foreach((string operationId,string column,string commandCount) in listColumnsRouted.FindAll(x => x.operationId==apiOperation.OperationId)) {
@@ -4098,6 +4112,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				return Api.SecurityArea.SecurityMaintenance.Run(nameof(ClinicNumMissingInvalid),verbose);
+			}
 			//look at the procedurelog and patient table because they will most likely have all possible clinics.
 			string command=@"
 				SELECT procedurelog.ClinicNum 
@@ -5063,6 +5080,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				return Api.SecurityArea.SecurityMaintenance.Run(nameof(GroupPermissionInvalidNewerDays),verbose);
+			}
 			string log="";
 			string command;
 			//Open Dental's grants and the program's own (forkgrouppermission, FORK-ROWS), checked and fixed under this one method.
@@ -5084,7 +5104,6 @@ namespace OpenPmsDentalBusiness {
 				case DbmMode.Fix:
 					string methodName=MethodBase.GetCurrentMethod().Name;
 					int numfixed=0;
-					Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.DatabaseMaintenance);//MA-ROUTE-SECURITY
 					foreach(string table in listTables) {
 						command=$@"UPDATE {table}
 							SET NewerDays=(CASE WHEN NewerDays<0 THEN 0 ELSE {GroupPermissions.NewerDaysMax} END)
@@ -8378,6 +8397,10 @@ namespace OpenPmsDentalBusiness {
 					//If the program locks up when trying to create a deposit slip, it's because someone removed the start date from the deposit edit window. Run this query to get back in.
 					if(date<DateTime.Now.AddMonths(-1)) {
 						if(Api.PreferencesArea.PreferenceSave.IsRouted(nameof(PrefName.DateDepositsStarted))) {//MA-ROUTE-PREFS
+							if(!Security.IsAuthorized(EnumPermType.DepositSlips,suppressMessage:true)) {//savePreferences asks for it
+								return log+Lans.g("FormDatabaseMaintenance","Deposit start date needs to be reset.")+" "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "
+									+Lans.g("Security","Not authorized for")+" "+GroupPermissions.GetDesc(EnumPermType.DepositSlips)+"\r\n";
+							}
 							string refusal=GetPrefRefusal(() => Api.PreferencesArea.PreferenceSave.SetText(nameof(PrefName.DateDepositsStarted),POut.Date(DateTime.Today.AddDays(-21),false)));
 							if(refusal!="") {
 								return log+refusal;
@@ -8403,6 +8426,11 @@ namespace OpenPmsDentalBusiness {
 		public static string PreferenceInsBillingProv(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				string logRouted=Api.SecurityArea.SecurityMaintenance.Run(nameof(PreferenceInsBillingProv),verbose);
+				Prefs.RefreshCache();
+				return logRouted;
 			}
 			if(dbmMode==DbmMode.Breakdown) {
 				return "";
@@ -8547,6 +8575,11 @@ namespace OpenPmsDentalBusiness {
 		public static string PreferencePracticeProv(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				string logRouted=Api.SecurityArea.SecurityMaintenance.Run(nameof(PreferencePracticeProv),verbose);
+				Prefs.RefreshCache();
+				return logRouted;
 			}
 			if(dbmMode==DbmMode.Breakdown) {
 				return "";
@@ -10122,6 +10155,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				return Api.SecurityArea.SecurityMaintenance.Run(nameof(ProviderMissingFromDB),verbose);
+			}
 			string log="";
 			string command="";
 			List<long> listProvNumsFound=new List<long>();
@@ -10173,6 +10209,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProviderWithInvalidFeeSched(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				return Api.SecurityArea.SecurityMaintenance.Run(nameof(ProviderWithInvalidFeeSched),verbose);
 			}
 			string log="";
 			string command;
@@ -11551,6 +11590,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				return Api.SecurityArea.SecurityMaintenance.Run(nameof(UserodInvalidClinicNum),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -11563,7 +11605,6 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case DbmMode.Fix:
 					//A user restricted to clinics gets one of theirs as the default.
-					Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.DatabaseMaintenance);//MA-ROUTE-SECURITY
 					command="UPDATE userod SET ClinicNum=IF(ClinicIsRestricted=1,COALESCE("+COMMAND_CLINIC_OF_USER+",0),0) "
 						+"WHERE ClinicNum<>0 AND ClinicNum NOT IN (SELECT ClinicNum FROM clinic)";
 					int numberFixed=(int)Db.NonQ(command);
@@ -11650,6 +11691,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.SecurityArea.SecurityMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-SECURITY: through runSecurityMaintenanceCheck
+				return Api.SecurityArea.SecurityMaintenance.Run(nameof(UserodInvalidRestrictedClinic),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -11661,7 +11705,6 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case DbmMode.Fix:
-					Api.SecurityArea.SecurityCalls.WriteDirect(Api.SecurityArea.SecurityDirect.DatabaseMaintenance);//MA-ROUTE-SECURITY
 					command="UPDATE userod SET ClinicNum="+COMMAND_CLINIC_OF_USER+" WHERE ClinicNum=0 AND ClinicIsRestricted=1 AND "+COMMAND_CLINIC_OF_USER+" IS NOT NULL";
 					int numberFixed=(int)Db.NonQ(command);
 					if(numberFixed>0 || verbose) {

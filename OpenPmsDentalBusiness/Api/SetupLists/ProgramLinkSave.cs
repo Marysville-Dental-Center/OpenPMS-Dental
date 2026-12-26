@@ -58,8 +58,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Runs the writes of one window's save of a program link. Routed, they are collected and sent as one request, whose refusal (ApiException)
 		///leaves everything as it was; the caller refreshes the caches after it. Else they are the writes they always were. Returns whether the API saved it: it then
 		///wrote the save's lines in the security log too, those of the link's own setup window; false: the caller writes them, also when nothing had to be sent.
-		///</summary>
-		public static bool Run(DbProgram program,Action actionWrites) {
+		///funcConfirm: asks a question of the API's (its ConfirmReason) and returns whether the user answered Yes; a No throws ApiConfirmDeclinedException, with nothing saved. Null: a
+		///question is a refusal.</summary>
+		public static bool Run(DbProgram program,Action actionWrites,Func<ApiException,bool>? funcConfirm=null) {
 			if(!ApiRouting.IsRouted(ApiArea.SetupLists)) {
 				actionWrites();
 				return false;
@@ -77,7 +78,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			bool isSent;
 			try {
-				isSent=programLinkSave.Send();
+				isSent=programLinkSave.Send(funcConfirm);
 			}
 			catch(ApiException) {
 				foreach(ProgramProperty programProperty in programLinkSave._listRowsOfWindow) {
@@ -241,7 +242,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#region Sending
 		///<summary>Returns false when nothing of the link differs from what is stored: nothing is sent then, or its window's preferences alone, for which the API writes no line in the
 		///security log.</summary>
-		private bool Send() {
+		private bool Send(Func<ApiException,bool>? funcConfirm) {
 			ApiSession apiSession=SetupListsApi.GetSession();
 			ApiResponse<JsonObject>? apiResponseRead=_program.ProgramNum==0 ? null : SetupListsApi.Read(apiSession,_apiWhole,_program.ProgramNum);
 			JsonObject jsonObjectBody=MakeBody(apiResponseRead?.Value);
@@ -253,15 +254,29 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				return false;
 			}
 			jsonObjectBody[nameof(SaveProgramLinkRequest.ProgramNum)]=SetupListsApi.Key(_program.ProgramNum);
-			ApiCall apiCall=new ApiCall(ApiOperations.SaveProgramLink) { Body=jsonObjectBody,IfMatch=apiResponseRead?.ETag,IsCreatingWithoutIfMatch=apiResponseRead==null };
 			//A new link keeps its key with the window's row, so Save pressed again after a lost answer does not add it twice. An existing one is read again.
 			ApiKeptSave apiKeptSave=(_program.ProgramNum==0 ? apiSession.KeptSaves.Get(_program) : null)??new ApiKeptSave("","",jsonObjectBody);
 			ApiResponse<JsonObject> apiResponse;
-			try {
-				apiResponse=ApiRowAdapter<TableBase>.SendKept(apiSession,_program,apiKeptSave,apiCall);
-			}
-			catch(ApiPreconditionFailedException ex) {
-				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,_apiWhole.What);
+			List<string> listConfirmed=new List<string>();
+			while(true) {
+				ApiCall apiCall=new ApiCall(ApiOperations.SaveProgramLink) { Body=jsonObjectBody,IfMatch=apiResponseRead?.ETag,IsCreatingWithoutIfMatch=apiResponseRead==null };
+				try {
+					apiResponse=ApiRowAdapter<TableBase>.SendKept(apiSession,_program,apiKeptSave,apiCall);
+					break;
+				}
+				catch(ApiPreconditionFailedException ex) {
+					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,_apiWhole.What);
+				}
+				catch(ApiException ex) when(ex.Code==SetupListCalls.CodeConfirmRequired && ex.ConfirmReason!="" && funcConfirm!=null && !listConfirmed.Contains(ex.ConfirmReason)) {
+					if(!funcConfirm(ex)) {
+						throw new ApiConfirmDeclinedException(ex);
+					}
+					listConfirmed.Add(ex.ConfirmReason);
+					jsonObjectBody=jsonObjectBody.DeepClone().AsObject();
+					jsonObjectBody["Confirm"]=new JsonArray(//by hand until the generated request has it; the reasons answered with Yes, as in the other saves
+						listConfirmed.Select(x => (JsonNode?)x).ToArray());
+					apiKeptSave=new ApiKeptSave("","",jsonObjectBody);//refused, so nothing was done with its key: the answered request is another one
+				}
 			}
 			long programNum=SetupListsApi.GetLong(apiResponse.Value![nameof(ProgramWhole.ProgramNum)]);
 			if(programNum<=0) {

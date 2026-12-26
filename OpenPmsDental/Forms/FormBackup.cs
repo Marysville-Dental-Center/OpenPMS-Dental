@@ -693,6 +693,7 @@ namespace OpenPmsDental {
 			}
 			#endregion
 			string popupMessage="";
+			OpenPmsDentalBusiness.Api.ApiException apiExceptionSecurityLog=null;
 			UI.ProgressWin progressOD=new UI.ProgressWin();
 			progressOD.ActionMain=() => {
 				//Make a backup if needed
@@ -714,7 +715,23 @@ namespace OpenPmsDental {
 						}
 					});
 				}
-				if(checkSecurityLog.Checked) {
+				if(checkSecurityLog.Checked && OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: in parts, each with its line, so a cancel stops between two
+					long countDeleted=0;
+					try {
+						OpenPmsDentalBusiness.Api.SecurityArea.OldSecurityLogs.DeleteUpTo(dateTimeArchive.Value,count => {
+							countDeleted=count;
+							ODEvent.Fire(ODEventType.ProgressBar,Lans.g("FormBackup","Removing old data from securitylog table. Rows deleted so far:")+" "+count);
+						});
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						apiExceptionSecurityLog=ex;
+						return;
+					}
+					finally {
+						popupMessage+="Successfully removed "+countDeleted+" SecurityLog entries.\r\n";
+					}
+				}
+				else if(checkSecurityLog.Checked) {
 					RunDeleteStep(() => SecurityLogs.DeleteBeforeDateInclusive(dateTimeArchive.Value),//this fires events
 						" SecurityLog entries.\r\n","");//it logs its own entry, with the number
 				}
@@ -749,6 +766,10 @@ namespace OpenPmsDental {
 				if(!string.IsNullOrEmpty(popupMessage)) {
 					MsgBox.Show(popupMessage);
 				}
+				return;
+			}
+			if(apiExceptionSecurityLog!=null) {//nothing else was removed after it
+				MsgBox.Show(popupMessage+SecurityAreaL.GetText(apiExceptionSecurityLog));
 				return;
 			}
 			//The UI enforces a backup to occur above when optimize is checked

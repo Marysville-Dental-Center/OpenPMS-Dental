@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -138,6 +139,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,listDB);
 			}
+			SecurityCalls.CheckDirect("ProviderClinicLinks.Sync");//MA-ROUTE-SECURITY: with the provider (ProviderEdit)
 			return Crud.ProviderClinicLinkCrud.Sync(listNew,listDB);
 		}
 

@@ -15,6 +15,10 @@ namespace OpenPmsDental {
 		///<summary>Used to keep track of the previously selected clinic. When the clinic is changed, this is used to decide what clinic the sheetdefs should be updated under</summary>
 		private long _clinicNumPrevSelected;
 
+		///<summary>MA-ROUTE-SECURITY: the selected clinic's own values as the window showed them, null for the practice's; and those to save.</summary>
+		private readonly Dictionary<PrefName,string> _dictClinicValuesShown=new Dictionary<PrefName,string>();
+		private readonly Dictionary<PrefName,string> _dictClinicValues=new Dictionary<PrefName,string>();
+
 		public FormSheetDefDefaults() {
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -90,6 +94,10 @@ namespace OpenPmsDental {
 				Prefs.RefreshCache();
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: SaveClinicValues sends them together
+				_dictClinicValues[prefName]=comboBox.GetSelected<SheetDef>().SheetDefNum==PrefC.GetLong(prefName) ? null : comboBox.GetSelected<SheetDef>().SheetDefNum.ToString();
+				return;
+			}
 			ClinicPref clinicPref=ClinicPrefs.GetPref(prefName,comboClinicDefault.ClinicNumSelected);
 			if(clinicPref==null) {//If the clinic pref hasn't been created yet.
 				if(comboBox.GetSelected<SheetDef>().SheetDefNum!=PrefC.GetLong(prefName)) {//and the selected sheet def is the different from the default preference
@@ -108,9 +116,25 @@ namespace OpenPmsDental {
 			ClinicPrefs.RefreshCache();
 		}
 
+		///<summary>Saves what the window has: the practice's in one request, then the selected clinic's in one. False when it was refused, which was shown. Before either is routed everything is saved
+		///as it is collected.</summary>
+		private bool TrySaveAll(Action actionSave) {
+			_dictClinicValues.Clear();
+			if(!PrefsL.TrySave(_prefsShown,actionSave)) {//MA-ROUTE-PREFS: one request
+				return false;
+			}
+			if(_dictClinicValues.Count==0) {
+				return true;
+			}
+			bool isSaved=SecurityAreaL.TrySave(() => OpenPmsDentalBusiness.Api.SecurityArea.ClinicPrefSaves.Set(this,comboClinicDefault.ClinicNumSelected,_dictClinicValues,_dictClinicValuesShown));
+			ClinicPrefs.RefreshCache();
+			return isSaved;
+		}
+
 		///<summary>Helper to do selection on comboboxes, abstracted to work with any Combobox in the form and any SheetTypeEnum.</summary>
 		private void SelectComboBoxesDefault(UI.ComboBox comboBox,PrefName prefName) {
 			ClinicPref clinicPref=ClinicPrefs.GetPref(prefName,comboClinicDefault.ClinicNumSelected);
+			_dictClinicValuesShown[prefName]=comboClinicDefault.ClinicNumSelected==0 ? null : clinicPref?.ValueString;
 			if(clinicPref==null || comboClinicDefault.ClinicNumSelected==0) {
 				Pref pref=Prefs.GetPref(prefName.GetDescription());
 				comboBox.SetSelectedKey<SheetDef>(PIn.Long(pref.ValueString),x=>x.SheetDefNum);
@@ -131,7 +155,9 @@ namespace OpenPmsDental {
 				| ClinicDependentComboBoxes_Validate(comboRx,PrefName.SheetsDefaultRx)
 				| ClinicDependentComboBoxes_Validate(comboTreatmentPlan,PrefName.SheetsDefaultTreatmentPlan));
 			if(isStale && MsgBox.Show(this, MsgBoxButtons.YesNo, Lan.g(this,"Would you like to save your changes for the selected clinic?"))) {
-				UpdateDefaultSheets();
+				if(!TrySaveAll(UpdateDefaultSheets)) {
+					return;//the clinic whose changes are not saved stays selected
+				}
 			}
 			comboClinicDefault.ClinicNumSelected=tempClinicNum;//Set the selected clinic to the newly selected clinic
 			//Only Clinic Dependant comboBoxODs
@@ -140,7 +166,7 @@ namespace OpenPmsDental {
 			SelectComboBoxesDefault(comboTreatmentPlan,PrefName.SheetsDefaultTreatmentPlan);
 			_clinicNumPrevSelected=comboClinicDefault.ClinicNumSelected;//Store the newly selected clinic for when we have to run this event again.
 			//Invalidate the clinicPref cache
-			DataValid.SetInvalid(InvalidType.ClinicPrefs);
+			SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);
 		}
 
 		///<summary>Returns true if the comboboxes selected key is different from the stored key in the db</summary>
@@ -156,7 +182,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+			if(!TrySaveAll(() => {
 				UpdateDefaultSheets();
 				long sheetDefNum=comboLabel.GetSelectedKey<SheetDef>(x => x.SheetDefNum);
 				Prefs.UpdateLong(PrefName.LabelPatientDefaultSheetDefNum,sheetDefNum);
@@ -165,7 +191,7 @@ namespace OpenPmsDental {
 			}
 			DataValid.SetInvalid(InvalidType.Prefs);
 			//Invalidate the clinicPref cache
-			DataValid.SetInvalid(InvalidType.ClinicPrefs);
+			SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);
 			DialogResult=DialogResult.OK;
 		}
 

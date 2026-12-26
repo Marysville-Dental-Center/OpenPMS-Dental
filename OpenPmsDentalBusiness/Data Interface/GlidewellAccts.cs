@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>The office's Glidewell accounts. Each holds the account number Glidewell bills and the API key Glidewell issued for it. The key is
@@ -92,6 +93,7 @@ namespace OpenPmsDentalBusiness {
 			if(PIn.Long(Db.GetCount(command))>0) {
 				throw new ApplicationException(Lans.g("GlidewellAccts","Lab cases were sent to Glidewell with this account, so it cannot be deleted."));
 			}
+			SecurityCalls.WriteDirect(SecurityDirect.LabBridge);//MA-ROUTE-SECURITY
 			command="UPDATE provider SET GlidewellAcctNum=0 WHERE GlidewellAcctNum="+POut.Long(glidewellAcctNum);
 			Db.NonQ(command);
 			Crud.GlidewellAcctCrud.Delete(glidewellAcctNum);
@@ -109,6 +111,7 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			List<long> listProvNumsDistinct=(listProvNums??new List<long>()).Where(x => x>0).Distinct().ToList();
+			SecurityCalls.WriteDirect(SecurityDirect.LabBridge);//MA-ROUTE-SECURITY
 			string command="UPDATE provider SET GlidewellAcctNum=0 WHERE GlidewellAcctNum="+POut.Long(glidewellAcctNum);
 			if(listProvNumsDistinct.Count>0) {
 				command+=" AND ProvNum NOT IN ("+string.Join(",",listProvNumsDistinct.Select(x => POut.Long(x)))+")";

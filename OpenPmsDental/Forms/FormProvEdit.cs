@@ -34,6 +34,18 @@ namespace OpenPmsDental{
 		private List<Clinic> _listClinicsForUser=new List<Clinic>();
 		///<summary></summary>
 		public bool IsNew;
+		///<summary>MA-ROUTE-SECURITY: for a new provider, the one whose place they take in the list (ProviderEdit.GetInsertBefore); 0 for the last place, and in a dental school.</summary>
+		public long ProvNumInsertBefore;
+		///<summary>MA-ROUTE-SECURITY: whether the OpenPMS API saves what this window has: it writes the lines of the Audit Trail and gives a new provider their place.</summary>
+		public bool IsSavedByApi;
+		///<summary>MA-ROUTE-SECURITY: the provider and what goes with them as the window opened.</summary>
+		private Provider _providerOld;
+		private readonly ProviderEditRows _providerEditRowsOld=new ProviderEditRows();
+		///<summary>MA-ROUTE-SECURITY: the supplemental IDs, kept here until Save.</summary>
+		private List<ProviderIdent> _listProviderIdents;
+		///<summary>MA-ROUTE-SECURITY: the start password of a Save that was not done: Save pressed again gives the same one, for the user may have it already.</summary>
+		private string _startPassword;
+		private PasswordContainer _passwordContainerStart;
 
 		///<summary></summary>
 		public FormProvEdit(){
@@ -69,6 +81,12 @@ namespace OpenPmsDental{
 		}
 
 		private void FormProvEdit_Load(object sender, System.EventArgs e) {
+			bool isSchoolUser=!PrefC.GetBool(PrefName.EasyHideDentalSchools) && (ProviderCur.SchoolClassNum!=0 || ProviderCur.IsInstructor);
+			IsSavedByApi=isSchoolUser ? SecurityCalls.IsOnForPasswords() : SecurityCalls.IsOn();
+			if(IsSavedByApi) {
+				ProviderCur=ProviderCur.Copy();//a Save that is refused leaves the caller's as it is
+			}
+			_providerOld=ProviderCur.Copy();
 			//if(IsNew){
 			//	Providers.Cur.SigOnFile=true;
 			//	Providers.InsertCur();
@@ -155,6 +173,8 @@ namespace OpenPmsDental{
 				.Distinct()
 				.ToList());
 			_listProviderClinicsNew=_listProviderClinicsOld.Select(x => x.Copy()).ToList();
+			_providerEditRowsOld.ProviderClinics=_listProviderClinicsOld;
+			_providerEditRowsOld.UserName=_userodExisting?.UserName;
 			_providerClinicDefault=_listProviderClinicsNew.Find(x => x.ClinicNum==0);
 			//Doesn't exist in Db, create a new one.
 			if(_providerClinicDefault==null) {
@@ -167,6 +187,7 @@ namespace OpenPmsDental{
 					StateWhereLicensed=ProviderCur.StateWhereLicensed,
 				};
 				_listProviderClinicsNew.Add(_providerClinicDefault);
+				_providerEditRowsOld.ProviderClinics=_listProviderClinicsOld.Append(_providerClinicDefault.Copy()).ToList();
 			}
 			textDEANum.Text=_providerClinicDefault.DEANum;
 			textStateLicense.Text=_providerClinicDefault.StateLicense;
@@ -263,6 +284,7 @@ namespace OpenPmsDental{
 					}
 				}
 				checkAllClinics.Checked=doSelectAll;
+				_providerEditRowsOld.ClinicChoice=GetClinicChoice();
 				return;
 			}
 			butClinicOverrides.Visible=false;
@@ -300,9 +322,22 @@ namespace OpenPmsDental{
 			ProviderCur.UsingTIN=true;
 		}
 
+		private ProviderClinicChoice GetClinicChoice() {
+			return new ProviderClinicChoice(checkAllClinics.Checked,listBoxClinics.GetListSelected<Clinic>().Select(x => x.ClinicNum));
+		}
+
 		private void FillGridProvIdent() {
-			ProviderIdents.RefreshCache();
-			ProviderIdentArray=ProviderIdents.GetForProv(ProviderCur.ProvNum);
+			if(_listProviderIdents==null) {
+				ProviderIdents.RefreshCache();
+				ProviderIdentArray=ProviderIdents.GetForProv(ProviderCur.ProvNum);
+				_providerEditRowsOld.Idents=ProviderIdentArray.Select(x => x.Copy()).ToList();
+				if(IsSavedByApi) {
+					_listProviderIdents=ProviderIdentArray.Select(x => x.Copy()).ToList();
+				}
+			}
+			if(IsSavedByApi) {
+				ProviderIdentArray=_listProviderIdents.ToArray();
+			}
 			gridProvIdent.BeginUpdate();
 			gridProvIdent.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableQueue","Payor ID"),90,HorizontalAlignment.Center);
@@ -326,6 +361,8 @@ namespace OpenPmsDental{
 		private void gridProvIdent_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			FrmProviderIdentEdit frmProviderIdentEdit=new FrmProviderIdentEdit();
 			frmProviderIdentEdit.ProviderIdentCur=ProviderIdentArray[e.Row];
+			frmProviderIdentEdit.IsKeptByCaller=IsSavedByApi;
+			using IDisposable keptDirect=KeepDirect();
 			frmProviderIdentEdit.ShowDialog();
 			FillGridProvIdent();
 		}
@@ -335,8 +372,18 @@ namespace OpenPmsDental{
 			frmProviderIdentEdit.ProviderIdentCur=new ProviderIdent();
 			frmProviderIdentEdit.ProviderIdentCur.ProvNum=ProviderCur.ProvNum;
 			frmProviderIdentEdit.IsNew=true;
+			frmProviderIdentEdit.IsKeptByCaller=IsSavedByApi;
+			using IDisposable keptDirect=KeepDirect();
 			frmProviderIdentEdit.ShowDialog();
+			if(IsSavedByApi && frmProviderIdentEdit.IsDialogOK) {
+				_listProviderIdents.Add(frmProviderIdentEdit.ProviderIdentCur);
+			}
 			FillGridProvIdent();
+		}
+
+		///<summary>MA-ROUTE-SECURITY: this window saves as before while eClinicalWorks keeps the passwords and it has a user (IsSavedByApi). Null when nothing needs it.</summary>
+		private IDisposable KeepDirect() {
+			return !IsSavedByApi && SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
@@ -350,6 +397,12 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
+			if(IsSavedByApi) {
+				_listProviderIdents.Remove(ProviderIdentArray[rowSelected]);
+				FillGridProvIdent();
+				return;
+			}
+			using IDisposable keptDirect=KeepDirect();
 			ProviderIdents.Delete(ProviderIdentArray[rowSelected]);
 			FillGridProvIdent();
 		}
@@ -392,6 +445,7 @@ namespace OpenPmsDental{
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
+			List<string> listConfirmed=new List<string>();//MA-ROUTE-SECURITY: the questions answered with Yes, which the OpenPMS API would ask too
 			if(!dateTerm.IsValid()) {
 				MsgBox.Show(this,"Term Date invalid.");
 				return;
@@ -417,11 +471,13 @@ namespace OpenPmsDental{
 					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"You are about to hide the default ins billing provider. Continue?")) {
 						return;
 					}
+					listConfirmed.Add(ProviderEdit.REASON_DEFAULT_BILLING);
 				}
 				if(Clinics.IsInsBillingProvider(ProviderCur.ProvNum)) {
 					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"You are about to hide a clinic ins billing provider. Continue?")) {
 						return;
 					}
+					listConfirmed.Add(ProviderEdit.REASON_CLINIC_BILLING);
 				}
 				List<ApptViewItem> listApptViewItems=ApptViewItems.GetForProvider(ProviderCur.ProvNum);
 				if(!listApptViewItems.IsNullOrEmpty()) {	
@@ -444,6 +500,7 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This abbreviation is already in use by another provider.  Continue anyway?")) {
 					return;
 				}
+				listConfirmed.Add(ProviderEdit.REASON_ABBR);
 			}
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && checkIsCDAnet.Checked) {
 				if(textNationalProvID.Text!=OpenPmsDentalBusiness.Eclaims.Canadian.TidyAN(textNationalProvID.Text,9,true)) {
@@ -469,6 +526,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				//Removed below, once the provider is saved as hidden: a later check can still refuse the save.
+				listConfirmed.Add(ProviderEdit.REASON_SCHEDULE);
 			}
 			if(!PrefC.GetBool(PrefName.EasyHideDentalSchools) && (ProviderCur.IsInstructor || ProviderCur.SchoolClassNum!=0)) {//Is an Instructor or a Student
 				if(textUserName.Text=="") {
@@ -582,13 +640,17 @@ namespace OpenPmsDental{
 			if(!ReleaseDefaults_Save()) {//SREL-2: the provider's online scheduling defaults, sent before anything of the provider is saved
 				return;
 			}
+			if(IsSavedByApi) {
+				SaveRouted(listConfirmed);
+				return;
+			}
+			using IDisposable keptDirectAll=KeepDirect();
 			string startPassword=null;
 			if(IsNew) {
 				long provNum=Providers.Insert(ProviderCur);
 				//Set the providerclinics to the new provider's ProvNum that was just retreived from the database.
 				_listProviderClinicsNew.ForEach(x => x.ProvNum=provNum);
 				if(ProviderCur.IsInstructor) {
-					using IDisposable keptDirect=SecurityCalls.KeepDirect(SecurityDirect.ProviderWindow);//MA-ROUTE-SECURITY: with the provider, in its second half
 					Userod userod=new Userod();
 					userod.UserName=textUserName.Text;
 					if(textPassword.Text=="") {
@@ -612,7 +674,6 @@ namespace OpenPmsDental{
 			else {
 				try {
 					if(_userodExisting!=null && (ProviderCur.IsInstructor || ProviderCur.SchoolClassNum!=0)) {
-						using IDisposable keptDirect=SecurityCalls.KeepDirect(SecurityDirect.ProviderWindow);//MA-ROUTE-SECURITY: the same
 						if(Userods.UpdateNameAndPassword(_userodExisting,textUserName.Text,textPassword.Text)) {//an empty box keeps the password
 							AccessLog.PasswordChanged(textUserName.Text);
 						}
@@ -626,6 +687,60 @@ namespace OpenPmsDental{
 				if(isBeingHidden && !AppointmentL.TrySave(this,() => Providers.RemoveProvFromFutureSchedule(ProviderCur.ProvNum))) {//MA-ROUTE-APPT
 					MsgBox.Show(this,"The provider is hidden, but the hours ahead are still on the schedule. Clear them in the provider's schedule.");
 				}
+				ShowOutstandingClaims();
+			}
+			ProviderClinics.Sync(_listProviderClinicsNew,_listProviderClinicsOld);
+			SaveClinicLinks();
+			if(startPassword!=null) {
+				StartPasswordL.Show(textUserName.Text,startPassword);
+			}
+			DialogResult = DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-SECURITY: the provider with everything of this window in one request. Refused, the window stays open with nothing saved.</summary>
+		private void SaveRouted(List<string> listConfirmed) {
+			bool isSchoolUser=!PrefC.GetBool(PrefName.EasyHideDentalSchools) && (IsNew ? ProviderCur.IsInstructor
+				: _userodExisting!=null && (ProviderCur.IsInstructor || ProviderCur.SchoolClassNum!=0));
+			ProviderEditRows providerEditRows=new ProviderEditRows { ProviderClinics=_listProviderClinicsNew,ClinicChoice=PrefC.HasClinicsEnabled ? GetClinicChoice() : null,
+				Idents=_listProviderIdents,UserName=isSchoolUser ? textUserName.Text : null };
+			Userod userodPassword=null;
+			string startPassword=null;
+			if(isSchoolUser && textPassword.Text!="") {
+				userodPassword=new Userod { PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="" };
+				userodPassword.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
+			}
+			else if(isSchoolUser && IsNew) {
+				if(_startPassword==null) {
+					_startPassword=StartPasswords.Create();
+					_passwordContainerStart=StartPasswords.GetContainer(_startPassword);
+				}
+				startPassword=_startPassword;
+				userodPassword=new Userod();
+				StartPasswords.GiveTo(userodPassword,_passwordContainerStart);
+			}
+			OpenPmsDentalBusiness.Api.ProviderSaved providerSaved=null;
+			if(!SecurityAreaL.TrySave(() => providerSaved=ProviderEdit.Save(this,ProviderCur,_providerOld,providerEditRows,_providerEditRowsOld,userodPassword,ProvNumInsertBefore,listConfirmed,
+				SecurityAreaL.Confirm)))
+			{
+				return;
+			}
+			if(!IsNew) {
+				ShowOutstandingClaims();
+			}
+			List<Clinic> listClinicsKept=_listClinicsForUser.FindAll(x => x.IsHidden && providerSaved!=null && providerSaved.KeptClinicNums.Contains(x.ClinicNum));
+			if(listClinicsKept.Count>0) {
+				MessageBox.Show(Lan.g(this,"The provider keeps these clinics, which are hidden:")+" "+string.Join(", ",listClinicsKept.Select(x => x.Abbr))+"\r\n"
+					+Lan.g(this,"To take them away, show them in Clinics first."));
+			}
+			if(startPassword!=null) {
+				StartPasswordL.Show(textUserName.Text,startPassword);
+			}
+			DataValid.SetInvalidNoSignal(InvalidType.ProviderIdents,InvalidType.ProviderClinicLink,InvalidType.Security);
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Of a provider whose term date is past: their claims that are still open.</summary>
+		private void ShowOutstandingClaims() {
 				#region Date Term Check
 				if(ProviderCur.DateTerm.Year > 1880 && ProviderCur.DateTerm < DateTime.Now) {
 					List<ClaimPaySplit> listClaimPaySplits=Claims.GetOutstandingClaimsByProvider(ProviderCur.ProvNum,ProviderCur.DateTerm);
@@ -660,8 +775,9 @@ namespace OpenPmsDental{
 					}
 				}
 				#endregion Date Term Check
-			}
-			ProviderClinics.Sync(_listProviderClinicsNew,_listProviderClinicsOld);
+		}
+
+		private void SaveClinicLinks() {
 			if(PrefC.HasClinicsEnabled) {
 				List<long> listClinicNumsSelectedLinks=listBoxClinics.GetListSelected<Clinic>().Select(x => x.ClinicNum).ToList();
 				List<Clinic> listClinicsAll=Clinics.GetDeepCopy();
@@ -697,19 +813,16 @@ namespace OpenPmsDental{
 					DataValid.SetInvalid(InvalidType.ProviderClinicLink);
 				}
 			}
-			if(startPassword!=null) {
-				StartPasswordL.Show(textUserName.Text,startPassword);
-			}
-			DialogResult = DialogResult.OK;
 		}
 
 		private void FormProvEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
 				//There can be a "hasChanged" boolean added in the future.  For now, due to FormProviderSetup, we need to refresh the cache just in case.
-				DataValid.SetInvalid(InvalidType.Providers);
+				SecurityAreaL.SetInvalid(InvalidType.Providers);
 				return;
 			}
-			if(IsNew){
+			if(IsNew && !IsSavedByApi){
+				using IDisposable keptDirect=KeepDirect();
 				//UserPermissions.DeleteAllForProv(Providers.Cur.ProvNum);
 				ProviderIdents.DeleteAllForProv(ProviderCur.ProvNum);
 				Providers.Delete(ProviderCur);

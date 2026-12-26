@@ -195,7 +195,7 @@ namespace P262BillingTests {
 			}
 			StringAssert.Contains(save,"| StatementInserterBarcode.SetEnabled(checkInserterBarcode.Checked))");
 			StringAssert.Contains(save,"BillingDefaultsByClinic.SaveSettings(settings,_dictionarySettingsOld[clinicNum])");
-			StringAssert.Contains(save,"DataValid.SetInvalid(InvalidType.ClinicPrefs);");
+			StringAssert.Contains(save,"SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);");
 			//The messages are only written through BillingDefaultsByClinic.
 			foreach(PrefName prefName in BillingDefaultsByClinic.ListPrefNames) {
 				Assert.IsFalse(Regex.IsMatch(source,@"Prefs\.Update\w+\(PrefName\."+prefName+@"\b"),prefName.ToString());
@@ -273,15 +273,16 @@ namespace P262BillingTests {
 			//Defaults got frozen copies of the practice filters, and a clinic back on the practice defaults got its General Message row again.
 			string source=Read("OpenPmsDental","Forms","FormBillingOptions.cs");
 			string save=GetMethodBody(source,"private void butSaveDefault_Click(");
-			StringAssert.Contains(save,"if(BillingOptionsClinicDefaults.SaveForClinic(clinicNum,listValues)) {");
-			StringAssert.Contains(save,"DataValid.SetInvalid(InvalidType.ClinicPrefs);");
+			StringAssert.Contains(save,"isChanged=BillingOptionsClinicDefaults.SaveForClinic(clinicNum,listValues,");
+			StringAssert.Contains(save,"SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);");
 			Assert.IsFalse(source.Contains("ClinicPrefs.Sync("),"No sync of several clinics' rows.");
 			Assert.IsFalse(source.Contains("SelectMany("),"No list of every clinic's rows.");
 			foreach(PrefName prefName in BillingOptionsClinicDefaults.ListPrefNames) {
 				StringAssert.Contains(save,"new KeyValuePair<PrefName,string>(PrefName."+prefName+",",prefName.ToString());
 			}
 			string refresh=GetMethodBody(source,"private void RefreshClinicPrefs(");
-			StringAssert.Contains(refresh,"_dictionaryClinicPrefs=BillingOptionsClinicDefaults.GetFilledDefaults(BillingOptionsClinicDefaults.GetRowsByClinic());");
+			StringAssert.Contains(refresh,"_dictionaryClinicPrefs=BillingOptionsClinicDefaults.GetFilledDefaults(_dictionaryClinicPrefRows);");
+			StringAssert.Contains(refresh,"_dictionaryClinicPrefRows=BillingOptionsClinicDefaults.GetRowsByClinic();");
 			Assert.IsFalse(Regex.IsMatch(refresh,@"ClinicPrefs\.(GetWhere|Insert|Update|Upsert|Delete)"),"Reads only through the helper, writes nothing.");
 			//A clinic without filter defaults here still shows its own General Message, also when the window opens or Billing Defaults closes.
 			string filters=GetMethodBody(source,"private void SetFiltersForClinicNums(");

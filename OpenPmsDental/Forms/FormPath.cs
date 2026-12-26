@@ -443,7 +443,8 @@ namespace OpenPmsDental{
 			if(isChanged) { 
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
-			bool isOwnPathChanged=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text || ReplicationServers.GetAtoZpath()!=textServerPath.Text;
+			bool isOwnPathChanged=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text
+				|| (ReplicationServers.GetAtoZpath()!=textServerPath.Text && !OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn());
 			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text) {//if local path changed
 				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=textLocalPath.Text;
 				//ComputerPref compPref=ComputerPrefs.GetForLocalComputer();
@@ -452,9 +453,18 @@ namespace OpenPmsDental{
 			}
 			if(ReplicationServers.GetAtoZpath()!=textServerPath.Text) {
 				ReplicationServer replicationServer=ReplicationServers.GetForLocalComputer();
-				replicationServer.AtoZpath=textServerPath.Text;
-				ReplicationServers.Update(replicationServer);
-				DataValid.SetInvalid(InvalidType.ReplicationServers);
+				if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: with its line in the Audit Trail
+					ReplicationServer replicationServerNew=replicationServer.Copy();
+					replicationServerNew.AtoZpath=textServerPath.Text;
+					if(!SecurityAreaL.TrySave(() => OpenPmsDentalBusiness.Api.SecurityArea.ReplicationSaves.Save(this,replicationServerNew,replicationServer,false,false))) {
+						return;
+					}
+				}
+				else {
+					replicationServer.AtoZpath=textServerPath.Text;
+					ReplicationServers.Update(replicationServer);
+				}
+				SecurityAreaL.SetInvalid(InvalidType.ReplicationServers);
 			}
 			if(!PrefsL.IsOn() || radioSftp.Checked || isOwnPathChanged) {//the OpenPMS API's line names the preferences
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path");

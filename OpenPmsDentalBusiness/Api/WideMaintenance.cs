@@ -76,6 +76,8 @@ namespace OpenPmsDentalBusiness.Api {
 			new WideArea(ApiArea.TreatmentPlans,ApiOperations.RunTreatPlansMaintenanceCheck,"proctp treatplan treatplandecline",hasNotesCheck:false),
 			new WideArea(ApiArea.SetupLists,ApiOperations.RunSetupMaintenanceCheck,"certemployee computer dashboardcell definition dispsupply equipment forksetting imagingdevicesetting "
 				+"maintitem maintrecord pharmacy scheduledprocess"),
+			//securitylog, dbmlog and entrylog are the area's too, and never change: DatesNoZeros names them (DatabaseMaintenances.IsNeverChanged).
+			new WideArea(ApiArea.Security,ApiOperations.RunSecurityMaintenanceCheck,"userod grouppermission forkgrouppermission clinic provider sshhostkey",hasNotesCheck:false),
 			new WideArea(ApiArea.Email,ApiOperations.RunEmailMaintenance,"emailmessage",hasNotesCheck:false),
 		};
 

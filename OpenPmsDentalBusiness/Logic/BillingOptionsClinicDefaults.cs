@@ -139,8 +139,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Saves the filter defaults of one clinic (Billing Options' Save Defaults with that clinic selected) and nothing of any other clinic.
 		///Reads the clinic's current rows from the cache, writes GetRowsToSave and returns true when a row changed (the clinicpref cache is then
-		///refreshed; the caller also signals other workstations with InvalidType.ClinicPrefs).</summary>
-		public static bool SaveForClinic(long clinicNum,List<KeyValuePair<PrefName,string>> listValues) {
+		///refreshed; the caller also signals other workstations with InvalidType.ClinicPrefs). listClinicPrefsShown: the clinic's rows as the window had them (GetRowsByClinic);
+		///null for the rows of the cache.</summary>
+		public static bool SaveForClinic(long clinicNum,List<KeyValuePair<PrefName,string>> listValues,List<ClinicPref> listClinicPrefsShown=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(clinicNum<=0) {
 				throw new ArgumentException("Billing Options saves the practice filter defaults to the preference rows, not to a clinic: "+clinicNum);
@@ -148,7 +149,14 @@ namespace OpenPmsDentalBusiness {
 			List<ClinicPref> listClinicPrefsOld=ClinicPrefs.GetWhere(x => x.ClinicNum==clinicNum && ListPrefNames.Contains(x.PrefName));
 			List<ClinicPref> listClinicPrefsNew=GetRowsToSave(clinicNum,listClinicPrefsOld,listValues,
 				BillingDefaultsByClinic.GetString(PrefName.BillingDefaultsNote,0));
-			bool isChanged=ClinicPrefs.Sync(listClinicPrefsNew,listClinicPrefsOld);
+			bool isChanged;
+			if(Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: one request, with the values the window showed. Throws ApiException.
+				Dictionary<PrefName,string> dictShown=(listClinicPrefsShown??listClinicPrefsOld).Where(x => x.ClinicPrefNum!=0).GroupBy(x => x.PrefName).ToDictionary(x => x.Key,x => x.First().ValueString??"");
+				isChanged=Api.SecurityArea.ClinicPrefSaves.Set(listValues,clinicNum,listClinicPrefsNew.GroupBy(x => x.PrefName).ToDictionary(x => x.Key,x => x.First().ValueString??""),dictShown);
+			}
+			else {
+				isChanged=ClinicPrefs.Sync(listClinicPrefsNew,listClinicPrefsOld);
+			}
 			if(isChanged) {
 				ClinicPrefs.RefreshCache();
 			}

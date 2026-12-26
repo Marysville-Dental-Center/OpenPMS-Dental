@@ -160,13 +160,18 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 				FormPE.ProviderCur.ItemOrder=0;
 			}
 			FormPE.IsNew=true;
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn() && PrefC.GetBool(PrefName.EasyHideDentalSchools)) {//MA-ROUTE-SECURITY
+				FormPE.ProvNumInsertBefore=OpenPmsDentalBusiness.Api.SecurityArea.ProviderEdit.GetInsertBefore(Providers.GetAll(),FormPE.ProviderCur.ItemOrder);
+			}
 			FormPE.ShowDialog();
 			if(FormPE.DialogResult!=DialogResult.OK) {
 				return;
 			}
 			provCur=FormPE.ProviderCur;
 			//new provider has already been inserted into DB from above
-			Providers.MoveDownBelow(provCur);//safe to run even if none selected.
+			if(!FormPE.IsSavedByApi) {//MA-ROUTE-SECURITY: else it has its place
+				Providers.MoveDownBelow(provCur);//safe to run even if none selected.
+			}
 			Cache.Refresh(InvalidType.Providers);
 			FillGrid();
 		}

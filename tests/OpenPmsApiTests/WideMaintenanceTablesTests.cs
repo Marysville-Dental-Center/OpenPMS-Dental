@@ -25,19 +25,22 @@ namespace OpenPmsApi.Tests {
 			["documentmisc eformimportrule"]="stay direct: neither is of the images' area's saves (MA-ROUTE-FORMS)",
 			["carecreditwebresponse payconnectresponseweb xwebresponse"]="of the card companies' web forms, whose answers the program writes itself",
 			["dashboardar"]="the aging of a day, no save of the accounting area",
+			["preference clinicpref"]="saved by name, each value checked by its own rule: no check over every table looks at them",
+			["securitylog securityloghash entrylog dbmlog"]="only the Audit Trail's own reader and writers touch them; a zero date in them stays as it is (DatabaseMaintenances.DatesNoZeros)",
+			["activeinstance databasemaintenance forkreleasepart loginattempt terminalactive updatehistory"]="what a running program keeps of itself",
+			["centralconnection connectiongroup conngroupattach"]="the Central Manager's, which this program does not write",
 			["hl7msg"]="queued inside other areas' saves and by the HL7 service; of the setup lists only its note",
 			["wikilisthist wikipage wikipagehist"]="the wiki is not routed: it goes (docs/specs/wiki-removal.md)",
 		};
 
 		[TestMethod]
 		public void EveryTableAnAreaWrites_IsLeftToTheApi() {
-			//Every track but security and preferences (M-K), which have no such check.
 			Dictionary<string,ApiArea[]> dictTracks=new Dictionary<string,ApiArea[]> { ["M-B"]=new[] { ApiArea.Procedures },["M-C"]=new[] { ApiArea.Patients },["M-D"]=new[] { ApiArea.Appointments },
 				["M-G"]=new[] { ApiArea.Clinical,ApiArea.Images },["M-H"]=new[] { ApiArea.Images },["M-I"]=new[] { ApiArea.TasksCommlog },["M-J"]=new[] { ApiArea.Ledger },
 				["M-L"]=new[] { ApiArea.Accounting,ApiArea.Supplies,ApiArea.TimeClock },["M-A"]=new[] { ApiArea.SetupLists },["M-E"]=new[] { ApiArea.TreatmentPlans },
-				["M-F"]=new ApiArea[0],["routed"]=new[] { ApiArea.Email,ApiArea.Appointments,ApiArea.Ledger,ApiArea.SetupLists } };
+				["M-F"]=new ApiArea[0],["M-K"]=new[] { ApiArea.Security },["routed"]=new[] { ApiArea.Email,ApiArea.Appointments,ApiArea.Ledger,ApiArea.SetupLists } };
 			//Of these the operations look at the tables with a date alone. Insurance setup and claims have lists of their own (M-F, routed).
-			string[] arrayTracksDatesOnly={ "M-A","M-E","M-F","routed" };
+			string[] arrayTracksDatesOnly={ "M-A","M-E","M-F","M-K","routed" };
 			HashSet<string> hashSetWithDate=GetTablesWithDate();
 			Assert.IsTrue(hashSetWithDate.Count>200 && hashSetWithDate.Contains("recall") && !hashSetWithDate.Contains("emailattach"));
 			Func<ApiArea,bool>? funcWas=ApiRouting.FuncIsRoutedOverride;

@@ -110,7 +110,8 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Two providers change places in the whole list. The list is numbered from top to bottom with it, as two providers can have one number.</summary>
-		private void SwapItemOrders(Provider provider1,Provider provider2) {
+		///<summary>False when the OpenPMS API refused it, which was shown: the list is as it is stored.</summary>
+		private bool SwapItemOrders(Provider provider1,Provider provider2) {
 			List<DataRow> listDataRows=_tableProvs.Select().ToList();
 			int idx1=listDataRows.FindIndex(x => PIn.Long(x["ProvNum"].ToString())==provider1.ProvNum);
 			int idx2=listDataRows.FindIndex(x => PIn.Long(x["ProvNum"].ToString())==provider2.ProvNum);
@@ -120,14 +121,21 @@ namespace OpenPmsDental{
 				listDataRows[i]["ItemOrder"]=i;
 				tableProvs.ImportRow(listDataRows[i]);
 			}
+			List<long> listProvNums=listDataRows.Select(x => PIn.Long(x["ProvNum"].ToString())).ToList();
+			if(SecurityCalls.IsOn() && !SecurityAreaL.TrySave(() => ProviderSaves.Reorder(listProvNums))) {//MA-ROUTE-SECURITY
+				_listProviders=Providers.GetAll();
+				FillGrid();
+				return false;
+			}
 			_tableProvs=tableProvs;
-			SaveItemOrders(listDataRows.Select(x => PIn.Long(x["ProvNum"].ToString())).ToList());
+			SaveItemOrders(listProvNums);
 			_hasChanged=true;
+			return true;
 		}
 
 		///<summary>Numbers the providers in this order, in the database and in the window's own list. Returns true if any number changed.</summary>
 		private bool SaveItemOrders(List<long> listProvNums) {
-			bool hasChanged=Providers.UpdateItemOrders(listProvNums);
+			bool hasChanged=!SecurityCalls.IsOn() && Providers.UpdateItemOrders(listProvNums);
 			for(int i=0;i<listProvNums.Count;i++) {
 				Provider provider=_listProviders.Find(x => x.ProvNum==listProvNums[i]);
 				if(provider!=null) {
@@ -300,6 +308,7 @@ namespace OpenPmsDental{
 					formProvEdit.ProviderCur.ItemOrder=0;
 				}
 			}
+			bool isSavedByApi;//MA-ROUTE-SECURITY: with the line in the Audit Trail and the place in the list
 			if(radioStudents.Checked || radioInstructors.Checked) {
 				long userGroupNum=PrefC.GetLong(radioStudents.Checked ? PrefName.SecurityGroupForStudents : PrefName.SecurityGroupForInstructors);
 				if(groupDentalSchools.Visible && userGroupNum!=0 && GroupPermissions.HasPermission(userGroupNum,EnumPermType.SecurityAdmin,0)) {
@@ -313,12 +322,16 @@ namespace OpenPmsDental{
 					return;
 				}
 				formProvEdit.IsNew=true;
+				if(SecurityCalls.IsOn() && !groupDentalSchools.Visible) {//MA-ROUTE-SECURITY
+					formProvEdit.ProvNumInsertBefore=ProviderEdit.GetInsertBefore(Providers.GetAll(),formProvEdit.ProviderCur.ItemOrder);
+				}
 				formProvEdit.ShowDialog();
 				if(formProvEdit.DialogResult!=DialogResult.OK) {
 					return;
 				}
 				provider=formProvEdit.ProviderCur;
-				SecurityLogs.MakeLogEntry(EnumPermType.ProviderAdd,0,"Provider: "+formProvEdit.ProviderCur.Abbr+" added.");
+				isSavedByApi=formProvEdit.IsSavedByApi;
+				MakeLogEntryAdded(provider,isSavedByApi);
 			}
 			else {
 				if(radioStudents.Checked && PrefC.GetLong(PrefName.SecurityGroupForStudents)==0) {
@@ -330,10 +343,14 @@ namespace OpenPmsDental{
 					return;
 				}
 				provider=formProvStudentEdit.ProviderStudent;
-				SecurityLogs.MakeLogEntry(EnumPermType.ProviderAdd,0,"Provider: "+provider.Abbr+" added.");
+				isSavedByApi=formProvStudentEdit.IsSavedByApi;
+				MakeLogEntryAdded(provider,isSavedByApi);
 			}
 			//new provider has already been inserted into DB from above
-			Providers.MoveDownBelow(provider);//safe to run even if none selected.
+			if(!isSavedByApi) {
+				using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;//as the window saved them
+				Providers.MoveDownBelow(provider);//safe to run even if none selected.
+			}
 			_hasChanged=true;
 			Cache.Refresh(InvalidType.Providers);
 			_listProviders=Providers.GetDeepCopy();
@@ -369,7 +386,9 @@ namespace OpenPmsDental{
 			//The provider's position in the table needs to reflect their item orders.
 			Provider providerSource=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag);
 			Provider providerDestination=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]-1].Tag);
-			SwapItemOrders(providerSource,providerDestination);
+			if(!SwapItemOrders(providerSource,providerDestination)) {
+				return;
+			}
 			int indexSelected=gridMain.SelectedIndices[0];
 			SwapGridMainLocations(indexSelected,indexSelected-1);
 			gridMain.SetSelected(indexSelected-1,true);
@@ -389,7 +408,9 @@ namespace OpenPmsDental{
 			//The provider's position in the table needs to reflect their item orders.
 			Provider providerSource=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag);
 			Provider providerDestination=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]+1].Tag);
-			SwapItemOrders(providerSource,providerDestination);		
+			if(!SwapItemOrders(providerSource,providerDestination)) {
+				return;
+			}
 			int selectedIdx=gridMain.SelectedIndices[0];	
 			SwapGridMainLocations(selectedIdx,selectedIdx+1);
 			gridMain.SetSelected(selectedIdx+1,true);
@@ -427,7 +448,7 @@ namespace OpenPmsDental{
 					if(formProvEdit.DialogResult!=DialogResult.OK) {
 						return;
 					}
-					MakeLogEntryEdited(formProvEdit.ProviderCur);
+					MakeLogEntryEdited(formProvEdit.ProviderCur,formProvEdit.IsSavedByApi);
 				}
 				else {
 					using FormProvStudentEdit formProvStudentEdit=new FormProvStudentEdit();
@@ -436,7 +457,7 @@ namespace OpenPmsDental{
 					if(formProvStudentEdit.DialogResult!=DialogResult.OK) {
 						return;
 					}
-					MakeLogEntryEdited(formProvStudentEdit.ProviderStudent);
+					MakeLogEntryEdited(formProvStudentEdit.ProviderStudent,formProvStudentEdit.IsSavedByApi);
 				}
 			}
 			else {//No Dental Schools or provider is not attached to a user
@@ -449,7 +470,7 @@ namespace OpenPmsDental{
 				if(formProvEdit.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				MakeLogEntryEdited(formProvEdit.ProviderCur);
+				MakeLogEntryEdited(formProvEdit.ProviderCur,formProvEdit.IsSavedByApi);
 			}
 			_hasChanged=true;
 			Cache.Refresh(InvalidType.Providers);
@@ -458,8 +479,17 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>For students and instructors of a dental school too, whichever permission let the user change them.</summary>
-		private static void MakeLogEntryEdited(Provider provider) {
+		private static void MakeLogEntryEdited(Provider provider,bool isSavedByApi) {
+			if(isSavedByApi) {
+				return;//MA-ROUTE-SECURITY: the OpenPMS API wrote it
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ProviderEdit,0,"Provider: "+provider.Abbr+" edited.",provider.ProvNum,SecurityLogs.LogSource,DateTime.MinValue);
+		}
+
+		private static void MakeLogEntryAdded(Provider provider,bool isSavedByApi) {
+			if(!isSavedByApi) {//MA-ROUTE-SECURITY: else the OpenPMS API wrote it
+				SecurityLogs.MakeLogEntry(EnumPermType.ProviderAdd,0,"Provider: "+provider.Abbr+" added.");
+			}
 		}
 
 		private void butProvPick_Click(object sender,EventArgs e) {
@@ -844,6 +874,14 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Alphabetize all providers (by Abbrev) and move hidden providers to the bottom, followed by all non-person providers? This cannot be undone.")) {
 				return;
 			}
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API makes the same order, and signals it
+				if(SecurityAreaL.TrySave(ProviderSaves.Alphabetize)) {
+					DataValid.SetInvalidNoSignal(InvalidType.Providers);
+				}
+				_listProviders=Providers.GetAll();
+				FillGrid();
+				return;
+			}
 			//According to original task the form should display providers in the following order:
 			//1) Is a person, not hidden -sorted alphabetically by abbreviation
 			//2) Is not a person, not hidden - sorted alphabetically by abbreviation
@@ -870,7 +908,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(_hasChanged){
-				DataValid.SetInvalid(InvalidType.Providers, InvalidType.Security);
+				SecurityAreaL.SetInvalid(InvalidType.Providers, InvalidType.Security);
 			}
 			//SecurityLogs.MakeLogEntry("Providers","Altered Providers",user);
 		}

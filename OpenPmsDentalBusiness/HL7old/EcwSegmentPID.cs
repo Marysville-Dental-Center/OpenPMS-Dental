@@ -286,6 +286,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				provChanged=true;
 				prov.MI=field.GetComponentVal(3);
 			}
+			using System.IDisposable keptDirect=Api.SecurityArea.SecurityCalls.KeepDirect(Api.SecurityArea.SecurityDirect.Hl7Messages);//MA-ROUTE-SECURITY
 			if(isNewProv) {
 				Providers.Insert(prov);
 				Providers.RefreshCache();

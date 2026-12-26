@@ -158,7 +158,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		#endregion The program's side
 
 		#region The API's side
-		private static JsonNode? ToNode(ApiRowField apiRowField,object? value) {
+		internal static JsonNode? ToNode(ApiRowField apiRowField,object? value) {
 			switch(apiRowField.Column.Kind) {
 				case ApiRowKind.Key:
 				case ApiRowKind.Whole:

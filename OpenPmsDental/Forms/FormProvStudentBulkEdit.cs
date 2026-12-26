@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -93,6 +94,17 @@ namespace OpenPmsDental {
 		}
 
 		private void butBulkEdit_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: in one request
+				List<long> listProvNums=gridStudents.SelectedIndices.Select(x => PIn.Long(gridStudents.ListGridRows[x].Cells[0].Text)).ToList();
+				if(listProvNums.Count>0) {
+					if(!SecurityAreaL.TrySave(() => OpenPmsDentalBusiness.Api.SecurityArea.ProviderSaves.SetColors(listProvNums,butColor.BackColor,butOutlineColor.BackColor))) {
+						return;
+					}
+					DataValid.SetInvalidNoSignal(InvalidType.Providers);
+				}
+				MsgBox.Show(this,"Selected students have been updated.");
+				return;
+			}
 			for(int i=0;i<gridStudents.SelectedIndices.Length;i++) {
 				Provider providerStudOld=Providers.GetProv(PIn.Long(gridStudents.ListGridRows[gridStudents.SelectedIndices[i]].Cells[0].Text));
 				Provider providerStudSelected=providerStudOld.Copy();

@@ -78,9 +78,11 @@ namespace OpenPmsDental {
 			using FormClinicEdit formClinicEdit=new FormClinicEdit(_clinic.Copy());
 			formClinicEdit.ShowDialog();
 			if(formClinicEdit.DialogResult==DialogResult.OK) {
-				Clinics.Update(formClinicEdit.ClinicCur,_clinic);
-				formClinicEdit.SaveSpecialtiesAndPrefs(_clinic.ClinicNum);
-				DataValid.SetInvalid(InvalidType.Providers);
+				if(!formClinicEdit.IsSavedByApi) {//MA-ROUTE-SECURITY
+					Clinics.Update(formClinicEdit.ClinicCur,_clinic);
+					formClinicEdit.SaveSpecialtiesAndPrefs(_clinic.ClinicNum);
+				}
+				SecurityAreaL.SetInvalid(InvalidType.Providers);
 				_clinic=formClinicEdit.ClinicCur.Copy();
 			}
 		}

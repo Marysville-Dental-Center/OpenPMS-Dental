@@ -141,6 +141,11 @@ namespace OpenPmsApi.Tests {
 					&& Enumerable.Range(0,arrayParts.Length).All(y => arrayTemplate[y].StartsWith("{",StringComparison.Ordinal)
 						? long.TryParse(arrayParts[y],out long _) : arrayTemplate[y]==arrayParts[y]);
 			});
+			if(apiOperation==ApiOperations.SaveProgramLink && apiOperation.TypeRequest!.GetProperty("Confirm")==null) {//the generated request gets it with the next specification
+				JsonObject jsonObject=JsonNode.Parse(body)!.AsObject();
+				jsonObject.Remove("Confirm");
+				body=jsonObject.ToJsonString();
+			}
 			try {
 				JsonSerializer.Deserialize(body,apiOperation.TypeRequest!,_jsonSerializerOptions);
 			}

@@ -292,7 +292,11 @@ namespace OpenPmsDental {
 				if(clinicNum==0 && PrefsL.IsOn()) {
 					continue;//saved above, with the other preferences
 				}
-				if(!BillingDefaultsByClinic.SaveSettings(settings,_dictionarySettingsOld[clinicNum])) {
+				bool isChanged=false;
+				if(!SecurityAreaL.TrySave(() => isChanged=BillingDefaultsByClinic.SaveSettings(settings,_dictionarySettingsOld[clinicNum]))) {//MA-ROUTE-SECURITY
+					return;//what was saved before stays saved
+				}
+				if(!isChanged) {
 					continue;
 				}
 				if(clinicNum==0) {
@@ -306,7 +310,7 @@ namespace OpenPmsDental {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			if(isClinicPrefChanged) {
-				DataValid.SetInvalid(InvalidType.ClinicPrefs);
+				SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);
 			}
 			DialogResult=DialogResult.OK;
 		}
