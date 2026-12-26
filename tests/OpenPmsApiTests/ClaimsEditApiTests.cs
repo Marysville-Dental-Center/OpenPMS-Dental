@@ -46,6 +46,9 @@ namespace OpenPmsApi.Tests {
 		public void TestCleanup() {
 			B.ClaimsEditRouted.FuncReadClaimProcsOverride=null;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
+			B.ClaimsNextInsurance.ActionPrintProgram=null;
+			B.ClaimsNextInsurance.ActionSendProgram=null;
+			ApiClaims.FuncIsSendingTheApisOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
 			_transport.Dispose();
@@ -294,6 +297,66 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(listSaves[0].BodyJson!["Answers"]);
 			Assert.AreEqual("yes",(string)listSaves[1].BodyJson!["Answers"]!["send_secondary"]!);
 			Assert.AreEqual(listSaves[0].BodyJson!["Claim"]!.ToJsonString(),listSaves[1].BodyJson!["Claim"]!.ToJsonString());
+		}
+
+		private static ProblemQuestion NextInsuranceQuestion(params long[] arrayClaimNums) {
+			return new ProblemQuestion { Code=B.ClaimsNextInsurance.CodeNextInsuranceClaims,Text="There is at least one unsent claim for the next insurance on the received procedures.",
+				Choices=new[] { B.ClaimsNextInsurance.ChoiceWaitingToSend,B.ClaimsNextInsurance.ChoiceSend,B.ClaimsNextInsurance.ChoicePrint,B.ClaimsNextInsurance.ChoiceDoNothing }
+					.Select(x => new ProblemQuestionChoicesItem { Label=x,Value=x }).ToList(),
+				ClaimNums=arrayClaimNums.ToList() };
+		}
+
+		///<summary>A claim set to Sent that the API receives as no payment: the next insurance's claims are asked about before anything is written, and printed, or sent while the program sends,
+		///once the claim is saved and the window has written its own part.</summary>
+		[TestMethod]
+		[DataRow("Print",true,"window,print 91 92")]
+		[DataRow("Send",true,"window,send 91 92")]
+		[DataRow("Send",false,"window")]//the API sends them itself
+		[DataRow("WaitingToSend",true,"window")]
+		[DataRow("DoNothing",true,"window")]
+		public void SaveClaim_NextInsurancesClaims_AskedAndTheAnswerCarriedOutAfterTheSave(string answer,bool isProgramSending,string done) {
+			B.Claim claim=MakeClaim();
+			claim.ClaimStatus="S";
+			_dictClaimsDb[81]=claim.Copy();
+			ApiClaims.FuncIsSendingTheApisOverride=() => !isProgramSending;
+			Fake.AnswerProblem("saveClaimEdit",409,ApiClaims.CodeQuestion,"A question.",NextInsuranceQuestion(91,92));
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			List<string> listDone=new List<string>();
+			int CountSaves() => Fake.Calls.Count(x => x.OperationId=="saveClaimEdit");
+			B.ClaimsNextInsurance.ActionPrintProgram=x => listDone.Add("print "+string.Join(" ",x));
+			B.ClaimsNextInsurance.ActionSendProgram=x => listDone.Add("send "+string.Join(" ",x));
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => answer,out string errorText,out _,actionSaved:() => {
+				Assert.AreEqual(2,CountSaves());
+				listDone.Add("window");
+			}),errorText);
+			Assert.AreEqual(done,string.Join(",",listDone));
+			Assert.AreEqual(answer,(string)Fake.Calls.Last(x => x.OperationId=="saveClaimEdit").BodyJson!["Answers"]![B.ClaimsNextInsurance.CodeNextInsuranceClaims]!);
+		}
+
+		///<summary>An API that does not ask (the one before) saves as it did, and nothing is printed.</summary>
+		[TestMethod]
+		public void SaveClaim_NextInsurancesClaims_NotAsked_SavedAsBefore() {
+			B.Claim claim=MakeClaim();
+			claim.ClaimStatus="S";
+			_dictClaimsDb[81]=claim.Copy();
+			B.ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("Nothing printed.");
+			int countSaved=0;
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => { Assert.Fail("Nothing asked."); return null; },out _,out _,actionSaved:() => countSaved++));
+			Assert.AreEqual(1,countSaved);
+		}
+
+		[TestMethod]
+		public void SaveClaim_NextInsurancesClaims_Cancelled_NothingSavedOrCarriedOut() {
+			B.Claim claim=MakeClaim();
+			claim.ClaimStatus="S";
+			_dictClaimsDb[81]=claim.Copy();
+			B.ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("Nothing printed.");
+			int countSaved=0;
+			Fake.AnswerProblem("saveClaimEdit",409,ApiClaims.CodeQuestion,"A question.",NextInsuranceQuestion(91));
+			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out string errorText,out _,actionSaved:() => countSaved++));
+			Assert.AreEqual("",errorText);
+			Assert.AreEqual(0,countSaved);
 		}
 
 		[TestMethod]

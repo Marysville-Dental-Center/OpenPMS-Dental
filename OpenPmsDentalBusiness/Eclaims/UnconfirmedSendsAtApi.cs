@@ -126,10 +126,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return MarkSent(isKeptByApi,x => clearinghouseApiClient.IsReportImportServed() ? null : clearinghouseApiClient.GetReportX12(x),x => clearinghouseApiClient.AcknowledgeReport(x,0));
 		}
 
+		///<summary>The API may ask about the next insurance's claims, for a claim it then receives as no payment. Nobody is asked here, as nobody is when the API keeps no claims (SetClaimSentForApi
+		///asks nothing and changes no other claim): the claims of the next insurance stay as they are, unless the practice's setting forces them to wait to be sent (GetCancelAnswer). Without an
+		///answer the claim would not be marked as sent, and it would be sent again.</summary>
 		private static bool MarkSentByApi(Etrans etrans) {
 			try {
 				return ApiClaims.SaveClaimEdit(etrans.ClaimNum,new JsonObject { ["Claim"]=new JsonObject { ["ClaimStatus"]="S",
-					["DateSent"]=etrans.DateTimeTrans.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) } },x => null)!=null;
+					["DateSent"]=etrans.DateTimeTrans.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) } },
+					x => ClaimsNextInsurance.IsNextInsuranceQuestion(x) ? ClaimsNextInsurance.GetCancelAnswer(x) : null)!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: claim "+etrans.ClaimNum.ToString(CultureInfo.InvariantCulture)+" that was in doubt was not marked as sent: "+ex.ToLogLine());

@@ -456,6 +456,30 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,unconfirmedSendsAtApi.ListClaimNumsTaken.Count+unconfirmedSendsAtApi.ListClaimNumsNotTaken.Count);
 		}
 
+		///<summary>A claim in doubt that the API has is marked as sent also when the API asks about the next insurance's claims first: nobody is asked, and those stay as they are, or wait to be
+		///sent where the practice forces that.</summary>
+		[TestMethod]
+		[DataRow(true,"DoNothing")]
+		[DataRow(false,"WaitingToSend")]
+		public void ClaimsInDoubtAtTheApi_AreMarkedAsSent_WhenTheNextInsurancesClaimsAreAskedAbout(bool isDoNothingOffered,string answer) {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi();
+			_server.Clearinghouse=fakeClearinghouseApi;
+			fakeClearinghouseApi.ListBatchesTaken.Add(new ClearinghouseBatch { BatchNum=41,GroupControlNumber="41",InterchangeControlNumber="1",AckCode="Accepted",
+				DateTimeReceived=new DateTimeOffset(new DateTime(2026,12,16,9,1,0)),ImplementationGuide="005010X224A2",State="Received",
+				Claims=new List<ClearinghouseBatchClaimsItem> { new ClearinghouseBatchClaimsItem { ClaimIdentifier="SYN81",ClaimNum=81 } } });
+			UnconfirmedSendsAtApi unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),
+				new List<B.Etrans> { new B.Etrans { EtransNum=81,ClaimNum=81,BatchNumber=41,ClearingHouseNum=3,DateTimeTrans=new DateTime(2026,12,16,9,0,0) } },new DateTime(2026,12,16,9,30,0));
+			CollectionAssert.AreEqual(new long[] { 81 },unconfirmedSendsAtApi.ListClaimNumsTaken);
+			B.ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("Nothing printed.");
+			B.ClaimsNextInsurance.ActionSendProgram=x => Assert.Fail("Nothing sent.");
+			Fake.AnswerProblem("saveClaimEdit",409,ApiClaims.CodeQuestion,"A question.",new ProblemQuestion { Code=B.ClaimsNextInsurance.CodeNextInsuranceClaims,Text="Unsent claims.",
+				Choices=new[] { "WaitingToSend","Send","Print" }.Concat(isDoNothingOffered ? new[] { "DoNothing" } : new string[0]).Select(x => new ProblemQuestionChoicesItem { Label=x,Value=x }).ToList(),
+				ClaimNums=new List<long> { 91 } });
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.AreEqual(0,unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()).Count);
+			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\"2026-12-16\"},\"Answers\":{\"next_insurance_claims\":\""+answer+"\"}}",Fake.Calls.Last(x => x.OperationId=="saveClaimEdit"));
+		}
+
 		///<summary>Not even the session's renewal between two tries loses it.</summary>
 		[TestMethod]
 		public void ATryWhoseAnswerWasLost_IsKnownFromTheLaterTrysAnswer() {

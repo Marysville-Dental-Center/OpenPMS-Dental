@@ -251,6 +251,14 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(body,"Procedures.ComputeEstimates(_procedure,","Procedures.ComputeEstimates(procedureParent,");//a lab's parent is still worked out
 		}
 
+		///<summary>What the window writes itself (the place of service) before the next insurance's claims are printed or sent.</summary>
+		[TestMethod]
+		public void EditClaim_Wiring_ThePlaceOfServiceIsSavedBeforeTheNextClaimsArePrinted() {
+			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs"),"private ClaimEdit.UpdateData? UpdateClaimRouted(");
+			StringAssert.Contains(body,"isSaved=SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(");
+			StringAssert.Contains(body,"actionSaved:actionSaved");
+		}
+
 		[TestMethod]
 		public void EditClaim_Wiring_MarkAllReceivedAtThePayment_OrthoAuto_NextInsurance_Split() {
 			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");

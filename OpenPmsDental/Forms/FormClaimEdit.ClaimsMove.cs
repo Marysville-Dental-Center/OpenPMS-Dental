@@ -112,18 +112,17 @@ namespace OpenPmsDental {
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
 			string errorTextSave="";
-			bool SaveClaim() {
+			bool SaveClaim(System.Action? actionSaved) {
 				return ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
-					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen);
+					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen,actionSaved:actionSaved);
 			}
 			bool isSaved=false;
 			if(OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {
 				ProceduresQuestionL.TrySave(this,() => isSaved=OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,
-					_claim.PlaceService,SaveClaim));
+					_claim.PlaceService,() => SaveClaim(null)));
 			}
-			else if(SaveClaim()) {
-				isSaved=true;
-				Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService);
+			else {//the place of service before the next insurance's claims are printed or sent
+				isSaved=SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService));
 			}
 			if(!isSaved) {
 				_isClaimSaveRefused=true;

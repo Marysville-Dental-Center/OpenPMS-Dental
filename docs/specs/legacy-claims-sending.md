@@ -154,7 +154,7 @@ Canada's outstanding transactions are fetched one at a time, and each item leave
 | Case | Today with the setting on | After |
 |---|---|---|
 | **Resend** (Edit Claim) | sets the correction type or the dates and saves, then sends (FormClaimEdit.cs:3443-3465) | the window saves without the dates; Begin with `IsResend`; the dates are written with Result |
-| **Send on a claim already `S`** | sends it again without asking | refused, `already_sent`, as with the setting off, but for a claim whose last answer was a rejection or whose send was reversed (Canada) |
+| **Send on a claim already `S`**, or on one that is `R` because its newest send received it as no payment (the patient gets the benefits) | sends it again without asking | refused, `already_sent`, as with the setting off, but for a claim whose last answer was a rejection or whose send was reversed (Canada). A claim that is `R` from an entered payment is not concerned, and Resend sends both again on purpose. The case of `R` was missing in the API, in its own sends too: two people with the same claim open sent it twice (found in the [trial](api-trial.md), 2026-12-26) |
 | **Replacement or void** | the correction type picks CLM05-3 (X837_5010.cs:655-664), the payer's number goes with it | `AsReplacement` in Begin, or as the claim is saved; the API writes it before the file is built |
 | **Undo** (Send Claims' history) | the claim to `W` whatever it was; the `etrans` stays (Etranss.cs:447-469) | **undoClaimSends**, as with the setting off; refused while the claim is being sent or unknown |
 | **Printed** | `SetClaimSentOrPrinted` with `ClaimPrinted` | **markClaimsPrinted** as it is: no two calls. The paper is in the user's hand, and a missing mark leaves the claim waiting, which staff see |

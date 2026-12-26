@@ -192,10 +192,30 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>SaveClaim, with the claim's ETag the save answered in eTagSaved ("" when nothing was saved): SEAT-DATE-2, Edit Claim's seat buttons
 		///make their call with it (docs/specs/seat-date-claims.md, section 9). claimSeen (CLAIM-SEEN): what the window knows of the row, so that a column
-		///other work changed meanwhile is kept (in claim too), or the save refused when the window changed it as well.</summary>
+		///other work changed meanwhile is kept (in claim too), or the save refused when the window changed it as well. A claim set to Sent that the API receives as no payment asks about the next
+		///insurance's claims first (next_insurance_claims, primary_claims): what a Print or Send answer names, the program prints or sends once the claim is saved (ClaimsNextInsurance), after
+		///actionSaved, what the window still writes itself.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
-			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null)
+			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null)
+		{
+			string errorTextSave="";
+			string eTag="";
+			Claim? claimSaved=ClaimsNextInsurance.SendAsking(funcAskUsed => {
+				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen)) {
+					return null;
+				}
+				actionSaved?.Invoke();
+				return claim;
+			},funcAsk);
+			errorText=errorTextSave;
+			eTagSaved=eTag;
+			return claimSaved!=null;
+		}
+
+		private static bool SaveClaimAsking(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
+			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew,
+			bool isRecalculate,string? context,ClaimSeen? claimSeen)
 		{
 			errorText="";
 			eTagSaved="";
