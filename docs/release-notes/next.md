@@ -804,7 +804,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Orthodontic chart, Hardware: when a prescription has a tooth number that is not valid, a message says which prescription and which tooth; the message was empty.
 - Prescriptions: one made from a template is in the patient's medications also when you print it, or its patient instructions, and then press Cancel.
 - DoseSpot: a prescription deleted there no longer comes back in the patient's medications.
-- DoseSpot: a prescription that was discontinued, completed or cancelled there ends in the patient's medications too. Before, it stayed active when your medications have no default number of days.
+- DoseSpot: a prescription that was discontinued, completed or cancelled there ends in the patient's medications too. Before, it stayed active when your medications have no default number of days. A medication the patient reported no longer ends
+  because a prescription there has the same number.
 - NewCrop: a prescription that comes without a prescriber is shown under ERX UNKNOWN, no longer under a provider who did not write it. Check older prescriptions of providers without an NPI.
 - Importing an eForm: an allergy, problem or medication the patient already has stays as it is, also when it is typed in capitals or twice.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
