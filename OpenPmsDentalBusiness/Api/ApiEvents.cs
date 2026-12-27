@@ -2,12 +2,14 @@
 // reads it. An event names what changed, never the record: each subscriber reads that with its own call. The stream's text is untrusted input:
 // a line over 64 KiB, an id that is not a number or a data that is not a SystemEvent ends the stream as a whole, and the log gets the event's type
 // and number only. The connection reads line by line with a read timeout (three keepalives missed: the connection is dead).
+// API-READS, piece G4 (docs/specs/api-reads.md, section 4.3): an API with the feature Position also says "up to N" every 5 seconds (ApiEventPosition).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -25,6 +27,23 @@ namespace OpenPmsDentalBusiness.Api {
 		public long? PatNum { get; set; }
 		public long? ClinicNum { get; set; }
 		public DateTimeOffset ServerDateTime { get; set; }
+		///<summary>Only with system.changes_unknown: the types, or families of them, that it may concern. Null: every type.</summary>
+		public IReadOnlyList<string>? Types { get; set; }
+		///<summary>With an event of an appointment or a schedule block: the days concerned, the old and the new one. Null: not known, so any day.</summary>
+		public IReadOnlyList<DateTime>? Days { get; set; }
+	}
+
+	///<summary>"Up to N" (the specification's SystemPosition, the line "event: position"): every event up to EventNum that this user may see was sent on this stream before it.</summary>
+	public sealed class ApiEventPosition {
+		public string Series { get; }
+		public long EventNum { get; }
+		public DateTimeOffset ServerDateTime { get; }
+
+		public ApiEventPosition(string series,long eventNum,DateTimeOffset serverDateTime) {
+			Series=series;
+			EventNum=eventNum;
+			ServerDateTime=serverDateTime;
+		}
 	}
 
 	///<summary>The stream refused as a whole (a bound passed, a malformed event) or gone quiet past the read timeout; the stream reconnects.</summary>
@@ -35,26 +54,36 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>Reads the stream's lines into events, as the Server-Sent Events format has them: "field: value" lines, a blank line ends a message;
 	///comment lines (": keepalive") are skipped; several data lines are joined with a line feed. A message is an event (id, event, data), or
-	///"event: reset" (the Last-Event-ID was older than the API keeps: every subscriber reads again what it shows).</summary>
+	///"event: reset" (events were lost: every subscriber reads again what it shows), or "event: position" (ApiEventPosition). A message with another name
+	///without a point is none of the events, whose types have one: it is passed over.</summary>
 	public sealed class ApiEventParser {
 		public const int MaxLineChars=64*1024;
 		public const int MaxTypeChars=100;
+		///<summary>More names of types or more days in one event than this: taken as not known.</summary>
+		private const int MaxItems=400;
 		public const string TypeReset="reset";
+		public const string TypePosition="position";
 		private static readonly Regex _regexType=new Regex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$",RegexOptions.CultureInvariant);
 		private string _id="";
 		private string _event="";
 		private readonly StringBuilder _stringBuilderData=new StringBuilder();
 		private bool _hasData;
 
-		///<summary>Takes one line (without its line end). Returns the event a blank line completes, or null (more lines needed, a comment, an empty
-		///message); isReset is true for "event: reset". Throws ApiEventStreamException for a line or message the program refuses.</summary>
+		///<summary>For a stream without "up to N": such a line is passed over.</summary>
 		public ApiEvent? ReadLine(string line,out bool isReset) {
+			return ReadLine(line,out isReset,out _);
+		}
+
+		///<summary>Takes one line (without its line end). Returns the event a blank line completes, or null (more lines needed, a comment, an empty
+		///message); isReset is true for "event: reset", apiEventPosition is set for "event: position". Throws ApiEventStreamException for a line or message the program refuses.</summary>
+		public ApiEvent? ReadLine(string line,out bool isReset,out ApiEventPosition? apiEventPosition) {
 			isReset=false;
+			apiEventPosition=null;
 			if(line.Length>MaxLineChars) {
 				throw new ApiEventStreamException("A line of the OpenPMS API's event stream is longer than "+MaxLineChars+" characters.");
 			}
 			if(line=="") {
-				return EndMessage(out isReset);
+				return EndMessage(out isReset,out apiEventPosition);
 			}
 			if(line[0]==':') {
 				return null;//a comment: the keepalive
@@ -88,8 +117,9 @@ namespace OpenPmsDentalBusiness.Api {
 			return null;
 		}
 
-		private ApiEvent? EndMessage(out bool isReset) {
+		private ApiEvent? EndMessage(out bool isReset,out ApiEventPosition? apiEventPosition) {
 			isReset=false;
+			apiEventPosition=null;
 			string id=_id;
 			string type=_event;
 			string data=_stringBuilderData.ToString();
@@ -105,27 +135,48 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!hasData && type=="" && id=="") {
 				return null;
 			}
+			if(type!="" && type!=TypePosition && _regexType.IsMatch(type) && !type.Contains('.')) {
+				return null;//something newer than this program
+			}
 			string typeShown=type.Length<=MaxTypeChars && _regexType.IsMatch(type) ? type : "(not a type)";
-			if(!long.TryParse(id,NumberStyles.None,CultureInfo.InvariantCulture,out long eventNum) || eventNum<=0) {
+			if(!long.TryParse(id,NumberStyles.None,CultureInfo.InvariantCulture,out long eventNum) || (eventNum<=0 && type!=TypePosition)) {
 				throw new ApiEventStreamException("An event of the OpenPMS API's event stream ("+typeShown+") has an id that is not a number.");
 			}
-			ApiEvent apiEvent;
+			ApiEvent? apiEvent=null;
 			try {
-				apiEvent=Parse(data);
+				if(type==TypePosition) {
+					apiEventPosition=ParsePosition(data);
+				}
+				else {
+					apiEvent=Parse(data);
+				}
 			}
 			catch(Exception ex) when(ex is JsonException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException) {
 				throw new ApiEventStreamException("Event "+eventNum.ToString(CultureInfo.InvariantCulture)+" ("+typeShown+") of the OpenPMS API's event stream "
 					+"is not a SystemEvent.");
 			}
-			if(apiEvent.EventNum!=eventNum || (type!="" && apiEvent.Type!=type)) {
+			if((apiEvent?.EventNum??apiEventPosition?.EventNum)!=eventNum || (apiEvent!=null && type!="" && apiEvent.Type!=type)) {
 				throw new ApiEventStreamException("Event "+eventNum.ToString(CultureInfo.InvariantCulture)+" ("+typeShown+") of the OpenPMS API's event stream "
 					+"does not match its id or type.");
 			}
 			return apiEvent;
 		}
 
-		///<summary>The SystemEvent: EventNum, Type and ServerDateTime required; Resource, Key, PatNum and ClinicNum optional. Throws for anything else.
-		///</summary>
+		private static ApiEventPosition ParsePosition(string data) {
+			using JsonDocument jsonDocument=JsonDocument.Parse(data,new JsonDocumentOptions { MaxDepth=4 });
+			JsonElement jsonElement=jsonDocument.RootElement;
+			if(jsonElement.ValueKind!=JsonValueKind.Object) {
+				throw new FormatException("Not an object.");
+			}
+			string series=jsonElement.GetProperty("Series").GetString()??"";
+			if(series=="" || series.Length>ApiAsOf.MaxSeriesChars || !series.All(char.IsAsciiLetterOrDigit)) {
+				throw new FormatException("Not a series.");
+			}
+			return new ApiEventPosition(series,jsonElement.GetProperty("EventNum").GetInt64(),jsonElement.GetProperty("ServerDateTime").GetDateTimeOffset());
+		}
+
+		///<summary>The SystemEvent: EventNum, Type and ServerDateTime required; Resource, Key, PatNum, ClinicNum, Types and Days optional. Throws for
+		///anything else.</summary>
 		private static ApiEvent Parse(string data) {
 			using JsonDocument jsonDocument=JsonDocument.Parse(data,new JsonDocumentOptions { MaxDepth=4 });
 			JsonElement jsonElement=jsonDocument.RootElement;
@@ -146,7 +197,32 @@ namespace OpenPmsDentalBusiness.Api {
 			apiEvent.Key=GetLong(jsonElement,"Key");
 			apiEvent.PatNum=GetLong(jsonElement,"PatNum");
 			apiEvent.ClinicNum=GetLong(jsonElement,"ClinicNum");
+			List<string>? listTypes=GetTexts(jsonElement,"Types");
+			apiEvent.Types=listTypes!=null && listTypes.Count>0 && listTypes.All(IsPattern) ? listTypes : null;
+			List<DateTime> listDays=new List<DateTime>();
+			List<string>? listDaysText=GetTexts(jsonElement,"Days");
+			foreach(string day in listDaysText??new List<string>()) {
+				if(DateTime.TryParseExact(day,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime date)) {
+					listDays.Add(date);
+				}
+			}
+			apiEvent.Days=listDays.Count>0 && listDays.Count==listDaysText!.Count ? listDays : null;
 			return apiEvent;
+		}
+
+		///<summary>Null for what is left out, and for what is no list of texts or too long a one: all of it counts then as not known, never a part.</summary>
+		private static List<string>? GetTexts(JsonElement jsonElement,string name) {
+			if(!jsonElement.TryGetProperty(name,out JsonElement jsonValue) || jsonValue.ValueKind!=JsonValueKind.Array || jsonValue.GetArrayLength()>MaxItems) {
+				return null;
+			}
+			List<string> listTexts=new List<string>();
+			foreach(JsonElement jsonItem in jsonValue.EnumerateArray()) {
+				if(jsonItem.ValueKind!=JsonValueKind.String) {
+					return null;
+				}
+				listTexts.Add(jsonItem.GetString()??"");
+			}
+			return listTexts;
 		}
 
 		private static long? GetLong(JsonElement jsonElement,string name) {

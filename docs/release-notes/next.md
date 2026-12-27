@@ -1141,6 +1141,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Sheets: a signed sheet cannot be unlocked or changed in the kiosk; a signature box that is still empty can be signed there.
 - Sheets: Add Field asks to unlock a signed sheet first; changing a patient image is undone by Cancel; erasing a drawing clears the signature.
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes made on another computer.
+- Messages of the OpenPMS API that a computer missed while its connection was away: when the program can't tell what it missed, it reads what it shows again. Until now this could wait for the next one or for Refresh.
 - Sheets: To Kiosk or UnDelete by a user without Sheet Edit saves nothing, as before, and no longer leaves a line in the Audit Trail as if the sheet was changed.
 - PDFs and letters the program saves to Images no longer leave an empty document behind when the save fails, and are in the Audit Trail.
 - A mount shown on a sheet can no longer be deleted.

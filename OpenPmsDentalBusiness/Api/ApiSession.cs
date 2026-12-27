@@ -546,17 +546,23 @@ namespace OpenPmsDentalBusiness.Api {
 		///session's token; a 401 refreshes once, as every call does. Throws ApiException (401 with MessageEnded or MessageTimedOut once the session has
 		///ended). For ApiEventStream, on the stream's thread. isBackground: the stream reopens without
 		///the user's input (Openpms-Background: true). API-RECONNECT (3.13): the connection is the session's use from its open to its close.</summary>
-		public async Task<ApiEventConnection> OpenEventStreamAsync(string types,string lastEventId,TimeSpan readTimeout,bool isBackground,
+		public Task<ApiEventConnection> OpenEventStreamAsync(string types,string lastEventId,TimeSpan readTimeout,bool isBackground,
 			CancellationToken cancellationToken)
 		{
-			ApiCall apiCall=await MakeEventStreamCall(types,isBackground,cancellationToken).ConfigureAwait(false);
+			return OpenEventsAsync(new ApiEventStreamRequest { Types=types,LastEventId=lastEventId,ReadTimeout=readTimeout,IsBackground=isBackground },cancellationToken);
+		}
+
+		///<summary>API-READS, piece G4 (docs/specs/api-reads.md, 4.3): the same for a stream that is followed by number too.</summary>
+		public async Task<ApiEventConnection> OpenEventsAsync(ApiEventStreamRequest apiEventStreamRequest,CancellationToken cancellationToken) {
+			ApiCall apiCall=await MakeEventStreamCall(apiEventStreamRequest,cancellationToken).ConfigureAwait(false);
 			try {
-				return await OpenEventStreamUsingAsync(apiCall,lastEventId,readTimeout,cancellationToken).ConfigureAwait(false);
+				return await OpenEventStreamUsingAsync(apiCall,apiEventStreamRequest.LastEventId,apiEventStreamRequest.ReadTimeout,cancellationToken).ConfigureAwait(false);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
-				await Refresh(true,isBackground,cancellationToken).ConfigureAwait(false);
-				apiCall=await MakeEventStreamCall(types,isBackground,cancellationToken).ConfigureAwait(false);
-				return await OpenEventStreamUsingAsync(apiCall,lastEventId,readTimeout,cancellationToken).ConfigureAwait(false);
+				await Refresh(true,apiEventStreamRequest.IsBackground,cancellationToken).ConfigureAwait(false);
+				apiCall=await MakeEventStreamCall(apiEventStreamRequest,cancellationToken).ConfigureAwait(false);
+				return await OpenEventStreamUsingAsync(apiCall,apiEventStreamRequest.LastEventId,apiEventStreamRequest.ReadTimeout,cancellationToken)
+					.ConfigureAwait(false);
 			}
 		}
 
@@ -585,13 +591,23 @@ namespace OpenPmsDentalBusiness.Api {
 			return apiEventConnection;
 		}
 
-		private async ValueTask<ApiCall> MakeEventStreamCall(string types,bool isBackground,CancellationToken cancellationToken) {
+		private async ValueTask<ApiCall> MakeEventStreamCall(ApiEventStreamRequest apiEventStreamRequest,CancellationToken cancellationToken) {
 			ApiCall apiCall=new ApiCall(ApiOperations.StreamEvents);
-			apiCall.IsBackground=isBackground;
-			if(types!="") {
-				apiCall.Query=new[] { new KeyValuePair<string,string>("Types",types) };
+			apiCall.IsBackground=apiEventStreamRequest.IsBackground;
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(apiEventStreamRequest.Types!="") {
+				listQuery.Add(new KeyValuePair<string,string>("Types",apiEventStreamRequest.Types));
 			}
-			apiCall.AccessToken=await GetAccessToken(true,isBackground,cancellationToken).ConfigureAwait(false);
+			if(apiEventStreamRequest.IsPosition) {
+				listQuery.Add(new KeyValuePair<string,string>("Position","true"));
+			}
+			if(apiEventStreamRequest.Series!="") {
+				listQuery.Add(new KeyValuePair<string,string>("Series",apiEventStreamRequest.Series));
+			}
+			if(listQuery.Count>0) {
+				apiCall.Query=listQuery;
+			}
+			apiCall.AccessToken=await GetAccessToken(true,apiEventStreamRequest.IsBackground,cancellationToken).ConfigureAwait(false);
 			return apiCall;
 		}
 

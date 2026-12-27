@@ -285,6 +285,36 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(harness.GetLog(),"Events: reset");
 		}
 
+		///<summary>READS-G4: opened again without a number to go on from, because no event had come yet or the numbers began again: what happened in between is not sent, so everybody reads again.</summary>
+		[TestMethod]
+		public void Stream_OpenedAgainWithoutANumberReadsAgain() {
+			using Harness harness=new Harness();
+			ApiEventStream apiEventStream=harness.CreateStream();
+			Received received=new Received();
+			apiEventStream.Subscribe("workflow.alert.*",received.Add,received.Reread);
+			apiEventStream.Start(() => true);
+			Assert.IsTrue(harness.Events.WaitForConnection(1,_timeSpanWait));
+			WaitUntil(() => apiEventStream.IsConnected,"connected");
+			Assert.AreEqual(0,received.CountRereads);
+			harness.Events.Drop();
+			Assert.IsTrue(harness.Events.WaitForConnection(2,_timeSpanWait));
+			WaitUntil(() => received.CountRereads==1,"read again");
+			harness.Events.Send(500,"workflow.alert.created","/workflow/alerts/5",5);
+			WaitUntil(() => received.GetEventNums().Count==1,"event 500");
+			harness.Events.Drop();
+			Assert.IsTrue(harness.Events.WaitForConnection(3,_timeSpanWait));
+			Assert.AreEqual("500",harness.Events.GetConnections()[2].LastEventId);
+			//The database was restored: the numbers begin again below 500, and the stream goes on from them.
+			harness.Events.SendReset();
+			WaitUntil(() => received.CountRereads==2,"the reset");
+			harness.Events.Send(20,"workflow.alert.created","/workflow/alerts/5",5);
+			WaitUntil(() => received.GetEventNums().Count==2,"event 20");
+			harness.Events.Drop();
+			Assert.IsTrue(harness.Events.WaitForConnection(4,_timeSpanWait));
+			Assert.AreEqual("20",harness.Events.GetConnections()[3].LastEventId);
+			Assert.AreEqual(2,received.CountRereads);
+		}
+
 		[TestMethod]
 		public void Stream_CatchUpOnEveryConnect() {
 			using Harness harness=new Harness();

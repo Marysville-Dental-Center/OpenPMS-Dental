@@ -26,6 +26,9 @@ namespace OpenPmsApi.Tests {
 		public sealed class FakeEventConnection {
 			public string Types="";
 			public string LastEventId="";
+			///<summary>API-READS: the request's Position and Series ("" when not sent).</summary>
+			public string Position="";
+			public string Series="";
 			///<summary>The request's Openpms-Background header ("" when not sent).</summary>
 			public string Background="";
 			internal readonly Channel<string?> Channel=System.Threading.Channels.Channel.CreateUnbounded<string?>();
@@ -65,7 +68,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>Writes one event (a SystemEvent) to the open connection.</summary>
-		public void Send(long eventNum,string type,string resource="",long? key=null) {
+		public void Send(long eventNum,string type,string resource="",long? key=null,string[]? days=null) {
 			Dictionary<string,object?> dict=new Dictionary<string,object?> {
 				["EventNum"]=eventNum,
 				["Type"]=type,
@@ -73,8 +76,17 @@ namespace OpenPmsApi.Tests {
 				["Key"]=key,
 				["ServerDateTime"]=new DateTimeOffset(2026,12,10,9,0,0,TimeSpan.Zero),
 			};
+			if(days!=null) {
+				dict["Days"]=days;
+			}
 			string data=JsonSerializer.Serialize(dict);
 			SendRaw("id: "+eventNum.ToString(CultureInfo.InvariantCulture)+"\nevent: "+type+"\ndata: "+data+"\n\n");
+		}
+
+		///<summary>API-READS: "up to N".</summary>
+		public void SendPosition(string series,long eventNum) {
+			SendRaw("id: "+eventNum.ToString(CultureInfo.InvariantCulture)+"\nevent: position\ndata: "+JsonSerializer.Serialize(new Dictionary<string,object> {
+				["Series"]=series,["EventNum"]=eventNum,["ServerDateTime"]=DateTimeOffset.UtcNow })+"\n\n");
 		}
 
 		public void SendKeepalive() {
@@ -120,6 +132,8 @@ namespace OpenPmsApi.Tests {
 			}
 			FakeEventConnection fakeEventConnection=new FakeEventConnection();
 			fakeEventConnection.Types=httpContext.Request.Query["Types"].ToString();
+			fakeEventConnection.Position=httpContext.Request.Query["Position"].ToString();
+			fakeEventConnection.Series=httpContext.Request.Query["Series"].ToString();
 			fakeEventConnection.LastEventId=recordedRequest.GetHeader("Last-Event-ID");
 			fakeEventConnection.Background=recordedRequest.GetHeader("Openpms-Background");
 			httpContext.Response.StatusCode=200;

@@ -5,6 +5,8 @@ Design: [clearinghouse-followups.md](../specs/clearinghouse-followups.md), secti
 `openapi/system.yaml`); the pin does not move. It follows [CH-INTERVENE](CH-INTERVENE.md). How-to: [Send claims and check eligibility
 through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md), "Every day". No visual change, so no gallery.
 
+Since [READS-G4](READS-G4.md) the stream is followed by number where the API has the feature `Position` on `/events`; what follows here holds for an API without it.
+
 ## Done
 
 - **The transport** (`Api/ApiTransport.OpenEventStreamAsync`): the stream with the same TLS, client certificate and token as every call;

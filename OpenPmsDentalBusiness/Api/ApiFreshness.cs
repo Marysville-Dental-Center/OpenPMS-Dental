@@ -229,6 +229,14 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>The API can be reached again: what is due does not wait any longer for the failures before.</summary>
+		public void NoteReachable() {
+			lock(_lock) {
+				_countFailures=0;
+				_countBehind=0;
+			}
+		}
+
 		///<summary>How long until the screen is to be asked for again; zero for now, null for not at all. Ask after each thing that was told here; when the wait is over, TryBeginRead decides.</summary>
 		public TimeSpan? GetWait() {
 			lock(_lock) {

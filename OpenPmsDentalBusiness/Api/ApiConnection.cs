@@ -209,9 +209,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///opens through the sign-in's current session, so after a reopen it connects again by itself. Never sends anything.</summary>
 		public static ApiEventStream? GetEvents() {
 			return _apiSignInSession.GetEvents(generation => new ApiEventStream(
-				(types,lastEventId,readTimeout,isBackground,cancellationToken) => GetSession(generation)
-					.OpenEventStreamAsync(types,lastEventId,readTimeout,isBackground,cancellationToken),
-				TimeProvider.System));
+				(apiEventStreamRequest,cancellationToken) => GetSession(generation).OpenEventsAsync(apiEventStreamRequest,cancellationToken),
+				TimeProvider.System,ApiEventStream.IsPositionServed(GetCapabilities())));
 		}
 
 		///<summary>At a sign-in, before anything is asked of the API: how the user showed who they are.</summary>
