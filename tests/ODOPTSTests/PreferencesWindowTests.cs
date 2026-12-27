@@ -274,9 +274,7 @@ namespace ODOPTSTests {
 		public void PhoneNumberTable_CancelLeavesItOff() {
 			ScratchDb.SetPrefRaw("PatientPhoneUsePhonenumberTable","0");
 			Save(x => Click<UserControlFamilyGeneral>(x,"checkPatientPhoneUsePhonenumberTable",true,"checkPatientPhoneUsePhoneNumberTable_Click"),_arrayNo);
-			Assert.AreEqual("0",Pref(PrefName.PatientPhoneUsePhonenumberTable),"Family - General");
-			Save(x => Click<UserControlEnterpriseGeneral>(x,"checkPatientPhoneUsePhonenumberTable",true,"checkPatientPhoneUsePhoneNumberTable_Click"),_arrayNo);
-			Assert.AreEqual("0",Pref(PrefName.PatientPhoneUsePhonenumberTable),"Enterprise - General");
+			Assert.AreEqual("0",Pref(PrefName.PatientPhoneUsePhonenumberTable));
 		}
 
 		[TestMethod]

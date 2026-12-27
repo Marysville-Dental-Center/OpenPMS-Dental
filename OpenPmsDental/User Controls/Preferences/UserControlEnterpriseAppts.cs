@@ -21,7 +21,6 @@ namespace OpenPmsDental {
 		public bool Changed;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
-		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
 		#region Constructors
@@ -31,28 +30,7 @@ namespace OpenPmsDental {
 		}
 		#endregion Constructors
 
-		#region Events
-		public event EventHandler SyncChanged;
-		#endregion Events
-
 		#region Methods - Event Handlers
-
-		#region Methods - Event Handlers Sync
-
-		private void checkApptsRequireProc_Click(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ApptsRequireProc);	
-			prefValSync.PrefVal=POut.Bool(checkApptsRequireProc.Checked);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void checkApptSecondaryProviderConsiderOpOnly_Click(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ApptSecondaryProviderConsiderOpOnly);	
-			prefValSync.PrefVal=POut.Bool(checkApptSecondaryProviderConsiderOpOnly.Checked);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		#endregion Methods - Event Handlers Sync
-
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -60,8 +38,6 @@ namespace OpenPmsDental {
 
 		#region Methods - Public
 		public void FillEnterpriseAppts() {
-			//checkApptsRequireProc.Checked=PrefC.GetBool(PrefName.ApptsRequireProc);
-			//checkApptSecondaryProviderConsiderOpOnly.Checked=PrefC.GetBool(PrefName.ApptSecondaryProviderConsiderOpOnly);
 			checkEnterpriseApptList.Checked=PrefC.GetBool(PrefName.EnterpriseApptList);
 			checkEnterpriseNoneApptViewDefaultDisabled.Checked=PrefC.GetBool(PrefName.EnterpriseNoneApptViewDefaultDisabled);
 			checkEnterpriseHygProcUsePriProvFee.Checked=PrefC.GetBool(PrefName.EnterpriseHygProcUsePriProvFee);
@@ -78,13 +54,6 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseNoneApptViewDefaultDisabled,checkEnterpriseNoneApptViewDefaultDisabled.Checked,
 				checkEnterpriseNoneApptViewDefaultDisabled.Text,() => DataValid.SetInvalid(InvalidType.Views));
 			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseHygProcUsePriProvFee,checkEnterpriseHygProcUsePriProvFee.Checked,checkEnterpriseHygProcUsePriProvFee.Text);
-		}
-
-		public void FillSynced() {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ApptsRequireProc);
-			checkApptsRequireProc.Checked=PIn.Bool(prefValSync.PrefVal);
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ApptSecondaryProviderConsiderOpOnly);
-			checkApptSecondaryProviderConsiderOpOnly.Checked=PIn.Bool(prefValSync.PrefVal);
 		}
 		#endregion Methods - Public
 	}

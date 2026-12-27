@@ -1,9 +1,8 @@
 // The gallery of OS-DATA (docs/specs/od-service-jobs-api.md, section 4; docs/port-notes/OS-DATA.md), as FitGallery draws Setup > Preferences >
-// Family - General and Enterprise > Family (the Claim Snapshot group) and Setup > Advanced Setup > HIE: OPMS_UI_OSDATA_GALLERY_STATE "create"
+// Family - General (the Claim Snapshot group) and Setup > Advanced Setup > HIE: OPMS_UI_OSDATA_GALLERY_STATE "create"
 // (snapshots when a claim is created), "service" (the OpenPMS API takes them at the run time, its last run) and "older" (an API that does not
 // take them yet); for HIE Setup "served" (the API writes the CCDs into the shared folder, its last run) and "older". On main's tree (the before
-// pictures) the pages are filled as their old Fill methods did (the group hidden while snapshots are taken at claim creation, the Enabled box
-// read only on the Enterprise page); the new members are reached by reflection, so the file builds and runs on both. Fictional values only
+// pictures) the page is filled as its old Fill method did (the group hidden while snapshots are taken at claim creation); the new members are reached by reflection, so the file builds and runs on both. Fictional values only
 // (an example.com share); nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -15,11 +14,10 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 
 namespace UiRefreshTests {
-	///<summary>The gallery's preparation of the Claim Snapshot groups and HIE Setup (FitGallery).</summary>
+	///<summary>The gallery's preparation of the Claim Snapshot group and HIE Setup (FitGallery).</summary>
 	public static class OsDataGallery {
 		public const string VARIABLE_STATE="OPMS_UI_OSDATA_GALLERY_STATE";
 		public const string WINDOW_FAMILY="OpenPmsDental.UserControlFamilyGeneral";
-		public const string WINDOW_ENTERPRISE="OpenPmsDental.UserControlEnterpriseFamily";
 		public const string WINDOW_HIE="OpenPmsDental.FormHieSetup";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 		private static readonly string[] _arrayStatesSnapshot={ "create","service","older" };
@@ -30,7 +28,7 @@ namespace UiRefreshTests {
 
 		public static void Prepare(Control root,string window) {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
-			if((window==WINDOW_FAMILY || window==WINDOW_ENTERPRISE) && Array.IndexOf(_arrayStatesSnapshot,state)>=0) {
+			if(window==WINDOW_FAMILY && Array.IndexOf(_arrayStatesSnapshot,state)>=0) {
 				PrepareSnapshot(root,state);
 			}
 			if(window==WINDOW_HIE && Array.IndexOf(_arrayStatesHie,state)>=0) {
@@ -50,8 +48,8 @@ namespace UiRefreshTests {
 			}
 			Control? labelApi=ClickToCallGallery.FindByName(root,"labelClaimSnapshotApi");
 			if(labelApi==null) {
-				//Before: FillFamilyGeneral and FillEnterpriseFamily hid the group while snapshots were taken at claim creation.
-				Control group=ClickToCallGallery.FindByName(root,"groupBoxClaimSnapshot")??Find(root,"groupClaimSnapshot");
+				//Before: FillFamilyGeneral hid the group while snapshots were taken at claim creation.
+				Control group=Find(root,"groupBoxClaimSnapshot");
 				group.Visible=claimSnapshotTrigger!=ClaimSnapshotTrigger.ClaimCreate;
 				return;
 			}

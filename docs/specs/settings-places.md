@@ -4,8 +4,8 @@ The rule (owner, 2026-12-26; [setup-menu.md](setup-menu.md), section 3): a subje
 single choice without such a window is in Preferences, on its module's page; lists are never in Preferences; a setting is in one place, and
 other places link to it.
 
-**Status:** approved (owner, 2026-12-26: "Yes, all 58"). Built one window at a time, each with pictures before and after; a row is done when its
-window's port note says so.
+**Status:** approved (owner, 2026-12-26: "Yes, all 58"). Built one window at a time, each with pictures before and after
+([port note SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md)); the last column of a table says which rows are done.
 
 Read from [api-preferences.md](api-preferences.md), sections 2 and 3, and the windows' code: 58 settings break the rule. Recall, Reactivation,
 Insurance Verification, Practice, Show Features, Allocations and Tasks follow it already: they are windows with all or most of their
@@ -27,18 +27,18 @@ that opens the window.
 
 ## 2. On two pages of Preferences: keep the module's page (17)
 
-| Settings | Keep on | Take off |
-|---|---|---|
-| Signal interval, signal inactive minutes | Main Window - Miscellaneous | Enterprise - General |
-| Hide patients of restricted clinics, refresh while typing | Main Window - General | Enterprise - General |
-| Separate table of phone numbers | Family - General | Enterprise - General |
-| Claim Snapshot (3), clones use a super family | Family - General | Enterprise - Family |
-| Automatic aging's time | Account - General | Enterprise - Account |
-| Clinic of payments, prompt for the payment type, payment plan version | Account - Payments | Enterprise - Account |
-| Claim ID prefix | Account - Claim - Send | Enterprise - Account |
-| Largest batch of electronic statements | Manage - Billing Statements | Enterprise - Account |
-| Appointments require procedures | Appointment - General | Enterprise - Appts |
-| The operatory's hygiene provider as secondary provider | Appointment - Appearance | Enterprise - Appts |
+| Settings | Keep on | Take off | Done |
+|---|---|---|---|
+| Signal interval, signal inactive minutes | Main Window - Miscellaneous | Enterprise - General | Yes |
+| Hide patients of restricted clinics, refresh while typing | Main Window - General | Enterprise - General | Yes |
+| Separate table of phone numbers | Family - General | Enterprise - General | Yes |
+| Claim Snapshot (3), clones use a super family | Family - General | Enterprise - Family | Yes |
+| Automatic aging's time | Account - General | Enterprise - Account | Yes |
+| Clinic of payments, prompt for the payment type, payment plan version | Account - Payments | Enterprise - Account | Yes |
+| Claim ID prefix | Account - Claim - Send | Enterprise - Account | Yes |
+| Largest batch of electronic statements | Manage - Billing Statements | Enterprise - Account | Yes |
+| Appointments require procedures | Appointment - General | Enterprise - Appts | Yes |
+| The operatory's hygiene provider as secondary provider | Appointment - Appearance | Enterprise - Appts | Yes |
 
 What stays on the Enterprise pages is only there: patient search limits, enterprise lists, ERA window settings and the like.
 

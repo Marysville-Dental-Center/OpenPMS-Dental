@@ -22,7 +22,6 @@ namespace OpenPmsDental {
 		public bool Changed;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
-		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
 		#region Constructors
@@ -31,10 +30,6 @@ namespace OpenPmsDental {
 			Font=LayoutManagerForms.FontInitial;
 		}
 		#endregion Constructors
-
-		#region Events
-		public event EventHandler SyncChanged;
-		#endregion Events
 
 		#region Methods - Event Handlers
 		private void radioInterval_CheckedChanged(object sender,EventArgs e) {
@@ -53,60 +48,6 @@ namespace OpenPmsDental {
 				textClaimReportReceiveTime.Enabled=true;
 			}
 		}
-
-		private void butReplacements_Click(object sender,EventArgs e) {
-			//Copied from FormModuleSetup.
-			List<MessageReplaceType> listMessageReplaceTypes=new List<MessageReplaceType>();
-			listMessageReplaceTypes.Add(MessageReplaceType.Patient);
-			FrmMessageReplacements frmMessageReplcements=new FrmMessageReplacements(listMessageReplaceTypes);
-			frmMessageReplcements.IsSelectionMode=true;
-			frmMessageReplcements.ShowDialog();
-			if(frmMessageReplcements.IsDialogCancel) {
-				return;
-			}
-			textClaimIdPrefix.Focus();
-			int cursorIndex=textClaimIdPrefix.SelectionStart;
-			textClaimIdPrefix.Text=textClaimIdPrefix.Text.Insert(cursorIndex,frmMessageReplcements.ReplacementTextSelected);
-			textClaimIdPrefix.SelectionStart=cursorIndex+frmMessageReplcements.ReplacementTextSelected.Length;
-		}
-
-		#region Methods - Event Handlers Sync
-		private void comboPaymentClinicSetting_ChangeCommitted(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PaymentClinicSetting);
-			prefValSync.PrefVal=POut.Int(comboPaymentClinicSetting.SelectedIndex);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void checkPaymentsPromptForPayType_Click(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PaymentsPromptForPayType);
-			prefValSync.PrefVal=POut.Bool(checkPaymentsPromptForPayType.Checked);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void textClaimIdPrefix_Validating(object sender,CancelEventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimIdPrefix);
-			prefValSync.PrefVal=textClaimIdPrefix.Text;
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void comboPayPlansVersion_ChangeCommitted(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PayPlansVersion);
-			prefValSync.PrefVal=POut.Int((int)comboPayPlansVersion.GetSelected<PayPlanVersions>());
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void textBillingElectBatchMax_Validating(object sender,CancelEventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.BillingElectBatchMax);
-			if(!textBillingElectBatchMax.IsValid()) {
-				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
-				return;
-			}
-			prefValSync.PrefVal=POut.Int(textBillingElectBatchMax.Value);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		#endregion Methods - Event Handlers Sync
-
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -123,10 +64,6 @@ namespace OpenPmsDental {
 			if(radioReceiveAtASetTime.Checked && (textClaimReportReceiveTime.Text=="" || !textClaimReportReceiveTime.IsValid())) {
 				errorMsg+="Please enter a time to receive reports.";
 			}
-			//BillingElectBatchMax
-			if(!textBillingElectBatchMax.IsValid()) {
-				errorMsg+="The maximum number of statements per batch must be a valid number or blank.\r\n";
-			}
 			if(errorMsg!="") {
 				MsgBox.Show(this,"Please fix the following errors:\r\n"+errorMsg);
 				return false;
@@ -137,7 +74,6 @@ namespace OpenPmsDental {
 		///<summary>Load values from database for hidden preferences if they exist.  If a pref doesn't exist then the corresponding UI is hidden.</summary>
 		private void FillHiddenPrefs() {
 			FillOptionalPrefBool(checkAgingReportShowAgePatPayplanPayments,PrefName.AgingReportShowAgePatPayplanPayments);
-			//validDateAgingServiceTimeDue.Text=PrefC.GetDateT(PrefName.AgingServiceTimeDue).ToShortTimeString();
 		}
 
 		///<summary>Helper method for setting UI for boolean preferences.  Some of the preferences calling this may not exist in the database.</summary>
@@ -173,11 +109,7 @@ namespace OpenPmsDental {
 				ex.DoNothing();//Suppress unhandled exceptions from hidden preferences, since they are read only.
 			}
 			checkAgingCalculateOnBatchClaimReceipt.Checked=PrefC.GetBool(PrefName.AgingCalculateOnBatchClaimReceipt);
-			comboPaymentClinicSetting.Items.AddEnums<PayClinicSetting>();
-			//comboPaymentClinicSetting.SelectedIndex=PrefC.GetInt(PrefName.PaymentClinicSetting);
-			//checkPaymentsPromptForPayType.Checked=PrefC.GetBool(PrefName.PaymentsPromptForPayType);
 			checkBillingShowTransSinceBalZero.Checked=PrefC.GetBool(PrefName.BillingShowTransSinceBalZero);
-			//textClaimIdPrefix.Text=PrefC.GetString(PrefName.ClaimIdPrefix);
 			checkClaimReportReceivedByService.Checked=PrefC.GetBool(PrefName.ClaimReportReceivedByService);
 			_claimReportReceiveInterval=PrefC.GetInt(PrefName.ClaimReportReceiveInterval);
 			if(_claimReportReceiveInterval==0) {
@@ -200,9 +132,6 @@ namespace OpenPmsDental {
 			}
 			comboRigorousAdjustments.SelectedIndex=PrefC.GetInt(PrefName.RigorousAdjustments);
 			checkPaymentWindowDefaultHideSplits.Checked=PrefC.GetBool(PrefName.PaymentWindowDefaultHideSplits);
-			comboPayPlansVersion.Items.AddEnums<PayPlanVersions>();
-			//comboPayPlansVersion.SetSelectedEnum(PrefC.GetInt(PrefName.PayPlansVersion));
-			//textBillingElectBatchMax.Text=PrefC.GetInt(PrefName.BillingElectBatchMax).ToString();
 			//checkBillingShowSendProgress.Checked=PrefC.GetBool(PrefName.BillingShowSendProgress);
 		}
 
@@ -226,10 +155,7 @@ namespace OpenPmsDental {
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
 		public void WritePrefs() {
 			Changed|=EditedPrefs.UpdateBool(PrefName.AgingCalculateOnBatchClaimReceipt,checkAgingCalculateOnBatchClaimReceipt.Checked,checkAgingCalculateOnBatchClaimReceipt.Text);
-			//(synced) Changed|=Prefs.UpdateInt(PrefName.PaymentClinicSetting,comboPaymentClinicSetting.SelectedIndex);
-			//(synced) Changed|= Prefs.UpdateBool(PrefName.PaymentsPromptForPayType,checkPaymentsPromptForPayType.Checked);
 			Changed|= EditedPrefs.UpdateBool(PrefName.BillingShowTransSinceBalZero,checkBillingShowTransSinceBalZero.Checked,checkBillingShowTransSinceBalZero.Text);
-			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimReportReceivedByService,checkClaimReportReceivedByService.Checked,checkClaimReportReceivedByService.Text);
 			//At an interval or at a time: the two belong together.
 			DateTime timeReceive=PIn.DateT(textClaimReportReceiveTime.Text);
@@ -246,28 +172,7 @@ namespace OpenPmsDental {
 				() => LogChange("Rigorous adjustments changed from "+rigorousAdjustmentsOld.GetDescription()+" to "
 					+((RigorousAdjustments)comboRigorousAdjustments.SelectedIndex).GetDescription()+"."));
 			Changed|=EditedPrefs.UpdateBool(PrefName.PaymentWindowDefaultHideSplits,checkPaymentWindowDefaultHideSplits.Checked,checkPaymentWindowDefaultHideSplits.Text);
-			//(synced) Changed|=Prefs.UpdateInt(PrefName.PayPlansVersion,(int)comboPayPlansVersion.GetSelected<PayPlanVersions>());
-			//Changed|=Prefs.UpdateInt(PrefName.BillingElectBatchMax,PIn.Int(textBillingElectBatchMax.Text));
 			//Changed|=Prefs.UpdateBool(PrefName.BillingShowSendProgress,checkBillingShowSendProgress.Checked);
-		}
-
-		public void FillSynced(){
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.AgingServiceTimeDue);
-			textAgingServiceTimeDue.Text=PIn.DateT(prefValSync.PrefVal).ToShortTimeString();
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PaymentClinicSetting);
-			comboPaymentClinicSetting.SelectedIndex=PIn.Int(prefValSync.PrefVal);
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PaymentsPromptForPayType);
-			checkPaymentsPromptForPayType.Checked=PIn.Bool(prefValSync.PrefVal);
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimIdPrefix);
-			textClaimIdPrefix.Text=prefValSync.PrefVal;
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PayPlansVersion);
-			comboPayPlansVersion.SetSelectedEnum(PIn.Int(prefValSync.PrefVal));
-			//25.1: the charge logic is no longer a choice. The combo stays hidden; a legacy mode shows as a read-only line, the default shows nothing.
-			comboPayPlansVersion.Visible=false;
-			label27.Text=PayPlanChargeLogic.GetReadOnlyText(PIn.Int(prefValSync.PrefVal));
-			label27.Visible=PayPlanChargeLogic.IsLegacyMode(PIn.Int(prefValSync.PrefVal));
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.BillingElectBatchMax);
-			textBillingElectBatchMax.Value=PIn.Int(prefValSync.PrefVal);
 		}
 		#endregion Methods - Public
 

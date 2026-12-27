@@ -15,14 +15,12 @@ namespace OpenPmsDental {
 	public partial class UserControlEnterpriseGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
-		private bool _doUsePhonenumTable=false;
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
-		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
 		#region Constructors
@@ -32,10 +30,6 @@ namespace OpenPmsDental {
 			checkPasswordsMustBeStrong.Click+=checkPasswordsMustBeStrong_Click;
 		}
 		#endregion Constructors
-
-		#region Events
-		public event EventHandler SyncChanged;
-		#endregion Events
 
 		#region Methods - Event Handlers
 		private void checkExactMatchPhoneNum_CheckedChanged(object sender,EventArgs e) {
@@ -72,64 +66,7 @@ namespace OpenPmsDental {
 			ShowSecurityLock();
 			checkSecurityLockIncludesAdmin.Checked=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
 		}
-
-		private void butSyncPhNums_Click(object sender,EventArgs e) {
-			if(SyncPhoneNums()) {
-				MsgBox.Show(this,"Done");
-			}
-		}
 		#endregion Methods - Event Handlers
-
-		#region Methods - Event Handlers Sync
-		private void textSignalInactiveMinutes_Validating(object sender,CancelEventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.SignalInactiveMinutes);
-			if(!textSignalInactiveMinutes.IsValid()) {
-				string errorMsg="Disable signal interval must be a valid number or blank.\r\n";
-				MsgBox.Show(this,"Please fix the following errors:\r\n"+errorMsg);
-				return;
-			}
-			prefValSync.PrefVal=POut.Int(textSignalInactiveMinutes.Value);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void textProcessSigsIntervalInSecs_Validating(object sender,CancelEventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ProcessSigsIntervalInSecs);
-			if(!textProcessSigsIntervalInSecs.IsValid()) {
-				string errorMsg="Signal interval must be a valid number or blank.\r\n";
-				MsgBox.Show(this,"Please fix the following errors:\r\n"+errorMsg);
-				return;
-			}
-			prefValSync.PrefVal=POut.Int(textProcessSigsIntervalInSecs.Value);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void checkPatientPhoneUsePhoneNumberTable_Click(object sender,EventArgs e) {
-			if(!_doUsePhonenumTable && checkPatientPhoneUsePhonenumberTable.Checked) {
-				string msgText="When enabling the use of the phonenumber table a one-time sync of patient phone numbers needs to take place.  This could "+
-					"take a couple minutes.  Continue?";
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,msgText) || !SyncPhoneNums()) {
-					checkPatientPhoneUsePhonenumberTable.Checked=false;//without its numbers a search by phone would miss patients
-					return;
-				}
-				MsgBox.Show(this,"Done");
-			}
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientPhoneUsePhonenumberTable);
-			prefValSync.PrefVal=POut.Bool(checkPatientPhoneUsePhonenumberTable.Checked);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void checkPatientSelectFilterRestrictedClinics_Click(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientSelectFilterRestrictedClinics);
-			prefValSync.PrefVal=POut.Bool(checkPatientSelectFilterRestrictedClinics.Checked);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-
-		private void checkEnterpriseAllowRefreshWhileTyping_Click(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.EnterpriseAllowRefreshWhileTyping);
-			prefValSync.PrefVal=POut.Bool(checkEnterpriseAllowRefreshWhileTyping.Checked);
-			SyncChanged?.Invoke(this,new EventArgs());
-		}
-		#endregion Methods - Event Handlers Sync
 
 		#region Methods - Private
 		///<summary>Checks preferences that take user entry for errors, returns true if all entries are valid.</summary>
@@ -148,14 +85,6 @@ namespace OpenPmsDental {
 					errorMsg+="Log off after minutes is invalid. Must be a positive number.\r\n";
 				}
 			}
-			//ProcessSigsIntervalInSecs
-			if(!textProcessSigsIntervalInSecs.IsValid()) {
-				errorMsg+="Signal interval must be a valid number or blank.\r\n";
-			}
-			//SignalInactiveMinutes
-			if(!textSignalInactiveMinutes.IsValid()) {
-				errorMsg+="Disable signal interval must be a valid number or blank.\r\n";
-			}
 			//PatientSelectSearchMinChars
 			if(!textPatientSelectSearchMinChars.IsValid()) {
 				errorMsg+="The patient select number of characters before filling the grid must be a valid number.\r\n";
@@ -171,36 +100,6 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix the following errors:\r\n"+errorMsg);
 				return false;
 			}
-			//if(!_doUsePhonenumTable && checkPatientPhoneUsePhonenumberTable.Checked) {
-			//	string msgText="When enabling the use of the phonenumber table a one-time sync of patient phone numbers needs to take place.  This could "+
-			//		"take a couple minutes.  Continue?";
-			//	if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,msgText)) {
-			//		return false;
-			//	}
-			//	if(!SyncPhoneNums()) {
-			//		return false;
-			//	}
-			//	MsgBox.Show(this,"Done");
-			//}
-			return true;
-		}
-
-		private bool SyncPhoneNums() {
-			UI.ProgressWin progressOD=new UI.ProgressWin();
-			progressOD.ShowCancelButton=false;
-			progressOD.ActionMain=PhoneNumbers.SyncAllPats;
-			progressOD.StartingMessage=Lan.g(this,"Syncing all patient phone numbers to the phonenumber table")+"...";
-			try{
-				progressOD.ShowDialog();
-			}
-			catch(Exception ex){
-				MsgBox.Show(Lan.g(this,"The patient phone number sync failed with the message")+":\r\n"+ex.Message+"\r\n"+Lan.g(this,"Please try again."));
-				return false;
-			}
-			if(progressOD.IsCancelled){
-				return false;
-			}
-			_doUsePhonenumTable=true;//so it won't sync again if you clicked the button
 			return true;
 		}
 
@@ -276,10 +175,6 @@ namespace OpenPmsDental {
 			textSecurityLogOffAfterMinutes.Text=PrefC.GetInt(PrefName.SecurityLogOffAfterMinutes).ToString();
 			checkUserNameManualEntry.Checked=PrefC.GetBool(PrefName.UserNameManualEntry);
 			ShowSecurityLock();
-			//long signalInactiveMinutes=PrefC.GetLong(PrefName.SignalInactiveMinutes);
-			//textSignalInactiveMinutes.Text=(signalInactiveMinutes==0 ? "" : signalInactiveMinutes.ToString());
-			//long sigIntervalSeconds=PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs);
-			//textProcessSigsIntervalInSecs.Text=(sigIntervalSeconds==0 ? "" : sigIntervalSeconds.ToString());
 			string patientSelectSearchMinChars=PrefC.GetString(PrefName.PatientSelectSearchMinChars);
 			textPatientSelectSearchMinChars.Text=Math.Min(10,Math.Max(1,PIn.Int(patientSelectSearchMinChars,false))).ToString();//enforce minimum 1 maximum 10
 			string patientSelectSearchPauseMs=PrefC.GetString(PrefName.PatientSelectSearchPauseMs);
@@ -289,12 +184,8 @@ namespace OpenPmsDental {
 				checkPatientSelectSearchWithEmptyParams.CheckState=CheckState.Unchecked;
 				checkPatientSelectSearchWithEmptyParams.Checked=ynPatientSelectSearchWithEmptyParams==YN.Yes;
 			}
-			//_doUsePhonenumTable=PrefC.GetBool(PrefName.PatientPhoneUsePhonenumberTable);
-			//checkPatientPhoneUsePhonenumberTable.Checked=_doUsePhonenumTable;
-			//checkPatientSelectFilterRestrictedClinics.Checked=PrefC.GetBool(PrefName.PatientSelectFilterRestrictedClinics);
 			textEnterpriseExactMatchPhoneNumDigits.Text=PrefC.GetInt(PrefName.EnterpriseExactMatchPhoneNumDigits).ToString();
 			checkEnterpriseExactMatchPhone.Checked=PrefC.GetBool(PrefName.EnterpriseExactMatchPhone);
-			//checkEnterpriseAllowRefreshWhileTyping.Checked=PrefC.GetBool(PrefName.EnterpriseAllowRefreshWhileTyping);
 			checkEnableEmailAddressAutoComplete.Checked=PrefC.GetBool(PrefName.EnableEmailAddressAutoComplete);
 			checkEnterpriseCommlogOmitDefaults.Checked=PrefC.GetBool(PrefName.EnterpriseCommlogOmitDefaults);
 			checkDatabaseGlobalVariablesDontSet.Checked=PrefC.GetBool(PrefName.DatabaseGlobalVariablesDontSet);
@@ -325,8 +216,6 @@ namespace OpenPmsDental {
 				Changed|=SaveSecurity(PrefName.SecurityLogOffAfterMinutes,POut.Int(PIn.Int(textSecurityLogOffAfterMinutes.Text,false)),() => SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text,false),SecuritySettings.LABEL_LOG_OFF_MINUTES),label10.Text);
 				Changed|=SaveSecurity(PrefName.UserNameManualEntry,POut.Bool(checkUserNameManualEntry.Checked),() => SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY),checkUserNameManualEntry.Text);
 			}
-			//(synced) Changed|=Prefs.UpdateLong(PrefName.SignalInactiveMinutes,PIn.Long(textSignalInactiveMinutes.Text));
-			//(synced) Changed|=Prefs.UpdateLong(PrefName.ProcessSigsIntervalInSecs,PIn.Long(textProcessSigsIntervalInSecs.Text));
 			Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchMinChars,PIn.Int(textPatientSelectSearchMinChars.Text,false),labelPatSelectMinChars.Text);
 			Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchPauseMs,PIn.Int(textPatientSelectSearchPauseMs.Text,false),labelPatSelectPauseMs.Text);
 			if(EditedPrefs.IsRecording || checkPatientSelectSearchWithEmptyParams.CheckState!=CheckState.Indeterminate) {
@@ -336,29 +225,11 @@ namespace OpenPmsDental {
 				}
 				Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchWithEmptyParams,(int)ynSearchWithEmptyParams,checkPatientSelectSearchWithEmptyParams.Text);
 			}
-			//Changed|=Prefs.UpdateBool(PrefName.PatientPhoneUsePhonenumberTable,checkPatientPhoneUsePhonenumberTable.Checked);
-			//Changed|=Prefs.UpdateBool(PrefName.PatientSelectFilterRestrictedClinics,checkPatientSelectFilterRestrictedClinics.Checked);
 			Changed|=EditedPrefs.UpdateInt(PrefName.EnterpriseExactMatchPhoneNumDigits,PIn.Int(textEnterpriseExactMatchPhoneNumDigits.Text,false),label2.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseExactMatchPhone,checkEnterpriseExactMatchPhone.Checked,checkEnterpriseExactMatchPhone.Text);
-			//Changed|=Prefs.UpdateBool(PrefName.EnterpriseAllowRefreshWhileTyping,checkEnterpriseAllowRefreshWhileTyping.Checked);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EnableEmailAddressAutoComplete,checkEnableEmailAddressAutoComplete.Checked,checkEnableEmailAddressAutoComplete.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseCommlogOmitDefaults,checkEnterpriseCommlogOmitDefaults.Checked,checkEnterpriseCommlogOmitDefaults.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.DatabaseGlobalVariablesDontSet,checkDatabaseGlobalVariablesDontSet.Checked,checkDatabaseGlobalVariablesDontSet.Text);
-		}
-
-		public void FillSynced(){
-			//This will revert invalid Values back to the PrefVal if other prefs are updated before invalid Values are fixed
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.SignalInactiveMinutes);
-			textSignalInactiveMinutes.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ProcessSigsIntervalInSecs);
-			textProcessSigsIntervalInSecs.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientPhoneUsePhonenumberTable);
-			_doUsePhonenumTable=PIn.Bool(prefValSync.PrefVal);
-			checkPatientPhoneUsePhonenumberTable.Checked=_doUsePhonenumTable;
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientSelectFilterRestrictedClinics);
-			checkPatientSelectFilterRestrictedClinics.Checked=PIn.Bool(prefValSync.PrefVal);
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.EnterpriseAllowRefreshWhileTyping);
-			checkEnterpriseAllowRefreshWhileTyping.Checked=PIn.Bool(prefValSync.PrefVal);
 		}
 		#endregion Methods - Public
 	}

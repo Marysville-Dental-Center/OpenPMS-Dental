@@ -456,7 +456,6 @@ OpenPmsDental/User Controls/Preferences/UserControlOrtho.Designer.cs	OpenPmsDent
 OpenPmsDental/User Controls/Preferences/UserControlOrtho.Designer.cs	OpenPmsDental.UserControlOrtho	checkOrthoShowInChart	size	text needs +0,+1 px (327x17->327x18)
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	checkDatabaseGlobalVariablesDontSet	size	text needs +0,+1 px (461x17->461x18)
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	checkEnterpriseCommlogOmitDefaults	size	text needs +0,+1 px (222x17->222x18)
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	checkPatientPhoneUsePhonenumberTable	size	text needs +0,+1 px (406x17->406x18)
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	checkPatientSelectSearchWithEmptyParams	size	text needs +0,+1 px (461x17->461x18)
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	textSecurityLockDate	autosize-off	single-line text box keeps today's height; the new font fits it (82x20->82x20)
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAccount.Designer.cs	OpenPmsDental.UserControlEnterpriseAccount	checkAgingCalculateOnBatchClaimReceipt	size	text needs +11,+0 px (296x18->307x18)

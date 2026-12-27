@@ -117,8 +117,8 @@ OpenPMS-Dental-API-Service `4832ff5` (`docs/service-data-jobs.md`). The owner's 
 the trigger, run time and Enabled box ("Always show them (Recommended)"); the Medicaid-only filter checks each patient's own plans ("Each
 patient's own plans (Recommended)", which the specification already says).
 
-- **Setup > Preferences, Family - General and Enterprise > Family, Claim Snapshot group:** always shown (no longer hidden while the trigger is
-  Claim Created), with the Enabled box (`ClaimSnapshotEnabled`) in the group on both pages, editable, saved with the trigger and run time
+- **Setup > Preferences, Family - General, Claim Snapshot group** (until [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md) on Enterprise > Family too)**:** always shown (no longer hidden while the trigger is
+  Claim Created), with the Enabled box (`ClaimSnapshotEnabled`) in the group, editable, saved with the trigger and run time
   (`FormPreferences.SaveSyncedPrefs`). A line under the run time says what happens: snapshots are off; taken when a claim is created or an
   insurance payment is received; or, with Service, "The OpenPMS API takes claim snapshots at this time." and the job's last run
   (`listWorkflowJobs?JobType=ClaimSnapshot`, read off the UI thread) once the feature is listed, else why it is not shown. The commented-out

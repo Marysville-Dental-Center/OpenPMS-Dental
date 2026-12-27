@@ -29,29 +29,21 @@ namespace OpenPmsDental {
 			this.checkEnableEmailAddressAutoComplete = new OpenPmsDental.UI.CheckBox();
 			this.checkUpdateAlterLargeTablesDirectly = new OpenPmsDental.UI.CheckBox();
 			this.groupPatientSelect = new OpenPmsDental.UI.GroupBox();
-			this.checkEnterpriseAllowRefreshWhileTyping = new OpenPmsDental.UI.CheckBox();
 			this.label2 = new System.Windows.Forms.Label();
 			this.textEnterpriseExactMatchPhoneNumDigits = new OpenPmsDental.ValidNum();
 			this.checkEnterpriseExactMatchPhone = new OpenPmsDental.UI.CheckBox();
-			this.checkPatientSelectFilterRestrictedClinics = new OpenPmsDental.UI.CheckBox();
-			this.butSyncPhNums = new OpenPmsDental.UI.Button();
-			this.checkPatientPhoneUsePhonenumberTable = new OpenPmsDental.UI.CheckBox();
 			this.checkPatientSelectSearchWithEmptyParams = new OpenPmsDental.UI.CheckBox();
 			this.labelPatSelectPauseMs = new System.Windows.Forms.Label();
 			this.textPatientSelectSearchPauseMs = new OpenPmsDental.ValidNum();
 			this.labelPatSelectMinChars = new System.Windows.Forms.Label();
 			this.textPatientSelectSearchMinChars = new OpenPmsDental.ValidNum();
 			this.checkUserNameManualEntry = new OpenPmsDental.UI.CheckBox();
-			this.label3 = new System.Windows.Forms.Label();
 			this.checkUpdateStreamlinePassword = new OpenPmsDental.UI.CheckBox();
-			this.textProcessSigsIntervalInSecs = new OpenPmsDental.ValidNum();
 			this.textSecurityLogOffAfterMinutes = new System.Windows.Forms.TextBox();
 			this.checkDatabaseMaintenanceSkipCheckTable = new OpenPmsDental.UI.CheckBox();
 			this.checkDatabaseMaintenanceDisableOptimize = new OpenPmsDental.UI.CheckBox();
 			this.label10 = new System.Windows.Forms.Label();
 			this.checkPasswordsMustBeStrong = new OpenPmsDental.UI.CheckBox();
-			this.textSignalInactiveMinutes = new OpenPmsDental.ValidNum();
-			this.label12 = new System.Windows.Forms.Label();
 			this.checkSecurityLockIncludesAdmin = new OpenPmsDental.UI.CheckBox();
 			this.checkPasswordsWeakChangeToStrong = new OpenPmsDental.UI.CheckBox();
 			this.checkPasswordsStrongIncludeSpecial = new OpenPmsDental.UI.CheckBox();
@@ -70,7 +62,7 @@ namespace OpenPmsDental {
 			// checkDatabaseGlobalVariablesDontSet
 			// 
 			this.checkDatabaseGlobalVariablesDontSet.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkDatabaseGlobalVariablesDontSet.Location = new System.Drawing.Point(8, 756);
+			this.checkDatabaseGlobalVariablesDontSet.Location = new System.Drawing.Point(8, 611);
 			this.checkDatabaseGlobalVariablesDontSet.Name = "checkDatabaseGlobalVariablesDontSet";
 			this.checkDatabaseGlobalVariablesDontSet.Size = new System.Drawing.Size(373, 20);
 			this.checkDatabaseGlobalVariablesDontSet.TabIndex = 314;
@@ -79,7 +71,7 @@ namespace OpenPmsDental {
 			// checkEnterpriseCommlogOmitDefaults
 			// 
 			this.checkEnterpriseCommlogOmitDefaults.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnterpriseCommlogOmitDefaults.Location = new System.Drawing.Point(8, 732);
+			this.checkEnterpriseCommlogOmitDefaults.Location = new System.Drawing.Point(8, 587);
 			this.checkEnterpriseCommlogOmitDefaults.Name = "checkEnterpriseCommlogOmitDefaults";
 			this.checkEnterpriseCommlogOmitDefaults.Size = new System.Drawing.Size(200, 20);
 			this.checkEnterpriseCommlogOmitDefaults.TabIndex = 313;
@@ -88,7 +80,7 @@ namespace OpenPmsDental {
 			// checkEnableEmailAddressAutoComplete
 			// 
 			this.checkEnableEmailAddressAutoComplete.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnableEmailAddressAutoComplete.Location = new System.Drawing.Point(8, 708);
+			this.checkEnableEmailAddressAutoComplete.Location = new System.Drawing.Point(8, 563);
 			this.checkEnableEmailAddressAutoComplete.Name = "checkEnableEmailAddressAutoComplete";
 			this.checkEnableEmailAddressAutoComplete.Size = new System.Drawing.Size(221, 20);
 			this.checkEnableEmailAddressAutoComplete.TabIndex = 312;
@@ -106,38 +98,23 @@ namespace OpenPmsDental {
 			// 
 			// groupPatientSelect
 			// 
-			this.groupPatientSelect.Controls.Add(this.checkEnterpriseAllowRefreshWhileTyping);
 			this.groupPatientSelect.Controls.Add(this.label2);
 			this.groupPatientSelect.Controls.Add(this.textEnterpriseExactMatchPhoneNumDigits);
 			this.groupPatientSelect.Controls.Add(this.checkEnterpriseExactMatchPhone);
-			this.groupPatientSelect.Controls.Add(this.checkPatientSelectFilterRestrictedClinics);
-			this.groupPatientSelect.Controls.Add(this.butSyncPhNums);
-			this.groupPatientSelect.Controls.Add(this.checkPatientPhoneUsePhonenumberTable);
 			this.groupPatientSelect.Controls.Add(this.checkPatientSelectSearchWithEmptyParams);
 			this.groupPatientSelect.Controls.Add(this.labelPatSelectPauseMs);
 			this.groupPatientSelect.Controls.Add(this.textPatientSelectSearchPauseMs);
 			this.groupPatientSelect.Controls.Add(this.labelPatSelectMinChars);
 			this.groupPatientSelect.Controls.Add(this.textPatientSelectSearchMinChars);
-			this.groupPatientSelect.Location = new System.Drawing.Point(8, 453);
+			this.groupPatientSelect.Location = new System.Drawing.Point(8, 381);
 			this.groupPatientSelect.Name = "groupPatientSelect";
-			this.groupPatientSelect.Size = new System.Drawing.Size(478, 247);
+			this.groupPatientSelect.Size = new System.Drawing.Size(478, 174);
 			this.groupPatientSelect.TabIndex = 310;
 			this.groupPatientSelect.Text = "Patient Select";
 			// 
-			// checkEnterpriseAllowRefreshWhileTyping
-			// 
-			this.checkEnterpriseAllowRefreshWhileTyping.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnterpriseAllowRefreshWhileTyping.Location = new System.Drawing.Point(8, 219);
-			this.checkEnterpriseAllowRefreshWhileTyping.Name = "checkEnterpriseAllowRefreshWhileTyping";
-			this.checkEnterpriseAllowRefreshWhileTyping.RightToLeft = System.Windows.Forms.RightToLeft.No;
-			this.checkEnterpriseAllowRefreshWhileTyping.Size = new System.Drawing.Size(310, 20);
-			this.checkEnterpriseAllowRefreshWhileTyping.TabIndex = 292;
-			this.checkEnterpriseAllowRefreshWhileTyping.Text = "Allow Refresh While Typing in Select Patient Window";
-			this.checkEnterpriseAllowRefreshWhileTyping.Click += new System.EventHandler(this.checkEnterpriseAllowRefreshWhileTyping_Click);
-			// 
 			// label2
 			// 
-			this.label2.Location = new System.Drawing.Point(24, 192);
+			this.label2.Location = new System.Drawing.Point(24, 143);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(218, 23);
 			this.label2.TabIndex = 294;
@@ -147,7 +124,7 @@ namespace OpenPmsDental {
 			// textEnterpriseExactMatchPhoneNumDigits
 			// 
 			this.textEnterpriseExactMatchPhoneNumDigits.Enabled = false;
-			this.textEnterpriseExactMatchPhoneNumDigits.Location = new System.Drawing.Point(248, 192);
+			this.textEnterpriseExactMatchPhoneNumDigits.Location = new System.Drawing.Point(248, 143);
 			this.textEnterpriseExactMatchPhoneNumDigits.MaxVal = 25;
 			this.textEnterpriseExactMatchPhoneNumDigits.MinVal = 1;
 			this.textEnterpriseExactMatchPhoneNumDigits.Name = "textEnterpriseExactMatchPhoneNumDigits";
@@ -158,42 +135,13 @@ namespace OpenPmsDental {
 			// checkEnterpriseExactMatchPhone
 			// 
 			this.checkEnterpriseExactMatchPhone.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnterpriseExactMatchPhone.Location = new System.Drawing.Point(8, 168);
+			this.checkEnterpriseExactMatchPhone.Location = new System.Drawing.Point(8, 119);
 			this.checkEnterpriseExactMatchPhone.Name = "checkEnterpriseExactMatchPhone";
 			this.checkEnterpriseExactMatchPhone.RightToLeft = System.Windows.Forms.RightToLeft.No;
 			this.checkEnterpriseExactMatchPhone.Size = new System.Drawing.Size(265, 20);
 			this.checkEnterpriseExactMatchPhone.TabIndex = 292;
 			this.checkEnterpriseExactMatchPhone.Text = "Only match patients by exact phone number";
 			this.checkEnterpriseExactMatchPhone.CheckedChanged += new System.EventHandler(this.checkExactMatchPhoneNum_CheckedChanged);
-			// 
-			// checkPatientSelectFilterRestrictedClinics
-			// 
-			this.checkPatientSelectFilterRestrictedClinics.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPatientSelectFilterRestrictedClinics.Location = new System.Drawing.Point(8, 144);
-			this.checkPatientSelectFilterRestrictedClinics.Name = "checkPatientSelectFilterRestrictedClinics";
-			this.checkPatientSelectFilterRestrictedClinics.Size = new System.Drawing.Size(356, 20);
-			this.checkPatientSelectFilterRestrictedClinics.TabIndex = 290;
-			this.checkPatientSelectFilterRestrictedClinics.Text = "Hide patients from restricted clinics when viewing \"All\" clinics";
-			this.checkPatientSelectFilterRestrictedClinics.Click += new System.EventHandler(this.checkPatientSelectFilterRestrictedClinics_Click);
-			// 
-			// butSyncPhNums
-			// 
-			this.butSyncPhNums.Location = new System.Drawing.Point(399, 119);
-			this.butSyncPhNums.Name = "butSyncPhNums";
-			this.butSyncPhNums.Size = new System.Drawing.Size(49, 21);
-			this.butSyncPhNums.TabIndex = 292;
-			this.butSyncPhNums.Text = "Sync";
-			this.butSyncPhNums.Click += new System.EventHandler(this.butSyncPhNums_Click);
-			// 
-			// checkPatientPhoneUsePhonenumberTable
-			// 
-			this.checkPatientPhoneUsePhonenumberTable.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPatientPhoneUsePhonenumberTable.Location = new System.Drawing.Point(8, 119);
-			this.checkPatientPhoneUsePhonenumberTable.Name = "checkPatientPhoneUsePhonenumberTable";
-			this.checkPatientPhoneUsePhonenumberTable.Size = new System.Drawing.Size(385, 20);
-			this.checkPatientPhoneUsePhonenumberTable.TabIndex = 291;
-			this.checkPatientPhoneUsePhonenumberTable.Text = "Store patient phone numbers in a separate table for patient search";
-			this.checkPatientPhoneUsePhonenumberTable.Click += new System.EventHandler(this.checkPatientPhoneUsePhoneNumberTable_Click);
 			// 
 			// checkPatientSelectSearchWithEmptyParams
 			// 
@@ -253,15 +201,6 @@ namespace OpenPmsDental {
 			this.checkUserNameManualEntry.TabIndex = 309;
 			this.checkUserNameManualEntry.Text = "Manually enter log on credentials";
 			// 
-			// label3
-			// 
-			this.label3.Location = new System.Drawing.Point(24, 413);
-			this.label3.Name = "label3";
-			this.label3.Size = new System.Drawing.Size(226, 32);
-			this.label3.TabIndex = 298;
-			this.label3.Text = "Process signal interval in seconds.  Leave blank to disable autorefresh";
-			this.label3.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
 			// checkUpdateStreamlinePassword
 			// 
 			this.checkUpdateStreamlinePassword.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -271,18 +210,6 @@ namespace OpenPmsDental {
 			this.checkUpdateStreamlinePassword.Size = new System.Drawing.Size(179, 20);
 			this.checkUpdateStreamlinePassword.TabIndex = 307;
 			this.checkUpdateStreamlinePassword.Text = "Update Streamline Password";
-			// 
-			// textProcessSigsIntervalInSecs
-			// 
-			this.textProcessSigsIntervalInSecs.Location = new System.Drawing.Point(256, 417);
-			this.textProcessSigsIntervalInSecs.MaxVal = 1000000;
-			this.textProcessSigsIntervalInSecs.MinVal = 1;
-			this.textProcessSigsIntervalInSecs.Name = "textProcessSigsIntervalInSecs";
-			this.textProcessSigsIntervalInSecs.ShowZero = false;
-			this.textProcessSigsIntervalInSecs.Size = new System.Drawing.Size(72, 23);
-			this.textProcessSigsIntervalInSecs.TabIndex = 300;
-			this.textProcessSigsIntervalInSecs.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
-			this.textProcessSigsIntervalInSecs.Validating += new System.ComponentModel.CancelEventHandler(this.textProcessSigsIntervalInSecs_Validating);
 			// 
 			// textSecurityLogOffAfterMinutes
 			// 
@@ -329,27 +256,6 @@ namespace OpenPmsDental {
 			this.checkPasswordsMustBeStrong.Size = new System.Drawing.Size(165, 20);
 			this.checkPasswordsMustBeStrong.TabIndex = 297;
 			this.checkPasswordsMustBeStrong.Text = "Passwords must be strong";
-			// 
-			// textSignalInactiveMinutes
-			// 
-			this.textSignalInactiveMinutes.Location = new System.Drawing.Point(256, 381);
-			this.textSignalInactiveMinutes.MaxVal = 1000000;
-			this.textSignalInactiveMinutes.MinVal = 1;
-			this.textSignalInactiveMinutes.Name = "textSignalInactiveMinutes";
-			this.textSignalInactiveMinutes.ShowZero = false;
-			this.textSignalInactiveMinutes.Size = new System.Drawing.Size(72, 23);
-			this.textSignalInactiveMinutes.TabIndex = 304;
-			this.textSignalInactiveMinutes.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
-			this.textSignalInactiveMinutes.Validating += new System.ComponentModel.CancelEventHandler(this.textSignalInactiveMinutes_Validating);
-			// 
-			// label12
-			// 
-			this.label12.Location = new System.Drawing.Point(24, 377);
-			this.label12.Name = "label12";
-			this.label12.Size = new System.Drawing.Size(226, 32);
-			this.label12.TabIndex = 303;
-			this.label12.Text = "Disable signal interval after this many minutes of user inactivity";
-			this.label12.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// checkSecurityLockIncludesAdmin
 			// 
@@ -466,23 +372,19 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.checkUpdateAlterLargeTablesDirectly);
 			this.Controls.Add(this.groupPatientSelect);
 			this.Controls.Add(this.checkUserNameManualEntry);
-			this.Controls.Add(this.label3);
 			this.Controls.Add(this.checkUpdateStreamlinePassword);
-			this.Controls.Add(this.textProcessSigsIntervalInSecs);
 			this.Controls.Add(this.textSecurityLogOffAfterMinutes);
 			this.Controls.Add(this.checkDatabaseMaintenanceSkipCheckTable);
 			this.Controls.Add(this.checkDatabaseMaintenanceDisableOptimize);
 			this.Controls.Add(this.label10);
 			this.Controls.Add(this.checkPasswordsMustBeStrong);
-			this.Controls.Add(this.textSignalInactiveMinutes);
-			this.Controls.Add(this.label12);
 			this.Controls.Add(this.checkSecurityLockIncludesAdmin);
 			this.Controls.Add(this.checkPasswordsWeakChangeToStrong);
 			this.Controls.Add(this.checkPasswordsStrongIncludeSpecial);
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.checkHasClinicsEnabled);
 			this.Name = "UserControlEnterpriseGeneral";
-			this.Size = new System.Drawing.Size(494, 784);
+			this.Size = new System.Drawing.Size(494, 660);
 			this.groupPatientSelect.ResumeLayout(false);
 			this.groupPatientSelect.PerformLayout();
 			this.groupBox2.ResumeLayout(false);
@@ -499,29 +401,21 @@ namespace OpenPmsDental {
 		private UI.CheckBox checkEnableEmailAddressAutoComplete;
 		private UI.CheckBox checkUpdateAlterLargeTablesDirectly;
 		private UI.GroupBox groupPatientSelect;
-		private UI.CheckBox checkEnterpriseAllowRefreshWhileTyping;
 		private System.Windows.Forms.Label label2;
 		private ValidNum textEnterpriseExactMatchPhoneNumDigits;
 		private UI.CheckBox checkEnterpriseExactMatchPhone;
-		private UI.CheckBox checkPatientSelectFilterRestrictedClinics;
-		private UI.Button butSyncPhNums;
-		private UI.CheckBox checkPatientPhoneUsePhonenumberTable;
 		private UI.CheckBox checkPatientSelectSearchWithEmptyParams;
 		private System.Windows.Forms.Label labelPatSelectPauseMs;
 		private ValidNum textPatientSelectSearchPauseMs;
 		private System.Windows.Forms.Label labelPatSelectMinChars;
 		private ValidNum textPatientSelectSearchMinChars;
 		private UI.CheckBox checkUserNameManualEntry;
-		private System.Windows.Forms.Label label3;
 		private UI.CheckBox checkUpdateStreamlinePassword;
-		private ValidNum textProcessSigsIntervalInSecs;
 		private System.Windows.Forms.TextBox textSecurityLogOffAfterMinutes;
 		private UI.CheckBox checkDatabaseMaintenanceSkipCheckTable;
 		private UI.CheckBox checkDatabaseMaintenanceDisableOptimize;
 		private System.Windows.Forms.Label label10;
 		private UI.CheckBox checkPasswordsMustBeStrong;
-		private ValidNum textSignalInactiveMinutes;
-		private System.Windows.Forms.Label label12;
 		private UI.CheckBox checkSecurityLockIncludesAdmin;
 		private UI.CheckBox checkPasswordsWeakChangeToStrong;
 		private UI.CheckBox checkPasswordsStrongIncludeSpecial;

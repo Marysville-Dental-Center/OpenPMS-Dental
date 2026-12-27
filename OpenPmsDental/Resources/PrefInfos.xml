@@ -461,7 +461,11 @@ Usually blank</ControlText>
     <Category>AccountPayments</Category>
     <ControlName>label38</ControlName>
     <ControlText>Default Clinic for patient payments</ControlText>
-    <Details />
+    <Details>Determines the default clinic for patient Payments. There are three options.
+&lt;br/&gt;&lt;br/&gt;
+Selected Clinic: Use the clinic selected in the Main Menu under Clinics.&lt;br/&gt;&lt;br/&gt;
+Patient Default Clinic: Use the patient's default clinic set in Edit Patient Information. If the patient's clinic is Unassigned, the default clinic is None.&lt;br/&gt;&lt;br/&gt;
+Selected Except HQ: Use the clinic selected in the Main Menu, unless it is Headquarters. In that case, use the patient's clinic.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -621,7 +625,8 @@ Usually blank</ControlText>
     <Category>AccountPayments</Category>
     <ControlName>checkPaymentsPromptForPayType</ControlName>
     <ControlText>Payments prompt for Payment Type</ControlText>
-    <Details />
+    <Details>Determines whether or not a Payment Type is automatically selected when entering a patient payment.
+If unchecked, the first Payment Type in the list will be selected by default.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -1441,59 +1446,6 @@ Manual: The patient's default clinic and provider are assigned to the adjustment
     <HeightWindow>300</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>PaymentClinicSetting</PrefName>
-    <Category>EnterpriseAccount</Category>
-    <ControlName>label38</ControlName>
-    <ControlText>Patient Payments Use</ControlText>
-    <Details>Determines the default clinic for patient Payments. There are three options.
-&lt;br/&gt;&lt;br/&gt;
-Selected Clinic: Use the clinic selected in the Main Menu under Clinics.&lt;br/&gt;&lt;br/&gt;
-Patient Default Clinic: Use the patient's default clinic set in Edit Patient Information. If the patient's clinic is Unassigned, the default clinic is None.&lt;br/&gt;&lt;br/&gt;
-Selected Except HQ: Use the clinic selected in the Main Menu, unless it is Headquarters. In that case, use the patient's clinic.</Details>
-    <WidthWindow>350</WidthWindow>
-    <HeightWindow>400</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>PayPlansVersion</PrefName>
-    <Category>EnterpriseAccount</Category>
-    <ControlName>label27</ControlName>
-    <ControlText>Pay Plan charge logic</ControlText>
-    <Details>Determines how charges and credits for Patient Payment Plans show in the patient account ledger and whether they affect balances, aging, and reports.&lt;br/&gt;&lt;br/&gt;
-
-Do Not Age (Legacy): Payment plan debits (amounts due) and payments only show within the payment plan and do not affect balance or aging.  Payment plan debits are totaled in the Payment Plans grid under Due Now.  Payment plan payments do not show in the ledger but in the payment plan. Double-clicking the plan row is the only way to view payment plan payments.  One payment plan credit (PayPln) shows as a single line item in the patient account grid, reducing the total account balance by the amount. The credit amount is based on the Tx Completed Amt set in the payment plan.
-Other payment plan credits, debits, and payments do not show in the account grid nor do they affect balances or aging.  The total A/R in the Aging of A/R report does not include payment plan due amounts.  Only changes to the Tx Completed Amount affect aging and production and income reports.  Payment plan amounts are not included on the Receivables Breakdown Report.  &lt;br/&gt;&lt;br/&gt;
-
-Age Credits and Debits (Default): Payment plan debits, credits, and payments show as line items in patient account grid and affect balances and aging.  Payment plan amounts due (PayPln: Debit) and credits (PayPln: Credit) show as line items in the patient account grid.
-Payment plan payments show in the account grid.
-Payment plan due amounts are included the patient's balance.
-Payment plan amounts due and payments are considered when calculating aging.
-Payment plan credits and debits are included on the Receivables Breakdown report.
-Changes made to historical payment plan charges affect historical information (e.g.. Aging of A/R, Production and Income reports).&lt;br/&gt;&lt;br/&gt;
-Age Credits Only: Patients are credited for payment plans when the credit comes due, but debits all exist separately from the account ledger.
-Each payment plan credit line item shows in the account grid, sorted by Tx Credit date.
-Payment plan debits only show in the Payment Plan grid. They do not show in the account grid.
-Payment plan amounts due are not considered when calculating balances and aging.
-Payment plan credits and debits are not included on the Receivables Breakdown report.
-Changes made to historical payment plan credits affect historical information (e.g., Aging of A/R, Production and Income reports).&lt;br/&gt;&lt;br/&gt;
-No Charges to Account (Rarely Used):
-Payment plans have no affect on account balance.
-Payments to payment plans show in ledger and payment plan.
-Payment plan amount is not removed from aging.
-Payment plan amounts are not included on the Receivables Breakdown report.</Details>
-    <WidthWindow>550</WidthWindow>
-    <HeightWindow>700</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>PaymentsPromptForPayType</PrefName>
-    <Category>EnterpriseAccount</Category>
-    <ControlName>checkPaymentsPromptForPayType</ControlName>
-    <ControlText>Payments prompt for Payment Type</ControlText>
-    <Details>Determines whether or not a Payment Type is automatically selected when entering a patient payment.
-If unchecked, the first Payment Type in the list will be selected by default.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>RigorousAccounting</PrefName>
     <Category>EnterpriseAccount</Category>
     <ControlName>label39</ControlName>
@@ -1534,7 +1486,7 @@ Manual: Paysplits must be manually created and may optionally be allocated to pr
   </PrefInf>
   <PrefInf>
     <PrefName>ClaimSnapshotEnabled</PrefName>
-    <Category>EnterpriseFamily</Category>
+    <Category>FamilyGeneral</Category>
     <ControlName>checkClaimSnapshotEnabled</ControlName>
     <ControlText>Claim Snapshot Enabled</ControlText>
     <Details>If checked, snapshots of Claim Procedures ( claimprocs ) are created when a claim is created (Claim Snapshot).</Details>
@@ -1543,10 +1495,10 @@ Manual: Paysplits must be manually created and may optionally be allocated to pr
   </PrefInf>
   <PrefInf>
     <PrefName>ClaimSnapshotRunTime</PrefName>
-    <Category>EnterpriseFamily</Category>
-    <ControlName>Snapshot Trigger</ControlName>
+    <Category>FamilyGeneral</Category>
+    <ControlName>label30</ControlName>
     <ControlText>Service Run Time</ControlText>
-    <Details>Only visible if 'Claim Snapshot Enabled' is checked. Determines time of day OpenDentalService should create Claim Snapshot. OpenDentalService is Open Dental's own Windows service, which belongs to Open Dental; this program does not ship it.</Details>
+    <Details>Determines time of day OpenDentalService should create Claim Snapshot. OpenDentalService is Open Dental's own Windows service, which belongs to Open Dental; this program does not ship it.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -1561,10 +1513,10 @@ Manual: Paysplits must be manually created and may optionally be allocated to pr
   </PrefInf>
   <PrefInf>
     <PrefName>ClaimSnapshotTriggerType</PrefName>
-    <Category>EnterpriseFamily</Category>
-    <ControlName>labelClaimSnapshotTrigger</ControlName>
-    <ControlText>Snapshot Trigger</ControlText>
-    <Details>Only visible if 'Claim Snapshot Enabled' is checked. Determines when a Claim Snapshot is created.
+    <Category>FamilyGeneral</Category>
+    <ControlName>label31</ControlName>
+    <ControlText>Claim Snapshot Trigger</ControlText>
+    <Details>Determines when a Claim Snapshot is created.
 &lt;br/&gt;&lt;br/&gt;
 Claim Created: By default the snapshot is created at the time the claim is created.&lt;br/&gt;&lt;br/&gt;
 Service - Specific Time: Snapshots are generated by a service at the Service Run Time set below.&lt;br/&gt;&lt;br/&gt;
@@ -1587,15 +1539,6 @@ Insurance Payment Received: Snapshot is created when the Insurance payment is re
     <ControlName>label2</ControlName>
     <ControlText># of digits</ControlText>
     <Details>Enter a number to determine when to run the exact match if 'Only match patients by exact phone number' is enabled. 10 is the default.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>EnterpriseAllowRefreshWhileTyping</PrefName>
-    <Category>EnterpriseGeneral</Category>
-    <ControlName>checkEnterpriseAllowRefresh</ControlName>
-    <ControlText>Allow Refresh While Typing in Select Patient Window</ControlText>
-    <Details>Determines whether the Refresh While Typing checkbox in the Select Patient window can be used.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -2150,7 +2093,7 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <Category>MainWindowGeneral</Category>
     <ControlName>checkAllowRefreshWhileTyping</ControlName>
     <ControlText>Allow ‘Refresh while typing’ in Select Patient window</ControlText>
-    <Details />
+    <Details>Determines whether the Refresh While Typing checkbox in the Select Patient window can be used.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>

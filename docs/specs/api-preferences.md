@@ -26,7 +26,7 @@ sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `
 | Calls of `Prefs.Update...` in the program | 893: 879 name the key (690 keys), 14 take it from a variable |
 | SQL that changes `preference`, conversions of old databases left out | 44 statements, five of them in one-time steps |
 | **Keys found, all of these together** | **783**, written at 1,000 places |
-| Keys the Preferences window saves (section 2) | 358: 21 of them shown on two pages, 10 with no row in a new database |
+| Keys the Preferences window saves (section 2) | 358: 21 of them in its synced list, 10 with no row in a new database |
 | Keys only other windows save (section 3) | 400 |
 | Keys only the program itself writes (section 4.2) | 25 |
 | **Keys in the tables of this document** | 358 + 400 + 25 = **783** |
@@ -53,7 +53,7 @@ others), and every `UPDATE`, `INSERT` and `DELETE` on `preference`. Left out: th
 | Open | Setup, Preferences; and from an alert (Account, Family or Treat Plan page). Permission **Setup**. Nothing else is asked for the window | `MM/FormOpenDental.cs:4609, 5013` |
 | Fill | All 28 pages are filled at once from **this computer's cache**. An exception: "An error has occurred while attempting to load preferences.  Run database maintenance and try again.", and the window closes | `F/FormPreferences.cs:115, 698` |
 | Enterprise | The six Enterprise pages are in the tree only with `ShowFeatureEnterprise`. Without it they are **filled, checked and saved all the same** | 666 |
-| Synced keys | 21 keys are shown on two pages. Their values are kept in one list; a change on one page shows on the other. The list is saved last, but for the reporting server's name and address, which its own page saves | 698-800, 916 |
+| Synced keys | 21 keys are in one list, because another page looks at them while the window is open or because two pages had them (each has one page since [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md), but for the two features and the reporting server). The list is saved last, but for the reporting server's name and address, which its own page saves | 698-800, 916 |
 | Remember | Each page's settings are read from its boxes once, right after the fill: what the box shows, and what is stored | `B/Logic/PrefEdits.cs` |
 | Save | The preferences are read again. Then the 28 pages one after another, each checks its own fields and then writes **what the user changed**: a box that shows something else than when the window opened. The first page that refuses stops the rest; what earlier pages wrote stays (bug 9). Order: section 2's | 470-503 |
 | Conflicts | A setting the user changed, and another computer as well, is not written by its page. After the last page, one question for all of them: "Another computer changed these settings while this window was open, and you changed them as well:", the list as "page: setting", "Save your values over the other computer's? No keeps the other computer's." No values are shown | `B/Logic/PrefEdits.cs` |
@@ -73,7 +73,7 @@ The window stays open on the page that is shown, which need not be the one that 
 | Appointment: Appearance | note length no number; below 0 | "Max appointment note length is invalid. Please enter a valid number to continue."; "Max appointment note length cannot be a negative number." |
 | | font size no number; not 1 to 40 | "Appt Font Size invalid."; "Appt Font Size must be between 1 and 40." |
 | | bar width; waiting room time | "Please fix data errors first."; "Waiting room alert time is invalid." |
-| Family - General; Enterprise: Family | snapshot time | "Service Snapshot Run Time must be a valid time value."; on the Enterprise page after "Please fix the following errors:" |
+| Family - General | snapshot time | "Service Snapshot Run Time must be a valid time value." |
 | Family: Insurance | a per visit code not in the list; both the same | "Please enter a valid 'Patient copay procedure code'."; "Please enter a valid 'Insurance procedure code'."; "'Per Visit' Procedure Codes must be different." |
 | Account: Adjustments | sales tax | "Sales Tax percent is invalid.  Please enter a valid number to continue."; "Sales Tax percent must be from 0 to 100." (when it was changed); "Please enter a valid 'Sales Tax procedure code', or leave it blank." |
 | Account - General | aging time | "Automated Aging Run Time must be blank or a valid time of day." |
@@ -86,8 +86,8 @@ The window stays open on the page that is shown, which need not be the one that 
 | Manage - General | days; reason codes | "Show claims received after days must be a positive integer (max 50,000) or blank."; the words of `EraCarcRules.IsValid` |
 | Manage: Billing Statements | a number out of its range | "Please fix data entry errors first." |
 | Ortho | months | "Default months treatment must be between 0 and 255 months." |
-| Enterprise - General | one or more | "Please fix the following errors:" and "Log off after minutes is invalid. Must be a positive number."; "Signal interval must be a valid number or blank."; "Disable signal interval must be a valid number or blank."; "The patient select number of characters before filling the grid must be a valid number."; "The patient select number of milliseconds to wait before filling the grid must be a valid number."; "The number of phone digits for exact match searching must be between 1 and 25." |
-| Enterprise: Account | one or more | the same heading and "Report check interval must be between 5 and 60 inclusive."; "Please enter a time to receive reports."; "The maximum number of statements per batch must be a valid number or blank." |
+| Enterprise - General | one or more | "Please fix the following errors:" and "Log off after minutes is invalid. Must be a positive number."; "The patient select number of characters before filling the grid must be a valid number."; "The patient select number of milliseconds to wait before filling the grid must be a valid number."; "The number of phone digits for exact match searching must be between 1 and 25." |
+| Enterprise: Account | one or more | the same heading and "Report check interval must be between 5 and 60 inclusive."; "Please enter a time to receive reports." |
 | Server Connections | delays | "Replication delays must be whole numbers from 0 to 60000 milliseconds." |
 
 ### 1.3 Questions, and what follows a key at once
@@ -682,30 +682,30 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ReplicationWriteReadDelayEnabled` ° | bool | 1 when the delay is above 0; no row = 0 | no row | W27 | Setup | K |  |
 | `ReplicationWriteReadDelayMS` ° | int | 0 to 60,000 ms; 0 turns the row above off and leaves this one; no row = 0 | no row | W27 | Setup | K |  |
 
-#### The synced keys: shown on two pages, saved last (21 keys)
+#### The synced keys: in one list, saved last (21 keys)
 
 `F/FormPreferences.cs`, lines 918 to 958.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
-| `ProcessSigsIntervalInSecs` | int as text | 1 to 1,000,000 seconds; blank = 0 = off. Main Window: Miscellaneous, Enterprise - General | `10` | W1 | Setup | K |  |
-| `SignalInactiveMinutes` ° | int as text | 0 (Enterprise: 1) to 1,000,000 minutes; blank = 0 = never. The same pages | `0` | W2 | Setup | K |  |
-| `PatientPhoneUsePhonenumberTable` | bool | "Store patient phone numbers in a separate table for patient search". Family - General, Enterprise - General | `0` | W5 | Setup | C |  |
-| `PatientSelectFilterRestrictedClinics` ° | bool | "Hide patients from restricted clinics when viewing "All" clinics". Main Window - General (with clinics), Enterprise - General | `0` |  | Setup | C |  |
-| `EnterpriseAllowRefreshWhileTyping` ° | bool | "Allow Refresh While Typing in Select Patient Window". Main Window - General, Enterprise - General | `1` |  | Setup | C |  |
-| `AgingServiceTimeDue` ° | time (datetime) | a time; blank = no automatic aging. Account - General (Enterprise: Account only shows it) | `2026-01-01 02:00:00` | W23 | Setup | ST |  |
-| `PaymentClinicSetting` | enum | `PayClinicSetting`: 0 SelectedClinic, 1 PatientDefaultClinic, 2 SelectedExceptHQ. Account: Payments, Enterprise: Account | `1` |  | Setup | J |  |
-| `PaymentsPromptForPayType` ° | bool | "Payments prompt for Payment Type". The same pages | `0` |  | Setup | J |  |
-| `ClaimIdPrefix` ° | text | any, with patient tags. Account: Claim - Send, Enterprise: Account | `[PatNum]/` |  | Setup | CL |  |
-| `PayPlansVersion` ° | enum | `PayPlanVersions`: 1 DoNotAge, 2 AgeCreditsAndDebits, 3 AgeCreditsOnly, 4 NoCharges. Both lists are hidden: the stored value is saved back | `1` |  | Setup | J |  |
-| `BillingElectBatchMax` ° | int as text | 0 to 255 statements; 0 = no limit. Manage: Billing Statements, Enterprise: Account | `0` | W23 | Setup | ST |  |
-| `ApptsRequireProc` | bool | "Appointments require procedures". Appointment - General, Enterprise: Appts | `1` |  | Setup | D |  |
-| `ApptSecondaryProviderConsiderOpOnly` ° | bool | "Force op's hygiene provider as secondary provider". Appointment: Appearance, Enterprise: Appts | `0` |  | Setup | D |  |
-| `ClaimSnapshotRunTime` ° | time (datetime) | a valid time, needed, stored on 1881-01-01. Family - General, Enterprise: Family | `1881-01-01 23:30:00` | W23 | Setup | CL |  |
-| `ClaimSnapshotTriggerType` ° | enum as text | `ClaimSnapshotTrigger` by name: ClaimCreate, Service, InsPayment. The same pages | `ClaimCreate` | W23 | Setup | CL |  |
-| `ClaimSnapshotEnabled` ° | bool | "Claim Snapshot Enabled". The same pages | `1` | W23 | Setup | CL |  |
+| `ProcessSigsIntervalInSecs` | int as text | 1 to 1,000,000 seconds; blank = 0 = off. Main Window: Miscellaneous | `10` | W1 | Setup | K |  |
+| `SignalInactiveMinutes` ° | int as text | 0 to 1,000,000 minutes; blank = 0 = never. The same page | `0` | W2 | Setup | K |  |
+| `PatientPhoneUsePhonenumberTable` | bool | "Store patient phone numbers in a separate table for patient search". Family - General | `0` | W5 | Setup | C |  |
+| `PatientSelectFilterRestrictedClinics` ° | bool | "Hide patients from restricted clinics when viewing "All" clinics". Main Window - General (with clinics) | `0` |  | Setup | C |  |
+| `EnterpriseAllowRefreshWhileTyping` ° | bool | "Allow Refresh While Typing in Select Patient Window". Main Window - General | `1` |  | Setup | C |  |
+| `AgingServiceTimeDue` ° | time (datetime) | a time; blank = no automatic aging. Account - General | `2026-01-01 02:00:00` | W23 | Setup | ST |  |
+| `PaymentClinicSetting` | enum | `PayClinicSetting`: 0 SelectedClinic, 1 PatientDefaultClinic, 2 SelectedExceptHQ. Account: Payments | `1` |  | Setup | J |  |
+| `PaymentsPromptForPayType` ° | bool | "Payments prompt for Payment Type". The same page | `0` |  | Setup | J |  |
+| `ClaimIdPrefix` ° | text | any, with patient tags. Account: Claim - Send | `[PatNum]/` |  | Setup | CL |  |
+| `PayPlansVersion` ° | enum | `PayPlanVersions`: 1 DoNotAge, 2 AgeCreditsAndDebits, 3 AgeCreditsOnly, 4 NoCharges. The list is hidden: the stored value is saved back | `1` |  | Setup | J |  |
+| `BillingElectBatchMax` ° | int as text | 0 to 255 statements; 0 = no limit. Manage: Billing Statements | `0` | W23 | Setup | ST |  |
+| `ApptsRequireProc` | bool | "Appointments require procedures". Appointment - General | `1` |  | Setup | D |  |
+| `ApptSecondaryProviderConsiderOpOnly` ° | bool | "Force op's hygiene provider as secondary provider". Appointment: Appearance | `0` |  | Setup | D |  |
+| `ClaimSnapshotRunTime` ° | time (datetime) | a valid time, needed, stored on 1881-01-01. Family - General | `1881-01-01 23:30:00` | W23 | Setup | CL |  |
+| `ClaimSnapshotTriggerType` ° | enum as text | `ClaimSnapshotTrigger` by name: ClaimCreate, Service, InsPayment. The same page | `ClaimCreate` | W23 | Setup | CL |  |
+| `ClaimSnapshotEnabled` ° | bool | "Claim Snapshot Enabled". The same page | `1` | W23 | Setup | CL |  |
 | `ShowFeatureSuperfamilies` ° | bool | "Super Families". Enterprise: Family (Family - General shows its group by it) | `0` |  | Setup | C | F/FormShowFeatures.cs:171 |
-| `CloneCreateSuperFamily` | bool | "New patient clones use super family instead of regular family". Family - General, Enterprise: Family | `0` |  | Setup | C |  |
+| `CloneCreateSuperFamily` | bool | "New patient clones use super family instead of regular family". Family - General | `0` |  | Setup | C |  |
 | `ReportingServerCompName` ° | text | a server's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:242, 253, 261; UC/UserControlEnterpriseReports.cs:147, 157, 164 |
 | `ReportingServerURI` ° | text | a Middle Tier address or blank |  | W21 | Setup | K | F/FormReportSetup.cs:247, 258, 266; UC/UserControlEnterpriseReports.cs:151, 161, 168 |
 | `ShowFeaturePatientClone` ° | bool | "Patient Clone". Ortho, Enterprise: Family | `0` | W14 | Setup | C | F/FormShowFeatures.cs:172 |

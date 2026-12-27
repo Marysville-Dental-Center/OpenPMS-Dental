@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 		// <summary>This list is only used in debug mode for some automation of db entries.</summary>
 		//private List<PrefInfo2> _listPrefInfos=new List<PrefInfo2>();
 		private List<PrefInf> _listPrefInfs=new List<PrefInf>();
-		///<summary>A reference to this list is passed to each panel that needs it. This just syncs about 15 prefs that are present in multiple panels.</summary>
+		///<summary>A reference to this list is passed to each panel that needs it: prefs that another panel looks at while the window is open, and those that were in two panels until SETTINGS-PLACES. They are saved last.</summary>
 		private List<PrefValSync> _listPrefValSyncs;
 		///<summary>What the user changed since the window opened, for all the pages and the synced prefs.</summary>
 		private readonly PrefEdits _prefEdits=new PrefEdits();
@@ -782,7 +782,7 @@ namespace OpenPmsDental {
 			prefValSync.PrefName_=PrefName.ClaimSnapshotTriggerType;
 			prefValSync.PrefVal=PrefC.GetString(PrefName.ClaimSnapshotTriggerType);
 			_listPrefValSyncs.Add(prefValSync);
-			prefValSync=new PrefValSync();//OS-DATA: the Enabled box of both Claim Snapshot groups, editable (owner, 2026-12-12)
+			prefValSync=new PrefValSync();//OS-DATA: the Enabled box of the Claim Snapshot group, editable (owner, 2026-12-12)
 			prefValSync.PrefName_=PrefName.ClaimSnapshotEnabled;
 			prefValSync.PrefVal=PrefC.GetString(PrefName.ClaimSnapshotEnabled);
 			_listPrefValSyncs.Add(prefValSync);
@@ -817,9 +817,6 @@ namespace OpenPmsDental {
 			userControlAccountClaimReceive.ListPrefValSyncs=_listPrefValSyncs;
 			userControlAccountPayments.ListPrefValSyncs=_listPrefValSyncs;
 			userControlManageBillingStatements.ListPrefValSyncs=_listPrefValSyncs;
-			userControlEnterpriseGeneral.ListPrefValSyncs=_listPrefValSyncs;
-			userControlEnterpriseAccount.ListPrefValSyncs=_listPrefValSyncs;
-			userControlEnterpriseAppts.ListPrefValSyncs=_listPrefValSyncs;
 			userControlEnterpriseFamily.ListPrefValSyncs=_listPrefValSyncs;
 			userControlEnterpriseReports.ListPrefValSyncs=_listPrefValSyncs;
 			userControlOrtho.ListPrefValSyncs=_listPrefValSyncs;
@@ -834,9 +831,6 @@ namespace OpenPmsDental {
 			userControlAccountClaimReceive.SyncChanged+=UserControl_SyncChanged;
 			userControlAccountPayments.SyncChanged+=UserControl_SyncChanged;
 			userControlManageBillingStatements.SyncChanged+=UserControl_SyncChanged;
-			userControlEnterpriseGeneral.SyncChanged+=UserControl_SyncChanged;
-			userControlEnterpriseAccount.SyncChanged+=UserControl_SyncChanged;
-			userControlEnterpriseAppts.SyncChanged+=UserControl_SyncChanged;
 			userControlEnterpriseFamily.SyncChanged+=UserControl_SyncChanged;
 			userControlEnterpriseReports.SyncChanged+=UserControl_SyncChanged;
 			userControlOrtho.SyncChanged+=UserControl_SyncChanged;
@@ -870,7 +864,6 @@ namespace OpenPmsDental {
 			userControlServerConnections.FillServerConnections();
 			bool hasApiAddress=ApiConnection.GetAddress()!=null;
 			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
-			userControlEnterpriseFamily.HasApiAddress=hasApiAddress;
 			FillSynced();
 			RememberShown();
 			ClaimSnapshot_Read(hasApiAddress);
@@ -915,7 +908,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>OS-DATA (od-service-jobs-api.md, section 4): with an API address, reads the OpenPMS API's claim snapshot job off the UI thread for the
-		///Claim Snapshot groups' line (the job's last run); the window is usable meanwhile.</summary>
+		///Claim Snapshot group's line (the job's last run); the window is usable meanwhile.</summary>
 		private void ClaimSnapshot_Read(bool hasApiAddress) {
 			if(!hasApiAddress) {
 				return;
@@ -939,9 +932,7 @@ namespace OpenPmsDental {
 							return;
 						}
 						userControlFamilyGeneral.ClaimSnapshotRead=dataJobsRead;
-						userControlEnterpriseFamily.ClaimSnapshotRead=dataJobsRead;
 						userControlFamilyGeneral.ShowClaimSnapshotLine();
-						userControlEnterpriseFamily.ShowClaimSnapshotLine();
 					});
 				}
 				catch(InvalidOperationException ex) {
@@ -965,9 +956,6 @@ namespace OpenPmsDental {
 			userControlAccountClaimSend.FillSynced();
 			userControlAccountPayments.FillSynced();
 			userControlManageBillingStatements.FillSynced();
-			userControlEnterpriseGeneral.FillSynced();
-			userControlEnterpriseAccount.FillSynced();
-			userControlEnterpriseAppts.FillSynced();
 			userControlEnterpriseFamily.FillSynced();
 			userControlEnterpriseReports.FillSynced();
 			userControlOrtho.FillSynced();

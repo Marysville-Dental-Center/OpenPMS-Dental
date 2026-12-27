@@ -24,6 +24,20 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   | Users and Security | Alert Categories, Front Desk Devices, Security, Security Add User, Security Badges |
   | Advanced Setup | Data Paths, Dental Schools, Requirements Needed, SSH Host Keys |
 
+- **A setting is in one place** ([SETTINGS-PLACES](../specs/settings-places.md)). No setting is gone, and none has another value. The Enterprise pages of Preferences no longer repeat what another page has:
+
+  | Setting | In Preferences, only on |
+  |---|---|
+  | Process signal interval, inactive minutes | Main Window - Miscellaneous |
+  | Hide patients from restricted clinics, refresh while typing | Main Window - General |
+  | Phone numbers in a separate table, claim snapshots, new clones in a super family | Family - General |
+  | Automated aging run time | Account - General |
+  | Clinic of patient payments, prompt for the payment type | Account - Payments |
+  | Claim ID prefix | Account - Claim - Send |
+  | Max number of statements per batch | Manage - Billing Statements |
+  | Appointments require procedures | Appointment - General |
+  | Force op's hygiene provider as secondary provider | Appointment - Appearance |
+
 - **Preferences has no Experimental page:** "Transactions attached to a procedure offset each other before aging" is on Account - General, an ordinary box, checked until somebody unchecks it. Aging works as before.
 - **Messages that name a place in the menu name the right one:** some sent staff to Setup > Miscellaneous, Setup > Providers or Setup > Email, which the menu does not have.
 - **The Account says whether a claim arrived:** in place of Sent, a claim sent through the OpenPMS API shows **Delivered** with the payer's claim number (Edit Claim says it with the same words), or **Failed** and whether to check with the payer first; one set
