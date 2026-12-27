@@ -70,17 +70,18 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return !ApiLeftOut.IsNotKnown(apiRowField,row) && !AreEqual(apiRowField,FromField(apiRowField,row),FromField(apiRowField,rowOld));
 		}
 
-		///<summary>Whether the API has the row's value, as far as its answer says: a column that is left out of it is not compared, and a key below 0 (the clinic of an old row) is
-		///answered as none. Throws as FromAnswer.</summary>
+		///<summary>Whether the API has the row's value, as far as its answer says: a column that is left out of it is not compared, and the clinic of an old row may
+		///be below 0, which is answered as none. Any other number below 0 means something (a clinic's InsBillingProv) and is compared as it is. Throws as FromAnswer.</summary>
 		public static bool IsAsStored(ApiRowField apiRowField,TableBase row,JsonObject jsonObjectStored,string operationId) {
 			if(ApiLeftOut.IsLeftOut(apiRowField,jsonObjectStored)) {
 				return true;
 			}
 			object? value=FromField(apiRowField,row);
-			if(apiRowField.Column.Kind==ApiRowKind.Key && value is long key && key<0) {
-				value=null;
+			object? valueStored=FromAnswer(apiRowField,jsonObjectStored,operationId);
+			if(valueStored==null && apiRowField.Column.Kind==ApiRowKind.Key && apiRowField.Column.Name==nameof(Clinic.ClinicNum) && value is long clinicNum && clinicNum<0) {
+				return true;
 			}
-			return AreEqual(apiRowField,value,FromAnswer(apiRowField,jsonObjectStored,operationId));
+			return AreEqual(apiRowField,value,valueStored);
 		}
 
 		///<summary>The field's value as it is sent. Throws ArgumentException, with the column's name and never its value, for a value the contract cannot

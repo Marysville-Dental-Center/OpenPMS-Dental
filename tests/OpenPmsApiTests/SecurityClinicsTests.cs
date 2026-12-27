@@ -110,6 +110,12 @@ namespace OpenPmsApi.Tests {
 			_rows=MakeRows();
 			_clinic.City="Exampleton";
 			Assert.IsTrue(Save(),"Another part.");
+			//-1 is the treating provider, not a number of an old row: somebody chose the practice's default provider meanwhile.
+			_clinic=_clinicOld.Copy();
+			jsonObject=StoreWhole();
+			jsonObject["Clinic"]!["InsBillingProv"]=null;
+			_clinic.InsBillingProv=7;
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => Save());
 		}
 
 		[TestMethod]
