@@ -191,6 +191,10 @@ The owner's choices of 2026-12-27; the rules and what is left open: [4.18 of the
 (`GetNameHint`), never in what is sent or stored. An eForm that is imported by itself adds a line for each such name to what it could not import (`EFormImport.GetNamesToCheck`), directly and through the API alike: it is worked out in the
 program, before the import, from the same request. Tests: `NameLikenessTests` (the rule, with real medicines that are mixed up), `FormImportHintsDbTests` (the window and the import by itself).
 
+**Stops without a tick** (`HealthImportMatch.WasShown`): `eform.Status` None says that the form was filled in the program, so that `EFormFiller` put the patient's own entries in it; the layout stored with the medication list says whether
+it was filled too; and an entry that came or changed after `DateTimeShown` was not on it. What is not known to have been shown is offered without a tick. An eForm that is imported by itself names those medications to staff
+(`EFormImport.GetMedsNotOnFormText`).
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.

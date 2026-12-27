@@ -1,7 +1,8 @@
-// What a form's import points out: a name that looks almost like one the patient or the practice's list has (docs/specs/api-chart-clinical.md, 4.18). In the import window, and for an eForm that is
+// What a form's import points out: a name that looks almost like one the patient or the practice's list has (docs/specs/api-chart-clinical.md, 4.18), and what it leaves without a tick because the form did not show it to the patient. In the import window, and for an eForm that is
 // imported by itself in the message to staff and the Audit Trail. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -138,6 +139,110 @@ namespace BPROCTests {
 			string logText=DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString()!;
 			StringAssert.EndsWith(logText,": 2 change(s).\r\n"+string.Join("\r\n",listNotImported));
 		}
+
+		#region Not known to have been shown
+		///<summary>The list began empty: what the patient did not type is offered, and stopped only when staff tick it. What was typed is added as before.</summary>
+		[TestMethod]
+		public void EForm_AListThatBeganEmpty_OffersToStop_WithoutATick() {
+			MedicationPat medicationPatA=NewMed(Unique("Text A"));
+			MedicationPat medicationPatB=NewMed(Unique("Text B"),"5 mg");
+			string typed=Unique("Typed");
+			EForm eForm=NewMedForm(new EFormMedListLayout { PrefillCol1=false },(medicationPatA.MedDescript,""),(typed,""));
+			CollectionAssert.AreEqual(new[] { "Add "+typed },Import(eForm,action:(form,grid) => {
+				Assert.AreEqual(medicationPatA.MedDescript+" | "+medicationPatA.MedDescript+" |  | ",GetRow(grid,medicationPatA.MedDescript));
+				Assert.AreEqual(medicationPatB.MedDescript+" (5 mg) | (not on the form) | (tick to mark inactive) | ",GetRow(grid,medicationPatB.MedDescript+" (5 mg)"));
+			}));
+			Assert.IsTrue(IsTaken(medicationPatB));
+			Import(eForm,action:(form,grid) => Click(form,grid,x => x.Cells[1].Text==medicationPatB.MedDescript+" (5 mg)"));
+			Assert.IsFalse(IsTaken(medicationPatB),"Staff ticked it.");
+			Assert.IsTrue(IsTaken(medicationPatA));
+		}
+
+		///<summary>Nothing typed, or None: the form stores the same for both, an empty list.</summary>
+		[TestMethod]
+		public void EForm_AListThatBeganEmpty_AndStayedEmpty_StopsNothing() {
+			MedicationPat medicationPat=NewMed(Unique("Text"));
+			Assert.AreEqual(0,Import(NewMedForm(new EFormMedListLayout { PrefillCol1=false })).Count);
+			Assert.IsTrue(IsTaken(medicationPat));
+		}
+
+		///<summary>A list that was filled from the chart: what the patient took off it is ticked, but not what came into the chart after the form, nor what a form shows that was filled elsewhere.</summary>
+		[TestMethod]
+		[DataRow(false,false,true)]
+		[DataRow(true,false,false)]
+		[DataRow(false,true,false)]
+		public void EForm_AListThatWasFilled_StopsWhatItHadShown(bool isLaterInTheChart,bool isFilledElsewhere,bool isStopped) {
+			MedicationPat medicationPat=NewMed(Unique("Text"));
+			EForm eForm=NewMedForm(new EFormMedListLayout());
+			if(isLaterInTheChart) {
+				eForm.DateTimeShown=DateTime.Now.AddHours(-2);
+			}
+			eForm.Status=isFilledElsewhere ? EnumEFormStatus.Filled : EnumEFormStatus.None;
+			Import(eForm);
+			Assert.AreEqual(!isStopped,IsTaken(medicationPat));
+		}
+
+		///<summary>Allergies and problems of a form that was filled elsewhere, or that came into the chart after it: an empty box and a typed list say nothing of them; a No and None do.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void EForm_AllergiesAndProblemsNotKnownToBeShown_AreStoppedByAnAnswerOnly(bool isFilledElsewhere) {
+			(string box,string radio)=(Unique("Latex"),Unique("Pollen"));
+			(string box,string radio,string typed) problem=(Unique("Gout"),Unique("Asthma"),Unique("Vertigo"));
+			Allergy allergyBox=NewAllergy(box);
+			Allergy allergyRadio=NewAllergy(radio);
+			Disease diseaseBox=NewProblem(problem.box);
+			Disease diseaseRadio=NewProblem(problem.radio);
+			Disease diseaseTyped=NewProblem(problem.typed);
+			EForm eForm=NewEForm(Field("allergy:"+box,""),Field("allergy:"+radio,"N",EnumEFormFieldType.RadioButtons),Field("problem:"+problem.box,""),
+				Field("problem:"+problem.radio,"N",EnumEFormFieldType.RadioButtons),Typed("problemsOther",""));
+			if(isFilledElsewhere) {
+				eForm.Status=EnumEFormStatus.Filled;
+			}
+			else {
+				eForm.DateTimeShown=DateTime.Now.AddHours(-2);
+			}
+			Import(eForm,action:(form,grid) => {
+				Assert.AreEqual(box+" | (unchecked) | (tick to mark inactive) | ",GetRow(grid,box));
+				Assert.AreEqual(problem.box+" | (unchecked) | (tick to mark inactive) | ",GetRow(grid,problem.box));
+				Assert.AreEqual(problem.typed+" | (not on the form) | (tick to mark inactive) | ",GetRow(grid,problem.typed));
+			});
+			CollectionAssert.AreEqual(new[] { true,false,true,false,true },
+				new[] { IsActive(allergyBox),IsActive(allergyRadio),IsActive(diseaseBox),IsActive(diseaseRadio),IsActive(diseaseTyped) });
+			EForm eFormNone=NewEForm(Field("allergiesNone","X"),Field("problemsNone","X"));
+			eFormNone.Status=EnumEFormStatus.Filled;
+			Import(eFormNone);
+			Assert.IsFalse(IsActive(allergyBox) || IsActive(diseaseBox) || IsActive(diseaseTyped));
+		}
+
+		///<summary>An eForm that is imported by itself stops no medication; of a list that began empty, staff are told which ones the patient did not name.</summary>
+		[TestMethod]
+		public void EForm_ByItself_AListThatBeganEmpty_StopsNothing_AndTellsStaff() {
+			MedicationPat medicationPatA=NewMed(Unique("Text A"));
+			MedicationPat medicationPatB=NewMed(Unique("Text B"));
+			MedicationPat medicationPatC=NewMed(Unique("Text C"));
+			EForm NewForm(EFormMedListLayout eFormMedListLayout,string valueString) {
+				EForm eForm=NewMedForm(eFormMedListLayout,(medicationPatA.MedDescript,""));
+				eForm.ListEFormFields[0].ValueString=valueString??eForm.ListEFormFields[0].ValueString;
+				eForm.ListEFormFields.Add(Typed("allergiesOther",Unique("Pollen")));
+				eForm.ListEFormFields[1].AutoImport=true;
+				return eForm;
+			}
+			EFormImport.ImportAutoFields(NewForm(new EFormMedListLayout { PrefillCol1=false },null!),out List<string> listNotImported);
+			string line="Medications left in the chart (the form did not show them to the patient, and they are not on it): "+medicationPatB.MedDescript+"; "+medicationPatC.MedDescript;
+			CollectionAssert.AreEqual(new[] { line },listNotImported);
+			Assert.IsTrue(new[] { medicationPatA,medicationPatB,medicationPatC }.All(IsTaken));
+			Assert.AreEqual(line+"\r\nAsk the patient, then use Import on the form to stop the ones they no longer take.",EFormImport.GetNotImportedMessage(listNotImported));
+			StringAssert.EndsWith(DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString(),"\r\n"+line);
+			//Nothing to tell: the list was filled from the chart, says nothing, or is set not to be imported.
+			foreach(EForm eForm in new[] { NewForm(new EFormMedListLayout(),null!),NewForm(new EFormMedListLayout { PrefillCol1=false },""),
+				NewForm(new EFormMedListLayout { PrefillCol1=false,ImportCol1=false },null!) })
+			{
+				EFormImport.ImportAutoFields(eForm,out listNotImported);
+				Assert.AreEqual(0,listNotImported.Count);
+			}
+		}
+		#endregion Not known to have been shown
 
 		///<summary>What was not imported is still said first, and in its own words.</summary>
 		[TestMethod]

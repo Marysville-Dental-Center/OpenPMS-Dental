@@ -62,6 +62,22 @@ namespace OpenPmsDentalBusiness {
 			return (typed??"").Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x!="").ToList();
 		}
 
+		///<summary>Whether the form is known to have shown the patient their own allergies and problems: EFormFiller puts them in every form that is filled in the program. A form that was filled on
+		///another device or by another program does not say what it showed.</summary>
+		public static bool IsFilledFromChart(EForm eForm) {
+			return eForm.Status==EnumEFormStatus.None;
+		}
+
+		///<summary>Whether the form is known to have shown an entry of the chart, whose last change was at dateTStamp: not one that came, or was changed, after the form.</summary>
+		public static bool WasShown(EForm eForm,DateTime dateTStamp) {
+			return IsFilledFromChart(eForm) && dateTStamp<eForm.DateTimeShown.AddMinutes(1);//the form's own window keeps its time without the seconds
+		}
+
+		///<summary>The same for a medication. The list of a form can be set to begin empty; the filled form keeps the setting it was made with.</summary>
+		public static bool WasShown(EForm eForm,EFormMedListLayout eFormMedListLayout,MedicationPat medicationPat) {
+			return eFormMedListLayout.PrefillCol1 && WasShown(eForm,medicationPat.DateTStamp);
+		}
+
 		///<summary>Whether the name of a check box also stands in the typed box as an entry that is imported, which is one that is not spelled exactly as a check box (listChecks). Then its
 		///empty check box does not stop it.</summary>
 		public static bool IsTypedToo(string name,string? typed,List<string> listChecks) {

@@ -539,8 +539,8 @@ empty list the same way whether the patient ticked None or left it alone, so Non
 
 *An eForm that is imported by itself* never touches medications, so it stops none. When its medication list was not known to be filled and lacks medications that the patient has, the message and the Audit Trail name them.
 
-*Allergies and problems:* the same can happen, but only with a form filled elsewhere. In the program their boxes are always filled from the chart, with no setting against it, and an eForm that is imported by itself is always one of these. Of
-a form filled elsewhere, an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before. A sheet stops by a No only, which is an answer.
+*Allergies and problems:* the same can happen, but only with a form filled elsewhere, or with an entry that came into the chart or was changed after the form. In the program their boxes are always filled from the chart, with no setting
+against it, and an eForm that is imported by itself is always one of these, imported at once. In the other cases an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before. A sheet stops by a No only, which is an answer.
 
 *Text of Other, decided.* Reconcile Problems shows a problem of the patient that was entered as Other with its text, "Other - Vertigo", as the import window does. The list below it has the text in its Notes.
 

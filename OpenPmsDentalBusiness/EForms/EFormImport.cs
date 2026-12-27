@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using CodeBase;
+using Newtonsoft.Json;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
@@ -65,6 +66,28 @@ namespace OpenPmsDentalBusiness {
 			return "Problems not set inactive (No to \"Other\", and the patient has several)";
 		}
 
+		///<summary>The start of the line of the medications that the patient has and did not put on a list that began empty.</summary>
+		private const string MEDS_NOT_ON_FORM="Medications left in the chart (the form did not show them to the patient, and they are not on it): ";
+
+		///<summary>An import by itself never stops or adds a medication. When the list began empty, the staff learn which ones the patient did not name; blank when there are none.</summary>
+		private static string GetMedsNotOnFormText(EForm eForm,long patNum) {
+			EFormField eFormField=eForm.ListEFormFields.Find(x => x.FieldType==EnumEFormFieldType.MedicationList);
+			if(eFormField==null || eFormField.IsHiddenCondit || string.IsNullOrEmpty(eFormField.ValueString)) {
+				return "";//no list, or one that was never filled in: it says nothing
+			}
+			EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormField.ValueLabel);
+			if(!eFormMedListLayout.ImportCol1) {
+				return "";
+			}
+			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:false);
+			List<string> listNames=NameLikeness.GetNames(listMedicationPats);
+			HealthImportMatch.MatchMeds(Enumerable.Range(0,listNames.Count).Select(x => (listNames[x],listMedicationPats[x].PatNote)).ToList(),
+				JsonConvert.DeserializeObject<List<EFormMed>>(eFormField.ValueString),out List<EFormMedMatch> listEFormMedMatches);
+			List<string> listNamesLeft=Enumerable.Range(0,listNames.Count).Where(x => !listEFormMedMatches[x].IsOnForm && !string.IsNullOrWhiteSpace(listNames[x])
+				&& !HealthImportMatch.WasShown(eForm,eFormMedListLayout,listMedicationPats[x])).Select(x => listNames[x]).ToList();
+			return listNamesLeft.Count==0 ? "" : MEDS_NOT_ON_FORM+string.Join("; ",listNamesLeft);
+		}
+
 		///<summary>The start of the line of a name that looks almost like another one. It says nothing of whether the entry was imported: it may have been, or not.</summary>
 		private const string CHECK_NAME="Check the name of ";
 
@@ -112,9 +135,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<string> listNamesToCheck=listNotImported.FindAll(x => x.StartsWith(CHECK_NAME,StringComparison.Ordinal));
 			List<string> listMessages=new List<string>();
-			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x))));
+			List<string> listMedsNotOnForm=listNotImported.FindAll(x => x.StartsWith(MEDS_NOT_ON_FORM,StringComparison.Ordinal));
+			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x) && !listMedsNotOnForm.Contains(x))));
 			if(listNamesToCheck.Count>0) {
 				listMessages.Add(Lans.g("EFormImport","These names may be misspelled, or be in the chart twice:")+"\r\n"+string.Join("\r\n",listNamesToCheck));
+			}
+			if(listMedsNotOnForm.Count>0) {
+				listMessages.Add(string.Join("\r\n",listMedsNotOnForm)+"\r\n"+Lans.g("EFormImport","Ask the patient, then use Import on the form to stop the ones they no longer take."));
 			}
 			return string.Join("\r\n\r\n",listMessages.Where(x => x!=""));
 		}
@@ -358,6 +385,10 @@ namespace OpenPmsDentalBusiness {
 				listChangesAll.AddRange(listChangesProblems);
 			}
 			listNotImported.AddRange(listNamesToCheck);
+			string medsNotOnForm=GetMedsNotOnFormText(eForm,patient.PatNum);
+			if(medsNotOnForm!="") {
+				listNotImported.Add(medsNotOnForm);
+			}
 			EFormField eFormFieldReferral=listEFormFields.Find(x => x.DbLink=="referredFrom");
 			if(eFormFieldReferral!=null && !isRouted) {
 				string changeReferral=ImportReferredFrom(patient.PatNum,eFormFieldReferral.ValueString);

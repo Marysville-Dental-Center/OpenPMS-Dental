@@ -1756,7 +1756,9 @@ namespace OpenPmsDental {
 								continue;//None has stopped it already, or the patient typed it, in another spelling than the box
 							}
 							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(strAllergyCheck,listAllergiesSame.Select(x=>x.Reaction));
-							listAllergiesSame.ForEach(x=>SetRemove(x,"(unchecked)",isTicked:!isWhichUnknown));
+							//A No is an answer. An empty box is one only if the patient was shown the check mark.
+							listAllergiesSame.ForEach(x=>SetRemove(x,"(unchecked)",
+								isTicked:!isWhichUnknown && (listEFormFieldsAllergyCheck[i].ValueString=="N" || HealthImportMatch.WasShown(EFormCur,x.DateTStamp))));
 						}
 						else{
 							//db is already accurate
@@ -1811,8 +1813,10 @@ namespace OpenPmsDental {
 							continue;//The list was never filled in: it says nothing. One without any medication is "[]". And a medication without a name can't be on it.
 						}
 						//This patient med is not in the import list, so it needs to be removed. If only its name is there, for another one of the same name, then staff decide.
-						SetRemove(listMedicationPats[a],eFormMedMatch.IsNameOnForm ? "(same name on the form)" : "(removed)",
-							isTicked:!eFormMedMatch.IsNameOnForm && eFormMedListLayout.ImportCol1);
+						//The same if the patient was not shown it: then it isn't known that they left it out.
+						bool wasShown=HealthImportMatch.WasShown(EFormCur,eFormMedListLayout,listMedicationPats[a]);
+						SetRemove(listMedicationPats[a],eFormMedMatch.IsNameOnForm ? "(same name on the form)" : wasShown ? "(removed)" : "(not on the form)",
+							isTicked:!eFormMedMatch.IsNameOnForm && wasShown && eFormMedListLayout.ImportCol1);
 						continue;
 					}
 					//Now we know that this med is already present in the list.
@@ -1947,8 +1951,9 @@ namespace OpenPmsDental {
 							//This is common because of prefill.
 							continue;
 						}
-						//This pt disease is not in typed in the box, so we remove it.
-						SetRemove(listDiseasesPat[a],"(removed)");
+						//This pt disease is not in typed in the box, so we remove it, if the patient was shown it there.
+						bool wasShown=HealthImportMatch.WasShown(EFormCur,listDiseasesPat[a].DateTStamp);
+						SetRemove(listDiseasesPat[a],wasShown ? "(removed)" : "(not on the form)",isTicked:wasShown);
 					}
 				}//if problemsOther
 				List<EFormField> listEFormFieldsProblemCheck=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:"));
@@ -2002,7 +2007,9 @@ namespace OpenPmsDental {
 								continue;//None has stopped it already, or the patient typed it, in another spelling than the box
 							}
 							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(strProblemCheck,listDiseasesSame.Select(x=>x.PatNote));
-							listDiseasesSame.ForEach(x=>SetRemove(x,"(unchecked)",isTicked:!isWhichUnknown));
+							//A No is an answer. An empty box is one only if the patient was shown the check mark.
+							listDiseasesSame.ForEach(x=>SetRemove(x,"(unchecked)",
+								isTicked:!isWhichUnknown && (listEFormFieldsProblemCheck[i].ValueString=="N" || HealthImportMatch.WasShown(EFormCur,x.DateTStamp))));
 						}
 						else{
 							//db is already accurate

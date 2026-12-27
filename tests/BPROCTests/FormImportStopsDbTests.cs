@@ -78,7 +78,7 @@ namespace BPROCTests {
 		}
 
 		private EForm NewEForm(params EFormField[] arrayFields) {
-			return new EForm { PatNum=_patNum,Description="Synthetic",ListEFormFields=arrayFields.ToList() };
+			return new EForm { PatNum=_patNum,Description="Synthetic",DateTimeShown=DateTime.Now.AddMinutes(1),ListEFormFields=arrayFields.ToList() };
 		}
 
 		private EForm NewMedForm(EFormMedListLayout? eFormMedListLayout,params (string name,string strength)[] arrayMeds) {
