@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 					OpenPmsDentalBusiness.Api.Email.ApiEmail.GetClient().SetOAuthClientSecret("Google",clientSecret);
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-					MessageBox.Show(this,Lan.g(this,"The client secret was not saved, so nothing was saved.")+"\r\n"+ex.Message);
+					MessageBox.Show(this,ex.GetMessageAfter(Lan.g(this,"The client secret was not saved, so nothing was saved.")));
 					return;
 				}
 			}

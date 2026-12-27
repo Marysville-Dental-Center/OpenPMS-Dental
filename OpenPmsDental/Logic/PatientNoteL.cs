@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 				actionSave();
 			}
 			catch(ApiException ex) {
-				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(Lan.g("PatientNoteL","This note was not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+text);
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste((ex.IsMaybeSaved ? "" : Lan.g("PatientNoteL","This note was not saved:")+" ")+SetupListsL.GetText(ex)+"\r\n\r\n"+text);
 				msgBoxCopyPaste.ShowDialog();
 			}
 		}

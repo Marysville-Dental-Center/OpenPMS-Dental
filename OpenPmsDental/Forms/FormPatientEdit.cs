@@ -2940,7 +2940,7 @@ End of Checklist================================================================
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				MsgBox.Show(Lan.g(this,"The communication opt-outs were not saved, so nothing was saved:")+" "+ex.Message);
+				MsgBox.Show(ex.GetMessageAfter(Lan.g(this,"The communication opt-outs were not saved, so nothing was saved:")," "));
 				return;
 			}
 			result=Patients.SavePatientEdit(Security.CurUser,Patient,_patientOld,_patientNote,_patientNoteOld,_ehrPatient,_ehrPatientOld,Family,IsNew,checkRestrictSched.Checked,checkArriveEarlySame.Checked,

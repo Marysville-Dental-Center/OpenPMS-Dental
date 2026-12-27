@@ -114,7 +114,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				Save(appointmentEditSave,funcAsk);
 				return true;
 			}
-			catch(ApiException ex) when((ex.Status==409 || ex.Status==422) && !(ex is SetupLists.ApiConfirmDeclinedException)) {
+			catch(ApiException ex) when((ex.Status==409 || ex.Status==422) && !ex.IsSaveInDoubt && !(ex is SetupLists.ApiConfirmDeclinedException)) {
 				ApiLog.Write("MA-ROUTE-APPT: a new appointment does not hold its time while its window is open: "+ex.ToLogLine());
 				return false;
 			}

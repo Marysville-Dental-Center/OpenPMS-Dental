@@ -809,7 +809,7 @@ namespace OpenPmsDental{
 				}
 			}
 			catch(ApiException ex) {
-				MessageBox.Show(this,Lan.g(this,"The email address was not saved.")+"\r\n"+ex.Message);
+				MessageBox.Show(this,ex.GetMessageAfter(Lan.g(this,"The email address was not saved.")));
 				return false;
 			}
 			DataValid.SetInvalid(InvalidType.Email);

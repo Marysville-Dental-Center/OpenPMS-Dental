@@ -131,7 +131,7 @@ namespace OpenPmsDental {
 						_sheetWindowSave!.SaveLetter(SheetCur,sheetSaveOptions);
 						_documentLetter=null;
 					}
-					catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {//refused for good: the PDF belongs to nothing
+					catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && !ex.IsSaveInDoubt) {//refused for good: the PDF belongs to nothing
 						DeleteLetterPdf();
 						throw;
 					}

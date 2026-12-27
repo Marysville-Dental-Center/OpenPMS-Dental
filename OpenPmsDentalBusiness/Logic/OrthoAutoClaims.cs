@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Whether the API surely made no claim: it refused the request, or never got it. Not after a lost answer, a failure of the server, an answer that cannot be read or one
 		///of something before the API.</summary>
 		public static bool IsSurelyNotMade(ApiException apiException) {
-			if(apiException.IsEarlierTryLost) {
+			if(apiException.IsEarlierTryLost || apiException.IsSaveInDoubt) {
 				return false;
 			}
 			if(apiException is ApiUnavailableException apiUnavailableException) {

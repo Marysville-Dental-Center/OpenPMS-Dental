@@ -228,7 +228,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return false;//the session: the begin itself was not asked
 			}
 			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
-				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300) || apiException.IsSaveInDoubt;
 		}
 
 		///<summary>Whether the API did not look at the begin: no answer, or one of the session or the server. Any other refusal says that its key began nothing, for the API looks for the key

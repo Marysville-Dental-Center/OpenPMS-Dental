@@ -237,6 +237,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 - When something was saved and the program could not use the OpenPMS API's answer, the message said only that the answer could not be read, or that it could not be saved. It now says that it was saved,
   and to look at what was saved before doing it again.
+- When the OpenPMS API can't say whether something was saved or sent, the message says so, and where to look first: the patient's sent e-mails, the account's collection entries, the list of the runs. It is
+  never sent again by itself. The A/R Manager no longer says that accounts have to be sent again when they may have reached Transworld.
 - An adjustment of the stock, a copied schedule or another save without a window of its own that got no answer is not made twice when the same is pressed again within ten minutes, before anything else is saved.
 
 ### Computers in another time zone than the practice

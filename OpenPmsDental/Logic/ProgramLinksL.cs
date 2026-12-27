@@ -24,7 +24,8 @@ namespace OpenPmsDental {
 
 		///<summary>Runs func off the UI thread behind a progress window and returns true with its result; or tells the user why it could not be done
 		///(action names it: "Sending the credentials") and returns false. With isQuiet, nothing is shown and the reason is returned in error.</summary>
-		public static bool TryRun<T>(string waitMessage,string action,Func<ProgramLinksClient,T> func,out T result,out string error,bool isQuiet=false) {
+		public static bool TryRun<T>(string waitMessage,string action,Func<ProgramLinksClient,T> func,out T result,out string error,bool isQuiet=false,Action<ApiException>? actionFailed=null)
+		{
 			result=default!;
 			error="";
 			ProgramLinksClient? programLinksClient=CreateClient();
@@ -50,6 +51,7 @@ namespace OpenPmsDental {
 				catch(ApiException ex) {
 					ApiLog.Write(action+": "+ex.ToLogLine());
 					error=ProgramLinkRules.GetRefusalText(ex,action);
+					actionFailed?.Invoke(ex);
 				}
 			}
 			if(!isQuiet) {

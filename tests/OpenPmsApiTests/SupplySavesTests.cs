@@ -334,6 +334,36 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>save_in_doubt: a 409 that is no refusal. The message is the program's and says where to look, and nothing is sent again by itself.</summary>
+		[TestMethod]
+		public void ASaveInDoubt_SaysSo_AndIsNotTriedAgain() {
+			_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => throw new FakeSetupListsApi.Refusal(409,"save_in_doubt","Not saved for sure."));
+			ApiException ex=Assert.Throws<ApiException>(() => B.InventoryTracking.Adjust(41,0,-7,"Dropped"));
+			Assert.IsTrue(ex.IsSaveInDoubt && ex.IsMaybeSaved);
+			Assert.AreEqual("It may have been saved. Look before you save again.",ex.Message);
+			Assert.AreEqual("",ex.UserDetail);
+			Assert.AreEqual(ex.Message,ex.GetMessageAfter("It was not saved."));
+			Assert.AreEqual(1,GetKeys().Count);
+			Assert.IsFalse(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsRefusedForGood(ex));
+			Assert.IsTrue(ex.IsMaybeDone);
+			Assert.AreEqual(ex.Message,OpenPmsDentalBusiness.Api.ProgramLinks.ProgramLinkRules.GetRefusalText(ex,"Sending"));
+			ApiUnavailableException exNoAnswer=new ApiUnavailableException("adjustSupplyStock","No answer.");
+			Assert.IsFalse(exNoAnswer.IsMaybeDone);
+			typeof(ApiUnavailableException).GetProperty(nameof(ApiUnavailableException.MayHaveReachedApi))!.SetValue(exNoAnswer,true);//as the transport sets it
+			Assert.IsTrue(exNoAnswer.IsMaybeDone);
+			ApiException exRefused=new ApiException("adjustSupplyStock",409,"conflict","","Not now.");
+			Assert.IsFalse(exRefused.IsMaybeDone);
+			Assert.IsFalse(exRefused.IsMaybeSaved);
+			Assert.AreEqual("It was not saved.\r\nNot now.",exRefused.GetMessageAfter("It was not saved."));
+			foreach((ApiOperation apiOperation,string where) in new[] { (ApiOperations.SendEmailMessage,"sent e-mails"),(ApiOperations.SendTransworldPlacements,"collection entries"),(ApiOperations.SendCommText,"text messages"),
+				(ApiOperations.SendClaims,"history"),(ApiOperations.SendStatements,"Billing"),(ApiOperations.RunLateCharges,"list of its runs"),(ApiOperations.RunWorkflowJob,"Workflow") })
+			{
+				string text=ApiException.GetInDoubtText(apiOperation.OperationId);
+				StringAssert.Contains(text,where);
+				Assert.IsFalse(text.Contains("not saved"),text);
+			}
+		}
+
 		///<summary>An hour later the same adjustment is meant.</summary>
 		[TestMethod]
 		public void AKeptKey_OfASaveWithoutAnObject_IsForgottenAfterTenMinutes() {

@@ -372,7 +372,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(IsRefusal(apiException)) {
 				return false;
 			}
-			if(apiException.IsEarlierTryLost) {
+			if(apiException.IsEarlierTryLost || apiException.IsSaveInDoubt) {
 				return true;
 			}
 			if(apiException.OperationId!=ApiOperations.SubmitClearinghouseBatch.OperationId || apiException.Code.StartsWith(CODE_EVIDENCE,StringComparison.Ordinal)) {
@@ -386,7 +386,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private static bool IsRefusal(ApiException apiException) {
 			return apiException.OperationId==ApiOperations.SubmitClearinghouseBatch.OperationId && apiException.Status>=400 && apiException.Status<500
 				&& apiException.Status!=401 && apiException.Status!=403 && apiException.Status!=408 && apiException.Status!=429
-				&& apiException.Code!=CODE_BUSY && apiException.Code!=CODE_IN_PROGRESS && !LegacyFinish.IsNotTheApis(apiException);
+				&& apiException.Code!=CODE_BUSY && apiException.Code!=CODE_IN_PROGRESS && !apiException.IsSaveInDoubt && !LegacyFinish.IsNotTheApis(apiException);
 		}
 
 		///<summary>Imports a batch's acknowledgement as any clearinghouse's report (after the claims are marked sent, so it matches their batch).</summary>

@@ -714,6 +714,9 @@ namespace OpenPmsDentalBusiness.Api {
 						GetForbiddenMessage(apiOperation,code,title,CleanLines(problem?.Detail,1000),listPermissions,isDateLimit)) {
 						IsPermissionNamed=listPermissions.Count>0,UserDetail=AddPermissions(GetUserDetail(apiOperation,status,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
+			if(status==409 && code=="save_in_doubt") {//no refusal: the message, which every window shows, says so and where to look
+				throw Fail(new ApiException(apiOperation.OperationId,status,code,requestId,ApiException.GetInDoubtText(apiOperation.OperationId),retryAfterSeconds));
+			}
 			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
 				string detailInUse=GetUserDetail(apiOperation,status,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists

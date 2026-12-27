@@ -3006,7 +3006,7 @@ namespace OpenPmsDental{
 				messageProblem=TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
-				MessageBox.Show(this,TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
+				MessageBox.Show(this,TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
 				HasNoteChanged=true;
 				return;
 			}

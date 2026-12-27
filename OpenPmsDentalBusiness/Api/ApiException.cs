@@ -60,6 +60,49 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The API said that it saved (2xx), and its answer cannot be read or used: it must not be done again as if nothing had happened. A message that says "not saved" is wrong then.</summary>
 		public bool IsSavedUnread => Status>=200 && Status<300 && Code=="invalid_answer" && _hashSetSaves.Contains(OperationId);
 
+		private const string CodeSaveInDoubt="save_in_doubt";
+		///<summary>The API can't say whether it saved: it may have. Not a refusal, though it is a 409: nothing is sent again by itself, and no key of an earlier try helps. The message says where to look first
+		///(GetInDoubtText).</summary>
+		public bool IsSaveInDoubt => Status==409 && Code==CodeSaveInDoubt;
+
+		///<summary>It was saved, or may have been. Whoever shows the failure doesn't say that it was not saved.</summary>
+		public bool IsMaybeSaved => IsSavedUnread || IsSaveInDoubt;
+
+		///<summary>Whether the API may have done what it was asked: as IsMaybeSaved, and when no answer came to this or an earlier try, or the server failed. False for a refusal, and when nothing went out.</summary>
+		public bool IsMaybeDone => IsMaybeSaved || IsEarlierTryLost || Status>=500 || (this is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi);
+
+		///<summary>The message for the user, after textNotSaved ("The note was not saved:") when that is so.</summary>
+		public string GetMessageAfter(string textNotSaved,string textBetween="\r\n") {
+			return IsMaybeSaved ? Message : textNotSaved+textBetween+Message;
+		}
+
+		///<summary>What staff read for save_in_doubt: what may have been done, and where to look before it is done again.</summary>
+		public static string GetInDoubtText(string operationId) {
+			switch(operationId) {
+				case "sendEmailMessage":
+					return Lans.g("ApiException","The e-mail may have been sent. Look at the patient's sent e-mails before you send it again.");
+				case "sendCommText":
+					return Lans.g("ApiException","The text message may have been sent. Look at the patient's text messages before you send it again.");
+				case "sendTransworldPlacements":
+					return Lans.g("ApiException","The account may have been placed with Transworld. Look at the account's collection entries before you send it again.");
+				case "sendClaims":
+				case "resendClaim":
+				case "submitClearinghouseBatch":
+					return Lans.g("ApiException","The claim may have been sent. Look at its history before you send it again.");
+				case "sendStatements":
+				case "createBillingStatements":
+					return Lans.g("ApiException","The statements may have been made or sent. Look at the list in Billing before you do it again.");
+				case "startFeeToolRun":
+					return Lans.g("ApiException","The change of the fees may have been started. Look at the fee schedule before you start it again.");
+				case "runWorkflowJob":
+					return Lans.g("ApiException","The run may have been started. Look at the list of runs in Workflow before you start it again.");
+			}
+			if((operationId.StartsWith("run",StringComparison.Ordinal) && operationId.EndsWith("Charges",StringComparison.Ordinal)) || operationId=="runAging") {
+				return Lans.g("ApiException","The run may have been started. Look at the list of its runs before you start it again.");
+			}
+			return Lans.g("ApiException","It may have been saved. Look before you save again.");
+		}
+
 		///<summary>The operations that write, by their IDs. A POST without an Idempotency-Key only reads or calculates.</summary>
 		private static readonly HashSet<string> _hashSetSaves=new HashSet<string>(ApiOperations.All.Concat(Rows.ApiRowTables.All
 			.SelectMany(x => new[] { x.Get,x.Create,x.Update,x.Delete,x.GetAll,x.ReplaceAll }).Where(x => x!=null).Select(x => x!))

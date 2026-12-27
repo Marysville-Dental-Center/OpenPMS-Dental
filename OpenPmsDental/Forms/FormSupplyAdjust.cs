@@ -46,7 +46,7 @@ namespace OpenPmsDental {
 			try {
 				InventoryTracking.Adjust(SupplyNum,comboLot.GetSelected<SupplyLot>()?.SupplyLotNum??0,textChange.Value,textReason.Text);
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status>=400 && ex.Status<500) {//MA-ROUTE-ACCT: refused, so nothing was saved
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status>=400 && ex.Status<500 && !ex.IsSaveInDoubt) {//MA-ROUTE-ACCT: refused, so nothing was saved
 				SetupListsL.ShowRefusal(ex);
 				return;
 			}

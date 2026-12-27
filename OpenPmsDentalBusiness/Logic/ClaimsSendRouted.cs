@@ -160,7 +160,7 @@ namespace OpenPmsDentalBusiness {
 				return false;//getClaim before a Resend, the session: the send itself was not made
 			}
 			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
-				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300) || apiException.IsSaveInDoubt;
 		}
 
 		///<summary>After a failed send of the claims, timeSpan ago: true when they went all the same (the send is all or nothing). A refusal is shown and

@@ -294,7 +294,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>The API said no, to what was sent: it is there, and another request can be taken.</summary>
 		private static bool IsRefusal(ApiException apiException) {
 			return !(apiException is SetupLists.ApiConfirmDeclinedException) && apiException.Status>=400 && apiException.Status<500 && apiException.Status!=401
-				&& apiException.Status!=429;
+				&& apiException.Status!=429 && !apiException.IsSaveInDoubt;
 		}
 
 		///<summary>Stores the new procedure of an open Edit Procedure window before its Save, for what needs its number (a referral, an estimate, an adjustment): as a planned

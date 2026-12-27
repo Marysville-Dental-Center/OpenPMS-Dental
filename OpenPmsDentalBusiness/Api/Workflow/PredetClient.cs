@@ -212,6 +212,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(ex is ApiForbiddenException) {
 				return "The decision was not saved: deciding predeterminations needs the Predetermination Decision permission (Setup > Users and Security > Security).";
 			}
+			if(ex.IsMaybeSaved) {
+				return ex.Message;
+			}
 			if(ex.Status==409) {
 				return "The decision was not saved: a predetermination already sent is not changed here. Right-click it and choose Withdraw to have it "
 					+"withdrawn with the payer.";

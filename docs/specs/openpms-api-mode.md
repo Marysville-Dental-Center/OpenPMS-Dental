@@ -193,6 +193,9 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   `409`/`422` become the problem's own `title`; any other failure an `ApiException` with the request ID, logged with context, never with
   patient data. A `403` with `client_not_trusted_for_users` says the API has not registered this computer's certificate as a workstation
   client (Setup shows the certificate's SHA-256 fingerprint, which the API registers).
+  **`409 save_in_doubt` is no refusal:** the API can't say whether it saved. The message is the program's, by the kind of operation, and says where to look first ("The e-mail may have been sent. Look at
+  the patient's sent e-mails before you send it again."; `ApiException.GetInDoubtText`). No window says "not saved" then (`IsMaybeSaved`, as for an answer that can't be read), and nothing is sent again
+  by itself.
 - **The API down:** a routed area is unavailable, with "The OpenPMS API at <address> is not answering; <area> cannot be used until it is
   back." Nothing falls back to writing the database (that would make a second writer); the rest of the program keeps working (owner,
   2026-11-29: "Unavailable until back").

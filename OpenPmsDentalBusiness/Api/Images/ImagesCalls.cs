@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			try {
 				return SendKeptAgain<JsonObject>(saved,apiOperation,listSigners);
 			}
-			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {
+			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && !ex.IsSaveInDoubt) {
 				ApiLog.Write("MA-ROUTE-FORMS: a save without an answer was refused when it was sent again: "+ex.ToLogLine());
 				return null;
 			}

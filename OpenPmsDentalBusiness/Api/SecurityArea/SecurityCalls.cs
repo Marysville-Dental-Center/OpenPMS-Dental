@@ -156,7 +156,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		///that the save may have been done, and for a refusal that is over in a moment.</summary>
 		public static bool IsRefusedForGood(ApiException apiException) {
 			return apiException.Status>=400 && apiException.Status<500 && apiException.Status!=401 && apiException.Status!=408 && apiException.Status!=429
-				&& apiException.Code!="record_busy" && apiException.Code!="idempotency_in_progress";
+				&& !apiException.IsSaveInDoubt && apiException.Code!="record_busy" && apiException.Code!="idempotency_in_progress";
 		}
 
 		///<summary>Throws when the API cannot be used, or someone else ended the session: nothing is then written directly.</summary>

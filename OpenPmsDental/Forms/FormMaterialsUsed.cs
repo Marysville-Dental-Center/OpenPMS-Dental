@@ -552,7 +552,7 @@ namespace OpenPmsDental {
 			try {
 				listProcNumsSkipped=InventoryTracking.ConfirmMaterials(_listProcNums,listLines,reasonImplantWithoutLot);
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.IsSavedUnread) {
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.IsMaybeSaved) {
 				MessageBox.Show(this,ex.Message);
 				return;
 			}

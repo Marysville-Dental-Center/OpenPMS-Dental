@@ -1460,11 +1460,12 @@ namespace OpenPmsDental {
 				listPatNumsToSend.Add(pAgingCur.PatNum);
 			}
 			string messageSend="";
+			bool isMaybeSent=false;
 			if(listPatNumsToSend.Count>0) {
 				Cursor=Cursors.Default;
 				if(ProgramLinksL.TryRun(Lan.g(this,"Sending the accounts to Transworld..."),"Sending the accounts to Transworld",
 					x => x.SendTransworldPlacements(listPatNumsToSend,ProgramLinkRules.GetTransworldServiceType(serviceType.ToString())),
-					out SystemTransworldSendResult systemTransworldSendResult,out _))
+					out SystemTransworldSendResult systemTransworldSendResult,out _,actionFailed:ex => isMaybeSent=ex.IsMaybeDone))
 				{
 					TransworldSendSummary transworldSendSummary=ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,listPatNumsToSend);
 					listFailedPatNums.AddRange(transworldSendSummary.PatNumsNotSent);
@@ -1498,6 +1499,9 @@ namespace OpenPmsDental {
 			if(messageSend!="") {
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(messageSend);
 				msgBoxCopyPaste.ShowDialog();
+			}
+			else if(isMaybeSent) {//never "will have to be resent"
+				MessageBox.Show(listPatNumsToSend.Count+" "+Lan.g(this,"accounts may have reached Transworld. Look at their collection entries before you send them again."));
 			}
 			else if(listFailedPatNums.Count>0) {
 				MessageBox.Show(listFailedPatNums.Count+" "+Lan.g(this,"accounts did not upload successfully.  They have not been marked as sent to "
@@ -1856,10 +1860,11 @@ namespace OpenPmsDental {
 				listPatNumsToSend.Add(pAgingCur.PatNum);
 			}
 			string messageSend="";
+			bool isMaybeSent=false;
 			if(listPatNumsToSend.Count>0) {
 				if(ProgramLinksL.TryRun(Lan.g(this,"Updating the accounts with Transworld..."),"Updating the accounts with Transworld",
 					x => x.UpdateTransworldAccountStatus(listPatNumsToSend,transType.ToString(),newBillType.DefNum,"ArManager"),
-					out SystemTransworldSendResult systemTransworldSendResult,out _))
+					out SystemTransworldSendResult systemTransworldSendResult,out _,actionFailed:ex => isMaybeSent=ex.IsMaybeDone))
 				{
 					TransworldSendSummary transworldSendSummary=ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,listPatNumsToSend);
 					listFailedPatNums.AddRange(transworldSendSummary.PatNumsNotSent);
@@ -1876,6 +1881,9 @@ namespace OpenPmsDental {
 			if(messageSend!="") {
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(messageSend);
 				msgBoxCopyPaste.ShowDialog();
+			}
+			else if(isMaybeSent) {//never "will have to be resent"
+				MessageBox.Show(listPatNumsToSend.Count+" "+Lan.g(this,"accounts may have reached Transworld. Look at their collection entries before you send them again."));
 			}
 			else if(listFailedPatNums.Count>0) {
 				MessageBox.Show(listFailedPatNums.Count+" "+Lan.g(this,"accounts did not upload successfully.  They have not been marked as sent to "

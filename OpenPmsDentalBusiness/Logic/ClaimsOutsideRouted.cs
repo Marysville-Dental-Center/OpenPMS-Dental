@@ -199,7 +199,7 @@ namespace OpenPmsDentalBusiness {
 					"SubscriberDeleted "+Num(insSubNum),isThrowOnCancel:true,funcAsk:funcAsk);
 			}
 			catch(ApiException ex) {
-				string prefix=ex.Status==409 || ex.Status==422 ? prefixNotAllowed : "";
+				string prefix=(ex.Status==409 && !ex.IsSaveInDoubt) || ex.Status==422 ? prefixNotAllowed : "";
 				throw Refused("reassignClaimReferences","subscriber "+Num(insSubNum)+" deleted",ex,prefix);
 			}
 		}

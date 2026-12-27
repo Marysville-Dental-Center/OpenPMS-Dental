@@ -179,6 +179,12 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 				case ProgramLinksClient.CodeCollectionBillingTypeMissing:
 					return message;
 			}
+			if(apiException.IsMaybeSaved) {
+				return message;
+			}
+			if(apiException.Status==0 && apiException.IsMaybeDone) {
+				return action+" may have been done: the OpenPMS API did not answer. "+message;
+			}
 			if(apiException.Status==0) {
 				return action+" could not be done: the OpenPMS API could not be reached. "+message;
 			}

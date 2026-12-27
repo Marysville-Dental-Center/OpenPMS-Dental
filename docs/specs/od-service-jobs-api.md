@@ -234,6 +234,10 @@ Each is off until the practice turns it on, with its credentials in the API's ke
 - **Transworld:** a `TransworldSync` job at the send time and repeat interval: builds the update messages (payments, adjustments, charges
   of guarantors placed with Transworld) from the manual and the program's message builders, uploads them by SFTP per clinic, writes
   `tsitranslog`, sets the paid-in-full billing type. New work (the program never had the sync).
+  **A placement sent twice, waiting for the specification** (2026-12-27): when an upload for one of the accounts is not settled, or went out the same day, `sendTransworldPlacements` answers 409
+  `confirm_required` with the time of that earlier placement, and places nothing. Once the generated client has it, the A/R Manager's send shows the question with that time ("This account may have been
+  placed with Transworld already, on ... Send it again?", No as the default) and sends the same request again with the reason in `Confirm` only after Yes; for several accounts it names them, as
+  staff know them. Until then the refusal is shown and nothing is sent. A 409 `save_in_doubt` is not that question: the account may be placed, and staff look at its collection entries first.
 - **Other clearinghouses' reports: not changed** (question 6, the owner: "Skip making changes to the built-in clearinghouse"): the
   program keeps retrieving reports from the ten clearinghouses Open Dental built in, on the one chosen computer, with their automatic ERA
   posting; "Receive Reports by Service" stays as it is. The OpenPMS API clearinghouse needs no adapter.
