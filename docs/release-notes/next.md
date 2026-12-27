@@ -521,11 +521,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Two ERAs of one file for the same claim:** the second one is a supplemental payment now. Auto Process left it to staff ("The ERA should be providing the initial payment"), and if the first payment had been typed in Edit Claim, the second ERA could count as entered although its payment was not in the claim. Of ERAs that came at the same time, the one with the lower number is the earlier.
 - **Auto Process and payments typed by hand:** an ERA with a further payment is not posted by itself any more when the claim has a payment that was not entered from an ERA, because that one may already include it. The message says so, and staff enter it from the ERA if it is missing.
 - **ERAs whose payment is missing in the claim:** when a payment had been typed by hand, an ERA with another amount or a second payment counted as entered, and nobody saw the money that was missing. It is Unprocessed now, unless the claim shows its amount or its check number. This is for ERAs that come after this update. **When the payment in the claim is right after all,** for example typed with another split, there are three ways, the easiest first:
-  1. open the insurance payment (check) and enter the ERA's Check# or Reference# as its **Check #**;
-  2. correct the amounts in the claim;
+  1. open the insurance payment (check) and enter the ERA's Check# or Reference# as its **Check #**; the list of ERAs then shows the new status when it is refreshed;
+  2. correct the amounts in the claim, and open and close the ERA once more for its status in the list;
   3. in the ERA window, select the claim and click **Detach Claim**.
 
-  The list of ERAs shows the new status after the ERA was opened and closed once more. Such an ERA cannot be deleted while its claim is received, as before.
+  When that number is removed from the insurance payment, or the claim is detached from it, or the payment is deleted, the ERA is open again in the list. Such an ERA cannot be deleted while its claim is received, as before.
 - **The message after Auto Process** says again whose claims were not entered. With the claims in the OpenPMS API it gave only the reason.
 - **Ortho Auto Claims:** each automatic procedure kept a second estimate that belonged to no claim, since version 0.5. It has one now. The claims and the balances were right, but the Account said "(unsent)" beside the procedure, and New Claim without a selection could stop with "Not allowed to send a procedure to the same insurance company twice." Database Maintenance removes the old ones ("Duplicate ClaimProc estimates for the same InsPlan").
 - **Ortho Auto Claims, when a claim is refused:** the message at the end names each patient with the reason. The completed procedure made for the refused claim is taken back; before, it stayed on the account, and each

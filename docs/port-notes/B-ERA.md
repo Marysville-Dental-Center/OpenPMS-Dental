@@ -118,6 +118,16 @@ Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pa
 
 **When the typed payment is the ERA's after all** (typed with another split): the ERA's check or EFT number in the insurance payment, or the amounts corrected in the claim, or the claim detached from the ERA. Finalize Payment in the ERA window writes the number itself when the typed payment is in no insurance payment yet. The empty Recd cell of such a claim says so in its tool tip, in both windows.
 
+**The stored status follows the insurance payment** (`Etrans835s.UpdateStatusesForPayment`, `UpdateStatusesForDetached`). It gets the value that closing the ERA window would store, for the ERAs of the payment's claims whose number, compared as above, is
+
+| After | the number is | which ERAs |
+|---|---|---|
+| the payment is saved with another check number; claims are attached to it in the batch window; Finalize Payment in the ERA window | the payment's | those not finalized |
+| the payment is saved with another check number | the one it had before | all, since only that number may have shown the payment |
+| claims are detached in the batch window; the payment is deleted | the payment's | all |
+
+It takes one query (deleting a payment a second one, for its claims), none when the number stays the same or there is none, and a failure is logged without touching the payment. A payment that Finalize Payment in Edit Claim makes has no number while it gets its claims; the status follows when the number is saved. No window puts a single row on a payment with a number or takes one off. The OpenPMS API does the same in its own saves of a payment.
+
 What can still be shown as Unprocessed without need: a payment typed by hand that holds two ERAs' money, without either check number. Telling it for certain takes the earlier ERA's amount for the claim, which is only in its file.
 
 **Since when:** ERAs that came since the update to the first release above 0.5.3 (`EraUnlinkedPayments.GetDateTimeFirstEra`, from `updatehistory`; Open Dental's versions there have four parts and are left out). A database without such a row has the rule for all ERAs. The method is the one place to change if older ERAs shall be shown so too.

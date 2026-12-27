@@ -318,6 +318,7 @@ namespace OpenPmsDental{
 					hasClaimNoValidReceivedPayments=true;
 				}
 			}
+			Etrans835s.UpdateStatusesForPayment(_claimPayment.ClaimPaymentNum,_claimPayment.CheckNum);
 			if(hasClaimNoValidReceivedPayments) {
 				MsgBox.Show(this,"There was at least one outstanding claim selected with no valid received payments.");
 			}
@@ -335,6 +336,7 @@ namespace OpenPmsDental{
 			List<ClaimPaySplit> listClaimPaySplits=gridAttached.SelectedTags<ClaimPaySplit>();
 			try {
 				ClaimProcs.DetachFromPayment(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.ClaimPaymentNum);
+				Etrans835s.UpdateStatusesForDetached(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.CheckNum);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-7: detachClaimsFromClaimPayment refused (a payment on a deposit)
 				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: detachClaimsFromClaimPayment for payment "+_claimPayment.ClaimPaymentNum+": "+ex.ToLogLine());
@@ -456,6 +458,9 @@ namespace OpenPmsDental{
 			}
 			if(ClaimProcs.AttachToPayment(claim.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
 				MsgBox.Show(this,"There are no valid received payments for this claim.");
+			}
+			else {
+				Etrans835s.UpdateStatusesForPayment(_claimPayment.ClaimPaymentNum,_claimPayment.CheckNum);
 			}
 			FillGrids(doRefreshOutstandingClaims:false);
 		}

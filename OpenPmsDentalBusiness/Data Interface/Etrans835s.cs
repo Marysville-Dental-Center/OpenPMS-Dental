@@ -1,6 +1,7 @@
 ﻿using CodeBase;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 
@@ -115,6 +116,69 @@ namespace OpenPmsDentalBusiness {
 			else {
 				Update(etrans835,oldEtrans835);
 			}
+		}
+
+		///<summary>After an insurance payment was saved with another check number, or claims were attached to it: the stored status, which the list of ERAs shows, of the ERAs of its claims, as when the ERA
+		///window is closed. Of those with the payment's number the ones that are not finalized, and those with the number it had before (checkNumOld), which may have been entered by that number only.
+		///The payment is saved already, so a failure is only logged. The OpenPMS API does the same in its own saves of a payment.</summary>
+		public static void UpdateStatusesForPayment(long claimPaymentNum,string checkNum,string checkNumOld="") {
+			if((string.IsNullOrWhiteSpace(checkNum) && string.IsNullOrWhiteSpace(checkNumOld)) || Api.ApiClaims.IsClaimsAreaServed()) {
+				return;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimPaymentNum,checkNum,checkNumOld);
+				return;
+			}
+			UpdateStatuses("INNER JOIN claimproc ON claimproc.ClaimNum=etrans835attach.ClaimNum "
+				+"WHERE claimproc.ClaimPaymentNum="+POut.Long(claimPaymentNum)+" AND claimproc.ClaimNum!=0",checkNum,checkNumOld);
+		}
+
+		///<summary>After claims were taken out of an insurance payment with this check number, or the payment was deleted: their ERAs with this number, as UpdateStatusesForPayment.</summary>
+		public static void UpdateStatusesForDetached(List<long> listClaimNums,string checkNum) {
+			if(listClaimNums==null || listClaimNums.Count==0 || string.IsNullOrWhiteSpace(checkNum) || Api.ApiClaims.IsClaimsAreaServed()) {
+				return;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listClaimNums,checkNum);
+				return;
+			}
+			UpdateStatuses("WHERE etrans835attach.ClaimNum IN ("+string.Join(",",listClaimNums.Select(x => POut.Long(x)))+") AND etrans835attach.ClaimNum!=0","",checkNum);
+		}
+
+		private static void UpdateStatuses(string joinAndWhere,string checkNum,string checkNumGone) {
+			List<Etrans835> listEtrans835s;
+			try {
+				string command="SELECT DISTINCT etrans835.* FROM etrans835 INNER JOIN etrans835attach ON etrans835attach.EtransNum=etrans835.EtransNum "+joinAndWhere;
+				listEtrans835s=Crud.Etrans835Crud.SelectMany(command).FindAll(x => EraPaymentLookups.IsSameCheckNum(checkNumGone,x.TransRefNum)
+					|| (EraPaymentLookups.IsSameCheckNum(checkNum,x.TransRefNum) && !x.Status.In(X835Status.Finalized,X835Status.FinalizedSomeDetached,X835Status.FinalizedAllDetached)));
+			}
+			catch(Exception ex) {
+				LogStatusNotUpdated("the ERAs of an insurance payment's claims",ex);
+				return;
+			}
+			for(int i=0;i<listEtrans835s.Count;i++) {
+				try {
+					UpdateStatus(listEtrans835s[i]);
+				}
+				catch(Exception ex) {
+					LogStatusNotUpdated("the ERA of etrans "+listEtrans835s[i].EtransNum.ToString(CultureInfo.InvariantCulture),ex);
+				}
+			}
+		}
+
+		///<summary>The exception's type only: a database's message can quote values.</summary>
+		private static void LogStatusNotUpdated(string eras,Exception ex) {
+			ODException.SwallowAnyException(() => Logger.WriteLine("The stored status of "+eras+" stays as it was after a payment was saved: "+ex.GetType().Name,"Eclaims"));
+		}
+
+		///<summary>From the ERA's file and what the claims have now. A file that cannot be read, or is not this ERA's, throws.</summary>
+		private static void UpdateStatus(Etrans835 etrans835) {
+			Etrans etrans=Etranss.GetEtrans(etrans835.EtransNum);
+			X835 x835=new X835(etrans,EtransMessageTexts.GetMessageText(etrans.EtransMessageTextNum),etrans.TranSetId835,Etrans835Attaches.GetForEtrans(etrans.EtransNum));
+			if(!EraPaymentLookups.IsSameCheckNum(x835.TransRefNum,etrans835.TransRefNum)) {
+				throw new ODException("The ERA's file has another check number than its record.");
+			}
+			Upsert(etrans835,x835);
 		}
 
 		#endregion Methods - Modify

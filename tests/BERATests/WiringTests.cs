@@ -38,6 +38,16 @@ namespace BERATests {
 			StringAssert.Contains(EraUnlinkedPayments.GetToolTipNotEntered(),"enter the ERA's check number in the insurance payment");
 		}
 
+		///<summary>The batch window attaches claims after the payment has its number.</summary>
+		[TestMethod]
+		public void BatchWindow_UpdatesTheErasOfTheClaimsItAttachesAndDetaches() {
+			string window=Read("OpenPmsDental","Forms","FormClaimPayBatch.cs");
+			Assert.AreEqual(3,window.Split("ClaimProcs.AttachToPayment(").Length);
+			Assert.AreEqual(3,window.Split("Etrans835s.UpdateStatusesForPayment(_claimPayment.ClaimPaymentNum,_claimPayment.CheckNum);").Length);
+			Assert.AreEqual(2,window.Split("ClaimProcs.DetachFromPayment(").Length);
+			Assert.AreEqual(2,window.Split("Etrans835s.UpdateStatusesForDetached(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.CheckNum);").Length);
+		}
+
 		private static string Read(params string[] arrayParts) {
 			return File.ReadAllText(TestDb.FindRepoFile(Path.Combine(arrayParts)));
 		}

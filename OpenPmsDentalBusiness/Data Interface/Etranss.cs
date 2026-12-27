@@ -1558,6 +1558,7 @@ namespace OpenPmsDentalBusiness{
 					ClaimProcs.Update(listClaimProcsToUpdate[i]);
 				}
 			}
+			Etrans835s.UpdateStatusesForPayment(claimPay.ClaimPaymentNum,claimPay.CheckNum);//Only now does the payment have its rows.
 			#endregion
 			return true;
 		}

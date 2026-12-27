@@ -22,11 +22,9 @@ Type what the insurance paid for each procedure straight into the claim's proced
 An ERA counts as entered when the claim shows its amount or its check number. When you typed its payment with another split, open the ERA and
 compare (the empty **Recd** cell of such a claim has a tool tip). If the payment is missing in the claim, double-click the claim in the ERA window and enter it. If it is there, use the first of these that fits:
 
-1. Open the insurance payment (check) and enter the ERA's **Check# or Reference#** as its **Check #**.
-2. Correct the amounts in the claim, so that they are those of the ERA.
+1. Open the insurance payment (check) and enter the ERA's **Check# or Reference#** as its **Check #**. The list of ERAs shows the new status when it is refreshed.
+2. Correct the amounts in the claim, so that they are those of the ERA. Then open the ERA and close it, for its status in the list.
 3. In the ERA window, select the claim and click **Detach Claim**. The payment stays in the claim.
-
-The list of ERAs shows the new status after the ERA was opened and closed once more.
 
 ## More
 

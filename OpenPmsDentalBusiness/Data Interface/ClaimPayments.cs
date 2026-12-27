@@ -262,6 +262,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimPayment,isDepNew);
 				return;
 			}
+			string checkNumOld=null;//null when it was not read
 			if(!isDepNew && claimPayment.DepositNum!=0 && PrefC.GetBool(PrefName.ShowAutoDeposit)) {
 				//Each kind of payment added up by itself: joined together, each amount counted once for every payment of the other kind.
 				string cmd="SELECT deposit.Amount,"
@@ -269,7 +270,8 @@ namespace OpenPmsDentalBusiness{
 						+"AND claimpayment.ClaimPaymentNum!="+POut.Long(claimPayment.ClaimPaymentNum)+")"
 					+"+(SELECT COALESCE(SUM(payment.PayAmt),0) FROM payment WHERE payment.DepositNum=deposit.DepositNum) depAmtOthers,"
 					+"(SELECT COUNT(*) FROM claimpayment WHERE claimpayment.ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+" AND claimpayment.DepositNum=deposit.DepositNum "
-						+"AND ABS(claimpayment.CheckAmt-("+POut.Double(claimPayment.CheckAmt)+"))<0.005) countUnchanged "
+						+"AND ABS(claimpayment.CheckAmt-("+POut.Double(claimPayment.CheckAmt)+"))<0.005) countUnchanged,"
+					+"(SELECT claimpayment.CheckNum FROM claimpayment WHERE claimpayment.ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+") checkNumOld "
 					+"FROM deposit "
 					+"WHERE deposit.DepositNum="+POut.Long(claimPayment.DepositNum);
 				DataTable table=Db.GetTable(cmd);
@@ -281,9 +283,12 @@ namespace OpenPmsDentalBusiness{
 				{
 					throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to change the amount on checks attached to deposits."));
 				}
+				if(table.Rows.Count>0) {
+					checkNumOld=PIn.String(table.Rows[0]["checkNumOld"].ToString());
+				}
 			}
 			else {
-				string command="SELECT DepositNum,CheckAmt FROM claimpayment "
+				string command="SELECT DepositNum,CheckAmt,CheckNum FROM claimpayment "
 				+"WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum);
 				DataTable table=Db.GetTable(command);
 				if(table.Rows.Count==0){
@@ -294,9 +299,13 @@ namespace OpenPmsDentalBusiness{
 				{
 					throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to change the amount on checks attached to deposits."));
 				}
+				checkNumOld=PIn.String(table.Rows[0]["CheckNum"].ToString());
 			}
 			claimPayment.Note=GetNoteToStore(claimPayment);
 			Crud.ClaimPaymentCrud.Update(claimPayment);
+			if((claimPayment.CheckNum??"")!=checkNumOld) {
+				Etrans835s.UpdateStatusesForPayment(claimPayment.ClaimPaymentNum,claimPayment.CheckNum,checkNumOld);
+			}
 		}
 
 		///<summary>Surround by try catch, because it will throw an exception if trying to delete a claimpayment attached to a deposit or if there are eobs attached.</summary>
@@ -306,12 +315,13 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			//validate deposits
-			string command="SELECT DepositNum FROM claimpayment "
+			string command="SELECT DepositNum,CheckNum FROM claimpayment "
 				+"WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum);
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0){
 				return;
 			}
+			string checkNum=PIn.String(table.Rows[0]["CheckNum"].ToString());
 			if(table.Rows[0][0].ToString()!="0" && !HasAutoDeposit(claimPayment)){//if claimpayment is already attached to a deposit and was not created automatically
 				throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to delete a payment attached to a deposit."));
 			}
@@ -325,6 +335,10 @@ namespace OpenPmsDentalBusiness{
 				if(deposit!=null) {
 					Deposits.Delete(deposit);
 				}
+			}
+			List<long> listClaimNums=new List<long>();
+			if(!string.IsNullOrWhiteSpace(checkNum)) {//Without a number no ERA was entered by it.
+				listClaimNums=Db.GetListLong("SELECT DISTINCT ClaimNum FROM claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum));
 			}
 			command="UPDATE claimproc SET "
 				+"DateInsFinalized='0001-01-01' "
@@ -340,6 +354,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE ClaimPaymentnum ="+POut.Long(claimPayment.ClaimPaymentNum);
 			//MessageBox.Show(string command);
  			Db.NonQ(command);
+			Etrans835s.UpdateStatusesForDetached(listClaimNums,checkNum);
 		}
 
 		///<summary>Returns the number of payments from the passed in claimpaymentnums that are attached to a deposit other than IgnoreDepositNum.</summary>

@@ -193,6 +193,176 @@ namespace BERATests {
 			}
 		}
 
+		///<summary>The payment of a claim that was typed by hand, without a check number, and the claim's ERA stored as Unprocessed.</summary>
+		private static TwoEras CreateTypedInPayment(ClaimPayment claimPayment) {
+			TwoEras twoEras=CreateTyped(true,40,20);
+			if(claimPayment!=null) {
+				Assert.AreEqual(2L,ClaimProcs.AttachToPayment(twoEras.Claim.ClaimNum,claimPayment.ClaimPaymentNum,DateTime.Today,1));
+			}
+			Assert.AreEqual(X835Status.Unprocessed,GetStatusInList(twoEras.Load(1,out _)));
+			return twoEras;
+		}
+
+		private static ClaimPayment InsertPayment(string checkNum="") {
+			ClaimPayment claimPayment=new ClaimPayment { CheckNum=checkNum,CheckAmt=68,CheckDate=DateTime.Today };
+			ClaimPayments.Insert(claimPayment);
+			return claimPayment;
+		}
+
+		private static void SetFile(TwoEras twoEras,string sqlMessageText) {
+			DataCore.NonQ("UPDATE etransmessagetext INNER JOIN etrans ON etrans.EtransMessageTextNum=etransmessagetext.EtransMessageTextNum "
+				+"SET MessageText="+sqlMessageText+" WHERE etrans.EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+		}
+
+		private static X835Status GetStoredStatus(TwoEras twoEras) {
+			return Etrans835s.GetByEtransNums(twoEras.ArrayEtransNums[1]).Single().Status;
+		}
+
+		private static void SaveCheckNum(ClaimPayment claimPayment,string checkNum) {
+			claimPayment=ClaimPayments.GetOne(claimPayment.ClaimPaymentNum);
+			claimPayment.CheckNum=checkNum;
+			ClaimPayments.Update(claimPayment);
+		}
+
+		///<summary>Without opening the ERA again. Of a number that is longer than the payment holds, the start is enough.</summary>
+		[TestMethod]
+		public void CheckNumberEnteredLater_SettlesTheStoredStatus() {
+			foreach(bool isLong in new[] { false,true }) {
+				ClaimPayment claimPayment=InsertPayment();
+				TwoEras twoEras=CreateTypedInPayment(claimPayment);
+				if(isLong) {
+					SetFile(twoEras,"REPLACE(MessageText,'SYNCHK','SYNCHK01234567890123456789')");
+					Assert.AreEqual(X835Status.Unprocessed,GetStatusInList(twoEras.Load(1,out _)));
+				}
+				string transRefNum=twoEras.Load(1,out _).TransRefNum;
+				Assert.AreEqual(isLong,transRefNum.Length>25);
+				SaveCheckNum(claimPayment,"SYNOTHER");
+				Assert.AreEqual(X835Status.Unprocessed,GetStoredStatus(twoEras),"another number");
+				SaveCheckNum(claimPayment,isLong ? transRefNum.Substring(0,25) : " "+transRefNum.ToLowerInvariant());
+				Assert.AreEqual(X835Status.Finalized,GetStoredStatus(twoEras));
+			}
+		}
+
+		///<summary>With automatic deposits the save reads the payment another way.</summary>
+		[TestMethod]
+		public void CheckNumberOfAPaymentOnADeposit_SettlesTheStoredStatus() {
+			Prefs.UpdateBool(PrefName.ShowAutoDeposit,true);
+			try {
+				ClaimPayment claimPayment=InsertPayment();
+				TwoEras twoEras=CreateTypedInPayment(claimPayment);
+				claimPayment.DepositNum=Deposits.Insert(new Deposit { Amount=68,DateDeposit=DateTime.Today });
+				ClaimPayments.Update(claimPayment);
+				string transRefNum=twoEras.Load(1,out _).TransRefNum;
+				SaveCheckNum(claimPayment,transRefNum);
+				Assert.AreEqual(X835Status.Finalized,GetStoredStatus(twoEras));
+				DataCore.NonQ("UPDATE etrans835 SET Status="+POut.Int((int)X835Status.Unprocessed)+" WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+				SaveCheckNum(claimPayment,transRefNum);
+				Assert.AreEqual(X835Status.Unprocessed,GetStoredStatus(twoEras),"The same number was saved again.");
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.ShowAutoDeposit,false);
+			}
+		}
+
+		///<summary>A save that leaves the number as it is does not look for ERAs, and an ERA that is finalized stays as it is stored.</summary>
+		[TestMethod]
+		public void SameCheckNumber_AndFinalizedEra_AreLeftAlone() {
+			ClaimPayment claimPayment=InsertPayment();
+			TwoEras twoEras=CreateTypedInPayment(claimPayment);
+			string transRefNum=twoEras.Load(1,out _).TransRefNum;
+			SaveCheckNum(claimPayment,transRefNum);
+			DataCore.NonQ("UPDATE etrans835 SET Status="+POut.Int((int)X835Status.Unprocessed)+" WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+			SaveCheckNum(claimPayment,transRefNum);
+			Assert.AreEqual(X835Status.Unprocessed,GetStoredStatus(twoEras),"The same number was saved again.");
+			SaveCheckNum(claimPayment,"SYNOTHER");
+			DataCore.NonQ("UPDATE etrans835 SET Status="+POut.Int((int)X835Status.FinalizedSomeDetached)+" WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+			SaveCheckNum(claimPayment,transRefNum);
+			Assert.AreEqual(X835Status.FinalizedSomeDetached,GetStoredStatus(twoEras));
+		}
+
+		///<summary>One check in two files: both ERAs, of two claims in one insurance payment. A file that cannot be read stops neither the save nor the other ERA.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void TwoErasWithTheSameNumber(bool isFirstUnreadable) {
+			ClaimPayment claimPayment=InsertPayment();
+			TwoEras first=CreateTypedInPayment(claimPayment);
+			TwoEras second=CreateTypedInPayment(claimPayment);
+			string transRefNum=first.Load(1,out _).TransRefNum;
+			SetFile(second,"REPLACE(MessageText,'"+POut.String(second.Load(1,out _).TransRefNum)+"','"+POut.String(transRefNum)+"')");
+			Assert.AreEqual(transRefNum,second.Load(1,out _).TransRefNum);
+			Assert.AreEqual(X835Status.Unprocessed,GetStatusInList(second.Load(1,out _)));
+			if(isFirstUnreadable) {
+				SetFile(first,"''");
+			}
+			SaveCheckNum(claimPayment,transRefNum);
+			Assert.AreEqual(transRefNum,ClaimPayments.GetOne(claimPayment.ClaimPaymentNum).CheckNum);
+			Assert.AreEqual(isFirstUnreadable ? X835Status.Unprocessed : X835Status.Finalized,GetStoredStatus(first));
+			Assert.AreEqual(X835Status.Finalized,GetStoredStatus(second));
+		}
+
+		///<summary>The batch window: the payment has its number before it has claims.</summary>
+		[TestMethod]
+		public void ClaimsAttachedAfterTheNumber_SettleTheStoredStatus() {
+			TwoEras twoEras=CreateTypedInPayment(null);
+			ClaimPayment claimPayment=InsertPayment(twoEras.Load(1,out _).TransRefNum);
+			Etrans835s.UpdateStatusesForPayment(claimPayment.ClaimPaymentNum,claimPayment.CheckNum);
+			Assert.AreEqual(X835Status.Unprocessed,GetStoredStatus(twoEras),"No claim is in the payment yet.");
+			ClaimProcs.AttachToPayment(twoEras.Claim.ClaimNum,claimPayment.ClaimPaymentNum,DateTime.Today,1);
+			Etrans835s.UpdateStatusesForPayment(claimPayment.ClaimPaymentNum,claimPayment.CheckNum);
+			Assert.AreEqual(X835Status.Finalized,GetStoredStatus(twoEras));
+		}
+
+		///<summary>What was settled by the number only is open again when the number, the claim or the payment goes: a finalized status would hide money that nobody entered.</summary>
+		[TestMethod]
+		[DataRow("another number")]
+		[DataRow("no number")]
+		[DataRow("detached")]
+		[DataRow("deleted")]
+		public void NumberThatIsGone_OpensTheEraAgain(string way) {
+			ClaimPayment claimPayment=InsertPayment();
+			TwoEras twoEras=CreateTypedInPayment(claimPayment);
+			SaveCheckNum(claimPayment,twoEras.Load(1,out _).TransRefNum);
+			Assert.AreEqual(X835Status.Finalized,GetStoredStatus(twoEras));
+			claimPayment=ClaimPayments.GetOne(claimPayment.ClaimPaymentNum);
+			switch(way) {
+				case "detached":
+					List<long> listClaimNums=new List<long> { twoEras.Claim.ClaimNum };
+					ClaimProcs.DetachFromPayment(listClaimNums,claimPayment.ClaimPaymentNum);
+					Etrans835s.UpdateStatusesForDetached(listClaimNums,claimPayment.CheckNum);
+					break;
+				case "deleted":
+					ClaimPayments.Delete(claimPayment);
+					break;
+				default:
+					SaveCheckNum(claimPayment,way=="no number" ? "" : "SYNOTHER");
+					break;
+			}
+			Assert.AreEqual(X835Status.Unprocessed,GetStoredStatus(twoEras));
+			Assert.AreEqual(X835Status.Unprocessed,GetStatusInList(twoEras.Load(1,out _)),"as when the window is closed");
+		}
+
+		///<summary>An ERA that was entered itself stays entered when its claim is detached; only its payment is not finalized any more.</summary>
+		[TestMethod]
+		public void PaymentOfAnEnteredEra_Deleted_IsNotFinalized() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true);
+			EraSameTimeDbTests.Post(twoEras,0);
+			EraSameTimeDbTests.Post(twoEras,1);
+			ClaimPayment claimPayment=InsertPayment(twoEras.Load(1,out _).TransRefNum);
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+" WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			Assert.AreEqual(X835Status.Finalized,GetStatusInList(twoEras.Load(1,out _)));
+			ClaimPayments.Delete(ClaimPayments.GetOne(claimPayment.ClaimPaymentNum));
+			Assert.AreEqual(X835Status.NotFinalized,GetStoredStatus(twoEras));
+		}
+
+		///<summary>Finalize Payment in the ERA window, when the typed payment is in no insurance payment yet.</summary>
+		[TestMethod]
+		public void FinalizePayment_SettlesTheStoredStatus() {
+			TwoEras twoEras=CreateTypedInPayment(null);
+			Assert.IsTrue(Etranss.TryFinalizeBatchPayment(twoEras.Load(1,out _),new List<Claim> { Claims.GetClaim(twoEras.Claim.ClaimNum) },ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum),0));
+			Assert.AreEqual(X835Status.Finalized,GetStoredStatus(twoEras));
+		}
+
 		private static X835Status GetStatusInList(X835 x835) {
 			Etrans835 etrans835=Etrans835s.GetByEtransNums(x835.EtransSource.EtransNum).FirstOrDefault()??new Etrans835 { EtransNum=x835.EtransSource.EtransNum };
 			Etrans835s.Upsert(etrans835,x835);
