@@ -105,3 +105,25 @@ values are not exact; the difference in the last two columns is well above that,
 | Another patient: Family | 89, 48 | 307, 197 | 641, 315 |
 | Another patient: Treatment Plan | 82, 59 | 304, 229 | 889, 399 |
 | Another patient: Chart | 148, 116 | 423, 248 | 1198, 561 |
+
+## After steps 2 and 3
+
+Trips and data received, the clicks that changed; every other click is as after step 1.
+
+| Click | Trips: before, after step 1, 2, 3 | KB: before, after step 1, 2, 3 |
+|---|---|---|
+| Start of the program | 228, 122, 115, 118 | 803, 791, 787, 788 |
+| Open Edit Appointment, the first time | 78, 39, 26, 26 | 148, 144, 125, 125 |
+| Open Edit Appointment, then | 68, 34, 21, 21 | 77, 73, 54, 54 |
+| Close it without saving | 38, 19 to 20, 1, 1 | 62, 60, 0, 0 |
+| Another patient: Images | 34, 17 to 18, 12 to 13, 12 | 23, 21, 18, 18 |
+| Open Images, 42 pictures without a small picture yet | 210, 120, 61, 17 | 206, 195, 79, 40 |
+
+- Another computer changed an appointment: 30, 16, 16, 16. The change is read and drawn as before.
+- Step 3 asks nothing less; it takes the reading and unpacking of pictures off the window's thread. Its 17 trips for opening Images are not 42 small pictures for less: the list opens
+  with every folder open and then closes those the user keeps closed, and what is not shown any more is given up. Before, those pictures were made for nobody. They are made when their
+  folder is opened, with one question for each (its adjustments) and one for all.
+- The times (`MeasureLatency`) are still to be measured on a quiet computer.
+
+Connections one workstation holds open at the most (`MeasureOpenConnections`: the start, then Images and Appointments quickly after each other): 14 before, 5 after step 3. For 30
+workstations at their peak at the same time that is 420 and 150; MariaDB allows 151 unless `max_connections` says otherwise.

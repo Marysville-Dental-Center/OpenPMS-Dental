@@ -37,6 +37,9 @@ namespace PerfTests {
 		private readonly List<WireCommand> _listCommands=new List<WireCommand>();
 		private readonly List<TcpClient> _listClients=new List<TcpClient>();
 		private int _countConnections;
+		///<summary>Connections open now, and the most at one time since the last ResetPeak.</summary>
+		private int _countOpen;
+		private int _countOpenPeak;
 		private volatile bool _isStopped;
 		private long _ticksLast;
 		///<summary>The round trip added to each turn, in ms.</summary>
@@ -61,6 +64,21 @@ namespace PerfTests {
 				lock(_lock) {
 					return _listCommands.Count;
 				}
+			}
+		}
+
+		public (int open,int peak) ResetPeak() {
+			lock(_lock) {
+				(int open,int peak)=(_countOpen,_countOpenPeak);
+				_countOpenPeak=_countOpen;
+				return (open,peak);
+			}
+		}
+
+		private void CountOpen(int change) {
+			lock(_lock) {
+				_countOpen+=change;
+				_countOpenPeak=Math.Max(_countOpenPeak,_countOpen);
 			}
 		}
 
@@ -149,6 +167,7 @@ namespace PerfTests {
 				//The TCP connection itself is one round trip before the server's greeting.
 				_wireCommand=new WireCommand { Kind="Connect",ConnectionId=id,TicksStart=ticksStart,Turns=1 };
 				_wireProxy.Add(_wireCommand);
+				_wireProxy.CountOpen(1);
 			}
 
 			internal void PumpUp() {
@@ -209,7 +228,12 @@ namespace PerfTests {
 				Close();
 			}
 
-			private void Close() {
+			private int _isClosed;
+
+			private void Close() {//both pumps end here
+				if(Interlocked.Exchange(ref _isClosed,1)==0) {
+					_wireProxy.CountOpen(-1);
+				}
 				_streamProgram.Dispose();
 				_streamServer.Dispose();
 			}

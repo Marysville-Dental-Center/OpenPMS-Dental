@@ -131,11 +131,46 @@ namespace PerfTests {
 			MySqlConnection.ClearAllPools();
 		}
 
+		///<summary>How many connections one workstation holds open at one time: at the start, with modules opened quickly after each other, and when it is left alone.</summary>
+		[TestMethod]
+		public void MeasureOpenConnections() {
+			PerfEnv.RequireOn();
+			using PerfDb perfDb=new PerfDb();
+			StringBuilder stringBuilder=new StringBuilder("msAdded\tstep\topenAfter\tpeak\r\n");
+			using PerfSession perfSession=new PerfSession(perfDb,false);
+			double latency=0;
+			void Add(string step) {
+				(int open,int peak)=perfSession.ResetPeak();
+				stringBuilder.Append(latency+"\t"+step+"\t"+open+"\t"+peak+"\r\n");
+			}
+			Add("start");
+			foreach(double latencyMs in new double[] { 0,3 }) {//a slower way keeps each connection longer, so more are needed at one time
+				latency=latencyMs;
+				perfSession.LatencyMs=latencyMs;
+				foreach(string step in new[] { "patient:202","modules:Imaging,Appointments","modules:Imaging,Appointments,Imaging,Appointments,Imaging","patient:205","patient:202","mount:1",
+					"modules:Chart,Imaging,Account,Appointments,Family,Imaging","openappt","closewindow" })
+				{
+					if(step=="openappt") {
+						perfSession.Run("module:Appointments");
+						perfSession.Run("clickappt:5");
+					}
+					perfSession.Run(step);
+					Add(step);
+				}
+			}
+			using(MySqlConnection connection=PerfDb.Open("")) {
+				using MySqlCommand command=new MySqlCommand("SELECT @@max_connections",connection);
+				stringBuilder.Append("\tmax_connections of this server\t"+command.ExecuteScalar()+"\t\r\n");
+			}
+			File.WriteAllText(PerfEnv.GetOutFile("open-connections.tsv"),stringBuilder.ToString());
+			Assert.AreEqual(0,perfSession.CountErrors);
+		}
+
 		///<summary>What another computer's work leaves for this one's signal timer.</summary>
 		private static void InsertSignals(PerfDb perfDb,bool isAppointment) {
 			using MySqlConnection connection=PerfDb.Open(perfDb.Name);
-			//The program reads the signals after the last it saw and before this second.
-			string sqlTime="DATE_SUB(NOW(),INTERVAL 1 SECOND)";
+			//The program reads the signals after the last it saw and before this second: dated back, they could fall into the second it has read already. The wait below lets the second pass.
+			string sqlTime="NOW()";
 			if(isAppointment) {
 				PerfDb.Exec(connection,"INSERT INTO signalod (DateViewing,SigDateTime,FKey,FKeyType,IType,RemoteRole,MsgValue) VALUES (CURDATE(),"+sqlTime+",1,'Provider',"
 					+(int)OpenPmsDentalBusiness.InvalidType.Appointment+",0,''),(CURDATE(),"+sqlTime+",1,'Operatory',"+(int)OpenPmsDentalBusiness.InvalidType.Appointment+",0,'')");
@@ -184,6 +219,10 @@ namespace PerfTests {
 
 		internal double LatencyMs {
 			set { _wireProxy.LatencyMs=value; }
+		}
+
+		internal (int open,int peak) ResetPeak() {
+			return _wireProxy.ResetPeak();
 		}
 
 		internal void Run(string step) {

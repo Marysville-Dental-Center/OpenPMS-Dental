@@ -90,7 +90,8 @@ UPDATE, nobody knows whether the server did it, so the error reaches the window,
 - **not**: User Query's cancellable connection (outside any pool), the report engine's, the document viewer's and the updater's own connections. They keep the reset;
 - the OpenPMS API has its own connections, which this does not touch.
 
-Two pools can keep a few more connections open per computer (one or two; the driver closes what is idle after three minutes).
+Two pools alone would keep one or two connections more open per computer. With step 3 a workstation holds fewer than before, 5 instead of 14 at its peak, because small pictures no longer
+load on a thread each ([SPEED.md](../port-notes/SPEED.md#after-steps-2-and-3)); the driver closes what is idle after three minutes.
 
 ## 3. Step 2: no repeated work
 

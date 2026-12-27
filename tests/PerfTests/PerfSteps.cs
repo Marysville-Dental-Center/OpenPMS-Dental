@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDental;
@@ -24,6 +25,12 @@ namespace PerfTests {
 			switch(action) {
 				case "module":
 					return Time(ui,() => ClickModule(Enum.Parse<EnumModuleType>(argument)));
+				case "modules"://one after another, without waiting for the first
+					return Time(ui,() => {
+						foreach(string module in argument.Split(',')) {
+							ClickModule(Enum.Parse<EnumModuleType>(module));
+						}
+					});
 				case "patient":
 					long patNum=long.Parse(argument,CultureInfo.InvariantCulture);
 					return Time(ui,() => Ui.Call(ui.FormMain,"TrySetPatient",patNum));
@@ -73,9 +80,16 @@ namespace PerfTests {
 			}
 		}
 
-		///<summary>Whether pictures of the Images module are still on their way (SPEED step 3).</summary>
+		///<summary>Whether pictures of the Images module, its list or the Chart's strip are still on their way (SPEED step 3). By name: a build from before (OPMS_PERF_PROGRAM) has no
+		///such loader.</summary>
 		internal static bool IsLoadingPictures() {
-			return GetDisplays(InProcChecks.MainField<ControlImages>("controlImages")).Any(x => x.IsLoadingPictures);
+			return GetDisplays(ControlImages_).Any(x => IsLoading(x,"_pictureLoader")) || IsLoading(Ui.GetField(ControlImages_,"imageSelector"),"_pictureLoader")
+				|| IsLoading(InProcChecks.MainField<ControlChart>("controlChart"),"_pictureLoaderThumbnails");
+		}
+
+		private static bool IsLoading(object owner,string nameLoader) {
+			object loader=owner.GetType().GetField(nameLoader,BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(owner);
+			return loader!=null && (bool)loader.GetType().GetProperty("IsLoading").GetValue(loader);
 		}
 
 		private static IEnumerable<ControlImageDisplay> GetDisplays(Control control) {
