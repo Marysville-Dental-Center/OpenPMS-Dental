@@ -1102,8 +1102,8 @@ refused with a message instead of overwritten; the area waits for the API when i
 
 ## 5. The end state
 
-When every area that touches patient data is routed, workstations need the database only for what is left: the caches and the reports
-that run their own SQL. Those move last (the API's analytics part serves the reports; its core resources the cached tables). Then the workstation has no
+Everything the program saves and reads goes through the API, switched on in one release (owner, 2026-12-27), and each built-in report has an
+operation of its own. User Query and report files with SQL of their own end with it. Then the workstation has no
 database account at all, and the shared account the owner accepted on 2026-11-28 ("Every workstation holds the shared database account:
 this is fine") is no longer needed. The design is [api-reads.md](api-reads.md).
 

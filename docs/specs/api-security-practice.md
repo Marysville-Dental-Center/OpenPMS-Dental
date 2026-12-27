@@ -346,8 +346,8 @@ People sign in to the program; the API's session opens afterwards, on another th
 | `activeinstance` | direct (7.4) | works |
 | A user eClinicalWorks names and the program does not know | direct, with that bridge's own log-on, until the bridge has a design | works |
 
-`FailedAttempts` and `DateTFail` have two writers, by one rule: the program, and the API's `recordAuthDirectoryAttempt` and `unlockUserod`. What signing in writes directly ends when reads move; where a password is checked
-then is in [the design for reads](api-reads.md#8-signing-in). It is not "send the password to the API".
+`FailedAttempts` and `DateTFail` have two writers, by one rule: the program, and the API's `recordAuthDirectoryAttempt` and `unlockUserod`. What signing in writes directly ends when reads move. The program still checks the password
+then, and reports the attempt to the API, which counts it ([the design for reads](api-reads.md#8-signing-in)).
 
 ### 4.2 Passwords
 

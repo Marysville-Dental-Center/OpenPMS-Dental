@@ -9,7 +9,8 @@ It carries out sections 5 and 8 of the [API mode's design](openpms-api-mode.md) 
 1. **Writes.** Every table of the practice database has one writer, the OpenPMS API.
 2. **Reads.** Then the program reads through the API too, so a workstation holds a certificate and no database account.
 
-Writes come first, area by area; reads follow once the areas they join are all served (section 7).
+Writes are built first, area by area; reads follow once the areas they join are all served (section 7). **Both come to practices in one release** (owner, 2026-12-27: "Wait for everything"): until then every
+area lands switched off and is tested in [the trial](api-trial.md).
 
 ## 2. Where it stands
 
@@ -114,14 +115,15 @@ checked and in what words; what another workstation sees and when; what staff se
 
 ## 7. Reads
 
-Designed in [api-reads.md](api-reads.md) (2026-12-26); nothing of it is built. In short:
+Designed in [api-reads.md](api-reads.md) (2026-12-27, with the owner's answers and the plan for building); nothing of it is built. In short:
 
 - At the end a workstation has a certificate and no database account (owner, 2026-12-26: "We want no db access from the program").
 - One typed operation answers one screen in one call, with its figures; plain rows and lists go through the adapter of [API-ROWS](api-rows.md); the lists kept in memory come in one call and are followed by events. No operation takes SQL.
 - Every screen is as fast as today or faster, by a budget that a test checks. The answer to a save brings the screen's new state, and other computers show it within two seconds.
 - 1,357 of the program's 2,903 reading methods answer a window and need this ([the inventory](api-reads.tsv), made by `tools/read_inventory.py`).
-- An area's reads move only when all its writes are the API's. Ten packages (RD-0 to RD-9): the groundwork, the lists in memory, then area by area, reports, and signing in last.
-- User Query, what is kept for the time the API is away, what moves to the server, and how passwords are checked are [four questions for the owner](api-reads.md#12-questions-for-the-owner).
+- Ten packages (RD-0 to RD-9), each switched off until the one release: the groundwork, the lists in memory, then area by area, reports, and signing in last.
+- User Query and report files end, each computer keeps a copy of the schedule for the time the API is away, backups and repairs move to the server, and people go on signing in to the program, never to the API
+  ([the owner's answers](api-reads.md#12-the-owners-answers)).
 
 ## 8. Checks
 
@@ -169,6 +171,6 @@ Designed in [api-reads.md](api-reads.md) (2026-12-26); nothing of it is built. I
 None of these stops the designs. Each track's design adds its own.
 
 1. **When the API is away.** As areas move, more of the program waits for the API; at the end all of it does. The rule stays that a moved area is unavailable, not written directly.
-   Two places may need more: X-rays being captured (kept on the computer and filed when it is back, as M-H will design) and the day's schedule ([api-reads.md](api-reads.md#6-when-the-api-is-away) proposes a copy for reading).
-2. **User Query**, before reads move ([api-reads.md](api-reads.md#12-questions-for-the-owner), question 1).
+   Two places may need more: X-rays being captured (kept on the computer and filed when it is back, as M-H will design) and the day's schedule ([a copy for reading](api-reads.md#6-when-the-api-is-away); owner, 2026-12-27: "Schedule copy").
+2. **User Query**: decided (owner, 2026-12-27): it ends, with all saved queries and report files ([api-reads.md](api-reads.md#91-user-query-and-report-files-end)).
 3. **Signatures sealed by the API** as M-B, M-E, M-H and M-J move (roadmap, "Remove security by obscurity", item 7): decided (owner, 2026-12-22): yes.

@@ -624,8 +624,7 @@ About 9 are served, 100 specified and not served (most of them plain rows and re
 
 - **`scheduledprocess`**: excluded as "superseded", but its rows are where staff set the times of three API jobs. Until those times are fields of the jobs' own schedules, the API must take the rows:
   list, create, update, delete, permission Setup. `LastRanDateTime` read only.
-- **`userquery`**: excluded because "the API takes no SQL". Saving a query's **text** runs nothing. Add plain rows with permission UserQueryAdmin for writes and UserQuery for reads (rows with `IsReleased` false only for
-  UserQueryAdmin). Running a query stays with the owner's decision on User Query.
+- **`userquery`**: stays excluded. Saved queries end with the release that moves the program to the API (owner, 2026-12-27; [api-reads.md](api-reads.md#91-user-query-and-report-files-end)), so nothing reads or writes the rows any more and they need no operation.
 
 ### 5.7 Where the specification differs from the program (the program is right)
 
@@ -650,7 +649,7 @@ Common to the generic rows: read `[]`, If-Match, events `created/updated/deleted
 | `procbuttonquick` | Setup | none | none | none | none | `YPos`, `ItemOrder` given by the client |
 | `imageadjustpreset` | ImageAdjustPresets | `Description` | none | four texts (3.2) | none | highest + 1 |
 | `imagingdevice` | Setup | `Description` | none; hook: delete its settings | none | ToolButsAndMounts | whole list |
-| `userquery` | UserQueryAdmin | `Description` | none | none | UserQueries | none |
+| `userquery` | no operation: saved queries end (5.6) | | | | | |
 | `scheduledprocess` | Setup | action, frequency, time | hook: no duplicate | none | none | none |
 | `apptfielddef` | Setup | `FieldName` | hook: `apptfield.FieldName`; rename; links | none | PatFields, Views | whole list |
 

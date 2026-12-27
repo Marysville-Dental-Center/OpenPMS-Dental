@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-26): **design**; nothing of it is built. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15); nothing of it is built. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -12,10 +12,12 @@ and also update after write." ([owner-questions.md](../decisions/owner-questions
 - **Fast:** every screen as fast as today or faster, on a cable and on Wi-Fi, by a budget that a test checks (1.1).
 - **Up to date:** the answer to a save brings the new state of the screen. Other computers show it within two seconds; today it takes up to ten and more (1.2).
 - **One source for each figure:** balances, aging, estimates and treatment plan totals are worked out by the API and come with the rows they belong to.
-- **Order:** the groundwork, the lists in memory and the day's schedule, then whole areas, reports, and signing in last; then the account goes. An area's reads move only when all its writes are the API's.
+- **Order:** the groundwork, the lists in memory and the day's schedule, then whole areas, reports, and signing in last. Every package lands switched off and is compared in the trial.
+- **One release** (owner, 2026-12-27): what is saved and what is read through the API come to practices together. Then the account goes (section 11).
+- **User Query and report files end** (owner, 2026-12-27; 9.1). **Signing in stays with the program** (section 8).
 - **One long report must not stop the office.** The tables lock whole while they are read, so reports get connections of their own, a time limit, and portions (5.4).
 - **The size:** 2,903 methods read the database today, in 573 files. 1,357 of them answer a window and need a new way. The rest is maintenance, schema, part of a save, or called by nothing.
-- **For the owner:** four questions (section 12).
+- **For the owner:** the questions are answered; one text about signing in is left (section 12).
 
 ## Contents
 
@@ -30,9 +32,10 @@ and also update after write." ([owner-questions.md](../decisions/owner-questions
 9. [What else needs the database](#9-what-else-needs-the-database)
 10. [Proof](#10-proof)
 11. [Order and packages](#11-order-and-packages)
-12. [Questions for the owner](#12-questions-for-the-owner)
+12. [The owner's answers](#12-the-owners-answers)
 13. [What the specification and the service add](#13-what-the-specification-and-the-service-add)
 14. [What other designs left for this one](#14-what-other-designs-left-for-this-one)
+15. [The plan for building](#15-the-plan-for-building)
 
 ## 1. The two requirements
 
@@ -42,27 +45,32 @@ Each has numbers, and a test fails when one is not met. An area that misses one 
 
 **Never slower than the direct read,** measured in the same run, on the same data and with the same delay added. Beside that rule each screen has a budget: the time from the click until staff can read what they came for.
 
-"Today" is measured (2026-12-26, the `PerfTests` of package [SPEED](speed.md), a synthetic practice of 5,000 patients with 80 appointments that day, on a busy computer): the time the window's own code took, with 0.3 ms added to each network trip
-(a cable) and 3 ms (Wi-Fi). Two figures are two patients or days. The budgets are goals, set from these figures. **Nothing is measured against the service yet;** its first measurement confirms or corrects them.
+"Today" is measured by the `PerfTests` of package [SPEED](../port-notes/SPEED.md#how-long-the-window-stands-still), after its three steps: from the click until the window answers again, with 0.3 ms added to each network trip (a cable) and 3 ms (Wi-Fi). A synthetic practice of 5,000 patients with 80 appointments that day; the program and the
+database on one quiet computer, Debug build. Two figures are two rounds. Rows with * are older: 2026-12-26, a busy computer, before steps 2 and 3. "Trips" are questions to the database with their answers.
 
-| Screen | Questions to the database today | Today, cable / Wi-Fi (ms) | Calls then | Budget, cable / Wi-Fi (ms) |
+The budgets are goals set from these figures, lower than the first ones wherever SPEED made today faster. With one call Wi-Fi adds only a few milliseconds, so the two budgets lie close together. **Nothing is measured against the service yet;** its first measurement confirms or corrects them.
+
+| Screen | Trips today | Today, cable / Wi-Fi (ms) | Calls then | Budget, cable / Wi-Fi (ms) |
 |---|---|---|---|---|
-| Start, until the first module can be used | 112 | 6,598 in all, 571 of it the database (nothing added) | 3: session, lists in memory, first module | the calls 300 / 400 together; all of it no longer than today |
-| Select Patient opens | 1 | 220 / 370 | 1 | 220 / 260 |
+| Start, until the first module can be used | 118 (788 KB) | 6,598 in all, 571 of it the database (nothing added) * | 3: session, lists in memory, first module | the calls 300 / 400 together; all of it no longer than today |
+| Select Patient opens | 1 | 220 / 370 * | 1 | 220 / 260 |
 | Select Patient, a letter typed | 1 | not measured by itself | 1, the one before is given up | 60 / 80 |
-| Appointments, change of patient | 5 | 9-20 / 117-141 | 1 | 20 / 40 |
-| A day of the schedule | 17 | 169-232 / 485-493 | 1 | 150 / 200 |
-| A week of the schedule | 15 | 970 (nothing added) | 1 | no longer than today; a figure after the first measurement |
-| Edit Appointment opens | 37 | 220 / 729 | 1 | 150 / 200 |
-| Edit Appointment, OK, until the schedule is right | 19 after the save | 224 / 559 | 0 after the save | 100 / 100 after the save's answer |
-| Family, change of patient | 28 | 50-90 / 308-407 | 1 | 50 / 100 |
-| Account, change of patient | 46 | 104-134 / 256-357 | 1 | 100 / 150 |
-| Treatment Plan, change of patient | 36 | 82-104 / 287-304 | 1 | 80 / 130 |
-| Chart, change of patient | 48 | 140-148 / 424-461 | 1 | 140 / 190 |
-| Images, change of patient | 19-61 | 51-220 / 125-143 | 1, then the small pictures | 50 / 100 for the list |
-| One X-ray (up to 2.4 MB) | 3 | 252-1,203 / 143-676 | 1, with the picture | no longer than today; a frame at once |
-| A mount of 18 X-rays (4.5 MB) | 6 | 916 / 691 | 1, then the pictures, four at a time | frame and texts 100 / 130; all pictures no longer than today |
+| Appointments, click an appointment (another patient) | 5 | 25-27 / 29-36 | 1 | 25 / 30 |
+| A day of the schedule | 17 | 122-136 / 150-178 | 1 | 120 / 150 |
+| A week of the schedule | 15 | 970 (nothing added) * | 1 | no longer than today; a figure after the first measurement |
+| Edit Appointment opens | 26 the first time, then 21 | 144 / 188-207 | 1 | 140 / 160 |
+| Edit Appointment, closed without saving | 1 | 110 / 110 | 0 | no longer than today |
+| Edit Appointment, OK, until the schedule is right | 19 after the save * | 224 / 559 * | 0 after the save | 100 / 100 after the save's answer |
+| Family, change of patient | 28-32 | 61 / 117 | 1 | 50 / 100 |
+| Account, change of patient | 46 * | 92-120 / 151 | 1 | 90 / 130 |
+| Treatment Plan, change of patient | 36-46 | 48-79 / 144 | 1 | 60 / 100 |
+| Chart, change of patient | 48 | 116-132 / 232 | 1 | 115 / 160 |
+| Images, change of patient | 12 | 32 / 66 | 1, then the small pictures | 30 / 60 for the list |
+| One X-ray (up to 2.4 MB) | 3 * | the window: 45 / 53-60. Until it is seen: not measured since step 3 | 1, with the picture | the window as today; seen no later than today |
+| A mount of 18 X-rays (4.5 MB) | 6 | the window: 28-39 / 30-59. Until all are seen: not measured since step 3 | 1, then the pictures, four at a time | frame and texts 30 / 50; all pictures no later than today |
 | Edit Claim opens | not measured | not measured | 1 | measured first, both ways; until then as Edit Appointment |
+
+With one call the network matters little: most of what is left on a cable is the program's own work, which this design does not touch (SPEED's finding).
 
 **What today's operations would make of it.** The service's session counted this on made-up data (15,000 patients, five years) at its code of 2026-12-26; times follow, with a release build on an idle computer:
 
@@ -70,7 +78,7 @@ Each has numbers, and a test fails when one is not met. An area that misses one 
 |---|---|---|---|
 | Select Patient | not possible: `searchPatientsSimple` has no route, and `listPatients` finds a whole last name only | 1 question | a read of its own from the start |
 | One day of the schedule with all it shows | 1,128 requests; the operatories of a schedule (`scheduleops`) are not served at all | 17 questions | one read for the day is a must, and comes early (section 11) |
-| Every list in memory | 116 lists, 4.0 MB; 0.35 MB compressed (gzip) | 28 lists in 41 questions at the start, the others when first used | one call, compressed, and only what changed (3.3) |
+| Every list in memory | 116 lists, 4.0 MB; 0.35 MB compressed (gzip) | 28 lists in 41 questions at the start (before SPEED), the others when first used | one call, compressed, and only what changed (3.3) |
 
 And for every screen:
 
@@ -83,7 +91,7 @@ And for every screen:
 
 | | Today | Then | The test |
 |---|---|---|---|
-| **The computer that saved** | saves, then asks again: 19 questions after Edit Appointment | no second question: the save's answer has the screen's new state, drawn at most 100 ms after it arrives | calls after a save that brings its screen (4.2): 0. After any other: at most one, in the background |
+| **The computer that saved** | saves, then asks again: 19 questions after OK in Edit Appointment (one after closing it without a change) | no second question: the save's answer has the screen's new state, drawn at most 100 ms after it arrives | calls after a save that brings its screen (4.2): 0. After any other: at most one, in the background |
 | | the old state can be drawn when an older answer arrives late | **never the old state again,** whatever a list in memory, an ETag, an answer or an event on its way says | an old answer is held back and arrives after the save: 0 old states drawn |
 | **Other computers** | ask for signals every 10 seconds (`ProcessSigsIntervalInSecs`, `10` in `new-database.sql`): 5 seconds on average, up to 10, and then the reload | show it at most 1 second later in 50 of 100 cases, 2 seconds in 95, on a cable; only what changed is asked again | two programs, 200 saves, from the save's answer to the other's drawing |
 | **A writer that is not the program** (the service's jobs, the website, a bridge) | a signal, where that writer sends one | the same event, the same 2 seconds | the same test with a job and with another client as the writer |
@@ -108,7 +116,7 @@ Counted at `aec905b68`, against the specification `07fadf5` and the operations f
 | Several tables joined | 418 | part of a screen's operation (3.1) |
 | A module's or large window's data | 19 | a screen's operation |
 | Reports | 86 | one operation for each report (3.4) |
-| SQL a user or a report file wrote | 19 | section 9 |
+| SQL a user or a report file wrote | 19 | ends (9.1); letter merge and the raw reports get operations |
 | Interfaces (HL7, claim formats, bridges) | 25 | with their area, or the service's |
 | Database Maintenance | 246 | the service's checks (section 9) |
 | Schema and conversion | 403 | the service at deploy (section 9) |
@@ -216,7 +224,7 @@ or the rows as part of a screen. It does not add an index to a table of Open Den
 ### 3.3 The lists in memory
 
 **How many:** 120 classes read 119 tables. The service's session counts 69 kinds of refresh that fill 116 tables, "so at least 116 requests at the start". The number is right for refreshing everything (`Cache.GetCacheDs`), but the start does not do that: `FormOpenDental` asks for the
-lists it needs first, the others load when they are first used. Measured, the start fills 28 different lists in 41 of its 112 questions (group permissions six times). The conclusion stays the same: one call for each list would be too many.
+lists it needs first, the others load when they are first used. Measured before SPEED, the start filled 28 different lists in 41 of its 112 questions (group permissions six times). The conclusion stays the same: one call for each list would be too many.
 
 **Twelve lists cannot be read through the API yet:** `ApiSubscriptions`, `ClinicErxs`, `EFormImportRules`, `ForkSettings`, `LimitedBetaFeatures`, `ProcMultiVisits`, `ProviderClinicLinks`, `ProviderIdents`, `UserClinics`, `UserGroupAttaches`, `WikiListHeaderWidths`, `WikiPages`.
 `ForkSettings` and `UserGroupAttaches` are among the 28 of the start. `LimitedBetaFeatures` is needed by nobody: the start does not read it, and nothing in the program asks it anything (`IsAllowed` has no caller); only refreshing everything fills it (`Cache.cs:236`). It gets no operation and leaves the refresh. Eleven remain to be added.
@@ -224,7 +232,7 @@ lists it needs first, the others load when they are first used. Measured, the st
 - **One operation, `getReferenceData`:** the names of the lists wanted (a fixed set of names in the specification), each with the version the computer holds. The answer has only those that changed, each with its version, and the number of the last event, so loading and events meet without a hole (4.1).
   The start asks for all of them in that one call; what is not needed for the first module may follow in a second.
 - **Kept on the computer.** The lists have no patient data (definitions, codes, fees, providers, preferences). The last copy is kept in the program's data folder, protected by Windows for that computer, and used only after the service
-  has said which versions still hold. A normal start then brings a few kilobytes in place of 803.
+  has said which versions still hold. A normal start then brings a few kilobytes in place of 788.
 - **Only what every signed-in user may have.** A list in memory holds no field that needs a right, and no secret. What needs such a field asks for it by itself (section 7).
 - **The program's side stays:** `CacheAbs` and its classes keep their methods. Only where a list is filled changes: `Cache.GetCacheDs`, one place.
 - **Kept current by events:** `definition.updated` asks `getReferenceData` for that one list. Several events in a row ask once.
@@ -232,7 +240,7 @@ lists it needs first, the others load when they are first used. Measured, the st
 
 ### 3.4 Reports
 
-Each standard report gets an operation with its own parameters and the figures of today (`getAgingReport` is specified), about 50. It answers rows and totals; the program lays out, prints and exports as now. Where the API's analytics part has the figure already, the operation uses the same code.
+Each built-in report gets an operation with its own parameters and the figures of today (`getAgingReport` is specified), about 50. It answers rows and totals; the program lays out, prints and exports as now. Where the API's analytics part has the figure already, the operation uses the same code.
 A report that runs long is a run that can be watched and cancelled. It has a connection of its own, a limit on its time, and comes in portions where it is large, for the reason in 5.4. Whether reports read the main server or a copy is the service's setting, no longer the workstation's (`ReportsComplex.RunFuncOnReportServer`, `RunFuncOnReadOnlyServer`).
 
 ## 4. Up to date after a save
@@ -320,7 +328,7 @@ Enough as they are, with `AsOf` added: patients, forms, perio, images, preferenc
 
 **The rule that makes it safe:** an area's reads move only when no table its screens show has a direct writer left (`DirectWriters.tsv` says so, and a test compares the two lists). Otherwise a computer that still writes directly would send no event, and a screen would stay old.
 
-The service's session offers a job that turns the program's signals into events, so events could replace the polling earlier. **Yes for the lists in memory:** a signal names a kind of list, and that is all such a list needs, so RD-1 need not wait for the last writer. **No for screens:** most changes to a patient's account or chart send no signal today, so the job would have nothing to turn.
+In the one release (section 11) this holds for every area at once. So the job that turns the program's signals into events, which the service's session had offered for the time between, is not needed: there is no time in which some computers write directly and others wait for events.
 
 ### 4.4 A computer that missed something
 
@@ -345,7 +353,7 @@ The service's session offers a job that turns the program's signals into events,
 | The service, before the operation begins | 8 statements (certificate, client, session, last use; user, preferences, groups, grants), each two trips to its database | the service's session, from its code at `3f93582f`; **not measured** |
 | The operation | one statement for a patient, 3 for a list of procedures, 4 to 5 for a page of the account's ledger, 9 for aging, 2 and 8 for each coverage for the insurance summary | the same; not measured |
 
-A question to the database costs the program two trips today, because the driver resets the connection first (package [SPEED](speed.md) makes it one). On Wi-Fi the Chart's 48 questions wait 288 ms for the network alone, one call 3.
+A question to the database costs the program one trip since step 1 of package [SPEED](speed.md) (two before). On Wi-Fi the Chart's 48 questions still wait 144 ms for the network alone, one call 3.
 **Half of the service's own trips are a ping:** its connection pool asks the database "are you there?" before every statement. Reading one patient is 9 statements and 18 trips.
 The service sits beside its database and can ask several questions at once. That is the gain, and why **one call for a screen is the rule**. The 8 statements before each call are the reason to call seldom, and to keep them in memory.
 
@@ -354,12 +362,12 @@ The service sits beside its database and can ask several questions at once. That
 | | Now | Then |
 |---|---|---|
 | Connections | kept open, closed after 2 idle minutes (`ApiTls.CreateHandler`) | kept while the program is in use: the first click after a pause pays no handshake |
-| The service's connections to the database | a ping before each statement; 10 connections for everything | a ping only on a connection that was idle for some seconds, which halves the trips of every operation, today's included. The size of the pool is measured with 30 workstations at once. Reports have connections of their own (5.4) |
+| The service's connections to the database | a ping before each statement; 10 connections for everything | a ping only on a connection that was idle for some seconds, which halves the trips of every operation, today's included. The size of the pool is measured with 30 workstations at once (each holds up to 5 connections of its own today). Reports have connections of their own (5.4) |
 | HTTP | 1.1, the only one the synchronous `HttpClient.Send` can do | stays 1.1: with one call for a screen and four for pictures HTTP/2 has little to add. Looked at again with figures |
 | Compression | none, on both sides | JSON over 1 KB is compressed. Estimate: 100 KB from the database are two to three times that as JSON, and less than 50 KB compressed. Counted: all lists in memory are 4.0 MB, and 0.35 MB with gzip. The limit of 16 MB counts what is unpacked. Pictures are not compressed again. **An answer that carries a token is never compressed,** as its length could then tell something of the token |
 | "Has it changed?" | an ETag on single objects; 304 only for a document's files | every screen, list and row answers 304 to `If-None-Match`. First that saves the transfer only; once the service keeps the last event number of each patient and list in memory, an unchanged one needs no database either. The version also holds what changes without an event (4.3) |
 | Sign-in and permission checks | read from the database for each request | kept in the service's memory, emptied at once by a change, and never older than a few seconds (its session's proposal; agreed) |
-| Pictures | from the shared folder, one after the other on the window's thread | streamed, small ones first, four at a time, in the background, given up when the patient changes (the loader of package [SPEED](speed.md#4-step-3-x-rays-in-the-background)) |
+| Pictures | from the shared folder, four at a time in the background (`PictureLoader`, package [SPEED](speed.md#4-step-3-x-rays-in-the-background)) | the same loader, with the service as its source: streamed, small ones first, given up when the patient changes |
 | Typing a name | a question for each pause | the call before is given up; at most one runs |
 | The next patient | nothing | nothing is fetched ahead: a patient's data is read when somebody opens the patient, so the audit trail stays true |
 
@@ -368,7 +376,7 @@ The service sits beside its database and can ask several questions at once. That
 Most reads are synchronous, on the window's thread. They get away from there in three steps, none of which rewrites all windows:
 
 1. **The place stays, the wait gets shorter.** The S method stays synchronous and makes one call where it made many. No window changes.
-2. **The screens staff wait for most load in the background:** the modules, the schedule, Select Patient, Edit Appointment, Edit Claim, Edit Payment, the pictures. The window opens at once with its frame, asks with `await`, and fills when the answer is there. Until then Save is grey, and a second change of
+2. **The screens staff wait for most load in the background:** the modules, the schedule, Select Patient, Edit Appointment, Edit Claim, Edit Payment. (The pictures do so already.) The window opens at once with its frame, asks with `await`, and fills when the answer is there. Until then Save is grey, and a second change of
    patient gives up the first. Their loading is in one method each already (`AccountModules.GetAll`, `FamilyModules.GetLoadData`, `TreatmentPlanModules.GetModuleData`, `ChartModules.GetProgNotes`), so the change is there and in one method of the window.
 3. **The rest,** window by window with its area. `UiThreadReads.tsv` lists every window that still waits; a test lets the list only get shorter, as with `DirectWriters.tsv`. The database account can go before the list is empty.
 
@@ -383,7 +391,7 @@ This is so today. With all reads in one service it becomes worse: the waiting ca
 
 **The rules:**
 
-1. **Reports have connections of their own,** a small number, never taken from those of the screens. That holds for the standard reports, approved queries and report files, exports, the maintenance checks and the service's own long jobs. When all are in use, the next report waits and says so; no screen does.
+1. **Reports have connections of their own,** a small number, never taken from those of the screens. That holds for the built-in reports, exports, the maintenance checks and the service's own long jobs. When all are in use, the next report waits and says so; no screen does.
 2. **Every read has a time limit, kept by the database,** which ends the statement and frees the table; giving up on the service's side alone would not. Screens a short one, reports a longer one that is a setting. The run then says that it took too long and proposes a shorter period.
 3. **A large report reads in portions by key** (a range of patients or of days) and frees the table between them, so a save waits for one portion and not for the report. The time of a portion is the budget: at most 0.5 seconds (a goal; measured first).
    Changes may fall between two portions. Where the total must agree to the cent with another (closing a day, for example), the report's design says how, or that it runs outside office hours.
@@ -406,9 +414,9 @@ The window that converts between the engines exists already (Database Maintenanc
 
 Today reads go on when the API does not answer, as they do not use it. At the end they stop with it, as they stop today when the database server is off. New is only the case that the database runs and the service does not. The program never goes back to the database by itself: that would need the account.
 
-What staff need in the meantime, and what is proposed (question 2):
+What staff need in the meantime, and what they have (owner, 2026-12-27: "Schedule copy"):
 
-| Need | Proposed |
+| Need | Then |
 |---|---|
 | Who comes today, when, for what; how to reach them; medical alerts | **the day sheet:** a copy for reading only, of today and the next working day: time, patient, birth date, phones, operatory, provider, procedures, note, medical alerts. Offered when the API is away |
 | The screen that is open | stays, marked "as of 10:42"; nothing in it can be saved |
@@ -435,105 +443,114 @@ Rules that hold for every read, each with a test that runs over all of them:
 - **Masks:** the social security number and the birth date come masked, by `PatientSSNView`, `PatientDOBView` and the practice's settings (`PatientSSNMasked`, `PatientDOBMasked`). Showing one is a call of its own, which writes the line that `Patients.FieldViewAudit` writes today. So a full number is on a workstation only
   when somebody asked to see it.
 - **A field that needs a right is not in a list for everybody.** What must use it, whoever is signed in (a tax number on a claim form, a printed claim), is made by the service; or it is read by an operation for exactly that purpose, with its own permission and line in the audit trail. No list makes an exception.
-- **Secrets are never in an answer:** password hashes, keys, card tokens, passwords of e-mail accounts, clearinghouses and program links. The service makes the connection itself. Where a program on the workstation must have one, it gets it for one use, by an operation for that use.
+- **Secrets are never in an answer:** password hashes, keys, card tokens, passwords of e-mail accounts, clearinghouses and program links. The service makes the connection itself. Where a program on the workstation must have one, it gets it for one use, by an operation for that use. The value of 8.2 is the only one made from a password's hash.
 - **Audit lines of a read:** opening a module writes one today (`AccountModules.cs:211`, `FamilyModules.cs:72`, `TreatmentPlanModules.cs:42`, `ControlChart.cs:7265`, `ControlImages.cs:3886`). The screen's operation writes it when the call says it is an opening, also when the answer is 304. A reload after an event or a save writes none.
 
 ## 8. Signing in
 
-Today the program reads the user's row and compares the hash of what was typed (`Userods.CheckUserAndPassword`, `Userods.cs:520`). Without the database that ends. What holds, whichever way is taken: **no password ever reaches the API; the stored hash can be read by nobody; signing in with a domain (Active Directory) account stays.** And as today:
-a wrong password is refused, five wrong ones within five minutes lock the user for five minutes, and a password can be changed.
+Today the program reads the user's row and compares the hash of what was typed (`Userods.CheckUserAndPassword`, `Userods.cs:520`). Without the database it needs another way to check. **The rule stays** (owner, 2026-12-27, "No, keep the rule"): people sign in to their client, never to the API; the client checks the password and tells the API whom it signed in.
+And as before: no password ever reaches the API, no hash signs anybody in there, and signing in with a domain (Active Directory) account stays.
+
+So the program goes on checking. **For one user at a time, at the moment of signing in, the service gives it a value to check the typed password against.** This is the last package (RD-9). The text at the end of section 12 is put to the owner before anybody builds it.
 
 ### 8.1 The ways
 
 A **hash** is what is stored in place of a password; today `SHA3_512$salt$hash`, where the hash is SHA3-512 of the salt and the password.
 
-| | How it works | What it protects against | What it does not | The stored hash |
-|---|---|---|---|---|
-| **A. The program gets the hash and compares** | as today, through the API | | anyone who gets the answer can guess passwords at leisure | as today. **Out:** the hash would be readable |
-| **B. A proof with today's hash** | the service sends the salt and a random number once; the workstation works out the hash from the typed password and answers with a code made of both; the service makes the same code and compares | the password and the hash never travel; a proof heard once is worthless | whoever has the stored hash can make a proof without knowing the password. **Out:** "no hash signs anybody in" would no longer be true | as today |
-| **C. A proof, with a stored value that cannot make one** (as in SCRAM, RFC 5802 and RFC 7677) | the same, but the service keeps only a value that **checks** a proof and cannot make one | all of B; a stolen table or backup signs nobody in; guessing from it is slow, because each try is made costly on purpose; a program that only says "this person signed in" is not enough | a password that is easy to guess; a workstation that somebody has taken over while a person types | a new form, below |
-| **D. A password-authenticated key exchange** (OPAQUE, SRP) | the two sides agree on a key only if the password is right | a little more than C: the salt is not told either | the same as C | new; everybody sets a new password for OPAQUE. .NET has no such function, so it would be a library more, for little: the connection is TLS 1.3 with certificates on both sides already |
-| **E. Domain accounts only** | the practice's directory checks the password | nothing of a password is stored in the practice database at all | a practice without a directory could not use the program; the start of a new practice; practices that sign in by badge | ends |
+| | How it works | Result |
+|---|---|---|
+| **A. The program gets the stored hash and compares** | as today, through the API | **out:** the stored hash would be readable |
+| **B, C, D. The program proves to the API that the password was right** (with today's hash, as in SCRAM, or by a key exchange) | the API decides who has signed in | **out:** in the rule's own words that is signing in to the API (owner, 2026-12-27) |
+| **E. Domain accounts only** | the practice's directory checks | stays beside F, as today. Alone it would shut out a practice without a directory |
+| **F. A check value for one user, made new for each request** | the service makes a slow value from today's hash; the program makes the same from the typed password, and compares | **this one** |
 
-### 8.2 Recommended: C, with E beside it as today
+**Is there a better way within the rule?** None was found. Where the program alone decides, it must hold something that tells right from wrong; and whoever has that can try passwords against it without asking anybody. Only an account that the directory checks has nothing of the kind. What remains is to give the value for one user at a time, to make each guess slow, and to record each request.
 
-**What the service stores** for a user: the kind, today's salt, a second salt, the number of rounds, and a check value. From the typed password the workstation works out today's hash, from that by many rounds (PBKDF2, in .NET and in Rust; about a tenth of a second) a key, and from the key the proof for this one attempt. The service turns the proof back into that key, makes the check value from it, and compares.
+### 8.2 The check value
 
-**The conditions,** without which C is not built:
+1. The program asks for the start of one sign-in, with its certificate and the user's name (a `POST`, so the name is in no address or log).
+2. The service answers with **the kind and the salt of today's hash, a new random salt, the number of rounds, the value, and the number of the attempt**. The value is PBKDF2 over today's hash with the new salt and the rounds; .NET and Rust both have it.
+3. The program makes today's hash from the typed password, the value from that, and compares the two in constant time. The typed password and everything made from it never leave the program; what is made from it is cleared after the comparison.
+4. It **reports** the attempt by its number, right or wrong. Right: it opens the session with `createAuthSession`, as today. Wrong: it says today's words.
 
-- **The proof covers** both random numbers of the attempt (the workstation's and the service's), the user, and the certificate of the workstation. So it is worth nothing in another attempt, for another user, or from another computer.
-- **The workstation refuses too few rounds.** A fixed minimum is in the program. Otherwise somebody who pretends to be the service could ask for one round, and guess the password from the proof at leisure.
-- **An unknown name looks like a known one, each time.** Its salts are worked out from the name with a key that only the service has, so the same name gets the same salts at every try. Salts that changed from try to try would tell that the name does not exist.
-- **The rounds are stored with each user** and can be raised. At the next sign-in the workstation makes the new value from the typed password, with more rounds, as at the first one after the conversion.
-- **Today's hashes go only after the list in 8.3 is done:** each reader has its new way or is gone, and every computer runs the release that signs in this way.
+**Conditions,** without which it is not built:
 
-**Nobody has to set a new password.** The new value is worked out from today's stored hash, so the service converts all users in one step, and today's hashes are then removed. A stored MD5 password converts the same way.
+- **Nothing is stored.** The service makes the value on each request from today's hash, with a salt used once. No user is converted, nobody sets a new password, the database gets nothing new, and older releases go on working beside it.
+- **The answer is seen once:** `no-store`, and never in the store for repeated requests, a log, a trace or an event. A repeated request gets a new value and a new number.
+- **Too few rounds are refused.** A fixed minimum is in the program, and the service has its own number, which can be raised without a release. Nothing made from the typed password leaves the computer, so the minimum does not protect against a false service; it protects against a real one that is set up wrongly and gives out values that are cheap to guess from.
+  The number is measured first: goal, a tenth of a second on a practice computer.
+- **An unknown name, a hidden user and a user without a password** get an answer of the same form, after the same work: the usual kind, a salt made from the name with a key that only the service has (so it is the same at each try), and a value that nothing fits. What it was, the program learns from the answer to its report, and says today's words.
+  Until a user's old MD5 password is renewed, its kind can be told from the others.
+- **A user without a stored password is not signed in with a blank one,** and a blank entry is never compared.
+- **While a user is locked there is no value,** but the answer that says so.
 
-**The converted value is only for the way over.** It is made from today's hash, so whoever has that hash from a backup older than the conversion could still make a proof. So at a person's first sign-in after the conversion the workstation, which has the typed password at that moment, makes a value from the password itself, with a new salt, and sends it with the proof;
-the service stores it in place of the converted one, and the old hash is worth nothing from then on. The kind says which of the two a user has. A user who has not signed in by a date the practice sets (a setting; proposed: 30 days) gets a new password from an administrator; the program lists them. Until a user's value is renewed, "a stolen backup signs nobody in" holds for new backups only.
+**Counting, and the attempt nobody reports.** Today the check and the count are one step in one method. Here a computer could ask, compare and keep quiet. So:
 
-The new form goes into `userod.Password` with a kind of its own, or into a table of the fork, which its package decides:
-a program of an older release must read it as a password it cannot check, never as a blank one (`Authentication.CheckPassword` makes that difference).
+- **The number holds for one report and one minute.** The service counts a wrong one by today's rule, with the database's clock (five within five minutes lock for five minutes; a right one resets nothing), as `recordAuthDirectoryAttempt` does for the directory. It becomes the only writer of `FailedAttempts` and `DateTFail`.
+- **An attempt without a report is marked so in the audit trail.** It does not count as a wrong one: a window closed at the wrong moment would lock people out.
+- **Requests are limited** for each computer, and refused above the limit. For each name over all computers they are only slowed down: a refusal would let one computer keep a person from signing in on all others.
+- **Many names from one computer** raise an alert.
+- **Every request, report and session** stands in the audit trail, with the certificate and the user's number, never the name that was typed.
 
-**One attempt:**
+`createAuthSession` does not ask for the attempt's number: the program also opens sessions for a person who is signed in already (after a new password, after a pause, for a job that outlasts the sign-out: `ApiConnection.OpenAgain`, `OpenApart`), when no password was typed.
 
-1. The program asks for the start of a sign-in, with the user's name, a random number of its own and its certificate. The answer has the two salts, the rounds and the service's random number, which holds for one attempt and one minute.
-2. The person's password stays on the workstation. The program sends the proof with `createAuthSession`.
-3. Right: the session, with the user, permissions, version and settings the program needs next. Wrong: refused, with the words of today, and the attempt counted.
+**What it protects against, and what not:**
+
+| | |
+|---|---|
+| Somebody without a certificate of the practice | gets no value |
+| Guessing at the log-on window | five tries, then the lock, as today |
+| Collecting the values of all users | one user for each request, slowly, on record, with an alert; no list or row has a hash |
+| A value that somebody heard or kept | signs nobody in; the next request has another |
+| **Not: a computer that somebody has taken over, with its certificate** | It can say that anybody has signed in, as today: the API trusts the program's word, and that is the rule. It can also ask for one user's value and then **guess at that one at leisure**; the rounds make each guess slow, a long password makes them many |
+| **Not: a copy of the database itself, or a backup** | nothing changes there. Another form of the stored hash would be a change of its own, for every program that reads it |
+
+**Everything else that signs in:**
 
 | | Then |
 |---|---|
-| **Wrong passwords and the lock** | counted and decided by the service alone, by today's rule, with the database's clock. One writer of `FailedAttempts` and `DateTFail`, for passwords and domain accounts alike. A computer that asks too often is slowed down |
-| **Changing one's password** | the present one is proved as above; the workstation works out the new value and sends that (`setUserodPasswordHash` takes the new form). The rules for a strong password stay in the program, where it is typed |
-| **A new password by an administrator, a random start password, "must be changed at the next log on"** | as now, with the new form |
-| **Domain account** | as now: the program asks the directory, reports the attempt (`recordAuthDirectoryAttempt`) and opens the session |
-| **Badge** | as now ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#badges)): the service compares the number; the password, where it is asked too, by the proof |
-| **eClinicalWorks** | that program hands over a hash, never the password, so their value cannot be renewed from the password. What they get is settled with this package |
+| **The present password asked again** (`UserLogOn.CheckPresentPassword`), **Change User, name and password on the command line** | the same request, with what it is for; counted alike |
+| **A new password,** by its user or an administrator; a random start password; "must be changed at the next log on" | as today: the program makes the new salted hash and sends it to be stored (`setUserodPasswordHash`; owner, 2026-12-23) |
+| **An old MD5 password** | works; renewed after the first right sign-in, as today (`PasswordSaves.KeepRenewal`) |
+| **Domain account** | as today: the program asks the directory, reports the attempt (`recordAuthDirectoryAttempt`) and opens the session |
+| **Badge** | as today ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#badges)): the service compares the number and answers what the log-on window says; "has a password" is a yes or no |
+| **eClinicalWorks** | works unchanged. That program hands over the hash itself, and the value is made from the same hash (kind `MD5_ECW`) |
 | **No administrator has a password** (a new database) | set on the server, by its own tool, before the first workstation signs in |
 | **The names on the Log On window** | names only, and only while the practice shows them |
-| **The database's own users** (Central Manager) | its users are copied with the stored value, which works at each practice |
+| **Central Manager** | its users are copied with the stored hash, on its own computer (section 9) |
 
 ### 8.3 Who reads the stored password today
 
-Everything in this repository that reads `userod.Password` or a value made from it, at `320746921`. Places that only make or store a new value (`FormUserPassword`, `FormSecurity`, `FormProviderSetup`, `StartPasswords`, `UserEdit`, `ProviderEdit`) are not in it; they get the new form in `Authentication.GenerateLoginDetails…`.
+**Nobody may read `userod.Password` through the API:** no list, no row, no screen has the field. So this list is done first. It has everything in this repository that reads `userod.Password` or a value made from it, looked through again at `6d75d92ee`. Places that only make or store a new hash (`FormUserPassword`, `FormSecurity`, `FormProviderSetup`, `StartPasswords`,
+`UserEdit`, `ProviderEdit`) are not in it and stay.
 
 | Where | What it does with it | Then |
 |---|---|---|
 | **Checking a typed password** | | |
-| `Authentication.cs` (`CheckPassword`, `IsNoPassword`, `DecodePass`), `Userod.cs:84-97` | compares; takes the stored text apart | makes the proof |
-| `Userods.cs:520` (`CheckUserAndPassword`), called by `FormLogOn.cs:269,286`, `FormLoginFailed.cs:54`, `UserLogOn.cs:89`, and `FormOpenDental.cs:6928` (name and password given on the command line) | reads the row, compares, renews an old MD5 value | the attempt of 8.2, one place |
-| `PasswordSaves.cs:66` | reads back whether a new password was stored | the save's answer says it |
+| `Authentication.cs` (`CheckPassword`, `IsNoPassword`, `DecodePass`), `Userod.cs:84-97` | compares; takes the stored text apart | compares with the check value; making a new hash stays |
+| `Userods.cs:520` (`CheckUserAndPassword`), called by `FormLogOn.cs:269,286`, `FormLoginFailed.cs:54`, `UserLogOn.cs:89`, and `FormOpenDental.cs:6955` (name and password given on the command line) | reads the row, compares, counts, renews an old MD5 value | the attempt of 8.2, in this one place; its callers stay |
+| `PasswordSaves.cs:68` | reads back whether a new password was stored | the save's answer says it |
 | **Only "is there one?"** | | |
-| `UserLogOn.cs:73,81,148,170`, `PasswordSaves.cs:63`, `SecurityL.cs:35`, `FormUserEdit.cs:234,337,340,355`, `FormLoginFailed.cs:66` | badge, the present password, Create or Change | a yes or no in the user's row; the value itself is never in an answer |
-| `Userods.cs:36-61,583-650` | an administrator without a password, in a new database | the server's tool (8.2) |
+| `UserLogOn.cs:73,81,148,170`, `PasswordSaves.cs:63`, `SecurityL.cs:35`, `FormUserEdit.cs:234,337,340,355`, `FormLoginFailed.cs:66` | badge, the present password, Create or Change | a yes or no in the user's row |
+| `Userods.cs:36-61,583-650` | an administrator without a password, in a new database | the server's tool |
 | `DatabaseMaintenances.cs:11668` | lists users without a password | a check of the service |
 | `DevDbTool/SchemaCheck.cs:206`, `DevDbTool/InitSqlScrub.cs:191` | tools for `new-database.sql` | stay: they work on a database file, not at a practice |
 | **The whole row** | | |
-| `UserodCrud.cs`, the list of users in memory and every `SELECT *` on `userod` (`Userods.cs`, `Providers.cs:585`, `CDSPermissions.cs:54`) | carries the value along | the service's rows of users have no such field |
+| `UserodCrud.cs`, the list of users in memory and every `SELECT *` on `userod` (`Userods.cs`, `Providers.cs:585`, `CDSPermissions.cs:54`) | carries the hash of every user along | the service's rows have no such field, so no computer holds another user's hash |
 | **Other programs of this repository** | | |
-| Central Manager: `FormCentralLogOn.cs:222,229`, `CentralUserods.cs:81` | checks its own users; copies the stored value into each practice's database | signs in the same way; copies the new form (`applyCentralSecurity`) |
-| eClinicalWorks: `FormOpenDental.cs:1137-1154` | gets a hash from that program, compares it with the stored one | settled with this package |
+| Central Manager: `FormCentralLogOn.cs:222,229`, `CentralUserods.cs:81` | checks its own users; copies the stored hash into each practice's database | keeps its account on its own computer until `applyCentralSecurity` (section 9), which takes hashes to store and gives none out |
+| eClinicalWorks: `FormOpenDental.cs:1140-1157` | gets a hash from that program, compares it with the stored one | compares with the check value |
 | Middle Tier: `DtoProcessor.cs:162`, `Security.cs:438` | checks each call | ends (section 9) |
-| Infobutton: `FormInfobutton.cs:379` | puts the value into the `certificateText` of the request it shows | the field stays empty |
 
-**Outside this repository,** so to be asked of each practice before the conversion: computers with an older release, which read the row directly; saved queries, report files and plug-ins that name `userod`; other programs with an account of their own at the database. A guide for the administrator says how to look: the database's list of accounts, and a day of its record of statements.
-What cannot be changed in time is known before, not after.
-
-### 8.4 The rule that changes
-
-Today every repository has this rule of the owner: people sign in to their client, never to the API; a client tells the API whom it signed in; and the hash of a password is accepted from nobody as a sign-in. **C changes it.** A person still types the password into the program and nowhere else, and it is still never sent.
-But the API no longer takes the program's word: it checks a proof made from the password. In the rule's own words that is signing in to the API.
-
-The new rule, if the owner agrees: *people type their password only into their client; the client never sends it, but proves to the API that it was the right one; a stored hash signs nobody in.* It concerns the staff's passwords of Open PMS. Clients that sign in people of their own keep today's rule, and so do domain accounts, which the practice's directory checks.
-The rule is changed in all repositories in the same piece of work, and in [openpms-api-mode.md](openpms-api-mode.md).
-
-That is question 4. Until it is answered nothing of this chapter is built, and nothing else waits for it: it is the last package.
+**Outside this repository,** nothing breaks as long as the database accounts stay, because the stored hash does not change. Before the workstations' account goes (section 11) each practice looks for other users of it: computers with an older release, plug-ins, other programs. A guide for the administrator says how: the database's list of accounts, and a day of its record of statements.
 
 ## 9. What else needs the database
 
-| | Today | Recommended |
+Backups, repairs and the set-up of databases move to the server, and add-ons must change (owner, 2026-12-27: "Yes, to the server").
+
+| | Today | Then |
 |---|---|---|
-| **The start** | 112 questions, 41 of them lists | the session and `getReferenceData` |
+| **The start** | 118 trips to the database | the session and `getReferenceData` |
 | **Version, update in progress, damaged database** | `DataConnection` reads preferences before anything else | in the answer that every client may ask before a session (the API's health and version) |
 | **The update itself** | the updater reads `forkreleasepart` (`UpdaterSupport.cs:145`) | a download with the certificate alone, before anybody signs in. The check of the signature stays as it is |
 | **The database's time** | `MiscData.GetNowDateTime` | the time in every answer (`ServerDateTime`), kept as the difference to the computer's clock |
@@ -541,8 +558,7 @@ That is question 4. Until it is answered nothing of this chapter is built, and n
 | **Schema steps, a new database** | the runner at the first start; `new-database.sql` | the service applies the steps at deploy (owner, 2026-12-05); the program's runner ends with the last area. A new database is made on the server |
 | **Backup** | the window copies the database table by table (`MiscData.MakeABackup`) and archives old data | a scheduled job of the server. The window stays: when the last one was, whether it was good, "Back up now", Remove Old Data. Places that make a backup first (maintenance, fee schedules) ask the job |
 | **Replication and the report server** | setup window, a check of each query | the service's settings, as only it reads. The setup window ends |
-| **User Query** | any SQL, with the low-permission account where one is set up | question 1 |
-| **Report files (RDL) and the report designer** | SQL inside the file, over their own connection (`RdlEngine/Definition/Query.cs:181`) | as User Query: a file is approved once on the server, then run by its name with its parameters. The service runs its SQL and answers rows; the program draws |
+| **User Query, report files (RDL) and the report designer** | any SQL, typed or in a file (`RdlEngine/Definition/Query.cs:181`) | end (9.1) |
 | **Letter merge** | a query over a chosen list of fields (`LetterMergesQueries`) | an operation that takes names from a fixed list of fields |
 | **Bridges** | read the patient, then start the other program | read the patient's row like any window |
 | **HL7** | the program and a service that is not shipped | the service's jobs, by [their design](api-hl7.md) |
@@ -551,12 +567,40 @@ That is question 4. Until it is answered nothing of this chapter is built, and n
 | **Image files in the shared folder** | the program opens the folder | no database access, so it may stay at first; then through the service, which checks the permission for each picture, once that is as fast (1.1) |
 | **Central Manager** (not shipped) | an account at each practice's database | through each practice's API (`applyCentralSecurity` is planned). Until then it keeps its account, on its own computer |
 | **Middle Tier** (not shipped) | sends the S methods to a server | the API replaces it. Its lines in the S methods go when the direct code goes |
-| **Plug-ins** | can use the program's database classes | those refuse at the end. A plug-in reads through `ApiRows` and the screens' operations; `PluginExample` shows how. Question 3 |
+| **Plug-ins** | can use the program's database classes | those refuse at the end. A plug-in reads through `ApiRows` and the screens' operations; `PluginExample` shows how |
 | **The connection settings, Choose Database** | server, database, user, password in the configuration file | the API's address and the certificate. The tool's database page ends, and the setup removes the old password from the file |
+
+### 9.1 User Query and report files end
+
+The owner removes them deliberately (2026-12-27: "No saved queries", "Remove them all"). The API takes no SQL, so nothing takes their place: no approved queries, and no tool for them on the server. They end in the one release, with the packages RD-8 and RD-9. Until then they stay as they are.
+
+**What goes:**
+
+| | |
+|---|---|
+| **User Query** | Reports > User Query, the button in the Reports window (`FormReportsMore.cs:288`), `FormUserQuery`, `FormQueryEdit`, `FormQueryParser` |
+| **Its favourites** | Reports > User Query Favorites with the released queries in the menu, `FormQueryFavorites`, the list `UserQueries` in memory |
+| **A query as a filter** | the box in the patient list for mass e-mail (`FormAdvertisingPatientList.cs:60,219`); its other filters stay |
+| **Report files (RDL) and the designer** | Custom Reports with its folder setting (`ReportFolderName`), `FormReportCustom`, `FormReportForRdl`, the projects `RdlEngine`, `RdlViewer` and `RdlDesign`, and their tests |
+| **What only guarded them** | the permissions User Query Admin and Command Query, `Db.IsSqlAllowed`, `DataConnectionCancelable`, the settings `UserQueryDefaultRaw` and `ReplicationUserQueryServer` |
+| **Query Monitor** | it shows the program's questions to the database, and there are none. The log of API calls takes its place |
+| **The stored queries** | the table `userquery` is Open Dental's and stays, empty. The practice removes its rows by a data step on the server, after the release; the program and its schema steps delete nothing |
+
+**What stays:**
+
+| | |
+|---|---|
+| **All built-in reports** | each gets its operation (3.4) |
+| **`FormQuery`, as the viewer of built-in reports** | with its grid, printing and export; without the box for the query, Add and Favorites (`FormQuery.cs:83,249,958`). It shows the rows of a report's operation. Used by the raw reports, the Report buttons of the Recall list and the Confirmation list, evaluations, the search in patients' notes, the credit card reconciliation, the public health reports |
+| **Patients - Raw and Referrals - Raw** | staff choose fields and conditions; today the window makes SQL of them (`FormRpPatients.cs:1166`). Then it sends their names, from fixed lists that the operation declares. The result shows in `FormQuery` |
+| **Letter merge** | whole. Staff type no SQL there; its fields come from fixed lists (`FormLetterMergeEdit.cs`, `LetterMergesQueries.cs`), and an operation takes their names |
+| **The permission User Query** | it is what the raw reports and the two Report buttons ask for (`FormReportsMore.cs:698-761`, `FormRecallList.cs:576`, `FormConfirmList.cs:372`), so it stays, for these. What it is called then is settled with RD-8 |
+
+The release notes say it before a practice updates. A report that a practice misses can become a built-in one: designed for every practice, like any feature.
 
 ## 10. Proof
 
-1. **Both ways on the same data, field by field.** The API trial ([api-trial.md](api-trial.md)) has the service, its users and the comparison. A `ReadTrial` calls the S method directly and routed, one after the other, and compares the results: name, type and value of every column of a `DataTable`
+1. **Both ways on the same data, field by field.** The API trial ([api-trial.md](api-trial.md)) has the service, its users and the comparison; its last run has every area on at once, as the release will. A `ReadTrial` calls the S method directly and routed, one after the other, and compares the results: name, type and value of every column of a `DataTable`
    and its order of rows, every field of an object, every list. An allowed difference needs a reason in a list, as for writes; there should be next to none.
 2. **For every read, automatically.** The methods come from `api-reads.tsv`, their arguments from the data: every patient of the start (the old rows and the made-up ones), every day with appointments, every claim, plan and claim payment, the edges of dates. A method without arguments fails the test, so none is forgotten.
    Each runs as a user with all rights, one without, one with one clinic, and one who sees masks.
@@ -569,45 +613,61 @@ A difference found is a bug of the program that the move fixes, a decision of th
 
 ## 11. Order and packages
 
+**One release** (owner, 2026-12-27, "Wait for everything"): what the program saves and what it reads through the API come to practices together. There are no releases in steps. The order of building stays, since each package stands on the one before:
+
 | Package | What | Needs |
 |---|---|---|
-| **RD-0** Groundwork | **Service:** first what speeds up today's areas as well: the ping, the checks in memory, compression, the connections for reports, `AsOf` and the events of 4.3. Then "up to N", 304, permission and clinic by one function, a save that answers a screen. **Program:** `SendAsync`, reads in `ApiRows`, `ApiFreshness`, the event table, `IsReadRouted`, the `ReadTrial`, the guard, the two lists | nothing is switched on by it |
-| **RD-1** Lists in memory, the start | `getReferenceData`, the kept copy. **In the service at the same time:** the day's schedule and the patient search, the two reads that today's operations cannot give (1.1). The program uses them from RD-3 on | RD-0; for each list its writes switched on, or the job that turns signals into events |
+| **RD-0** Groundwork | **Service:** first what speeds up today's areas as well: the ping, the checks in memory, compression, the connections for reports, `AsOf` and the events of 4.3. Then "up to N", 304, permission and clinic by one function, a save that answers a screen. **Program:** the pieces G1 to G12 (section 15) | nothing |
+| **RD-1** Lists in memory, the start | `getReferenceData`, the kept copy: the pieces L1 to L5. **In the service at the same time:** the day's schedule and the patient search, the two reads that today's operations cannot give (1.1) | RD-0 |
 | **RD-2** Areas whose writes are the API's already | recalls, statements, e-mail, maintenance: their own windows | RD-0. The first proof, on small screens |
-| **RD-3** Patients and schedule | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists | RD-1; the writes of patients, insurance, appointments, procedures, treatment plans |
-| **RD-4** Tasks and alerts | tasks, commlog, alerts, the signals without a row | RD-0; the writes of tasks |
-| **RD-5** Chart, Treatment Plan, Images | the three modules with their windows, perio, prescriptions, sheets | RD-1; the writes of every area whose rows they show |
-| **RD-6** Account, claims, insurance | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1; the writes of the ledger, claims, insurance |
-| **RD-7** Office | accounting, time clock, supplies, setup windows, users, audit trail | RD-1; their writes |
-| **RD-8** Reports | the standard reports; approved queries, report files, letter merge | the figures of RD-5 and RD-6; question 1 |
-| **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings | all others; questions 2 to 4 |
-| **Later, by itself** InnoDB | the tables' engine (5.4) | RD-9, and the owner's own yes, which is not among the questions here |
+| **RD-3** Patients and schedule | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
+| **RD-4** Tasks and alerts | tasks, commlog, alerts, the signals without a row | RD-0 |
+| **RD-5** Chart, Treatment Plan, Images | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
+| **RD-6** Account, claims, insurance | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
+| **RD-7** Office | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
+| **RD-8** Reports | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
+| **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, the text at the end of section 12 |
+| **Later, by itself** InnoDB | the tables' engine (5.4) | RD-9, and the owner's own yes, which is not among the answers here |
+
+**Every package lands switched off.** `IsReadRouted` answers no for every area of the build, as an area's writes do before it is in `ApiRouting.AreasInThisBuild`; only tests switch one on. So `main` stays releasable: a release with fixes can go out on any day and reads as today. The trial runs both ways on the same data (section 10), area by area as they are done.
+**The last change before the release** puts all areas in at once, those of the writes and those of the reads. What must hold on that day:
+
+- no table that a screen shows has a direct writer left (4.3), and the guard throws for any question to the database;
+- every screen is within its budget (1.1), and every save with its screen (1.2);
+- the whole trial is run again with everything on, as the areas ran one by one before;
+- the service that serves it all is installed first. An area whose operations it does not list is refused, as now.
+
+One release for everything is a larger step for a practice than ten small ones would be. What makes up for it: the trial with everything on, over the practice's own way of working on made-up data, and the way back below.
 
 **Side by side:** after RD-0 and RD-1, the packages RD-3 to RD-7 meet only in the specification, the generated client and `ApiFreshness`, which are changed by one track at a time. A track that waits for the service writes its mapping and its comparison against the stand-in.
 
-**What lands together:**
+**A screen lands whole.** No screen reads partly from the service and partly from the database. The Chart's notes show procedures, appointments, lab cases, prescriptions, commlogs, tasks and forms, so the Chart is done when all of these are.
 
-- **A screen whole.** No screen reads partly from the service and partly from the database, but for a list in memory that has not moved yet. The Chart's notes show procedures, appointments, lab cases, prescriptions, commlogs, tasks and forms, so the Chart moves when all of these are written through the API.
-- **An area's reads on every computer with its release,** without a setting, as its writes. A list in memory moves with the events that keep it current.
-- **The service first,** then the program's release: an area whose operations the service does not list is refused, as now.
+**How long it takes** is not said here; section 15.4 says what will show it.
 
-**The releases, in order:** the writes of all areas; RD-0 to RD-2; RD-3 with RD-4; RD-5; RD-6; RD-7 with RD-8; RD-9.
+**When the account goes.** The release does not use it. But the release before it does, and going back to that one is the way out if something is wrong. So:
 
-**How long it takes** is not said here. The first area that is done, with both ways compared, gives the measure for the 70 to 100 screens.
+1. Every computer runs the release, and the search of 8.3 has found no other user of the account: a script on the server **locks** the account. Going back means unlocking it, with the same database.
+2. The practice says it needs no way back: the account is **deleted** on the server, and the setup has removed the password from each computer's settings.
 
-**When the account goes:** in two steps. When everything the program still writes directly has moved, those of signing in, the audit lines and "who is on" included, the workstations' account may only read: a script on the server takes the other rights away. With RD-9 a release has no use for it; when every computer runs that release, the account is deleted on the server.
-The direct code goes one release later, with the Middle Tier's lines and the SQL of the 1,357 methods.
+The direct code goes from the program one release later, with the Middle Tier's lines and the SQL of the 1,357 methods.
 
-## 12. Questions for the owner
+## 12. The owner's answers
 
-1. **User Query and your own report files.** Today anybody allowed to can type any database query into the program. The API takes no such text, since nobody could then say who sees what. **Recommended:** your saved queries and report files stay in the program's list and run with a click, after an administrator has approved each one
-   once on the server. New ones are written and tried there, in a small tool that can only read. Nothing you use is lost; typing a new query at a front desk computer ends.
-2. **When the API is not running.** **Recommended:** each computer keeps a locked copy, for reading only, of today's and the next working day's schedule, with phone numbers and medical alerts. X-rays are not kept, but new ones can still be taken. The other choice is to keep nothing: less to lose if a computer is stolen, but the front desk has no list of patients until the API is back.
-3. **What moves to the server or ends on the workstations.** Making or choosing a database, repairing tables and the setup of database copies are done on the server, by an administrator. Backups run there by themselves, and the program shows whether they worked. Add-on programs by others that read the database themselves must be changed to use the API. **Recommended:** yes to all.
-4. **Passwords. This changes one of your standing rules.** Your rule says: people sign in to their client, never to the API. Open PMS checks the password itself, by looking into the database, and tells the API who signed in. Without the database it cannot check any more; the API has to.
-   **Recommended: people prove their password to the API, without sending it.** They still type it only into Open PMS. The computer makes a proof from it that is good for this one sign-in, and the API checks the proof. The password itself never leaves the computer, and a stored password hash still signs nobody in.
-   Everybody keeps the password they have. Once each person has signed in one time, a stolen copy of the database, old or new, lets nobody sign in with that person's name unless the password itself is guessed. Windows (domain) accounts work as today.
-   If the rule must stay as it is, the other choice is Windows accounts only: then no passwords are kept in Open PMS at all, but everybody needs a Windows account of the practice. **May the rule be changed this way?**
+Asked as cards, answered on 2026-12-27 ([owner-questions.md](../decisions/owner-questions.md#reading-without-the-database-one-release-and-answers-of-the-day-2026-12-27)):
+
+| Question | Answer | Where |
+|---|---|---|
+| User Query and own report files, when nobody may send SQL | "No saved queries"; the existing ones: "Remove them all" | 9.1 |
+| What a computer can show when the API is not running | "Schedule copy" | section 6 |
+| Backups, repairs, making and choosing a database; add-on programs that read it | "Yes, to the server" | section 9 |
+| May people prove their password to the API, without sending it | "No, keep the rule" | section 8 |
+| First what is saved, then what is read? | "Wait for everything" | section 11 |
+
+**Still to be put to the owner, before signing in is built** (it is last in the order; nothing waits for it):
+
+> Open PMS goes on checking passwords itself, but without an account at the database: for one person at a time the API gives it a value that shows whether the typed password is right, and the password never leaves the computer. Every request is recorded and limited, and five wrong passwords lock the user, as today.
+> It does not help if somebody has taken over one of your computers: as today, they could claim that anybody has signed in, and they could go on guessing one person's password from such a value for as long as they like, which a long password makes much harder and a Windows (domain) account rules out. May it be built this way?
 
 ## 13. What the specification and the service add
 
@@ -616,7 +676,7 @@ A request to their own sessions; each is designed there.
 | | What | Why |
 |---|---|---|
 | 1 | `AsOf`, a series and a number, on every answer; "up to N" on the stream every 5 seconds; a number never written declared dead | 4.1, 4.4 |
-| 2 | The events of 4.3: none without its change and no change without one, in every process, waking the streams at once; events for the signals without a row; the job that turns signals into events, for lists in memory | 4.3 |
+| 2 | The events of 4.3: none without its change and no change without one, in every process, waking the streams at once; events for the signals without a row | 4.3 |
 | 3 | A save may name a screen in a header and gets it with its answer, or the reason why not: the saves of 4.2, each with the screens allowed for it | 1.2 |
 | 4 | Each screen's event types in the specification, with the test of 4.3 | 4.3 |
 | 5 | 70 to 100 screens' operations, about 50 reports (estimates), each with today's figures; one source for the account's rows and for benefits left | 3.1, 3.4 |
@@ -625,10 +685,10 @@ A request to their own sessions; each is designed there.
 | 8 | The 43 operations that a read of the inventory needs and that have no route yet | 2 |
 | 9 | The ping only after idle seconds; sign-in and permission checks in memory; compression, but not of a token; 304 everywhere, with a version that knows the date, the preferences and the user's rights; `Server-Timing`; a pool measured with 30 workstations; connections, time limits and portions for reports | 4.3, 5.2, 5.4 |
 | 10 | Permission and clinic limit settled for each read before it is served; the audit line of an opening; operations for one purpose where a field or a secret needs one | 7 |
-| 11 | The start of a sign-in and the proof, with the conditions of 8.2, the new stored form with its conversion (question 4); the update's download and the version before a session | 8, 9 |
-| 12 | Approved queries and report files, run by name; the tool on the server (question 1) | 9 |
+| 11 | Signing in, with the conditions of 8.2: one user's check value, made for each request and never stored; the report of an attempt, the counterpart of `recordAuthDirectoryAttempt` for a password; the limits, the audit lines and the alert. The update's download and the version before a session | 8, 9 |
+| 12 | The raw reports and letter merge: operations that take names from a declared list of fields and conditions | 9.1 |
 
-**In this order:** 1, 2 and 9 first: they are the ground for everything, and make the areas that already go through the API faster too. Then 6. Then the screens of 5, area by area, each with 3, 4, 7, 8 and 10 for what it needs and with both ways compared. 11 and 12 last.
+**In this order:** 1, 2 and 9 first: they are the ground for everything, and make the areas that already go through the API faster too. Then 6. Then the screens of 5, area by area, each with 3, 4, 7, 8 and 10 for what it needs and with both ways compared. 12 with the reports, 11 last. Section 15 names for each piece of the program the items it waits for.
 
 ## 14. What other designs left for this one
 
@@ -644,3 +704,73 @@ A request to their own sessions; each is designed there.
 | The wiki's read-only copy ([api-setup-lists-2.md](api-setup-lists-2.md)) | RD-7: a job of the service |
 | Time card and payroll files ([api-accounting-time-supplies.md](api-accounting-time-supplies.md)) | RD-7: made by the program, from the API's figures |
 | A save reads the row first, for its ETag ([api-rows.md](api-rows.md), [api-treatment-plans.md](api-treatment-plans.md)) | ends with each area: the window has the ETag of what it shows, and a save is one trip |
+
+## 15. The plan for building
+
+RD-0 and RD-1 of the program, cut into pieces of one helper each. Every piece lands switched off, with its tests, and is useful to those after it. "Item" is a row of section 13. The service's session does the specification and the service, the program's side does the pieces, in the order of section 11;
+that session begins with items 1, 2 and 9 after its next tag, design first in its own repository.
+
+**The stand-in** is the tests' own small server (`FakeApiServer` with `FakeRowsApi` and `FakeEventsApi`): the program's real transport, certificates and events, without the service. It shows that the program does the right thing with an answer; that the answer is right shows only in the trial.
+
+### 15.1 Groundwork (RD-0)
+
+| | Piece | Files | Waits for | Tested without the service by | Budget it holds, and the test |
+|---|---|---|---|---|---|
+| **G1** | **`SendAsync`** beside `Send`, over one piece of code | `ApiTransport.cs`, `ApiSession.cs` | nothing | `ApiTransportTests`: every status, time limit, cut connection and cancelling, both ways alike | the window answers the mouse within 50 ms while an answer is held back 2 seconds; one call costs no more than now (5.1): `ApiLatencyTests` as it is |
+| **G2** | **What an answer says of itself:** `AsOf`, 304 with `If-None-Match`, compression, `Server-Timing`, the screen's name in a header and what became of it; connections kept while the program is in use | `ApiTransport.cs`, `ApiTls.cs`; the stand-in | G1 (same file). To be of use: items 1, 3, 9 | the stand-in answers each form. The 16 MB limit counts what is unpacked; a compressed answer with a token is refused | all lists at once: at most 0.5 MB on the wire (counted: 0.35 of 4.0); a 304 has no body: a count of bytes |
+| **G3** | **`ApiFreshness`:** the two numbers, the series, the four rules of 4.1 | new `ApiFreshness.cs` | nothing | by itself, without a window: the example 97, 99, 100; doubled, late and turned round events; another series | 1.2, the computer that saved: **0 old states drawn** in every order of a save, an answer and an event |
+| **G4** | **Events followed by number:** "up to N", three signs of life missed, `reset`, waking up, midnight, which events concern which screen | `ApiEvents.cs`, `ApiEventStream.cs`, `ApiEventRefresh.cs` | G3. To be of use: items 1, 2, 4 | `ApiEventsTests` with the events held back, dropped, cut | 1.2, other computers: 1 second in 50 of 100 cases, 2 in 95; a cut is noticed within 15 seconds and right 2 seconds after: 200 events from the stand-in |
+| **G5** | **`ApiRows` reads:** `Get`, `GetMany`, `List` with declared filters. The generated description knows no list with filters yet, only a row and a whole list (`ApiRowTable.Get`, `GetAll`) | new `Rows/ApiRowReads.cs`, `ApiRowTable.cs`; `tools/api-client/` and what it generates | nothing for the filters that exist; item 7 for the 263, item 8 for the 43 operations | `ApiRowTableTests`: each table there and back, each column; pages; 200 keys | 200 keys are one call, a list of three pages three: counted |
+| **G6** | **`IsReadRouted`,** the switch, empty in the build | `ApiRouting.cs`, `ApiAreas.cs` | nothing | `ApiAreaTests`: no area is on; one cannot be on while `DirectWriters.tsv` has a writer of a table it shows | none; off, it asks nothing: counted |
+| **G7** | **The guard:** a question on a table of a routed area throws, in tests only | new file beside `DataConnection.cs`, and one call in it | nothing | questions with joins, names in quotes, comments, temporary tables; every way `DataConnection` sends one | the end of section 10: **0 questions** to the database |
+| **G8** | **The two lists that only get shorter:** `DirectReaders.tsv`, `UiThreadReads.tsv` | `tests/ProjectFileTests/` (new files), `tools/read_inventory.py` | nothing | they are tests: a made-up new read fails | 5.3: no new read that makes the window wait |
+| **G9** | **The budgets as a test:** a table of 1.1 (screen, calls, milliseconds), with the relay that adds 0.3, 3 and 10 ms | `tests/OpenPmsApiTests/` (new `ReadBudgets.tsv`, `ReadBudgetTests.cs`; the relay moves out of `ApiLatencyTests.cs`) | nothing | a made-up screen with one call too many fails | **this is the test for 1.1.** Calls are counted in every run; times are measured only on a quiet computer (`OPMS_PERF`), beside the direct read |
+| **G10** | **`ReadTrial`:** one method both ways, compared field by field, with its arguments from the data | the trial's own project, new files | the trial's harness on `main`; G5, G6. To run: any served read | the comparison by itself: a wrong type, a wrong order, a missing row, a value off by a cent are each found | "never slower than the direct read": writes the time and the calls of both ways |
+| **G11** | **`ScreenLoader`:** a screen's answer in the background; the patient before is given up; Save is grey until it is there. The same idea as `PictureLoader`, for one answer | new `CodeBase/Utilities/ScreenLoader.cs` | nothing (it takes the call as a function) | `PictureLoaderTests` as the model: two patients quickly after each other, an error, a closed window | the window answers within 50 ms; the frame of the screen at once |
+| **G12** | **A save names its screen,** and its answer fills it | `AreaCalls.cs` | G2, G3. To be of use: item 3 | the stand-in answers each of there, left out for time, not allowed, failed; a repeated save | 1.2: 0 calls after a save that brings its screen, at most 1 after any other: counted |
+
+### 15.2 Lists in memory and the start (RD-1)
+
+| | Piece | Files | Waits for | Tested without the service by | Budget it holds, and the test |
+|---|---|---|---|---|---|
+| **L1** | **`getReferenceData`** read, and each list turned into the table its cache expects | new `ReferenceData.cs`; the generated client | G2, G5; the specification of item 6 | the stand-in serves all lists; each cache filled from it equals the one filled from the database, column by column | one call for the lists of the start: counted |
+| **L2** | **Where a cache is filled:** from L1 when switched on. `LimitedBetaFeatures` leaves the refresh | `Cache.cs`, `CacheAbs.cs`, `FeeCache` | L1, G6 | each of the 118 lists that stay (120 without `LimitedBetaFeatures` and the saved queries) asked for by its own methods, both ways | the lists' part of the start: 1 call in place of 41 questions |
+| **L3** | **The kept copy** on the computer: protected by Windows, with versions, used only after the service has said which hold | new `ReferenceDataStore.cs` | nothing | a damaged file, one from another computer, an older version, another series: each is thrown away and all is loaded | a normal start brings less than 20 KB of lists (goal; today 788 KB for the whole start): a count of bytes |
+| **L4** | **Lists follow events:** one list asked for again, several events once | new `ReferenceDataFollower.cs` | G3, G4, L2. To be of use: item 2 | 100 changes of definitions in a second make at most 2 calls; an event during loading is not lost | 1.2, other computers |
+| **L5** | **The start:** session, lists, first module | `FormOpenDental.cs` | L2, L3; item 6 | the program starts against the stand-in, by `PerfTests`' own step for the start | 3 calls, 300 / 400 ms together, and the whole start no longer than today: G9 |
+
+The job that turns the program's signals into events is no longer needed: in the one release nobody writes directly any more, so every change has its event.
+
+### 15.3 What can begin now, and what meets
+
+**Now, without the service and side by side:** G1, G3, G5 (for the filters that exist), G6, G7, G8, G9, G11, L3. No two of them change the same file.
+
+| Then | After | Because |
+|---|---|---|
+| G2, then G12 | G1 | both of the first change `ApiTransport.cs`; G12 needs the header |
+| G4 | G3 | it uses the two numbers |
+| G10 | G5, G6 | and when the trial's harness is on `main` |
+| L1, L2, L4, L5 | the specification of item 6 | the names of the lists and of the answer. Not the service itself: the stand-in answers until it does |
+
+**Changed by one at a time:** the generator and what it makes (G5, L1, then every screen), `ApiTransport.cs` (G1, G2), the stand-in `FakeApiServer.cs` (G2; the others add files of their own), `FormOpenDental.cs` (L5 alone).
+
+Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9 come first: all others stand on them or are measured by them.
+
+### 15.4 The measure
+
+**The day of the schedule is the first screen,** because the service builds it early (item 6), because today's operations cannot give it at all, and because it has everything that makes a screen hard: rows from many tables, a clinic limit, colours and texts of the program, a save that brings it back, and other computers that must see the change.
+
+| Screen | What moves | Files | Waits for | Budget (1.1) |
+|---|---|---|---|---|
+| **S1** Select Patient | `Patients.GetPtDataTable`, also used by three other windows | new reads class, one line in `Patients.cs`, `FrmPatientSelect.xaml.cs` | G1, G5, G11; item 6 | opens in 220 / 260 ms; a letter typed 60 / 80; 1 call |
+| **S2** A day of the schedule | `Appointments.GetPeriodApptsTable`, its fields, the three schedule tables, the waiting room | new reads class, a line in each method, `ControlAppt.cs` | G1 to G6, G9 to G12, L2; items 1 to 4, 6 | 120 / 150 ms; after Edit Appointment 0 calls and 100 / 100; 1 call |
+| **S3** Family | `FamilyModules.GetLoadData` | new reads class, `ControlFamily.cs` | as S2; items 5, 10 | 50 / 100 ms; 1 call |
+
+**S2 gives the measure, S3 checks it.** Family is the smallest screen of one patient, and adds what a day does not have: whether this user may open this patient, masked numbers, and the audit line of opening. For each of the three is written down:
+
+- the methods replaced and the fields compared;
+- the differences found by the trial, by kind (the program's bug, the service's, a decision);
+- how many rounds until there was none;
+- the time spent on each side: specification, service, program, comparison.
+
+From S2 and S3 together, by methods and fields, comes the first estimate for the other 70 to 100 screens that rests on something. S1 is too small to tell. Until then this design states no time.
