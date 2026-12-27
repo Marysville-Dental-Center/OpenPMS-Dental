@@ -366,6 +366,30 @@ namespace BAUDITTests {
 			Assert.AreEqual(1,listReactivations.Count);
 			Assert.AreEqual(42L,listReactivations[0].ReactivationStatus);
 		}
+
+		///<summary>Postcards, labels and e-mails of the Reactivation list: in the order of the list, not of the patient numbers.</summary>
+		[TestMethod]
+		public void Reactivation_Addresses_AreInTheOrderOfTheList() {
+			Patient guarantorA=AddPatient();
+			Patient guarantorB=AddPatient();
+			Patient memberB1=AddPatient(guarantorB.PatNum);
+			Patient memberA=AddPatient(guarantorA.PatNum);
+			Patient memberB2=AddPatient(guarantorB.PatNum);
+			Patient alone=AddPatient();
+			string GetPatNums(bool groupFamilies,params Patient[] patientArray) {
+				return string.Join(" ",Reactivations.GetAddrTable(patientArray.Select(x => x.PatNum).ToList(),groupFamilies).Select().Select(x => x["patNums"].ToString()));
+			}
+			string Numbers(string separator,params Patient[] patientArray) {
+				return string.Join(separator,patientArray.Select(x => x.PatNum));
+			}
+			Patient[] patientArrayShown={ alone,memberB2,memberA,guarantorB,guarantorA,memberB1 };
+			Assert.AreEqual(Numbers(" ",patientArrayShown),GetPatNums(false,patientArrayShown));
+			Assert.AreEqual(Numbers(" ",patientArrayShown.Reverse().ToArray()),GetPatNums(false,patientArrayShown.Reverse().ToArray()));
+			//A family stands where its first selected patient stands, and names its patients in the order of the list.
+			Assert.AreEqual(alone.PatNum+" "+Numbers(",",memberB2,guarantorB,memberB1)+" "+Numbers(",",memberA,guarantorA),
+				GetPatNums(true,patientArrayShown));
+			Assert.AreEqual(memberA.PatNum+" "+Numbers(",",memberB1,memberB2),GetPatNums(true,memberA,memberB1,memberB2));
+		}
 		#endregion
 
 		#region 10, 15: popups

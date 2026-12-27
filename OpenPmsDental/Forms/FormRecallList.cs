@@ -1851,9 +1851,7 @@ namespace OpenPmsDental {
 				return _tableAddress;
 			}
 			//REACTIVATION
-			List<Patient> listPatients=Patients.GetMultPats(_grid.SelectedTags<PatRowTag>().Select(x => x.PatNum).ToList()).ToList();
-			List<Patient> listPatientGuarantors=Patients.GetMultPats(listPatients.Select(x => x.Guarantor).Distinct().ToList()).ToList();
-			_tableAddress=Reactivations.GetAddrTable(listPatients,listPatientGuarantors,checkGroupFamiliesReact.Checked,comboSortReact.GetSelected<ReactivationListSort>());
+			_tableAddress=Reactivations.GetAddrTable(_grid.SelectedTags<PatRowTag>().Select(x => x.PatNum).ToList(),checkGroupFamiliesReact.Checked);
 			return _tableAddress;
 		}
 

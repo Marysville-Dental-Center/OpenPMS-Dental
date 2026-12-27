@@ -923,13 +923,15 @@ namespace OpenPmsDentalBusiness{
 			return retVal;
 		}
 
-		///<summary></summary>
+		///<summary>The patient's lab orders observed (OBR-7) from the first day to the last, both included: the date by which Measure Calc counts an
+		///order. The column is text in the HL7 form, yyyyMMdd with or without a time after it, so its first eight characters are compared.</summary>
 		public static List<EhrLab> GetAllForPatInDateRange(long patNum, DateTime dateStart, DateTime dateEnd) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLab>>(MethodBase.GetCurrentMethod(),patNum,dateStart,dateEnd);
 			}
-			//TODO: Finish this with Travis' Stuff
-			string command="SELECT * FROM ehrlab WHERE PatNum = "+POut.Long(patNum);
+			string command="SELECT * FROM ehrlab WHERE PatNum = "+POut.Long(patNum)
+				+" AND LEFT(ObservationDateTimeStart,8) BETWEEN '"+POut.String(dateStart.ToString("yyyyMMdd",CultureInfo.InvariantCulture))+"'"
+				+" AND '"+POut.String(dateEnd.ToString("yyyyMMdd",CultureInfo.InvariantCulture))+"'";
 			List<EhrLab> retVal=Crud.EhrLabCrud.SelectMany(command);
 
 			return retVal;

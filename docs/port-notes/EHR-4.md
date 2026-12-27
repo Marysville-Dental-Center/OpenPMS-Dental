@@ -722,3 +722,24 @@ full build, so the other two were not built yet): EhrTests 259 of 260, the golde
 (`Rem1.VisitInThreeYears2015`'s visit with the EP; moved to the other provider); `ehr4d-3-b.txt` (EhrTests): 260 of 260. Full lane build of
 `OpenDental.Local.slnf` (Debug|x86) at `4a141d3db`: 0 errors. `ehr4d-3-final.txt` (`-Include EhrTests,NoHqTests,MiddleTierMockTests`):
 EhrTests 260 of 260, NoHqTests 57 of 57, MiddleTierMockTests 125 of 125. `InitSqlTests` and `ForkMigrationTests` not run (no schema change).
+
+## The dates of lab orders (2026-12-26)
+
+**Lab images in the EHR window.** `EhrLabs.GetAllForPatInDateRange` took two dates and did not use them (a TODO of Open Dental), so the
+window's Stage 2 `LabImages` counted every lab order of the patient, whatever its date. The date that counts is
+`ehrlab.ObservationDateTimeStart` (HL7 OBR-7, the start of the observation):
+
+- Measure Calc's own query of `LabImages` selects the orders by it, and shows it in the audit table as the order's date;
+- so do its queries of the neighbours, `Lab`, `CPOE_LabOrdersOnly` and `CPOE_RadiologyOrdersOnly`, and the window's code for those three;
+- the sheet (`Stage2_EPMenu_3_ImagingResults`) asks for the tests ordered in the period; the row's other dates are the end of the
+  observation, the result's and the requested timing, and nothing in the measures reads them as the order's.
+
+The window now asks for the orders from the period's first day to its last, as Measure Calc does.
+
+**The last day of the period.** The column is text: `20151231`, or with a time `20151231103000-0600`, as laboratories send it. Measure Calc and the
+window's `Lab` compared the whole text, so an order of the period's last day with a time came after the period and was not counted. All of
+them compare the first eight characters now, the day.
+
+Tests, in `MeasureWindowTests`: `EhrWindow_LabImages_CountsTheOrdersObservedInThePeriod_AsMeasureCalc` and
+`LabMeasures_AnOrderOfTheLastDayWithATime_IsInThePeriod`; each fails without the change. The fixture gained three patients with orders of 31
+December 2015 and 1 January 2016, in no 2014 line, so no golden number moved for them.

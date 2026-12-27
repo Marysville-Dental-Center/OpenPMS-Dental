@@ -24,6 +24,7 @@ Files: `DI/` is `OpenPmsDentalBusiness/Data Interface/`. Tests are in `tests/BAU
 | 16 | Two families combined: only the guarantor holds the joined urgent note; the question no longer promises combined address notes | `DI/Patients.cs`, `ControlFamily` | `CombineFamilies_...` |
 | 17 | A deleted patient with an appointment: only the status is written | `DI/Patients.FamilySaves.cs`, `FormApptEdit`, `ControlAppt` | `DeletedPatientWithAnAppointment_...` |
 | 18 | Reactivation letters and e-mails set the status of a patient who had none | `DI/Reactivations.cs`, `FormRecallList` | `Reactivation_...` |
+| 18, later | Postcards, labels and e-mails of the Reactivation list are made in the order the list shows, a family where its first selected patient stands; they came by patient number, the sort order was passed and not used | `DI/Reactivations.cs` (`GetAddrTable`), `FormRecallList` | `Reactivation_Addresses_...` |
 | 21 | "OK to text" needs the permissions before it is changed | `FormOpenDental` | none: the order of two checks in the window |
 | 23 | The `ehrpatient` row: only the changed columns | `DI/EhrPatients.cs`, `FormPatientEdit`, `FormEhrVaccines` | `EhrPatient_...` |
 | 24 | Sheet import: the address check comes first; each Import starts afresh | `FormSheetImport` | `SheetImport_...` |

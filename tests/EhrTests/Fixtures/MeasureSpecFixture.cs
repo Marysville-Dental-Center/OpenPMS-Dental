@@ -605,6 +605,18 @@ namespace EhrTests {
 			patient=SeenPatient2015("Win.ReconcileBefore",new DateTime(1980,6,15));
 			MakeRefAttach(patient,ReferralType.RefFrom,new DateTime(2015,6,1));
 			MakeEvent(patient,EhrMeasureEventType.MedicationReconcile,DateMonday2015,0);
+			//Orders of the last day of 2015 with a time, as the lab order window and the lab messages write it, one with a numeric result and an image,
+			//one for radiology; and an order of the day after. No visit: the lab measures ask none.
+			patient=MakePatient("Lab.LastDay2015",new DateTime(1980,6,15),ProviderEp.ProvNum);
+			long ehrLabNum=MakeEhrLab(patient,true,"","","20151231103000-0600");
+			MakeLabResult(ehrLabNum,HL70125.NM,"");
+			MakeLabImage(ehrLabNum,-1);
+			patient=MakePatient("Rad.LastDay2015",new DateTime(1980,6,15),ProviderEp.ProvNum);
+			MakeEhrLab(patient,true,"TESTRAD1","LN","20151231103000-0600");
+			patient=MakePatient("Lab.DayAfter2015",new DateTime(1980,6,15),ProviderEp.ProvNum);
+			ehrLabNum=MakeEhrLab(patient,true,"","","20160101");
+			MakeLabResult(ehrLabNum,HL70125.NM,"");
+			MakeLabImage(ehrLabNum,-1);
 			//Education (D10), the period 1 July 2014 to 30 June 2015: seen in 2015, resources on 3 March 2014 (before the period, another calendar
 			//year) and on Monday 3 August 2015 (after the period, the visit's calendar year).
 			MakeEvent(SeenPatient2015("Edu.CrossBefore",new DateTime(1980,6,15)),EhrMeasureEventType.EducationProvided,D(3,3),0);
@@ -785,15 +797,15 @@ namespace EhrTests {
 			OpenPmsDentalBusiness.Crud.VitalsignCrud.Insert(vitalsign);
 		}
 
-		///<summary>A lab order by the EP, who is named by the NPI, observed on 3 March 2014; returns its EhrLabNum.</summary>
-		private static long MakeEhrLab(Patient patient,bool isCpoe,string usiId,string usiCodeSystemName) {
+		///<summary>A lab order by the EP, who is named by the NPI, observed on 3 March 2014 or as given; returns its EhrLabNum.</summary>
+		private static long MakeEhrLab(Patient patient,bool isCpoe,string usiId,string usiCodeSystemName,string observedStart="") {
 			EhrLab ehrLab=new EhrLab();
 			ehrLab.PatNum=patient.PatNum;
 			ehrLab.OrderingProviderIdentifierTypeCode=HL70203.NPI;
 			ehrLab.OrderingProviderID=NPI;
 			ehrLab.OrderingProviderLName=ProviderEp.LName;
 			ehrLab.OrderingProviderFName=ProviderEp.FName;
-			ehrLab.ObservationDateTimeStart=DateMonday.ToString("yyyyMMdd",CultureInfo.InvariantCulture);
+			ehrLab.ObservationDateTimeStart=observedStart!="" ? observedStart : DateMonday.ToString("yyyyMMdd",CultureInfo.InvariantCulture);
 			ehrLab.UsiID=usiId;
 			ehrLab.UsiCodeSystemName=usiCodeSystemName;
 			ehrLab.UsiText="Synthetic test";

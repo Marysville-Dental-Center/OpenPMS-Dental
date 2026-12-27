@@ -272,20 +272,29 @@ namespace OpenPmsDentalBusiness{
 			return dtReturn;
 		}
 
-		///<summary>Follows the format of the Recall addrTable, used in the RecallList to duplicate functionality for mailing/emailing patients.</summary>
-		public static DataTable GetAddrTable(List<Patient> listPats,List<Patient> listGuars,bool groupFamilies,ReactivationListSort sortBy) {
+		///<summary>Follows the format of the Recall addrTable, used in the RecallList to duplicate functionality for mailing/emailing patients.
+		///listPatNums are the selected patients in the order in which the list shows them; the rows, and so the postcards, labels and e-mails, are in
+		///that order. Grouped by family, a family stands where its first selected patient stands, and names its patients in the list's order.</summary>
+		public static DataTable GetAddrTable(List<long> listPatNums,bool groupFamilies) {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=Recalls.GetAddrTableStructure();
+			//GetMultPats gives the patients in the order of their numbers.
+			Dictionary<long,Patient> dictionaryPats=Patients.GetMultPats(listPatNums).ToDictionary(x => x.PatNum);
+			List<Patient> listPats=listPatNums.Distinct().Where(x => dictionaryPats.ContainsKey(x)).Select(x => dictionaryPats[x]).ToList();
+			Dictionary<long,Patient> dictionaryGuars=Patients.GetMultPats(listPats.Select(x => x.Guarantor).Distinct().ToList()).ToDictionary(x => x.PatNum);
 			List<Patient> listPatsOrGuars=listPats;//Default to the list of patients passed in.
-			//Utilize listGuars if groupFamilies is true so that family members do not get their own row.
+			//Utilize the guarantors if groupFamilies is true so that family members do not get their own row.
 			if(groupFamilies) {
 				//This makes it so that we only return one family address even if the user has passed in every single member of the family.
-				listPatsOrGuars=listGuars.FindAll(x => listPats.Select(y => y.Guarantor).Contains(x.PatNum));
+				listPatsOrGuars=listPats.GroupBy(x => x.Guarantor).Select(x => dictionaryGuars.TryGetValue(x.Key,out Patient guarOfFam) ? guarOfFam : x.First()).ToList();
 			}
 			foreach(Patient pat in listPatsOrGuars) {
 				Patient patCur=pat;//Always the guarantor if grouping by family, otherwise a selected patient.
-				Patient guar=listGuars.FirstOrDefault(x => x.PatNum==pat.Guarantor);
+				if(!dictionaryGuars.TryGetValue(pat.Guarantor,out Patient guar)) {
+					guar=pat;//A family whose guarantor no longer exists.
+				}
 				//Only include Patients that were selected, rather than all family members.
-				List<Patient> listSelectedPatsInFam=listPats.Where(x => x.Guarantor==guar.PatNum).ToList();
+				List<Patient> listSelectedPatsInFam=listPats.Where(x => x.Guarantor==pat.Guarantor).ToList();
 				if(listSelectedPatsInFam.Count==1) {//Selected patient may not be the guarantor.
 					//So use first selected patient because this will result in an individual postcard, which should show the selected patient's name, not the
 					//name of the guarantor.

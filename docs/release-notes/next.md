@@ -224,6 +224,8 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - Popups: a family that leaves a super family sees each popup once, and a disbanded super family keeps them.
 - Combining two families puts the joined urgent note on the guarantor only.
 - Reactivation letters and e-mails set the status of patients who had none.
+- **Reactivation list: postcards, labels and e-mails come in the order of the list.** They came in the order of the patient numbers, whatever the list was sorted by. Grouped by family, a family
+  stands where its first selected patient stands.
 - Cancel in Edit Patient also undoes a changed or deleted relationship.
 - Marking a patient "OK to text" from the text button needs the Patient Edit permission.
 
@@ -828,6 +830,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
     the two.
   - A birth date that is missing or does not exist no longer clears the one in the chart, and no longer stops the message half way.
 - E-mail: a summary of care whose patient could be two of one name and birth date comes in without a patient, for you to attach. The first of the two got it.
+- EHR: the measure of lab images in a patient's list counts the lab orders of the last year, as Measure Calc does. It counted every order the patient ever had, so an old one without its image kept the measure
+  red.
+- EHR, Measure Calc: a lab or radiology order of the last day of the period counts also when it was saved with a time.
 - Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
 - Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
 - Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.

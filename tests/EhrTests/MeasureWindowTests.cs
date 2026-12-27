@@ -219,6 +219,41 @@ namespace EhrTests {
 		}
 
 		[TestMethod]
+		public void EhrWindow_LabImages_CountsTheOrdersObservedInThePeriod_AsMeasureCalc() {
+			MeasureSpecFixture.Begin();
+			WindowCheck check=new WindowCheck();
+			check.Agree(S2,EhrMeasureType.LabImages,MuMet.True,"Img.Attached");
+			check.Agree(S2,EhrMeasureType.LabImages,MuMet.False,"Img.Expected");
+			//The orders of 3 March 2014 are in no 2015 denominator. The old window read every order of the patient, whatever its date.
+			check.AgreeInPeriod(S2,EhrMeasureType.LabImages,MeasureSpecFixture.DateStart2015,MeasureSpecFixture.DateEnd2015,MuMet.NA,
+				"Img.Attached","Img.Expected","Lab.DayAfter2015");
+			check.Finish();
+		}
+
+		[TestMethod]
+		public void LabMeasures_AnOrderOfTheLastDayWithATime_IsInThePeriod() {
+			MeasureSpecFixture.Begin();
+			WindowCheck check=new WindowCheck();
+			void InPeriod(EhrMeasureStage stage,EhrMeasureType measureType,MuMet muMet,string key) {
+				check.AgreeInPeriod(stage,measureType,MeasureSpecFixture.DateStart2015,MeasureSpecFixture.DateEnd2015,muMet,key);
+			}
+			//Observed on 31 December 2015 at 10:30, written 20151231103000-0600. Compared as text with 20151231 the order was after the period.
+			InPeriod(S1,EhrMeasureType.Lab,MuMet.True,"Lab.LastDay2015");
+			InPeriod(S2,EhrMeasureType.Lab,MuMet.True,"Lab.LastDay2015");
+			InPeriod(S2,EhrMeasureType.LabImages,MuMet.False,"Lab.LastDay2015");
+			InPeriod(S1,EhrMeasureType.Lab,MuMet.NA,"Lab.DayAfter2015");
+			InPeriod(S2,EhrMeasureType.Lab,MuMet.NA,"Lab.DayAfter2015");
+			foreach(EhrMeasureStage stage in new[] { S2,MS2 }) {
+				InPeriod(stage,EhrMeasureType.CPOE_LabOrdersOnly,MuMet.True,"Lab.LastDay2015");
+				//The window says "No Lab order in CPOE." and not met of a patient without an order, so only Measure Calc is N/A.
+				Assert.AreEqual(MuMet.NA,GetCalcMet(stage,EhrMeasureType.CPOE_LabOrdersOnly,MeasureSpecFixture.GetPatient("Lab.DayAfter2015"),
+					MeasureSpecFixture.DateStart2015,MeasureSpecFixture.DateEnd2015),stage+" CPOE_LabOrdersOnly Lab.DayAfter2015");
+				InPeriod(stage,EhrMeasureType.CPOE_RadiologyOrdersOnly,MuMet.True,"Rad.LastDay2015");
+			}
+			check.Finish();
+		}
+
+		[TestMethod]
 		public void EhrWindow_WithoutAPeriod_TakesTheYearBeforeToday() {
 			MeasureSpecFixture.Begin();
 			//FormEHR calls the overloads without a period: the year before today, to today, as the window always took. No fixture row is dated in it,
