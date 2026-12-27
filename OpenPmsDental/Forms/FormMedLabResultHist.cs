@@ -67,7 +67,7 @@ namespace OpenPmsDental {
 				}
 				row.Cells.Add(dateReported);
 				row.Cells.Add(listMedLabResults[i].DateTimeObs.ToString("MM/dd/yyyy hh:mm tt"));//DT format matches LabCorp examples (US only company)
-				row.Cells.Add(MedLabs.GetStatusDescript(listMedLabResults[i].ResultStatus));
+				row.Cells.Add(listMedLabResults[i].IsStatusMissing ? "" : MedLabs.GetStatusDescript(listMedLabResults[i].ResultStatus));
 				gridResultHist.ListGridRows.Add(row);
 			}
 			gridResultHist.EndUpdate();

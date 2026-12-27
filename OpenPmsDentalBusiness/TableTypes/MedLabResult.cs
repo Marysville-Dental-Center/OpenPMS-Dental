@@ -74,6 +74,9 @@ namespace OpenPmsDentalBusiness {
 		///segments can be used for longer comments.  All NTE segments at the OBX level will be concatenated and stored in this one field.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
 		public string Note;
+		///<summary>Not a db column.  The laboratory sent no status, so ResultStatus says nothing.  Filled by MedLabResults.GetResultHist only.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsStatusMissing;
 
 		///<summary></summary>
 		public MedLabResult Copy() {

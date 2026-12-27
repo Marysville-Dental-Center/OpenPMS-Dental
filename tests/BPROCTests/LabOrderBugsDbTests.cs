@@ -1,4 +1,4 @@
-// Lab orders and medical labs in the program's own database code (docs/specs/api-chart-clinical.md, section 9, bugs 68 to 74, and 91): whose order an import marks, a new order
+// Lab orders and medical labs in the program's own database code (docs/specs/api-chart-clinical.md, section 9, bugs 68 to 74, 91 and 93): whose order an import marks, a new order
 // deleted in its window, a new result that took the notes of other orders, an order number two orders would share, an order that an import moves to another chart, old messages that
 // cannot be read again, and a medical lab without results. The windows are driven (WindowRig) on this run's scratch database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -331,6 +331,41 @@ namespace BPROCTests {
 				PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.InDatabase);
 				Directory.Delete(folder,recursive:true);
 			}
+		}
+
+		///<summary>Bug 93: a medical lab and a result that came without a status were shown as Corrected, which no laboratory said, and another provider stored that.</summary>
+		[TestMethod]
+		public void MedLab_WithoutAStatus_IsShownWithoutOne_AndStaysSo() {
+			Patient patient=NewPatient();
+			string InsertLab(string specimenID,string status) {
+				MedLab medLab=new MedLab { PatNum=patient.PatNum,SpecimenID=specimenID,SpecimenIDFiller=_root,ObsTestDescript="Glucose",DateTimeReported=DateTime.Today };
+				MedLabs.Insert(medLab);
+				MedLabResults.Insert(new MedLabResult { MedLabNum=medLab.MedLabNum,ObsID="R1",ObsText="Glucose",ObsValue="90",Note="" });
+				DataCore.NonQ("UPDATE medlab SET ResultStatus='"+status+"',ActionCode='' WHERE MedLabNum="+medLab.MedLabNum);
+				DataCore.NonQ("UPDATE medlabresult SET ResultStatus='"+status+"' WHERE MedLabNum="+medLab.MedLabNum);
+				return medLab.MedLabNum.ToString();
+			}
+			string medLabNum=InsertLab("S1","");
+			InsertLab("S2","C");
+			InsertLab("S3","F");
+			WindowRig.Run(() => {
+				using FormMedLabs formMedLabs=new FormMedLabs { PatientCur=patient };
+				Assert.AreNotEqual(IntPtr.Zero,formMedLabs.Handle);
+				WindowRig.Call(formMedLabs,"FormMedLabs_Load");
+				CollectionAssert.AreEquivalent(new[] { "S1: ","S2: Corrected","S3: Final" },WindowRig.Get<OpenPmsDental.UI.GridOD>(formMedLabs,"gridMain").ListGridRows
+					.Select(x => x.Cells[5].Text+": "+x.Cells[2].Text).ToList());
+				foreach((string specimenID,string shown) in new[] { ("S1",""),("S2","Corrected") }) {
+					MedLab medLab=MedLabs.GetForPatAndSpecimen(patient.PatNum,specimenID,_root).Single();
+					using FormMedLabResultHist formMedLabResultHist=new FormMedLabResultHist { PatientCur=patient,MedLabResultCur=MedLabResults.GetForLab(medLab.MedLabNum).Single() };
+					Assert.AreNotEqual(IntPtr.Zero,formMedLabResultHist.Handle);
+					WindowRig.Call(formMedLabResultHist,"FormMedLabResultHist_Load");
+					Assert.AreEqual(shown,WindowRig.Get<OpenPmsDental.UI.GridOD>(formMedLabResultHist,"gridResultHist").ListGridRows.Single().Cells[5].Text);
+				}
+			});
+			MedLab medLabStored=MedLabs.GetOne(Convert.ToInt64(medLabNum));
+			MedLabs.SetOrderingProvider(medLabStored,new Provider { ProvNum=5,LName="Sample",FName="Alex",NationalProvID="1234567893" });
+			Assert.AreEqual(",,5,5,Sample,Alex,1234567893",Scalar("SELECT CONCAT_WS(',',ResultStatus,ActionCode,ProvNum,OrderingProvLocalID,OrderingProvLName,OrderingProvFName,OrderingProvNPI) FROM medlab WHERE MedLabNum="
+				+medLabNum),"What the laboratory did not send is not made up.");
 		}
 
 		///<summary>Bug 73: a lab that has no result yet; the facility of another lab stays.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -93,7 +94,18 @@ namespace OpenPmsDentalBusiness{
 			}
 			command+="GROUP BY medlab.PatNum,medlab.ProvNum,medlab.SpecimenID "
 				+"ORDER BY maxDate.DateTimeReported DESC,medlab.SpecimenID,MedLabNum";//most recently received lab on top, with all for a specific specimen together
-			return Crud.MedLabCrud.SelectMany(command);
+			DataTable table=Db.GetTable(command);
+			List<MedLab> listMedLabs=Crud.MedLabCrud.TableToList(table);
+			for(int i=0;i<listMedLabs.Count;i++) {
+				listMedLabs[i].IsStatusMissing=IsStatusMissing(table.Rows[i]);
+			}
+			return listMedLabs;
+		}
+
+		///<summary>Whether a row of medlab or medlabresult has no status that a laboratory can send.  The row's ResultStatus is then C, Corrected, as the first of the list.</summary>
+		public static bool IsStatusMissing(DataRow dataRow) {
+			Meth.NoCheckMiddleTierRole();
+			return !Enum.GetNames(typeof(ResultStatus)).Contains(dataRow["ResultStatus"].ToString());
 		}
 
 		///<summary>Get MedLabs for a specific patient and a specific SpecimenID, SpecimenIDFiller combination.
@@ -155,6 +167,29 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Crud.MedLabCrud.Update(medLab);
+		}
+
+		///<summary>Writes only the columns that changed.</summary>
+		public static void Update(MedLab medLab,MedLab medLabOld) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),medLab,medLabOld);
+				return;
+			}
+			Crud.MedLabCrud.Update(medLab,medLabOld);
+		}
+
+		///<summary>The provider who ordered the lab, in medLab and in the database, where nothing else of it is written: what the laboratory did not send (its status, its action code) is
+		///read as the first value of its list, and is not to be stored as if it had been sent.  Routed (MA-ROUTE-CHART), LabSaves.SetMedLabProvider has saved it for the whole specimen.</summary>
+		public static void SetOrderingProvider(MedLab medLab,Provider provider) {
+			MedLab medLabOld=medLab.Copy();
+			medLab.OrderingProvLName=provider.LName;
+			medLab.OrderingProvFName=provider.FName;
+			medLab.OrderingProvNPI=provider.NationalProvID;
+			medLab.OrderingProvLocalID=provider.ProvNum.ToString();
+			medLab.ProvNum=provider.ProvNum;
+			if(!Api.Clinical.ClinicalCalls.IsRouted()) {
+				Update(medLab,medLabOld);
+			}
 		}
 
 		///<summary>Sets the PatNum column on MedLabs with MedLabNum in list.  Used when manually assigning/moving MedLabs to a patient.</summary>

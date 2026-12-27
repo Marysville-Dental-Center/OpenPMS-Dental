@@ -134,6 +134,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The PID Segment from the HL7 message used to generate this MedLab object.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
 		public string OriginalPIDSegment;
+		///<summary>Not a db column.  The laboratory sent no status, so ResultStatus says nothing.  Filled by MedLabs.GetOrdersForPatient only.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsStatusMissing;
 		///<summary>This isn't a db column but is stored in the MedLabResult table.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		private List<MedLabResult> _listMedLabResults;

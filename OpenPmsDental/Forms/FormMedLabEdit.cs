@@ -342,14 +342,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<ListMedLabs.Count;i++) {
-				ListMedLabs[i].OrderingProvLName=provider.LName;
-				ListMedLabs[i].OrderingProvFName=provider.FName;
-				ListMedLabs[i].OrderingProvNPI=provider.NationalProvID;
-				ListMedLabs[i].OrderingProvLocalID=provider.ProvNum.ToString();
-				ListMedLabs[i].ProvNum=provider.ProvNum;
-				if(!ClinicalCalls.IsOn()) {
-					MedLabs.Update(ListMedLabs[i]);
-				}
+				MedLabs.SetOrderingProvider(ListMedLabs[i],provider);
 			}
 			string provName=provider.LName;
 			if(provName!="" && provider.FName!="") {

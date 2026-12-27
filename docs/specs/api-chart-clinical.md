@@ -878,6 +878,9 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     notes. **Fixed.**
 92. **W** `F/FormPerio.cs`: after the last exam is deleted the window still holds it, and saves the emptied note for it as it closes: directly nothing is found, through the API `Not found` is shown. Rule: without an exam
     in the list no note is saved. **Fixed.**
+93. **W** `DI/MedLabs.cs`, `F/FormMedLabs.cs`, `F/FormMedLabResultHist.cs`: a medical lab or result whose status is empty is read as the first of the list, `C`, and shown as Corrected, which no laboratory said; another
+    provider then stored it (`FormMedLabEdit`, with the action code `None` in the same way). Rule: an empty or unknown status is shown empty, and another provider writes only the provider. Stored rows are not changed.
+    **Fixed.** Where the program still works directly this ends rows 54 and 56 of the differences ([MA-ROUTE-CHART](../port-notes/MA-ROUTE-CHART.md)) for that window.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

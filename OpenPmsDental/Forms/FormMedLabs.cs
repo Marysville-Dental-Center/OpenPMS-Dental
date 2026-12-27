@@ -163,7 +163,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(MedLabs.GetStatusDescript(ResultStatus.P));
 				}
 				else {
-					row.Cells.Add(MedLabs.GetStatusDescript(listMedLabs[i].ResultStatus));
+					row.Cells.Add(listMedLabs[i].IsStatusMissing ? "" : MedLabs.GetStatusDescript(listMedLabs[i].ResultStatus));
 				}
 				
 				string nameFL="";

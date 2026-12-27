@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness{
@@ -140,7 +141,12 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE medlabresult.ObsID='"+POut.String(medLabResult.ObsID)+"' "
 				+"AND medlabresult.ObsIDSub='"+POut.String(medLabResult.ObsIDSub)+"' "
 				+"ORDER BY medlabresult.ResultStatus,medlabresult.DateTimeObs DESC,medlabresult.MedLabResultNum DESC";
-			return Crud.MedLabResultCrud.SelectMany(command);
+			DataTable table=Db.GetTable(command);
+			listMedLabResults=Crud.MedLabResultCrud.TableToList(table);
+			for(int i=0;i<listMedLabResults.Count;i++) {
+				listMedLabResults[i].IsStatusMissing=MedLabs.IsStatusMissing(table.Rows[i]);
+			}
+			return listMedLabResults;
 		}
 
 		///<summary></summary>
