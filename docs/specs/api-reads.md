@@ -427,8 +427,11 @@ Rules that hold for every read, each with a test that runs over all of them:
 
 - **The service checks, the program only hides.** Every operation has its permission and its clinic limit, settled before it is served. The permission is the one the program asks for the window today (`AccountModule`, `ChartModule`, `ClaimView`, `AppointmentsModule`...).
 - **A screen with parts of several areas** answers the parts the user may see and names those it left out, so the window shows what it shows today.
-- **Clinics:** a user who is limited to clinics gets only rows of those clinics, in every list, row, screen, report and event, by one function of the service and not by each operation's own. A row of another clinic answers as one that does not exist.
-  Where the program shows such a row today, the area's design says so and the owner decides.
+- **Clinics, which patient:** a user who is limited to clinics opens the patients whom Select Patient lets them open today (`FrmPatientSelect.xaml.cs`, `PatSelected`): the patient belongs to one of their clinics, or has an appointment in one of them, or the user has
+  `UnrestrictedSearch`. The service asks it for every screen of a patient, by one function; any other patient answers as one that does not exist, with the program's sentence.
+- **Clinics, what is on the patient:** all of it, the rows of other clinics too, as the windows show it today. An account without another clinic's charges would show a wrong balance, and a chart without its medications and allergies would be dangerous. A window that hides something
+  by the clinic today (Edit Claim: "CLAIM CLINIC IS HIDDEN") goes on hiding it.
+- **Clinics, lists over many patients** (schedules, worklists, reports, statements): only rows of the clinics that the window's own list offers the user, by one function of the service. Where a window shows more today, the area's design says so and the owner decides.
 - **Masks:** the social security number and the birth date come masked, by `PatientSSNView`, `PatientDOBView` and the practice's settings (`PatientSSNMasked`, `PatientDOBMasked`). Showing one is a call of its own, which writes the line that `Patients.FieldViewAudit` writes today. So a full number is on a workstation only
   when somebody asked to see it.
 - **A field that needs a right is not in a list for everybody.** What must use it, whoever is signed in (a tax number on a claim form, a printed claim), is made by the service; or it is read by an operation for exactly that purpose, with its own permission and line in the audit trail. No list makes an exception.
