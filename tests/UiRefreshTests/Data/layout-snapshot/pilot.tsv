@@ -2405,11 +2405,11 @@ OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	labelShowFeatures	24,8	226,23	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	butShowFeatures	256,8	120,23	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	.		494,660	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkDatabaseGlobalVariablesDontSet	8,491	373,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkEnterpriseCommlogOmitDefaults	8,467	200,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkEnableEmailAddressAutoComplete	8,443	221,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkUpdateAlterLargeTablesDirectly	8,233	200,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	groupPatientSelect	8,261	478,174	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkDatabaseGlobalVariablesDontSet	8,467	373,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkEnterpriseCommlogOmitDefaults	8,443	200,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkEnableEmailAddressAutoComplete	8,419	221,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkUpdateAlterLargeTablesDirectly	8,209	200,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	groupPatientSelect	8,237	478,174	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	label2	24,143	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	textEnterpriseExactMatchPhoneNumDigits	248,143	40,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkEnterpriseExactMatchPhone	8,119	265,20	
@@ -2418,7 +2418,7 @@ OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	textPatientSelectSearchPauseMs	248,63	40,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	labelPatSelectMinChars	24,23	218,32	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	textPatientSelectSearchMinChars	248,27	40,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkUpdateStreamlinePassword	8,209	179,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkUpdateStreamlinePassword	8,491	179,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkDatabaseMaintenanceSkipCheckTable	8,161	145,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkDatabaseMaintenanceDisableOptimize	8,137	145,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	groupBox2	8,48	478,81	

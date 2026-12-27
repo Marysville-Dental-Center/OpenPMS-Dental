@@ -206,17 +206,14 @@ namespace ODOPTSTests {
 		[TestMethod]
 		[DataRow("userControlEnterpriseGeneral","butGlobalSecurity","FormGlobalSecurity",EnumPermType.SecurityAdmin,"")]
 		[DataRow("userControlEnterpriseAccount","butBillingDefaults","FormBillingDefaults",EnumPermType.Billing,"")]
-		[DataRow("userControlEnterpriseAccount","butAllocations","FormAllocationsSetup",EnumPermType.None,"")]
+		[DataRow("userControlEnterpriseAccount","butAllocations","FormAllocationsSetup",EnumPermType.Setup,"")]
 		[DataRow("userControlEnterpriseAccount","butClearinghouses","FormClearinghouses",EnumPermType.Setup,"Clearinghouses")]
 		[DataRow("userControlEnterpriseFamily","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
 		[DataRow("userControlOrtho","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
 		[DataRow("userControlEnterpriseReports","butReports","FormReportSetup",EnumPermType.Setup,"")]
 		public void ALine_OpensTheWindow_WithItsPermission(string page,string button,string window,EnumPermType permType,string logText) {
 			foreach(bool isAllowed in new[] { true,false }) {
-				if(!isAllowed && permType==EnumPermType.None) {
-					continue;
-				}
-				Security.CurUser=isAllowed ? AccessRig.NewUser("Synthetic-8",null,permType==EnumPermType.None ? AccessRig.NewGroup() : AccessRig.NewGroup(permType)) : AccessRig.NewUser("Synthetic-8");
+				Security.CurUser=isAllowed ? AccessRig.NewUser("Synthetic-8",null,AccessRig.NewGroup(permType)) : AccessRig.NewUser("Synthetic-8");
 				_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
 				List<string> listWindows=new List<string>();
 				OpenPreferences(x => {
@@ -224,7 +221,8 @@ namespace ODOPTSTests {
 					Assert.IsTrue(AccessRig.Get<Control>(control,button).Enabled);
 					AccessRig.Call(control,button+"_Click");
 				},x => listWindows.Add(x.GetType().Name),out List<string> listMessages);
-				CollectionAssert.AreEqual(isAllowed ? new[] { window } : new string[0],listWindows,string.Join("\r\n",listMessages));
+				bool isShown=isAllowed || window=="FormAllocationsSetup";//it says so itself, and shows its settings without Save
+				CollectionAssert.AreEqual(isShown ? new[] { window } : new string[0],listWindows,string.Join("\r\n",listMessages));
 				Assert.AreEqual(isAllowed ? 0 : 1,listMessages.Count,string.Join("\r\n",listMessages));
 				List<string> listTexts=DataCore.GetTable("SELECT LogText FROM securitylog WHERE SecurityLogNum>"+POut.Long(_securityLogNum)).Select().Select(x => x["LogText"].ToString()!).ToList();
 				CollectionAssert.AreEqual(isAllowed && logText!="" ? new[] { logText } : new string[0],listTexts);

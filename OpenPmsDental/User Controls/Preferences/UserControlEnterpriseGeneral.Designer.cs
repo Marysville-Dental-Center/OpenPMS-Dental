@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 			// checkDatabaseGlobalVariablesDontSet
 			// 
 			this.checkDatabaseGlobalVariablesDontSet.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkDatabaseGlobalVariablesDontSet.Location = new System.Drawing.Point(8, 491);
+			this.checkDatabaseGlobalVariablesDontSet.Location = new System.Drawing.Point(8, 467);
 			this.checkDatabaseGlobalVariablesDontSet.Name = "checkDatabaseGlobalVariablesDontSet";
 			this.checkDatabaseGlobalVariablesDontSet.Size = new System.Drawing.Size(373, 20);
 			this.checkDatabaseGlobalVariablesDontSet.TabIndex = 314;
@@ -66,7 +66,7 @@ namespace OpenPmsDental {
 			// checkEnterpriseCommlogOmitDefaults
 			// 
 			this.checkEnterpriseCommlogOmitDefaults.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnterpriseCommlogOmitDefaults.Location = new System.Drawing.Point(8, 467);
+			this.checkEnterpriseCommlogOmitDefaults.Location = new System.Drawing.Point(8, 443);
 			this.checkEnterpriseCommlogOmitDefaults.Name = "checkEnterpriseCommlogOmitDefaults";
 			this.checkEnterpriseCommlogOmitDefaults.Size = new System.Drawing.Size(200, 20);
 			this.checkEnterpriseCommlogOmitDefaults.TabIndex = 313;
@@ -75,7 +75,7 @@ namespace OpenPmsDental {
 			// checkEnableEmailAddressAutoComplete
 			// 
 			this.checkEnableEmailAddressAutoComplete.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnableEmailAddressAutoComplete.Location = new System.Drawing.Point(8, 443);
+			this.checkEnableEmailAddressAutoComplete.Location = new System.Drawing.Point(8, 419);
 			this.checkEnableEmailAddressAutoComplete.Name = "checkEnableEmailAddressAutoComplete";
 			this.checkEnableEmailAddressAutoComplete.Size = new System.Drawing.Size(221, 20);
 			this.checkEnableEmailAddressAutoComplete.TabIndex = 312;
@@ -85,7 +85,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkUpdateAlterLargeTablesDirectly.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkUpdateAlterLargeTablesDirectly.Enabled = false;
-			this.checkUpdateAlterLargeTablesDirectly.Location = new System.Drawing.Point(8, 233);
+			this.checkUpdateAlterLargeTablesDirectly.Location = new System.Drawing.Point(8, 209);
 			this.checkUpdateAlterLargeTablesDirectly.Name = "checkUpdateAlterLargeTablesDirectly";
 			this.checkUpdateAlterLargeTablesDirectly.Size = new System.Drawing.Size(200, 20);
 			this.checkUpdateAlterLargeTablesDirectly.TabIndex = 311;
@@ -101,7 +101,7 @@ namespace OpenPmsDental {
 			this.groupPatientSelect.Controls.Add(this.textPatientSelectSearchPauseMs);
 			this.groupPatientSelect.Controls.Add(this.labelPatSelectMinChars);
 			this.groupPatientSelect.Controls.Add(this.textPatientSelectSearchMinChars);
-			this.groupPatientSelect.Location = new System.Drawing.Point(8, 261);
+			this.groupPatientSelect.Location = new System.Drawing.Point(8, 237);
 			this.groupPatientSelect.Name = "groupPatientSelect";
 			this.groupPatientSelect.Size = new System.Drawing.Size(478, 174);
 			this.groupPatientSelect.TabIndex = 310;
@@ -191,10 +191,10 @@ namespace OpenPmsDental {
 			// 
 			this.checkUpdateStreamlinePassword.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkUpdateStreamlinePassword.Enabled = false;
-			this.checkUpdateStreamlinePassword.Location = new System.Drawing.Point(8, 209);
+			this.checkUpdateStreamlinePassword.Location = new System.Drawing.Point(8, 491);
 			this.checkUpdateStreamlinePassword.Name = "checkUpdateStreamlinePassword";
 			this.checkUpdateStreamlinePassword.Size = new System.Drawing.Size(179, 20);
-			this.checkUpdateStreamlinePassword.TabIndex = 307;
+			this.checkUpdateStreamlinePassword.TabIndex = 315;
 			this.checkUpdateStreamlinePassword.Text = "Update Streamline Password";
 			// 
 			// checkDatabaseMaintenanceSkipCheckTable
