@@ -84,7 +84,7 @@ namespace OpenPmsDental {
 			// butOK
 			// 
 			this.butOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butOK.Location = new System.Drawing.Point(592, 652);
+			this.butOK.Location = new System.Drawing.Point(592, 656);
 			this.butOK.Name = "butOK";
 			this.butOK.Size = new System.Drawing.Size(75, 24);
 			this.butOK.TabIndex = 2;
@@ -460,7 +460,7 @@ namespace OpenPmsDental {
 			// 
 			// labelClaimAttachPath
 			// 
-			this.labelClaimAttachPath.Location = new System.Drawing.Point(8, 563);
+			this.labelClaimAttachPath.Location = new System.Drawing.Point(8, 567);
 			this.labelClaimAttachPath.Name = "labelClaimAttachPath";
 			this.labelClaimAttachPath.Size = new System.Drawing.Size(208, 23);
 			this.labelClaimAttachPath.TabIndex = 108;
@@ -469,14 +469,14 @@ namespace OpenPmsDental {
 			// 
 			// textClaimAttachPath
 			// 
-			this.textClaimAttachPath.Location = new System.Drawing.Point(222, 563);
+			this.textClaimAttachPath.Location = new System.Drawing.Point(222, 567);
 			this.textClaimAttachPath.Name = "textClaimAttachPath";
 			this.textClaimAttachPath.Size = new System.Drawing.Size(363, 23);
 			this.textClaimAttachPath.TabIndex = 109;
 			// 
 			// butBrowseClaimAttachPath
 			// 
-			this.butBrowseClaimAttachPath.Location = new System.Drawing.Point(591, 563);
+			this.butBrowseClaimAttachPath.Location = new System.Drawing.Point(591, 567);
 			this.butBrowseClaimAttachPath.Name = "butBrowseClaimAttachPath";
 			this.butBrowseClaimAttachPath.Size = new System.Drawing.Size(76, 23);
 			this.butBrowseClaimAttachPath.TabIndex = 110;
@@ -485,7 +485,7 @@ namespace OpenPmsDental {
 			// 
 			// labelDefaultImageImportFolder
 			// 
-			this.labelDefaultImageImportFolder.Location = new System.Drawing.Point(8, 590);
+			this.labelDefaultImageImportFolder.Location = new System.Drawing.Point(8, 594);
 			this.labelDefaultImageImportFolder.Name = "labelDefaultImageImportFolder";
 			this.labelDefaultImageImportFolder.Size = new System.Drawing.Size(208, 23);
 			this.labelDefaultImageImportFolder.TabIndex = 111;
@@ -494,14 +494,14 @@ namespace OpenPmsDental {
 			// 
 			// textDefaultImageImportFolder
 			// 
-			this.textDefaultImageImportFolder.Location = new System.Drawing.Point(222, 590);
+			this.textDefaultImageImportFolder.Location = new System.Drawing.Point(222, 594);
 			this.textDefaultImageImportFolder.Name = "textDefaultImageImportFolder";
 			this.textDefaultImageImportFolder.Size = new System.Drawing.Size(363, 23);
 			this.textDefaultImageImportFolder.TabIndex = 112;
 			// 
 			// butBrowseDefaultImageImportFolder
 			// 
-			this.butBrowseDefaultImageImportFolder.Location = new System.Drawing.Point(591, 590);
+			this.butBrowseDefaultImageImportFolder.Location = new System.Drawing.Point(591, 594);
 			this.butBrowseDefaultImageImportFolder.Name = "butBrowseDefaultImageImportFolder";
 			this.butBrowseDefaultImageImportFolder.Size = new System.Drawing.Size(76, 23);
 			this.butBrowseDefaultImageImportFolder.TabIndex = 113;
@@ -510,7 +510,7 @@ namespace OpenPmsDental {
 			// 
 			// labelAutoImportFolder
 			// 
-			this.labelAutoImportFolder.Location = new System.Drawing.Point(8, 617);
+			this.labelAutoImportFolder.Location = new System.Drawing.Point(8, 621);
 			this.labelAutoImportFolder.Name = "labelAutoImportFolder";
 			this.labelAutoImportFolder.Size = new System.Drawing.Size(208, 23);
 			this.labelAutoImportFolder.TabIndex = 114;
@@ -519,14 +519,14 @@ namespace OpenPmsDental {
 			// 
 			// textAutoImportFolder
 			// 
-			this.textAutoImportFolder.Location = new System.Drawing.Point(222, 617);
+			this.textAutoImportFolder.Location = new System.Drawing.Point(222, 621);
 			this.textAutoImportFolder.Name = "textAutoImportFolder";
 			this.textAutoImportFolder.Size = new System.Drawing.Size(363, 23);
 			this.textAutoImportFolder.TabIndex = 115;
 			// 
 			// butBrowseAutoImportFolder
 			// 
-			this.butBrowseAutoImportFolder.Location = new System.Drawing.Point(591, 617);
+			this.butBrowseAutoImportFolder.Location = new System.Drawing.Point(591, 621);
 			this.butBrowseAutoImportFolder.Name = "butBrowseAutoImportFolder";
 			this.butBrowseAutoImportFolder.Size = new System.Drawing.Size(76, 23);
 			this.butBrowseAutoImportFolder.TabIndex = 116;
@@ -536,7 +536,7 @@ namespace OpenPmsDental {
 			// FormPath
 			// 
 			this.AcceptButton = this.butOK;
-			this.ClientSize = new System.Drawing.Size(675, 684);
+			this.ClientSize = new System.Drawing.Size(675, 688);
 			this.Controls.Add(this.butBrowseAutoImportFolder);
 			this.Controls.Add(this.textAutoImportFolder);
 			this.Controls.Add(this.labelAutoImportFolder);
