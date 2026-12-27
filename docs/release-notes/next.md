@@ -1008,6 +1008,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Importing a medical history sheet: a medication the patient typed, and that you pick from the list, is no longer added a second time when the patient has it already.
 - eForms: an allergy or problem that the patient types beside its own empty check box, in another spelling, is no longer set inactive by the box.
 - Importing a form: an allergy or problem whose entry in the list was hidden and made anew under the same name is no longer added to the patient a second time, and a No to it stops the one the patient has.
+- Reconcile Problems shows the text of a problem that was entered as Other, "Other - Vertigo", so that several of them can be told apart.
 - Reconcile Medications, Allergies and Problems: one of several "Other" entries, or one of two entries of a medication, that you take off the list is stopped, and can be put back; it stayed active while another one was on the
   list.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.

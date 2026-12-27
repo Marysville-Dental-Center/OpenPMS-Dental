@@ -577,6 +577,24 @@ namespace BPROCTests {
 			Assert.IsFalse(IsActive(diseaseVertigo));
 		}
 
+		///<summary>The patient's problems that were entered as Other have their text beside it; a note of another problem is not its name.</summary>
+		[TestMethod]
+		public void Reconcile_AProblemEnteredAsOther_ShowsItsText() {
+			string problem=Unique("Asthma");
+			NewProblem("Other","Vertigo ");
+			NewProblem("Other","");
+			NewProblem(problem,"since childhood");
+			WindowRig.Run(() => {
+				using FormReconcileProblem formReconcileProblem=new FormReconcileProblem(Patients.GetPat(_patNum)) { ListDiseasesNew=new List<Disease>(),ListDiseaseDefsNew=new List<DiseaseDef>() };
+				Assert.AreNotEqual(IntPtr.Zero,formReconcileProblem.Handle);
+				WindowRig.Call(formReconcileProblem,"FormReconcileProblem_Load");
+				CollectionAssert.AreEquivalent(new[] { "Other - Vertigo","Other",problem },
+					WindowRig.Get<GridOD>(formReconcileProblem,"gridProbExisting").ListGridRows.Select(x => x.Cells[2].Text).ToList());
+				CollectionAssert.AreEquivalent(new[] { "Other: Vertigo ","Other: ",problem+": since childhood" },
+					WindowRig.Get<GridOD>(formReconcileProblem,"gridProbReconcile").ListGridRows.Select(x => x.Cells[2].Text+": "+x.Cells[3].Text).ToList());
+			});
+		}
+
 		///<summary>The chart has one medication twice, both with its code: the one taken off the list is stopped; it can be put back.</summary>
 		[TestMethod]
 		public void Reconcile_OneOfTwoOfAMedicationTakenOffTheList_IsStopped_AndCanBePutBack() {

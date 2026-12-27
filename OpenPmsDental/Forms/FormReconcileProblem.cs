@@ -193,6 +193,15 @@ namespace OpenPmsDental {
 				|| string.Equals((diseaseDef.DiseaseName??"").Trim(),(diseaseDefNew.DiseaseName??"").Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 
+		///<summary>As the import of a form shows it: a problem entered as Other is known by its text, and a patient can have several.</summary>
+		private static string GetProblemName(DiseaseDef diseaseDef,Disease disease) {
+			string name=diseaseDef.DiseaseName??"";
+			if(HealthImportMatch.IsSameName(name,HealthImportMatch.OTHER) && !string.IsNullOrWhiteSpace(disease.PatNote)) {
+				return name+" - "+disease.PatNote.Trim();
+			}
+			return name;
+		}
+
 		private void FillImportGrid() {
 			gridProbImport.BeginUpdate();
 			gridProbImport.Columns.Clear();
@@ -268,12 +277,7 @@ namespace OpenPmsDental {
 				else {
 					row.Cells.Add(_listDiseases[i].DateStart.ToShortDateString());
 				}
-				if(diseaseDef.DiseaseName==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(diseaseDef.DiseaseName);
-				}
+				row.Cells.Add(GetProblemName(diseaseDef,_listDiseases[i]));
 				if(_listDiseases[i].ProbStatus==ProblemStatus.Active) {
 					row.Cells.Add("Active");
 				}

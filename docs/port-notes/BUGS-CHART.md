@@ -195,6 +195,8 @@ program, before the import, from the same request. Tests: `NameLikenessTests` (t
 it was filled too; and an entry that came or changed after `DateTimeShown` was not on it. What is not known to have been shown is offered without a tick. An eForm that is imported by itself names those medications to staff
 (`EFormImport.GetMedsNotOnFormText`).
 
+**Text of Other:** Reconcile Problems shows it in the list of the patient's problems (`FormReconcileProblem.GetProblemName`), as the import window does. Pictures: `FormImportGallery` (opt-in).
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.

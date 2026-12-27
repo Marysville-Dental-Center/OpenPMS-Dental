@@ -53,18 +53,25 @@ namespace BPROCTests {
 			Assert.AreEqual(8,Directory.GetFiles(folder,"*.png",SearchOption.AllDirectories).Length);
 		}
 
-		///<summary>The window without its frame, shown off the screen for a moment (not as a dialog, which the rig would close).</summary>
-		private static void Draw(FormODBase form,string path,int percent) {
+		///<summary>The window without its frame, shown off the screen for a moment (not as a dialog, which the rig would close). The zoom is this computer's setting, in memory only: the lists take
+		///it from there, and not from the zoom that a test can set.</summary>
+		internal static void Draw(FormODBase form,string path,int percent) {
 			form.StartPosition=FormStartPosition.Manual;
 			form.Location=new Point(-8000,0);
 			form.ShowInTaskbar=false;
-			form.GetLayoutManager().ZoomTest=percent;
-			form.Show();
-			Application.DoEvents();
-			using Bitmap bitmap=new Bitmap(form.PanelClient.Width,form.PanelClient.Height);
-			form.PanelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.PanelClient.Size));
-			bitmap.Save(path,ImageFormat.Png);
-			form.Close();
+			int zoomOld=ComputerPrefs.LocalComputer.Zoom;
+			ComputerPrefs.LocalComputer.Zoom=percent;
+			try {
+				form.Show();
+				Application.DoEvents();
+				using Bitmap bitmap=new Bitmap(form.PanelClient.Width,form.PanelClient.Height);
+				form.PanelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.PanelClient.Size));
+				bitmap.Save(path,ImageFormat.Png);
+				form.Close();
+			}
+			finally {
+				ComputerPrefs.LocalComputer.Zoom=zoomOld;
+			}
 		}
 	}
 }
