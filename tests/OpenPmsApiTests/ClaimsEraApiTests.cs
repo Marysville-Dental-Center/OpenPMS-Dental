@@ -125,6 +125,26 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.X835Status.Finalized,B.ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult));
 		}
 
+		///<summary>The message after Auto Process said why a claim was not entered, but not whose claim it was.</summary>
+		[TestMethod]
+		public void AutoProcess_ClaimsThatWereLeft_HaveThePatientsNames_AsInTheProgram() {
+			const string REASON="The claim is held.\r\n";
+			B.X835 x835=MakeEraClaim(3,0,false).Era;
+			typeof(B.X835).GetField("_listClaimsPaid",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(x835,new List<B.Hx835_Claim> {
+				new B.Hx835_Claim { Era=x835,ClpSegmentIndex=3,PatientName=new B.Hx835_Name { Fname="CHRIS",Mname="",Lname="EXAMPLE",Suffix="",SubscriberId="" } } });
+			AutoProcessEraResponse autoProcessEraResponse=new AutoProcessEraResponse { Status="Unprocessed",Left=new List<AutoProcessEraResponseLeftItem> {
+				new AutoProcessEraResponseLeftItem { ClpSegmentIndex=3,Reason="Claims could not be matched to payments." },
+				new AutoProcessEraResponseLeftItem { ClpSegmentIndex=9,ClaimNum=81,Reason=REASON } } };
+			B.EraAutomationResult eraAutomationResult=B.ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,x835,"",
+				x => x==81 ? new B.Patient { FName="Robin",LName="Example" } : null);
+			CollectionAssert.AreEqual(new[] { "CHRIS EXAMPLE" },eraAutomationResult.ListPatNamesWithoutClaimMatch);
+			CollectionAssert.AreEqual(new[] { "Robin Example\r\nErrors For Claim:\r\n"+REASON },eraAutomationResult.ListClaimErrors);
+			Assert.IsFalse(eraAutomationResult.AreAllClaimsReceived());
+			string message=B.EraAutomationResult.CreateMessage(new List<B.EraAutomationResult> { eraAutomationResult },isForSingleEra:true);
+			StringAssert.Contains(message,"CHRIS EXAMPLE");
+			StringAssert.Contains(message,"Robin Example");
+		}
+
 		///<summary>The message after Auto Process did not say that a claim was split by itself: the API says it only in the note.</summary>
 		[TestMethod]
 		public void AutoProcess_ClaimsSplitByThemselves_AreInTheMessage_WithoutThoseOfAnEarlierRun() {

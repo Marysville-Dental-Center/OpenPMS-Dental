@@ -40,18 +40,41 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>G19: autoProcessEra's answer as the program's EraAutomationResult, for its message (EraAutomationResult.CreateMessage): the claims
-		///posted, the payment finalized when the API made one, its error, and each claim left with the API's reason among the claim errors (a
-		///deviation: the program lists the names of claims it could not match apart from the claims it could not post). Which claims were split by
-		///themselves is only in the note, a line for each that the API wrote above noteBefore.</summary>
-		public static EraAutomationResult MakeAutomationResult(AutoProcessEraResponse autoProcessEraResponse,X835? x835,string noteBefore="") {
+		///posted, the payment finalized when the API made one, its error, and each claim left under the patient's name, as the program
+		///lists it: a claim that was not posted with the API's reason, a claim of the ERA that matches none by the name the payer gave. Which claims were
+		///split by themselves is only in the note, a line for each that the API wrote above noteBefore. funcGetPatient: a claim's patient, for tests.</summary>
+		public static EraAutomationResult MakeAutomationResult(AutoProcessEraResponse autoProcessEraResponse,X835? x835,string noteBefore="",
+			Func<long,Patient?>? funcGetPatient=null)
+		{
 			EraAutomationResult eraAutomationResult=new EraAutomationResult();
 			eraAutomationResult.X835Cur=x835;
 			eraAutomationResult.CountClaimsProcessed=autoProcessEraResponse.Posted.Count;
 			eraAutomationResult.IsPaymentFinalized=(autoProcessEraResponse.ClaimPaymentNum??0)>0;
 			eraAutomationResult.PaymentFinalizationError=autoProcessEraResponse.PaymentFinalizationError??"";
 			eraAutomationResult.ListAutoSplitNotes.AddRange(GetAutoSplitNotes(autoProcessEraResponse.Note??"",noteBefore));
-			eraAutomationResult.ListClaimErrors.AddRange(autoProcessEraResponse.Left.Select(x => x.Reason).Where(x => !string.IsNullOrWhiteSpace(x)));
+			foreach(AutoProcessEraResponseLeftItem leftItem in autoProcessEraResponse.Left.Where(x => !string.IsNullOrWhiteSpace(x.Reason))) {
+				AddClaimLeft(eraAutomationResult,leftItem,x835,funcGetPatient??GetPatientOfClaim);
+			}
 			return eraAutomationResult;
+		}
+
+		private static void AddClaimLeft(EraAutomationResult eraAutomationResult,AutoProcessEraResponseLeftItem leftItem,X835? x835,Func<long,Patient?> funcGetPatient) {
+			long claimNum=leftItem.ClaimNum??0;
+			Patient? patient=claimNum==0 ? null : funcGetPatient(claimNum);
+			if(patient!=null) {
+				eraAutomationResult.AddClaimError(patient,leftItem.Reason);
+				return;
+			}
+			string name=x835?.ListClaimsPaid.FirstOrDefault(x => x.ClpSegmentIndex==leftItem.ClpSegmentIndex)?.PatientName?.ToString()??"";
+			if(claimNum==0 && name!="") {
+				eraAutomationResult.ListPatNamesWithoutClaimMatch.Add(name);
+				return;
+			}
+			eraAutomationResult.ListClaimErrors.Add(name=="" ? leftItem.Reason : name+"\r\n"+leftItem.Reason);
+		}
+
+		private static Patient? GetPatientOfClaim(long claimNum) {
+			return Patients.GetPat(Claims.GetClaim(claimNum)?.PatNum??0);
 		}
 
 		///<summary>The note's lines about claims split by themselves (EraAutoSplit's words), without those of an earlier run.</summary>

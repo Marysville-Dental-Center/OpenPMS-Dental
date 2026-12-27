@@ -40,8 +40,9 @@ With the claims switch true, each writer is routed where the program's own code 
 - **Auto Process** (G19): after the program's permission checks, the window's note is saved first when it was edited (`updateEtransNote`),
   then `autoProcessEra`; the window reads the ERA again, shows the note the API wrote, and shows the program's result message made from the
   answer (`Status`, the claims posted, the payment, `PaymentFinalizationError`, each claim left with its reason), closing when the ERA is
-  finalized, as the program does. *Deviations:* the message lists the claims the API could not match among the claims it could not post
-  (the program lists their names apart), and leaves out the automatic splits' lines, which are in the ERA's note.
+  finalized, as the program does. Since 2026-12-26 the message names the patient of each claim left, as the program's does: a claim that was
+  not posted with its reason, and a claim of the ERA that matches none by the name the payer gave
+  (`ClaimsEraRouted.MakeAutomationResult`); the API answers numbers only.
 - The question loop's choice values keep their capitals (`Yes`, `No`, `WaitingToSend`; CLAIMS-MOVE-5 follow-up).
 - The switch adds `finalizeClaimPaymentDates` to the operations it requires (43).
 - **Tests:** `ClaimsEraApiTests` (+7, one changed: the identifier with the match, none when not picked by hand; Auto Process with the note
