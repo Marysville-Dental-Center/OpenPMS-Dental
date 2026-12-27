@@ -1397,28 +1397,6 @@ ProviderTimeOperatory: searches availability using both the provider time bar an
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>ClaimReportReceiveTime</PrefName>
-    <Category>EnterpriseAccount</Category>
-    <ControlName>textClaimReportReceiveTime</ControlName>
-    <ControlText />
-    <Details>Set a specific time to check for and download new clearinghouse reports.</Details>
-    <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>RigorousAdjustments</PrefName>
-    <Category>EnterpriseAccount</Category>
-    <ControlName>label41</ControlName>
-    <ControlText>Adjustments Allocation</ControlText>
-    <Details>Determines whether clinic and provider of adjustments match clinic and provider of attached procedures. Also determines whether attaching adjustments to procedures is required or optional. Setting only applys when creating new adjustments or editing existing adjustments. Also sets Adjustments setting in Allocation Setup.  Attaching adjustments through the Procedure Edit Window always assigns the procedure clinic and provider to the adjustment.
-&lt;br/&gt;&lt;br/&gt;
-Rigorous: Attaching procedures to adjustments is required. Clinic and provider assigned are the same as procedure. Users with the Setup security permission may edit the adjustment to assign a different clinic and provider than the attached procedure.&lt;br/&gt;&lt;br/&gt;
-Link Only: Clinic and provider assigned are the same as procedure. Users may edit the adjustment to assign a different clinic and provider than the attached procedure.&lt;br/&gt;&lt;br/&gt;
-Manual: The patient's default clinic and provider are assigned to the adjustment. Users may edit the adjustment to assign to the same clinic and provider as the procedure.</Details>
-    <WidthWindow>350</WidthWindow>
-    <HeightWindow>500</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>AgingCalculateOnBatchClaimReceipt</PrefName>
     <Category>EnterpriseAccount</Category>
     <ControlName>checkCaclAgingBatchClaims</ControlName>
@@ -1437,41 +1415,43 @@ Manual: The patient's default clinic and provider are assigned to the adjustment
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>ClaimReportReceiveInterval</PrefName>
+    <PrefName>RigorousAccounting, RigorousAdjustments, PaymentWindowDefaultHideSplits</PrefName>
     <Category>EnterpriseAccount</Category>
-    <ControlName>labelReportheckUnits</ControlName>
-    <ControlText>minutes (5 to 60)</ControlText>
-    <Details>Set a time interval, in minutes, to check for and download new clearinghouse reports. Allows values between 5 and 60. 30 is the default.</Details>
-    <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>RigorousAccounting</PrefName>
-    <Category>EnterpriseAccount</Category>
-    <ControlName>label39</ControlName>
-    <ControlText>Paysplits Allocation</ControlText>
-    <Details>Determines whether or not users are forced to allocate patient payments to procedures and unearned income. Also sets Paysplits setting in Allocations Setup.&lt;br/&gt;&lt;br/&gt;
+    <ControlName>labelAllocations</ControlName>
+    <ControlText>Allocation of paysplits and adjustments, hiding paysplits</ControlText>
+    <Details>In Setup &gt; Account &gt; Allocations:&lt;br/&gt;&lt;br/&gt;
+Paysplits: Determines whether or not users are forced to allocate patient payments to procedures and unearned income.&lt;br/&gt;&lt;br/&gt;
 Rigorous: Open PMS - Dental automatically suggests payment splits (paysplits) allocated to procedures, procedure treating provider, default clinic, and default unearned income types. Users can modify suggested paysplits, but are required to allocate to production (procedures or adjustments) or an unearned income type. Pay Plan Credits are also required to be attached to procedures.&lt;br/&gt;&lt;br/&gt;
 Auto-Split Only: Open PMS - Dental automatically suggests paysplits allocated to procedure treating provider, default clinic, and default unearned income types, but user can modify splits or choose to remove allocations to procedures or unearned income types.&lt;br/&gt;&lt;br/&gt;
-Manual: Paysplits must be manually created and may optionally be allocated to production or unearned income. If no paysplits are added, a single, unallocated paysplit is automatically created when the payment is posted to the account. The provider assigned to the paysplit defaults to the patients' primary provider and the Clinic is determined by 'Default Clinic for patient payments', found in Account - Payments, which may differ from the Clinic and provider of outstanding charges.</Details>
-    <WidthWindow>350</WidthWindow>
-    <HeightWindow>550</HeightWindow>
+Manual: Paysplits must be manually created and may optionally be allocated to production or unearned income. If no paysplits are added, a single, unallocated paysplit is automatically created when the payment is posted to the account. The provider assigned to the paysplit defaults to the patients' primary provider and the Clinic is determined by 'Default Clinic for patient payments', found in Account - Payments, which may differ from the Clinic and provider of outstanding charges.&lt;br/&gt;&lt;br/&gt;
+Adjustments: Determines whether clinic and provider of adjustments match clinic and provider of attached procedures. Also determines whether attaching adjustments to procedures is required or optional. Setting only applys when creating new adjustments or editing existing adjustments. Attaching adjustments through the Procedure Edit Window always assigns the procedure clinic and provider to the adjustment.
+&lt;br/&gt;&lt;br/&gt;
+Rigorous: Attaching procedures to adjustments is required. Clinic and provider assigned are the same as procedure. Users with the Setup security permission may edit the adjustment to assign a different clinic and provider than the attached procedure.&lt;br/&gt;&lt;br/&gt;
+Link Only: Clinic and provider assigned are the same as procedure. Users may edit the adjustment to assign a different clinic and provider than the attached procedure.&lt;br/&gt;&lt;br/&gt;
+Manual: The patient's default clinic and provider are assigned to the adjustment. Users may edit the adjustment to assign to the same clinic and provider as the procedure.&lt;br/&gt;&lt;br/&gt;
+Hide paysplits from payment window by default: The Payment window opens without its list of paysplits; a button shows it.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>600</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>ClaimReportReceivedByService</PrefName>
+    <PrefName>ClaimReportReceivedByService, ClaimReportReceiveTime, ClaimReportReceiveInterval</PrefName>
     <Category>EnterpriseAccount</Category>
-    <ControlName>checkReceiveReportsService</ControlName>
-    <ControlText>Receive Reports by Service</ControlText>
-    <Details>Determines the method used to receive clearinghouse reports. When enabled, reports are received using the Open Dental Service (OpenDentalService), Open Dental's own Windows service, which belongs to Open Dental; this program does not ship it. When disabled, reports are received using the computer specified in Clearinghouse Setup. This method is recommended for remote app users.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
+    <ControlName>labelClearinghouses</ControlName>
+    <ControlText>When claim reports are received</ControlText>
+    <Details>In Setup &gt; Family / Insurance &gt; Clearinghouses, Automatic Report Settings:&lt;br/&gt;&lt;br/&gt;
+Receive Reports by Service: Determines the method used to receive clearinghouse reports. When enabled, reports are received using the Open Dental Service (OpenDentalService), Open Dental's own Windows service, which belongs to Open Dental; this program does not ship it. When disabled, reports are received using the computer specified in Clearinghouse Setup. This method is recommended for remote app users.&lt;br/&gt;&lt;br/&gt;
+Receive at an interval: Set a time interval, in minutes, to check for and download new clearinghouse reports. Allows values between 5 and 60. 30 is the default.&lt;br/&gt;&lt;br/&gt;
+Receive at a set time: Set a specific time to check for and download new clearinghouse reports.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>450</HeightWindow>
   </PrefInf>
   <PrefInf>
     <PrefName>BillingShowTransSinceBalZero</PrefName>
     <Category>EnterpriseAccount</Category>
-    <ControlName>checkBillingShowTransSinceBalZero</ControlName>
-    <ControlText>Show all transactions since zero balance</ControlText>
-    <Details>The 'Show all transactions since zero or negative balance' option is checked by default in Billing Options and when using More Options for single a Statement.</Details>
+    <ControlName>labelBillingDefaults</ControlName>
+    <ControlText>Transactions since zero balance</ControlText>
+    <Details>In the Manage module, Billing, Defaults:&lt;br/&gt;&lt;br/&gt;
+Show all transactions since zero balance: The 'Show all transactions since zero or negative balance' option is checked by default in Billing Options and when using More Options for single a Statement.</Details>
     <WidthWindow>400</WidthWindow>
     <HeightWindow>300</HeightWindow>
   </PrefInf>
@@ -1525,13 +1505,15 @@ Insurance Payment Received: Snapshot is created when the Insurance payment is re
     <HeightWindow>400</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>ShowFeatureSuperfamilies</PrefName>
+    <PrefName>ShowFeatureSuperfamilies, ShowFeaturePatientClone</PrefName>
     <Category>EnterpriseFamily</Category>
-    <ControlName>checkSuperFam</ControlName>
-    <ControlText>Super Families</ControlText>
-    <Details>Turn on Super Family feature.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
+    <ControlName>labelShowFeatures</ControlName>
+    <ControlText>Super Families, Patient Clone</ControlText>
+    <Details>In Setup &gt; Advanced Setup &gt; Show Features:&lt;br/&gt;&lt;br/&gt;
+Super Families: Turn on Super Family feature.&lt;br/&gt;&lt;br/&gt;
+Patient Clone: Turn on Patient Clones.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
   </PrefInf>
   <PrefInf>
     <PrefName>EnterpriseExactMatchPhoneNumDigits</PrefName>
@@ -1570,13 +1552,19 @@ Insurance Payment Received: Snapshot is created when the Insurance payment is re
     <HeightWindow>300</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>PasswordsWeakChangeToStrong</PrefName>
+    <PrefName>PasswordsMustBeStrong, PasswordsStrongIncludeSpecial, PasswordsWeakChangeToStrong, SecurityLogOffAfterMinutes, UserNameManualEntry, SecurityLockIncludesAdmin</PrefName>
     <Category>EnterpriseGeneral</Category>
-    <ControlName>checkPasswordsWeakChangeToStrong</ControlName>
-    <ControlText>Force password change if not strong</ControlText>
-    <Details>If the 'Passwords must be strong' preference is enabled, users are required to change their password when logging on if the current password does not meet the requirements.</Details>
+    <ControlName>labelGlobalSecurity</ControlName>
+    <ControlText>Strong passwords, automatic logoff and typing the user name</ControlText>
+    <Details>In Setup &gt; Users and Security &gt; Security, Global Security Settings:&lt;br/&gt;&lt;br/&gt;
+Passwords must be strong: Requires a password to be added when creating a new user. Passwords must be 8 or greater characters and contain at least one number, one uppercase letter, and one lowercase letter.&lt;br/&gt;&lt;br/&gt;
+Strong passwords require special character: If the 'Passwords must be strong' preference is enabled, passwords must also contain at least one special character (e.g., #, $, !).&lt;br/&gt;&lt;br/&gt;
+Force password change if not strong: If the 'Passwords must be strong' preference is enabled, users are required to change their password when logging on if the current password does not meet the requirements.&lt;br/&gt;&lt;br/&gt;
+Automatic logoff time in minutes (0 to disable): Users are logged off after this many minutes without activity.&lt;br/&gt;&lt;br/&gt;
+Manually enter log on credentials: Users type their user name when logging on instead of choosing it from a list.&lt;br/&gt;&lt;br/&gt;
+Lock includes administrators (with Change, under Global Lock): Global Lock limitation applies to users with the Security Admin permission (Security Lock Dates).</Details>
     <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
+    <HeightWindow>550</HeightWindow>
   </PrefInf>
   <PrefInf>
     <PrefName />
@@ -1591,15 +1579,6 @@ Lock Days: Changes are only allowed within a set amount of days from the origina
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>SecurityLockIncludesAdmin</PrefName>
-    <Category>EnterpriseGeneral</Category>
-    <ControlName>checkLockIncludesAdmin</ControlName>
-    <ControlText>Lock includes administrators</ControlText>
-    <Details>Global Lock limitation applies to users with the Security Admin permission (Security Lock Dates).</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>EnterpriseExactMatchPhone</PrefName>
     <Category>EnterpriseGeneral</Category>
     <ControlName>checkMatchExactPhoneNum</ControlName>
@@ -1609,29 +1588,11 @@ Lock Days: Changes are only allowed within a set amount of days from the origina
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>PasswordsMustBeStrong</PrefName>
-    <Category>EnterpriseGeneral</Category>
-    <ControlName>checkPasswordsMustBeStrong</ControlName>
-    <ControlText>Passwords must be strong</ControlText>
-    <Details>Requires a password to be added when creating a new user. Passwords must be 8 or greater characters and contain at least one number, one uppercase letter, and one lowercase letter. </Details>
-    <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>PatientSelectSearchWithEmptyParams</PrefName>
     <Category>EnterpriseGeneral</Category>
     <ControlName>checkPatSearchEmptyParams</ControlName>
     <ControlText>Search and fill grid with all empty search fields</ControlText>
     <Details>Three-state checkbox. When indeterminate (filled) it behaves are enabled. Opening the Select Patient window populates the grid before any search fields are entered. Disable to reduce server load by requiring users to click 'Search' before populating the grid if no search terms have been entered.</Details>
-    <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>PasswordsStrongIncludeSpecial</PrefName>
-    <Category>EnterpriseGeneral</Category>
-    <ControlName>checkPasswordsStrongIncludedSpecial</ControlName>
-    <ControlText>Strong passwords require special character</ControlText>
-    <Details>If the 'Passwords must be strong' preference is enabled, passwords must also contain at least one special character (e.g., #, $, !).</Details>
     <WidthWindow>400</WidthWindow>
     <HeightWindow>300</HeightWindow>
   </PrefInf>
@@ -1681,31 +1642,16 @@ Lock Days: Changes are only allowed within a set amount of days from the origina
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName />
+    <PrefName>ReportingServerCompName, ReportingServerDbName, ReportingServerMySqlUser, ReportingServerMySqlPassHash, ReportingServerURI</PrefName>
     <Category>EnterpriseReports</Category>
-    <ControlName>groupConnectionSettings</ControlName>
-    <ControlText>Connection Settings</ControlText>
-    <Details>The server and database that reports run on, when a separate reporting server is used.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>EnterpriseReports</Category>
-    <ControlName>groupMiddleTier</ControlName>
-    <ControlText>Middle Tier</ControlText>
-    <Details>The Middle Tier address that reports run through, when a separate reporting server is used.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>EnterpriseReports</Category>
-    <ControlName>checkUseReportServer</ControlName>
-    <ControlText>Use separate reporting server</ControlText>
-    <Details>A report server can be useful to large offices to prevent lockups and slowness in a live database.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
+    <ControlName>labelReports</ControlName>
+    <ControlText>Separate reporting server</ControlText>
+    <Details>In Setup &gt; Manage &gt; Reports, Report Server:&lt;br/&gt;&lt;br/&gt;
+Use separate reporting server: A report server can be useful to large offices to prevent lockups and slowness in a live database.&lt;br/&gt;&lt;br/&gt;
+Connection Settings: The server and database that reports run on.&lt;br/&gt;&lt;br/&gt;
+Middle Tier: The address that reports run through.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>400</HeightWindow>
   </PrefInf>
   <PrefInf>
     <PrefName>AgingProcLifo</PrefName>
@@ -2582,11 +2528,12 @@ If no procedures are defined, Open PMS - Dental attempts to use the first proced
   <PrefInf>
     <PrefName>ShowFeaturePatientClone</PrefName>
     <Category>Ortho</Category>
-    <ControlName>patClone</ControlName>
+    <ControlName>labelShowFeatures</ControlName>
     <ControlText>Patient Clone</ControlText>
-    <Details>Turn on Patient Clones </Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
+    <Details>In Setup &gt; Advanced Setup &gt; Show Features:&lt;br/&gt;&lt;br/&gt;
+Patient Clone: Turn on Patient Clones.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
   </PrefInf>
   <PrefInf>
     <PrefName>OrthoEnabled</PrefName>

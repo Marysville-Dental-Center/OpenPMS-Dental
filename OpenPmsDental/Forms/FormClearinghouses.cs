@@ -511,7 +511,10 @@ namespace OpenPmsDental{
 					doInvalidateCache=true;
 				}
 				if(radioTime.Checked) {
-					if(Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,PIn.DateT(textReportCheckTime.Text))) {
+					DateTime timeReceive=PIn.DateT(textReportCheckTime.Text);
+					if(PrefEdits.GetTimeText(PrefC.GetDateT(PrefName.ClaimReportReceiveTime))!=PrefEdits.GetTimeText(timeReceive)//only the time counts: the stored date is the day it was saved
+						&& Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,timeReceive))
+					{
 						doInvalidateCache=true;
 					}
 				}
@@ -519,10 +522,8 @@ namespace OpenPmsDental{
 					doInvalidateCache=true;
 				}
 				if(Prefs.UpdateBool(PrefName.ClaimReportReceivedByService,checkReceiveReportsService.Checked)) {
-					if(checkReceiveReportsService.Checked) {
-						doInvalidateCache=true;
-					}
-					else {
+					doInvalidateCache=true;//the other computers read it anew, also when it is turned off
+					if(!checkReceiveReportsService.Checked) {
 						doRestartToShowChanges=true;
 					}
 				}

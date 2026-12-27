@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butGlobalSecurity = new OpenPmsDental.UI.Button();
+			this.labelGlobalSecurity = new System.Windows.Forms.Label();
 			this.checkDatabaseGlobalVariablesDontSet = new OpenPmsDental.UI.CheckBox();
 			this.checkEnterpriseCommlogOmitDefaults = new OpenPmsDental.UI.CheckBox();
 			this.checkEnableEmailAddressAutoComplete = new OpenPmsDental.UI.CheckBox();
@@ -37,16 +39,9 @@ namespace OpenPmsDental {
 			this.textPatientSelectSearchPauseMs = new OpenPmsDental.ValidNum();
 			this.labelPatSelectMinChars = new System.Windows.Forms.Label();
 			this.textPatientSelectSearchMinChars = new OpenPmsDental.ValidNum();
-			this.checkUserNameManualEntry = new OpenPmsDental.UI.CheckBox();
 			this.checkUpdateStreamlinePassword = new OpenPmsDental.UI.CheckBox();
-			this.textSecurityLogOffAfterMinutes = new System.Windows.Forms.TextBox();
 			this.checkDatabaseMaintenanceSkipCheckTable = new OpenPmsDental.UI.CheckBox();
 			this.checkDatabaseMaintenanceDisableOptimize = new OpenPmsDental.UI.CheckBox();
-			this.label10 = new System.Windows.Forms.Label();
-			this.checkPasswordsMustBeStrong = new OpenPmsDental.UI.CheckBox();
-			this.checkSecurityLockIncludesAdmin = new OpenPmsDental.UI.CheckBox();
-			this.checkPasswordsWeakChangeToStrong = new OpenPmsDental.UI.CheckBox();
-			this.checkPasswordsStrongIncludeSpecial = new OpenPmsDental.UI.CheckBox();
 			this.groupBox2 = new OpenPmsDental.UI.GroupBox();
 			this.textSecurityLockDate = new System.Windows.Forms.TextBox();
 			this.label7 = new System.Windows.Forms.Label();
@@ -62,7 +57,7 @@ namespace OpenPmsDental {
 			// checkDatabaseGlobalVariablesDontSet
 			// 
 			this.checkDatabaseGlobalVariablesDontSet.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkDatabaseGlobalVariablesDontSet.Location = new System.Drawing.Point(8, 611);
+			this.checkDatabaseGlobalVariablesDontSet.Location = new System.Drawing.Point(8, 491);
 			this.checkDatabaseGlobalVariablesDontSet.Name = "checkDatabaseGlobalVariablesDontSet";
 			this.checkDatabaseGlobalVariablesDontSet.Size = new System.Drawing.Size(373, 20);
 			this.checkDatabaseGlobalVariablesDontSet.TabIndex = 314;
@@ -71,7 +66,7 @@ namespace OpenPmsDental {
 			// checkEnterpriseCommlogOmitDefaults
 			// 
 			this.checkEnterpriseCommlogOmitDefaults.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnterpriseCommlogOmitDefaults.Location = new System.Drawing.Point(8, 587);
+			this.checkEnterpriseCommlogOmitDefaults.Location = new System.Drawing.Point(8, 467);
 			this.checkEnterpriseCommlogOmitDefaults.Name = "checkEnterpriseCommlogOmitDefaults";
 			this.checkEnterpriseCommlogOmitDefaults.Size = new System.Drawing.Size(200, 20);
 			this.checkEnterpriseCommlogOmitDefaults.TabIndex = 313;
@@ -80,7 +75,7 @@ namespace OpenPmsDental {
 			// checkEnableEmailAddressAutoComplete
 			// 
 			this.checkEnableEmailAddressAutoComplete.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnableEmailAddressAutoComplete.Location = new System.Drawing.Point(8, 563);
+			this.checkEnableEmailAddressAutoComplete.Location = new System.Drawing.Point(8, 443);
 			this.checkEnableEmailAddressAutoComplete.Name = "checkEnableEmailAddressAutoComplete";
 			this.checkEnableEmailAddressAutoComplete.Size = new System.Drawing.Size(221, 20);
 			this.checkEnableEmailAddressAutoComplete.TabIndex = 312;
@@ -90,7 +85,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkUpdateAlterLargeTablesDirectly.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkUpdateAlterLargeTablesDirectly.Enabled = false;
-			this.checkUpdateAlterLargeTablesDirectly.Location = new System.Drawing.Point(8, 353);
+			this.checkUpdateAlterLargeTablesDirectly.Location = new System.Drawing.Point(8, 233);
 			this.checkUpdateAlterLargeTablesDirectly.Name = "checkUpdateAlterLargeTablesDirectly";
 			this.checkUpdateAlterLargeTablesDirectly.Size = new System.Drawing.Size(200, 20);
 			this.checkUpdateAlterLargeTablesDirectly.TabIndex = 311;
@@ -106,7 +101,7 @@ namespace OpenPmsDental {
 			this.groupPatientSelect.Controls.Add(this.textPatientSelectSearchPauseMs);
 			this.groupPatientSelect.Controls.Add(this.labelPatSelectMinChars);
 			this.groupPatientSelect.Controls.Add(this.textPatientSelectSearchMinChars);
-			this.groupPatientSelect.Location = new System.Drawing.Point(8, 381);
+			this.groupPatientSelect.Location = new System.Drawing.Point(8, 261);
 			this.groupPatientSelect.Name = "groupPatientSelect";
 			this.groupPatientSelect.Size = new System.Drawing.Size(478, 174);
 			this.groupPatientSelect.TabIndex = 310;
@@ -192,38 +187,21 @@ namespace OpenPmsDental {
 			this.textPatientSelectSearchMinChars.TabIndex = 278;
 			this.textPatientSelectSearchMinChars.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
 			// 
-			// checkUserNameManualEntry
-			// 
-			this.checkUserNameManualEntry.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkUserNameManualEntry.Location = new System.Drawing.Point(8, 140);
-			this.checkUserNameManualEntry.Name = "checkUserNameManualEntry";
-			this.checkUserNameManualEntry.Size = new System.Drawing.Size(205, 20);
-			this.checkUserNameManualEntry.TabIndex = 309;
-			this.checkUserNameManualEntry.Text = "Manually enter log on credentials";
-			// 
 			// checkUpdateStreamlinePassword
 			// 
 			this.checkUpdateStreamlinePassword.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkUpdateStreamlinePassword.Enabled = false;
-			this.checkUpdateStreamlinePassword.Location = new System.Drawing.Point(8, 329);
+			this.checkUpdateStreamlinePassword.Location = new System.Drawing.Point(8, 209);
 			this.checkUpdateStreamlinePassword.Name = "checkUpdateStreamlinePassword";
 			this.checkUpdateStreamlinePassword.Size = new System.Drawing.Size(179, 20);
 			this.checkUpdateStreamlinePassword.TabIndex = 307;
 			this.checkUpdateStreamlinePassword.Text = "Update Streamline Password";
 			// 
-			// textSecurityLogOffAfterMinutes
-			// 
-			this.textSecurityLogOffAfterMinutes.Location = new System.Drawing.Point(256, 108);
-			this.textSecurityLogOffAfterMinutes.Name = "textSecurityLogOffAfterMinutes";
-			this.textSecurityLogOffAfterMinutes.Size = new System.Drawing.Size(28, 23);
-			this.textSecurityLogOffAfterMinutes.TabIndex = 306;
-			this.textSecurityLogOffAfterMinutes.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
-			// 
 			// checkDatabaseMaintenanceSkipCheckTable
 			// 
 			this.checkDatabaseMaintenanceSkipCheckTable.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkDatabaseMaintenanceSkipCheckTable.Enabled = false;
-			this.checkDatabaseMaintenanceSkipCheckTable.Location = new System.Drawing.Point(8, 281);
+			this.checkDatabaseMaintenanceSkipCheckTable.Location = new System.Drawing.Point(8, 161);
 			this.checkDatabaseMaintenanceSkipCheckTable.Name = "checkDatabaseMaintenanceSkipCheckTable";
 			this.checkDatabaseMaintenanceSkipCheckTable.Size = new System.Drawing.Size(145, 20);
 			this.checkDatabaseMaintenanceSkipCheckTable.TabIndex = 295;
@@ -233,56 +211,11 @@ namespace OpenPmsDental {
 			// 
 			this.checkDatabaseMaintenanceDisableOptimize.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkDatabaseMaintenanceDisableOptimize.Enabled = false;
-			this.checkDatabaseMaintenanceDisableOptimize.Location = new System.Drawing.Point(8, 257);
+			this.checkDatabaseMaintenanceDisableOptimize.Location = new System.Drawing.Point(8, 137);
 			this.checkDatabaseMaintenanceDisableOptimize.Name = "checkDatabaseMaintenanceDisableOptimize";
 			this.checkDatabaseMaintenanceDisableOptimize.Size = new System.Drawing.Size(145, 20);
 			this.checkDatabaseMaintenanceDisableOptimize.TabIndex = 294;
 			this.checkDatabaseMaintenanceDisableOptimize.Text = "DBM Disable Optimize";
-			// 
-			// label10
-			// 
-			this.label10.Location = new System.Drawing.Point(24, 104);
-			this.label10.Name = "label10";
-			this.label10.Size = new System.Drawing.Size(226, 32);
-			this.label10.TabIndex = 308;
-			this.label10.Text = "Automatic logoff time in minutes (0 to disable)";
-			this.label10.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
-			// checkPasswordsMustBeStrong
-			// 
-			this.checkPasswordsMustBeStrong.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPasswordsMustBeStrong.Location = new System.Drawing.Point(8, 8);
-			this.checkPasswordsMustBeStrong.Name = "checkPasswordsMustBeStrong";
-			this.checkPasswordsMustBeStrong.Size = new System.Drawing.Size(165, 20);
-			this.checkPasswordsMustBeStrong.TabIndex = 297;
-			this.checkPasswordsMustBeStrong.Text = "Passwords must be strong";
-			// 
-			// checkSecurityLockIncludesAdmin
-			// 
-			this.checkSecurityLockIncludesAdmin.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkSecurityLockIncludesAdmin.Location = new System.Drawing.Point(8, 80);
-			this.checkSecurityLockIncludesAdmin.Name = "checkSecurityLockIncludesAdmin";
-			this.checkSecurityLockIncludesAdmin.Size = new System.Drawing.Size(177, 20);
-			this.checkSecurityLockIncludesAdmin.TabIndex = 305;
-			this.checkSecurityLockIncludesAdmin.Text = "Lock includes administrators";
-			// 
-			// checkPasswordsWeakChangeToStrong
-			// 
-			this.checkPasswordsWeakChangeToStrong.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPasswordsWeakChangeToStrong.Location = new System.Drawing.Point(8, 56);
-			this.checkPasswordsWeakChangeToStrong.Name = "checkPasswordsWeakChangeToStrong";
-			this.checkPasswordsWeakChangeToStrong.Size = new System.Drawing.Size(221, 20);
-			this.checkPasswordsWeakChangeToStrong.TabIndex = 301;
-			this.checkPasswordsWeakChangeToStrong.Text = "Force password change if not strong";
-			// 
-			// checkPasswordsStrongIncludeSpecial
-			// 
-			this.checkPasswordsStrongIncludeSpecial.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPasswordsStrongIncludeSpecial.Location = new System.Drawing.Point(8, 32);
-			this.checkPasswordsStrongIncludeSpecial.Name = "checkPasswordsStrongIncludeSpecial";
-			this.checkPasswordsStrongIncludeSpecial.Size = new System.Drawing.Size(256, 20);
-			this.checkPasswordsStrongIncludeSpecial.TabIndex = 299;
-			this.checkPasswordsStrongIncludeSpecial.Text = "Strong passwords require special character";
 			// 
 			// groupBox2
 			// 
@@ -292,7 +225,7 @@ namespace OpenPmsDental {
 			this.groupBox2.Controls.Add(this.label8);
 			this.groupBox2.Controls.Add(this.textSecurityLockDays);
 			this.groupBox2.Controls.Add(this.labelGlobalDateLockDisabled);
-			this.groupBox2.Location = new System.Drawing.Point(8, 168);
+			this.groupBox2.Location = new System.Drawing.Point(8, 48);
 			this.groupBox2.Name = "groupBox2";
 			this.groupBox2.Size = new System.Drawing.Size(478, 81);
 			this.groupBox2.TabIndex = 302;
@@ -357,30 +290,43 @@ namespace OpenPmsDental {
 			// 
 			this.checkHasClinicsEnabled.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkHasClinicsEnabled.Enabled = false;
-			this.checkHasClinicsEnabled.Location = new System.Drawing.Point(8, 305);
+			this.checkHasClinicsEnabled.Location = new System.Drawing.Point(8, 185);
 			this.checkHasClinicsEnabled.Name = "checkHasClinicsEnabled";
 			this.checkHasClinicsEnabled.Size = new System.Drawing.Size(198, 20);
 			this.checkHasClinicsEnabled.TabIndex = 296;
 			this.checkHasClinicsEnabled.Text = "Clinics (multiple office locations)";
 			// 
+			// labelGlobalSecurity
+			// 
+			this.labelGlobalSecurity.Location = new System.Drawing.Point(24, 8);
+			this.labelGlobalSecurity.Name = "labelGlobalSecurity";
+			this.labelGlobalSecurity.Size = new System.Drawing.Size(226, 32);
+			this.labelGlobalSecurity.TabIndex = 297;
+			this.labelGlobalSecurity.Text = "Strong passwords, automatic logoff and typing the user name";
+			this.labelGlobalSecurity.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butGlobalSecurity
+			// 
+			this.butGlobalSecurity.Location = new System.Drawing.Point(256, 12);
+			this.butGlobalSecurity.Name = "butGlobalSecurity";
+			this.butGlobalSecurity.Size = new System.Drawing.Size(120, 23);
+			this.butGlobalSecurity.TabIndex = 298;
+			this.butGlobalSecurity.Text = "Global Security";
+			this.butGlobalSecurity.Click += new System.EventHandler(this.butGlobalSecurity_Click);
+			// 
 			// UserControlEnterpriseGeneral
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butGlobalSecurity);
+			this.Controls.Add(this.labelGlobalSecurity);
 			this.Controls.Add(this.checkDatabaseGlobalVariablesDontSet);
 			this.Controls.Add(this.checkEnterpriseCommlogOmitDefaults);
 			this.Controls.Add(this.checkEnableEmailAddressAutoComplete);
 			this.Controls.Add(this.checkUpdateAlterLargeTablesDirectly);
 			this.Controls.Add(this.groupPatientSelect);
-			this.Controls.Add(this.checkUserNameManualEntry);
 			this.Controls.Add(this.checkUpdateStreamlinePassword);
-			this.Controls.Add(this.textSecurityLogOffAfterMinutes);
 			this.Controls.Add(this.checkDatabaseMaintenanceSkipCheckTable);
 			this.Controls.Add(this.checkDatabaseMaintenanceDisableOptimize);
-			this.Controls.Add(this.label10);
-			this.Controls.Add(this.checkPasswordsMustBeStrong);
-			this.Controls.Add(this.checkSecurityLockIncludesAdmin);
-			this.Controls.Add(this.checkPasswordsWeakChangeToStrong);
-			this.Controls.Add(this.checkPasswordsStrongIncludeSpecial);
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.checkHasClinicsEnabled);
 			this.Name = "UserControlEnterpriseGeneral";
@@ -409,16 +355,9 @@ namespace OpenPmsDental {
 		private ValidNum textPatientSelectSearchPauseMs;
 		private System.Windows.Forms.Label labelPatSelectMinChars;
 		private ValidNum textPatientSelectSearchMinChars;
-		private UI.CheckBox checkUserNameManualEntry;
 		private UI.CheckBox checkUpdateStreamlinePassword;
-		private System.Windows.Forms.TextBox textSecurityLogOffAfterMinutes;
 		private UI.CheckBox checkDatabaseMaintenanceSkipCheckTable;
 		private UI.CheckBox checkDatabaseMaintenanceDisableOptimize;
-		private System.Windows.Forms.Label label10;
-		private UI.CheckBox checkPasswordsMustBeStrong;
-		private UI.CheckBox checkSecurityLockIncludesAdmin;
-		private UI.CheckBox checkPasswordsWeakChangeToStrong;
-		private UI.CheckBox checkPasswordsStrongIncludeSpecial;
 		private UI.GroupBox groupBox2;
 		private System.Windows.Forms.TextBox textSecurityLockDate;
 		private System.Windows.Forms.Label label7;
@@ -427,5 +366,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.TextBox textSecurityLockDays;
 		private System.Windows.Forms.Label labelGlobalDateLockDisabled;
 		private UI.CheckBox checkHasClinicsEnabled;
+		private System.Windows.Forms.Label labelGlobalSecurity;
+		private UI.Button butGlobalSecurity;
 	}
 }

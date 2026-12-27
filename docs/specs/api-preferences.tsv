@@ -294,12 +294,12 @@ OrthoBandingCodes	M-B	window	Setup	list	codes with commas; not checked					page 
 OrthoVisitCodes	M-B	window	Setup	list	codes with commas; not checked					page Ortho; codes with commas	Ortho Case Procedures: Visit Codes	
 OrthoDebondCodes	M-B	window	Setup	list	codes with commas; not checked					page Ortho; codes with commas	Ortho Case Procedures: Debond Codes	
 OrthoChartLoggingOn	M-G	window	Setup	bool	0, 1	0				page Ortho	Ortho Chart: Turn on Logging (only use if instructed)	
-PasswordsMustBeStrong	M-K	window	SecurityAdmin	bool	0, 1	0		turned off: the users' strong password marks are taken off (userod); log line under SecurityAdmin	F/FormGlobalSecurity.cs:228	page Enterprise - General	Passwords must be strong	
-PasswordsStrongIncludeSpecial	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:205	page Enterprise - General	Strong passwords require special character	
-PasswordsWeakChangeToStrong	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:206	page Enterprise - General	Force password change if not strong	
-SecurityLockIncludesAdmin	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityGlobal	CM/CentralSyncHelper.cs:280, 418; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:105	page Enterprise - General	Global Lock: Lock includes administrators	
-SecurityLogOffAfterMinutes	M-K	window	SecurityAdmin	int	0 or more minutes; blank = 0 = never	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:207	page Enterprise - General	Automatic logoff time in minutes (0 to disable)	
-UserNameManualEntry	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:203	page Enterprise - General	Manually enter log on credentials	
+PasswordsMustBeStrong	M-K	window	SecurityAdmin	bool	0, 1	0		turned off: the users' strong password marks are taken off (userod); log line under SecurityAdmin	F/FormGlobalSecurity.cs:228	window Security > Global Security Settings	Passwords must be strong	
+PasswordsStrongIncludeSpecial	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:205	window Security > Global Security Settings	Strong passwords require special character	
+PasswordsWeakChangeToStrong	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:206	window Security > Global Security Settings	Force password change if not strong	
+SecurityLockIncludesAdmin	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityGlobal	CM/CentralSyncHelper.cs:280, 418; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:105	window Security > Global Security Settings > Change (the global lock)	Global Lock: Lock includes administrators	
+SecurityLogOffAfterMinutes	M-K	window	SecurityAdmin	int	0 or more minutes; blank = 0 = never	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:207	window Security > Global Security Settings	Automatic logoff time in minutes (0 to disable)	
+UserNameManualEntry	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:203	window Security > Global Security Settings	Manually enter log on credentials	
 PatientSelectSearchMinChars	M-C	window	Setup	int	1 to 10	1				page Enterprise - General	Select Patient: The number of characters entered into the search fields before filling the grid	
 PatientSelectSearchPauseMs	M-C	window	Setup	int	1 to 10,000 ms	1				page Enterprise - General	Select Patient: Wait time in milliseconds after a character is entered before grid is filled	
 PatientSelectSearchWithEmptyParams	M-C	window	Setup	enum	YN: 1 Yes, 2 No; 0 Unknown is left as it is	0				page Enterprise - General	Select Patient: Search and fill grid with all empty search fields	
@@ -309,13 +309,13 @@ EnableEmailAddressAutoComplete	communication	window	Setup	bool	0, 1	1				page En
 EnterpriseCommlogOmitDefaults	M-I	window	Setup	bool	0, 1	0				page Enterprise - General	Commlog fields blank by default	
 DatabaseGlobalVariablesDontSet	M-K	window	Setup	bool	0, 1	0				page Enterprise - General	Disable setting SQL global variables (Used for hosted databases)	
 AgingCalculateOnBatchClaimReceipt	statements	window	Setup	bool	0, 1	0				page Enterprise: Account	Aging calculated on receipt of batch claim payments	
-BillingShowTransSinceBalZero	statements	window	Setup	bool	0, 1	0			F/FormBillingDefaults.cs:267	page Enterprise: Account	Billing: Show all transactions since zero balance	
-ClaimReportReceivedByService	claims	window	Setup	bool	0, 1	0			F/FormClearinghouses.cs:505	page Enterprise: Account	Claim reports: Receive Reports by Service	
-ClaimReportReceiveTime	claims	window	Setup	time	needed with "Receive at a set time", else 0001-01-01				F/FormClearinghouses.cs:498, 502	page Enterprise: Account; stored yyyy-MM-dd HH:mm:ss, only the time counts	Claim reports: Receive at a set time	
-ClaimReportReceiveInterval	claims	window	Setup	int	5 to 60 minutes with "Receive at an interval", else 0	30			F/FormClearinghouses.cs:494	page Enterprise: Account	Claim reports: Receive at an interval (minutes)	
-RigorousAccounting	M-J	window	Setup	enum	RigorousAccounting: 0 EnforceFully, 1 AutoSplitOnly, 2 DontEnforce	1		log line	F/FormAllocationsSetup.cs:160	page Enterprise: Account	Paysplits Allocation	
-RigorousAdjustments	M-J	window	Setup	enum	RigorousAdjustments: 0 EnforceFully, 1 LinkOnly, 2 DontEnforce	1		log line	F/FormAllocationsSetup.cs:174	page Enterprise: Account	Adjustments Allocation	
-PaymentWindowDefaultHideSplits	M-J	window	Setup	bool	0, 1	0			F/FormAllocationsSetup.cs:180	page Enterprise: Account	Hide paysplits from payment window by default	
+BillingShowTransSinceBalZero	statements	window	Setup	bool	0, 1	0			F/FormBillingDefaults.cs:267	window Billing > Defaults	Billing: Show all transactions since zero balance	
+ClaimReportReceivedByService	claims	window	Setup	bool	0, 1	0			F/FormClearinghouses.cs:505	window Family / Insurance > Clearinghouses	Claim reports: Receive Reports by Service	
+ClaimReportReceiveTime	claims	window	Setup	time	needed with "Receive at a set time", else 0001-01-01				F/FormClearinghouses.cs:498, 502	window Family / Insurance > Clearinghouses; stored yyyy-MM-dd HH:mm:ss, only the time counts	Claim reports: Receive at a set time	
+ClaimReportReceiveInterval	claims	window	Setup	int	5 to 60 minutes with "Receive at an interval", else 0	30			F/FormClearinghouses.cs:494	window Family / Insurance > Clearinghouses	Claim reports: Receive at an interval (minutes)	
+RigorousAccounting	M-J	window	Setup	enum	RigorousAccounting: 0 EnforceFully, 1 AutoSplitOnly, 2 DontEnforce	1		log line	F/FormAllocationsSetup.cs:160	window Account > Allocations	Paysplits Allocation	
+RigorousAdjustments	M-J	window	Setup	enum	RigorousAdjustments: 0 EnforceFully, 1 LinkOnly, 2 DontEnforce	1		log line	F/FormAllocationsSetup.cs:174	window Account > Allocations	Adjustments Allocation	
+PaymentWindowDefaultHideSplits	M-J	window	Setup	bool	0, 1	0			F/FormAllocationsSetup.cs:180	window Account > Allocations	Hide paysplits from payment window by default	
 EnterpriseApptList	M-D	window	Setup	bool	0, 1	0				page Enterprise: Appts	Enterprise Appointment Lists	
 EnterpriseNoneApptViewDefaultDisabled	M-D	window	Setup	bool	0, 1	0		signal Views too		page Enterprise: Appts	Do not include 'None' Appointment View when other views are available	
 EnterpriseHygProcUsePriProvFee	M-B	window	Setup	bool	0, 1	0				page Enterprise: Appts	Hygiene procedures use primary provider PPO fee	
@@ -324,9 +324,9 @@ EraRefreshOnLoad	claims	window	Setup	bool	0, 1	1				page Enterprise: Manage	ERA 
 EraStrictClaimMatching	claims	window	Setup	bool	0, 1	0		the API's jobs read it		page Enterprise: Manage	ERA 835s use strict claim date matching	
 EraShowStatusAndClinic	claims	window	Setup	bool	0, 1	1				page Enterprise: Manage	ERA 835s window show status and clinic information	
 EnterpriseManualRefreshMainTaskLists	M-I	window	Setup	bool	0, 1	0		main window: Tasks list anew		page Enterprise: Manage	Tasks, 'Main' and 'Reminders' tabs require manual refresh	
-ReportingServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:243, 254, 262	page Enterprise: Reports	Reporting server: Database	
-ReportingServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:244, 255, 263	page Enterprise: Reports	Reporting server: MySQL User	
-ReportingServerMySqlPassHash	M-K	window	Setup	secret	stored concealed; blank = none			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:245, 256, 264	page Enterprise: Reports	Reporting server: MySQL Password	
+ReportingServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:243, 254, 262	window Manage > Reports	Reporting server: Database	
+ReportingServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:244, 255, 263	window Manage > Reports	Reporting server: MySQL User	
+ReportingServerMySqlPassHash	M-K	window	Setup	secret	stored concealed; blank = none			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:245, 256, 264	window Manage > Reports	Reporting server: MySQL Password	
 ReadOnlyServerCompName	M-K	window	Setup	string	a server's name or blank			signal ConnectionStoreClear and a log line, after all six		page Server Connections - General	Read-Only Server: Server Name	
 ReadOnlyServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and a log line, after all six		page Server Connections - General	Read-Only Server: Database	
 ReadOnlyServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and a log line, after all six		page Server Connections - General	Read-Only Server: MySQL User	
@@ -352,11 +352,11 @@ ApptSecondaryProviderConsiderOpOnly	M-D	window	Setup	bool	0, 1	0				page Appoint
 ClaimSnapshotRunTime	claims	window	Setup	time	a valid time, needed, stored on 1881-01-01. Family - General	1881-01-01 23:30:00		the API's jobs read it		page Family - General (synced list, saved last); stored yyyy-MM-dd HH:mm:ss, only the time counts	Claim Snapshot: Service Run Time	
 ClaimSnapshotTriggerType	claims	window	Setup	enum	ClaimSnapshotTrigger by name: ClaimCreate, Service, InsPayment. The same page	ClaimCreate		the API's jobs read it		page Family - General (synced list, saved last); stored by name	Claim Snapshot: Snapshot Trigger	
 ClaimSnapshotEnabled	claims	window	Setup	bool	0, 1	1		the API's jobs read it		page Family - General (synced list, saved last)	Claim Snapshot Enabled	
-ShowFeatureSuperfamilies	M-C	window	Setup	bool	0, 1	0			F/FormShowFeatures.cs:171	page The synced keys: shown on two pages, saved last; Enterprise: Family (Family - General shows its group by it)	Super Families	
+ShowFeatureSuperfamilies	M-C	window	Setup	bool	0, 1	0			F/FormShowFeatures.cs:171	window Advanced Setup > Show Features; Family - General shows its group by it	Super Families	
 CloneCreateSuperFamily	M-C	window	Setup	bool	0, 1	0				page Family - General (synced list, saved last)	New patient clones use super family instead of regular family	
-ReportingServerCompName	M-K	window	Setup	string	a server's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:242, 253, 261; UC/UserControlEnterpriseReports.cs:147, 157, 164	page The synced keys: shown on two pages, saved last	Reporting server: Server Name	
-ReportingServerURI	M-K	window	Setup	string	a Middle Tier address or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:247, 258, 266; UC/UserControlEnterpriseReports.cs:151, 161, 168	page The synced keys: shown on two pages, saved last	Reporting server: Middle Tier URI	
-ShowFeaturePatientClone	M-C	window	Setup	bool	0, 1	0		restart message	F/FormShowFeatures.cs:172	page The synced keys: shown on two pages, saved last; Ortho, Enterprise: Family	Patient Clone	
+ReportingServerCompName	M-K	window	Setup	string	a server's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:242, 253, 261	window Manage > Reports	Reporting server: Server Name	
+ReportingServerURI	M-K	window	Setup	string	a Middle Tier address or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:247, 258, 266	window Manage > Reports	Reporting server: Middle Tier URI	
+ShowFeaturePatientClone	M-C	window	Setup	bool	0, 1	0		restart message	F/FormShowFeatures.cs:172	window Advanced Setup > Show Features	Patient Clone	
 LanguagesUsedByPatients	M-A	other	Setup	list	3-letter language codes and names of the practice's own, with commas	Declined to Specify			F/FormLanguagesUsed.cs:148		Languages used by patients	
 LanguagesIndicateNone	M-A	other	Setup	string	one of the languages above, or blank	Declined to Specify			F/FormLanguagesUsed.cs:150, 153, 162		Indicator that patient has no specified language	
 DisplayRenamedPatFields	M-A	other	Setup	bool	0, 1	1			F/FormPatFieldDefs.cs:156		Display patient fields that have been renamed or hidden	
@@ -628,7 +628,7 @@ TerminalClosePassword	M-K	other	Setup	secret	see 4.1				F/FormTerminalManager.cs
 UpdateDateTime	M-K	other	UpdateInstall	date	a time ahead, or 0001-01-01	0001-01-01 00:00:00			F/FormUpdateSetup.cs:158	date and time	Update Notification Time	
 AllocatorProvider1_ToolHasRun	reports	other	Setup	bool	0, 1				O/FormInstallAllocator_Provider.cs:86	rows made by the install button; no row in a new database	Provider Allocation: Allocator Tool has run	
 AllocatorProvider1_Use	reports	other	Setup	bool	0, 1				O/FormInstallAllocator_Provider.cs:87	rows made by the install button; no row in a new database	Provider Allocation: in use	
-ReportingServerSslCa	reports	other	Setup	string	a CA certificate as PEM text or blank				F/FormReportSetup.cs:246, 257, 265; UC/UserControlEnterpriseReports.cs (blank when the server is turned off or is a Middle Tier)		Reporting server: SSL CA certificate	
+ReportingServerSslCa	reports	other	Setup	string	a CA certificate as PEM text or blank				F/FormReportSetup.cs:246, 257, 265		Reporting server: SSL CA certificate	
 ReportsPPOwriteoffDefaultToProcDate	reports	other	Setup	int	0 insurance payment date, 1 procedure date, 2 claim date	0			F/FormReportSetup.cs:301		Reports: Default selected date for PPO write-offs	
 ReportsShowPatNum	reports	other	Setup	bool	0, 1	0			F/FormReportSetup.cs:302		Reports: Show PatNum: Aging, OutstandingIns, ProcsNotBilled	
 ReportPandIschedProdSubtractsWO	reports	other	Setup	bool	0, 1	0			F/FormReportSetup.cs:303		Monthly P&I scheduled production subtracts PPO write-offs	

@@ -9,6 +9,7 @@ using System.Data;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -155,5 +156,178 @@ namespace ODOPTSTests {
 			}
 		}
 		#endregion Shown on two pages: only the module's page has it (17)
+
+		#region In Preferences and in their own window: Preferences has a line that opens the window (20)
+		[TestMethod]
+		public void OfTheirOwnWindow_NoPageHasThem() {
+			string[] arrayPrefs=new[] { "PasswordsMustBeStrong","PasswordsStrongIncludeSpecial","PasswordsWeakChangeToStrong","SecurityLogOffAfterMinutes","UserNameManualEntry","SecurityLockIncludesAdmin",
+				"RigorousAccounting","RigorousAdjustments","PaymentWindowDefaultHideSplits","ClaimReportReceivedByService","ClaimReportReceiveTime","ClaimReportReceiveInterval","BillingShowTransSinceBalZero",
+				"ReportingServerCompName","ReportingServerDbName","ReportingServerMySqlUser","ReportingServerMySqlPassHash","ReportingServerURI","ShowFeatureSuperfamilies","ShowFeaturePatientClone" };
+			Assert.AreEqual(20,arrayPrefs.Length);
+			AssertEnterprisePagesWithout(arrayPrefs);
+			AccessRig.Run(() => {
+				using FormPreferences formPreferences=new FormPreferences { StartPosition=FormStartPosition.Manual,Location=new Point(-4000,0),ShowInTaskbar=false };
+				formPreferences.ShowDialog();
+			},null,form => {
+				System.Collections.IDictionary dictShown=AccessRig.Get<System.Collections.IDictionary>(AccessRig.Get<PrefEdits>(form,"_prefEdits"),"_dictShown");
+				CollectionAssert.AreEqual(new string[0],arrayPrefs.Where(x => dictShown.Contains(x)).ToList(),"Preferences would save it.");
+				CollectionAssert.AreEqual(new string[0],AccessRig.Get<List<PrefValSync>>(form,"_listPrefValSyncs").Select(x => x.PrefName_.ToString()).Intersect(arrayPrefs).ToList());
+			});
+		}
+
+		private static void OpenPreferences(Action<FormPreferences> actionPreferences,Action<Form> actionWindow,out List<string> listMessages) {
+			ExceptionDispatchInfo? exceptionDispatchInfo=null;
+			listMessages=AccessRig.Run(() => {
+				using FormPreferences formPreferences=new FormPreferences { StartPosition=FormStartPosition.Manual,Location=new Point(-4000,0),ShowInTaskbar=false };
+				formPreferences.ShowDialog();
+			},_arrayYes,form => {
+				if(form is FormPreferences formPreferences) {
+					formPreferences.BeginInvoke(() => {//later, so that the window it opens is answered too
+						try {
+							actionPreferences(formPreferences);
+						}
+						catch(Exception ex) {
+							exceptionDispatchInfo=ExceptionDispatchInfo.Capture(ex);
+						}
+						finally {
+							formPreferences.DialogResult=DialogResult.Cancel;
+						}
+					});
+				}
+				else {
+					actionWindow(form);
+					form.Close();
+				}
+			});
+			exceptionDispatchInfo?.Throw();
+		}
+
+		///<summary>Page, button, the window, the permission it asks and the line it leaves in the Audit Trail, as its entry in the menu.</summary>
+		[TestMethod]
+		[DataRow("userControlEnterpriseGeneral","butGlobalSecurity","FormGlobalSecurity",EnumPermType.SecurityAdmin,"")]
+		[DataRow("userControlEnterpriseAccount","butBillingDefaults","FormBillingDefaults",EnumPermType.Billing,"")]
+		[DataRow("userControlEnterpriseAccount","butAllocations","FormAllocationsSetup",EnumPermType.None,"")]
+		[DataRow("userControlEnterpriseAccount","butClearinghouses","FormClearinghouses",EnumPermType.Setup,"Clearinghouses")]
+		[DataRow("userControlEnterpriseFamily","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
+		[DataRow("userControlOrtho","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
+		[DataRow("userControlEnterpriseReports","butReports","FormReportSetup",EnumPermType.Setup,"")]
+		public void ALine_OpensTheWindow_WithItsPermission(string page,string button,string window,EnumPermType permType,string logText) {
+			foreach(bool isAllowed in new[] { true,false }) {
+				if(!isAllowed && permType==EnumPermType.None) {
+					continue;
+				}
+				Security.CurUser=isAllowed ? AccessRig.NewUser("Synthetic-8",null,permType==EnumPermType.None ? AccessRig.NewGroup() : AccessRig.NewGroup(permType)) : AccessRig.NewUser("Synthetic-8");
+				_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+				List<string> listWindows=new List<string>();
+				OpenPreferences(x => {
+					Control control=AccessRig.Get<Control>(x,page);
+					Assert.IsTrue(AccessRig.Get<Control>(control,button).Enabled);
+					AccessRig.Call(control,button+"_Click");
+				},x => listWindows.Add(x.GetType().Name),out List<string> listMessages);
+				CollectionAssert.AreEqual(isAllowed ? new[] { window } : new string[0],listWindows,string.Join("\r\n",listMessages));
+				Assert.AreEqual(isAllowed ? 0 : 1,listMessages.Count,string.Join("\r\n",listMessages));
+				List<string> listTexts=DataCore.GetTable("SELECT LogText FROM securitylog WHERE SecurityLogNum>"+POut.Long(_securityLogNum)).Select().Select(x => x["LogText"].ToString()!).ToList();
+				CollectionAssert.AreEqual(isAllowed && logText!="" ? new[] { logText } : new string[0],listTexts);
+			}
+		}
+
+		///<summary>What another page shows by a feature or by the reporting server follows the window opened from Preferences at once.</summary>
+		[TestMethod]
+		public void ALine_WhatOtherPagesShow_FollowsTheWindow() {
+			Security.CurUser=AccessRig.NewUser("Synthetic-8",null,AccessRig.NewGroup(EnumPermType.Setup,EnumPermType.ShowFeatures));
+			ScratchDb.SetPrefRaw("ShowFeatureSuperfamilies","0");
+			ScratchDb.SetPrefRaw("ReportingServerCompName","");
+			ScratchDb.SetPrefRaw("ReportingServerURI","");
+			List<bool> listShown=new List<bool>();
+			OpenPreferences(x => {
+				AccessRig.Get<TreeView>(x,"treeMain").SelectedNode=AccessRig.Get<TreeView>(x,"treeMain").Nodes.Cast<TreeNode>().Single(y => y.Text=="Family - General");
+				Control pageFamily=AccessRig.Get<Control>(x,"userControlFamilyGeneral");
+				listShown.Add(AccessRig.Get<Control>(pageFamily,"groupBoxSuperFamily").Visible);
+				AccessRig.Call(AccessRig.Get<Control>(x,"userControlOrtho"),"butShowFeatures_Click");
+				listShown.Add(AccessRig.Get<Control>(pageFamily,"groupBoxSuperFamily").Visible);
+				Control pageMisc=AccessRig.Get<Control>(x,"userControlMainWindowMisc");
+				listShown.Add(AccessRig.Get<Control>(pageMisc,"checkAuditTrailUseReportingServer").Visible);
+				AccessRig.Call(AccessRig.Get<Control>(x,"userControlEnterpriseReports"),"butReports_Click");
+				listShown.Add(AccessRig.Get<Control>(pageMisc,"checkAuditTrailUseReportingServer").Visible);
+			},x => {
+				if(x is FormShowFeatures) {
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkSuperFam").Checked=true;
+				}
+				else {
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkUseReportServer").Checked=true;
+					AccessRig.Get<RadioButton>(x,"radioReportServerMiddleTier").Checked=true;
+					AccessRig.Get<Control>(x,"textMiddleTierURI").Text="https://reports.example.com/";
+				}
+				AccessRig.Call(x,"butSave_Click");
+			},out List<string> listMessages);
+			CollectionAssert.AreEqual(new[] { false,true,false,true },listShown,string.Join("\r\n",listMessages));
+		}
+
+		///<summary>The words staff know a setting by still find its place: the search marks the page with the line.</summary>
+		[TestMethod]
+		[DataRow("Passwords must be strong","Enterprise - General")]
+		[DataRow("Strong passwords require special character","Enterprise - General")]
+		[DataRow("Force password change if not strong","Enterprise - General")]
+		[DataRow("Automatic logoff time in minutes","Enterprise - General")]
+		[DataRow("Manually enter log on credentials","Enterprise - General")]
+		[DataRow("Lock includes administrators","Enterprise - General")]
+		[DataRow("Paysplits","Account")]
+		[DataRow("Rigorous","Account")]
+		[DataRow("Hide paysplits from payment window by default","Account")]
+		[DataRow("Receive Reports by Service","Account")]
+		[DataRow("Receive at an interval","Account")]
+		[DataRow("Receive at a set time","Account")]
+		[DataRow("Show all transactions since zero balance","Account")]
+		[DataRow("Super Families","Family")]
+		[DataRow("Patient Clone","Family")]
+		[DataRow("Patient Clone","Ortho")]
+		[DataRow("Use separate reporting server","Reports")]
+		public void ALine_IsFoundByTheSettingsWords(string words,string node) {
+			ScratchDb.SetPrefRaw("ShowFeatureEnterprise","1");
+			InPreferences(x => {
+				AccessRig.Get<Control>(x,"textSearch").Text=words;
+				List<TreeNode> listNodes=new List<TreeNode>();
+				foreach(TreeNode treeNode in AccessRig.Get<TreeView>(x,"treeMain").Nodes) {
+					if(treeNode.Text==node) {
+						listNodes.Add(treeNode);
+					}
+					if(treeNode.Text=="Enterprise - General") {
+						listNodes.AddRange(treeNode.Nodes.Cast<TreeNode>().Where(y => y.Text==node));
+					}
+				}
+				Assert.IsTrue(listNodes.Single().BackColor!=Color.Empty,words);
+			});
+		}
+
+		///<summary>Clearinghouses alone has it now. Another day, with nothing changed, it wrote the time again; and turning the service off reached no other computer.</summary>
+		[TestMethod]
+		public void Clearinghouses_WhenReportsAreReceived_WritesOnlyAChange_AndTellsTheOthers() {
+			ScratchDb.SetPrefRaw("ClaimReportReceiveInterval","0");
+			ScratchDb.SetPrefRaw("ClaimReportReceiveTime","2019-03-04 09:00:00");
+			ScratchDb.SetPrefRaw("ClaimReportReceivedByService","1");
+			void Save(Action<FormClearinghouses> actionChange) {
+				AccessRig.Run(() => {
+					using FormClearinghouses formClearinghouses=new FormClearinghouses { StartPosition=FormStartPosition.Manual,Location=new Point(-4000,0),ShowInTaskbar=false };
+					formClearinghouses.ShowDialog();
+				},_arrayYes,form => {
+					if(form is FormClearinghouses formClearinghouses) {
+						actionChange(formClearinghouses);
+						AccessRig.Call(formClearinghouses,"butSave_Click");
+					}
+				});
+			}
+			Assert.AreEqual(0,AccessRig.CountPrefSignals(() => Save(x => { })),"Nothing changed.");
+			Assert.AreEqual("2019-03-04 09:00:00",ScratchDb.GetPrefRaw("ClaimReportReceiveTime"));
+			Assert.AreEqual(1,AccessRig.CountPrefSignals(() => Save(x => AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkReceiveReportsService").Checked=false)),"The service turned off.");
+			Assert.AreEqual("0",ScratchDb.GetPrefRaw("ClaimReportReceivedByService"));
+			Save(x => AccessRig.Get<Control>(x,"textReportCheckTime").Text="10:30 AM");
+			StringAssert.EndsWith(ScratchDb.GetPrefRaw("ClaimReportReceiveTime"),"10:30:00");
+			Save(x => {
+				AccessRig.Get<RadioButton>(x,"radioInterval").Checked=true;
+				AccessRig.Get<Control>(x,"textReportCheckInterval").Text="15";
+			});
+			Assert.AreEqual("15",ScratchDb.GetPrefRaw("ClaimReportReceiveInterval"));
+		}
+		#endregion In Preferences and in their own window: Preferences has a line that opens the window (20)
 	}
 }

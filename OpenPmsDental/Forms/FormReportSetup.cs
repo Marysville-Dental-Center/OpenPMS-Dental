@@ -27,6 +27,9 @@ namespace OpenPmsDental {
 		private long _userGroupNum;
 		private bool _isPermissionMode;
 
+		///<summary>SETTINGS-PLACES: opens on the Report Server tab, from the line in Preferences.</summary>
+		public bool IsReportServerShown { get; set; }
+
 		public FormReportSetup(long userGroupNum,bool isPermissionMode) {
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -62,6 +65,9 @@ namespace OpenPmsDental {
 			userControlReportSetup.InitializeOnStartup(true,_userGroupNum,_isPermissionMode);
 			if(_isPermissionMode) {
 				tabControl1.SelectedIndex=1;
+			}
+			else if(IsReportServerShown) {
+				tabControl1.SelectedTab=tabReportServer;
 			}
 		}
 

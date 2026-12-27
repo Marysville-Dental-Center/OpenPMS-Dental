@@ -966,7 +966,7 @@ re-enter each:
 | Setup, Program Links, each enabled bridge | Every property whose name contains "Password" and every masked (high-security) property, per clinic where clinic rows exist. For example: XVWeb, PreXion, Dental Studio, Divvy, Trojan Express Collect, AvaTax, Transworld (SFTP password), PDMP (Bamboo password, state PDMP password), and the keys and secrets of vendor-direct integrations the office enabled (PayConnect, EdgeExpress, PaySimple, DentalXChange, USPS, PostcardMania). |
 | Setup, Advanced Setup, Data Paths (A to Z on SFTP) | The SFTP password, if the A to Z folder is on SFTP. |
 | Setup, Family / Insurance, Clearinghouses | The password of each clearinghouse, and of each clinic override. |
-| Setup, Preferences, Enterprise and Server Connections; Reports setup; Backups | The reporting-server, read-only-server and archive MySQL passwords (`ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash`). |
+| Setup, Manage, Reports (Report Server); Setup, Preferences, Server Connections; Backups | The reporting-server, read-only-server and archive MySQL passwords (`ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash`). |
 | Electronic billing (eBill) | The eBill password(s). |
 | HL7 definitions | The SFTP password, if HL7 is used. |
 | Program links with per-user passwords (for example Oryx) | Each user re-enters their own password. |

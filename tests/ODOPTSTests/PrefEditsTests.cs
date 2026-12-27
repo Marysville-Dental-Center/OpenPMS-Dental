@@ -123,14 +123,6 @@ namespace ODOPTSTests {
 			Assert.IsFalse(PercentText.IsInRange(-0.01) || PercentText.IsInRange(100.01));
 		}
 
-		[TestMethod]
-		public void ReportingServer_ItsLogLines_NameWhatChanged() {
-			ReportingServerPrefs reportingServerPrefsOld=new ReportingServerPrefs { CompName="old",DbName="reports",MySqlPassHash="osd1$a" };
-			ReportingServerPrefs reportingServerPrefsNew=new ReportingServerPrefs { CompName="new",DbName="reports",MySqlPassHash="osd1$b" };
-			Assert.AreEqual("Server Name changed from old to new\nMySQL Password changed",ReportingServerPrefs.GetLogText(reportingServerPrefsOld,reportingServerPrefsNew));
-			Assert.AreEqual("",ReportingServerPrefs.GetLogText(reportingServerPrefsNew,reportingServerPrefsNew));
-		}
-
 		///<summary>Every page's settings are remembered when the window opens, each with the name the question about a conflict would say.</summary>
 		[TestMethod]
 		public void TheWindow_RemembersEverySetting_WithItsName() {
@@ -150,9 +142,9 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new string[0],dictTexts.Where(x => x.Value.Trim()=="" || x.Value.EndsWith(": ",StringComparison.Ordinal)).Select(x => x.Key).ToList());
 			Assert.AreEqual("Appointment, Appearance: Time Arrived trigger",dictTexts["AppointmentTimeArrivedTrigger"]);
 			Assert.AreEqual("Payments prompt for Payment Type",dictTexts["PaymentsPromptForPayType"]);
-			//The 358 preferences and the program's own 5 settings of docs/specs/api-preferences.md, but the ten lists that follow a status; the reporting server (5), the
-			//read-only server (6), the replication delays (3) and the claim reports' time (2) are one each.
-			Assert.IsTrue(dictTexts.Count>=335,dictTexts.Count+" settings");
+			//The 358 preferences and the program's own 5 settings of docs/specs/api-preferences.md, but the ten lists that follow a status and the 20 that are in their own windows
+			//(SETTINGS-PLACES); the read-only server (6) and the replication delays (3) are one each.
+			Assert.IsTrue(dictTexts.Count>=320,dictTexts.Count+" settings");
 		}
 	}
 }

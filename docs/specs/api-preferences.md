@@ -26,7 +26,7 @@ sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `
 | Calls of `Prefs.Update...` in the program | 893: 879 name the key (690 keys), 14 take it from a variable |
 | SQL that changes `preference`, conversions of old databases left out | 44 statements, five of them in one-time steps |
 | **Keys found, all of these together** | **783**, written at 1,000 places |
-| Keys the Preferences window saves (section 2) | 358: 21 of them in its synced list, 10 with no row in a new database |
+| Keys the Preferences window saved when this list was made (section 2) | 358: 17 of them in its synced list, 20 in their own windows since [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md), 10 with no row in a new database |
 | Keys only other windows save (section 3) | 400 |
 | Keys only the program itself writes (section 4.2) | 25 |
 | **Keys in the tables of this document** | 358 + 400 + 25 = **783** |
@@ -53,7 +53,7 @@ others), and every `UPDATE`, `INSERT` and `DELETE` on `preference`. Left out: th
 | Open | Setup, Preferences; and from an alert (Account, Family or Treat Plan page). Permission **Setup**. Nothing else is asked for the window | `MM/FormOpenDental.cs:4609, 5013` |
 | Fill | All 28 pages are filled at once from **this computer's cache**. An exception: "An error has occurred while attempting to load preferences.  Run database maintenance and try again.", and the window closes | `F/FormPreferences.cs:115, 698` |
 | Enterprise | The six Enterprise pages are in the tree only with `ShowFeatureEnterprise`. Without it they are **filled, checked and saved all the same** | 666 |
-| Synced keys | 21 keys are in one list, because another page looks at them while the window is open or because two pages had them (each has one page since [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md), but for the two features and the reporting server). The list is saved last, but for the reporting server's name and address, which its own page saves | 698-800, 916 |
+| Synced keys | 17 keys are in one list, because another page looks at them while the window is open or because two pages had them (each has one page since [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md)). The list is saved last | 698-800, 916 |
 | Remember | Each page's settings are read from its boxes once, right after the fill: what the box shows, and what is stored | `B/Logic/PrefEdits.cs` |
 | Save | The preferences are read again. Then the 28 pages one after another, each checks its own fields and then writes **what the user changed**: a box that shows something else than when the window opened. The first page that refuses stops the rest; what earlier pages wrote stays (bug 9). Order: section 2's | 470-503 |
 | Conflicts | A setting the user changed, and another computer as well, is not written by its page. After the last page, one question for all of them: "Another computer changed these settings while this window was open, and you changed them as well:", the list as "page: setting", "Save your values over the other computer's? No keeps the other computer's." No values are shown | `B/Logic/PrefEdits.cs` |
@@ -86,8 +86,7 @@ The window stays open on the page that is shown, which need not be the one that 
 | Manage - General | days; reason codes | "Show claims received after days must be a positive integer (max 50,000) or blank."; the words of `EraCarcRules.IsValid` |
 | Manage: Billing Statements | a number out of its range | "Please fix data entry errors first." |
 | Ortho | months | "Default months treatment must be between 0 and 255 months." |
-| Enterprise - General | one or more | "Please fix the following errors:" and "Log off after minutes is invalid. Must be a positive number."; "The patient select number of characters before filling the grid must be a valid number."; "The patient select number of milliseconds to wait before filling the grid must be a valid number."; "The number of phone digits for exact match searching must be between 1 and 25." |
-| Enterprise: Account | one or more | the same heading and "Report check interval must be between 5 and 60 inclusive."; "Please enter a time to receive reports." |
+| Enterprise - General | one or more | "Please fix the following errors:" and "The patient select number of characters before filling the grid must be a valid number."; "The patient select number of milliseconds to wait before filling the grid must be a valid number."; "The number of phone digits for exact match searching must be between 1 and 25." |
 | Server Connections | delays | "Replication delays must be whole numbers from 0 to 60000 milliseconds." |
 
 ### 1.3 Questions, and what follows a key at once
@@ -592,18 +591,12 @@ A page's table leaves out its synced keys: they are in the last table.
 | `OrthoDebondCodes` | list of codes | codes with commas; not checked |  |  | Setup | B |  |
 | `OrthoChartLoggingOn` | bool | "Turn on Logging (only use if instructed)" | `0` |  | Setup | G |  |
 
-#### Enterprise - General (14 keys)
+#### Enterprise - General (8 keys)
 
 `UC/UserControlEnterpriseGeneral.cs`, lines 307 to 328.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
-| `PasswordsMustBeStrong` ° | bool | "Passwords must be strong" | `0` | W9, W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:228 |
-| `PasswordsStrongIncludeSpecial` ° | bool | "Strong passwords require special character" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:205 |
-| `PasswordsWeakChangeToStrong` ° | bool | "Force password change if not strong" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:206 |
-| `SecurityLockIncludesAdmin` | bool | "Lock includes administrators"; logged (SecurityGlobal) | `0` | W10 | SecurityAdmin | K | CM/CentralSyncHelper.cs:280, 418; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:105 |
-| `SecurityLogOffAfterMinutes` ° | int | 0 or more minutes; blank = 0 = never | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:207 |
-| `UserNameManualEntry` ° | bool | "Manually enter log on credentials" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:203 |
 | `PatientSelectSearchMinChars` ° | int | 1 to 10 | `1` |  | Setup | C |  |
 | `PatientSelectSearchPauseMs` ° | int | 1 to 10,000 ms | `1` |  | Setup | C |  |
 | `PatientSelectSearchWithEmptyParams` ° | enum | `YN`: 1 Yes, 2 No; 0 Unknown is left as it is | `0` |  | Setup | C |  |
@@ -613,20 +606,13 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EnterpriseCommlogOmitDefaults` | bool | "Commlog fields blank by default" | `0` |  | Setup | I |  |
 | `DatabaseGlobalVariablesDontSet` ° | bool | "Disable setting SQL global variables (Used for hosted databases)" | `0` |  | Setup | K |  |
 
-#### Enterprise: Account (8 keys)
+#### Enterprise: Account (1 key)
 
 `UC/UserControlEnterpriseAccount.cs`, lines 211 to 234.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
 | `AgingCalculateOnBatchClaimReceipt` ° | bool | "Aging calculated on receipt of batch claim payments" | `0` |  | Setup | ST |  |
-| `BillingShowTransSinceBalZero` ° | bool | "Show all transactions since zero balance" | `0` |  | Setup | ST | F/FormBillingDefaults.cs:267 |
-| `ClaimReportReceivedByService` | bool | "Receive Reports by Service" | `0` |  | Setup | CL | F/FormClearinghouses.cs:505 |
-| `ClaimReportReceiveTime` | time (datetime) | needed with "Receive at a set time", else 0001-01-01 |  |  | Setup | CL | F/FormClearinghouses.cs:498, 502 |
-| `ClaimReportReceiveInterval` | int | 5 to 60 minutes with "Receive at an interval", else 0 | `30` |  | Setup | CL | F/FormClearinghouses.cs:494 |
-| `RigorousAccounting` | enum | `RigorousAccounting`: 0 EnforceFully, 1 AutoSplitOnly, 2 DontEnforce | `1` | W15 | Setup | J | F/FormAllocationsSetup.cs:160 |
-| `RigorousAdjustments` | enum | `RigorousAdjustments`: 0 EnforceFully, 1 LinkOnly, 2 DontEnforce | `1` | W15 | Setup | J | F/FormAllocationsSetup.cs:174 |
-| `PaymentWindowDefaultHideSplits` ° | bool | "Hide paysplits from payment window by default" | `0` |  | Setup | J | F/FormAllocationsSetup.cs:180 |
 
 #### Enterprise: Appts (3 keys)
 
@@ -638,7 +624,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EnterpriseNoneApptViewDefaultDisabled` ° | bool | "Do not include 'None' Appointment View when other views are available" | `0` | W17 | Setup | D |  |
 | `EnterpriseHygProcUsePriProvFee` ° | bool | "Hygiene procedures use primary provider PPO fee" | `0` |  | Setup | B |  |
 
-#### Enterprise: Family (1 keys)
+#### Enterprise: Family (1 key)
 
 `UC/UserControlEnterpriseFamily.cs`, lines 121 to 121.
 
@@ -657,16 +643,6 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EraShowStatusAndClinic` ° | bool | "ERA 835s window show status and clinic information" | `1` |  | Setup | CL |  |
 | `EnterpriseManualRefreshMainTaskLists` ° | bool | "Tasks, 'Main' and 'Reminders' tabs require manual refresh" | `0` | W26 | Setup | I |  |
 
-#### Enterprise: Reports (3 keys)
-
-`UC/UserControlEnterpriseReports.cs`, lines 148 to 167.
-
-| PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
-|---|---|---|---|---|---|---|---|
-| `ReportingServerDbName` ° | text | a database's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:243, 254, 262 |
-| `ReportingServerMySqlUser` ° | text | an account's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:244, 255, 263 |
-| `ReportingServerMySqlPassHash` ° | credential | stored concealed; blank = none |  | W21 | Setup | K | F/FormReportSetup.cs:245, 256, 264 |
-
 #### Server Connections - General (8 keys)
 
 `UC/UserControlServerConnections.cs`, lines 220 to 259.
@@ -682,7 +658,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ReplicationWriteReadDelayEnabled` ° | bool | 1 when the delay is above 0; no row = 0 | no row | W27 | Setup | K |  |
 | `ReplicationWriteReadDelayMS` ° | int | 0 to 60,000 ms; 0 turns the row above off and leaves this one; no row = 0 | no row | W27 | Setup | K |  |
 
-#### The synced keys: in one list, saved last (21 keys)
+#### The synced keys: in one list, saved last (17 keys)
 
 `F/FormPreferences.cs`, lines 918 to 958.
 
@@ -704,13 +680,39 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ClaimSnapshotRunTime` ° | time (datetime) | a valid time, needed, stored on 1881-01-01. Family - General | `1881-01-01 23:30:00` | W23 | Setup | CL |  |
 | `ClaimSnapshotTriggerType` ° | enum as text | `ClaimSnapshotTrigger` by name: ClaimCreate, Service, InsPayment. The same page | `ClaimCreate` | W23 | Setup | CL |  |
 | `ClaimSnapshotEnabled` ° | bool | "Claim Snapshot Enabled". The same page | `1` | W23 | Setup | CL |  |
-| `ShowFeatureSuperfamilies` ° | bool | "Super Families". Enterprise: Family (Family - General shows its group by it) | `0` |  | Setup | C | F/FormShowFeatures.cs:171 |
 | `CloneCreateSuperFamily` | bool | "New patient clones use super family instead of regular family". Family - General | `0` |  | Setup | C |  |
-| `ReportingServerCompName` ° | text | a server's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:242, 253, 261; UC/UserControlEnterpriseReports.cs:147, 157, 164 |
-| `ReportingServerURI` ° | text | a Middle Tier address or blank |  | W21 | Setup | K | F/FormReportSetup.cs:247, 258, 266; UC/UserControlEnterpriseReports.cs:151, 161, 168 |
-| `ShowFeaturePatientClone` ° | bool | "Patient Clone". Ortho, Enterprise: Family | `0` | W14 | Setup | C | F/FormShowFeatures.cs:172 |
 
-`EnterpriseReports` alone writes `ReportingServerCompName` and `ReportingServerURI`, with the four others of the reporting server: `ReportingServerSslCa` (section 3.1) goes blank there when the server is turned off or is a Middle Tier; Report Setup sets it.
+#### In their own windows since SETTINGS-PLACES (20 keys)
+
+The page they were on has a line with a button that opens the window ([port note](../port-notes/SETTINGS-PLACES.md)); the Preferences window no longer
+saves them. The window's own permission is asked: Security Admin for Global Security Settings, Billing for Billing's Defaults, Show Features for Show
+Features, Setup for the others. "Permission" is the one in the API's list.
+
+| PrefName | Window | Type | Values | New database | At once | Permission | Area | Written by |
+|---|---|---|---|---|---|---|---|---|
+| `PasswordsMustBeStrong` ° | Security, Global Security Settings | bool | "Passwords must be strong" | `0` | W9, W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:228 |
+| `PasswordsStrongIncludeSpecial` ° | Security, Global Security Settings | bool | "Strong passwords require special character" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:205 |
+| `PasswordsWeakChangeToStrong` ° | Security, Global Security Settings | bool | "Force password change if not strong" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:206 |
+| `SecurityLogOffAfterMinutes` ° | Security, Global Security Settings | int | 0 or more minutes; blank = 0 = never | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:207 |
+| `UserNameManualEntry` ° | Security, Global Security Settings | bool | "Manually enter log on credentials" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:203 |
+| `SecurityLockIncludesAdmin` | Security, Global Security Settings, Change (the global lock) | bool | "Lock includes administrators"; logged (SecurityGlobal) | `0` | W10 | SecurityAdmin | K | CM/CentralSyncHelper.cs:280, 418; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:105 |
+| `RigorousAccounting` | Account, Allocations | enum | `RigorousAccounting`: 0 EnforceFully, 1 AutoSplitOnly, 2 DontEnforce | `1` | W15 | Setup | J | F/FormAllocationsSetup.cs:160 |
+| `RigorousAdjustments` | Account, Allocations | enum | `RigorousAdjustments`: 0 EnforceFully, 1 LinkOnly, 2 DontEnforce | `1` | W15 | Setup | J | F/FormAllocationsSetup.cs:174 |
+| `PaymentWindowDefaultHideSplits` ° | Account, Allocations | bool | "Hide paysplits from payment window by default" | `0` |  | Setup | J | F/FormAllocationsSetup.cs:180 |
+| `ClaimReportReceivedByService` | Family / Insurance, Clearinghouses | bool | "Receive Reports by Service" | `0` |  | Setup | CL | F/FormClearinghouses.cs:505 |
+| `ClaimReportReceiveTime` | Family / Insurance, Clearinghouses | time (datetime) | needed with "Receive at a set time", else 0001-01-01 |  |  | Setup | CL | F/FormClearinghouses.cs:498, 502 |
+| `ClaimReportReceiveInterval` | Family / Insurance, Clearinghouses | int | 5 to 60 minutes with "Receive at an interval", else 0 | `30` |  | Setup | CL | F/FormClearinghouses.cs:494 |
+| `BillingShowTransSinceBalZero` ° | Billing, Defaults | bool | "Show all transactions since zero balance" | `0` |  | Setup | ST | F/FormBillingDefaults.cs:267 |
+| `ReportingServerCompName` ° | Manage, Reports | text | a server's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:242, 253, 261 |
+| `ReportingServerDbName` ° | Manage, Reports | text | a database's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:243, 254, 262 |
+| `ReportingServerMySqlUser` ° | Manage, Reports | text | an account's name or blank |  | W21 | Setup | K | F/FormReportSetup.cs:244, 255, 263 |
+| `ReportingServerMySqlPassHash` ° | Manage, Reports | credential | stored concealed; blank = none |  | W21 | Setup | K | F/FormReportSetup.cs:245, 256, 264 |
+| `ReportingServerURI` ° | Manage, Reports | text | a Middle Tier address or blank |  | W21 | Setup | K | F/FormReportSetup.cs:247, 258, 266 |
+| `ShowFeatureSuperfamilies` ° | Advanced Setup, Show Features | bool | "Super Families". Family - General shows its group by it | `0` |  | Setup | C | F/FormShowFeatures.cs:171 |
+| `ShowFeaturePatientClone` ° | Advanced Setup, Show Features | bool | "Patient Clone" | `0` | W14 | Setup | C | F/FormShowFeatures.cs:172 |
+
+The five of the reporting server are saved with a sixth, `ReportingServerSslCa` (section 3.1). All six go blank when the server is turned off; with a Middle
+Tier address only the address stays.
 
 ### 2.2 Keys changed by a window that opens from a page
 
@@ -720,6 +722,7 @@ They save by themselves, before the window's own Save, and stay when it is cance
 |---|---|---|
 | Main Window: Miscellaneous, languages | `F/FormLanguagesUsed.cs` | `LanguagesUsedByPatients`, `LanguagesIndicateNone`; the page sends signal Prefs |
 | the same, language and region | `F/FormLanguageAndRegion.cs` | `LanguageAndRegion`; "Program must be restarted for changes to take full effect." No signal |
+| the lines of SETTINGS-PLACES on Enterprise - General, Account, Family, Reports and Ortho | `F/FormGlobalSecurity.cs`, `F/FormBillingDefaults.cs`, `F/FormAllocationsSetup.cs`, `F/FormClearinghouses.cs`, `F/FormShowFeatures.cs`, `F/FormReportSetup.cs` | the 20 keys of 2.1's last table and the others of each window |
 | Enterprise - General, Change | `F/FormSecurityLock.cs` | `SecurityLockDate`, `SecurityLockDays`, `SecurityLockIncludesAdmin`, `PayPlansIncludeInGlobalLock`; SecurityAdmin |
 | Ortho | three windows of lists | none (rows of [chart and clinical](api-chart-clinical.md)) |
 

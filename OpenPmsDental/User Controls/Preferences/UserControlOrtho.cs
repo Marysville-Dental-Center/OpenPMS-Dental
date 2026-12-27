@@ -25,7 +25,6 @@ namespace OpenPmsDental {
 		public bool Changed;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
-		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
 		#region Constructors
@@ -36,6 +35,7 @@ namespace OpenPmsDental {
 		#endregion Constructors
 
 		#region Events
+		///<summary>A window that other pages show settings of was opened from here (FormPreferences.FillSynced).</summary>
 		public event EventHandler SyncChanged;
 		#endregion Events
 
@@ -90,9 +90,8 @@ namespace OpenPmsDental {
 			RefreshListBoxProcs();
 		}
 
-		private void checkPatClone_Click(object sender,EventArgs e) {
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeaturePatientClone);
-			prefValSync.PrefVal=POut.Bool(checkPatClone.Checked);
+		private void butShowFeatures_Click(object sender,EventArgs e) {
+			SettingsWindowL.ShowFeatures();
 			SyncChanged?.Invoke(this,new EventArgs());
 		}
 		#endregion Methods - Event Handlers
@@ -117,7 +116,6 @@ namespace OpenPmsDental {
 			checkDebondOverridesMonthsTreat.Checked=PrefC.GetBool(PrefName.OrthoDebondProcCompletedSetsMonthsTreat);
 			textOrthoMonthsTreat.Text=PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat).ToString();
 			checkApptModuleShowOrthoChartItem.Checked=PrefC.GetBool(PrefName.ApptModuleShowOrthoChartItem);
-			//checkPatClone.Checked=PrefC.GetBool(PrefName.ShowFeaturePatientClone);
 			_orthoAutoProcCodeNum=PrefC.GetLong(PrefName.OrthoAutoProcCodeNum);
 			textOrthoAutoProc.Text=ProcedureCodes.GetStringProcCode(_orthoAutoProcCodeNum);
 			checkConsolidateInsPayment.Checked=PrefC.GetBool(PrefName.OrthoInsPayConsolidated);
@@ -137,9 +135,6 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Default months treatment must be between 0 and 255 months.");
 				return false;
 			}
-			if(PIn.Bool(EditedPrefs.GetShown(PrefName.ShowFeaturePatientClone))!=checkPatClone.Checked) {
-				MsgBox.Show(this,"You will need to restart Open PMS - Dental for this change to take effect.");
-			}
 			WritePrefs();
 			return true;
 		}
@@ -154,7 +149,6 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoDebondProcCompletedSetsMonthsTreat,checkDebondOverridesMonthsTreat.Checked,checkDebondOverridesMonthsTreat.Text);
 			Changed|=EditedPrefs.UpdateByte(PrefName.OrthoDefaultMonthsTreat,PIn.Byte(textOrthoMonthsTreat.Text),label1.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ApptModuleShowOrthoChartItem,checkApptModuleShowOrthoChartItem.Checked,checkApptModuleShowOrthoChartItem.Text);
-			//Changed|=Prefs.UpdateBool(PrefName.ShowFeaturePatientClone,checkPatClone.Checked);
 			Changed|=EditedPrefs.UpdateLong(PrefName.OrthoAutoProcCodeNum,_orthoAutoProcCodeNum,label3.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoInsPayConsolidated,checkConsolidateInsPayment.Checked,checkConsolidateInsPayment.Text);
 			Changed|=EditedPrefs.UpdateString(PrefName.OrthoPlacementProcsList,string.Join(",",_listOrthoPlacementCodeNums),label29.Text);
@@ -162,11 +156,6 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateString(PrefName.OrthoVisitCodes,PIn.String(textVisitCodes.Text),labelVisitCodes.Text);
 			Changed|=EditedPrefs.UpdateString(PrefName.OrthoDebondCodes,PIn.String(textDebondCodes.Text),labelDebondCodes.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoChartLoggingOn,checkOrthoChartLoggingOn.Checked,checkOrthoChartLoggingOn.Text);
-		}
-
-		public void FillSynced(){
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeaturePatientClone);
-			checkPatClone.Checked=PIn.Bool(prefValSync.PrefVal);
 		}
 		#endregion Methods - Public
 	}

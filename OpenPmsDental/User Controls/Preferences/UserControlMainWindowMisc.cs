@@ -222,14 +222,8 @@ namespace OpenPmsDental {
 			textSignalInactiveMinutes.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ProcessSigsIntervalInSecs);
 			textProcessSigsIntervalInSecs.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
-			PrefValSync prefValSyncCompName=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ReportingServerCompName);
-			PrefValSync prefValSyncURI=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ReportingServerURI);
-			if(prefValSyncCompName.PrefVal=="" && prefValSyncURI.PrefVal=="") {
-				checkAuditTrailUseReportingServer.Visible=false;
-			}
-			else{
-				checkAuditTrailUseReportingServer.Visible=true;
-			}
+			//The reporting server is set in Report Setup, which can be opened from Preferences.
+			checkAuditTrailUseReportingServer.Visible=PrefC.GetString(PrefName.ReportingServerCompName)!="" || PrefC.GetString(PrefName.ReportingServerURI)!="";
 		}
 		#endregion Methods - Public
 

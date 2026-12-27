@@ -1,5 +1,5 @@
 ﻿// BUGS-ACCESS (docs/port-notes/BUGS-ACCESS.md): one way to save a setting that decides how people sign in and what they may change, for the two windows
-// that have them (Global Security Settings, and Preferences, Enterprise - General). Each change is logged under Security Admin with the old and the new
+// that have them (Global Security Settings and its Global Lock window). Each change is logged under Security Admin with the old and the new
 // value (the global lock's under SecurityGlobal), and strong passwords turned off takes the users' marks off, in either window.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

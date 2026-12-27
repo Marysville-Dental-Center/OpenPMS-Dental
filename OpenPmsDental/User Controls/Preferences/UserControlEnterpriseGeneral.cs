@@ -27,25 +27,12 @@ namespace OpenPmsDental {
 		public UserControlEnterpriseGeneral() {
 			InitializeComponent();
 			Font=LayoutManagerForms.FontInitial;
-			checkPasswordsMustBeStrong.Click+=checkPasswordsMustBeStrong_Click;
 		}
 		#endregion Constructors
 
 		#region Methods - Event Handlers
 		private void checkExactMatchPhoneNum_CheckedChanged(object sender,EventArgs e) {
 			textEnterpriseExactMatchPhoneNumDigits.Enabled=checkEnterpriseExactMatchPhone.Checked;
-		}
-
-		private void checkPasswordsMustBeStrong_Click(object sender,EventArgs e) {
-			if(checkPasswordsMustBeStrong.Checked) {
-				return;
-			}
-			//The same question as in FormGlobalSecurity.
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning.  If this box is unchecked, the strong password flag on all users will be reset.  "
-				+"If strong passwords are again turned on later, then each user will have to edit their password in order to cause the strong password flag to be set again."))
-			{
-				checkPasswordsMustBeStrong.Checked=true;
-			}
 		}
 
 		///<summary>Empty when there is none, as in Global Security.</summary>
@@ -64,7 +51,11 @@ namespace OpenPmsDental {
 			using FormSecurityLock formSecurityLock=new FormSecurityLock();
 			formSecurityLock.ShowDialog();//prefs are set invalid within that form if needed.
 			ShowSecurityLock();
-			checkSecurityLockIncludesAdmin.Checked=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
+		}
+
+		private void butGlobalSecurity_Click(object sender,EventArgs e) {
+			SettingsWindowL.ShowGlobalSecurity();
+			ShowSecurityLock();//that window can change the lock as well
 		}
 		#endregion Methods - Event Handlers
 
@@ -72,19 +63,6 @@ namespace OpenPmsDental {
 		///<summary>Checks preferences that take user entry for errors, returns true if all entries are valid.</summary>
 		private bool ValidateEntries() {
 			string errorMsg="";
-			//SecurityLogOffAfterMinutes
-			if(textSecurityLogOffAfterMinutes.Text!="") {
-				try {
-					int logOffMinutes = Int32.Parse(textSecurityLogOffAfterMinutes.Text);
-					if(logOffMinutes<0) {//Automatic log off must be a positive numerical value.
-						throw new Exception();
-					}
-				}
-				catch(Exception e) {
-					e.DoNothing();
-					errorMsg+="Log off after minutes is invalid. Must be a positive number.\r\n";
-				}
-			}
 			//PatientSelectSearchMinChars
 			if(!textPatientSelectSearchMinChars.IsValid()) {
 				errorMsg+="The patient select number of characters before filling the grid must be a valid number.\r\n";
@@ -156,24 +134,10 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				ex.DoNothing();//Suppress unhandled exceptions from hidden preferences, since they are read only.
 			}
-			//The settings Global Security has too can be changed here by the same users only.
-			bool canEditSecurity=SecuritySettings.IsAuthorized();
-			checkPasswordsMustBeStrong.Enabled=canEditSecurity;
-			checkPasswordsStrongIncludeSpecial.Enabled=canEditSecurity;
-			checkPasswordsWeakChangeToStrong.Enabled=canEditSecurity;
 			//The Central Manager may keep the global lock for itself, as Global Security shows it too.
 			bool isCentralLock=PrefC.GetBool(PrefName.CentralManagerSecurityLock);
-			checkSecurityLockIncludesAdmin.Enabled=canEditSecurity && !isCentralLock;
-			textSecurityLogOffAfterMinutes.Enabled=canEditSecurity;
-			checkUserNameManualEntry.Enabled=canEditSecurity;
-			butChange.Enabled=canEditSecurity && !isCentralLock;
+			butChange.Enabled=SecuritySettings.IsAuthorized() && !isCentralLock;
 			labelGlobalDateLockDisabled.Visible=isCentralLock;
-			checkPasswordsMustBeStrong.Checked=PrefC.GetBool(PrefName.PasswordsMustBeStrong);
-			checkPasswordsStrongIncludeSpecial.Checked=PrefC.GetBool(PrefName.PasswordsStrongIncludeSpecial);
-			checkPasswordsWeakChangeToStrong.Checked=PrefC.GetBool(PrefName.PasswordsWeakChangeToStrong);
-			checkSecurityLockIncludesAdmin.Checked=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
-			textSecurityLogOffAfterMinutes.Text=PrefC.GetInt(PrefName.SecurityLogOffAfterMinutes).ToString();
-			checkUserNameManualEntry.Checked=PrefC.GetBool(PrefName.UserNameManualEntry);
 			ShowSecurityLock();
 			string patientSelectSearchMinChars=PrefC.GetString(PrefName.PatientSelectSearchMinChars);
 			textPatientSelectSearchMinChars.Text=Math.Min(10,Math.Max(1,PIn.Int(patientSelectSearchMinChars,false))).ToString();//enforce minimum 1 maximum 10
@@ -199,23 +163,8 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>BUGS-ACCESS: one of the settings that decide how people sign in; SecuritySettings logs it under Security Admin.</summary>
-		private bool SaveSecurity(PrefName prefName,string valueNew,Func<bool> funcWrite,string label) {
-			return EditedPrefs.Save(prefName.ToString(),valueNew,() => PrefC.GetRawOrDefault(prefName.ToString(),null),funcWrite,label);
-		}
-
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
 		public void WritePrefs() {
-			if(SecuritySettings.IsAuthorized()) {
-				Changed|=SaveSecurity(PrefName.PasswordsMustBeStrong,POut.Bool(checkPasswordsMustBeStrong.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked,SecuritySettings.LABEL_MUST_BE_STRONG),checkPasswordsMustBeStrong.Text);
-				Changed|=SaveSecurity(PrefName.PasswordsStrongIncludeSpecial,POut.Bool(checkPasswordsStrongIncludeSpecial.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked,SecuritySettings.LABEL_STRONG_SPECIAL),checkPasswordsStrongIncludeSpecial.Text);
-				Changed|=SaveSecurity(PrefName.PasswordsWeakChangeToStrong,POut.Bool(checkPasswordsWeakChangeToStrong.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordsWeakChangeToStrong.Checked,SecuritySettings.LABEL_WEAK_TO_STRONG),checkPasswordsWeakChangeToStrong.Text);
-				if(EditedPrefs.IsRecording || !PrefC.GetBool(PrefName.CentralManagerSecurityLock)) {//what was shown is always remembered; the Central Manager's lock is not written here
-					Changed|=SaveSecurity(PrefName.SecurityLockIncludesAdmin,POut.Bool(checkSecurityLockIncludesAdmin.Checked),() => SecuritySettings.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked,"Lock includes administrators"),checkSecurityLockIncludesAdmin.Text);
-				}
-				Changed|=SaveSecurity(PrefName.SecurityLogOffAfterMinutes,POut.Int(PIn.Int(textSecurityLogOffAfterMinutes.Text,false)),() => SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text,false),SecuritySettings.LABEL_LOG_OFF_MINUTES),label10.Text);
-				Changed|=SaveSecurity(PrefName.UserNameManualEntry,POut.Bool(checkUserNameManualEntry.Checked),() => SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY),checkUserNameManualEntry.Text);
-			}
 			Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchMinChars,PIn.Int(textPatientSelectSearchMinChars.Text,false),labelPatSelectMinChars.Text);
 			Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchPauseMs,PIn.Int(textPatientSelectSearchPauseMs.Text,false),labelPatSelectPauseMs.Text);
 			if(EditedPrefs.IsRecording || checkPatientSelectSearchWithEmptyParams.CheckState!=CheckState.Indeterminate) {

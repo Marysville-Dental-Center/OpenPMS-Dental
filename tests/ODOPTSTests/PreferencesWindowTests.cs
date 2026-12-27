@@ -228,10 +228,26 @@ namespace ODOPTSTests {
 			}
 		}
 
+		///<summary>Report Setup, on its Report Server tab as the line in Preferences opens it (SETTINGS-PLACES: the only window with the reporting server).</summary>
+		private static void SaveReportSetup(Action<FormReportSetup>? actionChange=null) {
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormReportSetup formReportSetup=new FormReportSetup(0,false) { IsReportServerShown=true,StartPosition=FormStartPosition.Manual,Location=new Point(-4000,0),ShowInTaskbar=false };
+				dialogResult=formReportSetup.ShowDialog();
+			},_arrayYes,form => {
+				if(form is FormReportSetup formReportSetup) {
+					Assert.AreEqual("Report Server",AccessRig.Get<OpenPmsDental.UI.TabControl>(formReportSetup,"tabControl1").SelectedTab.Text);
+					actionChange?.Invoke(formReportSetup);
+					AccessRig.Call(formReportSetup,"butSave_Click");
+				}
+			});
+			Assert.AreEqual(DialogResult.OK,dialogResult,string.Join("\r\n",listMessages));
+		}
+
 		[TestMethod]
 		public void ReportingServer_TurnedOff_IsOff() {
 			SetReportingServer("127.0.0.1","synthetic_reports","synthetic","Synthetic-1","");
-			Save(x => SetChecked<UserControlEnterpriseReports>(x,"checkReportingServerCompNameOrURI",false));
+			SaveReportSetup(x => AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkUseReportServer").Checked=false);
 			foreach(string prefName in _arrayServerPrefs) {
 				Assert.AreEqual("",ScratchDb.GetPrefRaw(prefName),prefName);
 			}
@@ -239,7 +255,7 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
-		public void ReportingServer_AMiddleTierAddress_IsShown_AndNotTouchedByASaveOfAnotherPage() {
+		public void ReportingServer_AMiddleTierAddress_IsShown_AndNotTouchedByASaveOfAnythingElse() {
 			SetReportingServer("","","","","https://reports.example.com/");
 			bool isMiddleTierShown=false;
 			bool isClearSent=false;
@@ -248,7 +264,8 @@ namespace ODOPTSTests {
 			}
 			DataValid.EventInvalid+=Invalid;
 			try {
-				Save(x => isMiddleTierShown=AccessRig.Get<RadioButton>(Page<UserControlEnterpriseReports>(x),"radioReportServerMiddleTier").Checked);
+				SaveReportSetup(x => isMiddleTierShown=AccessRig.Get<RadioButton>(x,"radioReportServerMiddleTier").Checked);
+				Save();
 			}
 			finally {
 				DataValid.EventInvalid-=Invalid;
@@ -262,7 +279,7 @@ namespace ODOPTSTests {
 		[TestMethod]
 		public void ReportingServer_AnotherPassword_IsLoggedWithoutIt_AndWithoutAnEmptyLine() {
 			SetReportingServer("127.0.0.1","synthetic_reports","synthetic","Synthetic-1","");
-			Save(x => SetText<UserControlEnterpriseReports>(x,"textMysqlPass","Synthetic-2"));
+			SaveReportSetup(x => AccessRig.Get<Control>(x,"textMysqlPass").Text="Synthetic-2");
 			List<string> listTexts=LogTexts();
 			Assert.IsFalse(listTexts.Any(x => x.Trim()=="" || x.Contains("Synthetic-2") || x.Contains("osd1")),string.Join("|",listTexts));
 			CollectionAssert.Contains(listTexts,"Report settings have been changed.");

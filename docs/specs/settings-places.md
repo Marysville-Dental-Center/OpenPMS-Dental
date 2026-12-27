@@ -13,17 +13,17 @@ subject's settings.
 
 ## 1. In Preferences and in the subject's own window: take out of Preferences (20)
 
-The same setting can be changed in two windows today. The page in Preferences keeps a line that says where the settings are, with a button
+The same setting could be changed in two windows. The page in Preferences keeps a line that says where the settings are, with a button
 that opens the window.
 
-| Settings | Page in Preferences today | Stay in |
-|---|---|---|
-| Strong passwords (3), log off after minutes, typing the user name to sign in, the global lock includes administrators | Enterprise - General | Users and Security > Security, Global Security Settings |
-| How strictly payments and adjustments are tied to procedures (2), hide paysplits by default | Enterprise - Account | Account > Allocations |
-| When clearinghouse reports are received (3) | Enterprise - Account | Family / Insurance > Clearinghouses |
-| Show all transactions since zero balance | Enterprise - Account | Billing, Defaults |
-| The reporting server (5) | Enterprise - Reports | Manage > Reports |
-| Super Families, Patient Clone | Enterprise - Family, Ortho | Advanced Setup > Show Features |
+| Settings | Page in Preferences then | Stay in | Done |
+|---|---|---|---|
+| Strong passwords (3), log off after minutes, typing the user name to sign in, the global lock includes administrators | Enterprise - General | Users and Security > Security, Global Security Settings | Yes |
+| How strictly payments and adjustments are tied to procedures (2), hide paysplits by default | Enterprise - Account | Account > Allocations | Yes |
+| When clearinghouse reports are received (3) | Enterprise - Account | Family / Insurance > Clearinghouses | Yes |
+| Show all transactions since zero balance | Enterprise - Account | Billing, Defaults | Yes |
+| The reporting server (5) | Enterprise - Reports | Manage > Reports | Yes |
+| Super Families, Patient Clone | Enterprise - Family, Ortho | Advanced Setup > Show Features | Yes |
 
 ## 2. On two pages of Preferences: keep the module's page (17)
 

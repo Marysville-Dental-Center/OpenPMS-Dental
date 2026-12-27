@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butShowFeatures = new OpenPmsDental.UI.Button();
+			this.labelShowFeatures = new System.Windows.Forms.Label();
 			this.checkOrthoChartLoggingOn = new OpenPmsDental.UI.CheckBox();
 			this.label5 = new System.Windows.Forms.Label();
 			this.butOrthoPrescriptions = new OpenPmsDental.UI.Button();
@@ -57,7 +59,6 @@ namespace OpenPmsDental {
 			this.checkOrthoFinancialInfoInChart = new OpenPmsDental.UI.CheckBox();
 			this.butOrthoDisplayFields = new OpenPmsDental.UI.Button();
 			this.checkApptModuleShowOrthoChartItem = new OpenPmsDental.UI.CheckBox();
-			this.checkPatClone = new OpenPmsDental.UI.CheckBox();
 			this.groupOrthoCaseProcedures.SuspendLayout();
 			this.groupBox4.SuspendLayout();
 			this.SuspendLayout();
@@ -65,7 +66,7 @@ namespace OpenPmsDental {
 			// checkOrthoChartLoggingOn
 			// 
 			this.checkOrthoChartLoggingOn.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkOrthoChartLoggingOn.Location = new System.Drawing.Point(8, 621);
+			this.checkOrthoChartLoggingOn.Location = new System.Drawing.Point(8, 624);
 			this.checkOrthoChartLoggingOn.Name = "checkOrthoChartLoggingOn";
 			this.checkOrthoChartLoggingOn.Size = new System.Drawing.Size(237, 20);
 			this.checkOrthoChartLoggingOn.TabIndex = 271;
@@ -73,7 +74,7 @@ namespace OpenPmsDental {
 			// 
 			// label5
 			// 
-			this.label5.Location = new System.Drawing.Point(24, 332);
+			this.label5.Location = new System.Drawing.Point(24, 335);
 			this.label5.Name = "label5";
 			this.label5.Size = new System.Drawing.Size(226, 23);
 			this.label5.TabIndex = 270;
@@ -82,7 +83,7 @@ namespace OpenPmsDental {
 			// 
 			// butOrthoPrescriptions
 			// 
-			this.butOrthoPrescriptions.Location = new System.Drawing.Point(256, 332);
+			this.butOrthoPrescriptions.Location = new System.Drawing.Point(256, 335);
 			this.butOrthoPrescriptions.Name = "butOrthoPrescriptions";
 			this.butOrthoPrescriptions.Size = new System.Drawing.Size(75, 23);
 			this.butOrthoPrescriptions.TabIndex = 269;
@@ -91,7 +92,7 @@ namespace OpenPmsDental {
 			// 
 			// label4
 			// 
-			this.label4.Location = new System.Drawing.Point(24, 305);
+			this.label4.Location = new System.Drawing.Point(24, 308);
 			this.label4.Name = "label4";
 			this.label4.Size = new System.Drawing.Size(226, 23);
 			this.label4.TabIndex = 268;
@@ -100,7 +101,7 @@ namespace OpenPmsDental {
 			// 
 			// butOrthoHardwareSpecs
 			// 
-			this.butOrthoHardwareSpecs.Location = new System.Drawing.Point(256, 305);
+			this.butOrthoHardwareSpecs.Location = new System.Drawing.Point(256, 308);
 			this.butOrthoHardwareSpecs.Name = "butOrthoHardwareSpecs";
 			this.butOrthoHardwareSpecs.Size = new System.Drawing.Size(75, 23);
 			this.butOrthoHardwareSpecs.TabIndex = 267;
@@ -134,7 +135,7 @@ namespace OpenPmsDental {
 			this.groupOrthoCaseProcedures.Controls.Add(this.labelDebondCodes);
 			this.groupOrthoCaseProcedures.Controls.Add(this.textVisitCodes);
 			this.groupOrthoCaseProcedures.Controls.Add(this.labelBandingCodes);
-			this.groupOrthoCaseProcedures.Location = new System.Drawing.Point(8, 486);
+			this.groupOrthoCaseProcedures.Location = new System.Drawing.Point(8, 489);
 			this.groupOrthoCaseProcedures.Name = "groupOrthoCaseProcedures";
 			this.groupOrthoCaseProcedures.Size = new System.Drawing.Size(478, 127);
 			this.groupOrthoCaseProcedures.TabIndex = 265;
@@ -210,7 +211,7 @@ namespace OpenPmsDental {
 			this.groupBox4.Controls.Add(this.listboxOrthoPlacementProcs);
 			this.groupBox4.Controls.Add(this.label29);
 			this.groupBox4.Controls.Add(this.butPlacementProcsEdit);
-			this.groupBox4.Location = new System.Drawing.Point(8, 363);
+			this.groupBox4.Location = new System.Drawing.Point(8, 366);
 			this.groupBox4.Name = "groupBox4";
 			this.groupBox4.Size = new System.Drawing.Size(478, 115);
 			this.groupBox4.TabIndex = 264;
@@ -271,7 +272,7 @@ namespace OpenPmsDental {
 			// checkConsolidateInsPayment
 			// 
 			this.checkConsolidateInsPayment.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkConsolidateInsPayment.Location = new System.Drawing.Point(8, 254);
+			this.checkConsolidateInsPayment.Location = new System.Drawing.Point(8, 257);
 			this.checkConsolidateInsPayment.Name = "checkConsolidateInsPayment";
 			this.checkConsolidateInsPayment.Size = new System.Drawing.Size(234, 20);
 			this.checkConsolidateInsPayment.TabIndex = 258;
@@ -279,7 +280,7 @@ namespace OpenPmsDental {
 			// 
 			// butPickOrthoProc
 			// 
-			this.butPickOrthoProc.Location = new System.Drawing.Point(342, 227);
+			this.butPickOrthoProc.Location = new System.Drawing.Point(342, 230);
 			this.butPickOrthoProc.Name = "butPickOrthoProc";
 			this.butPickOrthoProc.Size = new System.Drawing.Size(23, 23);
 			this.butPickOrthoProc.TabIndex = 257;
@@ -288,7 +289,7 @@ namespace OpenPmsDental {
 			// 
 			// textOrthoAutoProc
 			// 
-			this.textOrthoAutoProc.Location = new System.Drawing.Point(256, 227);
+			this.textOrthoAutoProc.Location = new System.Drawing.Point(256, 230);
 			this.textOrthoAutoProc.Name = "textOrthoAutoProc";
 			this.textOrthoAutoProc.ReadOnly = true;
 			this.textOrthoAutoProc.Size = new System.Drawing.Size(80, 23);
@@ -296,7 +297,7 @@ namespace OpenPmsDental {
 			// 
 			// label3
 			// 
-			this.label3.Location = new System.Drawing.Point(24, 227);
+			this.label3.Location = new System.Drawing.Point(24, 230);
 			this.label3.Name = "label3";
 			this.label3.Size = new System.Drawing.Size(226, 23);
 			this.label3.TabIndex = 263;
@@ -305,7 +306,7 @@ namespace OpenPmsDental {
 			// 
 			// label2
 			// 
-			this.label2.Location = new System.Drawing.Point(24, 278);
+			this.label2.Location = new System.Drawing.Point(24, 281);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(226, 23);
 			this.label2.TabIndex = 262;
@@ -359,7 +360,7 @@ namespace OpenPmsDental {
 			// 
 			// butOrthoDisplayFields
 			// 
-			this.butOrthoDisplayFields.Location = new System.Drawing.Point(256, 278);
+			this.butOrthoDisplayFields.Location = new System.Drawing.Point(256, 281);
 			this.butOrthoDisplayFields.Name = "butOrthoDisplayFields";
 			this.butOrthoDisplayFields.Size = new System.Drawing.Size(75, 23);
 			this.butOrthoDisplayFields.TabIndex = 259;
@@ -375,19 +376,29 @@ namespace OpenPmsDental {
 			this.checkApptModuleShowOrthoChartItem.TabIndex = 254;
 			this.checkApptModuleShowOrthoChartItem.Text = "Show Ortho Chart in appointment options";
 			// 
-			// checkPatClone
+			// labelShowFeatures
 			// 
-			this.checkPatClone.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPatClone.Location = new System.Drawing.Point(8, 203);
-			this.checkPatClone.Name = "checkPatClone";
-			this.checkPatClone.Size = new System.Drawing.Size(95, 20);
-			this.checkPatClone.TabIndex = 255;
-			this.checkPatClone.Text = "Patient Clone";
-			this.checkPatClone.Click += new System.EventHandler(this.checkPatClone_Click);
+			this.labelShowFeatures.Location = new System.Drawing.Point(24, 203);
+			this.labelShowFeatures.Name = "labelShowFeatures";
+			this.labelShowFeatures.Size = new System.Drawing.Size(226, 23);
+			this.labelShowFeatures.TabIndex = 255;
+			this.labelShowFeatures.Text = "Patient Clone";
+			this.labelShowFeatures.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butShowFeatures
+			// 
+			this.butShowFeatures.Location = new System.Drawing.Point(256, 203);
+			this.butShowFeatures.Name = "butShowFeatures";
+			this.butShowFeatures.Size = new System.Drawing.Size(120, 23);
+			this.butShowFeatures.TabIndex = 256;
+			this.butShowFeatures.Text = "Show Features";
+			this.butShowFeatures.Click += new System.EventHandler(this.butShowFeatures_Click);
 			// 
 			// UserControlOrtho
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butShowFeatures);
+			this.Controls.Add(this.labelShowFeatures);
 			this.Controls.Add(this.checkOrthoChartLoggingOn);
 			this.Controls.Add(this.label5);
 			this.Controls.Add(this.butOrthoPrescriptions);
@@ -410,7 +421,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.checkOrthoFinancialInfoInChart);
 			this.Controls.Add(this.butOrthoDisplayFields);
 			this.Controls.Add(this.checkApptModuleShowOrthoChartItem);
-			this.Controls.Add(this.checkPatClone);
 			this.Name = "UserControlOrtho";
 			this.Size = new System.Drawing.Size(494, 660);
 			this.groupOrthoCaseProcedures.ResumeLayout(false);
@@ -456,6 +466,7 @@ namespace OpenPmsDental {
 		private UI.CheckBox checkOrthoFinancialInfoInChart;
 		private UI.Button butOrthoDisplayFields;
 		private UI.CheckBox checkApptModuleShowOrthoChartItem;
-		private UI.CheckBox checkPatClone;
+		private System.Windows.Forms.Label labelShowFeatures;
+		private UI.Button butShowFeatures;
 	}
 }

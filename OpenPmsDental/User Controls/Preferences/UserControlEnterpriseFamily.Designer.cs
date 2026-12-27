@@ -24,46 +24,44 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butShowFeatures = new OpenPmsDental.UI.Button();
+			this.labelShowFeatures = new System.Windows.Forms.Label();
 			this.checkShowFeeSchedGroups = new OpenPmsDental.UI.CheckBox();
-			this.checkShowFeaturePatientClone = new OpenPmsDental.UI.CheckBox();
-			this.checkShowFeatureSuperfamilies = new OpenPmsDental.UI.CheckBox();
 			this.SuspendLayout();
 			// 
 			// checkShowFeeSchedGroups
 			// 
 			this.checkShowFeeSchedGroups.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowFeeSchedGroups.Location = new System.Drawing.Point(8, 56);
+			this.checkShowFeeSchedGroups.Location = new System.Drawing.Point(8, 35);
 			this.checkShowFeeSchedGroups.Name = "checkShowFeeSchedGroups";
 			this.checkShowFeeSchedGroups.Size = new System.Drawing.Size(170, 20);
 			this.checkShowFeeSchedGroups.TabIndex = 287;
 			this.checkShowFeeSchedGroups.Text = "Show Fee Schedule Groups";
 			// 
-			// checkShowFeaturePatientClone
+			// labelShowFeatures
 			// 
-			this.checkShowFeaturePatientClone.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowFeaturePatientClone.Location = new System.Drawing.Point(8, 32);
-			this.checkShowFeaturePatientClone.Name = "checkShowFeaturePatientClone";
-			this.checkShowFeaturePatientClone.Size = new System.Drawing.Size(95, 20);
-			this.checkShowFeaturePatientClone.TabIndex = 285;
-			this.checkShowFeaturePatientClone.Text = "Patient Clone";
-			this.checkShowFeaturePatientClone.Click += new System.EventHandler(this.checkShowFeaturePatientClone_Click);
+			this.labelShowFeatures.Location = new System.Drawing.Point(24, 8);
+			this.labelShowFeatures.Name = "labelShowFeatures";
+			this.labelShowFeatures.Size = new System.Drawing.Size(226, 23);
+			this.labelShowFeatures.TabIndex = 284;
+			this.labelShowFeatures.Text = "Super Families, Patient Clone";
+			this.labelShowFeatures.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
-			// checkShowFeatureSuperfamilies
+			// butShowFeatures
 			// 
-			this.checkShowFeatureSuperfamilies.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowFeatureSuperfamilies.Location = new System.Drawing.Point(8, 8);
-			this.checkShowFeatureSuperfamilies.Name = "checkShowFeatureSuperfamilies";
-			this.checkShowFeatureSuperfamilies.Size = new System.Drawing.Size(101, 20);
-			this.checkShowFeatureSuperfamilies.TabIndex = 284;
-			this.checkShowFeatureSuperfamilies.Text = "Super Families";
-			this.checkShowFeatureSuperfamilies.Click += new System.EventHandler(this.checkShowFeatureSuperFamilies_Click);
+			this.butShowFeatures.Location = new System.Drawing.Point(256, 8);
+			this.butShowFeatures.Name = "butShowFeatures";
+			this.butShowFeatures.Size = new System.Drawing.Size(120, 23);
+			this.butShowFeatures.TabIndex = 285;
+			this.butShowFeatures.Text = "Show Features";
+			this.butShowFeatures.Click += new System.EventHandler(this.butShowFeatures_Click);
 			// 
 			// UserControlEnterpriseFamily
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butShowFeatures);
+			this.Controls.Add(this.labelShowFeatures);
 			this.Controls.Add(this.checkShowFeeSchedGroups);
-			this.Controls.Add(this.checkShowFeaturePatientClone);
-			this.Controls.Add(this.checkShowFeatureSuperfamilies);
 			this.Name = "UserControlEnterpriseFamily";
 			this.Size = new System.Drawing.Size(494, 660);
 			this.ResumeLayout(false);
@@ -73,7 +71,7 @@ namespace OpenPmsDental {
 		#endregion
 
 		private UI.CheckBox checkShowFeeSchedGroups;
-		private UI.CheckBox checkShowFeaturePatientClone;
-		private UI.CheckBox checkShowFeatureSuperfamilies;
+		private System.Windows.Forms.Label labelShowFeatures;
+		private UI.Button butShowFeatures;
 	}
 }

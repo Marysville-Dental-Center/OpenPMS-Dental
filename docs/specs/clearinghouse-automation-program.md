@@ -40,8 +40,7 @@ nobody. The program's part, as the API's design lists it:
   (the setup window blanks it). Before, the button said "Clearinghouse report path is invalid" for that connection, so its reports could not
   be picked up by hand (the API's defect D3). With both features served, the button says "The OpenPMS API imports this clearinghouse's
   reports itself." and fetches nothing.
-- **The report computer's settings** (Clearinghouses: the report computer, its interval or time, and "Receive Reports by Service"; Setup's
-  Enterprise page: the same check box) are the practice's, not one connection's. They still serve the other clearinghouses, so they stay.
+- **The report computer's settings** (Clearinghouses: the report computer, its interval or time, and "Receive Reports by Service") are the practice's, not one connection's. They still serve the other clearinghouses, so they stay.
   With both features served, Clearinghouses says under them: "The OpenPMS API imports its own reports; these settings are for the other
   clearinghouses." (the API's D4 asked to hide them for this connection; they belong to none, so the line takes that place, as the
   clearinghouse session accepted on 2026-12-16. With the claims setting of section 6 off and the API serving claims, only the OpenPMS API

@@ -38,6 +38,20 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   | Appointments require procedures | Appointment - General |
   | Force op's hygiene provider as secondary provider | Appointment - Appearance |
 
+  Settings with a window of their own are only there. The Preferences page they were on has a line with a button that opens the window, and the search of Preferences still finds the page by a setting's old words:
+
+  | Setting | In Setup | Button in Preferences |
+  |---|---|---|
+  | Strong passwords, automatic logoff time, typing the user name to log on, "Lock includes administrators" | Users and Security > Security, Global Security Settings | Enterprise - General |
+  | How strictly payments and adjustments are tied to procedures, hide paysplits by default | Account > Allocations | Enterprise - Account |
+  | When clearinghouse reports are received | Family / Insurance > Clearinghouses | Enterprise - Account |
+  | Show all transactions since zero balance | The Billing window's Defaults | Enterprise - Account |
+  | The separate reporting server | Manage > Reports, the Report Server tab | Enterprise - Reports |
+  | Super Families, Patient Clone | Advanced Setup > Show Features | Enterprise - Family, Ortho |
+
+  These windows save by themselves when you press their own Save, and ask their own permission: Security Admin for Global Security Settings, Billing for Billing's Defaults, Show Features for Show Features.
+- Clearinghouses: saving the window on another day with nothing changed no longer writes the time to receive reports again, and turning "Receive Reports by Service" off reaches the other computers at once.
+
 - **Preferences has no Experimental page:** "Transactions attached to a procedure offset each other before aging" is on Account - General, an ordinary box, checked until somebody unchecks it. Aging works as before.
 - **Messages that name a place in the menu name the right one:** some sent staff to Setup > Miscellaneous, Setup > Providers or Setup > Email, which the menu does not have.
 - **The Account says whether a claim arrived:** in place of Sent, a claim sent through the OpenPMS API shows **Delivered** with the payer's claim number (Edit Claim says it with the same words), or **Failed** and whether to check with the payer first; one set
@@ -336,8 +350,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   earlier stays until you change it.
 - **Moving subscribers to another plan** no longer turns off "Allow estimates to be created for backdated completed procedures" for the whole practice while it runs. If you use that setting and have moved subscribers, check that it is still on.
 - Settings shown on two pages (automated aging's time, the signal interval, the claim ID prefix, the default clinic of payments, for example) take effect on the other computers at once, not only after some other change.
-- Enterprise, Reports: turning off the separate reporting server turns it off; before, reports still went to it. A Middle Tier address is shown as one, and no longer makes every computer connect anew with each Save. Check
-  the page if you ever turned the server off.
+- Turning off the separate reporting server turns it off; before, with Preferences, reports still went to it. A Middle Tier address is shown as one, and no longer makes every computer connect anew with each Save. Check
+  Setup > Manage > Reports if you ever turned the server off.
 - "Store patient phone numbers in a separate table": Cancel, or a sync that fails, leaves it off. Before, it was turned on without its numbers, and a search by phone missed patients.
 - Treat Plan, Frequency Limitations: with a code that does not exist, the question comes before anything is saved and says what Yes does: everything is saved but the lists with such codes.
 - Appointment - General: Save no longer stops with an error when the code of the chosen broken appointment procedure was removed; the choice stays.
@@ -348,7 +362,6 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Settings changed in other windows (appointment printing, the A to Z folder, the archive, language, perio colors, EHR, confirmations, pay periods, insurance plan import) reach the other computers at once. Before, they went on with
   the old value until they were started again: with the A to Z folder, they stored images in the old one.
 - Time Card Setup: an ADP company code that is refused is no longer saved.
-- "Lock includes administrators" changed in Preferences, Enterprise is in the Audit Trail under the global lock, as when it is changed in the Global Lock window.
 - Signing in with a domain account: the identifier of the domain is stored when a user with Security Admin signs in; until then each computer finds it by itself.
 - On a computer that writes decimals with a comma, a setting stored with a point (a sales tax percentage from another computer, for example) is read as that number; it was read as 0.
 - Running billing charges no longer changes the two pending insurance filters among the defaults of statements.
@@ -549,7 +562,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Several clinics, one computer:** after a log-off the next user no longer goes on in the clinic that the user before had chosen in the menu. They start in their own, as Setup says; it could be a clinic they may not see.
 - Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
 - **A new clinic's own settings** (default billing type, benefits always to the patient, receive claims automatically) are the new clinic's. They were stored for Headquarters: the new clinic did not get them, and claims and patients without a clinic did.
-- **The global lock set by the Central Manager** cannot be changed in Preferences, Enterprise - General either, as in Global Security: Change and "Lock includes administrators" are off there, and the page says why.
+- **The global lock set by the Central Manager** cannot be changed from Preferences, Enterprise - General either, as in Global Security: Change is off there, and the page says why.
 - **The Central Manager's push of users** writes only what its own Edit User sets: the user name, the password and its rules, and whether the user is hidden (the domain user too, while its domain login is on). A user's badge,
   pin, clinics, inbox, popups and last log-on stay as the practice has them, and so does a membership in one of the practice's own user groups. A group's permissions are written only where they differ. With a deleted group
   its memberships go too, and the result names the practice's users who are in no group any more. The lock date is stored as the program stores it.
@@ -559,7 +572,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Dental school: adding a student, and changing a student or an instructor, leaves a line in the Audit Trail, as for other providers.
 - Security, Edit User: a user's clinics stay when some of them are hidden, or when clinics are turned off. Taking away a restricted user's last clinic asks first, because the user then sees every clinic.
 - Security: a user whose stored password cannot be read needs a new one from an administrator.
-- Security: the password settings in Preferences, Enterprise need Security Admin, as in Global Security; the kiosk's closing password needs Setup.
+- Security: the password settings need Security Admin wherever they are opened from; the kiosk's closing password needs Setup.
 - Editing a student or an instructor with an empty password box keeps the password.
 - A password you must change at log-on is stored in one step; Cancel closes the program and changes nothing.
 - Edit User saves only what you changed, Unlock only unlocks, and clearing a user's DoseSpot ID keeps those of the clinics.

@@ -514,7 +514,6 @@ namespace OpenPmsDental {
 				|| !userControlEnterpriseAppts.SaveEnterpriseAppts()
 				|| !userControlEnterpriseFamily.SaveEnterpriseFamily()
 				|| !userControlEnterpriseManage.SaveEnterpriseManage()
-				|| !userControlEnterpriseReports.SaveEnterpriseReports()
 				|| !userControlServerConnections.SaveServerConnections()
 				|| !SaveSyncedPrefs())
 			{
@@ -565,7 +564,6 @@ namespace OpenPmsDental {
 				|| userControlEnterpriseAppts.Changed
 				|| userControlEnterpriseFamily.Changed
 				|| userControlEnterpriseManage.Changed
-				|| userControlEnterpriseReports.Changed
 				|| userControlServerConnections.Changed
 				|| userControlImagingGeneral.Changed
 				|| _prefEdits.HasWritten)//the synced prefs as well
@@ -787,24 +785,8 @@ namespace OpenPmsDental {
 			prefValSync.PrefVal=PrefC.GetString(PrefName.ClaimSnapshotEnabled);
 			_listPrefValSyncs.Add(prefValSync);
 			prefValSync=new PrefValSync();
-			prefValSync.PrefName_=PrefName.ShowFeatureSuperfamilies;
-			prefValSync.PrefVal=PrefC.GetString(PrefName.ShowFeatureSuperfamilies);
-			_listPrefValSyncs.Add(prefValSync);
-			prefValSync=new PrefValSync();
 			prefValSync.PrefName_=PrefName.CloneCreateSuperFamily;
 			prefValSync.PrefVal=PrefC.GetString(PrefName.CloneCreateSuperFamily);
-			_listPrefValSyncs.Add(prefValSync);
-			prefValSync=new PrefValSync();
-			prefValSync.PrefName_=PrefName.ReportingServerCompName;
-			prefValSync.PrefVal=PrefC.GetString(PrefName.ReportingServerCompName);
-			_listPrefValSyncs.Add(prefValSync);
-			prefValSync=new PrefValSync();
-			prefValSync.PrefName_=PrefName.ReportingServerURI;
-			prefValSync.PrefVal=PrefC.GetString(PrefName.ReportingServerURI);
-			_listPrefValSyncs.Add(prefValSync);
-			prefValSync=new PrefValSync();
-			prefValSync.PrefName_=PrefName.ShowFeaturePatientClone;
-			prefValSync.PrefVal=PrefC.GetString(PrefName.ShowFeaturePatientClone);
 			_listPrefValSyncs.Add(prefValSync);
 			//Pass the sync list to each control that needs it
 			userControlMainWindow.ListPrefValSyncs=_listPrefValSyncs;
@@ -817,9 +799,6 @@ namespace OpenPmsDental {
 			userControlAccountClaimReceive.ListPrefValSyncs=_listPrefValSyncs;
 			userControlAccountPayments.ListPrefValSyncs=_listPrefValSyncs;
 			userControlManageBillingStatements.ListPrefValSyncs=_listPrefValSyncs;
-			userControlEnterpriseFamily.ListPrefValSyncs=_listPrefValSyncs;
-			userControlEnterpriseReports.ListPrefValSyncs=_listPrefValSyncs;
-			userControlOrtho.ListPrefValSyncs=_listPrefValSyncs;
 			//Add events
 			userControlMainWindow.SyncChanged+=UserControl_SyncChanged;
 			userControlMainWindowMisc.SyncChanged+=UserControl_SyncChanged;
@@ -860,7 +839,6 @@ namespace OpenPmsDental {
 			userControlEnterpriseAppts.FillEnterpriseAppts();
 			userControlEnterpriseFamily.FillEnterpriseFamily();
 			userControlEnterpriseManage.FillEnterpriseManage();
-			userControlEnterpriseReports.FillEnterpriseReports();
 			userControlServerConnections.FillServerConnections();
 			bool hasApiAddress=ApiConnection.GetAddress()!=null;
 			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
@@ -896,7 +874,7 @@ namespace OpenPmsDental {
 
 		private IPrefsPage[] GetEnterprisePages() {
 			return new IPrefsPage[] { userControlEnterpriseGeneral,userControlEnterpriseAccount,userControlEnterpriseAppts,userControlEnterpriseFamily,
-				userControlEnterpriseManage,userControlEnterpriseReports };
+				userControlEnterpriseManage };
 		}
 
 		///<summary>"Appointment, Appearance" for a page under Appointment - General; a page of the first level has its own name.</summary>
@@ -956,12 +934,8 @@ namespace OpenPmsDental {
 			userControlAccountClaimSend.FillSynced();
 			userControlAccountPayments.FillSynced();
 			userControlManageBillingStatements.FillSynced();
-			userControlEnterpriseFamily.FillSynced();
-			userControlEnterpriseReports.FillSynced();
-			userControlOrtho.FillSynced();
 		}
 
-		///<summary>The reporting server's name and address are in the list for the pages that ask whether there is one; Enterprise - Reports saves them.</summary>
 		private bool SaveSyncedPrefs(){
 			SaveSyncedPref(PrefName.ProcessSigsIntervalInSecs,Lan.g(this,"Process signal interval in seconds"));
 			SaveSyncedPref(PrefName.SignalInactiveMinutes,Lan.g(this,"Disable signal interval after this many minutes of user inactivity"));
@@ -979,9 +953,7 @@ namespace OpenPmsDental {
 			SaveSyncedPref(PrefName.ClaimSnapshotRunTime,Lan.g(this,"Claim Snapshot, Service Run Time"));
 			SaveSyncedPref(PrefName.ClaimSnapshotTriggerType,Lan.g(this,"Claim Snapshot Trigger"));
 			SaveSyncedPref(PrefName.ClaimSnapshotEnabled,Lan.g(this,"Claim Snapshot Enabled"));
-			SaveSyncedPref(PrefName.ShowFeatureSuperfamilies,Lan.g(this,"Super Families"));
 			SaveSyncedPref(PrefName.CloneCreateSuperFamily,Lan.g(this,"New patient clones use super family instead of regular family"));
-			SaveSyncedPref(PrefName.ShowFeaturePatientClone,Lan.g(this,"Patient Clone"));
 			return true;//todo: all the similar methods return true like this.
 			//But that's wrong. See notes in FormClosing and butSave_Click.
 		}

@@ -117,7 +117,7 @@ namespace ODOPTSTests {
 		private static void ChangeFourPages(FormPreferences formPreferences) {
 			AccessRig.Get<Control>(Page<UserControlMainWindow>(formPreferences),"textMainWindowTitle").Text="Synthetic Dental";
 			SetChecked(Page<UserControlApptGeneral>(formPreferences),"checkBrokenApptCommLog",true);
-			SetChecked(Page<UserControlEnterpriseGeneral>(formPreferences),"checkPasswordsMustBeStrong",true);
+			SetChecked(Page<UserControlEnterpriseGeneral>(formPreferences),"checkEnterpriseCommlogOmitDefaults",true);
 			SetChecked(Page<UserControlChartGeneral>(formPreferences),"checkToothChartShowCompletedExtractions",!ToothChartExtractionGraphic.IsOn());
 			UserControlAccountPayments userControlAccountPayments=Page<UserControlAccountPayments>(formPreferences);
 			SetChecked(userControlAccountPayments,"checkIncomeTransfersLimitToPatPayments",true);
@@ -128,7 +128,7 @@ namespace ODOPTSTests {
 		private void SetPrefsOfFourPages() {
 			ScratchDb.SetPrefRaw("MainWindowTitle","Before");
 			ScratchDb.SetPrefRaw("BrokenApptCommLog","0");
-			ScratchDb.SetPrefRaw("PasswordsMustBeStrong","0");
+			ScratchDb.SetPrefRaw("EnterpriseCommlogOmitDefaults","0");
 			ScratchDb.SetPrefRaw("IncomeTransfersLimitToPatPayments","0");
 			ScratchDb.SetPrefRaw("PaymentsPromptForPayType","0");
 		}
@@ -139,7 +139,7 @@ namespace ODOPTSTests {
 			Dictionary<string,string> dictPrefs=GetPrefs();
 			bool isExtractionsOn=ToothChartExtractionGraphic.IsOn();
 			int count=AccessRig.CountPrefSignals(() => Assert.AreEqual(DialogResult.OK,SavePreferences(ChangeFourPages)));
-			CollectionAssert.AreEquivalent(new[] { "MainWindowTitle=Synthetic Dental (Before)","BrokenApptCommLog=1 (0)","PasswordsMustBeStrong=1 (0)",
+			CollectionAssert.AreEquivalent(new[] { "MainWindowTitle=Synthetic Dental (Before)","BrokenApptCommLog=1 (0)","EnterpriseCommlogOmitDefaults=1 (0)",
 				"IncomeTransfersLimitToPatPayments=1 (0)","PaymentsPromptForPayType=1 (0)",ToothChartExtractionGraphic.KEY_NAME+"="+POut.Bool(!isExtractionsOn) },GetSent());
 			AssertDatabaseIsAsItWas(dictPrefs);
 			Assert.AreEqual(1,count,"This computer reads them again,");
@@ -177,20 +177,20 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
-		public void Preferences_TheReportingServer_StaysWithTheProgram_AfterTheRequest() {
-			foreach(string prefName in new[] { "ReportingServerDbName","ReportingServerMySqlUser","ReportingServerMySqlPassHash","ReportingServerURI" }) {
+		public void Preferences_TheReadOnlyServer_StaysWithTheProgram_AfterTheRequest() {
+			foreach(string prefName in new[] { "ReadOnlyServerDbName","ReadOnlyServerMySqlUser","ReadOnlyServerMySqlPassHash","ReadOnlyServerURI" }) {
 				ScratchDb.SetPrefRaw(prefName,"");
 			}
-			ScratchDb.SetPrefRaw("ReportingServerCompName","127.0.0.1");
+			ScratchDb.SetPrefRaw("ReadOnlyServerCompName","127.0.0.1");
 			SetPrefsOfFourPages();
 			void Change(FormPreferences formPreferences) {
 				SetChecked(Page<UserControlApptGeneral>(formPreferences),"checkBrokenApptCommLog",true);
-				SetChecked(Page<UserControlEnterpriseReports>(formPreferences),"checkReportingServerCompNameOrURI",false);
+				SetChecked(Page<UserControlServerConnections>(formPreferences),"checkUseReadOnlyServer",false);
 			}
 			_refusal=new ApiException("savePreferences",403,"not_granted","req-1","You may not change this.");
 			int count=AccessRig.CountPrefSignals(() => Assert.AreEqual(DialogResult.OK,SavePreferences(Change,
-				x => Assert.AreEqual("127.0.0.1",ScratchDb.GetPrefRaw("ReportingServerCompName"),"Not before the rest is saved."))));
-			Assert.AreEqual("",ScratchDb.GetPrefRaw("ReportingServerCompName"));
+				x => Assert.AreEqual("127.0.0.1",ScratchDb.GetPrefRaw("ReadOnlyServerCompName"),"Not before the rest is saved."))));
+			Assert.AreEqual("",ScratchDb.GetPrefRaw("ReadOnlyServerCompName"));
 			Assert.AreEqual("0",ScratchDb.GetPrefRaw("BrokenApptCommLog"),"The API's.");
 			Assert.AreEqual(1,count,"The program tells of what it wrote itself.");
 		}
@@ -271,6 +271,33 @@ namespace ODOPTSTests {
 			Assert.AreEqual(2,listSent.Count(x => !x.StartsWith("DefaultUserGroup",StringComparison.Ordinal)),string.Join(", ",listSent));
 			Assert.AreEqual("1",AccessRig.UserValue("PasswordIsStrong",userod.UserNum));
 			AssertDatabaseIsAsItWas(dictPrefs);
+		}
+
+		///<summary>SETTINGS-PLACES: Report Setup alone has it.</summary>
+		[TestMethod]
+		public void ReportSetup_TheReportingServer_StaysWithTheProgram_AfterTheRequest() {
+			foreach(string prefName in new[] { "ReportingServerDbName","ReportingServerMySqlUser","ReportingServerMySqlPassHash","ReportingServerURI" }) {
+				ScratchDb.SetPrefRaw(prefName,"");
+			}
+			ScratchDb.SetPrefRaw("ReportingServerCompName","127.0.0.1");
+			ScratchDb.SetPrefRaw("ReportsShowPatNum","0");
+			void Save() {
+				AccessRig.Run(() => {
+					using FormReportSetup formReportSetup=new FormReportSetup(0,false);
+					AccessRig.Call(formReportSetup,"FormReportSetup_Load");
+					SetChecked(formReportSetup,"checkReportsShowPatNum",true);
+					SetChecked(formReportSetup,"checkUseReportServer",false);
+					AccessRig.Call(formReportSetup,"butSave_Click");
+				});
+			}
+			_refusal=new ApiException("savePreferences",403,"not_granted","req-1","You may not change this.");
+			Save();
+			Assert.AreEqual("127.0.0.1",ScratchDb.GetPrefRaw("ReportingServerCompName"),"Not before the rest is saved.");
+			_listBodies.Clear();
+			Save();
+			Assert.AreEqual("",ScratchDb.GetPrefRaw("ReportingServerCompName"));
+			CollectionAssert.Contains(GetSent(),"ReportsShowPatNum=1 (0)");
+			Assert.AreEqual("0",ScratchDb.GetPrefRaw("ReportsShowPatNum"),"The API's.");
 		}
 
 		[TestMethod]

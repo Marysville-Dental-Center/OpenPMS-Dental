@@ -259,13 +259,7 @@ namespace OpenPmsDental {
 			checkClaimSnapshotEnabled.Checked=PIn.Bool(prefValSync.PrefVal);
 			ShowClaimSnapshotLine();
 			//-------------------------------------------------------------------------------------------------------------------------------------------
-			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeatureSuperfamilies);
-			if(!PIn.Bool(prefValSync.PrefVal)) {
-				groupBoxSuperFamily.Visible=false;
-			}
-			else {
-				groupBoxSuperFamily.Visible=true;
-			}
+			groupBoxSuperFamily.Visible=PrefC.GetBool(PrefName.ShowFeatureSuperfamilies);//set in Show Features, which can be opened from Preferences
 			//-------------------------------------------------------------------------------------------------------------------------------------------
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.CloneCreateSuperFamily);
 			checkCloneCreateSuperFamily.Checked=PIn.Bool(prefValSync.PrefVal);

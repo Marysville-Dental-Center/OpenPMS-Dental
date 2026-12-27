@@ -5041,6 +5041,7 @@ namespace OpenPmsDental{
 			}
 			//Also after Cancel: some boxes change things at the click, and a save that a page refused has written the pages before it.
 			FillPatientButton(Patients.GetPat(PatNumCur));
+			controlAccount.LayoutToolBar();//SETTINGS-PLACES: Show Features, which can be opened from Preferences, turns repeating charges on
 			RefreshCurrentModule(true);
 			if(isSaved && !PrefsL.IsOn()) {//MA-ROUTE-PREFS: the OpenPMS API's line names what changed
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Preferences");
