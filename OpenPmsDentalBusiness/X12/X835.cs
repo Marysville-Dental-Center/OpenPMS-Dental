@@ -3763,7 +3763,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>True when an ERA that came earlier has the same claim attached.</summary>
 		public bool HasEarlierEra(List<Etrans835Attach> listAttaches) {
-			return listAttaches.Exists(x => x.ClaimNum==this.ClaimNum && IsEarlierEra(x));
+			return HasEarlierEra(this.ClaimNum,listAttaches);
+		}
+
+		///<summary>claimNum: this claim, or another one whose rows can hold the payment of this one (another CLP loop's, or one that was split off).</summary>
+		internal bool HasEarlierEra(long claimNum,List<Etrans835Attach> listAttaches) {
+			return listAttaches.Exists(x => x.ClaimNum==claimNum && IsEarlierEra(x));
 		}
 
 		///<summary>True when the attach is of another ERA that came before this one. The ERAs of one file have the same time: the one with the lower number came first.</summary>

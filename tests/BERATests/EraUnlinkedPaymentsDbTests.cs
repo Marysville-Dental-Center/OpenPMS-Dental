@@ -476,6 +476,109 @@ namespace BERATests {
 			}
 		}
 
+		///<summary>The earlier ERA is attached to the claim, which was received by it, and not to the claim that was split off. The received rows of the first are the earlier ERA's payment, those of
+		///the other are this one's.</summary>
+		[TestMethod]
+		[DataRow("both",5,"entered, entered","entered, entered")]
+		[DataRow("the 5.00 missing",5,"missing, missing","missing for certain, missing")]
+		[DataRow("the 20.00 missing",5,"missing, missing for certain","missing, missing for certain")]
+		[DataRow("the earlier payment again, missing",48,"missing, missing","missing for certain, missing")]
+		public void ClaimInTwoLoops_EarlierEraOfOneOfTheClaims(string way,int paidFirst,string expected,string expectedCodesOnly) {
+			foreach(bool hasProcNums in new[] { true,false }) {
+				TwoEras twoEras=CreateTwoLoops(hasProcNums,paidFirst,20);
+				Attach(twoEras,twoEras.Claim.ClaimNum,0);
+				Claim claimSplit=SplitOff(twoEras,1);
+				Attach(twoEras,claimSplit.ClaimNum,1);
+				AttachEarlierEra(twoEras,twoEras.Claim.ClaimNum);
+				Receive(twoEras.Claim.ClaimNum,48,12);
+				if(way!="the 20.00 missing") {
+					Receive(claimSplit.ClaimNum,20,20);
+				}
+				if(way=="both" || way=="the 20.00 missing") {
+					AddRow(twoEras,ClaimProcStatus.Supplemental,0,5);
+				}
+				//With codes only, a loop whose claim has an earlier ERA is matched to supplemental rows alone.
+				Assert.AreEqual(hasProcNums ? expected : expectedCodesOnly,SayLoops(twoEras),"procedure numbers: "+hasProcNums);
+			}
+		}
+
+		///<summary>The ERA pays 3.00 and 2.00 in two lines of one procedure, on a claim that has an earlier ERA and another supplemental payment. The other procedure was split off in the payment window of
+		///this ERA or of the earlier one and has its 20.00, in the same insurance payment as the 3.00 and 2.00 or in another one.</summary>
+		[TestMethod]
+		[DataRow(true,true)]
+		[DataRow(true,false)]
+		[DataRow(false,true)]
+		[DataRow(false,false)]
+		public void SupplementalPayment_BesideAReceivedRowOnAClaimSplitOff(bool isSplitInThisEra,bool isSamePayment) {
+			foreach(bool isTyped in new[] { true,false }) {
+				TwoEras twoEras=EraSameTimeDbTests.Create(false,true,3,2);
+				SetFile(twoEras,"REPLACE(REPLACE(MessageText,'Z0220','Z0120'),'REF*6R*p"+POut.Long(twoEras.ListProcs[1].ProcNum)+"','REF*6R*p"+POut.Long(twoEras.ListProcs[0].ProcNum)+"')");
+				Assert.IsTrue(twoEras.Load(1,out _).ListClaimsPaid[0].ListProcs.All(x => x.ProcNum==twoEras.ListProcs[0].ProcNum));
+				Claim claimSplit=SplitOff(twoEras,1);
+				if(isSplitInThisEra) {
+					Attach(twoEras,claimSplit.ClaimNum,0);
+				}
+				else {
+					AttachEarlierEra(twoEras,claimSplit.ClaimNum);
+				}
+				Receive(twoEras.Claim.ClaimNum,48,12);
+				Receive(claimSplit.ClaimNum,20,20);
+				AddRow(twoEras,ClaimProcStatus.Supplemental,0,7);
+				DataCore.NonQ("UPDATE claimproc SET WriteOff=1 WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum)+" AND InsPayAmt=7");//a payment that was entered, whichever line it is matched to
+				PutInCheck(twoEras,"OTHER");
+				if(isTyped) {
+					AddRow(twoEras,ClaimProcStatus.Supplemental,0,3);
+					AddRow(twoEras,ClaimProcStatus.Supplemental,0,2);
+				}
+				long claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckNum="THIS",CheckAmt=25,CheckDate=DateTime.Today });
+				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+" WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum)+" AND InsPayAmt IN (2,3)");
+				if(!isSamePayment) {
+					claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckNum="THIRD",CheckAmt=20,CheckDate=DateTime.Today });
+				}
+				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+" WHERE ClaimNum="+POut.Long(claimSplit.ClaimNum));
+				Assert.AreEqual(isTyped ? "entered" : "missing",SayLoops(twoEras),"typed: "+isTyped);
+			}
+		}
+
+		///<summary>A claim that was split off in the ERA payment window is new, so an earlier ERA of the original claim did not pay it; one that is attached to it did.</summary>
+		[TestMethod]
+		public void SplitOffClaim_HasNoEarlierEraButItsOwn() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,5,20);
+			Claim claimSplit=SplitOff(twoEras,1);
+			Attach(twoEras,claimSplit.ClaimNum,0);
+			Receive(twoEras.Claim.ClaimNum,48,12);
+			Receive(claimSplit.ClaimNum,20,20);
+			Assert.AreEqual("missing",SayLoops(twoEras),"The 5.00 are in no row.");
+			AddRow(twoEras,ClaimProcStatus.Supplemental,0,5);
+			Assert.AreEqual("entered",SayLoops(twoEras));
+			AttachEarlierEra(twoEras,claimSplit.ClaimNum);
+			Assert.AreEqual("missing",SayLoops(twoEras),"The 20.00 are the earlier ERA's.");
+		}
+
+		///<summary>Only the claim that was split off has an earlier ERA, which paid its 20.00: those of this ERA are in no row, though 5.00 and 20.00 are what it pays.</summary>
+		[TestMethod]
+		public void SplitOffClaim_PaidByAnEarlierEra() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,5,20);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			Claim claimSplit=SplitOff(twoEras,1);
+			Attach(twoEras,claimSplit.ClaimNum,0);
+			Receive(twoEras.Claim.ClaimNum,5,12);
+			Receive(claimSplit.ClaimNum,20,20);
+			Assert.AreEqual("entered",SayLoops(twoEras));
+			AttachEarlierEra(twoEras,claimSplit.ClaimNum);
+			Assert.AreEqual("missing",SayLoops(twoEras));
+		}
+
+		private static void AttachEarlierEra(TwoEras twoEras,long claimNum) {
+			X835 x835=twoEras.Load(0,out _);
+			Claims.InsertEraSplitAttach(claimNum,x835.EtransSource.EtransNum,x835.ListClaimsPaid[0].ClpSegmentIndex);
+		}
+
+		private static void Receive(long claimNum,double paid,double writeOff) {
+			DataCore.NonQ("UPDATE claimproc SET Status="+POut.Int((int)ClaimProcStatus.Received)+",InsPayAmt="+POut.Double(paid)+",WriteOff="+POut.Double(writeOff)
+				+" WHERE ClaimNum="+POut.Long(claimNum));
+		}
+
 		///<summary>The second loop's claim is not received: its procedure has no payment, so neither loop counts as entered by the rows of the other.</summary>
 		[TestMethod]
 		public void ClaimInTwoLoops_OneOfThemNotTyped() {

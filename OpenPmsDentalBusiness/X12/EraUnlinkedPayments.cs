@@ -49,14 +49,20 @@ namespace OpenPmsDentalBusiness {
 			//None when only rows that wait for a payment match, on a claim that was split off: the ERA's payment is nowhere then.
 			List<Hx835_ShortClaimProc> listRows=listClaimProcsForEraClaim.FindAll(x => x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental);
 			bool hasEarlierEra=hx835_Claim.HasEarlierEra(listEtrans835Attaches);
-			//The received rows are the earlier ERA's payment then.
-			List<Hx835_ShortClaimProc> listRowsOfAmount=hasEarlierEra ? listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental) : listRows;
+			EraPaymentLookups eraPaymentLookups=hx835_Claim.Era.PaymentLookups;
+			//The received rows on a claim that has an earlier ERA are that ERA's payment. Asked for each row's own claim: the other claims may have none.
+			List<Etrans835Attach> listAttachesOfRows=eraPaymentLookups.GetWithAttachesOfSplitClaims(hx835_Claim.Era,listRows,listEtrans835Attaches);
+			List<List<Hx835_ShortClaimProc>> listRowsOfAmount=new List<List<Hx835_ShortClaimProc>> {
+				listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental || !hx835_Claim.HasEarlierEra(x.ClaimNum,listAttachesOfRows)) };
+			if(hasEarlierEra) {
+				//Or the supplemental rows alone: in their insurance payment can also be a received row, of a claim that was split off, which this ERA does not pay.
+				listRowsOfAmount.Add(listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental));
+			}
 			//The payer's amounts on the claim itself are in the claim's payment, and staff may have left them out.
 			decimal paidEraProcs=Math.Round(listProcs.Sum(x => x.InsPaid),2);
-			if(IsAmountInRows(paidEra,listProcs,listRowsOfAmount) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcs,listRowsOfAmount))) {
+			if(listRowsOfAmount.Any(x => IsAmountInRows(paidEra,listProcs,x) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcs,x)))) {
 				return false;
 			}
-			EraPaymentLookups eraPaymentLookups=hx835_Claim.Era.PaymentLookups;
 			if(hx835_Claim.Era.EtransSource.DateTimeTrans<eraPaymentLookups.GetDateTimeFirstEra()) {
 				return false;
 			}
@@ -111,6 +117,7 @@ namespace OpenPmsDentalBusiness {
 		private readonly Dictionary<long,string> _dictCheckNums=new Dictionary<long,string>();
 		private readonly Dictionary<long,Etrans835> _dictEtrans835s=new Dictionary<long,Etrans835>();
 		private readonly HashSet<long> _hashSetEtransNumsRead=new HashSet<long>();
+		private List<Etrans835Attach>? _listAttachesOfSplitClaims;
 
 		///<summary>How many times the database was asked.</summary>
 		public int CountReads { get; private set; }
@@ -121,6 +128,22 @@ namespace OpenPmsDentalBusiness {
 				_dateTimeFirstEra=EraUnlinkedPayments.GetDateTimeFirstEra();
 			}
 			return _dateTimeFirstEra.Value;
+		}
+
+		///<summary>The given attaches, and those of the claims that were split off from this ERA when a received row is on one of them. What was read for the ERA has the attaches of the claims that
+		///its CLP loops pay; another ERA can have been attached to a claim that was split off.</summary>
+		public List<Etrans835Attach> GetWithAttachesOfSplitClaims(X835 x835,List<Hx835_ShortClaimProc> listRows,List<Etrans835Attach> listEtrans835Attaches) {
+			List<long> listClaimNumsPaid=x835.ListClaimsPaid.Select(x => x.ClaimNum).ToList();
+			if(!listRows.Any(x => x.Status==ClaimProcStatus.Received && !listClaimNumsPaid.Contains(x.ClaimNum))) {
+				return listEtrans835Attaches;
+			}
+			if(_listAttachesOfSplitClaims==null) {
+				long[] arrayClaimNums=listEtrans835Attaches.Where(x => x.EtransNum==x835.EtransSource.EtransNum && x.ClaimNum!=0 && !listClaimNumsPaid.Contains(x.ClaimNum))
+					.Select(x => x.ClaimNum).Distinct().ToArray();
+				CountReads++;
+				_listAttachesOfSplitClaims=Etrans835Attaches.GetForEtransNumOrClaimNums(false,new List<long>(),arrayClaimNums);
+			}
+			return listEtrans835Attaches.Concat(_listAttachesOfSplitClaims).ToList();
 		}
 
 		///<summary>True when one of the rows is in an insurance payment with this check or EFT number.</summary>
