@@ -616,6 +616,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   pin, clinics, inbox, popups and last log-on stay as the practice has them, and so does a membership in one of the practice's own user groups. A group's permissions are written only where they differ. With a deleted group
   its memberships go too, and the result names the practice's users who are in no group any more. The lock date is stored as the program stores it.
 - Dashboard Setup: Set All needs Security Admin, as a click on Allowed does, and opening the window no longer changes which dashboards a group may use.
+- Setup Wizard, Clinics: shows a user who is limited to certain clinics only these, as the Clinics window does.
+- Edit Clinic: when the specialties cannot be saved, the message says that the clinic was saved without that change.
 - Edit Provider: a provider's hidden clinics stay with a save, and a user restricted to clinics no longer takes a provider out of clinics they don't see.
 - Dental school: the user name and password of a student or an instructor with Security Admin are changed only by a user with Security Admin.
 - Dental school: adding a student, and changing a student or an instructor, leaves a line in the Audit Trail, as for other providers.

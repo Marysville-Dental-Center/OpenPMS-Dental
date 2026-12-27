@@ -184,7 +184,7 @@ namespace OpenPmsDental {
 
 			public ODSetupStatus GetSetupStatus(List<Clinic> listClinics=null) {
 				if(listClinics==null) {
-					listClinics=Clinics.GetDeepCopy(true);
+					listClinics=Clinics.GetForUserod(Security.CurUser);//those the page shows, without the hidden ones
 				}
 				if(listClinics.Count == 0) {
 					return ODSetupStatus.NotStarted;

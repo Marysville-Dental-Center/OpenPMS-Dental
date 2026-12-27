@@ -12,6 +12,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using UnitTestsCore;
+using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
+using ApiRows=OpenPmsDentalBusiness.Api.Rows.ApiRows;
 
 namespace ODOPTSTests {
 	[TestClass]
@@ -299,6 +303,103 @@ namespace ODOPTSTests {
 			long clinicNumNew=PIn.Long(DataCore.GetScalar("SELECT ClinicNum FROM clinic WHERE Abbr='"+POut.String(abbrNew)+"'"));
 			Assert.IsTrue(clinicNumNew>0);
 			Assert.AreEqual(POut.Long(defNum),GetSpecialties(clinicNumNew));
+		}
+
+		private static List<long> GetWizardClinics(OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic userControl) {
+			return AccessRig.Get<OpenPmsDental.UI.GridOD>(userControl,"gridMain").ListGridRows.Select(x => ((Clinic)x.Tag).ClinicNum).ToList();
+		}
+
+		[TestMethod]
+		public void SetupWizard_ListsTheUsersClinics_AsTheClinicsWindowDoes() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long b=NewClinic();
+			long c=NewClinic(isHidden:true);
+			foreach((Userod userod,bool isOwnOnly) in new[] { (NewClinicUser(false,a,a),false),(NewClinicUser(true,a,a,c),true),(NewClinicUser(true,0,a,c),true) }) {
+				Security.CurUser=userod;
+				List<long> listWizard=new List<long>();
+				List<long> listWindow=new List<long>();
+				AccessRig.Run(() => {
+					using OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic userControl=new OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic();
+					AccessRig.Call(userControl,"FillGrid");
+					listWizard=GetWizardClinics(userControl);
+					using FormClinics formClinics=new FormClinics();
+					AccessRig.Call(formClinics,"FormClinics_Load");
+					listWindow=formClinics.ListClinics.Select(x => x.ClinicNum).ToList();
+				});
+				CollectionAssert.AreEquivalent(listWindow,listWizard);
+				Assert.AreEqual(!isOwnOnly,listWizard.Contains(b));
+				CollectionAssert.IsSubsetOf(new[] { a,c },listWizard);
+			}
+			//The status is that of the same clinics: one of the others that is not filled in does not count.
+			DataCore.NonQ("UPDATE clinic SET Phone='5035550121',Address='1 Example St' WHERE ClinicNum="+POut.Long(a));
+			DataCore.NonQ("UPDATE clinic SET Phone='' WHERE ClinicNum="+POut.Long(b));
+			Clinics.RefreshCache();
+			Assert.AreEqual(ODSetupStatus.Complete,new OpenPmsDental.SetupWizard.ClinicSetup().GetStatus);
+			Security.CurUser=NewClinicUser(false,a);
+			Assert.AreEqual(ODSetupStatus.NeedsAttention,new OpenPmsDental.SetupWizard.ClinicSetup().GetStatus);
+		}
+
+		[TestMethod]
+		public void SetupWizard_GoesOnShowingAClinicJustAdded() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			Userod userod=AccessRig.NewUser("Synthetic-9",x => { x.ClinicIsRestricted=true; x.ClinicNum=a; },AccessRig.NewGroup(EnumPermType.ClinicEdit));
+			UserClinics.Insert(new UserClinic(a,userod.UserNum));
+			UserClinics.RefreshCache();
+			Security.CurUser=userod;
+			string abbrNew=AccessRig.NewName("New ");
+			List<long> listClinicNums=new List<long>();
+			AccessRig.Run(() => {
+				using OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic userControl=new OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic();
+				AccessRig.Call(userControl,"FillGrid");
+				AccessRig.Call(userControl,"butAdd_Click");
+				Clinics.RefreshCache();//as the main window does
+				AccessRig.Call(userControl,"FillGrid");
+				listClinicNums=GetWizardClinics(userControl);
+			},actionWindow:form => {
+				if(!(form is FormClinicEdit)) {
+					return;
+				}
+				AccessRig.Get<Control>(form,"textDescription").Text=abbrNew;
+				AccessRig.Get<Control>(form,"textClinicAbbr").Text=abbrNew;
+				AccessRig.Call(form,"butSave_Click");
+			});
+			long clinicNumNew=PIn.Long(DataCore.GetScalar("SELECT ClinicNum FROM clinic WHERE Abbr='"+POut.String(abbrNew)+"'"));
+			CollectionAssert.AreEqual(new[] { a,clinicNumNew },listClinicNums);
+		}
+
+		///<summary>Until clinics are saved through the OpenPMS API too, their specialties are a second save.</summary>
+		[TestMethod]
+		public void EditClinic_WithSpecialtiesRefused_SaysThatTheClinicWasSavedWithoutThem() {
+			long defNum=DefT.CreateDefinition(DefCat.ClinicSpecialty,AccessRig.NewName("Specialty ")).DefNum;
+			long clinicNum=NewClinic();
+			string description=AccessRig.NewName("Changed ");
+			List<string> listTexts=new List<string>();
+			Func<ApiArea,bool>? funcIsRoutedOld=ApiRouting.FuncIsRoutedOverride;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			ApiRows.FuncGetSessionOverride=() => throw new ApiException("setDefLinks",403,"forbidden","","Not for this one.");
+			SetupSaveL.ActionShowOverride=listTexts.Add;
+			try {
+				AccessRig.Run(() => {
+					using OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic userControl=new OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic();
+					AccessRig.Call(userControl,"FillGrid");
+					AccessRig.Call(userControl,"gridMain_CellDoubleClick",null,new OpenPmsDental.UI.ODGridClickEventArgs(0,GetWizardClinics(userControl).IndexOf(clinicNum),MouseButtons.Left));
+				},actionWindow:form => {
+					if(form is FormClinicEdit) {
+						AccessRig.Get<Control>(form,"textDescription").Text=description;
+						AddSpecialty(form,defNum);
+					}
+				});
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=funcIsRoutedOld;
+				ApiRows.FuncGetSessionOverride=null;
+				SetupSaveL.ActionShowOverride=null;
+			}
+			CollectionAssert.AreEqual(new[] { "Not for this one.\r\nThe clinic was saved, but its specialties were not changed." },listTexts);
+			Assert.AreEqual(description,DataCore.GetScalar("SELECT Description FROM clinic WHERE ClinicNum="+POut.Long(clinicNum)));
+			Assert.AreEqual("",GetSpecialties(clinicNum));
 		}
 
 		private static string GetOwnPrefs(long clinicNum) {

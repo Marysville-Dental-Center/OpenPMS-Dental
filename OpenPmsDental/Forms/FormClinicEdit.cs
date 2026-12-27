@@ -301,8 +301,8 @@ namespace OpenPmsDental {
 			}
 			ListDefLinksSpecialties.ForEach(x => x.FKey=clinicNum);
 			bool hasChanged=false;
-			SetupSaveL.TrySave(() => hasChanged=DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinicNum,ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
-				DefLinks.GetDefLinksForClinicSpecialties(clinicNum)));
+			SetupSaveL.TrySaveAfter(() => hasChanged=DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinicNum,ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
+				DefLinks.GetDefLinksForClinicSpecialties(clinicNum)),Lan.g(this,"The clinic was saved, but its specialties were not changed."));
 			return hasChanged;
 		}
 

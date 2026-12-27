@@ -83,6 +83,8 @@ Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseM
 | Hide a provider | the future schedule is removed once the provider is saved as hidden | `FormProvEdit` | `ProviderHidden_...` |
 | Students' colours in bulk | the selected students, and only the colours | `FormProvStudentBulkEdit` | `StudentsInBulk_...` |
 | Edit Clinic from the Setup Wizard and from the DoseSpot window | saves the specialties too | `FormClinicEdit.SaveSpecialties` | `EditClinic_...` (2) |
+| The clinics of the Setup Wizard | those of the user, as in the Clinics window, and the ones just added; its status counts the user's own. The list of the DoseSpot window did so already | `UserControlSetupWizClinic`, `SetupWizard.ClinicSetup` | `SetupWizard_...` (2) |
+| Edit Clinic, specialties that the OpenPMS API refuses after the clinic was saved | the message says why, and that the clinic was saved without them | `FormClinicEdit.SaveSpecialtiesAndPrefs`, `SetupSaveL.TrySaveAfter` | `EditClinic_WithSpecialtiesRefused_...` |
 | A list of grants handed to `GroupPermissions.HasPermission` | only the user's own grants of that permission count, and the list is not changed | `GroupPermissions` | `HasPermission_...` |
 | `Clinics.Delete` (no window uses it) | a clinic that cannot be deleted is left as it is | `Clinics` | `ClinicThatCannotBeDeleted_...` |
 

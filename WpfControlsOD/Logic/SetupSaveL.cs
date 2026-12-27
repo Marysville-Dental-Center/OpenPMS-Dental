@@ -18,6 +18,13 @@ namespace OpenPmsDental {
 			return isSaved;
 		}
 
+		///<summary>The same for a save that comes after another one, which stays: textSaved, shown after the refusal, says what was saved and what was not.</summary>
+		public static bool TrySaveAfter(Action actionSave,string textSaved) {
+			bool isSaved=SetupListRefusal.TrySave(actionSave,out string refusal);
+			Show(refusal=="" ? "" : refusal+"\r\n"+textSaved);
+			return isSaved;
+		}
+
 		///<summary>The same for a window that edits row, loaded as rowOld (SetupListRefusal.CopyOf): refused, row is rowOld again.</summary>
 		public static bool TrySave<T>(Action actionSave,T row,T rowOld) where T:TableBase {
 			bool isSaved=SetupListRefusal.TrySave(actionSave,row,rowOld,out string refusal);

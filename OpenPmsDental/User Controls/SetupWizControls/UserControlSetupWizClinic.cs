@@ -16,6 +16,8 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental.User_Controls.SetupWizard {
 	public partial class UserControlSetupWizClinic:SetupWizControl {
 		private int _blink;
+		///<summary>The clinics added here. A user who is restricted to clinics goes on seeing them on this page, as in the Clinics window.</summary>
+		private readonly List<long> _listClinicNumsAdded=new List<long>();
 
 		public UserControlSetupWizClinic() {
 			InitializeComponent();
@@ -55,7 +57,8 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			bool IsAllComplete = true;
-			List<Clinic> listClins = Clinics.GetDeepCopy();
+			List<Clinic> listClins = Clinics.GetAllForUserod(Security.CurUser);//as the Clinics window
+			listClins.AddRange(Clinics.GetWhere(x => _listClinicNumsAdded.Contains(x.ClinicNum)).FindAll(x => !listClins.Exists(y => y.ClinicNum==x.ClinicNum)));
 			if(listClins.Count == 0) {
 				IsAllComplete=false;
 			}
@@ -127,10 +130,12 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			using FormClinicEdit FormCE = new FormClinicEdit(new Clinic() { IsNew=true });
 			FormCE.ShowDialog();
 			if(FormCE.DialogResult==DialogResult.OK) {
+				long clinicNum=FormCE.ClinicCur.ClinicNum;
 				if(!FormCE.IsSavedByApi) {//MA-ROUTE-SECURITY
-					long clinicNum=Clinics.Insert(FormCE.ClinicCur);
+					clinicNum=Clinics.Insert(FormCE.ClinicCur);
 					FormCE.SaveSpecialtiesAndPrefs(clinicNum);
 				}
+				_listClinicNumsAdded.Add(clinicNum);
 				SecurityAreaL.SetInvalid(InvalidType.Providers);
 				FillGrid();
 			}
