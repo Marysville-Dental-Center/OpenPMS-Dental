@@ -116,7 +116,7 @@ Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pa
 | Process Unsent Claims of the Next Insurance in ERAs Automatically Processed | `MayBeProcessed`: the payment before the next insurance is in the claim |
 | Detach Claim, Finalize Payment | the claims' own status, as before |
 
-**When the typed payment is the ERA's after all** (typed with another split): the ERA's check or EFT number in the insurance payment, or the amounts corrected in the claim, or the claim detached from the ERA. Finalize Payment in the ERA window writes the number itself when the typed payment is in no insurance payment yet.
+**When the typed payment is the ERA's after all** (typed with another split): the ERA's check or EFT number in the insurance payment, or the amounts corrected in the claim, or the claim detached from the ERA. Finalize Payment in the ERA window writes the number itself when the typed payment is in no insurance payment yet. The empty Recd cell of such a claim says so in its tool tip, in both windows.
 
 What can still be shown as Unprocessed without need: a payment typed by hand that holds two ERAs' money, without either check number. Telling it for certain takes the earlier ERA's amount for the claim, which is only in its file.
 

@@ -72,6 +72,11 @@ namespace OpenPmsDentalBusiness {
 			return !(hasEarlierEra && eraPaymentLookups.IsSamePaymentInOtherEra(hx835_Claim,listEtrans835Attaches));
 		}
 
+		///<summary>The tool tip of an empty Recd cell when Hx835_Claim.MayBeProcessed: how staff settle a payment that was typed by hand and is this one.</summary>
+		public static string GetToolTipNotEntered() {
+			return Lans.g("X835","The claim has a payment that was not entered from this ERA. If it is this one, enter the ERA's check number in the insurance payment.");
+		}
+
 		///<summary>True when the amount is that of all rows together, of the received or the supplemental ones, of those of one insurance payment, or of one row that can hold all of
 		///it: a By Total row, or the row of the only procedure that the ERA pays. Another single row does not count, since its amount may be the same by chance.</summary>
 		private static bool IsAmountInRows(decimal paid,List<Hx835_Proc> listProcs,List<Hx835_ShortClaimProc> listRows) {

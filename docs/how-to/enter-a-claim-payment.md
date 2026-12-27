@@ -20,7 +20,7 @@ Type what the insurance paid for each procedure straight into the claim's proced
 ## When the ERA of a typed payment is still Unprocessed
 
 An ERA counts as entered when the claim shows its amount or its check number. When you typed its payment with another split, open the ERA and
-compare. If the payment is missing in the claim, double-click the claim in the ERA window and enter it. If it is there, use the first of these that fits:
+compare (the empty **Recd** cell of such a claim has a tool tip). If the payment is missing in the claim, double-click the claim in the ERA window and enter it. If it is there, use the first of these that fits:
 
 1. Open the insurance payment (check) and enter the ERA's **Check# or Reference#** as its **Check #**.
 2. Correct the amounts in the claim, so that they are those of the ERA.

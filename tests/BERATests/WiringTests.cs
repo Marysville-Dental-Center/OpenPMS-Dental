@@ -6,6 +6,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
 using ProjectFileTests;
 
 namespace BERATests {
@@ -23,6 +24,18 @@ namespace BERATests {
 			StringAssert.Contains(Read("OpenPmsDental","Logic","EtransL.cs"),
 				"x835.GetStatusForDelete(x835.GetClaimDataList(listHx835_ShortClaims),listHx835_ShortClaimProcs,listEtrans835Attaches);");
 			StringAssert.Contains(Read("OpenPmsDental","Forms","FormRpEraAutoProcessed.cs"),"hx835_ShortClaim.ClaimStatus!=\"R\" || !claimRowDataSelected.MayBeProcessed");
+		}
+
+		[TestMethod]
+		public void EmptyRecd_SaysHowATypedPaymentIsSettled() {
+			string window=Read("OpenPmsDental","Forms","FormEtrans835Edit.cs");
+			StringAssert.Contains(window,"gridClaimDetails.FuncGetCellToolTip=GetRecdToolTip;");
+			StringAssert.Contains(window,"idxCol!=GetIndexColRecd() || gridRow.Cells[idxCol].Text!=\"\" || !((Hx835_Claim)gridRow.Tag).MayBeProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)");
+			string report=Read("OpenPmsDental","Forms","FormRpEraAutoProcessed.cs");
+			StringAssert.Contains(report,"idxCol==0 && gridRow.Cells[0].Text==\"\" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? EraUnlinkedPayments.GetToolTipNotEntered()");
+			int indexColumns=report.IndexOf("gridClaims.Columns.Clear();",System.StringComparison.Ordinal);
+			StringAssert.StartsWith(report.Substring(report.IndexOf("gridClaims.Columns.Add(",indexColumns,System.StringComparison.Ordinal)),"gridClaims.Columns.Add(new GridColumn(Lan.g(\"TableEtrans835Claims\",\"Recd\")","The tool tip is the first column's.");
+			StringAssert.Contains(EraUnlinkedPayments.GetToolTipNotEntered(),"enter the ERA's check number in the insurance payment");
 		}
 
 		private static string Read(params string[] arrayParts) {

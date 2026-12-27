@@ -64,6 +64,7 @@ namespace OpenPmsDental {
 			gridClaimDetails.ContextMenuStrip=_contextMenuClaimDetails;
 			gridClaimDetails.DoAddGridItemsToContextMenuStrip=true;
 			gridClaimDetails.AllowSortingByColumn=true;
+			gridClaimDetails.FuncGetCellToolTip=GetRecdToolTip;
 		}
 		
 		private void FormEtrans835Edit_Shown(object sender,EventArgs e) {
@@ -216,6 +217,14 @@ namespace OpenPmsDental {
 		private int GetIndexColRecd() {
 			int index=_listDisplayFieldsClaimPaid.FindIndex(x => x.InternalName==DisplayFields.EraClaimPaid.Recd);
 			return Math.Max(index,0);
+		}
+
+		///<summary>Why a claim with a payment is not marked in Recd. Asked as the mouse moves, and works with what the grid was filled from.</summary>
+		private string GetRecdToolTip(GridRow gridRow,int idxCol) {
+			if(idxCol!=GetIndexColRecd() || gridRow.Cells[idxCol].Text!="" || !((Hx835_Claim)gridRow.Tag).MayBeProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
+				return "";
+			}
+			return EraUnlinkedPayments.GetToolTipNotEntered();
 		}
 
 		/// <summary>Runs aging for all families for patient's on claims attached to payment</summary>

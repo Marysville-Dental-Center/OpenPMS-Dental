@@ -82,6 +82,7 @@ namespace OpenPmsDental {
 
 		///<summary>Builds the context menu for the Claims grid.</summary>
 		private void BuildContextMenuGridClaims() {
+			gridClaims.FuncGetCellToolTip=(gridRow,idxCol) => idxCol==0 && gridRow.Cells[0].Text=="" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? EraUnlinkedPayments.GetToolTipNotEntered() : "";//Recd
 			List<ToolStripItem> listMenuItems=new List<ToolStripItem>();
 			listMenuItems.Add(new ToolStripMenuItem(Lan.g(this,"Go to Account"),null,new EventHandler(MenuItemGoToAccount_Click)));
 			listMenuItems.Add(new ToolStripMenuItem(Lan.g(this,"Process Unsent Claims of the Next Insurance"),null,new EventHandler(MenuItemProcessSecondaryClaims_Click)));
