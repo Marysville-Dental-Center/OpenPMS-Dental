@@ -3944,3 +3944,4 @@ Asked as cards.
 ## Reading through the API: no database access from the program (2026-12-26)
 
 - The move to the OpenPMS API includes everything the program reads. "Design reading as well. We want no db access from the program". The design comes first ([api-migration.md](../specs/api-migration.md), section 7), and nothing of it is built before it is reviewed. At the end a workstation holds no database account.
+- **Speed is a requirement of it:** "You should have performance in mind. Load fast and also update after write." A screen opens no slower than with today's direct read, and after a save the new state shows at once, on the computer that saved and on the others.
