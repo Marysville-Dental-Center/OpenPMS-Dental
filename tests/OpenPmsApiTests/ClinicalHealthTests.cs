@@ -384,7 +384,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.FindOrCreateMedication,call => ClinicalKit.ToJson(new B.Medication { MedicationNum=61,MedName="Example gel",RxCui=99,GenericNum=61 }));
 			Assert.AreEqual(61,B.Medications.MakeForRecord(99,"Example gel").MedicationNum);
 			CollectionAssert.AreEqual(new[] { "POST /medications/FindOrCreate" },_kit.TakeRequests());
-			_kit.Api.Serve(ApiOperations.CreateMedication,call => throw new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("MedicationDefEdit")));
+			_kit.Api.Serve(ApiRowTables.Get<B.Medication>().Create!,call => throw new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("MedicationDefEdit")));
 			Assert.IsNull(B.Medications.MakeForRecord(0,"Example lotion"));
 			//The allergy of it: by its name alone.
 			B.Allergy allergy=new B.Allergy { PatNum=5,Reaction="Hives",SnomedReaction="",StatusIsActive=true };
