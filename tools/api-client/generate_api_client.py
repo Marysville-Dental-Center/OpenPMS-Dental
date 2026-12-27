@@ -71,7 +71,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "Employer": "ApiEmployer", "Guardian": "ApiGuardian", "InsPlan": "ApiInsPlan", "InsSub": "ApiInsSub",
                 "OrthoCase": "ApiOrthoCase", "OrthoPlanLink": "ApiOrthoPlanLink", "OrthoProcLink": "ApiOrthoProcLink",
                 "OrthoSchedule": "ApiOrthoSchedule", "PatField": "ApiPatField", "PatPlan": "ApiPatPlan",
-                "PatRestriction": "ApiPatRestriction", "EhrNotPerformed": "ApiEhrNotPerformed", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
+                "InsPending": "ApiInsPending", "PatRestriction": "ApiPatRestriction", "EhrNotPerformed": "ApiEhrNotPerformed", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
                 "PatientLink": "ApiPatientLink", "PatientNote": "ApiPatientNote", "PatientRace": "ApiPatientRace",
                 "PayorType": "ApiPayorType", "Popup": "ApiPopup", "ProcCodeNote": "ApiProcCodeNote", "ProcMultiVisit": "ApiProcMultiVisit",
                 "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Provider": "ApiProvider", "Question": "ApiQuestionRow",
@@ -440,11 +440,12 @@ class Generator:
         return events, also, preferences
 
     def answer_schema(self, op):
-        """The JSON schema of the operation's first success answer that has one, or None."""
+        """The JSON schema of the operation's first success answer that has one, or None. A save that answers 204, and with a screen alone when the call asks for one
+        (Openpms-Screen), has none: its callers wait for no body, and the transport refuses another type."""
         for status in sorted(op.get("responses", {})):
             if str(status).startswith("2"):
                 schema = self.json_body(self.resolve(op["responses"][status]))
-                if schema is not None:
+                if schema is not None and not ("204" in op["responses"] and set(schema.get("properties") or {}) == {"Screen"}):
                     return schema
         return None
 

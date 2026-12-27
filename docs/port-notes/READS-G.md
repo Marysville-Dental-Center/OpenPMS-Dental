@@ -72,6 +72,8 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 - **Pages** overlap by one row, and the reading goes back when that row is no longer there. 60 made-up runs with rows added and deleted between the pages lost and doubled none. The service must keep each list in one order that ends with the key and that no change of a row moves
   ([api-reads.md](../specs/api-reads.md), section 13, item 7).
 - **All reads go through one place** (`ApiRowReader`), so a version and "unchanged" can come later without a change of who calls it.
+- **`ApiCovers.Read`** gives a screen the patients that its answer covers (`ApiScreenAnswer.PatNums`). The specification has `Covers` in two shapes, `{"PatNums":[...]}` and in `getFamilyModule` a bare list; both are read there and nowhere else, from the answer as JSON.
+  Missing, or in any other shape, the answer cannot be used: read as nobody, the screen would no longer hear of the patients it shows. Tests: `ApiCoversTests`.
 
 ## G9: each screen's budget as a test
 

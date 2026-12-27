@@ -151,8 +151,11 @@
 # API-READS to 3b5f25d with what the reads need (docs/specs/api-reads.md): what each filter of a list compares and the key that serves it (x-filter), the parameters that take something
 # personal (x-personal) and the search for patients as a read by POST (searchPatients, x-reads-only) in place of searchPatientsSimple, what makes a screen's answer out of date
 # (x-changed-by, on no operation yet), the limits of the texts, If-None-Match and Openpms-As-Of on reads, and the lists that the program keeps in memory (getReferenceData).
+# API-READS, second round, to f416ca6 with the first whole screens (docs/specs/api-reads.md, section 5): the schedule's days and the waiting room (getAppointmentPeriod, getWaitingRoom), the
+# Family module complete (getFamilyModule), what a program link sends of a patient (getPatientForProgramLink), a patient field shown on demand (showPatientField), what makes them out of date
+# (x-changed-by), and the screens that a save can answer with (x-screens); a save that answers 204 does so as long as no screen is asked for.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=3b5f25ddf5b375063471f4c0bfac52fc9e2536f6
+commit=f416ca6372c0ce3d83f28781b10b75b64ab58f1b
 version=1.0.0-draft
-bundle-sha256=c27e908b4d3d0ce612af28f1efd617b1b87280ea83591b3a713a75565733a191
+bundle-sha256=baa1c8140b130c422d92e0e7fbe0251353074d8c431b28d9fc9cc2db78e8c884

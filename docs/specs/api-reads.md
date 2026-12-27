@@ -775,7 +775,7 @@ A request to their own sessions; each is designed there.
 | 3 | A save may name a screen in a header and gets it with its answer, or the reason why not: the saves of 4.2, each with the screens allowed for it | 1.2 |
 | 4 | Each screen's event types in the specification, with the test of 4.3 | 4.3 |
 | 5 | 70 to 100 screens' operations, about 50 reports (estimates), each with today's figures; one source for the account's rows and for benefits left | 3.1, 3.4 |
-| 6 | `getReferenceData` with versions, with the eleven lists that have no operation yet; the day's schedule; the patient search | 1.1, 3.3 |
+| 6 | **In the specification:** `getReferenceData` with versions, with the eleven lists that have no operation of their own; the day's schedule (`getAppointmentPeriod`, `getWaitingRoom`); the patient search (`searchPatients`) | 1.1, 3.3 |
 | 7 | `x-filter` on every filter of a list (column, comparison, key) **is there**; still to come: what a list leaves out by itself, and the 263 filters on 117 tables, each only on a column with an index or on a small table; many keys in one call; a resource for the tables that have none and are still used (`terminalactive`, `activeinstance`, `forksetting`, `updatehistory` and others: `lacks` is "no resource" in the inventory). For the pages of a list: an order that is said in the specification, ends with the key, and does not change for a row (a list ordered by a name or a place can lose a row
 that is moved between two pages; a `Next` that names the last row in place of a number would end that); `Next` for `listOrthoHardwares` and `listReqStudents` too; `explode: false` for every filter with several values, since the service parts them at the comma | 3.2 |
 | 8 | The 43 operations that a read of the inventory needs and that have no route yet | 2 |
@@ -824,6 +824,8 @@ that session begins with items 1, 2 and 9 after its next tag, design first in it
 | **G10** | **`ReadTrial`:** one method both ways, compared field by field, with its arguments from the data | the trial's own project, new files | the trial's harness on `main`; G5, G6. To run: any served read | the comparison by itself: a wrong type, a wrong order, a missing row, a value off by a cent are each found | "never slower than the direct read": writes the time and the calls of both ways |
 | **G11** | **`ScreenLoader`:** a screen's answer in the background; the patient before is given up; Save is grey until it is there. The same idea as `PictureLoader`, for one answer. **[Built](../port-notes/READS-G.md#g11-a-screens-answer-in-the-background-screenloader)** | new `CodeBase/Utilities/ScreenLoader.cs` | nothing (it takes the call as a function) | `PictureLoaderTests` as the model: two patients quickly after each other, an error, a closed window | the window answers within 50 ms; the frame of the screen at once |
 | **G12** | **A save names its screen,** and its answer fills it | `AreaCalls.cs` | G2, G3. To be of use: item 3 | the stand-in answers each of there, left out for time, not allowed, failed; a repeated save | 1.2: 0 calls after a save that brings its screen, at most 1 after any other: counted |
+
+**For the piece that sends `Openpms-Screen`** (G12): 20 saves that answer 204 answer 200 with the screen alone when one is asked for. They stay operations without an answer type (`Send<ApiEmpty>`): the transport must read `Screen` beside the answer type, for every save alike.
 
 ### 15.2 Lists in memory and the start (RD-1)
 

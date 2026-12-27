@@ -286,6 +286,13 @@ class RowTablesTests(unittest.TestCase):
         self.assertNotIn("isAnswerSecret", text(operation("createColorList", ref("Shade"), ref("ColorList")), "post"))
         self.assertIn(',screens:new[] { "getShade","getOther" })', text(dict(operation("saveShade"), **{"x-screens": ["getShade", "getOther"]}), "post"))
 
+    def test_a_screen_alone_is_not_the_answer_of_a_save_without_one(self):
+        alone = {"description": "x", "content": {"application/json": {"schema": {"type": "object", "properties": {"Screen": {"type": "object"}}}}}}
+        answer = lambda responses: gen.Generator(make_bundle({})).answer_schema({"operationId": "deleteShade", "responses": responses})
+        self.assertIsNone(answer({"204": {"description": "x"}}))
+        self.assertIsNone(answer({"200": alone, "204": {"description": "x"}}))
+        self.assertIsNotNone(answer({"200": alone}))
+
     def test_a_key_that_cannot_be_null_is_a_number(self):
         columns = {x: dict({"type": y, "format": "int64"}, **z) for x, y, z in (("ShadeNum", ["integer", "null"], {"x-references": "shade.ShadeNum"}),
                    ("OtherNum", ["integer", "null"], {}), ("FShadeNum", "integer", {"x-references": "shade.ShadeNum"}))}

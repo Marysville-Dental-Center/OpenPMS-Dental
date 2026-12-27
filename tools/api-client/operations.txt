@@ -679,6 +679,7 @@ deleteReferral
 disbandSuperFamily
 findOrCreateEmployer
 getFamilyModule
+getPatientForProgramLink
 getOrthoChartLock
 getPatient
 getPatientEdit
@@ -717,6 +718,7 @@ updateEhrPatient
 updateEmployer
 updateGuardian
 updatePatField
+showPatientField
 updatePatient
 updatePatientNote
 updatePayorType
@@ -731,6 +733,8 @@ invalidateProcedure
 getProcedureNoteSignatureKey
 getOrthoCase
 getAppointment
+getAppointmentPeriod
+getWaitingRoom
 getAllCodeGroups
 getProcedureCode
 getProcCodeNote
