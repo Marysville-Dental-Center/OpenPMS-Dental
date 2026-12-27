@@ -18,19 +18,6 @@ namespace BERATests {
 			Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)EraAutomationMode.SemiAutomatic);
 			Prefs.UpdateString(PrefName.EraNoAutoProcessCarcCodes,"");
 			EraAutoSplit.SetEnabled(false);
-			SetUpdates(("24.3.63.0",-400),("0.5.3",-30),("0.6",-1));
-		}
-
-		[TestCleanup]
-		public void Cleanup() {
-			SetUpdates(("24.3.63.0",-400));
-		}
-
-		private static void SetUpdates(params (string Version,int Days)[] arrayUpdates) {
-			DataCore.NonQ("DELETE FROM updatehistory");
-			foreach((string version,int days) in arrayUpdates) {
-				DataCore.NonQ("INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion,Signature) VALUES (CURDATE()+INTERVAL "+POut.Int(days)+" DAY,'"+POut.String(version)+"','')");
-			}
 		}
 
 		///<summary>A claim whose payment of 48.00 and 20.00 was typed by hand, and one ERA that pays the given amounts.</summary>
@@ -78,7 +65,8 @@ namespace BERATests {
 			Assert.AreEqual(isEntered ? X835Status.NotFinalized : X835Status.Unprocessed,x835.GetStatus());
 			string posted=EraSameTimeDbTests.Post(twoEras,1);
 			StringAssert.StartsWith(posted,"posting ERA 2: entered 0 ");
-			Assert.AreEqual(!isEntered,posted.Contains("already marked received"),posted);
+			Assert.AreEqual(!isEntered,posted.Contains("may already include this one"),posted);
+			Assert.IsFalse(posted.Contains("already marked received"),posted);
 			Assert.AreEqual(68,Claims.GetClaim(twoEras.Claim.ClaimNum).InsPayAmt,0.001);
 		}
 
@@ -602,9 +590,6 @@ namespace BERATests {
 				Attach(twoEras,claimSplit.ClaimNum,0);
 				Assert.IsTrue(ClaimProcs.RefreshForClaim(claimSplit.ClaimNum).All(x => x.Status==ClaimProcStatus.NotReceived));
 				StringAssert.StartsWith(SayLoops(twoEras),isPaid ? "missing" : "entered");
-				SetUpdates(("0.5.3",-30),("0.6",1));
-				StringAssert.StartsWith(SayLoops(twoEras),"entered","An ERA from before the update that brought the rule.");
-				SetUpdates(("0.5.3",-30),("0.6",-1));
 			}
 		}
 
@@ -644,19 +629,76 @@ namespace BERATests {
 			Assert.IsTrue(IsEntered(twoEras,1,out _));
 		}
 
-		///<summary>ERAs that came before the update that brought the rule stay as they were.</summary>
+		///<summary>An ERA of two years ago is asked as any other (the program was updated since), and nothing is posted for it: neither Auto Process nor the fully automatic processing enters
+		///anything or makes an insurance payment, whether the payment in the claim is another one, an earlier ERA is attached, or the paid procedure waits, or has another payment, on a claim
+		///that was split off. The same reason is given each time.</summary>
 		[TestMethod]
-		public void OnlyErasSinceTheUpdate() {
-			TwoEras twoEras=CreateTyped(true,5,3);
-			Assert.IsFalse(IsEntered(twoEras,1,out _));
-			SetUpdates(("24.3.63.0",-400),("0.5.3",-30),("0.6",1));
-			Assert.IsTrue(IsEntered(twoEras,1,out _));
-			DateTime Get(params string[] arrayVersions) {
-				return EraUnlinkedPayments.GetDateTimeOfReleaseAfter("0.5.3",arrayVersions.Select((x,i) => new UpdateHistory { ProgramVersion=x,DateTimeUpdated=new DateTime(2026,1,1+i) }).ToList());
+		[DataRow("another payment")]
+		[DataRow("an earlier ERA")]
+		[DataRow("an earlier ERA of the same amount")]//its money, typed by hand and in no insurance payment, is not this ERA's
+		[DataRow("a procedure that waits")]
+		[DataRow("the only procedure waits, the claim is not received")]
+		[DataRow("the only procedure has another payment, the claim is not received")]
+		public void OldEra_IsNotEntered_AndPostsNothingByItself(string way) {
+			DataCore.NonQ("INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion,Signature) VALUES (NOW(),'0.6','')");
+			try {
+				Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)EraAutomationMode.FullyAutomatic);
+				foreach(bool hasProcNums in new[] { true,false }) {
+					foreach(bool isFullyAutomatic in new[] { true,false }) {
+						string text=way+", numbers "+hasProcNums+", fully automatic "+isFullyAutomatic;
+						TwoEras twoEras;
+						if(way.StartsWith("an earlier ERA",StringComparison.Ordinal)) {
+							twoEras=way=="an earlier ERA" ? EraSameTimeDbTests.Create(false,hasProcNums,5,3) : EraSameTimeDbTests.Create(false,hasProcNums,48,20);
+							EraSameTimeDbTests.TypeByHand(twoEras);
+						}
+						else {
+							twoEras=CreateTyped(hasProcNums,48,way=="another payment" ? 3 : 20);
+						}
+						bool isOnlyOne=way.StartsWith("the only",StringComparison.Ordinal);
+						if(isOnlyOne) {//the ERA has the first procedure alone
+							string file=GetFile(twoEras);
+							int indexSvcSecond=file.LastIndexOf("SVC*",StringComparison.Ordinal);
+							file=file.Substring(0,indexSvcSecond)+file.Substring(file.IndexOf("SE*",indexSvcSecond,StringComparison.Ordinal));
+							file=System.Text.RegularExpressions.Regex.Replace(file,@"(CLP\*[^*]*\*[^*]*\*)[^*]*\*[^*]*",x => x.Groups[1].Value+"60*48");
+							SetFile(twoEras,"'"+POut.String(file)+"'");
+						}
+						if(isOnlyOne || way=="a procedure that waits") {
+							Claim claimSplit=SplitOff(twoEras,0);
+							Attach(twoEras,claimSplit.ClaimNum,0);
+							string claimNums=POut.Long(claimSplit.ClaimNum)+(isOnlyOne ? ","+POut.Long(twoEras.Claim.ClaimNum) : "");
+							DataCore.NonQ("UPDATE claimproc SET Status=0,InsPayAmt=0,WriteOff=0 WHERE ClaimNum IN ("+claimNums+")");
+							DataCore.NonQ("UPDATE claim SET ClaimStatus='S',InsPayAmt=0,WriteOff=0 WHERE ClaimNum IN ("+claimNums+")");
+							if(way.Contains("another payment",StringComparison.Ordinal)) {
+								DataCore.NonQ("UPDATE claimproc SET Status=1,InsPayAmt=5 WHERE ClaimNum="+POut.Long(claimSplit.ClaimNum));
+								DataCore.NonQ("UPDATE claim SET ClaimStatus='R',InsPayAmt=5 WHERE ClaimNum="+POut.Long(claimSplit.ClaimNum));
+							}
+						}
+						DataCore.NonQ("UPDATE etrans SET DateTimeTrans=DateTimeTrans-INTERVAL 2 YEAR WHERE EtransNum IN ("+string.Join(",",twoEras.ArrayEtransNums)+")");
+						X835 x835=twoEras.Load(1,out _);
+						Assert.IsTrue(x835.EtransSource.DateTimeTrans<DateTime.Today.AddYears(-1));
+						Assert.AreEqual(isOnlyOne ? 1 : 2,x835.ListClaimsPaid.Single().ListProcs.Count);
+						string before=GetRows(twoEras);
+						x835=twoEras.Load(1,out List<Etrans835Attach> listAttaches);
+						EraAutomationResult result=Etranss.TryAutoProcessEraEob(x835,listAttaches,isFullyAutomatic);
+						Assert.AreEqual(0,result.CountClaimsProcessed,text);
+						Assert.IsFalse(result.IsPaymentFinalized,text);
+						Assert.AreEqual(before,GetRows(twoEras),text);
+						StringAssert.Contains(result.ListClaimErrors.Single(),"A payment on the claim was not entered from an ERA",text);
+						Assert.IsFalse(result.ListClaimErrors.Single().Contains("already marked received",StringComparison.Ordinal),text);
+						Assert.AreEqual(X835Status.Unprocessed,twoEras.Load(1,out _).GetStatus(),text);
+					}
+				}
 			}
-			Assert.AreEqual(new DateTime(2026,1,4),Get("24.3.63.0","26.2.10.0","0.5.3","0.5.4","0.6"));
-			Assert.AreEqual(new DateTime(2026,1,2),Get("0.5.3","0.10"));
-			Assert.AreEqual(DateTime.MinValue,Get("24.3.63.0","0.5.3",""));
+			finally {
+				DataCore.NonQ("DELETE FROM updatehistory WHERE ProgramVersion='0.6'");
+			}
+		}
+
+		///<summary>The claims of the patient, their rows and insurance payments.</summary>
+		private static string GetRows(TwoEras twoEras) {
+			return DataCore.GetTable("SELECT claim.ClaimNum,ClaimStatus,claim.InsPayAmt,ClaimProcNum,ProcNum,claimproc.Status,claimproc.InsPayAmt AS Paid,claimproc.WriteOff,claimproc.ClaimPaymentNum,Etrans835AttachNum "
+				+"FROM claim INNER JOIN claimproc ON claimproc.ClaimNum=claim.ClaimNum WHERE claim.PatNum="+POut.Long(twoEras.Patient.PatNum)+" ORDER BY ClaimProcNum")
+				.Select().Select(x => string.Join(" ",x.ItemArray)).Aggregate("",(x,y) => x+y+"\r\n");
 		}
 
 		///<summary>What has to be read is read once for all claims of the ERA, and nothing is read when the amounts are there.</summary>
@@ -664,7 +706,7 @@ namespace BERATests {
 		public void ManyClaims_AreReadOnce() {
 			X835 x835=LoadMany(3,5,3,out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
 			Assert.AreEqual(0,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
-			Assert.AreEqual(2,x835.PaymentLookups.CountReads,"the updates, the insurance payments");
+			Assert.AreEqual(1,x835.PaymentLookups.CountReads,"the insurance payments");
 			x835=LoadMany(3,48,20,out listAttaches,out listClaimProcs);
 			Assert.AreEqual(3,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
 			Assert.AreEqual(0,x835.PaymentLookups.CountReads);

@@ -3433,22 +3433,23 @@ namespace OpenPmsDentalBusiness {
 
 	}
 
+	///<summary>Stored in etrans835.Status by its number, so a new value goes to the end.</summary>
 	public enum X835Status {
-		///<summary>1 - Just a place holder if there is an issue.  Should never show in UI.</summary>
+		///<summary>0 - Just a place holder if there is an issue.  Should never show in UI.</summary>
 		None,
-		///<summary>2 - There are no received claims attached to the ERA.  There can be one or more detached claims on the ERA.</summary>
+		///<summary>1 - There are no received claims attached to the ERA.  There can be one or more detached claims on the ERA.</summary>
 		Unprocessed,
-		///<summary>3 - Some claims for this ERA have had financial information entered, no finalaized claim payment.</summary>
+		///<summary>2 - Some claims for this ERA have had financial information entered, no finalaized claim payment.</summary>
 		Partial,
-		///<summary>4 - Ignores manually detached.  All claims for this ERA have had financial information entered, no finalaized claim payment.</summary>
+		///<summary>3 - Ignores manually detached.  All claims for this ERA have had financial information entered, no finalaized claim payment.</summary>
 		NotFinalized,
-		///<summary>5 - Some claims have been manually detached but all other claims have had financial information entered and finalaized claim payment created.</summary>
+		///<summary>4 - Some claims have been manually detached but all other claims have had financial information entered and finalaized claim payment created.</summary>
 		[Description("Finalized*")]
 		FinalizedSomeDetached,
-		///<summary>6 - All claims have been manually detached.</summary>
+		///<summary>5 - All claims have been manually detached.</summary>
 		[Description("Finalized*")]
 		FinalizedAllDetached,
-		///<summary>7 - All claims for this ERA have had financial information entered and a finalaized claim payment was created.</summary>
+		///<summary>6 - All claims for this ERA have had financial information entered and a finalaized claim payment was created.</summary>
 		Finalized,
 	}
 
@@ -4431,15 +4432,16 @@ namespace OpenPmsDentalBusiness {
 					+"This ERA may have been received twice."));
 			}
 			bool is835ClaimSupplemental=claimPaid.GetIsSupplemental(listAttaches,listClaimProcsAll);
-			if(!is835ClaimProcessed && is835ClaimSupplemental
-				&& (EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches) || claimPaid.MayBeProcessed(listClaimProcsAll,listAttaches)))
-			{
+			//Also the first payment: a payment in the claim, or in one that was split off from it, that may be this one (EraUnlinkedPayments).
+			bool mayPaymentBeThere=!is835ClaimProcessed && (claimPaid.MayBeProcessed(listClaimProcsAll,listAttaches)
+				|| (is835ClaimSupplemental && EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches)));
+			if(mayPaymentBeThere) {
 				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on the claim was not entered from an ERA, and may already include this one. "
 					+"Check the claim. If this payment is missing there, enter it from the ERA by hand."));
 			}
 			bool areAnyClaimProcsReceived=listClaimProcsForClaim.Any(x => ClaimProcs.GetInsPaidStatuses().Contains(x.Status));
 			//Autoprocessing can only happen if payment is supplemental and claim is received OR payment is not supplemental and claim is not received.
-			if(!is835ClaimSupplemental && areAnyClaimProcsReceived) {
+			if(!is835ClaimSupplemental && areAnyClaimProcsReceived && !mayPaymentBeThere) {
 				stringBuilderErrorMessage.AppendLine(Lans.g("X835","The ERA should be providing the initial payment, "
 					+"but some claim procedures are already marked received."));
 			}

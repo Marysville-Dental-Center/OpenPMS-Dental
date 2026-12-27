@@ -9,24 +9,6 @@ using System.Linq;
 
 namespace OpenPmsDentalBusiness {
 	public static class EraUnlinkedPayments {
-		///<summary>The last release without this rule. The rule starts with the first release above it that the database was updated to.</summary>
-		public const string LastReleaseWithoutRule="0.5.3";
-
-		///<summary>The one place that says which ERAs the rule is for: those that came since the update that brought it. For older ones too: return DateTime.MinValue.</summary>
-		public static DateTime GetDateTimeFirstEra() {
-			return GetDateTimeOfReleaseAfter(LastReleaseWithoutRule,UpdateHistories.GetAll());
-		}
-
-		///<summary>When the database was updated to the first release above the given one. Open Dental's versions, which have four parts, are not releases of this
-		///program. MinValue when there is none.</summary>
-		public static DateTime GetDateTimeOfReleaseAfter(string release,List<UpdateHistory> listUpdateHistories) {
-			return listUpdateHistories
-				.Where(x => (x.ProgramVersion??"").Split('.').Length<4 && ForkVersions.CompareReleaseVersions(x.ProgramVersion,release)>0)
-				.Select(x => x.DateTimeUpdated)
-				.DefaultIfEmpty(DateTime.MinValue)
-				.Min();
-		}
-
 		///<summary>True when the ERA claim pays something and the claim's rows, which name no ERA, show neither its check number nor its amount: the payment is still to be entered,
 		///or a person has to look. When the payer split the claim over several CLP loops: the money of all of them, and the rows on the claims of all of them. listClaimProcsAll,
 		///listEtrans835Attaches: of all claims of the ERA, so that what has to be read is read once for all of them.</summary>
@@ -61,9 +43,6 @@ namespace OpenPmsDentalBusiness {
 			//The payer's amounts on the claim itself are in the claim's payment, and staff may have left them out.
 			decimal paidEraProcs=Math.Round(listProcs.Sum(x => x.InsPaid),2);
 			if(listRowsOfAmount.Any(x => IsAmountInRows(paidEra,listProcs,x) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcs,x)))) {
-				return false;
-			}
-			if(hx835_Claim.Era.EtransSource.DateTimeTrans<eraPaymentLookups.GetDateTimeFirstEra()) {
 				return false;
 			}
 			if(eraPaymentLookups.IsCheckNumOfAnyRow(hx835_Claim.Era.TransRefNum,listRows,listClaimProcsAll)) {
@@ -113,7 +92,6 @@ namespace OpenPmsDentalBusiness {
 
 	///<summary>What EraUnlinkedPayments has to read, held by the X835: nothing until a payment is not found by its amount, then one read each for all claims of the ERA.</summary>
 	public class EraPaymentLookups {
-		private DateTime? _dateTimeFirstEra;
 		private readonly Dictionary<long,string> _dictCheckNums=new Dictionary<long,string>();
 		private readonly Dictionary<long,Etrans835> _dictEtrans835s=new Dictionary<long,Etrans835>();
 		private readonly HashSet<long> _hashSetEtransNumsRead=new HashSet<long>();
@@ -121,14 +99,6 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>How many times the database was asked.</summary>
 		public int CountReads { get; private set; }
-
-		public DateTime GetDateTimeFirstEra() {
-			if(_dateTimeFirstEra==null) {
-				CountReads++;
-				_dateTimeFirstEra=EraUnlinkedPayments.GetDateTimeFirstEra();
-			}
-			return _dateTimeFirstEra.Value;
-		}
 
 		///<summary>The given attaches, and those of the claims that were split off from this ERA when a received row is on one of them. What was read for the ERA has the attaches of the claims that
 		///its CLP loops pay; another ERA can have been attached to a claim that was split off.</summary>

@@ -955,7 +955,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<long> listClaimNums=listMatchedClaims.Select(x => x.ClaimNum).ToList();
 			List<ClaimProc> listClaimProcsAll=ClaimProcs.RefreshForClaims(listClaimNums);
-			List<Hx835_ShortClaimProc>listShortClaimProcsAll=listClaimProcsAll.Select(x => new Hx835_ShortClaimProc(x)).ToList();
+			//The rows on claims that staff split off from this ERA's are only read, for whether a payment is or may be there already (the status in the list reads them too).
+			List<Hx835_ShortClaimProc> listShortClaimProcsSplitOff=Hx835_ShortClaimProc.RefreshForClaims(listAttaches
+				.Where(x => x.EtransNum==x835.EtransSource.EtransNum && x.ClaimNum!=0 && !listClaimNums.Contains(x.ClaimNum)).Select(x => x.ClaimNum).Distinct().ToList());
+			List<Hx835_ShortClaimProc>listShortClaimProcsAll=listClaimProcsAll.Select(x => new Hx835_ShortClaimProc(x)).Concat(listShortClaimProcsSplitOff).ToList();
 			List<Hx835_ShortClaim> listShortClaims=listMatchedClaims.Select(x => new Hx835_ShortClaim(x)).ToList();
 			X835Status status=x835.GetStatus(x835.GetClaimDataList(listShortClaims),listShortClaimProcsAll,listAttaches);
 			if(!status.In(X835Status.Unprocessed,X835Status.Partial,X835Status.NotFinalized)) {
@@ -972,7 +975,7 @@ namespace OpenPmsDentalBusiness{
 			List<ClaimProc> listReceivedClaimProcs=new List<ClaimProc>();
 			for(int i=0;i<listClaimsPaidToProcess.Count;i++) {
 				//Need to refresh this list in each loop iteration because listClaimProcsAll may have changed.
-				listShortClaimProcsAll=listClaimProcsAll.Select(x => new Hx835_ShortClaimProc(x)).ToList();
+				listShortClaimProcsAll=listClaimProcsAll.Select(x => new Hx835_ShortClaimProc(x)).Concat(listShortClaimProcsSplitOff).ToList();
 				if(listClaimsPaidToProcess[i].IsProcessed(listShortClaimProcsAll,listAttaches)) {
 					automationResult.CountClaimsAlreadyProcessed++;
 					continue;

@@ -3961,8 +3961,8 @@ Asked as cards.
 - **The look of Reconcile Medications and Reconcile Allergies** (gallery G-RECONCILE) and of **Insurance Claims, Edit Claim, Clearinghouses and the question box** (gallery G-LEGACY-SENDS): "Approve (Recommended)", for both. With the
   second: It Went Out takes effect at once and the other button asks first; other claims of the same file are named; "Get Reports first" is a warning that can be passed.
 - **A double click on a text of a mount** asks the permission to edit images, as Layout does: "Yes, require it (Recommended)".
-- **ERAs whose payment was never entered** are shown as unprocessed also when they came before the update: "Yes, all of them".
-- **The e-mail of a statement that covers part of an account** names the amount of that statement: "The statement's (Recommended)".
+- **ERAs whose payment was never entered** are shown as unprocessed ([port note](../port-notes/B-ERA.md)) also when they came before the update: "Yes, all of them".
+- **The e-mail of a statement that covers part of an account** names the amount of that statement ([port note](../port-notes/SP-STMT.md)): "The statement's (Recommended)".
 - **Import of forms and Reconcile Problems,** all three: point out names that look almost alike; do not tick medications to be stopped when the form showed the patient an empty list; show the text of a problem entered as Other
   (a picture first).
 - **An allergy that the patient erases from the box of an eForm** is offered to be stopped and is not ticked, so a person decides: "Point it out (Recommended)".

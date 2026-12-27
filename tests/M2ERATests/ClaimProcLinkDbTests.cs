@@ -288,14 +288,6 @@ namespace M2ERATests {
 			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=0 WHERE ClaimNum="+POut.Long(eraCase.Claim.ClaimNum));
 			Assert.IsFalse(IsProcessed(eraImport2),"No row shows the second payment (B-ERA.md, An ERA whose payment no row shows).");
 			Assert.IsTrue(IsProcessed(eraImport1));
-			//For ERAs that came before the release with that rule the old matching (which took the first ERA's claimprocs for this one) is kept.
-			DataCore.NonQ("INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion,Signature) VALUES (NOW(),'99.1','')");
-			try {
-				Assert.IsTrue(IsProcessed(eraImport2));
-			}
-			finally {
-				DataCore.NonQ("DELETE FROM updatehistory WHERE ProgramVersion='99.1'");
-			}
 			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum="+POut.Long(GetAttachNum(eraImport1))+" WHERE ClaimNum="+POut.Long(eraCase.Claim.ClaimNum));
 			//Automatic processing enters the second payment as supplemental claimprocs linked to the second ERA claim.
 			Reload(eraImport2);

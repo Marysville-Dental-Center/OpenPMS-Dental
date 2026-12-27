@@ -106,7 +106,7 @@ When the payer split the claim over several CLP loops, the loops are entered tog
 
 A procedure without its number in the ERA is matched as before: by the code, and in a loop whose claim has an earlier ERA only with a supplemental row, whichever claim the row is on. So an ERA with codes only can stay Unprocessed when its payment is a received row on a claim that was split off.
 
-Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pay nothing are as before. Such an ERA claim is never posted by itself: automatic processing refuses it because a payment of unknown origin is there, or because the claim is received already.
+Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pay nothing are as before. Such an ERA claim is never posted by itself: automatic processing leaves it to staff with one reason, "A payment on the claim was not entered from an ERA, and may already include this one.", whether the ERA is the claim's first payment or a supplemental one, and whether the payment is in the claim or in one that was split off from it (`Etranss.TryAutoProcessEraEob` reads the rows of these claims too; before, a payment entered there was not seen, and the reason given was another one). Since its claim is not entered, the ERA gets no insurance payment by itself either; before, one that counted as entered and was in no insurance payment (Not Finalized) got one with the typed rows when their amount together was the ERA's, for example the money of an earlier ERA of the same amount.
 
 **What the payment in the claim decides.** `Hx835_Claim.MayBeProcessed` is the matching without this rule, and of two ERAs of one time also the one from before the second was a supplemental payment. It stands where the status would open or close something although a payment is in the claim, whichever ERA it is from:
 
@@ -134,87 +134,203 @@ It takes one query (deleting a payment a second one, for its claims), none when 
 
 What can still be shown as Unprocessed without need: a payment typed by hand that holds two ERAs' money, without either check number. Telling it for certain takes the earlier ERA's amount for the claim, which is only in its file.
 
-**Since when:** ERAs that came since the update to the first release above 0.5.3 (`EraUnlinkedPayments.GetDateTimeFirstEra`, from `updatehistory`; Open Dental's versions there have four parts and are left out). A database without such a row has the rule for all ERAs. The method is the one place to change if older ERAs shall be shown so too.
+**Since when:** all ERAs, however old (owner, 2026-12-27: "Yes, all of them"). The list shows the stored status and works nothing out, so an older ERA changes there when its status is worked out again: when the ERA is opened and closed, when its insurance payment is saved (above), or by the one pass of the OpenPMS API over the stored statuses (below), where the API has done it. Nothing is posted by a new status: an old ERA that turns to Unprocessed is refused by automatic processing as any other whose claim has a payment (`OldEra_IsNotEntered_AndPostsNothingByItself`), and the fully automatic processing takes only the ERAs that are being imported.
 
-**Reads:** nothing while amounts are found; else one read each for all claims of the ERA (updates, insurance payments, other ERAs), kept by the `X835` (`EraPaymentLookups`). Measured with one ERA of 400 claims: 30 ms for the status of all when the amounts are found, 50 to 70 ms when none is, with two reads.
+**The order of the rule,** the same in the program and in the OpenPMS API, for each claim of the ERA (CLP loop):
+
+1. Not attached to a claim, or the claim is not received: not entered, as before.
+2. A row names this ERA claim (`claimproc.Etrans835AttachNum`): entered. Nothing below is asked.
+3. Rows that name another ERA's claim are left out. When the rest does not match the ERA's procedures (first the loop alone, then all loops of the claim together): not entered, as before.
+4. A reversal, a preauthorization, or a claim whose loops together pay 0.00: entered.
+5. The amount is in the rows (the first point of the list above): entered.
+6. The ERA's check or EFT number is that of an insurance payment one of the rows is in: entered.
+7. The claim has an earlier ERA with the same number and payer: entered.
+8. Otherwise not entered.
+
+The date of the ERA is in none of them. The ERA's status then follows from its claims as before: Unprocessed when none is entered, Partial when some are, Not Finalized when one of them is in no insurance payment, else Finalized.
+
+**The one pass over the stored statuses** is a job of the OpenPMS API, once after its deploy, in small portions. The program has none. It
+
+- takes the rows of `etrans835` whose `Status` is Partial (2), Not Finalized (3), Finalized with detached claims (4) or Finalized (6), of any date. Unprocessed cannot become less, and an ERA whose claims are all detached (5) has none to ask;
+- works the status out as the closing ERA window does, from the ERA's file and what the claims have now. An ERA whose file cannot be read, or whose file has another number than the row, is left alone and counted;
+- stores it only when it is Unprocessed (1), Partial (2) or Not Finalized (3) and less than the stored one, and changes no other column: an ERA is put before people again, and none is taken out of the list without anyone having looked;
+- posts nothing, splits nothing and finalizes nothing, and logs how many ERAs it looked at, changed and could not read, by number only.
+
+**Reads:** nothing while amounts are found; else one read each for all claims of the ERA (insurance payments, other ERAs, claims that were split off), kept by the `X835` (`EraPaymentLookups`). Measured with one ERA of 400 claims: 30 ms for the status of all when the amounts are found, 50 to 70 ms when none is, with two reads. The list of 400 ERAs takes 10 ms, since it reads the stored status only; working out the status of all 400, two years old and half of them without their payment in a row, takes 1.3 seconds, with and without the older ERAs in the rule.
 
 **Tests:** `EraUnlinkedPaymentsDbTests`. The OpenPMS API needs the same rule for the status of an ERA and for its posting.
 
-**How many stored ERAs would turn** if the rule were for older ones too. The query counts only and changes nothing. `A` is with an earlier ERA attached, `B` without one; of both, how many have the same check number and so stay entered.
+**How many stored ERAs turn.** The query reads only and gives one line of numbers: all ERAs, those with a status that can become less, those whose file could be read, and of these the ones that would turn to Unprocessed or Partial, by age, with the ERA claims whose payment is in no row. Replace `practice` by the name of the database. The time follows the number of ERA claims: 13 seconds for 21,000 in 2,500 ERAs, 34 seconds for 48,000 in 6,000 (45 MB of files, MariaDB 10.11).
+
+It follows the rule above. Where it differs from the program, it mostly counts too few:
+
+- Too few: the ERA's procedures are not matched with the rows. A claim whose rows have the ERA's amount but another deductible, write-off or allowed amount counts as entered here, and so does a received claim with a reversal, a preauthorization or a payment of 0.00.
+- Too few: a file that cannot be read is left out (the difference between `ErasAsked` and `ErasRead`), and an ERA that would only go from Finalized to Not Finalized is not counted.
+- Too many, rarely: when the payer took a payment back in the same ERA and left out its own number of the claim in some of the CLP loops, loops that the program takes together can be judged alone.
+- `TurnedForAnotherReason` are ERAs in which no payment is missing by this rule, but a claim is attached to none or is not received any more: they would have turned without the rule too, once their status was worked out.
 
 ```sql
--- Counts only, changes nothing: ERA claims by the year of the ERA whose payment no row of the claim shows.
--- One line for each claim of an ERA (its CLP segment); an ERA claim with a row that names it (claimproc.Etrans835AttachNum) is entered and left out,
--- and so are reversals, preauthorizations and ERA claims that pay nothing. A second payment for one procedure whose row shows it is counted too,
--- because the ERA's procedures are not read here, so the numbers are the most that can turn.
-WITH eraclaim AS (
-	SELECT a.EtransNum,a.ClpSegmentIndex,MIN(a.ClaimNum) AS ClaimNum,MAX(e.DateTimeTrans) AS DateTimeTrans,MAX(e.EtransMessageTextNum) AS EtransMessageTextNum
-	FROM etrans835attach a
-	INNER JOIN etrans e ON e.EtransNum=a.EtransNum AND e.Etype=27
-	INNER JOIN claim c ON c.ClaimNum=a.ClaimNum AND c.ClaimType<>'PreAuth'
-	GROUP BY a.EtransNum,a.ClpSegmentIndex
+-- Counts only, changes nothing: stored ERAs that go back to Unprocessed or Partial because no row of a claim shows the payment. One line of numbers.
+-- An ERA with a stored status Partial (2), Not Finalized (3) or Finalized (4, 6) turns when fewer of its claims are entered by the rule than the status says.
+-- If it takes too long: put AND e.EtransMessageTextNum % 2=0 after e.Etype=27 in the first part (filepart), run it again with =1, and add the numbers from ErasRead on.
+WITH filepart AS (
+	-- Each file split where a claim payment (CLP) begins and, in it, where a procedure (SVC) begins: LoopNo 1 is what stands before the first claim. One line for each part.
+	SELECT f.EtransMessageTextNum,j.LoopNo,j.PartNo,
+		CAST(1+(CHAR_LENGTH(j.Part)-CHAR_LENGTH(REPLACE(j.Part,f.Term,'')))/CHAR_LENGTH(f.Term) AS UNSIGNED) AS Segments,
+		CAST((CHAR_LENGTH(j.Part)-CHAR_LENGTH(REPLACE(j.Part,CONCAT(f.Term,'GS',f.Sep),'')))/CHAR_LENGTH(CONCAT(f.Term,'GS',f.Sep)) AS UNSIGNED) AS Groups,
+		CAST((CHAR_LENGTH(j.Part)-CHAR_LENGTH(REPLACE(j.Part,CONCAT(f.Term,'ST',f.Sep),'')))/CHAR_LENGTH(CONCAT(f.Term,'ST',f.Sep)) AS UNSIGNED) AS Sets,
+		CAST(IF(INSTR(j.Part,CONCAT(f.Term,'ST',f.Sep)),SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(j.Part,CONCAT(f.Term,'ST',f.Sep),-1),f.Term,1),f.Sep,2),f.Sep,-1),'') AS CHAR(20)) AS TranSet,
+		CAST(IF(j.PartNo=1,SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,1),f.Sep,-1),'') AS CHAR(50)) AS Clp01,
+		CAST(IF(j.PartNo=1,SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,2),f.Sep,-1),'') AS CHAR(5)) AS Clp02,
+		CAST(IF(j.PartNo=1,SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,7),f.Sep,-1),'') AS CHAR(50)) AS Clp07,
+		CAST(IF(j.PartNo=1 AND INSTR(j.Part,CONCAT(f.Term,'NM1',f.Sep,'QC',f.Sep)),
+			CONCAT(SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(SUBSTRING_INDEX(j.Part,CONCAT(f.Term,'NM1',f.Sep,'QC',f.Sep),-1),f.Term,1),REPEAT(f.Sep,4)),f.Sep,2),f.Sep,-1),'|',SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(SUBSTRING_INDEX(j.Part,CONCAT(f.Term,'NM1',f.Sep,'QC',f.Sep),-1),f.Term,1),REPEAT(f.Sep,4)),f.Sep,3),f.Sep,-1)),'') AS CHAR(100)) AS PatName,
+		CAST(IF(j.LoopNo=1,'0',IF(j.PartNo=1,SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,4),f.Sep,-1),SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,3),f.Sep,-1))) AS DECIMAL(12,2)) AS Paid,
+		CAST(IF(j.PartNo=1,'',SUBSTRING_INDEX(SUBSTRING_INDEX(IF(SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,6),f.Sep,-1)='',SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,1),f.Sep,-1),SUBSTRING_INDEX(SUBSTRING_INDEX(CONCAT(SUBSTRING_INDEX(j.Part,f.Term,1),REPEAT(f.Sep,8)),f.Sep,6),f.Sep,-1)),f.Sub,2),f.Sub,-1)) AS CHAR(30)) AS ProcCode,
+		CAST(IF(j.PartNo>1 AND INSTR(j.Part,CONCAT(f.Term,'REF',f.Sep,'6R',f.Sep)) AND SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(j.Part,CONCAT(f.Term,'REF',f.Sep,'6R',f.Sep),-1),f.Term,1),f.Sep,1) RLIKE '^(p[0-9]+|[xy][0-9]+/[^/]*/[^/]*)$',
+			SUBSTRING(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(j.Part,CONCAT(f.Term,'REF',f.Sep,'6R',f.Sep),-1),f.Term,1),f.Sep,1),2),'0') AS UNSIGNED) AS ProcNum
+	FROM (
+		SELECT t.EtransMessageTextNum,t.Sep,t.Sub,t.Term,
+			CONCAT('[["',REPLACE(REPLACE(SUBSTRING(JSON_QUOTE(t.Txt),2),CONCAT(t.Term,'CLP',t.Sep),'"],["'),CONCAT(t.Term,'SVC',t.Sep),'","'),']]') AS Json
+		FROM (
+			SELECT x.EtransMessageTextNum,REPLACE(REPLACE(x.MessageText,'\r',''),'\n','') AS Txt,SUBSTRING(x.MessageText,4,1) AS Sep,
+				SUBSTRING(REPLACE(REPLACE(LEFT(x.MessageText,120),'\r',''),'\n',''),105,1) AS Sub,SUBSTRING(REPLACE(REPLACE(LEFT(x.MessageText,120),'\r',''),'\n',''),106,1) AS Term
+			FROM `practice`.etransmessagetext x
+			WHERE LEFT(x.MessageText,3)='ISA' AND x.EtransMessageTextNum IN (SELECT e.EtransMessageTextNum FROM `practice`.etrans e
+				INNER JOIN `practice`.etrans835 s ON s.EtransNum=e.EtransNum AND s.Status IN (2,3,4,6) WHERE e.Etype=27)
+		) t
+	) f
+	INNER JOIN JSON_TABLE(f.Json,'$[*]' COLUMNS(LoopNo FOR ORDINALITY,NESTED PATH '$[*]' COLUMNS(PartNo FOR ORDINALITY,Part LONGTEXT PATH '$'))) j
 ),
-clp AS (
-	SELECT x.*,SUBSTRING_INDEX(SUBSTRING_INDEX(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),SUBSTRING(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),106,1),
-			x.ClpSegmentIndex+1),SUBSTRING(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),106,1),-1) AS Segment,
-		SUBSTRING(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),4,1) AS Sep
+fileloop AS (
+	SELECT EtransMessageTextNum,LoopNo,SUM(Segments) AS Segments,SUM(Groups) AS Groups,SUM(Sets) AS Sets,
+		SUBSTRING(MAX(IF(Sets>0,CONCAT(LPAD(PartNo,8,'0'),TranSet),'')),9) AS TranSet,
+		MAX(Clp01) AS Clp01,MAX(Clp02) AS Clp02,MAX(Clp07) AS Clp07,MAX(PatName) AS PatName,SUM(IF(PartNo=1,Paid,0)) AS ClpPaid,
+		SUM(IF(PartNo>1,Paid,0)) AS ProcsPaid,SUM(PartNo>1 AND Paid<>0) AS CountPaid,MAX(IF(PartNo>1 AND Paid<>0,ProcCode,'')) AS PaidCode,MAX(IF(PartNo>1 AND Paid<>0,ProcNum,0)) AS PaidProcNum
+	FROM filepart
+	GROUP BY EtransMessageTextNum,LoopNo
+),
+fileclaim AS (
+	-- What stands before a claim tells its segment index (as in etrans835attach.ClpSegmentIndex) and its transaction set.
+	SELECT l.EtransMessageTextNum,l.LoopNo,l.Clp01,l.Clp02,l.Clp07,l.PatName,l.ClpPaid,l.ProcsPaid,l.CountPaid,l.PaidCode,l.PaidProcNum,
+		SUM(l.Segments) OVER w AS ClpSegmentIndex,SUM(l.Groups) OVER w AS GsNo,SUM(l.Sets) OVER w AS StNo,
+		SUBSTRING(MAX(IF(l.Sets>0,CONCAT(LPAD(l.LoopNo,8,'0'),l.TranSet),'')) OVER w,9) AS TranSet
+	FROM fileloop l
+	WINDOW w AS (PARTITION BY l.EtransMessageTextNum ORDER BY l.LoopNo ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+),
+eraclaim AS (
+	-- The claims of each ERA, with the claim they are attached to: the first attach. ClaimNum 0: detached by a person; NULL: attached to none.
+	SELECT e.EtransNum,e.DateTimeTrans,s.Status,TRIM(s.TransRefNum) AS CheckNum,TRIM(s.PayerName) AS PayerName,c.*,
+		MIN(IF(c.TranSet=e.TranSetId835,c.StNo,NULL)) OVER (PARTITION BY e.EtransNum) AS StNoOfSet,
+		a.ClaimNum
+	FROM `practice`.etrans e
+	INNER JOIN `practice`.etrans835 s ON s.EtransNum=e.EtransNum AND s.Status IN (2,3,4,6)
+	INNER JOIN fileclaim c ON c.EtransMessageTextNum=e.EtransMessageTextNum AND c.LoopNo>1 AND c.GsNo=1
+	LEFT JOIN (
+		SELECT x.EtransNum,x.ClpSegmentIndex,x.ClaimNum,ROW_NUMBER() OVER (PARTITION BY x.EtransNum,x.ClpSegmentIndex ORDER BY x.DateTimeEntry,x.Etrans835AttachNum) AS Place
+		FROM `practice`.etrans835attach x
+	) a ON a.EtransNum=e.EtransNum AND a.ClpSegmentIndex=c.ClpSegmentIndex AND a.Place=1
+	WHERE e.Etype=27
+),
+eraclaimkey AS (
+	SELECT x.*,MAX(x.Clp02='22') OVER (PARTITION BY x.EtransNum,x.Clp01,x.PatName) AS HasReversal
 	FROM eraclaim x
-	INNER JOIN etransmessagetext t ON t.EtransMessageTextNum=x.EtransMessageTextNum
+	WHERE x.StNo=IFNULL(x.StNoOfSet,1)
 ),
-paid AS (
-	SELECT EtransNum,ClpSegmentIndex,ClaimNum,DateTimeTrans,
-		CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(Segment,Sep,5),Sep,-1) AS DECIMAL(12,2)) AS Paid,
-		(SELECT MAX(TRIM(e8.TransRefNum)) FROM etrans835 e8 WHERE e8.EtransNum=clp.EtransNum) AS CheckNum
-	FROM clp
-	WHERE LEFT(Segment,3)='CLP' AND SUBSTRING_INDEX(SUBSTRING_INDEX(Segment,Sep,3),Sep,-1)<>'22'
+eraclaimgroup AS (
+	-- The payer can split a claim over several CLP: they are entered together. LoopKey is the same for these.
+	SELECT x.*,IF(x.Clp01 IN ('','0') OR x.Clp02='22' OR IFNULL(x.ClaimNum,-1)=0,CONCAT('#',x.ClpSegmentIndex),CONCAT(x.Clp01,'|',x.PatName,'|',IF(x.HasReversal,x.Clp07,''))) AS LoopKey
+	FROM eraclaimkey x
 ),
-eraearlier AS (
-	SELECT p.*,
-		EXISTS(SELECT 1 FROM etrans835attach a2 INNER JOIN etrans e2 ON e2.EtransNum=a2.EtransNum
-			WHERE a2.ClaimNum=p.ClaimNum AND a2.EtransNum<>p.EtransNum
-			AND (e2.DateTimeTrans<p.DateTimeTrans OR (e2.DateTimeTrans=p.DateTimeTrans AND e2.EtransNum<p.EtransNum))) AS HasEarlier,
-		EXISTS(SELECT 1 FROM etrans835attach a2 INNER JOIN etrans835 e8 ON e8.EtransNum=a2.EtransNum
-			WHERE a2.ClaimNum=p.ClaimNum AND a2.EtransNum<>p.EtransNum AND p.CheckNum<>'' AND TRIM(e8.TransRefNum)=p.CheckNum) AS IsSameCheckInOtherEra
-	FROM paid p
-	WHERE p.Paid<>0
+eraclaimsum AS (
+	SELECT g.*,SUM(g.ClpPaid) OVER w AS Paid,SUM(g.ProcsPaid) OVER w AS PaidProcs,SUM(g.CountPaid) OVER w AS CountPaidAll,
+		MAX(g.PaidCode) OVER w AS Code,MAX(g.PaidProcNum) OVER w AS ProcNumEra,
+		EXISTS(SELECT 1 FROM `practice`.claim c WHERE c.ClaimNum=g.ClaimNum AND c.ClaimStatus='R') AS IsReceived,
+		EXISTS(SELECT 1 FROM `practice`.etrans835attach a2 INNER JOIN `practice`.etrans e2 ON e2.EtransNum=a2.EtransNum
+			WHERE a2.ClaimNum=g.ClaimNum AND g.ClaimNum>0 AND a2.EtransNum<>g.EtransNum
+			AND (e2.DateTimeTrans<g.DateTimeTrans OR (e2.DateTimeTrans=g.DateTimeTrans AND e2.EtransNum<g.EtransNum))) AS HasEarlier,
+		EXISTS(SELECT 1 FROM `practice`.etrans835attach a2 INNER JOIN `practice`.etrans e2 ON e2.EtransNum=a2.EtransNum
+			INNER JOIN `practice`.etrans835 s2 ON s2.EtransNum=a2.EtransNum
+			WHERE a2.ClaimNum=g.ClaimNum AND g.ClaimNum>0 AND a2.EtransNum<>g.EtransNum
+			AND (e2.DateTimeTrans<g.DateTimeTrans OR (e2.DateTimeTrans=g.DateTimeTrans AND e2.EtransNum<g.EtransNum))
+			AND g.CheckNum<>'' AND TRIM(s2.TransRefNum)=g.CheckNum AND TRIM(s2.PayerName)=g.PayerName) AS IsSamePaymentEarlier
+	FROM eraclaimgroup g
+	WINDOW w AS (PARTITION BY g.EtransNum,g.LoopKey)
 ),
-pay AS (
-	-- The rows that may hold the payment: received or supplemental, of the claims this ERA claim is attached to, naming no ERA claim that still exists.
-	SELECT p.EtransNum,p.ClpSegmentIndex,cp.ProcNum,cp.Status,cp.InsPayAmt,cp.ClaimPaymentNum,
-		(cp.InsPayAmt<>0 OR cp.WriteOff NOT IN (0,-1) OR cp.DedApplied NOT IN (0,-1) OR cp.AllowedOverride<>-1) AS IsFilled,
-		IFNULL(p.CheckNum<>'' AND TRIM(cpay.CheckNum) IN (p.CheckNum,TRIM(LEFT(p.CheckNum,25))),0) AS IsSameCheck
-	FROM eraearlier p
-	INNER JOIN claimproc cp ON cp.Status IN (1,4) AND cp.ClaimNum IN (
-		SELECT a.ClaimNum FROM etrans835attach a WHERE a.EtransNum=p.EtransNum AND a.ClpSegmentIndex=p.ClpSegmentIndex)
-	LEFT JOIN claimpayment cpay ON cpay.ClaimPaymentNum=cp.ClaimPaymentNum
-	WHERE NOT EXISTS(SELECT 1 FROM etrans835attach a3 WHERE a3.Etrans835AttachNum=cp.Etrans835AttachNum)
+claimrow AS (
+	-- The received and supplemental rows on the claims of the loops that are entered together, also on claims that staff split off. IsList1: not of another
+	-- ERA, and not a received row on a claim that has an earlier ERA (that ERA's payment). IsList2: the supplemental rows alone.
+	SELECT g.EtransNum,g.LoopKey,g.ClpSegmentIndex,g.DateTimeTrans,g.Status,g.ClaimNum,g.Clp02,g.IsReceived,g.HasEarlier,g.IsSamePaymentEarlier,g.Paid,g.PaidProcs,g.CountPaidAll,g.Code,g.ProcNumEra,
+		cp.ProcNum,cp.Status AS RowStatus,cp.ClaimPaymentNum,cp.CodeSent,IFNULL(CAST(cp.InsPayAmt AS DECIMAL(14,4)),0) AS Amt,
+		ROW_NUMBER() OVER (PARTITION BY g.EtransNum,g.LoopKey,cp.ClaimProcNum ORDER BY g.ClpSegmentIndex,a.ClaimNum)=1 AS IsFirst,
+		IFNULL(k.EtransNum=g.EtransNum AND k.ClpSegmentIndex=g.ClpSegmentIndex,0) AS IsOwn,
+		cp.ClaimProcNum IS NOT NULL AND k.Etrans835AttachNum IS NULL AND (cp.Status=4 OR NOT EXISTS(SELECT 1 FROM `practice`.etrans835attach a2
+			INNER JOIN `practice`.etrans e2 ON e2.EtransNum=a2.EtransNum WHERE a2.ClaimNum=cp.ClaimNum AND a2.EtransNum<>g.EtransNum
+			AND (e2.DateTimeTrans<g.DateTimeTrans OR (e2.DateTimeTrans=g.DateTimeTrans AND e2.EtransNum<g.EtransNum)))) AS IsList1,
+		IFNULL(k.Etrans835AttachNum IS NULL AND cp.Status=4,0) AS IsList2,
+		IFNULL(k.Etrans835AttachNum IS NULL AND g.CheckNum<>'' AND TRIM(p.CheckNum) IN (g.CheckNum,TRIM(LEFT(g.CheckNum,25))),0) AS IsSameCheck
+	FROM eraclaimsum g
+	LEFT JOIN (SELECT DISTINCT x.EtransNum,x.ClpSegmentIndex,x.ClaimNum FROM `practice`.etrans835attach x WHERE x.ClaimNum>0) a ON a.EtransNum=g.EtransNum AND a.ClpSegmentIndex=g.ClpSegmentIndex
+	LEFT JOIN `practice`.claimproc cp ON cp.ClaimNum=a.ClaimNum AND cp.Status IN (1,4)
+	LEFT JOIN `practice`.etrans835attach k ON k.Etrans835AttachNum=cp.Etrans835AttachNum
+	LEFT JOIN `practice`.claimpayment p ON p.ClaimPaymentNum=cp.ClaimPaymentNum AND cp.ClaimPaymentNum>0
+),
+claimrowsum AS (
+	SELECT r.*,
+		SUM(IF(r.IsFirst AND r.IsList1,r.Amt,0)) OVER w AS SumAll,
+		SUM(IF(r.IsFirst AND r.IsList1 AND r.RowStatus=1,r.Amt,0)) OVER w AS SumReceived,
+		SUM(IF(r.IsFirst AND r.IsList2,r.Amt,0)) OVER w AS SumSupplemental,
+		SUM(IF(r.IsFirst AND r.IsList1,r.Amt,0)) OVER wp AS SumPayment1,
+		SUM(IF(r.IsFirst AND r.IsList2,r.Amt,0)) OVER wp AS SumPayment2,
+		MAX(r.IsList1 AND r.ProcNum=r.ProcNumEra AND r.ProcNumEra>0) OVER w AS HasProcRow1,
+		MAX(r.IsList2 AND r.ProcNum=r.ProcNumEra AND r.ProcNumEra>0) OVER w AS HasProcRow2
+	FROM claimrow r
+	WINDOW w AS (PARTITION BY r.EtransNum,r.LoopKey),wp AS (PARTITION BY r.EtransNum,r.LoopKey,r.ClaimPaymentNum)
+),
+claimrowfound AS (
+	SELECT r.*,
+		MAX(IFNULL(r.IsOwn OR r.IsSameCheck OR (r.IsList1 AND (
+			ROUND(r.SumAll,2) IN (r.Paid,NULLIF(r.PaidProcs,0)) OR ROUND(r.SumReceived,2) IN (r.Paid,NULLIF(r.PaidProcs,0)) OR ROUND(r.SumSupplemental,2) IN (r.Paid,NULLIF(r.PaidProcs,0))
+			OR (r.ClaimPaymentNum<>0 AND ROUND(r.SumPayment1,2) IN (r.Paid,NULLIF(r.PaidProcs,0)))
+			OR (ROUND(r.Amt,2) IN (r.Paid,NULLIF(r.PaidProcs,0)) AND (r.ProcNum=0 OR (r.CountPaidAll=1 AND IF(r.HasProcRow1,r.ProcNum=r.ProcNumEra,r.CodeSent=r.Code)))))),0)) OVER w AS IsFound1,
+		MAX(IFNULL(r.IsList2 AND ((r.ClaimPaymentNum<>0 AND ROUND(r.SumPayment2,2) IN (r.Paid,NULLIF(r.PaidProcs,0)))
+			OR (ROUND(r.Amt,2) IN (r.Paid,NULLIF(r.PaidProcs,0)) AND r.CountPaidAll=1 AND r.ProcNum<>0 AND IF(r.HasProcRow2,r.ProcNum=r.ProcNumEra,r.CodeSent=r.Code))),0)) OVER w AS IsFound2
+	FROM claimrowsum r
+	WINDOW w AS (PARTITION BY r.EtransNum,r.LoopKey)
+),
+eraclaimfound AS (
+	SELECT EtransNum,ClpSegmentIndex,MAX(DateTimeTrans) AS DateTimeTrans,MAX(Status) AS Status,MAX(ClaimNum) AS ClaimNum,MAX(IsReceived) AS IsReceived,
+		MAX(IsReceived AND Clp02 NOT IN ('22','25') AND Paid<>0 AND NOT IsFound1 AND NOT (HasEarlier AND (IsFound2 OR IsSamePaymentEarlier))) AS IsMissing
+	FROM claimrowfound
+	GROUP BY EtransNum,ClpSegmentIndex
 ),
 judged AS (
-	SELECT p.EtransNum,p.ClpSegmentIndex,YEAR(p.DateTimeTrans) AS EraYear,p.HasEarlier,p.IsSameCheckInOtherEra,
-		(SELECT MAX(y.IsFilled) FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex) AS HasFilledRow,
-		(SELECT MAX(y.IsSameCheck) FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex) AS IsSameCheck,
-		-- The amount is that of a By Total row, of all rows together, of the received or the supplemental ones, or of those of one insurance payment.
-		-- With an earlier ERA only supplemental rows can be this payment.
-		EXISTS(SELECT 1 FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex AND (p.HasEarlier=0 OR y.Status=4)
-			AND y.ProcNum=0 AND ROUND(y.InsPayAmt,2)=p.Paid)
-		OR p.Paid=IF(p.HasEarlier,NULL,(SELECT ROUND(SUM(y.InsPayAmt),2) FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex))<=>1
-		OR EXISTS(SELECT 1 FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex AND (p.HasEarlier=0 OR y.Status=4)
-			GROUP BY y.Status HAVING ROUND(SUM(y.InsPayAmt),2)=p.Paid)
-		OR EXISTS(SELECT 1 FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex AND (p.HasEarlier=0 OR y.Status=4) AND y.ClaimPaymentNum<>0
-			GROUP BY y.ClaimPaymentNum HAVING ROUND(SUM(y.InsPayAmt),2)=p.Paid) AS IsAmountFound
-	FROM eraearlier p
-	WHERE NOT EXISTS(SELECT 1 FROM claimproc cp INNER JOIN etrans835attach a ON a.Etrans835AttachNum=cp.Etrans835AttachNum
-		WHERE a.EtransNum=p.EtransNum AND a.ClpSegmentIndex=p.ClpSegmentIndex AND cp.Status IN (1,4))
+	-- Two CLP on one claim have the answer of the first one, as in the status.
+	SELECT EtransNum,DateTimeTrans,Status,ClaimNum,IsReceived,FIRST_VALUE(IsMissing) OVER (PARTITION BY EtransNum,ClaimNum ORDER BY ClpSegmentIndex) AS IsMissing
+	FROM eraclaimfound
+),
+era AS (
+	SELECT EtransNum,MAX(DateTimeTrans) AS DateTimeTrans,MAX(Status) AS Status,SUM(IFNULL(ClaimNum,-1)<>0) AS CountClaims,
+		SUM(IFNULL(ClaimNum,0)>0 AND IsReceived AND NOT IsMissing) AS CountEntered,SUM(IFNULL(ClaimNum,0)>0 AND IsMissing) AS CountMissing
+	FROM judged
+	GROUP BY EtransNum
 )
-SELECT EraYear,
-	COUNT(*) AS EraClaimsWithoutLink,
-	SUM(HasEarlier=1 AND HasFilledRow=1 AND NOT IsAmountFound) AS A_EarlierEra,
-	SUM(HasEarlier=1 AND HasFilledRow=1 AND NOT IsAmountFound AND (IsSameCheckInOtherEra=1 OR IsSameCheck=1)) AS A_OfThemSameCheckNumber,
-	SUM(HasEarlier=0 AND HasFilledRow=1 AND NOT IsAmountFound) AS B_NoEarlierEra,
-	SUM(HasEarlier=0 AND HasFilledRow=1 AND NOT IsAmountFound AND IsSameCheck=1) AS B_OfThemSameCheckNumber
-FROM judged
-GROUP BY EraYear
-ORDER BY EraYear;
+SELECT
+	(SELECT COUNT(*) FROM `practice`.etrans WHERE Etype=27) AS ErasInAll,
+	(SELECT COUNT(DISTINCT e.EtransNum) FROM `practice`.etrans e INNER JOIN `practice`.etrans835 s ON s.EtransNum=e.EtransNum AND s.Status IN (2,3,4,6) WHERE e.Etype=27) AS ErasAsked,
+	COUNT(*) AS ErasRead,
+	IFNULL(SUM(t.IsTurned),0) AS ErasTurned,
+	IFNULL(SUM(t.IsTurned AND t.CountEntered=0),0) AS TurnedToUnprocessed,
+	IFNULL(SUM(t.IsTurned AND t.CountEntered>0),0) AS TurnedToPartial,
+	IFNULL(SUM(t.IsTurned AND t.DateTimeTrans>=NOW()-INTERVAL 1 YEAR),0) AS TurnedUpTo1Year,
+	IFNULL(SUM(t.IsTurned AND t.DateTimeTrans<NOW()-INTERVAL 1 YEAR AND t.DateTimeTrans>=NOW()-INTERVAL 3 YEAR),0) AS Turned1To3Years,
+	IFNULL(SUM(t.IsTurned AND t.DateTimeTrans<NOW()-INTERVAL 3 YEAR),0) AS TurnedOlder,
+	IFNULL(SUM(IF(t.IsTurned,t.CountMissing,0)),0) AS ClaimsWithoutTheirPayment,
+	IFNULL(SUM(t.IsTurned AND t.CountMissing=0),0) AS TurnedForAnotherReason
+FROM (
+	SELECT era.*,CountClaims>0 AND CountEntered<CountClaims AND (Status<>2 OR CountEntered=0) AS IsTurned
+	FROM era
+) t;
 ```
 
 ## Questions for the owner
