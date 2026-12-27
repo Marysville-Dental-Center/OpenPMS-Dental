@@ -281,8 +281,8 @@ namespace OpenPmsApi.Tests {
 					int start=Array.FindLastIndex(arrayLines,i,x => x.StartsWith("\t\tp",StringComparison.Ordinal) && x.Contains("(") && x.TrimEnd().EndsWith("{",StringComparison.Ordinal));
 					string method=string.Join("\n",arrayLines.Skip(start).Take(i-start));
 					bool isShown=arrayLines.Skip(i+1).Take(4).Any(x => x.Trim().StartsWith("catch(Exception",StringComparison.Ordinal));
-					if(Path.GetFileName(file)=="FormRxEdit.cs" && method.Contains("private void SaveMedication() {")) {//called only where the area is off
-						StringAssert.Contains(string.Join("\n",arrayLines),"if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (IsNew || MedOrderNum!=0)) {\n\t\t\t\tSaveMedication();");
+					if(Path.GetFileName(file)=="FormRxEdit.cs" && method.Contains("private void SaveMedication(bool isFirst) {")) {//called only where the area is off
+						StringAssert.Contains(string.Join("\n",arrayLines),"if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (isNewWas || MedOrderNum!=0 || _isMedicationMissing)) {\n\t\t\t\ttry {\n\t\t\t\t\tSaveMedication(");
 						continue;
 					}
 					if(!method.Contains("ClinicalCalls.IsOn()") && !isShown) {

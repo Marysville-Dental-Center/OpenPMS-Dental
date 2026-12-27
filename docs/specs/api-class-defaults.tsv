@@ -418,7 +418,8 @@ requiredfieldcondition	ConditionType	OpenPmsDental/Forms/FormReqFieldCondEdit.cs
 requiredfieldcondition	ConditionType	OpenPmsDentalBusiness/Data Interface/RequiredFieldConditions.cs GetRangeConditions	conditionType
 requiredfieldcondition	ConditionType	class	Address
 rxpat	DateTStamp	insert	database
-rxpat	ErxGuid	OpenPmsDentalBusiness/Data Interface/MedicationPats.cs InsertOrUpdateMedOrderForRx	Erx.UnsentPrefix+medPatNumAsInt
+rxpat	ErxGuid	OpenPmsDentalBusiness/Data Interface/MedicationPats.cs InsertOrUpdateMedOrderForRx	Erx.UnsentPrefix+medicationPat.MedicationPatNum
+rxpat	ErxGuid	OpenPmsDentalBusiness/Data Interface/MedicationPats.cs InsertOrUpdateMedOrderForRx	erxGuidOld
 schedule	DateTStamp	insert	database
 scheduledprocess	FrequencyToRun	class	Daily
 scheduledprocess	ScheduledAction	class	RecallSync

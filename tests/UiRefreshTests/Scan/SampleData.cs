@@ -234,6 +234,9 @@ namespace UiRefreshTests.Scan {
 		///leaves the cache as it was). FormRecallList: its clinic pickers' IncludeAll setters read EasyNoClinics (PrefC.HasClinicsEnabled) before
 		///the builder can set their no-database mode; "1" (clinics off) reads no clinic cache. Null for every other window.</summary>
 		public static IDisposable PrefsForInitializeComponent(Type type) {
+			if(type.FullName=="OpenPmsDental.FormPerio") {
+				return new PrefScope(PerioMeasures.PrefNameUseRecessionTerm,"0");//its chart names a row by it
+			}
 			if(type.FullName!="OpenPmsDental.FormRecallList") {
 				return null;
 			}

@@ -473,7 +473,7 @@ namespace OpenPmsDentalBusiness {
 					throw;//The message itself was not stored.
 				}
 				try {
-					Db.NonQ("DELETE FROM emailmessage WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum));
+					Delete(emailMessage);
 				}
 				catch(Exception exDelete) {
 					FailureLog.Write("The attachments of received e-mail "+emailMessage.EmailMessageNum+" could not be stored",ex);
@@ -481,7 +481,7 @@ namespace OpenPmsDentalBusiness {
 					return emailMessage.EmailMessageNum;
 				}
 				try {
-					Db.NonQ("DELETE FROM emailattach WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum));//Those stored before the one that failed.
+					EmailAttaches.Sync(emailMessage.EmailMessageNum,new List<EmailAttach>());//Those stored before the one that failed.
 				}
 				catch(Exception exDelete) {
 					FailureLog.Write("Attachments of e-mail "+emailMessage.EmailMessageNum+", which was taken back, could not be removed",exDelete);
