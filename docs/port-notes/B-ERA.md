@@ -102,7 +102,23 @@ Rows that were entered from an ERA name it (`claimproc.Etrans835AttachNum`). For
 - its check or EFT number, in the insurance payment that a row is in; or
 - the same payment received twice: an earlier ERA of the claim with the same number and payer.
 
-Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pay nothing are as before. Such an ERA claim is never posted by itself: automatic processing refuses it because a payment of unknown origin is there, or because the claim is received already. What can still be shown as Unprocessed without need: a payment typed by hand that holds two ERAs' money, without either check number. Telling it for certain takes the earlier ERA's amount for the claim, which is only in its file.
+Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pay nothing are as before. Such an ERA claim is never posted by itself: automatic processing refuses it because a payment of unknown origin is there, or because the claim is received already.
+
+**What the payment in the claim decides.** `Hx835_Claim.MayBeProcessed` is the matching without this rule, and of two ERAs of one time also the one from before the second was a supplemental payment. It stands where the status would open or close something although a payment is in the claim, whichever ERA it is from:
+
+| What | Goes by |
+| --- | --- |
+| Recd in the ERA window and in ERAs Automatically Processed, the lists of ERAs, the stored status | `IsProcessed`, `GetStatus` |
+| A double click in the ERA window: Edit Claim, or the ERA payment window with its question about a supplemental payment | `IsProcessed` |
+| Auto Process may start, and which claims it tries | `GetStatus`, `IsProcessed` |
+| Auto Process enters the claim | not when `MayBeProcessed` |
+| Delete in the ERA window | `GetStatusForDelete` (`MayBeProcessed`): refused as before while the claim is received, since the ERA may be the only paper of a payment typed by hand |
+| Process Unsent Claims of the Next Insurance in ERAs Automatically Processed | `MayBeProcessed`: the payment before the next insurance is in the claim |
+| Detach Claim, Finalize Payment | the claims' own status, as before |
+
+**When the typed payment is the ERA's after all** (typed with another split): the ERA's check or EFT number in the insurance payment, or the amounts corrected in the claim, or the claim detached from the ERA. Finalize Payment in the ERA window writes the number itself when the typed payment is in no insurance payment yet.
+
+What can still be shown as Unprocessed without need: a payment typed by hand that holds two ERAs' money, without either check number. Telling it for certain takes the earlier ERA's amount for the claim, which is only in its file.
 
 **Since when:** ERAs that came since the update to the first release above 0.5.3 (`EraUnlinkedPayments.GetDateTimeFirstEra`, from `updatehistory`; Open Dental's versions there have four parts and are left out). A database without such a row has the rule for all ERAs. The method is the one place to change if older ERAs shall be shown so too.
 

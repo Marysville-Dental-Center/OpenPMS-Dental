@@ -458,7 +458,7 @@ namespace OpenPmsDental {
 					stringCarcHold=EraCarcRules.GetDescription(EraCarcRules.GetMatches(listEraCarcRules,hx835_Claim));
 				}
 				row.Cells.Add(stringCarcHold);
-				row.Tag=new ClaimRowData(hx835_Claim,isClaimPaidProcessed,shortClaim,listHx835_ShortClaimProcsForUnsentClaims);
+				row.Tag=new ClaimRowData(hx835_Claim,isClaimPaidProcessed || hx835_Claim.MayBeProcessed(listShortClaimProcs,listEtrans835Attaches),shortClaim,listHx835_ShortClaimProcsForUnsentClaims);
 				gridClaims.ListGridRows.Add(row);
 			}
 			#endregion Fill rows
@@ -536,7 +536,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//The selected claim must be recieved and processed properly before we can send the next insurance's claims.
-			if(hx835_ShortClaim.ClaimStatus!="R" || !claimRowDataSelected.IsProcessed) {//R=Received
+			if(hx835_ShortClaim.ClaimStatus!="R" || !claimRowDataSelected.MayBeProcessed) {//R=Received
 				MsgBox.Show(this,"The selected claim must be received before claims of the next insurance can be sent.");
 				return;
 			}
@@ -652,14 +652,15 @@ namespace OpenPmsDental {
 		///<summary>Holds data for the rows of the Claims grid.</summary>
 		private class ClaimRowData {
 			public Hx835_Claim Hx835_Claim_;
-			public bool IsProcessed;
+			///<summary>Hx835_Claim.MayBeProcessed. A payment in the claim is enough for the next insurance's claims, also when this ERA is not shown as entered.</summary>
+			public bool MayBeProcessed;
 			public List<Hx835_ShortClaimProc> ListHx835_ShortClaimProcsForUnsentClaims=new List<Hx835_ShortClaimProc>();
 			public Hx835_ShortClaim Hx835_ShortClaim_;
 
 			///<summary></summary>
-			public ClaimRowData(Hx835_Claim hx835_Claim,bool isProcessed,Hx835_ShortClaim hx835_ShortClaim,List<Hx835_ShortClaimProc> listHx835_ShortClaimProcsForUnsentClaims) {
+			public ClaimRowData(Hx835_Claim hx835_Claim,bool mayBeProcessed,Hx835_ShortClaim hx835_ShortClaim,List<Hx835_ShortClaimProc> listHx835_ShortClaimProcsForUnsentClaims) {
 				Hx835_Claim_=hx835_Claim;
-				IsProcessed=isProcessed;
+				MayBeProcessed=mayBeProcessed;
 				Hx835_ShortClaim_=hx835_ShortClaim;
 				ListHx835_ShortClaimProcsForUnsentClaims=listHx835_ShortClaimProcsForUnsentClaims;
 			}

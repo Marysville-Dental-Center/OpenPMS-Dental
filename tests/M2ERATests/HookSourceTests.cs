@@ -37,8 +37,10 @@ namespace M2ERATests {
 
 		[TestMethod]
 		public void IsProcessed_AsksTheLinkFirst() {
-			string body=GetMethodBody(ReadSource(Path.Combine("OpenPmsDentalBusiness","X12","X835.cs")),
-				"public bool IsProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches)");
+			string source=ReadSource(Path.Combine("OpenPmsDentalBusiness","X12","X835.cs"));
+			StringAssert.Contains(GetMethodBody(source,"public bool IsProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches)"),
+				"if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,");
+			string body=GetMethodBody(source,"private bool HasMatchingRows(");
 			int indexLink=body.IndexOf("EraClaimProcLinks.IsEnteredFromEraClaim(this,listEraClaimProcs,listAttaches)",StringComparison.Ordinal);
 			int indexRemove=body.IndexOf("EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(this,listEraClaimProcs,listAttaches)",StringComparison.Ordinal);
 			int indexMatching=body.IndexOf("GetClaimProcsForEraProcs(listEraClaimProcs",StringComparison.Ordinal);

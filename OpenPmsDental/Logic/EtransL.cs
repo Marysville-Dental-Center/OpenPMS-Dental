@@ -184,7 +184,7 @@ namespace OpenPmsDental {
 		///<summary>Attempts to delete all etrans data for the given x835, returns true if successful otherwise false.
 		///Prompts user in either case.</summary>
 		public static bool TryDeleteEra(X835 x835,List<Hx835_ShortClaim> listHx835_ShortClaims,List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs, List<Etrans835Attach> listEtrans835Attaches) {
-			X835Status x835Status=x835.GetStatus(x835.GetClaimDataList(listHx835_ShortClaims),listHx835_ShortClaimProcs,listEtrans835Attaches);
+			X835Status x835Status=x835.GetStatusForDelete(x835.GetClaimDataList(listHx835_ShortClaims),listHx835_ShortClaimProcs,listEtrans835Attaches);
 			switch(x835Status) {
 				case X835Status.FinalizedAllDetached:
 				case X835Status.Unprocessed:

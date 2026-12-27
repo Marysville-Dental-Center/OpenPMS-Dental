@@ -516,7 +516,17 @@ namespace OpenPmsDentalBusiness {
 			return ListX835ClaimDatas;
 		}
 
-		public X835Status GetStatus(List<X835ClaimData> listClaimDatas,List<Hx835_ShortClaimProc> listAllClaimProcs,List<Etrans835Attach> listAllAttaches) { 
+		public X835Status GetStatus(List<X835ClaimData> listClaimDatas,List<Hx835_ShortClaimProc> listAllClaimProcs,List<Etrans835Attach> listAllAttaches) {
+			return GetStatus(listClaimDatas,x => x.IsProcessed(listAllClaimProcs,listAllAttaches));
+		}
+
+		///<summary>The status that decides whether the ERA may be deleted. A claim whose payment may have been typed by hand counts as processed here, although GetStatus shows it as Unprocessed
+		///when no row has the ERA's amount: the ERA may be the only paper of that payment.</summary>
+		public X835Status GetStatusForDelete(List<X835ClaimData> listClaimDatas,List<Hx835_ShortClaimProc> listAllClaimProcs,List<Etrans835Attach> listAllAttaches) {
+			return GetStatus(listClaimDatas,x => x.MayBeProcessed(listAllClaimProcs,listAllAttaches));
+		}
+
+		private X835Status GetStatus(List<X835ClaimData> listClaimDatas,Func<Hx835_Claim,bool> funcIsProcessed) {
 			int countProcessed=0;
 			int countRevievedWithPay=0;
 			int countOther=0;
@@ -529,7 +539,7 @@ namespace OpenPmsDentalBusiness {
 				else if(claimData.IsClaimReceived) {
 					long etransNum=this.EtransSource.EtransNum;
 					Hx835_Claim hx835Claim;//Should always match at least one item.
-					if(claimData.TryGetEraClaim(etransNum,out hx835Claim) && hx835Claim.IsProcessed(listAllClaimProcs,listAllAttaches)) {
+					if(claimData.TryGetEraClaim(etransNum,out hx835Claim) && funcIsProcessed(hx835Claim)) {
 						countProcessed++;
 						if(claimData.HasPayment || hx835Claim.IsPreauth) {
 							//Either has finalized claimPayment or is attached to an internal preauth. Either way treat it like it has payment.
@@ -3597,6 +3607,30 @@ namespace OpenPmsDentalBusiness {
 		///We identify if a payment is supplemental based on if listAttaches contains an entry from a previous etrans/ERA for this.ClaimNum.
 		///Also attempts to match a by totals payment if a Hx835_Proc could not be matched.</summary>
 		public bool IsProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches) {
+			if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out List<Hx835_ShortClaimProc> listClaimProcsMatched)) {
+				return false;
+			}
+			//A row of the procedure with any amount matches. Without an ERA's link in it, it may be another payment.
+			return listClaimProcsMatched==null || !EraUnlinkedPayments.IsPaymentMissing(this,listClaimProcsMatched,listEraClaimProcs,listAttaches);
+		}
+
+		///<summary>True when IsProcessed is, and also when rows that name no ERA match the procedures but show another payment (EraUnlinkedPayments): this one may be in them or not. For what the
+		///payments in the claim forbid or allow whichever ERA they are from: deleting the ERA, posting it by itself, going on with the next insurance.</summary>
+		public bool MayBeProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches) {
+			if(HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out _)) {
+				return true;
+			}
+			//Of two ERAs that came at the same time the second is supplemental, and only supplemental rows match its codes. The received rows may be its payment all the same.
+			List<Etrans835Attach> listAttachesOtherTime=listAttaches.FindAll(x => x.EtransNum==Era.EtransSource.EtransNum || x.DateTimeTrans!=Era.EtransSource.DateTimeTrans);
+			return listAttachesOtherTime.Count<listAttaches.Count && HasMatchingRows(listEraClaimProcs,listAttaches,listAttachesOtherTime,out _);
+		}
+
+		///<summary>listAttachesForSupplemental: those that say whether this ERA is a supplemental payment. listClaimProcsMatched is null when a row names this ERA claim, else the rows that were
+		///compared.</summary>
+		private bool HasMatchingRows(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches,List<Etrans835Attach> listAttachesForSupplemental,
+			out List<Hx835_ShortClaimProc> listClaimProcsMatched)
+		{
+			listClaimProcsMatched=null;
 			Etrans835Attach attach=listAttaches.FirstOrDefault(x => x.EtransNum==Era.EtransSource.EtransNum && x.ClaimNum==ClaimNum && x.ClpSegmentIndex==ClpSegmentIndex);
 			if(ClaimNum==0 || attach==null) {
 				//Attaches are made after double clicking into the claim EOB on an ERA to process it or by auto-processing an ERA.
@@ -3606,7 +3640,6 @@ namespace OpenPmsDentalBusiness {
 			if(EraClaimProcLinks.IsEnteredFromEraClaim(this,listEraClaimProcs,listAttaches)) {
 				return true;
 			}
-			List<Hx835_ShortClaimProc> listClaimProcsAll=listEraClaimProcs;
 			listEraClaimProcs=EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(this,listEraClaimProcs,listAttaches);//The rest match as before.
 			//List of claimNums for this ERA which were split from this ERA to a new claim.
 			List<long> listSplitClaimNums=listAttaches.Where(x => 
@@ -3618,7 +3651,7 @@ namespace OpenPmsDentalBusiness {
 			if(listClaimProcsForEraProcs.Count==0) {
 				return false;
 			}
-			bool isEraClaimSupplemental=GetIsSupplemental(listAttaches,listClaimProcsForEraProcs);
+			bool isEraClaimSupplemental=GetIsSupplemental(listAttachesForSupplemental,listClaimProcsForEraProcs);
 			List<Hx835_ShortClaimProc> listUnmatchedClaimProcsForEraProcs=new List<Hx835_ShortClaimProc>(listClaimProcsForEraProcs);
 			List<Hx835_Proc> listProcsNotMatched=new List<Hx835_Proc>();
 			foreach(Hx835_Proc proc in ListProcs) {
@@ -3657,8 +3690,8 @@ namespace OpenPmsDentalBusiness {
 					return false;
 				}
 			}
-			//A row of the procedure with any amount matches above. Without an ERA's link in it, it may be another payment.
-			return !EraUnlinkedPayments.IsPaymentMissing(this,listClaimProcsForEraProcs,listClaimProcsAll,listAttaches);
+			listClaimProcsMatched=listClaimProcsForEraProcs;
+			return true;
 		}
 
 		///<summary>Returns a description of each adjustment on the claim or its procedures that matches an entry of EraNoAutoProcessCarcCodes, such as
@@ -4360,7 +4393,9 @@ namespace OpenPmsDentalBusiness {
 					+"This ERA may have been received twice."));
 			}
 			bool is835ClaimSupplemental=claimPaid.GetIsSupplemental(listAttaches,listClaimProcsAll);
-			if(!is835ClaimProcessed && is835ClaimSupplemental && EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches)) {
+			if(!is835ClaimProcessed && is835ClaimSupplemental
+				&& (EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches) || claimPaid.MayBeProcessed(listClaimProcsAll,listAttaches)))
+			{
 				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on the claim was not entered from an ERA, and may already include this one. "
 					+"Check the claim. If this payment is missing there, enter it from the ERA by hand."));
 			}

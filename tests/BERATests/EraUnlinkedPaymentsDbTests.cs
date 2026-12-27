@@ -103,6 +103,102 @@ namespace BERATests {
 			Assert.IsTrue(IsEntered(twoEras,1,out _));
 		}
 
+		private static X835Status GetStatusForDelete(TwoEras twoEras,int era) {
+			X835 x835=twoEras.Load(era,out _);
+			x835.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+			return x835.GetStatusForDelete(x835.GetClaimDataList(x835.RefreshClaims().Select(x => new Hx835_ShortClaim(x)).ToList()),listClaimProcs,listAttaches);
+		}
+
+		///<summary>EtransL.TryDeleteEra deletes only an ERA that is Unprocessed here, or whose claims are all detached.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void Delete_IsRefusedWhileAPaymentTypedByHandMayBeTheErasOwn(bool hasProcNums) {
+			TwoEras twoEras=CreateTyped(hasProcNums,5,3);
+			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835));
+			Assert.AreEqual(X835Status.Unprocessed,x835.GetStatus());
+			Assert.AreEqual(X835Status.NotFinalized,GetStatusForDelete(twoEras,1),"Another amount, as before the rule by number.");
+			PutInCheck(twoEras,"OTHER");
+			Assert.AreEqual(X835Status.Finalized,GetStatusForDelete(twoEras,1));
+			//Two ERAs of one file: by the codes alone, the second one matched the received rows until it was a supplemental payment.
+			twoEras=EraSameTimeDbTests.Create(true,hasProcNums);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			Assert.AreEqual(X835Status.Unprocessed,twoEras.Load(1,out _).GetStatus());
+			Assert.AreEqual(X835Status.NotFinalized,GetStatusForDelete(twoEras,1));
+		}
+
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void Delete_IsAllowedForAnErasPaymentThatIsNowhere(bool hasProcNums) {
+			foreach(bool isSameTime in new[] { false,true }) {
+				CheckDeleteAllowed(EraSameTimeDbTests.Create(isSameTime,hasProcNums));
+			}
+		}
+
+		private static void CheckDeleteAllowed(TwoEras twoEras) {
+			Assert.AreEqual(X835Status.Unprocessed,GetStatusForDelete(twoEras,0),"nothing entered");
+			Assert.AreEqual(X835Status.Unprocessed,GetStatusForDelete(twoEras,1));
+			EraSameTimeDbTests.Post(twoEras,0);
+			Assert.AreEqual(X835Status.Finalized,GetStatusForDelete(twoEras,0));
+			Assert.AreEqual(X835Status.Unprocessed,GetStatusForDelete(twoEras,1),"The claim's rows are from the first ERA.");
+		}
+
+		///<summary>Rows typed by hand that pay nothing: the ERA counted as entered, and is still not posted by itself.</summary>
+		[TestMethod]
+		public void SecondEra_AfterRowsThatPayNothing_IsLeftToStaff() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			DataCore.NonQ("UPDATE claimproc SET InsPayAmt=0,WriteOff=0,DedApplied=FeeBilled WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			Assert.IsFalse(IsEntered(twoEras,1,out _));
+			string posted=EraSameTimeDbTests.Post(twoEras,1);
+			StringAssert.StartsWith(posted,"posting ERA 2: entered 0 ");
+			StringAssert.Contains(posted,"may already include this one");
+			Assert.AreEqual(2,ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum).Count);
+		}
+
+		///<summary>What staff do when the payment that was typed is the ERA's after all, by the methods that the windows save with: Edit Insurance Payment, Edit Claim, and Detach Claim in the
+		///ERA window. The status is the one that the list of ERAs shows after the ERA window is closed.</summary>
+		[TestMethod]
+		[DataRow("check number")]
+		[DataRow("amounts")]
+		[DataRow("detach")]
+		public void TypedPaymentThatIsRight_IsSettledByStaff(string way) {
+			foreach(bool hasProcNums in new[] { true,false }) {
+				TwoEras twoEras=CreateTyped(hasProcNums,40,20);
+				ClaimPayment claimPayment=new ClaimPayment { CheckNum="",CheckAmt=68,CheckDate=DateTime.Today };
+				ClaimPayments.Insert(claimPayment);
+				foreach(ClaimProc claimProc in ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum)) {
+					claimProc.ClaimPaymentNum=claimPayment.ClaimPaymentNum;
+					ClaimProcs.Update(claimProc);
+				}
+				X835 x835=twoEras.Load(1,out _);
+				Assert.AreEqual(X835Status.Unprocessed,GetStatusInList(x835));
+				switch(way) {
+					case "check number":
+						claimPayment=ClaimPayments.GetOne(claimPayment.ClaimPaymentNum);
+						claimPayment.CheckNum=x835.TransRefNum;
+						ClaimPayments.Update(claimPayment);
+						break;
+					case "amounts":
+						ClaimProc claimProcFirst=ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum).First(x => x.ProcNum==twoEras.ListProcs[0].ProcNum);
+						claimProcFirst.InsPayAmt=40;
+						ClaimProcs.Update(claimProcFirst);
+						break;
+					default:
+						Etrans835Attaches.DetachEraClaim(x835.ListClaimsPaid[0]);
+						break;
+				}
+				Assert.AreEqual(way=="detach" ? X835Status.FinalizedAllDetached : X835Status.Finalized,GetStatusInList(twoEras.Load(1,out _)),"With the procedures' numbers: "+hasProcNums);
+			}
+		}
+
+		private static X835Status GetStatusInList(X835 x835) {
+			Etrans835 etrans835=Etrans835s.GetByEtransNums(x835.EtransSource.EtransNum).FirstOrDefault()??new Etrans835 { EtransNum=x835.EtransSource.EtransNum };
+			Etrans835s.Upsert(etrans835,x835);
+			return Etrans835s.GetByEtransNums(x835.EtransSource.EtransNum).Single().Status;
+		}
+
 		///<summary>One row with the same amount says something only when it can hold the whole payment.</summary>
 		[TestMethod]
 		[DataRow(true)]

@@ -18,6 +18,13 @@ namespace BERATests {
 			Assert.IsFalse(source.Contains("Etrans835Attaches.Insert("),"A row without its place behind the original claim's.");
 		}
 
+		[TestMethod]
+		public void DeletingAnEra_AndTheNextInsurance_GoByTheClaimsPayments() {
+			StringAssert.Contains(Read("OpenPmsDental","Logic","EtransL.cs"),
+				"x835.GetStatusForDelete(x835.GetClaimDataList(listHx835_ShortClaims),listHx835_ShortClaimProcs,listEtrans835Attaches);");
+			StringAssert.Contains(Read("OpenPmsDental","Forms","FormRpEraAutoProcessed.cs"),"hx835_ShortClaim.ClaimStatus!=\"R\" || !claimRowDataSelected.MayBeProcessed");
+		}
+
 		private static string Read(params string[] arrayParts) {
 			return File.ReadAllText(TestDb.FindRepoFile(Path.Combine(arrayParts)));
 		}
