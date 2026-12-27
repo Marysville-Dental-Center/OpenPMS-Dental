@@ -183,11 +183,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListAllergiesNew.Count;i++) {
 				isValid=true;
 				for(int j=0;j<_listAllergyDefs.Count;j++) {
-					//if(_listAllergyDefCur[j].SnomedAllergyTo==ListAllergyDefNew[i].SnomedAllergyTo) {//TODO: Change to UNII
-					//	isValid=false;
-					//	break;
-					//}
-					if(IsSameAllergy(_listAllergyDefs[j],ListAllergyDefsNew[i])) {//Check Medications to determine if the Reconcile list already has that MedicationNum
+					if(AllergyDefs.IsSameAllergy(_listAllergyDefs[j],ListAllergyDefsNew[i])) {
 						isValid=false;
 						break;
 					}
@@ -200,10 +196,11 @@ namespace OpenPmsDental {
 			FillReconcileGrid();
 		}
 
-		///<summary>By their medication or their name, as Save finds the definition.</summary>
-		private static bool IsSameAllergy(AllergyDef allergyDef,AllergyDef allergyDefNew) {
-			return (allergyDefNew.MedicationNum!=0 && allergyDef.MedicationNum==allergyDefNew.MedicationNum)
-				|| string.Equals((allergyDef.Description??"").Trim(),(allergyDefNew.Description??"").Trim(),StringComparison.OrdinalIgnoreCase);
+		///<summary>What the row of an incoming allergy shows: its name in the document, and the name in the practice's list too when it is found there by its UNII alone.</summary>
+		private string GetDescription(AllergyDef allergyDefNew,List<AllergyDef> listAllergyDefsBefore) {
+			string description=allergyDefNew.Description??"";
+			AllergyDef allergyDef=AllergyDefs.GetOtherNameByUnii(allergyDefNew,_listAllergyDefs,listAllergyDefsBefore);
+			return allergyDef==null ? description : description+"\r\n"+Lan.g(this,"In your list of allergies:")+" "+allergyDef.Description;
 		}
 
 		private void FillImportGrid() {
@@ -223,12 +220,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListAllergiesNew.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(DateTime.Now.ToShortDateString());
-				if(ListAllergyDefsNew[i].Description==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(ListAllergyDefsNew[i].Description);
-				}
+				row.Cells.Add(GetDescription(ListAllergyDefsNew[i],ListAllergyDefsNew.GetRange(0,i)));
 				if(ListAllergiesNew[i].Reaction==null) {
 					row.Cells.Add("");
 				}
@@ -312,12 +304,16 @@ namespace OpenPmsDental {
 			gridAllergyReconcile.ListGridRows.Clear();
 			GridRow row;
 			AllergyDef allergyDef=new AllergyDef();
+			List<AllergyDef> listAllergyDefsBefore=new List<AllergyDef>();
 			for(int i=0;i<_listAllergiesReconcile.Count;i++) {
 				row=new GridRow();
 				allergyDef=new AllergyDef();
+				string description=null;
 				if(_listAllergiesReconcile[i].IsNew) {
 					//To find the allergy def for new allergies, get the index of the matching allergy in ListAllergyNew, and use that index in ListAllergyDefNew because they are 1 to 1 lists.
 					allergyDef=ListAllergyDefsNew[ListAllergiesNew.IndexOf(_listAllergiesReconcile[i])];
+					description=GetDescription(allergyDef,listAllergyDefsBefore);
+					listAllergyDefsBefore.Add(allergyDef);
 				}
 				for(int j=0;j<_listAllergyDefs.Count;j++) {
 					if(_listAllergiesReconcile[i].AllergyDefNum > 0 && _listAllergiesReconcile[i].AllergyDefNum==_listAllergyDefs[j].AllergyDefNum) {
@@ -326,12 +322,7 @@ namespace OpenPmsDental {
 					}
 				}
 				row.Cells.Add(DateTime.Now.ToShortDateString());
-				if(allergyDef.Description==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(allergyDef.Description);
-				}
+				row.Cells.Add(description??allergyDef.Description??"");
 				if(_listAllergiesReconcile[i].Reaction==null) {
 					row.Cells.Add("");
 				}
@@ -375,12 +366,7 @@ namespace OpenPmsDental {
 					if(allergyDefR==null) {
 						continue;
 					}
-					//if(alDR.SnomedAllergyTo!="" && alDR.SnomedAllergyTo!=null && alDR.SnomedAllergyTo==alD.SnomedAllergyTo) {//TODO: Change to UNII
-					//	isValid=false;
-					//	skipCount++;
-					//	break;
-					//}
-					if(IsSameAllergy(allergyDefR,allergyDef)) {
+					if(AllergyDefs.IsSameAllergy(allergyDefR,allergyDef)) {
 						isValid=false;
 						skipCount++;
 						break;
@@ -428,7 +414,7 @@ namespace OpenPmsDental {
 							continue;//This should not happen
 						}
 						allergyDefNew=ListAllergyDefsNew[index];//Incoming allergy and allergy def lists are 1 to 1 so we can use the same index.
-						if(allergyDefNew!=null && IsSameAllergy(allergyDef,allergyDefNew)) {
+						if(allergyDefNew!=null && AllergyDefs.IsSameAllergy(allergyDef,allergyDefNew)) {
 							isValid=false;
 							skipCount++;
 							break;
@@ -500,10 +486,6 @@ namespace OpenPmsDental {
 					if(allergyDefCur==null) {
 						continue;
 					}
-					//if(alDR.SnomedAllergyTo!="" && alDR.SnomedAllergyTo==alD.SnomedAllergyTo) {//TODO: Change to UNII
-					//	isActive=true;
-					//	break;
-					//}
 					if(allergyDefCur.MedicationNum!=0 && allergyDefCur.MedicationNum==allergyDef.MedicationNum) {//Has a Snomed code and they are equal
 						isActive=true;
 						break;
@@ -529,10 +511,11 @@ namespace OpenPmsDental {
 					continue;
 				}
 				//Insert the AllergyDef and Allergy if needed.
-				//alDU=AllergyDefs.GetAllergyDefFromCode(ListAllergyDefNew[index].SnomedAllergyTo);//TODO: Change to UNII
-				allergyDefU=AllergyDefs.GetAllergyDefFromMedication(ListAllergyDefsNew[index].MedicationNum)//null without one
-					??AllergyDefs.GetForName(ListAllergyDefsNew[index].Description);
+				allergyDefU=AllergyDefs.GetForRecord(ListAllergyDefsNew[index]);
 				if(allergyDefU==null) {//db is missing the def
+					if(ListAllergyDefsNew[index].MedicationNum!=0) {
+						ListAllergyDefsNew[index].UniiCode="";//A definition has a medication or a UNII, not both (FormAllergyDefEdit).
+					}
 					ListAllergiesNew[index].AllergyDefNum=AllergyDefs.Insert(ListAllergyDefsNew[index]);
 				}
 				else {

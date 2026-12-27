@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -8,6 +9,8 @@ using OpenPmsDental.UI;
 namespace OpenPmsDental {
 	public partial class FormReconcileMedication:FormODBase {
 		public List<MedicationPat> ListMedicationPatsNew;
+		///<summary>Those of ListMedicationPatsNew that the sender marks as completed without an end date (EhrCCD.GetListMedicationPats).  Their rows say so; nothing of that is saved.</summary>
+		public List<MedicationPat> ListMedicationPatsCompleted=new List<MedicationPat>();
 		private List<MedicationPat> _listMedicationPatsReconcile;
 		private List<MedicationPat> _listMedicationPats;
 		private List<Medication> _listMedications;
@@ -129,6 +132,11 @@ namespace OpenPmsDental {
 			return string.Equals(name.Trim(),(medicationPatNew.MedDescript??"").Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 
+		///<summary>What the row says beside what is saved.  Never part of the note: that holds the directions, and goes out with the next summary of care.</summary>
+		private string GetMark(MedicationPat medicationPat) {
+			return ListMedicationPatsCompleted.Contains(medicationPat) ? Lan.g(this,"The sender marks this one as completed, without an end date.") : "";
+		}
+
 		private void FillImportGrid() {
 			gridMedImport.BeginUpdate();
 			gridMedImport.Columns.Clear();
@@ -157,12 +165,7 @@ namespace OpenPmsDental {
 				else {
 					row.Cells.Add(ListMedicationPatsNew[i].DateStop.ToShortDateString());
 				}
-				if(ListMedicationPatsNew[i].MedDescript==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(ListMedicationPatsNew[i].MedDescript);
-				}
+				row.Cells.Add(string.Join("\r\n",new[] { ListMedicationPatsNew[i].MedDescript,GetMark(ListMedicationPatsNew[i]) }.Where(x => !string.IsNullOrEmpty(x))));
 				gridMedImport.ListGridRows.Add(row);
 			}
 			gridMedImport.EndUpdate();
@@ -261,12 +264,7 @@ namespace OpenPmsDental {
 					Medication medication=Medications.GetMedication(_listMedicationPatsReconcile[i].MedicationNum);
 					row.Cells.Add(GetMedName(_listMedicationPatsReconcile[i],medication));
 				}
-				if(_listMedicationPatsReconcile[i].PatNote==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(_listMedicationPatsReconcile[i].PatNote);
-				}
+				row.Cells.Add(string.Join("\r\n",new[] { _listMedicationPatsReconcile[i].PatNote,GetMark(_listMedicationPatsReconcile[i]) }.Where(x => !string.IsNullOrEmpty(x))));
 				row.Cells.Add(_listMedicationPatsReconcile[i].IsNew?"X":"");
 				gridMedReconcile.ListGridRows.Add(row);
 			}

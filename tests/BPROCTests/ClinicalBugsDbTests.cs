@@ -1128,9 +1128,147 @@ namespace BPROCTests {
 			CollectionAssert.AreEqual(new[] { "0 First","0 Second","777302 Third","777303 RxNorm 777303" },listMedicationPats.Select(x => x.RxCui+" "+x.MedDescript).ToList());
 		}
 
-		private static string MakeMedication(string code,string negation="") {
-			return "<substanceAdministration "+negation+"><templateId root=\"2.16.840.1.113883.10.20.22.4.16\"/><consumable><manufacturedProduct><templateId root=\"2.16.840.1.113883.10.20.22.4.23\"/>"
+		private static string MakeMedication(string code,string negation="",string statusAndTime="") {
+			return "<substanceAdministration "+negation+"><templateId root=\"2.16.840.1.113883.10.20.22.4.16\"/>"+statusAndTime+"<consumable><manufacturedProduct><templateId root=\"2.16.840.1.113883.10.20.22.4.23\"/>"
 				+"<manufacturedMaterial>"+code+"</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>";
+		}
+
+		///<summary>Bug 116: a medication that the sender marks as completed, without an end date, came in as being taken without a word.  Of one that is there twice, the row that is taken stays: first one without
+		///that mark, then one with it, then a stopped one.</summary>
+		[TestMethod]
+		public void ReceivedMedication_CompletedWithoutAnEnd_IsTaken_AndMarked() {
+			const string COMPLETED="<statusCode code=\"completed\"/>";
+			const string STOPPED="<effectiveTime><low value=\"20260102\"/><high value=\"20260203\"/></effectiveTime>";
+			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+			xmlDocument.LoadXml("<ClinicalDocument>"+MakeMedication(RxNormCode("","No time"),statusAndTime:COMPLETED)
+				+MakeMedication(RxNormCode("","End unknown"),statusAndTime:COMPLETED+"<effectiveTime><low value=\"20260102\"/><high nullFlavor=\"UNK\"/></effectiveTime>")
+				+MakeMedication(RxNormCode("","Stopped"),statusAndTime:COMPLETED+STOPPED)+MakeMedication(RxNormCode("","Active"),statusAndTime:"<statusCode code=\"active\"/>")
+				+MakeMedication(RxNormCode("","Status of the supply"),statusAndTime:"<entryRelationship><supply>"+COMPLETED+"</supply></entryRelationship>")
+				+MakeMedication(RxNormCode("777401","Stopped first"),statusAndTime:COMPLETED+STOPPED)+MakeMedication(RxNormCode("777401","Marked, after stopped"),statusAndTime:COMPLETED)
+				+MakeMedication(RxNormCode("777402","Marked first"),statusAndTime:COMPLETED)+MakeMedication(RxNormCode("777402","Taken, after marked"))
+				+MakeMedication(RxNormCode("777403","Taken first"))+MakeMedication(RxNormCode("777403","Marked second"),statusAndTime:COMPLETED)
+				+MakeMedication(RxNormCode("777404","Marked, before stopped"),statusAndTime:COMPLETED)+MakeMedication(RxNormCode("777404","Stopped second"),statusAndTime:COMPLETED+STOPPED)+"</ClinicalDocument>");
+			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
+			List<MedicationPat> listMarkedCompleted=new List<MedicationPat>();
+			Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats,listMarkedCompleted));
+			CollectionAssert.AreEqual(new[] { "No time (marked)","End unknown (marked)","Stopped","Active","Status of the supply","Marked, after stopped (marked)","Taken, after marked","Taken first","Marked, before stopped (marked)" },
+				listMedicationPats.Select(x => x.MedDescript+(listMarkedCompleted.Contains(x) ? " (marked)" : "")).ToList());
+			Assert.AreEqual(4,listMarkedCompleted.Count,"Only rows of the list.");
+		}
+
+		///<summary>Bug 116: the row says it in both lists; the name, the directions and the matching by name stay without it.</summary>
+		[TestMethod]
+		public void Reconcile_AMedicationMarkedAsCompleted_SaysSoAtItsRow_AndSavesNothingOfIt() {
+			const string SENTENCE="The sender marks this one as completed, without an end date.";
+			Patient patient=Patients.GetPat(NewPatient());
+			Medication medicationHas=MedicationT.CreateMedication(Unique("Has it"));
+			NewMedicationPat(patient.PatNum,medicationHas);
+			Medications.RefreshCache();
+			string nameNew=Unique("Marked");
+			WindowRig.Run(() => {
+				List<MedicationPat> listMedicationPatsNew=new[] { nameNew,medicationHas.MedName,Unique("Not marked") }.Select(x => new MedicationPat { MedDescript=x,PatNote="",IsNew=true }).ToList();
+				using FormReconcileMedication formReconcileMedication=new FormReconcileMedication(patient) { ListMedicationPatsNew=listMedicationPatsNew,ListMedicationPatsCompleted=listMedicationPatsNew.Take(2).ToList() };
+				Load(formReconcileMedication,"FormReconcileMedication_Load");
+				GridOD gridImport=WindowRig.Get<GridOD>(formReconcileMedication,"gridMedImport");
+				CollectionAssert.AreEqual(new[] { nameNew+"\r\n"+SENTENCE,medicationHas.MedName+"\r\n"+SENTENCE,listMedicationPatsNew[2].MedDescript },gridImport.ListGridRows.Select(x => x.Cells[3].Text).ToList());
+				GridOD gridReconcile=WindowRig.Get<GridOD>(formReconcileMedication,"gridMedReconcile");
+				CollectionAssert.AreEqual(new[] { medicationHas.MedName+"|",nameNew+"|"+SENTENCE,listMedicationPatsNew[2].MedDescript+"|" },gridReconcile.ListGridRows.Select(x => x.Cells[3].Text+"|"+x.Cells[4].Text).ToList());
+				WindowRig.Call(formReconcileMedication,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formReconcileMedication.DialogResult);
+			});
+			Medications.RefreshCache();
+			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patient.PatNum,true);
+			Assert.AreEqual(3,listMedicationPats.Count);
+			Assert.IsTrue(listMedicationPats.Any(x => Medications.GetMedication(x.MedicationNum).MedName==nameNew));
+			Assert.IsFalse(listMedicationPats.Any(x => ((x.PatNote??"")+x.MedDescript+Medications.GetMedication(x.MedicationNum).MedName).Contains("sender")));
+		}
+
+		private static string UniiCode(string code,string? name) {
+			return "<code code=\""+code+"\""+(name==null ? "" : " displayName=\""+name+"\"")+" codeSystem=\"2.16.840.1.113883.4.9\"/>";
+		}
+
+		///<summary>Bug 117: the UNII of a received allergy was dropped.  Only what has the form of one is taken, in capitals: the window of a definition takes no others.</summary>
+		[TestMethod]
+		public void ReceivedAllergy_BringsItsUnii() {
+			MedicationT.CreateMedication(Unique("Coded with a UNII"),"777305");
+			(List<Allergy> _,List<AllergyDef> listAllergyDefs)=ReadCcdAllergies(
+				MakeCcdAllergy(UniiCode("QE1QX6B99R","Peanut")),
+				MakeCcdAllergy(UniiCode(" qe1qx6b99r ","Small letters")),
+				MakeCcdAllergy("<code code=\"777305\" codeSystem=\"2.16.840.1.113883.6.88\" displayName=\"Medication\"><translation code=\"TESTUNII07\" codeSystem=\"2.16.840.1.113883.4.9\"/></code>"),
+				MakeCcdAllergy("<code code=\"TESTUNII08\" codeSystem=\"2.16.840.1.113883.6.69\" displayName=\"Another system\"/>"),
+				MakeCcdAllergy(UniiCode("QE1QX6B99","Too short")),
+				MakeCcdAllergy(UniiCode("QE1QX6B99R1","Too long")),
+				MakeCcdAllergy(UniiCode("QE1QX-B99R","Another character")),
+				MakeCcdAllergy(UniiCode("TESTUNII09",null)));
+			CollectionAssert.AreEqual(new[] { "Peanut QE1QX6B99R","Small letters QE1QX6B99R","Medication TESTUNII07","Another system ","Too short ","Too long ","Another character ","UNII TESTUNII09 TESTUNII09" },
+				listAllergyDefs.Select(x => x.Description+" "+x.UniiCode).ToList());
+		}
+
+		///<summary>A definition of the list with a UNII.</summary>
+		private static AllergyDef NewUniiDef(string description,string uniiCode,bool isHidden=false) {
+			AllergyDef allergyDef=new AllergyDef { Description=description,UniiCode=uniiCode,IsHidden=isHidden };
+			AllergyDefs.Insert(allergyDef);
+			return allergyDef;
+		}
+
+		///<summary>A UNII that no other test has.</summary>
+		private static string NewUnii() {
+			return Guid.NewGuid().ToString("N").Substring(0,10).ToUpper();
+		}
+
+		///<summary>Bug 117: an allergy goes on the definition of its medication, else on that of its UNII, else on that of its name.  A definition that is there is not changed; a new one gets the UNII, unless it has a
+		///medication (a definition has one code only, as its window asks).  Matched by its UNII to another name, the row shows both before Save: a wrong UNII on a definition would file it under another substance unseen.</summary>
+		[TestMethod]
+		public void Reconcile_AnAllergy_IsFoundByMedication_Unii_Name_AndShowsAnotherName() {
+			Patient patient=Patients.GetPat(NewPatient());
+			Medication medication=MedicationT.CreateMedication(Unique("Medication"));
+			Medication medicationNew=MedicationT.CreateMedication(Unique("Medication without a definition"));
+			string[] arrayUniis=Enumerable.Range(0,8).Select(x => NewUnii()).ToArray();
+			//0: by its medication, although another one has the UNII. 1: by the UNII in small letters, another name; the first of the visible ones. 2: the one of the same name before a visible one. 3: only a hidden one.
+			AllergyDef allergyDefMedication=new AllergyDef { Description=Unique("By medication"),MedicationNum=medication.MedicationNum,UniiCode="" };
+			AllergyDefs.Insert(allergyDefMedication);
+			NewUniiDef(Unique("Not this one"),arrayUniis[0]);
+			NewUniiDef(Unique("Hidden"),arrayUniis[1],isHidden:true);
+			AllergyDef allergyDefVisible=NewUniiDef(Unique("Visible"),arrayUniis[1]);
+			NewUniiDef(Unique("Visible, later"),arrayUniis[1]);
+			NewUniiDef(Unique("Visible, another name"),arrayUniis[2]);
+			AllergyDef allergyDefSameName=NewUniiDef(Unique("Same name"),arrayUniis[2],isHidden:true);
+			AllergyDef allergyDefHidden=NewUniiDef(Unique("Only hidden"),arrayUniis[3],isHidden:true);
+			//4: by its name, although the UNII there is another one, which stays. 5: new, with its UNII; 7 has the same. 6: the patient has it by its UNII, under another name.
+			string uniiOther=NewUnii();
+			AllergyDef allergyDefName=NewUniiDef(Unique("By name"),uniiOther);
+			AllergyDef allergyDefHas=NewUniiDef(Unique("Patient has it"),arrayUniis[6]);
+			AllergyT.CreateAllergy(patient.PatNum,allergyDefHas.AllergyDefNum,"");
+			//8: new, with a medication: without the UNII. 9 has that UNII and no medication: it gets its own.
+			List<AllergyDef> listAllergyDefsNew=new List<AllergyDef> {
+				new AllergyDef { Description=Unique("Document 0"),MedicationNum=medication.MedicationNum,UniiCode=arrayUniis[0],IsNew=true },new AllergyDef { Description=Unique("Document 1"),UniiCode=arrayUniis[1].ToLower(),IsNew=true },
+				new AllergyDef { Description=allergyDefSameName.Description.ToUpper(),UniiCode=arrayUniis[2],IsNew=true },new AllergyDef { Description=Unique("Document 3"),UniiCode=arrayUniis[3],IsNew=true },
+				new AllergyDef { Description=allergyDefName.Description,UniiCode=arrayUniis[4],IsNew=true },new AllergyDef { Description=Unique("Document 5"),UniiCode=arrayUniis[5],IsNew=true },
+				new AllergyDef { Description=Unique("Document 6"),UniiCode=arrayUniis[6],IsNew=true },new AllergyDef { Description=Unique("Document 7"),UniiCode=arrayUniis[5],IsNew=true },
+				new AllergyDef { Description=Unique("Document 8"),MedicationNum=medicationNew.MedicationNum,UniiCode=arrayUniis[7],IsNew=true },new AllergyDef { Description=Unique("Document 9"),UniiCode=arrayUniis[7],IsNew=true } };
+			string[] arrayNames=listAllergyDefsNew.Select(x => x.Description).ToArray();
+			foreach((int index,AllergyDef allergyDef) in new[] { (1,allergyDefVisible),(3,allergyDefHidden),(6,allergyDefHas),(7,listAllergyDefsNew[5]) }) {
+				arrayNames[index]+="\r\nIn your list of allergies: "+allergyDef.Description;
+			}
+			List<Allergy> listAllergiesNew=listAllergyDefsNew.Select(x => new Allergy { IsNew=true,StatusIsActive=true,Reaction="",SnomedReaction="" }).ToList();
+			WindowRig.Run(() => {
+				using FormReconcileAllergy formReconcileAllergy=new FormReconcileAllergy(patient) { ListAllergiesNew=listAllergiesNew,ListAllergyDefsNew=listAllergyDefsNew };
+				Load(formReconcileAllergy,"FormReconcileAllergy_Load");
+				CollectionAssert.AreEqual(arrayNames,WindowRig.Get<GridOD>(formReconcileAllergy,"gridAllergyImport").ListGridRows.Select(x => x.Cells[1].Text).ToList());
+				CollectionAssert.AreEqual(new[] { allergyDefHas.Description }.Concat(arrayNames.Where((x,i) => i!=6)).ToList(),
+					WindowRig.Get<GridOD>(formReconcileAllergy,"gridAllergyReconcile").ListGridRows.Select(x => x.Cells[1].Text).ToList(),"The patient has the one with the same UNII.");
+				WindowRig.Call(formReconcileAllergy,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formReconcileAllergy.DialogResult);
+			});
+			Assert.AreEqual(string.Join(",",new[] { allergyDefMedication,allergyDefVisible,allergyDefSameName,allergyDefHidden,allergyDefName }.Select(x => x.AllergyDefNum)),
+				string.Join(",",listAllergiesNew.Take(5).Select(x => x.AllergyDefNum)));
+			List<AllergyDef> listAllergyDefsSaved=listAllergiesNew.Select(x => AllergyDefs.GetOne(x.AllergyDefNum)).ToList();
+			Assert.AreEqual(arrayNames[5]+" "+arrayUniis[5],listAllergyDefsSaved[5].Description+" "+listAllergyDefsSaved[5].UniiCode);
+			Assert.AreEqual(listAllergyDefsSaved[5].AllergyDefNum,listAllergyDefsSaved[7].AllergyDefNum,"The same UNII in one document.");
+			Assert.AreEqual(arrayNames[8]+" "+medicationNew.MedicationNum+" ",listAllergyDefsSaved[8].Description+" "+listAllergyDefsSaved[8].MedicationNum+" "+listAllergyDefsSaved[8].UniiCode,"One code only.");
+			Assert.AreEqual(arrayNames[9]+" 0 "+arrayUniis[7],listAllergyDefsSaved[9].Description+" "+listAllergyDefsSaved[9].MedicationNum+" "+listAllergyDefsSaved[9].UniiCode);
+			Assert.AreEqual("",listAllergyDefsSaved[0].UniiCode,"A definition that is there is not changed.");
+			Assert.AreEqual(uniiOther,listAllergyDefsSaved[4].UniiCode);
 		}
 
 		///<summary>One problem of a received summary of care. value: the element. status: the attributes of its value, or null for a problem without a status.</summary>

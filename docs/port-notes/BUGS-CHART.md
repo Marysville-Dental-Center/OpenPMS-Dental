@@ -34,14 +34,20 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 94 | An allergy of a received summary keeps its own medication, name and reaction, whatever the summary leaves out; [below](#allergies-of-a-received-summary-94) | `EhrCCD`, `Medications`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `ClinicalHealthTests` |
 | 95 | Nothing of a received summary is left out without a word: an unknown status is active, what has no code goes by its name, and a message counts the entries that have neither | `EhrCCD`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `CdaGeneratedCcdTests` |
 | 96 | An empty code of a value set is no code | `EhrCodes` | `ValueSetDbTests` |
-| 97 to 104 | The summary of care has everything the chart has, by its name, and says of nothing what the chart does not; [below](#the-summary-of-care-97-to-104) | `EhrCCD`, `AllergyDefs` | `HieExportGoldenTests`, `CdaGeneratedCcdTests` |
+| 97 to 104 | The summary of care has everything the chart has, by its name, and says of nothing what the chart does not; [below](#the-summary-of-care-97-to-105-and-116-to-120) | `EhrCCD`, `AllergyDefs` | `HieExportGoldenTests`, `CdaGeneratedCcdTests` |
 | 105 | A received medication that is taken again is not hidden by the row of when it was stopped | `EhrCCD` | `HieExportGoldenTests` |
 | 106 to 113 | A form's import stops the very entry the patient left out or answered No, and nothing that the form cannot tell; [below](#what-the-import-of-a-form-stopped-106-to-115) | `HealthImportMatch` (new), `FormSheetImport`, `EFormImport`, `HealthImports`, `EFormFiller`, `SheetFiller` | `FormImportStopsDbTests`, `ClinicalHealthTests` |
 | 114 | One of the patient's own entries on the list to reconcile keeps only itself | `FormReconcileAllergy`, `FormReconcileProblem`, `FormReconcileMedication`, `MedicationPats` | `FormImportStopsDbTests` |
 | 115 | What the patient has under a hidden definition is matched by its name: not added again beside a visible one, and stopped by a No | `HealthImportMatch`, `FormSheetImport`, `EFormImport`, `HealthImports`, `AllergyDefs`, `MessageParser` | `FormImportStopsDbTests`, `ClinicalHealthTests` |
+| 116 | A received medication marked as completed without an end date says so at its row | `EhrCCD`, `FormReconcileMedication` | `ClinicalBugsDbTests` |
+| 117 | A received allergy brings its UNII and is found by it; another name in the list is shown | `EhrCCD`, `AllergyDefs`, `FormReconcileAllergy` | `ClinicalBugsDbTests` |
+| 118 | Height and weight with their decimals | `EhrCCD` | `HieExportGoldenTests` |
+| 119 | An encounter has no code that the chart does not say | `EhrCCD` | `HieExportGoldenTests` |
+| 120 | No empty id: without an OID for patients, or an NPI, it says that it is not known, with a warning | `EhrCCD`, `FormEhrPatientExport` | `HieExportGoldenTests` |
 
 30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere, 97 to 105 by looking at
-the documents the program sends after those it receives, 106 to 115 by reading how a form's import stops something.
+the documents the program sends after those it receives, 106 to 115 by reading how a form's import stops something, 116 to 120 with the last
+of the summary of care's rule.
 
 ## Perio readings saved while charting
 
@@ -115,7 +121,7 @@ WHERE m.RxCui=0;
 Another name is no proof: a practice may name a definition "Penicillins" and give it one penicillin. A person looks at them in the list of allergies. A patient's allergy
 that went on a definition the practice already had for that medication is not among them: it looks like one that was entered by hand.
 
-## The summary of care (97 to 104)
+## The summary of care (97 to 105 and 116 to 120)
 
 The rule is [What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says); the OpenPMS API builds its documents by the same text and compares them with the recorded ones.
 
@@ -129,8 +135,13 @@ and entries the program writes, by their numbers:
 - encounters, procedures, smoking: 7655, 7656, 7661, 8713, 8715, 14809, 14810, 14814, 14818, 14892, 14898;
 - results and vital signs: 7123, 7124, 7127, 7128, 7133, 7134, 7137, 7140, 7143, 7282, 7284, 7285, 7288, 7300, 7301, 7303, 7304, 7305, 14848, 14849, 14850, 15946, 19176.
 
-HL7 publishes a Schematron for R2.1 only, so there is none to run for R1.1. The recorded documents were checked against HL7's own schema (`CDA_SDTC.xsd` of the repository CDA-core-2.0) on this computer. What it still
-finds is not in these sections: the document's own id has no root while no OID is set up, and a provider without an NPI has an empty one. No document goes to a validator on the Internet.
+HL7 publishes a Schematron for R2.1 only, so there is none to run for R1.1. The recorded documents were checked against HL7's own schema (`CDA_SDTC.xsd` of the repository CDA-core-2.0) on this computer, which finds nothing.
+No document goes to a validator on the Internet.
+
+**The patient's id** is read by nobody in the program: a received document's patient is found by last name, first name and birth date (`EhrCCD.GetCCDpat`), the import reads the lists only, and the HIE export writes the file. The
+stylesheet shows the id as text.
+
+**Not read back:** the functional status section. A problem with a functional status that another program sends there has to be entered by hand.
 
 **Documents that were sent before** are not changed, and the program keeps no list of what was missing in them. A practice that sent summaries of care can send them again.
 

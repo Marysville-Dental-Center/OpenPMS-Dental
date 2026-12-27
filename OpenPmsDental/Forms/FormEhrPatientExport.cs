@@ -170,6 +170,7 @@ namespace OpenPmsDental {
 			//Each written <name>.xml gets a <name>.html below (E-13). Only the names are kept: a document is dropped once its file is written, and read
 			//back from it for its page, so an export of thousands of patients does not hold every document in memory.
 			List<string> listFileNamesWritten=new List<string>();
+			bool isOidWarningShown=false;
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				patCur=Patients.GetPat((long)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag);//Cannot use GetLim because more information is needed in the CCD message generation below.
 				strCcdValidationErrors=EhrCCD.ValidatePatient(patCur);
@@ -203,6 +204,7 @@ namespace OpenPmsDental {
 				string ccd="";
 				try {
 					ccd=EhrCCD.GeneratePatientExport(patCur,out string warnings);
+					warnings=EhrCCD.GetWarningsForNextPatient(warnings,ref isOidWarningShown);
 					if(!string.IsNullOrEmpty(warnings)) {
 						this.Cursor=Cursors.Default;
 						if(MessageBox.Show(warnings,"Warnings",MessageBoxButtons.OKCancel)==DialogResult.Cancel) {

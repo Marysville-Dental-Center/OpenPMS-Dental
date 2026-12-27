@@ -15,7 +15,7 @@
    <languageCode code="en-US" />
    <recordTarget>
       <patientRole>
-         <id extension="1" root="" />
+         <id nullFlavor="UNK" />
          <addr use="HP">
             <streetAddressLine>300 Example Road</streetAddressLine>
             <streetAddressLine>Unit 5</streetAddressLine>
@@ -44,7 +44,7 @@
    <author>
       <time value="20261102093000-0500" />
       <assignedAuthor>
-         <id extension="" root="2.16.840.1.113883.4.6" />
+         <id nullFlavor="UNK" root="2.16.840.1.113883.4.6" />
          <code code="TEST0002" codeSystem="2.16.840.1.113883.6.101" codeSystemName="NUCC" />
          <addr use="HP">
             <streetAddressLine>100 Example Street</streetAddressLine>
@@ -82,7 +82,7 @@
       <time value="20261102093000-0500" />
       <signatureCode code="S" />
       <assignedEntity>
-         <id root="2.16.840.1.113883.4.6" extension="  " />
+         <id nullFlavor="UNK" root="2.16.840.1.113883.4.6" />
          <addr use="HP">
             <streetAddressLine>100 Example Street</streetAddressLine>
             <streetAddressLine>Suite 1</streetAddressLine>
@@ -107,7 +107,7 @@
          </effectiveTime>
          <performer typeCode="PRF">
             <assignedEntity>
-               <id root="2.16.840.1.113883.4.6" extension="" />
+               <id nullFlavor="UNK" root="2.16.840.1.113883.4.6" />
                <addr use="HP">
                   <streetAddressLine>100 Example Street</streetAddressLine>
                   <streetAddressLine>Suite 1</streetAddressLine>
@@ -221,7 +221,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000002" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250120" />
                      <performer>
                         <assignedEntity>
@@ -268,7 +268,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000006" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250121" />
                      <performer>
                         <assignedEntity>
@@ -318,7 +318,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000010" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250201" />
                      <performer>
                         <assignedEntity>
@@ -1485,14 +1485,14 @@ Vital Signs
                      <tbody>
                         <tr>
                            <td>20250201</td>
-                           <td>65 in</td>
-                           <td>151 lbs</td>
+                           <td>64.5 in</td>
+                           <td>150.5 lbs</td>
                            <td>25.4 kg/m2</td>
                            <td>120/80</td>
                         </tr>
                         <tr>
                            <td>20250401</td>
-                           <td>70 in</td>
+                           <td>70.25 in</td>
                            <td>1234570 lbs</td>
                            <td>175864.6 kg/m2</td>
                            <td />
@@ -1500,14 +1500,14 @@ Vital Signs
                         <tr>
                            <td>20250501</td>
                            <td />
-                           <td>0 lbs</td>
+                           <td>0.4 lbs</td>
                            <td>70.3 kg/m2</td>
                            <td />
                         </tr>
                         <tr>
                            <td>20250601</td>
-                           <td>3 in</td>
-                           <td>4 lbs</td>
+                           <td>2.5 in</td>
+                           <td>3.5 lbs</td>
                            <td>393.7 kg/m2</td>
                            <td>90/60</td>
                         </tr>
@@ -1530,7 +1530,7 @@ Vital Signs
                            <code code="TEST0033" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250201" />
-                           <value xsi:type="PQ" value="65" unit="[in_i]" />
+                           <value xsi:type="PQ" value="64.5" unit="[in_i]" />
                         </observation>
                      </component>
                      <component>
@@ -1541,7 +1541,7 @@ Vital Signs
                            <code code="TEST0034" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250201" />
-                           <value xsi:type="PQ" value="151" unit="[lb_av]" />
+                           <value xsi:type="PQ" value="150.5" unit="[lb_av]" />
                         </observation>
                      </component>
                      <component>
@@ -1595,7 +1595,7 @@ Vital Signs
                            <code code="TEST0033" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250401" />
-                           <value xsi:type="PQ" value="70" unit="[in_i]" />
+                           <value xsi:type="PQ" value="70.25" unit="[in_i]" />
                         </observation>
                      </component>
                      <component>
@@ -1671,7 +1671,7 @@ Vital Signs
                            <code code="TEST0034" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250501" />
-                           <value xsi:type="PQ" value="0" unit="[lb_av]" />
+                           <value xsi:type="PQ" value="0.4" unit="[lb_av]" />
                         </observation>
                      </component>
                      <component>
@@ -1725,7 +1725,7 @@ Vital Signs
                            <code code="TEST0033" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250601" />
-                           <value xsi:type="PQ" value="3" unit="[in_i]" />
+                           <value xsi:type="PQ" value="2.5" unit="[in_i]" />
                         </observation>
                      </component>
                      <component>
@@ -1736,7 +1736,7 @@ Vital Signs
                            <code code="TEST0034" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250601" />
-                           <value xsi:type="PQ" value="4" unit="[lb_av]" />
+                           <value xsi:type="PQ" value="3.5" unit="[lb_av]" />
                         </observation>
                      </component>
                      <component>

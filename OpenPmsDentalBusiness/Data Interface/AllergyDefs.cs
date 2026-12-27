@@ -71,6 +71,83 @@ namespace OpenPmsDentalBusiness{
 			return Crud.AllergyDefCrud.SelectMany(command).FirstOrDefault();
 		}
 
+		///<summary>True for the form of a UNII: ten letters or digits.  Whether there is such a code is not known here.</summary>
+		public static bool IsUnii(string uniiCode) {
+			Meth.NoCheckMiddleTierRole();
+			return uniiCode!=null && uniiCode.Length==10 && uniiCode.All(x => (x>='0' && x<='9') || (x>='A' && x<='Z') || (x>='a' && x<='z'));
+		}
+
+		///<summary>The definition with this UNII in any case; null for none, and for what is no UNII.  Of several the one of this name, else one that is not hidden, else the first one.</summary>
+		public static AllergyDef GetByUnii(string uniiCode,string description) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<AllergyDef>(MethodBase.GetCurrentMethod(),uniiCode,description);
+			}
+			if(!IsUnii(uniiCode)) {
+				return null;
+			}
+			string command="SELECT * FROM allergydef WHERE UniiCode='"+POut.String(uniiCode)+"' ORDER BY IsHidden,AllergyDefNum";
+			List<AllergyDef> listAllergyDefs=Crud.AllergyDefCrud.SelectMany(command);
+			return listAllergyDefs.Find(x => IsSameName(x.Description,description))??listAllergyDefs.FirstOrDefault();
+		}
+
+		///<summary>The definition that an allergy of a received record goes on: that of its medication, else that of its UNII, else that of its name.  Null when one has to be made.</summary>
+		public static AllergyDef GetForRecord(AllergyDef allergyDefNew) {
+			Meth.NoCheckMiddleTierRole();
+			return GetAllergyDefFromMedication(allergyDefNew.MedicationNum)//null without one
+				??GetByUnii(allergyDefNew.UniiCode,allergyDefNew.Description)
+				??GetForName(allergyDefNew.Description);
+		}
+
+		///<summary>The definition that an allergy of a received record is taken for by its UNII alone, although it has another name there: the user has to see both names, because a wrong UNII at a definition would
+		///put the allergy down as another substance.  Null when it is found in another way, or not at all.  listAllergyDefsPatient: those of the patient's allergies.  listAllergyDefsBefore: the new ones that are
+		///saved before this one.</summary>
+		public static AllergyDef GetOtherNameByUnii(AllergyDef allergyDefNew,List<AllergyDef> listAllergyDefsPatient,List<AllergyDef> listAllergyDefsBefore) {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsUnii(allergyDefNew.UniiCode)) {
+				return null;
+			}
+			//First what the patient has: it is not added again.
+			if(listAllergyDefsPatient.Exists(x => IsSameMedicationOrName(x,allergyDefNew))) {
+				return null;
+			}
+			AllergyDef allergyDef=listAllergyDefsPatient.Find(x => IsSameUnii(x,allergyDefNew));
+			if(allergyDef!=null) {
+				return allergyDef;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART. TODO: as below, once reconcilePatientAllergies takes the UniiCode (HealthSaves.Reconcile). Until then the API goes by the medication and the name.
+				return null;
+			}
+			if(GetAllergyDefFromMedication(allergyDefNew.MedicationNum)!=null) {
+				return null;
+			}
+			allergyDef=GetByUnii(allergyDefNew.UniiCode,allergyDefNew.Description);
+			if(allergyDef==null) {//One that is made with its UNII on the way, if none has its medication.
+				if(listAllergyDefsBefore.Exists(x => IsSameMedicationOrName(x,allergyDefNew))) {
+					return null;
+				}
+				allergyDef=listAllergyDefsBefore.Find(x => x.MedicationNum==0 && IsSameUnii(x,allergyDefNew) && GetForName(x.Description)==null);
+			}
+			return allergyDef==null || IsSameName(allergyDef.Description,allergyDefNew.Description) ? null : allergyDef;
+		}
+
+		///<summary>By their medication, their UNII or their name, as GetForRecord finds the definition.</summary>
+		public static bool IsSameAllergy(AllergyDef allergyDef,AllergyDef allergyDefNew) {
+			Meth.NoCheckMiddleTierRole();
+			return IsSameMedicationOrName(allergyDef,allergyDefNew) || IsSameUnii(allergyDef,allergyDefNew);
+		}
+
+		private static bool IsSameMedicationOrName(AllergyDef allergyDef,AllergyDef allergyDefNew) {
+			return (allergyDefNew.MedicationNum!=0 && allergyDef.MedicationNum==allergyDefNew.MedicationNum) || IsSameName(allergyDef.Description,allergyDefNew.Description);
+		}
+
+		private static bool IsSameUnii(AllergyDef allergyDef,AllergyDef allergyDefNew) {
+			return IsUnii(allergyDefNew.UniiCode) && string.Equals((allergyDef.UniiCode??"").Trim(),allergyDefNew.UniiCode,StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static bool IsSameName(string description,string descriptionNew) {
+			return string.Equals((description??"").Trim(),(descriptionNew??"").Trim(),StringComparison.OrdinalIgnoreCase);
+		}
+
 		///<summary>Used by API. Returns a single allergyDef with Description exactly matching the supplied string, or null if no match found. Matches without case sensitivity.</summary>
 		public static AllergyDef GetByDescriptionForApi(string allergyDescription) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

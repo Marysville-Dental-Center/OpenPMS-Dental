@@ -99,6 +99,10 @@ namespace EhrTests {
 					}
 				}
 			}
+			//An id without what it says is no id (the schema: a root is an OID or a GUID).
+			foreach(XmlNode xmlNode in xmlDocument.SelectNodes("//h:id[(not(@root) and not(@nullFlavor)) or @root='' or @extension='']",xmlNamespaceManager)!) {
+				listBroken.Add(document+": an empty id, "+xmlNode.ParentNode!.LocalName+" "+xmlNode.OuterXml);
+			}
 			Assert.AreEqual(0,listBroken.Count,string.Join("\r\n",listBroken.Distinct()));
 		}
 
@@ -204,8 +208,8 @@ namespace EhrTests {
 			}
 		}
 
-		///<summary>What the program sends, it reads back: every allergy, medication and problem, by its name and with its status.  The functional status section is not read by the import.  Nor is the status of a
-		///medication, which other programs use for the prescription: the last one, whose end is not known, is read as going on.</summary>
+		///<summary>What the program sends, it reads back: every allergy, medication and problem, by its name and with its status.  The functional status section is not read by the import.  A
+		///medication's "completed" without an end, which other programs use for the prescription, is read as going on, and the user is told.</summary>
 		[TestMethod]
 		public void SummaryOfCare_ReadByTheOwnImport_IsWhole() {
 			XmlDocument xmlDocument=Load(Generate(PAT_NUM_ALLERGIES),out XmlNamespaceManager _);
@@ -218,10 +222,13 @@ namespace EhrTests {
 				name=name=="TEST pain relievers" ? "TEST pain relievers (Penicillin)" : name;//The words of the document have both names.
 				return name+", "+snomedAllergy+", "+allergy.Reaction+", "+allergy.StatusIsActive+", "+allergy.DateAdverseReaction.ToString("yyyyMMdd");
 			}
+			CollectionAssert.AreEqual(Allergies.Refresh(PAT_NUM_ALLERGIES).Select(x => AllergyDefs.GetOne(x.AllergyDefNum)?.UniiCode??"").ToList(),listAllergyDefs.Select(x => x.UniiCode).ToList(),"The UNII too (bug 117).");
 			CollectionAssert.AreEqual(Allergies.Refresh(PAT_NUM_ALLERGIES).Select(x => Describe(x,AllergyDefs.GetOne(x.AllergyDefNum))).ToList(),listAllergies.Select((x,i) => Describe(x,listAllergyDefs[i])).ToList());
 			xmlDocument=Load(Generate(PAT_NUM_PROBLEMS_MEDICATIONS),out XmlNamespaceManager _);
 			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
-			Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats));
+			List<MedicationPat> listMarkedCompleted=new List<MedicationPat>();
+			Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats,listMarkedCompleted));
+			Assert.AreEqual(0,listMarkedCompleted.Count,"The one that is completed with an unknown end is there twice, and the row that is taken stays (bug 116).");
 			//One row of each medication: Amoxicillin was stopped once and is taken again, and the one that is taken stays (bug 105).
 			CollectionAssert.AreEqual(new[] { "Amoxicillin 990004 True","Penicillin 0 True","TEST medication of a prescription 990005 True","TEST description only 0 True","TEST coded medication 990001 True",
 				"Medication without a name 0 True","TEST brand 990003 True" },listMedicationPats.Select(x => x.MedDescript+" "+x.RxCui+" "+MedicationPats.IsMedActive(x)).ToList());
@@ -305,6 +312,12 @@ namespace EhrTests {
 			StringAssert.Contains(listEncounters[0],"TEST9999");
 			StringAssert.Contains(listEncounters[1],"TEST diagnosis of the list");
 			StringAssert.StartsWith(listEncounters[2]," | ","The provider is gone.");
+			//Bug 119: what kind of visit it was is not in the chart, so no code says it.
+			foreach(long patNum in new[] { PAT_NUM_OTHER_SECTIONS,PAT_NUM_EMPTY }) {
+				foreach(XmlNode xmlNode in Select(Generate(patNum),"//h:encounter[h:templateId/@root='"+T+"4.49']/h:code")) {
+					Assert.AreEqual("nullFlavor=\"UNK\"",string.Join(" ",xmlNode.Attributes!.Cast<XmlAttribute>().Select(x => x.OuterXml)));
+				}
+			}
 			//Without a date first, in the order they were written down. Two of one day: the first ends that day, never before it began. The last one, of a former smoker, has an end that is not known.
 			CollectionAssert.AreEqual(new[] { "UNK UNK","UNK 20250104","20250105 20250105","20250105 20250106","20250107 20250107","20250108 UNK" },
 				Select(xml,"//h:observation[h:templateId/@root='"+T+"4.78']/h:effectiveTime").Select(GetInterval).ToList());
@@ -320,6 +333,53 @@ namespace EhrTests {
 			CollectionAssert.AreEquivalent(new[] { "[in_i]","[lb_av]","kg/m2","mm[Hg]" },Select(xml,xpath+"/h:value/@unit").Select(x => x.Value).Distinct().ToList());
 		}
 
+		///<summary>Bug 118: height and weight were rounded to whole numbers in both parts.  Two decimals, a tie away from zero, from the decimal digits as they are stored: 65.125 is exact in the
+		///computer's binary numbers too, 70.015 is a little less there.</summary>
+		[TestMethod]
+		public void SummaryOfCare_HeightAndWeight_StandAsInTheChart() {
+			string xml=Generate(PAT_NUM_OTHER_SECTIONS);
+			CollectionAssert.AreEqual(new[] { "65 in,,","65.13 in,130.26 lbs,21.6 kg/m2","70.02 in,," },GetRows(xml,"2.4.1").Select(x => string.Join(",",x.Split(new[] { " | " },StringSplitOptions.None).Skip(1).Take(3))).ToList());
+			CollectionAssert.AreEqual(new[] { "65","UNK","UNK","UNK","UNK","65.13","130.26","21.6","UNK","UNK","70.02","UNK","UNK","UNK","UNK" },
+				Select(xml,"//h:observation[h:templateId/@root='"+T+"4.27']/h:value").Select(x => Attribute(x,"value")+Attribute(x,"nullFlavor")).ToList());
+			//Whatever the computer's own decimal sign is.
+			System.Globalization.CultureInfo cultureInfo=System.Threading.Thread.CurrentThread.CurrentCulture;
+			try {
+				System.Threading.Thread.CurrentThread.CurrentCulture=new System.Globalization.CultureInfo("de-DE");
+				CollectionAssert.IsSubsetOf(new[] { "65.13","130.26","21.6","70.02" },Select(Generate(PAT_NUM_OTHER_SECTIONS),"//h:observation[h:templateId/@root='"+T+"4.27']/h:value").Select(x => Attribute(x,"value")).ToList());
+			}
+			finally {
+				System.Threading.Thread.CurrentThread.CurrentCulture=cultureInfo;
+			}
+		}
+
+		///<summary>Bug 120: without an OID for patients the patient's id had an empty root, and a provider without an NPI an empty id.  With one, nothing changes.</summary>
+		[TestMethod]
+		public void SummaryOfCare_ThePatientsId_HasTheOidOfPatients_ElseSaysThatItIsNotKnown() {
+			const string WARNING="No OID is set up for patients";
+			List<string> GetPatientIds(out string warnings) {
+				string xml=EhrCCD.GenerateSummaryOfCare(Patients.GetPat(PAT_NUM_EMPTY),out warnings);
+				Assert.AreEqual(0,EhrCCD.GetListAllergies(Load(xml,out XmlNamespaceManager _),new List<Allergy>(),new List<AllergyDef>()),"The own import reads it.");
+				Assert.AreEqual(PAT_NUM_EMPTY,EhrCCD.GetCCDpat(Load(xml,out XmlNamespaceManager _)),"The patient of a received document is found by name and birth date.");
+				return Select(xml,"//h:patientRole/h:id").Select(x => Attribute(x,"nullFlavor")+"|"+Attribute(x,"root")+"|"+Attribute(x,"extension")).ToList();
+			}
+			Assert.AreEqual("UNK||",GetPatientIds(out string warningsWithout)[0]);
+			StringAssert.Contains(warningsWithout,WARNING);
+			OIDInternal oidInternal=OIDInternals.GetForType(IdentifierType.Patient);
+			oidInternal.IDRoot="2.999.1.2";
+			try {
+				OIDInternals.Update(oidInternal);
+				Assert.AreEqual("|2.999.1.2|"+PAT_NUM_EMPTY,GetPatientIds(out string warningsWith)[0]);
+				Assert.IsFalse(warningsWith.Contains(WARNING),warningsWith);
+			}
+			finally {
+				oidInternal.IDRoot="";
+				OIDInternals.Update(oidInternal);
+			}
+			List<XmlNode> listNpis=Select(Generate(PAT_NUM),"//h:id[@root='2.16.840.1.113883.4.6' and not(@extension)]");
+			Assert.IsTrue(listNpis.Count>0,"The provider has no NPI.");
+			Assert.IsTrue(listNpis.All(x => Attribute(x,"nullFlavor")=="UNK"));
+		}
+
 		///<summary>What cannot go in, or goes in without what the chart no longer has, is named where the windows show warnings.</summary>
 		[TestMethod]
 		public void SummaryOfCare_Warnings_NameWhatIsMissing() {
@@ -329,7 +389,8 @@ namespace EhrTests {
 					StringAssert.Contains(warnings,text);
 				}
 				if(arrayTexts.Length==0) {
-					Assert.AreEqual("",warnings);
+					StringAssert.StartsWith(warnings,"No OID is set up for patients");
+					Assert.IsFalse(warnings.Contains("\n"),warnings);
 				}
 			}
 			AssertWarnings(PAT_NUM_OTHER_SECTIONS,"Encounter whose provider is no longer in the list of providers","Vaccine without a name","Procedure whose code is no longer in the list of procedure codes",
@@ -338,6 +399,13 @@ namespace EhrTests {
 			AssertWarnings(PAT_NUM_ALLERGIES,"Allergy without a name, because it is no longer in the list of allergies","Allergy whose medication is no longer in the list of medications: TEST medication gone");
 			AssertWarnings(PAT_NUM_PROBLEMS_MEDICATIONS,"Problem without a name, because it is no longer in the list of problems","Medication without a name");
 			AssertWarnings(PAT_NUM_EMPTY);
+			//An export of many patients says once what is about the setup, and everything about each patient.
+			EhrCCD.GeneratePatientExport(Patients.GetPat(PAT_NUM_EMPTY),out string warningsFirst);
+			bool isOidWarningShown=false;
+			Assert.AreEqual(warningsFirst,EhrCCD.GetWarningsForNextPatient(warningsFirst,ref isOidWarningShown));
+			Assert.AreEqual("",EhrCCD.GetWarningsForNextPatient(warningsFirst,ref isOidWarningShown));
+			Assert.AreEqual("Medication without a name",EhrCCD.GetWarningsForNextPatient(warningsFirst+"\r\nMedication without a name",ref isOidWarningShown));
+			Assert.AreEqual("",EhrCCD.GetWarningsForNextPatient("",ref isOidWarningShown));
 		}
 	}
 }

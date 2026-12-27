@@ -147,7 +147,7 @@ namespace OpenPmsDental {
 			}
 			using FormReconcileMedication formRM=new FormReconcileMedication(_patCur);
 			formRM.ListMedicationPatsNew=new List<MedicationPat>();
-			ShowNotTaken(EhrCCD.GetListMedicationPats(xmlDocCcd,formRM.ListMedicationPatsNew));
+			ShowNotTaken(EhrCCD.GetListMedicationPats(xmlDocCcd,formRM.ListMedicationPatsNew,formRM.ListMedicationPatsCompleted));
 			formRM.ShowDialog();
 		}
 

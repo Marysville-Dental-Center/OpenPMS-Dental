@@ -81,6 +81,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public static void Reconcile(long patNum,List<Allergy> listReconciled,List<Allergy> listShown,Func<List<Allergy>> funcReadActive,List<Allergy> listNew,List<AllergyDef> listDefs) {
 			ReconcilePatientAllergiesRequest request=new ReconcilePatientAllergiesRequest { PatNum=patNum,StopAll=listReconciled.Count==0 };
 			foreach((Allergy allergy,AllergyDef allergyDef) in Pair(listReconciled,listNew,listDefs)) {
+				//TODO: allergyDef.UniiCode is lost here until the operation takes a "UniiCode" (docs/port-notes/MA-ROUTE-CHART.md). Then: the code in capitals when AllergyDefs.IsUnii, else null, never an empty text; the API looks the
+				//definition up by the medication, the UNII and the name, as AllergyDefs.GetForRecord does, and stores the UNII only in one that it makes without a medication. AllergyDefs.GetOtherNameByUnii goes with it.
 				request.New.Add(new ReconcilePatientAllergiesRequestNewItem { MedicationNum=ClinicalCalls.ToKey(allergyDef.MedicationNum),Description=allergyDef.Description??"",
 					SnomedType=allergyDef.SnomedType.ToString(),Reaction=allergy.Reaction??"",SnomedReaction=allergy.SnomedReaction??"",
 					StatusIsActive=allergy.StatusIsActive,DateAdverseReaction=ClinicalCalls.ToDate(allergy.DateAdverseReaction) });

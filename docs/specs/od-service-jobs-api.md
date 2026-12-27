@@ -189,6 +189,17 @@ when the laboratory says so (`LN`), or names no system and the practice's LOINC 
 (8517006), which is `UNK`. Those without a date come first, in the order they were written down; the readable part says "to" and the
 date for one of which only the end is known.
 
+**Vital signs.** Height and weight stand as the chart has them, in the readable and in the coded part: the stored value rounded to two decimals, a tie away from zero, a point as the decimal sign, no zeros
+at the end (65, 65.5, 65.125 as 65.13, 70.015 as 70.02, 130.256 as 130.26). The stored value is the text the database gives for the column (`FLOAT`, six significant digits: 1234567.5 comes as 1234570), and it is rounded from these decimal digits, never
+from the binary number, which for 70.015 is a little less. The body mass index is calculated from the stored values and has one decimal.
+
+**Encounters.** The chart does not say what kind of visit it was, so the encounter's own code is `<code nullFlavor="UNK" />`; what the visit was for stands in its diagnosis. The guide of R2.1 asks for the element and says where its
+code should come from (CONF:1198-8714); the rules of R1.1 as we have them name none for it.
+
+**Ids.** No id is empty. The patient's id has the OID that is set up for patients as its `root` and the patient number as its `extension`. Without an OID it is `<id nullFlavor="UNK" />`: a number without a root says nothing outside
+the practice, and a root made up for one document would make the patient another one in the next. The warnings then say that no OID is set up for patients and where to do it (Setup, Chart, EHR, Internal OID Registry); an export of many patients
+says it once. A provider without an NPI has `<id nullFlavor="UNK" root="2.16.840.1.113883.4.6" />`.
+
 **Nothing recorded.** The chart cannot tell "none" from "never asked". Allergies, medications and problems say "None recorded", with the one
 entry the guide demands (CONF:7531, 7572, 9183): `nullFlavor="NI"` on the act, not on the section. The other sections say "None".
 
@@ -197,8 +208,16 @@ with `nullFlavor="MSK"`: the sender has not provided it. Functional status, plan
 
 **Read back.** The program's own import takes all of this, and its own older documents: "None", "None recorded" and "Not included in this
 document" are empty; an allergy without a date of the reaction gets none; a problem's status decides, and only without a status an end date
-that has passed; of one medication that is there twice, the row that the patient takes stays, not one that was stopped. The functional
-status section and a UNII are not read.
+that has passed. The functional status section is not read.
+
+- **Medications.** One whose status is `completed` and that has no end date comes in as being taken, and Reconcile Medications says at its row: "The sender marks this one as completed, without an end date." The sentence is
+  shown only: it is in neither the name, the directions nor what is compared by name. Of one medication that is there twice, the row that is taken stays: first one without that mark, then one with it, then a stopped one.
+- **Allergies.** A UNII, as the substance's code or as a translation of it, is read when it has the form of one: ten letters or digits. Anything else is neither sent to the API nor stored. An allergy goes on the definition of its
+  medication, else on that of the same UNII, else on that of its name. UNIIs are compared without regard to capitals, and sent and stored in capitals. Two different UNIIs do not stop a match by the same name. Of several definitions with
+  the UNII it is the one of the same name, else a visible one before a hidden one, else the one with the lowest number. A definition that is there is not changed. A new one gets the UNII only when it has no medication, because a
+  definition has one code, a medication or a UNII. A substance with a UNII and no name is called "UNII" and its code.
+- **Another name.** When an allergy is found by its UNII alone and the definition has another name than the document, its row in Reconcile Allergies shows both before anything is saved: the document's name, and "In your list of allergies:"
+  with the definition's.
 
 ## 5. Outside vendors: Podium, CareCredit, PaySimple, Transworld, other clearinghouses' reports
 

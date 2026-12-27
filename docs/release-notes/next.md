@@ -988,7 +988,12 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Allergy types have their own SNOMED codes: a food allergy, a food intolerance, and an allergy and an adverse reaction to a substance had each other's, in what is sent and in what is received. What you chose at an allergy
   stays as it is.
 - Reconcile Medications: a medication that a received summary has twice, stopped once and taken again, comes in as taken; only the stopped one was shown.
+- Reconcile Medications: a medication that the sender marks as completed, without an end date, says so at its row. It is still listed as taken, because some programs mean the prescription by it: ask the patient.
 - Reconcile Allergies: an allergy of a received summary that does not say when it began has no date; the day its entry was written stood there.
+- Reconcile Allergies: an allergy that comes with a UNII code is found by it, also when your list has it under another name; the row then shows both names. Look whether they are the same substance before you save.
+- The summary of care has height and weight with their decimals; 65.5 inches went out as 66. It no longer calls every encounter an outpatient visit with the code 99212, which the chart does not say.
+- The summary of care warns when no OID is set up for patients, because the receiver then cannot recognize the patient by the patient number: Setup, Chart, EHR, Internal OID Registry. HL7 messages use the same OID, so ask who receives
+  yours before you change one.
 - The message to a vaccine registry of a refused vaccine no longer asks for a lot number, and a vaccine that was refused or not given has no amount, lot or route in it. The refusal reason "Other" asks for the reason in the note.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 - Screening groups: the patients are listed, and screened one after the other, in the order in which they were added. Before, a new patient could stand in the place of one who was taken off a list.

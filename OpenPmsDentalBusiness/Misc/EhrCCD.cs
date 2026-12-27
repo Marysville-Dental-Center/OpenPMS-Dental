@@ -227,8 +227,13 @@ namespace OpenPmsDentalBusiness {
 				#region recordTarget--------------------------------------------------------------------------------------------------------------------------
 				Start("recordTarget");
 				Start("patientRole");
-				//TODO: We might need to assign a global GUID for each office so that the patient can be uniquely identified anywhere in the world.
-				StartAndEnd("id","extension",pat.PatNum.ToString(),"root",OIDInternals.GetForType(IdentifierType.Patient).IDRoot);
+				string patientOid=GetPatientOid();
+				if(patientOid=="") {//The number alone says nothing outside the practice, and a root made up here would make the patient another one in each document. The warnings say so.
+					StartAndEnd("id","nullFlavor","UNK");
+				}
+				else {
+					StartAndEnd("id","extension",pat.PatNum.ToString(),"root",patientOid);
+				}
 				if(pat.SSN.Length==9) {
 					StartAndEnd("id","extension",pat.SSN,"root","2.16.840.1.113883.4.1");//TODO: We might need to assign a global GUID for each office so that the patient can be uniquely identified anywhere in the world.
 				}
@@ -315,7 +320,7 @@ namespace OpenPmsDentalBusiness {
 				Start("author");
 				TimeElement("time",DateTime.Now);
 				Start("assignedAuthor");
-				StartAndEnd("id","extension",provAuthor.NationalProvID,"root","2.16.840.1.113883.4.6");//Validated NPI. TODO: We might need to assign a global GUID for each office so that the provider can be uniquely identified anywhere in the world.
+				NpiId(provAuthor.NationalProvID,isRootFirst:false);//Validated NPI
 				StartAndEnd("code","code",GetTaxonomy(provAuthor),"codeSystem",strCodeSystemNucc,"codeSystemName",strCodeSystemNameNucc);
 				AddressUnitedStates(PrefC.GetString(PrefName.PracticeAddress),PrefC.GetString(PrefName.PracticeAddress2),PrefC.GetString(PrefName.PracticeCity),PrefC.GetString(PrefName.PracticeST));//Validated
 				string strPracticePhone=PrefC.GetString(PrefName.PracticePhone);//Validated
@@ -337,7 +342,7 @@ namespace OpenPmsDentalBusiness {
 				Start("custodian");
 				Start("assignedCustodian");
 				Start("representedCustodianOrganization");
-				StartAndEnd("id","extension",provCustodian.NationalProvID,"root","2.16.840.1.113883.4.6");//Validated NPI. We might need to assign a global GUID for each office so that the provider can be uniquely identified anywhere in the world.
+				NpiId(provCustodian.NationalProvID,isRootFirst:false);//Validated NPI
 				string custodianTitle=PrefC.GetString(PrefName.PracticeTitle);
 				string custodianAddress=PrefC.GetString(PrefName.PracticeAddress);//Validated
 				string custodianAddress2=PrefC.GetString(PrefName.PracticeAddress2);//Validated
@@ -371,7 +376,7 @@ namespace OpenPmsDentalBusiness {
 					if(pat.PriProv>0) {
 						provLegal=Providers.GetProv(pat.PriProv);
 					}
-					StartAndEnd("id","root","2.16.840.1.113883.4.6","extension",provLegal.NationalProvID);//Validated NPI. We might need to assign a global GUID for each office so that the provider can be uniquely identified anywhere in the world.
+					NpiId(provLegal.NationalProvID,isRootFirst:true);//Validated NPI
 					string legalAuthAddress=PrefC.GetString(PrefName.PracticeAddress);//Validated
 					string legalAuthAddress2=PrefC.GetString(PrefName.PracticeAddress2);//Validated
 					string legalAuthCity=PrefC.GetString(PrefName.PracticeCity);//Validated
@@ -411,7 +416,7 @@ namespace OpenPmsDentalBusiness {
 					if(provPri==null) {
 						provPri=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
 					}
-					StartAndEnd("id","root","2.16.840.1.113883.4.6","extension",provPri.NationalProvID);//Validated NPI. We might need to assign a global GUID for each office so that the provider can be uniquely identified anywhere in the world.
+					NpiId(provPri.NationalProvID,isRootFirst:true);//Validated NPI
 					AddressUnitedStates(PrefC.GetString(PrefName.PracticeAddress),PrefC.GetString(PrefName.PracticeAddress2),PrefC.GetString(PrefName.PracticeCity),PrefC.GetString(PrefName.PracticeST));//Validated
 					StartAndEnd("telecom","use","WP","value","tel:"+strPracticePhone);//Validated
 					Start("assignedPerson");
@@ -873,7 +878,7 @@ Encounters
 				TemplateId("2.16.840.1.113883.10.20.22.4.49");
 				_w.WriteComment("Encounter Activity Template");//(Page 358)
 				Guid();
-				StartAndEnd("code","code","99212","displayName","Outpatient Visit","codeSystemName","CPT-4");//CPT-4 is required. Valid codes are 99201 through 99607.
+				StartAndEnd("code","nullFlavor","UNK");//The chart does not say what kind of visit it was. What it was for stands in the diagnosis, below.
 				if(listEncountersFiltered[i].DateEncounter.Year<1880) {
 					StartAndEnd("effectiveTime","nullFlavor","UNK");
 				}
@@ -2325,20 +2330,20 @@ Vital Signs
 						DateText("td",vitalsign.DateTaken);
 					}
 					if(vitalsign.Height>0) {
-						_w.WriteElementString("td",vitalsign.Height.ToStringNetFx("f0")+" in");
+						_w.WriteElementString("td",GetMeasureText(vitalsign.Height)+" in");
 					}
 					else {
 						_w.WriteElementString("td","");
 					}
 					if(vitalsign.Weight>0) {
-						_w.WriteElementString("td",vitalsign.Weight.ToStringNetFx("f0")+" lbs");
+						_w.WriteElementString("td",GetMeasureText(vitalsign.Weight)+" lbs");
 					}
 					else {
 						_w.WriteElementString("td","");
 					}
 					float bmi=Vitalsigns.CalcBMI(vitalsign.Weight,vitalsign.Height);//will be 0 if either wight is 0 or height is 0.
 					if(bmi>0) {
-						_w.WriteElementString("td",bmi.ToStringNetFx("f1")+" kg/m2");
+						_w.WriteElementString("td",bmi.ToStringNetFx("f1",CultureInfo.InvariantCulture)+" kg/m2");
 					}
 					else {
 						_w.WriteElementString("td","");
@@ -2380,17 +2385,27 @@ Vital Signs
 				else {
 					DateElement("effectiveTime",vitalsign.DateTaken);
 				}
-				GenerateCcdVitalSign("8302-2","Height",vitalsign.DateTaken,vitalsign.Height,"f0","[in_i]");
-				GenerateCcdVitalSign("3141-9","Weight Measured",vitalsign.DateTaken,vitalsign.Weight,"f0","[lb_av]");
+				GenerateCcdVitalSign("8302-2","Height",vitalsign.DateTaken,vitalsign.Height,GetMeasureText(vitalsign.Height),"[in_i]");
+				GenerateCcdVitalSign("3141-9","Weight Measured",vitalsign.DateTaken,vitalsign.Weight,GetMeasureText(vitalsign.Weight),"[lb_av]");
 				float bmi=Vitalsigns.CalcBMI(vitalsign.Weight,vitalsign.Height);//will be 0 if either wight is 0 or height is 0.
-				GenerateCcdVitalSign("39156-5","BMI (Body Mass Index)",vitalsign.DateTaken,bmi,"f1","kg/m2");
-				GenerateCcdVitalSign("8480-6","BP Systolic",vitalsign.DateTaken,vitalsign.BpSystolic,"f0","mm[Hg]");
-				GenerateCcdVitalSign("8462-4","BP Diastolic",vitalsign.DateTaken,vitalsign.BpDiastolic,"f0","mm[Hg]");
+				GenerateCcdVitalSign("39156-5","BMI (Body Mass Index)",vitalsign.DateTaken,bmi,bmi.ToStringNetFx("f1",CultureInfo.InvariantCulture),"kg/m2");
+				GenerateCcdVitalSign("8480-6","BP Systolic",vitalsign.DateTaken,vitalsign.BpSystolic,vitalsign.BpSystolic.ToString(CultureInfo.InvariantCulture),"mm[Hg]");
+				GenerateCcdVitalSign("8462-4","BP Diastolic",vitalsign.DateTaken,vitalsign.BpDiastolic,vitalsign.BpDiastolic.ToString(CultureInfo.InvariantCulture),"mm[Hg]");
 				End("organizer");
 				End("entry");
 			}
 			End("section");
 			End("component");
+		}
+
+		///<summary>A height or a weight as it stands in the chart: two decimals at most, a tie away from zero, no zeros at the end, a point as the decimal sign.  Rounded from the
+		///decimal digits: the nearest binary number to 70.015 is less than that, and would be rounded down.</summary>
+		private static string GetMeasureText(float value) {
+			//"R" is the shortest text that is this number and no other, which is how it was typed.
+			if(!decimal.TryParse(value.ToStringNetFx("R",CultureInfo.InvariantCulture),NumberStyles.Float,CultureInfo.InvariantCulture,out decimal measure)) {
+				return value.ToStringNetFx("0.##",CultureInfo.InvariantCulture);//Too large for a decimal number.
+			}
+			return Math.Round(measure,2,MidpointRounding.AwayFromZero).ToString("0.##",CultureInfo.InvariantCulture);
 		}
 
 		///<summary>Helper for GenerateCcdSectionVitalSigns(). Writes on observation. 
@@ -2407,7 +2422,7 @@ Vital Signs
 		///3141-9		Weight Measured
 		///39156-5	BMI (Body Mass Index)
 		///3140-1 BSA (Body Surface Area)</summary>
-		private void GenerateCcdVitalSign(string strLoincObservationCode,string name,DateTime dateTimeObservation,float observationValue,string format,string observationUnits) {
+		private void GenerateCcdVitalSign(string strLoincObservationCode,string name,DateTime dateTimeObservation,float observationValue,string observationText,string observationUnits) {
 			Start("component");
 			Start("observation","classCode","OBS","moodCode","EVN");
 			_w.WriteComment("Vital Sign Observation template");//Vital Sign Observation Section
@@ -2427,7 +2442,7 @@ Vital Signs
 				Attribs("nullFlavor","UNK");
 			}
 			else {
-				Attribs("value",observationValue.ToStringNetFx(format),"unit",observationUnits);
+				Attribs("value",observationText,"unit",observationUnits);
 			}
 			End("value");
 			End("observation");
@@ -2453,6 +2468,25 @@ Vital Signs
 			}
 			_hashCcdGuids.Add(uuid.ToString());
 			StartAndEnd("id","root",uuid.ToString());
+		}
+
+		///<summary>The OID that is set up for the patients of this practice.  "" without one.  HL7 messages use the same one, so none is made up here.</summary>
+		private static string GetPatientOid() {
+			return (OIDInternals.GetForType(IdentifierType.Patient)?.IDRoot??"").Trim();
+		}
+
+		///<summary>Helper for GenerateCCD().  A provider's id.  Without an NPI it says so.</summary>
+		private void NpiId(string npi,bool isRootFirst) {
+			const string root="2.16.840.1.113883.4.6";
+			if(string.IsNullOrWhiteSpace(npi)) {
+				StartAndEnd("id","nullFlavor","UNK","root",root);
+			}
+			else if(isRootFirst) {
+				StartAndEnd("id","root",root,"extension",npi);
+			}
+			else {
+				StartAndEnd("id","extension",npi,"root",root);
+			}
 		}
 
 		///<summary>Helper for GenerateCCD().</summary>
@@ -2550,6 +2584,9 @@ Vital Signs
 		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
 		private static string ValidateAll(Patient pat,DateTime date,List<string> listWarnings) {
 			string err="";
+			if(GetPatientOid()=="") {
+				listWarnings.Add(GetWarningNoPatientOid());
+			}
 			err=err+NewLineHelper(ValidateSettings());
 			err=err+NewLineHelper(ValidatePatient(pat));
 			err=err+NewLineHelper(ValidateAllergy(pat,listWarnings));
@@ -2564,6 +2601,24 @@ Vital Signs
 			err=err+NewLineHelper(ValidateSocialHistory(pat,listWarnings));
 			err=err+ValidateVitalsSign(pat,date);
 			return err;
+		}
+
+		private static string GetWarningNoPatientOid() {
+			return Lans.g("EhrCCD","No OID is set up for patients, so the receiver cannot recognize the patient by the patient number.  Set one up in Setup | Chart | EHR | Internal OID Registry.");
+		}
+
+		///<summary>For an export of many patients: the warnings of the next document without the one about the OID for patients, once that was shown.  It is about the setup, the same for every patient.</summary>
+		public static string GetWarningsForNextPatient(string warnings,ref bool isOidWarningShown) {
+			string[] arrayWarnings=(warnings??"").Split(new[] { "\r\n" },StringSplitOptions.None);
+			string warningOid=GetWarningNoPatientOid();
+			if(!arrayWarnings.Contains(warningOid)) {
+				return warnings??"";
+			}
+			if(!isOidWarningShown) {
+				isOidWarningShown=true;
+				return warnings;
+			}
+			return string.Join("\r\n",arrayWarnings.Where(x => x!=warningOid));
 		}
 
 		private static string NewLineHelper(string error) {
@@ -3719,14 +3774,16 @@ Vital Signs
 			return strEffectiveTimeValue;
 		}
 
-		///<summary>Fills listMedicationPats and listMedications using the information found in the CCD document xmlDocCcd.  Does NOT insert any records into the db.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.</summary>
-		public static int GetListMedicationPats(XmlDocument xmlDocCcd,List<MedicationPat> listMedicationPats) {
+		///<summary>Fills listMedicationPats and listMedications using the information found in the CCD document xmlDocCcd.  Does NOT insert any records into the db.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.
+		///listMarkedCompleted: gets the rows of listMedicationPats whose entry is completed but has no end date.  Some programs mean the prescription by that, not the patient, so the row counts as taken and the user has to be told.</summary>
+		public static int GetListMedicationPats(XmlDocument xmlDocCcd,List<MedicationPat> listMedicationPats,List<MedicationPat> listMarkedCompleted=null) {
 			//The length of listMedicationPats and listMedications will be the same. The information in listMedications might have duplicates.
 			//Neither list of objects will be inserted into the db, so there will be no primary or foreign keys.
 			//List<XmlNode> listMedicationDispenseTemplates=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.18");//Medication Dispense template.
 			List<XmlNode> listMedicationDispenseTemplates=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.16");//Medication Activity template.
 			List<XmlNode> listSupply=GetParentNodes(listMedicationDispenseTemplates);//POCD_HD00040.xls line 485
 			int countNotTaken=0;
+			List<MedicationPat> listMedicationPatsCompleted=new List<MedicationPat>();
 			for(int i=0;i<listSupply.Count;i++) {
 				if(IsNegated(listSupply[i])) {
 					continue;
@@ -3740,6 +3797,8 @@ Vital Signs
 					dateTimeEffectiveLow=GetEffectiveTimeLow(xmlNodeEffectiveTime);
 					dateTimeEffectiveHigh=GetEffectiveTimeHigh(xmlNodeEffectiveTime);
 				}
+				XmlNode xmlNodeStatus=GetChild(listSupply[i],"statusCode");//Of the entry itself. What it was dispensed by, further down, has a status too.
+				bool isCompletedWithoutEnd=xmlNodeStatus!=null && GetAttribute(xmlNodeStatus,"code").ToLowerInvariant()=="completed" && dateTimeEffectiveHigh.Year<1880;
 				List<XmlNode> listMedicationActivityTemplates=GetNodesByTagNameAndAttributes(listSupply[i],"templateId","root","2.16.840.1.113883.10.20.22.4.23");//Medication Activity template.
 				List<XmlNode> listProducts=GetParentNodes(listMedicationActivityTemplates);//List of manufaturedProduct and/or manufacturedLabeledDrug. POCD_HD00040.xls line 472.
 				if(listProducts.Count==0) {
@@ -3760,7 +3819,14 @@ Vital Signs
 					medicationPat.DateStart=dateTimeEffectiveLow;
 					medicationPat.DateStop=dateTimeEffectiveHigh;
 					listMedicationPats.Add(medicationPat);
+					if(isCompletedWithoutEnd) {
+						listMedicationPatsCompleted.Add(medicationPat);
+					}
 				}
+			}
+			//Of a medication that is there twice the row that is taken stays, before that a row that is not marked as completed. One that was stopped does not hide that the patient takes it.
+			int GetRank(MedicationPat medicationPat) {
+				return !MedicationPats.IsMedActive(medicationPat) ? 2 : listMedicationPatsCompleted.Contains(medicationPat) ? 1 : 0;
 			}
 			List<MedicationPat> listMedicationPatsNoDupes=new List<MedicationPat>();
 			for(int index=0;index<listMedicationPats.Count;index++) {
@@ -3770,14 +3836,15 @@ Vital Signs
 				if(indexDupe==-1) {
 					listMedicationPatsNoDupes.Add(medicationPatNew);
 				}
-				else if(!MedicationPats.IsMedActive(listMedicationPatsNoDupes[indexDupe]) && MedicationPats.IsMedActive(medicationPatNew)) {
-					listMedicationPatsNoDupes[indexDupe]=medicationPatNew;//The patient takes it again: the one that was stopped earlier does not hide that.
+				else if(GetRank(medicationPatNew)<GetRank(listMedicationPatsNoDupes[indexDupe])) {
+					listMedicationPatsNoDupes[indexDupe]=medicationPatNew;
 				}
 			}
 			listMedicationPats.Clear();
 			for(int dupeIndex=0;dupeIndex<listMedicationPatsNoDupes.Count;dupeIndex++) {
 				listMedicationPats.Add(listMedicationPatsNoDupes[dupeIndex]);
 			}
+			listMarkedCompleted?.AddRange(listMedicationPatsNoDupes.FindAll(x => listMedicationPatsCompleted.Contains(x)));
 			return countNotTaken;
 		}
 
@@ -3913,7 +3980,7 @@ Vital Signs
 		}
 
 		///<summary>What an allergy observation says the patient does not tolerate.  Its medication is inserted in the db when the list does not have it.  Something else (a food, or what has neither a code nor a
-		///name) has no medication.  The description is empty when nothing says what it is.</summary>
+		///name) has no medication.  The description is empty when nothing says what it is.  The UNII is there when it has the form of one, also beside a medication: the allergy is looked up by it.</summary>
 		private static AllergyDef GetAllergyDef(XmlNode xmlNodeObservation) {
 			AllergyDef allergyDef=new AllergyDef();
 			allergyDef.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
@@ -3933,8 +4000,16 @@ Vital Signs
 			}
 			List<XmlNode> listCodes=GetNodesByTagNameAndAttributesFromList(listSubstances,"code");
 			XmlNode xmlNodeCode=listCodes.Find(x => GetRxCui(x)>0)??listCodes.Find(x => GetAttribute(x,"codeSystem")==strCodeSystemRxNorm);
-			if(xmlNodeCode==null) {//Not a medication. TODO: import the Unii.
+			XmlNode xmlNodeUnii=xmlNodeCode??listCodes.Find(x => GetName(x)!="")??listCodes.FirstOrDefault();//The code that also names the allergy.
+			string uniiCode=xmlNodeUnii==null ? "" : GetCode(xmlNodeUnii,strCodeSystemUnii);
+			if(AllergyDefs.IsUnii(uniiCode)) {
+				allergyDef.UniiCode=uniiCode.ToUpperInvariant();//As it is entered: the window of a definition takes capitals only.
+			}
+			if(xmlNodeCode==null) {//Not a medication.
 				allergyDef.Description=listCodes.Select(GetName).Concat(listSubstances.Select(x => GetText(GetChild(x,"name")))).FirstOrDefault(x => x!="")??"";
+				if(allergyDef.Description=="" && allergyDef.UniiCode!="") {//Never "Allergy without a name": the next one without a name would be found by that, and get this substance.
+					allergyDef.Description=strCodeSystemNameUnii+" "+allergyDef.UniiCode;
+				}
 			}
 			else {
 				allergyDef.Description=GetMedicationName(xmlNodeCode);//Not required in a CCD.

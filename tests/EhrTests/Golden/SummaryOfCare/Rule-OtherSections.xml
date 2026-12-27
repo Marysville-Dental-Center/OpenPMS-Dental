@@ -15,7 +15,7 @@
    <languageCode code="en-US" />
    <recordTarget>
       <patientRole>
-         <id extension="7" root="" />
+         <id nullFlavor="UNK" />
          <addr use="HP">
             <streetAddressLine>507 Example Road</streetAddressLine>
             <city>Exampleton</city>
@@ -223,7 +223,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000002" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250101" />
                      <performer>
                         <assignedEntity>
@@ -270,7 +270,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000006" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250102" />
                      <performer>
                         <assignedEntity>
@@ -320,7 +320,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000010" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250103" />
                      <entryRelationship typeCode="SUBJ" inversionInd="false">
                         <act classCode="ACT" moodCode="EVN">
@@ -354,7 +354,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000013" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime value="20250104" />
                      <performer>
                         <assignedEntity>
@@ -1362,6 +1362,20 @@ Vital Signs
                            <td />
                            <td />
                         </tr>
+                        <tr>
+                           <td>20250402</td>
+                           <td>65.13 in</td>
+                           <td>130.26 lbs</td>
+                           <td>21.6 kg/m2</td>
+                           <td />
+                        </tr>
+                        <tr>
+                           <td>20250403</td>
+                           <td>70.02 in</td>
+                           <td />
+                           <td />
+                           <td />
+                        </tr>
                      </tbody>
                   </table>
                </text>
@@ -1425,6 +1439,136 @@ Vital Signs
                            <code code="TEST0047" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250401" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                  </organizer>
+               </entry>
+               <entry typeCode="DRIV">
+                  <organizer classCode="CLUSTER" moodCode="EVN">
+                     <!--Vital Signs Organizer template-->
+                     <templateId root="2.16.840.1.113883.10.20.22.4.26" />
+                     <id root="00000000-0000-0000-0000-000000000058" />
+                     <code code="TEST0042" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED CT" displayName="TEST display" />
+                     <statusCode code="completed" />
+                     <effectiveTime value="20250402" />
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000059" />
+                           <code code="TEST0043" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250402" />
+                           <value xsi:type="PQ" value="65.13" unit="[in_i]" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000060" />
+                           <code code="TEST0044" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250402" />
+                           <value xsi:type="PQ" value="130.26" unit="[lb_av]" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000061" />
+                           <code code="TEST0045" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250402" />
+                           <value xsi:type="PQ" value="21.6" unit="kg/m2" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000062" />
+                           <code code="TEST0046" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250402" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000063" />
+                           <code code="TEST0047" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250402" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                  </organizer>
+               </entry>
+               <entry typeCode="DRIV">
+                  <organizer classCode="CLUSTER" moodCode="EVN">
+                     <!--Vital Signs Organizer template-->
+                     <templateId root="2.16.840.1.113883.10.20.22.4.26" />
+                     <id root="00000000-0000-0000-0000-000000000064" />
+                     <code code="TEST0042" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED CT" displayName="TEST display" />
+                     <statusCode code="completed" />
+                     <effectiveTime value="20250403" />
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000065" />
+                           <code code="TEST0043" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250403" />
+                           <value xsi:type="PQ" value="70.02" unit="[in_i]" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000066" />
+                           <code code="TEST0044" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250403" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000067" />
+                           <code code="TEST0045" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250403" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000068" />
+                           <code code="TEST0046" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250403" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000069" />
+                           <code code="TEST0047" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime value="20250403" />
                            <value xsi:type="PQ" nullFlavor="UNK" />
                         </observation>
                      </component>

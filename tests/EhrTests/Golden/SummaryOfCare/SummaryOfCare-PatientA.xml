@@ -15,7 +15,7 @@
    <languageCode code="en-US" />
    <recordTarget>
       <patientRole>
-         <id extension="1" root="" />
+         <id nullFlavor="UNK" />
          <addr use="HP">
             <streetAddressLine>200 Example Avenue</streetAddressLine>
             <city>Exampleton</city>
@@ -184,7 +184,7 @@ Encounters
                      <templateId root="2.16.840.1.113883.10.20.22.4.49" />
                      <!--Encounter Activity Template-->
                      <id root="00000000-0000-0000-0000-000000000002" />
-                     <code code="99212" displayName="Outpatient Visit" codeSystemName="CPT-4" />
+                     <code nullFlavor="UNK" />
                      <effectiveTime nullFlavor="UNK" />
                      <entryRelationship typeCode="SUBJ" inversionInd="false">
                         <act classCode="ACT" moodCode="EVN">
