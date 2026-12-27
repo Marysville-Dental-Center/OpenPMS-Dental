@@ -4315,6 +4315,25 @@ namespace OpenPmsDentalBusiness{
 			//throw new ApplicationException("Type not found: "+mtype.ToString());
 		}
 
+		///<summary>The provider's lab orders observed in the period, for the exclusion counts of Stage 2 and Modified Stage 2: the radiology orders (a
+		///LOINC code of a RAD class) or all the others, with the provider, the days and the code read as the CPOE measures of Measure Calc read them.
+		///provs are the provider's numbers, never empty (GetProvsOrNone).</summary>
+		private static int CountLabOrdersInPeriod(string provs,DateTime dateStart,DateTime dateEnd,bool isRadiology) {
+			Meth.NoCheckMiddleTierRole();//Private static.
+			string command="SELECT COUNT(*) FROM ehrlab "
+				+"INNER JOIN patient ON ehrlab.PatNum=patient.PatNum "
+				+"WHERE (CASE WHEN ehrlab.OrderingProviderIdentifierTypeCode='NPI' THEN ehrlab.OrderingProviderID IN("
+						+"SELECT provider.NationalProvID FROM provider WHERE provider.ProvNum IN("+POut.String(provs)+") AND provider.NationalProvID!='') "
+					+"WHEN ehrlab.OrderingProviderIdentifierTypeCode='PRN' "
+						+"AND ehrlab.OrderingProviderAssigningAuthorityUniversalID=(SELECT IDRoot FROM oidinternal WHERE IDType='Provider' GROUP BY IDType) "
+						+"THEN ehrlab.OrderingProviderID IN("+POut.String(provs)+") "
+					+"ELSE FALSE END) "
+				+"AND LEFT(ehrlab.ObservationDateTimeStart,8) BETWEEN DATE_FORMAT("+POut.Date(dateStart)+",'%Y%m%d') AND DATE_FORMAT("+POut.Date(dateEnd)+",'%Y%m%d') "
+				+"AND (CASE WHEN ehrlab.UsiCodeSystemName='LN' THEN ehrlab.UsiID WHEN ehrlab.UsiCodeSystemNameAlt='LN' THEN ehrlab.UsiIDAlt ELSE '' END) "
+				+(isRadiology ? "IN " : "NOT IN ")+"(SELECT LoincCode FROM loinc WHERE loinc.ClassType LIKE '%RAD%')";
+			return PIn.Int(Db.GetCount(command));
+		}
+
 		///<summary>Returns the count the office will need to report in order to attest to being excluded from this measure.  Will return -1 if there is no applicable count for this measure.</summary>
 		private static int GetExclusionCountMu2(EhrMeasureType mtype,DateTime dateStart,DateTime dateEnd,long provNum) {
 			Meth.NoCheckMiddleTierRole();//Private static.
@@ -4338,26 +4357,12 @@ namespace OpenPmsDentalBusiness{
 				#endregion
 				#region CPOE_LabOrdersOnly
 				case EhrMeasureType.CPOE_LabOrdersOnly:
-					command="SELECT COUNT(DISTINCT ehrlab.EhrLabNum) AS 'Count' "
-						+"FROM patient "
-						+"INNER JOIN ehrlab ON ehrlab.PatNum=patient.PatNum "
-						+"AND ehrlab.OrderingProviderID IN("+POut.String(provs)+")	"
-						+"AND ObservationDateTimeStart BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
-						+" INNER JOIN loinc on ehrlab.UsiID=loinc.LoincCode"
-						+" AND loinc.ClassType NOT LIKE '%rad%'";
-					return retval=PIn.Int(Db.GetScalar(command));
+					return CountLabOrdersInPeriod(provs,dateStart,dateEnd,isRadiology:false);
 				#endregion
 				#region CPOE_RadiologyOrdersOnly
 				case EhrMeasureType.CPOE_RadiologyOrdersOnly:
 					int countRadOrders=0;
-					command="SELECT COUNT(DISTINCT ehrlab.EhrLabNum) AS 'Count' "
-						+"FROM patient "
-						+"INNER JOIN ehrlab ON ehrlab.PatNum=patient.PatNum "
-						+"AND ehrlab.OrderingProviderID IN("+POut.String(provs)+")	"
-						+"AND ObservationDateTimeStart BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
-						+" INNER JOIN loinc on ehrlab.UsiID=loinc.LoincCode"
-						+" AND loinc.ClassType LIKE '%rad%'";
-					countRadOrders=PIn.Int(Db.GetScalar(command));
+					countRadOrders=CountLabOrdersInPeriod(provs,dateStart,dateEnd,isRadiology:true);
 					DateTime dateStartRad154=PrefC.GetDate(PrefName.RadiologyDateStartedUsing154);
 					//Only count radiology orders via the procedurelog table if the date that the office updated to v15.4.1 is less than the end date.
 					if(dateStartRad154 < dateEnd.Date) {
@@ -4457,14 +4462,7 @@ namespace OpenPmsDentalBusiness{
 				#endregion
 				#region Lab
 				case EhrMeasureType.Lab:
-					command="SELECT COUNT(DISTINCT ehrlab.EhrLabNum) AS 'Count' "
-						+"FROM patient "
-						+"INNER JOIN ehrlab ON ehrlab.PatNum=patient.PatNum "
-						+"AND ehrlab.OrderingProviderID IN("+POut.String(provs)+")	"
-						+"AND ObservationDateTimeStart BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
-						+" INNER JOIN loinc on ehrlab.UsiID=loinc.LoincCode"
-						+" AND loinc.ClassType NOT LIKE '%rad%'";
-					return retval=PIn.Int(Db.GetScalar(command));
+					return CountLabOrdersInPeriod(provs,dateStart,dateEnd,isRadiology:false);
 				#endregion
 				#region Reminders
 				case EhrMeasureType.Reminders:

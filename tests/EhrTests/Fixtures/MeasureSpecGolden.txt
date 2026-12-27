@@ -7,7 +7,8 @@
 # the moved numbers and why: docs/port-notes/EHR-4.md, EHR-4c), and again 2026-11-15 after EHR-4d (branch ehr/ehr4d-1: the two
 # Lab lines, the older lab orders of four new patients with no visit; docs/port-notes/EHR-4.md, EHR-4d). The cases of MeasureSpecTests check
 # each measure's patients against the specification sheets; these numbers only pin the engine's output, any open deviation included
-# (docs/port-notes/EHR-4.md, EHR-4b). If the engine changes on purpose, record a new run here and say why in that note.
+# (docs/port-notes/EHR-4.md, EHR-4b). Changed on 2026-12-26: the exclusion counts of the laboratory and radiology orders, always 0 before
+# (docs/port-notes/EHR-4.md, "The dates of lab orders"). If the engine changes on purpose, record a new run here and say why in that note.
 
 SelectAll ProblemList 2/83 more than 80 exclusions -1
 SelectAll MedicationList 6/83 more than 80 exclusions -1
@@ -30,8 +31,8 @@ SelectAll SummaryOfCare 2/3 more than 50 exclusions -1
 SelectAll ElectronicCopyAccess 4/83 more than 50 exclusions -1
 SelectAll VitalSigns2014 3/83 more than 50 exclusions 81
 SelectAllMu2 CPOE_MedOrdersOnly 1/2 more than 60 exclusions 5
-SelectAllMu2 CPOE_LabOrdersOnly 1/6 more than 30 exclusions 0
-SelectAllMu2 CPOE_RadiologyOrdersOnly 3/4 more than 30 exclusions 0
+SelectAllMu2 CPOE_LabOrdersOnly 1/6 more than 30 exclusions 6
+SelectAllMu2 CPOE_RadiologyOrdersOnly 3/4 more than 30 exclusions 4
 SelectAllMu2 Rx 3/4 more than 50 exclusions 5
 SelectAllMu2 Demographics 2/83 more than 80 exclusions -1
 SelectAllMu2 VitalSigns 3/83 more than 80 exclusions 81
@@ -41,7 +42,7 @@ SelectAllMu2 Smoking 1/78 more than 80 exclusions 78
 SelectAllMu2 ElectronicCopyAccess 4/83 more than 50 exclusions -1
 SelectAllMu2 ElectronicCopy 2/83 more than 5 exclusions -1
 SelectAllMu2 ClinicalSummaries 4/84 more than 50 exclusions 84
-SelectAllMu2 Lab 6/10 more than 55 exclusions 0
+SelectAllMu2 Lab 6/10 more than 55 exclusions 6
 SelectAllMu2 Reminders 2/3 more than 10 exclusions 7
 SelectAllMu2 Education 2/83 more than 10 exclusions 84
 SelectAllMu2 MedReconcile 3/5 more than 50 exclusions -1
@@ -52,8 +53,8 @@ SelectAllMu2 FamilyHistory 1/83 more than 20 exclusions 84
 SelectAllMu2 ElectronicNote 1/83 more than 30 exclusions -1
 SelectAllMu2 LabImages 1/2 more than 10 exclusions -1
 SelectAllMu2Mod CPOE_MedOrdersOnly 1/2 more than 60 exclusions 5
-SelectAllMu2Mod CPOE_LabOrdersOnly 1/6 more than 30 exclusions 0
-SelectAllMu2Mod CPOE_RadiologyOrdersOnly 3/4 more than 30 exclusions 0
+SelectAllMu2Mod CPOE_LabOrdersOnly 1/6 more than 30 exclusions 6
+SelectAllMu2Mod CPOE_RadiologyOrdersOnly 3/4 more than 30 exclusions 4
 SelectAllMu2Mod Rx 3/4 more than 50 exclusions 5
 SelectAllMu2Mod SummaryOfCare 2/3 more than 50 exclusions 0
 SelectAllMu2Mod SummaryOfCareElectronic 1/3 more than 10 exclusions 0

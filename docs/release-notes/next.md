@@ -833,6 +833,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - EHR: the measure of lab images in a patient's list counts the lab orders of the last year, as Measure Calc does. It counted every order the patient ever had, so an old one without its image kept the measure
   red.
 - EHR, Measure Calc: a lab or radiology order of the last day of the period counts also when it was saved with a time.
+- EHR, Measure Calc, Stage 2 and Modified Stage 2: the counts of lab and radiology orders shown for the exclusions are right. They were always 0 (radiology orders entered as procedures were counted), as in Open
+  Dental, which looked as if a provider with 100 orders or more could claim the exclusion.
 - Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
 - Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
 - Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.

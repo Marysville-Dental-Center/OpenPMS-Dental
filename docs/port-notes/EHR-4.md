@@ -743,3 +743,10 @@ them compare the first eight characters now, the day.
 Tests, in `MeasureWindowTests`: `EhrWindow_LabImages_CountsTheOrdersObservedInThePeriod_AsMeasureCalc` and
 `LabMeasures_AnOrderOfTheLastDayWithATime_IsInThePeriod`; each fails without the change. The fixture gained three patients with orders of 31
 December 2015 and 1 January 2016, in no 2014 line, so no golden number moved for them.
+
+**The exclusion counts.** `GetExclusionCountMu2` (Stage 2 and Modified Stage 2) counted the lab orders of `CPOE_LabOrdersOnly`, `Lab` and
+`CPOE_RadiologyOrdersOnly` with the text date compared with a date of another form (`2015-12-31`) and the order's provider, most often an NPI,
+compared with the provider's number: always 0. The sheets exclude an EP who writes fewer than 100 laboratory (radiology) orders in the period, so
+0 looked like a right to the exclusion. `CountLabOrdersInPeriod` counts them now with the provider, the days and the LOINC code read as the two
+CPOE measures read them. Five golden numbers moved, all from 0: the laboratory orders to 6 (three lines), the radiology orders to 4 (two lines). Test:
+`LabAndRadiologyOrders_TheExclusionCount_CountsTheOrdersOfTheMeasure`.

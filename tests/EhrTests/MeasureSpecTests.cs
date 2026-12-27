@@ -458,6 +458,24 @@ namespace EhrTests {
 		}
 
 		[TestMethod]
+		public void LabAndRadiologyOrders_TheExclusionCount_CountsTheOrdersOfTheMeasure() {
+			MeasureSpecFixture.Begin();
+			//The same sheets, EXCLUSION: an EP who writes fewer than 100 laboratory (radiology) orders in the period. The count was always 0: it compared
+			//the order's text date with a date of another form, and the order's NPI with the provider's number.
+			foreach(EhrMeasureStage stage in new[] { S2,MS2 }) {
+				List<EhrMeasure> listEhrMeasures=MeasureSpecFixture.GetSelectAll(stage);
+				EhrMeasure ehrMeasureLab=listEhrMeasures.First(x => x.MeasureType==EhrMeasureType.CPOE_LabOrdersOnly);
+				EhrMeasure ehrMeasureRad=listEhrMeasures.First(x => x.MeasureType==EhrMeasureType.CPOE_RadiologyOrdersOnly);
+				Assert.IsTrue(ehrMeasureLab.Denominator>0 && ehrMeasureRad.Denominator>0);
+				Assert.AreEqual(ehrMeasureLab.Denominator,ehrMeasureLab.ExclusionCount,stage+": laboratory orders");
+				Assert.AreEqual(ehrMeasureRad.Denominator,ehrMeasureRad.ExclusionCount,stage+": radiology orders");
+			}
+			//The Lab measure of Stage 2 counts every laboratory order, the one with a free-text result only included.
+			EhrMeasure ehrMeasure=MeasureSpecFixture.GetSelectAll(S2).First(x => x.MeasureType==EhrMeasureType.Lab);
+			Assert.AreEqual(6,ehrMeasure.ExclusionCount);
+		}
+
+		[TestMethod]
 		public void EPrescribing_FourPrescriptionsThreeElectronic_Is75Percent_ControlledNotCounted() {
 			MeasureSpecFixture.Begin();
 			SpecCheck check=new SpecCheck();
