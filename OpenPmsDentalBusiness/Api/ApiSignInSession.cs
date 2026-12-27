@@ -49,6 +49,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Until when the API opens no session for this user, who is locked (423 locked_out); null when it did not say so. Nothing is asked before: neither work in the background nor a
 		///user who clicks on makes a loop of refused sign-ins.</summary>
 		private DateTimeOffset? _dateTimeLockedUntil;
+		///<summary>GetSessionAsync's open under way or the last one, of the sign-in _generationAsync.</summary>
+		private System.Threading.Tasks.Task<ApiSession>? _taskSessionAsync;
+		private long _generationAsync;
 
 		///<summary>funcLastActivity: the user's last input in the program (Security.DateTimeLastActivity), on timeProvider's clock. funcGetUserNum: who is signed in now, 0 for nobody: a session is
 		///never handed out to anybody but its own user, however the user changed. actionUserChanged: gets the session and the stream of the former user, to end them without waiting; called under
@@ -151,6 +154,33 @@ namespace OpenPmsDentalBusiness.Api {
 				generation=_generationSignIn;
 			}
 			return OpenOutsideLock(generation,apiSessionEnded);
+		}
+
+		///<summary>READS-L5: GetSession for whoever awaits, on a window's thread too: an open session at once, else it is opened in the background, once for all who ask meanwhile; when the API is
+		///down, all of them learn it from the one attempt. generationSignIn null: this sign-in, never the next one. Every exception of GetSession comes with the task; giving up ends the
+		///caller's wait at once, not the opening.</summary>
+		public System.Threading.Tasks.Task<ApiSession> GetSessionAsync(long? generationSignIn,CancellationToken cancellationToken) {
+			System.Threading.Tasks.Task<ApiSession> task;
+			lock(_lock) {//never held while anything is asked
+				EndIfOfAnotherUser();
+				if(generationSignIn!=null && generationSignIn.Value!=_generationSignIn) {
+					return System.Threading.Tasks.Task.FromException<ApiSession>(
+						new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut));
+				}
+				if(_apiSession!=null && _apiSession.IsOpen) {
+					return System.Threading.Tasks.Task.FromResult(_apiSession);
+				}
+				if(_taskSessionAsync==null || _taskSessionAsync.IsCompleted || _generationAsync!=_generationSignIn) {
+					long generation=_generationSignIn;
+					_generationAsync=generation;
+					_taskSessionAsync=System.Threading.Tasks.Task.Run(() => GetSession(generation));
+					//Everybody may have given up before it fails.
+					_taskSessionAsync.ContinueWith(x => _=x.Exception,CancellationToken.None,System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted
+						|System.Threading.Tasks.TaskContinuationOptions.ExecuteSynchronously,System.Threading.Tasks.TaskScheduler.Default);
+				}
+				task=_taskSessionAsync;
+			}
+			return task.WaitAsync(cancellationToken);
 		}
 
 		///<summary>The refusal of a locked user, in the program's words. generation: the sign-in it was opened for, which waits from now on.</summary>

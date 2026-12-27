@@ -100,7 +100,10 @@ namespace UiRefreshTests {
 		///<summary>The menu bar's top items with Alerts (n) as the program sets it: before the program's count alone, after with the API's open alerts.
 		///</summary>
 		private static Bitmap DrawMenuBar(float scale,bool isAfter) {
-			string suffix=isAfter ? AlertList.GetMenuText(1,new WorkflowAlertStatus(WorkflowAlertMonitorState.Counted,2,false,"")).Suffix : " (1)";
+			return DrawMenuBar(scale,isAfter ? AlertList.GetMenuText(1,new WorkflowAlertStatus(WorkflowAlertMonitorState.Counted,2,false,"")).Suffix : " (1)");
+		}
+
+		internal static Bitmap DrawMenuBar(float scale,string suffix) {
 			using MenuOD menuOD=new MenuOD();
 			menuOD.LayoutManager=new LayoutManagerForms();
 			menuOD.LayoutManager.SetScaleMS(scale);
@@ -172,7 +175,7 @@ namespace UiRefreshTests {
 		#region Alerts window
 		///<summary>The Alerts window with the fictional alerts and the row selected: 1 the second program alert; after, 2 the failed delivery and 4 the
 		///acknowledged payer site's alert.</summary>
-		private static void DrawAlerts(ScanType scanType,float scale,bool isAfter,int row,string path) {
+		internal static void DrawAlerts(ScanType scanType,float scale,bool isAfter,int row,string path,string line="") {
 			using BuiltWindow builtWindow=WindowBuilder.Build(scanType);
 			Control root=builtWindow.Root;
 			if(scale!=1f) {
@@ -185,6 +188,7 @@ namespace UiRefreshTests {
 			DesignSheetWindows.CreateHandles(root);
 			Form form=root as Form ?? root.FindForm() ?? throw new InvalidOperationException("FormAlerts has no form.");
 			Fill(form,isAfter);
+			form.GetType().GetMethod("SetWorkflowLine",FLAGS)!.Invoke(form,new object[] { line });
 			GridOD gridMain=(GridOD)Get(form,"gridMain");
 			gridMain.SetSelected(row,true);
 			MethodInfo methodInfo=form.GetType().GetMethod("gridAlerts_CellClick",FLAGS) ?? throw new MissingMethodException("FormAlerts","gridAlerts_CellClick");

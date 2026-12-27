@@ -357,6 +357,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> FuncReadNames { get; set; }=x => RecordNameBook.Empty;
 		///<summary>The menu's line about the API's alerts when the window opens (the poll could not read them, or the session ended).</summary>
 		public string LineFirst { get; set; }="";
+		///<summary>READS-L5: what to say when there is nothing to say about the alerts themselves (ApiStreamWatch.Line).</summary>
+		public Func<string> FuncLineStream { get; set; }=() => "";
 		///<summary>OS-ALERTS: the signed-in user, for the alerts with a recipient (who sees them, who may acknowledge them). Null: only the alerts with
 		///no recipient are shown.</summary>
 		public AlertRecipientCaller? Caller { get; set; }
@@ -445,13 +447,17 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		///<summary>Alerts (n): the program's unread alerts plus the API's open ones ("99+" over 99, or when the API has more than a page); the program's
 		///followed by "?" when the API's could not be read or the session ended (the window says why). Off (no address, the alert check off, before the
-		///first answer) and NotServed count the program's alone. Red when n is above 0, and while the API's alerts are not known.</summary>
-		public static AlertMenuText GetMenuText(int programUnread,WorkflowAlertStatus workflowAlertStatus) {
+		///first answer) and NotServed count the program's alone. Red when n is above 0, and while the API's alerts are not known. READS-L5: lineStream (ApiStreamWatch.Line), when not "",
+		///is a reason for the "?" too, and the window's line unless the API's alerts have one of their own.</summary>
+		public static AlertMenuText GetMenuText(int programUnread,WorkflowAlertStatus workflowAlertStatus,string lineStream="") {
 			int unread=Math.Max(0,programUnread);
 			switch(workflowAlertStatus.State) {
 				case WorkflowAlertMonitorState.Counted: {
 					int total=unread+Math.Max(0,workflowAlertStatus.Count);
 					string count=workflowAlertStatus.IsMore || total>99 ? "99+" : total.ToString(CultureInfo.CurrentCulture);
+					if(lineStream!="") {
+						return new AlertMenuText(" ("+count+"?)",true,lineStream);
+					}
 					return new AlertMenuText(" ("+count+")",total>0,"");
 				}
 				case WorkflowAlertMonitorState.Failed: {
@@ -460,6 +466,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				}
 				case WorkflowAlertMonitorState.Ended:
 					return new AlertMenuText(" ("+Format(unread)+"?)",true,ApiSession.MessageEnded);
+			}
+			if(lineStream!="") {
+				return new AlertMenuText(" ("+Format(unread)+"?)",true,lineStream);
 			}
 			return new AlertMenuText(" ("+Format(unread)+")",unread>0,"");
 		}

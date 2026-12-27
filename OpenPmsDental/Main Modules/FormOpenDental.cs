@@ -3624,7 +3624,7 @@ namespace OpenPmsDental{
 			}
 			//UPDATE-CHECK: this computer's notice that a new version is available counts with the program's alerts.
 			AlertMenuText alertMenuText=AlertList.GetMenuText(AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count)+GetUpdateNoticeCount(),
-				_workflowAlertStatus);
+				_workflowAlertStatus,GetApiStreamLine());
 			_menuItemAlerts.Text=Lan.g(this,"Alerts")+alertMenuText.Suffix;
 			if(alertMenuText.IsRed) {
 				_menuItemAlerts.ForeColor=Color.Red;
@@ -7770,15 +7770,23 @@ namespace OpenPmsDental{
 	public class ODGlobalUserActiveHandler:IMessageFilter {
 		///<summary>Compare position of mouse at the time of the message to the previously stored mouse position to correctly identify a mouse movement. In testing, a mouse will sometimes fire a series of multiple MouseMove events with the same position, possibly due to wireless mouse chatter.  Comparing to previous position allows us to only update the last activity timer when the mouse actually changes position.</summary>
 		private Point _pointPrevMousePos;
+		///<summary>READS-L5: told of each input, after the time of the last activity is set.</summary>
+		private readonly Action _actionInput;
+
+		public ODGlobalUserActiveHandler(Action actionInput=null) {
+			_actionInput=actionInput;
+		}
 
 		///<summary>Returning false guarantees that the message will continue to the next filter control.  Therefore this method inspects the messages, but the messages are not consumed.</summary>
 		public bool PreFilterMessage(ref Message m) {
 			if(m.Msg==0x0100) {//Any keyboard input (WM_KEYDOWN=0x0100).
 				Security.DateTimeLastActivity=DateTime.Now;
+				_actionInput?.Invoke();
 			}
 			else if(m.Msg==0x0200 && _pointPrevMousePos!=Cursor.Position) {//Mouse input (WM_MOUSEMOVE=0x0200) and position changed since last checked.
 				_pointPrevMousePos=Cursor.Position;
 				Security.DateTimeLastActivity=DateTime.Now;
+				_actionInput?.Invoke();
 			}
 			return false;//Always allow the message to continue to the next filter control
 		}

@@ -22,6 +22,8 @@ namespace OpenPmsDental {
 		private volatile ApiEventStream? _apiEventStream;
 		///<summary>The report retrieval the stream starts, on the computer that retrieves claim reports only.</summary>
 		private volatile ApiEventRefresh<long,string>? _apiEventRefreshReports;
+		///<summary>READS-L5: tells the stream of the user's input and of Windows waking, and says when it is not open. Null while this build reads nothing through the API: then nothing of it runs.</summary>
+		private volatile ApiStreamWatch? _apiStreamWatch;
 		private readonly List<ApiEventSubscription> _listApiEventSubscriptions=new List<ApiEventSubscription>();
 		///<summary>Counts the sign-ins' ends, so a stream found after its user logged off is not started.</summary>
 		private long _generationApiEvents;
@@ -84,7 +86,30 @@ namespace OpenPmsDental {
 				_apiEventRefreshReports=apiEventRefreshReports;
 				_listApiEventSubscriptions.Add(OpenPmsApiClearinghouseEvents.SubscribeRetrieval(apiEventStream,apiEventRefreshReports));
 			}
+			if(ApiStreamWatch.IsUsedInThisBuild) {
+				_apiStreamWatch=new ApiStreamWatch(apiEventStream,TimeProvider.System,ShowApiStreamLine);
+			}
 			apiEventStream.Start(funcIsActive);
+		}
+
+		///<summary>READS-L5: each key and move of the mouse in any window of the program (ODGlobalUserActiveHandler).</summary>
+		internal void ApiEvents_NoteInput() {
+			_apiStreamWatch?.NoteInput();
+		}
+
+		///<summary>READS-L5: why changes of other computers do not show by themselves now, for Alerts (n?) and the line in its window; "" when they do.</summary>
+		private string GetApiStreamLine() {
+			return _apiStreamWatch?.Line??"";
+		}
+
+		///<summary>On any thread.</summary>
+		private void ShowApiStreamLine() {
+			try {
+				BeginInvoke(SetAlertsMenuText);
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
+				ApiLog.Write("Events: the main window closed before the stream's state was shown.");
+			}
 		}
 
 		///<summary>On the stream's delivery thread (a poll is network I/O): the API's alert count (in Alerts (n), ALERTS-ONE) read now, shown on the UI
@@ -118,6 +143,11 @@ namespace OpenPmsDental {
 			_apiEventRefreshReports?.Dispose();
 			_apiEventRefreshReports=null;
 			_apiEventStream=null;
+			if(_apiStreamWatch!=null) {
+				_apiStreamWatch.Dispose();
+				_apiStreamWatch=null;
+				SetAlertsMenuText();
+			}
 		}
 	}
 }

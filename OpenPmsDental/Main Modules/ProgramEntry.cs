@@ -215,7 +215,7 @@ namespace OpenPmsDental {
 			});
 			CodeBase.ODThread.RegisterForUnhandledExceptions(formOpenDental,actionUnhandled);
 			formOpenDental.IsSecondInstance=isSecondInstance;
-			Application.AddMessageFilter(new ODGlobalUserActiveHandler());
+			Application.AddMessageFilter(new ODGlobalUserActiveHandler(formOpenDental.ApiEvents_NoteInput));
 			Application.ThreadException+=new ThreadExceptionEventHandler((object s,ThreadExceptionEventArgs e) => {
 				actionUnhandled(e.Exception,"ProgramEntry");
 			});

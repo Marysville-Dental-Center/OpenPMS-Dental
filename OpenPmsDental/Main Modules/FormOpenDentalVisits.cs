@@ -45,6 +45,7 @@ namespace OpenPmsDental {
 				DictationInvoke(() => _dictationHost?.ComputerAsleep(true));
 			}
 			else if(e.Mode==PowerModes.Resume) {
+				_apiStreamWatch?.ComputerWoke();//READS-L5
 				DictationInvoke(() => {
 					_dictationHost?.ComputerAsleep(true);
 					_dictationHost?.ComputerAsleep(false);

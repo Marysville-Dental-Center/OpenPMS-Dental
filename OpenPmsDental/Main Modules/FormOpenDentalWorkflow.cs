@@ -145,7 +145,8 @@ namespace OpenPmsDental {
 				FuncProviderAbbr=x => Providers.GetAbbr(x),
 				FuncUserName=x => Userods.GetName(x),
 			};
-			alertListWorkflow.LineFirst=AlertList.GetMenuText(0,_workflowAlertStatus).WindowLine;
+			alertListWorkflow.LineFirst=AlertList.GetMenuText(0,_workflowAlertStatus,GetApiStreamLine()).WindowLine;
+			alertListWorkflow.FuncLineStream=GetApiStreamLine;
 			alertListWorkflow.FuncRead=() => AlertList.ReadWorkflow(workflowAlertMonitor,
 				x => new ApiWorkflow(ApiConnection.GetSession(),ApiConnection.ETags,x),x => Security.IsAuthorized(x,true),
 				x => BeginInvoke(() => ApplyWorkflowStatus(workflowAlertMonitor,x)));

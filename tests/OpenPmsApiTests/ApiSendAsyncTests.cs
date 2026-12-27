@@ -369,7 +369,7 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		private static void RunInWindow(Func<Form,Task> func) {
+		internal static void RunInWindow(Func<Form,Task> func) {
 			Exception? exceptionThrown=null;
 			Thread thread=new Thread(() => {
 				using Form form=new Form();

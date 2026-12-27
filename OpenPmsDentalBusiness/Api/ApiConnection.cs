@@ -132,6 +132,12 @@ namespace OpenPmsDentalBusiness.Api {
 			return _apiSignInSession.GetSession(generationSignIn);
 		}
 
+		///<summary>READS-L5: GetSession for whoever awaits (ScreenLoader's funcLoad, a window's async method): opened in the background, so no window waits for a sign-in or an API that is
+		///down. The same exceptions, with the task.</summary>
+		public static System.Threading.Tasks.Task<ApiSession> GetSessionAsync(System.Threading.CancellationToken cancellationToken=default) {
+			return _apiSignInSession.GetSessionAsync(null,cancellationToken);
+		}
+
 		///<summary>For what the computer says by its certificate alone, whoever is signed in and also when nobody is (its heartbeat). Throws ApiConfigurationException when no
 		///address is set or this computer has no certificate.</summary>
 		public static ApiTransport GetTransport() {

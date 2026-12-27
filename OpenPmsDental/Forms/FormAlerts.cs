@@ -498,7 +498,7 @@ namespace OpenPmsDental {
 				if(recordNameBook.Count>0) {
 					_recordNameBook=RecordNameBook.Merge(RecordNameBookShown,recordNameBook);
 				}
-				SetWorkflowLine(alertWorkflowRead.Problem!="" ? alertWorkflowRead.Problem : lineProvider);
+				SetWorkflowLine(alertWorkflowRead.Problem!="" ? alertWorkflowRead.Problem : lineProvider!="" ? lineProvider : AlertListWorkflow.FuncLineStream());
 				FillGrid();
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
