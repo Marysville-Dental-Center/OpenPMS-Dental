@@ -161,7 +161,7 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
-		///<summary>Returns a list of diseasedefs that are in use, and should not be deleted.</summary>
+		///<summary>Returns a list of diseasedefs that are in use, and should not be deleted. Throws when the database fails: a problem that could not be looked up is not free to be deleted.</summary>
 		public static List<long> ValidateDeleteList() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod());
@@ -169,12 +169,7 @@ namespace OpenPmsDentalBusiness {
 			//Get non-hidden diseasedefnums
 			List<long> listDiseaseDefNums=new List<long>();
 			string command = "SELECT DiseaseDefNum FROM diseasedef";
-			try {
-				listDiseaseDefNums.AddRange(Db.GetListLong(command));
-			}
-			catch {
-				//Do Nothing
-			}
+			listDiseaseDefNums.AddRange(Db.GetListLong(command));
 			List<long> listDiseaseDefNumsNotDeletable=new List<long>();
 			if(listDiseaseDefNums==null || listDiseaseDefNums.Count < 1) {
 				return listDiseaseDefNumsNotDeletable;
@@ -189,35 +184,20 @@ namespace OpenPmsDentalBusiness {
 				+"WHERE EXISTS(SELECT 1 FROM patient "
 				+"INNER JOIN disease ON patient.PatNum=disease.PatNum "
 				+"WHERE disease.DiseaseDefNum=diseasedef.DiseaseDefNum)";
-			try {
-				listDiseaseDefNumsNotDeletable.AddRange(Db.GetListLong(command));
-			}
-			catch {
-				//Do Nothing
-			}
+			listDiseaseDefNumsNotDeletable.AddRange(Db.GetListLong(command));
 			//Validate edu resource attached
 			command="SELECT diseasedef.DiseaseDefNum "
 				+"FROM diseasedef "
 				+"WHERE EXISTS(SELECT 1 FROM eduresource "
 				+"WHERE eduresource.DiseaseDefNum=diseasedef.DiseaseDefNum)";
-			try {
-				listDiseaseDefNumsNotDeletable.AddRange(Db.GetListLong(command));
-			}
-			catch {
-				//Do Nothing
-			}
+			listDiseaseDefNumsNotDeletable.AddRange(Db.GetListLong(command));
 			//Validate family health history attached
 			command="SELECT diseasedef.DiseaseDefNum "
 				+"FROM diseasedef "
 				+"WHERE EXISTS(SELECT 1 FROM patient "
 				+"INNER JOIN familyhealth ON patient.PatNum=familyhealth.PatNum "
 				+"WHERE familyhealth.DiseaseDefNum=diseasedef.DiseaseDefNum)";
-			try {
-				listDiseaseDefNumsNotDeletable.AddRange(Db.GetListLong(command));
-			}
-			catch {
-				//Do Nothing
-			}
+			listDiseaseDefNumsNotDeletable.AddRange(Db.GetListLong(command));
 			return listDiseaseDefNumsNotDeletable;
 		}
 

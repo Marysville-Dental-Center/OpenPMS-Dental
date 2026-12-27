@@ -838,13 +838,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT MAX(EhrLabNum) FROM ehrlab";
-			long retVal=0;
-			try {
-				retVal=PIn.Long(Db.GetScalar(command));//can be null if table is empty.
-			}
-			catch { }
-			return retVal+1;
+			string command="SELECT COALESCE(MAX(EhrLabNum),0) FROM ehrlab";
+			return PIn.Long(Db.GetScalar(command))+1;
 		}
 
 		/////<summary>Gets one EhrLab from the db.</summary>

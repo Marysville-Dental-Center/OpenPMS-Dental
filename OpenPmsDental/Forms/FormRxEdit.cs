@@ -19,6 +19,8 @@ namespace OpenPmsDental{
 		public long RxCui;
 		///<summary>The medication saved with a new prescription of a template, 0 for none.</summary>
 		public long MedOrderNum;
+		///<summary>The prescription is saved, and its medication could not be: the next save adds it.</summary>
+		private bool _isMedicationMissing;
 		private Patient _patient;
 		//private User user;
 		private RxPat _rxPat;
@@ -342,10 +344,21 @@ namespace OpenPmsDental{
 			if(!isPharmClinicSaved && _rxPat.ClinicNum>=0 && Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
 				SetupSaveL.TrySave(() => PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)));//refused, the prescription is saved all the same
 			}
-			if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (IsNew || MedOrderNum!=0)) {
-				SaveMedication();
-			}
+			bool isNewWas=IsNew;
 			IsNew=false;//so that we can save it again after printing if needed.
+			if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (isNewWas || MedOrderNum!=0 || _isMedicationMissing)) {
+				try {
+					SaveMedication(isFirst:isNewWas || _isMedicationMissing);
+					_isMedicationMissing=false;
+				}
+				catch(Exception ex) {
+					_isMedicationMissing|=isNewWas;
+					_rxPatOld=_rxPat.Copy();
+					FailureLog.Write("Prescription "+_rxPat.RxNum+" is saved, but not in the patient's medications",ex);
+					FriendlyException.Show(Lan.g(this,"The prescription is saved, but it could not be written into the patient's medications. Save again: the prescription is not added twice."),ex);
+					return false;
+				}
+			}
 			//The next save and its log line start from what is saved now.
 			RxPat rxPatSaved=RxPats.GetRx(_rxPat.RxNum);
 			if(rxPatSaved!=null) {
@@ -357,9 +370,9 @@ namespace OpenPmsDental{
 
 		///<summary>A template's prescription goes into the patient's medications with its first save, which printing can be, and is counted once; a later save in this window
 		///brings the medication up to date.</summary>
-		private void SaveMedication() {
+		private void SaveMedication(bool isFirst) {
 			MedOrderNum=MedicationPats.InsertOrUpdateMedOrderForRx(_rxPat,RxCui,isProvOrder:Security.CurUser.ProvNum!=0);
-			if(!IsNew) {
+			if(!isFirst) {
 				return;
 			}
 			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();

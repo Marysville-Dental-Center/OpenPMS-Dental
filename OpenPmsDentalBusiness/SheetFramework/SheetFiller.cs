@@ -1002,12 +1002,9 @@ namespace OpenPmsDentalBusiness {
 					if(activeAllergies!="") {
 						activeAllergies+=", ";
 					}
-					try {//unknown methods can cause the allergy to be deleted sometimes
-						activeAllergies+=AllergyDefs.GetDescription(listAllergies[i].AllergyDefNum);
-					}
-					catch {
-						continue;
-					}
+					//An allergy whose name is gone is never left out: whoever reads the sheet would not know of it. A database that fails ends the filling: no sheet with half of the allergies.
+					string allergyName=AllergyDefs.GetDescription(listAllergies[i].AllergyDefNum);
+					activeAllergies+=string.IsNullOrWhiteSpace(allergyName) ? Lans.g("Sheets","(an allergy without a name in the list)") : allergyName;
 				}
 				#endregion
 				#region Medication

@@ -78,8 +78,18 @@ Left as designed: a new claim takes the attachments that the provider chose from
 
 What runs where nobody can be told is in the program's log, folder Failures (`FailureLog`): the kind of the failure and its place, never its message.
 
+## Medical
+
+| Where | Was | Is |
+|---|---|---|
+| The patient's allergies on a sheet (`SheetFiller`) | an allergy whose name is gone was left out | "(an allergy without a name in the list)"; when the database fails, the sheet isn't filled |
+| A prescription and its medication (`MedicationPats.InsertOrUpdateMedOrderForRx`, `FormRxEdit`) | when the two could not be tied together nothing was said, the medication never reached eRx, and the next save added it a second time | said; the medication is taken back, and saving again adds it once. The prescription isn't added twice |
+| The number of a new lab order (`EhrLabs.GetNextOrderNum`) | 1 | the error |
+| The problems in use (`DiseaseDefs.ValidateDeleteList`; nothing calls it today, the window asks `IsDiseaseDefInUse`, which always failed as it should) | those that could be looked up | all, or the error |
+
 ## Tests
 
 `tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`
 (`ReplicationDelayDbTests`). For claims `NotStoredClaimTests`,
-`tests/BCLAIMTests` (`NotStoredClaimDbTests`), `CanadianCarrierListDbTests` and `tests/CLAIMDCMTests` (`WiringTests`). The database refuses with a trigger or a table that is away.
+`tests/BCLAIMTests` (`NotStoredClaimDbTests`), `CanadianCarrierListDbTests` and `tests/CLAIMDCMTests` (`WiringTests`). Medical: `tests/BPROCTests` (`ClinicalBugsDbTests`,
+`LabOrderBugsDbTests`) and `tests/SheetTests` (`SecondaryInsStaticTextDbTests`). The database refuses with a trigger or a table that is away.

@@ -141,18 +141,20 @@ namespace OpenPmsDentalBusiness{
 				medicationPat.IsNew=true;//Might not be necessary, but does not hurt.
 				medicationPat.MedicationPatNum=MedicationPats.Insert(medicationPat);
 				//If the ErxGuid has not been set, and it is a new medication, set the ErxGuid so that the medication can be sent to DoseSpot
-				if(Erx.IsManualRx(rxPat.ErxGuid)) {
+				//Not for a number that is no int: such a medication is never sent to eRx, which needs one.
+				if(Erx.IsManualRx(rxPat.ErxGuid) && medicationPat.MedicationPatNum<=int.MaxValue) {
+					string erxGuidOld=rxPat.ErxGuid;
 					try {
-						int medPatNumAsInt=(int)medicationPat.MedicationPatNum;
-						rxPat.ErxGuid=Erx.UnsentPrefix+medPatNumAsInt;
+						rxPat.ErxGuid=Erx.UnsentPrefix+medicationPat.MedicationPatNum;
 						medicationPat.ErxGuid=rxPat.ErxGuid;
-						RxPats.Update(rxPat);
 						MedicationPats.Update(medicationPat);
+						RxPats.Update(rxPat);
 					}
-					catch(Exception ex) {
-						//If we cannot downgrade a long to an int for the ErxGuid we can simply ignore trying to update the rxPat.
-						//This is because this medication would never be sent to eRx because we would attempt this downgrade again in the exact same manner.
-						ex.DoNothing();
+					catch(Exception ex) {//without it the two don't belong together: the next save would add the medication a second time, and it would never reach eRx
+						rxPat.ErxGuid=erxGuidOld;
+						FailureLog.Write("Medication "+medicationPat.MedicationPatNum+" could not be tied to prescription "+rxPat.RxNum+" and is taken back",ex);
+						ODException.SwallowAnyException(() => Delete(medicationPat));
+						throw;
 					}
 				}
 			}

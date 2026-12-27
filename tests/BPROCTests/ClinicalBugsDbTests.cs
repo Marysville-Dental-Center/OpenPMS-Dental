@@ -936,6 +936,54 @@ namespace BPROCTests {
 			Assert.AreEqual(0,MedicationPats.Refresh(patNum,false).Count);
 		}
 
+		///<summary>SILENT-READS: the medication is stored and can't be tied to its prescription. Before, nothing was said, the medication never reached eRx, and the next save added it again.</summary>
+		[TestMethod]
+		public void Prescription_WhoseMedicationCannotBeStored_IsSaid_AndTheNextSaveAddsItOnce() {
+			long provNum=NewProvider("ClinRxMed");
+			Patient patient=Patients.GetPat(NewPatient());
+			RxPat rxPat=new RxPat { PatNum=patient.PatNum,RxDate=DateTime.Today,Drug="Drug A",Sig="",Disp="10",Refills="0",Notes="",ProvNum=provNum };
+			string Count(string table) {
+				return Scalar("SELECT COUNT(*) FROM "+table+" WHERE PatNum="+patient.PatNum);
+			}
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormRxEdit formRxEdit=new FormRxEdit(patient,rxPat) { IsNew=true,RxDefNum=1 };
+				object? Save() => typeof(FormRxEdit).GetMethod("SaveRx",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formRxEdit,null);
+				Load(formRxEdit,"FormRxEdit_Load");
+				DataCore.NonQ("CREATE TRIGGER notstoredmedication BEFORE UPDATE ON medicationpat FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'");
+				try {
+					Assert.AreEqual(false,Save());
+				}
+				finally {
+					DataCore.NonQ("DROP TRIGGER notstoredmedication");
+				}
+				Assert.AreEqual("1 0",Count("rxpat")+" "+Count("medicationpat"));
+				Assert.AreEqual(true,Save());
+				Assert.AreEqual(true,Save());
+			});
+			Assert.AreEqual("1 1",Count("rxpat")+" "+Count("medicationpat"),string.Join("\n",listMessages));
+			Assert.AreEqual(Scalar("SELECT ErxGuid FROM rxpat WHERE PatNum="+patient.PatNum),Scalar("SELECT ErxGuid FROM medicationpat WHERE PatNum="+patient.PatNum));
+			Assert.AreNotEqual("",Scalar("SELECT ErxGuid FROM rxpat WHERE PatNum="+patient.PatNum));
+		}
+
+		///<summary>SILENT-READS: the problems in use are all of them or an error, never the ones that could be looked up.</summary>
+		[TestMethod]
+		public void ProblemsInUse_WhenTheDatabaseFails_AreNotNone() {
+			DataCore.NonQ("RENAME TABLE disease TO disease_notstored");
+			try {
+				Exception? exception=null;
+				try {
+					DiseaseDefs.ValidateDeleteList();
+				}
+				catch(Exception ex) {
+					exception=ex;
+				}
+				Assert.IsNotNull(exception);
+			}
+			finally {
+				DataCore.NonQ("RENAME TABLE disease_notstored TO disease");
+			}
+		}
+
 		///<summary>Printing the patient instructions saves; Save after it finds nothing changed, or logs what changed since.</summary>
 		[TestMethod]
 		public void Prescription_SavedAgain_LogsFromWhatWasSavedLast() {

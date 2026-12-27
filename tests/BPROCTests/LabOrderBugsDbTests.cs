@@ -110,6 +110,26 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>SILENT-READS: a database that can't say which number is next gives none. Before, it was 1.</summary>
+		[TestMethod]
+		public void TheNextNumber_WhenTheDatabaseFails_IsNotOne() {
+			DataCore.NonQ("RENAME TABLE ehrlab TO ehrlab_notstored");
+			try {
+				Exception? exception=null;
+				try {
+					EhrLabs.GetNextOrderNum();
+				}
+				catch(Exception ex) {
+					exception=ex;
+				}
+				Assert.IsNotNull(exception);
+			}
+			finally {
+				DataCore.NonQ("RENAME TABLE ehrlab_notstored TO ehrlab");
+			}
+			Assert.IsTrue(EhrLabs.GetNextOrderNum()>0);
+		}
+
 		///<summary>Bug 70: the next number is another order's already.</summary>
 		[TestMethod]
 		public void NewOrder_ItsNumberIsAnothers_TakesTheNext() {

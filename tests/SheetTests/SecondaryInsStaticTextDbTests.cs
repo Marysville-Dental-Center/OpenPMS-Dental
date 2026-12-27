@@ -58,6 +58,19 @@ namespace SheetTests {
 			StringAssert.StartsWith(text,"Primary: FeeSchedAsheetOnly"+suffix+"|Only plan note|1/2/1990||Category Percentage|ONLY-"+suffix);
 		}
 
+		///<summary>SILENT-READS: an allergy whose name was deleted is on the sheet all the same.</summary>
+		[TestMethod]
+		public void PatientLetter_AnAllergyWithoutAName_IsNotLeftOut() {
+			Patient patient=PatientT.CreatePatient(Guid.NewGuid().ToString("N").Substring(0,6),birthDate:new DateTime(1980,4,12));
+			AllergyDef allergyDef=new AllergyDef { Description="Example allergy" };
+			AllergyDefs.Insert(allergyDef);
+			foreach(long allergyDefNum in new[] { allergyDef.AllergyDefNum,987654321L }) {
+				Allergies.Insert(new Allergy { PatNum=patient.PatNum,AllergyDefNum=allergyDefNum,Reaction="",StatusIsActive=true });
+			}
+			string text=FillLetter(patient,"[activeAllergies]");
+			CollectionAssert.AreEquivalent(new[] { "Example allergy","(an allergy without a name in the list)" },text.Split(new[] { ", " },StringSplitOptions.None),text);
+		}
+
 		///<summary>A value that is the name of a field stays as it is: only the fields of the letter itself are filled in.</summary>
 		[TestMethod]
 		public void PatientLetter_ANameThatIsTheNameOfAField_StaysAsItIs() {
