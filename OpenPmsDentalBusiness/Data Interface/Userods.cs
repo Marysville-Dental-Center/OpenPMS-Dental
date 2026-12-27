@@ -10,7 +10,6 @@ using System.Text;
 using System.Windows.Forms;
 using System.Xml;
 using System.Xml.XPath;
-using System.DirectoryServices;
 using CodeBase;
 using DataConnectionBase;
 using ODCrypt;
@@ -127,21 +126,8 @@ namespace OpenPmsDentalBusiness {
 			if(!DomainLogin.IsEnabled()) {
 				return new SerializableDictionary<long,string>();
 			}
-			string loginPath=PrefC.GetString(PrefName.DomainLoginPath);
 			try {
-				using DirectoryEntry directoryEntry=new DirectoryEntry(loginPath);
-				string distinguishedName=directoryEntry.Properties["distinguishedName"].Value.ToString();
-				string domainGuid=directoryEntry.Guid.ToString();
-				//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
-				string domainGuidPref=DomainGuid.GetOrTake(domainGuid);
-				//As program start: the Windows user, whose domain must be the one at the login path.
-				using DirectoryEntry directoryEntryRootDSE=new DirectoryEntry("LDAP://RootDSE");
-				string defaultNamingContext=directoryEntryRootDSE.Properties["defaultNamingContext"].Value.ToString();
-				string domainUser=DomainLogin.GetStartupDomainUser("",Environment.UserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref);
-				if(domainUser=="") {
-					return new SerializableDictionary<long,string>();
-				}
-				return Userods.GetUsersByDomainUserNameNoCache(domainUser);
+				return DomainLogin.GetStartupUsers("",Environment.UserName);//as program start
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

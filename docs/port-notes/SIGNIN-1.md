@@ -1,0 +1,46 @@
+# SIGNIN-1: what the Windows domain says of an account
+
+The first piece of signing in with Windows accounts ([api-reads.md, section 8](../specs/api-reads.md#8-signing-in)). It only adds: passwords of the program work as before, and nothing new appears in a window.
+
+## What the program does now
+
+One class asks the practice's domain (`WindowsAccountCheck`, `OpenPmsDentalBusiness/Misc/WindowsAccountCheck.cs`), for the two places that sign somebody in with a Windows account today:
+
+- **Change User with "Use domain login"** (signature boxes, the ortho chart, a task). It knew only yes and no. Now it tells these apart:
+
+  | The domain says | The person reads | Counts as a wrong attempt in Open PMS |
+  |---|---|---|
+  | right | - | no; earlier ones are forgotten as before |
+  | wrong name or password | one text, also for an account that is linked to nobody | yes |
+  | disabled, expired, or not allowed to sign in here or now | whoever looks after the Windows accounts can help | no |
+  | password expired or to be changed | change it in Windows first | no |
+  | locked in Windows | Open PMS cannot unlock it | no |
+  | nothing | the domain could not be reached | no |
+
+- **The program's start,** which signs in the Windows user who runs it. It asks first whether the account is active: not disabled, not locked, not expired. Anything else, no answer too, brings the log-on window. The Central Manager's start follows the same rule.
+
+**One typed password is one question.** An account that is linked to no shown user is not asked about, nor is a blank password sent, nor anything while the user is locked in Open PMS.
+
+## How it asks
+
+| Computer | Way | What it can tell |
+|---|---|---|
+| in the domain of the login path | Windows' sign-in as a network client (`LogonUser`, `LOGON32_LOGON_NETWORK`): one call, and [Windows keeps nothing of it](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-logonuserw) on the computer | everything in the table |
+| any other | one bind to the domain's server, with named options. Before, without options, several ways could be tried in turn | right, wrong, or no answer |
+
+A computer of the domain is one of the conditions of the change (8.5), so the second way ends with it.
+
+**Never this computer's own accounts:** Windows can fall back to an account of the computer, or to Guest, for a domain it does not know. So it is asked only with the computer's own domain, and an answer for an account of the computer or for Guest counts as wrong.
+
+The state without a password comes from the account's attributes `userAccountControl`, `msDS-User-Account-Control-Computed` (whether a lock still holds) and `accountExpires`, read with the Windows account that runs the program. What cannot be read is "no answer" and never "active".
+
+## Not proven yet
+
+No real domain was asked for this, by a test or otherwise. What has to be tried on a test domain, first of all how often the domain counts one wrong password: [windows-sign-in-test.md](../develop/windows-sign-in-test.md).
+
+## Tests
+
+- `tests/SignatureTests/DomainLoginTests.cs`: `WindowsAccountCheckTests` (6: Windows' errors, the texts, blanks, no answer, the account's attributes, names in a filter), and in `DomainLoginSwitchTests` the account linked to nobody, one question for each password, and what counts as an attempt.
+- `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
+
+The tests give the program a directory of their own (`DomainLogin.Directory`). The program has no setting that would.

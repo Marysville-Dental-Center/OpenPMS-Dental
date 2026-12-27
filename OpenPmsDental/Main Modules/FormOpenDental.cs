@@ -56,7 +56,6 @@ using System.ServiceProcess;
 using System.Linq;
 using OpenPmsDental.Bridges;
 using ServiceManager;
-using System.DirectoryServices;
 using OpenDentalImaging;
 
 namespace OpenPmsDental{
@@ -6992,27 +6991,12 @@ namespace OpenPmsDental{
 				#endregion
 				#region Domain Login
 				else if(DomainLogin.IsEnabled()) {//Domain login on, with a path. The shared helper (DomainLogin.cs) also serves the change-user prompts.
-					string loginPath=PrefC.GetString(PrefName.DomainLoginPath);
 					try {
 						Logger.LogToPath("Domain Login",LogPath.Startup,LogPhase.Start);
-						DirectoryEntry directoryEntryLogin=new DirectoryEntry(loginPath);
-						string distinguishedName=directoryEntryLogin.Properties["distinguishedName"].Value.ToString();
-						string domainGuid=directoryEntryLogin.Guid.ToString();
-						//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
-						string domainGuidPref=DomainGuid.GetOrTake(domainGuid);
-						//All LDAP servers must expose a special entry, called the root DSE. This gets the current user's domain path.
-						DirectoryEntry directoryEntryRootDSE=new DirectoryEntry("LDAP://RootDSE");
-						string defaultNamingContext=directoryEntryRootDSE.Properties["defaultNamingContext"].Value.ToString();
+						//The Windows user who runs the program, in the domain of the LDAP Path, while the domain says that the account is active. The Central Manager's DomainUser signs in that user only.
+						SerializableDictionary<long,string> dictDomainUserNumsAndNames=DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName);
 						Logger.LogToPath("Domain Login",LogPath.Startup,LogPhase.End);
-						//The Windows user who runs the program, in the domain of the LDAP Path. The Central Manager's DomainUser signs in that user only.
-						string domainUser=DomainLogin.GetStartupDomainUser(domainUserFromCmd,Environment.UserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref);
-						if(domainUser=="") {
-							ShowLogOn();
-							Security.IsUserLoggedIn=Security.CurUser!=null;
-							return;
-						}
-						SerializableDictionary<long,string> dictDomainUserNumsAndNames=Userods.GetUsersByDomainUserNameNoCache(domainUser);
-						if(dictDomainUserNumsAndNames.Count==0) { //Log on normally if no user linked the current domain user
+						if(dictDomainUserNumsAndNames.Count==0) { //Log on normally
 							ShowLogOn();
 						}
 						else if(dictDomainUserNumsAndNames.Count > 1) { //Select a user if multiple users linked to the current domain user

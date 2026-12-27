@@ -64,8 +64,24 @@ namespace ODOPTSTests {
 		private sealed class OneAccountDirectory:IDomainDirectory {
 			public int CountGuidRead;
 
-			public bool ValidateCredentials(string ldapPath,string accountName,string password) {
-				return accountName=="jsmith" && password=="Synthetic-1";
+			public DirectoryAccountState State=DirectoryAccountState.Active;
+			public int CountStateAsked;
+
+			public DirectoryReply CheckPassword(string ldapPath,string accountName,string password) {
+				return new DirectoryReply(accountName=="jsmith" && password=="Synthetic-1" ? DirectoryAnswer.Right : DirectoryAnswer.Wrong);
+			}
+
+			public DirectoryAccountState GetAccountState(string ldapPath,string accountName) {
+				CountStateAsked++;
+				return accountName=="jsmith" ? State : DirectoryAccountState.Missing;
+			}
+
+			public string GetDistinguishedName(string ldapPath) {
+				return "OU=Staff,"+DOMAIN;
+			}
+
+			public string GetDefaultNamingContext() {
+				return DOMAIN;
 			}
 
 			public string GetDomainObjectGuid(string ldapPath) {
@@ -78,6 +94,26 @@ namespace ODOPTSTests {
 			Security.IsUserLoggedIn=false;
 			Security.CurUser=userod;
 			Security.IsUserLoggedIn=true;
+		}
+
+		///<summary>SIGNIN-1: the start signs in the Windows user without asking only while the domain says that the account is active; else the log-on window comes.</summary>
+		[TestMethod]
+		public void Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"1"),(PrefName.DomainLoginPath,"LDAP://OU=Staff,"+DOMAIN),(PrefName.DomainObjectGuid,GUID));
+			DataCore.NonQ("UPDATE userod SET DomainUser=''");
+			Userod userod=AccessRig.NewUser("Synthetic-2",x => x.DomainUser=GUID+"\\jsmith",AccessRig.NewGroup(EnumPermType.Setup));
+			OneAccountDirectory oneAccountDirectory=new OneAccountDirectory();
+			Assert.AreEqual(userod.UserNum,DomainLogin.GetStartupUsers("","jsmith",oneAccountDirectory).Keys.Single());
+			Assert.AreEqual(1,oneAccountDirectory.CountStateAsked);
+			foreach(DirectoryAccountState directoryAccountState in new[] { DirectoryAccountState.Off,DirectoryAccountState.LockedOut,DirectoryAccountState.Missing,DirectoryAccountState.NoAnswer }) {
+				oneAccountDirectory.State=directoryAccountState;
+				Assert.AreEqual(0,DomainLogin.GetStartupUsers("","jsmith",oneAccountDirectory).Count,directoryAccountState.ToString());
+			}
+			//Linked to nobody, or another Windows user than the command line names: the domain is not asked.
+			oneAccountDirectory.CountStateAsked=0;
+			Assert.AreEqual(0,DomainLogin.GetStartupUsers("","someoneelse",oneAccountDirectory).Count);
+			Assert.AreEqual(0,DomainLogin.GetStartupUsers(GUID+"\\admin","jsmith",oneAccountDirectory).Count);
+			Assert.AreEqual(0,oneAccountDirectory.CountStateAsked);
 		}
 
 		///<summary>A practice whose domain's identifier is not stored: nobody who may not decide on it stores it, and domain sign-in works all the same (MA-ROUTE-PREFS).</summary>

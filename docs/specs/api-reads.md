@@ -498,7 +498,7 @@ An Open PMS user stays what they are: name, groups, clinics, badge, and a link t
 
 ### 8.1 Who is it?
 
-One class asks the directory, for every place below. Today it answers only yes or no (`IDomainDirectory.ValidateCredentials`), and "no" also stands for an expired password. Then it says one of these:
+One class asks the directory, for every place below ([built](../port-notes/SIGNIN-1.md), used by today's domain login). It says one of these:
 
 | The directory's answer | What the person is told | Counts as a wrong attempt |
 |---|---|---|
@@ -511,7 +511,7 @@ One class asks the directory, for every place below. Today it answers only yes o
 
 **Conditions:**
 
-- **One typed password is one question to the directory.** Some of Windows' interfaces try several ways in turn, and each try would count toward the domain's own lock. Which interface is used is settled with a try against a test domain that reads the domain's counter before and after.
+- **One typed password is one question to the directory.** Some of Windows' interfaces try several ways in turn, and each try would count toward the domain's own lock. Which interface is used is settled with a try against a test domain that reads the domain's counter before and after ([the list of tries](../develop/windows-sign-in-test.md); not done yet).
 - **The domain answers, never this computer's own accounts,** as now (`ActiveDirectoryDomainDirectory`). A blank password is never sent: some directories take it for "anybody".
 - **An account that is linked to nobody is not asked about at all.** So the program is no place to try the passwords of other accounts.
 - **What was typed is cleared after the check and kept nowhere,** in memory neither: `Security.PasswordTyped`, which the Middle Tier needed, goes first of all.
@@ -595,8 +595,9 @@ An expired password does not stop a badge, since no password is shown with it; W
 1. A domain, a Windows account for each person, and the computers in the domain.
 2. Domain login is turned on with the domain's path (Global Security Settings; it exists today).
 3. **Every user is linked.** Edit User does one at a time today, and that is enough for the change. A window for all is built with this release; it comes earlier only when another release comes before it: the shown users, each with its Windows account, a proposal where the names are the same, whether the account is active, and when they last signed in that way. Nothing is linked without a click. Users who are no person who signs in stay without.
-4. **Everybody has signed in once with Windows;** the window shows who has not. Two administrators at least.
-5. **The installation of the release checks it on the server and does not begin** while no shown administrator has a link to an active account. It lists the shown users without a link, and goes on only when somebody confirms the list.
+4. **Each linked account exists and is active in the directory,** and **at least two administrators have shown that it works:** each has started the program once in their own Windows session, which signs them in without asking and leaves its line in the Audit Trail.
+   For everybody else the window shows "never yet", which is no obstacle: on a computer that runs under one Windows account for all, nobody can sign in that way before the release. After it the log-on window writes who signed in how.
+5. **The installation of the release checks it on the server and does not begin** while fewer than two shown administrators have a link to an active account and have signed in that way once. It lists the shown users without a link or with one to an account that is missing or not active, and goes on only when somebody confirms the list.
 6. On the day, whoever was forgotten is linked by any administrator in Edit User. If no administrator gets in: the way back in, above.
 
 **The stored passwords stay in the database until the practice says that it needs no way back** (section 11), because the release before needs them. Then the server's tool puts a random value that fits no password in place of each. Not a blank: an older release or another program could take that for "no password needed".

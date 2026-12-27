@@ -35,6 +35,7 @@ Also here: the [roadmap](roadmap.md), [how Open PMS - Dental differs from Open D
 | [testing.md](develop/testing.md) | What the tests cover and how to run them |
 | [golden-pictures.md](develop/golden-pictures.md) | What the program makes of an image for a claim or an e-mail, as pictures to compare with, and what GDI+ does when it turns or flips one |
 | [manual-checks-modules-side-by-side.md](develop/manual-checks-modules-side-by-side.md) | Checks by hand for modules side by side (FB-2c): windows on two monitors, the right side |
+| [windows-sign-in-test.md](develop/windows-sign-in-test.md) | Signing in with Windows accounts: what to try on a test domain, with the domain's own count of wrong passwords before and after ([port note SIGNIN-1](port-notes/SIGNIN-1.md)) |
 | [release-process.md](develop/release-process.md) | Versions, the release build, the setup, the version guard |
 | [repository-layout.md](develop/repository-layout.md) | What each folder holds, the branches |
 | [third-party-source-builds.md](develop/third-party-source-builds.md) | The libraries built here from their source |

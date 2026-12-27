@@ -15,14 +15,33 @@ namespace SignatureTests {
 		public string Password="Correct-Horse-7";
 		public string Guid="5f0c2a7e-1111-4c3b-9d2e-000000000001";
 		public bool DoThrow;
+		///<summary>What it says in place of right, when the password is right.</summary>
+		public DirectoryAnswer AnswerWhenRight=DirectoryAnswer.Right;
+		public DirectoryAccountState State=DirectoryAccountState.Active;
 		public List<string> ListCalls=new List<string>();
 
-		public bool ValidateCredentials(string ldapPath,string accountName,string password) {
+		public DirectoryReply CheckPassword(string ldapPath,string accountName,string password) {
 			ListCalls.Add("validate:"+ldapPath+":"+accountName);
 			if(DoThrow) {
 				throw new InvalidOperationException("server down");
 			}
-			return string.Equals(accountName,Account,StringComparison.OrdinalIgnoreCase) && password==Password;
+			return new DirectoryReply(string.Equals(accountName,Account,StringComparison.OrdinalIgnoreCase) && password==Password ? AnswerWhenRight : DirectoryAnswer.Wrong);
+		}
+
+		public DirectoryAccountState GetAccountState(string ldapPath,string accountName) {
+			ListCalls.Add("state:"+ldapPath+":"+accountName);
+			if(DoThrow) {
+				throw new InvalidOperationException("server down");
+			}
+			return State;
+		}
+
+		public string GetDistinguishedName(string ldapPath) {
+			return "DC=example,DC=local";
+		}
+
+		public string GetDefaultNamingContext() {
+			return "DC=example,DC=local";
 		}
 
 		public string GetDomainObjectGuid(string ldapPath) {
@@ -101,6 +120,71 @@ namespace SignatureTests {
 		}
 	}
 
+	///<summary>SIGNIN-1: what the program makes of the domain's answers. No domain is asked.</summary>
+	[TestClass]
+	public class WindowsAccountCheckTests {
+		private const string PATH="LDAP://DC=example,DC=local";
+
+		[TestMethod]
+		public void WindowsErrors_AreTheAnswersOfTheTable_AndAnUnknownOneIsNeverAWrongPassword() {
+			foreach((int error,DirectoryAnswer directoryAnswer) in new[] { (1326,DirectoryAnswer.Wrong),(1317,DirectoryAnswer.Wrong),
+				(1331,DirectoryAnswer.AccountOff),(1793,DirectoryAnswer.AccountOff),(1327,DirectoryAnswer.AccountOff),(1328,DirectoryAnswer.AccountOff),(1329,DirectoryAnswer.AccountOff),
+				(1385,DirectoryAnswer.AccountOff),(1330,DirectoryAnswer.PasswordExpired),(1907,DirectoryAnswer.PasswordExpired),(1909,DirectoryAnswer.LockedOut),
+				(1311,DirectoryAnswer.NoAnswer),(1355,DirectoryAnswer.NoAnswer),(1722,DirectoryAnswer.NoAnswer),(1789,DirectoryAnswer.NoAnswer),(5,DirectoryAnswer.NoAnswer) })
+			{
+				Assert.AreEqual(directoryAnswer,WindowsAccountCheck.FromWindowsError(error),error.ToString());
+			}
+		}
+
+		[TestMethod]
+		public void EveryAnswer_HasItsOwnText_ExceptRight() {
+			List<string> listTexts=Enum.GetValues(typeof(DirectoryAnswer)).Cast<DirectoryAnswer>().Where(x => x!=DirectoryAnswer.Right)
+				.Select(x => WindowsAccountCheck.GetText(new DirectoryReply(x))).ToList();
+			Assert.IsFalse(listTexts.Contains(""));
+			Assert.AreEqual(listTexts.Count,listTexts.Distinct().Count());
+			Assert.AreEqual("",WindowsAccountCheck.GetText(new DirectoryReply(DirectoryAnswer.Right)));
+		}
+
+		[TestMethod]
+		public void ABlankPasswordOrName_IsNeverSent() {
+			FakeDomainDirectory directory=new FakeDomainDirectory { Password="" };//one that takes a blank password for anybody
+			Assert.AreEqual(DirectoryAnswer.Wrong,WindowsAccountCheck.Check(directory,PATH,"jsmith","").Answer);
+			Assert.AreEqual(DirectoryAnswer.Wrong,WindowsAccountCheck.Check(directory,PATH,"jsmith",null).Answer);
+			Assert.AreEqual(DirectoryAnswer.Wrong,WindowsAccountCheck.Check(directory,PATH," ","x").Answer);
+			Assert.AreEqual(DirectoryAccountState.Missing,WindowsAccountCheck.GetState(directory,PATH,""));
+			Assert.AreEqual(0,directory.ListCalls.Count);
+		}
+
+		[TestMethod]
+		public void ADirectoryThatIsAway_IsNoAnswer() {
+			FakeDomainDirectory directory=new FakeDomainDirectory { DoThrow=true };
+			DirectoryReply directoryReply=WindowsAccountCheck.Check(directory,PATH,"jsmith","x");
+			Assert.AreEqual(DirectoryAnswer.NoAnswer,directoryReply.Answer);
+			StringAssert.Contains(WindowsAccountCheck.GetText(directoryReply),"server down");
+			Assert.AreEqual(DirectoryAccountState.NoAnswer,WindowsAccountCheck.GetState(directory,PATH,"jsmith"));
+		}
+
+		[TestMethod]
+		public void AccountState_FromTheAccountsAttributes() {
+			DateTime dateTimeNow=new DateTime(2030,1,15,12,0,0,DateTimeKind.Utc);
+			Assert.AreEqual(DirectoryAccountState.Active,WindowsAccountCheck.GetState(512,0,0,dateTimeNow));
+			Assert.AreEqual(DirectoryAccountState.Active,WindowsAccountCheck.GetState(66048,0,long.MaxValue,dateTimeNow));
+			Assert.AreEqual(DirectoryAccountState.Active,WindowsAccountCheck.GetState(512,0x800000,0,dateTimeNow),"An expired password does not matter here.");
+			Assert.AreEqual(DirectoryAccountState.Active,WindowsAccountCheck.GetState(512,0,dateTimeNow.AddMinutes(1).ToFileTimeUtc(),dateTimeNow));
+			Assert.AreEqual(DirectoryAccountState.Off,WindowsAccountCheck.GetState(512,0,dateTimeNow.AddMinutes(-1).ToFileTimeUtc(),dateTimeNow));
+			Assert.AreEqual(DirectoryAccountState.Off,WindowsAccountCheck.GetState(514,0,0,dateTimeNow));
+			Assert.AreEqual(DirectoryAccountState.LockedOut,WindowsAccountCheck.GetState(512,0x10,0,dateTimeNow));
+			Assert.AreEqual(DirectoryAccountState.NoAnswer,WindowsAccountCheck.GetState(null,0,0,dateTimeNow),"What cannot be read is never active.");
+			Assert.AreEqual(DirectoryAccountState.NoAnswer,WindowsAccountCheck.GetState(512,null,0,dateTimeNow));
+		}
+
+		[TestMethod]
+		public void ANameInAFilter_IsNoOperator() {
+			Assert.AreEqual("jsmith",WindowsAccountCheck.EscapeForFilter("jsmith"));
+			Assert.AreEqual(@"\2a\29\28cn=\5c\00",WindowsAccountCheck.EscapeForFilter("*)(cn=\\\0"));
+		}
+	}
+
 	[TestClass]
 	public class DomainLoginSwitchTests {
 		private const string GUID="5f0c2a7e-1111-4c3b-9d2e-000000000001";
@@ -160,11 +244,38 @@ namespace SignatureTests {
 		}
 
 		[TestMethod]
-		public void GoodCredentials_NoLinkedUser() {
+		public void AnAccountLinkedToNobody_IsNotAskedAbout_AndTheTextIsThatOfAWrongPassword() {
 			ScratchDb.InsertUser("drjones",provNum:3,domainUser:DomainUser("someoneelse"));
+			ScratchDb.InsertUser("hiddenone",provNum:3,domainUser:DomainUser("jsmith"),isHidden:true);
 			DomainSwitchResult result=DomainLogin.AuthenticateForSwitch("jsmith",_directory.Password,_settings,_directory);
 			Assert.AreEqual(DomainSwitchStatus.NoLinkedUser,result.Status);
 			Assert.AreEqual(0,result.ListUserods.Count);
+			Assert.AreEqual(0,_directory.ListCalls.Count);
+			Assert.AreEqual(DomainLogin.AuthenticateForSwitch("someoneelse","wrong",_settings,_directory).Message,result.Message);
+		}
+
+		[TestMethod]
+		public void OneTypedPassword_IsOneQuestion() {
+			ScratchDb.InsertUser("zeta",provNum:4,domainUser:DomainUser("jsmith"));
+			ScratchDb.InsertUser("alpha",provNum:5,domainUser:DomainUser("jsmith"));//two users of one account
+			DomainLogin.AuthenticateForSwitch("jsmith","wrong",_settings,_directory);
+			CollectionAssert.AreEqual(new[] { "validate:"+PATH+":jsmith" },_directory.ListCalls);
+			DomainLogin.AuthenticateForSwitch("jsmith",_directory.Password,_settings,_directory);
+			Assert.AreEqual(2,_directory.ListCalls.Count);
+		}
+
+		[TestMethod]
+		public void WhatWindowsRefusesARightPasswordFor_SignsNobodyIn_AndIsNoWrongAttempt() {
+			long userNum=ScratchDb.InsertUser("drjones",provNum:3,domainUser:DomainUser("jsmith"),failedAttempts:2,dateTFail:MiscData.GetNowDateTime().AddMinutes(-1));
+			foreach(DirectoryAnswer directoryAnswer in new[] { DirectoryAnswer.AccountOff,DirectoryAnswer.PasswordExpired,DirectoryAnswer.LockedOut }) {
+				_directory.AnswerWhenRight=directoryAnswer;
+				DomainSwitchResult result=DomainLogin.AuthenticateForSwitch("jsmith",_directory.Password,_settings,_directory);
+				Assert.AreEqual(DomainSwitchStatus.RefusedByWindows,result.Status);
+				Assert.AreEqual(directoryAnswer,result.Answer);
+				Assert.AreEqual(WindowsAccountCheck.GetText(new DirectoryReply(directoryAnswer)),result.Message);
+				Assert.AreEqual(0,result.ListUserods.Count);
+				Assert.AreEqual(2,Userods.GetUserNoCache(userNum).FailedAttempts,directoryAnswer.ToString());
+			}
 		}
 
 		[TestMethod]

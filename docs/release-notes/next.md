@@ -621,6 +621,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A user who is locked while at work stays signed in.** When somebody enters wrong passwords for a user on another computer, and the connection to the OpenPMS API times out in these few minutes, the program says until about when the user is
   locked, keeps the windows as they are, and goes on by itself after that. It told the user to log off and sign in again, which was refused too.
 - Security: domain log-on at start signs in only the Windows user who runs the program, also from the Central Manager.
+- **Domain login says why Windows refuses** ([port note](../port-notes/SIGNIN-1.md)): the account is switched off, the password has expired, or the account is locked in Windows. Before, each was "Invalid domain user name or password" and counted as a wrong
+  attempt. A wrong name, a wrong password and an account that is linked to nobody have one text, and the domain is not asked about the last. At the start, an account that is switched off, expired or locked in Windows gets the log-on window.
 - **Several clinics, one computer:** after a log-off the next user no longer goes on in the clinic that the user before had chosen in the menu. They start in their own, as Setup says; it could be a clinic they may not see.
 - Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
 - **A new clinic's own settings** (default billing type, benefits always to the patient, receive claims automatically) are the new clinic's. They were stored for Headquarters: the new clinic did not get them, and claims and patients without a clinic did.

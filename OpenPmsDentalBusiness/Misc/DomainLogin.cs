@@ -1,20 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.DirectoryServices;
-using System.DirectoryServices.AccountManagement;
 using System.Linq;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness {
-	///<summary>The directory calls that domain (Active Directory) login needs. The real one talks to the domain named by the DomainLoginPath preference.
-	///Tests replace it with a fake through DomainLogin.Directory.</summary>
-	public interface IDomainDirectory {
-		///<summary>True when the domain accepts this account name and password. Must check against the domain, never against the local machine.</summary>
-		bool ValidateCredentials(string ldapPath,string accountName,string password);
-		///<summary>The ObjectGuid of the directory entry at ldapPath, as text. Open Dental keys userod.DomainUser by it.</summary>
-		string GetDomainObjectGuid(string ldapPath);
-	}
-
 	///<summary>The three preferences that domain login reads.</summary>
 	public class DomainLoginSettings {
 		public bool IsEnabled;
@@ -43,19 +32,23 @@ namespace OpenPmsDentalBusiness {
 		Success,
 		///<summary>Domain login is off, or has no path.</summary>
 		NotEnabled,
-		///<summary>Blank name or password, or the domain refused them.</summary>
+		///<summary>Blank name or password, or the domain says that one of them is wrong.</summary>
 		InvalidCredentials,
-		///<summary>The domain accepted the credentials, but no non-hidden Open Dental user is linked to that domain account.</summary>
+		///<summary>No non-hidden Open Dental user is linked to that domain account. The domain was not asked, and the person gets the same text as for InvalidCredentials.</summary>
 		NoLinkedUser,
 		///<summary>Every Open Dental user linked to the account is locked by failed log on attempts.</summary>
 		LockedOut,
 		///<summary>The domain could not be reached or the path is not a domain path.</summary>
 		DirectoryError,
+		///<summary>The domain says why this account cannot sign in now, although nobody typed anything wrong: see DomainSwitchResult.Answer.</summary>
+		RefusedByWindows,
 	}
 
 	///<summary>What a change-user prompt gets back from a domain log on.</summary>
 	public class DomainSwitchResult {
 		public DomainSwitchStatus Status;
+		///<summary>What the domain said, when it was asked; else null.</summary>
+		public DirectoryAnswer? Answer;
 		///<summary>The Open Dental users the domain account maps to, without hidden or locked users. More than one means the caller shows a pick list.</summary>
 		public List<Userod> ListUserods=new List<Userod>();
 		///<summary>The userod.DomainUser value that was looked up: "{DomainObjectGuid}\{account}".</summary>
@@ -159,8 +152,34 @@ namespace OpenPmsDentalBusiness {
 			return string.Equals(domainUserFromCmd,domainUser,StringComparison.OrdinalIgnoreCase) ? domainUser : "";
 		}
 
+		///<summary>The users whom program start signs in without asking, by UserNum: those linked to the Windows user who runs the program (GetStartupDomainUser), when the domain says that this account is
+		///active (SIGNIN-1; docs/specs/api-reads.md, 8.1). Empty for the log-on window. Throws when the domain cannot be reached. windowsUserName: Environment.UserName.</summary>
+		public static SerializableDictionary<long,string> GetStartupUsers(string domainUserFromCmd,string windowsUserName,IDomainDirectory directory=null) {
+			Meth.NoCheckMiddleTierRole();
+			IDomainDirectory domainDirectory=GetDirectory(directory);
+			string ldapPath=PrefC.GetString(PrefName.DomainLoginPath);
+			string distinguishedName=domainDirectory.GetDistinguishedName(ldapPath);
+			string domainGuid=domainDirectory.GetDomainObjectGuid(ldapPath);
+			//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
+			string domainGuidPref=DomainGuid.GetOrTake(domainGuid);
+			string domainUser=GetStartupDomainUser(domainUserFromCmd,windowsUserName,distinguishedName,domainDirectory.GetDefaultNamingContext(),domainGuid,domainGuidPref);
+			if(domainUser=="") {
+				return new SerializableDictionary<long,string>();
+			}
+			SerializableDictionary<long,string> dictUserNamesByNum=Userods.GetUsersByDomainUserNameNoCache(domainUser);
+			if(dictUserNamesByNum.Count==0) {
+				return dictUserNamesByNum;
+			}
+			DirectoryAccountState directoryAccountState=WindowsAccountCheck.GetState(domainDirectory,ldapPath,windowsUserName);
+			if(directoryAccountState!=DirectoryAccountState.Active) {
+				Logger.LogToPath("Domain Login: the Windows user is not signed in, the account is not active: "+directoryAccountState,LogPath.Startup,LogPhase.Unspecified);
+				return new SerializableDictionary<long,string>();
+			}
+			return dictUserNamesByNum;
+		}
+
 		///<summary>The domain in a distinguished name: "OU=Staff,DC=Example,DC=local" gives "example.local". Empty when it names none.</summary>
-		private static string GetDomainOfName(string distinguishedName) {
+		internal static string GetDomainOfName(string distinguishedName) {
 			return string.Join(".",(distinguishedName??"").Split(',')
 				.Select(x => x.Trim())
 				.Where(x => x.StartsWith("DC=",StringComparison.OrdinalIgnoreCase))
@@ -209,7 +228,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Checks a domain account for a change-user prompt. Does not change Security.CurUser. Hidden users are never returned. Records the attempt
-		///on every linked user's lockout counters, as a failed or good log on. settings and directory default to the preferences and the real domain.</summary>
+		///on every linked user's lockout counters, when the domain says that name and password are right or wrong; nothing else it says counts. The domain is asked once, and not at all about an account
+		///that is linked to nobody. settings and directory default to the preferences and the real domain.</summary>
 		public static DomainSwitchResult AuthenticateForSwitch(string typedName,string password,DomainLoginSettings settings=null,IDomainDirectory directory=null) {
 			settings=settings??DomainLoginSettings.FromPrefs();
 			DomainSwitchResult result=new DomainSwitchResult();
@@ -245,32 +265,28 @@ namespace OpenPmsDentalBusiness {
 				.ToList();
 			DateTime dateTimeNow=MiscData.GetNowDateTime();
 			List<Userod> listUserodsOpen=listUserodsLinked.FindAll(x => !Userods.IsLockedOut(x,dateTimeNow));
-			if(listUserodsLinked.Count>0 && listUserodsOpen.Count==0) {
+			if(listUserodsLinked.Count==0) {//not asked: the program is no place to try the passwords of other accounts
+				result.Status=DomainSwitchStatus.NoLinkedUser;
+				result.Message=WindowsAccountCheck.GetText(new DirectoryReply(DirectoryAnswer.Wrong));
+				return result;
+			}
+			if(listUserodsOpen.Count==0) {
 				result.Status=DomainSwitchStatus.LockedOut;
 				result.Message=Lans.g("DomainLogin","Account has been locked due to failed log in attempts."
 					+"\r\nCall your security admin to unlock your account or wait at least 5 minutes.");
 				return result;
 			}
-			bool isValid;
-			try {
-				isValid=domainDirectory.ValidateCredentials(settings.LdapPath,account,password);
+			DirectoryReply directoryReply=WindowsAccountCheck.Check(domainDirectory,settings.LdapPath,account,password);
+			result.Answer=directoryReply.Answer;
+			result.Message=WindowsAccountCheck.GetText(directoryReply);
+			if(directoryReply.Answer==DirectoryAnswer.Right || directoryReply.Answer==DirectoryAnswer.Wrong) {
+				for(int i=0;i<listUserodsOpen.Count;i++) {
+					Userods.RecordLogOnAttempt(listUserodsOpen[i].UserNum,directoryReply.Answer==DirectoryAnswer.Right);
+				}
 			}
-			catch(Exception ex) {
-				result.Status=DomainSwitchStatus.DirectoryError;
-				result.Message=Lans.g("DomainLogin","The domain could not be reached:")+" "+ex.Message;
-				return result;
-			}
-			for(int i=0;i<listUserodsOpen.Count;i++) {
-				Userods.RecordLogOnAttempt(listUserodsOpen[i].UserNum,isValid);
-			}
-			if(!isValid) {
-				result.Status=DomainSwitchStatus.InvalidCredentials;
-				result.Message=Lans.g("DomainLogin","Invalid domain user name or password.");
-				return result;
-			}
-			if(listUserodsOpen.Count==0) {
-				result.Status=DomainSwitchStatus.NoLinkedUser;
-				result.Message=Lans.g("DomainLogin","No Open PMS - Dental user is linked to that domain account.");
+			if(directoryReply.Answer!=DirectoryAnswer.Right) {
+				result.Status=directoryReply.Answer==DirectoryAnswer.Wrong ? DomainSwitchStatus.InvalidCredentials
+					: directoryReply.Answer==DirectoryAnswer.NoAnswer ? DomainSwitchStatus.DirectoryError : DomainSwitchStatus.RefusedByWindows;
 				return result;
 			}
 			//Re-read so the returned users carry the lockout columns just written.
@@ -287,23 +303,6 @@ namespace OpenPmsDentalBusiness {
 				text+=" "+Lans.g("DomainLogin","(domain authentication)");
 			}
 			return text;
-		}
-	}
-
-	///<summary>Domain checks through System.DirectoryServices. Used outside of tests.</summary>
-	public class ActiveDirectoryDomainDirectory:IDomainDirectory {
-		public bool ValidateCredentials(string ldapPath,string accountName,string password) {
-			if(!DomainLogin.TryGetPrincipalContextArgs(ldapPath,out string name,out string container)) {
-				throw new ApplicationException(Lans.g("DomainLogin","The domain login path does not name a domain:")+" "+ldapPath);
-			}
-			//ContextType.Domain always: the credentials are checked by the domain, never by this computer's local accounts.
-			using PrincipalContext principalContext=new PrincipalContext(ContextType.Domain,name,string.IsNullOrEmpty(container) ? null : container);
-			return principalContext.ValidateCredentials(accountName,password);
-		}
-
-		public string GetDomainObjectGuid(string ldapPath) {
-			using DirectoryEntry directoryEntry=new DirectoryEntry(ldapPath);
-			return directoryEntry.Guid.ToString();
 		}
 	}
 }
