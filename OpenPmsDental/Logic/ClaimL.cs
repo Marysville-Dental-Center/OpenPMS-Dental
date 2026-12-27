@@ -30,36 +30,63 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Adds the message passed in to the ErrorMessage of the createClaimDataWrapper passed in.
-		///Shows the message passed in to the user if isVerbose is true. Be sure to translate message before calling this function.</summary>
 		///<summary>CH-AUTO-3 (docs/specs/clearinghouse-automation-program.md, part D): when the OpenPMS API is set up, the new claim carries its
 		///procedures' completed attachments (ProcedureAttachmentsClaim.CopyToClaim: the images as claim attachments, the narratives as its narrative),
 		///read in a progress window. A preauthorization carries nothing. The API not serving them or not answering leaves the claim as made; a failure
-		///here never undoes the claim, it only says the attachments were not carried.</summary>
-		private static void CopyProcedureAttachments(Claim claim) {
+		///here never undoes the claim. Shows nothing itself: returns what was not carried, for NoteAttachments.</summary>
+		private static ProcedureAttachmentsCopy CopyProcedureAttachments(Claim claim) {
+			ProcedureAttachmentsCopy procedureAttachmentsCopy=new ProcedureAttachmentsCopy();
 			if(claim==null || claim.ClaimNum==0 || claim.ClaimType=="PreAuth" || ApiConnection.GetAddress()==null) {
-				return;
+				return procedureAttachmentsCopy;
 			}
 			ProcedureAttachmentsClient procedureAttachmentsClient=new ProcedureAttachmentsClient(ApiConnection.GetSession);
-			string message="";
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g("ClaimL","Attaching what the provider chose for the procedures...");
-			progressWin.ActionMain=() => message=ProcedureAttachmentsClaim.CopyToClaim(claim,procedureAttachmentsClient,ApiConnection.GetCapabilitiesOpening);
+			progressWin.ActionMain=() => procedureAttachmentsCopy=ProcedureAttachmentsClaim.CopyToClaim(claim,procedureAttachmentsClient,ApiConnection.GetCapabilitiesOpening);
 			try {
 				progressWin.ShowDialog();
 			}
 			catch(Exception ex) {
 				ApiLog.Write("CH-AUTO-3: claim "+claim.ClaimNum+" was made without its procedures' attachments: "+ex.GetType().Name);
-				message=Lan.g("ClaimL","The claim was made, but the attachments the provider chose for its procedures could not be added. Attach them in Edit Claim.");
+				FailureLog.Write("Claim "+claim.ClaimNum+" was made, but the attachments chosen for its procedures could not be added",ex);
+				procedureAttachmentsCopy=new ProcedureAttachmentsCopy();
+				procedureAttachmentsCopy.Message=Lan.g("ClaimL","The claim was made, but the attachments the provider chose for its procedures could not be added. Attach them in Edit Claim.");
 			}
 			if(progressWin.IsCancelled) {
-				return;
+				return new ProcedureAttachmentsCopy();//whoever cancelled knows
 			}
-			if(message!="") {
-				MessageBox.Show(message);
-			}
+			return procedureAttachmentsCopy;
 		}
 
+		///<summary>SILENT-READS: keeps for the end of the action how many of its claims are without attachments that could not be read (never a box per
+		///claim: SayAttachmentsNotRead, or the caller's one message). What else is to be known of a claim is shown at once to the person who makes it,
+		///and kept for the caller when not verbose.</summary>
+		private static void NoteAttachments(ProcedureAttachmentsCopy procedureAttachmentsCopy,CreateClaimDataWrapper createClaimDataWrapper,bool isVerbose) {
+			if(procedureAttachmentsCopy.IsNotRead) {
+				createClaimDataWrapper.CountClaimsAttachmentsNotRead++;
+			}
+			if(procedureAttachmentsCopy.Message=="") {
+				return;
+			}
+			if(isVerbose) {
+				MessageBox.Show(procedureAttachmentsCopy.Message);
+				return;
+			}
+			createClaimDataWrapper.ListAttachmentMessages.Add(procedureAttachmentsCopy.Message);
+		}
+
+		///<summary>SILENT-READS: says, once in the action, that claims just made are without attachments that could not be read. areMoreToCome: the
+		///action makes more claims after this.</summary>
+		private static void SayAttachmentsNotRead(CreateClaimDataWrapper createClaimDataWrapper,bool areMoreToCome=false) {
+			if(createClaimDataWrapper.CountClaimsAttachmentsNotRead==0 || createClaimDataWrapper.IsAttachmentsNotReadSaid) {
+				return;
+			}
+			createClaimDataWrapper.IsAttachmentsNotReadSaid=true;
+			MessageBox.Show(ProcedureAttachmentsClaim.GetNotReadText(createClaimDataWrapper.CountClaimsAttachmentsNotRead,areMoreToCome));
+		}
+
+		///<summary>Adds the message passed in to the ErrorMessage of the createClaimDataWrapper passed in.
+		///Shows the message passed in to the user if isVerbose is true. Be sure to translate message before calling this function.</summary>
 		private static void LogClaimError(CreateClaimDataWrapper createClaimDataWrapper,string message,bool isVerbose,string msgBoxHeader="") {
 			if(createClaimDataWrapper.ErrorMessage!="") {
 				createClaimDataWrapper.ErrorMessage+="\r\n";
@@ -253,6 +280,9 @@ namespace OpenPmsDental {
 				return createClaimDataWrapper;
 			}
 			createClaimDataWrapper.CountClaimsCreated=0;
+			createClaimDataWrapper.CountClaimsAttachmentsNotRead=0;
+			createClaimDataWrapper.IsAttachmentsNotReadSaid=false;
+			createClaimDataWrapper.ListAttachmentMessages.Clear();
 			if(!CheckClearinghouseDefaults()) {
 				createClaimDataWrapper.ShouldRefresh=false;
 				createClaimDataWrapper.HasError=true;
@@ -294,6 +324,9 @@ namespace OpenPmsDental {
 				if(claimLeadOrdinal.ClaimNum==0) {
 					createClaimDataWrapper.ShouldRefresh=true;
 					return createClaimDataWrapper; 
+				}
+				if(isVerbose) {//before Edit Claim opens, where they are added and from where the claim can be sent
+					SayAttachmentsNotRead(createClaimDataWrapper,areMoreToCome:HasLaterOrdinalClaims(createClaimDataWrapper));
 				}
 				if(isVerbose && claimLeadOrdinal.ClaimNum!=0) {//Only provide the user with the option to cancel the claim if attempting to create a single claim manually.
 					using FormClaimEdit formClaimEdit=new FormClaimEdit(claimLeadOrdinal,createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_);
@@ -342,12 +375,18 @@ namespace OpenPmsDental {
 				//Set claimTertiary to CreateClaim because the reference to claimTertiary gets broken when inserting.
 				claimTertiary=CreateClaim(claimTertiary,"Tertiary",isVerbose,createClaimDataWrapper,"Tertiary Claim Error");
 				if(claimTertiary.ClaimNum==0) {
+					if(isVerbose) {
+						SayAttachmentsNotRead(createClaimDataWrapper);
+					}
 					createClaimDataWrapper.ShouldRefresh=true;
 					return createClaimDataWrapper;
 				}
 				Patient patient=createClaimDataWrapper.Patient_;
 				SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New tertiary claim created for "+RecordReferenceText.Of(RecordKind.Patient,patient.PatNum),
 					claimTertiary.ClaimNum,claimTertiary.SecDateTEdit);
+			}
+			if(isVerbose) {
+				SayAttachmentsNotRead(createClaimDataWrapper);
 			}
 			if(claimLeadOrdinal!=null) {
 				claimLeadOrdinal=Claims.GetClaim(claimLeadOrdinal.ClaimNum);
@@ -555,7 +594,7 @@ namespace OpenPmsDental {
 				LogClaimError(createClaimDataWrapper,e.Message,isVerbose,msgBoxHeader);
 				return claim;
 			}
-			CopyProcedureAttachments(claim);//CH-AUTO-3: the procedures' completed attachments, once, as the claim is made
+			ProcedureAttachmentsCopy procedureAttachmentsCopy=CopyProcedureAttachments(claim);//CH-AUTO-3: the procedures' completed attachments, once, as the claim is made
 			if(PrefC.GetBool(PrefName.ClaimEditRequireNoMissingData)) {
 				ClaimSendQueueItem[] claimSendQueueItemArray=Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,claim.CustomTracking);
 				//GetMissingData() guards around null, so if somehow we don't have a claim here we pass in null. ElementAtOrDefault will pass in null if there is no 0 index somehow.
@@ -568,6 +607,7 @@ namespace OpenPmsDental {
 				}
 			}
 			createClaimDataWrapper.CountClaimsCreated++;
+			NoteAttachments(procedureAttachmentsCopy,createClaimDataWrapper,isVerbose);
 			return claim;
 		}
 
@@ -659,6 +699,7 @@ namespace OpenPmsDental {
 		///(Cancel cancels that claim only); the unearned payment's allocation goes to the first claim saved, as it goes to the claim today. Returns
 		///the first claim saved, or null when none was.</summary>
 		public static Claim EditNewClaims(Claim claim,CreateClaimDataWrapper createClaimDataWrapper,double unearnedAmt) {
+			SayAttachmentsNotRead(createClaimDataWrapper);//first: they are added in the window that opens
 			List<Claim> listClaims=new List<Claim> { claim };
 			listClaims.AddRange(createClaimDataWrapper.ListClaimsMoreRouted);
 			createClaimDataWrapper.ListClaimsMoreRouted=new List<Claim>();
@@ -1673,6 +1714,13 @@ namespace OpenPmsDental {
 		public List<CreateClaimItem> ListCreateClaimItems;
 		///<summary>A count of how many claims were created. This variable is handled by helper methods and should not be set manually.</summary>
 		public int CountClaimsCreated;
+		///<summary>SILENT-READS: how many of the claims created are without attachments that the provider chose, because these could not be read from the
+		///OpenPMS API. A caller that is not verbose says it itself, once for all its claims. Handled by helper methods, as CountClaimsCreated is.</summary>
+		public int CountClaimsAttachmentsNotRead;
+		///<summary>SILENT-READS: whether the person was already told so in this action. Handled by helper methods.</summary>
+		public bool IsAttachmentsNotReadSaid;
+		///<summary>SILENT-READS: not verbose only: what else the caller has to say of the attachments of the claims created.</summary>
+		public List<string> ListAttachmentMessages=new List<string>();
 		///<summary>An indicator to the consuming method so that they know if they need to refresh their UI or not.
 		///Old comment: True if the Account module needs to be refreshed (old comment from ContrAccount.toolBarButIns_Click()).
 		///This variable is handled by helper methods and should not be set manually.</summary>

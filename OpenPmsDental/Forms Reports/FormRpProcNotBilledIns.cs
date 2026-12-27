@@ -392,6 +392,9 @@ namespace OpenPmsDental{
 			//Create Claims--------------------------------------------------------------------------------------------------------------------------------
 			claimCreatedCount=0;
 			string claimErrors="";
+			int countNotRead=0;//claims without attachments that the provider chose, because these could not be read (SILENT-READS)
+			List<string> listNamesNotRead=new List<string>();
+			List<string> listAttachmentMessages=new List<string>();
 			foreach(List<ProcNotBilled> listProcs in listGroupedProcs) { 
 				patCur=listProcs[0].Patient;
 				gridMain.SetAll(false);//Need to deslect all rows each time so that ContrAccount.toolBarButIns_Click(...) only uses pertinent rows.
@@ -410,6 +413,13 @@ namespace OpenPmsDental{
 					claimErrors+=errorTitle+createClaimDataWrapper.ErrorMessage+"\r\n";
 				}
 				claimCreatedCount+=createClaimDataWrapper.CountClaimsCreated;
+				if(createClaimDataWrapper.CountClaimsAttachmentsNotRead>0) {
+					countNotRead+=createClaimDataWrapper.CountClaimsAttachmentsNotRead;
+					listNamesNotRead.Add(patCur.GetNameLF());
+				}
+				foreach(string message in createClaimDataWrapper.ListAttachmentMessages) {
+					listAttachmentMessages.Add(patCur.GetNameLF()+": "+message);
+				}
 				patNumOld=patCur.PatNum;
 			}
 			FillGrid();
@@ -419,6 +429,11 @@ namespace OpenPmsDental{
 			if(!string.IsNullOrEmpty(claimErrors)) {
 				using MsgBoxCopyPaste form=new MsgBoxCopyPaste(claimErrors);
 				form.ShowDialog();
+			}
+			string textAttachments=OpenPmsDentalBusiness.Eclaims.ProcedureAttachmentsClaim.GetBatchText(countNotRead,listNamesNotRead,listAttachmentMessages);
+			if(textAttachments!="") {//one message for all the claims
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(textAttachments);
+				msgBoxCopyPaste.ShowDialog();
 			}
 			MessageBox.Show(Lan.g(this,"Number of claims created")+": "+claimCreatedCount);
 		}

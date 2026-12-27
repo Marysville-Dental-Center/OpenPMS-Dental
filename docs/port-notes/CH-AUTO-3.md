@@ -30,7 +30,8 @@ ticks, what is chosen on screen, Refresh, the narrative with spell check and Qui
   `AccountModules.CreateClaim`, in a progress window): when the API serves the feature, each procedure's Completed images become the
   claim's `claimattach` rows and files (as Attach Images writes them: `ClaimAttachImage`, a DICOM file as an 8-bit JPEG copy, the kind in
   `ClaimAttachKinds`), each image once, and the narratives the claim's narrative, joined in the claim's procedure order. Copied once, at
-  creation; an image of another patient is refused. Not served or not answering: the claim is made as before.
+  creation; an image of another patient is refused. Not served: the claim is made as before. Not
+  answering, or refusing the read: it is made without them, which is said once for the claims of the action ([SILENT-READS](SILENT-READS.md), Claims).
 - **No security log is written by the program for a completion**: the API writes it (ProcComplEdit, under the provider).
 - **Tests:** `OpenPmsApiTests.ProcedureAttachmentsTests` (get, Save Draft with If-Match and a blank narrative as null, Complete by the
   provider and by someone else, missing items, 412, who is asked, insurance, the starting choice, the payers' words, the carry's rules and

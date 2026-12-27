@@ -73,8 +73,9 @@ could be left out. `PrefC.GetRawFilled` reads them first, and fails when the dat
 | A DICOM picture attached from a file (`ClaimAttachDicomL`) | without the crop, the turn and the brightness it is stored with, when those could not be looked up | the picture isn't attached, with the reason |
 | Attachments' narrative at DentalXChange (`FormClaimAttachHistory`) | the window closed, and the narrative stayed as it was | says so, and asks before closing |
 | DentalXChange's validation in the claim's history | silent | the log |
+| A new claim's attachments that the provider chose, read from the OpenPMS API (`ProcedureAttachmentsClaim`, `ClaimL`) | the claim was made without them when the API didn't answer or refused the read, with a line in its log only | the claim is still made, and that is said once for all the claims of the action, before Edit Claim opens (New Claim: the later claims are announced in the same message); New Claims in Procedures Not Billed says it once at the end, with the count and the patients; a line for each claim in the log |
 
-Left as designed: a new claim takes the attachments that the provider chose from the OpenPMS API; when the API does not answer, the claim is made without them, with a line in the log.
+A person who cancels the reading of a new claim's attachments isn't told again, and an API that is known not to serve them has nothing to say.
 
 What runs where nobody can be told is in the program's log, folder Failures (`FailureLog`): the kind of the failure and its place, never its message.
 
@@ -108,7 +109,7 @@ Found beside it: the summary of care of a received Direct message was stored wit
 
 ## Tests
 
-`tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`
+`tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`, `NewClaimAttachmentsDbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`
 (`ReplicationDelayDbTests`). For claims `NotStoredClaimTests`,
 `tests/BCLAIMTests` (`NotStoredClaimDbTests`), `CanadianCarrierListDbTests` and `tests/CLAIMDCMTests` (`WiringTests`). Medical: `tests/BPROCTests` (`ClinicalBugsDbTests`,
 `LabOrderBugsDbTests`) and `tests/SheetTests` (`SecondaryInsStaticTextDbTests`). E-mail: `tests/LibraryUpdateTests`

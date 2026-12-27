@@ -187,6 +187,8 @@ once completed; several narratives go into one claim in the claim's procedure or
   procedure's images, each once, as Attach Images writes them, and the narratives joined by a line break in the claim's line order. A
   preauthorization and a Canadian secondary claim made by CDAnet (`Canadian.cs`, straight into `AccountModules.CreateClaim`) carry
   nothing. An image the API names that is not the claim's patient's is refused, and staff are told how many were not attached.
+  Attachments that can't be read from the API are not on the claim, which is made all the same; staff are told so once for all the claims of
+  the action.
 
 ## E. A delivery the API retried by itself (the API's C2)
 

@@ -679,6 +679,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - EDS: a claim that could not be checked isn't sent until it is.
 - A DICOM picture whose crop and rotation can't be read isn't attached to a claim without them.
 - Claim attachments at DentalXChange: a narrative that could not be changed is no longer lost without a word when the window closes.
+- New claims: when the attachments that the provider chose for the procedures can't be read, the claim is made and the program says that they are not on it. Before, only the log knew. Several claims made in one go get one message.
 - Sheets: an allergy whose name was deleted from the list is shown as "(an allergy without a name in the list)". Before, it was left out.
 - Edit Rx: when the prescription can't be written into the patient's medications, the program says so, and saving again adds it once.
 - E-mail Inbox: a message of Gmail or Microsoft 365 that could not be saved is downloaded again. Before, it was lost. A message whose attachments could not be saved comes again whole, also with POP3.

@@ -3,7 +3,8 @@
 // procedures' attachments, each procedure's Completed images become the claim's attachments (claimattach rows and their files, as Attach Images
 // writes them: the image as the Imaging module shows it, a DICOM file as an 8-bit JPEG copy) and their narratives the claim's narrative, joined in
 // the claim's procedure order. Copied once, as the claim is made; later changes go through Edit Claim (and reopen the claim's completion in the
-// API). Not served, not set up or not answering: the claim is made as before. The program writes no security log for a completion: the API does.
+// API). Not served or not set up: the claim is made as before. Not answering, or refusing the read: the claim is made without them, which is said once
+// for all the claims of the action, with a line in the failure log (SILENT-READS). The program writes no security log for a completion: the API does.
 // The log gets numbers only, never a narrative.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -29,6 +30,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	public sealed class ProcedureAttachmentsClaimFile {
 		public ClaimAttach ClaimAttach=new ClaimAttach();
 		public ImageType ImageType;
+	}
+
+	///<summary>How the copy onto one new claim ended (CopyToClaim).</summary>
+	public sealed class ProcedureAttachmentsCopy {
+		///<summary>The attachments of the claim's procedures, or of some of them, could not be read and are not on it: for the caller to say once for all
+		///the claims of the action (GetNotReadText).</summary>
+		public bool IsNotRead;
+		///<summary>What else staff must know of this claim ("" when nothing): pictures that could not be attached.</summary>
+		public string Message="";
 	}
 
 	public static class ProcedureAttachmentsClaim {
@@ -73,36 +83,85 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Off the UI thread, right after the claim is made: reads its procedures' attachments from the API and carries the completed ones
-		///(ApplyToClaim). A preauthorization carries nothing. Returns "" or, when some images could not be carried, what to tell staff; the API not
-		///serving the feature, not set up or not answering leaves the claim as made, with a log line (numbers only) and nothing to tell.</summary>
-		public static string CopyToClaim(Claim claim,ProcedureAttachmentsClient procedureAttachmentsClient,Func<SystemCapabilities?> funcCapabilities) {
+		///(ApplyToClaim). A preauthorization carries nothing, and the API not serving the feature leaves the claim as made, with nothing to tell. What
+		///could not be read (no answer, or the read refused) is not on the claim: IsNotRead, with a line in the failure log (numbers only).</summary>
+		public static ProcedureAttachmentsCopy CopyToClaim(Claim claim,ProcedureAttachmentsClient procedureAttachmentsClient,
+			Func<SystemCapabilities?> funcCapabilities)
+		{
+			ProcedureAttachmentsCopy procedureAttachmentsCopy=new ProcedureAttachmentsCopy();
 			if(claim==null || claim.ClaimNum==0 || claim.ClaimType=="PreAuth") {
-				return "";
+				return procedureAttachmentsCopy;
 			}
+			SystemCapabilities? systemCapabilities;
 			try {
-				if(!ProcedureAttachmentsClient.IsServed(funcCapabilities())) {
-					return "";
-				}
+				systemCapabilities=funcCapabilities();
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CH-AUTO-3: claim "+claim.ClaimNum+" was made without its procedures' attachments, the capabilities could not be read: "
 					+ex.ToLogLine());
-				return "";
+				FailureLog.Write("Claim "+claim.ClaimNum+" was made without the attachments chosen for its procedures: the OpenPMS API could not be asked",ex);
+				procedureAttachmentsCopy.IsNotRead=true;
+				return procedureAttachmentsCopy;
+			}
+			if(systemCapabilities==null) {//the session is open, but what the API serves could not be read
+				FailureLog.Write("Claim "+claim.ClaimNum+" was made without the attachments chosen for its procedures: what the OpenPMS API serves could not be read");
+				procedureAttachmentsCopy.IsNotRead=true;
+				return procedureAttachmentsCopy;
+			}
+			if(!ProcedureAttachmentsClient.IsServed(systemCapabilities)) {
+				return procedureAttachmentsCopy;
 			}
 			List<long> listProcNums=GetProcNumsInClaimOrder(ClaimProcs.RefreshForClaim(claim.ClaimNum));
 			Dictionary<long,ProcedureAttachments> dictRead=new Dictionary<long,ProcedureAttachments>();
+			ApiException? apiExceptionLast=null;
 			foreach(long procNum in listProcNums) {
 				try {
 					dictRead[procNum]=procedureAttachmentsClient.Get(procNum).Value;
 				}
 				catch(ApiException ex) {
 					ApiLog.Write("CH-AUTO-3: the attachments of procedure "+procNum+" for claim "+claim.ClaimNum+" could not be read: "+ex.ToLogLine());
+					apiExceptionLast=ex;
 					if(ex is ApiUnavailableException || ex is ApiConfigurationException) {
-						return "";//the API went away: the claim stays as made
+						break;//the API went away: the others are not asked for
 					}
 				}
 			}
-			return ApplyToClaim(claim,listProcNums,x => dictRead.TryGetValue(x,out ProcedureAttachments? value) ? value : null,MakeClaimFile);
+			if(apiExceptionLast!=null) {
+				procedureAttachmentsCopy.IsNotRead=true;
+				FailureLog.Write("Claim "+claim.ClaimNum+" was made without the attachments chosen for procedures "
+					+string.Join(", ",listProcNums.Where(x => !dictRead.ContainsKey(x)))+": they could not be read from the OpenPMS API",apiExceptionLast);
+			}
+			//What was read is carried all the same: the message says to add what is missing.
+			procedureAttachmentsCopy.Message=ApplyToClaim(claim,listProcNums,x => dictRead.TryGetValue(x,out ProcedureAttachments? value) ? value : null,
+				MakeClaimFile);
+			return procedureAttachmentsCopy;
+		}
+
+		///<summary>SILENT-READS: what staff are told, once for all the claims of an action whose attachments could not be read (CopyToClaim's IsNotRead).
+		///areMoreToCome: the same action makes further claims after this message; they are not said again.</summary>
+		public static string GetNotReadText(int countClaims,bool areMoreToCome=false) {
+			string text=countClaims==1
+				? Lans.g("ProcedureAttachments","The claim is made, but attachments that the provider chose for its procedures could not be read and are not on it.")
+				: countClaims.ToString(CultureInfo.CurrentCulture)+" "+Lans.g("ProcedureAttachments",
+					"claims are made, but attachments that the provider chose for their procedures could not be read and are not on them.");
+			if(areMoreToCome) {
+				text+=" "+Lans.g("ProcedureAttachments","The claims for the patient's other insurance, made next, may be without them too.");
+			}
+			return text+" "+Lans.g("ProcedureAttachments","Add them in Edit Claim.");
+		}
+
+		///<summary>SILENT-READS: the one message after a batch of claims, "" when there is nothing to say: how many claims are without attachments that
+		///could not be read and whose they are, then what else is to be known, each line with its patient. Each patient once.</summary>
+		public static string GetBatchText(int countNotRead,IEnumerable<string> listNamesNotRead,IEnumerable<string> listOthers) {
+			List<string> listParts=new List<string>();
+			if(countNotRead>0) {
+				listParts.Add(GetNotReadText(countNotRead)+"\r\n"+string.Join("\r\n",listNamesNotRead.Distinct()));
+			}
+			string others=string.Join("\r\n",listOthers);
+			if(others!="") {
+				listParts.Add(others);
+			}
+			return string.Join("\r\n\r\n",listParts);
 		}
 
 		///<summary>Carries the completed attachments of the claim's procedures (listProcNumsInClaimOrder, funcRead: each one's read or null) onto the

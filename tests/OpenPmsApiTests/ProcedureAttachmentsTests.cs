@@ -270,6 +270,15 @@ namespace OpenPmsApi.Tests {
 			int indexCopy=sourceClaimL.IndexOf("CopyProcedureAttachments(claim);",StringComparison.Ordinal);
 			int indexMissing=sourceClaimL.IndexOf("if(PrefC.GetBool(PrefName.ClaimEditRequireNoMissingData))",indexCreate,StringComparison.Ordinal);
 			Assert.IsTrue(indexCreate>0 && indexCopy>indexCreate && indexCopy<indexMissing,"Copied right after the claim is made.");
+			//SILENT-READS: said once for the claims of an action, never by the copy itself; a batch's window says it for all.
+			string sourceCopy=sourceClaimL.Substring(sourceClaimL.IndexOf("private static ProcedureAttachmentsCopy CopyProcedureAttachments(",StringComparison.Ordinal));
+			sourceCopy=sourceCopy.Substring(0,sourceCopy.IndexOf("private static void NoteAttachments(",StringComparison.Ordinal));
+			Assert.IsFalse(sourceCopy.Contains("MessageBox.Show("));
+			string sourceBatch=System.IO.File.ReadAllText(System.IO.Path.Combine(root,"OpenPmsDental","Forms Reports","FormRpProcNotBilledIns.cs"));
+			int indexLoop=sourceBatch.IndexOf("ClaimL.CreateClaimFromWrapper(false,",StringComparison.Ordinal);
+			Assert.IsTrue(sourceBatch.IndexOf("ProcedureAttachmentsClaim.GetBatchText(",StringComparison.Ordinal)>sourceBatch.IndexOf("FillGrid();",indexLoop,StringComparison.Ordinal),"After the loop.");
+			string sourceBusiness=System.IO.File.ReadAllText(System.IO.Path.Combine(root,"OpenPmsDentalBusiness","Eclaims","ProcedureAttachmentsClaim.cs"));
+			Assert.AreEqual(3,sourceBusiness.Split("FailureLog.Write(").Length-1,"Each way not to read them has its line in the failure log.");
 			string sourceMaterials=System.IO.File.ReadAllText(System.IO.Path.Combine(root,"OpenPmsDental","Logic","MaterialsUsedL.cs"));
 			StringAssert.Contains(sourceMaterials,"InventoryTracking.ProcCompleted+=");
 			StringAssert.Contains(sourceMaterials,"ProcedureAttachmentsPromptL.Prompt(formActive,listProcNums);");
