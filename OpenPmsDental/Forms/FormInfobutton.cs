@@ -376,8 +376,7 @@ namespace OpenPmsDental {
 								xmlWriter.WriteString(Security.CurUser.UserName);
 							xmlWriter.WriteEndElement();//name
 							xmlWriter.WriteStartElement("certificateText");
-								xmlWriter.WriteString(Security.CurUser.PasswordHash);
-							xmlWriter.WriteEndElement();//certificateText
+							xmlWriter.WriteEndElement();//certificateText, empty: the program has no certificate, and a stored password hash is never written out
 							xmlWriter.WriteStartElement("assignedAuthorizedPerson");
 								xmlWriter.WriteAttributeString("classCode","PSN");
 								xmlWriter.WriteAttributeString("determinerCode","INSTANCE");
