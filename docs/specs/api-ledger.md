@@ -1100,6 +1100,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
       nobody names.
     - **Intended difference:** a statement or charge for B would go by B's own guarantor, so by C's account. The runs (Create List, dunning messages, finance charges, late charges) leave out B alone until the repair, say so in their result,
       and one alert names the patients and the repair; it clears itself. C's family is billed as always, and a statement a person makes for one patient is as before.
+95. `DI/DatabaseMaintenances.cs`, `PatientBadGuarantor` and `PatientBadGuarantorWithAnotherGuarantor`: the Fix gave patients their right guarantor and left the balances of the accounts as they were until the next aging. **Fixed in the API**:
+    its Fix ages the accounts concerned right after. The area is served already, so the program's own Fix stays as it is.
 
 The owner decided on 2026-12-25:
 88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the
