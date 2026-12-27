@@ -255,6 +255,103 @@ namespace M2APPTTests {
 		}
 		#endregion 12, 13: blockouts
 
+		#region 39: a blockout that is also in operatories the view does not show
+		///<summary>A blockout from hour to hour+1 in the operatories.</summary>
+		private static Schedule AddBlockoutInOps(int hour,DateTime date,params long[] arrayOpNums) {
+			Schedule schedule=new Schedule { SchedDate=date,StartTime=TimeSpan.FromHours(hour),StopTime=TimeSpan.FromHours(hour+1),SchedType=ScheduleType.Blockout,
+				BlockoutType=_defNumUnflagged,Note="",Ops=arrayOpNums.ToList() };
+			Schedules.Insert(schedule,false,false);
+			return schedule;
+		}
+
+		///<summary>What the schedule holds for a view with these operatories.</summary>
+		private static List<Schedule> GetDrawn(params long[] arrayOpNums) {
+			return Schedules.ConvertTableToList(Schedules.GetPeriodSchedule(_date,_date,arrayOpNums.ToList(),false));
+		}
+
+		private static void AssertIn(long scheduleNum,DateTime date,int hour,int hourStop,params long[] arrayOpNums) {
+			Schedule schedule=BlockoutMove.GetFromDb(scheduleNum)!;
+			Assert.AreEqual(date,schedule.SchedDate);
+			Assert.AreEqual(TimeSpan.FromHours(hour),schedule.StartTime);
+			Assert.AreEqual(TimeSpan.FromHours(hourStop),schedule.StopTime);
+			CollectionAssert.AreEquivalent(arrayOpNums,schedule.Ops);
+		}
+
+		[TestMethod]
+		public void Schedule_ABlockoutComesWithAllItsOperatories_HoursWithThoseShown() {
+			Schedule scheduleBoth=AddBlockoutInOps(9,_date,_opNumA,_opNumB);
+			AddBlockoutInOps(10,_date,_opNumB);
+			Schedule scheduleHours=new Schedule { SchedDate=_date,StartTime=TimeSpan.FromHours(8),StopTime=TimeSpan.FromHours(17),SchedType=ScheduleType.Provider,ProvNum=1,Note="",
+				Ops=new List<long> { _opNumA,_opNumB } };
+			Schedules.Insert(scheduleHours,false,false);
+			List<Schedule> listSchedules=GetDrawn(_opNumA);
+			CollectionAssert.AreEqual(new List<long> { scheduleHours.ScheduleNum,scheduleBoth.ScheduleNum },listSchedules.Select(x => x.ScheduleNum).ToList(),
+				"not the one that is only in the other operatory");
+			CollectionAssert.AreEqual(new List<long> { _opNumA },listSchedules[0].Ops);
+			CollectionAssert.AreEquivalent(new List<long> { _opNumA,_opNumB },listSchedules[1].Ops);
+		}
+
+		[TestMethod]
+		public void BlockoutPartlyOutsideTheView_IsDraggedResizedAndDeletedWhole() {
+			long opNumC=Operatories.Insert(new Operatory { OpName="M2Appt C",Abbrev="MAC",ItemOrder=92 });
+			Cache.Refresh(InvalidType.Operatories);
+			try {
+				Schedule schedule=AddBlockoutInOps(9,_date,_opNumA,_opNumB);
+				//The view shows A and C. B, not shown, is another clinic's.
+				long GetClinicNum(long opNum) => opNum==_opNumB ? 2 : 1;
+				void Drop(long opNumTo,DateTime dateTo,int hour,BlockoutDragKind kind) {
+					Schedule scheduleDrawn=Schedules.ConvertTableToList(Schedules.GetPeriodSchedule(_date,_date.AddDays(1),new List<long> { _opNumA,opNumC },false)).Single();
+					long opNumGrabbed=scheduleDrawn.Ops.First(x => x!=_opNumB);
+					BlockoutMovePlan plan=BlockoutMove.Plan(scheduleDrawn,opNumGrabbed,dateTo,TimeSpan.FromHours(hour),opNumTo,kind,10,GetClinicNum);
+					Schedule scheduleCurrent=BlockoutMove.GetFromDb(schedule.ScheduleNum)!;
+					Assert.IsNull(BlockoutMove.CheckFresh(scheduleDrawn,scheduleCurrent),"nobody changed it");
+					BlockoutMove.Apply(plan.ScheduleNew!,scheduleCurrent,kind);
+				}
+				Drop(_opNumA,_date.AddDays(1),11,BlockoutDragKind.Move);
+				AssertIn(schedule.ScheduleNum,_date.AddDays(1),11,12,_opNumA,_opNumB);
+				Drop(opNumC,_date,9,BlockoutDragKind.Move);
+				AssertIn(schedule.ScheduleNum,_date,9,10,opNumC,_opNumB);
+				Drop(opNumC,_date,12,BlockoutDragKind.Resize);
+				AssertIn(schedule.ScheduleNum,_date,9,12,opNumC,_opNumB);
+				//Delete and Cut: what the schedule holds, whole, and the Audit Trail names both operatories.
+				DataCore.NonQ("DELETE FROM securitylog");
+				Schedules.DeleteBlockout(GetDrawn(opNumC).Single(),BlockoutAction.Cut);
+				Assert.IsNull(BlockoutMove.GetFromDb(schedule.ScheduleNum));
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM scheduleop WHERE ScheduleNum="+POut.Long(schedule.ScheduleNum)));
+				string logText=DataCore.GetScalar("SELECT LogText FROM securitylog");
+				StringAssert.Contains(logText,"cut from");
+				StringAssert.Contains(logText,"M2Appt B");
+				StringAssert.Contains(logText,"M2Appt C");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM operatory WHERE OperatoryNum="+POut.Long(opNumC));
+				Cache.Refresh(InvalidType.Operatories);
+			}
+		}
+
+		[TestMethod]
+		public void BlockoutPartlyOutsideTheView_CopiedWithItsDayOrWeek_KeepsItsOperatories_AndMeetsWhatIsThere() {
+			long apptViewNum=AddApptView("M2Appt only A",new ApptViewItem { OpNum=_opNumA });
+			AddBlockoutInOps(9,_date,_opNumA,_opNumB);
+			DateTime dateDay=_date.AddDays(1);
+			Assert.AreEqual("",Schedules.CopyBlockouts(apptViewNum,false,true,false,_date,_date,dateDay,dateDay,1));
+			Assert.AreEqual("Lunch@A,Lunch@B",Remaining(dateDay));
+			//The week, from its Monday to its Friday (_date is a Tuesday), to the next.
+			DateTime dateMonday=_date.AddDays(-1);
+			Assert.AreEqual("",Schedules.CopyBlockouts(apptViewNum,true,false,false,dateMonday,dateMonday.AddDays(4),dateMonday.AddDays(7),dateMonday.AddDays(11),1));
+			Assert.AreEqual("Lunch@A,Lunch@B",Remaining(_date.AddDays(7)));
+			//One that is in its way only where the view does not show it.
+			DateTime dateTaken=_date.AddDays(2);
+			AddBlockout(_defNumNoSched,_opNumB,9,dateTaken);
+			string error=Schedules.CopyBlockouts(apptViewNum,false,true,false,_date,_date,dateTaken,dateTaken,1);
+			StringAssert.StartsWith(error,"A blockout overlaps with an existing blockout. Could not paste the blockout on");
+			StringAssert.EndsWith(error,"Nothing was pasted. It is in an operatory that this view does not show: M2Appt B");
+			Assert.AreEqual("NS@B",Remaining(dateTaken));
+			AddBlockout(_defNumNoSched,_opNumA,9,dateTaken);
+			StringAssert.EndsWith(Schedules.CopyBlockouts(apptViewNum,false,true,false,_date,_date,dateTaken,dateTaken,1),"Nothing was pasted.","the user sees this one");
+		}
+		#endregion 39: a blockout that is also in operatories the view does not show
+
 		#region 3, 7, 16: planned appointments
 		[TestMethod]
 		public void SetPlannedHygienist_KeepsTheProvidersOfTheWindow() {

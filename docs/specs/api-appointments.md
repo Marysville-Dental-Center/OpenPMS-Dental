@@ -509,8 +509,8 @@ block deleted when that was its last. Answers `Count` and `CountSkipped`: "n blo
 
 **Copy a day or week of a view** (`CopyBlockouts` Scheds:166; the window's Paste and Repeat): **copyBlockouts**. The operatories of the appointment view; never a `DC` type; only kinds the user may; a week
 starts Monday and ends 4 or 6 days on. "You must check 'Include Weekends' if you would like to paste into weekends."; the same date once is refused as for hours. Replace clears the target range first and
-needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>. Nothing was pasted." and none is
-inserted. Log, one entry per kind pasted: "Blockouts for operatories A, B copied from <date> [through <date>] and pasted to
+needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap in any operatory of a copied blockout, also one outside the view, stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>. Nothing was
+pasted." and none is inserted; outside the view with " It is in an operatory that this view does not show: <names>". A copied blockout keeps all of its operatories. Log, one entry per kind pasted: "Blockouts for operatories A, B copied from <date> [through <date>] and pasted to
 <date>" (repeated: "and pasted from <date> until <date>"); replacing also `BlockoutDelete` with the same text + " (existing blockouts replaced)".
 
 ### 4.13 Setup lists
@@ -815,6 +815,11 @@ Found by the API's builder and by the parity audit (2026-12-23):
     (`ControlApptPanel.cs:1250`). **Fixed in the API**, not in the program: nothing changed, so nothing is written.
 38. Make Appointment, from a double click on the schedule, with one of the Unscheduled List: the time the patient was asked to arrive stayed that of the old day (`FormApptsOther.cs`, MakeAppointment), for a patient whose chart has no minutes to
     arrive early. **Fixed** (`Appointments.GetAskedToArrive`): it is worked out for the new time or taken away, as when an appointment is dropped from the pinboard.
+39. A blockout that is also in operatories the view does not show, of the same clinic or another, could not be dragged or resized, and through the API not edited, cut or deleted either: "This blockout was changed on
+    another computer." `GetPeriodSchedule` read only the view's operatories of it, and the save compared them with all that are stored. Without the API, Cut and Delete left the others out of the Audit Trail and did not
+    tell the computers that show them. **Fixed**: the schedule holds a blockout with all of its operatories; hours, which nobody changes there, keep those of the view. Copying a day or a week (`CopyBlockouts`) kept
+    all of its operatories, but looked for a blockout in the way only in those of the view, so two lay on each other in one that is not shown. **Fixed**: refused as any other overlap, and the message names the
+    operatory. With Replace, one that lies in the way outside the view stays, as before: only the view's operatories are cleared.
 
 ## 10. Questions for the owner
 

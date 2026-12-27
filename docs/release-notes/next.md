@@ -321,6 +321,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A new planned hygiene appointment keeps the provider you chose and gets the patient's second provider as its hygienist.
 - Remove Procedures in Edit Appointment deletes only the planned appointments left with no procedure.
 - Blockouts: a paste that meets an overlap pastes none; an edit with wrong times no longer deletes the blockouts it overlaps; an edit keeps the blockout in other clinics' operatories.
+- A blockout that is also in operatories your view does not show can be dragged and resized; it was refused as "changed on another computer". Cut and Delete name all of its operatories in the Audit Trail. Pasting a copied
+  day or week tells you when a blockout is in the way in an operatory that your view does not show; it put one on top of the other.
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.
 - The automation Set Appointment Type no longer adds procedures the appointment already has.

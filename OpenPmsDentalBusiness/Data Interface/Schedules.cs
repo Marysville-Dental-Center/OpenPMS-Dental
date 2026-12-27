@@ -211,8 +211,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			else {
 				//If we are not replacing, pull all schedules in the entire date range so we do not need to access the database every time.
+				//A blockout is copied to all of its operatories, also to those that the view does not show.
 				listSchedulesPossibleOverlap=GetAllForDateRangeAndType(dateSelectedStart,dateEnd,ScheduleType.Blockout,
-					listOpNums:listOpNums);
+					listOpNums:listOpNums.Union(listSchedulesToCopy.SelectMany(x => x.Ops)).ToList());
 			}
 			//Stores all of the blockouts to be inserted.
 			List<Schedule> listSchedulesNew=new List<Schedule>();
@@ -228,10 +229,16 @@ namespace OpenPmsDentalBusiness{
 					else {
 						schedule.SchedDate=dateSelectedStart.AddDays(dayDelta);
 					}
-					if(!doReplace && Overlaps(schedule,listSchedulesPossibleOverlap)) {
+					List<Schedule> listSchedulesOverlap=new List<Schedule>();
+					if(!doReplace && Overlaps(schedule,out listSchedulesOverlap,listSchedulesPossibleOverlap)) {
 						//Nothing is pasted, so the day is not left with some of the blockouts.
 						string error=Lans.g("Schedule","A blockout overlaps with an existing blockout. Could not paste the blockout on")
 							+" "+schedule.SchedDate.ToShortDateString()+" "+schedule.StartTime.ToShortTimeString()+". "+Lans.g("Schedule","Nothing was pasted.");
+						List<long> listOpNumsOverlap=schedule.Ops.FindAll(x => listSchedulesOverlap.Exists(y => y.Ops.Contains(x)));
+						if(!listOpNumsOverlap.Exists(x => listOpNums.Contains(x))) {//else the user sees it on the schedule
+							error+=" "+Lans.g("Schedule","It is in an operatory that this view does not show:")+" "
+								+string.Join(", ",listOpNumsOverlap.Select(x => Operatories.GetOpName(x)));
+						}
 						return error;
 					}
 					listSchedulesNew.Add(schedule);
@@ -2276,9 +2283,13 @@ namespace OpenPmsDentalBusiness{
 				+"FROM schedule "
 				+"LEFT JOIN scheduleop ON schedule.ScheduleNum=scheduleop.ScheduleNum "
 				+"WHERE SchedDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" ";
-			if(listOpNums!=null && listOpNums.Count > 0) {
+			bool isForSomeOps=listOpNums!=null && listOpNums.Count > 0;
+			if(isForSomeOps) {
 				List<string> listStrOps=listOpNums.Select(x => POut.Long(x)).ToList();
-				command+="AND (scheduleop.OperatoryNum IN ("+string.Join(",",listStrOps)+") OR scheduleop.OperatoryNum IS NULL) ";
+				//Blockouts come with all of their operatories, because a blockout is moved, edited and deleted as a whole. Those in none of the
+				//operatories asked for are left out below.
+				command+="AND (scheduleop.OperatoryNum IN ("+string.Join(",",listStrOps)+") OR scheduleop.OperatoryNum IS NULL "
+					+"OR SchedType IN ("+POut.Int((int)ScheduleType.Blockout)+","+POut.Int((int)ScheduleType.WebSchedASAP)+")) ";
 			}
 			command+="ORDER BY StartTime,schedule.ScheduleNum,scheduleop.ScheduleOpNum";
 			DataTable tableRaw=Db.GetTable(command);
@@ -2309,6 +2320,15 @@ namespace OpenPmsDentalBusiness{
 				dataRow["DateTStamp"]=tableRaw.Rows[i]["DateTStamp"].ToString();
 				dataRow["ClinicNum"]=tableRaw.Rows[i]["ClinicNum"].ToString();
 				table.Rows.Add(dataRow);
+			}
+			if(isForSomeOps) {
+				HashSet<string> hashSetOpsAskedFor=new HashSet<string>(listOpNums.Select(x => POut.Long(x)));
+				for(int i=table.Rows.Count-1;i>=0;i--) {
+					string ops=table.Rows[i]["ops"].ToString();
+					if(ops!="" && !ops.Split(',').Any(x => hashSetOpsAskedFor.Contains(x))) {//only a blockout can be
+						table.Rows.RemoveAt(i);
+					}
+				}
 			}
 			return table;
 		}

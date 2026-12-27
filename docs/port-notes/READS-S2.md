@@ -1,18 +1,15 @@
 # READS-S2: the day of the schedule, compared field by field
 
 Screen S2 of [reading through the OpenPMS API](../specs/api-reads.md), before any code. Compared: the operations `getAppointmentPeriod` and `getWaitingRoom` of the
-[API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) (commit `07eb179`, 2026-12-27) with what the schedule reads today:
+[API's specification](https://github.com/OpenPMS-Dental/OpenPMS-Dental-API) (commit `07eb179`, 2026-12-27) with what the schedule reads today:
 `Appointments.GetPeriodApptsTable` and its fields, the schedule tables, the waiting room, the pinboard, production and goal, provider bars, notes, lab cases, confirmation colours, clinic limits,
 every element of an appointment view, and where else the same tables are used. By reading only, nothing was run.
 
-**The answer has almost every fact that the schedule draws.** Eight points were the API's (A; all are in its specification since `50128e1`, 2026-12-27), three were decided (B), the program does the rest (C), and four
-faults of ours go with the move (D). What the specification says now, and a rule for the program, is in E.
+**The answer has almost every fact that the schedule draws.** Eight points are the API's (A), three were decided (B), the program does the rest (C), and four faults of ours go with the move (D).
 
 AP is `Data Interface/Appointments.cs`, CP `UI/Appt/ControlApptPanel.cs`, CA `Main Modules/ControlAppt.cs`.
 
 ## A. For the API, most important first
-
-As compared at `07eb179`. How each was settled is in E.
 
 1. **Events that a user of the schedule never receives.** The operation asks only for AppointmentsModule. Of the types in its `x-changed-by`, these need other permissions: claimproc, adjustment, patplan,
    inssub, discountplansub, guardian, refattache, disease, allergy, insverify, insplan, carrier. Events a user may not see "are left out without a word", so somebody without those rights keeps an old
@@ -63,7 +60,7 @@ lab cases, custom fields saved as a row); one request afterwards is enough there
 - Lab cases: add up the clinic's operatories only. An empty clinic has none.
 - Production, goal, verification and hours are asked for only when the view shows them.
 - Pinned appointments: ask with PinnedAptNums, also when the view has no operatories; draw only those of the days shown. Planned ones no longer need a second read (CA 4860).
-- Waiting time from DateTimeArrived and the server's clock; an arrival entered for later today as E says.
+- Waiting time from DateTimeArrived and the server's clock. An arrival entered for later today comes without an event ("Clock"): ask once a minute, usually 304.
 - The user's last view (`userodapptview`) is in none of the lists: one call at the start and after a change of clinic.
 - Printing the schedule uses the rows already there; the routing slips and the search for an opening have reads of their own. The kiosk, ASAP, planned, unscheduled and confirmation lists and the reports don't use these
   tables. Payer history and predetermination states stay calls of their own.
@@ -82,20 +79,3 @@ These are display errors in code that S2 replaces. S2 does it right, as a deviat
    period has a plan. Medicaid's days aren't used when the plan isn't among the period's plans.
 3. The bubble's insurance colour finds the carrier by its name, after removing the English "Ins1: " and "Ins2: " (CP 4903): wrong with a translated label or two carriers of one name. CarrierNum1 and CarrierNum2 solve it.
 4. `RefreshOneApt` passes operatories and providers one parameter off (AP 627): no effect today.
-
-## E. In the specification since `50128e1`
-
-| Point | What the API answers or takes |
-|---|---|
-| A1 | `system.screens_changed` tells a user that something they may not see has changed what a screen shows |
-| A2, A3 | `x-changed-by` also names `claim.*`, `apptfielddef.*`, `patfielddef.*` and `operatory.*` |
-| A4 | a part `WaitingRoom` of `getAppointmentPeriod` |
-| A5 | `CodeNums` on the appointment; `AskToArriveEarly` and `IsSchedulingRestricted` on the patient |
-| A6 | the description of `Covers` names the patients, guarantors, guardians, those waiting and, with ApptExclamationShowForUnsentIns, the families |
-| A7 | Canada by the preference LanguageAndRegion, where the program goes by the computer's culture: a named difference |
-| A8 | `ApptViewNum` in place of the long lists of operatories and providers (numbers given beside it count too); 0 is the view "none": every operatory that is not hidden, with `ClinicNum` only those of this clinic |
-| B1 | a user limited to clinics gets what the program's screen would show: the patients waiting and lab cases of their operatories, the hours, notes and holidays of their clinics; the appointments are those of the operatories and providers asked for |
-
-**An arrival entered for later today** is in the answer at once, so that the answer does not change with the clock. The program shows it in the waiting room only from its `DateTimeArrived` on, by the server's clock.
-Today `GetPeriodWaitingRoomTable` leaves it out until then (`DateTimeArrived < NOW()`), so staff see no difference, and nothing has to be asked again when the time comes. S2 has a test for it when it is built: not
-shown before that time, shown from it on, also when the computer's clock is wrong.
