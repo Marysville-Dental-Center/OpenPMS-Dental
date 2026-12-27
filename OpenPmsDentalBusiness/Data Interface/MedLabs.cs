@@ -160,13 +160,16 @@ namespace OpenPmsDentalBusiness{
 			return Crud.MedLabCrud.Insert(medLab);
 		}
 
-		///<summary></summary>
+		///<summary>Writes what differs from the row in the database.</summary>
 		public static void Update(MedLab medLab){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medLab);
 				return;
 			}
-			Crud.MedLabCrud.Update(medLab);
+			MedLab medLabOld=GetOne(medLab.MedLabNum);
+			if(medLabOld!=null) {//Else there is no row to write to.
+				Update(medLab,medLabOld);
+			}
 		}
 
 		///<summary>Writes only the columns that changed.</summary>
