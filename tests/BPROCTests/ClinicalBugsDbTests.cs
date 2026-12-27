@@ -145,6 +145,7 @@ namespace BPROCTests {
 		[TestMethod]
 		public void CountedEvent_DeletedFromAList_LeavesALine() {
 			long patNum=NewPatient();
+			using TestUser testUser=new TestUser(EnumPermType.EhrMeasureEventEdit);//the permission that changing and deleting one asks for (owner, 2026-12-26)
 			EhrMeasureEvents.Insert(new EhrMeasureEvent { PatNum=patNum,DateTEvent=new DateTime(2026,3,4,9,30,0),EventType=EhrMeasureEventType.ReminderSent,MoreInfo="Synthetic" });
 			WindowRig.Run(() => {
 				using FormEhrReminders formEhrReminders=new FormEhrReminders { PatCur=Patients.GetPat(patNum) };
@@ -162,6 +163,7 @@ namespace BPROCTests {
 		[TestMethod]
 		public void CountedEvent_SavedAsItIs_LeavesNoLine() {
 			long patNum=NewPatient();
+			using TestUser testUser=new TestUser(EnumPermType.EhrMeasureEventEdit);//the permission that changing and deleting one asks for (owner, 2026-12-26)
 			WindowRig.Run(() => {
 				using FormEhrMeasureEventEdit formEhrMeasureEventEdit=new FormEhrMeasureEventEdit(new EhrMeasureEvent { IsNew=true,PatNum=patNum,
 					DateTEvent=new DateTime(2026,3,4,9,30,0).AddMilliseconds(250),EventType=EhrMeasureEventType.DrugFormularyChecking,MoreInfo="Synthetic" });
@@ -289,6 +291,7 @@ namespace BPROCTests {
 			Userod? userodBefore=Security.CurUser;
 			long userGroupNum=UserGroupT.CreateUserGroup(Unique("Prescriptions"));
 			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.RxEdit,NewerDate=DateTime.MinValue });//a prescription's fields are locked without it
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.EhrMeasureEventEdit,NewerDate=DateTime.MinValue });
 			GroupPermissions.RefreshCache();
 			Security.CurUser=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
 			try {
