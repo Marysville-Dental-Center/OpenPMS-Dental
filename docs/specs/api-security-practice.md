@@ -346,10 +346,12 @@ People sign in to the program; the API's session opens afterwards, on another th
 | `activeinstance` | direct (7.4) | works |
 | A user eClinicalWorks names and the program does not know | direct, with that bridge's own log-on, until the bridge has a design | works |
 
-`FailedAttempts` and `DateTFail` have two writers, by one rule: the program, and the API's `recordAuthDirectoryAttempt` and `unlockUserod`. What signing in writes directly ends when reads move. The program still checks the password
-then, and reports the attempt to the API, which counts it ([the design for reads](api-reads.md#8-signing-in)).
+`FailedAttempts` and `DateTFail` have two writers, by one rule: the program, and the API's `recordAuthDirectoryAttempt` and `unlockUserod`. What signing in writes directly ends when reads move: then the directory
+checks every sign-in, and the API alone counts the attempts the program reports ([the design for reads](api-reads.md#8-signing-in)).
 
 ### 4.2 Passwords
+
+**This holds until reads move.** In that release everybody signs in with a Windows account, and Open PMS keeps no password (owner, 2026-12-27; [the design for reads](api-reads.md#8-signing-in)): then this whole section ends, with `setUserodPasswordHash` and the start passwords.
 
 **What the API is never sent:** a password, typed, old or new. `createAuthSession` refuses a field `Password`; so does every operation here. The same holds for every log, error, event and audit entry. The one thing made
 from a password that it may get is its salted hash, to store it: of an Open PMS user's new password (owner, 2026-12-23; CLAUDE.md, "Identity and permissions"), and of a present one whose stored form is renewed at sign-in
@@ -432,7 +434,7 @@ not used. If only the API fails, going back is not needed: everyone still signs 
 
 **The way back in**, when no administrator can log on, is the statement in the installing guide, run on the database server by whoever administers it; the user must then change the password. It works without the API and
 without the program. Beside it there will be **`restore-admin <UserName>`**, a command of the API's program on its server and never an operation of the API (owner, 2026-12-24): a new start password, shown in that terminal only and in no
-log, which must be changed at the first sign-in, and Security Admin if nobody has it. It writes under the lock `security`, with a line in the Audit Trail. At start the program says
+log, which must be changed at the first sign-in, and Security Admin if nobody has it. Once everybody signs in with a Windows account, it links such an account instead ([8.5](api-reads.md#85-the-first-sign-in-and-the-day-of-the-change)). It writes under the lock `security`, with a line in the Audit Trail. At start the program says
 `There are no users with the SecurityAdmin permission.  Call support.` and closes; the guide's section gets that case too.
 
 ### 4.4 Each save as one operation

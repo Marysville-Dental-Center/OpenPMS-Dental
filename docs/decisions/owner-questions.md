@@ -3956,6 +3956,8 @@ Asked as cards.
 - **When the API is away,** each computer has a locked copy for reading only of the schedule of today and the next working day, with phone numbers and medical alerts: "Schedule copy (Recommended)".
 - **Backups, repairs and the set-up of databases** move to the server, and add-ons that read the database must be changed: "Yes, to the server (Recommended)".
 - **Signing in:** the rule that people sign in to their client and never to the API stays: "No, keep the rule". So the proof of a password to the API is not built.
+- **How people sign in,** later the same day: "Windows accounts only". And, knowing that a practice without a Windows domain can then no longer use the program: "Windows only, for everyone". So Open PMS will keep no password of its users, from the release that moves the program's reads to the API
+  ([api-reads.md](../specs/api-reads.md#8-signing-in)). It replaces what was decided on stored, start and strong passwords (2026-12-23 to 2026-12-26), which holds until then, and the plan to give the program a value to check a typed password against. Whether a badge is tied to the Windows account is still open.
 - **The look of Reconcile Medications and Reconcile Allergies** (gallery G-RECONCILE) and of **Insurance Claims, Edit Claim, Clearinghouses and the question box** (gallery G-LEGACY-SENDS): "Approve (Recommended)", for both. With the
   second: It Went Out takes effect at once and the other button asks first; other claims of the same file are named; "Get Reports first" is a warning that can be passed.
 - **A double click on a text of a mount** asks the permission to edit images, as Layout does: "Yes, require it (Recommended)".

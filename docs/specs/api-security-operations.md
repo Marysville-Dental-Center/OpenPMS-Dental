@@ -194,7 +194,7 @@ As the other areas' (`runClinicalMaintenanceCheck`): permission `Setup`, `Check`
 
 ## A command of the server, not an operation
 
-**`restore-admin <UserName>`** (owner, 2026-12-24), for whoever administers the API's server, when no administrator can sign in. It gives the user a new start password, which is shown in the terminal only and in no log, and which must be changed at the first sign-in; and a group with `SecurityAdmin` if no shown user has it. All writes under the lock `security`; a line in the Audit Trail; signal 19. It is never reachable through the API.
+**`restore-admin <UserName>`** (owner, 2026-12-24), for whoever administers the API's server, when no administrator can sign in. It gives the user a new start password, which is shown in the terminal only and in no log, and which must be changed at the first sign-in; and a group with `SecurityAdmin` if no shown user has it. All writes under the lock `security`; a line in the Audit Trail; signal 19. It is never reachable through the API. In the release that moves reads it links a Windows account to the user instead of giving a password ([api-reads.md](api-reads.md#85-the-first-sign-in-and-the-day-of-the-change)).
 
 ## In the specification, to change
 

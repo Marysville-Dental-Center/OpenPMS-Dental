@@ -14,10 +14,10 @@ and also update after write." ([owner-questions.md](../decisions/owner-questions
 - **One source for each figure:** balances, aging, estimates and treatment plan totals are worked out by the API and come with the rows they belong to.
 - **Order:** the groundwork, the lists in memory and the day's schedule, then whole areas, reports, and signing in last. Every package lands switched off and is compared in the trial.
 - **One release** (owner, 2026-12-27): what is saved and what is read through the API come to practices together. Then the account goes (section 11).
-- **User Query and report files end** (owner, 2026-12-27; 9.1). **Signing in stays with the program** (section 8).
+- **User Query and report files end** (owner, 2026-12-27; 9.1). **Everybody signs in with a Windows account, and Open PMS keeps no password** (owner, 2026-12-27; section 8).
 - **One long report must not stop the office.** The tables lock whole while they are read, so reports get connections of their own, a time limit, and portions (5.4).
 - **The size:** 2,903 methods read the database today, in 573 files. 1,357 of them answer a window and need a new way. The rest is maintenance, schema, part of a save, or called by nothing.
-- **For the owner:** the questions are answered; one text about signing in is left (section 12).
+- **For the owner:** the questions are answered; one is left, whether a badge is tied to the Windows account (section 12).
 
 ## Contents
 
@@ -436,16 +436,16 @@ What staff need in the meantime, and what they have (owner, 2026-12-27: "Schedul
 
 | Need | Then |
 |---|---|
-| Who comes today, when, for what; how to reach them; medical alerts | **the day sheet:** a copy for reading only, of today and the next working day: time, patient, birth date, phones, operatory, provider, procedures, note, medical alerts. Offered when the API is away |
+| Who comes today, when, for what; how to reach them; medical alerts | **the day sheet:** a copy for reading only, of today and the next working day: time, patient, birth date, phones, operatory, provider, procedures, note, medical alerts. Offered when the API is away, and in the log-on window when the directory is |
 | The screen that is open | stays, marked "as of 10:42"; nothing in it can be saved |
 | X-rays | the one on the screen stays. No others are kept: they are large, and rarely what a short outage needs |
 | Taking an X-ray | goes on: kept on the computer and filed when the API is back, as the capture design says |
 | Text typed in an open window | stays in the window; Save works again when the API is back |
 
-**How the day sheet is protected.** Encrypted with a key that Windows keeps for that computer, so its file is of no use on another. Shown only to somebody who is signed in to the program at that moment, may see the schedule, and only for that person's clinics. Overwritten every 15 minutes, deleted at the end of the next working day.
+**How the day sheet is protected.** Encrypted with a key that Windows keeps for that computer, so its file is of no use on another. Shown only to somebody who may see the schedule, and only for that person's clinics: who is signed in to the program at that moment, or whom Windows on that computer knows (8.3). Overwritten every 15 minutes, deleted at the end of the next working day.
 Opening it is written to the audit trail when the API is back. On or off, for which computers, and both times are settings; proposed: on, for all.
 
-Nobody can sign in while the API is away, but with a domain account, which the practice's directory checks; that opens the day sheet and nothing else.
+Nobody can sign in while the API is away, nor while the practice's directory does not answer (8.3). Somebody who is not signed in opens the day sheet with their Windows account, and nothing else: the directory checks it, or, when the directory is away too, Windows on that computer.
 
 ## 7. Permission
 
@@ -461,106 +461,158 @@ Rules that hold for every read, each with a test that runs over all of them:
 - **Masks:** the social security number and the birth date come masked, by `PatientSSNView`, `PatientDOBView` and the practice's settings (`PatientSSNMasked`, `PatientDOBMasked`). Showing one is a call of its own, which writes the line that `Patients.FieldViewAudit` writes today. So a full number is on a workstation only
   when somebody asked to see it.
 - **A field that needs a right is not in a list for everybody.** What must use it, whoever is signed in (a tax number on a claim form, a printed claim), is made by the service; or it is read by an operation for exactly that purpose, with its own permission and line in the audit trail. No list makes an exception.
-- **Secrets are never in an answer:** password hashes, keys, card tokens, passwords of e-mail accounts, clearinghouses and program links. The service makes the connection itself. Where a program on the workstation must have one, it gets it for one use, by an operation for that use. The value of 8.2 is the only one made from a password's hash.
+- **Secrets are never in an answer:** password hashes, keys, card tokens, passwords of e-mail accounts, clearinghouses and program links. The service makes the connection itself. Where a program on the workstation must have one, it gets it for one use, by an operation for that use.
 - **Audit lines of a read:** opening a module writes one today (`AccountModules.cs:211`, `FamilyModules.cs:72`, `TreatmentPlanModules.cs:42`, `ControlChart.cs:7265`, `ControlImages.cs:3886`). The operation of such a screen writes it, also when the answer is 304, unless the call says that it is none: asked by the program itself (`Openpms-Background`) or once more by Refresh. Even then it writes the line when this session has not opened that screen for that patient yet. Operations whose window writes no line today write none.
 
 ## 8. Signing in
 
-Today the program reads the user's row and compares the hash of what was typed (`Userods.CheckUserAndPassword`, `Userods.cs:520`). Without the database it needs another way to check. **The rule stays** (owner, 2026-12-27, "No, keep the rule"): people sign in to their client, never to the API; the client checks the password and tells the API whom it signed in.
-And as before: no password ever reaches the API, no hash signs anybody in there, and signing in with a domain (Active Directory) account stays.
+**Everybody signs in with their Windows account, and Open PMS keeps no password** (owner, 2026-12-27: "Windows accounts only", and, knowing that a practice without a domain can then no longer use the program: "Windows only, for everyone").
 
-So the program goes on checking. **For one user at a time, at the moment of signing in, the service gives it a value to check the typed password against.** This is the last package (RD-9). The text at the end of section 12 is put to the owner before anybody builds it.
+- **A Windows domain (Active Directory) of the practice's own is required.** It runs on the practice's servers, so everything stays local. Accounts that only a cloud service checks do not serve.
+- **The program asks the directory** whether name and password are right, tells the API of the attempt (`recordAuthDirectoryAttempt`) and then whom it signed in (`createAuthSession`). Domain login checks in the same way today, and writes the attempt itself. People sign in to their client and never to the API, and no password reaches the API.
+- **With it falls** every password of the program, its rules, windows and stored forms (8.6), and the way to check them without a database, which an earlier version of this section had designed.
 
-### 8.1 The ways
+An Open PMS user stays what they are: name, groups, clinics, badge, and a link to a Windows account (`userod.DomainUser`, the domain's identifier and the account name, as now). Patients' sign-in to a website is another matter and does not change.
 
-A **hash** is what is stored in place of a password; today `SHA3_512$salt$hash`, where the hash is SHA3-512 of the salt and the password.
+### 8.1 Who is it?
 
-| | How it works | Result |
+One class asks the directory, for every place below. Today it answers only yes or no (`IDomainDirectory.ValidateCredentials`), and "no" also stands for an expired password. Then it says one of these:
+
+| The directory's answer | What the person is told | Counts as a wrong attempt |
 |---|---|---|
-| **A. The program gets the stored hash and compares** | as today, through the API | **out:** the stored hash would be readable |
-| **B, C, D. The program proves to the API that the password was right** (with today's hash, as in SCRAM, or by a key exchange) | the API decides who has signed in | **out:** in the rule's own words that is signing in to the API (owner, 2026-12-27) |
-| **E. Domain accounts only** | the practice's directory checks | stays beside F, as today. Alone it would shut out a practice without a directory |
-| **F. A check value for one user, made new for each request** | the service makes a slow value from today's hash; the program makes the same from the typed password, and compares | **this one** |
+| Right | signed in | no |
+| Wrong name or password | one text for all: the name or password is wrong, or the account is linked to no user of Open PMS | yes |
+| Right, but the account is disabled or has expired | that whoever looks after the Windows accounts can help | no |
+| Right, but the password has expired or must be changed | to change it in Windows first (Ctrl+Alt+Del) | no |
+| The account is locked in Windows | that it is locked there, and that Open PMS cannot unlock it | no |
+| No answer | 8.3 | no |
 
-**Is there a better way within the rule?** None was found. Where the program alone decides, it must hold something that tells right from wrong; and whoever has that can try passwords against it without asking anybody. Only an account that the directory checks has nothing of the kind. What remains is to give the value for one user at a time, to make each guess slow, and to record each request.
+**Conditions:**
 
-### 8.2 The check value
+- **One typed password is one question to the directory.** Some of Windows' interfaces try several ways in turn, and each try would count toward the domain's own lock. Which interface is used is settled with a try against a test domain that reads the domain's counter before and after.
+- **The domain answers, never this computer's own accounts,** as now (`ActiveDirectoryDomainDirectory`). A blank password is never sent: some directories take it for "anybody".
+- **An account that is linked to nobody is not asked about at all.** So the program is no place to try the passwords of other accounts.
+- **What was typed is cleared after the check and kept nowhere,** in memory neither: `Security.PasswordTyped`, which the Middle Tier needed, goes first of all.
 
-1. The program asks for the start of one sign-in, with its certificate and the user's name (a `POST`, so the name is in no address or log).
-2. The service answers with **the kind and the salt of today's hash, a new random salt, the number of rounds, the value, and the number of the attempt**. The value is PBKDF2 over today's hash with the new salt and the rounds; .NET and Rust both have it.
-3. The program makes today's hash from the typed password, the value from that, and compares the two in constant time. The typed password and everything made from it never leave the program; what is made from it is cleared after the comparison.
-4. It **reports** the attempt by its number, right or wrong. Right: it opens the session with `createAuthSession`, as today. Wrong: it says today's words.
-
-**Conditions,** without which it is not built:
-
-- **Nothing is stored.** The service makes the value on each request from today's hash, with a salt used once. No user is converted, nobody sets a new password, the database gets nothing new, and older releases go on working beside it.
-- **The answer is seen once:** `no-store`, and never in the store for repeated requests, a log, a trace or an event. A repeated request gets a new value and a new number.
-- **Too few rounds are refused.** A fixed minimum is in the program, and the service has its own number, which can be raised without a release. Nothing made from the typed password leaves the computer, so the minimum does not protect against a false service; it protects against a real one that is set up wrongly and gives out values that are cheap to guess from.
-  The number is measured first: goal, a tenth of a second on a practice computer.
-- **An unknown name, a hidden user and a user without a password** get an answer of the same form, after the same work: the usual kind, a salt made from the name with a key that only the service has (so it is the same at each try), and a value that nothing fits. What it was, the program learns from the answer to its report, and says today's words.
-  Until a user's old MD5 password is renewed, its kind can be told from the others.
-- **A user without a stored password is not signed in with a blank one,** and a blank entry is never compared.
-- **While a user is locked there is no value,** but the answer that says so.
-
-**Counting, and the attempt nobody reports.** Today the check and the count are one step in one method. Here a computer could ask, compare and keep quiet. So:
-
-- **The number holds for one report and one minute,** and only for the workstation that asked and the name it asked for. The service counts a wrong one by today's rule, with the database's clock (five within five minutes lock for five minutes; a right one resets nothing), as `recordAuthDirectoryAttempt` does for the directory. It becomes the only writer of `FailedAttempts` and `DateTFail`.
-- **An attempt without a report is marked so in the audit trail.** It does not count as a wrong one, as a window closed at the wrong moment would lock people out; it does count toward the limit of requests for that computer.
-- **Requests are limited** for each computer, and refused above the limit. For each name over all computers they are only slowed down: a refusal would let one computer keep a person from signing in on all others.
-- **Many names from one computer** raise an alert.
-- **Every request, report and session** stands in the audit trail, with the certificate and the user's number, never the name that was typed.
-
-`createAuthSession` does not ask for the attempt's number: the program also opens sessions for a person who is signed in already (after a new password, after a pause, for a job that outlasts the sign-out: `ApiConnection.OpenAgain`, `OpenApart`), when no password was typed.
-
-**What it protects against, and what not:**
-
-| | |
+| Where somebody signs in | Then |
 |---|---|
-| Somebody without a certificate of the practice | gets no value |
-| Guessing at the log-on window | five tries, then the lock, as today |
-| Collecting the values of all users | one user for each request, slowly, on record, with an alert; no list or row has a hash |
-| A value that somebody heard or kept | signs nobody in; the next request has another |
-| **Not: a computer that somebody has taken over, with its certificate** | It can say that anybody has signed in, as today: the API trusts the program's word, and that is the rule. It can also ask for one user's value and then **guess at that one at leisure**; the rounds make each guess slow, a long password makes them many |
-| **Not: a copy of the database itself, or a backup** | nothing changes there. Another form of the stored hash would be a change of its own, for every program that reads it |
+| **The program's start** | signs in the Windows user who runs it, without asking, when their account is linked (as `GetStartupDomainUser` does now) and **the directory says that it is active**. Else the log-on window |
+| **The log-on window; Change User; after a pause** | the Open PMS user is picked from the list, or the Windows account is typed; then the Windows password. The setting that hides the names stays. An account that is linked to several users shows today's pick list |
+| **A computer with one Windows account for everybody** | that account is linked to nobody, so the log-on window comes, and each person uses their own. The window that links accounts warns when one account gets a second user: whoever uses it can choose among them |
+| **Change User in signature boxes, the ortho chart and a task** | the same window and check. The person who is signed in stays so. The switch "Offer domain login in signature boxes" ends, since there is no other way |
+| **"Type your present password"** | was only asked before a new password, and ends with it |
+| **The command line** | `UserName=` picks the user in the log-on window; a password there is refused, with a message. `DomainUser=` as now: only the Windows user who runs the program |
+| **eClinicalWorks** (tight and full mode) hands over a name and a hash of its own | the hash is no longer accepted. The name signs somebody in only when it is linked to the Windows account that runs the program; else the log-on window. A name that Open PMS does not know no longer becomes a user by itself: an administrator adds and links it |
+| **Central Manager** (not shipped) | its users sign in with their Windows accounts, as its domain login does now. Its push to the practices brings the link and no password |
+| **Middle Tier** (not shipped) | ends (section 9) |
 
-**Everything else that signs in:**
+**The service refuses a session** for a user without a linked account, whatever the client says of how they signed in. `Password` ends as a way (`AuthMethod`); `Directory`, `OperatingSystem` and `Badge` stay.
 
-| | Then |
+### 8.2 Two locks
+
+Open PMS locks a user after five wrong attempts within five minutes, for five minutes, for domain accounts too (`Userods.IsLockedOut`). A domain can lock an account by a rule of its own; **a new domain never does** until its administrator sets a number
+([Microsoft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/account-lockout-threshold): the default is 0).
+
+**Both stay, each for itself.** Without ours, the log-on window would allow guessing without end in every domain that sets no number. If only the directory's counted, that would be so for exactly the practices that never thought of it.
+
+| | What happens |
 |---|---|
-| **The present password asked again** (`UserLogOn.CheckPresentPassword`), **Change User, name and password on the command line** | the same request, with what it is for; counted alike |
-| **A new password,** by its user or an administrator; a random start password; "must be changed at the next log on" | as today: the program makes the new salted hash and sends it to be stored (`setUserodPasswordHash`; owner, 2026-12-23) |
-| **An old MD5 password** | works; renewed after the first right sign-in, as today (`PasswordSaves.KeepRenewal`) |
-| **Domain account** | as today: the program asks the directory, reports the attempt (`recordAuthDirectoryAttempt`) and opens the session |
-| **Badge** | as today ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#badges)): the service compares the number and answers what the log-on window says; "has a password" is a yes or no |
-| **eClinicalWorks** | works unchanged. That program hands over the hash itself, and the value is made from the same hash (kind `MD5_ECW`) |
-| **No administrator has a password** (a new database) | set on the server, by its own tool, before the first workstation signs in |
-| **The names on the Log On window** | names only, and only while the practice shows them |
-| **Central Manager** | its users are copied with the stored hash, on its own computer (section 9) |
+| Five wrong ones in Open PMS | the user is locked in Open PMS for five minutes, and the program asks the directory nothing more for them. The five have counted in Windows too; our lock itself touches nothing there |
+| Can somebody lock another person's Windows account from Open PMS? | Only as at the sign-in screen of any of the practice's computers, and more slowly. At most five wrong ones for a user reach the directory before each pause of five minutes. With a domain that locks at the 10 that Microsoft recommends, one round is not enough; several rounds within the domain's own time can be. The guide says so |
+| Wrong ones typed in Windows | do not count in Open PMS |
+| The account is locked in Windows | no sign-in to Open PMS either, and the message says where the lock is. Nothing is added to ours |
+| Somebody locks a person who is at work, by typing wrong passwords for them elsewhere | **our lock stops new sign-ins and ends no session that is open** (today's rule of the service refuses to renew it; item 11 of section 13). The guesses got nobody in, and the person at work would be thrown out for them |
+| Unlock in Open PMS (Security Admin) | ends our lock only; the domain's administrator ends the other |
 
-### 8.3 Who reads the stored password today
+Our count is written by the service alone, with the database's clock. A computer that asks and keeps a wrong answer to itself can guess for as long as the domain lets it. It can do that today without Open PMS, so it is the domain's lock that stops it: the guide recommends to set one.
 
-**Nobody may read `userod.Password` through the API:** no list, no row, no screen has the field. So this list is done first. It has everything in this repository that reads `userod.Password` or a value made from it, looked through again at `6d75d92ee`. Places that only make or store a new hash (`FormUserPassword`, `FormSecurity`, `FormProviderSetup`, `StartPasswords`,
-`UserEdit`, `ProviderEdit`) are not in it and stay.
+### 8.3 The directory does not answer
 
-| Where | What it does with it | Then |
-|---|---|---|
-| **Checking a typed password** | | |
-| `Authentication.cs` (`CheckPassword`, `IsNoPassword`, `DecodePass`), `Userod.cs:84-97` | compares; takes the stored text apart | compares with the check value; making a new hash stays |
-| `Userods.cs:520` (`CheckUserAndPassword`), called by `FormLogOn.cs:269,286`, `FormLoginFailed.cs:54`, `UserLogOn.cs:89`, and `FormOpenDental.cs:6955` (name and password given on the command line) | reads the row, compares, counts, renews an old MD5 value | the attempt of 8.2, in this one place; its callers stay |
-| `PasswordSaves.cs:68` | reads back whether a new password was stored | the save's answer says it |
-| **Only "is there one?"** | | |
-| `UserLogOn.cs:73,81,148,170`, `PasswordSaves.cs:63`, `SecurityL.cs:35`, `FormUserEdit.cs:234,337,340,355`, `FormLoginFailed.cs:66` | badge, the present password, Create or Change | a yes or no in the user's row |
-| `Userods.cs:36-61,583-650` | an administrator without a password, in a new database | the server's tool |
-| `DatabaseMaintenances.cs:11668` | lists users without a password | a check of the service |
-| `DevDbTool/SchemaCheck.cs:206`, `DevDbTool/InitSqlScrub.cs:191` | tools for `new-database.sql` | stay: they work on a database file, not at a practice |
-| **The whole row** | | |
-| `UserodCrud.cs`, the list of users in memory and every `SELECT *` on `userod` (`Userods.cs`, `Providers.cs:585`, `CDSPermissions.cs:54`) | carries the hash of every user along | the service's rows have no such field, so no computer holds another user's hash |
-| **Other programs of this repository** | | |
-| Central Manager: `FormCentralLogOn.cs:222,229`, `CentralUserods.cs:81` | checks its own users; copies the stored hash into each practice's database | keeps its account on its own computer until `applyCentralSecurity` (section 9), which takes hashes to store and gives none out |
-| eClinicalWorks: `FormOpenDental.cs:1140-1157` | gets a hash from that program, compares it with the stored one | compares with the check value |
-| Middle Tier: `DtoProcessor.cs:162`, `Security.cs:438` | checks each call | ends (section 9) |
+**Nobody can sign in then, with a badge neither.** Whoever is signed in goes on working. An attempt without an answer is not a wrong one.
 
-**Outside this repository,** nothing breaks as long as the database accounts stay, because the stored hash does not change. Before the workstations' account goes (section 11) each practice looks for other users of it: computers with an older release, plug-ins, other programs. A guide for the administrator says how: the database's list of accounts, and a day of its record of statements.
+- **Before somebody logs off** the program asks the directory. When it does not answer, it says that nobody will be able to sign in again until it does. A log-off after a pause still happens.
+- **When the program opens a new session by itself** for somebody who is still signed in (after 12 hours, or when the service was away), it asks whether the account is active. A clear no signs them out; no answer lets them go on.
+- **Two directory servers** make it rare; the guide recommends them. A practice that has only one should know that all sign-ins depend on it, those of Windows itself with it.
+
+**The day sheet opens all the same** (section 6), also when the API answers and only the directory is away. The directory cannot be asked, so Windows on that computer is:
+
+1. **The program runs under a person's own Windows account:** then Windows has let them in already, if need be with the sign-in that it keeps for this case. Nothing is typed.
+2. **It runs under an account for everybody:** the person types name and Windows password, and Windows checks them as at its own sign-in screen. It keeps the sign-ins of the last ten people on each computer
+   ([the default](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/interactive-logon-number-of-previous-logons-to-cache-in-case-domain-controller-is-not-available)), so it knows only who has signed in to Windows itself there before.
+   Our own sign-ins leave nothing of the kind on a computer, on purpose: what is kept there can be guessed at.
+3. **Whoever it is must be on the day sheet's own list:** the copy names the Windows accounts that may see the schedule, each with its clinics, by the account's identifier and not by its name, so a local account with the same name does not fit.
+   The list is as old as the copy, 15 minutes at most while the API answers. An account that was switched off after the directory went away can still open the sheet until the next copy.
+
+It opens the day sheet and nothing else. **So one computer, at the front desk for example, should be one where staff sign in to Windows with their own accounts;** the guide says it, and that the first way needs nothing else.
+
+Both ways are tried with a test domain whose server is switched off, before the day sheet is built. Neither has been tried yet.
+
+### 8.4 Badges
+
+**Proposed, not yet confirmed by the owner.**
+
+1. The badge finds the user, by the whole number, as now.
+2. The user is linked to a Windows account. Without a link there is no sign-in.
+3. **At every swipe the program asks the directory whether that account is active:** not disabled, not locked, not expired. It reads that with the Windows account it runs under; reading it needs no special right in a domain that has not been changed there (to be tried with the test domain). Under a local account it cannot, and then no badge signs anybody in.
+4. Then the session is opened as now, with `Badge` as the way.
+
+**So switching off a Windows account switches off the badge,** at the next swipe and on every computer. No answer from the directory: no sign-in.
+
+An expired password does not stop a badge, since no password is shown with it; Windows asks for a new one when the person signs in there. A lost badge is taken away in Edit User. The setting that a badge only picks the name and the password is typed (`SecurityBadgesRequirePassword`) stays; the password is then that of Windows. The rule that a badge needs a stored password ends with the passwords.
+
+### 8.5 The first sign-in, and the day of the change
+
+**A new practice.** The domain and the accounts exist first. The server's tool that makes the database asks for the Windows account of the first administrator, asks the directory whether it exists and is active, and links it to the first user. The program never opens by itself any more because a database is new and nobody has a password.
+
+**The way back in.** The same tool, on the server, links a named domain account to a user and gives them Security Admin if nobody has it (`restore-admin <UserName>` with the account), after the directory has said that the account is active. It lifts the user's lock in Open PMS and writes a line to the Audit Trail. It needs the server's administrator and no password of ours; it replaces the statement of [installing.md](../admin/installing.md#users-and-passwords) that writes one.
+
+**There is always an administrator** now means one with a linked account. The checks of [api-security-practice.md](api-security-practice.md#43-nobody-is-locked-out) count only those, and they also cover taking a link away. A click on Save cannot know that an account was switched off in Windows; for that there is the way back in.
+
+**A practice whose users have passwords** changes over before the release, while passwords still work beside it:
+
+1. A domain, a Windows account for each person, and the computers in the domain.
+2. Domain login is turned on with the domain's path (Global Security Settings; it exists today).
+3. **Every user is linked.** Edit User does one at a time today. A window for all comes in an earlier release, since it helps at once: the shown users, each with its Windows account, a proposal where the names are the same, whether the account is active, and when they last signed in that way. Nothing is linked without a click. Users who are no person who signs in stay without.
+4. **Everybody has signed in once with Windows;** the window shows who has not. Two administrators at least.
+5. **The installation of the release checks it on the server and does not begin** while no shown administrator has a link to an active account. It lists the shown users without a link, and goes on only when somebody confirms the list.
+6. On the day, whoever was forgotten is linked by any administrator in Edit User. If no administrator gets in: the way back in, above.
+
+**The stored passwords stay in the database until the practice says that it needs no way back** (section 11), because the release before needs them. Then the server's tool puts a random value that fits no password in place of each. Not a blank: an older release or another program could take that for "no password needed".
+The columns stay, as they are Open Dental's.
+
+**When somebody leaves:** their Windows account is switched off, which ends every way in at the next sign-in, and their user is hidden, which ends the session that is open at once. If their account name is given to somebody else later, that person would be linked to the old user; hiding prevents it, and the window of step 3 names links whose user is hidden.
+
+### 8.6 What goes
+
+| | Places (looked through at `6d75d92ee`) |
+|---|---|
+| **Checking a typed password** | `Authentication.cs` (its part for users), `Userods.CheckUserAndPassword` with its callers `FormLogOn.cs:269,286`, `FormLoginFailed.cs:54`, `UserLogOn.cs:89` and `FormOpenDental.cs:6955`; `FormLoginFailed` whole |
+| **Setting one** | `FormUserPassword` with File > User Password, the password button and "must be changed" of Edit User, the password that Copy User, Provider Setup, Edit Provider and the students' window ask for, `SecurityL.ChangePassword`, `PasswordSaves`, `TypedPassword`, `NewPassword` |
+| **Start passwords, and being made to change one** | `StartPasswords`, `StartPasswordL`, `UserLogOn.ResetPasswordIfRequired`, `CheckPresentPassword` |
+| **Nobody has one yet** | `Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache`, `GetAdminWithoutPassword`, `SetPasswordOfAdminWithoutPassword`; `DatabaseMaintenances.cs:11668` lists users without a Windows account instead |
+| **Settings** | `PasswordsMustBeStrong`, `PasswordsStrongIncludeSpecial`, `PasswordsWeakChangeToStrong`: length, strength and age are the domain's rules. `DomainLoginEnabled` and `DomainLoginForSigBoxes`: always on. The path and the domain's identifier stay |
+| **The stored value in lists** | `UserodCrud.cs`, the users in memory, each `SELECT *` on `userod` (`Userods.cs`, `Providers.cs:585`, `CDSPermissions.cs:54`): the service's rows have no such field |
+| **Bridges and other programs** | the hash from eClinicalWorks (`FormOpenDental.cs:1140-1157`); Central Manager's sign-in and push (`FormCentralLogOn.cs:222,229`, `CentralUserods.cs:81`, `CentralPasswordReset`, `FormCentralPasswordChange`, `FormCentralUserPasswordEdit`); the Middle Tier (`DtoProcessor.cs:162`, `Security.cs:438`) |
+| **In the API** | `setUserodPasswordHash`; `PasswordHash`, `IsStrong` and `IsPasswordResetRequired` in `saveUserod`, `copyUserod`, `createProviderUsers`, `saveProvider` and `applyCentralSecurity`; `badge_needs_password`. Then nothing made from a password reaches the API at all |
+| **In the texts** | [ANS-ACCESS](../port-notes/ANS-ACCESS.md), "Users and passwords" in [installing.md](../admin/installing.md#users-and-passwords), section 4.2 of [api-security-practice.md](api-security-practice.md#42-passwords), the how-to guides of signing in: rewritten with the release, as they describe what holds until then |
+
+`tools/DevDbTool` (`SchemaCheck.cs:206`, `InitSqlScrub.cs:191`) stays: it works on a database file. Tests give the program a directory of their own, as now (`DomainLogin.Directory`); the program itself has no setting that would choose one.
+
+**Outside this repository** other programs may read the practice's users with the workstations' database account. Before that account goes (section 11) each practice looks for its other users: computers with an older release, plug-ins, programs beside this one. A guide for the administrator says how: the database's list of accounts, and a day of its record of statements.
+
+### 8.7 Better and worse than today
+
+| Better | Worse |
+|---|---|
+| Open PMS and its database hold nothing from which a password could be guessed, no backup of it either | **A practice without a domain cannot use the program** |
+| One password for each person, with the practice's own rules for length and age | **When the directory is away, nobody can sign in.** Today a password of the program works without it |
+| Whoever leaves is switched off in one place, and with the badges of 8.4 there too | Everybody needs a Windows account of their own, also where a room's computer runs under one for all |
+| Somebody who works in their own Windows session types nothing | Somebody who leaves such a session unlocked leaves Open PMS open as well; Windows' own lock after a pause matters more |
+| A forgotten password never comes to an administrator of Open PMS | It needs whoever looks after the domain, also early in the morning |
+| No start passwords, no lists of them, no rules to keep up; much code goes | An account that is locked in Windows is locked for Open PMS too |
+| | The password typed in Open PMS opens more than Open PMS. A computer that somebody has tampered with could take it, as at Windows' own sign-in |
+
+**What does not change:** a computer that somebody has taken over, with its certificate, can say that anybody has signed in. The API trusts the program's word; that is the rule. What they do stands in the audit trail with that computer's certificate, and it can be revoked at once.
 
 ## 9. What else needs the database
 
@@ -644,8 +696,10 @@ A difference found is a bug of the program that the move fixes, a decision of th
 | **RD-6** Account, claims, insurance | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
 | **RD-7** Office | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
 | **RD-8** Reports | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
-| **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, the text at the end of section 12 |
+| **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, every user linked to a Windows account (8.5) |
 | **Later, by itself** InnoDB | the tables' engine (5.4) | RD-9, and the owner's own yes, which is not among the answers here |
+
+**The window that links all users to their Windows accounts** (8.5, step 3) comes ahead of all this, in any release before: a practice needs time for it, and it needs nothing of the packages.
 
 **Every package lands switched off.** `IsReadRouted` answers no for every area of the build, as an area's writes do before it is in `ApiRouting.AreasInThisBuild`; only tests switch one on. So `main` stays releasable: a release with fixes can go out on any day and reads as today. The trial runs both ways on the same data (section 10), area by area as they are done.
 **The last change before the release** puts all areas in at once, those of the writes and those of the reads. What must hold on that day:
@@ -665,8 +719,8 @@ One release for everything is a larger step for a practice than ten small ones w
 
 **When the account goes.** The release does not use it. But the release before it does, and going back to that one is the way out if something is wrong. So:
 
-1. Every computer runs the release, and the search of 8.3 has found no other user of the account: a script on the server **locks** the account. Going back means unlocking it, with the same database.
-2. The practice says it needs no way back: the account is **deleted** on the server, and the setup has removed the password from each computer's settings.
+1. Every computer runs the release, and the search of 8.6 has found no other user of the account: a script on the server **locks** the account. Going back means unlocking it, with the same database.
+2. The practice says it needs no way back: the account is **deleted** on the server, the setup has removed the password from each computer's settings, and the stored passwords of the users are replaced (8.5).
 
 The direct code goes from the program one release later, with the Middle Tier's lines and the SQL of the 1,357 methods.
 
@@ -680,12 +734,12 @@ Asked as cards, answered on 2026-12-27 ([owner-questions.md](../decisions/owner-
 | What a computer can show when the API is not running | "Schedule copy" | section 6 |
 | Backups, repairs, making and choosing a database; add-on programs that read it | "Yes, to the server" | section 9 |
 | May people prove their password to the API, without sending it | "No, keep the rule" | section 8 |
+| How people sign in | "Windows accounts only"; knowing that a practice without a domain can then no longer use the program: "Windows only, for everyone" | section 8 |
 | First what is saved, then what is read? | "Wait for everything" | section 11 |
 
-**Still to be put to the owner, before signing in is built** (it is last in the order; nothing waits for it):
+**Still to be answered by the owner, before badges are built** (nothing else waits for it):
 
-> Open PMS goes on checking passwords itself, but without an account at the database: for one person at a time the API gives it a value that shows whether the typed password is right, and the password never leaves the computer. Every request is recorded and limited, and five wrong passwords lock the user, as today.
-> It does not help if somebody has taken over one of your computers: as today, they could claim that anybody has signed in, and they could go on guessing one person's password from such a value for as long as they like, which a long password makes much harder and a Windows (domain) account rules out. May it be built this way?
+> May a badge be tied to the Windows account? The badge finds the user, and at every swipe Open PMS asks your Windows server whether that person's account is active. So switching off the Windows account of somebody who leaves switches off the badge too. When the Windows server does not answer, a badge signs nobody in, like everything else.
 
 ## 13. What the specification and the service add
 
@@ -703,7 +757,7 @@ A request to their own sessions; each is designed there.
 | 8 | The 43 operations that a read of the inventory needs and that have no route yet | 2 |
 | 9 | The ping only after idle seconds; sign-in and permission checks in memory; compression, but not of a token; 304 everywhere, with a version that knows the date, the preferences and the user's rights; `Server-Timing`; a pool measured with 30 workstations; connections, time limits and portions for reports | 4.3, 5.2, 5.4 |
 | 10 | Permission and clinic limit settled for each read before it is served; the audit line of an opening; operations for one purpose where a field or a secret needs one | 7 |
-| 11 | Signing in, with the conditions of 8.2: one user's check value, made for each request and never stored; the report of an attempt, the counterpart of `recordAuthDirectoryAttempt` for a password; the limits, the audit lines and the alert. The update's download and the version before a session | 8, 9 |
+| 11 | Signing in with Windows accounts only: the names for the log-on window, while the practice shows them; `findAuthDirectoryUsers` also for a user picked there and for a badge, with the linked account in its answer; no session for a user without one, and `Password` no longer a way; a lock that ends no open session (8.2); a last administrator is one with a link; `restore-admin` links an account; the day sheet's list of accounts; the operations and members of 8.6 end. The update's download and the version before a session | 8, 9 |
 | 12 | The raw reports and letter merge: operations that take names from a declared list of fields and conditions | 9.1 |
 
 **In this order:** 1, 2 and 9 first: they are the ground for everything, and make the areas that already go through the API faster too. Then 6. Then the screens of 5, area by area, each with 3, 4, 7, 8 and 10 for what it needs and with both ways compared. 12 with the reports, 11 last. Section 15 names for each piece of the program the items it waits for.

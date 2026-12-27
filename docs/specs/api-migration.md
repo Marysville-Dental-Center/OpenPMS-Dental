@@ -122,7 +122,7 @@ Designed in [api-reads.md](api-reads.md) (2026-12-27, with the owner's answers a
 - Every screen is as fast as today or faster, by a budget that a test checks. The answer to a save brings the screen's new state, and other computers show it within two seconds.
 - 1,357 of the program's 2,903 reading methods answer a window and need this ([the inventory](api-reads.tsv), made by `tools/read_inventory.py`).
 - Ten packages (RD-0 to RD-9), each switched off until the one release: the groundwork, the lists in memory, then area by area, reports, and signing in last.
-- User Query and report files end, each computer keeps a copy of the schedule for the time the API is away, backups and repairs move to the server, and people go on signing in to the program, never to the API
+- User Query and report files end, each computer keeps a copy of the schedule for the time the API is away, backups and repairs move to the server, and people sign in to the program, never to the API, with their Windows account only
   ([the owner's answers](api-reads.md#12-the-owners-answers)).
 
 ## 8. Checks
