@@ -3931,3 +3931,12 @@ Asked as cards. The permissions are for the program and the OpenPMS API alike.
   6. An unfinished insurance payment reached from Edit Claim, changing or deleting it: to create or to edit insurance payments; looking at it stays with viewing claims.
 - **The three Add User windows** (gallery G-ADD-USER) and **the Account's unearned list with one line per row** (gallery G-SMALL-2): "Approve both (Recommended)".
 - **Speed:** starting the program, changing patients, the appointments and images are measured first; nothing is changed before the owner has seen the figures.
+
+## The settings' new places, speed, Delete EOB and the lists' labels (2026-12-26)
+
+Asked as cards.
+
+- **The settings' new places** ([settings-places.md](../specs/settings-places.md)), as in the before and after pictures: "Approve (Recommended)".
+- **Speed.** The figures were shown; three steps are built, in this order, each with its tests and measurements: fewer network trips to the database, no repeated work in Appointments, Images and at start, X-rays loaded in the background. "Yes. Do those, but you call the API now. The API call db. What does fewer trip to db mean?" (The first step concerns what the program itself still asks the database: today that is nearly everything it reads. The areas' saves go through the API.)
+- **Delete EOB in the Unfinalized Insurance Payments report** always needs the permission to create or to edit insurance payments: "Yes, require it (Recommended)".
+- **Labels of the Recall list and the Confirmation list** are printed in the order in which the list shows its rows, as those of the Reactivation list: "Yes, both lists (Recommended)".
