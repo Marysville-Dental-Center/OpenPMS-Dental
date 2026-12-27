@@ -716,7 +716,7 @@ A difference found is a bug of the program that the move fixes, a decision of th
 | **RD-3** Patients and schedule | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
 | **RD-4** Tasks and alerts | tasks, commlog, alerts, the signals without a row | RD-0 |
 | **RD-5** Chart, Treatment Plan, Images | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
-| **RD-6** Account, claims, insurance | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
+| **RD-6** Account, claims, insurance. [The Account and the claim windows compared](../port-notes/READS-RD6.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
 | **RD-7** Office | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
 | **RD-8** Reports | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
 | **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, every user linked to a Windows account (8.5) |
