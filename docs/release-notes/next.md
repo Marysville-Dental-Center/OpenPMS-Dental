@@ -1192,3 +1192,4 @@ too long at Save (an auto note, for example), the window names the box and stays
   schedule groups, procedure code notes, letter merge, automations, accounting auto pay and three kinds of sheet fields. They asked for another choice without saying why.
 - CareCredit's payment type can't be hidden, as those of the other card programs.
 - The layout of a mount: a slot that was added, then opened and saved in its own window, is there once, and Delete in that window deletes it.
+- **A lost connection to the database is waited for in every list.** Where lists of patients, procedures or claim procedures were read at that moment, the program showed "Object reference not set to an instance of an object" instead of waiting and trying again ([READS-G7](../port-notes/READS-G6-G8.md#a-bug-found-on-the-way)).

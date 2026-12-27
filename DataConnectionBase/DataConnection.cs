@@ -949,13 +949,13 @@ namespace DataConnectionBase {
 			catch(MySqlException ex) {//MySqlExceptions are the only ones we want to catch.
 				if(doAutoRetry && IsErrorHandled(ex)) {
 					_con.Close();
-					_dr.Close();
+					_dr?.Close();
 					return GetList(command,rowToObj,doAutoRetry);
 				}
 				throw ex;//Throw the exception for any child threads to preserve functionality.
 			}
 			finally {
-				_dr.Close();
+				_dr?.Close();//None when the connection failed first: the reason is told then, not a null reference.
 				_con.Close();
 			}
 			return retval;
@@ -1133,6 +1133,7 @@ namespace DataConnectionBase {
 		///error (a long-lived one, or after an exception that came from outside RunMySqlAction, which closes the connection itself) closes it
 		///first, so it reconnects as it did with 2.3 (docs/port-notes/S2-2.md).</summary>
 		private void OpenCon() {
+			DatabaseGuard.Check(_cmd.CommandText);//before a connection is opened, so a test that has no database sees the guard and not a refused connection
 			if(_con.State==ConnectionState.Broken) {
 				_con.Close();
 			}
@@ -1184,6 +1185,7 @@ namespace DataConnectionBase {
 				//No command starts on the thread of a progress window's action after the user cancelled it (S3a-1b): OperationCanceledException,
 				//and the catch below closes the connection. A no-op on every other thread (ODCancellation).
 				ODCancellation.ThrowIfCancellationRequested();
+				DatabaseGuard.Check(cmd.CommandText);//every command passes here (READS-G7)
 				QueryMonitor.Monitor.RunMonitoredQuery(actionDb,cmd);
 			}
 			catch(MySqlException mySqlEx) {
