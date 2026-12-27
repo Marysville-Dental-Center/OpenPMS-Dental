@@ -32,3 +32,44 @@ Measured with `ApiLatencyTests` and `MeasureTheWindow_AndOneAwaitedCall` (`OPMS_
 | 10 | 10.8 to 10.9 | 11.0 |
 
 In one run, 0.22 to 0.25 with `Send` and 0.26 with `SendAsync`. While an answer is held back for 2 seconds, a window that awaits it answers everything else within 1.4 milliseconds.
+
+## G11: a screen's answer in the background (ScreenLoader)
+
+`CodeBase/Utilities/ScreenLoader.cs`, the idea of `PictureLoader` for one answer. A window makes one for its screen and gives it the thread, and one place where Save and what says "loading" are set (`actionStateChanged`).
+
+- **`Start`** is for another patient. The screen is `Loading` before `Start` returns, so Save is off although the patient before is still drawn. The call runs in the background as a whole, also what it does before its first
+  `await`. Its answer is shown on the window's thread, and only then is the state `Shown`: an answer that could not be drawn is `Failed`, and there is nothing to save.
+- **The patient before is given up:** by a new `Start`, `Cancel` or `Dispose`. Their answer is not shown, whether it was under way, or had come and waited for the window's thread. Giving up does not wait either: what a call does then is
+  done in the background (`CancelAsync`).
+- **`Reload`** is for the patient on the screen, after an event: the screen and Save stay as they are until the answer is there, and also when none comes. Whether an answer is new enough, and whether it may replace what somebody
+  typed, is not decided here ([api-reads.md](../specs/api-reads.md), 4.1).
+- **A search by letters** (`isOneAtATime`): a call begins only when the one before has ended, and only for the last letter.
+- **A closed window** is called no more. An event that still comes for it does nothing.
+
+It is used by no window yet. Tested by `ImagingTests/ScreenLoaderTests`, beside `PictureLoaderTests`: without a window, with answers that come when the test lets them, and once with a real one.
+
+## L3: the lists kept on the computer (ReferenceDataStore)
+
+`OpenPmsDentalBusiness/Api/ReferenceDataStore.cs`, against the published form of `getReferenceData`. It has its own small type for a list (`ReferenceDataList`: name, version, rows), so it waits for no generated client.
+
+A start is `Read` (what is kept: it tells the versions and nothing else), the call with these versions, `Take` (the rows, as the API has now said which hold) and `Write`. A list whose version the API confirms and the computer has not, and
+every list after a change of the series, is in `ListNamesToAskAgain`: asked for once more, without versions. A start in which nothing changed writes nothing.
+
+**The file** is in the program's data folder of the Windows user, one for each practice, packed and then protected by Windows for this computer. It is thrown away as a whole, and all is loaded, when it is damaged or cut, from another computer, of
+another build of the program or another practice, too large (16 MB, 64 MB unpacked), or holds a list or a version that it may not. A file that is only in use stays. A disk that refuses stops no start.
+
+**Which lists are in it** is a list of names, not what is left after exceptions: 105 of the 116 of `getReferenceData`. A test holds it against the lists that the program has in memory, so a new one fails until somebody decides. Not in the file:
+
+| Lists | Why |
+|---|---|
+| `Referrals`, `Employers`, `ProcMultiVisits` | patients: those who refer others, those who are their own employer, whose treatment is under way |
+| `Providers`, `Employees`, `Userods`, `EmailAddresses`, `EmailAutographs` | the staff by name: the specification wants lists that name people in memory and not in a file |
+| `GroupPermissions`, `ProgramProperties`, `UserOdPrefs` | they depend on the user (`PerUser`), and the file serves the next user too |
+
+The specification leaves `ApiSubscriptions`, `ClinicErxs`, `EhrSummaryCcds` and `UserQueries` out of the operation itself; the program does not need `LimitedBetaFeatures`.
+
+**A second lock:** the API leaves secrets and fields that need a right out of its answer. If one comes all the same (`PatNum`, a password, a column of `ApiLeftOut`, a preference that holds a credential), the list is used and not kept, and the log
+names the list and the field, not the value.
+
+**How much a normal start brings.** With nothing changed about 5 KB for the names and versions both ways (counted with versions of 12 characters), and the eleven lists that are not kept: under 8 KB packed for the rows of a new practice, more with many referral sources. The goal of 20 KB
+holds while `Prefs` did not change: that list alone is 22 KB packed, and the jobs of the night write their dates into preferences, so the first start of a day brings it whole.
