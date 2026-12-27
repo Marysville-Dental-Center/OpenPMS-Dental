@@ -3879,60 +3879,18 @@ namespace OpenPmsDentalBusiness {
 			string sLine4="";//InvoicePayments
 			string sLine5="";//InvoiceBalanceRemaining
 			string sLine6="";//Invoice Pay Plan Charges
-			DataTable tableAcct;
 			DataSet dataSet=stmtData;
-			DataTable tableMisc=dataSet.Tables["misc"];
-			if(tableMisc==null) {
-				tableMisc=new DataTable();
-			}
 			if(Stmt.IsInvoice) {
-				double adjAmt=0;
-				double procAmt=0;
-				double payPlanAmt=0;
-				string tableName;
-				for(int i=0;i<dataSet.Tables.Count;i++) {
-					tableAcct=dataSet.Tables[i];
-					tableName=tableAcct.TableName;
-					if(!tableName.StartsWith("account")) {
-						continue;
-					}
-					for(int p=0;p<tableAcct.Rows.Count;p++) {
-						if(tableAcct.Rows[p]["AdjNum"].ToString()!="0") {
-							adjAmt-=PIn.Double(tableAcct.Rows[p]["creditsDouble"].ToString());
-							adjAmt+=PIn.Double(tableAcct.Rows[p]["chargesDouble"].ToString());
-						}
-						else if(tableAcct.Rows[p]["PayPlanChargeNum"].ToString()!="0") {
-							payPlanAmt+=PIn.Double(tableAcct.Rows[p]["chargesDouble"].ToString());
-						}
-						else {//must be a procedure
-							procAmt+=PIn.Double(tableAcct.Rows[p]["chargesDouble"].ToString());
-						}
-					}
-				}
-				double paymentValue=SheetDataTableUtil.GetDataTableForGridType(sheet,dataSet,"StatementInvoicePayment",Stmt,null).Select()
-					.Sum(x => PIn.Double(x["amt"].ToString()));
+				GetInvoiceAmounts(Stmt,dataSet,out double procAmt,out double adjAmt,out double payPlanAmt,out double paymentValue);
 				return GetInvoiceTotalValues(procAmt,adjAmt,payPlanAmt,paymentValue);
 			}
 			else if(Stmt.StatementType==StmtType.LimitedStatement) {
-				List<DataRow> listDataRows=dataSet.Tables.OfType<DataTable>().Where(x => x.TableName.StartsWith("account")).SelectMany(x => x.Rows.OfType<DataRow>()).ToList();
-				bool isOnlyCharges=listDataRows.Where(x =>x["PayPlanChargeNum"].ToString()!="0").Count()==listDataRows.Count();
-				double statementTotal=listDataRows.Where(x =>
-						x["AdjNum"].ToString()!="0"//adjustments, may be charges or credits
-						|| x["ProcNum"].ToString()!="0"//procs, will be charges with credits==0
-						|| x["PayNum"].ToString()!="0"//patient payments, will be credits with charges==0
-						|| x["ClaimPaymentNum"].ToString()!="0"//claimproc payments+writeoffs, will be credits with charges==0
-						|| (x["PayPlanChargeNum"].ToString()!="0" && isOnlyCharges)//pay plans, will be charges with credits==0
-						)
-					.ToList()
-					.Sum(x => PIn.Double(x["chargesDouble"].ToString())-PIn.Double(x["creditsDouble"].ToString()));//add charges-credits
+				double statementTotal=GetTotalOfLimitedStatement(dataSet);
 				if(PrefC.GetBool(PrefName.BalancesDontSubtractIns)) {
 					sLine1+=GetMoneyText(statementTotal);
 				}
 				else {
-					double patInsEst=tableMisc.Rows.OfType<DataRow>()
-						.Where(x=>x["descript"].ToString()=="patInsEst")
-						.Sum(x=>PIn.Double(x["value"].ToString()));
-					return GetTotalInsBalanceValues(statementTotal,patInsEst);
+					return GetTotalInsBalanceValues(statementTotal,GetInsEstOfPart(Stmt,dataSet));
 				}
 			}
 			else if(PrefC.GetBool(PrefName.BalancesDontSubtractIns)) {
@@ -3954,13 +3912,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {//more common
 				if(Stmt.SinglePatient) {
-					double patInsEst=0;
-					for(int m=0;m<tableMisc.Rows.Count;m++) {
-						if(tableMisc.Rows[m]["descript"].ToString()=="patInsEst") {
-							patInsEst=PIn.Double(tableMisc.Rows[m]["value"].ToString());
-						}
-					}
-					return GetTotalInsBalanceValues(pat.EstBalance,patInsEst);//the balance is pat.EstBalance-patInsEst
+					return GetTotalInsBalanceValues(pat.EstBalance,GetInsEstOfPart(Stmt,dataSet));//the balance is pat.EstBalance-patInsEst
 				}
 				else {
 					if(Stmt.SuperFamily!=0) {//Superfam statement
@@ -3976,6 +3928,69 @@ namespace OpenPmsDentalBusiness {
 			}
 			//sLine4, sLine5 and sLine6 are only used in invoices
 			return new string[] { sLine1,sLine2,sLine3,sLine4,sLine5,sLine6 };
+		}
+
+		///<summary>What a statement that covers only part of an account (Statements.IsPartOfAccount) says, for the text of its e-mail: of an invoice what remains of it after its payments, of
+		///a limited statement the total of its lines, of a statement of a single patient that patient's balance; and the insurance estimate that it shows with it, which an invoice does not
+		///have. Of a statement like any other, the total is before the estimate is subtracted. dataSet: the one the statement is drawn from. pat: its patient, read after the data set, which corrects EstBalance.</summary>
+		public static void GetAmountsOfPart(Statement stmt,DataSet dataSet,Patient pat,out double balance,out double insEst) {
+			if(stmt.IsInvoice) {
+				GetInvoiceAmounts(stmt,dataSet,out double procAmt,out double adjAmt,out double payPlanAmt,out double paymentValue);
+				balance=paymentValue+procAmt+adjAmt+payPlanAmt;
+				insEst=0;
+				return;
+			}
+			balance=stmt.StatementType==StmtType.LimitedStatement ? GetTotalOfLimitedStatement(dataSet) : pat.EstBalance;
+			insEst=GetInsEstOfPart(stmt,dataSet);
+		}
+
+		///<summary>The sums of an invoice's lines, and its payments as a negative amount.</summary>
+		private static void GetInvoiceAmounts(Statement stmt,DataSet dataSet,out double procAmt,out double adjAmt,out double payPlanAmt,out double paymentValue) {
+			adjAmt=0;
+			procAmt=0;
+			payPlanAmt=0;
+			for(int i=0;i<dataSet.Tables.Count;i++) {
+				DataTable tableAcct=dataSet.Tables[i];
+				if(!tableAcct.TableName.StartsWith("account")) {
+					continue;
+				}
+				for(int p=0;p<tableAcct.Rows.Count;p++) {
+					if(tableAcct.Rows[p]["AdjNum"].ToString()!="0") {
+						adjAmt-=PIn.Double(tableAcct.Rows[p]["creditsDouble"].ToString());
+						adjAmt+=PIn.Double(tableAcct.Rows[p]["chargesDouble"].ToString());
+					}
+					else if(tableAcct.Rows[p]["PayPlanChargeNum"].ToString()!="0") {
+						payPlanAmt+=PIn.Double(tableAcct.Rows[p]["chargesDouble"].ToString());
+					}
+					else {//must be a procedure
+						procAmt+=PIn.Double(tableAcct.Rows[p]["chargesDouble"].ToString());
+					}
+				}
+			}
+			paymentValue=SheetDataTableUtil.GetDataTableForGridType(null,dataSet,"StatementInvoicePayment",stmt,null).Select()
+				.Sum(x => PIn.Double(x["amt"].ToString()));
+		}
+
+		///<summary>The total of the lines of a limited statement.</summary>
+		private static double GetTotalOfLimitedStatement(DataSet dataSet) {
+			List<DataRow> listDataRows=dataSet.Tables.OfType<DataTable>().Where(x => x.TableName.StartsWith("account")).SelectMany(x => x.Rows.OfType<DataRow>()).ToList();
+			bool isOnlyCharges=listDataRows.Where(x =>x["PayPlanChargeNum"].ToString()!="0").Count()==listDataRows.Count();
+			return listDataRows.Where(x =>
+					x["AdjNum"].ToString()!="0"//adjustments, may be charges or credits
+					|| x["ProcNum"].ToString()!="0"//procs, will be charges with credits==0
+					|| x["PayNum"].ToString()!="0"//patient payments, will be credits with charges==0
+					|| x["ClaimPaymentNum"].ToString()!="0"//claimproc payments+writeoffs, will be credits with charges==0
+					|| (x["PayPlanChargeNum"].ToString()!="0" && isOnlyCharges)//pay plans, will be charges with credits==0
+					)
+				.ToList()
+				.Sum(x => PIn.Double(x["chargesDouble"].ToString())-PIn.Double(x["creditsDouble"].ToString()));//add charges-credits
+		}
+
+		///<summary>The insurance estimate of a limited statement's procedures (of all its families), or of the patient of a statement for a single patient.</summary>
+		private static double GetInsEstOfPart(Statement stmt,DataSet dataSet) {
+			DataTable tableMisc=dataSet.Tables["misc"]??new DataTable();
+			List<double> listInsEsts=tableMisc.Rows.OfType<DataRow>().Where(x => x["descript"].ToString()=="patInsEst").Select(x => PIn.Double(x["value"].ToString())).ToList();
+			return stmt.StatementType==StmtType.LimitedStatement ? listInsEsts.Sum() : listInsEsts.LastOrDefault();
 		}
 
 		///<summary>A statement or invoice amount as money text in the current culture ("c"), without a sign on an amount that rounds to zero: a sum

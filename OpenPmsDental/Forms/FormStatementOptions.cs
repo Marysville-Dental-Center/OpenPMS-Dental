@@ -736,7 +736,7 @@ namespace OpenPmsDental{
 				//Upload was successful
 			}
 			//Process.Start(filePathAndName);
-			EmailMessage emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient);
+			EmailMessage emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient,isExcludeTransfers:checkExcludeTxfr.Checked);
 			EmailAttach emailAttach=new EmailAttach();
 			emailAttach.DisplayedFileName=Statements.GetEmailPdfDisplayName(patient);//25.3: "Statement_LastName.pdf"
 			emailAttach.ActualFileName=fileName;
@@ -825,6 +825,7 @@ namespace OpenPmsDental{
 			using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
 			formSheetFillEdit.SheetCur=sheet;
 			formSheetFillEdit.DataSet_=dataSet;
+			formSheetFillEdit.IsExcludeTransfers=checkExcludeTxfr.Checked;
 			formSheetFillEdit.DoExportCSV=checkExportCSV.Checked;
 			formSheetFillEdit.StatementCur=StatementCur;
 			formSheetFillEdit.IsStatement=true;

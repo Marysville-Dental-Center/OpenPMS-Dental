@@ -71,7 +71,7 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
 ## The balance on a statement's row
 
 BUG of the program, corrected on both sides. A statement's row holds the account's balance and insurance estimate (`BalTotal`, `InsEst`), and `[StatementBalance]` and `[StatementInsuranceEst]` in its
-e-mail or text are read from there. The program filled the row from the stored aging, saved it, and only then aged the family, in making the statement's data set. After a change to the account since its last
+e-mail are read from there, unless the statement covers only part of the account (below). The program filled the row from the stored aging, saved it, and only then aged the family, in making the statement's data set. After a change to the account since its last
 aging, the e-mail named the older amount and the statement attached the right one.
 
 `Statements.AgeAndSetBalances` now does both, in this order: it ages every family that the statement bills, then fills the row; the data set is made without a second aging, so nothing changes in between. It is
@@ -79,9 +79,17 @@ used by Print, Preview, E-mail and Save (when Save makes the document) of the St
 payment in the patient portal. Through the API, the service ages and fills the row itself before it draws the statement, and the program takes the balances from the answer (`ApiStatements.CopyFiled`).
 
 - **A super family:** each family that is billed with it is aged, then the row gets their sum, by the rule of the statement's own total (families that owe nothing are left out).
-- **Limited statements:** the row gets the family's balance of now. It was 0 when the statement was only saved, not printed or e-mailed. The statement itself still shows the total of its own lines, so for these the two amounts can differ.
+- **Limited statements:** the row gets the family's balance of now. It was 0 when the statement was only saved, not printed or e-mailed. The statement itself shows the total of its own lines, and its e-mail names that (below).
 - **An invoice** keeps the total of its adjustments in `InsEst`.
 - **The Billing List** keeps the balances of its list, as before: Create List has just aged every family.
+
+### The amount in the e-mail of a statement for part of an account
+
+The rule (owner, 2026-12-27: "The statement's"), the same in the program and in the OpenPMS API:
+
+> A statement covers only part of its account when it is an invoice (`IsInvoice`), a limited statement (`StatementType` LimitedStatement), or one of a single patient (`SinglePatient`), a receipt included. In the subject and the text of the e-mail of such a statement, `[StatementBalance]` and `[StatementInsuranceEst]` name the amounts that the attached statement itself shows, and not `BalTotal` and `InsEst` of the statement's row, which keep the balances of the whole account. They are worked out from the same lines as the attached statement, with income transfers left out when it was drawn without them, at the moment the e-mail is made, right after the statement was drawn. `[StatementBalance]` is: for an invoice its Balance Remaining (procedures, adjustments and payment plan charges less the payments the invoice lists); for a limited statement the total of its lines, before the insurance estimate; for a single patient that patient's own balance, the sum of all of the patient's account lines (`patient.EstBalance`, read after the account's lines were worked out for the statement, because that corrects it), before the insurance estimate. The kinds are asked in this order, so an invoice of a single patient is an invoice. `[StatementInsuranceEst]` is: for an invoice 0.00, since it shows no estimate; for a limited statement the estimates (`InsPayEst` and `WriteOff`) of the claim procedures not received yet of the procedures on it; for a single patient those of that patient. The setting "Balances don't subtract insurance estimate" changes neither amount. Both are written with two decimals and no currency sign, as before. The e-mail of a statement for the whole family or a super family names the row's amounts, as before, and no row is stored differently.
+
+`Statements.GetAmountsForEmail` asks it, for every way a statement is e-mailed: E-mail in the statement window and in its preview, E-mail Statement, Receipt and Invoice from the Account, the receipt after a payment in the patient portal, and a Billing List that the program sends itself. The amounts come from `SheetFiller`, which also fills the statement's own total, so the two cannot differ. The lines are read only when the text has one of the two tags. Statements that the OpenPMS API e-mails (the Billing List) have the API's text.
 
 Named differences:
 
@@ -89,6 +97,7 @@ Named differences:
 |---|---|---|
 | The aging fails | The statement is made with the balances of the last aging | Through the API no statement is made (503 `aging_unavailable`); the program shows the API's text as it is |
 | Print of a limited statement for several families of a super family | The row got the first family's balance; Preview and E-mail the super family's | The super family's, in every way |
+| `[StatementBalance]` and `[StatementInsuranceEst]` of a limited statement, an invoice or a statement of a single patient | The whole family's; of an invoice the second was the total of its adjustments (since 25.1) | The attached statement's |
 | `InsEst` of a super family's statement with "Balances don't subtract insurance estimate" on | The first family's estimate | The sum of the families counted |
 
 ## Removed
@@ -109,7 +118,7 @@ Named differences:
 
 ## Tests
 
-The balance on the row: `StatementTests/StatementBalanceTests` (direct: one family, a super family, limited statements, an invoice, the windows' order) and
+The balance on the row: `StatementTests/StatementBalanceTests` (direct: one family, a super family, limited statements, an invoice, the windows' order; the e-mail of a limited statement, an invoice and a single patient's statement) and
 `StatementsApiTests` (`Document_BringsTheBalancesOfTheAgingBeforeIt`, `AgingUnavailable_NoStatement_TheApisOwnWordsAreShown`).
 
 `tests/OpenPmsApiTests`: `StatementsApiTests` (every routed business method against the fake API, `FakeStatementsApi`), `StatementRunTextTests`

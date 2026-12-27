@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 		#region Fields - private
 		///<summary>Statements use Sheets needs access to the entire Account data set for measuring grids.  See RefreshPanel(). Optionally set before opening form.</summary>
 		public DataSet DataSet_=null;
+		///<summary>The statement was drawn without income transfers.</summary>
+		public bool IsExcludeTransfers;
 		///<summary>True if export as CSV was checked in FormStatementOptions.cs. Optionally set before opening form.</summary>
 		public bool DoExportCSV=false;
 		///<summary>When user clicks on text, we calculate the idx within the string where they clicked.  It's class level so that we can draw it during debugging.</summary>
@@ -1565,7 +1567,7 @@ namespace OpenPmsDental {
 			EmailMessageSource emailMessageSource=EmailMessageSource.Sheet;
 			if(SheetCur.SheetType==SheetTypeEnum.Statement && patient!=null && IsStatement) {
 				//Mimics FormStatementOptions.CreateEmailMessage(), we should centralize this in the future.
-				emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient);
+				emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient,isExcludeTransfers:IsExcludeTransfers);
 				shortFileName=Path.GetFileNameWithoutExtension(Statements.GetEmailPdfDisplayName(patient));//25.3: "Statement_LastName"
 				emailMessageSource=EmailMessageSource.Statement;
 			}

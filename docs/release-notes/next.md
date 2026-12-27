@@ -774,6 +774,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **The balance in a statement's e-mail is the one on the statement:** when an account had changed since its balances were last calculated, `[StatementBalance]` in the e-mail named the older amount. The balances
   are now calculated first, for a super family's statement those of every family on it. When the OpenPMS API cannot calculate them, it makes no statement and says so. Statements sent from the Billing List keep the balances
   of the list. This needs the API of this release ([port note](../port-notes/SP-STMT.md#the-balance-on-a-statements-row)).
+- **The e-mail of a statement for part of an account names that statement's amount:** for a limited statement, an invoice or a statement of a single patient, `[StatementBalance]` named the balance of the whole family, while the
+  statement attached showed its own total. It names the statement's now (of an invoice, what remains to be paid), and `[StatementInsuranceEst]` the estimate that belongs to it. Statements for the whole family or a super family are as
+  before ([port note](../port-notes/SP-STMT.md#the-amount-in-the-e-mail-of-a-statement-for-part-of-an-account)).
 
 ### Card charges, deposits, adjustments and payment plans
 

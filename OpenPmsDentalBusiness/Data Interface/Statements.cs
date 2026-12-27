@@ -251,8 +251,37 @@ namespace OpenPmsDentalBusiness {
 			return listStatements;
 		}
 
-		///<summary>Returns an email message for the patient based on the statement passed in.</summary>
-		public static EmailMessage GetEmailMessageForStatement(Statement statement,Patient patient,EmailAddress fromAddress=null) {
+		///<summary>True when the statement covers only part of its account: an invoice, a limited statement, or one of a single patient. Its row keeps the balance of the whole account.</summary>
+		public static bool IsPartOfAccount(Statement statement) {
+			Meth.NoCheckMiddleTierRole();
+			return statement.IsInvoice || statement.StatementType==StmtType.LimitedStatement || statement.SinglePatient;
+		}
+
+		///<summary>What [StatementBalance] and [StatementInsuranceEst] stand for in the statement's e-mail (owner, 2026-12-27: "The statement's"): of one for the whole account, or for a super
+		///family, the balances on its row; of one that covers only part of the account (IsPartOfAccount), what the statement itself says, worked out from the same lines. isExcludeTransfers: as
+		///the statement was drawn.</summary>
+		public static void GetAmountsForEmail(Statement statement,bool isExcludeTransfers,out double balance,out double insEst) {
+			Meth.NoCheckMiddleTierRole();
+			balance=statement.BalTotal;
+			insEst=statement.InsEst;
+			if(!IsPartOfAccount(statement)) {
+				return;
+			}
+			DataSet dataSet;
+			if(statement.SuperFamily!=0 || statement.LimitedCustomFamily!=EnumLimitedCustomFamily.None) {
+				dataSet=AccountModules.GetSuperFamAccount(statement,isComputeAging:false,doShowHiddenPaySplits:statement.IsReceipt,doExcludeTxfrs:isExcludeTransfers);
+			}
+			else {
+				dataSet=AccountModules.GetAccount(GetPatNumForGetAccount(statement),statement,isComputeAging:false,doShowHiddenPaySplits:statement.IsReceipt,doExcludeTxfrs:isExcludeTransfers);
+			}
+			Patient patient=Patients.GetPat(statement.SuperFamily!=0 ? statement.SuperFamily : statement.PatNum);//after the data set, which corrects EstBalance
+			if(patient!=null) {
+				SheetFiller.GetAmountsOfPart(statement,dataSet,patient,out balance,out insEst);
+			}
+		}
+
+		///<summary>Returns an email message for the patient based on the statement passed in. isExcludeTransfers: the statement attached was drawn without income transfers.</summary>
+		public static EmailMessage GetEmailMessageForStatement(Statement statement,Patient patient,EmailAddress fromAddress=null,bool isExcludeTransfers=false) {
 			if(statement.PatNum!=patient.PatNum) {
 				string logMsg=Lans.g("Statements","Mismatched PatNums detected between current patient and current statement:")+"\r\n"
 					+Lans.g("Statements","Statement PatNum:")+" "+statement.PatNum+" "+Lans.g("Statements","(assumed correct)")+"\r\n"
@@ -275,7 +304,7 @@ namespace OpenPmsDentalBusiness {
 			else {//Subject was not set.  Set str to the default billing email subject (the patient's clinic's own one since 26.2, P262-BILLING).
 				str=BillingDefaultsByClinic.GetString(PrefName.BillingEmailSubject,patient.ClinicNum);
 			}
-			emailMessage.Subject=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,EmailType.Regular);
+			emailMessage.Subject=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,EmailType.Regular,isExcludeTransfers);
 			if(statement.EmailBody!=null && statement.EmailBody!="") {
 				str=statement.EmailBody;//Set str to the email body if one was already set.
 			}
@@ -283,10 +312,10 @@ namespace OpenPmsDentalBusiness {
 				str=BillingDefaultsByClinic.GetString(PrefName.BillingEmailBodyText,patient.ClinicNum);
 			}
 			EmailType emailType=BillingEmailHtml.GetEmailTypeForStatement(statement,patient);//26.1: HTML and raw HTML bodies
-			emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,emailType);
+			emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,emailType,isExcludeTransfers);
 			BillingEmailHtml.ApplyEmailType(emailMessage,emailType);
 			if(emailMessage.HtmlType!=emailType) {//Markup that cannot be translated is sent as plain text.
-				emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,EmailType.Regular);
+				emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,EmailType.Regular,isExcludeTransfers);
 			}
 			emailMessage.MsgType=EmailMessageSource.Statement;
 			return emailMessage;
@@ -686,7 +715,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Brings the aging of every family that the statement bills up to date, then gives the statement their balances, for a statement that is about to be drawn: what its row says is then
-		///what the statement says ([StatementBalance] in the e-mail or text is read from the row). It is not saved here. Make the data set after this with isComputeAging false, so that nothing changes
+		///what the statement says ([StatementBalance] in the e-mail is read from the row, unless the statement covers only part of the account: GetAmountsForEmail). It is not saved here. Make the data set after this with isComputeAging false, so that nothing changes
 		///in between. isSuperFamily: a super family's statement, before SuperFamily is set. An invoice keeps the total of its adjustments in InsEst. The Billing List's statements are not made here:
 		///they keep the balances of their list, which was made right after an aging of all families. Direct way only: the OpenPMS API does this itself.</summary>
 		public static void AgeAndSetBalances(Statement statement,bool isSuperFamily=false) {

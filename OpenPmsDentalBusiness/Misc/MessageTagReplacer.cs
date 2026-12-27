@@ -10,9 +10,9 @@ namespace OpenPmsDentalBusiness {
 		public const string NAME_PREF_TAG="[namePref]";
 		public const string PATNUM_TAG="[PatNum]";
 		public const string CURMONTH_TAG="[currentMonth]";
-		///<summary>Tag is replaced by the current balance on the associated statement.</summary>
+		///<summary>Tag is replaced by the balance of the associated statement (Statements.GetAmountsForEmail).</summary>
 		public const string STATEMENT_BALANCE_TAG="[StatementBalance]";
-		///<summary>Tag is replaced by the current insurance estimate on the associated statement.</summary>
+		///<summary>Tag is replaced by the insurance estimate of the associated statement (Statements.GetAmountsForEmail).</summary>
 		public const string STATEMENT_INS_EST_TAG="[StatementInsuranceEst]";
 		public const string NAMEFL_NOPREF_TAG="[nameFLnoPref]";
 		public const string NAMEF_NOPREF_TAG="[nameFnoPref]";
@@ -32,8 +32,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Replaces the tags of a statement email's subject or body with the information from the patient and statement passed in. emailType is the kind of that
-		///text; a subject is plain.</summary>
-		public static string ReplaceTagsForStatement(string template,Patient patient,Statement statement,EmailType emailType) {
+		///text; a subject is plain. isExcludeTransfers: the statement was drawn without income transfers.</summary>
+		public static string ReplaceTagsForStatement(string template,Patient patient,Statement statement,EmailType emailType,bool isExcludeTransfers=false) {
 			if(string.IsNullOrEmpty(template)) {
 				return template;
 			}
@@ -47,10 +47,14 @@ namespace OpenPmsDentalBusiness {
 			ReplaceTags.ReplaceOneTag(stringBuilder,NAME_PREF_TAG,patient.Preferred,emailType);
 			ReplaceTags.ReplaceOneTag(stringBuilder,PATNUM_TAG,patient.PatNum.ToString(),emailType);
 			ReplaceTags.ReplaceOneTag(stringBuilder,CURMONTH_TAG,DateTime_.Now.ToString("MMMM"),emailType);
-			Statement statementDb=Statements.GetStatement(statement.StatementNum);//Retrieve the statement from the db to replace balance totals.
-			if(statementDb!=null) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_BALANCE_TAG,statementDb.BalTotal.ToStringNetFx("0.00"),emailType);
-				ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_INS_EST_TAG,statementDb.InsEst.ToStringNetFx("0.00"),emailType);
+			string text=stringBuilder.ToString();
+			if(text.Contains(STATEMENT_BALANCE_TAG,StringComparison.OrdinalIgnoreCase) || text.Contains(STATEMENT_INS_EST_TAG,StringComparison.OrdinalIgnoreCase)) {
+				Statement statementDb=Statements.GetStatement(statement.StatementNum);//Retrieve the statement from the db to replace balance totals.
+				if(statementDb!=null) {
+					Statements.GetAmountsForEmail(statementDb,isExcludeTransfers,out double balance,out double insEst);
+					ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_BALANCE_TAG,balance.ToStringNetFx("0.00"),emailType);
+					ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_INS_EST_TAG,insEst.ToStringNetFx("0.00"),emailType);
+				}
 			}
 			for(int i=0;i<_arrayRemovedUrlTags.Length;i++) {
 				ReplaceTags.ReplaceOneTag(stringBuilder,_arrayRemovedUrlTags[i],"",emailType);
