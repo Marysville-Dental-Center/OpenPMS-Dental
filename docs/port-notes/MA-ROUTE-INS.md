@@ -117,6 +117,7 @@ number in [section 9 of the design](../specs/api-insurance-setup.md#9-bugs-found
 | 40 | Filing Codes, Add, after a code was deleted | The new code goes last, at the highest place + 1. The program took the number of codes, the place of another code; it does the same as the API now | BUG 69 |
 | 41 | Combine Plans, Combine Carriers, Merge Discount Plans, with one that somebody else has just combined or deleted | Refused before anything is changed, in the program's words, and the list is read again. The program stopped with an error, or left the carrier out without a word | BUG 70 |
 | 42 | Two insurance categories at one place | The one with the lower number comes first. In the program the database decided; it does the same as the API now | BUG 71 |
+| 43 | The plan window, a carrier typed for insurance that had none | The two entries of the Audit Trail name only what there is: no ` has split` without a name before it, and no `changed from '' to ''` for what stayed empty | BUG 72 |
 
 Closed by the API and used since. 1 with `7c43fd0`: an entry of the Audit Trail names the computer and has the source None, or the 834 import's. The others with the service `842ec40dd`, read in its code:
 

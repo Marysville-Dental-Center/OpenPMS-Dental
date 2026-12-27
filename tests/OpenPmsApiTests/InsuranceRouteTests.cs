@@ -317,6 +317,10 @@ namespace OpenPmsApi.Tests {
 			_kit.Lists.RefusalNext=InsuranceKit.Refused(409,"in_use","A claim was made with this insurance.");
 			ApplicationException ex=Assert.Throws<ApplicationException>(() => InsPlanEditCalls.CancelNew(9,isNewPlan:true));
 			InsuranceKit.AssertSays("A claim was made with this insurance.",ex);
+			_kit.TakeRequests();
+			_kit.Lists.RefusalNext=InsuranceKit.NotThere();
+			InsPlanEditCalls.CancelNew(9,isNewPlan:true);//Somebody else has deleted it: no "Not found" for staff.
+			_kit.AssertRequests("POST /patplans/9/CancelNew");
 		}
 		#endregion Edit Insurance Plan
 

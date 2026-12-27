@@ -275,10 +275,15 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>Edit Insurance Plan closed without a save. Throws ApplicationException (InsuranceCalls.Refusing) when something refers to the new insurance
-		///already: it is kept.</summary>
+		///already: it is kept. Somebody else has deleted it meanwhile: there is nothing left to take back, and nothing to say.</summary>
 		public static void CancelNew(long patPlanNum,bool isNewPlan) {
 			InsuranceCalls.Refusing(() => {
-				InsuranceCalls.Post<ApiEmpty>(ApiOperations.CancelNewInsPlanEdit,new CancelNewInsPlanEditRequest { IsNewPlan=isNewPlan },nameof(PatPlan.PatPlanNum),patPlanNum);
+				try {
+					InsuranceCalls.Post<ApiEmpty>(ApiOperations.CancelNewInsPlanEdit,new CancelNewInsPlanEditRequest { IsNewPlan=isNewPlan },nameof(PatPlan.PatPlanNum),patPlanNum);
+				}
+				catch(ApiException ex) when(ex.Status==404) {
+					return;
+				}
 			});
 		}
 		#endregion Add and take back

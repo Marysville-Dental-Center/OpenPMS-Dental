@@ -767,7 +767,7 @@ Built in `OpenPmsDentalBusiness/Api/InsuranceSetup` and called at the top of the
 | Import from sheets, Add Many Patients | the questions first, then `coverPatients` |
 | Insurance Plans, Carriers, Move Subscribers | one call, no loop in the window, no preference as a lock |
 | Fee Tools | the seven runs with a polling progress window |
-| Procedure Codes | the grid's list saved with `saveFees`; its two logs per fee come from the API; a refused save keeps the typed fees on the screen (today they are lost) |
+| Procedure Codes | the grid's list saved with `saveFees`; its two logs per fee come from the API; a refused save keeps the typed fees on the screen (today they are lost). Two people change one fee: without the API the last save wins, and nobody is told; through the API the second save is refused, "Fees were changed by someone else". The API tells the two apart by the time of the fee's last change, `SecDateTEdit`, which each save moves on by at least one second, so two saves within one second are told apart too |
 | Edit Fee | a new fee is created on OK, not before the window opens |
 | Fee Schedule Groups, Claim Forms, Clearinghouse | the row with its list in one call |
 | Orthodontic insurance window (`FormOrthoPat`) | from the Account module: `updatePatPlan`; from the plan window it only fills the coverage, as today |
@@ -1002,6 +1002,8 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
     plans. Nothing was changed. Choose them from the list again.", and the list is read again. Nothing to change in the API.
 71. **Insurance categories at one place** (`CovCats`): the list was sorted by `CovOrder` alone, so for two at one place the database's order decided, and a new plan's benefits go to the first category of a kind. Up and Down can leave two at
     one place in a list that had some. **Fixed**: by `CovOrder`, then `CovCatNum`, as the API sorts them.
+72. **A carrier typed for insurance that had none** (`F/FormInsPlan.cs` `GetSecurityLogMessage`, `Carriers.GetSecurityLogMessage`): the Audit Trail's entry began with ` has split`, without a name before it, and the entry of the change had
+    a line `changed from '' to ''` for each field that stayed empty (an empty text beside none). **Fixed in the API**, which enters `New carrier X:` with its values, and only the fields that changed.
 
 ## 10. Questions for the owner
 
