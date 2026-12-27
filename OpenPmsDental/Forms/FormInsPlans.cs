@@ -211,6 +211,11 @@ namespace OpenPmsDental{
 			InsPlan[] insPlanSelectedArray=new InsPlan[gridMain.SelectedIndices.Length];
 			for(int i=0;i<insPlanSelectedArray.Length;i++){
 				insPlanSelectedArray[i]=InsPlans.GetPlan(PIn.Long(GetDataRow(gridMain.SelectedIndices[i])["PlanNum"].ToString()),null);
+				if(insPlanSelectedArray[i]==null) {//combined or deleted on another computer since the list was filled
+					MessageBox.Show(InsuranceCalls.GetGoneText("plans"));
+					FillGrid();
+					return;
+				}
 				insPlanSelectedArray[i].NumberSubscribers=PIn.Int(GetDataRow(gridMain.SelectedIndices[i])["subscribers"].ToString());
 			}
 			using FormInsPlansMerge formInsPlansMerge=new FormInsPlansMerge();

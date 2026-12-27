@@ -61,7 +61,7 @@ namespace OpenPmsDentalBusiness {
 
 		private class CovCatCache : CacheListAbs<CovCat> {
 			protected override List<CovCat> GetCacheFromDb() {
-				string command="SELECT * FROM covcat ORDER BY CovOrder";
+				string command="SELECT * FROM covcat ORDER BY CovOrder,CovCatNum";//of two at one place always the same one first, as the API: a new plan's benefits go to the first of a kind
 				return Crud.CovCatCrud.SelectMany(command);
 			}
 			protected override List<CovCat> TableToList(DataTable table) {

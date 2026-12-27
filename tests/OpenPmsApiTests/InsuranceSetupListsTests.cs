@@ -44,6 +44,8 @@ namespace OpenPmsApi.Tests {
 			DiscountPlans.MergeTwoPlans(new DiscountPlan { DiscountPlanNum=1 },new DiscountPlan { DiscountPlanNum=2 });
 			_kit.AssertRequests("POST /discountplans/1/Merge");
 			Assert.AreEqual("{\"FromDiscountPlanNum\":2}",listBodies.Single().ToJsonString());
+			_kit.Lists.RefusalNext=InsuranceKit.NotThere("FromDiscountPlanNum");
+			InsuranceKit.AssertGone("discount plans",Assert.Throws<ApiException>(() => DiscountPlans.MergeTwoPlans(new DiscountPlan { DiscountPlanNum=1 },new DiscountPlan { DiscountPlanNum=2 })));
 		}
 
 		[TestMethod]

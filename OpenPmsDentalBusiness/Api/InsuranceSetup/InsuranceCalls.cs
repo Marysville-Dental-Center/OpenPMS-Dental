@@ -195,6 +195,22 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			}
 		}
 
+		///<summary>What staff read when somebody else has combined or deleted one of the records they picked. The API checks that all are there before its first write.</summary>
+		public static string GetGoneText(string records) {
+			return Lans.g("InsuranceCalls","Somebody else has just combined or deleted one of these "+records+". Nothing was changed. Choose them from the list again.");
+		}
+
+		///<summary>Runs a save of several records picked from a list. When one of them is gone, that is said in the program's words (GetGoneText), not "Not found" or a number.
+		///records: "plans", "carriers", "discount plans".</summary>
+		public static T SayingWhatIsGone<T>(string records,Func<T> funcSave) {
+			try {
+				return funcSave();
+			}
+			catch(ApiException ex) when(ex.Status==404 || ex.FieldErrors.Any(x => x.Code=="not_found")) {
+				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,GetGoneText(records),null,ex);
+			}
+		}
+
 		public static void Refusing(Action actionSave) {
 			Refusing(() => {
 				actionSave();

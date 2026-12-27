@@ -997,6 +997,11 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
     where the list of networks has such a row, the carrier gets that one. **Fixed in the API**, which leaves the network alone.
 69. **A new filing code took the number of codes as its place** (`F/FormInsFilingCodes.cs`, Add): after a deletion it had the place of another, until Up or Down numbered the list. **Fixed**: the highest place + 1. For the
     API: the same for a code that is sent without a place, where it counts the codes.
+70. **Plans or carriers combined that somebody else has just combined or deleted** (`F/FormInsPlans.cs` Combine, `F/FormCarriers.cs` Combine, `F/FormDiscountPlanMerge.cs`): a plan that was gone stopped Combine Plans with an error of the
+    program, and a carrier that was gone was left out without a word. Through the API, whose check comes before its first write, staff read only "Not found", or a number. **Fixed**: "Somebody else has just combined or deleted one of these
+    plans. Nothing was changed. Choose them from the list again.", and the list is read again. Nothing to change in the API.
+71. **Insurance categories at one place** (`CovCats`): the list was sorted by `CovOrder` alone, so for two at one place the database's order decided, and a new plan's benefits go to the first category of a kind. Up and Down can leave two at
+    one place in a list that had some. **Fixed**: by `CovOrder`, then `CovCatNum`, as the API sorts them.
 
 ## 10. Questions for the owner
 

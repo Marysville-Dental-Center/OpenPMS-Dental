@@ -359,6 +359,9 @@ namespace OpenPmsDental{
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				pickedCarrierNums.Add(PIn.Long(_table.Rows[gridMain.SelectedIndices[i]]["CarrierNum"].ToString()));
 			}
+			if(!AreAllThere(pickedCarrierNums)) {
+				return;
+			}
 			using FormCarrierCombine formCarrierCombine=new FormCarrierCombine();
 			formCarrierCombine.ListCarrierNums=pickedCarrierNums;
 			formCarrierCombine.ShowDialog();
@@ -376,6 +379,7 @@ namespace OpenPmsDental{
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(InsuranceCalls.GetUserText(ex));
+				FillGrid();
 				return;
 			}
 			//Carriers Match automation conditions now hold the kept carrier (Carriers.Combine). The trigger and the automation windows read the
@@ -388,6 +392,21 @@ namespace OpenPmsDental{
 			string logText=Lan.g(this,"The following carriers were combined into")+$" '{carrierName}': {carrierNames}";
 			SecurityLogs.MakeLogEntry(EnumPermType.InsCarrierCombine,0,logText);
 			FillGrid();
+		}
+
+		///<summary>False, with a message and the list as it is now, when one of the carriers was combined or deleted on another computer since the list was filled.</summary>
+		private bool AreAllThere(List<long> listCarrierNums) {
+			int count=listCarrierNums.Distinct().Count();
+			if(Carriers.GetCarriers(listCarrierNums).Count==count) {
+				return true;
+			}
+			Carriers.RefreshCache();//one that was just added elsewhere is in the list already
+			if(Carriers.GetCarriers(listCarrierNums).Count==count) {
+				return true;
+			}
+			MessageBox.Show(InsuranceCalls.GetGoneText("carriers"));
+			FillGrid();
+			return false;
 		}
 
 		private bool VerifyCarrierCombineData(long pickedCarrierNum,List<long> listCarrierNums) {

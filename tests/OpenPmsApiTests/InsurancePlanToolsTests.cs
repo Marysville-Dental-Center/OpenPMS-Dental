@@ -151,6 +151,10 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual("{\"CarrierNums\":[4,5]}",_kit.GetBody());
 			Assert.AreEqual("Its claim history is in use.",listShown.Single());
+			foreach(string field in new[] { "","CarrierNums" }) {
+				_kit.Lists.RefusalNext=InsuranceKit.NotThere(field);
+				InsuranceKit.AssertGone("carriers",Assert.Throws<ApplicationException>(() => Carriers.Combine(new List<long> { 3,4 },3)));
+			}
 		}
 
 		[TestMethod]
@@ -184,6 +188,10 @@ namespace OpenPmsApi.Tests {
 			_kit.Lists.RefusalNext=InsuranceKit.Refused(409,"conflict","Another merge is running.");
 			insPlanMergeResult=InsPlans.Merge(listInsPlans,listInsPlans[0]);
 			InsuranceKit.AssertSays("Another merge is running.",insPlanMergeResult.ExceptionStopped);
+			foreach(string field in new[] { "","PlanNums" }) {
+				_kit.Lists.RefusalNext=InsuranceKit.NotThere(field);
+				InsuranceKit.AssertGone("plans",InsPlans.Merge(listInsPlans,listInsPlans[0]).ExceptionStopped);
+			}
 		}
 
 		[TestMethod]

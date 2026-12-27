@@ -272,6 +272,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   benefits": Preferences, Family - General, Insurance). The Audit Trail names each setting that was removed, with its value. Look at these three if you use clinics.
 - Opening a setup list (also appointment views, filing codes, supplies, problems and the ortho lists) or the Chart, or closing Definitions, no longer saves the order of the rows, or a NewCrop provider record; only
   a change to the list does.
+- Combining insurance plans, carriers or discount plans that somebody else has just combined or deleted says so, and the list is read again. Before, Combine Plans stopped with an error, and a carrier was left out without a word.
+- Two insurance categories at the same place in Insurance Categories are always in the same order, on every computer: a new plan's percentages and deductibles go to the first one of a kind.
 - A new insurance filing code and a new procedure button, or a button moved to another category, always go last in their list. After another one had been deleted, they could get the place of one that was there.
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
 - Deleting an auto note no longer deletes the form fields of other auto notes.

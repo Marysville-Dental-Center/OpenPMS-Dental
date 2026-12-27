@@ -117,6 +117,17 @@ namespace OpenPmsApi.Tests {
 			return new FakeSetupListsApi.Refusal(status,code,"Refused",x => x["detail"]=words);
 		}
 
+		///<summary>Of the records picked one is gone: the one that stays when field is empty, one that goes otherwise.</summary>
+		public static FakeSetupListsApi.Refusal NotThere(string field="") {
+			return field=="" ? new FakeSetupListsApi.Refusal(404,"not_found","Not found") : new FakeSetupListsApi.Refusal(422,"validation_failed","The request is not valid",
+				x => x["errors"]=new JsonArray(new JsonObject { ["field"]=field,["code"]="not_found",["message"]="not there: 7" }));
+		}
+
+		public static void AssertGone(string records,Exception? ex) {
+			Assert.IsNotNull(ex);
+			Assert.AreEqual("Somebody else has just combined or deleted one of these "+records+". Nothing was changed. Choose them from the list again.",InsuranceCalls.GetUserText(ex));
+		}
+
 		///<summary>What staff read of the refusal: its title, then the program's words.</summary>
 		public static void AssertSays(string words,Exception? ex) {
 			Assert.IsNotNull(ex);

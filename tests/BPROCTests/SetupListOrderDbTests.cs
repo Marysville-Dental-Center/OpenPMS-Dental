@@ -207,6 +207,58 @@ namespace BPROCTests {
 			Assert.AreEqual(3,insFilingCode!.ItemOrder);
 		}
 
+		///<summary>api-insurance-setup.md, bug 71: categories at one place came in whatever order the database gave them, and a new plan's benefits go to the first one of a kind.</summary>
+		[TestMethod]
+		public void InsuranceCategories_AtOnePlace_AreInTheOrderOfTheirNumbers() {
+			try {
+				foreach(int number in Enumerable.Range(0,200).Select(x => 800000+x*37%200)) {
+					DataCore.NonQ("INSERT INTO covcat (CovCatNum,Description,DefaultPercent,CovOrder,IsHidden,EbenefitCat) VALUES ("+POut.Int(number)+",'Example "+POut.Int(number)+"',-1,500,0,0)");
+				}
+				CovCats.RefreshCache();
+				List<long> listNums=CovCats.GetWhere(x => x.CovOrder==500).Select(x => x.CovCatNum).ToList();
+				CollectionAssert.AreEqual(Enumerable.Range(800000,200).Select(x => (long)x).ToList(),listNums);
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM covcat WHERE CovCatNum BETWEEN 800000 AND 800199");
+				CovCats.RefreshCache();
+			}
+		}
+
+		///<summary>api-insurance-setup.md, bug 70: a plan that was combined or deleted elsewhere stopped Combine Plans with an error of the program; a carrier was left out without a word.</summary>
+		[TestMethod]
+		public void PlansAndCarriers_CombinedAfterOneIsGone_SaysSo_AndTheListIsReadAgain() {
+			Carrier[] arrayCarriers=new[] { "Example Gone A","Example Gone B" }.Select(x => CarrierT.CreateCarrier(x)).ToArray();
+			InsPlan[] arrayInsPlans=arrayCarriers.Select(x => InsPlanT.CreateInsPlan(x.CarrierNum)).ToArray();
+			AssertSaysGone(() => new OpenPmsDental.FormInsPlans(),"FormInsTemplates_Load","DELETE FROM insplan WHERE PlanNum="+POut.Long(arrayInsPlans[1].PlanNum),"butMerge_Click","plans",1);
+			AssertSaysGone(() => new OpenPmsDental.FormCarriers(),"FormCarriers_Load","DELETE FROM carrier WHERE CarrierNum="+POut.Long(arrayCarriers[1].CarrierNum),"butCombine_Click","carriers",1);
+			Assert.IsNotNull(InsPlans.GetPlan(arrayInsPlans[0].PlanNum,null));
+		}
+
+		private static void AssertSaysGone(Func<OpenPmsDental.FormODBase> funcMake,string load,string command,string press,string records,int rowsAfter) {
+			int rows=0;
+			List<string> listMessages=WindowRig.Run(() => {
+				using OpenPmsDental.FormODBase form=funcMake();
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				((System.Windows.Forms.TextBoxBase)WindowRig.Get<object>(form,"textCarrier")).Text="Example Gone";
+				WindowRig.Call(form,load);
+				SelectInGrid(0)(form);
+				SelectInGrid(1)(form);
+				DataCore.NonQ(command);
+				Carriers.RefreshCache();
+				WindowRig.Call(form,press);
+				dynamic gridOD=WindowRig.Get<object>(form,"gridMain");
+				rows=gridOD.ListGridRows.Count;
+			},form => {
+				if(!form.Controls.Cast<System.Windows.Forms.Control>().Any(x => x.Text.StartsWith("Combine all these carriers",StringComparison.Ordinal))) {
+					return false;
+				}
+				form.BeginInvoke(new Action(() => ((System.Windows.Forms.Button)form.Controls.Find("butOK",true).Single()).PerformClick()));
+				return true;
+			});
+			StringAssert.Contains(string.Join("|",listMessages),"Somebody else has just combined or deleted one of these "+records+".");
+			Assert.AreEqual(rowsAfter,rows,records);
+		}
+
 		///<summary>api-setup-lists-2.md, bug 29: a new button took the number of buttons as its place, and one moved to another category the number of buttons there.</summary>
 		[TestMethod]
 		public void ProcedureButtons_ANewAndAMovedOneAfterADeletion_GoAfterEveryOther() {

@@ -46,8 +46,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		public static void Merge(long discountPlanNumInto,long discountPlanNumFrom) {
-			InsuranceCalls.Post<JsonObject>(ApiOperations.MergeDiscountPlans,new MergeDiscountPlansRequest { FromDiscountPlanNum=discountPlanNumFrom },
-				nameof(DiscountPlan.DiscountPlanNum),discountPlanNumInto);
+			InsuranceCalls.SayingWhatIsGone("discount plans",() => InsuranceCalls.Post<JsonObject>(ApiOperations.MergeDiscountPlans,
+				new MergeDiscountPlansRequest { FromDiscountPlanNum=discountPlanNumFrom },nameof(DiscountPlan.DiscountPlanNum),discountPlanNumInto));
 		}
 	}
 

@@ -19,7 +19,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			JsonObject jsonObjectBody=InsuranceCalls.ToBody(new MergeInsPlansRequest { PlanNums=listPlanNums.Where(x => x!=planNumInto).Distinct().ToList() });
 			jsonObjectBody[nameof(MergeInsPlansRequest.Answers)]=new JsonObject { [CodeBlueBookRowsDeleted]=InsuranceCalls.Yes };
 			try {
-				JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(ApiOperations.MergeInsPlans,jsonObjectBody,nameof(InsPlan.PlanNum),planNumInto,InsuranceCalls.TimeoutMany);
+				JsonObject jsonObject=InsuranceCalls.SayingWhatIsGone("plans",() => InsuranceCalls.Post<JsonObject>(ApiOperations.MergeInsPlans,jsonObjectBody,nameof(InsPlan.PlanNum),planNumInto,
+					InsuranceCalls.TimeoutMany));
 				insPlanMergeResult.ListPlanNumsMerged=(jsonObject["MergedPlanNums"] as JsonArray??new JsonArray()).Select(x => SetupLists.SetupListsApi.GetLong(x)).ToList();
 				insPlanMergeResult.ListErrors=(jsonObject["Refused"] as JsonArray??new JsonArray()).Select(x => (string?)x?["Reason"]??"").ToList();
 			}
