@@ -18,6 +18,12 @@ next runs then said that the list had not changed. Now a carrier keeps what the 
 was taken for every Canadian carrier that has none), one without a name is not added, a version is a number from 0 to 99, a transaction type may be `null`, and long texts are cut as the column stores them. Code: `ItransNCpl`.
 Through the API such a carrier is left out until the API takes it, because it refuses the whole list for it.
 
+## Deleted by somebody else during the save
+
+Edit Insurance Plan reads the patient's coverage, its subscription and its plan again while it saves. When another user had removed one of them in that moment, staff saw "Error Code 1" and a stack trace. Now
+the window says that the plan was removed, and nothing is saved (`FormInsPlan.GetPlanOfPatPlan`). A plan opened from the list of insurance plans had a message for this that was never reached; it shows now.
+Tests: `InsPlanSaveWindowTests`.
+
 ## Tests
 
 `OldRowsDbTests` in `M2INSPLANTests`, on its scratch database, synthetic data. Without the fixes 13 of its 15 cases fail; the other two are the ordinary ones, positions 1, 2, 3 with the second or the last

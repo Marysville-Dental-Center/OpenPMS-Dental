@@ -1919,15 +1919,16 @@ namespace OpenPmsDental {
 			_insPlan.MonthRenew=formInsBenefits.MonthRenew;
 		}
 
-		///<summary>Gets an employerNum based on the name entered. Called from FillCur</summary>
-		private void GetEmployerNum() {
+		///<summary>Gets an employerNum based on the name entered. Called from FillCur.  Returns false if the patient's plan is gone, which the user was told.</summary>
+		private bool GetEmployerNum() {
 			if(_insPlan.EmployerNum==0) {//no employer was previously entered.
 				if(textEmployer.Text=="") {
 					//no change - Use what's in the database if they truly didn't change anything (PlanCur has no emp, text is blank, and text was always blank, they didn't switch insplans)
 					if(_patPlan!=null && _employerNameOrig=="" && _insPlan.PlanNum==_insPlanOriginal.PlanNum) {
-						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-						InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);
+						InsPlan insPlanDB=GetPlanOfPatPlan();
+						if(insPlanDB==null) {
+							return false;
+						}
 						_insPlan.EmployerNum=insPlanDB.EmployerNum;
 						_insPlanOriginal.EmployerNum=insPlanDB.EmployerNum;
 					}
@@ -1947,14 +1948,16 @@ namespace OpenPmsDental {
 				else {
 					//no change - Use what's in the database
 					if(_patPlan!=null) {
-						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-						InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);
+						InsPlan insPlanDB=GetPlanOfPatPlan();
+						if(insPlanDB==null) {
+							return false;
+						}
 						_insPlan.EmployerNum=insPlanDB.EmployerNum;
 						_insPlanOriginal.EmployerNum=insPlanDB.EmployerNum;
 					}
 				}
 			}
+			return true;
 		}
 
 		private void butGetElectronic_Click(object sender,EventArgs e) {
@@ -2544,9 +2547,10 @@ namespace OpenPmsDental {
 		#endregion
 
 		private bool IsEmployerValid() {
-			PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-			InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-			InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);
+			InsPlan insPlanDB=GetPlanOfPatPlan();
+			if(insPlanDB==null) {
+				return false;
+			}
 			bool hasExistingEmployerChanged=(insPlanDB.CarrierNum!=0 && insPlanDB.EmployerNum!=_insPlan.EmployerNum && insPlanDB.PlanNum==_insPlan.PlanNum);//not new insplan and employer db not same as selection and insplan still used.
 			if(_employerNameOrig=="") {//no employer was previously entered.
 				if(textEmployer.Text=="") {
@@ -2617,9 +2621,10 @@ namespace OpenPmsDental {
 
 		private bool IsCarrierValid() {
 			Carrier carrierForm=GetCarrierFromForm();
-			PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-			InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-			InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);//Can have CarrierNum==0 if this is a new plan.
+			InsPlan insPlanDB=GetPlanOfPatPlan();//Can have CarrierNum==0 if this is a new plan.
+			if(insPlanDB==null) {
+				return false;
+			}
 			bool hasExistingCarrierChanged=(insPlanDB.CarrierNum!=_carrier.CarrierNum && insPlanDB.CarrierNum!=0 && insPlanDB.CarrierNum!=_carrierNumOrig);
 			if(_carrier.CarrierNum!=_carrierNumOrig && Carriers.Compare(carrierForm,_carrier)) {//Carrier was changed via "Pick From List" and not edited manually
 				if(Security.IsAuthorized(EnumPermType.InsPlanEdit,true)) {
@@ -2888,7 +2893,9 @@ namespace OpenPmsDental {
 			if(IsMadeByTheApi(isSaving)) {
 				return true;//the employer by its name and the out of network fee schedule, with the save
 			}
-			GetEmployerNum();
+			if(!GetEmployerNum()) {
+				return false;
+			}
 			if(isOutOfNetworkFeeSchedByName && !InsuranceCalls.IsOn()) {//through the API the schedule is made by Save, not for a benefits request
 				//add a fee schedule if needed
 				FeeSched feeSched=FeeScheds.GetByExactName(_carrier.CarrierName,FeeScheduleType.OutNetwork);
@@ -2918,16 +2925,17 @@ namespace OpenPmsDental {
 				if(_carrier.CarrierNum==_carrierNumOrig && Carriers.Compare(carrierForm,_carrier) && _insPlan.PlanNum==_insPlanOld.PlanNum) {
 					//carrier is the same as it was originally, use what's in db if editing a patient's patplan.
 					if(_patPlan!=null) {
-						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-						InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);
+						InsPlan insPlanDB=GetPlanOfPatPlan();
+						if(insPlanDB==null) {
+							return false;
+						}
 						_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
 						_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
 					}
 					else {
 						//Someone could have changed the insplan while the user was editing this window, do not overwrite the other users changes.
 						InsPlan insPlanDB=InsPlans.GetPlan(_insPlan.PlanNum,null);
-						if(insPlanDB.PlanNum==0) {
+						if(insPlanDB==null) {
 							MsgBox.Show(this,"Insurance plan has been combined or deleted since the window was opened.  Please press Cancel to continue and refresh the list of insurance plans.");
 							return false;
 						}
@@ -2959,11 +2967,17 @@ namespace OpenPmsDental {
 						//Another user could have edited this patient's plan at the same time and could have changed something about the pat plan so we need
 						//to go to the database an make sure that we are "not changing anything" by saving potentially stale data to the db.
 						//If we don't do this, then we would end up overriding any changes that other users did while we were in this edit window.
-						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-						planNumDb=insSubDB.PlanNum;
+						InsPlan insPlanOfPatPlan=GetPlanOfPatPlan();
+						if(insPlanOfPatPlan==null) {
+							return false;
+						}
+						planNumDb=insPlanOfPatPlan.PlanNum;
 					}
 					InsPlan insPlanDB=InsPlans.GetPlan(planNumDb,null);
+					if(insPlanDB==null) {
+						MsgBox.Show(this,"Insurance plan has been combined or deleted since the window was opened.  Please press Cancel to continue and refresh the list of insurance plans.");
+						return false;
+					}
 					_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
 					_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
 				}
@@ -3527,6 +3541,18 @@ namespace OpenPmsDental {
 				}
 			}
 			return false;
+		}
+
+		///<summary>The plan the patient's coverage has in the database now.  Null if another user removed the coverage, its subscription or the plan since the check at the start of the save; the user is told.
+		///Only when _patPlan is not null.</summary>
+		private InsPlan GetPlanOfPatPlan() {
+			PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
+			InsSub insSubDB=(patPlanDB==null) ? null : InsSubs.GetOne(patPlanDB.InsSubNum);
+			InsPlan insPlanDB=(insSubDB==null) ? null : InsPlans.GetPlan(insSubDB.PlanNum,null);
+			if(insPlanDB==null) {
+				MsgBox.Show(this,"This plan was removed by another user and no longer exists.");
+			}
+			return insPlanDB;
 		}
 
 		///<summary>This is related to insplan.PlanType, but that column is a string.

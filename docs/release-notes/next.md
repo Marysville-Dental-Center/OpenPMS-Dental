@@ -571,6 +571,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Insurance Plan: a patient's own benefits are saved together with a new plan, and a changed Rx BIN is saved.
 - Edit Insurance Plan: a new plan keeps the substitution codes and the "bill to insurance" overrides of the plan it was made from.
 - Edit Insurance Plan: Substitution Codes are saved with the plan, so Cancel leaves them as they were.
+- Edit Insurance Plan: when another user removes the plan while it is being saved, the program says so. Before, it showed "Error Code 1".
 - Edit Insurance Plan: Cancel at a question no longer leaves a new carrier, employer or fee schedule behind.
 - Edit Insurance Plan: changing a carrier's address, phone, name or ID keeps its tax ID, preauthorization codes, ERA settings and group on the new carrier.
 - Edit Insurance Plan: the "last verified" date can be saved for a plan that has none yet.

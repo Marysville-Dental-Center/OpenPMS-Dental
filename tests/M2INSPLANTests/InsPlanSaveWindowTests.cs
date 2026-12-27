@@ -106,16 +106,49 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(new DateTime(2026,12,2),InsVerifies.GetOneByFKey(covered.PatPlan.PatPlanNum,VerifyTypes.PatientEnrollment).DateLastVerified);
 		}
 
+		///<summary>Another user removes the coverage, or its subscription, after the check at the start of the save: the program says so and saves nothing. Before, it showed "Error Code 1. Please contact support".</summary>
+		[TestMethod]
+		public void ACoverageRemovedDuringTheSave_IsSaid() {
+			InsPlan plan=NewPlan(x => x.ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm));
+			foreach(string command in new[] { "DELETE FROM patplan WHERE PatPlanNum={0}","DELETE FROM inssub WHERE InsSubNum={1}" }) {
+				Covered covered=Cover(plan.PlanNum);
+				bool isFilled=true;
+				List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+					using FormInsPlan formInsPlan=new FormInsPlan(InsPlans.GetPlan(plan.PlanNum,new List<InsPlan>()),PatPlans.GetByPatPlanNum(covered.PatPlan.PatPlanNum),GetSub(covered.InsSub.InsSubNum));
+					typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+					DataCore.NonQ(string.Format(CultureInfo.InvariantCulture,command,covered.PatPlan.PatPlanNum,covered.InsSub.InsSubNum));
+					isFilled=(bool)typeof(FormInsPlan).GetMethod("FillPlanCurFromForm",INSTANCE)!.Invoke(formInsPlan,new object[] { true })!;
+				});
+				Assert.IsFalse(isFilled);
+				StringAssert.Contains(listMessages.Single(),"This plan was removed by another user and no longer exists.");
+			}
+		}
+
+		///<summary>The same from the list of insurance plans, where the window has no patient. Its message for this was never reached.</summary>
+		[TestMethod]
+		public void APlanOfTheListDeletedMeanwhile_IsSaid() {
+			InsPlan plan=NewPlan(x => x.ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm));
+			bool isFilled=true;
+			List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+				using FormInsPlan formInsPlan=new FormInsPlan(InsPlans.GetPlan(plan.PlanNum,new List<InsPlan>()),null!,null!);
+				typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+POut.Long(plan.PlanNum));
+				isFilled=(bool)typeof(FormInsPlan).GetMethod("FillPlanCurFromForm",INSTANCE)!.Invoke(formInsPlan,new object[] { true })!;
+			});
+			Assert.IsFalse(isFilled);
+			StringAssert.Contains(listMessages.Single(),"Insurance plan has been combined or deleted since the window was opened.");
+		}
+
 		[TestMethod]
 		public void CarrierEmployerAndFeeSchedule_AreMadeAfterTheLastQuestion() {
 			//The questions are message boxes, which a test cannot answer, so the order is read from the source.
 			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormInsPlan.cs"))).Replace("\r\n","\n");
 			string fill=GetMethod(source,"private bool FillPlanCurFromForm(");
 			int indexLastQuestion=fill.LastIndexOf("MsgBox.Show(",StringComparison.Ordinal);
-			foreach(string make in new[] { "FillCarrierOfPlan(isSaving)","GetEmployerNum();","FeeScheds.Insert(" }) {
+			foreach(string make in new[] { "FillCarrierOfPlan(isSaving)","GetEmployerNum()","FeeScheds.Insert(" }) {
 				Assert.IsTrue(fill.IndexOf(make,StringComparison.Ordinal)>indexLastQuestion,make+" comes after every question.");
 			}
-			Assert.IsTrue(fill.IndexOf("FillCarrierOfPlan(isSaving)",StringComparison.Ordinal)<fill.IndexOf("GetEmployerNum();",StringComparison.Ordinal),
+			Assert.IsTrue(fill.IndexOf("FillCarrierOfPlan(isSaving)",StringComparison.Ordinal)<fill.IndexOf("GetEmployerNum()",StringComparison.Ordinal),
 				"The carrier's own questions come before the employer is made.");
 			string carrier=GetMethod(source,"private bool FillCarrierOfPlan(");
 			Assert.IsTrue(carrier.IndexOf("CheckForReceivedClaims()",StringComparison.Ordinal)<carrier.IndexOf("Carriers.GetIdentical(",StringComparison.Ordinal));
