@@ -509,6 +509,44 @@ clean-up while filling the grid becomes part of deleting the sheet, in the API.
 `importEhrValueSets` (files, a job with progress), `createEncountersFromProcedures` `{DateFrom, DateTo, Code}`. Order in a merge: preference, linked rows, definition last;
 stopped, it can be run again.
 
+**4.18 What the import of a form points out, and what it leaves to staff** (owner, 2026-12-27: "Point out similar names", "Don't pre-tick stops", "Show text of Other"). The rules are the program's
+(`B/EForms/NameLikeness.cs`, `B/EForms/HealthImportMatch.cs`); an import that the API carries out itself follows the same ones.
+
+*Similar names, decided.* An entry that a form adds to the allergies, medications or problems is compared with what the patient has now (an "Other" entry by its text) and, when the practice's list does not have the name
+itself, with the names shown in that list. When it looks almost like one of them, the import window says so in the row's Import Value, below what the row does: `Looks almost like "Ibuprofen", which the patient has.` It is a hint only: it
+sets no tick, takes none away and is never sent or stored as an answer. "Almost" means:
+
+1. Upper and lower case, accents, spaces and punctuation don't count. Neither does a strength: a number with its unit (200 mg, 10-325 mg, 0.5 %), and for a medication also a bare number.
+2. The words are compared one by one. A word of fewer than five letters, or one with a digit in it (B12), must be the same. A longer one may have one difference (a letter more, less or other, or two neighbours swapped) for
+   each three letters of the shorter word, at most three; only one when the first letter is another.
+3. Names with a different number of words are compared as if they were written without spaces.
+4. A name that is the same (any case, spaces around it) is not "almost": it is the entry the patient has (bugs 106 to 115). A name that differs by its strength alone is pointed out.
+
+So Ibuprofen and Ibuprofin, Xanax and Zanax get a hint, and so do different medicines that look alike: hydroxyzine and hydralazine, prednisone and prednisolone, quinine and quinidine. A hint therefore never says that two
+names mean the same. Clonidine and Klonopin get none, nor do bupropion and buspirone: too much of the word differs. Among 176 much used medicines three pairs get one, so a hint stays rare.
+
+*An eForm that is imported by itself* (4.16, `EFormAuto`) does what it did without the hint. It makes no alert and no task; what it tells staff is the message to the user who saved the form and the form's line in the Audit Trail
+(permission `EFormImport`), with what was not imported. The hint is a line in both: `Check the name of allergy "Penicilin": it looks almost like "Penicillin" in the list.`
+
+*Stops without a tick, decided.* A medication that the form lacks is ticked to be marked inactive only when the form is known to have shown it to the patient:
+
+- The form was filled in the program (`eform.Status` None). Then `EFormFiller` filled it from the chart, and the layout that is stored with the filled form (`PrefillCol1`, in the field's `ValueLabel`) says whether the medication list was
+  filled too. The definition is not asked: it may have been changed since.
+- The medication was not entered or changed after the form (`medicationpat.DateTStamp`, `eform.DateTimeShown`).
+
+Everything else counts as an empty list, also a form filled on another device or by another program (`Status` Filled): the stored form does not say what it showed. The row is listed as `(not on the form)`, `(tick to mark inactive)`. The program stores an
+empty list the same way whether the patient ticked None or left it alone, so None on such a list is offered without a tick too.
+
+*An eForm that is imported by itself* never touches medications, so it stops none. When its medication list was not known to be filled and lacks medications that the patient has, the message and the Audit Trail name them.
+
+*Allergies and problems:* the same can happen, but only with a form filled elsewhere. In the program their boxes are always filled from the chart, with no setting against it, and an eForm that is imported by itself is always one of these. Of
+a form filled elsewhere, an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before. A sheet stops by a No only, which is an answer.
+
+*Text of Other, decided.* Reconcile Problems shows a problem of the patient that was entered as Other with its text, "Other - Vertigo", as the import window does. The list below it has the text in its Notes.
+
+*Not decided:* whether a name that contains the other one ("Penicillin" and "Penicillin V Potassium", "Lisinopril" and "Lisinopril 10 MG Oral Tablet") is pointed out too (now it is not, unless only a strength is left over); whether what the patient no
+longer has is compared (now it is not); whether the Reconcile windows, which take a received summary and not a form, point out similar names (now they do not).
+
 ## 5. Operations
 
 ### 5.1 Permissions that do not fit
