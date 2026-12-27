@@ -63,7 +63,7 @@ LOG_CLASSES = {"SecurityLogs", "Signalods", "SecurityLogHashes", "EntryLogs", "C
 # Operations made for a screen, by hand: what the specification has today for the joined reads of the program.
 SCREENS = {
     "AccountModules": "getAccountLedger", "FamilyModules": "getFamilyModule", "ChartModules": "getChartProgressNotes", "Ledgers": "getAccountAging",
-    "Patients.GetPtDataTable": "searchPatientsSimple",
+    "Patients.GetPtDataTable": "searchPatients",
     "Patients.GetFamily": "getPatientFamily", "Recalls.GetRecallList": "listRecallList", "RpAging": "getAgingReport", "RpServiceDateView": "getAccountServiceDateView",
     "ServiceDateViews": "getAccountServiceDateView", "InsVerifies": "listInsVerifyWorklist", "RpProcNotBilledIns": "listProceduresNotBilled",
 }

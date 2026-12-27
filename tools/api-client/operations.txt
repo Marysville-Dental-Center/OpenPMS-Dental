@@ -702,7 +702,7 @@ removeFromSuperFamily
 replacePatientRaces
 restrictFamilySchedules
 savePatientEdit
-searchPatientsSimple
+searchPatients
 setFamilyBillingType
 setOrthoChartLock
 setPatientGuarantor

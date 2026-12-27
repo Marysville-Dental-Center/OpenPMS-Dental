@@ -60,19 +60,23 @@ def describe(bundle, rows="ColorList"):
     return gen.RowTables(gen.Generator(bundle), gen.parse_rows(rows), lambda class_name, column: class_name + column + "Kind")
 
 
+def says(column, compare="Equals", key="small"):
+    return {"Column": column, "Compare": compare, "Key": key}
+
+
 def with_filters(filters, columns=None):
-    """The specification with a list by filters: {name: schema, or (schema, x-filter), or (schema, None) for one that does not say what it compares}."""
+    """The specification with a list by filters: {name: schema, or (schema, x-filter), or (schema, None) for one that does not say what it compares}. The
+    first compares the column of its name."""
     bundle = make_bundle(columns, lists=False)
     page = {"type": "object", "properties": {"Items": {"type": "array", "items": ref("ColorList")}, "Next": {"type": ["string", "null"]}}}
     op = operation("listColorLists", page)
     op["parameters"] = [{"name": "Limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500}},
                         {"name": "Offset", "in": "query", "schema": {"type": "integer", "minimum": 0}}]
     for name, schema in filters.items():
-        parameter = {"name": name, "in": "query", "description": "Only items whose " + name + " is this value.", "schema": schema}
-        if isinstance(schema, tuple):
-            parameter.update({"description": "In words of its own.", "schema": schema[0]})
-            if schema[1] is not None:
-                parameter["x-filter"] = schema[1]
+        schema, declared = schema if isinstance(schema, tuple) else (schema, says(name))
+        parameter = {"name": name, "in": "query", "description": "In words of its own.", "schema": schema}
+        if declared is not None:
+            parameter["x-filter"] = declared
         op["parameters"].append(parameter)
     bundle["paths"]["/colorlists"]["get"] = op
     return bundle
@@ -150,64 +154,96 @@ class RowTablesTests(unittest.TestCase):
     COLUMNS = {"Shade": ref("Shade"), "Seen": {"type": ["string", "null"], "format": "date-time"}, "IsOld": {"type": "boolean"}}
     KEYS = {"type": "array", "maxItems": 200, "items": {"type": "integer", "format": "int64", "minimum": 1}}
 
-    def test_a_filter_made_from_a_column_compares_its_value(self):
-        bundle = with_filters({"Name": {"type": "string", "maxLength": 30}, "ItemOrder": {"type": "integer", "format": "int32", "minimum": 0},
-                               "Shade": ref("Shade"), "IsOld": {"type": "boolean"}}, dict(self.COLUMNS, DateTStamp={"type": "string", "format": "date-time"}))
-        bundle["components"]["parameters"] = {"DateTStamp": {"name": "DateTStamp", "in": "query", "schema": {"type": "string", "format": "date-time"}}}
-        bundle["paths"]["/colorlists"]["get"]["parameters"].append({"$ref": "#/components/parameters/DateTStamp"})
-        row_tables = describe(bundle)
-        self.assertEqual([(x[0], x[1], x[2], x[4]) for x in row_tables.tables[0]["filters"]], [
-            ("Name", "string", ["maxLength:30"], ("Name", "equals", False)), ("ItemOrder", "long", ["minimum:0"], ("ItemOrder", "equals", False)),
-            ("Shade", "global::OpenPmsDentalBusiness.ColorListShadeKind", ["ApiRowTables._enumShade"], ("Shade", "equals", False)),
-            ("IsOld", "bool", [], ("IsOld", "equals", False)), ("DateTStamp", "DateTime", ["hasTime:true"], ("DateTStamp", "from", False))])
+    def test_a_filter_by_a_columns_value(self):
+        row_tables = describe(with_filters({"Name": {"type": "string", "maxLength": 30}, "ItemOrder": {"type": "integer", "format": "int32", "minimum": 0},
+                                            "Shade": ref("Shade"), "IsOld": {"type": "boolean"}}, self.COLUMNS))
+        self.assertEqual([x[:3] for x in row_tables.tables[0]["filters"]], [
+            ("Name", "string", ["maxLength:30"]), ("ItemOrder", "long", ["minimum:0"]),
+            ("Shade", "global::OpenPmsDentalBusiness.ColorListShadeKind", ["ApiRowTables._enumShade"]), ("IsOld", "bool", [])])
         text = gen.render_filters(PIN, row_tables)
         for words in ("public sealed class ColorListFilter:ApiRowFilter<global::OpenPmsDentalBusiness.ColorList> {",
-                      "///<summary>DateTStamp is this value or a later one.</summary>", "apiRowQuery.Add(nameof(Name),Name,maxLength:30);"):
+                      "apiRowQuery.Add(nameof(Name),Name,maxLength:30);"):
             self.assertIn(words, text)
         self.assertNotIn("Limit", text)
         self.assertIn("rowsOfPage:500", gen.render_rows(PIN, row_tables))
         self.assertNotIn("keysFilter", gen.render_rows(PIN, row_tables))
 
-    def test_a_filter_that_does_not_say_what_it_compares_is_not_made(self):
+    def test_a_filter_described_in_words_only_is_not_made_unless_it_is_named(self):
         # The name of a column, too: this one could be the start of a name, or the digits of a number.
-        row_tables = describe(with_filters({"Name": ({"type": "string"}, None), "ColorListNums": (self.KEYS, None), "ItemOrder": {"type": "integer"}}))
+        filters = {"Name": ({"type": "string"}, "Special"), "ColorListNums": (self.KEYS, None), "ItemOrder": {"type": "integer"}}
+        row_tables = describe(with_filters(filters))
         self.assertEqual(row_tables.tables[0]["unsaid"], ["Name", "ColorListNums"])
         self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["ItemOrder"])
-        self.assertIn("Not made until the specification says what they compare: Name, ColorListNums.", gen.render_filters(PIN, row_tables))
+        self.assertIn("Not made, since the specification says in words only what they compare: Name, ColorListNums.", gen.render_filters(PIN, row_tables))
         self.assertNotIn("keysFilter", gen.render_rows(PIN, row_tables))
+        row_tables = describe(with_filters(filters), "ColorList\nColorList?Name the name or the shade begins with this text")
+        self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["Name", "ItemOrder"])
+        self.assertIn("///<summary>the name or the shade begins with this text.</summary>", gen.render_filters(PIN, row_tables))
+
+    def test_a_filter_that_no_index_serves_is_not_made_unless_it_is_named(self):
+        filters = {"Name": ({"type": "string"}, says("Name", key="none")), "ItemOrder": ({"type": "integer"}, says("ItemOrder", key="IdxItemOrder"))}
+        row_tables = describe(with_filters(filters))
+        self.assertEqual(row_tables.tables[0]["slow"], ["Name"])
+        self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["ItemOrder"])
+        self.assertIn("Not made, since no index serves them: Name.", gen.render_filters(PIN, row_tables))
+        row_tables = describe(with_filters(filters), "ColorList\nColorList?Name a small table")
+        self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["Name", "ItemOrder"])
+        self.assertEqual(row_tables.tables[0]["not_served"], {})
+        for line, words in (("ColorList?ItemOrder why", "is made without its line"), ("ColorList?Gone why", "ColorList?Gone is no filter")):
+            self.assert_stops(words, lambda: describe(with_filters(filters), "ColorList\n" + line))
+        self.assert_stops("has no list", lambda: describe(make_bundle(), "ColorList\nColorList?Name why"))
+        filters = with_filters(filters)
+        filters["paths"]["/colorlists"]["get"]["parameters"][2]["required"] = True
+        self.assert_stops("no index serves it", lambda: describe(filters))
 
     def test_what_the_specification_says_of_a_filter(self):
         shade = "global::OpenPmsDentalBusiness.ColorListShadeKind"
+        day = {"type": "string", "format": "date"}
         row_tables = describe(with_filters({
-            "ColorListNums": (self.KEYS, {"column": "ColorListNum", "comparison": "in", "key": True}),
-            "Shades": ({"type": "array", "items": ref("Shade")}, {"column": "Shade", "comparison": "in"}),
-            "SeenFrom": ({"type": "string", "format": "date"}, {"column": "Seen", "comparison": "from"}),
-            "SeenTo": ({"type": "string", "format": "date"}, {"column": "Seen", "comparison": "to"}),
-            "Label": ({"type": "string"}, {"column": "Name", "comparison": "equals"}),
-            "Names": ({"type": "array", "items": {"type": "string"}}, {"column": "Name", "comparison": "in"})}, self.COLUMNS))
+            "ColorListNums": (self.KEYS, says("ColorListNum", "In", "PRIMARY")), "Shades": ({"type": "array", "items": ref("Shade")}, says("Shade", "In")),
+            "SeenFrom": (day, says("Seen", "From")), "SeenTo": (day, says("Seen", "To")), "SeenBefore": (day, says("Seen", "Before")), "SeenAfter": (day, says("Seen", "After")),
+            "Label": ({"type": "string"}, says("Name")), "Start": ({"type": "string"}, says("Name", "StartsWith")), "Words": ({"type": "string"}, says("Name", "Contains")),
+            "IsSeen": ({"type": "boolean"}, says("Seen", "IsSet")), "IsUnseen": ({"type": "boolean"}, says("Seen", "IsNotSet"))}, self.COLUMNS))
         self.assertEqual([x[:3] for x in row_tables.tables[0]["filters"]], [
             ("ColorListNums", "IReadOnlyCollection<long>", ["minimum:1", "maxItems:200"]),
-            ("Shades", "IReadOnlyCollection<" + shade + ">", ["ApiRowTables._enumShade"]), ("SeenFrom", "DateTime", ["hasTime:false"]),
-            ("SeenTo", "DateTime", ["hasTime:false"]), ("Label", "string", []), ("Names", "IReadOnlyCollection<string>", [])])
-        self.assertEqual(row_tables.tables[0]["unsaid"], [])
+            ("Shades", "IReadOnlyCollection<" + shade + ">", ["ApiRowTables._enumShade"])]
+            + [("Seen" + x, "DateTime", ["hasTime:false"]) for x in ("From", "To", "Before", "After")]
+            + [(x, "string", []) for x in ("Label", "Start", "Words")] + [("IsSeen", "bool", []), ("IsUnseen", "bool", [])])
+        self.assertEqual((row_tables.tables[0]["unsaid"], row_tables.tables[0]["slow"]), ([], []))
         text = gen.render_rows(PIN, row_tables)
         for words in ('list:new ApiOperation("listColorLists"', 'keysFilter:"ColorListNums"', "keysMaximum:200"):
             self.assertIn(words, text)
         text = gen.render_filters(PIN, row_tables)
-        for words in ("///<summary>Seen is this value or an earlier one.</summary>", "///<summary>Name is this value.</summary>",
-                      "apiRowQuery.Add(nameof(ColorListNums),ColorListNums,minimum:1,maxItems:200);"):
-            self.assertIn(words, text)
+        for words in ("Seen is this value or an earlier one (a day counts whole).", "Name is this value.", "Name begins with this text.", "Seen is not set (true) or is (false).",
+                      "Seen is earlier than this value.", "Name has this text in it."):
+            self.assertIn("///<summary>" + words + "</summary>", text)
+        self.assertIn("apiRowQuery.Add(nameof(ColorListNums),ColorListNums,minimum:1,maxItems:200);", text)
 
     def test_what_the_generator_does_not_know_of_a_filter_stops(self):
+        text = {"type": "string"}
         for schema, declared, words in (
-                ({"type": "string"}, {"column": "Name", "comparison": "startsWith"}, "compares by startsWith"),
-                ({"type": "string"}, {"column": "Gone", "comparison": "equals"}, "names Gone"),
-                ({"type": "string"}, {"column": "Name", "comparison": "equals", "leavesOut": "x"}, "has leavesOut"),
-                ({"type": "string"}, "Name", "has its form"),
-                ({"type": "string"}, {"column": "Name", "comparison": "in"}, "does not fit"),
-                (self.KEYS, {"column": "ColorListNum", "comparison": "equals"}, "does not fit"),
-                (self.KEYS, {"column": "ItemOrder", "comparison": "in", "key": True}, "does not fit")):
+                (text, says("Name", "EndsWith"), "compares by EndsWith"), (text, says("Gone"), "names Gone"),
+                (text, dict(says("Name"), LeavesOut="x"), "has LeavesOut"), (text, "Name", "has its form"),
+                (text, says("Name", "In"), "does not fit"), (self.KEYS, says("ColorListNum"), "does not fit"), (text, says("Name", "IsSet"), "does not fit"),
+                ({"type": "boolean"}, says("Name", "Contains"), "does not fit"), (text, {"Column": "Name", "Compare": "Equals"}, "does not fit")):
             self.assert_stops("the filter Odd of ColorList: x-filter " + words, lambda: describe(with_filters({"Odd": (schema, declared)})))
+
+    def test_what_makes_a_screen_out_of_date(self):
+        bundle = with_filters({})
+        op = bundle["paths"]["/colorlists"]["get"]
+        self.assertNotIn("changedBy", gen.render_rows(PIN, describe(bundle)))
+        op["x-changed-by"] = {"Events": [{"Types": ["patient.*", "claim.updated"], "By": "PatNum"}, {"Types": ["definition.*"], "By": "All"}],
+                              "Also": ["Date", "Preferences"], "Preferences": ["ShowsColors"]}
+        self.assertIn('changedBy:new ApiChangedBy(new ApiChangedByEvents[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"patient.*","claim.updated"),'
+                      'new ApiChangedByEvents(ApiChangedByMember.All,"definition.*") },isByDate:true,preferences:new[] { "ShowsColors" })',
+                      gen.render_rows(PIN, describe(bundle)))
+        op["x-changed-by"] = {"Also": ["Clock"]}
+        self.assertIn("new ApiChangedBy(new ApiChangedByEvents[] {  },isByClock:true)", gen.render_rows(PIN, describe(bundle)))
+        for declared, words in (("patient.*", "a form"), ({"Events": [], "Screens": 1}, "a form"), ({"Events": [{"Types": ["a.*"], "By": "ProvNum"}]}, "an event"),
+                                ({"Events": [{"Types": [], "By": "All"}]}, "an event"), ({"Events": [{"Types": ["Patient *"], "By": "All"}]}, "an event"), ({"Also": ["Weather"]}, "Weather"), ({"Also": ["Preferences"]}, "without saying so"),
+                                ({"Events": []}, "names no event"), ({"Events": [{"Types": ["a.*"], "By": "All"}], "Preferences": ["X"]}, "without saying so")):
+            op["x-changed-by"] = declared
+            self.assert_stops(words, lambda: describe(bundle))
 
     def test_a_table_without_a_list_has_no_filters(self):
         row_tables = describe(make_bundle())
@@ -215,9 +251,8 @@ class RowTablesTests(unittest.TestCase):
         self.assertNotIn("rowsOfPage", gen.render_rows(PIN, row_tables))
 
     def test_a_filter_it_cannot_tell_stops_with_its_name(self):
-        says = {"column": "Name", "comparison": "equals"}
-        self.assert_stops("filter Odd of ColorList", lambda: describe(with_filters({"Odd": ({"type": "object"}, says)})))
-        self.assert_stops("filter Odd of ColorList", lambda: describe(with_filters({"Odd": ({"type": "string", "format": "uri"}, says)})))
+        self.assert_stops("filter Odd of ColorList", lambda: describe(with_filters({"Odd": ({"type": "object"}, says("Name"))})))
+        self.assert_stops("filter Odd of ColorList", lambda: describe(with_filters({"Odd": ({"type": "string", "format": "uri"}, says("Name"))})))
         self.assert_stops("filter Odd-One of ColorList", lambda: describe(with_filters({"Odd-One": {"type": "boolean"}})))
 
     def test_a_list_of_something_else_stops(self):
@@ -225,25 +260,54 @@ class RowTablesTests(unittest.TestCase):
         bundle["paths"]["/colorlists"]["get"]["responses"]["200"] = content({"type": "object", "properties": {"Items": {"type": "array", "items": ref("Shade")}}})
         self.assert_stops("is not its row", lambda: describe(bundle))
 
-    def test_a_patients_own_data_is_no_filter(self):
-        filters = {"Name": {"type": "string"}, "Birthdate": {"type": "string", "format": "date"}, "ToothNum": {"type": "string"},
-                   "Phones": ({"type": "array", "items": {"type": "string"}}, {"column": "Name", "comparison": "in"}),
-                   "Opens": {"type": "string", "format": "date"}}
-        columns = {"Birthdate": {"type": ["string", "null"], "format": "date"}, "ToothNum": {"type": "string"}, "Opens": {"type": "string", "format": "date"}}
-        self.assertEqual(describe(with_filters(filters, columns)).tables[0]["private"], [])
-        #The same list once a row is about a patient.
-        row_tables = describe(with_filters(filters, dict(columns, PatNum={"type": ["integer", "null"], "format": "int64"})))
-        self.assertEqual(row_tables.tables[0]["private"], ["Name", "Birthdate", "Phones"])
-        self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["ToothNum", "Opens"])
-        self.assertIn("Not made, since an address holds no patient's data: Name, Birthdate, Phones.", gen.render_filters(PIN, row_tables))
+    def test_what_is_personal_is_no_filter(self):
+        filters = {"Name": {"type": "string"}, "NameStarts": ({"type": "string"}, says("Name", "StartsWith")), "Words": ({"type": "string"}, "Special"), "ItemOrder": {"type": "integer"}}
+        bundle = with_filters(filters)
+        self.assertEqual(describe(bundle, "ColorList\nColorList?Words staff want it").tables[0]["private"], [])
+        parameters = {x["name"]: x for x in bundle["paths"]["/colorlists"]["get"]["parameters"]}
+        for name in ("Name", "NameStarts", "Words"):
+            parameters[name]["x-personal"] = True
+        row_tables = describe(bundle)
+        self.assertEqual(row_tables.tables[0]["private"], ["Name", "NameStarts", "Words"])
+        self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["ItemOrder"])
+        self.assertIn("Not made, since an address holds nothing personal: Name, NameStarts, Words.", gen.render_filters(PIN, row_tables))
+        self.assert_stops("no filter that can be made", lambda: describe(bundle, "ColorList\nColorList?Words staff want it"))
+        parameters["Name"]["required"] = True
+        self.assert_stops("something personal", lambda: describe(bundle))
+
+    def test_the_marks_of_an_operation(self):
+        bundle = make_bundle({"Token": {"type": "string", "x-secret": True}})
+        text = lambda op, method="get": gen.cs_operation(gen.Generator(bundle).describe("/colorlists", {}, method, op))
+        plain = text(operation("getShade", ref("Shade")))
+        self.assertEqual([x for x in ("isAsOfAlways", "isAnswerSecret", "screens", "changedBy") if x in plain], [])
+        self.assertIn(",isAsOfAlways:true,changedBy:", text(dict(operation("getShade"), **{"x-changed-by": {"Also": ["Date"]}})))
+        self.assertIn(",isAsOfAlways:true)", text(dict(operation("getShade"), **{"x-lists": []})))
+        self.assertIn(",isAnswerSecret:true)", text(operation("getColorList", {"type": "array", "items": ref("ColorList")})))
+        self.assertNotIn("isAnswerSecret", text(operation("createColorList", ref("Shade"), ref("ColorList")), "post"))
+        self.assertIn(',screens:new[] { "getShade","getOther" })', text(dict(operation("saveShade"), **{"x-screens": ["getShade", "getOther"]}), "post"))
+
+    def test_a_key_that_cannot_be_null_is_a_number(self):
+        columns = {x: dict({"type": y, "format": "int64"}, **z) for x, y, z in (("ShadeNum", ["integer", "null"], {"x-references": "shade.ShadeNum"}),
+                   ("OtherNum", ["integer", "null"], {}), ("FShadeNum", "integer", {"x-references": "shade.ShadeNum"}))}
+        kinds = {x[0]: x[1] for x in describe(make_bundle(columns, lists=False)).tables[0]["columns"]}
+        self.assertEqual([kinds[x] for x in ("ColorListNum", "ShadeNum", "OtherNum", "FShadeNum")], ["Key", "Key", "Key", "Whole"])
+
+    def test_a_read_by_post(self):
+        self.assertNotIn("isReadsOnly", gen.cs_operation(gen.Generator(with_filters({})).describe("/colorlists", {}, "post", operation("searchColorLists"))))
+        op = dict(operation("searchColorLists"), **{"x-reads-only": True})
+        generator = gen.Generator(with_filters({}))
+        self.assertIn(",isReadsOnly:true)", gen.cs_operation(generator.describe("/colorlists/Search", {}, "post", op)))
+        self.assert_stops("nothing of a save", lambda: generator.describe("/colorlists/Search", {}, "put", op))
+        op["parameters"] = [{"name": "Idempotency-Key", "in": "header"}]
+        self.assert_stops("nothing of a save", lambda: generator.describe("/colorlists/Search", {}, "post", op))
 
     def test_the_type_of_an_enum_is_read_from_the_class(self):
         self.assertEqual(gen.read_enum_type("Appointment", "AptStatus"), "ApptStatus")
         self.assert_stops("Appointment.Gone", lambda: gen.read_enum_type("Appointment", "Gone"))
 
     def test_the_list(self):
-        self.assertEqual(gen.parse_rows("# x\nDef\nDef.Old no longer used # why\nDef+Confirm asked first\n"),
-                         {"Def": {"Old": "no longer used", "+Confirm": "asked first"}})
+        self.assertEqual(gen.parse_rows("# x\nDef\nDef.Old no longer used # why\nDef+Confirm asked first\nDef?Hidden a small table\n"),
+                         {"Def": {"Old": "no longer used", "+Confirm": "asked first", "?Hidden": "a small table"}})
         for text, words in (("Def\nDef\n", "twice"), ("Def.Old gone\n", "not named above"), ("Def\nDef.Old\n", "line 2"), ("Def x\n", "line 1")):
             self.assert_stops(words, lambda: gen.parse_rows(text))
         self.assert_stops("is served", lambda: describe(make_bundle(), "ColorList\nColorList.Name not served"))

@@ -26,9 +26,20 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>How many other people than the signed-in user may sign with a request (x-signer): 1 for Openpms-Signer, 2 for Openpms-Signer2 too, 0 for an
 		///operation that takes none (it answers 400 signer_not_taken).</summary>
 		public int Signers { get; }
+		///<summary>x-reads-only: a POST that only reads, so that names and numbers stand in the body and not in a URL. As a GET it may be sent again; it takes no Idempotency-Key.</summary>
+		public bool IsReadsOnly { get; }
+		///<summary>Its answer always says how new it is (Openpms-As-Of on 200 and 304): a GET with x-changed-by, and getReferenceData. One without it is a failed read.</summary>
+		public bool IsAsOfAlways { get; }
+		///<summary>Its answer holds a token or another secret (x-secret, and all of /auth): never asked for compressed, and refused when it is.</summary>
+		public bool IsAnswerSecret { get; }
+		///<summary>x-screens: the operationIds of the GETs that this save can answer with (ApiCall.Screen).</summary>
+		public IReadOnlyList<string> Screens { get; }
+		///<summary>What makes the operation's answer out of date (x-changed-by), or null when the specification does not say: a row, a list of rows, a save.</summary>
+		public ApiChangedBy? ChangedBy { get; }
 
 		public ApiOperation(string operationId,string method,string pathTemplate,string since,bool needsToken,bool takesIdempotencyKey,
-			bool requiresIfMatch,string permission,Type? typeRequest,Type? typeResponse,int signers=0)
+			bool requiresIfMatch,string permission,Type? typeRequest,Type? typeResponse,int signers=0,bool isReadsOnly=false,bool isAsOfAlways=false,bool isAnswerSecret=false,
+			IReadOnlyList<string>? screens=null,ApiChangedBy? changedBy=null)
 		{
 			OperationId=operationId;
 			Method=method;
@@ -41,6 +52,11 @@ namespace OpenPmsDentalBusiness.Api {
 			TypeResponse=typeResponse;
 			Permission=permission;
 			Signers=signers;
+			IsReadsOnly=isReadsOnly;
+			IsAsOfAlways=isAsOfAlways;
+			IsAnswerSecret=isAnswerSecret || pathTemplate.StartsWith("/auth/",StringComparison.Ordinal);
+			Screens=screens??Array.Empty<string>();
+			ChangedBy=changedBy;
 		}
 
 		///<summary>The path relative to the base path (no leading '/'), with each {Name} of the template replaced by its value: a number (invariant digits),

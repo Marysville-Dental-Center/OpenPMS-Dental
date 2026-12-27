@@ -33,6 +33,23 @@ Measured with `ApiLatencyTests` and `MeasureTheWindow_AndOneAwaitedCall` (`OPMS_
 
 In one run, 0.22 to 0.25 with `Send` and 0.26 with `SendAsync`. While an answer is held back for 2 seconds, a window that awaits it answers everything else within 1.4 milliseconds.
 
+## G5: plain rows and lists (ApiRows)
+
+| Part | Where |
+|---|---|
+| `Get`, `GetMany`, `List` and their pages | `OpenPmsDentalBusiness/Api/Rows/ApiRowReads.cs` |
+| A class of filters for each table | `Generated/ApiRowFilters.g.cs`, made by `tools/api-client/generate_api_client.py` from the specification's `x-filter` |
+| Columns that the API can leave out | `Rows/ApiLeftOut.cs` |
+| Tests | `OpenPmsApiTests`: `ApiRowReadsTests`, `ApiRowTableTests`, `ApiLeftOutTests`; `tools/api-client/test_generate_api_client.py` |
+
+- **333 filters on 152 tables.** Not made, each named in its class: 149 that no index serves, 15 that the specification describes in words only (a line of `rows.txt` with its reason makes one of these), and 13 that take something personal (`x-personal`), which no line brings back.
+  `GetMany` reads `Appointment`, `Patient` and `PatientNote`, 1,000 keys a call; the other tables' lists take no list of their own keys yet, and it refuses them before a call.
+- **What is read is what the database holds.** A save cleans texts and rounds numbers; a read does not. A test compares every column of every table with the program's own reader: full, NULL and empty.
+- **A reference that is never null** (`PaySplit.FSplitNum`) is a number, 0 when it points to nothing; every other one is a key, null then.
+- **Pages** overlap by one row, and the reading goes back when that row is no longer there. 60 made-up runs with rows added and deleted between the pages lost and doubled none. The service must keep each list in one order that ends with the key and that no change of a row moves
+  ([api-reads.md](../specs/api-reads.md), section 13, item 7).
+- **All reads go through one place** (`ApiRowReader`), so a version and "unchanged" can come later without a change of who calls it.
+
 ## G9: each screen's budget as a test
 
 | Part | Where (`OpenPmsApiTests`) |

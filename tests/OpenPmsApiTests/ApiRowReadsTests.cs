@@ -347,8 +347,9 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EachKindOfValue_IsWrittenAsTheApiReadsIt() {
 			Assert.AreEqual("",GetQueryText(new AppointmentFilter()));
-			Assert.AreEqual("DateTStamp=2026-12-01T08:30:15-08:00&ClinicNum=0&IsHygiene=false",GetQueryText(new AppointmentFilter {
-				DateTStamp=new DateTime(2026,12,1,8,30,15),ClinicNum=0,IsHygiene=false }));
+			Assert.AreEqual("DateTStamp=2026-12-01T08:30:15-08:00&ClinicNum=0&AptStatuses=Scheduled,Complete&PatNums=71,72",GetQueryText(new AppointmentFilter {
+				DateTStamp=new DateTime(2026,12,1,8,30,15),ClinicNum=0,AptStatuses=new[] { B.ApptStatus.Scheduled,B.ApptStatus.Complete },PatNums=new long[] { 71,72 } }));
+			Assert.AreEqual("IsFrequent=false",GetQueryText(new ZipCodeFilter { IsFrequent=false }));
 			Assert.AreEqual("ProcDate=2026-12-05",GetQueryText(new ProcedureFilter { ProcDate=new DateTime(2026,12,5,9,0,0) }));
 			Assert.AreEqual("ProcCode=D0120&TreatArea=Mouth",GetQueryText(new ProcedureCodeFilter { ProcCode="D0120",TreatArea=B.TreatmentArea.Mouth }));
 			Assert.AreEqual("ZipCodeDigits=",GetQueryText(new ZipCodeFilter { ZipCodeDigits="" }),"An empty text is a value to look for.");
@@ -440,7 +441,7 @@ namespace OpenPmsApi.Tests {
 					count++;
 				}
 			}
-			Assert.IsTrue(count>=403,"Filters were lost: "+count);
+			Assert.IsTrue(count>=333,"Filters were lost: "+count);
 		}
 
 		private static List<KeyValuePair<string,string>> GetQueryOfOne<T>(PropertyInfo propertyInfo) where T:B.TableBase {
@@ -463,16 +464,31 @@ namespace OpenPmsApi.Tests {
 			return type==typeof(long) ? 7L : type==typeof(bool) ? true : type==typeof(DateTime) ? new DateTime(2026,12,1) : (object)"D0120";
 		}
 
-		///<summary>CLAUDE.md: patient data never goes into an address. A filter whose value would be a patient's own (a name, a number, a birth date, words of a note) is not made.</summary>
+		///<summary>CLAUDE.md: patient data never goes into an address. A filter that takes something personal (x-personal: a name, a phone number, a birth date, words of a note) is not made.</summary>
 		[TestMethod]
-		public void NoFilter_TakesAPatientsOwnData() {
+		public void NoFilter_TakesSomethingPersonal() {
 			foreach((Type type,string name) in new[] { (typeof(PatientFilter),"LName"),(typeof(PatientFilter),"FName"),(typeof(PatientFilter),"Birthdate"),(typeof(PatientFilter),"Phone"),
-				(typeof(PatientFilter),"Email"),(typeof(PatientFilter),"ChartNumber"),(typeof(PatientFilter),"SSN"),(typeof(AppointmentFilter),"NoteContains"),(typeof(InsSubFilter),"SubscriberID") })
+				(typeof(PatientFilter),"Email"),(typeof(PatientFilter),"SSN"),(typeof(ReferralFilter),"LName"),(typeof(ContactFilter),"LName"),(typeof(AppointmentFilter),"NoteContains"),(typeof(InsSubFilter),"SubscriberID") })
 			{
 				Assert.IsNull(type.GetProperty(name),type.Name+"."+name);
 			}
 			Assert.IsNotNull(typeof(PatientFilter).GetProperty("PatStatus"));
 			Assert.IsNotNull(typeof(CarrierFilter).GetProperty("CarrierName"),"Nobody's own data.");
+		}
+
+		///<summary>The search for patients is a read, though its text stands in the body of a POST: nothing is saved, and it may be sent again.</summary>
+		[TestMethod]
+		public void ASearchByPost_IsARead() {
+			Assert.AreEqual("POST",ApiOperations.SearchPatients.Method);
+			Assert.IsTrue(ApiOperations.SearchPatients.IsReadsOnly);
+			Assert.IsFalse(ApiOperations.SearchPatients.TakesIdempotencyKey);
+			Assert.IsTrue(ApiRowTables.All.SelectMany(x => new[] { x.Get,x.List,x.Create,x.Update }).All(x => x==null || !x.IsReadsOnly));
+		}
+
+		///<summary>What the specification says of a list's own keys: these tables' rows are read by many keys, and each filter is there.</summary>
+		[TestMethod]
+		public void TablesReadByManyKeys() {
+			CollectionAssert.IsSubsetOf(new[] { "Appointment","Patient","PatientNote" },ApiRowTables.All.Where(x => x.KeysFilter!="").Select(x => x.TypeRow.Name).ToList());
 		}
 		#endregion Filters
 	}

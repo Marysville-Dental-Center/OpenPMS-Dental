@@ -41,10 +41,17 @@ MAX_BYTES = 64 * 1024 * 1024
 RX_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 RX_SHA = re.compile(r"^[0-9a-f]{40}$")
 RX_HEX64 = re.compile(r"^[0-9a-f]{64}$")
-# A text of a table with patients that is a code or a fixed name, so it may stand in an address (RowTables.is_private).
-RX_CODE_TEXT = re.compile(r"(Code|CodeValue|ToothNum|FieldName|ExternalId|NationalProvID|BusinessName)$")
 PAGING = ("Limit", "Offset")
-COMPARISONS = {"equals": "", "in": "one of these values", "from": "this value or a later one", "to": "this value or an earlier one"}
+# What a filter compares (the specification's docs/style.md, x-filter), in the words of the class's member.
+COMPARISONS = {"Equals": "is this value", "In": "is one of these values", "From": "is this value or a later one", "To": "is this value or an earlier one (a day counts whole)",
+               "Before": "is earlier than this value", "After": "is later than this value", "StartsWith": "begins with this text", "Contains": "has this text in it",
+               "IsSet": "is set (true) or not (false)", "IsNotSet": "is not set (true) or is (false)"}
+
+# What can make a screen's answer out of date beside events (x-changed-by, Also), and what of an event says whether it concerns the screen (By).
+CHANGED_ALSO = ("Date", "Clock", "Rights", "Preferences")
+CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum")
+# The type of an event, or a family of them (patient.*): ApiEventParser.IsPattern.
+RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
 
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
@@ -161,18 +168,18 @@ def read_operations():
 
 def parse_rows(text):
     """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve, and "Class+Field what
-    it is" for a field that its create or update takes beside the columns. Returns the classes in order, each with its {column: reason} and
-    {"+field": what}."""
+    it is" for a field that its create or update takes beside the columns; "Class?Filter reason" for a filter that is made although no index serves it or
+    the specification describes it in words only. Returns the classes in order, each with its {column: reason}, {"+field": what} and {"?filter": reason}."""
     rows = {}
     for number, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        m = re.match(r"^([A-Za-z]\w*)(?:([.+])([A-Za-z]\w*)\s+(\S.*))?$", line)
+        m = re.match(r"^([A-Za-z]\w*)(?:([.+?])([A-Za-z]\w*)\s+(\S.*))?$", line)
         if not m:
-            sys.exit("rows.txt, line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\": " + line)
+            sys.exit("rows.txt, line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\": " + line)
         name, sign, column, reason = m.groups()
-        column = "+" + column if sign == "+" else column
+        column = sign + column if sign in ("+", "?") else column
         if column is None:
             if name in rows:
                 sys.exit("rows.txt names a table twice: " + name)
@@ -382,7 +389,55 @@ class Generator:
             "id": op["operationId"], "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
             "idempotency": "Idempotency-Key" in headers, "signers": len(headers & {"Openpms-Signer", "Openpms-Signer2"}), "ifmatch": "If-Match" in headers, "token": any("bearerToken" in s for s in security),
             "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
+            "reads": self.reads_only(method, op, headers), "asof": method == "get" and ("x-changed-by" in op or "x-lists" in op),
+            "secret": any(self.holds_secret(x) for status, x in (op.get("responses") or {}).items() if str(status).startswith("2")),
+            "screens": [str(x) for x in op.get("x-screens") or []], "changed": self.changed_by(op),
         }
+
+    def holds_secret(self, node, seen=None):
+        """Whether an answer has a member with x-secret, in a schema that it refers to as well."""
+        seen = set() if seen is None else seen
+        if isinstance(node, list):
+            return any(self.holds_secret(x, seen) for x in node)
+        if not isinstance(node, dict):
+            return False
+        if "$ref" in node:
+            if node["$ref"] in seen:
+                return False
+            seen.add(node["$ref"])
+            return self.holds_secret(self.resolve(node), seen)
+        return node.get("x-secret") is True or any(self.holds_secret(x, seen) for x in node.values())
+
+    def reads_only(self, method, op, headers):
+        """x-reads-only: a POST that only reads, since what it is asked is personal and stands in no address."""
+        if not op.get("x-reads-only"):
+            return False
+        if method.upper() != "POST" or headers & {"Idempotency-Key", "If-Match", "Openpms-Signer"}:
+            sys.exit(op["operationId"] + ": x-reads-only is for a POST that takes nothing of a save.")
+        return True
+
+    def changed_by(self, op):
+        """What makes the operation's answer out of date (the specification's docs/style.md, x-changed-by): (events as (By, types), Also, preferences), or
+        None when it says nothing. What this program does not know stops it: a screen that misses a kind of change would stay old without a word."""
+        declared = op.get("x-changed-by")
+        if declared is None:
+            return None
+        where = op["operationId"] + ": x-changed-by"
+        if not isinstance(declared, dict) or [x for x in declared if x not in ("Events", "Also", "Preferences")]:
+            sys.exit(where + " has a form that the generator does not know.")
+        events = []
+        for item in declared.get("Events") or []:
+            if not isinstance(item, dict) or set(item) != {"Types", "By"} or item["By"] not in CHANGED_BY or not isinstance(item["Types"], list) or not item["Types"] or [
+                    x for x in item["Types"] if not RX_EVENT.match(str(x))]:
+                sys.exit(where + " has an event that the generator does not know: " + str(item)[:200])
+            events.append((item["By"], [str(x) for x in item["Types"]]))
+        also = [str(x) for x in declared.get("Also") or []]
+        preferences = [str(x) for x in declared.get("Preferences") or []]
+        if [x for x in also if x not in CHANGED_ALSO]:
+            sys.exit(where + " has " + ", ".join(also) + " in Also, which the generator does not know.")
+        if not (events or also) or bool(preferences) != ("Preferences" in also):
+            sys.exit(where + " names no event, or preferences without saying so.")
+        return events, also, preferences
 
     def answer_schema(self, op):
         """The JSON schema of the operation's first success answer that has one, or None."""
@@ -445,7 +500,7 @@ class RowTables:
         self.enum_columns = {}  # enum schema name -> the first (table class, column) that is one
         self.tables = [self.table(name, not_served) for name, not_served in rows.items()]
         for table in self.tables:  # once all enums are known: a filter may be by an enum of another table
-            table["filters"], table["private"], table["unsaid"] = self.filters(table)
+            table["filters"], table["private"], table["unsaid"], table["slow"] = self.filters(table)
 
     def enum(self, name, schema, where):
         values = schema.get("x-enum-values")
@@ -481,8 +536,8 @@ class RowTables:
             if node["x-color"] == "ARGB":
                 return "Colour", "", nullable
         elif kind == "integer":
-            # A key of another row says what it points to (x-references), or at least that none is null.
-            is_key = name == key or "x-references" in node or (fmt == "int64" and nullable)
+            # A key of another row is null when it points to none. One that can't be null is served and saved as 0 then, a whole number (PaySplit.FSplitNum).
+            is_key = name == key or (nullable and ("x-references" in node or fmt == "int64"))
             return ("Key" if is_key else "Whole"), "", nullable
         if kind == "number":
             return ("Money" if node.get("x-money") else "Number"), "", nullable
@@ -508,7 +563,7 @@ class RowTables:
 
     def table(self, name, lines):
         g = self.generator
-        not_served = {column: reason for column, reason in lines.items() if not column.startswith("+")}
+        not_served = {column: reason for column, reason in lines.items() if column[0] not in "+?"}
         beside = [column[1:] for column in lines if column.startswith("+")]
         schema = self.schemas.get(name)
         if schema is None or not schema.get("x-table") or not schema.get("x-key"):
@@ -602,60 +657,43 @@ class RowTables:
             if column in props:
                 sys.exit("rows.txt: " + name + "." + column + " is served; take its line out.")
         return {"name": name, "table": schema["x-table"], "collection": collection, "key": key, "ops": ops, "extra": extra, "item_extra": item_extra, "place": place, "columns": columns,
-                "not_served": not_served, "page": page}
+                "not_served": not_served, "page": page, "asked": {column[1:]: reason for column, reason in lines.items() if column.startswith("?")}}
 
     def query_parameters(self, collection):
-        """The list's query parameters, each with the name of the specification's common parameter that it is (x-common), if any."""
         item = self.paths[collection]
-        found = [dict(self.generator.resolve(x), **{"x-common": x.get("$ref", "").rpartition("/")[2]})
-                 for x in (item.get("parameters") or []) + (item["get"].get("parameters") or [])]
+        found = [self.generator.resolve(x) for x in (item.get("parameters") or []) + (item["get"].get("parameters") or [])]
         return [x for x in found if x.get("in") == "query"]
 
     def comparison(self, table, parameter, where):
-        """What a filter compares: (column, comparison of COMPARISONS, whether it takes many of the table's own keys), or None when the specification
-        does not say it. Nothing is guessed from a name (a phone number is compared by its digits, a carrier by the start of its name)."""
-        name = parameter["name"]
-        columns = [x[0] for x in table["columns"]]
-        declared = parameter.get("x-filter")
-        if declared is None:
-            # The filters that the specification's own generator makes from a column: by its value, and by the row's time stamp from a moment on.
-            if name in columns and parameter["x-common"] == "DateTStamp":
-                return name, "from", False
-            if name in columns and (parameter["x-common"] in ("ClinicNum", "PatNum")
-                                    or parameter.get("description") == "Only items whose " + name + " is this value."):
-                return name, "equals", False
+        """What a filter compares, by its x-filter: (column, comparison of COMPARISONS, whether it takes many of the table's own keys, whether an index
+        serves it), or None when the specification says it in words only (Special) or not at all. Nothing is guessed from a name."""
+        declared = parameter.get("x-filter", "Special")
+        if declared == "Special":
             return None
-        # x-filter: { column: AptNum, comparison: in, key: true }. What this program does not know yet stops it: a filter is never sent on a guess.
-        unknown = [x for x in declared if x not in ("column", "comparison", "key")] if isinstance(declared, dict) else ["its form"]
+        # What this program does not know yet stops it: a filter is never sent on a guess.
+        unknown = [x for x in declared if x not in ("Column", "Compare", "Key")] if isinstance(declared, dict) else ["its form"]
         if unknown:
             sys.exit(where + ": x-filter has " + ", ".join(unknown) + ", which the generator does not know.")
-        column, comparison, is_key = declared.get("column"), declared.get("comparison"), declared.get("key", False)
-        if column not in columns:
+        column, comparison, index = declared.get("Column"), declared.get("Compare"), declared.get("Key")
+        if column not in [x[0] for x in table["columns"]] and column not in table["not_served"]:
             sys.exit(where + ": x-filter names " + str(column) + ", which is no column of the table.")
         if comparison not in COMPARISONS:
             sys.exit(where + ": x-filter compares by " + str(comparison) + ", which the generator does not know.")
-        is_many = self.plain(parameter.get("schema", {}), where)["type"] == "array"
-        if is_many != (comparison == "in") or not isinstance(is_key, bool) or (is_key and column != table["key"]):
+        kind = self.plain(parameter.get("schema", {}), where)["type"]
+        if (kind == "array") != (comparison == "In") or (comparison in ("IsSet", "IsNotSet") and kind != "boolean") \
+                or (comparison in ("StartsWith", "Contains") and kind != "string") or not isinstance(index, str) or not index:
             sys.exit(where + ": x-filter does not fit the filter.")
-        return column, comparison, is_key and is_many
-
-    def is_private(self, table, name, node):
-        """Whether the filter's value would be a patient's own data (a name, a number that is called, a birth date, words of a note): no address holds that,
-        so such a filter is not made. Rather one too many: a text of a table with patients counts as private unless its name says that it is a code."""
-        props = self.generator.flatten(self.schemas[table["name"]])[0]
-        if table["table"] != "patient" and "PatNum" not in props and not any(
-                str(self.generator.resolve(x).get("x-references", "")).startswith("patient.") for x in props.values()):
-            return False
-        if node.get("format") == "date":
-            return "birth" in name.lower()
-        return node.get("type") == "string" and "enum" not in node and not node.get("format") and not RX_CODE_TEXT.search(name)
+        return column, comparison, comparison == "In" and column == table["key"], index != "none"
 
     def filters(self, table):
         """([(name, C# type, arguments of ApiRowQuery.Add after the name and the value, whether it is required, what it compares)], [names of the
-        private ones], [names of those whose comparison the specification does not say]) of a table's list."""
-        made, private, unsaid = [], [], []
+        personal ones], [names of those whose comparison the specification says in words only], [names of those that no index serves]) of a table's list."""
+        made, private, unsaid, slow = [], [], [], []
+        asked = dict(table["asked"])
         if not table["ops"]["List"]:
-            return made, private, unsaid
+            if asked:
+                sys.exit("rows.txt: " + table["name"] + "?" + list(asked)[0] + ": the table has no list.")
+            return made, private, unsaid, slow
         for parameter in self.query_parameters(table["collection"]):
             name = parameter["name"]
             if name in PAGING:
@@ -664,15 +702,22 @@ class RowTables:
             if not RX_NAME.match(name) or name in [x[0] for x in made]:
                 sys.exit(where + " cannot be a C# member.")
             node = self.plain(parameter.get("schema", {}), where)
-            if self.is_private(table, name, self.plain(node["items"], where) if node["type"] == "array" else node):
+            if parameter.get("x-personal"):  # a server writes addresses into its logs; no index and no line of rows.txt brings it back
+                if parameter.get("required"):
+                    sys.exit(where + " is required and takes something personal: this list can't be read by GET.")
                 private.append(name)
                 continue
             compares = self.comparison(table, parameter, where)
-            if compares is None:
+            if (compares is None or not compares[3]) and name not in asked:
                 if parameter.get("required"):
-                    sys.exit(where + " is required, and the specification does not say what it compares.")
-                unsaid.append(name)
+                    sys.exit(where + " is required, and " + ("the specification says in words only what it compares." if compares is None else "no index serves it.")
+                             + " Read what it does, and name it: " + table["name"] + "?" + name + " reason.")
+                (unsaid if compares is None else slow).append(name)
                 continue
+            if compares is not None and compares[3] and name in asked:
+                sys.exit(where + " is made without its line; take it out.")
+            compares = compares or (name, asked[name], False, False)
+            asked.pop(name, None)
             args = []
             if node["type"] == "array":
                 cs_type, args = self.filter_value(node["items"], where)
@@ -682,7 +727,9 @@ class RowTables:
             else:
                 cs_type, args = self.filter_value(node, where)
             made.append((name, cs_type, args, bool(parameter.get("required")), compares))
-        return made, private, unsaid
+        if asked:
+            sys.exit("rows.txt: " + table["name"] + "?" + list(asked)[0] + " is no filter that can be made; take its line out.")
+        return made, private, unsaid, slow
 
     def plain(self, schema, where):
         """The schema itself, with its one type and the enum's name (x-name)."""
@@ -737,7 +784,19 @@ def cs_operation(op):
         "permission:" + cs_string(op["permission"]),
         "typeRequest:" + ("typeof(" + op["request"] + ")" if op["request"] else "null"),
         "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
-    ] + (["signers:" + str(op["signers"])] if op["signers"] else [])) + ")"
+    ] + (["signers:" + str(op["signers"])] if op["signers"] else [])
+      + (["isReadsOnly:true"] if op["reads"] else []) + (["isAsOfAlways:true"] if op["asof"] else [])
+      + (["isAnswerSecret:true"] if op["secret"] else [])
+      + (["screens:new[] { " + ",".join(cs_string(x) for x in op["screens"]) + " }"] if op["screens"] else [])
+      + (["changedBy:" + cs_changed_by(*op["changed"])] if op["changed"] else [])) + ")"
+
+
+def cs_changed_by(events, also, preferences):
+    """The program's own class (Api/ApiChangedBy.cs), whose constructor refuses a type that is no event's."""
+    return "new ApiChangedBy(new ApiChangedByEvents[] { " + ",".join(
+        "new ApiChangedByEvents(ApiChangedByMember." + by + "," + ",".join(cs_string(x) for x in types) + ")" for by, types in events) + " }" + "".join(
+        ",isBy" + x + ":true" for x in also if x != "Preferences") + (
+        ",preferences:new[] { " + ",".join(cs_string(x) for x in preferences) + " }" if preferences else "") + ")"
 
 
 def write_head(w, pin, source):
@@ -817,12 +876,13 @@ def render_filters(pin, row_tables):
             w("")
         is_first = False
         w("\t///<summary>The filters of " + table["ops"]["List"]["id"] + "; one that is null is not asked for."
-          + (" Not made, since an address holds no patient's data: " + ", ".join(table["private"]) + "." if table["private"] else "")
-          + (" Not made until the specification says what they compare: " + ", ".join(table["unsaid"]) + "." if table["unsaid"] else "") + "</summary>")
+          + (" Not made, since an address holds nothing personal: " + ", ".join(table["private"]) + "." if table["private"] else "")
+          + (" Not made, since the specification says in words only what they compare: " + ", ".join(table["unsaid"]) + "." if table["unsaid"] else "")
+          + (" Not made, since no index serves them: " + ", ".join(table["slow"]) + "." if table["slow"] else "") + "</summary>")
         w("\tpublic sealed class " + table["name"] + "Filter:ApiRowFilter<global::OpenPmsDentalBusiness." + table["name"] + "> {")
-        for name, cs_type, _, _, (column, comparison, _) in table["filters"]:
-            if comparison != "equals" or column != name:
-                w("\t\t///<summary>" + column + " is " + (COMPARISONS[comparison] or "this value") + ".</summary>")
+        for name, cs_type, _, _, (column, comparison, _, _) in table["filters"]:
+            if comparison != "Equals" or column != name:
+                w("\t\t///<summary>" + (column + " " + COMPARISONS[comparison] if comparison in COMPARISONS else comparison) + ".</summary>")
             w("\t\tpublic " + cs_type + "? " + name + " { get; set; }")
         if table["filters"]:
             w("")
@@ -930,8 +990,9 @@ def main():
               + str(sum(len(x["filters"]) for x in row_tables.tables)) + " filters of their lists.")
         for table in row_tables.tables:
             if table["private"]:
-                print("Not made, since an address holds no patient's data: " + table["name"] + "." + ", ".join(table["private"]))
-        print("Not made until the specification says what they compare (x-filter): " + str(sum(len(x["unsaid"]) for x in row_tables.tables)) + ".")
+                print("Not made, since an address holds nothing personal: " + table["name"] + "." + ", ".join(table["private"]))
+        print("Not made, since the specification says in words only what they compare: " + str(sum(len(x["unsaid"]) for x in row_tables.tables))
+              + "; since no index serves them: " + str(sum(len(x["slow"]) for x in row_tables.tables)) + ".")
     return 1 if is_different else 0
 
 

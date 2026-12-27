@@ -24,7 +24,7 @@ Design: [patient-select-sort.md](../specs/patient-select-sort.md). The owner's r
   after). The sorted column's heading is moved clear of the arrow (`PlaceHeadingBesideArrow`): centred when that already clears it, otherwise
   in the space right of it; the arrow is 5 DIPs wide (was 8), at the column's left edge, so "Age" fits beside it in its default 30 DIPs. This also
   applies to the grids that sort themselves (`SortingAllowByColumn`), where the arrow could cover a short heading.
-- **API:** none now; the search is a read still served from the database. The patients inventory notes that `searchPatientsSimple` takes the
+- **API:** none now; the search is a read still served from the database. The patients inventory notes that `searchPatients` takes the
   column and direction when Select Patient's search moves ([api-patients.md](../specs/api-patients.md), section 5.3).
 
 ## Tests

@@ -57,7 +57,7 @@ PatNum, ascending, so pages never repeat or skip a patient.
   sort compares text, and the rows already come in the database's order). The grid's own header sorting stays off in this window.
 
 No schema change. The search is a read still served from the practice database; when Select Patient's search moves to the OpenPMS API
-(`searchPatientsSimple`, [api-patients.md](api-patients.md), section 5.3), its operation takes the column and direction.
+(`searchPatients`, [api-patients.md](api-patients.md), section 5.3), its operation takes the column and direction.
 
 ## 5. Checks
 
