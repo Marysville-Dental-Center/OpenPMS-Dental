@@ -128,7 +128,7 @@ namespace ODOPTSTests {
 				AccessRig.Call(formSecurityLock,"butSave_Click");
 			});
 			Assert.AreEqual("1",ScratchDb.GetPrefRaw("SecurityLockIncludesAdmin"));
-			Assert.AreEqual(1,AccessRig.LogTexts(_securityLogNum,EnumPermType.SecurityGlobal).Count(x => x.Contains("(SecurityLockIncludesAdmin) changed from")));
+			Assert.AreEqual(1,AccessRig.LogTexts(_securityLogNum,EnumPermType.SecurityGlobal).Count(x => x.Contains("Lock includes administrators changed from 'False' to 'True'")),"As the Global Lock window has always logged it.");
 		}
 
 		[TestMethod]
