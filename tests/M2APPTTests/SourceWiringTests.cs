@@ -130,29 +130,31 @@ namespace M2APPTTests {
 
 		#region Preferences window (26.1)
 		[TestMethod]
-		public void ApptGeneral_HasControlsNamedForTheirPrefInfos() {
+		public void ApptGeneral_HasTheControlNamedForItsPrefInfos() {
 			//M2-02 registered the hover help under these control names; FormPreferences finds the entry by control name and category.
 			XDocument xDocument=XDocument.Load(RepoFiles.GetPath("OpenPmsDental","Resources","PrefInfos.xml"));
 			string designer=RepoFiles.Read("OpenPmsDental","User Controls","Preferences","UserControlApptGeneral.Designer.cs");
-			foreach(string prefName in new[] { "AppointmentMakeRecallSearchesOpenings","ScheduleProvUnassigned" }) {
+			foreach(string prefName in new[] { "ScheduleProvUnassigned" }) {
 				XElement xElement=xDocument.Descendants("PrefInf").Single(x => (string)x.Element("PrefName")==prefName);
 				Assert.AreEqual("ApptGeneral",(string)xElement.Element("Category"),prefName);
 				string controlName=(string)xElement.Element("ControlName");
 				StringAssert.Contains(designer,"this."+controlName+".Name = \""+controlName+"\";",prefName);
 				StringAssert.Contains(designer,"Controls.Add(this."+controlName+");",prefName);
 			}
-			StringAssert.Contains(designer,"\"Make Recall automatically searches for openings\"");
+			//SETTINGS-PLACES: Make Recall's search is with recall's settings.
+			StringAssert.Contains(RepoFiles.Read("OpenPmsDental","Forms","FormRecallSetup.designer.cs"),"\"Make Recall automatically searches for openings\"");
 			StringAssert.Contains(designer,"\"Default provider for unassigned operatories\"");
 		}
 
 		[TestMethod]
-		public void ApptGeneral_ReadsAndSavesBothPreferences() {
+		public void BothPreferences_AreReadAndSaved() {
 			string source=RepoFiles.StripLineComments(RepoFiles.Read("OpenPmsDental","User Controls","Preferences","UserControlApptGeneral.cs"));
 			string methodFill=RepoFiles.GetMethod(source,"FillApptGeneral");
-			StringAssert.Contains(methodFill,"checkAppointmentMakeRecallSearchesOpenings.Checked=PrefC.GetBool(PrefName.AppointmentMakeRecallSearchesOpenings)");
 			StringAssert.Contains(methodFill,"comboScheduleProvUnassigned.SetSelectedProvNum(PrefC.GetLong(PrefName.ScheduleProvUnassigned))");
 			string methodSave=RepoFiles.GetMethod(source,"WritePrefs");
-			StringAssert.Contains(methodSave,"Prefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkAppointmentMakeRecallSearchesOpenings.Checked,");
+			source=RepoFiles.StripLineComments(RepoFiles.Read("OpenPmsDental","Forms","FormRecallSetup.cs"));
+			StringAssert.Contains(source,"checkMakeRecallSearchesOpenings.Checked=PrefC.GetBool(PrefName.AppointmentMakeRecallSearchesOpenings)");
+			StringAssert.Contains(source,"Prefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkMakeRecallSearchesOpenings.Checked)");
 			StringAssert.Contains(methodSave,"Prefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum(),");
 		}
 

@@ -211,6 +211,15 @@ namespace ODOPTSTests {
 		[DataRow("userControlEnterpriseFamily","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
 		[DataRow("userControlOrtho","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
 		[DataRow("userControlEnterpriseReports","butReports","FormReportSetup",EnumPermType.Setup,"")]
+		[DataRow("userControlManageGeneral","butTimeCards","FormTimeCardSetup",EnumPermType.Setup,"Time Card Setup")]
+		[DataRow("userControlManageGeneral","butAccountingSetup","FormAccountingSetup",EnumPermType.AccountingEdit,"")]
+		[DataRow("userControlEnterpriseManage","butTasks","FormTaskPreferences",EnumPermType.Setup,"")]
+		[DataRow("userControlAccountPayments","butAllocations","FormAllocationsSetup",EnumPermType.Setup,"")]
+		[DataRow("userControlAccountClaimReceive","butAllocations","FormAllocationsSetup",EnumPermType.Setup,"")]
+		[DataRow("userControlApptGeneral","butRecall","FormRecallSetup",EnumPermType.Setup,"Recall")]
+		[DataRow("userControlFamilyGeneral","butShowFeatures","FormShowFeatures",EnumPermType.ShowFeatures,"Show Features")]
+		[DataRow("userControlAccountClaimSend","butDataPaths","FormPath",EnumPermType.Setup,"")]
+		[DataRow("userControlImagingGeneral","butDataPaths","FormPath",EnumPermType.Setup,"")]
 		public void ALine_OpensTheWindow_WithItsPermission(string page,string button,string window,EnumPermType permType,string logText) {
 			foreach(bool isAllowed in new[] { true,false }) {
 				Security.CurUser=isAllowed ? AccessRig.NewUser("Synthetic-8",null,AccessRig.NewGroup(permType)) : AccessRig.NewUser("Synthetic-8");
@@ -221,7 +230,7 @@ namespace ODOPTSTests {
 					Assert.IsTrue(AccessRig.Get<Control>(control,button).Enabled);
 					AccessRig.Call(control,button+"_Click");
 				},x => listWindows.Add(x.GetType().Name),out List<string> listMessages);
-				bool isShown=isAllowed || window=="FormAllocationsSetup";//it says so itself, and shows its settings without Save
+				bool isShown=isAllowed || window is "FormAllocationsSetup" or "FormPath";//they say so themselves, and show their settings without Save
 				CollectionAssert.AreEqual(isShown ? new[] { window } : new string[0],listWindows,string.Join("\r\n",listMessages));
 				Assert.AreEqual(isAllowed ? 0 : 1,listMessages.Count,string.Join("\r\n",listMessages));
 				List<string> listTexts=DataCore.GetTable("SELECT LogText FROM securitylog WHERE SecurityLogNum>"+POut.Long(_securityLogNum)).Select().Select(x => x["LogText"].ToString()!).ToList();
@@ -261,40 +270,87 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new[] { false,true,false,true },listShown,string.Join("\r\n",listMessages));
 		}
 
-		///<summary>The words staff know a setting by still find its place: the search marks the page with the line.</summary>
+		///<summary>The words the setting had, on whichever page, still find it (all 58; the replication delay is where it was): the search marks the page's node, and the setting or the line on the page.</summary>
 		[TestMethod]
-		[DataRow("Passwords must be strong","Enterprise - General")]
-		[DataRow("Strong passwords require special character","Enterprise - General")]
-		[DataRow("Force password change if not strong","Enterprise - General")]
-		[DataRow("Automatic logoff time in minutes","Enterprise - General")]
-		[DataRow("Manually enter log on credentials","Enterprise - General")]
-		[DataRow("Lock includes administrators","Enterprise - General")]
-		[DataRow("Paysplits","Account")]
-		[DataRow("Rigorous","Account")]
-		[DataRow("Hide paysplits from payment window by default","Account")]
-		[DataRow("Receive Reports by Service","Account")]
-		[DataRow("Receive at an interval","Account")]
-		[DataRow("Receive at a set time","Account")]
-		[DataRow("Show all transactions since zero balance","Account")]
-		[DataRow("Super Families","Family")]
-		[DataRow("Patient Clone","Family")]
-		[DataRow("Patient Clone","Ortho")]
-		[DataRow("Use separate reporting server","Reports")]
-		public void ALine_IsFoundByTheSettingsWords(string words,string node) {
+		[DataRow("PasswordsMustBeStrong","Passwords must be strong","userControlEnterpriseGeneral")]
+		[DataRow("PasswordsStrongIncludeSpecial","Strong passwords require special character","userControlEnterpriseGeneral")]
+		[DataRow("PasswordsWeakChangeToStrong","Force password change if not strong","userControlEnterpriseGeneral")]
+		[DataRow("SecurityLogOffAfterMinutes","Automatic logoff time in minutes (0 to disable)","userControlEnterpriseGeneral")]
+		[DataRow("UserNameManualEntry","Manually enter log on credentials","userControlEnterpriseGeneral")]
+		[DataRow("SecurityLockIncludesAdmin","Lock includes administrators","userControlEnterpriseGeneral")]
+		[DataRow("RigorousAccounting","Paysplits Allocation","userControlEnterpriseAccount")]
+		[DataRow("RigorousAdjustments","Adjustments Allocation","userControlEnterpriseAccount")]
+		[DataRow("PaymentWindowDefaultHideSplits","Hide paysplits from payment window by default","userControlEnterpriseAccount")]
+		[DataRow("ClaimReportReceivedByService","Receive Reports by Service","userControlEnterpriseAccount")]
+		[DataRow("ClaimReportReceiveInterval","Receive at an interval","userControlEnterpriseAccount")]
+		[DataRow("ClaimReportReceiveTime","Receive at a set time","userControlEnterpriseAccount")]
+		[DataRow("BillingShowTransSinceBalZero","Show all transactions since zero balance","userControlEnterpriseAccount")]
+		[DataRow("ReportingServerCompName","Server Name","userControlEnterpriseReports")]
+		[DataRow("ReportingServerDbName","Database","userControlEnterpriseReports")]
+		[DataRow("ReportingServerMySqlUser","MySQL User","userControlEnterpriseReports")]
+		[DataRow("ReportingServerMySqlPassHash","MySQL Password","userControlEnterpriseReports")]
+		[DataRow("ReportingServerURI","URI","userControlEnterpriseReports")]
+		[DataRow("ShowFeatureSuperfamilies","Super Families","userControlEnterpriseFamily")]
+		[DataRow("ShowFeaturePatientClone","Patient Clone","userControlEnterpriseFamily")]
+		[DataRow("ProcessSigsIntervalInSecs","Process signal interval in seconds.  Leave blank to disable autorefresh","userControlMainWindowMisc")]
+		[DataRow("SignalInactiveMinutes","Disable signal interval after this many minutes of user inactivity","userControlMainWindowMisc")]
+		[DataRow("PatientSelectFilterRestrictedClinics","Hide patients from restricted clinics when viewing \"All\" clinics","userControlMainWindow")]
+		[DataRow("EnterpriseAllowRefreshWhileTyping","Allow Refresh While Typing in Select Patient Window","userControlMainWindow")]
+		[DataRow("PatientPhoneUsePhonenumberTable","Store patient phone numbers in a separate table for patient search","userControlFamilyGeneral")]
+		[DataRow("ClaimSnapshotEnabled","Claim Snapshot Enabled","userControlFamilyGeneral")]
+		[DataRow("ClaimSnapshotTriggerType","Snapshot Trigger","userControlFamilyGeneral")]
+		[DataRow("ClaimSnapshotRunTime","Service Run Time","userControlFamilyGeneral")]
+		[DataRow("CloneCreateSuperFamily","New patient clones use super family instead of regular family","userControlFamilyGeneral")]
+		[DataRow("AgingServiceTimeDue","Aging Service Time Due","userControlAccountGeneral")]
+		[DataRow("PaymentClinicSetting","Patient Payments Use","userControlAccountPayments")]
+		[DataRow("PaymentsPromptForPayType","Payments prompt for Payment Type","userControlAccountPayments")]
+		[DataRow("PayPlansVersion","Pay Plan charge logic","userControlAccountPayments")]
+		[DataRow("ClaimIdPrefix","Claim Identification Prefix","userControlAccountClaimSend")]
+		[DataRow("BillingElectBatchMax","Max number of statements per batch (0 for no limit)","userControlManageBillingStatements")]
+		[DataRow("ApptsRequireProc","Appointments require procedures","userControlApptGeneral")]
+		[DataRow("ApptSecondaryProviderConsiderOpOnly","Force op's hygiene provider as secondary provider","userControlApptAppearance")]
+		[DataRow("TimeCardOvertimeFirstDayOfWeek","Time Card first day of week for overtime","userControlManageGeneral")]
+		[DataRow("TimeCardADPExportIncludesName","ADP export includes employee name","userControlManageGeneral")]
+		[DataRow("ClockEventAllowBreak","Allow paid 30 minute breaks","userControlManageGeneral")]
+		[DataRow("LocalTimeOverridesServerTime","Time Cards use local time","userControlManageGeneral")]
+		[DataRow("AccountingSoftware","Deposit Software","userControlManageGeneral")]
+		[DataRow("AccountingInvoiceAttachmentsSaveInDatabase","Save accounting invoice attachments in database","userControlManageGeneral")]
+		[DataRow("EnterpriseManualRefreshMainTaskLists","Tasks, 'Main' and 'Reminders' tabs require manual refresh","userControlEnterpriseManage")]
+		[DataRow("PrepaymentUnearnedType","Default unearned type for unallocated paysplits","userControlAccountPayments")]
+		[DataRow("AllowPrepayProvider","Allow assigning unearned income to providers","userControlAccountPayments")]
+		[DataRow("ShowAllocateUnearnedPaymentPrompt","Prompt user to allocate unearned income after creating a claim","userControlAccountPayments")]
+		[DataRow("IncomeTransfersTreatNegativeProductionAsIncome","Income transfers treat negative production as income","userControlAccountPayments")]
+		[DataRow("IncomeTransfersLimitToPatPayments","Limit manual income transfers to the amount of patient payments","userControlAccountPayments")]
+		[DataRow("ProviderIncomeTransferShows","Show provider income transfer window after entering insurance payment","userControlAccountClaimReceive")]
+		[DataRow("AppointmentMakeRecallSearchesOpenings","Make Recall automatically searches for openings","userControlApptGeneral")]
+		[DataRow("UnscheduledListNoRecalls","Do not allow recall appointments on the Unscheduled List","userControlApptGeneral")]
+		[DataRow("ShowFeeSchedGroups","Show Fee Schedule Groups","userControlEnterpriseFamily")]
+		[DataRow("ShowFeatureGoogleMaps","Show Google Maps in Patient Edit window","userControlFamilyGeneral")]
+		[DataRow("ClaimAttachExportPath","Claim attachment export path","userControlAccountClaimSend")]
+		[DataRow("DefaultImageImportFolder","Default import folder","userControlImagingGeneral")]
+		[DataRow("AutoImportFolder","Default folder for automatic import","userControlImagingGeneral")]
+		[DataRow("ReplicationWriteReadDelay","Read delay after write (ms)","userControlServerConnections")]
+		[DataRow("ShowFeaturePatientClone","Patient Clone","userControlOrtho")]
+		public void TheSearch_FindsItByItsOldWords(string prefName,string words,string page) {
 			ScratchDb.SetPrefRaw("ShowFeatureEnterprise","1");
+			ScratchDb.SetPrefRaw("ShowFeatureSuperfamilies","1");
 			InPreferences(x => {
+				Control control=AccessRig.Get<Control>(x,page);
+				TreeNode treeNode=GetNodes(AccessRig.Get<TreeView>(x,"treeMain").Nodes).Single(y => y.Tag==control);
+				Color color=treeNode.BackColor;
 				AccessRig.Get<Control>(x,"textSearch").Text=words;
-				List<TreeNode> listNodes=new List<TreeNode>();
-				foreach(TreeNode treeNode in AccessRig.Get<TreeView>(x,"treeMain").Nodes) {
-					if(treeNode.Text==node) {
-						listNodes.Add(treeNode);
-					}
-					if(treeNode.Text=="Enterprise - General") {
-						listNodes.AddRange(treeNode.Nodes.Cast<TreeNode>().Where(y => y.Text==node));
-					}
-				}
-				Assert.IsTrue(listNodes.Single().BackColor!=Color.Empty,words);
+				Assert.AreNotEqual(color,treeNode.BackColor,prefName+": "+words);
+				Color colorFound=Color.FromArgb(255,255,192);
+				Assert.IsTrue(GetControls(control).Any(y => (y is OpenPmsDental.UI.GroupBox groupBox ? groupBox.ColorBackLabel : y.BackColor).ToArgb()==colorFound.ToArgb()),prefName+": "+words);
 			});
+		}
+
+		private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection treeNodes) {
+			return treeNodes.Cast<TreeNode>().SelectMany(x => new[] { x }.Concat(GetNodes(x.Nodes)));
+		}
+
+		private static IEnumerable<Control> GetControls(Control control) {
+			return control.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(GetControls(x)));
 		}
 
 		///<summary>Clearinghouses alone has it now. Another day, with nothing changed, it wrote the time again; and turning the service off reached no other computer.</summary>
@@ -327,5 +383,199 @@ namespace ODOPTSTests {
 			Assert.AreEqual("15",ScratchDb.GetPrefRaw("ClaimReportReceiveInterval"));
 		}
 		#endregion In Preferences and in their own window: Preferences has a line that opens the window (20)
+
+		#region Only in Preferences before: moved into the subject's own window (20 of 21; the replication delay stays on Server Connections)
+		private static readonly Dictionary<string,Func<FormODBase>> _dictWindows=new Dictionary<string,Func<FormODBase>> {
+			{ "FormTimeCardSetup",() => new FormTimeCardSetup() },
+			{ "FormTaskPreferences",() => new FormTaskPreferences() },
+			{ "FormAccountingSetup",() => new FormAccountingSetup() },
+			{ "FormAllocationsSetup",() => new FormAllocationsSetup() },
+			{ "FormRecallSetup",() => new FormRecallSetup() },
+			{ "FormShowFeatures",() => new FormShowFeatures() },
+			{ "FormPath",() => new FormPath() },
+		};
+
+		///<summary>Opens the window as staff do, lets the test look and change, and saves. FormTimeCardSetup has no Save: it saves at the click.</summary>
+		private static void InWindow(string window,Action<Form> action) {
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormODBase formODBase=_dictWindows[window]();
+				formODBase.StartPosition=FormStartPosition.Manual;
+				formODBase.Location=new Point(-6000,0);
+				formODBase.ShowInTaskbar=false;
+				dialogResult=formODBase.ShowDialog();
+			},_arrayYes,form => {
+				if(form.GetType().Name!=window) {
+					return;
+				}
+				action(form);
+				if(window=="FormTimeCardSetup") {
+					form.Close();
+				}
+				else {
+					AccessRig.Call(form,"butSave_Click");
+				}
+			});
+			Assert.AreEqual(window=="FormTimeCardSetup" ? DialogResult.Cancel : DialogResult.OK,dialogResult,string.Join("\r\n",listMessages));
+		}
+
+		///<summary>What the windows need before they save: statuses for Recall, an A to Z folder for Data Paths. The folder is taken away again.</summary>
+		private static void WithWindowsReady(Action action) {
+			string folder=Path.Combine(Path.GetTempPath(),"opms-settings-places-"+Guid.NewGuid().ToString("N"));
+			Def def=Defs.GetDefsForCategory(DefCat.RecallUnschedStatus,true).First();
+			foreach(string prefName in new[] { "RecallStatusMailed","RecallStatusEmailed","RecallStatusTexted","RecallStatusEmailedTexted" }) {
+				ScratchDb.SetPrefRaw(prefName,def.DefNum.ToString());
+			}
+			ScratchDb.SetPrefRaw("AtoZfolderUsed","1");
+			ScratchDb.SetPrefRaw("DocPath",folder);
+			string localPathOld=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath;
+			for(char c='A';c<='Z';c++) {
+				Directory.CreateDirectory(Path.Combine(folder,c.ToString()));
+			}
+			try {
+				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath="";
+				action();
+			}
+			finally {
+				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=localPathOld;
+				Directory.Delete(folder,true);
+			}
+		}
+
+		///<summary>Preference, the window it is in now, its box, stored and shown, entered and stored, the box's event.</summary>
+		[TestMethod]
+		[DataRow("TimeCardOvertimeFirstDayOfWeek","FormTimeCardSetup","comboOvertimeFirstDayOfWeek","0","3","comboOvertimeFirstDayOfWeek_SelectionChangeCommitted")]
+		[DataRow("TimeCardADPExportIncludesName","FormTimeCardSetup","checkTimeCardADP","0","1","checkTimeCardADP_Click")]
+		[DataRow("ClockEventAllowBreak","FormTimeCardSetup","checkClockEventAllowBreak","1","0","checkClockEventAllowBreak_Click")]
+		[DataRow("LocalTimeOverridesServerTime","FormTimeCardSetup","checkTimeCardUseLocal","0","1","checkTimeCardUseLocal_Click")]
+		[DataRow("EnterpriseManualRefreshMainTaskLists","FormTaskPreferences","checkManualRefreshMainTaskLists","0","1","")]
+		[DataRow("AccountingSoftware","FormAccountingSetup","comboDepositSoftware","0","1","")]
+		[DataRow("AccountingInvoiceAttachmentsSaveInDatabase","FormAccountingSetup","checkInvoiceAttachmentsSaveInDatabase","0","1","")]
+		[DataRow("IncomeTransfersTreatNegativeProductionAsIncome","FormAllocationsSetup","checkIncTxfrTreatNegProdAsIncome","1","0","")]
+		[DataRow("IncomeTransfersLimitToPatPayments","FormAllocationsSetup","checkIncomeTransfersLimitToPatPayments","0","1","")]
+		[DataRow("AllowPrepayProvider","FormAllocationsSetup","checkAllowPrepayProvider","0","1","")]
+		[DataRow("ShowAllocateUnearnedPaymentPrompt","FormAllocationsSetup","checkShowAllocateUnearnedPaymentPrompt","1","0","")]
+		[DataRow("ProviderIncomeTransferShows","FormAllocationsSetup","checkProviderIncomeTransferShows","0","1","")]
+		[DataRow("AppointmentMakeRecallSearchesOpenings","FormRecallSetup","checkMakeRecallSearchesOpenings","1","0","")]
+		[DataRow("UnscheduledListNoRecalls","FormRecallSetup","checkUnscheduledListNoRecalls","0","1","")]
+		[DataRow("ShowFeeSchedGroups","FormShowFeatures","checkFeeSchedGroups","0","1","")]
+		[DataRow("ShowFeatureGoogleMaps","FormShowFeatures","checkGoogleMaps","1","0","")]
+		[DataRow("ClaimAttachExportPath","FormPath","textClaimAttachPath","C:\\Synthetic\\Claims\\","C:\\Synthetic\\Claims2\\","")]
+		[DataRow("DefaultImageImportFolder","FormPath","textDefaultImageImportFolder","C:\\Synthetic\\Import\\","C:\\Synthetic\\Import2\\","")]
+		[DataRow("AutoImportFolder","FormPath","textAutoImportFolder","","C:\\Synthetic\\Auto\\","")]
+		public void Moved_IsLoadedAndSavedInItsWindow(string prefName,string window,string field,string stored,string entered,string handler) {
+			Security.CurUser=AccessRig.NewUser("Synthetic-8",null,AccessRig.NewGroup(EnumPermType.Setup,EnumPermType.ShowFeatures,EnumPermType.AccountingEdit));
+			WithWindowsReady(() => {
+				ScratchDb.SetPrefRaw(prefName,stored);
+				int count=AccessRig.CountPrefSignals(() => InWindow(window,x => {
+					Assert.AreEqual(stored,GetShown(AccessRig.Get<Control>(x,field)));
+					SetShown(x,field,entered,handler);
+				}));
+				Assert.AreEqual(entered,ScratchDb.GetPrefRaw(prefName));
+				Assert.AreEqual(1,count,"The other computers read it anew.");
+				InWindow(window,x => { });
+				Assert.AreEqual(entered,ScratchDb.GetPrefRaw(prefName),"A save of nothing leaves it.");
+			});
+		}
+
+		///<summary>The main window starts the task list anew after Preferences only when Tasks' setup was saved from it.</summary>
+		[TestMethod]
+		public void ALine_OfTasks_SaysWhenItWasSaved() {
+			foreach(bool isSaved in new[] { false,true }) {
+				bool isTasksSaved=!isSaved;
+				_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+				OpenPreferences(x => {
+					AccessRig.Call(AccessRig.Get<Control>(x,"userControlEnterpriseManage"),"butTasks_Click");
+					isTasksSaved=x.IsTasksSaved;
+					Assert.IsFalse(x.IsDataPathsShown);
+				},x => {
+					if(isSaved) {
+						AccessRig.Call(x,"butSave_Click");
+					}
+				},out List<string> listMessages);
+				Assert.AreEqual(isSaved,isTasksSaved,string.Join("\r\n",listMessages));
+				CollectionAssert.AreEqual(isSaved ? new[] { "Task" } : new string[0],AccessRig.LogTexts(_securityLogNum,EnumPermType.Setup));
+			}
+		}
+
+		[TestMethod]
+		public void Moved_TheUnearnedType_IsInAllocations() {
+			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.PaySplitUnearnedType,true);
+			if(listDefs.Count<2) {
+				Defs.Insert(new Def { Category=DefCat.PaySplitUnearnedType,ItemName="Synthetic unearned",ItemValue="",ItemOrder=listDefs.Count });
+				Defs.RefreshCache();
+				listDefs=Defs.GetDefsForCategory(DefCat.PaySplitUnearnedType,true);
+			}
+			ScratchDb.SetPrefRaw("PrepaymentUnearnedType",listDefs[0].DefNum.ToString());
+			InWindow("FormAllocationsSetup",x => {
+				OpenPmsDental.UI.ComboBox comboBox=AccessRig.Get<OpenPmsDental.UI.ComboBox>(x,"comboPrepaymentUnearnedType");
+				Assert.AreEqual(listDefs[0].DefNum,comboBox.GetSelectedDefNum());
+				comboBox.SetSelectedDefNum(listDefs[1].DefNum);
+			});
+			Assert.AreEqual(listDefs[1].DefNum.ToString(),ScratchDb.GetPrefRaw("PrepaymentUnearnedType"));
+		}
+
+		///<summary>The line it had when Preferences saved it.</summary>
+		[TestMethod]
+		public void Moved_TheLimitOfIncomeTransfers_KeepsItsLine() {
+			ScratchDb.SetPrefRaw("IncomeTransfersLimitToPatPayments","0");
+			InWindow("FormAllocationsSetup",x => AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkIncomeTransfersLimitToPatPayments").Checked=true);
+			CollectionAssert.Contains(AccessRig.LogTexts(_securityLogNum,EnumPermType.Setup),"'Limit manual income transfers to the amount of patient payments' changed to on.");
+		}
+
+		///<summary>The three buttons set the window's own choices as before, not what came from Preferences.</summary>
+		[TestMethod]
+		[DataRow("butLineItem_Click")]
+		[DataRow("butDefault_Click")]
+		[DataRow("butSimple_Click")]
+		public void Moved_TheButtonsOfAllocations_LeaveIt(string button) {
+			string[] arrayPrefs=new[] { "IncomeTransfersTreatNegativeProductionAsIncome","IncomeTransfersLimitToPatPayments","AllowPrepayProvider","ShowAllocateUnearnedPaymentPrompt","ProviderIncomeTransferShows" };
+			foreach(string value in new[] { "0","1" }) {
+				foreach(string prefName in arrayPrefs) {
+					ScratchDb.SetPrefRaw(prefName,value);
+				}
+				InWindow("FormAllocationsSetup",x => AccessRig.Call(x,button));
+				CollectionAssert.AreEqual(Enumerable.Repeat(value,arrayPrefs.Length).ToList(),arrayPrefs.Select(x => ScratchDb.GetPrefRaw(x)).ToList());
+			}
+		}
+
+		[TestMethod]
+		public void Moved_QuickBooksOnline_IsRefusedWhileItsLinkIsOff() {
+			Security.CurUser=AccessRig.NewUser("Synthetic-8",null,AccessRig.NewGroup(EnumPermType.AccountingEdit));
+			ScratchDb.SetPrefRaw("AccountingSoftware","0");
+			Assert.IsFalse(Programs.IsEnabled(ProgramName.QuickBooksOnline));
+			InWindow("FormAccountingSetup",x => {
+				OpenPmsDental.UI.ComboBox comboBox=AccessRig.Get<OpenPmsDental.UI.ComboBox>(x,"comboDepositSoftware");
+				comboBox.SetSelectedEnum(AccountingSoftware.QuickBooksOnline);
+				AccessRig.Call(x,"comboDepositSoftware_SelectionChangeCommitted");
+				Assert.AreEqual((AccountingSoftware)0,comboBox.GetSelected<AccountingSoftware>());
+			});
+			Assert.AreEqual("0",ScratchDb.GetPrefRaw("AccountingSoftware"));
+		}
+
+		[TestMethod]
+		public void Moved_NoPageOfPreferencesHasIt() {
+			string[] arrayPrefs=new[] { "TimeCardOvertimeFirstDayOfWeek","TimeCardADPExportIncludesName","ClockEventAllowBreak","LocalTimeOverridesServerTime","EnterpriseManualRefreshMainTaskLists",
+				"IncomeTransfersTreatNegativeProductionAsIncome","IncomeTransfersLimitToPatPayments","PrepaymentUnearnedType","AllowPrepayProvider","ShowAllocateUnearnedPaymentPrompt","ProviderIncomeTransferShows",
+				"AppointmentMakeRecallSearchesOpenings","UnscheduledListNoRecalls","ShowFeeSchedGroups","ShowFeatureGoogleMaps","ClaimAttachExportPath","DefaultImageImportFolder","AutoImportFolder",
+				"AccountingSoftware","AccountingInvoiceAttachmentsSaveInDatabase" };
+			Assert.AreEqual(20,arrayPrefs.Length);
+			InPreferences(x => {
+				System.Collections.IDictionary dictShown=AccessRig.Get<System.Collections.IDictionary>(AccessRig.Get<PrefEdits>(x,"_prefEdits"),"_dictShown");
+				CollectionAssert.AreEqual(new string[0],arrayPrefs.Where(y => dictShown.Contains(y)).ToList());
+				Assert.IsTrue(dictShown.Contains(ReplicationDelay.PREF_READ_DELAY_MS),"The replication delay stays beside the read-only server.");
+			});
+		}
+
+		///<summary>Only this computer's folder can be set by somebody without Setup when the program finds no A to Z folder at its start.</summary>
+		[TestMethod]
+		public void Moved_TheFolders_AreClosedLikeTheOthersAtAStartWithoutSetup() {
+			string method=Regex.Match(ScratchDb.ReadRepoFile("OpenPmsDental","Forms","FormPath.cs"),@"private void DisableMostControls\(\) \{.*?\n\t\t\}",RegexOptions.Singleline).Value;
+			foreach(string name in new[] { "ClaimAttachPath","DefaultImageImportFolder","AutoImportFolder" }) {
+				StringAssert.Contains(method,"text"+name+".ReadOnly=true;");
+				StringAssert.Contains(method,"butBrowse"+name+".Enabled=false;");
+			}
+		}
+		#endregion Only in Preferences before: moved into the subject's own window (20 of 21; the replication delay stays on Server Connections)
 	}
 }

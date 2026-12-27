@@ -24,6 +24,17 @@ namespace OpenPmsDental{
 		/// </summary>
 		private void InitializeComponent() {
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormAllocationsSetup));
+			this.checkProviderIncomeTransferShows = new OpenPmsDental.UI.CheckBox();
+			this.labelIncomeTransfersLimitToPatPayments = new System.Windows.Forms.Label();
+			this.checkIncomeTransfersLimitToPatPayments = new OpenPmsDental.UI.CheckBox();
+			this.labelIncTxfrTreatNegProdAsIncome = new System.Windows.Forms.Label();
+			this.checkIncTxfrTreatNegProdAsIncome = new OpenPmsDental.UI.CheckBox();
+			this.checkShowAllocateUnearnedPaymentPrompt = new OpenPmsDental.UI.CheckBox();
+			this.checkAllowPrepayProvider = new OpenPmsDental.UI.CheckBox();
+			this.comboPrepaymentUnearnedType = new OpenPmsDental.UI.ComboBox();
+			this.labelPrepaymentUnearnedType = new System.Windows.Forms.Label();
+			this.groupUnearnedIncome = new OpenPmsDental.UI.GroupBox();
+			this.groupIncomeTransfers = new OpenPmsDental.UI.GroupBox();
 			this.butOK = new OpenPmsDental.UI.Button();
 			this.checkClaimPayByTotalSplitsAuto = new OpenPmsDental.UI.CheckBox();
 			this.checkShowIncomeTransferManager = new OpenPmsDental.UI.CheckBox();
@@ -60,12 +71,14 @@ namespace OpenPmsDental{
 			this.groupBoxOD1.SuspendLayout();
 			this.groupBoxOD2.SuspendLayout();
 			this.groupBox5.SuspendLayout();
+			this.groupUnearnedIncome.SuspendLayout();
+			this.groupIncomeTransfers.SuspendLayout();
 			this.SuspendLayout();
 			// 
 			// butOK
 			// 
 			this.butOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butOK.Location = new System.Drawing.Point(809, 540);
+			this.butOK.Location = new System.Drawing.Point(809, 739);
 			this.butOK.Name = "butOK";
 			this.butOK.Size = new System.Drawing.Size(75, 24);
 			this.butOK.TabIndex = 3;
@@ -96,8 +109,7 @@ namespace OpenPmsDental{
 			this.label40.Name = "label40";
 			this.label40.Size = new System.Drawing.Size(180, 64);
 			this.label40.TabIndex = 302;
-			this.label40.Text = "These buttons set all prefs within this window simultaneously.  Changes don\'t get" +
-    " saved until you click Save.";
+			this.label40.Text = "These buttons set everything above Unearned Income at once. Changes don\'t get saved until you click Save.";
 			// 
 			// butLineItem
 			// 
@@ -298,7 +310,7 @@ namespace OpenPmsDental{
 			// 
 			this.labelPermission.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.labelPermission.ForeColor = System.Drawing.Color.DarkRed;
-			this.labelPermission.Location = new System.Drawing.Point(705, 540);
+			this.labelPermission.Location = new System.Drawing.Point(705, 739);
 			this.labelPermission.Name = "labelPermission";
 			this.labelPermission.Size = new System.Drawing.Size(88, 24);
 			this.labelPermission.TabIndex = 318;
@@ -402,9 +414,108 @@ namespace OpenPmsDental{
 			this.checkAdjustmentsOffset.TabIndex = 325;
 			this.checkAdjustmentsOffset.Text = "+/- Adjustments offset each other";
 			// 
+			// checkIncTxfrTreatNegProdAsIncome
+			// 
+			this.checkIncTxfrTreatNegProdAsIncome.Location = new System.Drawing.Point(8, 23);
+			this.checkIncTxfrTreatNegProdAsIncome.Name = "checkIncTxfrTreatNegProdAsIncome";
+			this.checkIncTxfrTreatNegProdAsIncome.Size = new System.Drawing.Size(314, 20);
+			this.checkIncTxfrTreatNegProdAsIncome.TabIndex = 0;
+			this.checkIncTxfrTreatNegProdAsIncome.Text = "Income transfers treat negative production as income";
+			// 
+			// labelIncTxfrTreatNegProdAsIncome
+			// 
+			this.labelIncTxfrTreatNegProdAsIncome.Location = new System.Drawing.Point(412, 25);
+			this.labelIncTxfrTreatNegProdAsIncome.Name = "labelIncTxfrTreatNegProdAsIncome";
+			this.labelIncTxfrTreatNegProdAsIncome.Size = new System.Drawing.Size(456, 32);
+			this.labelIncTxfrTreatNegProdAsIncome.TabIndex = 1;
+			this.labelIncTxfrTreatNegProdAsIncome.Text = "Applies to the Income Transfer Manager. Not recommended for offices that pay providers based on collections.";
+			// 
+			// checkIncomeTransfersLimitToPatPayments
+			// 
+			this.checkIncomeTransfersLimitToPatPayments.Location = new System.Drawing.Point(8, 59);
+			this.checkIncomeTransfersLimitToPatPayments.Name = "checkIncomeTransfersLimitToPatPayments";
+			this.checkIncomeTransfersLimitToPatPayments.Size = new System.Drawing.Size(381, 20);
+			this.checkIncomeTransfersLimitToPatPayments.TabIndex = 2;
+			this.checkIncomeTransfersLimitToPatPayments.Text = "Limit manual income transfers to the amount of patient payments";
+			// 
+			// labelIncomeTransfersLimitToPatPayments
+			// 
+			this.labelIncomeTransfersLimitToPatPayments.Location = new System.Drawing.Point(412, 61);
+			this.labelIncomeTransfersLimitToPatPayments.Name = "labelIncomeTransfersLimitToPatPayments";
+			this.labelIncomeTransfersLimitToPatPayments.Size = new System.Drawing.Size(456, 32);
+			this.labelIncomeTransfersLimitToPatPayments.TabIndex = 3;
+			this.labelIncomeTransfersLimitToPatPayments.Text = "Insurance income and adjustments cannot be moved into patient credit then. The automatic transfer tools are not affected.";
+			// 
+			// checkProviderIncomeTransferShows
+			// 
+			this.checkProviderIncomeTransferShows.Location = new System.Drawing.Point(8, 95);
+			this.checkProviderIncomeTransferShows.Name = "checkProviderIncomeTransferShows";
+			this.checkProviderIncomeTransferShows.Size = new System.Drawing.Size(420, 20);
+			this.checkProviderIncomeTransferShows.TabIndex = 4;
+			this.checkProviderIncomeTransferShows.Text = "Show provider income transfer window after entering insurance payment";
+			// 
+			// groupIncomeTransfers
+			// 
+			this.groupIncomeTransfers.Controls.Add(this.checkProviderIncomeTransferShows);
+			this.groupIncomeTransfers.Controls.Add(this.labelIncomeTransfersLimitToPatPayments);
+			this.groupIncomeTransfers.Controls.Add(this.checkIncomeTransfersLimitToPatPayments);
+			this.groupIncomeTransfers.Controls.Add(this.labelIncTxfrTreatNegProdAsIncome);
+			this.groupIncomeTransfers.Controls.Add(this.checkIncTxfrTreatNegProdAsIncome);
+			this.groupIncomeTransfers.Location = new System.Drawing.Point(8, 604);
+			this.groupIncomeTransfers.Name = "groupIncomeTransfers";
+			this.groupIncomeTransfers.Size = new System.Drawing.Size(876, 123);
+			this.groupIncomeTransfers.TabIndex = 327;
+			this.groupIncomeTransfers.Text = "Income Transfers";
+			// 
+			// labelPrepaymentUnearnedType
+			// 
+			this.labelPrepaymentUnearnedType.Location = new System.Drawing.Point(8, 23);
+			this.labelPrepaymentUnearnedType.Name = "labelPrepaymentUnearnedType";
+			this.labelPrepaymentUnearnedType.Size = new System.Drawing.Size(288, 23);
+			this.labelPrepaymentUnearnedType.TabIndex = 0;
+			this.labelPrepaymentUnearnedType.Text = "Default unearned type for unallocated paysplits";
+			this.labelPrepaymentUnearnedType.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// comboPrepaymentUnearnedType
+			// 
+			this.comboPrepaymentUnearnedType.Location = new System.Drawing.Point(302, 23);
+			this.comboPrepaymentUnearnedType.Name = "comboPrepaymentUnearnedType";
+			this.comboPrepaymentUnearnedType.Size = new System.Drawing.Size(164, 23);
+			this.comboPrepaymentUnearnedType.TabIndex = 1;
+			// 
+			// checkAllowPrepayProvider
+			// 
+			this.checkAllowPrepayProvider.Location = new System.Drawing.Point(8, 50);
+			this.checkAllowPrepayProvider.Name = "checkAllowPrepayProvider";
+			this.checkAllowPrepayProvider.Size = new System.Drawing.Size(275, 20);
+			this.checkAllowPrepayProvider.TabIndex = 2;
+			this.checkAllowPrepayProvider.Text = "Allow assigning unearned income to providers";
+			// 
+			// checkShowAllocateUnearnedPaymentPrompt
+			// 
+			this.checkShowAllocateUnearnedPaymentPrompt.Location = new System.Drawing.Point(396, 50);
+			this.checkShowAllocateUnearnedPaymentPrompt.Name = "checkShowAllocateUnearnedPaymentPrompt";
+			this.checkShowAllocateUnearnedPaymentPrompt.Size = new System.Drawing.Size(366, 20);
+			this.checkShowAllocateUnearnedPaymentPrompt.TabIndex = 3;
+			this.checkShowAllocateUnearnedPaymentPrompt.Text = "Prompt user to allocate unearned income after creating a claim";
+			// 
+			// groupUnearnedIncome
+			// 
+			this.groupUnearnedIncome.Controls.Add(this.checkShowAllocateUnearnedPaymentPrompt);
+			this.groupUnearnedIncome.Controls.Add(this.checkAllowPrepayProvider);
+			this.groupUnearnedIncome.Controls.Add(this.comboPrepaymentUnearnedType);
+			this.groupUnearnedIncome.Controls.Add(this.labelPrepaymentUnearnedType);
+			this.groupUnearnedIncome.Location = new System.Drawing.Point(8, 518);
+			this.groupUnearnedIncome.Name = "groupUnearnedIncome";
+			this.groupUnearnedIncome.Size = new System.Drawing.Size(876, 78);
+			this.groupUnearnedIncome.TabIndex = 326;
+			this.groupUnearnedIncome.Text = "Unearned Income";
+			// 
 			// FormAllocationsSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(892, 572);
+			this.ClientSize = new System.Drawing.Size(892, 771);
+			this.Controls.Add(this.groupUnearnedIncome);
+			this.Controls.Add(this.groupIncomeTransfers);
 			this.Controls.Add(this.checkAdjustmentsOffset);
 			this.Controls.Add(this.labelIncomeTransfersMadeUponClaimReceivedDesc);
 			this.Controls.Add(this.checkIncomeTransfersMadeUponClaimReceived);
@@ -427,6 +538,8 @@ namespace OpenPmsDental{
 			this.groupBoxOD1.ResumeLayout(false);
 			this.groupBoxOD2.ResumeLayout(false);
 			this.groupBox5.ResumeLayout(false);
+			this.groupUnearnedIncome.ResumeLayout(false);
+			this.groupIncomeTransfers.ResumeLayout(false);
 			this.ResumeLayout(false);
 
 		}
@@ -466,5 +579,16 @@ namespace OpenPmsDental{
 		private OpenPmsDental.UI.CheckBox checkIncomeTransfersMadeUponClaimReceived;
 		private System.Windows.Forms.Label labelIncomeTransfersMadeUponClaimReceivedDesc;
 		private OpenPmsDental.UI.CheckBox checkAdjustmentsOffset;
+		private UI.GroupBox groupIncomeTransfers;
+		private UI.GroupBox groupUnearnedIncome;
+		private System.Windows.Forms.Label labelPrepaymentUnearnedType;
+		private UI.ComboBox comboPrepaymentUnearnedType;
+		private UI.CheckBox checkAllowPrepayProvider;
+		private UI.CheckBox checkShowAllocateUnearnedPaymentPrompt;
+		private UI.CheckBox checkIncTxfrTreatNegProdAsIncome;
+		private System.Windows.Forms.Label labelIncTxfrTreatNegProdAsIncome;
+		private UI.CheckBox checkIncomeTransfersLimitToPatPayments;
+		private System.Windows.Forms.Label labelIncomeTransfersLimitToPatPayments;
+		private UI.CheckBox checkProviderIncomeTransferShows;
 	}
 }

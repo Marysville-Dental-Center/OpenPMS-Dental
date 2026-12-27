@@ -24,19 +24,15 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butDataPaths = new OpenPmsDental.UI.Button();
+			this.labelDataPaths = new System.Windows.Forms.Label();
 			this.groupBoxFunctionality = new OpenPmsDental.UI.GroupBox();
 			this.checkImagingOrderDescending = new OpenPmsDental.UI.CheckBox();
 			this.checkPDFLaunchWindow = new OpenPmsDental.UI.CheckBox();
 			this.checkImagingAllowPdfJavascript = new OpenPmsDental.UI.CheckBox();
 			this.groupImport = new OpenPmsDental.UI.GroupBox();
-			this.textAutoImportFolder = new System.Windows.Forms.TextBox();
-			this.textDefaultImageImportFolder = new System.Windows.Forms.TextBox();
 			this.textImageCategoryDefault = new System.Windows.Forms.TextBox();
 			this.textVideoImageCategoryDefault = new System.Windows.Forms.TextBox();
-			this.label61 = new System.Windows.Forms.Label();
-			this.label15 = new System.Windows.Forms.Label();
-			this.butBrowseDefaultImageImportFolder = new OpenPmsDental.UI.Button();
-			this.butBrowseAutoImportFolder = new OpenPmsDental.UI.Button();
 			this.butVideoImageCategoryDefault = new OpenPmsDental.UI.Button();
 			this.label41 = new System.Windows.Forms.Label();
 			this.labelDefaultImageCategory = new System.Windows.Forms.Label();
@@ -62,7 +58,7 @@ namespace OpenPmsDental {
 			this.groupBoxFunctionality.Controls.Add(this.checkImagingOrderDescending);
 			this.groupBoxFunctionality.Controls.Add(this.checkPDFLaunchWindow);
 			this.groupBoxFunctionality.Controls.Add(this.checkImagingAllowPdfJavascript);
-			this.groupBoxFunctionality.Location = new System.Drawing.Point(8, 214);
+			this.groupBoxFunctionality.Location = new System.Drawing.Point(8, 187);
 			this.groupBoxFunctionality.Name = "groupBoxFunctionality";
 			this.groupBoxFunctionality.Size = new System.Drawing.Size(478, 99);
 			this.groupBoxFunctionality.TabIndex = 320;
@@ -94,17 +90,31 @@ namespace OpenPmsDental {
 			this.checkImagingAllowPdfJavascript.Size = new System.Drawing.Size(218, 20);
 			this.checkImagingAllowPdfJavascript.TabIndex = 318;
 			this.checkImagingAllowPdfJavascript.Text = "Allow JavaScript when viewing PDFs";
+			// 
+			// labelDataPaths
+			// 
+			this.labelDataPaths.Location = new System.Drawing.Point(24, 135);
+			this.labelDataPaths.Name = "labelDataPaths";
+			this.labelDataPaths.Size = new System.Drawing.Size(218, 23);
+			this.labelDataPaths.TabIndex = 318;
+			this.labelDataPaths.Text = "Default and automatic import folders";
+			this.labelDataPaths.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butDataPaths
+			// 
+			this.butDataPaths.Location = new System.Drawing.Point(248, 135);
+			this.butDataPaths.Name = "butDataPaths";
+			this.butDataPaths.Size = new System.Drawing.Size(120, 23);
+			this.butDataPaths.TabIndex = 319;
+			this.butDataPaths.Text = "Data Paths";
+			this.butDataPaths.Click += new System.EventHandler(this.butDataPaths_Click);
 			//
 			// groupImport
 			// 
-			this.groupImport.Controls.Add(this.textAutoImportFolder);
-			this.groupImport.Controls.Add(this.textDefaultImageImportFolder);
+			this.groupImport.Controls.Add(this.butDataPaths);
+			this.groupImport.Controls.Add(this.labelDataPaths);
 			this.groupImport.Controls.Add(this.textImageCategoryDefault);
 			this.groupImport.Controls.Add(this.textVideoImageCategoryDefault);
-			this.groupImport.Controls.Add(this.label61);
-			this.groupImport.Controls.Add(this.label15);
-			this.groupImport.Controls.Add(this.butBrowseDefaultImageImportFolder);
-			this.groupImport.Controls.Add(this.butBrowseAutoImportFolder);
 			this.groupImport.Controls.Add(this.butVideoImageCategoryDefault);
 			this.groupImport.Controls.Add(this.label41);
 			this.groupImport.Controls.Add(this.labelDefaultImageCategory);
@@ -115,82 +125,28 @@ namespace OpenPmsDental {
 			this.groupImport.Controls.Add(this.comboCameraButtonMountDef);
 			this.groupImport.Location = new System.Drawing.Point(8, 8);
 			this.groupImport.Name = "groupImport";
-			this.groupImport.Size = new System.Drawing.Size(478, 198);
+			this.groupImport.Size = new System.Drawing.Size(478, 171);
 			this.groupImport.TabIndex = 319;
 			this.groupImport.Text = "Imports";
 			// 
-			// textAutoImportFolder
-			// 
-			this.textAutoImportFolder.Location = new System.Drawing.Point(248, 50);
-			this.textAutoImportFolder.Name = "textAutoImportFolder";
-			this.textAutoImportFolder.Size = new System.Drawing.Size(193, 23);
-			this.textAutoImportFolder.TabIndex = 302;
-			// 
-			// textDefaultImageImportFolder
-			// 
-			this.textDefaultImageImportFolder.Location = new System.Drawing.Point(248, 23);
-			this.textDefaultImageImportFolder.Name = "textDefaultImageImportFolder";
-			this.textDefaultImageImportFolder.Size = new System.Drawing.Size(193, 23);
-			this.textDefaultImageImportFolder.TabIndex = 300;
-			// 
 			// textImageCategoryDefault
 			// 
-			this.textImageCategoryDefault.Location = new System.Drawing.Point(248, 77);
+			this.textImageCategoryDefault.Location = new System.Drawing.Point(248, 23);
 			this.textImageCategoryDefault.Name = "textImageCategoryDefault";
 			this.textImageCategoryDefault.Size = new System.Drawing.Size(193, 23);
 			this.textImageCategoryDefault.TabIndex = 304;
 			// 
 			// textVideoImageCategoryDefault
 			// 
-			this.textVideoImageCategoryDefault.Location = new System.Drawing.Point(248, 108);
+			this.textVideoImageCategoryDefault.Location = new System.Drawing.Point(248, 54);
 			this.textVideoImageCategoryDefault.Name = "textVideoImageCategoryDefault";
 			this.textVideoImageCategoryDefault.Size = new System.Drawing.Size(193, 23);
 			this.textVideoImageCategoryDefault.TabIndex = 311;
 			// 
-			// label61
-			// 
-			this.label61.Location = new System.Drawing.Point(24, 23);
-			this.label61.Name = "label61";
-			this.label61.Size = new System.Drawing.Size(218, 23);
-			this.label61.TabIndex = 309;
-			this.label61.Text = "Default import folder";
-			this.label61.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
-			// label15
-			// 
-			this.label15.Location = new System.Drawing.Point(24, 50);
-			this.label15.Name = "label15";
-			this.label15.Size = new System.Drawing.Size(218, 23);
-			this.label15.TabIndex = 308;
-			this.label15.Text = "Default folder for automatic import";
-			this.label15.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
-			// butBrowseDefaultImageImportFolder
-			// 
-			this.butBrowseDefaultImageImportFolder.BackColor = System.Drawing.SystemColors.Control;
-			this.butBrowseDefaultImageImportFolder.Location = new System.Drawing.Point(447, 23);
-			this.butBrowseDefaultImageImportFolder.Name = "butBrowseDefaultImageImportFolder";
-			this.butBrowseDefaultImageImportFolder.Size = new System.Drawing.Size(23, 23);
-			this.butBrowseDefaultImageImportFolder.TabIndex = 301;
-			this.butBrowseDefaultImageImportFolder.Text = "...";
-			this.butBrowseDefaultImageImportFolder.UseVisualStyleBackColor = true;
-			this.butBrowseDefaultImageImportFolder.Click += new System.EventHandler(this.butBrowseImportFolder_Click);
-			// 
-			// butBrowseAutoImportFolder
-			// 
-			this.butBrowseAutoImportFolder.BackColor = System.Drawing.SystemColors.Control;
-			this.butBrowseAutoImportFolder.Location = new System.Drawing.Point(447, 50);
-			this.butBrowseAutoImportFolder.Name = "butBrowseAutoImportFolder";
-			this.butBrowseAutoImportFolder.Size = new System.Drawing.Size(23, 23);
-			this.butBrowseAutoImportFolder.TabIndex = 303;
-			this.butBrowseAutoImportFolder.Text = "...";
-			this.butBrowseAutoImportFolder.UseVisualStyleBackColor = true;
-			this.butBrowseAutoImportFolder.Click += new System.EventHandler(this.butBrowseAutoImportFolder_Click);
-			// 
 			// butVideoImageCategoryDefault
 			// 
 			this.butVideoImageCategoryDefault.BackColor = System.Drawing.SystemColors.Control;
-			this.butVideoImageCategoryDefault.Location = new System.Drawing.Point(447, 108);
+			this.butVideoImageCategoryDefault.Location = new System.Drawing.Point(447, 54);
 			this.butVideoImageCategoryDefault.Name = "butVideoImageCategoryDefault";
 			this.butVideoImageCategoryDefault.Size = new System.Drawing.Size(23, 23);
 			this.butVideoImageCategoryDefault.TabIndex = 312;
@@ -200,7 +156,7 @@ namespace OpenPmsDental {
 			// 
 			// label41
 			// 
-			this.label41.Location = new System.Drawing.Point(24, 104);
+			this.label41.Location = new System.Drawing.Point(24, 50);
 			this.label41.Name = "label41";
 			this.label41.Size = new System.Drawing.Size(218, 32);
 			this.label41.TabIndex = 313;
@@ -209,7 +165,7 @@ namespace OpenPmsDental {
 			// 
 			// labelDefaultImageCategory
 			// 
-			this.labelDefaultImageCategory.Location = new System.Drawing.Point(24, 77);
+			this.labelDefaultImageCategory.Location = new System.Drawing.Point(24, 23);
 			this.labelDefaultImageCategory.Name = "labelDefaultImageCategory";
 			this.labelDefaultImageCategory.Size = new System.Drawing.Size(218, 23);
 			this.labelDefaultImageCategory.TabIndex = 310;
@@ -219,7 +175,7 @@ namespace OpenPmsDental {
 			// butBrowseImageCategoryDefault
 			// 
 			this.butBrowseImageCategoryDefault.BackColor = System.Drawing.SystemColors.Control;
-			this.butBrowseImageCategoryDefault.Location = new System.Drawing.Point(447, 77);
+			this.butBrowseImageCategoryDefault.Location = new System.Drawing.Point(447, 23);
 			this.butBrowseImageCategoryDefault.Name = "butBrowseImageCategoryDefault";
 			this.butBrowseImageCategoryDefault.Size = new System.Drawing.Size(23, 23);
 			this.butBrowseImageCategoryDefault.TabIndex = 305;
@@ -229,7 +185,7 @@ namespace OpenPmsDental {
 			// 
 			// labelCameraButtonOpens
 			// 
-			this.labelCameraButtonOpens.Location = new System.Drawing.Point(24, 135);
+			this.labelCameraButtonOpens.Location = new System.Drawing.Point(24, 81);
 			this.labelCameraButtonOpens.Name = "labelCameraButtonOpens";
 			this.labelCameraButtonOpens.Size = new System.Drawing.Size(218, 23);
 			this.labelCameraButtonOpens.TabIndex = 314;
@@ -238,7 +194,7 @@ namespace OpenPmsDental {
 			// 
 			// comboCameraButtonOpens
 			// 
-			this.comboCameraButtonOpens.Location = new System.Drawing.Point(248, 135);
+			this.comboCameraButtonOpens.Location = new System.Drawing.Point(248, 81);
 			this.comboCameraButtonOpens.Name = "comboCameraButtonOpens";
 			this.comboCameraButtonOpens.Size = new System.Drawing.Size(222, 23);
 			this.comboCameraButtonOpens.TabIndex = 315;
@@ -246,7 +202,7 @@ namespace OpenPmsDental {
 			// 
 			// labelCameraButtonMountDef
 			// 
-			this.labelCameraButtonMountDef.Location = new System.Drawing.Point(24, 162);
+			this.labelCameraButtonMountDef.Location = new System.Drawing.Point(24, 108);
 			this.labelCameraButtonMountDef.Name = "labelCameraButtonMountDef";
 			this.labelCameraButtonMountDef.Size = new System.Drawing.Size(218, 23);
 			this.labelCameraButtonMountDef.TabIndex = 316;
@@ -255,7 +211,7 @@ namespace OpenPmsDental {
 			// 
 			// comboCameraButtonMountDef
 			// 
-			this.comboCameraButtonMountDef.Location = new System.Drawing.Point(248, 162);
+			this.comboCameraButtonMountDef.Location = new System.Drawing.Point(248, 108);
 			this.comboCameraButtonMountDef.Name = "comboCameraButtonMountDef";
 			this.comboCameraButtonMountDef.Size = new System.Drawing.Size(222, 23);
 			this.comboCameraButtonMountDef.TabIndex = 317;
@@ -268,7 +224,7 @@ namespace OpenPmsDental {
 			this.groupBoxOD2.Controls.Add(this.label34);
 			this.groupBoxOD2.Controls.Add(this.label35);
 			this.groupBoxOD2.Controls.Add(this.label36);
-			this.groupBoxOD2.Location = new System.Drawing.Point(8, 321);
+			this.groupBoxOD2.Location = new System.Drawing.Point(8, 294);
 			this.groupBoxOD2.Name = "groupBoxOD2";
 			this.groupBoxOD2.Size = new System.Drawing.Size(478, 108);
 			this.groupBoxOD2.TabIndex = 307;
@@ -363,13 +319,7 @@ namespace OpenPmsDental {
 		private UI.Button butBrowseImageCategoryDefault;
 		private System.Windows.Forms.Label labelDefaultImageCategory;
 		private System.Windows.Forms.TextBox textImageCategoryDefault;
-		private UI.Button butBrowseAutoImportFolder;
-		private UI.Button butBrowseDefaultImageImportFolder;
 		private OpenPmsDental.UI.CheckBox checkPDFLaunchWindow;
-		private System.Windows.Forms.Label label61;
-		private System.Windows.Forms.TextBox textDefaultImageImportFolder;
-		private System.Windows.Forms.Label label15;
-		private System.Windows.Forms.TextBox textAutoImportFolder;
 		private UI.GroupBox groupImport;
 		private UI.GroupBox groupBoxFunctionality;
 		private UI.CheckBox checkImagingOrderDescending;
@@ -378,5 +328,7 @@ namespace OpenPmsDental {
 		private UI.ComboBox comboCameraButtonOpens;
 		private System.Windows.Forms.Label labelCameraButtonMountDef;
 		private UI.ComboBox comboCameraButtonMountDef;
+		private System.Windows.Forms.Label labelDataPaths;
+		private UI.Button butDataPaths;
 	}
 }

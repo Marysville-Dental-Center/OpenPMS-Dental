@@ -60,21 +60,14 @@ namespace M2PAYWTests {
 		}
 
 		[TestMethod]
-		public void Preferences_CheckboxMatchesItsPrefInfosEntryAndSavesWithASetupLog() {
-			XDocument xDocument=XDocument.Parse(Read("OpenPmsDental","Resources","PrefInfos.xml"));
-			XElement xElement=xDocument.Descendants("PrefInf").Single(x => (string)x.Element("PrefName")=="IncomeTransfersLimitToPatPayments");
-			Assert.AreEqual("AccountPayments",(string)xElement.Element("Category"));
-			string controlName=(string)xElement.Element("ControlName");
-			string controlText=(string)xElement.Element("ControlText");
-			Assert.AreEqual("checkIncomeTransfersLimitToPatPayments",controlName);
-			string designer=Read("OpenPmsDental","User Controls","Preferences","UserControlAccountPayments.Designer.cs");
-			StringAssert.Contains(designer,"this.groupBoxPayments.Controls.Add(this."+controlName+");");
-			StringAssert.Contains(designer,"this."+controlName+".Text = \""+controlText+"\";");
-			Assert.AreEqual("Limit manual income transfers to the amount of patient payments",controlText,"The label the release note gives.");
-			string code=Read("OpenPmsDental","User Controls","Preferences","UserControlAccountPayments.cs");
-			StringAssert.Contains(code,controlName+".Checked=PrefC.GetBool(PrefName.IncomeTransfersLimitToPatPayments);");
-			StringAssert.Contains(code,"Prefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,"+controlName+".Checked,");
-			StringAssert.Contains(code,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,");
+		public void Allocations_HasTheCheckboxAndSavesWithASetupLog() {//SETTINGS-PLACES: it was in Preferences, Account - Payments
+			string designer=Read("OpenPmsDental","Forms","FormAllocationsSetup.Designer.cs");
+			StringAssert.Contains(designer,"this.groupIncomeTransfers.Controls.Add(this.checkIncomeTransfersLimitToPatPayments);");
+			StringAssert.Contains(designer,"this.checkIncomeTransfersLimitToPatPayments.Text = \"Limit manual income transfers to the amount of patient payments\";","The label the release note gives.");
+			string code=Read("OpenPmsDental","Forms","FormAllocationsSetup.cs");
+			StringAssert.Contains(code,"checkIncomeTransfersLimitToPatPayments.Checked=PrefC.GetBool(PrefName.IncomeTransfersLimitToPatPayments);");
+			StringAssert.Contains(code,"Prefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,checkIncomeTransfersLimitToPatPayments.Checked)");
+			StringAssert.Contains(code,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,\"'Limit manual income transfers");
 		}
 	}
 }

@@ -32,6 +32,8 @@ namespace OpenPmsDental {
 		/// </summary>
 		private void InitializeComponent()
 		{
+			this.checkGoogleMaps = new OpenPmsDental.UI.CheckBox();
+			this.checkFeeSchedGroups = new OpenPmsDental.UI.CheckBox();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.checkCapitation = new OpenPmsDental.UI.CheckBox();
 			this.checkMedicaid = new OpenPmsDental.UI.CheckBox();
@@ -72,7 +74,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(435, 412);
+			this.butSave.Location = new System.Drawing.Point(435, 460);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 19;
@@ -250,25 +252,43 @@ namespace OpenPmsDental {
 			this.checkEraShowControlId.TabIndex = 5;
 			this.checkEraShowControlId.Text = "ERA Control ID Filter";
 			// 
+			// checkFeeSchedGroups
+			// 
+			this.checkFeeSchedGroups.Location = new System.Drawing.Point(8, 95);
+			this.checkFeeSchedGroups.Name = "checkFeeSchedGroups";
+			this.checkFeeSchedGroups.Size = new System.Drawing.Size(150, 20);
+			this.checkFeeSchedGroups.TabIndex = 19;
+			this.checkFeeSchedGroups.Text = "Fee Schedule Groups";
+			// 
 			// groupEnterprise
 			// 
+			this.groupEnterprise.Controls.Add(this.checkFeeSchedGroups);
 			this.groupEnterprise.Controls.Add(this.checkEnableClinics);
 			this.groupEnterprise.Controls.Add(this.checkEraShowControlId);
 			this.groupEnterprise.Controls.Add(this.checkShowEnterprise);
 			this.groupEnterprise.Location = new System.Drawing.Point(8, 159);
 			this.groupEnterprise.Name = "groupEnterprise";
-			this.groupEnterprise.Size = new System.Drawing.Size(245, 99);
+			this.groupEnterprise.Size = new System.Drawing.Size(245, 123);
 			this.groupEnterprise.TabIndex = 24;
 			this.groupEnterprise.TabStop = false;
 			this.groupEnterprise.Text = "Enterprise";
 			// 
+			// checkGoogleMaps
+			// 
+			this.checkGoogleMaps.Location = new System.Drawing.Point(8, 71);
+			this.checkGoogleMaps.Name = "checkGoogleMaps";
+			this.checkGoogleMaps.Size = new System.Drawing.Size(190, 20);
+			this.checkGoogleMaps.TabIndex = 20;
+			this.checkGoogleMaps.Text = "Google Maps in Edit Patient";
+			// 
 			// groupFamilyModule
 			// 
+			this.groupFamilyModule.Controls.Add(this.checkGoogleMaps);
 			this.groupFamilyModule.Controls.Add(this.checkSuperFam);
 			this.groupFamilyModule.Controls.Add(this.checkPatClone);
-			this.groupFamilyModule.Location = new System.Drawing.Point(8, 266);
+			this.groupFamilyModule.Location = new System.Drawing.Point(8, 290);
 			this.groupFamilyModule.Name = "groupFamilyModule";
-			this.groupFamilyModule.Size = new System.Drawing.Size(245, 75);
+			this.groupFamilyModule.Size = new System.Drawing.Size(245, 99);
 			this.groupFamilyModule.TabIndex = 25;
 			this.groupFamilyModule.TabStop = false;
 			this.groupFamilyModule.Text = "Family Module";
@@ -276,7 +296,7 @@ namespace OpenPmsDental {
 			// groupGeneral
 			// 
 			this.groupGeneral.Controls.Add(this.checkShowReactivations);
-			this.groupGeneral.Location = new System.Drawing.Point(8, 349);
+			this.groupGeneral.Location = new System.Drawing.Point(8, 397);
 			this.groupGeneral.Name = "groupGeneral";
 			this.groupGeneral.Size = new System.Drawing.Size(245, 51);
 			this.groupGeneral.TabIndex = 26;
@@ -360,7 +380,7 @@ namespace OpenPmsDental {
 			// 
 			// FormShowFeatures
 			// 
-			this.ClientSize = new System.Drawing.Size(518, 444);
+			this.ClientSize = new System.Drawing.Size(518, 492);
 			this.Controls.Add(this.groupChargeTools);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.groupSpecialUseOnly);
@@ -416,5 +436,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.RadioButton radioLateCharges;
 		private System.Windows.Forms.RadioButton radioBillingFinance;
 		private OpenPmsDental.UI.GroupBox groupBoxCharges;
+		private UI.CheckBox checkFeeSchedGroups;
+		private UI.CheckBox checkGoogleMaps;
 	}
 }

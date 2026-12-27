@@ -120,7 +120,7 @@ namespace ODOPTSTests {
 			SetChecked(Page<UserControlEnterpriseGeneral>(formPreferences),"checkEnterpriseCommlogOmitDefaults",true);
 			SetChecked(Page<UserControlChartGeneral>(formPreferences),"checkToothChartShowCompletedExtractions",!ToothChartExtractionGraphic.IsOn());
 			UserControlAccountPayments userControlAccountPayments=Page<UserControlAccountPayments>(formPreferences);
-			SetChecked(userControlAccountPayments,"checkIncomeTransfersLimitToPatPayments",true);
+			SetChecked(userControlAccountPayments,"checkOnlinePaymentsMarkAsProcessed",true);
 			SetChecked(userControlAccountPayments,"checkPaymentsPromptForPayType",true);
 			AccessRig.Call(userControlAccountPayments,"checkPaymentsPromptForPayType_Click");
 		}
@@ -129,7 +129,7 @@ namespace ODOPTSTests {
 			ScratchDb.SetPrefRaw("MainWindowTitle","Before");
 			ScratchDb.SetPrefRaw("BrokenApptCommLog","0");
 			ScratchDb.SetPrefRaw("EnterpriseCommlogOmitDefaults","0");
-			ScratchDb.SetPrefRaw("IncomeTransfersLimitToPatPayments","0");
+			ScratchDb.SetPrefRaw("OnlinePaymentsMarkAsProcessed","0");
 			ScratchDb.SetPrefRaw("PaymentsPromptForPayType","0");
 		}
 
@@ -140,7 +140,7 @@ namespace ODOPTSTests {
 			bool isExtractionsOn=ToothChartExtractionGraphic.IsOn();
 			int count=AccessRig.CountPrefSignals(() => Assert.AreEqual(DialogResult.OK,SavePreferences(ChangeFourPages)));
 			CollectionAssert.AreEquivalent(new[] { "MainWindowTitle=Synthetic Dental (Before)","BrokenApptCommLog=1 (0)","EnterpriseCommlogOmitDefaults=1 (0)",
-				"IncomeTransfersLimitToPatPayments=1 (0)","PaymentsPromptForPayType=1 (0)",ToothChartExtractionGraphic.KEY_NAME+"="+POut.Bool(!isExtractionsOn) },GetSent());
+				"OnlinePaymentsMarkAsProcessed=1 (0)","PaymentsPromptForPayType=1 (0)",ToothChartExtractionGraphic.KEY_NAME+"="+POut.Bool(!isExtractionsOn) },GetSent());
 			AssertDatabaseIsAsItWas(dictPrefs);
 			Assert.AreEqual(1,count,"This computer reads them again,");
 			Assert.IsTrue(OpenPmsDentalBusiness.Api.SetupLists.SetupListSignals.IsSentByApi(InvalidType.Prefs),"and the API told the others.");
@@ -244,6 +244,22 @@ namespace ODOPTSTests {
 			},"FormShowFeatures_Load"));
 			CollectionAssert.AreEquivalent(new[] { "EasyNoClinics=0 (1)","EasyHideCapitation=0 (1)" },GetSent());
 			AssertDatabaseIsAsItWas(dictPrefs);
+		}
+
+		///<summary>SETTINGS-PLACES: the settings that came from Preferences go the same way, and the API writes the line.</summary>
+		[TestMethod]
+		public void Allocations_IsOneRequest_WithoutALineOfTheProgram() {
+			ScratchDb.SetPrefRaw("IncomeTransfersLimitToPatPayments","0");
+			ScratchDb.SetPrefRaw("AllowPrepayProvider","0");
+			long securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+			Dictionary<string,string> dictPrefs=GetPrefs();
+			Assert.AreEqual(DialogResult.OK,SaveWindow<FormAllocationsSetup>(x => {
+				SetChecked(x,"checkIncomeTransfersLimitToPatPayments",true);
+				SetChecked(x,"checkAllowPrepayProvider",true);
+			},"FormAllocationsSetup_Load"));
+			CollectionAssert.AreEquivalent(new[] { "IncomeTransfersLimitToPatPayments=1 (0)","AllowPrepayProvider=1 (0)" },GetSent());
+			AssertDatabaseIsAsItWas(dictPrefs);
+			Assert.AreEqual(0,AccessRig.LogTexts(securityLogNum,EnumPermType.Setup).Count);
 		}
 
 		[TestMethod]

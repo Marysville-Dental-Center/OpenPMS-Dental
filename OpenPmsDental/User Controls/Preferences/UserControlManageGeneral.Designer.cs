@@ -24,18 +24,13 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butAccountingSetup = new OpenPmsDental.UI.Button();
+			this.labelAccountingSetup = new System.Windows.Forms.Label();
+			this.butTimeCards = new OpenPmsDental.UI.Button();
+			this.labelTimeCards = new System.Windows.Forms.Label();
 			this.checkScheduleProvEmpSelectAll = new OpenPmsDental.UI.CheckBox();
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase = new OpenPmsDental.UI.CheckBox();
-			this.groupBoxTimeCards = new OpenPmsDental.UI.GroupBox();
-			this.comboTimeCardOvertimeFirstDayOfWeek = new OpenPmsDental.UI.ComboBox();
-			this.checkTimeCardUseLocal = new OpenPmsDental.UI.CheckBox();
-			this.label16 = new System.Windows.Forms.Label();
-			this.checkTimeCardADP = new OpenPmsDental.UI.CheckBox();
-			this.checkClockEventAllowBreak = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxDeposits = new OpenPmsDental.UI.GroupBox();
-			this.comboDepositSoftware = new OpenPmsDental.UI.ComboBox();
 			this.checkShowAutoDeposit = new OpenPmsDental.UI.CheckBox();
-			this.labelDepositSoftware = new System.Windows.Forms.Label();
 			this.groupBoxPrescriptions = new OpenPmsDental.UI.GroupBox();
 			this.checkRxHideProvsWithoutDEA = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxClaims = new OpenPmsDental.UI.GroupBox();
@@ -62,7 +57,6 @@ namespace OpenPmsDental {
 			this.labelEraAutomation = new System.Windows.Forms.Label();
 			this.checkEraAllowTotalPayment = new OpenPmsDental.UI.CheckBox();
 			this.checkEraAutoSplitCarcDenials = new OpenPmsDental.UI.CheckBox();
-			this.groupBoxTimeCards.SuspendLayout();
 			this.groupBoxDeposits.SuspendLayout();
 			this.groupBoxPrescriptions.SuspendLayout();
 			this.groupBoxClaims.SuspendLayout();
@@ -72,100 +66,20 @@ namespace OpenPmsDental {
 			// checkScheduleProvEmpSelectAll
 			// 
 			this.checkScheduleProvEmpSelectAll.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkScheduleProvEmpSelectAll.Location = new System.Drawing.Point(8, 744);
+			this.checkScheduleProvEmpSelectAll.Location = new System.Drawing.Point(8, 583);
 			this.checkScheduleProvEmpSelectAll.Name = "checkScheduleProvEmpSelectAll";
 			this.checkScheduleProvEmpSelectAll.Size = new System.Drawing.Size(399, 20);
 			this.checkScheduleProvEmpSelectAll.TabIndex = 201;
 			this.checkScheduleProvEmpSelectAll.Text = "Automatically select all providers/employees when loading schedules";
 			// 
-			// checkAccountingInvoiceAttachmentsSaveInDatabase
-			// 
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase.Location = new System.Drawing.Point(8, 768);
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase.Name = "checkAccountingInvoiceAttachmentsSaveInDatabase";
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase.Size = new System.Drawing.Size(290, 20);
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase.TabIndex = 308;
-			this.checkAccountingInvoiceAttachmentsSaveInDatabase.Text = "Save accounting invoice attachments in database";
-			// 
-			// groupBoxTimeCards
-			// 
-			this.groupBoxTimeCards.Controls.Add(this.comboTimeCardOvertimeFirstDayOfWeek);
-			this.groupBoxTimeCards.Controls.Add(this.checkTimeCardUseLocal);
-			this.groupBoxTimeCards.Controls.Add(this.label16);
-			this.groupBoxTimeCards.Controls.Add(this.checkTimeCardADP);
-			this.groupBoxTimeCards.Controls.Add(this.checkClockEventAllowBreak);
-			this.groupBoxTimeCards.Location = new System.Drawing.Point(8, 610);
-			this.groupBoxTimeCards.Name = "groupBoxTimeCards";
-			this.groupBoxTimeCards.Size = new System.Drawing.Size(478, 126);
-			this.groupBoxTimeCards.TabIndex = 307;
-			this.groupBoxTimeCards.Text = "Time Cards";
-			// 
-			// comboTimeCardOvertimeFirstDayOfWeek
-			// 
-			this.comboTimeCardOvertimeFirstDayOfWeek.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboTimeCardOvertimeFirstDayOfWeek.Location = new System.Drawing.Point(248, 23);
-			this.comboTimeCardOvertimeFirstDayOfWeek.Name = "comboTimeCardOvertimeFirstDayOfWeek";
-			this.comboTimeCardOvertimeFirstDayOfWeek.Size = new System.Drawing.Size(222, 23);
-			this.comboTimeCardOvertimeFirstDayOfWeek.TabIndex = 198;
-			// 
-			// checkTimeCardUseLocal
-			// 
-			this.checkTimeCardUseLocal.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkTimeCardUseLocal.Location = new System.Drawing.Point(8, 98);
-			this.checkTimeCardUseLocal.Name = "checkTimeCardUseLocal";
-			this.checkTimeCardUseLocal.Size = new System.Drawing.Size(162, 20);
-			this.checkTimeCardUseLocal.TabIndex = 296;
-			this.checkTimeCardUseLocal.Text = "Time Cards use local time";
-			// 
-			// label16
-			// 
-			this.label16.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.label16.Location = new System.Drawing.Point(24, 23);
-			this.label16.Name = "label16";
-			this.label16.Size = new System.Drawing.Size(218, 23);
-			this.label16.TabIndex = 202;
-			this.label16.Text = "Time Card first day of week for overtime";
-			this.label16.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
-			// checkTimeCardADP
-			// 
-			this.checkTimeCardADP.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkTimeCardADP.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkTimeCardADP.Location = new System.Drawing.Point(8, 50);
-			this.checkTimeCardADP.Name = "checkTimeCardADP";
-			this.checkTimeCardADP.Size = new System.Drawing.Size(223, 20);
-			this.checkTimeCardADP.TabIndex = 199;
-			this.checkTimeCardADP.Text = "ADP export includes employee name";
-			// 
-			// checkClockEventAllowBreak
-			// 
-			this.checkClockEventAllowBreak.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkClockEventAllowBreak.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClockEventAllowBreak.Location = new System.Drawing.Point(8, 74);
-			this.checkClockEventAllowBreak.Name = "checkClockEventAllowBreak";
-			this.checkClockEventAllowBreak.Size = new System.Drawing.Size(177, 20);
-			this.checkClockEventAllowBreak.TabIndex = 295;
-			this.checkClockEventAllowBreak.Text = "Allow paid 30 minute breaks";
-			// 
 			// groupBoxDeposits
 			// 
-			this.groupBoxDeposits.Controls.Add(this.comboDepositSoftware);
 			this.groupBoxDeposits.Controls.Add(this.checkShowAutoDeposit);
-			this.groupBoxDeposits.Controls.Add(this.labelDepositSoftware);
 			this.groupBoxDeposits.Location = new System.Drawing.Point(8, 524);
 			this.groupBoxDeposits.Name = "groupBoxDeposits";
-			this.groupBoxDeposits.Size = new System.Drawing.Size(478, 78);
+			this.groupBoxDeposits.Size = new System.Drawing.Size(478, 51);
 			this.groupBoxDeposits.TabIndex = 306;
 			this.groupBoxDeposits.Text = "Deposits";
-			// 
-			// comboDepositSoftware
-			// 
-			this.comboDepositSoftware.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboDepositSoftware.Location = new System.Drawing.Point(248, 47);
-			this.comboDepositSoftware.Name = "comboDepositSoftware";
-			this.comboDepositSoftware.Size = new System.Drawing.Size(222, 23);
-			this.comboDepositSoftware.TabIndex = 298;
-			this.comboDepositSoftware.SelectionChangeCommitted += new System.EventHandler(this.comboDepositSoftware_SelectionChangeCommitted);
 			// 
 			// checkShowAutoDeposit
 			// 
@@ -176,16 +90,6 @@ namespace OpenPmsDental {
 			this.checkShowAutoDeposit.Size = new System.Drawing.Size(240, 20);
 			this.checkShowAutoDeposit.TabIndex = 294;
 			this.checkShowAutoDeposit.Text = "Insurance payments create auto deposit";
-			// 
-			// labelDepositSoftware
-			// 
-			this.labelDepositSoftware.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelDepositSoftware.Location = new System.Drawing.Point(24, 47);
-			this.labelDepositSoftware.Name = "labelDepositSoftware";
-			this.labelDepositSoftware.Size = new System.Drawing.Size(218, 23);
-			this.labelDepositSoftware.TabIndex = 300;
-			this.labelDepositSoftware.Text = "Deposit Software";
-			this.labelDepositSoftware.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// groupBoxPrescriptions
 			// 
@@ -452,20 +356,57 @@ namespace OpenPmsDental {
 			this.checkEraAutoSplitCarcDenials.Size = new System.Drawing.Size(307, 20);
 			this.checkEraAutoSplitCarcDenials.TabIndex = 313;
 			this.checkEraAutoSplitCarcDenials.Text = "Auto split ERAs with CARC denial codes listed above";
+			// 
+			// labelTimeCards
+			// 
+			this.labelTimeCards.Location = new System.Drawing.Point(24, 607);
+			this.labelTimeCards.Name = "labelTimeCards";
+			this.labelTimeCards.Size = new System.Drawing.Size(226, 32);
+			this.labelTimeCards.TabIndex = 307;
+			this.labelTimeCards.Text = "Overtime week, paid breaks, local time and ADP export of time cards";
+			this.labelTimeCards.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butTimeCards
+			// 
+			this.butTimeCards.Location = new System.Drawing.Point(256, 611);
+			this.butTimeCards.Name = "butTimeCards";
+			this.butTimeCards.Size = new System.Drawing.Size(120, 23);
+			this.butTimeCards.TabIndex = 308;
+			this.butTimeCards.Text = "Time Cards";
+			this.butTimeCards.Click += new System.EventHandler(this.butTimeCards_Click);
+			// 
+			// labelAccountingSetup
+			// 
+			this.labelAccountingSetup.Location = new System.Drawing.Point(24, 643);
+			this.labelAccountingSetup.Name = "labelAccountingSetup";
+			this.labelAccountingSetup.Size = new System.Drawing.Size(226, 32);
+			this.labelAccountingSetup.TabIndex = 309;
+			this.labelAccountingSetup.Text = "Deposit software, accounting invoice attachments";
+			this.labelAccountingSetup.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butAccountingSetup
+			// 
+			this.butAccountingSetup.Location = new System.Drawing.Point(256, 647);
+			this.butAccountingSetup.Name = "butAccountingSetup";
+			this.butAccountingSetup.Size = new System.Drawing.Size(120, 23);
+			this.butAccountingSetup.TabIndex = 310;
+			this.butAccountingSetup.Text = "Accounting Setup";
+			this.butAccountingSetup.Click += new System.EventHandler(this.butAccountingSetup_Click);
 			//
 			// UserControlManageGeneral
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
-			this.Controls.Add(this.checkAccountingInvoiceAttachmentsSaveInDatabase);
-			this.Controls.Add(this.groupBoxTimeCards);
+			this.Controls.Add(this.butAccountingSetup);
+			this.Controls.Add(this.labelAccountingSetup);
+			this.Controls.Add(this.butTimeCards);
+			this.Controls.Add(this.labelTimeCards);
 			this.Controls.Add(this.groupBoxDeposits);
 			this.Controls.Add(this.groupBoxPrescriptions);
 			this.Controls.Add(this.groupBoxClaims);
 			this.Controls.Add(this.groupBoxERA);
 			this.Controls.Add(this.checkScheduleProvEmpSelectAll);
 			this.Name = "UserControlManageGeneral";
-			this.Size = new System.Drawing.Size(494, 796);
-			this.groupBoxTimeCards.ResumeLayout(false);
+			this.Size = new System.Drawing.Size(494, 683);
 			this.groupBoxDeposits.ResumeLayout(false);
 			this.groupBoxPrescriptions.ResumeLayout(false);
 			this.groupBoxClaims.ResumeLayout(false);
@@ -480,17 +421,11 @@ namespace OpenPmsDental {
 
 		private OpenPmsDental.UI.CheckBox checkScheduleProvEmpSelectAll;
 		private OpenPmsDental.UI.CheckBox checkClaimsSendWindowValidateOnLoad;
-		private OpenPmsDental.UI.CheckBox checkTimeCardADP;
-		private UI.ComboBox comboTimeCardOvertimeFirstDayOfWeek;
-		private System.Windows.Forms.Label label16;
 		private OpenPmsDental.UI.CheckBox checkRxHideProvsWithoutDEA;
 		private UI.ComboBox comboEraAutomation;
 		private System.Windows.Forms.Label labelEraAutomation;
-		private UI.ComboBox comboDepositSoftware;
-		private System.Windows.Forms.Label labelDepositSoftware;
 		private OpenPmsDental.UI.CheckBox checkEraAllowTotalPayment;
 		private OpenPmsDental.UI.CheckBox checkIncludeEraWOPercCoPay;
-		private OpenPmsDental.UI.CheckBox checkClockEventAllowBreak;
 		private ValidNum textClaimsReceivedDays;
 		private OpenPmsDental.UI.CheckBox checkShowAutoDeposit;
 		private OpenPmsDental.UI.CheckBox checkEraOneClaimPerPage;
@@ -500,8 +435,6 @@ namespace OpenPmsDental {
 		private UI.GroupBox groupBoxClaims;
 		private UI.GroupBox groupBoxPrescriptions;
 		private UI.GroupBox groupBoxDeposits;
-		private UI.GroupBox groupBoxTimeCards;
-		private OpenPmsDental.UI.CheckBox checkAccountingInvoiceAttachmentsSaveInDatabase;
 		private System.Windows.Forms.Label labelERADefault;
 		private UI.ComboBox comboEraDefaultPaymentType;
 		private System.Windows.Forms.Label labelFWT;
@@ -514,7 +447,10 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelWriteOffs;
 		private System.Windows.Forms.Label labelEraNoAutoProcessCarcCodes;
 		private System.Windows.Forms.TextBox textEraNoAutoProcessCarcCodes;
-		private UI.CheckBox checkTimeCardUseLocal;
 		private OpenPmsDental.UI.CheckBox checkEraAutoSplitCarcDenials;
+		private System.Windows.Forms.Label labelTimeCards;
+		private UI.Button butTimeCards;
+		private System.Windows.Forms.Label labelAccountingSetup;
+		private UI.Button butAccountingSetup;
 	}
 }

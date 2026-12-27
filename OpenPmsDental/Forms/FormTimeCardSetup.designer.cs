@@ -30,6 +30,12 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.checkTimeCardADP = new OpenPmsDental.UI.CheckBox();
+			this.checkTimeCardUseLocal = new OpenPmsDental.UI.CheckBox();
+			this.labelClockEventAllowBreak = new System.Windows.Forms.Label();
+			this.checkClockEventAllowBreak = new OpenPmsDental.UI.CheckBox();
+			this.comboOvertimeFirstDayOfWeek = new OpenPmsDental.UI.ComboBox();
+			this.labelOvertimeFirstDayOfWeek = new System.Windows.Forms.Label();
 			this.checkUseDecimal = new OpenPmsDental.UI.CheckBox();
 			this.groupBox1 = new OpenPmsDental.UI.GroupBox();
 			this.checkShowSeconds = new OpenPmsDental.UI.CheckBox();
@@ -58,15 +64,63 @@ namespace OpenPmsDental {
 			this.checkUseDecimal.Text = "Use decimal format rather than colon format";
 			this.checkUseDecimal.Click += new System.EventHandler(this.checkUseDecimal_Click);
 			// 
+			// labelOvertimeFirstDayOfWeek
+			// 
+			this.labelOvertimeFirstDayOfWeek.Location = new System.Drawing.Point(24, 95);
+			this.labelOvertimeFirstDayOfWeek.Name = "labelOvertimeFirstDayOfWeek";
+			this.labelOvertimeFirstDayOfWeek.Size = new System.Drawing.Size(218, 23);
+			this.labelOvertimeFirstDayOfWeek.TabIndex = 15;
+			this.labelOvertimeFirstDayOfWeek.Text = "Time Card first day of week for overtime";
+			this.labelOvertimeFirstDayOfWeek.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// comboOvertimeFirstDayOfWeek
+			// 
+			this.comboOvertimeFirstDayOfWeek.Location = new System.Drawing.Point(248, 95);
+			this.comboOvertimeFirstDayOfWeek.Name = "comboOvertimeFirstDayOfWeek";
+			this.comboOvertimeFirstDayOfWeek.Size = new System.Drawing.Size(124, 23);
+			this.comboOvertimeFirstDayOfWeek.TabIndex = 16;
+			this.comboOvertimeFirstDayOfWeek.SelectionChangeCommitted += new System.EventHandler(this.comboOvertimeFirstDayOfWeek_SelectionChangeCommitted);
+			// 
+			// checkClockEventAllowBreak
+			// 
+			this.checkClockEventAllowBreak.Location = new System.Drawing.Point(392, 23);
+			this.checkClockEventAllowBreak.Name = "checkClockEventAllowBreak";
+			this.checkClockEventAllowBreak.Size = new System.Drawing.Size(177, 20);
+			this.checkClockEventAllowBreak.TabIndex = 17;
+			this.checkClockEventAllowBreak.Text = "Allow paid 30 minute breaks";
+			this.checkClockEventAllowBreak.Click += new System.EventHandler(this.checkClockEventAllowBreak_Click);
+			// 
+			// labelClockEventAllowBreak
+			// 
+			this.labelClockEventAllowBreak.Location = new System.Drawing.Point(408, 43);
+			this.labelClockEventAllowBreak.Name = "labelClockEventAllowBreak";
+			this.labelClockEventAllowBreak.Size = new System.Drawing.Size(286, 32);
+			this.labelClockEventAllowBreak.TabIndex = 18;
+			this.labelClockEventAllowBreak.Text = "Before you change this, clock everyone out and make the time card adjustments.";
+			// 
+			// checkTimeCardUseLocal
+			// 
+			this.checkTimeCardUseLocal.Location = new System.Drawing.Point(392, 79);
+			this.checkTimeCardUseLocal.Name = "checkTimeCardUseLocal";
+			this.checkTimeCardUseLocal.Size = new System.Drawing.Size(162, 20);
+			this.checkTimeCardUseLocal.TabIndex = 19;
+			this.checkTimeCardUseLocal.Text = "Time Cards use local time";
+			this.checkTimeCardUseLocal.Click += new System.EventHandler(this.checkTimeCardUseLocal_Click);
+			// 
 			// groupBox1
 			// 
 			this.groupBox1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.groupBox1.Controls.Add(this.checkTimeCardUseLocal);
+			this.groupBox1.Controls.Add(this.labelClockEventAllowBreak);
+			this.groupBox1.Controls.Add(this.checkClockEventAllowBreak);
+			this.groupBox1.Controls.Add(this.comboOvertimeFirstDayOfWeek);
+			this.groupBox1.Controls.Add(this.labelOvertimeFirstDayOfWeek);
 			this.groupBox1.Controls.Add(this.checkShowSeconds);
 			this.groupBox1.Controls.Add(this.checkAdjOverBreaks);
 			this.groupBox1.Controls.Add(this.checkUseDecimal);
 			this.groupBox1.Location = new System.Drawing.Point(299, 591);
 			this.groupBox1.Name = "groupBox1";
-			this.groupBox1.Size = new System.Drawing.Size(380, 99);
+			this.groupBox1.Size = new System.Drawing.Size(702, 126);
 			this.groupBox1.TabIndex = 14;
 			this.groupBox1.TabStop = false;
 			this.groupBox1.Text = "Options";
@@ -227,9 +281,20 @@ namespace OpenPmsDental {
 			this.textADPRunIID.Size = new System.Drawing.Size(96, 23);
 			this.textADPRunIID.TabIndex = 22;
 			// 
+			// checkTimeCardADP
+			// 
+			this.checkTimeCardADP.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.checkTimeCardADP.Location = new System.Drawing.Point(19, 668);
+			this.checkTimeCardADP.Name = "checkTimeCardADP";
+			this.checkTimeCardADP.Size = new System.Drawing.Size(223, 20);
+			this.checkTimeCardADP.TabIndex = 24;
+			this.checkTimeCardADP.Text = "ADP export includes employee name";
+			this.checkTimeCardADP.Click += new System.EventHandler(this.checkTimeCardADP_Click);
+			// 
 			// FormTimeCardSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(1020, 698);
+			this.ClientSize = new System.Drawing.Size(1020, 725);
+			this.Controls.Add(this.checkTimeCardADP);
 			this.Controls.Add(this.labelADPRunIID);
 			this.Controls.Add(this.textADPRunIID);
 			this.Controls.Add(this.butDeleteRules);
@@ -273,5 +338,11 @@ namespace OpenPmsDental {
 		private UI.Button butDeleteRules;
 		private Label labelADPRunIID;
 		private TextBox textADPRunIID;
+		private System.Windows.Forms.Label labelOvertimeFirstDayOfWeek;
+		private UI.ComboBox comboOvertimeFirstDayOfWeek;
+		private UI.CheckBox checkClockEventAllowBreak;
+		private System.Windows.Forms.Label labelClockEventAllowBreak;
+		private UI.CheckBox checkTimeCardUseLocal;
+		private UI.CheckBox checkTimeCardADP;
 	}
 }

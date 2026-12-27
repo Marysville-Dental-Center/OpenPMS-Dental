@@ -219,27 +219,9 @@
   </PrefInf>
   <PrefInf>
     <PrefName />
-    <Category>AccountClaimReceive</Category>
-    <ControlName>checkProviderIncomeShows</ControlName>
-    <ControlText>Show provider income transfer window after entering insurance payment</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
     <Category>AccountClaimSend</Category>
     <ControlName>checkPriClaimAllowSetToHoldUntilPriReceived</ControlName>
     <ControlText>Allow primary claim status to be 'Hold Until Pri Received'</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>ClaimAttachExportPath</PrefName>
-    <Category>AccountClaimSend</Category>
-    <ControlName>labelClaimAttachmentExportPath</ControlName>
-    <ControlText>Claim attachment export path</ControlText>
     <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
@@ -367,7 +349,7 @@
     <Category>AccountGeneral</Category>
     <ControlName>labelAutoAgingRunTime</ControlName>
     <ControlText>Automated aging run time, Leave blank to disable</ControlText>
-    <Details />
+    <Details>Aging Service Time Due: The time of day at which aging is calculated for all patients.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -432,15 +414,6 @@ Usually blank</ControlText>
   <PrefInf>
     <PrefName />
     <Category>AccountPayments</Category>
-    <ControlName>checkAllowPrepayProvider</ControlName>
-    <ControlText>Allow assigning unearned income to providers</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>AccountPayments</Category>
     <ControlName>checkAllowEmailCCReceipt</ControlName>
     <ControlText>Allow emailing credit card receipts</ControlText>
     <Details />
@@ -461,20 +434,11 @@ Usually blank</ControlText>
     <Category>AccountPayments</Category>
     <ControlName>label38</ControlName>
     <ControlText>Default Clinic for patient payments</ControlText>
-    <Details>Determines the default clinic for patient Payments. There are three options.
+    <Details>Patient Payments Use: Determines the default clinic for patient Payments. There are three options.
 &lt;br/&gt;&lt;br/&gt;
 Selected Clinic: Use the clinic selected in the Main Menu under Clinics.&lt;br/&gt;&lt;br/&gt;
 Patient Default Clinic: Use the patient's default clinic set in Edit Patient Information. If the patient's clinic is Unassigned, the default clinic is None.&lt;br/&gt;&lt;br/&gt;
 Selected Except HQ: Use the clinic selected in the Main Menu, unless it is Headquarters. In that case, use the patient's clinic.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>AccountPayments</Category>
-    <ControlName>label28</ControlName>
-    <ControlText>Default unearned type for unallocated paysplits</ControlText>
-    <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -520,24 +484,6 @@ Selected Except HQ: Use the clinic selected in the Main Menu, unless it is Headq
     <ControlName>checkPayPlanSaveSignedPdf</ControlName>
     <ControlText>In eClipboard, save signed Payment Plans as PDF</ControlText>
     <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>IncomeTransfersTreatNegativeProductionAsIncome</PrefName>
-    <Category>AccountPayments</Category>
-    <ControlName>checkIncTxfrTreatNegProdAsIncome</ControlName>
-    <ControlText>Income transfers treat negative production as income</ControlText>
-    <Details>Applies to the Income Transfer Manager. Not recommended for offices that pay providers based on collections. If using the FIFO button (rare), then this will also reallocate overpayments.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>IncomeTransfersLimitToPatPayments</PrefName>
-    <Category>AccountPayments</Category>
-    <ControlName>checkIncomeTransfersLimitToPatPayments</ControlName>
-    <ControlText>Limit manual income transfers to the amount of patient payments</ControlText>
-    <Details>A manual income transfer can then only move money that came from patient payments, and never more than a payment still holds. Insurance income and adjustments cannot be moved into patient credit. The automatic transfer tools are not affected.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -627,15 +573,6 @@ Selected Except HQ: Use the clinic selected in the Main Menu, unless it is Headq
     <ControlText>Payments prompt for Payment Type</ControlText>
     <Details>Determines whether or not a Payment Type is automatically selected when entering a patient payment.
 If unchecked, the first Payment Type in the list will be selected by default.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>AccountPayments</Category>
-    <ControlName>checkShowAllocateUnearnedPaymentPrompt</ControlName>
-    <ControlText>Prompt user to allocate unearned income after creating a claim</ControlText>
-    <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -1045,15 +982,6 @@ If unchecked, the first Payment Type in the list will be selected by default.</D
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>UnscheduledListNoRecalls</PrefName>
-    <Category>ApptGeneral</Category>
-    <ControlName>checkUnscheduledListNoRecalls</ControlName>
-    <ControlText>Do not allow recall appointments on the Unscheduled List</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>BrokenApptRequiredOnMove</PrefName>
     <Category>ApptGeneral</Category>
     <ControlName>checkBrokenApptRequiredOnMove</ControlName>
@@ -1107,15 +1035,6 @@ If unchecked, the first Payment Type in the list will be selected by default.</D
 ProviderTimeOperatory: searches availability using both the provider time bar and space in the provider's operatories. This will prevent overlap of appointments.</Details>
     <WidthWindow>400</WidthWindow>
     <HeightWindow>275</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>AppointmentMakeRecallSearchesOpenings</PrefName>
-    <Category>ApptGeneral</Category>
-    <ControlName>checkAppointmentMakeRecallSearchesOpenings</ControlName>
-    <ControlText>Make Recall automatically searches for openings</ControlText>
-    <Details>When checked, Make Recall puts the recall appointment on the Pinboard and then searches for openings. When unchecked, it only puts the appointment on the Pinboard.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
     <PrefName>ScheduleProvUnassigned</PrefName>
@@ -1420,11 +1339,11 @@ ProviderTimeOperatory: searches availability using both the provider time bar an
     <ControlName>labelAllocations</ControlName>
     <ControlText>Allocation of paysplits and adjustments, hiding paysplits</ControlText>
     <Details>In Setup &gt; Account &gt; Allocations:&lt;br/&gt;&lt;br/&gt;
-Paysplits: Determines whether or not users are forced to allocate patient payments to procedures and unearned income.&lt;br/&gt;&lt;br/&gt;
+Paysplits Allocation: Determines whether or not users are forced to allocate patient payments to procedures and unearned income.&lt;br/&gt;&lt;br/&gt;
 Rigorous: Open PMS - Dental automatically suggests payment splits (paysplits) allocated to procedures, procedure treating provider, default clinic, and default unearned income types. Users can modify suggested paysplits, but are required to allocate to production (procedures or adjustments) or an unearned income type. Pay Plan Credits are also required to be attached to procedures.&lt;br/&gt;&lt;br/&gt;
 Auto-Split Only: Open PMS - Dental automatically suggests paysplits allocated to procedure treating provider, default clinic, and default unearned income types, but user can modify splits or choose to remove allocations to procedures or unearned income types.&lt;br/&gt;&lt;br/&gt;
 Manual: Paysplits must be manually created and may optionally be allocated to production or unearned income. If no paysplits are added, a single, unallocated paysplit is automatically created when the payment is posted to the account. The provider assigned to the paysplit defaults to the patients' primary provider and the Clinic is determined by 'Default Clinic for patient payments', found in Account - Payments, which may differ from the Clinic and provider of outstanding charges.&lt;br/&gt;&lt;br/&gt;
-Adjustments: Determines whether clinic and provider of adjustments match clinic and provider of attached procedures. Also determines whether attaching adjustments to procedures is required or optional. Setting only applys when creating new adjustments or editing existing adjustments. Attaching adjustments through the Procedure Edit Window always assigns the procedure clinic and provider to the adjustment.
+Adjustments Allocation: Determines whether clinic and provider of adjustments match clinic and provider of attached procedures. Also determines whether attaching adjustments to procedures is required or optional. Setting only applys when creating new adjustments or editing existing adjustments. Attaching adjustments through the Procedure Edit Window always assigns the procedure clinic and provider to the adjustment.
 &lt;br/&gt;&lt;br/&gt;
 Rigorous: Attaching procedures to adjustments is required. Clinic and provider assigned are the same as procedure. Users with the Setup security permission may edit the adjustment to assign a different clinic and provider than the attached procedure.&lt;br/&gt;&lt;br/&gt;
 Link Only: Clinic and provider assigned are the same as procedure. Users may edit the adjustment to assign a different clinic and provider than the attached procedure.&lt;br/&gt;&lt;br/&gt;
@@ -1483,15 +1402,6 @@ Show all transactions since zero balance: The 'Show all transactions since zero 
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>ShowFeeSchedGroups</PrefName>
-    <Category>EnterpriseFamily</Category>
-    <ControlName>checkShowFeeSchedGroups</ControlName>
-    <ControlText>Show Fee Schedule Groups</ControlText>
-    <Details>Turn on the Fee Schedule Groups feature.</Details>
-    <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>ClaimSnapshotTriggerType</PrefName>
     <Category>FamilyGeneral</Category>
     <ControlName>label31</ControlName>
@@ -1505,13 +1415,14 @@ Insurance Payment Received: Snapshot is created when the Insurance payment is re
     <HeightWindow>400</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>ShowFeatureSuperfamilies, ShowFeaturePatientClone</PrefName>
+    <PrefName>ShowFeatureSuperfamilies, ShowFeaturePatientClone, ShowFeeSchedGroups</PrefName>
     <Category>EnterpriseFamily</Category>
     <ControlName>labelShowFeatures</ControlName>
-    <ControlText>Super Families, Patient Clone</ControlText>
+    <ControlText>Super Families, Patient Clone, Fee Schedule Groups</ControlText>
     <Details>In Setup &gt; Advanced Setup &gt; Show Features:&lt;br/&gt;&lt;br/&gt;
 Super Families: Turn on Super Family feature.&lt;br/&gt;&lt;br/&gt;
-Patient Clone: Turn on Patient Clones.</Details>
+Patient Clone: Turn on Patient Clones.&lt;br/&gt;&lt;br/&gt;
+Show Fee Schedule Groups: Turn on the Fee Schedule Groups feature.</Details>
     <WidthWindow>400</WidthWindow>
     <HeightWindow>300</HeightWindow>
   </PrefInf>
@@ -1648,8 +1559,8 @@ Lock Days: Changes are only allowed within a set amount of days from the origina
     <ControlText>Separate reporting server</ControlText>
     <Details>In Setup &gt; Manage &gt; Reports, Report Server:&lt;br/&gt;&lt;br/&gt;
 Use separate reporting server: A report server can be useful to large offices to prevent lockups and slowness in a live database.&lt;br/&gt;&lt;br/&gt;
-Connection Settings: The server and database that reports run on.&lt;br/&gt;&lt;br/&gt;
-Middle Tier: The address that reports run through.</Details>
+Connection Settings (Server Name, Database, MySQL User, MySQL Password): The server and database that reports run on.&lt;br/&gt;&lt;br/&gt;
+Middle Tier (URI): The address that reports run through.</Details>
     <WidthWindow>400</WidthWindow>
     <HeightWindow>400</HeightWindow>
   </PrefInf>
@@ -1722,15 +1633,6 @@ Middle Tier: The address that reports run through.</Details>
     <ControlName>checkSelectProv</ControlName>
     <ControlText>Pri Prov defaults to 'Select Provider' in Patient Edit and Add Family windows</ControlText>
     <Details>require user to select a provider</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>FamilyGeneral</Category>
-    <ControlName>checkGoogleAddress</ControlName>
-    <ControlText>Show Google Maps in Patient Edit window</ControlText>
-    <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -1954,15 +1856,6 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName />
-    <Category>ImagingGeneral</Category>
-    <ControlName>label15</ControlName>
-    <ControlText>Default folder for automatic import</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>ImageCategoryDefault</PrefName>
     <Category>ImagingGeneral</Category>
     <ControlName>labelDefaultImageCategory</ControlName>
@@ -1986,15 +1879,6 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <ControlName>labelCameraButtonOpens</ControlName>
     <ControlText>Camera button opens</ControlText>
     <Details>What a plain click on the Imaging module's Camera button (or Ctrl+Shift+P) starts, on every computer: Quick photos (the default), the last session used on that computer since the program started, or a new photo mount of the layout picked under it. A photo mount of today that is selected and has an empty slot is always continued. The arrow beside Camera still starts any of them.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>ImagingGeneral</Category>
-    <ControlName>label61</ControlName>
-    <ControlText>Default import folder</ControlText>
-    <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -2039,7 +1923,7 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <Category>MainWindowGeneral</Category>
     <ControlName>checkAllowRefreshWhileTyping</ControlName>
     <ControlText>Allow ‘Refresh while typing’ in Select Patient window</ControlText>
-    <Details>Determines whether the Refresh While Typing checkbox in the Select Patient window can be used.</Details>
+    <Details>Allow Refresh While Typing in Select Patient Window: Determines whether the Refresh While Typing checkbox in the Select Patient window can be used.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -2147,7 +2031,7 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <Category>MainWindowMisc</Category>
     <ControlName>label3</ControlName>
     <ControlText>Process signal interval in seconds.  Leave blank to disable autorefresh</ControlText>
-    <Details>Leave blank to disable autorefresh. The interval, in seconds, that Open PMS - Dental will automatically refresh the Appointments Module, task lists, and text notifications. This is usually every 6 to 20 seconds. Leave blank to disable auto refresh.</Details>
+    <Details>Process signal interval in seconds.  Leave blank to disable autorefresh. The interval, in seconds, that Open PMS - Dental will automatically refresh the Appointments Module, task lists, and text notifications. This is usually every 6 to 20 seconds. Leave blank to disable auto refresh.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -2210,7 +2094,7 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <Category>ManageBilling</Category>
     <ControlName>label24</ControlName>
     <ControlText>Max number of statements per batch</ControlText>
-    <Details>0 for no limit</Details>
+    <Details>Max number of statements per batch (0 for no limit).</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -2278,24 +2162,6 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName />
-    <Category>ManageGeneral</Category>
-    <ControlName>checkTimeCardADP</ControlName>
-    <ControlText>ADP export includes employee name</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName>ClockEventAllowBreak</PrefName>
-    <Category>ManageGeneral</Category>
-    <ControlName>checkClockEventAllowBreak</ControlName>
-    <ControlText>Allow paid 30 minute breaks</ControlText>
-    <Details>Checked: Count up to 30 minutes of break time as paid. Enables View Breaks button from the Manage Module and Breaks radio button in Time Card. Allows clock-out status of Lunch for unpaid breaks.&lt;br/&gt;&lt;br/&gt;Unchecked: All break time is considered unpaid. Disables Lunch clock-out status, View Breaks button, and Breaks radio button.&lt;br/&gt;&lt;br/&gt;All employees should be clocked out and time card adjustments made prior to changing this preference. Changing this preference does not affect historical time card breaks.</Details>
-    <WidthWindow>400</WidthWindow>
-    <HeightWindow>300</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>EraAutoPostWriteOff</PrefName>
     <Category>ManageGeneral</Category>
     <ControlName>labelWriteOffs</ControlName>
@@ -2322,15 +2188,6 @@ Primary From Plan - Write-offs are posted when the insurance plan is marked as p
     <Category>ManageGeneral</Category>
     <ControlName>checkClaimsSendWindowValidateOnLoad</ControlName>
     <ControlText>Claims Send window validate on load (can cause slowness)</ControlText>
-    <Details />
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>ManageGeneral</Category>
-    <ControlName>labelDepositSoftware</ControlName>
-    <ControlText>Deposit Software</ControlText>
     <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
@@ -2410,16 +2267,6 @@ Primary From Plan - Write-offs are posted when the insurance plan is marked as p
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>AccountingInvoiceAttachmentsSaveInDatabase</PrefName>
-    <Category>ManageGeneral</Category>
-    <ControlName>checkAccountingInvoiceAttachmentsSaveInDatabase</ControlName>
-    <ControlText>Save accounting invoice attachments in database</ControlText>
-    <Details>otherwise, attachments are saved to the originating folder on the local computer only
-</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName />
     <Category>ManageGeneral</Category>
     <ControlName>checkRxSendNewToQueue</ControlName>
@@ -2434,15 +2281,6 @@ Primary From Plan - Write-offs are posted when the insurance plan is marked as p
     <ControlName>labelClaimsReceivedDays</ControlName>
     <ControlText>Show $0 claim payments in Batch Ins for number days</ControlText>
     <Details>Blank field hides $0 claim payments from the Outstanding Claims area of the Batch Insurance Payment window. When a number of days is entered, $0 claims show until the entered number of days has passed.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
-    <PrefName />
-    <Category>ManageGeneral</Category>
-    <ControlName>label16</ControlName>
-    <ControlText>Time Card first day of week for overtime</ControlText>
-    <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>
@@ -2964,5 +2802,105 @@ The default codes are:
     <Details>otherwise, it uses a default name</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>TimeCardOvertimeFirstDayOfWeek, ClockEventAllowBreak, LocalTimeOverridesServerTime, TimeCardADPExportIncludesName</PrefName>
+    <Category>ManageGeneral</Category>
+    <ControlName>labelTimeCards</ControlName>
+    <ControlText>Overtime week, paid breaks, local time and ADP export of time cards</ControlText>
+    <Details>In Setup &gt; Manage &gt; Time Cards:&lt;br/&gt;&lt;br/&gt;
+Time Card first day of week for overtime.&lt;br/&gt;&lt;br/&gt;
+Allow paid 30 minute breaks: Checked: Count up to 30 minutes of break time as paid. Enables View Breaks button from the Manage Module and Breaks radio button in Time Card. Allows clock-out status of Lunch for unpaid breaks.&lt;br/&gt;&lt;br/&gt;Unchecked: All break time is considered unpaid. Disables Lunch clock-out status, View Breaks button, and Breaks radio button.&lt;br/&gt;&lt;br/&gt;All employees should be clocked out and time card adjustments made prior to changing this preference. Changing this preference does not affect historical time card breaks.&lt;br/&gt;&lt;br/&gt;
+Time Cards use local time.&lt;br/&gt;&lt;br/&gt;
+ADP export includes employee name.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>450</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>AccountingSoftware, AccountingInvoiceAttachmentsSaveInDatabase</PrefName>
+    <Category>ManageGeneral</Category>
+    <ControlName>labelAccountingSetup</ControlName>
+    <ControlText>Deposit software, accounting invoice attachments</ControlText>
+    <Details>In the Accounting window (Manage module), Setup &gt; Open PMS - Dental:&lt;br/&gt;&lt;br/&gt;
+Deposit Software.&lt;br/&gt;&lt;br/&gt;
+Save accounting invoice attachments in database: otherwise, attachments are saved to the originating folder on the local computer only</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>PrepaymentUnearnedType, AllowPrepayProvider, ShowAllocateUnearnedPaymentPrompt, IncomeTransfersTreatNegativeProductionAsIncome, IncomeTransfersLimitToPatPayments</PrefName>
+    <Category>AccountPayments</Category>
+    <ControlName>labelAllocations</ControlName>
+    <ControlText>Unearned income and income transfers</ControlText>
+    <Details>In Setup &gt; Account &gt; Allocations:&lt;br/&gt;&lt;br/&gt;
+Default unearned type for unallocated paysplits.&lt;br/&gt;&lt;br/&gt;
+Allow assigning unearned income to providers.&lt;br/&gt;&lt;br/&gt;
+Prompt user to allocate unearned income after creating a claim.&lt;br/&gt;&lt;br/&gt;
+Income transfers treat negative production as income: Applies to the Income Transfer Manager. Not recommended for offices that pay providers based on collections. If using the FIFO button (rare), then this will also reallocate overpayments.&lt;br/&gt;&lt;br/&gt;
+Limit manual income transfers to the amount of patient payments: A manual income transfer can then only move money that came from patient payments, and never more than a payment still holds. Insurance income and adjustments cannot be moved into patient credit. The automatic transfer tools are not affected.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>450</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>ProviderIncomeTransferShows</PrefName>
+    <Category>AccountClaimReceive</Category>
+    <ControlName>labelAllocations</ControlName>
+    <ControlText>Provider income transfer window</ControlText>
+    <Details>In Setup &gt; Account &gt; Allocations:&lt;br/&gt;&lt;br/&gt;
+Show provider income transfer window after entering insurance payment.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>AppointmentMakeRecallSearchesOpenings, UnscheduledListNoRecalls</PrefName>
+    <Category>ApptGeneral</Category>
+    <ControlName>labelRecall</ControlName>
+    <ControlText>Openings for Make Recall, recalls on the Unscheduled List</ControlText>
+    <Details>In Setup &gt; Appointments &gt; Recall:&lt;br/&gt;&lt;br/&gt;
+Make Recall automatically searches for openings: When checked, Make Recall puts the recall appointment on the Pinboard and then searches for openings. When unchecked, it only puts the appointment on the Pinboard.&lt;br/&gt;&lt;br/&gt;
+Do not allow recall appointments on the Unscheduled List.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>ShowFeatureGoogleMaps</PrefName>
+    <Category>FamilyGeneral</Category>
+    <ControlName>labelShowFeatures</ControlName>
+    <ControlText>Google Maps in Edit Patient</ControlText>
+    <Details>In Setup &gt; Advanced Setup &gt; Show Features:&lt;br/&gt;&lt;br/&gt;
+Show Google Maps in Patient Edit window.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>ClaimAttachExportPath</PrefName>
+    <Category>AccountClaimSend</Category>
+    <ControlName>labelDataPaths</ControlName>
+    <ControlText>Folder for claim attachments</ControlText>
+    <Details>In Setup &gt; Advanced Setup &gt; Data Paths:&lt;br/&gt;&lt;br/&gt;
+Claim attachment export path.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>DefaultImageImportFolder, AutoImportFolder</PrefName>
+    <Category>ImagingGeneral</Category>
+    <ControlName>labelDataPaths</ControlName>
+    <ControlText>Default and automatic import folders</ControlText>
+    <Details>In Setup &gt; Advanced Setup &gt; Data Paths:&lt;br/&gt;&lt;br/&gt;
+Default import folder.&lt;br/&gt;&lt;br/&gt;
+Default folder for automatic import.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName>EnterpriseManualRefreshMainTaskLists</PrefName>
+    <Category>EnterpriseManage</Category>
+    <ControlName>labelTasks</ControlName>
+    <ControlText>Manual refresh of the task lists</ControlText>
+    <Details>In Setup &gt; Manage &gt; Tasks:&lt;br/&gt;&lt;br/&gt;
+Tasks, 'Main' and 'Reminders' tabs require manual refresh.</Details>
+    <WidthWindow>400</WidthWindow>
+    <HeightWindow>300</HeightWindow>
   </PrefInf>
 </ArrayOfPrefInf>

@@ -29,13 +29,12 @@ namespace M202Tests {
 			("BillingDefaultServiceDateView",PrefValueType.BOOL,"0"),//26.1, M2-SDV
 		};
 
-		///<summary>Preferences shown in the Preferences window, with the control the feature packages are expected to use.</summary>
+		///<summary>Preferences shown in the Preferences window, with the control the feature packages are expected to use. Two more are in Setup > Account > Allocations and Setup > Appointments > Recall
+		///(SETTINGS-PLACES).</summary>
 		private static readonly List<(string Name,string Category,string ControlName)> _listPrefInfos=new List<(string,string,string)> {
-			("IncomeTransfersLimitToPatPayments","AccountPayments","checkIncomeTransfersLimitToPatPayments"),
 			("RecurringChargesFailEmailEnabled","AccountRecAndRepCharges","checkRecurringChargesFailEmailEnabled"),
 			("RepeatingChargesAllowBackdating","AccountRecAndRepCharges","checkRepeatingChargesAllowBackdating"),
 			("ImagingAllowPdfJavascript","ImagingGeneral","checkImagingAllowPdfJavascript"),
-			("AppointmentMakeRecallSearchesOpenings","ApptGeneral","checkAppointmentMakeRecallSearchesOpenings"),
 			("ScheduleProvUnassigned","ApptGeneral","labelScheduleProvUnassigned"),//Existing preference that 26.1 moves into Preferences.
 		};
 

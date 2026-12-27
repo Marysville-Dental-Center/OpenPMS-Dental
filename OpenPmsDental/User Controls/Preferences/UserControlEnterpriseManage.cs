@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>Tasks' setup was saved from here: the main window starts the task list anew, as after the menu's.</summary>
+		public bool IsTasksSaved;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
@@ -31,6 +33,9 @@ namespace OpenPmsDental {
 		#endregion Constructors
 
 		#region Methods - Event Handlers
+		private void butTasks_Click(object sender,EventArgs e) {
+			IsTasksSaved|=SettingsWindowL.ShowTasks();
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -41,7 +46,6 @@ namespace OpenPmsDental {
 			checkEraRefreshOnLoad.Checked=PrefC.GetBool(PrefName.EraRefreshOnLoad);
 			checkEraStrictClaimMatching.Checked=PrefC.GetBool(PrefName.EraStrictClaimMatching);
 			checkEraShowStatusAndClinic.Checked=PrefC.GetBool(PrefName.EraShowStatusAndClinic);
-			checkEnterpriseManualRefreshMainTaskLists.Checked=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists);
 		}
 
 		public bool SaveEnterpriseManage() {
@@ -54,7 +58,6 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.EraRefreshOnLoad,checkEraRefreshOnLoad.Checked,checkEraRefreshOnLoad.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EraStrictClaimMatching,checkEraStrictClaimMatching.Checked,checkEraStrictClaimMatching.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EraShowStatusAndClinic,checkEraShowStatusAndClinic.Checked,checkEraShowStatusAndClinic.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseManualRefreshMainTaskLists,checkEnterpriseManualRefreshMainTaskLists.Checked,checkEnterpriseManualRefreshMainTaskLists.Text);
 		}
 		#endregion Methods - Public
 	}

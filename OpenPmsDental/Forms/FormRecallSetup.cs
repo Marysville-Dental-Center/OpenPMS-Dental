@@ -70,6 +70,8 @@ namespace OpenPmsDental{
 			checkGroupFamilies.Checked = PrefC.GetBool(PrefName.RecallGroupByFamily);
 			textPostcardsPerSheet.Text=PrefC.GetLong(PrefName.RecallPostcardsPerSheet).ToString();
 			checkReturnAdd.Checked=PrefC.GetBool(PrefName.RecallCardsShowReturnAdd);
+			checkMakeRecallSearchesOpenings.Checked=PrefC.GetBool(PrefName.AppointmentMakeRecallSearchesOpenings);
+			checkUnscheduledListNoRecalls.Checked=PrefC.GetBool(PrefName.UnscheduledListNoRecalls);
 			checkGroupFamilies.Checked=PrefC.GetBool(PrefName.RecallGroupByFamily);
 			if(PrefC.GetLong(PrefName.RecallDaysPast)==-1) {//For UI display when we store a zero/meaningless value as -1, for this field we want "".
 				textDaysPast.Text="";
@@ -395,6 +397,8 @@ namespace OpenPmsDental{
 					}
 				}
 				Prefs.UpdateBool(PrefName.RecallCardsShowReturnAdd,checkReturnAdd.Checked);
+				Prefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkMakeRecallSearchesOpenings.Checked);
+				Prefs.UpdateBool(PrefName.UnscheduledListNoRecalls,checkUnscheduledListNoRecalls.Checked);
 				Prefs.UpdateBool(PrefName.RecallGroupByFamily,checkGroupFamilies.Checked);
 				if(string.IsNullOrEmpty(textDaysPast.Text)) {
 					Prefs.UpdateLong(PrefName.RecallDaysPast,-1);

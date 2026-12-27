@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butShowFeatures = new OpenPmsDental.UI.Button();
+			this.labelShowFeatures = new System.Windows.Forms.Label();
 			this.groupBoxHIPAA = new OpenPmsDental.UI.GroupBox();
 			this.checkFamPhiAccess = new OpenPmsDental.UI.CheckBox();
 			this.checkPatientSSNMasked = new OpenPmsDental.UI.CheckBox();
@@ -40,7 +42,6 @@ namespace OpenPmsDental {
 			this.checkPreferredReferrals = new OpenPmsDental.UI.CheckBox();
 			this.checkAllowPatsAtHQ = new OpenPmsDental.UI.CheckBox();
 			this.checkSelectProv = new OpenPmsDental.UI.CheckBox();
-			this.checkGoogleAddress = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxClaimSnapshot = new OpenPmsDental.UI.GroupBox();
 			this.checkClaimSnapshotEnabled = new OpenPmsDental.UI.CheckBox();
 			this.labelClaimSnapshotApi = new System.Windows.Forms.Label();
@@ -65,7 +66,7 @@ namespace OpenPmsDental {
 			this.groupBoxHIPAA.Controls.Add(this.checkFamPhiAccess);
 			this.groupBoxHIPAA.Controls.Add(this.checkPatientSSNMasked);
 			this.groupBoxHIPAA.Controls.Add(this.checkPatientDOBMasked);
-			this.groupBoxHIPAA.Location = new System.Drawing.Point(8, 308);
+			this.groupBoxHIPAA.Location = new System.Drawing.Point(8, 284);
 			this.groupBoxHIPAA.Name = "groupBoxHIPAA";
 			this.groupBoxHIPAA.Size = new System.Drawing.Size(478, 99);
 			this.groupBoxHIPAA.TabIndex = 310;
@@ -114,10 +115,9 @@ namespace OpenPmsDental {
 			this.groupBoxPatientEdit.Controls.Add(this.checkPreferredReferrals);
 			this.groupBoxPatientEdit.Controls.Add(this.checkAllowPatsAtHQ);
 			this.groupBoxPatientEdit.Controls.Add(this.checkSelectProv);
-			this.groupBoxPatientEdit.Controls.Add(this.checkGoogleAddress);
 			this.groupBoxPatientEdit.Location = new System.Drawing.Point(8, 8);
 			this.groupBoxPatientEdit.Name = "groupBoxPatientEdit";
-			this.groupBoxPatientEdit.Size = new System.Drawing.Size(478, 292);
+			this.groupBoxPatientEdit.Size = new System.Drawing.Size(478, 268);
 			this.groupBoxPatientEdit.TabIndex = 309;
 			this.groupBoxPatientEdit.Text = "Patient Edit";
 			// 
@@ -125,7 +125,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkAddressVerifyWithUSPS.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkAddressVerifyWithUSPS.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAddressVerifyWithUSPS.Location = new System.Drawing.Point(8, 264);
+			this.checkAddressVerifyWithUSPS.Location = new System.Drawing.Point(8, 240);
 			this.checkAddressVerifyWithUSPS.Name = "checkAddressVerifyWithUSPS";
 			this.checkAddressVerifyWithUSPS.Size = new System.Drawing.Size(171, 20);
 			this.checkAddressVerifyWithUSPS.TabIndex = 309;
@@ -155,7 +155,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkAutoFillPatEmail.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkAutoFillPatEmail.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAutoFillPatEmail.Location = new System.Drawing.Point(8, 143);
+			this.checkAutoFillPatEmail.Location = new System.Drawing.Point(8, 119);
 			this.checkAutoFillPatEmail.Name = "checkAutoFillPatEmail";
 			this.checkAutoFillPatEmail.Size = new System.Drawing.Size(438, 20);
 			this.checkAutoFillPatEmail.TabIndex = 301;
@@ -165,7 +165,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkPreferredPronouns.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkPreferredPronouns.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPreferredPronouns.Location = new System.Drawing.Point(8, 215);
+			this.checkPreferredPronouns.Location = new System.Drawing.Point(8, 191);
 			this.checkPreferredPronouns.Name = "checkPreferredPronouns";
 			this.checkPreferredPronouns.Size = new System.Drawing.Size(227, 20);
 			this.checkPreferredPronouns.TabIndex = 308;
@@ -175,7 +175,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkSameForFamily.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkSameForFamily.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkSameForFamily.Location = new System.Drawing.Point(8, 191);
+			this.checkSameForFamily.Location = new System.Drawing.Point(8, 167);
 			this.checkSameForFamily.Name = "checkSameForFamily";
 			this.checkSameForFamily.Size = new System.Drawing.Size(458, 20);
 			this.checkSameForFamily.TabIndex = 305;
@@ -185,7 +185,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkPatientPhoneUsePhonenumberTable.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkPatientPhoneUsePhonenumberTable.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPatientPhoneUsePhonenumberTable.Location = new System.Drawing.Point(8, 239);
+			this.checkPatientPhoneUsePhonenumberTable.Location = new System.Drawing.Point(8, 215);
 			this.checkPatientPhoneUsePhonenumberTable.Name = "checkPatientPhoneUsePhonenumberTable";
 			this.checkPatientPhoneUsePhonenumberTable.Size = new System.Drawing.Size(385, 20);
 			this.checkPatientPhoneUsePhonenumberTable.TabIndex = 306;
@@ -194,7 +194,7 @@ namespace OpenPmsDental {
 			// 
 			// butSyncPhNums
 			// 
-			this.butSyncPhNums.Location = new System.Drawing.Point(399, 239);
+			this.butSyncPhNums.Location = new System.Drawing.Point(399, 215);
 			this.butSyncPhNums.Name = "butSyncPhNums";
 			this.butSyncPhNums.Size = new System.Drawing.Size(49, 21);
 			this.butSyncPhNums.TabIndex = 307;
@@ -205,7 +205,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkPreferredReferrals.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkPreferredReferrals.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPreferredReferrals.Location = new System.Drawing.Point(8, 119);
+			this.checkPreferredReferrals.Location = new System.Drawing.Point(8, 95);
 			this.checkPreferredReferrals.Name = "checkPreferredReferrals";
 			this.checkPreferredReferrals.Size = new System.Drawing.Size(381, 20);
 			this.checkPreferredReferrals.TabIndex = 300;
@@ -215,7 +215,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkAllowPatsAtHQ.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkAllowPatsAtHQ.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAllowPatsAtHQ.Location = new System.Drawing.Point(8, 167);
+			this.checkAllowPatsAtHQ.Location = new System.Drawing.Point(8, 143);
 			this.checkAllowPatsAtHQ.Name = "checkAllowPatsAtHQ";
 			this.checkAllowPatsAtHQ.Size = new System.Drawing.Size(334, 20);
 			this.checkAllowPatsAtHQ.TabIndex = 302;
@@ -225,21 +225,11 @@ namespace OpenPmsDental {
 			// 
 			this.checkSelectProv.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkSelectProv.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkSelectProv.Location = new System.Drawing.Point(8, 95);
+			this.checkSelectProv.Location = new System.Drawing.Point(8, 71);
 			this.checkSelectProv.Name = "checkSelectProv";
 			this.checkSelectProv.Size = new System.Drawing.Size(434, 20);
 			this.checkSelectProv.TabIndex = 295;
 			this.checkSelectProv.Text = "Pri Prov defaults to \'Select Provider\' in Patient Edit and Add Family windows";
-			// 
-			// checkGoogleAddress
-			// 
-			this.checkGoogleAddress.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkGoogleAddress.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkGoogleAddress.Location = new System.Drawing.Point(8, 71);
-			this.checkGoogleAddress.Name = "checkGoogleAddress";
-			this.checkGoogleAddress.Size = new System.Drawing.Size(253, 20);
-			this.checkGoogleAddress.TabIndex = 299;
-			this.checkGoogleAddress.Text = "Show Google Maps in Patient Edit window";
 			// 
 			// groupBoxClaimSnapshot
 			// 
@@ -249,7 +239,7 @@ namespace OpenPmsDental {
 			this.groupBoxClaimSnapshot.Controls.Add(this.textClaimSnapshotRunTime);
 			this.groupBoxClaimSnapshot.Controls.Add(this.label30);
 			this.groupBoxClaimSnapshot.Controls.Add(this.label31);
-			this.groupBoxClaimSnapshot.Location = new System.Drawing.Point(8, 549);
+			this.groupBoxClaimSnapshot.Location = new System.Drawing.Point(8, 525);
 			this.groupBoxClaimSnapshot.Name = "groupBoxClaimSnapshot";
 			this.groupBoxClaimSnapshot.Size = new System.Drawing.Size(478, 141);
 			this.groupBoxClaimSnapshot.TabIndex = 284;
@@ -320,7 +310,7 @@ namespace OpenPmsDental {
 			this.groupBoxSuperFamily.Controls.Add(this.checkSuperFamSync);
 			this.groupBoxSuperFamily.Controls.Add(this.checkSuperFamAddIns);
 			this.groupBoxSuperFamily.Controls.Add(this.checkCloneCreateSuperFamily);
-			this.groupBoxSuperFamily.Location = new System.Drawing.Point(8, 415);
+			this.groupBoxSuperFamily.Location = new System.Drawing.Point(8, 391);
 			this.groupBoxSuperFamily.Name = "groupBoxSuperFamily";
 			this.groupBoxSuperFamily.Size = new System.Drawing.Size(478, 126);
 			this.groupBoxSuperFamily.TabIndex = 283;
@@ -375,15 +365,35 @@ namespace OpenPmsDental {
 			this.checkCloneCreateSuperFamily.Text = "New patient clones use super family instead of regular family";
 			this.checkCloneCreateSuperFamily.Click += new System.EventHandler(this.checkCloneCreateSuperFamily_Click);
 			// 
+			// labelShowFeatures
+			// 
+			this.labelShowFeatures.Location = new System.Drawing.Point(24, 674);
+			this.labelShowFeatures.Name = "labelShowFeatures";
+			this.labelShowFeatures.Size = new System.Drawing.Size(226, 23);
+			this.labelShowFeatures.TabIndex = 311;
+			this.labelShowFeatures.Text = "Google Maps in Edit Patient";
+			this.labelShowFeatures.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butShowFeatures
+			// 
+			this.butShowFeatures.Location = new System.Drawing.Point(256, 674);
+			this.butShowFeatures.Name = "butShowFeatures";
+			this.butShowFeatures.Size = new System.Drawing.Size(120, 23);
+			this.butShowFeatures.TabIndex = 312;
+			this.butShowFeatures.Text = "Show Features";
+			this.butShowFeatures.Click += new System.EventHandler(this.butShowFeatures_Click);
+			// 
 			// UserControlFamilyGeneral
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butShowFeatures);
+			this.Controls.Add(this.labelShowFeatures);
 			this.Controls.Add(this.groupBoxHIPAA);
 			this.Controls.Add(this.groupBoxPatientEdit);
 			this.Controls.Add(this.groupBoxClaimSnapshot);
 			this.Controls.Add(this.groupBoxSuperFamily);
 			this.Name = "UserControlFamilyGeneral";
-			this.Size = new System.Drawing.Size(494, 698);
+			this.Size = new System.Drawing.Size(494, 705);
 			this.groupBoxHIPAA.ResumeLayout(false);
 			this.groupBoxPatientEdit.ResumeLayout(false);
 			this.groupBoxClaimSnapshot.ResumeLayout(false);
@@ -418,11 +428,12 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkTextMsgOkStatusTreatAsNo;
 		private OpenPmsDental.UI.CheckBox checkFamPhiAccess;
 		private OpenPmsDental.UI.CheckBox checkSelectProv;
-		private OpenPmsDental.UI.CheckBox checkGoogleAddress;
 		private OpenPmsDental.UI.CheckBox checkPreferredPronouns;
 		private UI.GroupBox groupBoxPatientEdit;
 		private UI.GroupBox groupBoxHIPAA;
 		private UI.CheckBox checkAddressVerifyWithUSPS;
 		private UI.CheckBox checkDoSendOptOutText;
+		private System.Windows.Forms.Label labelShowFeatures;
+		private UI.Button butShowFeatures;
 	}
 }

@@ -112,6 +112,10 @@ namespace OpenPmsDental {
 
 		#endregion Methods - Event Handlers Sync
 
+		private void butShowFeatures_Click(object sender,EventArgs e) {
+			SettingsWindowL.ShowFeatures();
+			SyncChanged?.Invoke(this,new EventArgs());
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -143,7 +147,6 @@ namespace OpenPmsDental {
 			checkDoSendOptOutText.Enabled=OptOutTextL.IsServed();
 			_toolTipOptOutText.SetToolTip(checkDoSendOptOutText,TIP_OPT_OUT_TEXT);
 			checkFamPhiAccess.Checked=PrefC.GetBool(PrefName.FamPhiAccess);
-			checkGoogleAddress.Checked=PrefC.GetBool(PrefName.ShowFeatureGoogleMaps);
 			checkSelectProv.Checked=PrefC.GetBool(PrefName.PriProvDefaultToSelectProv);
 			if(!PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {//Keep if here so values only get set to prefName values upon FillFamilyGeneral()
 				groupBoxSuperFamily.Visible=false;
@@ -210,7 +213,6 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.TextMsgOkStatusTreatAsNo,checkTextMsgOkStatusTreatAsNo.Checked,checkTextMsgOkStatusTreatAsNo.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.TextOptOutSendNotification,checkDoSendOptOutText.Checked,checkDoSendOptOutText.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.FamPhiAccess,checkFamPhiAccess.Checked,checkFamPhiAccess.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.ShowFeatureGoogleMaps,checkGoogleAddress.Checked,checkGoogleAddress.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.PriProvDefaultToSelectProv,checkSelectProv.Checked,checkSelectProv.Text);
 			if(EditedPrefs.IsRecording || groupBoxSuperFamily.Visible) {//don't save if the groupBox was hidden after editing
 				Changed|=EditedPrefs.UpdateInt(PrefName.SuperFamSortStrategy,comboSuperFamSort.SelectedIndex,labelSuperFamSort.Text);

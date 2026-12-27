@@ -30,7 +30,7 @@ ApptModuleProductionUsesOps	M-D	window	Setup	bool	0, 1	0				page Appointment - G
 ApptAllowFutureComplete	M-D	window	Setup	bool	0, 1	0				page Appointment - General	Allow setting future appointments complete	
 ApptAllowEmptyComplete	M-D	window	Setup	bool	0, 1	1				page Appointment - General	Allow setting appointments without procedures complete	
 AppointmentWithoutProcsDefaultLength	M-D	window	Setup	int	5 to 600 minutes; blank = 30	30				page Appointment - General; as typed	Appointment without procedures default length in minutes	
-UnscheduledListNoRecalls	M-D	window	Setup	bool	0, 1	1				page Appointment - General	Do not allow recall appointments on the Unscheduled List	
+UnscheduledListNoRecalls	M-D	window	Setup	bool	0, 1	1			F/FormRecallSetup.cs	window Appointments > Recall	Do not allow recall appointments on the Unscheduled List	
 ApptModuleProviderPrompt	M-D	window	Setup	enum	EnumApptProvPrompt: 0 PromptDefaultYes, 1 PromptDefaultNo, 2 NoPromptChange, 3 NoPromptNoChange	0				page Appointment - General	Appointment provider change behavior	
 ApptAutoRefreshRange	M-D	window	Setup	int	-1 (all) to 600 days	4				page Appointment - General; as typed	Number of days out to automatically refresh Appointments Module	
 ApptPreventChangesToCompleted	M-D	window	Setup	bool	0, 1	0				page Appointment - General	Prevent changes to completed appointments with completed procedures	
@@ -38,7 +38,7 @@ ApptsAllowOverlap	M-D	window	Setup	bool	0, 1	1				page Appointment - General	App
 ApptMirrorSecondary	M-D	window	Setup	bool	0, 1	0				page Appointment - General	New appointments mirror into the secondary provider's operatory	
 BrokenApptRequiredOnMove	M-D	window	Setup	bool	0, 1	0				page Appointment - General	Force users to break scheduled appointments before rescheduling	
 BrokenAppointmentAdjustmentType	M-D	window	Setup	long	definition AdjTypes, one that adds; none chosen: not saved	14				page Appointment - General	Broken appt default adj type	
-AppointmentMakeRecallSearchesOpenings	M-D	window	Setup	bool	0, 1	1				page Appointment - General	Make Recall automatically searches for openings	
+AppointmentMakeRecallSearchesOpenings	M-D	window	Setup	bool	0, 1	1			F/FormRecallSetup.cs	window Appointments > Recall	Make Recall automatically searches for openings	
 ScheduleProvUnassigned	M-D	window	Setup	long	provider, not hidden; a hidden one stays until another is chosen	1				page Appointment - General	Default provider for unassigned operatories	
 AppointmentBubblesNoteLength	M-D	window	Setup	int	0 or more characters; 0 = no limit	0				page Appointment: Appearance	Appointment bubble max note length	
 AppointmentBubblesDisabled	M-D	window	Setup	bool	0, 1	0				page Appointment: Appearance	Default appointment bubble to 'disabled' for new appointment views	
@@ -75,7 +75,7 @@ ApptConfirmByodEnabled	communication	window	Setup	list	definition ApptConfirmed;
 TextMsgOkStatusTreatAsNo	communication	window	Setup	bool	0, 1	0				page Family - General	Text Msg OK, assume default is 'No' for patients with no selection	
 TextOptOutSendNotification	communication	window	Setup	bool	0, 1	0				page Family - General; the API is to read it (savePatientEdit, updatePatient, createCommOptOut); greyed until the API saves patients and lists OptOutText	Text the patient once to confirm it when staff change 'Text OK' from 'Yes' to 'No'	
 FamPhiAccess	M-C	window	Setup	bool	0, 1	1				page Family - General	Allow guarantor access to family health information in the Patient Portal	
-ShowFeatureGoogleMaps	M-C	window	Setup	bool	0, 1	1				page Family - General	Show Google Maps in Patient Edit window	
+ShowFeatureGoogleMaps	M-C	window	Setup	bool	0, 1	1			F/FormShowFeatures.cs	window Advanced Setup > Show Features	Show Google Maps in Patient Edit window	
 PriProvDefaultToSelectProv	M-C	window	Setup	bool	0, 1	0				page Family - General	Pri Prov defaults to 'Select Provider' in Patient Edit and Add Family windows	
 SuperFamSortStrategy	M-C	window	Setup	enum	SortStrategy: 0 NameAsc, 1 NameDesc, 2 PatNumAsc, 3 PatNumDesc; saved only while super families are on	2				page Family - General	Super family sorting strategy	
 PatientAllSuperFamilySync	M-C	window	Setup	bool	0, 1	0				page Family - General; saved only while super families are on	Allow syncing patient information to all super family members	
@@ -128,7 +128,7 @@ AllowFutureInsPayments	M-J	window	Setup	bool	0, 1	0				page Account - General	Al
 AccountAllowFutureDebits	M-J	window	Setup	bool	0, 1	0				page Account - General	Allow future dated patient payments	
 InsPpoAlwaysUseUcrFee	M-F	window	Setup	bool	0, 1	0				page Account: Claim - Send	Use standard provider fee for billed fee even if PPO fee is higher	
 ClaimFormTreatDentSaysSigOnFile	claims	window	Setup	bool	0, 1	0				page Account: Claim - Send	Claim form treating provider shows 'Signature On File' rather than name	
-ClaimAttachExportPath	claims	window	Setup	string	a folder; not checked	C:\\TempImages\\				page Account: Claim - Send	Claim attachment export path	
+ClaimAttachExportPath	claims	window	Setup	string	a folder; not checked	C:\\TempImages\\			F/FormPath.cs	window Advanced Setup > Data Paths	Claim attachment export path	
 EclaimsSeparateTreatProv	claims	window	Setup	bool	0, 1	0				page Account: Claim - Send	On e-claims, send treating provider info for each separate procedure	
 EclaimsSubscIDUsesPatID	claims	window	Setup	bool	0, 1	0				page Account: Claim - Send; not shown in Canada	On e-claims, use Optional Patient ID instead of Subscriber ID	
 ClaimsValidateACN	claims	window	Setup	bool	0, 1	0				page Account: Claim - Send	Require ACN# in remarks on claims with ADDP group name	
@@ -139,7 +139,7 @@ ClaimZeroDollarProcBehavior	claims	window	Setup	enum	ClaimZeroDollarProcBehavior
 CanadaCreatePpoLabEst	M-F	window	Setup	bool	0, 1	1				page Account: Claim - Send; shown in Canada	Canadian PPO insurance plans create lab estimates	
 PriClaimAllowSetToHoldUntilPriReceived	claims	window	Setup	bool	0, 1	1				page Account: Claim - Send	Allow primary claim status to be 'Hold Until Pri Received'	
 ClaimEditRequireNoMissingData	claims	window	Setup	bool	0, 1	0				page Account: Claim - Send	Require claims to have no missing data	
-ProviderIncomeTransferShows	M-J	window	Setup	bool	0, 1	0				page Account: Claim - Receive	Show provider income transfer window after entering insurance payment	
+ProviderIncomeTransferShows	M-J	window	Setup	bool	0, 1	0			F/FormAllocationsSetup.cs	window Account > Allocations	Show provider income transfer window after entering insurance payment	
 AllowProcAdjFromClaim	claims	window	Setup	bool	0, 1	0				page Account: Claim - Receive	Allow procedure adjustments from Edit Claim window	
 ClaimProcAllowCreditsGreaterThanProcFee	claims	window	Setup	enum	ClaimProcCreditsGreaterThanProcFee: 0 Allow, 1 Warn, 2 Block	0				page Account: Claim - Receive	Claim payments: Payment exceeds procedure balance	
 ClaimTrackingStatusExcludesNone	claims	window	Setup	bool	0, 1	0				page Account: Claim - Receive	Exclude 'None' as an option on Custom Tracking Status	
@@ -167,14 +167,14 @@ PayPlanSaveSignedToPdf	M-J	window	Setup	bool	0, 1	0				page Account: Payments; n
 PayPlanTermsAndConditions	M-J	window	Setup	string	any, with replacement tags	I agree to the terms of this payment plan at an interest rate of %[APR] and agree to pay an amount of [PaymentAmt] [ChargeFrequency]. I understand that the cost and duration of the loan may change if I change the 'Total Amount' of treatment financed.				page Account: Payments	Payment Plan Terms and Conditions	
 StoreCCtokens	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Automatically store credit card tokens	
 AllowEmailCCReceipt	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Allow emailing credit card receipts	
-IncomeTransfersTreatNegativeProductionAsIncome	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Income transfers treat negative production as income	
-IncomeTransfersLimitToPatPayments	M-J	window	Setup	bool	0, 1	0		log line		page Account: Payments	Limit manual income transfers to the amount of patient payments	
+IncomeTransfersTreatNegativeProductionAsIncome	M-J	window	Setup	bool	0, 1	1			F/FormAllocationsSetup.cs	window Account > Allocations	Income transfers treat negative production as income	
+IncomeTransfersLimitToPatPayments	M-J	window	Setup	bool	0, 1	0		log line	F/FormAllocationsSetup.cs	window Account > Allocations	Limit manual income transfers to the amount of patient payments	
 PaymentsCompletedDisableMerchantButtons	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Disable merchant buttons for completed payments	
-AllowPrepayProvider	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Allow assigning unearned income to providers	
-ShowAllocateUnearnedPaymentPrompt	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Prompt user to allocate unearned income after creating a claim	
+AllowPrepayProvider	M-J	window	Setup	bool	0, 1	1			F/FormAllocationsSetup.cs	window Account > Allocations	Allow assigning unearned income to providers	
+ShowAllocateUnearnedPaymentPrompt	M-J	window	Setup	bool	0, 1	1			F/FormAllocationsSetup.cs	window Account > Allocations	Prompt user to allocate unearned income after creating a claim	
 OnlinePaymentsMarkAsProcessed	M-J	window	Setup	bool	0, 1	0				page Account: Payments	Mark online payments as processed	
 PayPlanRequireLockForAPR	M-J	window	Setup	bool	0, 1	1				page Account: Payments	Require permanent lock to save a Payment Plan if there is an APR entered	
-PrepaymentUnearnedType	M-J	window	Setup	long	definition PaySplitUnearnedType; none chosen: not saved	283				page Account: Payments	Default unearned type for unallocated paysplits	
+PrepaymentUnearnedType	M-J	window	Setup	long	definition PaySplitUnearnedType; none chosen: not saved	283			F/FormAllocationsSetup.cs	window Account > Allocations	Default unearned type for unallocated paysplits	
 PayPlanItemDateShowProc	M-J	window	Setup	bool	0, 1	0				page Account: Payments	Use date of production as date showing	
 RecurringChargesUsePriProv	M-J	window	Setup	bool	0, 1	0		the API's jobs read it		page Account: Recurring and Repeating Charges	Recurring charges use primary provider instead of FIFO	
 RecurringChargesUseTransDate	M-J	window	Setup	bool	0, 1	0		the API's jobs read it		page Account: Recurring and Repeating Charges	Recurring charges use transaction date	
@@ -239,19 +239,19 @@ ClaimProcsAllowedToBackdate	M-F	window	Setup	bool	0, 1	0		log line under Securit
 ProcFeeUpdatePrompt	M-B	window	Setup	int	0 no prompt, don't change fee; 1 no prompt, always change fee; 2 prompt when the patient portion changes; 3 prompt always	0				page Chart: Procedures	Procedure fee update behavior	
 ProcProvChangesClaimProcWithClaim	M-B	window	Setup	bool	0, 1	1				page Chart: Procedures	Changing treating provider updates Claim Proc provider	
 ProcNoteSigsBlockedAutoNoteIncomplete	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures	Block procedure note signatures when there are uncompleted auto note prompts	
-DefaultImageImportFolder	M-H	window	Setup	string	a folder; not checked					page Imaging - General	Images: Default import folder	
-AutoImportFolder	M-H	window	Setup	string	a folder; not checked				MM/ControlImages.cs:873	page Imaging - General	Images: Default folder for automatic import	
+DefaultImageImportFolder	M-H	window	Setup	string	a folder; not checked				F/FormPath.cs	window Advanced Setup > Data Paths	Images: Default import folder	
+AutoImportFolder	M-H	window	Setup	string	a folder; not checked				MM/ControlImages.cs:873; F/FormPath.cs	window Advanced Setup > Data Paths	Images: Default folder for automatic import	
 PdfLaunchWindow	M-H	window	Setup	bool	0, 1	0				page Imaging - General	PDF files always launch in a separate window	
 ImageCategoryDefault	M-H	window	Setup	long	definition ImageCats, hidden ones too; 0 = the first	0	mergeDefinitions moves it		DI/Defs.cs:827	page Imaging - General	Default Image Category	
 VideoImageCategoryDefault	M-H	window	Setup	long	definition ImageCats, hidden ones too; 0 = none	0	mergeDefinitions moves it		ImagingCapture/VideoCategoryPref.cs:40; UC/ControlCameraSession.cs:734; DI/Defs.cs:827	page Imaging - General	Camera photo category	
 ImagingDefaultScaleValue	M-H	window	Setup	string	scale decimals units: scale -100,000,000 to 100,000,000, decimals 0 to 20; blank = none					page Imaging - General	Images: Default Measurement Scale	
 ImagingOrderDescending	M-H	window	Setup	bool	0, 1	0				page Imaging - General	Images: Sort images by date descending	
 ImagingAllowPdfJavascript	M-H	window	Setup	bool	0, 1	0				page Imaging - General	Allow JavaScript when viewing PDFs	
-TimeCardOvertimeFirstDayOfWeek	M-L	window	Setup	int	0 Sunday to 6 Saturday	0			DI/DatabaseMaintenances.cs:8393	page Manage - General	Time Card first day of week for overtime	
-TimeCardADPExportIncludesName	M-L	window	Setup	bool	0, 1	0				page Manage - General	ADP export includes employee name	
+TimeCardOvertimeFirstDayOfWeek	M-L	window	Setup	int	0 Sunday to 6 Saturday	0			DI/DatabaseMaintenances.cs:8393; F/FormTimeCardSetup.cs	window Manage > Time Cards	Time Card first day of week for overtime	
+TimeCardADPExportIncludesName	M-L	window	Setup	bool	0, 1	0			F/FormTimeCardSetup.cs	window Manage > Time Cards	ADP export includes employee name	
 ClaimsSendWindowValidatesOnLoad	claims	window	Setup	bool	0, 1	0				page Manage - General	Claims Send window validate on load (can cause slowness)	
 ScheduleProvEmpSelectAll	M-D	window	Setup	bool	0, 1	1				page Manage - General	Automatically select all providers/employees when loading schedules	
-ClockEventAllowBreak	M-L	window	Setup	bool	0, 1	1				page Manage - General	Allow paid 30 minute breaks	
+ClockEventAllowBreak	M-L	window	Setup	bool	0, 1	1			F/FormTimeCardSetup.cs	window Manage > Time Cards	Allow paid 30 minute breaks	
 EraAllowTotalPayments	claims	window	Setup	bool	0, 1	1				page Manage - General	ERA allow total payments	
 ClaimPaymentNoShowZeroDate	claims	window	Setup	int	typed as 1 to 50,000 days, stored one less; blank = -1 = off	1				page Manage - General	Show $0 claim payments in Batch Ins for number days	
 ClaimPaymentBatchOnly	claims	window	Setup	bool	0, 1	0				page Manage - General	Finalize claim payments in Batch Insurance window only	
@@ -259,15 +259,15 @@ EraPrintOneClaimPerPage	claims	window	Setup	bool	0, 1	0				page Manage - General
 EraIncludeWOPercCoPay	claims	window	Setup	bool	0, 1	1				page Manage - General	ERA posts write-offs for Category Percentage and Medicaid/Flat Copay	
 ShowAutoDeposit	M-J	window	Setup	bool	0, 1	0				page Manage - General	Insurance payments create auto deposit	
 EraAutomationBehavior	claims	window	Setup	enum	EraAutomationMode: 1 ReviewAll, 2 SemiAutomatic, 3 FullyAutomatic (0 UseGlobal is a carrier's only)	1		the API's jobs read it		page Manage - General	ERA Automation	
-AccountingSoftware	M-L	window	Setup	enum	AccountingSoftware: 0 OpenDental (this program's own), 1 QuickBooks, 2 QuickBooksOnline	0			F/FormQuickBooksOnlineSetup.cs:602	page Manage - General; QuickBooks Online only while its link is on; QuickBooks Online's own window: saveProgramLink, with the feature LinkPreferences	Deposit Software	
+AccountingSoftware	M-L	window	Setup	enum	AccountingSoftware: 0 OpenDental (this program's own), 1 QuickBooks, 2 QuickBooksOnline	0			F/FormQuickBooksOnlineSetup.cs:602; F/FormAccountingSetup.cs	window Accounting > Setup; QuickBooks Online only while its link is on; QuickBooks Online's own window: saveProgramLink, with the feature LinkPreferences	Deposit Software	
 RxHideProvsWithoutDEA	M-G	window	Setup	bool	0, 1	0				page Manage - General	Hide providers without DEA number from making (non-electronic) prescriptions	
-AccountingInvoiceAttachmentsSaveInDatabase	M-L	window	Setup	bool	0, 1	1				page Manage - General	Save accounting invoice attachments in database	
+AccountingInvoiceAttachmentsSaveInDatabase	M-L	window	Setup	bool	0, 1	1			F/FormAccountingSetup.cs	window Accounting > Setup	Save accounting invoice attachments in database	
 EraChkPaymentType	claims	window	Setup	long	definition InsurancePaymentType; 0 = none	0		the API's jobs read it		page Manage - General	ERA: CHK payment type	
 EraAchPaymentType	claims	window	Setup	long	definition InsurancePaymentType; 0 = none	0		the API's jobs read it		page Manage - General	ERA: ACH payment type	
 EraFwtPaymentType	claims	window	Setup	long	definition InsurancePaymentType; 0 = none	0		the API's jobs read it		page Manage - General	ERA: FWT payment type	
 EraDefaultPaymentType	claims	window	Setup	long	definition InsurancePaymentType; 0 = none	0		the API's jobs read it		page Manage - General	ERA: Default payment type	
 EraAutoPostWriteOff	claims	window	Setup	enum	EnumEraAutoPostWriteOff: 0 PriFromERA, 1 Always, 2 PriFromPlan	1		the API's jobs read it		page Manage - General	ERA: Auto-processing posts write-offs on non-primary claims	
-LocalTimeOverridesServerTime	M-L	window	Setup	bool	0, 1	0				page Manage - General	Time Cards use local time	
+LocalTimeOverridesServerTime	M-L	window	Setup	bool	0, 1	0			F/FormTimeCardSetup.cs	window Manage > Time Cards	Time Cards use local time	
 EraNoAutoProcessCarcCodes	claims	window	Setup	list	claim adjustment reason codes with commas (EraCarcRules.IsValid); blank = none	97,16,252,242,50,251,B7,226,250		the API's jobs read it		page Manage - General	ERA: Don't auto-process claims w/ these CARCs	
 EraAutoProcessSplitByCarcCodes	claims	window	Setup	bool	0, 1			the API's jobs read it		page Manage - General; 0 while the list above is blank; no row = 0; no row in a new database	Auto split ERAs with CARC denial codes listed above	
 StatementShowReturnAddress	statements	window	Setup	bool	0, 1	1				page Manage: Billing Statements	Statements: Show return address	
@@ -319,11 +319,11 @@ PaymentWindowDefaultHideSplits	M-J	window	Setup	bool	0, 1	0			F/FormAllocationsS
 EnterpriseApptList	M-D	window	Setup	bool	0, 1	0				page Enterprise: Appts	Enterprise Appointment Lists	
 EnterpriseNoneApptViewDefaultDisabled	M-D	window	Setup	bool	0, 1	0		signal Views too		page Enterprise: Appts	Do not include 'None' Appointment View when other views are available	
 EnterpriseHygProcUsePriProvFee	M-B	window	Setup	bool	0, 1	0				page Enterprise: Appts	Hygiene procedures use primary provider PPO fee	
-ShowFeeSchedGroups	M-F	window	Setup	bool	0, 1	0				page Enterprise: Family	Show Fee Schedule Groups	
+ShowFeeSchedGroups	M-F	window	Setup	bool	0, 1	0			F/FormShowFeatures.cs	window Advanced Setup > Show Features	Show Fee Schedule Groups	
 EraRefreshOnLoad	claims	window	Setup	bool	0, 1	1				page Enterprise: Manage	ERA 835s window refresh data on load	
 EraStrictClaimMatching	claims	window	Setup	bool	0, 1	0		the API's jobs read it		page Enterprise: Manage	ERA 835s use strict claim date matching	
 EraShowStatusAndClinic	claims	window	Setup	bool	0, 1	1				page Enterprise: Manage	ERA 835s window show status and clinic information	
-EnterpriseManualRefreshMainTaskLists	M-I	window	Setup	bool	0, 1	0		main window: Tasks list anew		page Enterprise: Manage	Tasks, 'Main' and 'Reminders' tabs require manual refresh	
+EnterpriseManualRefreshMainTaskLists	M-I	window	Setup	bool	0, 1	0		main window: Tasks list anew	F/FormTaskPreferences.cs	window Manage > Tasks	Tasks, 'Main' and 'Reminders' tabs require manual refresh	
 ReportingServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:243, 254, 262	window Manage > Reports	Reporting server: Database	
 ReportingServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:244, 255, 263	window Manage > Reports	Reporting server: MySQL User	
 ReportingServerMySqlPassHash	M-K	window	Setup	secret	stored concealed; blank = none			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:245, 256, 264	window Manage > Reports	Reporting server: MySQL Password	

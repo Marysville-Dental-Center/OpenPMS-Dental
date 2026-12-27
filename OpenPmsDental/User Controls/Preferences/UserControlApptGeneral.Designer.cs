@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butRecall = new OpenPmsDental.UI.Button();
+			this.labelRecall = new System.Windows.Forms.Label();
 			this.groupBoxProduction = new OpenPmsDental.UI.GroupBox();
 			this.checkApptModuleAdjInProd = new OpenPmsDental.UI.CheckBox();
 			this.checkApptModuleProductionUsesOps = new OpenPmsDental.UI.CheckBox();
@@ -34,7 +36,6 @@ namespace OpenPmsDental {
 			this.checkAppointmentTimeIsLocked = new OpenPmsDental.UI.CheckBox();
 			this.checkApptsRequireProc = new OpenPmsDental.UI.CheckBox();
 			this.checkApptAllowFutureComplete = new OpenPmsDental.UI.CheckBox();
-			this.checkUnscheduledListNoRecalls = new OpenPmsDental.UI.CheckBox();
 			this.checkApptsAllowOverlap = new OpenPmsDental.UI.CheckBox();
 			this.checkApptMirrorSecondary = new OpenPmsDental.UI.CheckBox();
 			this.labelApptWithoutProcsDefaultLength = new System.Windows.Forms.Label();
@@ -55,7 +56,6 @@ namespace OpenPmsDental {
 			this.checkBrokenApptAdjustment = new OpenPmsDental.UI.CheckBox();
 			this.label7 = new System.Windows.Forms.Label();
 			this.groupBoxScheduling = new OpenPmsDental.UI.GroupBox();
-			this.checkAppointmentMakeRecallSearchesOpenings = new OpenPmsDental.UI.CheckBox();
 			this.labelScheduleProvUnassigned = new System.Windows.Forms.Label();
 			this.comboScheduleProvUnassigned = new OpenPmsDental.UI.ComboBox();
 			this.groupBoxScheduling.SuspendLayout();
@@ -69,7 +69,7 @@ namespace OpenPmsDental {
 			// 
 			this.groupBoxProduction.Controls.Add(this.checkApptModuleAdjInProd);
 			this.groupBoxProduction.Controls.Add(this.checkApptModuleProductionUsesOps);
-			this.groupBoxProduction.Location = new System.Drawing.Point(8, 581);
+			this.groupBoxProduction.Location = new System.Drawing.Point(8, 557);
 			this.groupBoxProduction.Name = "groupBoxProduction";
 			this.groupBoxProduction.Size = new System.Drawing.Size(478, 75);
 			this.groupBoxProduction.TabIndex = 327;
@@ -103,7 +103,6 @@ namespace OpenPmsDental {
 			this.groupBoxOD2.Controls.Add(this.checkAppointmentTimeIsLocked);
 			this.groupBoxOD2.Controls.Add(this.checkApptsRequireProc);
 			this.groupBoxOD2.Controls.Add(this.checkApptAllowFutureComplete);
-			this.groupBoxOD2.Controls.Add(this.checkUnscheduledListNoRecalls);
 			this.groupBoxOD2.Controls.Add(this.checkApptsAllowOverlap);
 			this.groupBoxOD2.Controls.Add(this.labelApptWithoutProcsDefaultLength);
 			this.groupBoxOD2.Controls.Add(this.checkPreventChangesToComplAppts);
@@ -111,14 +110,14 @@ namespace OpenPmsDental {
 			this.groupBoxOD2.Controls.Add(this.checkApptMirrorSecondary);
 			this.groupBoxOD2.Location = new System.Drawing.Point(8, 291);
 			this.groupBoxOD2.Name = "groupBoxOD2";
-			this.groupBoxOD2.Size = new System.Drawing.Size(478, 282);
+			this.groupBoxOD2.Size = new System.Drawing.Size(478, 258);
 			this.groupBoxOD2.TabIndex = 325;
 			this.groupBoxOD2.Text = "Appointment Behavior";
 			// 
 			// labelApptProvChangePrompt
 			// 
 			this.labelApptProvChangePrompt.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelApptProvChangePrompt.Location = new System.Drawing.Point(24, 227);
+			this.labelApptProvChangePrompt.Location = new System.Drawing.Point(24, 203);
 			this.labelApptProvChangePrompt.Name = "labelApptProvChangePrompt";
 			this.labelApptProvChangePrompt.Size = new System.Drawing.Size(218, 23);
 			this.labelApptProvChangePrompt.TabIndex = 329;
@@ -128,7 +127,7 @@ namespace OpenPmsDental {
 			// comboApptProvChangePrompt
 			// 
 			this.comboApptProvChangePrompt.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboApptProvChangePrompt.Location = new System.Drawing.Point(248, 227);
+			this.comboApptProvChangePrompt.Location = new System.Drawing.Point(248, 203);
 			this.comboApptProvChangePrompt.Name = "comboApptProvChangePrompt";
 			this.comboApptProvChangePrompt.Size = new System.Drawing.Size(222, 23);
 			this.comboApptProvChangePrompt.TabIndex = 328;
@@ -177,16 +176,6 @@ namespace OpenPmsDental {
 			this.checkApptAllowFutureComplete.TabIndex = 311;
 			this.checkApptAllowFutureComplete.Text = "Allow setting future appointments complete";
 			// 
-			// checkUnscheduledListNoRecalls
-			// 
-			this.checkUnscheduledListNoRecalls.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkUnscheduledListNoRecalls.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkUnscheduledListNoRecalls.Location = new System.Drawing.Point(8, 203);
-			this.checkUnscheduledListNoRecalls.Name = "checkUnscheduledListNoRecalls";
-			this.checkUnscheduledListNoRecalls.Size = new System.Drawing.Size(338, 20);
-			this.checkUnscheduledListNoRecalls.TabIndex = 318;
-			this.checkUnscheduledListNoRecalls.Text = "Do not allow recall appointments on the Unscheduled List";
-			// 
 			// checkApptsAllowOverlap
 			// 
 			this.checkApptsAllowOverlap.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -201,7 +190,7 @@ namespace OpenPmsDental {
 			//
 			this.checkApptMirrorSecondary.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkApptMirrorSecondary.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkApptMirrorSecondary.Location = new System.Drawing.Point(8, 254);
+			this.checkApptMirrorSecondary.Location = new System.Drawing.Point(8, 230);
 			this.checkApptMirrorSecondary.Name = "checkApptMirrorSecondary";
 			this.checkApptMirrorSecondary.Size = new System.Drawing.Size(382, 20);
 			this.checkApptMirrorSecondary.TabIndex = 330;
@@ -382,29 +371,18 @@ namespace OpenPmsDental {
 			//
 			// groupBoxScheduling
 			//
-			this.groupBoxScheduling.Controls.Add(this.checkAppointmentMakeRecallSearchesOpenings);
 			this.groupBoxScheduling.Controls.Add(this.labelScheduleProvUnassigned);
 			this.groupBoxScheduling.Controls.Add(this.comboScheduleProvUnassigned);
-			this.groupBoxScheduling.Location = new System.Drawing.Point(8, 664);
+			this.groupBoxScheduling.Location = new System.Drawing.Point(8, 640);
 			this.groupBoxScheduling.Name = "groupBoxScheduling";
-			this.groupBoxScheduling.Size = new System.Drawing.Size(478, 87);
+			this.groupBoxScheduling.Size = new System.Drawing.Size(478, 63);
 			this.groupBoxScheduling.TabIndex = 331;
-			this.groupBoxScheduling.Text = "Recall and Schedules";
-			//
-			// checkAppointmentMakeRecallSearchesOpenings
-			//
-			this.checkAppointmentMakeRecallSearchesOpenings.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkAppointmentMakeRecallSearchesOpenings.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAppointmentMakeRecallSearchesOpenings.Location = new System.Drawing.Point(8, 23);
-			this.checkAppointmentMakeRecallSearchesOpenings.Name = "checkAppointmentMakeRecallSearchesOpenings";
-			this.checkAppointmentMakeRecallSearchesOpenings.Size = new System.Drawing.Size(287, 20);
-			this.checkAppointmentMakeRecallSearchesOpenings.TabIndex = 332;
-			this.checkAppointmentMakeRecallSearchesOpenings.Text = "Make Recall automatically searches for openings";
+			this.groupBoxScheduling.Text = "Schedules";
 			//
 			// labelScheduleProvUnassigned
 			//
 			this.labelScheduleProvUnassigned.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelScheduleProvUnassigned.Location = new System.Drawing.Point(24, 47);
+			this.labelScheduleProvUnassigned.Location = new System.Drawing.Point(24, 23);
 			this.labelScheduleProvUnassigned.Name = "labelScheduleProvUnassigned";
 			this.labelScheduleProvUnassigned.Size = new System.Drawing.Size(218, 32);
 			this.labelScheduleProvUnassigned.TabIndex = 334;
@@ -414,21 +392,41 @@ namespace OpenPmsDental {
 			// comboScheduleProvUnassigned
 			//
 			this.comboScheduleProvUnassigned.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboScheduleProvUnassigned.Location = new System.Drawing.Point(248, 51);
+			this.comboScheduleProvUnassigned.Location = new System.Drawing.Point(248, 27);
 			this.comboScheduleProvUnassigned.Name = "comboScheduleProvUnassigned";
 			this.comboScheduleProvUnassigned.Size = new System.Drawing.Size(222, 23);
 			this.comboScheduleProvUnassigned.TabIndex = 333;
+			// 
+			// labelRecall
+			// 
+			this.labelRecall.Location = new System.Drawing.Point(24, 711);
+			this.labelRecall.Name = "labelRecall";
+			this.labelRecall.Size = new System.Drawing.Size(226, 32);
+			this.labelRecall.TabIndex = 332;
+			this.labelRecall.Text = "Openings for Make Recall, recalls on the Unscheduled List";
+			this.labelRecall.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butRecall
+			// 
+			this.butRecall.Location = new System.Drawing.Point(256, 715);
+			this.butRecall.Name = "butRecall";
+			this.butRecall.Size = new System.Drawing.Size(120, 23);
+			this.butRecall.TabIndex = 333;
+			this.butRecall.Text = "Recall";
+			this.butRecall.Click += new System.EventHandler(this.butRecall_Click);
 			//
 			// UserControlApptGeneral
 			//
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butRecall);
+			this.Controls.Add(this.labelRecall);
 			this.Controls.Add(this.groupBoxScheduling);
 			this.Controls.Add(this.groupBoxProduction);
 			this.Controls.Add(this.groupBoxOD2);
 			this.Controls.Add(this.groupBoxCalendarBehavior);
 			this.Controls.Add(this.groupBox2);
 			this.Name = "UserControlApptGeneral";
-			this.Size = new System.Drawing.Size(494, 759);
+			this.Size = new System.Drawing.Size(494, 751);
 			this.groupBoxScheduling.ResumeLayout(false);
 			this.groupBoxProduction.ResumeLayout(false);
 			this.groupBoxOD2.ResumeLayout(false);
@@ -448,7 +446,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkPreventChangesToComplAppts;
 		private ValidNum textApptAutoRefreshRange;
 		private System.Windows.Forms.Label labelApptAutoRefreshRange;
-		private OpenPmsDental.UI.CheckBox checkUnscheduledListNoRecalls;
 		private ValidNum textApptWithoutProcsDefaultLength;
 		private System.Windows.Forms.Label labelApptWithoutProcsDefaultLength;
 		private OpenPmsDental.UI.CheckBox checkApptAllowEmptyComplete;
@@ -473,8 +470,9 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelApptProvChangePrompt;
 		private UI.ComboBox comboApptProvChangePrompt;
 		private UI.GroupBox groupBoxScheduling;
-		private OpenPmsDental.UI.CheckBox checkAppointmentMakeRecallSearchesOpenings;
 		private System.Windows.Forms.Label labelScheduleProvUnassigned;
 		private UI.ComboBox comboScheduleProvUnassigned;
+		private System.Windows.Forms.Label labelRecall;
+		private UI.Button butRecall;
 	}
 }

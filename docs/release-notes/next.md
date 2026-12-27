@@ -49,7 +49,19 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   | The separate reporting server | Manage > Reports, the Report Server tab | Enterprise - Reports |
   | Super Families, Patient Clone | Advanced Setup > Show Features | Enterprise - Family, Ortho |
 
-  These windows save by themselves when you press their own Save, and ask their own permission: Security Admin for Global Security Settings, Billing for Billing's Defaults, Show Features for Show Features.
+  These were only in Preferences, and are with their subject now, with the same line and button on the page they left:
+
+  | Setting | Now in Setup | Button in Preferences |
+  |---|---|---|
+  | First day of week for overtime, ADP export includes employee name, paid 30 minute breaks, time cards use local time | Manage > Time Cards | Manage - General |
+  | "Tasks, 'Main' and 'Reminders' tabs require manual refresh" | Manage > Tasks | Enterprise - Manage |
+  | Default unearned type, unearned income to providers, the prompt to allocate unearned income; income transfers: negative production as income, limit to patient payments, the provider income transfer window | Account > Allocations | Account - Payments, Claim - Receive |
+  | Make Recall searches for openings, no recall appointments on the Unscheduled List | Appointments > Recall | Appointment - General |
+  | Fee Schedule Groups, Google Maps in Edit Patient | Advanced Setup > Show Features | Enterprise - Family, Family - General |
+  | Claim attachment export path, the folders for image import and automatic import | Advanced Setup > Data Paths | Claim - Send, Imaging - General |
+  | Deposit Software, accounting invoice attachments in the database | not in the Setup menu: the Accounting window, Setup | Manage - General |
+
+  These windows save by themselves when you press their own Save (Time Cards at each click), and ask their own permission: Security Admin for Global Security Settings, Billing for Billing's Defaults, Show Features for Show Features, Accounting Edit for the Accounting window's Setup.
 - Clearinghouses: saving the window on another day with nothing changed no longer writes the time to receive reports again, and turning "Receive Reports by Service" off reaches the other computers at once.
 
 - **Preferences has no Experimental page:** "Transactions attached to a procedure offset each other before aging" is on Account - General, an ordinary box, checked until somebody unchecks it. Aging works as before.
@@ -357,7 +369,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Appointment - General: Save no longer stops with an error when the code of the chosen broken appointment procedure was removed; the choice stays.
 - Payment plans: "Hide Due Now in Payment Plans Grid" stays ticked when you change something on another page, and is kept while another plan version is chosen.
 - Appointment, Appearance: the statuses that get no reminder follow the arrived, seated and dismissed statuses only when you change one; the time line's color opens on its own color.
-- Enterprise, Manage: "Tasks, 'Main' and 'Reminders' tabs require manual refresh" works on your computer as soon as the window closes.
+- "Tasks, 'Main' and 'Reminders' tabs require manual refresh" works on your computer as soon as the window closes.
 - The Audit Trail has no line "Preferences" any more when the window was cancelled, no empty line for the reporting server, and "Allocations Setup" for a change made there, which said "Auto Codes".
 - Settings changed in other windows (appointment printing, the A to Z folder, the archive, language, perio colors, EHR, confirmations, pay periods, insurance plan import) reach the other computers at once. Before, they went on with
   the old value until they were started again: with the A to Z folder, they stored images in the old one.

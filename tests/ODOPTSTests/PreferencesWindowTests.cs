@@ -411,11 +411,13 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
-		public void MainWindow_ReadsTheTaskListSettingBeforeTheWindow_AndLogsOnlyASave() {
+		public void MainWindow_LogsOnlyASave_AndTasksSetupStartsTheTaskListAnew() {
 			string source=Source("OpenPmsDental","Main Modules","FormOpenDental.cs");
 			string method=Method(source,"private void LaunchPrerencesWithMenuItem(");
-			int indexOld=method.IndexOf("=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists)",StringComparison.Ordinal);
-			Assert.IsTrue(indexOld>=0 && indexOld<method.IndexOf("formPreferences.ShowDialog()",StringComparison.Ordinal),"11: the value before the window changes it");
+			Assert.IsTrue(Regex.IsMatch(Method(source,"private void menuItemTask_Click("),@"ShowDialog\(\)!=DialogResult\.OK\) \{\s*return;\s*\}\s*if\(userControlTasks1\.Visible\) \{\s*userControlTasks1\.InitializeOnStartup\(\);"),
+				"11: the manual refresh, which is in Tasks' setup now (SETTINGS-PLACES), works as soon as the window closes");
+			Assert.IsTrue(Regex.IsMatch(method,@"if\(formPreferences\.IsTasksSaved && userControlTasks1\.Visible\) \{\s*userControlTasks1\.InitializeOnStartup\(\);"),"The same when it was opened from Preferences.");
+			Assert.IsTrue(Regex.IsMatch(method,@"if\(formPreferences\.IsDataPathsShown\) \{\s*CheckCustomReports\(\);"),"Data Paths, as after the menu's.");
 			StringAssert.Contains(Method(source,"private void menuItemPreferences_Click("),"LaunchPrerencesWithMenuItem(","11: the menu does the same as an alert");
 			Assert.IsTrue(Regex.IsMatch(method,@"if\(isSaved && !PrefsL\.IsOn\(\)\) \{[^\r\n]*\s*SecurityLogs\.MakeLogEntry\(EnumPermType\.Setup,0,""Preferences""\);\s*\}"),"16: no line after Cancel");
 		}

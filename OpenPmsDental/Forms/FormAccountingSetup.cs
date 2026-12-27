@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.AccountingArea;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -19,6 +20,8 @@ namespace OpenPmsDental{
 		private long _selectedDepAccountNum;
 		//private ArrayList cashAL;
 		private long _selectedPayAccountNum;
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>Arraylist of AccountingAutoPays.</summary>
 		private List<AccountingAutoPay> _listAccountingAutoPays;
 		///<summary>MA-ROUTE-ACCT: as it was loaded.</summary>
@@ -33,6 +36,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormAccountingSetup_Load(object sender,EventArgs e) {
+			comboDepositSoftware.Items.AddEnums<AccountingSoftware>();
+			comboDepositSoftware.SetSelectedEnum(PrefC.GetEnum<AccountingSoftware>(PrefName.AccountingSoftware));
+			checkInvoiceAttachmentsSaveInDatabase.Checked=PrefC.GetBool(PrefName.AccountingInvoiceAttachmentsSaveInDatabase);
 			string strAccountingDepositAccounts=PrefC.GetString(PrefName.AccountingDepositAccounts);
 			List<string> listStrings=strAccountingDepositAccounts.Split(",",StringSplitOptions.RemoveEmptyEntries).ToList();
 			_listDepAccountNums=new List<long>();
@@ -75,6 +81,15 @@ namespace OpenPmsDental{
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+		}
+
+		private void comboDepositSoftware_SelectionChangeCommitted(object sender,EventArgs e) {
+			if(comboDepositSoftware.GetSelected<AccountingSoftware>()==AccountingSoftware.QuickBooksOnline
+				&& !Programs.IsEnabled(ProgramName.QuickBooksOnline)) {
+				//If users attempts to select QuickBooks Online but the program is not enabled, set accounting software back and alert them.
+				comboDepositSoftware.SetSelectedEnum(PrefC.GetEnum<AccountingSoftware>(PrefName.AccountingSoftware));
+				MsgBox.Show(this,"QuickBooks Online must be enabled in Program Links before it can be selected as your Deposit Software.");
+			}
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
@@ -141,6 +156,16 @@ namespace OpenPmsDental{
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(!AccountingAccess.IsEditAllowed()) {
 				return;
+			}
+			bool isPrefChanged=false;
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isPrefChanged|=Prefs.UpdateInt(PrefName.AccountingSoftware,(int)comboDepositSoftware.GetSelected<AccountingSoftware>());
+				isPrefChanged|=Prefs.UpdateBool(PrefName.AccountingInvoiceAttachmentsSaveInDatabase,checkInvoiceAttachmentsSaveInDatabase.Checked);
+			})) {
+				return;
+			}
+			if(isPrefChanged) {
+				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: one save
 				if(!SetupListsL.TrySave(() => AccountingSaves.SaveSetup(_listAccountingAutoPays,

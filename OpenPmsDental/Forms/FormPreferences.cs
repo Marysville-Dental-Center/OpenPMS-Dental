@@ -74,6 +74,10 @@ namespace OpenPmsDental {
 		public int SelectedNode=0;
 		///<summary>PAYER-FREQ: a page under SelectedNode to show instead (its index among the node's pages), -1 for the node itself.</summary>
 		public int SelectedNodeChild=-1;
+		///<summary>SETTINGS-PLACES: Data Paths was opened from a page.</summary>
+		public bool IsDataPathsShown => userControlAccountClaimSend.IsDataPathsShown || userControlImagingGeneral.IsDataPathsShown;
+		///<summary>SETTINGS-PLACES: Tasks' setup was saved from a page.</summary>
+		public bool IsTasksSaved => userControlEnterpriseManage.IsTasksSaved;
 		#endregion Fields - Public
 		
 		#region Constructor
@@ -512,7 +516,6 @@ namespace OpenPmsDental {
 				|| !userControlEnterpriseGeneral.SaveEnterpriseGeneral()
 				|| !userControlEnterpriseAccount.SaveEnterpriseAccount()
 				|| !userControlEnterpriseAppts.SaveEnterpriseAppts()
-				|| !userControlEnterpriseFamily.SaveEnterpriseFamily()
 				|| !userControlEnterpriseManage.SaveEnterpriseManage()
 				|| !userControlServerConnections.SaveServerConnections()
 				|| !SaveSyncedPrefs())
@@ -562,7 +565,6 @@ namespace OpenPmsDental {
 				|| userControlEnterpriseGeneral.Changed
 				|| userControlEnterpriseAccount.Changed
 				|| userControlEnterpriseAppts.Changed
-				|| userControlEnterpriseFamily.Changed
 				|| userControlEnterpriseManage.Changed
 				|| userControlServerConnections.Changed
 				|| userControlImagingGeneral.Changed
@@ -837,7 +839,6 @@ namespace OpenPmsDental {
 			userControlEnterpriseGeneral.FillEnterpriseGeneral();
 			userControlEnterpriseAccount.FillEnterpriseAccount();
 			userControlEnterpriseAppts.FillEnterpriseAppts();
-			userControlEnterpriseFamily.FillEnterpriseFamily();
 			userControlEnterpriseManage.FillEnterpriseManage();
 			userControlServerConnections.FillServerConnections();
 			bool hasApiAddress=ApiConnection.GetAddress()!=null;
@@ -873,7 +874,7 @@ namespace OpenPmsDental {
 		}
 
 		private IPrefsPage[] GetEnterprisePages() {
-			return new IPrefsPage[] { userControlEnterpriseGeneral,userControlEnterpriseAccount,userControlEnterpriseAppts,userControlEnterpriseFamily,
+			return new IPrefsPage[] { userControlEnterpriseGeneral,userControlEnterpriseAccount,userControlEnterpriseAppts,
 				userControlEnterpriseManage };
 		}
 

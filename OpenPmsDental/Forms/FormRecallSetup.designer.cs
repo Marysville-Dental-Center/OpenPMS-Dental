@@ -60,6 +60,9 @@ namespace OpenPmsDental {
             this.label1 = new System.Windows.Forms.Label();
             this.checkReturnAdd = new OpenPmsDental.UI.CheckBox();
             this.butSave = new OpenPmsDental.UI.Button();
+            this.checkUnscheduledListNoRecalls = new OpenPmsDental.UI.CheckBox();
+            this.labelMakeRecallSearchesOpenings = new System.Windows.Forms.Label();
+            this.checkMakeRecallSearchesOpenings = new OpenPmsDental.UI.CheckBox();
             this.comboStatusEmailTextRecall = new OpenPmsDental.UI.ComboBox();
             this.label5 = new System.Windows.Forms.Label();
             this.comboStatusTextedRecall = new OpenPmsDental.UI.ComboBox();
@@ -411,6 +414,34 @@ namespace OpenPmsDental {
             this.checkReturnAdd.TabIndex = 43;
             this.checkReturnAdd.Text = "Show return address";
             // 
+            // checkMakeRecallSearchesOpenings
+            // 
+            this.checkMakeRecallSearchesOpenings.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.checkMakeRecallSearchesOpenings.Location = new System.Drawing.Point(8, 738);
+            this.checkMakeRecallSearchesOpenings.Name = "checkMakeRecallSearchesOpenings";
+            this.checkMakeRecallSearchesOpenings.Size = new System.Drawing.Size(287, 20);
+            this.checkMakeRecallSearchesOpenings.TabIndex = 90;
+            this.checkMakeRecallSearchesOpenings.Text = "Make Recall automatically searches for openings";
+            // 
+            // labelMakeRecallSearchesOpenings
+            // 
+            this.labelMakeRecallSearchesOpenings.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.labelMakeRecallSearchesOpenings.Location = new System.Drawing.Point(301, 738);
+            this.labelMakeRecallSearchesOpenings.Name = "labelMakeRecallSearchesOpenings";
+            this.labelMakeRecallSearchesOpenings.Size = new System.Drawing.Size(320, 20);
+            this.labelMakeRecallSearchesOpenings.TabIndex = 91;
+            this.labelMakeRecallSearchesOpenings.Text = "If not, it only puts the appointment on the Pinboard.";
+            this.labelMakeRecallSearchesOpenings.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // checkUnscheduledListNoRecalls
+            // 
+            this.checkUnscheduledListNoRecalls.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.checkUnscheduledListNoRecalls.Location = new System.Drawing.Point(8, 762);
+            this.checkUnscheduledListNoRecalls.Name = "checkUnscheduledListNoRecalls";
+            this.checkUnscheduledListNoRecalls.Size = new System.Drawing.Size(338, 20);
+            this.checkUnscheduledListNoRecalls.TabIndex = 92;
+            this.checkUnscheduledListNoRecalls.Text = "Do not allow recall appointments on the Unscheduled List";
+            // 
             // butSave
             // 
             this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
@@ -516,6 +547,9 @@ namespace OpenPmsDental {
             this.Controls.Add(this.radioExcludeFutureYes);
             this.Controls.Add(this.label8);
             this.Controls.Add(this.butSave);
+            this.Controls.Add(this.checkUnscheduledListNoRecalls);
+            this.Controls.Add(this.labelMakeRecallSearchesOpenings);
+            this.Controls.Add(this.checkMakeRecallSearchesOpenings);
             this.Controls.Add(this.radioExcludeFutureNo);
             this.Controls.Add(this.textPostcardsPerSheet);
             this.Controls.Add(this.checkReturnAdd);
@@ -551,6 +585,9 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label label8;
 		private System.Windows.Forms.TextBox textPostcardsPerSheet;
 		private OpenPmsDental.UI.CheckBox checkReturnAdd;
+		private OpenPmsDental.UI.CheckBox checkUnscheduledListNoRecalls;
+		private System.Windows.Forms.Label labelMakeRecallSearchesOpenings;
+		private OpenPmsDental.UI.CheckBox checkMakeRecallSearchesOpenings;
 		private OpenPmsDental.UI.GroupBox groupBox2;
 		private ValidDouble textDown;
 		private Label label12;

@@ -1187,11 +1187,11 @@ OpenPmsDental/Forms/FormTaskEdit.designer.cs	splitterPanel1	0,0	986,147
 OpenPmsDental/Forms/FormTaskEdit.designer.cs	splitterPanel2	0,151	986,283	
 OpenPmsDental/Forms/FormTaskEdit.designer.cs	butSubscribers	175,658	75,24	
 OpenPmsDental/Forms/FormTaskEdit.designer.cs	.			1002,690
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	butSave	301,426	75,24	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	butSave	301,450	75,24	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkTaskSortApptDateTime	8,146	352,40	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkShowOpenTickets	8,122	159,20	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkTasksNewTrackedByUser	8,98	270,20	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	groupBoxComputerDefaults	8,312	368,102	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	groupBoxComputerDefaults	8,336	368,102	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	radioRight	8,47	83,20	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	radioBottom	97,47	95,20	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	validNumY	314,71	46,23	
@@ -1201,15 +1201,16 @@ OpenPmsDental/Forms/FormTaskPreferences.designer.cs	labelX	118,71	60,23
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkBoxTaskKeepListHidden	8,23	181,20	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkTaskListAlwaysShow	8,74	136,20	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkShowLegacyRepeatingTasks	8,50	176,20	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	groupBoxDatabase	8,8	368,296	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkManualRefreshMainTaskLists	8,238	335,20	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	groupBoxDatabase	8,8	368,320	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkTaskToApptOneToOne	8,190	299,20	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	checkTaskCategoryShow	8,214	128,20	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	labelImageCategoryFolder	12,238	216,23	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	comboImageCategoryFolders	234,238	120,23	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	labelGlobalFilter	60,265	168,23	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	labelImageCategoryFolder	12,262	216,23	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	comboImageCategoryFolders	234,262	120,23	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	labelGlobalFilter	60,289	168,23	
 OpenPmsDental/Forms/FormTaskPreferences.designer.cs	butTaskInboxSetup	279,23	75,23	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	comboFilterDefault	234,265	120,23	
-OpenPmsDental/Forms/FormTaskPreferences.designer.cs	.			384,458
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	comboFilterDefault	234,289	120,23	
+OpenPmsDental/Forms/FormTaskPreferences.designer.cs	.			384,482
 OpenPmsDental/Forms/FormTaskSearch.designer.cs	groupBox2	1018,8	210,612	
 OpenPmsDental/Forms/FormTaskSearch.designer.cs	groupText	8,221	194,81	
 OpenPmsDental/Forms/FormTaskSearch.designer.cs	labelExcluding	12,50	64,23	

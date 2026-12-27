@@ -40,6 +40,7 @@ namespace OpenPmsDental {
 			checkTaskSortApptDateTime.Checked=PrefC.GetBool(PrefName.TaskSortApptDateTime);
 			checkTaskToApptOneToOne.Checked=PrefC.GetBool(PrefName.TasksForApptAllowMultiple);
 			checkTaskCategoryShow.Checked=PrefC.GetBool(PrefName.TaskCategoryShow);
+			checkManualRefreshMainTaskLists.Checked=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists);
 			FillComboGlobalFilter();
 			FillComboImageCategoryFolders();
 		}
@@ -135,6 +136,7 @@ namespace OpenPmsDental {
 				isChanged |= Prefs.UpdateBool(PrefName.TasksForApptAllowMultiple,checkTaskToApptOneToOne.Checked);
 				//Turning this off only hides the Category drop-down and column. Task categories already assigned are kept.
 				isChanged |= Prefs.UpdateBool(PrefName.TaskCategoryShow,checkTaskCategoryShow.Checked);
+				isChanged |= Prefs.UpdateBool(PrefName.EnterpriseManualRefreshMainTaskLists,checkManualRefreshMainTaskLists.Checked);
 				isChanged |= Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)comboFilterDefault.GetSelected<EnumTaskFilterType>());
 				isChanged |= Prefs.UpdateLong(PrefName.TaskAttachmentCategory,comboImageCategoryFolders.GetSelectedDefNum());//0 for none
 			})) {

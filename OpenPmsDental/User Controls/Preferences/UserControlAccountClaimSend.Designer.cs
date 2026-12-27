@@ -24,18 +24,18 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butDataPaths = new OpenPmsDental.UI.Button();
+			this.labelDataPaths = new System.Windows.Forms.Label();
 			this.textInsWriteoffDescript = new System.Windows.Forms.TextBox();
 			this.label17 = new System.Windows.Forms.Label();
 			this.groupBoxClaimsMedical = new OpenPmsDental.UI.GroupBox();
 			this.checkClaimMedTypeIsInstWhenInsPlanIsMedical = new OpenPmsDental.UI.CheckBox();
 			this.checkEclaimsMedicalProvTreatmentAsOrdering = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxOD1 = new OpenPmsDental.UI.GroupBox();
-			this.textClaimAttachPath = new System.Windows.Forms.TextBox();
 			this.comboZeroDollarProcClaimBehavior = new OpenPmsDental.UI.ComboBox();
 			this.checkEclaimsSubscIDUsesPatID = new OpenPmsDental.UI.CheckBox();
 			this.checkPpoUseUcr = new OpenPmsDental.UI.CheckBox();
 			this.checkClaimFormTreatDentSaysSigOnFile = new OpenPmsDental.UI.CheckBox();
-			this.labelClaimAttachmentExportPath = new System.Windows.Forms.Label();
 			this.checkEclaimsSeparateTreatProv = new OpenPmsDental.UI.CheckBox();
 			this.labelCreatingClaimsZeroProcedures = new System.Windows.Forms.Label();
 			this.checkPriClaimAllowSetToHoldUntilPriReceived = new OpenPmsDental.UI.CheckBox();
@@ -53,14 +53,14 @@ namespace OpenPmsDental {
 			// textInsWriteoffDescript
 			// 
 			this.textInsWriteoffDescript.AutoSize = false;
-			this.textInsWriteoffDescript.Location = new System.Drawing.Point(256, 441);
+			this.textInsWriteoffDescript.Location = new System.Drawing.Point(256, 414);
 			this.textInsWriteoffDescript.Name = "textInsWriteoffDescript";
 			this.textInsWriteoffDescript.Size = new System.Drawing.Size(230, 23);
 			this.textInsWriteoffDescript.TabIndex = 4;
 			// 
 			// label17
 			// 
-			this.label17.Location = new System.Drawing.Point(24, 437);
+			this.label17.Location = new System.Drawing.Point(24, 410);
 			this.label17.Name = "label17";
 			this.label17.Size = new System.Drawing.Size(207, 32);
 			this.label17.TabIndex = 284;
@@ -71,7 +71,7 @@ namespace OpenPmsDental {
 			// 
 			this.groupBoxClaimsMedical.Controls.Add(this.checkClaimMedTypeIsInstWhenInsPlanIsMedical);
 			this.groupBoxClaimsMedical.Controls.Add(this.checkEclaimsMedicalProvTreatmentAsOrdering);
-			this.groupBoxClaimsMedical.Location = new System.Drawing.Point(8, 354);
+			this.groupBoxClaimsMedical.Location = new System.Drawing.Point(8, 327);
 			this.groupBoxClaimsMedical.Name = "groupBoxClaimsMedical";
 			this.groupBoxClaimsMedical.Size = new System.Drawing.Size(478, 75);
 			this.groupBoxClaimsMedical.TabIndex = 3;
@@ -98,12 +98,10 @@ namespace OpenPmsDental {
 			// groupBoxOD1
 			// 
 			this.groupBoxOD1.Controls.Add(this.checkClaimEditRequireNoMissingData);
-			this.groupBoxOD1.Controls.Add(this.textClaimAttachPath);
 			this.groupBoxOD1.Controls.Add(this.comboZeroDollarProcClaimBehavior);
 			this.groupBoxOD1.Controls.Add(this.checkEclaimsSubscIDUsesPatID);
 			this.groupBoxOD1.Controls.Add(this.checkPpoUseUcr);
 			this.groupBoxOD1.Controls.Add(this.checkClaimFormTreatDentSaysSigOnFile);
-			this.groupBoxOD1.Controls.Add(this.labelClaimAttachmentExportPath);
 			this.groupBoxOD1.Controls.Add(this.checkEclaimsSeparateTreatProv);
 			this.groupBoxOD1.Controls.Add(this.labelCreatingClaimsZeroProcedures);
 			this.groupBoxOD1.Controls.Add(this.checkPriClaimAllowSetToHoldUntilPriReceived);
@@ -111,23 +109,14 @@ namespace OpenPmsDental {
 			this.groupBoxOD1.Controls.Add(this.checkClaimsValidateACN);
 			this.groupBoxOD1.Location = new System.Drawing.Point(8, 8);
 			this.groupBoxOD1.Name = "groupBoxOD1";
-			this.groupBoxOD1.Size = new System.Drawing.Size(478, 338);
+			this.groupBoxOD1.Size = new System.Drawing.Size(478, 311);
 			this.groupBoxOD1.TabIndex = 0;
 			this.groupBoxOD1.Text = "Claims Send";
-			// 
-			// textClaimAttachPath
-			// 
-			this.textClaimAttachPath.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.textClaimAttachPath.AutoSize = false;
-			this.textClaimAttachPath.Location = new System.Drawing.Point(248, 47);
-			this.textClaimAttachPath.Name = "textClaimAttachPath";
-			this.textClaimAttachPath.Size = new System.Drawing.Size(222, 23);
-			this.textClaimAttachPath.TabIndex = 1;
 			// 
 			// comboZeroDollarProcClaimBehavior
 			// 
 			this.comboZeroDollarProcClaimBehavior.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboZeroDollarProcClaimBehavior.Location = new System.Drawing.Point(248, 122);
+			this.comboZeroDollarProcClaimBehavior.Location = new System.Drawing.Point(248, 95);
 			this.comboZeroDollarProcClaimBehavior.Name = "comboZeroDollarProcClaimBehavior";
 			this.comboZeroDollarProcClaimBehavior.Size = new System.Drawing.Size(222, 23);
 			this.comboZeroDollarProcClaimBehavior.TabIndex = 3;
@@ -135,7 +124,7 @@ namespace OpenPmsDental {
 			// checkEclaimsSubscIDUsesPatID
 			// 
 			this.checkEclaimsSubscIDUsesPatID.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEclaimsSubscIDUsesPatID.Location = new System.Drawing.Point(8, 98);
+			this.checkEclaimsSubscIDUsesPatID.Location = new System.Drawing.Point(8, 71);
 			this.checkEclaimsSubscIDUsesPatID.Name = "checkEclaimsSubscIDUsesPatID";
 			this.checkEclaimsSubscIDUsesPatID.Size = new System.Drawing.Size(353, 20);
 			this.checkEclaimsSubscIDUsesPatID.TabIndex = 293;
@@ -154,26 +143,16 @@ namespace OpenPmsDental {
 			// checkClaimFormTreatDentSaysSigOnFile
 			// 
 			this.checkClaimFormTreatDentSaysSigOnFile.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimFormTreatDentSaysSigOnFile.Location = new System.Drawing.Point(8, 149);
+			this.checkClaimFormTreatDentSaysSigOnFile.Location = new System.Drawing.Point(8, 122);
 			this.checkClaimFormTreatDentSaysSigOnFile.Name = "checkClaimFormTreatDentSaysSigOnFile";
 			this.checkClaimFormTreatDentSaysSigOnFile.Size = new System.Drawing.Size(415, 20);
 			this.checkClaimFormTreatDentSaysSigOnFile.TabIndex = 4;
 			this.checkClaimFormTreatDentSaysSigOnFile.Text = "Claim form treating provider shows \'Signature On File\' rather than name";
 			// 
-			// labelClaimAttachmentExportPath
-			// 
-			this.labelClaimAttachmentExportPath.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelClaimAttachmentExportPath.Location = new System.Drawing.Point(24, 47);
-			this.labelClaimAttachmentExportPath.Name = "labelClaimAttachmentExportPath";
-			this.labelClaimAttachmentExportPath.Size = new System.Drawing.Size(218, 23);
-			this.labelClaimAttachmentExportPath.TabIndex = 279;
-			this.labelClaimAttachmentExportPath.Text = "Claim attachment export path";
-			this.labelClaimAttachmentExportPath.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
 			// checkEclaimsSeparateTreatProv
 			// 
 			this.checkEclaimsSeparateTreatProv.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEclaimsSeparateTreatProv.Location = new System.Drawing.Point(8, 74);
+			this.checkEclaimsSeparateTreatProv.Location = new System.Drawing.Point(8, 47);
 			this.checkEclaimsSeparateTreatProv.Name = "checkEclaimsSeparateTreatProv";
 			this.checkEclaimsSeparateTreatProv.Size = new System.Drawing.Size(396, 20);
 			this.checkEclaimsSeparateTreatProv.TabIndex = 2;
@@ -182,7 +161,7 @@ namespace OpenPmsDental {
 			// labelCreatingClaimsZeroProcedures
 			// 
 			this.labelCreatingClaimsZeroProcedures.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelCreatingClaimsZeroProcedures.Location = new System.Drawing.Point(24, 122);
+			this.labelCreatingClaimsZeroProcedures.Location = new System.Drawing.Point(24, 95);
 			this.labelCreatingClaimsZeroProcedures.Name = "labelCreatingClaimsZeroProcedures";
 			this.labelCreatingClaimsZeroProcedures.Size = new System.Drawing.Size(218, 23);
 			this.labelCreatingClaimsZeroProcedures.TabIndex = 292;
@@ -192,7 +171,7 @@ namespace OpenPmsDental {
 			// checkPriClaimAllowSetToHoldUntilPriReceived
 			// 
 			this.checkPriClaimAllowSetToHoldUntilPriReceived.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPriClaimAllowSetToHoldUntilPriReceived.Location = new System.Drawing.Point(8, 197);
+			this.checkPriClaimAllowSetToHoldUntilPriReceived.Location = new System.Drawing.Point(8, 170);
 			this.checkPriClaimAllowSetToHoldUntilPriReceived.Name = "checkPriClaimAllowSetToHoldUntilPriReceived";
 			this.checkPriClaimAllowSetToHoldUntilPriReceived.Size = new System.Drawing.Size(331, 20);
 			this.checkPriClaimAllowSetToHoldUntilPriReceived.TabIndex = 6;
@@ -203,7 +182,7 @@ namespace OpenPmsDental {
 			this.groupBoxClaimIdPrefix.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.groupBoxClaimIdPrefix.Controls.Add(this.butReplacements);
 			this.groupBoxClaimIdPrefix.Controls.Add(this.textClaimIdPrefix);
-			this.groupBoxClaimIdPrefix.Location = new System.Drawing.Point(8, 249);
+			this.groupBoxClaimIdPrefix.Location = new System.Drawing.Point(8, 222);
 			this.groupBoxClaimIdPrefix.Name = "groupBoxClaimIdPrefix";
 			this.groupBoxClaimIdPrefix.Size = new System.Drawing.Size(462, 81);
 			this.groupBoxClaimIdPrefix.TabIndex = 7;
@@ -233,7 +212,7 @@ namespace OpenPmsDental {
 			// checkClaimsValidateACN
 			// 
 			this.checkClaimsValidateACN.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimsValidateACN.Location = new System.Drawing.Point(8, 173);
+			this.checkClaimsValidateACN.Location = new System.Drawing.Point(8, 146);
 			this.checkClaimsValidateACN.Name = "checkClaimsValidateACN";
 			this.checkClaimsValidateACN.Size = new System.Drawing.Size(347, 20);
 			this.checkClaimsValidateACN.TabIndex = 5;
@@ -242,7 +221,7 @@ namespace OpenPmsDental {
 			// checkCanadianPpoLabEst
 			// 
 			this.checkCanadianPpoLabEst.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkCanadianPpoLabEst.Location = new System.Drawing.Point(8, 473);
+			this.checkCanadianPpoLabEst.Location = new System.Drawing.Point(8, 446);
 			this.checkCanadianPpoLabEst.Name = "checkCanadianPpoLabEst";
 			this.checkCanadianPpoLabEst.Size = new System.Drawing.Size(299, 20);
 			this.checkCanadianPpoLabEst.TabIndex = 5;
@@ -251,15 +230,35 @@ namespace OpenPmsDental {
 			// checkClaimEditRequireNoMissingData
 			// 
 			this.checkClaimEditRequireNoMissingData.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimEditRequireNoMissingData.Location = new System.Drawing.Point(8, 221);
+			this.checkClaimEditRequireNoMissingData.Location = new System.Drawing.Point(8, 194);
 			this.checkClaimEditRequireNoMissingData.Name = "checkClaimEditRequireNoMissingData";
 			this.checkClaimEditRequireNoMissingData.Size = new System.Drawing.Size(235, 20);
 			this.checkClaimEditRequireNoMissingData.TabIndex = 285;
 			this.checkClaimEditRequireNoMissingData.Text = "Require claims to have no missing data";
 			// 
+			// labelDataPaths
+			// 
+			this.labelDataPaths.Location = new System.Drawing.Point(24, 470);
+			this.labelDataPaths.Name = "labelDataPaths";
+			this.labelDataPaths.Size = new System.Drawing.Size(226, 23);
+			this.labelDataPaths.TabIndex = 6;
+			this.labelDataPaths.Text = "Folder for claim attachments";
+			this.labelDataPaths.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butDataPaths
+			// 
+			this.butDataPaths.Location = new System.Drawing.Point(256, 470);
+			this.butDataPaths.Name = "butDataPaths";
+			this.butDataPaths.Size = new System.Drawing.Size(120, 23);
+			this.butDataPaths.TabIndex = 7;
+			this.butDataPaths.Text = "Data Paths";
+			this.butDataPaths.Click += new System.EventHandler(this.butDataPaths_Click);
+			// 
 			// UserControlAccountClaimSend
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butDataPaths);
+			this.Controls.Add(this.labelDataPaths);
 			this.Controls.Add(this.textInsWriteoffDescript);
 			this.Controls.Add(this.groupBoxClaimsMedical);
 			this.Controls.Add(this.groupBoxOD1);
@@ -288,8 +287,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkClaimFormTreatDentSaysSigOnFile;
 		private OpenPmsDental.UI.CheckBox checkClaimMedTypeIsInstWhenInsPlanIsMedical;
 		private OpenPmsDental.UI.CheckBox checkEclaimsMedicalProvTreatmentAsOrdering;
-		private System.Windows.Forms.Label labelClaimAttachmentExportPath;
-		private System.Windows.Forms.TextBox textClaimAttachPath;
 		private OpenPmsDental.UI.CheckBox checkClaimsValidateACN;
 		private System.Windows.Forms.TextBox textInsWriteoffDescript;
 		private System.Windows.Forms.Label label17;
@@ -299,6 +296,8 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkEclaimsSeparateTreatProv;
 		private UI.CheckBox checkEclaimsSubscIDUsesPatID;
 		private UI.CheckBox checkClaimEditRequireNoMissingData;
+		private System.Windows.Forms.Label labelDataPaths;
+		private UI.Button butDataPaths;
 	}
         
 }

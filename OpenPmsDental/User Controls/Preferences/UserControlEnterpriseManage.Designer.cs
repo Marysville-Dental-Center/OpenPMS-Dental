@@ -24,20 +24,12 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
-			this.checkEnterpriseManualRefreshMainTaskLists = new OpenPmsDental.UI.CheckBox();
+			this.butTasks = new OpenPmsDental.UI.Button();
+			this.labelTasks = new System.Windows.Forms.Label();
 			this.checkEraStrictClaimMatching = new OpenPmsDental.UI.CheckBox();
 			this.checkEraRefreshOnLoad = new OpenPmsDental.UI.CheckBox();
 			this.checkEraShowStatusAndClinic = new OpenPmsDental.UI.CheckBox();
 			this.SuspendLayout();
-			// 
-			// checkRefresh
-			// 
-			this.checkEnterpriseManualRefreshMainTaskLists.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkEnterpriseManualRefreshMainTaskLists.Location = new System.Drawing.Point(8, 80);
-			this.checkEnterpriseManualRefreshMainTaskLists.Name = "checkRefresh";
-			this.checkEnterpriseManualRefreshMainTaskLists.Size = new System.Drawing.Size(335, 20);
-			this.checkEnterpriseManualRefreshMainTaskLists.TabIndex = 279;
-			this.checkEnterpriseManualRefreshMainTaskLists.Text = "Tasks, \'Main\' and \'Reminders\' tabs require manual refresh";
 			// 
 			// checkEra835sStrictClaimMatching
 			// 
@@ -66,10 +58,29 @@ namespace OpenPmsDental {
 			this.checkEraShowStatusAndClinic.TabIndex = 278;
 			this.checkEraShowStatusAndClinic.Text = "ERA 835s window show status and clinic information";
 			// 
+			// labelTasks
+			// 
+			this.labelTasks.Location = new System.Drawing.Point(24, 80);
+			this.labelTasks.Name = "labelTasks";
+			this.labelTasks.Size = new System.Drawing.Size(226, 23);
+			this.labelTasks.TabIndex = 279;
+			this.labelTasks.Text = "Manual refresh of the task lists";
+			this.labelTasks.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butTasks
+			// 
+			this.butTasks.Location = new System.Drawing.Point(256, 80);
+			this.butTasks.Name = "butTasks";
+			this.butTasks.Size = new System.Drawing.Size(120, 23);
+			this.butTasks.TabIndex = 280;
+			this.butTasks.Text = "Tasks";
+			this.butTasks.Click += new System.EventHandler(this.butTasks_Click);
+			// 
 			// UserControlEnterpriseManage
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
-			this.Controls.Add(this.checkEnterpriseManualRefreshMainTaskLists);
+			this.Controls.Add(this.butTasks);
+			this.Controls.Add(this.labelTasks);
 			this.Controls.Add(this.checkEraStrictClaimMatching);
 			this.Controls.Add(this.checkEraRefreshOnLoad);
 			this.Controls.Add(this.checkEraShowStatusAndClinic);
@@ -81,9 +92,10 @@ namespace OpenPmsDental {
 
 		#endregion
 
-		private UI.CheckBox checkEnterpriseManualRefreshMainTaskLists;
 		private UI.CheckBox checkEraStrictClaimMatching;
 		private UI.CheckBox checkEraRefreshOnLoad;
 		private UI.CheckBox checkEraShowStatusAndClinic;
+		private System.Windows.Forms.Label labelTasks;
+		private UI.Button butTasks;
 	}
 }

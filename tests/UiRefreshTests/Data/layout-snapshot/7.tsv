@@ -14,7 +14,7 @@ OpenPmsDental/Forms/BasicTemplate.Designer.cs	tabPage2	2,21	236,92
 OpenPmsDental/Forms/BasicTemplate.Designer.cs	label1	416,8	169,62	
 OpenPmsDental/Forms/BasicTemplate.Designer.cs	.			1230,696
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	label1	8,52	172,47	
-OpenPmsDental/Forms/FormAccountingSetup.designer.cs	groupBox1	8,8	537,195	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	groupBox1	8,39	537,195	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	listAccountsDep	186,52	262,108	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butRemove	454,80	75,24	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butChange	454,164	75,23	
@@ -22,15 +22,19 @@ OpenPmsDental/Forms/FormAccountingSetup.designer.cs	label3	80,164	100,23
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	textAccountInc	186,164	262,23	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	label2	8,23	521,18	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butAdd	454,52	75,24	
-OpenPmsDental/Forms/FormAccountingSetup.designer.cs	groupAutomaticPayment	8,211	537,418	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	groupAutomaticPayment	8,242	537,418	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	gridMain	8,115	521,268	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butChangeCash	454,387	75,23	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	label4	80,387	100,23	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	textAccountCashInc	186,387	262,23	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	label5	8,23	521,50	
 OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butAddPay	454,87	75,24	
-OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butOK	470,641	75,24	
-OpenPmsDental/Forms/FormAccountingSetup.designer.cs	.			553,673
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	butOK	470,684	75,24	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	labelDepositSoftware	80,8	108,23	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	comboDepositSoftware	194,8	262,23	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	checkInvoiceAttachmentsSaveInDatabase	8,668	290,20	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	labelInvoiceAttachments	24,690	440,18	
+OpenPmsDental/Forms/FormAccountingSetup.designer.cs	.			553,716
 OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	labelExplain	8,8	608,104	
 OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	labelDatabase	8,114	608,18	
 OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	labelStatus	8,134	608,36	

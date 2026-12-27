@@ -10,7 +10,7 @@ an insurance payment is received, or once a day at a set time.
 
 ![The Claim Snapshot group in Preferences with snapshots enabled at a set time and the OpenPMS API's last run](../screenshots/howto-claim-snapshot.png)
 
-1. Open **Setup** > **Preferences** > **Family - General** (the same group is under **Enterprise** > **Family**).
+1. Open **Setup** > **Preferences** > **Family - General**.
 2. In **Claim Snapshot**, tick **Claim Snapshot Enabled**.
 3. Choose the **Claim Snapshot Trigger**. **Service - Specific Time** takes them every day at the **Service Run Time**: the OpenPMS API
    does this, and the line under the time shows its last run.

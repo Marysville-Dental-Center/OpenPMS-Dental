@@ -47,6 +47,8 @@ namespace OpenPmsDental{
 			checkShowEnterprise.Checked=PrefC.GetBool(PrefName.ShowFeatureEnterprise);
 			checkShowReactivations.Checked=PrefC.GetBool(PrefName.ShowFeatureReactivations);
 			checkEraShowControlId.Checked=PrefC.GetBool(PrefName.EraShowControlIdFilter);
+			checkFeeSchedGroups.Checked=PrefC.GetBool(PrefName.ShowFeeSchedGroups);
+			checkGoogleMaps.Checked=PrefC.GetBool(PrefName.ShowFeatureGoogleMaps);
 			bool isLateChargesFeatureActive=PrefC.GetBool(PrefName.ShowFeatureLateCharges);
 			if(isLateChargesFeatureActive) {
 				radioLateCharges.Checked=true;
@@ -164,6 +166,8 @@ namespace OpenPmsDental{
 				hasChanged |= Prefs.UpdateBool(PrefName.ShowFeatureEnterprise,checkShowEnterprise.Checked);
 				hasChanged |= Prefs.UpdateBool(PrefName.ShowFeatureReactivations,checkShowReactivations.Checked);
 				hasChanged |= Prefs.UpdateBool(PrefName.EraShowControlIdFilter,checkEraShowControlId.Checked);
+				hasChanged |= Prefs.UpdateBool(PrefName.ShowFeeSchedGroups,checkFeeSchedGroups.Checked);
+				hasChanged |= Prefs.UpdateBool(PrefName.ShowFeatureGoogleMaps,checkGoogleMaps.Checked);
 				hasChanged |= Prefs.UpdateBool(PrefName.ShowFeatureLateCharges,radioLateCharges.Checked);
 				if(hasChanged) {
 					DataValid.SetInvalid(InvalidType.Prefs);

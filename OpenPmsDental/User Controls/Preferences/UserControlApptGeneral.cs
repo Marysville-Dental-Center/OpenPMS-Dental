@@ -59,6 +59,9 @@ namespace OpenPmsDental {
 
 		#endregion Methods - Event Handlers Sync
 
+		private void butRecall_Click(object sender,EventArgs e) {
+			SettingsWindowL.ShowRecall();
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -107,7 +110,6 @@ namespace OpenPmsDental {
 			checkApptAllowFutureComplete.Checked=PrefC.GetBool(PrefName.ApptAllowFutureComplete);
 			checkApptAllowEmptyComplete.Checked=PrefC.GetBool(PrefName.ApptAllowEmptyComplete);
 			textApptWithoutProcsDefaultLength.Text=PrefC.GetString(PrefName.AppointmentWithoutProcsDefaultLength);
-			checkUnscheduledListNoRecalls.Checked=PrefC.GetBool(PrefName.UnscheduledListNoRecalls);
 			EnumApptProvPrompt[] EnumApptProvPromptArray=(EnumApptProvPrompt[])Enum.GetValues(typeof(EnumApptProvPrompt));
 			for(int i=0;i<EnumApptProvPromptArray.Length;i++) {
 				comboApptProvChangePrompt.Items.Add(Lan.g(this,EnumApptProvPromptArray[i].GetDescription()));
@@ -118,8 +120,7 @@ namespace OpenPmsDental {
 			checkApptsAllowOverlap.Checked=PrefC.GetBool(PrefName.ApptsAllowOverlap);
 			checkApptMirrorSecondary.Checked=PrefC.GetBool(PrefName.ApptMirrorSecondary);//25.3 mirroring: default of the Mirror checkbox on new appointments.
 			checkBrokenApptRequiredOnMove.Checked=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove);
-			//26.1: Make Recall's opening search can be turned off, and the default provider for unassigned operatories moved here from Edit Day.
-			checkAppointmentMakeRecallSearchesOpenings.Checked=PrefC.GetBool(PrefName.AppointmentMakeRecallSearchesOpenings);
+			//26.1: the default provider for unassigned operatories moved here from Edit Day.
 			comboScheduleProvUnassigned.Items.AddProvsAbbr(Providers.GetDeepCopy(true));
 			comboScheduleProvUnassigned.SetSelectedProvNum(PrefC.GetLong(PrefName.ScheduleProvUnassigned));
 		}
@@ -151,7 +152,6 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.ApptAllowFutureComplete,checkApptAllowFutureComplete.Checked,checkApptAllowFutureComplete.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ApptAllowEmptyComplete,checkApptAllowEmptyComplete.Checked,checkApptAllowEmptyComplete.Text);
 			Changed|=EditedPrefs.UpdateString(PrefName.AppointmentWithoutProcsDefaultLength,textApptWithoutProcsDefaultLength.Text,labelApptWithoutProcsDefaultLength.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.UnscheduledListNoRecalls,checkUnscheduledListNoRecalls.Checked,checkUnscheduledListNoRecalls.Text);
 			Changed|=EditedPrefs.UpdateInt(PrefName.ApptModuleProviderPrompt,comboApptProvChangePrompt.SelectedIndex,labelApptProvChangePrompt.Text);
 			Changed|=EditedPrefs.UpdateString(PrefName.ApptAutoRefreshRange,textApptAutoRefreshRange.Text,labelApptAutoRefreshRange.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ApptPreventChangesToCompleted,checkPreventChangesToComplAppts.Checked,checkPreventChangesToComplAppts.Text);
@@ -161,7 +161,6 @@ namespace OpenPmsDental {
 			if(comboBrokenApptAdjType.SelectedIndex!=-1) {
 				Changed|=EditedPrefs.UpdateLong(PrefName.BrokenAppointmentAdjustmentType,comboBrokenApptAdjType.GetSelectedDefNum(),label7.Text);
 			}
-			Changed|=EditedPrefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkAppointmentMakeRecallSearchesOpenings.Checked,checkAppointmentMakeRecallSearchesOpenings.Text);//26.1
 			if(comboScheduleProvUnassigned.SelectedIndex!=-1) {//26.1: a hidden provider stays until another one is picked, as in the old Edit Day combo.
 				Changed|=EditedPrefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum(),labelScheduleProvUnassigned.Text);
 			}

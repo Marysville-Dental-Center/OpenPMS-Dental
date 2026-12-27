@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>Data Paths was opened from here: the main window looks for the custom reports of the A to Z folder again.</summary>
+		public bool IsDataPathsShown;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
@@ -37,24 +39,6 @@ namespace OpenPmsDental {
 		#endregion Constructors
 
 		#region Methods - Event Handlers
-		private void butBrowseImportFolder_Click(object sender,EventArgs e) {
-			using FolderBrowserDialog folderBrowserDialog=new FolderBrowserDialog();
-			folderBrowserDialog.SelectedPath=textDefaultImageImportFolder.Text;
-			if(folderBrowserDialog.ShowDialog()==DialogResult.Cancel){
-				return;
-			}
-			textDefaultImageImportFolder.Text=ODFileUtils.CombinePaths(folderBrowserDialog.SelectedPath,"");//Add trail slash.
-		}
-
-		private void butBrowseAutoImportFolder_Click(object sender,EventArgs e) {
-			using FolderBrowserDialog folderBrowserDialog=new FolderBrowserDialog();
-			folderBrowserDialog.SelectedPath=textAutoImportFolder.Text;
-			if(folderBrowserDialog.ShowDialog()==DialogResult.Cancel){
-				return;
-			}
-			textAutoImportFolder.Text=ODFileUtils.CombinePaths(folderBrowserDialog.SelectedPath,"");//Add trail slash.
-		}
-
 		private void butBrowseImageCategoryDefault_Click(object sender,EventArgs e) {
 			List<Def> listDefs=Defs.GetDefs(DefCat.ImageCats,new List<long>(){ _imageCategoryDefault });
 			using FormDefinitionPicker formDefinitionPicker=new FormDefinitionPicker(DefCat.ImageCats,listDefs);
@@ -91,6 +75,11 @@ namespace OpenPmsDental {
 		///<summary>IMG-CAMBUTTON: the photo mount layout list is used only for "A particular photo mount".</summary>
 		private void comboCameraButtonOpens_SelectedIndexChanged(object sender,EventArgs e) {
 			comboCameraButtonMountDef.Enabled=comboCameraButtonOpens.SelectedIndex==(int)CameraButtonOpens.PhotoMount;
+		}
+
+		private void butDataPaths_Click(object sender,EventArgs e) {
+			IsDataPathsShown=true;
+			SettingsWindowL.ShowDataPaths();
 		}
 		#endregion Methods - Event Handlers
 
@@ -135,8 +124,6 @@ namespace OpenPmsDental {
 
 		#region Methods - Public
 		public void FillImagingGeneral() {
-			textDefaultImageImportFolder.Text=PrefC.GetString(PrefName.DefaultImageImportFolder);
-			textAutoImportFolder.Text=PrefC.GetString(PrefName.AutoImportFolder);
 			checkPDFLaunchWindow.Checked=PrefC.GetBool(PrefName.PdfLaunchWindow);
 			_imageCategoryDefault=PrefC.GetLong(PrefName.ImageCategoryDefault);
 			textImageCategoryDefault.Text=Defs.GetName(DefCat.ImageCats,_imageCategoryDefault);
@@ -171,8 +158,6 @@ namespace OpenPmsDental {
 
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
 		public void WritePrefs() {
-			Changed|=EditedPrefs.UpdateString(PrefName.DefaultImageImportFolder,textDefaultImageImportFolder.Text,label61.Text);
-			Changed|=EditedPrefs.UpdateString(PrefName.AutoImportFolder,textAutoImportFolder.Text,label15.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.PdfLaunchWindow,checkPDFLaunchWindow.Checked,checkPDFLaunchWindow.Text);
 			Changed|=EditedPrefs.UpdateLong(PrefName.ImageCategoryDefault,_imageCategoryDefault,labelDefaultImageCategory.Text);
 			Changed|=EditedPrefs.UpdateLong(PrefName.VideoImageCategoryDefault,_videoImageCategoryDefault,label41.Text);

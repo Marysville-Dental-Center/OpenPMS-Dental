@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>Data Paths was opened from here: the main window looks for the custom reports of the A to Z folder again.</summary>
+		public bool IsDataPathsShown;
 		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
 		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
@@ -61,6 +63,10 @@ namespace OpenPmsDental {
 
 		#endregion Method - Event Handlers Sync
 
+		private void butDataPaths_Click(object sender,EventArgs e) {
+			IsDataPathsShown=true;
+			SettingsWindowL.ShowDataPaths();
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -72,7 +78,6 @@ namespace OpenPmsDental {
 			checkClaimMedTypeIsInstWhenInsPlanIsMedical.Checked=PrefC.GetBool(PrefName.ClaimMedTypeIsInstWhenInsPlanIsMedical);
 			checkClaimFormTreatDentSaysSigOnFile.Checked=PrefC.GetBool(PrefName.ClaimFormTreatDentSaysSigOnFile);
 			textInsWriteoffDescript.Text=PrefC.GetString(PrefName.InsWriteoffDescript);
-			textClaimAttachPath.Text=PrefC.GetString(PrefName.ClaimAttachExportPath);
 			checkEclaimsMedicalProvTreatmentAsOrdering.Checked=PrefC.GetBool(PrefName.ClaimMedProvTreatmentAsOrdering);
 			checkEclaimsSeparateTreatProv.Checked=PrefC.GetBool(PrefName.EclaimsSeparateTreatProv);
 			checkEclaimsSubscIDUsesPatID.Checked=PrefC.GetBool(PrefName.EclaimsSubscIDUsesPatID);
@@ -102,7 +107,6 @@ namespace OpenPmsDental {
 		public void WritePrefs() {
 			Changed|=EditedPrefs.UpdateBool(PrefName.InsPpoAlwaysUseUcrFee,checkPpoUseUcr.Checked,checkPpoUseUcr.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimFormTreatDentSaysSigOnFile,checkClaimFormTreatDentSaysSigOnFile.Checked,checkClaimFormTreatDentSaysSigOnFile.Text);
-			Changed|=EditedPrefs.UpdateString(PrefName.ClaimAttachExportPath,textClaimAttachPath.Text,labelClaimAttachmentExportPath.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EclaimsSeparateTreatProv,checkEclaimsSeparateTreatProv.Checked,checkEclaimsSeparateTreatProv.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.EclaimsSubscIDUsesPatID,checkEclaimsSubscIDUsesPatID.Checked,checkEclaimsSubscIDUsesPatID.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimsValidateACN,checkClaimsValidateACN.Checked,checkClaimsValidateACN.Text);

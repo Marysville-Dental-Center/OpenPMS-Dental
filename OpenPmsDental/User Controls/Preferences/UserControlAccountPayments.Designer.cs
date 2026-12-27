@@ -24,11 +24,8 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
-			this.groupBoxUnearnedIncome = new OpenPmsDental.UI.GroupBox();
-			this.checkShowAllocateUnearnedPaymentPrompt = new OpenPmsDental.UI.CheckBox();
-			this.checkAllowPrepayProvider = new OpenPmsDental.UI.CheckBox();
-			this.comboUnallocatedSplits = new OpenPmsDental.UI.ComboBox();
-			this.label28 = new System.Windows.Forms.Label();
+			this.butAllocations = new OpenPmsDental.UI.Button();
+			this.labelAllocations = new System.Windows.Forms.Label();
 			this.groupBoxPayPlans = new OpenPmsDental.UI.GroupBox();
 			this.checkPayPlanRequireLockForAPR = new OpenPmsDental.UI.CheckBox();
 			this.checkPayPlansExcludePastActivity = new OpenPmsDental.UI.CheckBox();
@@ -48,66 +45,13 @@ namespace OpenPmsDental {
 			this.checkStoreCCTokens = new OpenPmsDental.UI.CheckBox();
 			this.checkPaymentCompletedDisableMerchantButtons = new OpenPmsDental.UI.CheckBox();
 			this.comboPaymentClinicSetting = new OpenPmsDental.UI.ComboBox();
-			this.checkIncTxfrTreatNegProdAsIncome = new OpenPmsDental.UI.CheckBox();
-			this.checkIncomeTransfersLimitToPatPayments = new OpenPmsDental.UI.CheckBox();
 			this.label38 = new System.Windows.Forms.Label();
 			this.checkAllowEmailCCReceipt = new OpenPmsDental.UI.CheckBox();
 			this.checkPaymentsPromptForPayType = new OpenPmsDental.UI.CheckBox();
 			this.checkPayPlanItemDateShowProc = new OpenPmsDental.UI.CheckBox();
-			this.groupBoxUnearnedIncome.SuspendLayout();
 			this.groupBoxPayPlans.SuspendLayout();
 			this.groupBoxPayments.SuspendLayout();
 			this.SuspendLayout();
-			// 
-			// groupBoxUnearnedIncome
-			// 
-			this.groupBoxUnearnedIncome.Controls.Add(this.comboUnallocatedSplits);
-			this.groupBoxUnearnedIncome.Controls.Add(this.checkShowAllocateUnearnedPaymentPrompt);
-			this.groupBoxUnearnedIncome.Controls.Add(this.checkAllowPrepayProvider);
-			this.groupBoxUnearnedIncome.Controls.Add(this.label28);
-			this.groupBoxUnearnedIncome.Location = new System.Drawing.Point(8, 474);
-			this.groupBoxUnearnedIncome.Name = "groupBoxUnearnedIncome";
-			this.groupBoxUnearnedIncome.Size = new System.Drawing.Size(478, 111);
-			this.groupBoxUnearnedIncome.TabIndex = 323;
-			this.groupBoxUnearnedIncome.Text = "Unearned Income";
-			// 
-			// checkShowAllocateUnearnedPaymentPrompt
-			// 
-			this.checkShowAllocateUnearnedPaymentPrompt.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkShowAllocateUnearnedPaymentPrompt.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowAllocateUnearnedPaymentPrompt.Location = new System.Drawing.Point(8, 83);
-			this.checkShowAllocateUnearnedPaymentPrompt.Name = "checkShowAllocateUnearnedPaymentPrompt";
-			this.checkShowAllocateUnearnedPaymentPrompt.Size = new System.Drawing.Size(366, 20);
-			this.checkShowAllocateUnearnedPaymentPrompt.TabIndex = 307;
-			this.checkShowAllocateUnearnedPaymentPrompt.Text = "Prompt user to allocate unearned income after creating a claim";
-			// 
-			// checkAllowPrepayProvider
-			// 
-			this.checkAllowPrepayProvider.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkAllowPrepayProvider.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAllowPrepayProvider.Location = new System.Drawing.Point(8, 23);
-			this.checkAllowPrepayProvider.Name = "checkAllowPrepayProvider";
-			this.checkAllowPrepayProvider.Size = new System.Drawing.Size(275, 20);
-			this.checkAllowPrepayProvider.TabIndex = 303;
-			this.checkAllowPrepayProvider.Text = "Allow assigning unearned income to providers";
-			// 
-			// comboUnallocatedSplits
-			// 
-			this.comboUnallocatedSplits.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboUnallocatedSplits.Location = new System.Drawing.Point(248, 51);
-			this.comboUnallocatedSplits.Name = "comboUnallocatedSplits";
-			this.comboUnallocatedSplits.Size = new System.Drawing.Size(222, 23);
-			this.comboUnallocatedSplits.TabIndex = 281;
-			// 
-			// label28
-			// 
-			this.label28.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.label28.Location = new System.Drawing.Point(24, 47);
-			this.label28.Name = "label28";
-			this.label28.Size = new System.Drawing.Size(218, 32);
-			this.label28.TabIndex = 282;
-			this.label28.Text = "Default unearned type for unallocated paysplits";
-			this.label28.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// groupBoxPayPlans
 			// 
@@ -125,7 +69,7 @@ namespace OpenPmsDental {
 			this.groupBoxPayPlans.Controls.Add(this.checkHideDueNow);
 			this.groupBoxPayPlans.Controls.Add(this.label59);
 			this.groupBoxPayPlans.Controls.Add(this.label27);
-			this.groupBoxPayPlans.Location = new System.Drawing.Point(8, 238);
+			this.groupBoxPayPlans.Location = new System.Drawing.Point(8, 190);
 			this.groupBoxPayPlans.Name = "groupBoxPayPlans";
 			this.groupBoxPayPlans.Size = new System.Drawing.Size(478, 228);
 			this.groupBoxPayPlans.TabIndex = 322;
@@ -265,14 +209,12 @@ namespace OpenPmsDental {
 			this.groupBoxPayments.Controls.Add(this.checkOnlinePaymentsMarkAsProcessed);
 			this.groupBoxPayments.Controls.Add(this.checkStoreCCTokens);
 			this.groupBoxPayments.Controls.Add(this.checkPaymentCompletedDisableMerchantButtons);
-			this.groupBoxPayments.Controls.Add(this.checkIncTxfrTreatNegProdAsIncome);
-			this.groupBoxPayments.Controls.Add(this.checkIncomeTransfersLimitToPatPayments);
 			this.groupBoxPayments.Controls.Add(this.label38);
 			this.groupBoxPayments.Controls.Add(this.checkAllowEmailCCReceipt);
 			this.groupBoxPayments.Controls.Add(this.checkPaymentsPromptForPayType);
 			this.groupBoxPayments.Location = new System.Drawing.Point(8, 8);
 			this.groupBoxPayments.Name = "groupBoxPayments";
-			this.groupBoxPayments.Size = new System.Drawing.Size(478, 222);
+			this.groupBoxPayments.Size = new System.Drawing.Size(478, 174);
 			this.groupBoxPayments.TabIndex = 307;
 			this.groupBoxPayments.Text = "Payments";
 			// 
@@ -280,7 +222,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkOnlinePaymentsMarkAsProcessed.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkOnlinePaymentsMarkAsProcessed.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkOnlinePaymentsMarkAsProcessed.Location = new System.Drawing.Point(8, 170);
+			this.checkOnlinePaymentsMarkAsProcessed.Location = new System.Drawing.Point(8, 146);
 			this.checkOnlinePaymentsMarkAsProcessed.Name = "checkOnlinePaymentsMarkAsProcessed";
 			this.checkOnlinePaymentsMarkAsProcessed.Size = new System.Drawing.Size(217, 20);
 			this.checkOnlinePaymentsMarkAsProcessed.TabIndex = 308;
@@ -300,7 +242,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkPaymentCompletedDisableMerchantButtons.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkPaymentCompletedDisableMerchantButtons.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPaymentCompletedDisableMerchantButtons.Location = new System.Drawing.Point(8, 146);
+			this.checkPaymentCompletedDisableMerchantButtons.Location = new System.Drawing.Point(8, 122);
 			this.checkPaymentCompletedDisableMerchantButtons.Name = "checkPaymentCompletedDisableMerchantButtons";
 			this.checkPaymentCompletedDisableMerchantButtons.Size = new System.Drawing.Size(300, 20);
 			this.checkPaymentCompletedDisableMerchantButtons.TabIndex = 306;
@@ -314,26 +256,6 @@ namespace OpenPmsDental {
 			this.comboPaymentClinicSetting.Size = new System.Drawing.Size(222, 23);
 			this.comboPaymentClinicSetting.TabIndex = 290;
 			this.comboPaymentClinicSetting.SelectionChangeCommitted += new System.EventHandler(this.comboPaymentClinicSetting_ChangeCommitted);
-			// 
-			// checkIncTxfrTreatNegProdAsIncome
-			// 
-			this.checkIncTxfrTreatNegProdAsIncome.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkIncTxfrTreatNegProdAsIncome.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkIncTxfrTreatNegProdAsIncome.Location = new System.Drawing.Point(8, 122);
-			this.checkIncTxfrTreatNegProdAsIncome.Name = "checkIncTxfrTreatNegProdAsIncome";
-			this.checkIncTxfrTreatNegProdAsIncome.Size = new System.Drawing.Size(314, 20);
-			this.checkIncTxfrTreatNegProdAsIncome.TabIndex = 305;
-			this.checkIncTxfrTreatNegProdAsIncome.Text = "Income transfers treat negative production as income";
-			// 
-			// checkIncomeTransfersLimitToPatPayments
-			// 
-			this.checkIncomeTransfersLimitToPatPayments.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkIncomeTransfersLimitToPatPayments.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkIncomeTransfersLimitToPatPayments.Location = new System.Drawing.Point(8, 194);
-			this.checkIncomeTransfersLimitToPatPayments.Name = "checkIncomeTransfersLimitToPatPayments";
-			this.checkIncomeTransfersLimitToPatPayments.Size = new System.Drawing.Size(381, 20);
-			this.checkIncomeTransfersLimitToPatPayments.TabIndex = 309;
-			this.checkIncomeTransfersLimitToPatPayments.Text = "Limit manual income transfers to the amount of patient payments";
 			// 
 			// label38
 			// 
@@ -377,15 +299,33 @@ namespace OpenPmsDental {
 			this.checkPayPlanItemDateShowProc.TabIndex = 331;
 			this.checkPayPlanItemDateShowProc.Text = "Use date of production as date showing";
 			// 
+			// labelAllocations
+			// 
+			this.labelAllocations.Location = new System.Drawing.Point(24, 426);
+			this.labelAllocations.Name = "labelAllocations";
+			this.labelAllocations.Size = new System.Drawing.Size(226, 23);
+			this.labelAllocations.TabIndex = 323;
+			this.labelAllocations.Text = "Unearned income and income transfers";
+			this.labelAllocations.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butAllocations
+			// 
+			this.butAllocations.Location = new System.Drawing.Point(256, 426);
+			this.butAllocations.Name = "butAllocations";
+			this.butAllocations.Size = new System.Drawing.Size(120, 23);
+			this.butAllocations.TabIndex = 324;
+			this.butAllocations.Text = "Allocations";
+			this.butAllocations.Click += new System.EventHandler(this.butAllocations_Click);
+			// 
 			// UserControlAccountPayments
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
-			this.Controls.Add(this.groupBoxUnearnedIncome);
+			this.Controls.Add(this.butAllocations);
+			this.Controls.Add(this.labelAllocations);
 			this.Controls.Add(this.groupBoxPayPlans);
 			this.Controls.Add(this.groupBoxPayments);
 			this.Name = "UserControlAccountPayments";
 			this.Size = new System.Drawing.Size(494, 660);
-			this.groupBoxUnearnedIncome.ResumeLayout(false);
 			this.groupBoxPayPlans.ResumeLayout(false);
 			this.groupBoxPayPlans.PerformLayout();
 			this.groupBoxPayments.ResumeLayout(false);
@@ -395,15 +335,10 @@ namespace OpenPmsDental {
 
 		#endregion
 		private OpenPmsDental.UI.CheckBox checkPaymentCompletedDisableMerchantButtons;
-		private OpenPmsDental.UI.CheckBox checkIncTxfrTreatNegProdAsIncome;
-		private OpenPmsDental.UI.CheckBox checkIncomeTransfersLimitToPatPayments;
 		private OpenPmsDental.UI.CheckBox checkStoreCCTokens;
 		private UI.ComboBox comboPaymentClinicSetting;
 		private System.Windows.Forms.Label label38;
 		private OpenPmsDental.UI.CheckBox checkPaymentsPromptForPayType;
-		private OpenPmsDental.UI.CheckBox checkAllowPrepayProvider;
-		private UI.ComboBox comboUnallocatedSplits;
-		private System.Windows.Forms.Label label28;
 		private OpenPmsDental.UI.CheckBox checkAllowEmailCCReceipt;
 		private UI.GroupBox groupBoxPayments;
 		private UI.Button butPayPlanTermsAndConditions;
@@ -419,10 +354,10 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label label27;
 		private ValidTime textDynamicPayPlan;
 		private UI.GroupBox groupBoxPayPlans;
-		private OpenPmsDental.UI.CheckBox checkShowAllocateUnearnedPaymentPrompt;
-		private UI.GroupBox groupBoxUnearnedIncome;
 		private OpenPmsDental.UI.CheckBox checkOnlinePaymentsMarkAsProcessed;
 		private UI.CheckBox checkPayPlanRequireLockForAPR;
 		private UI.CheckBox checkPayPlanItemDateShowProc;
+		private System.Windows.Forms.Label labelAllocations;
+		private UI.Button butAllocations;
 	}
 }

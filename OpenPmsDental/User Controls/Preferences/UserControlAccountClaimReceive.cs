@@ -47,6 +47,9 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private void butAllocations_Click(object sender,EventArgs e) {
+			SettingsWindowL.ShowAllocations();
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -54,7 +57,6 @@ namespace OpenPmsDental {
 
 		#region Methods - Public
 		public void FillAccountClaimReceive() {
-			checkProviderIncomeShows.Checked=PrefC.GetBool(PrefName.ProviderIncomeTransferShows);
 			checkAllowProcAdjFromClaim.Checked=PrefC.GetBool(PrefName.AllowProcAdjFromClaim);
 			comboClaimCredit.Items.AddList(Enum.GetNames(typeof(ClaimProcCreditsGreaterThanProcFee)));
 			comboClaimCredit.SelectedIndex=PrefC.GetInt(PrefName.ClaimProcAllowCreditsGreaterThanProcFee);
@@ -102,7 +104,6 @@ namespace OpenPmsDental {
 
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
 		public void WritePrefs() {
-			Changed|=EditedPrefs.UpdateBool(PrefName.ProviderIncomeTransferShows,checkProviderIncomeShows.Checked,checkProviderIncomeShows.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.AllowProcAdjFromClaim,checkAllowProcAdjFromClaim.Checked,checkAllowProcAdjFromClaim.Text);
 			Changed|=EditedPrefs.UpdateInt(PrefName.ClaimProcAllowCreditsGreaterThanProcFee,comboClaimCredit.SelectedIndex,labelClaimCredit.Text);
 			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);

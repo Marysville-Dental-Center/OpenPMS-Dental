@@ -142,9 +142,9 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new string[0],dictTexts.Where(x => x.Value.Trim()=="" || x.Value.EndsWith(": ",StringComparison.Ordinal)).Select(x => x.Key).ToList());
 			Assert.AreEqual("Appointment, Appearance: Time Arrived trigger",dictTexts["AppointmentTimeArrivedTrigger"]);
 			Assert.AreEqual("Payments prompt for Payment Type",dictTexts["PaymentsPromptForPayType"]);
-			//The 358 preferences and the program's own 5 settings of docs/specs/api-preferences.md, but the ten lists that follow a status and the 20 that are in their own windows
+			//The 358 preferences and the program's own 5 settings of docs/specs/api-preferences.md, but the ten lists that follow a status and the 40 that are in their own windows
 			//(SETTINGS-PLACES); the read-only server (6) and the replication delays (3) are one each.
-			Assert.IsTrue(dictTexts.Count>=320,dictTexts.Count+" settings");
+			Assert.IsTrue(dictTexts.Count>=300,dictTexts.Count+" settings");
 		}
 	}
 }

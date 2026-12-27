@@ -5024,12 +5024,8 @@ namespace OpenPmsDental{
 			using FormPreferences formPreferences=new FormPreferences();
 			formPreferences.SelectedNode=selectedTreeNode;
 			formPreferences.SelectedNodeChild=selectedTreeNodeChild;//PAYER-FREQ: a page under the node (Treat Plan's Frequency Limitations)
-			bool isManualRefreshOld=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists);//before the window changes it
 			bool isSaved=formPreferences.ShowDialog()==DialogResult.OK;
 			if(isSaved) {
-				if(userControlTasks1.Visible && PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists)!=isManualRefreshOld) {
-					userControlTasks1.InitializeOnStartup();
-				}
 				if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)==0){
 					timerSignals.Enabled=false;
 					_onlyProcessHighPrioritySignals=true;
@@ -5040,6 +5036,13 @@ namespace OpenPmsDental{
 				}
 			}
 			//Also after Cancel: some boxes change things at the click, and a save that a page refused has written the pages before it.
+			//SETTINGS-PLACES: what the menu does after the windows that can be opened from Preferences too.
+			if(formPreferences.IsTasksSaved && userControlTasks1.Visible) {
+				userControlTasks1.InitializeOnStartup();
+			}
+			if(formPreferences.IsDataPathsShown) {
+				CheckCustomReports();
+			}
 			FillPatientButton(Patients.GetPat(PatNumCur));
 			controlAccount.LayoutToolBar();//SETTINGS-PLACES: Show Features, which can be opened from Preferences, turns repeating charges on
 			RefreshCurrentModule(true);

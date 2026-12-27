@@ -5,7 +5,7 @@ single choice without such a window is in Preferences, on its module's page; lis
 other places link to it.
 
 **Status:** approved (owner, 2026-12-26: "Yes, all 58"). Built one window at a time, each with pictures before and after
-([port note SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md)); the last column of a table says which rows are done.
+([port note SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md)); the last column of a table says which rows are done. 57 have moved; the replication delay stays (section 3).
 
 Read from [api-preferences.md](api-preferences.md), sections 2 and 3, and the windows' code: 58 settings break the rule. Recall, Reactivation,
 Insurance Verification, Practice, Show Features, Allocations and Tasks follow it already: they are windows with all or most of their
@@ -44,16 +44,22 @@ What stays on the Enterprise pages is only there: patient search limits, enterpr
 
 ## 3. Only in Preferences, though the subject has its own window: move (21)
 
-| Settings | From | To |
-|---|---|---|
-| First day of the overtime week, employee names in the ADP export, paid 30 minute breaks, local time | Manage - General | Manage > Time Cards |
-| Main and Reminders tabs need a manual refresh | Enterprise - Manage | Manage > Tasks |
-| Income transfers (2), type of unearned payments, unearned income for providers, prompt to allocate unearned income, the provider income transfer window after an insurance payment | Account - Payments, Claim - Receive | Account > Allocations |
-| Make Recall searches for openings, no recall appointments on the Unscheduled List | Appointment - General | Appointments > Recall |
-| Show Fee Schedule Groups, Google Maps in Edit Patient | Enterprise - Family, Family - General | Advanced Setup > Show Features |
-| Delay between writing and reading with replication | Server Connections - General | Advanced Setup > Replication |
-| Folders for claim attachments, image import and automatic import | Account - Claim - Send, Imaging - General | Advanced Setup > Data Paths |
-| Accounting software, invoice attachments in the database | Manage - General | Accounting, Setup |
+The page a setting leaves keeps a line with a button that opens the window, as in section 1, and the search of Preferences finds it by its old words.
+
+| Settings | From | To | Done |
+|---|---|---|---|
+| First day of the overtime week, employee names in the ADP export, paid 30 minute breaks, local time | Manage - General | Manage > Time Cards | Yes |
+| Main and Reminders tabs need a manual refresh | Enterprise - Manage | Manage > Tasks | Yes |
+| Income transfers (2), type of unearned payments, unearned income for providers, prompt to allocate unearned income, the provider income transfer window after an insurance payment | Account - Payments, Claim - Receive | Account > Allocations | Yes |
+| Make Recall searches for openings, no recall appointments on the Unscheduled List | Appointment - General | Appointments > Recall | Yes |
+| Show Fee Schedule Groups, Google Maps in Edit Patient | Enterprise - Family, Family - General | Advanced Setup > Show Features | Yes |
+| Delay between writing and reading with replication | Server Connections - General | Advanced Setup > Replication | No, see below |
+| Folders for claim attachments, image import and automatic import | Account - Claim - Send, Imaging - General | Advanced Setup > Data Paths | Yes |
+| Accounting software, invoice attachments in the database | Manage - General | Accounting, Setup | Yes |
+
+**The delay with replication stays** on Server Connections - General. It is about the read-only server, which is set up on that page: for so long after a save,
+reads meant for the read-only server go to the main server. It is one group, saved as one, with the write delay for signals, which this list did not name, and the
+Replication window (random primary keys, ranges of keys, syncing) asks another permission. Moving one half of the group would part two settings that are read together.
 
 ## 4. Exceptions to keep
 

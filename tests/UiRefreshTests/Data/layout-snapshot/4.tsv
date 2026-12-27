@@ -1203,7 +1203,12 @@ OpenPmsDental/Forms/FormTimeCardManage.designer.cs	comboClinic	641,60	219,23
 OpenPmsDental/Forms/FormTimeCardManage.designer.cs	menuMain	0,0	1049,24	
 OpenPmsDental/Forms/FormTimeCardManage.designer.cs	.			1049,729
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkUseDecimal	8,23	266,20	
-OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	groupBox1	299,591	380,99	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	labelOvertimeFirstDayOfWeek	24,95	218,23	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	comboOvertimeFirstDayOfWeek	248,95	124,23	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkClockEventAllowBreak	392,23	177,20	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	labelClockEventAllowBreak	408,43	286,32	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkTimeCardUseLocal	392,79	162,20	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	groupBox1	299,591	702,126	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkShowSeconds	8,71	302,20	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkAdjOverBreaks	8,47	364,20	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	butAddRule	299,559	80,24	
@@ -1218,7 +1223,8 @@ OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkHideOlder	19,8	229,20
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	butDeleteRules	889,559	112,24	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	labelADPRunIID	61,614	72,23	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	textADPRunIID	139,614	96,23	
-OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	.			1020,698
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkTimeCardADP	19,668	223,20	
+OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	.			1020,725
 OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	butSave	681,443	75,24	
 OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	gridMain	12,72	388,359	
 OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	gridPickList	406,72	260,235	

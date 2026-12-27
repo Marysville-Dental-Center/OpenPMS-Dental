@@ -20,6 +20,12 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			components=components??new System.ComponentModel.Container();
+			ToolTip toolTip=new ToolTip(components) { AutoPopDelay=20000 };//SETTINGS-PLACES: the help they had in Preferences
+			toolTip.SetToolTip(checkIncTxfrTreatNegProdAsIncome,Lan.g(this,"Applies to the Income Transfer Manager. Not recommended for offices that pay providers based on collections.\r\n"
+				+"If using the FIFO button (rare), then this will also reallocate overpayments."));
+			toolTip.SetToolTip(checkIncomeTransfersLimitToPatPayments,Lan.g(this,"A manual income transfer can then only move money that came from patient payments, and never more than a payment still holds.\r\n"
+				+"Insurance income and adjustments cannot be moved into patient credit. The automatic transfer tools are not affected."));
 		}
 
 		private void FormAllocationsSetup_Load(object sender,EventArgs e) {
@@ -78,6 +84,15 @@ namespace OpenPmsDental {
 			labelRefundable.Visible=checkAllowPrePayToTpProcs.Checked;
 			comboTpUnearnedType.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PaySplitUnearnedType,true));
 			comboTpUnearnedType.SetSelectedDefNum(PrefC.GetLong(PrefName.TpUnearnedType));
+			//Unearned income
+			comboPrepaymentUnearnedType.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PaySplitUnearnedType,true));
+			comboPrepaymentUnearnedType.SetSelectedDefNum(PrefC.GetLong(PrefName.PrepaymentUnearnedType));
+			checkAllowPrepayProvider.Checked=PrefC.GetBool(PrefName.AllowPrepayProvider);
+			checkShowAllocateUnearnedPaymentPrompt.Checked=PrefC.GetBool(PrefName.ShowAllocateUnearnedPaymentPrompt);
+			//Income transfers
+			checkIncTxfrTreatNegProdAsIncome.Checked=PrefC.GetBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome);
+			checkIncomeTransfersLimitToPatPayments.Checked=PrefC.GetBool(PrefName.IncomeTransfersLimitToPatPayments);
+			checkProviderIncomeTransferShows.Checked=PrefC.GetBool(PrefName.ProviderIncomeTransferShows);
 		}
 
 		private void SetIncomeTransfersMadeUponClaimReceivedDesc() {
@@ -193,6 +208,20 @@ namespace OpenPmsDental {
 				_didChange|=Prefs.UpdateLong(PrefName.TpUnearnedType,comboTpUnearnedType.GetSelectedDefNum());
 				_didChange|=Prefs.UpdateBool(PrefName.TpPrePayIsNonRefundable,checkIsRefundable.Checked);
 				_didChange|=Prefs.UpdateBool(PrefName.AdjustmentsOffsetEachOther,checkAdjustmentsOffset.Checked);
+				if(comboPrepaymentUnearnedType.SelectedIndex!=-1) {
+					_didChange|=Prefs.UpdateLong(PrefName.PrepaymentUnearnedType,comboPrepaymentUnearnedType.GetSelectedDefNum());
+				}
+				_didChange|=Prefs.UpdateBool(PrefName.AllowPrepayProvider,checkAllowPrepayProvider.Checked);
+				_didChange|=Prefs.UpdateBool(PrefName.ShowAllocateUnearnedPaymentPrompt,checkShowAllocateUnearnedPaymentPrompt.Checked);
+				_didChange|=Prefs.UpdateBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome,checkIncTxfrTreatNegProdAsIncome.Checked);
+				if(Prefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,checkIncomeTransfersLimitToPatPayments.Checked)) {
+					_didChange=true;
+					if(!PrefsL.IsOn()) {
+						SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"'Limit manual income transfers to the amount of patient payments' changed to "
+							+(checkIncomeTransfersLimitToPatPayments.Checked ? "on" : "off")+".");
+					}
+				}
+				_didChange|=Prefs.UpdateBool(PrefName.ProviderIncomeTransferShows,checkProviderIncomeTransferShows.Checked);
 			})) {
 				return;
 			}

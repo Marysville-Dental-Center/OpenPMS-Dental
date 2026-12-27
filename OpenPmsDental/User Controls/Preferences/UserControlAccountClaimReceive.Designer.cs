@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
+			this.butAllocations = new OpenPmsDental.UI.Button();
+			this.labelAllocations = new System.Windows.Forms.Label();
 			this.groupBoxClaimsSecondary = new OpenPmsDental.UI.GroupBox();
 			this.groupBoxClaimEditLock = new OpenPmsDental.UI.GroupBox();
 			this.labelClaimEditLockMinutes = new System.Windows.Forms.Label();
@@ -47,7 +49,6 @@ namespace OpenPmsDental {
 			this.checkShowClaimPatResp = new OpenPmsDental.UI.CheckBox();
 			this.checkPromptForSecondaryClaim = new OpenPmsDental.UI.CheckBox();
 			this.checkClaimPrimaryRecievedForceSecondaryStatus = new OpenPmsDental.UI.CheckBox();
-			this.checkProviderIncomeShows = new OpenPmsDental.UI.CheckBox();
 			this.checkShowClaimPayTracking = new OpenPmsDental.UI.CheckBox();
 			this.checkInsEstRecalcReceived = new OpenPmsDental.UI.CheckBox();
 			this.checkClaimTrackingExcludeNone = new OpenPmsDental.UI.CheckBox();
@@ -61,7 +62,7 @@ namespace OpenPmsDental {
 			// groupBoxClaimsSecondary
 			// 
 			this.groupBoxClaimsSecondary.Controls.Add(this.checkClaimUpdateFeeForSecondary);
-			this.groupBoxClaimsSecondary.Location = new System.Drawing.Point(8, 548);
+			this.groupBoxClaimsSecondary.Location = new System.Drawing.Point(8, 524);
 			this.groupBoxClaimsSecondary.Name = "groupBoxClaimsSecondary";
 			this.groupBoxClaimsSecondary.Size = new System.Drawing.Size(478, 51);
 			this.groupBoxClaimsSecondary.TabIndex = 5;
@@ -81,7 +82,7 @@ namespace OpenPmsDental {
 			this.groupBoxClaimsMedical.Controls.Add(this.checkClaimMedReceivedPromptForPrimaryClaim);
 			this.groupBoxClaimsMedical.Controls.Add(this.checkClaimMedReceivedForcePrimaryStatus);
 			this.groupBoxClaimsMedical.Controls.Add(this.checkClaimMedReceivedPromptForMedicalEob);
-			this.groupBoxClaimsMedical.Location = new System.Drawing.Point(8, 441);
+			this.groupBoxClaimsMedical.Location = new System.Drawing.Point(8, 417);
 			this.groupBoxClaimsMedical.Name = "groupBoxClaimsMedical";
 			this.groupBoxClaimsMedical.Size = new System.Drawing.Size(478, 99);
 			this.groupBoxClaimsMedical.TabIndex = 4;
@@ -123,7 +124,7 @@ namespace OpenPmsDental {
 			this.groupBoxClaimsPayments.Controls.Add(this.checkAllowProcAdjFromClaim);
 			this.groupBoxClaimsPayments.Controls.Add(this.checkInsPayNoWriteoffMoreThanProc);
 			this.groupBoxClaimsPayments.Controls.Add(this.labelClaimCredit);
-			this.groupBoxClaimsPayments.Location = new System.Drawing.Point(8, 283);
+			this.groupBoxClaimsPayments.Location = new System.Drawing.Point(8, 259);
 			this.groupBoxClaimsPayments.Name = "groupBoxClaimsPayments";
 			this.groupBoxClaimsPayments.Size = new System.Drawing.Size(478, 150);
 			this.groupBoxClaimsPayments.TabIndex = 2;
@@ -191,20 +192,19 @@ namespace OpenPmsDental {
 			this.groupBoxOD2.Controls.Add(this.checkShowClaimPatResp);
 			this.groupBoxOD2.Controls.Add(this.checkPromptForSecondaryClaim);
 			this.groupBoxOD2.Controls.Add(this.checkClaimPrimaryRecievedForceSecondaryStatus);
-			this.groupBoxOD2.Controls.Add(this.checkProviderIncomeShows);
 			this.groupBoxOD2.Controls.Add(this.checkShowClaimPayTracking);
 			this.groupBoxOD2.Controls.Add(this.checkInsEstRecalcReceived);
 			this.groupBoxOD2.Controls.Add(this.checkClaimTrackingExcludeNone);
 			this.groupBoxOD2.Location = new System.Drawing.Point(8, 8);
 			this.groupBoxOD2.Name = "groupBoxOD2";
-			this.groupBoxOD2.Size = new System.Drawing.Size(478, 267);
+			this.groupBoxOD2.Size = new System.Drawing.Size(478, 243);
 			this.groupBoxOD2.TabIndex = 1;
 			this.groupBoxOD2.Text = "Claims Receive";
 			// 
 			// checkClaimPrimaryReceivedRecalcSecondary
 			// 
 			this.checkClaimPrimaryReceivedRecalcSecondary.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimPrimaryReceivedRecalcSecondary.Location = new System.Drawing.Point(8, 239);
+			this.checkClaimPrimaryReceivedRecalcSecondary.Location = new System.Drawing.Point(8, 215);
 			this.checkClaimPrimaryReceivedRecalcSecondary.Name = "checkClaimPrimaryReceivedRecalcSecondary";
 			this.checkClaimPrimaryReceivedRecalcSecondary.Size = new System.Drawing.Size(395, 20);
 			this.checkClaimPrimaryReceivedRecalcSecondary.TabIndex = 9;
@@ -213,7 +213,7 @@ namespace OpenPmsDental {
 			// checkClaimFinalizeWarning
 			// 
 			this.checkClaimFinalizeWarning.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimFinalizeWarning.Location = new System.Drawing.Point(8, 215);
+			this.checkClaimFinalizeWarning.Location = new System.Drawing.Point(8, 191);
 			this.checkClaimFinalizeWarning.Name = "checkClaimFinalizeWarning";
 			this.checkClaimFinalizeWarning.Size = new System.Drawing.Size(301, 20);
 			this.checkClaimFinalizeWarning.TabIndex = 8;
@@ -222,7 +222,7 @@ namespace OpenPmsDental {
 			// checkInsAutoReceiveNoAssign
 			// 
 			this.checkInsAutoReceiveNoAssign.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkInsAutoReceiveNoAssign.Location = new System.Drawing.Point(8, 191);
+			this.checkInsAutoReceiveNoAssign.Location = new System.Drawing.Point(8, 167);
 			this.checkInsAutoReceiveNoAssign.Name = "checkInsAutoReceiveNoAssign";
 			this.checkInsAutoReceiveNoAssign.Size = new System.Drawing.Size(299, 20);
 			this.checkInsAutoReceiveNoAssign.TabIndex = 7;
@@ -231,7 +231,7 @@ namespace OpenPmsDental {
 			// checkShowClaimPatResp
 			// 
 			this.checkShowClaimPatResp.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowClaimPatResp.Location = new System.Drawing.Point(8, 143);
+			this.checkShowClaimPatResp.Location = new System.Drawing.Point(8, 119);
 			this.checkShowClaimPatResp.Name = "checkShowClaimPatResp";
 			this.checkShowClaimPatResp.Size = new System.Drawing.Size(412, 20);
 			this.checkShowClaimPatResp.TabIndex = 5;
@@ -240,7 +240,7 @@ namespace OpenPmsDental {
 			// checkPromptForSecondaryClaim
 			// 
 			this.checkPromptForSecondaryClaim.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPromptForSecondaryClaim.Location = new System.Drawing.Point(8, 71);
+			this.checkPromptForSecondaryClaim.Location = new System.Drawing.Point(8, 47);
 			this.checkPromptForSecondaryClaim.Name = "checkPromptForSecondaryClaim";
 			this.checkPromptForSecondaryClaim.Size = new System.Drawing.Size(237, 20);
 			this.checkPromptForSecondaryClaim.TabIndex = 2;
@@ -249,25 +249,16 @@ namespace OpenPmsDental {
 			// checkClaimPrimaryRecievedForceSecondaryStatus
 			// 
 			this.checkClaimPrimaryRecievedForceSecondaryStatus.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimPrimaryRecievedForceSecondaryStatus.Location = new System.Drawing.Point(8, 167);
+			this.checkClaimPrimaryRecievedForceSecondaryStatus.Location = new System.Drawing.Point(8, 143);
 			this.checkClaimPrimaryRecievedForceSecondaryStatus.Name = "checkClaimPrimaryRecievedForceSecondaryStatus";
 			this.checkClaimPrimaryRecievedForceSecondaryStatus.Size = new System.Drawing.Size(354, 20);
 			this.checkClaimPrimaryRecievedForceSecondaryStatus.TabIndex = 6;
 			this.checkClaimPrimaryRecievedForceSecondaryStatus.Text = "Remove \'Do Nothing\' from the next insurance claims prompt";
 			// 
-			// checkProviderIncomeShows
-			// 
-			this.checkProviderIncomeShows.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkProviderIncomeShows.Location = new System.Drawing.Point(8, 47);
-			this.checkProviderIncomeShows.Name = "checkProviderIncomeShows";
-			this.checkProviderIncomeShows.Size = new System.Drawing.Size(420, 20);
-			this.checkProviderIncomeShows.TabIndex = 1;
-			this.checkProviderIncomeShows.Text = "Show provider income transfer window after entering insurance payment";
-			// 
 			// checkShowClaimPayTracking
 			// 
 			this.checkShowClaimPayTracking.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowClaimPayTracking.Location = new System.Drawing.Point(8, 119);
+			this.checkShowClaimPayTracking.Location = new System.Drawing.Point(8, 95);
 			this.checkShowClaimPayTracking.Name = "checkShowClaimPayTracking";
 			this.checkShowClaimPayTracking.Size = new System.Drawing.Size(392, 20);
 			this.checkShowClaimPayTracking.TabIndex = 4;
@@ -276,7 +267,7 @@ namespace OpenPmsDental {
 			// checkInsEstRecalcReceived
 			// 
 			this.checkInsEstRecalcReceived.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkInsEstRecalcReceived.Location = new System.Drawing.Point(8, 95);
+			this.checkInsEstRecalcReceived.Location = new System.Drawing.Point(8, 71);
 			this.checkInsEstRecalcReceived.Name = "checkInsEstRecalcReceived";
 			this.checkInsEstRecalcReceived.Size = new System.Drawing.Size(303, 20);
 			this.checkInsEstRecalcReceived.TabIndex = 3;
@@ -295,7 +286,7 @@ namespace OpenPmsDental {
 			// 
 			this.groupBoxClaimEditLock.Controls.Add(this.labelClaimEditLockMinutes);
 			this.groupBoxClaimEditLock.Controls.Add(this.textClaimEditLockMinutes);
-			this.groupBoxClaimEditLock.Location = new System.Drawing.Point(8, 607);
+			this.groupBoxClaimEditLock.Location = new System.Drawing.Point(8, 583);
 			this.groupBoxClaimEditLock.Name = "groupBoxClaimEditLock";
 			this.groupBoxClaimEditLock.Size = new System.Drawing.Size(478, 51);
 			this.groupBoxClaimEditLock.TabIndex = 6;
@@ -319,16 +310,36 @@ namespace OpenPmsDental {
 			this.textClaimEditLockMinutes.ShowZero = false;
 			this.textClaimEditLockMinutes.Size = new System.Drawing.Size(72, 23);
 			this.textClaimEditLockMinutes.TabIndex = 1;			// 
+			// labelAllocations
+			// 
+			this.labelAllocations.Location = new System.Drawing.Point(24, 642);
+			this.labelAllocations.Name = "labelAllocations";
+			this.labelAllocations.Size = new System.Drawing.Size(226, 23);
+			this.labelAllocations.TabIndex = 7;
+			this.labelAllocations.Text = "Provider income transfer window";
+			this.labelAllocations.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butAllocations
+			// 
+			this.butAllocations.Location = new System.Drawing.Point(256, 642);
+			this.butAllocations.Name = "butAllocations";
+			this.butAllocations.Size = new System.Drawing.Size(120, 23);
+			this.butAllocations.TabIndex = 8;
+			this.butAllocations.Text = "Allocations";
+			this.butAllocations.Click += new System.EventHandler(this.butAllocations_Click);
+			// 
 			// UserControlAccountClaimReceive
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butAllocations);
+			this.Controls.Add(this.labelAllocations);
 			this.Controls.Add(this.groupBoxClaimsSecondary);
 			this.Controls.Add(this.groupBoxClaimEditLock);
 			this.Controls.Add(this.groupBoxClaimsMedical);
 			this.Controls.Add(this.groupBoxClaimsPayments);
 			this.Controls.Add(this.groupBoxOD2);
 			this.Name = "UserControlAccountClaimReceive";
-			this.Size = new System.Drawing.Size(494, 660);
+			this.Size = new System.Drawing.Size(494, 673);
 			this.groupBoxClaimsSecondary.ResumeLayout(false);
 			this.groupBoxClaimEditLock.ResumeLayout(false);
 			this.groupBoxClaimEditLock.PerformLayout();
@@ -350,7 +361,6 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelClaimCredit;
 		private UI.ComboBox comboClaimCredit;
 		private OpenPmsDental.UI.CheckBox checkAllowProcAdjFromClaim;
-		private OpenPmsDental.UI.CheckBox checkProviderIncomeShows;
 		private UI.GroupBox groupBoxOD2;
 		private UI.GroupBox groupBoxClaimsPayments;
 		private OpenPmsDental.UI.CheckBox checkNoInitialPrimaryInsMoreThanProc;
@@ -367,6 +377,8 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelClaimEditLockMinutes;
 		private ValidNum textClaimEditLockMinutes;
 		private UI.CheckBox checkClaimUpdateFeeForSecondary;
+		private System.Windows.Forms.Label labelAllocations;
+		private UI.Button butAllocations;
 	}
 
 }

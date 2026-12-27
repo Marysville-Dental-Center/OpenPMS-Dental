@@ -24,6 +24,7 @@ namespace OpenPmsDental{
 		/// </summary>
 		private void InitializeComponent() {
 			this.components = new System.ComponentModel.Container();
+			this.checkManualRefreshMainTaskLists = new OpenPmsDental.UI.CheckBox();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.checkTaskSortApptDateTime = new OpenPmsDental.UI.CheckBox();
 			this.checkShowOpenTickets = new OpenPmsDental.UI.CheckBox();
@@ -55,7 +56,7 @@ namespace OpenPmsDental{
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(301, 426);
+			this.butSave.Location = new System.Drawing.Point(301, 450);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 12;
@@ -102,7 +103,7 @@ namespace OpenPmsDental{
 			this.groupBoxComputerDefaults.Controls.Add(this.labelX);
 			this.groupBoxComputerDefaults.Controls.Add(this.checkBoxTaskKeepListHidden);
 			this.groupBoxComputerDefaults.Enabled = false;
-			this.groupBoxComputerDefaults.Location = new System.Drawing.Point(8, 312);
+			this.groupBoxComputerDefaults.Location = new System.Drawing.Point(8, 336);
 			this.groupBoxComputerDefaults.Name = "groupBoxComputerDefaults";
 			this.groupBoxComputerDefaults.Size = new System.Drawing.Size(368, 102);
 			this.groupBoxComputerDefaults.TabIndex = 76;
@@ -214,8 +215,17 @@ namespace OpenPmsDental{
 			this.checkShowLegacyRepeatingTasks.TabIndex = 2;
 			this.checkShowLegacyRepeatingTasks.Text = "Show legacy repeating tasks";
 			// 
+			// checkManualRefreshMainTaskLists
+			// 
+			this.checkManualRefreshMainTaskLists.Location = new System.Drawing.Point(8, 238);
+			this.checkManualRefreshMainTaskLists.Name = "checkManualRefreshMainTaskLists";
+			this.checkManualRefreshMainTaskLists.Size = new System.Drawing.Size(335, 20);
+			this.checkManualRefreshMainTaskLists.TabIndex = 145;
+			this.checkManualRefreshMainTaskLists.Text = "Tasks, \'Main\' and \'Reminders\' tabs require manual refresh";
+			// 
 			// groupBoxDatabase
 			// 
+			this.groupBoxDatabase.Controls.Add(this.checkManualRefreshMainTaskLists);
 			this.groupBoxDatabase.Controls.Add(this.checkTaskCategoryShow);
 			this.groupBoxDatabase.Controls.Add(this.checkTaskToApptOneToOne);
 			this.groupBoxDatabase.Controls.Add(this.labelImageCategoryFolder);
@@ -230,7 +240,7 @@ namespace OpenPmsDental{
 			this.groupBoxDatabase.Controls.Add(this.checkTasksNewTrackedByUser);
 			this.groupBoxDatabase.Location = new System.Drawing.Point(8, 8);
 			this.groupBoxDatabase.Name = "groupBoxDatabase";
-			this.groupBoxDatabase.Size = new System.Drawing.Size(368, 296);
+			this.groupBoxDatabase.Size = new System.Drawing.Size(368, 320);
 			this.groupBoxDatabase.TabIndex = 80;
 			this.groupBoxDatabase.Text = "Global Settings";
 			// 
@@ -256,7 +266,7 @@ namespace OpenPmsDental{
 			// 
 			// labelImageCategoryFolder
 			// 
-			this.labelImageCategoryFolder.Location = new System.Drawing.Point(12, 238);
+			this.labelImageCategoryFolder.Location = new System.Drawing.Point(12, 262);
 			this.labelImageCategoryFolder.Name = "labelImageCategoryFolder";
 			this.labelImageCategoryFolder.Size = new System.Drawing.Size(216, 23);
 			this.labelImageCategoryFolder.TabIndex = 142;
@@ -265,14 +275,14 @@ namespace OpenPmsDental{
 			// 
 			// comboImageCategoryFolders
 			// 
-			this.comboImageCategoryFolders.Location = new System.Drawing.Point(234, 238);
+			this.comboImageCategoryFolders.Location = new System.Drawing.Point(234, 262);
 			this.comboImageCategoryFolders.Name = "comboImageCategoryFolders";
 			this.comboImageCategoryFolders.Size = new System.Drawing.Size(120, 23);
 			this.comboImageCategoryFolders.TabIndex = 141;
 			// 
 			// labelGlobalFilter
 			// 
-			this.labelGlobalFilter.Location = new System.Drawing.Point(60, 265);
+			this.labelGlobalFilter.Location = new System.Drawing.Point(60, 289);
 			this.labelGlobalFilter.Name = "labelGlobalFilter";
 			this.labelGlobalFilter.Size = new System.Drawing.Size(168, 23);
 			this.labelGlobalFilter.TabIndex = 140;
@@ -293,7 +303,7 @@ namespace OpenPmsDental{
 			// 
 			// comboFilterDefault
 			// 
-			this.comboFilterDefault.Location = new System.Drawing.Point(234, 265);
+			this.comboFilterDefault.Location = new System.Drawing.Point(234, 289);
 			this.comboFilterDefault.Name = "comboFilterDefault";
 			this.comboFilterDefault.Size = new System.Drawing.Size(120, 23);
 			this.comboFilterDefault.TabIndex = 139;
@@ -306,7 +316,7 @@ namespace OpenPmsDental{
 			// 
 			// FormTaskPreferences
 			// 
-			this.ClientSize = new System.Drawing.Size(384, 458);
+			this.ClientSize = new System.Drawing.Size(384, 482);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.groupBoxComputerDefaults);
 			this.Controls.Add(this.groupBoxDatabase);
@@ -346,5 +356,6 @@ namespace OpenPmsDental{
 		private UI.ComboBox comboImageCategoryFolders;
 		private UI.CheckBox checkTaskToApptOneToOne;
 		private UI.CheckBox checkTaskCategoryShow;
+		private UI.CheckBox checkManualRefreshMainTaskLists;
 	}
 }

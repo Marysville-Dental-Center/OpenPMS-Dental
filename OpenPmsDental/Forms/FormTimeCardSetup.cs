@@ -30,12 +30,24 @@ namespace OpenPmsDental{
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			components=components??new Container();
+			ToolTip toolTip=new ToolTip(components) { AutoPopDelay=20000 };//SETTINGS-PLACES: the help it had in Preferences
+			toolTip.SetToolTip(checkClockEventAllowBreak,Lan.g(this,"Checked: Count up to 30 minutes of break time as paid. Enables View Breaks button from the Manage Module and Breaks radio button in Time Card. "
+				+"Allows clock-out status of Lunch for unpaid breaks.\r\nUnchecked: All break time is considered unpaid. Disables Lunch clock-out status, View Breaks button, and Breaks radio button.\r\n"
+				+"Changing this does not affect historical time card breaks."));
 		}
 
 		private void FormPayPeriods_Load(object sender,System.EventArgs e) {
 			checkUseDecimal.Checked=PrefC.GetBool(PrefName.TimeCardsUseDecimalInsteadOfColon);
 			checkAdjOverBreaks.Checked=PrefC.GetBool(PrefName.TimeCardsMakesAdjustmentsForOverBreaks);
 			checkShowSeconds.Checked=PrefC.GetBool(PrefName.TimeCardShowSeconds);
+			for(int i=0;i<7;i++) {
+				comboOvertimeFirstDayOfWeek.Items.Add(Lan.g("enumDayOfWeek",Enum.GetNames(typeof(DayOfWeek))[i]));
+			}
+			comboOvertimeFirstDayOfWeek.SelectedIndex=PrefC.GetInt(PrefName.TimeCardOvertimeFirstDayOfWeek);
+			checkClockEventAllowBreak.Checked=PrefC.GetBool(PrefName.ClockEventAllowBreak);
+			checkTimeCardUseLocal.Checked=PrefC.GetBool(PrefName.LocalTimeOverridesServerTime);
+			checkTimeCardADP.Checked=PrefC.GetBool(PrefName.TimeCardADPExportIncludesName);
 			Employees.RefreshCache();
 			FillGrid();
 			FillRules();
@@ -210,6 +222,46 @@ namespace OpenPmsDental{
 				}
 			})) {
 				checkShowSeconds.Checked=PrefC.GetBool(PrefName.TimeCardShowSeconds);
+			}
+		}
+
+		private void comboOvertimeFirstDayOfWeek_SelectionChangeCommitted(object sender,EventArgs e) {
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateInt(PrefName.TimeCardOvertimeFirstDayOfWeek,comboOvertimeFirstDayOfWeek.SelectedIndex)) {
+					_hasChanged=true;
+				}
+			})) {
+				comboOvertimeFirstDayOfWeek.SelectedIndex=PrefC.GetInt(PrefName.TimeCardOvertimeFirstDayOfWeek);
+			}
+		}
+
+		private void checkClockEventAllowBreak_Click(object sender,EventArgs e) {
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateBool(PrefName.ClockEventAllowBreak,checkClockEventAllowBreak.Checked)) {
+					_hasChanged=true;
+				}
+			})) {
+				checkClockEventAllowBreak.Checked=PrefC.GetBool(PrefName.ClockEventAllowBreak);
+			}
+		}
+
+		private void checkTimeCardUseLocal_Click(object sender,EventArgs e) {
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateBool(PrefName.LocalTimeOverridesServerTime,checkTimeCardUseLocal.Checked)) {
+					_hasChanged=true;
+				}
+			})) {
+				checkTimeCardUseLocal.Checked=PrefC.GetBool(PrefName.LocalTimeOverridesServerTime);
+			}
+		}
+
+		private void checkTimeCardADP_Click(object sender,EventArgs e) {
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateBool(PrefName.TimeCardADPExportIncludesName,checkTimeCardADP.Checked)) {
+					_hasChanged=true;
+				}
+			})) {
+				checkTimeCardADP.Checked=PrefC.GetBool(PrefName.TimeCardADPExportIncludesName);
 			}
 		}
 

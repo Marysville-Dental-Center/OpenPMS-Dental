@@ -475,7 +475,7 @@ OpenPmsDental/Forms/FormAdjust.designer.cs	radioFixedAmount	210,36	99,20
 OpenPmsDental/Forms/FormAdjust.designer.cs	radioPercentOfFee	210,63	100,20	
 OpenPmsDental/Forms/FormAdjust.designer.cs	labelPercentOfFeeAmount	210,89	116,23	
 OpenPmsDental/Forms/FormAdjust.designer.cs	.			731,588
-OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	butOK	809,540	75,24	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	butOK	809,739	75,24	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkClaimPayByTotalSplitsAuto	8,442	230,20	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkShowIncomeTransferManager	8,418	195,20	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	label40	8,8	180,64	
@@ -497,7 +497,7 @@ OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	radioAdjustDont	8,83	65,20
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	radioAdjustLink	8,59	75,20	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	radioAdjustEnforce	8,21	72,20	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	butDefault	8,108	180,24	
-OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelPermission	705,540	88,24	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelPermission	705,739	88,24	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	groupBox5	8,274	876,112	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelRefundable	24,45	844,32	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkAllowPrePayToTpProcs	8,23	372,20	
@@ -508,7 +508,18 @@ OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	label4	328,394	420,20
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkIncomeTransfersMadeUponClaimReceived	8,466	304,20	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelIncomeTransfersMadeUponClaimReceivedDesc	328,466	440,20	
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkAdjustmentsOffset	8,490	208,20	
-OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	.			892,572
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkIncTxfrTreatNegProdAsIncome	8,23	314,20	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelIncTxfrTreatNegProdAsIncome	412,25	456,32	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkIncomeTransfersLimitToPatPayments	8,59	381,20	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelIncomeTransfersLimitToPatPayments	412,61	456,32	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkProviderIncomeTransferShows	8,95	420,20	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	groupIncomeTransfers	8,604	876,123	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelPrepaymentUnearnedType	8,23	288,23	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	comboPrepaymentUnearnedType	302,23	164,23	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkAllowPrepayProvider	8,50	275,20	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	checkShowAllocateUnearnedPaymentPrompt	396,50	366,20	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	groupUnearnedIncome	8,518	876,78	
+OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	.			892,771
 OpenPmsDental/Forms/FormArManager.designer.cs	contextMenu		153,48	
 OpenPmsDental/Forms/FormArManager.designer.cs	menuItemGoTo		152,22	
 OpenPmsDental/Forms/FormArManager.designer.cs	menuItemMarkExcluded		152,22	
@@ -2100,6 +2111,9 @@ OpenPmsDental/Forms/FormRecallSetup.designer.cs	comboStatusEmailedRecall	210,503
 OpenPmsDental/Forms/FormRecallSetup.designer.cs	listTypes	210,644	120,82	
 OpenPmsDental/Forms/FormRecallSetup.designer.cs	label1	47,644	157,47	
 OpenPmsDental/Forms/FormRecallSetup.designer.cs	checkReturnAdd	210,611	134,20	
+OpenPmsDental/Forms/FormRecallSetup.designer.cs	checkMakeRecallSearchesOpenings	8,738	287,20	
+OpenPmsDental/Forms/FormRecallSetup.designer.cs	labelMakeRecallSearchesOpenings	301,738	320,20	
+OpenPmsDental/Forms/FormRecallSetup.designer.cs	checkUnscheduledListNoRecalls	8,762	338,20	
 OpenPmsDental/Forms/FormRecallSetup.designer.cs	butSave	842,762	75,24	
 OpenPmsDental/Forms/FormRecallSetup.designer.cs	comboStatusEmailTextRecall	210,557	208,23	
 OpenPmsDental/Forms/FormRecallSetup.designer.cs	label5	8,557	196,23	

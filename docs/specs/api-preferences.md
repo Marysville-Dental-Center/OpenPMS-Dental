@@ -26,7 +26,7 @@ sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `
 | Calls of `Prefs.Update...` in the program | 893: 879 name the key (690 keys), 14 take it from a variable |
 | SQL that changes `preference`, conversions of old databases left out | 44 statements, five of them in one-time steps |
 | **Keys found, all of these together** | **783**, written at 1,000 places |
-| Keys the Preferences window saved when this list was made (section 2) | 358: 17 of them in its synced list, 20 in their own windows since [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md), 10 with no row in a new database |
+| Keys the Preferences window saved when this list was made (section 2) | 358: 17 of them in its synced list, 40 in their own windows since [SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md), 10 with no row in a new database |
 | Keys only other windows save (section 3) | 400 |
 | Keys only the program itself writes (section 4.2) | 25 |
 | **Keys in the tables of this document** | 358 + 400 + 25 = **783** |
@@ -189,7 +189,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `BlurModuleOnLoad` ° | bool | "Blur when switching between modules to prevent accidental clicking"; no row = 0 | no row | W18 | Setup | K |  |
 | `AuditTrailUseReportingServer` ° | bool | "Audit Trail uses Reporting Server"; saved only while a reporting server is set | `0` | W18 | Setup | K |  |
 
-#### Appointment - General (21 keys)
+#### Appointment - General (19 keys)
 
 `UC/UserControlApptGeneral.cs`, lines 132 to 156.
 
@@ -206,7 +206,6 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ApptAllowFutureComplete` | bool | "Allow setting future appointments complete" | `0` |  | Setup | D |  |
 | `ApptAllowEmptyComplete` | bool | "Allow setting appointments without procedures complete" | `1` |  | Setup | D |  |
 | `AppointmentWithoutProcsDefaultLength` ° | int as text | 5 to 600 minutes; blank = 30 | `30` |  | Setup | D |  |
-| `UnscheduledListNoRecalls` | bool | "Do not allow recall appointments on the Unscheduled List" | `1` |  | Setup | D |  |
 | `ApptModuleProviderPrompt` | enum | `EnumApptProvPrompt`: 0 PromptDefaultYes, 1 PromptDefaultNo, 2 NoPromptChange, 3 NoPromptNoChange | `0` |  | Setup | D |  |
 | `ApptAutoRefreshRange` | int as text | -1 (all) to 600 days | `4` |  | Setup | D |  |
 | `ApptPreventChangesToCompleted` | bool | "Prevent changes to completed appointments with completed procedures" | `0` |  | Setup | D |  |
@@ -214,7 +213,6 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ApptMirrorSecondary` | bool | "New appointments mirror into the secondary provider's operatory" | `0` |  | Setup | D |  |
 | `BrokenApptRequiredOnMove` | bool | "Force users to break scheduled appointments before rescheduling" | `0` |  | Setup | D |  |
 | `BrokenAppointmentAdjustmentType` | key | `definition` AdjTypes, one that adds; none chosen: not saved | `14` |  | Setup | D |  |
-| `AppointmentMakeRecallSearchesOpenings` ° | bool | "Make Recall automatically searches for openings" | `1` |  | Setup | D |  |
 | `ScheduleProvUnassigned` ° | key | `provider`, not hidden; a hidden one stays until another is chosen | `1` |  | Setup | D |  |
 
 #### Appointment: Appearance (32 keys)
@@ -256,7 +254,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ApptConfirmExcludeGeneralMessage` ° | list of keys | `definition` ApptConfirmed; written by the save, not shown | `22,25` | of W4 | Setup | CM |  |
 | `ApptConfirmByodEnabled` ° | list of keys | `definition` ApptConfirmed; a changed arrived status is added | `22` | of W4 | Setup | CM |  |
 
-#### Family - General (16 keys)
+#### Family - General (15 keys)
 
 `UC/UserControlFamilyGeneral.cs`, lines 174 to 192.
 
@@ -265,7 +263,6 @@ A page's table leaves out its synced keys: they are in the last table.
 | `TextMsgOkStatusTreatAsNo` ° | bool | "Text Msg OK, assume default is 'No' for patients with no selection" | `0` |  | Setup | CM |  |
 | `TextOptOutSendNotification` ° | bool | "Text the patient once to confirm it when staff change 'Text OK' from 'Yes' to 'No'" | `0` | the API reads it (coming): one text with the save; greyed until the API saves patients and lists the feature `OptOutText` | Setup | CM |  |
 | `FamPhiAccess` ° | bool | "Allow guarantor access to family health information in the Patient Portal" | `1` |  | Setup | C |  |
-| `ShowFeatureGoogleMaps` ° | bool | "Show Google Maps in Patient Edit window" | `1` |  | Setup | C |  |
 | `PriProvDefaultToSelectProv` | bool | "Pri Prov defaults to 'Select Provider' in Patient Edit and Add Family windows" | `0` |  | Setup | C |  |
 | `SuperFamSortStrategy` ° | enum | `SortStrategy`: 0 NameAsc, 1 NameDesc, 2 PatNumAsc, 3 PatNumDesc; saved only while super families are on | `2` |  | Setup | C |  |
 | `PatientAllSuperFamilySync` ° | bool | "Allow syncing patient information to all super family members"; saved only while super families are on | `0` |  | Setup | C |  |
@@ -339,7 +336,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `AllowFutureInsPayments` ° | bool | "Allow future dated insurance payments" | `0` |  | Setup | J |  |
 | `AccountAllowFutureDebits` | bool | "Allow future dated patient payments" | `0` |  | Setup | J |  |
 
-#### Account: Claim - Send (13 keys)
+#### Account: Claim - Send (12 keys)
 
 `UC/UserControlAccountClaimSend.cs`, lines 95 to 108.
 
@@ -347,7 +344,6 @@ A page's table leaves out its synced keys: they are in the last table.
 |---|---|---|---|---|---|---|---|
 | `InsPpoAlwaysUseUcrFee` ° | bool | "Use standard provider fee for billed fee even if PPO fee is higher" | `0` |  | Setup | F |  |
 | `ClaimFormTreatDentSaysSigOnFile` ° | bool | "Claim form treating provider shows 'Signature On File' rather than name" | `0` |  | Setup | CL |  |
-| `ClaimAttachExportPath` ° | text | a folder; not checked | `C:\TempImages\` |  | Setup | CL |  |
 | `EclaimsSeparateTreatProv` ° | bool | "On e-claims, send treating provider info for each separate procedure" | `0` |  | Setup | CL |  |
 | `EclaimsSubscIDUsesPatID` ° | bool | "On e-claims, use Optional Patient ID instead of Subscriber ID"; not shown in Canada | `0` |  | Setup | CL |  |
 | `ClaimsValidateACN` ° | bool | "Require ACN# in remarks on claims with ADDP group name" | `0` |  | Setup | CL |  |
@@ -359,13 +355,12 @@ A page's table leaves out its synced keys: they are in the last table.
 | `PriClaimAllowSetToHoldUntilPriReceived` ° | bool | "Allow primary claim status to be 'Hold Until Pri Received'" | `1` |  | Setup | CL |  |
 | `ClaimEditRequireNoMissingData` ° | bool | "Require claims to have no missing data" | `0` |  | Setup | CL |  |
 
-#### Account: Claim - Receive (19 keys)
+#### Account: Claim - Receive (18 keys)
 
 `UC/UserControlAccountClaimReceive.cs`, lines 87 to 107.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
-| `ProviderIncomeTransferShows` | bool | "Show provider income transfer window after entering insurance payment" | `0` |  | Setup | J |  |
 | `AllowProcAdjFromClaim` ° | bool | "Allow procedure adjustments from Edit Claim window" | `0` |  | Setup | CL |  |
 | `ClaimProcAllowCreditsGreaterThanProcFee` ° | enum | `ClaimProcCreditsGreaterThanProcFee`: 0 Allow, 1 Warn, 2 Block | `0` |  | Setup | CL |  |
 | `ClaimTrackingStatusExcludesNone` ° | bool | "Exclude 'None' as an option on Custom Tracking Status" | `0` |  | Setup | CL |  |
@@ -385,7 +380,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ClaimCheckForMedicalEOB` ° | bool | "Prompt for Medical EOB on primary claims"; no row = 0 | no row |  | Setup | CL |  |
 | `ClaimUpdateFeeForSecondary` ° | bool | "Update the fee on unsent secondary claims when a procedure fee changes"; no row = 0 | no row | W19 | Setup | CL |  |
 
-#### Account: Payments (18 keys)
+#### Account: Payments (13 keys)
 
 `UC/UserControlAccountPayments.cs`, lines 130 to 156.
 
@@ -400,14 +395,9 @@ A page's table leaves out its synced keys: they are in the last table.
 | `PayPlanTermsAndConditions` ° | text | any, with replacement tags | `I agree to the terms of this payment…` |  | Setup | J |  |
 | `StoreCCtokens` ° | bool | "Automatically store credit card tokens" | `1` |  | Setup | J |  |
 | `AllowEmailCCReceipt` ° | bool | "Allow emailing credit card receipts" | `1` |  | Setup | J |  |
-| `IncomeTransfersTreatNegativeProductionAsIncome` | bool | "Income transfers treat negative production as income" | `1` |  | Setup | J |  |
-| `IncomeTransfersLimitToPatPayments` | bool | "Limit manual income transfers to the amount of patient payments" | `0` | W16 | Setup | J |  |
 | `PaymentsCompletedDisableMerchantButtons` ° | bool | "Disable merchant buttons for completed payments" | `1` |  | Setup | J |  |
-| `AllowPrepayProvider` | bool | "Allow assigning unearned income to providers" | `1` |  | Setup | J |  |
-| `ShowAllocateUnearnedPaymentPrompt` ° | bool | "Prompt user to allocate unearned income after creating a claim" | `1` |  | Setup | J |  |
 | `OnlinePaymentsMarkAsProcessed` ° | bool | "Mark online payments as processed" | `0` |  | Setup | J |  |
 | `PayPlanRequireLockForAPR` | bool | "Require permanent lock to save a Payment Plan if there is an APR entered" | `1` |  | Setup | J |  |
-| `PrepaymentUnearnedType` | key | `definition` PaySplitUnearnedType; none chosen: not saved | `283` |  | Setup | J |  |
 | `PayPlanItemDateShowProc` ° | bool | "Use date of production as date showing" | `0` |  | Setup | J |  |
 
 #### Account: Recurring and Repeating Charges (15 keys)
@@ -508,14 +498,12 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ProcProvChangesClaimProcWithClaim` | bool | "Changing treating provider updates Claim Proc provider" | `1` |  | Setup | B |  |
 | `ProcNoteSigsBlockedAutoNoteIncomplete` | bool | "Block procedure note signatures when there are uncompleted auto note prompts" | `0` |  | Setup | B |  |
 
-#### Imaging - General (8 keys)
+#### Imaging - General (6 keys)
 
 `UC/UserControlImagingGeneral.cs`, lines 161 to 169.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
-| `DefaultImageImportFolder` ° | text | a folder; not checked |  |  | Setup | H |  |
-| `AutoImportFolder` ° | text | a folder; not checked |  |  | Setup | H | MM/ControlImages.cs:873 |
 | `PdfLaunchWindow` ° | bool | "PDF files always launch in a separate window" | `0` |  | Setup | H |  |
 | `ImageCategoryDefault` | key | `definition` ImageCats, hidden ones too; 0 = the first | `0` |  | Setup | H | DI/Defs.cs:827. `mergeDefinitions` moves it |
 | `VideoImageCategoryDefault` | key | `definition` ImageCats, hidden ones too; 0 = none | `0` |  | Setup | H | ImagingCapture/VideoCategoryPref.cs:40; UC/ControlCameraSession.cs:734; DI/Defs.cs:827. `mergeDefinitions` moves it |
@@ -523,17 +511,14 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ImagingOrderDescending` ° | bool | "Sort images by date descending" | `0` |  | Setup | H |  |
 | `ImagingAllowPdfJavascript` ° | bool | "Allow JavaScript when viewing PDFs" | `0` |  | Setup | H |  |
 
-#### Manage - General (23 keys)
+#### Manage - General (17 keys)
 
 `UC/UserControlManageGeneral.cs`, lines 130 to 153.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
-| `TimeCardOvertimeFirstDayOfWeek` | int | 0 Sunday to 6 Saturday | `0` |  | Setup | L | DI/DatabaseMaintenances.cs:8393 |
-| `TimeCardADPExportIncludesName` | bool | "ADP export includes employee name" | `0` |  | Setup | L |  |
 | `ClaimsSendWindowValidatesOnLoad` ° | bool | "Claims Send window validate on load (can cause slowness)" | `0` |  | Setup | CL |  |
 | `ScheduleProvEmpSelectAll` ° | bool | "Automatically select all providers/employees when loading schedules" | `1` |  | Setup | D |  |
-| `ClockEventAllowBreak` | bool | "Allow paid 30 minute breaks" | `1` |  | Setup | L |  |
 | `EraAllowTotalPayments` ° | bool | "ERA allow total payments" | `1` |  | Setup | CL |  |
 | `ClaimPaymentNoShowZeroDate` ° | int | typed as 1 to 50,000 days, stored one less; blank = -1 = off | `1` |  | Setup | CL |  |
 | `ClaimPaymentBatchOnly` ° | bool | "Finalize claim payments in Batch Insurance window only" | `0` |  | Setup | CL |  |
@@ -541,15 +526,12 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EraIncludeWOPercCoPay` ° | bool | "ERA posts write-offs for Category Percentage and Medicaid/Flat Copay" | `1` |  | Setup | CL |  |
 | `ShowAutoDeposit` ° | bool | "Insurance payments create auto deposit" | `0` |  | Setup | J |  |
 | `EraAutomationBehavior` ° | enum | `EraAutomationMode`: 1 ReviewAll, 2 SemiAutomatic, 3 FullyAutomatic (0 UseGlobal is a carrier's only) | `1` | W23 | Setup | CL |  |
-| `AccountingSoftware` | enum | `AccountingSoftware`: 0 OpenDental (this program's own), 1 QuickBooks, 2 QuickBooksOnline | `0` | W24 | Setup | L | F/FormQuickBooksOnlineSetup.cs:602. **`saveProgramLink`**: QuickBooks Online's own window |
 | `RxHideProvsWithoutDEA` ° | bool | "Hide providers without DEA number from making (non-electronic)  prescriptions" | `0` |  | Setup | G |  |
-| `AccountingInvoiceAttachmentsSaveInDatabase` | bool | "Save accounting invoice attachments in database" | `1` |  | Setup | L |  |
 | `EraChkPaymentType` | key | `definition` InsurancePaymentType; 0 = none | `0` | W23 | Setup | CL |  |
 | `EraAchPaymentType` | key | `definition` InsurancePaymentType; 0 = none | `0` | W23 | Setup | CL |  |
 | `EraFwtPaymentType` | key | `definition` InsurancePaymentType; 0 = none | `0` | W23 | Setup | CL |  |
 | `EraDefaultPaymentType` | key | `definition` InsurancePaymentType; 0 = none | `0` | W23 | Setup | CL |  |
 | `EraAutoPostWriteOff` ° | enum | `EnumEraAutoPostWriteOff`: 0 PriFromERA, 1 Always, 2 PriFromPlan | `1` | W23 | Setup | CL |  |
-| `LocalTimeOverridesServerTime` | bool | "Time Cards use local time" | `0` |  | Setup | L |  |
 | `EraNoAutoProcessCarcCodes` ° | list | claim adjustment reason codes with commas (`EraCarcRules.IsValid`); blank = none | `97,16,252,242,50,251,B7,226,250` | W23 | Setup | CL |  |
 | `EraAutoProcessSplitByCarcCodes` ° | bool | "Auto split ERAs with CARC denial codes listed above"; 0 while the list above is blank; no row = 0 | no row | W23 | Setup | CL |  |
 
@@ -624,15 +606,11 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EnterpriseNoneApptViewDefaultDisabled` ° | bool | "Do not include 'None' Appointment View when other views are available" | `0` | W17 | Setup | D |  |
 | `EnterpriseHygProcUsePriProvFee` ° | bool | "Hygiene procedures use primary provider PPO fee" | `0` |  | Setup | B |  |
 
-#### Enterprise: Family (1 key)
+#### Enterprise: Family (0 keys)
 
-`UC/UserControlEnterpriseFamily.cs`, lines 121 to 121.
+The page is a line that opens Show Features.
 
-| PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
-|---|---|---|---|---|---|---|---|
-| `ShowFeeSchedGroups` | bool | "Show Fee Schedule Groups" | `0` |  | Setup | F |  |
-
-#### Enterprise: Manage (4 keys)
+#### Enterprise: Manage (3 keys)
 
 `UC/UserControlEnterpriseManage.cs`, lines 46 to 49.
 
@@ -641,7 +619,6 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EraRefreshOnLoad` ° | bool | "ERA 835s window refresh data on load" | `1` |  | Setup | CL |  |
 | `EraStrictClaimMatching` ° | bool | "ERA 835s use strict claim date matching" | `0` | W23 | Setup | CL |  |
 | `EraShowStatusAndClinic` ° | bool | "ERA 835s window show status and clinic information" | `1` |  | Setup | CL |  |
-| `EnterpriseManualRefreshMainTaskLists` ° | bool | "Tasks, 'Main' and 'Reminders' tabs require manual refresh" | `0` | W26 | Setup | I |  |
 
 #### Server Connections - General (8 keys)
 
@@ -682,11 +659,12 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ClaimSnapshotEnabled` ° | bool | "Claim Snapshot Enabled". The same page | `1` | W23 | Setup | CL |  |
 | `CloneCreateSuperFamily` | bool | "New patient clones use super family instead of regular family". Family - General | `0` |  | Setup | C |  |
 
-#### In their own windows since SETTINGS-PLACES (20 keys)
+#### In their own windows since SETTINGS-PLACES (40 keys)
 
-The page they were on has a line with a button that opens the window ([port note](../port-notes/SETTINGS-PLACES.md)); the Preferences window no longer
-saves them. The window's own permission is asked: Security Admin for Global Security Settings, Billing for Billing's Defaults, Show Features for Show
-Features, Setup for the others. "Permission" is the one in the API's list.
+The Preferences window no longer saves them ([port note](../port-notes/SETTINGS-PLACES.md)). The first 20 were in both windows, and the page they were on has a
+line with a button that opens the window; the other 20 were only in Preferences. The window's own permission is asked: Security Admin for Global Security
+Settings, Billing for Billing's Defaults, Show Features for Show Features, Accounting Edit for Accounting's Setup, Setup for the others. "Permission" is the one in
+the API's list.
 
 | PrefName | Window | Type | Values | New database | At once | Permission | Area | Written by |
 |---|---|---|---|---|---|---|---|---|
@@ -710,6 +688,26 @@ Features, Setup for the others. "Permission" is the one in the API's list.
 | `ReportingServerURI` ° | Manage, Reports | text | a Middle Tier address or blank |  | W21 | Setup | K | F/FormReportSetup.cs:247, 258, 266 |
 | `ShowFeatureSuperfamilies` ° | Advanced Setup, Show Features | bool | "Super Families". Family - General shows its group by it | `0` |  | Setup | C | F/FormShowFeatures.cs:171 |
 | `ShowFeaturePatientClone` ° | Advanced Setup, Show Features | bool | "Patient Clone" | `0` | W14 | Setup | C | F/FormShowFeatures.cs:172 |
+| `TimeCardOvertimeFirstDayOfWeek` | Manage, Time Cards | int | 0 Sunday to 6 Saturday | `0` |  | Setup | L | DI/DatabaseMaintenances.cs:8393; F/FormTimeCardSetup.cs |
+| `TimeCardADPExportIncludesName` | Manage, Time Cards | bool | "ADP export includes employee name" | `0` |  | Setup | L | F/FormTimeCardSetup.cs |
+| `ClockEventAllowBreak` | Manage, Time Cards | bool | "Allow paid 30 minute breaks" | `1` |  | Setup | L | F/FormTimeCardSetup.cs |
+| `LocalTimeOverridesServerTime` | Manage, Time Cards | bool | "Time Cards use local time" | `0` |  | Setup | L | F/FormTimeCardSetup.cs |
+| `EnterpriseManualRefreshMainTaskLists` ° | Manage, Tasks | bool | "Tasks, 'Main' and 'Reminders' tabs require manual refresh" | `0` | W26 | Setup | I | F/FormTaskPreferences.cs |
+| `AccountingSoftware` | Accounting, Setup | enum | `AccountingSoftware`: 0 OpenDental (this program's own), 1 QuickBooks, 2 QuickBooksOnline | `0` | W24 | Setup | L | F/FormQuickBooksOnlineSetup.cs:602. **`saveProgramLink`**: QuickBooks Online's own window; F/FormAccountingSetup.cs |
+| `AccountingInvoiceAttachmentsSaveInDatabase` | Accounting, Setup | bool | "Save accounting invoice attachments in database" | `1` |  | Setup | L | F/FormAccountingSetup.cs |
+| `PrepaymentUnearnedType` | Account, Allocations | key | `definition` PaySplitUnearnedType; none chosen: not saved | `283` |  | Setup | J | F/FormAllocationsSetup.cs |
+| `AllowPrepayProvider` | Account, Allocations | bool | "Allow assigning unearned income to providers" | `1` |  | Setup | J | F/FormAllocationsSetup.cs |
+| `ShowAllocateUnearnedPaymentPrompt` ° | Account, Allocations | bool | "Prompt user to allocate unearned income after creating a claim" | `1` |  | Setup | J | F/FormAllocationsSetup.cs |
+| `IncomeTransfersTreatNegativeProductionAsIncome` | Account, Allocations | bool | "Income transfers treat negative production as income" | `1` |  | Setup | J | F/FormAllocationsSetup.cs |
+| `IncomeTransfersLimitToPatPayments` | Account, Allocations | bool | "Limit manual income transfers to the amount of patient payments" | `0` | W16 | Setup | J | F/FormAllocationsSetup.cs |
+| `ProviderIncomeTransferShows` | Account, Allocations | bool | "Show provider income transfer window after entering insurance payment" | `0` |  | Setup | J | F/FormAllocationsSetup.cs |
+| `AppointmentMakeRecallSearchesOpenings` ° | Appointments, Recall | bool | "Make Recall automatically searches for openings" | `1` |  | Setup | D | F/FormRecallSetup.cs |
+| `UnscheduledListNoRecalls` | Appointments, Recall | bool | "Do not allow recall appointments on the Unscheduled List" | `1` |  | Setup | D | F/FormRecallSetup.cs |
+| `ShowFeeSchedGroups` | Advanced Setup, Show Features | bool | "Show Fee Schedule Groups" | `0` |  | Setup | F | F/FormShowFeatures.cs |
+| `ShowFeatureGoogleMaps` ° | Advanced Setup, Show Features | bool | "Show Google Maps in Patient Edit window" | `1` |  | Setup | C | F/FormShowFeatures.cs |
+| `ClaimAttachExportPath` ° | Advanced Setup, Data Paths | text | a folder; not checked | `C:\TempImages\` |  | Setup | CL | F/FormPath.cs |
+| `DefaultImageImportFolder` ° | Advanced Setup, Data Paths | text | a folder; not checked |  |  | Setup | H | F/FormPath.cs |
+| `AutoImportFolder` ° | Advanced Setup, Data Paths | text | a folder; not checked |  |  | Setup | H | MM/ControlImages.cs:873; F/FormPath.cs |
 
 The five of the reporting server are saved with a sixth, `ReportingServerSslCa` (section 3.1). All six go blank when the server is turned off; with a Middle
 Tier address only the address stays.

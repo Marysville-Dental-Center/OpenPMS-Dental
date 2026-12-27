@@ -935,7 +935,7 @@ OpenPmsDental/Forms/FormOrthoChart.designer.cs	textDateRange	456,299	148,21
 OpenPmsDental/Forms/FormOrthoChart.designer.cs	butShowDateRange	610,299	24,21	
 OpenPmsDental/Forms/FormOrthoChart.designer.cs	label1	378,299	72,21	
 OpenPmsDental/Forms/FormOrthoChart.designer.cs	.			1014,687
-OpenPmsDental/Forms/FormPath.designer.cs	butOK	592,594	75,24	
+OpenPmsDental/Forms/FormPath.designer.cs	butOK	592,652	75,24	
 OpenPmsDental/Forms/FormPath.designer.cs	textDocPath	8,60	541,23	
 OpenPmsDental/Forms/FormPath.designer.cs	textExportPath	8,449	577,23	
 OpenPmsDental/Forms/FormPath.designer.cs	butBrowseExport	591,449	76,23	
@@ -975,7 +975,16 @@ OpenPmsDental/Forms/FormPath.designer.cs	label7	8,82	68,23
 OpenPmsDental/Forms/FormPath.designer.cs	textSftpHostname	82,82	300,23	
 OpenPmsDental/Forms/FormPath.designer.cs	radioDatabaseStorage	8,47	475,20	
 OpenPmsDental/Forms/FormPath.designer.cs	radioUseFolder	8,23	330,20	
-OpenPmsDental/Forms/FormPath.designer.cs	.			675,626
+OpenPmsDental/Forms/FormPath.designer.cs	labelClaimAttachPath	8,563	208,23	
+OpenPmsDental/Forms/FormPath.designer.cs	textClaimAttachPath	222,563	363,23	
+OpenPmsDental/Forms/FormPath.designer.cs	butBrowseClaimAttachPath	591,563	76,23	
+OpenPmsDental/Forms/FormPath.designer.cs	labelDefaultImageImportFolder	8,590	208,23	
+OpenPmsDental/Forms/FormPath.designer.cs	textDefaultImageImportFolder	222,590	363,23	
+OpenPmsDental/Forms/FormPath.designer.cs	butBrowseDefaultImageImportFolder	591,590	76,23	
+OpenPmsDental/Forms/FormPath.designer.cs	labelAutoImportFolder	8,617	208,23	
+OpenPmsDental/Forms/FormPath.designer.cs	textAutoImportFolder	222,617	363,23	
+OpenPmsDental/Forms/FormPath.designer.cs	butBrowseAutoImportFolder	591,617	76,23	
+OpenPmsDental/Forms/FormPath.designer.cs	.			675,684
 OpenPmsDental/Forms/FormPayConnect2.Designer.cs	sigBoxWrapper	8,304	376,81	
 OpenPmsDental/Forms/FormPayConnect2.Designer.cs	checkSaveToken	8,276	77,20	
 OpenPmsDental/Forms/FormPayConnect2.Designer.cs	labelRefNumber	8,226	118,17	

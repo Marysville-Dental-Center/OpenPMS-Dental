@@ -1196,7 +1196,7 @@ OpenPmsDental/Forms/FormSheetFieldOutput.designer.cs	checkIsLocked	268,372	115,2
 OpenPmsDental/Forms/FormSheetFieldOutput.designer.cs	textUiLabelMobile	268,43	207,23	
 OpenPmsDental/Forms/FormSheetFieldOutput.designer.cs	labelUiLabelMobile	166,43	96,23	
 OpenPmsDental/Forms/FormSheetFieldOutput.designer.cs	.			483,436
-OpenPmsDental/Forms/FormShowFeatures.designer.cs	butSave	435,412	75,24	
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	butSave	435,460	75,24	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkCapitation	8,23	79,20	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkMedicaid	8,47	73,20	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkClinical	8,47	209,20	
@@ -1215,16 +1215,18 @@ OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkPatClone	8,23	95,20
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkShowEnterprise	8,47	112,20	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkShowReactivations	8,23	111,20	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkEraShowControlId	8,71	134,20	
-OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupEnterprise	8,159	245,99	
-OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupFamilyModule	8,266	245,75	
-OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupGeneral	8,349	245,51	
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkFeeSchedGroups	8,95	150,20	
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupEnterprise	8,159	245,123	
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	checkGoogleMaps	8,71	190,20	
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupFamilyModule	8,290	245,99	
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupGeneral	8,397	245,51	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupInsurance	261,28	249,123	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupSpecialUseOnly	261,159	249,171	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupChargeTools	8,28	245,123	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	groupBoxCharges	8,23	229,60	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	radioBillingFinance	8,8	150,20	
 OpenPmsDental/Forms/FormShowFeatures.designer.cs	radioLateCharges	8,32	93,20	
-OpenPmsDental/Forms/FormShowFeatures.designer.cs	.			518,444
+OpenPmsDental/Forms/FormShowFeatures.designer.cs	.			518,492
 OpenPmsDental/Forms/FormSupplyEdit.Designer.cs	label1	104,8	56,23	
 OpenPmsDental/Forms/FormSupplyEdit.Designer.cs	textSupplier	166,8	296,23	
 OpenPmsDental/Forms/FormSupplyEdit.Designer.cs	textCatalogNumber	166,62	144,20	

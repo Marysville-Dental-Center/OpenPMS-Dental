@@ -65,6 +65,9 @@ namespace OpenPmsDental{
 			textLocalPath.Text=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath;//This was set on startup.  //compPref.AtoZpath;
 			textExportPath.Text=PrefC.GetString(PrefName.ExportPath);
 			textLetterMergePath.Text=PrefC.GetString(PrefName.LetterMergePath);
+			textClaimAttachPath.Text=PrefC.GetString(PrefName.ClaimAttachExportPath);
+			textDefaultImageImportFolder.Text=PrefC.GetString(PrefName.DefaultImageImportFolder);
+			textAutoImportFolder.Text=PrefC.GetString(PrefName.AutoImportFolder);
 			SetRadioButtonChecked(PrefC.AtoZfolderUsed);
 			// The opt***_checked event will enable/disable the appropriate UI elements.
 			checkMultiplePaths.Checked=(textDocPath.Text.LastIndexOf(';')!=-1);	
@@ -118,6 +121,12 @@ namespace OpenPmsDental{
 			butBrowseExport.Enabled=false;
 			textLetterMergePath.ReadOnly=true;
 			butBrowseLetter.Enabled=false;
+			textClaimAttachPath.ReadOnly=true;
+			butBrowseClaimAttachPath.Enabled=false;
+			textDefaultImageImportFolder.ReadOnly=true;
+			butBrowseDefaultImageImportFolder.Enabled=false;
+			textAutoImportFolder.ReadOnly=true;
+			butBrowseAutoImportFolder.Enabled=false;
 			textLocalPath.ReadOnly=true;
 			butBrowseLocal.Enabled=false;
 			radioSftp.Enabled=false;
@@ -239,6 +248,26 @@ namespace OpenPmsDental{
 		private void butBrowseLetter_Click(object sender, System.EventArgs e) {
 			if(ShowFileBrowserDialog()) {
 				textLetterMergePath.Text=folderBrowserDialog.SelectedPath;
+			}
+		}
+
+		private void butBrowseClaimAttachPath_Click(object sender,EventArgs e) {
+			BrowseFolder(textClaimAttachPath);
+		}
+
+		private void butBrowseDefaultImageImportFolder_Click(object sender,EventArgs e) {
+			BrowseFolder(textDefaultImageImportFolder);
+		}
+
+		private void butBrowseAutoImportFolder_Click(object sender,EventArgs e) {
+			BrowseFolder(textAutoImportFolder);
+		}
+
+		///<summary>Opens on the folder of the box, and puts the chosen one there with a slash at the end.</summary>
+		private void BrowseFolder(TextBox textBox) {
+			folderBrowserDialog.SelectedPath=textBox.Text;
+			if(ShowFileBrowserDialog()) {
+				textBox.Text=ODFileUtils.CombinePaths(folderBrowserDialog.SelectedPath,"");
 			}
 		}
 
@@ -441,6 +470,9 @@ namespace OpenPmsDental{
 				isChanged|=Prefs.UpdateString(PrefName.DocPath,textDocPath.Text);
 				isChanged|=Prefs.UpdateString(PrefName.ExportPath,textExportPath.Text);
 				isChanged|=Prefs.UpdateString(PrefName.LetterMergePath,textLetterMergePath.Text);
+				isChanged|=Prefs.UpdateString(PrefName.ClaimAttachExportPath,textClaimAttachPath.Text);
+				isChanged|=Prefs.UpdateString(PrefName.DefaultImageImportFolder,textDefaultImageImportFolder.Text);
+				isChanged|=Prefs.UpdateString(PrefName.AutoImportFolder,textAutoImportFolder.Text);
 			})) {
 				if(isSftpChanged) {
 					WriteLine();//of what is stored: Save finds it unchanged the next time

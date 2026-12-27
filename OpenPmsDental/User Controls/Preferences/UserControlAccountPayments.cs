@@ -73,6 +73,9 @@ namespace OpenPmsDental {
 
 		#endregion Methods - Event Handlers Sync
 
+		private void butAllocations_Click(object sender,EventArgs e) {
+			SettingsWindowL.ShowAllocations();
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
@@ -86,13 +89,8 @@ namespace OpenPmsDental {
 			}
 			//comboPaymentClinicSetting.SelectedIndex=PrefC.GetInt(PrefName.PaymentClinicSetting);
 			//checkPaymentsPromptForPayType.Checked=PrefC.GetBool(PrefName.PaymentsPromptForPayType);
-			comboUnallocatedSplits.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PaySplitUnearnedType,true));
-			comboUnallocatedSplits.SetSelectedDefNum(PrefC.GetLong(PrefName.PrepaymentUnearnedType));
 			checkAllowEmailCCReceipt.Checked=PrefC.GetBool(PrefName.AllowEmailCCReceipt);
-			checkIncTxfrTreatNegProdAsIncome.Checked=PrefC.GetBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome);
-			checkIncomeTransfersLimitToPatPayments.Checked=PrefC.GetBool(PrefName.IncomeTransfersLimitToPatPayments);
 			checkPaymentCompletedDisableMerchantButtons.Checked=PrefC.GetBool(PrefName.PaymentsCompletedDisableMerchantButtons);
-			checkAllowPrepayProvider.Checked=PrefC.GetBool(PrefName.AllowPrepayProvider);
 			comboDppUnearnedType.Items.AddDefs(Defs.GetHiddenUnearnedDefs(true));
 			comboDppUnearnedType.SetSelectedDefNum(PrefC.GetLong(PrefName.DynamicPayPlanPrepaymentUnearnedType));
 			//Hidden until patients can sign a payment plan on a tablet or in the portal (settings-made-to-work.md, section 3): nothing reads it. Its stored value stays.
@@ -119,7 +117,6 @@ namespace OpenPmsDental {
 				label59.Text=Lan.g(this,"Pay Plan run time (OpenPMS API)");
 			}
 			_payPlanTermsAndConditions=PrefC.GetString(PrefName.PayPlanTermsAndConditions);
-			checkShowAllocateUnearnedPaymentPrompt.Checked=PrefC.GetBool(PrefName.ShowAllocateUnearnedPaymentPrompt);
 			checkOnlinePaymentsMarkAsProcessed.Checked=PrefC.GetBool(PrefName.OnlinePaymentsMarkAsProcessed);
 			checkPayPlanItemDateShowProc.Checked=PrefC.GetBool(PrefName.PayPlanItemDateShowProc);
 		}
@@ -149,18 +146,9 @@ namespace OpenPmsDental {
 			//(synced) Changed|=Prefs.UpdateInt(PrefName.PaymentClinicSetting,comboPaymentClinicSetting.SelectedIndex);
 			//(synced) Changed|=Prefs.UpdateBool(PrefName.PaymentsPromptForPayType,checkPaymentsPromptForPayType.Checked);
 			Changed|=EditedPrefs.UpdateBool(PrefName.AllowEmailCCReceipt,checkAllowEmailCCReceipt.Checked,checkAllowEmailCCReceipt.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome,checkIncTxfrTreatNegProdAsIncome.Checked,checkIncTxfrTreatNegProdAsIncome.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,checkIncomeTransfersLimitToPatPayments.Checked,
-				checkIncomeTransfersLimitToPatPayments.Text,() => LogChange(
-					"'Limit manual income transfers to the amount of patient payments' changed to "+(checkIncomeTransfersLimitToPatPayments.Checked ? "on" : "off")+"."));
 			Changed|=EditedPrefs.UpdateBool(PrefName.PaymentsCompletedDisableMerchantButtons,checkPaymentCompletedDisableMerchantButtons.Checked,checkPaymentCompletedDisableMerchantButtons.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.AllowPrepayProvider,checkAllowPrepayProvider.Checked,checkAllowPrepayProvider.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.ShowAllocateUnearnedPaymentPrompt,checkShowAllocateUnearnedPaymentPrompt.Checked,checkShowAllocateUnearnedPaymentPrompt.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.OnlinePaymentsMarkAsProcessed,checkOnlinePaymentsMarkAsProcessed.Checked,checkOnlinePaymentsMarkAsProcessed.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlanRequireLockForAPR,checkPayPlanRequireLockForAPR.Checked,checkPayPlanRequireLockForAPR.Text);
-			if(comboUnallocatedSplits.SelectedIndex!=-1) {
-				Changed|=EditedPrefs.UpdateLong(PrefName.PrepaymentUnearnedType,comboUnallocatedSplits.GetSelectedDefNum(),label28.Text);
-			}
 			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlanItemDateShowProc,checkPayPlanItemDateShowProc.Checked,checkPayPlanItemDateShowProc.Text);
 		}
 
@@ -184,12 +172,5 @@ namespace OpenPmsDental {
 			}
 		}
 		#endregion Methods - Public
-
-		///<summary>MA-ROUTE-PREFS: the OpenPMS API writes the line of a setting it saves.</summary>
-		private static void LogChange(string logText) {
-			if(!PrefsL.IsOn()) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText);
-			}
-		}
 	}
 }

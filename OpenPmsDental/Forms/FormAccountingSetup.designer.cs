@@ -35,6 +35,10 @@ namespace OpenPmsDental {
 		private void InitializeComponent()
 		{
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormAccountingSetup));
+			this.labelInvoiceAttachments = new System.Windows.Forms.Label();
+			this.checkInvoiceAttachmentsSaveInDatabase = new OpenPmsDental.UI.CheckBox();
+			this.comboDepositSoftware = new OpenPmsDental.UI.ComboBox();
+			this.labelDepositSoftware = new System.Windows.Forms.Label();
 			this.label1 = new System.Windows.Forms.Label();
 			this.groupBox1 = new OpenPmsDental.UI.GroupBox();
 			this.listAccountsDep = new OpenPmsDental.UI.ListBox();
@@ -75,7 +79,7 @@ namespace OpenPmsDental {
 			this.groupBox1.Controls.Add(this.label2);
 			this.groupBox1.Controls.Add(this.butAdd);
 			this.groupBox1.Controls.Add(this.label1);
-			this.groupBox1.Location = new System.Drawing.Point(8, 8);
+			this.groupBox1.Location = new System.Drawing.Point(8, 39);
 			this.groupBox1.Name = "groupBox1";
 			this.groupBox1.Size = new System.Drawing.Size(537, 195);
 			this.groupBox1.TabIndex = 0;
@@ -149,7 +153,7 @@ namespace OpenPmsDental {
 			this.groupAutomaticPayment.Controls.Add(this.textAccountCashInc);
 			this.groupAutomaticPayment.Controls.Add(this.label5);
 			this.groupAutomaticPayment.Controls.Add(this.butAddPay);
-			this.groupAutomaticPayment.Location = new System.Drawing.Point(8, 211);
+			this.groupAutomaticPayment.Location = new System.Drawing.Point(8, 242);
 			this.groupAutomaticPayment.Name = "groupAutomaticPayment";
 			this.groupAutomaticPayment.Size = new System.Drawing.Size(537, 418);
 			this.groupAutomaticPayment.TabIndex = 1;
@@ -211,16 +215,53 @@ namespace OpenPmsDental {
 			// butOK
 			// 
 			this.butOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butOK.Location = new System.Drawing.Point(470, 641);
+			this.butOK.Location = new System.Drawing.Point(470, 684);
 			this.butOK.Name = "butOK";
 			this.butOK.Size = new System.Drawing.Size(75, 24);
 			this.butOK.TabIndex = 2;
 			this.butOK.Text = "&Save";
 			this.butOK.Click += new System.EventHandler(this.butSave_Click);
 			// 
+			// labelDepositSoftware
+			// 
+			this.labelDepositSoftware.Location = new System.Drawing.Point(80, 8);
+			this.labelDepositSoftware.Name = "labelDepositSoftware";
+			this.labelDepositSoftware.Size = new System.Drawing.Size(108, 23);
+			this.labelDepositSoftware.TabIndex = 3;
+			this.labelDepositSoftware.Text = "Deposit Software";
+			this.labelDepositSoftware.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// comboDepositSoftware
+			// 
+			this.comboDepositSoftware.Location = new System.Drawing.Point(194, 8);
+			this.comboDepositSoftware.Name = "comboDepositSoftware";
+			this.comboDepositSoftware.Size = new System.Drawing.Size(262, 23);
+			this.comboDepositSoftware.TabIndex = 4;
+			this.comboDepositSoftware.SelectionChangeCommitted += new System.EventHandler(this.comboDepositSoftware_SelectionChangeCommitted);
+			// 
+			// checkInvoiceAttachmentsSaveInDatabase
+			// 
+			this.checkInvoiceAttachmentsSaveInDatabase.Location = new System.Drawing.Point(8, 668);
+			this.checkInvoiceAttachmentsSaveInDatabase.Name = "checkInvoiceAttachmentsSaveInDatabase";
+			this.checkInvoiceAttachmentsSaveInDatabase.Size = new System.Drawing.Size(290, 20);
+			this.checkInvoiceAttachmentsSaveInDatabase.TabIndex = 5;
+			this.checkInvoiceAttachmentsSaveInDatabase.Text = "Save accounting invoice attachments in database";
+			// 
+			// labelInvoiceAttachments
+			// 
+			this.labelInvoiceAttachments.Location = new System.Drawing.Point(24, 690);
+			this.labelInvoiceAttachments.Name = "labelInvoiceAttachments";
+			this.labelInvoiceAttachments.Size = new System.Drawing.Size(440, 18);
+			this.labelInvoiceAttachments.TabIndex = 6;
+			this.labelInvoiceAttachments.Text = "If not, they stay in the folder they came from, on the local computer only.";
+			// 
 			// FormAccountingSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(553, 673);
+			this.ClientSize = new System.Drawing.Size(553, 716);
+			this.Controls.Add(this.labelInvoiceAttachments);
+			this.Controls.Add(this.checkInvoiceAttachmentsSaveInDatabase);
+			this.Controls.Add(this.comboDepositSoftware);
+			this.Controls.Add(this.labelDepositSoftware);
 			this.Controls.Add(this.groupBox1);
 			this.Controls.Add(this.groupAutomaticPayment);
 			this.Controls.Add(this.butOK);
@@ -255,5 +296,9 @@ namespace OpenPmsDental {
 		private Label label5;
 		private OpenPmsDental.UI.Button butAddPay;
 		private OpenPmsDental.UI.GridOD gridMain;
+		private System.Windows.Forms.Label labelDepositSoftware;
+		private UI.ComboBox comboDepositSoftware;
+		private UI.CheckBox checkInvoiceAttachmentsSaveInDatabase;
+		private System.Windows.Forms.Label labelInvoiceAttachments;
 	}
 }
