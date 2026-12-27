@@ -177,6 +177,31 @@ namespace BERATests {
 			}
 		}
 
+		///<summary>The payment typed by hand was 0.00, since all went to the deductible: the posting added the ERA that came later as a supplemental payment, with a deductible once more. Rows with
+		///no amount at all hold no payment, and the ERA is posted.</summary>
+		[TestMethod]
+		public void PaymentTypedByHand_WithADeductibleOnly_IsNotPostedTwice() {
+			foreach(bool isSameTime in new[] { false,true }) {
+				TwoEras twoEras=Create(isSameTime,false);
+				TypeByHand(twoEras);
+				SetAmounts(twoEras,0,60);
+				StringAssert.Contains(Post(twoEras,1),"may already include this one");
+				Assert.IsFalse(Say(twoEras).Contains("Supplemental"));
+				SetAmounts(twoEras,0,0);
+				Assert.AreEqual("posting ERA 2: entered 1 \r\n",Post(twoEras,1));
+			}
+		}
+
+		///<summary>Of all rows of the claim, without a write-off.</summary>
+		private static void SetAmounts(TwoEras twoEras,double paid,double deductible) {
+			foreach(ClaimProc claimProc in ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum)) {
+				claimProc.InsPayAmt=paid;
+				claimProc.WriteOff=0;
+				claimProc.DedApplied=deductible;
+				ClaimProcs.Update(claimProc);
+			}
+		}
+
 		///<summary>The posting left the second one to staff: "The ERA should be providing the initial payment".</summary>
 		[TestMethod]
 		public void SecondEraOfOneFile_IsPosted_AsASupplementalPayment() {
