@@ -86,11 +86,12 @@ namespace OpenPmsDental {
 			return legacySettler.Settle(dictOpen,listClaimNums,isSent,DateTime.Today);
 		}
 
-		///<summary>For a window that shows the open claims: read again on the API's events while the window is open. Null without the API's events (each read then follows the window's own).</summary>
+		///<summary>For a window that shows the open claims: read again on the API's events while the window is open, and whenever the connection to them is made
+		///anew, since an event can be lost when the API restarts. Empty without the API's events (each read then follows the window's own).</summary>
 		public static List<ApiEventSubscription> Subscribe(Action actionRequestRead,Action<Action> actionInvoke) {
 			ApiEventStream? apiEventStream=ApiConnection.GetEvents();
 			return apiEventStream==null ? new List<ApiEventSubscription>()
-				: LegacyOpenSends.ListEventTypes.Select(x => apiEventStream.Subscribe(x,y => actionRequestRead(),actionRequestRead,actionInvoke)).ToList();
+				: LegacyOpenSends.ListEventTypes.Select(x => apiEventStream.Subscribe(x,y => actionRequestRead(),actionRequestRead,actionInvoke,isRereadOnConnect:true)).ToList();
 		}
 	}
 }

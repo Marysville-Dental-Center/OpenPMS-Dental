@@ -178,6 +178,15 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(ApiClaims.HasLegacyClaimSendsSince(dateTimeBegun,x => false));
 		}
 
+		///<summary>The API gives the newest 1,000 and no more: whether an older one counts is not known then, so staff are told.</summary>
+		[TestMethod]
+		public void SendsOfTheLastDays_WhenTheListIsFull() {
+			DateTimeOffset dateTimeBegun=new DateTimeOffset(2026,12,25,18,0,0,TimeSpan.Zero);//Send's
+			Fake.AnswerJson("listLegacyClaimSends",new { Items=Enumerable.Range(0,1000).Select(x => Send("Sent")).ToArray(),ServerDateTime="2026-12-25T18:00:00Z" });
+			Assert.IsTrue(ApiClaims.HasLegacyClaimSendsSince(dateTimeBegun,x => false));
+			Assert.IsFalse(ApiClaims.HasLegacyClaimSendsSince(dateTimeBegun.AddSeconds(1),x => false));
+		}
+
 		[TestMethod]
 		public void TheRequestsThatAreNoSend_AsTheSpecificationHasThem() {
 			Fake.AnswerJson("beginLegacyRequest",new { LegacyRequestNum=5,Kind="ClaimValidation",State="Waiting",DateTimeExpected="2026-12-25T18:15:00Z",BatchNumber=42 });

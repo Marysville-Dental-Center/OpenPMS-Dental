@@ -70,10 +70,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<LegacyClaimSendList>(new ApiCall(ApiOperations.ListLegacyClaimSends) { Query=listQuery,IsBackground=isBackground }).Value?.Items??new List<LegacyClaimSend>();
 		}
 
-		///<summary>listLegacyClaimSends: whether the program sent claims since then through a clearinghouse of which isCounted says so. Throws ApiException.</summary>
+		///<summary>The most sends that listLegacyClaimSends gives.</summary>
+		private const int SENDS_MAX=1000;
+
+		///<summary>listLegacyClaimSends: whether the program sent claims since then through a clearinghouse of which isCounted says so. The API gives the newest SENDS_MAX: true as
+		///well when these are all of that time and none counts, for then an older one may. Throws ApiException.</summary>
 		public static bool HasLegacyClaimSendsSince(DateTimeOffset dateTimeSince,Func<long,bool> isCounted) {
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("State","Sent") };
-			return Send<LegacyClaimSendList>(new ApiCall(ApiOperations.ListLegacyClaimSends) { Query=listQuery }).Value?.Items.Any(x => x.DateTimeBegun>=dateTimeSince && isCounted(x.ClearinghouseNum))==true;
+			List<LegacyClaimSend> listLegacyClaimSends=Send<LegacyClaimSendList>(new ApiCall(ApiOperations.ListLegacyClaimSends) { Query=listQuery }).Value?.Items??new List<LegacyClaimSend>();
+			return listLegacyClaimSends.Any(x => x.DateTimeBegun>=dateTimeSince && isCounted(x.ClearinghouseNum))
+				|| (listLegacyClaimSends.Count>=SENDS_MAX && listLegacyClaimSends.TrueForAll(x => x.DateTimeBegun>=dateTimeSince));
 		}
 
 		///<summary>settleLegacyClaimSend: a person's word on a send nobody knows the result of: whether it went. listClaimNums: only these of its claims; null for all still open. The next
