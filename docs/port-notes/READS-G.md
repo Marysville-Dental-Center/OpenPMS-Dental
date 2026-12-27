@@ -76,6 +76,7 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 - **`ApiCovers.Read`** gives a screen the patients that its answer covers (`ApiScreenAnswer.PatNums`). The specification has `Covers` in two shapes, `{"PatNums":[...]}` and in `getFamilyModule` a bare list; both are read there and nowhere else, from the answer as JSON.
   Missing, or in any other shape, the answer cannot be used: read as nobody, the screen would no longer hear of the patients it shows. Tests: `ApiCoversTests`.
 - **Task screens** are also compared by their lists and by whose marks they show (`TaskListNum`, `UserNum` in `x-changed-by`): `ApiCovers.ReadList` reads `TaskListNums` and `UserNums` of the answer for `ApiScreenAnswer`; null is any.
+- **A word of `x-changed-by` that the generator does not know** is written as `Unknown` and warned of, not dropped: every event of that entry then concerns the screen, and a test fails, so it is noticed before a release.
 
 ## G9: each screen's budget as a test
 

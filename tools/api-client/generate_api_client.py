@@ -48,8 +48,9 @@ COMPARISONS = {"Equals": "is this value", "In": "is one of these values", "From"
                "IsSet": "is set (true) or not (false)", "IsNotSet": "is not set (true) or is (false)"}
 
 # What can make a screen's answer out of date beside events (x-changed-by, Also), and what of an event says whether it concerns the screen (By).
-CHANGED_ALSO = ("Date", "Clock", "Rights", "Preferences")
-CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum", "TaskListNum", "UserNum")
+# What is not among them concerns the screen always, and a test of the program then fails (ApiChangedByMember.Unknown).
+CHANGED_ALSO = ("Date", "Clock", "Rights", "NewRows", "Preferences")
+CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum", "TaskListNum", "UserNum", "Key", "EmailAddressNum")
 # The type of an event, or a family of them (patient.*): ApiEventParser.IsPattern.
 RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
 
@@ -391,7 +392,7 @@ class Generator:
             "id": op["operationId"], "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
             "idempotency": "Idempotency-Key" in headers, "signers": len(headers & {"Openpms-Signer", "Openpms-Signer2"}), "ifmatch": "If-Match" in headers, "token": any("bearerToken" in s for s in security),
             "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
-            "reads": self.reads_only(method, op, headers), "asof": method == "get" and ("x-changed-by" in op or "x-lists" in op),
+            "reads": self.reads_only(method, op, headers), "asof": (method == "get" or op.get("x-reads-only") is True) and ("x-changed-by" in op or "x-lists" in op),
             "secret": any(self.holds_secret(x) for status, x in (op.get("responses") or {}).items() if str(status).startswith("2")),
             "screens": [str(x) for x in op.get("x-screens") or []], "changed": self.changed_by(op),
         }
@@ -419,27 +420,40 @@ class Generator:
         return True
 
     def changed_by(self, op):
-        """What makes the operation's answer out of date (the specification's docs/style.md, x-changed-by): (events as (By, types), Also, preferences), or
-        None when it says nothing. What this program does not know stops it: a screen that misses a kind of change would stay old without a word."""
+        """What makes the operation's answer out of date (the specification's docs/style.md, x-changed-by): (events as (By, types, When, With), flags, preferences), or
+        None when it says nothing. A word that this program does not know is written as unknown and warned of: the screen then counts as concerned, and the program's test fails, so that
+        no screen stays old without a word. What cannot be written at all stops."""
         declared = op.get("x-changed-by")
         if declared is None:
             return None
         where = op["operationId"] + ": x-changed-by"
-        if not isinstance(declared, dict) or [x for x in declared if x not in ("Events", "Also", "Preferences")]:
+        if not isinstance(declared, dict):
             sys.exit(where + " has a form that the generator does not know.")
+        unknown = [str(x) for x in declared if x not in ("Events", "Also", "Preferences")]
+        parameters = {x["name"]: x for x in map(self.resolve, op.get("parameters", []) or []) if x.get("in") == "query"}
         events = []
         for item in declared.get("Events") or []:
-            if not isinstance(item, dict) or set(item) != {"Types", "By"} or item["By"] not in CHANGED_BY or not isinstance(item["Types"], list) or not item["Types"] or [
-                    x for x in item["Types"] if not RX_EVENT.match(str(x))]:
+            if not isinstance(item, dict) or not isinstance(item.get("Types"), list) or not item["Types"] or [x for x in item["Types"] if not RX_EVENT.match(str(x))]:
                 sys.exit(where + " has an event that the generator does not know: " + str(item)[:200])
-            events.append((item["By"], [str(x) for x in item["Types"]]))
+            by, when, asks = item.get("By"), item.get("When", []), item.get("With")
+            if (by not in CHANGED_BY or set(item) - {"Types", "By", "When", "With"} or not isinstance(when, list) or ("When" in item and not when)
+                    or [x for x in when if x not in parameters and x not in (declared.get("Preferences") or [])]
+                    or ("With" in item and self.resolve(parameters.get(asks, {}).get("schema", {})).get("type") != "array")):
+                warn(where + " has an event that the generator does not know: " + str(item)[:200])
+                by, when, asks = "Unknown", [], None
+            events.append((by, [str(x) for x in item["Types"]], when, asks))
         also = [str(x) for x in declared.get("Also") or []]
         preferences = [str(x) for x in declared.get("Preferences") or []]
-        if [x for x in also if x not in CHANGED_ALSO]:
-            sys.exit(where + " has " + ", ".join(also) + " in Also, which the generator does not know.")
-        if not (events or also) or bool(preferences) != ("Preferences" in also):
+        unknown += [x for x in also if x not in CHANGED_ALSO]
+        if not (events or also or unknown) or bool(preferences) != ("Preferences" in also):
             sys.exit(where + " names no event, or preferences without saying so.")
-        return events, also, preferences
+        flags = [{"NewRows": "isNewRows"}.get(x, "isBy" + x) for x in also if x in CHANGED_ALSO and x != "Preferences"]
+        if [x for x in events if x[0] == "UserNum"] and "UserNums" not in self.flatten(self.answer_schema(op) or {})[0]:
+            flags.append("isUserOfCaller")
+        if unknown:
+            warn(where + " has " + ", ".join(unknown) + ", which the generator does not know.")
+            flags.append("isUnknown")
+        return events, flags, preferences
 
     def answer_schema(self, op):
         """The JSON schema of the operation's first success answer that has one, or None. A save that answers 204, and with a screen alone when the call asks for one
@@ -797,6 +811,10 @@ def cs_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def warn(text):
+    print("WARNING: " + text, file=sys.stderr)
+
+
 def cs_operation(op):
     return "new ApiOperation(" + ",".join([
         cs_string(op["id"]), cs_string(op["method"]), cs_string(op["path"]), cs_string(op["since"]),
@@ -813,11 +831,12 @@ def cs_operation(op):
       + (["changedBy:" + cs_changed_by(*op["changed"])] if op["changed"] else [])) + ")"
 
 
-def cs_changed_by(events, also, preferences):
+def cs_changed_by(events, flags, preferences):
     """The program's own class (Api/ApiChangedBy.cs), whose constructor refuses a type that is no event's."""
     return "new ApiChangedBy(new ApiChangedByEvents[] { " + ",".join(
-        "new ApiChangedByEvents(ApiChangedByMember." + by + "," + ",".join(cs_string(x) for x in types) + ")" for by, types in events) + " }" + "".join(
-        ",isBy" + x + ":true" for x in also if x != "Preferences") + (
+        "new ApiChangedByEvents(ApiChangedByMember." + by + "," + ",".join(cs_string(x) for x in types) + ")" + (" { " + ",".join(
+            (["When=new[] { " + ",".join(cs_string(x) for x in when) + " }"] if when else []) + (["With=" + cs_string(asks)] if asks else [])) + " }" if when or asks else "")
+        for by, types, when, asks in events) + " }" + "".join("," + x + ":true" for x in flags) + (
         ",preferences:new[] { " + ",".join(cs_string(x) for x in preferences) + " }" if preferences else "") + ")"
 
 

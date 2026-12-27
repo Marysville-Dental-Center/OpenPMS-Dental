@@ -114,7 +114,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>createStatement: the statement as the program built it; the API sets what it computes (the balances, the invoice's adjustment total).
 		///Sets and returns its StatementNum.</summary>
 		public static long Create(DbStatement statement) {
-			StatementCreate statementCreate=new StatementCreate {
+			StatementNew statementNew=new StatementNew {
 				PatNum=statement.PatNum,
 				SuperFamily=statement.SuperFamily,
 				DateSent=ToDate(statement.DateSent),
@@ -138,7 +138,7 @@ namespace OpenPmsDentalBusiness.Api {
 				ShowTransSinceBalZero=statement.ShowTransSinceBalZero,
 				IsServiceDateView=statement.IsServiceDateView,
 			};
-			Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.CreateStatement) { Body=statementCreate }).Value!;
+			Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.CreateStatement) { Body=statementNew }).Value!;
 			CopyComputed(statementApi,statement);
 			statement.StatementNum=statementApi.StatementNum??0;
 			return statement.StatementNum;
@@ -153,10 +153,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///for its ETag. The values the API computes come back into statement.</summary>
 		public static void Update(DbStatement statement) {
 			ApiResponse<Statement> apiResponseRead=Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=PathStatement(statement.StatementNum) });
-			StatementUpdate statementUpdate=ToUpdate(statement,out List<string> listNullFields);
+			StatementChange statementChange=ToUpdate(statement,out List<string> listNullFields);
 			try {
 				Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.UpdateStatement) { PathValues=PathStatement(statement.StatementNum),
-					Body=statementUpdate,NullFields=listNullFields,IfMatch=apiResponseRead.ETag }).Value!;
+					Body=statementChange,NullFields=listNullFields,IfMatch=apiResponseRead.ETag }).Value!;
 				CopyComputed(statementApi,statement);
 			}
 			catch(ApiPreconditionFailedException ex) {
@@ -165,9 +165,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The update body of a statement: the fields the program's windows edit, with the names of those sent as null (no date).</summary>
-		public static StatementUpdate ToUpdate(DbStatement statement,out List<string> listNullFields) {
+		public static StatementChange ToUpdate(DbStatement statement,out List<string> listNullFields) {
 			listNullFields=new List<string>();
-			StatementUpdate statementUpdate=new StatementUpdate {
+			StatementChange statementChange=new StatementChange {
 				PatNum=statement.PatNum,
 				SuperFamily=statement.SuperFamily,
 				DateSent=ToDate(statement.DateSent),
@@ -191,16 +191,16 @@ namespace OpenPmsDentalBusiness.Api {
 				ShowTransSinceBalZero=statement.ShowTransSinceBalZero,
 				IsServiceDateView=statement.IsServiceDateView,
 			};
-			if(statementUpdate.DateSent==null) {
+			if(statementChange.DateSent==null) {
 				listNullFields.Add("DateSent");
 			}
-			if(statementUpdate.DateRangeFrom==null) {
+			if(statementChange.DateRangeFrom==null) {
 				listNullFields.Add("DateRangeFrom");
 			}
-			if(statementUpdate.DateRangeTo==null) {
+			if(statementChange.DateRangeTo==null) {
 				listNullFields.Add("DateRangeTo");
 			}
-			return statementUpdate;
+			return statementChange;
 		}
 
 		///<summary>deleteStatements, at most MaxStatementsPerDelete a call. documents: DocumentsWhenPermitted, DocumentsCancelled (a statement the

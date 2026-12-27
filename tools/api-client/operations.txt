@@ -1371,3 +1371,16 @@ loadFrontdeskKiosk
 clearFrontdeskKiosk
 closeFrontdeskKiosk
 checkFrontdeskKioskPassword
+# API-READS (docs/specs/api-reads.md, section 5): the account, the statements and the lists that staff work down, as whole screens; the addresses a mailbox knows, as a read by POST; several recalls' status in one save.
+getAccountModule
+getAccountServiceDateView
+listAppointmentWorklist
+listConfirmations
+listRecallList
+listRecallReminders
+getRecallUndoCount
+listReactivationList
+getBillingList
+getStatementEdit
+listEmailContacts
+setRecallStatuses

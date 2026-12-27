@@ -158,9 +158,9 @@ namespace OpenPmsApi.Tests {
 					return Json(200,new ApiPatient { PatNum=mergePatientsRequest.PatNumInto,LName="Synthetic",FName="Kept" },ETag(1));
 				}
 				case "createStatement": {
-					StatementCreate statementCreate=JsonSerializer.Deserialize<StatementCreate>(body,ApiJson.Options)!;
-					Statement statement=Add(statementCreate.PatNum??0,statementCreate.Mode??"Mail",statementCreate.IsSent??false);
-					CopyCreate(statementCreate,statement);
+					StatementNew statementNew=JsonSerializer.Deserialize<StatementNew>(body,ApiJson.Options)!;
+					Statement statement=Add(statementNew.PatNum??0,statementNew.Mode??"Mail",statementNew.IsSent??false);
+					CopyCreate(statementNew,statement);
 					return Json(201,statement,ETag(1));
 				}
 				case "getStatement":
@@ -174,11 +174,11 @@ namespace OpenPmsApi.Tests {
 					if(ifMatch!=ETag(DictVersions[statementNum])) {
 						return Problem(412,"precondition_failed","The statement changed.");
 					}
-					StatementUpdate statementUpdate=JsonSerializer.Deserialize<StatementUpdate>(body,ApiJson.Options)!;
+					StatementChange statementChange=JsonSerializer.Deserialize<StatementChange>(body,ApiJson.Options)!;
 					if(body.Contains("\"DocNum\"",StringComparison.Ordinal)) {
 						return Problem(422,"validation_failed","DocNum is set by the document operations.");
 					}
-					CopyUpdate(statementUpdate,statement);
+					CopyUpdate(statementChange,statement);
 					DictVersions[statementNum]++;
 					return Json(200,statement,ETag(DictVersions[statementNum]));
 				}
@@ -590,51 +590,51 @@ namespace OpenPmsApi.Tests {
 			return "";
 		}
 
-		private static void CopyCreate(StatementCreate statementCreate,Statement statement) {
-			statement.SuperFamily=statementCreate.SuperFamily??0;
-			statement.DateSent=statementCreate.DateSent;
-			statement.DateRangeFrom=statementCreate.DateRangeFrom;
-			statement.DateRangeTo=statementCreate.DateRangeTo;
-			statement.Note=statementCreate.Note;
-			statement.NoteBold=statementCreate.NoteBold;
-			statement.HidePayment=statementCreate.HidePayment;
-			statement.SinglePatient=statementCreate.SinglePatient;
-			statement.Intermingled=statementCreate.Intermingled;
-			statement.IsReceipt=statementCreate.IsReceipt;
-			statement.IsInvoice=statementCreate.IsInvoice;
-			statement.IsInvoiceCopy=statementCreate.IsInvoiceCopy;
-			statement.EmailSubject=statementCreate.EmailSubject;
-			statement.EmailBody=statementCreate.EmailBody;
-			statement.StatementType=statementCreate.StatementType;
-			statement.SmsSendStatus=statementCreate.SmsSendStatus;
-			statement.LimitedCustomFamily=statementCreate.LimitedCustomFamily;
-			statement.ShowTransSinceBalZero=statementCreate.ShowTransSinceBalZero;
-			statement.IsServiceDateView=statementCreate.IsServiceDateView;
+		private static void CopyCreate(StatementNew statementNew,Statement statement) {
+			statement.SuperFamily=statementNew.SuperFamily??0;
+			statement.DateSent=statementNew.DateSent;
+			statement.DateRangeFrom=statementNew.DateRangeFrom;
+			statement.DateRangeTo=statementNew.DateRangeTo;
+			statement.Note=statementNew.Note;
+			statement.NoteBold=statementNew.NoteBold;
+			statement.HidePayment=statementNew.HidePayment;
+			statement.SinglePatient=statementNew.SinglePatient;
+			statement.Intermingled=statementNew.Intermingled;
+			statement.IsReceipt=statementNew.IsReceipt;
+			statement.IsInvoice=statementNew.IsInvoice;
+			statement.IsInvoiceCopy=statementNew.IsInvoiceCopy;
+			statement.EmailSubject=statementNew.EmailSubject;
+			statement.EmailBody=statementNew.EmailBody;
+			statement.StatementType=statementNew.StatementType;
+			statement.SmsSendStatus=statementNew.SmsSendStatus;
+			statement.LimitedCustomFamily=statementNew.LimitedCustomFamily;
+			statement.ShowTransSinceBalZero=statementNew.ShowTransSinceBalZero;
+			statement.IsServiceDateView=statementNew.IsServiceDateView;
 		}
 
-		private static void CopyUpdate(StatementUpdate statementUpdate,Statement statement) {
-			statement.PatNum=statementUpdate.PatNum??statement.PatNum;
-			statement.SuperFamily=statementUpdate.SuperFamily??statement.SuperFamily;
-			statement.DateSent=statementUpdate.DateSent;
-			statement.DateRangeFrom=statementUpdate.DateRangeFrom;
-			statement.DateRangeTo=statementUpdate.DateRangeTo;
-			statement.Note=statementUpdate.Note;
-			statement.NoteBold=statementUpdate.NoteBold;
-			statement.Mode=statementUpdate.Mode;
-			statement.HidePayment=statementUpdate.HidePayment;
-			statement.SinglePatient=statementUpdate.SinglePatient;
-			statement.Intermingled=statementUpdate.Intermingled;
-			statement.IsSent=statementUpdate.IsSent;
-			statement.IsReceipt=statementUpdate.IsReceipt;
-			statement.IsInvoice=statementUpdate.IsInvoice;
-			statement.IsInvoiceCopy=statementUpdate.IsInvoiceCopy;
-			statement.EmailSubject=statementUpdate.EmailSubject;
-			statement.EmailBody=statementUpdate.EmailBody;
-			statement.StatementType=statementUpdate.StatementType;
-			statement.SmsSendStatus=statementUpdate.SmsSendStatus;
-			statement.LimitedCustomFamily=statementUpdate.LimitedCustomFamily;
-			statement.ShowTransSinceBalZero=statementUpdate.ShowTransSinceBalZero;
-			statement.IsServiceDateView=statementUpdate.IsServiceDateView;
+		private static void CopyUpdate(StatementChange statementChange,Statement statement) {
+			statement.PatNum=statementChange.PatNum??statement.PatNum;
+			statement.SuperFamily=statementChange.SuperFamily??statement.SuperFamily;
+			statement.DateSent=statementChange.DateSent;
+			statement.DateRangeFrom=statementChange.DateRangeFrom;
+			statement.DateRangeTo=statementChange.DateRangeTo;
+			statement.Note=statementChange.Note;
+			statement.NoteBold=statementChange.NoteBold;
+			statement.Mode=statementChange.Mode;
+			statement.HidePayment=statementChange.HidePayment;
+			statement.SinglePatient=statementChange.SinglePatient;
+			statement.Intermingled=statementChange.Intermingled;
+			statement.IsSent=statementChange.IsSent;
+			statement.IsReceipt=statementChange.IsReceipt;
+			statement.IsInvoice=statementChange.IsInvoice;
+			statement.IsInvoiceCopy=statementChange.IsInvoiceCopy;
+			statement.EmailSubject=statementChange.EmailSubject;
+			statement.EmailBody=statementChange.EmailBody;
+			statement.StatementType=statementChange.StatementType;
+			statement.SmsSendStatus=statementChange.SmsSendStatus;
+			statement.LimitedCustomFamily=statementChange.LimitedCustomFamily;
+			statement.ShowTransSinceBalZero=statementChange.ShowTransSinceBalZero;
+			statement.IsServiceDateView=statementChange.IsServiceDateView;
 		}
 		#endregion Answer
 

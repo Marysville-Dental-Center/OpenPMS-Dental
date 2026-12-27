@@ -2,6 +2,8 @@
 
     python -I tools/api-client/test_generate_api_client.py
 """
+import contextlib
+import io
 import os
 import sys
 import unittest
@@ -248,11 +250,45 @@ class RowTablesTests(unittest.TestCase):
                       gen.render_rows(PIN, describe(bundle)))
         op["x-changed-by"] = {"Also": ["Clock"]}
         self.assertIn("new ApiChangedBy(new ApiChangedByEvents[] {  },isByClock:true)", gen.render_rows(PIN, describe(bundle)))
-        for declared, words in (("patient.*", "a form"), ({"Events": [], "Screens": 1}, "a form"), ({"Events": [{"Types": ["a.*"], "By": "ProvNum"}]}, "an event"),
-                                ({"Events": [{"Types": [], "By": "All"}]}, "an event"), ({"Events": [{"Types": ["Patient *"], "By": "All"}]}, "an event"), ({"Also": ["Weather"]}, "Weather"), ({"Also": ["Preferences"]}, "without saying so"),
+        for declared, words in (("patient.*", "a form"), ({"Events": [{"Types": [], "By": "All"}]}, "an event"), ({"Events": [{"Types": ["Patient *"], "By": "All"}]}, "an event"),
+                                ({"Also": ["Preferences"]}, "without saying so"),
                                 ({"Events": []}, "names no event"), ({"Events": [{"Types": ["a.*"], "By": "All"}], "Preferences": ["X"]}, "without saying so")):
             op["x-changed-by"] = declared
             self.assert_stops(words, lambda: describe(bundle))
+
+    def changed(self, declared, answer=None):
+        """What is written of a screen whose list has a parameter for a text and one for several numbers, and what was warned of."""
+        numbers = {"type": "array", "items": {"type": "integer", "format": "int64"}}
+        op = dict(operation("getShades", answer or {"type": "object", "properties": {"Items": {"type": "array", "items": ref("Shade")}}}), **{"x-changed-by": declared})
+        op["parameters"] = [{"name": "Kind", "in": "query", "schema": {"type": "string"}}, {"name": "ShadeNums", "in": "query", "style": "form", "explode": False, "schema": numbers}]
+        with contextlib.redirect_stderr(io.StringIO()) as warned:
+            text = gen.cs_changed_by(*gen.Generator(make_bundle()).changed_by(op))
+        return text, warned.getvalue()
+
+    def test_when_an_event_counts_and_what_is_asked_again(self):
+        text, warned = self.changed({"Events": [{"Types": ["shade.*"], "By": "Key"}, {"Types": ["procedure.*"], "By": "PatNum", "When": ["Kind", "ShowsColors"]},
+                                                {"Types": ["code.*"], "By": "All", "When": ["Kind"], "With": "ShadeNums"}], "Also": ["NewRows", "Clock", "Preferences"], "Preferences": ["ShowsColors"]})
+        self.assertEqual(warned, "")
+        self.assertEqual(text, 'new ApiChangedBy(new ApiChangedByEvents[] { new ApiChangedByEvents(ApiChangedByMember.Key,"shade.*"),'
+                               'new ApiChangedByEvents(ApiChangedByMember.PatNum,"procedure.*") { When=new[] { "Kind","ShowsColors" } },'
+                               'new ApiChangedByEvents(ApiChangedByMember.All,"code.*") { When=new[] { "Kind" },With="ShadeNums" } },isNewRows:true,isByClock:true,preferences:new[] { "ShowsColors" })')
+
+    def test_an_event_by_user_of_an_answer_without_users_is_the_callers(self):
+        declared = {"Events": [{"Types": ["mark.*"], "By": "UserNum"}]}
+        self.assertIn(" },isUserOfCaller:true)", self.changed(declared)[0])
+        self.assertIn('ApiChangedByMember.EmailAddressNum,"a.*"', self.changed({"Events": [{"Types": ["a.*"], "By": "EmailAddressNum"}]})[0])
+        self.assertNotIn("isUserOfCaller", self.changed(declared, {"type": "object", "properties": {"UserNums": {"type": "array", "items": {"type": "integer"}}}})[0])
+        self.assertNotIn("isUserOfCaller", self.changed({"Events": [{"Types": ["mark.*"], "By": "All"}]})[0])
+
+    def test_an_unknown_word_of_what_changes_a_screen_counts_always_and_is_warned_of(self):
+        for more in ({"By": "ProvNum"}, {"Until": 1}, {"When": ["Gone"]}, {"When": []}, {"With": "Kind"}, {"With": "Gone"}):
+            text, warned = self.changed({"Events": [dict({"Types": ["a.*"], "By": "PatNum", "When": ["Kind"]}, **more), {"Types": ["b.*"], "By": "PatNum"}]})
+            self.assertEqual(text, 'new ApiChangedBy(new ApiChangedByEvents[] { new ApiChangedByEvents(ApiChangedByMember.Unknown,"a.*"),new ApiChangedByEvents(ApiChangedByMember.PatNum,"b.*") })', str(more))
+            self.assertIn("getShades: x-changed-by has an event", warned)
+        for declared, word in (({"Also": ["Weather"]}, "Weather"), ({"Events": [], "Screens": 1}, "Screens")):
+            text, warned = self.changed(declared)
+            self.assertEqual(text, "new ApiChangedBy(new ApiChangedByEvents[] {  },isUnknown:true)")
+            self.assertIn("has " + word, warned)
 
     def test_a_table_without_a_list_has_no_filters(self):
         row_tables = describe(make_bundle())
@@ -291,6 +327,7 @@ class RowTablesTests(unittest.TestCase):
         self.assertEqual([x for x in ("isAsOfAlways", "isAnswerSecret", "screens", "changedBy") if x in plain], [])
         self.assertIn(",isAsOfAlways:true,changedBy:", text(dict(operation("getShade"), **{"x-changed-by": {"Also": ["Date"]}})))
         self.assertIn(",isAsOfAlways:true)", text(dict(operation("getShade"), **{"x-lists": []})))
+        self.assertIn(",isReadsOnly:true,isAsOfAlways:true,changedBy:", text(dict(operation("searchShades"), **{"x-reads-only": True, "x-changed-by": {"Also": ["Date"]}}), "post"))
         self.assertIn(",isAnswerSecret:true)", text(operation("getColorList", {"type": "array", "items": ref("ColorList")})))
         self.assertNotIn("isAnswerSecret", text(operation("createColorList", ref("Shade"), ref("ColorList")), "post"))
         self.assertIn(',screens:new[] { "getShade","getOther" })', text(dict(operation("saveShade"), **{"x-screens": ["getShade", "getOther"]}), "post"))

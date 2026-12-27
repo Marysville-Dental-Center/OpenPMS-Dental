@@ -160,8 +160,11 @@
 # checkCommOptOut, checkEmailTrust, searchEmailMessages, searchTasks); the saves of these screens can answer with them (x-screens).
 # 118 filters on 71 lists that an index serves, most of them with up to 1,000 keys in one call (GetMany reads those tables by their own keys); the program's status, the signed-in sessions of
 # a computer and the front desk's kiosks (getProgramStatus, listAuthSessions, closeWorkstationSessions, listFrontdeskKiosks and what belongs to them).
+# API-READS, fourth round, to e2ffc65 with the account, the statements and the lists that staff work down as whole screens (getAccountModule, getAccountServiceDateView, listAppointmentWorklist, listConfirmations,
+# listRecallList, listRecallReminders, getRecallUndoCount, listReactivationList, getBillingList, getStatementEdit), the addresses a mailbox knows (listEmailContacts), and the new words of what makes a screen
+# out of date: when an event counts (When), what has to be asked again (With), the record itself (Key) and a list of rows that newly belong in it (NewRows).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=f01e07e230ae54444d3e2a543f47ba3c5f9c7577
+commit=e2ffc65706b13a6324ec081d42c56fc939b70dda
 version=1.0.0-draft
-bundle-sha256=8064203d0031a8f65e552009327bba2df923cd6b89ca97f52f39e72531d95223
+bundle-sha256=369bfbeed249c12e3b1538c5e8a7e56bd837f83289d09d9a86941c4172d28640
