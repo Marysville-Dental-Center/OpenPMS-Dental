@@ -30,6 +30,24 @@ namespace BCLAIMTests {
 			}
 		}
 
+		///<summary>LS-6: with nothing selected the windows choose the rows themselves; a claim that is being sent, or that may have gone, is not among them.</summary>
+		[TestMethod]
+		public void InsuranceClaims_ChoosesNoOpenClaim_ByItself() {
+			string source=File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDental\Forms\FormClaimsSend.cs"));
+			string[] arrayLines=Array.FindAll(source.Replace("\r\n","\n").Split('\n'),x => Regex.IsMatch(x,@"^\s*if\(.*\w+\.CanSendElect\b.*\) ?\{"));
+			string[] arrayAsking=Array.FindAll(arrayLines,x => x.Contains("!LegacySends_IsOpen("));
+			Assert.AreEqual(3,arrayAsking.Length,"Send E-Claims with and without a clearinghouse chosen, and Print.");
+			string[] arrayOthers=Array.FindAll(arrayLines,x => !x.Contains("!LegacySends_IsOpen("));
+			Assert.AreEqual(2,arrayOthers.Length,"The clearinghouse's name in a row that is selected already. A new one: does it choose claims?\n"+string.Join("\n",arrayOthers));
+		}
+
+		///<summary>LS-6: asked before the paper comes out, and before the questions that a send asks; every way to send or print goes through it (ODOPTSTests/MayBeWithPayerWindowTests).</summary>
+		[TestMethod]
+		public void EveryWayToSendOrPrint_AsksForOpenSendsFirst() {
+			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static bool ConfirmMayBeWithPayer(","\n\t\t}\n");
+			AssertOrder(confirm,"if(!LegacySendL.CanSendOrPrint(listClaimNums,out listClaimNumsConfirmed,isOthersStay)) {","return false;","GetWarned");
+		}
+
 		private const string EDIT_CLAIM=@"OpenPmsDental\Forms\FormClaimEdit.cs";
 
 		///<summary>Bug 15: the log said "Claim sent from Claim Edit Window." and the window closed, whatever became of the send.</summary>

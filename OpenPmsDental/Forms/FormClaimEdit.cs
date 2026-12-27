@@ -457,6 +457,7 @@ namespace OpenPmsDental{
 			Narrative_Init();//SCRIBE-7: Write Narrative... under the note, while documents are drafted from the chart
 			Lock_Init(isReadOnlyAlready:_isNotAuthorized || _isClinicHidden);//FB-2d-1 part C: one person at a time
 			Delivery_Init();//CH-DELIVERY: the Delivery row of a claim sent through the OpenPMS API, read off the UI thread
+			LegacySend_Init();//LEGACY-SEND: the same row for a claim that the program is sending, or that may have gone
 			Seat_Init();//SEAT-DATE-2: the strip of a claim waiting for its seat, read off the UI thread
 		}
 

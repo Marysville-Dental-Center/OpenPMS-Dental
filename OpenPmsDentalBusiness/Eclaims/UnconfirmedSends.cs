@@ -89,10 +89,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return dictUnconfirmed;
 		}
 
+		private const string WarningEnd="Ask the clearinghouse before sending again even if it is not listed there.";
+
+		///<summary>LEGACY-SEND, slice LS-6: the warnings without GetWarning's: Insurance Claims shows the OpenPMS API's own state of the claim instead, which says the same.</summary>
+		public static string RemoveWarning(string? warnings) {
+			string text=warnings??"";
+			int index=text.IndexOf(Lans.g("Eclaims","May have been sent")+" ",StringComparison.Ordinal);
+			string end=Lans.g("Eclaims",WarningEnd);
+			int indexEnd=index<0 ? -1 : text.IndexOf(end,index,StringComparison.Ordinal);
+			if(indexEnd<0) {
+				return text;
+			}
+			string before=text.Substring(0,index);
+			string after=text.Substring(indexEnd+end.Length);
+			return before+(after.StartsWith(", ",StringComparison.Ordinal) ? after.Substring(2) : after);
+		}
+
 		///<summary>The warning Send Claims shows on the claim, short. Not listed yet is not "not arrived" (owner, 2026-12-24). No comma: some windows split the warnings at commas.</summary>
 		public static string GetWarning(DateTime dateTimeTried) {
 			return Lans.g("Eclaims","May have been sent")+" "+dateTimeTried.ToString("g",CultureInfo.CurrentCulture)+". "
-				+Lans.g("Eclaims","Ask the clearinghouse before sending again even if it is not listed there.");
+				+Lans.g("Eclaims",WarningEnd);
 		}
 
 		///<summary>Puts the warning first on the waiting claims it concerns.</summary>

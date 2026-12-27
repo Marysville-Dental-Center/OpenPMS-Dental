@@ -17,6 +17,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		LegacyClaimSend Get(long legacySendNum);
 		///<summary>Those of the claim that are still open.</summary>
 		List<LegacyClaimSend> ListOpen(long claimNum);
+		///<summary>A person's word on these claims of the send: whether they went. Null when a question was cancelled.</summary>
+		LegacyClaimSend? Settle(long legacySendNum,bool isSent,string computerName,Func<ApiQuestion,string?> funcAsk,List<long> listClaimNums);
 		LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest);
 		LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest);
 		ImportLegacyReportResponse ImportReport(ImportLegacyReportRequest importLegacyReportRequest,string idempotencyKey);
@@ -48,6 +50,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		public List<LegacyClaimSend> ListOpen(long claimNum) {
 			return ApiClaims.ListLegacyClaimSendsOpen(claimNum,_isBackground);
+		}
+
+		public LegacyClaimSend? Settle(long legacySendNum,bool isSent,string computerName,Func<ApiQuestion,string?> funcAsk,List<long> listClaimNums) {
+			return ApiClaims.SettleLegacyClaimSend(legacySendNum,isSent,computerName,funcAsk,listClaimNums);
 		}
 
 		public LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest) {

@@ -70,9 +70,15 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<LegacyClaimSendList>(new ApiCall(ApiOperations.ListLegacyClaimSends) { Query=listQuery,IsBackground=isBackground }).Value?.Items??new List<LegacyClaimSend>();
 		}
 
+		///<summary>listLegacyClaimSends: whether the program sent claims since then through a clearinghouse of which isCounted says so. Throws ApiException.</summary>
+		public static bool HasLegacyClaimSendsSince(DateTimeOffset dateTimeSince,Func<long,bool> isCounted) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("State","Sent") };
+			return Send<LegacyClaimSendList>(new ApiCall(ApiOperations.ListLegacyClaimSends) { Query=listQuery }).Value?.Items.Any(x => x.DateTimeBegun>=dateTimeSince && isCounted(x.ClearinghouseNum))==true;
+		}
+
 		///<summary>settleLegacyClaimSend: a person's word on a send nobody knows the result of: whether it went. listClaimNums: only these of its claims; null for all still open. The next
-		///insurance's question, when the claims now sent are received as no payment, is asked through funcAsk. Null when it was cancelled: nothing is settled. Not called yet: its place is
-		///Send Claims and Edit Claim (slice LS-6). Throws ApiException.</summary>
+		///insurance's question, when the claims now sent are received as no payment, is asked through funcAsk. Null when it was cancelled: nothing is settled. Called by
+		///Insurance Claims and Edit Claim (LegacySettler). Throws ApiException.</summary>
 		public static LegacyClaimSend? SettleLegacyClaimSend(long legacySendNum,bool isSent,string computerName,Func<ApiQuestion,string?> funcAsk,List<long>? listClaimNums=null) {
 			SettleLegacyClaimSendRequest settleLegacyClaimSendRequest=new SettleLegacyClaimSendRequest { Outcome=isSent ? "Sent" : "NotSent",ComputerName=computerName,
 				ClaimNums=listClaimNums==null ? null : Distinct(listClaimNums) };

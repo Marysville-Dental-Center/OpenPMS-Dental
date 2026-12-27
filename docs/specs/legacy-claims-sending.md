@@ -1,6 +1,6 @@
 # Legacy Open Dental claims: sending only (LEGACY-SEND)
 
-Status (2026-12-25): **slices LS-0, LS-4 and LS-5 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md), [LS-5](../port-notes/LEGACY-LS5.md)); LS-4 and LS-5 are off at every practice until the service lists the feature and the second row of section 9 exists (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
+Status (2026-12-27): **slices LS-0, LS-4, LS-5 and LS-6 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md), [LS-5](../port-notes/LEGACY-LS5.md), [LS-6](../port-notes/LEGACY-LS6.md)); LS-4 to LS-6 are off at every practice until the service lists the feature and the second row of section 9 exists (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
 [claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day, and
 the API's session those of section 12 the day after.
@@ -339,7 +339,9 @@ running. This rule ends bugs 1 and 4.
 **settleLegacyClaimSend:** `Outcome` (`Sent` or `NotSent`), `ClaimNums` when only some of the batch. Before `DateTimeExpected` it is refused, `409 send_running`, but for
 the same user on the same computer. `Sent` writes what the result `Sent` writes, without a text, and the log line "Marked as sent by hand after an interrupted send.";
 `NotSent` what `NotSent` writes, and "Marked as not sent after an interrupted send." Permission **Send Claims**: who may send a claim may say whether it went. Asked before
-"It did not go out": "Check with the payer or the clearinghouse first. If the claim did go out, it will reach the payer twice when it is sent again. Did it not go out?"
+"It did not go out", with No as the default: "Check with the payer or the clearinghouse first. A claim that is not listed there may still have arrived. If a claim did go out, it will reach the payer twice when it is
+sent again. Did the payer or the clearinghouse say that they do not have it?" "It went out" asks nothing more. When other claims of the same send are open too, the window names them and asks whether the answer is the
+same for them (Yes, No, Cancel).
 
 ### 6.6 Requests that are not a claim's send
 
@@ -461,23 +463,22 @@ then, and a send that was begun is ended from the journal. During the hand-over 
 3:05 PM while it was sending claims, and this file of them is still in the export folder: ... Look in the clearinghouse's own program first. If the claims are there already, or were sent again since with another file, delete
 this file. Otherwise they could go twice.", with the claims' names.
 
-**Settling by hand** (LS-6): `409` `send_settled` with the state `Sent` means that the API found the batch at its own clearinghouse. The window says so, "The OpenPMS API has the batch, so the claims count as sent.", and shows
-them as sent.
+**Settling by hand** (LS-6): `409` `send_settled` with the state `Sent` means that the API found the batch at its own clearinghouse. The window shows the API's
+words and "So it counts as sent, and there is nothing more to do.", and shows them as sent.
 
-Places by [ui-organization.md](ui-organization.md): no new window, menu item or toolbar button (U1, U12); the state shows where the claim is.
+Places by [ui-organization.md](ui-organization.md): no new window, main menu item or toolbar button (U1, U12); the state shows where the claim is.
 
 | Window | Shows |
 |---|---|
-| **Send Claims** | as today. A claim being sent stays in the list, not selectable for a send, Missing Info "Being sent since 3:05 PM by {user} on {computer}" or, unknown, "May have been sent (12/22/2026 3:05 PM). Settle it before sending again.", in the grid's right-click menu **It Went Out** and **It Did Not Go Out**. The history's Note says the same |
-| **Edit Claim** | the Delivery row, which exists for the API's deliveries, shows a send through any connection: "Being sent ...", "May have been sent ...", with the same two buttons in the row. Send, Resend, Save, Delete and Print give the reason when pressed. Reverse works again |
+| **Insurance Claims** (Send Claims) | as today. A claim being sent stays in the list; a send or a print with it selected stops with the reason and leaves the others selected, and with nothing selected it is left out. Missing Info "Being sent since 3:05 PM by {user} on {computer}" or, unknown, "May have been sent (12/22/2026 3:05 PM). Settle it before sending again.", in the grid's right-click menu **It Went Out** and **It Did Not Go Out**. The history's Note says the same |
+| **Edit Claim** | the Delivery row, which exists for the API's deliveries, shows a send through any connection: "Being sent ...", "May have been sent ...", with the same two buttons in the row. Send, Resend, Save, Delete and Print give the reason when pressed. Reverse works again with LS-7 |
 | **Get Reports** | as today; a report the API refuses is named with its reason and stays in the folder |
 | **Claims to Send** | as with the setting off; an unknown send of the program is not there: its home is Send Claims |
-| **Alerts** | one alert while a send is unknown: "A claim may have been sent: settle it", opening Edit Claim, or Send Claims for a batch |
+| **Alerts** | one alert while a send is unknown: "A claim may have been sent: settle it", opening Edit Claim; for a batch on its first claim, where one answer can settle all of them |
 | **Clearinghouses**, the setting's line (`ClaimsLegacySetting.TextLegacyHelp`, :43) | "On: Open PMS sends claims and gets reports through the clearinghouses above. Off: the OpenPMS API does. Claims are made and kept by the OpenPMS API either way." The setting keeps its name |
 
-With the API away nothing is sent: "The OpenPMS API does not answer, so no claim was sent." Gallery at 100% and 150%: Send Claims with a claim being sent and one unknown,
-Edit Claim the same, Clearinghouses. A new how-to guide, "Send claims through your own clearinghouse connection", with what to do about an unknown send; the texts in [the
-API connection's guide](../how-to/send-claims-through-the-openpms-api.md) that say who makes claims.
+With the API away nothing is sent or printed: "The OpenPMS API does not answer, so no claim was sent or printed. Try again in a minute." The guide for staff:
+[send claims through your own clearinghouse connection](../how-to/send-claims-through-your-own-clearinghouse.md), with what to do about an unknown send.
 
 ### 8.4 When the answer cannot be trusted (LS-4)
 
@@ -527,7 +528,8 @@ it refuse the area while a computer signed in with an older program is active?
 and while a delivery of the API is open. **No longer because claims wait** (`ClaimsQueued` counts every claim in `W`): waiting claims belong to the API either way, and
 whoever sends next takes them. One that waits for its procedures' seat still counts. The API's text for staff gets "2 claims being sent by Open PMS, or not known to have
 gone out". After the change every computer restarts Open PMS, as today; an open Send Claims gets `claims_sent_by_api` or `claims_sent_by_program` and says so. Off: reports
-of claims sent earlier through the old connections no longer arrive by themselves; Setup says "Get Reports first" when such sends are younger than 14 days.
+of claims sent earlier through the old connections no longer arrive by themselves; Clearinghouses says "Get Reports first" when such sends are younger than 14 days, and asks whether to
+switch anyway.
 
 ## 10. The API's jobs with the setting on
 
@@ -669,7 +671,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |
 | LS-4 | **Built** ([port note](../port-notes/LEGACY-LS4.md)), off until the feature and the second row are there. The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests, the version with the heartbeat, Canada refused. An acknowledgement of `submitClearinghouseBatch` is always this batch's own (specification `fe8ef7e`): the same 837 asked for again, also with other dates and times in `ISA`, `GS` and `BHT`, gets its first one. Another batch with the same numbers within 14 days is `409` `batch_number_in_use`: not sent, and the claims go with the next number. The service also answers `409` `record_busy` while a batch with the same numbers is being taken in (ask again), and a rejected batch holds no numbers; the specification does not say either yet. The program does both (`OpenPmsApiClearinghouse.SendBatch`) | LS-1, the stand-in API |
 | LS-5 | **Built** ([port note](../port-notes/LEGACY-LS5.md)), off as LS-4 is, but for the attachments' save. The program: reports, attachments' saves, eligibility | LS-4 |
-| LS-6 | The windows, the texts, the alert, the how-to guide, the gallery | LS-4 |
+| LS-6 | **Built** ([port note](../port-notes/LEGACY-LS6.md)), off as LS-4 is. There already from LS-4 and LS-5: the texts of a send and of its refusals, those after a stop, the calls for settling, the history's Note, the alert that opens Edit Claim, a refused report. Built: Insurance Claims' and Edit Claim's states with It Went Out and It Did Not Go Out, the check before each send and print, Clearinghouses' line and "Get Reports first", the guide, the gallery | LS-4 |
 | LS-7 | Canada: the service's rules, then sending, answers, reversal, outstanding transactions | its own step, later (section 11, 1) |
 | LS-8 | The step-by-step review of sections 2 to 4 against both sides; the program against the real service on a scratch database; the schema step, last, with the release | all but LS-7 |
 

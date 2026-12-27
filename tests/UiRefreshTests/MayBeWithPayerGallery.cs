@@ -122,7 +122,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The window as on a screen of that scale, as PredetDoubtGallery lays it out.</summary>
-		private static void LayOutAt(FormODBase formODBase,float scale) {
+		internal static void LayOutAt(FormODBase formODBase,float scale) {
 			LayoutManagerForms layoutManager=formODBase.GetLayoutManager();
 			layoutManager.SetScaleMS(scale);
 			System.Drawing.Size sizeClient=new System.Drawing.Size(layoutManager.Scale(layoutManager.SizeClientOriginal.Width),layoutManager.Scale(layoutManager.SizeClientOriginal.Height));

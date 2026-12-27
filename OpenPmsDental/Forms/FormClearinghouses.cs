@@ -218,7 +218,9 @@ namespace OpenPmsDental{
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): the Claims group under the list, the list 62 px shorter for it: Legacy
 		///Open Dental claims and the time the OpenPMS API makes each day's claims (Load: when this computer has an OpenPMS API address).</summary>
 		private void MakeGroupClaims() {
-			int heightGroup=LayoutManager.Scale(58);
+			bool isSendingOnlyRow=ClaimsLegacySetting.IsSendingOnlyRow();//LEGACY-SEND: the setting then says only who sends, in a longer line
+			int heightHelp=LayoutManager.Scale(isSendingOnlyRow ? 50 : 36);
+			int heightGroup=LayoutManager.Scale(22)+heightHelp;
 			int gap=LayoutManager.Scale(4);
 			LayoutManager.MoveHeight(gridMain,gridMain.Height-heightGroup-gap);
 			_groupClaims=new OpenPmsDental.UI.GroupBox();
@@ -234,8 +236,8 @@ namespace OpenPmsDental{
 			_checkLegacyClaims.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(10),LayoutManager.Scale(22),LayoutManager.Scale(190),LayoutManager.Scale(20));
 			Label labelLegacyClaims=new Label();
 			labelLegacyClaims.Name="labelLegacyClaims";
-			labelLegacyClaims.Text=Lan.g(this,ClaimsLegacySetting.TextLegacyHelp);
-			labelLegacyClaims.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(204),LayoutManager.Scale(16),LayoutManager.Scale(420),LayoutManager.Scale(36));
+			labelLegacyClaims.Text=Lan.g(this,ClaimsLegacySetting.GetTextLegacyHelp(isSendingOnlyRow));
+			labelLegacyClaims.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(204),LayoutManager.Scale(16),LayoutManager.Scale(420),heightHelp);
 			labelLegacyClaims.TextAlign=System.Drawing.ContentAlignment.MiddleLeft;
 			Label labelClaimCreationTime=new Label();
 			labelClaimCreationTime.Name="labelClaimCreationTime";
@@ -286,6 +288,12 @@ namespace OpenPmsDental{
 			}
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				_checkLegacyClaims.Checked=ClaimsLegacySetting.IsLegacyOn();
+				return false;
+			}
+			if(ClaimsLegacySetting.IsReportsFirst(_checkLegacyClaims.Checked,ClaimsLegacySetting.TryGetOwner(),DateTimeOffset.UtcNow,
+					x => OpenPmsDentalBusiness.Api.ApiClaims.HasLegacyClaimSendsSince(x,y => Clearinghouses.GetClearinghouse(y)?.CommBridge!=EclaimsCommBridge.OpenPmsApi))
+				&& MessageBox.Show(this,Lan.g(this,ClaimsLegacySetting.TextReportsFirst),"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+			{
 				return false;
 			}
 			try {

@@ -167,6 +167,17 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "","","","true","","" },listRequests.Select(x => x.GetHeader("Openpms-Background")).ToList(),"What the program asks by itself keeps no session open.");
 		}
 
+		///<summary>Before the setting is switched off: sends of the last days whose reports would no longer come by themselves. Those that went through the OpenPMS API's own connection do not count.</summary>
+		[TestMethod]
+		public void SendsOfTheLastDays_ThroughAnotherClearinghouse() {
+			DateTimeOffset dateTimeBegun=new DateTimeOffset(2026,12,25,18,0,0,TimeSpan.Zero);//Send's
+			Fake.AnswerJson("listLegacyClaimSends",new { Items=new[] { Send("Sent") },ServerDateTime="2026-12-25T18:00:00Z" });
+			Assert.IsTrue(ApiClaims.HasLegacyClaimSendsSince(dateTimeBegun,x => x==3));
+			Assert.AreEqual("?State=Sent",Fake.Calls.Single().Query);
+			Assert.IsFalse(ApiClaims.HasLegacyClaimSendsSince(dateTimeBegun.AddSeconds(1),x => true));
+			Assert.IsFalse(ApiClaims.HasLegacyClaimSendsSince(dateTimeBegun,x => false));
+		}
+
 		[TestMethod]
 		public void TheRequestsThatAreNoSend_AsTheSpecificationHasThem() {
 			Fake.AnswerJson("beginLegacyRequest",new { LegacyRequestNum=5,Kind="ClaimValidation",State="Waiting",DateTimeExpected="2026-12-25T18:15:00Z",BatchNumber=42 });

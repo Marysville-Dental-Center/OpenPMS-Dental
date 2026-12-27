@@ -55,6 +55,14 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The line beside it in Clearinghouses.</summary>
 		public const string TextLegacyHelp="On: Open PMS makes and sends claims itself, through the clearinghouses above. Off: the OpenPMS API "
 			+"does, once it serves claims.";
+		///<summary>LEGACY-SEND, slice LS-6: the same line once the second row is there: the setting says only who sends.</summary>
+		public const string TextLegacyHelpSendingOnly="On: Open PMS sends claims and gets reports through the clearinghouses above. Off: the OpenPMS API does. Claims are made and kept by the OpenPMS API "
+			+"either way.";
+		///<summary>Before the setting is switched off while reports of the program's own sends may still come (section 9).</summary>
+		public const string TextReportsFirst="Open PMS sent claims through the clearinghouses above in the last 14 days. Once the OpenPMS API sends the claims, the reports about them no longer arrive by "
+			+"themselves.\r\n\r\nClick Get Reports in Insurance Claims first. Change the setting now anyway?";
+		///<summary>How long reports of a claim are expected.</summary>
+		public const int DAYS_REPORTS=14;
 		///<summary>What a send, a reversal or a request over Canada's network says while the program sends and the API keeps the claims.</summary>
 		public const string TextCanadaNotSent="This version of Open PMS does not send to Canada's claim network while the OpenPMS API keeps the claims. Nothing was sent.";
 		public const string TextCanadaNotStarted="This version of Open PMS does not start on a computer set to Canada while Legacy Open Dental claims is on: the OpenPMS API keeps the "
@@ -74,6 +82,25 @@ namespace OpenPmsDentalBusiness {
 		///stray value neither component wrote never hands the area to the API.</summary>
 		public static bool IsLegacyOnFromValue(string? value) {
 			return value?.Trim()!="0";
+		}
+
+		public static string GetTextLegacyHelp(bool isSendingOnlyRow) {
+			return isSendingOnlyRow ? TextLegacyHelpSendingOnly : TextLegacyHelp;
+		}
+
+		///<summary>LEGACY-SEND, slice LS-6: whether staff read TextReportsFirst before the change: only when the program stops sending for the API, and it sent something lately through a connection of its
+		///own. funcHasSendsSince asks the API; when it does not answer, the change itself says so.</summary>
+		public static bool IsReportsFirst(bool isOnNew,ClaimsAreaOwner? claimsAreaOwner,DateTimeOffset dateTimeNow,Func<DateTimeOffset,bool> funcHasSendsSince) {
+			if(isOnNew || claimsAreaOwner!=ClaimsAreaOwner.ApiProgramSends) {
+				return false;
+			}
+			try {
+				return funcHasSendsSince(dateTimeNow.AddDays(-DAYS_REPORTS));
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: the sends of the last days were not read: "+ex.ToLogLine());
+				return false;
+			}
 		}
 
 		///<summary>Whether the second row is there with 1 (from the cache).</summary>

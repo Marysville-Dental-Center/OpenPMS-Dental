@@ -97,6 +97,7 @@ namespace OpenPmsDental {
 			butSendAgain.Enabled=comboClaimStatus.Enabled;//a read-only window (not authorized, clinic hidden, someone else has the claim) changes no status
 			butSendNow.Visible=isSendAgainShown;//CH-SENDNOW (Visible reads false while the window is not shown, so the value itself)
 			butSendNow.Enabled=comboClaimStatus.Enabled;
+			LegacySend_ShowRow();//LEGACY-SEND: a send of the program that is still open goes before
 		}
 
 		private void butClaimsToSend_Click(object? sender,EventArgs e) {

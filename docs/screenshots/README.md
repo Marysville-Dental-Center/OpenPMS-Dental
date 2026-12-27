@@ -179,6 +179,9 @@ changes with the day it is drawn.
 
 `howto-claim-may-be-with-payer.png` is `7-insurance-claims-send-or-print.png` of `MayBeWithPayerGallery` (`OPMS_MAYBEPAYER_GALLERY` names the folder), without the window's shadow.
 
+`howto-own-clearinghouse-insurance-claims.png`, `howto-own-clearinghouse-edit-claim.png` and `howto-own-clearinghouse-setting.png` are `after/1-insurance-claims-100.png`,
+`after/2-edit-claim-may-have-been-sent-100.png` and `after/3-clearinghouses-100.png` of `LegacySendGallery` (`OPMS_LEGACYLS6_GALLERY` names the folder).
+
 `howto-account-claim-delivery.png` is the Patient Account list cut from `after/account-100.png` of `AccountClaimDeliveryGallery` (`OPMS_ACCTDELIVERY_GALLERY` names the folder).
 
 `howto-card-transactions.png`, `howto-card-transaction-settle.png` and `howto-unfinished-save-settle.png` are the pictures of `FitGallery` at 100% of Card Transactions (state `cards-settle`) and of its Settle (states

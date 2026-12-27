@@ -112,6 +112,5 @@ refusal nobody saw, a setting that cannot be read, the fee with the setting off,
 ## What the next slices find
 
 - **LS-5** is built: [reports, attachments and eligibility](LEGACY-LS5.md).
-- **LS-6:** `ApiClaims.SettleLegacyClaimSend` and `ListLegacyClaimSendsOpen` are there and tested; no window calls the first. The texts of a send are in `LegacySender`, and the setting's line in Clearinghouses
-  (`ClaimsLegacySetting.TextLegacyHelp`) is the old one.
+- **LS-6** is built: [the windows, and a person's word on a claim that may have gone](LEGACY-LS6.md).
 - **LS-8:** the schema step, then the note in [api-migration.md](../specs/api-migration.md) and the documents the design's section 15 names.

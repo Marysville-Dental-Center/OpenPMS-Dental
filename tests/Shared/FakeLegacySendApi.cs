@@ -159,6 +159,38 @@ namespace Shared.Tests {
 			});
 		}
 
+		///<summary>What is asked before claims are settled as sent; and each word that was given (the send, whether they went, the claims).</summary>
+		public ApiQuestion? QuestionSettle;
+		public readonly List<string> ListSettled=new List<string>();
+
+		///<summary>settleLegacyClaimSend: one still being sent only for its own user on its own computer, and nothing that is known already another way.</summary>
+		public LegacyClaimSend? Settle(long legacySendNum,bool isSent,string computerName,Func<ApiQuestion,string?> funcAsk,List<long> listClaimNums) {
+			return Do("settleLegacyClaimSend",() => {
+				string want=isSent ? "Sent" : "NotSent";
+				Send send=ListSends.FirstOrDefault(x => x.Answer.LegacySendNum==legacySendNum)??throw Refuse("settleLegacyClaimSend",404,"not_found");
+				List<LegacyClaimSendClaimsItem> listItems=send.Answer.Claims.FindAll(x => listClaimNums.Contains(x.ClaimNum));
+				if(listItems.Any(x => x.State!="Sending" && x.State!="Unknown" && x.State!=want)) {
+					throw Refuse("settleLegacyClaimSend",409,"send_settled");
+				}
+				if(listItems.Any(x => x.State=="Sending") && (send.Answer.UserNum!=UserNum || send.Answer.ComputerName!=computerName)) {
+					throw Refuse("settleLegacyClaimSend",409,"send_running");
+				}
+				if(isSent && QuestionSettle!=null && !QuestionSettle.Choices.Any(x => x.value==funcAsk(QuestionSettle))) {
+					return null;
+				}
+				ListSettled.Add(legacySendNum+" "+want+" "+string.Join(",",listClaimNums));
+				foreach(LegacyClaimSendClaimsItem item in listItems) {
+					item.State=want;
+					item.SettledBy="Person";
+					if(isSent) {
+						HashSetSent.Add(item.ClaimNum);
+					}
+				}
+				SetState(send);
+				return send.Answer;
+			});
+		}
+
 		///<summary>A person's word, on a send that is not known.</summary>
 		public void Settle(long claimNum,bool isSent) {
 			PassTime();

@@ -1150,7 +1150,9 @@ namespace OpenPmsDental {
 		public static bool ConfirmMayBeWithPayer(List<long> listClaimNums,out List<long> listClaimNumsConfirmed,long deliveryNumConfirmed=0,bool isOthersStay=false,
 			List<long> listClaimNumsAsked=null)
 		{
-			listClaimNumsConfirmed=new List<long>();
+			if(!LegacySendL.CanSendOrPrint(listClaimNums,out listClaimNumsConfirmed,isOthersStay)) {//LEGACY-SEND: being sent, or nobody knows whether it went
+				return false;
+			}
 			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
 				return true;
 			}

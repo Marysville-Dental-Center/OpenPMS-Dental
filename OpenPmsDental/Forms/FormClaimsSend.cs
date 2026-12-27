@@ -69,6 +69,7 @@ namespace OpenPmsDental{
 			_claimSendQueueItemArrayQueueAll.ForEach(x => x.MissingData="(validated when sending)");
 			_listNumberOfClaims=new List<int>();
 			contextMenuStatus.Items.Add(Lan.g(this,"Go to Account"),null,new EventHandler(GotoAccount_Clicked));
+			LegacySends_AddMenuItems();//LEGACY-SEND: It Went Out and It Did Not Go Out
 			ToolStripMenuItem menuItemDeleteClaim=new ToolStripMenuItem();
 			menuItemDeleteClaim.Name="menuItemDeleteClaim";
 			menuItemDeleteClaim.Text=Lan.g(this,"Delete Claim");
@@ -153,6 +154,7 @@ namespace OpenPmsDental{
 			}
 			FillHistory();
 			SetFilterControlsAndAction(() => FillGrid(isRefreshRequired: false),500,textCarrier,textProv,textProc);
+			LegacySends_Init();//LEGACY-SEND: the claims being sent, or that may have gone
 		}
 
 		public void FillClinicsList(long claimCustomTrackingNum) {//Not using ComboBoxClinicPicker due to adding number of unsent clinics to label of each item
@@ -288,6 +290,7 @@ namespace OpenPmsDental{
 			else {
 				menuItemDeleteClaim.Visible=false;
 			}
+			LegacySends_MenuPopup();
 		}
 
 		private void menuItemDeleteClaim_Click(object sender,EventArgs e) {
@@ -378,6 +381,7 @@ namespace OpenPmsDental{
 					}
 				}
 				_claimSendQueueItemArrayQueueAll=claimSendQueueItemArray;
+				LegacySends_RequestRead();
 			}
 			//Get filtered list from list all
 			ClaimSendQueueItem[] claimSendQueueItemArrayFiltered=GetListQueueFiltered();//We update the class wide variable because it is used in double clicking and other events.
@@ -432,19 +436,21 @@ namespace OpenPmsDental{
 						break;
 				}
 				if(!claimSendQueueItemArrayFiltered[i].CanSendElect) {
+					(string warnings,string missingInfo)=LegacySends_GetCells(claimSendQueueItemArrayFiltered[i].ClaimNum,"","");
 					row.Cells.Add("Paper");
-					row.Cells.Add("");
-					row.Cells.Add("");
+					row.Cells.Add(warnings);
+					row.Cells.Add(missingInfo);
 				}
 				else{
 					row.Cells.Add(ClearinghouseL.GetDescript(claimSendQueueItemArrayFiltered[i].ClearinghouseNum));
-					row.Cells.Add(claimSendQueueItemArrayFiltered[i].Warnings);
 					if(claimSendQueueItemArrayFiltered[i].MissingData.Contains(Eclaims.GetNoProceduresOnClaimMessage()) && !claimSendQueueItemArrayFiltered[i].MissingData.Contains("and delete this one")) {
 						string deleteString=" and delete this one";
 						int insertPosition=claimSendQueueItemArrayFiltered[i].MissingData.IndexOf(Eclaims.GetNoProceduresOnClaimMessage())+Eclaims.GetNoProceduresOnClaimMessage().Length;
 						claimSendQueueItemArrayFiltered[i].MissingData=claimSendQueueItemArrayFiltered[i].MissingData.Insert(insertPosition,deleteString);
 					}
-					row.Cells.Add(claimSendQueueItemArrayFiltered[i].MissingData);
+					(string warnings,string missingInfo)=LegacySends_GetCells(claimSendQueueItemArrayFiltered[i].ClaimNum,claimSendQueueItemArrayFiltered[i].Warnings,claimSendQueueItemArrayFiltered[i].MissingData);
+					row.Cells.Add(warnings);
+					row.Cells.Add(missingInfo);
 				}
 				row.Cells.Add(claimSendQueueItemArrayFiltered[i].Ordinal.ToString());
 				row.Cells.Add(claimSendQueueItemArrayFiltered[i].ProcedureCodeString);
@@ -629,7 +635,7 @@ namespace OpenPmsDental{
 			if(gridMain.SelectedTags<ClaimSendQueueItem>().Count==0){
 				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
 					ClaimSendQueueItem claimSendQueueItem=(ClaimSendQueueItem)gridMain.ListGridRows[i].Tag;
-					if((claimSendQueueItem.ClaimStatus=="W" || claimSendQueueItem.ClaimStatus=="P") && !claimSendQueueItem.CanSendElect){
+					if((claimSendQueueItem.ClaimStatus=="W" || claimSendQueueItem.ClaimStatus=="P") && !claimSendQueueItem.CanSendElect && !LegacySends_IsOpen(claimSendQueueItem.ClaimNum)){
 						gridMain.SetSelected(i,true);
 					}
 				}
@@ -785,7 +791,7 @@ namespace OpenPmsDental{
 			if(gridMain.SelectedTags<ClaimSendQueueItem>().Count==0){//if none are selected
 				for(int i=0;i<gridMain.ListGridRows.Count;i++) {//loop through all rows
 					ClaimSendQueueItem claimSendQueueItem=(ClaimSendQueueItem)gridMain.ListGridRows[i].Tag;
-					if(claimSendQueueItem.CanSendElect) {
+					if(claimSendQueueItem.CanSendElect && !LegacySends_IsOpen(claimSendQueueItem.ClaimNum)) {
 						if(hqClearinghouseNum==0) {//they did not use the dropdown list for specific clearinghouse
 							//If clearinghouse is zero because they just pushed the button instead of using the dropdown list,
 							//then don't check the clearinghouse of each claim.  Just select them if they are electronic.
@@ -808,7 +814,7 @@ namespace OpenPmsDental{
 					//}
 					for(int i=0;i<gridMain.ListGridRows.Count;i++) {//loop through all filtered rows
 						ClaimSendQueueItem queueItem=(ClaimSendQueueItem)gridMain.ListGridRows[i].Tag;
-						if(queueItem.CanSendElect) {
+						if(queueItem.CanSendElect && !LegacySends_IsOpen(queueItem.ClaimNum)) {
 							gridMain.SetSelected(i,true);//this will include other clearinghouses
 						}
 					}
@@ -838,6 +844,9 @@ namespace OpenPmsDental{
 				}
 			}
 			else {//some rows were manually selected by the user
+				if(!LegacySends_CanSendSelected()) {
+					return;
+				}
 				if(hqClearinghouseNum!=0) {//if they used the dropdown list to specify clearinghouse
 					for(int i=0;i<gridMain.SelectedGridRows.Count;i++) {
 						ClaimSendQueueItem claimSendQueueItem=(ClaimSendQueueItem)gridMain.SelectedGridRows[i].Tag;
