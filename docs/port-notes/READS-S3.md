@@ -29,7 +29,7 @@ Handed to its session, the most important first.
 | | Question | Decision |
 |---|---|---|
 | B1 | The pop-ups are asked for by the main window at each change of patient (`FormOpenDental.FillPatientButton`, `Popups.GetForPatient`: three questions), not by the module | **A part `PopUps`** in the answer of each module's screen |
-| B2 | A program link started from the toolbar gets this screen's patient. With masks it would send an empty birth date, or x's for a social security number | **An operation of its own for program links,** by link. It is needed before S3 is switched on |
+| B2 | A program link started from the toolbar gets this screen's patient. With masks it would send an empty birth date, or x's for a social security number | **An operation of its own for program links,** by link ([what each sends](../specs/api-program-links.tsv)). It is needed before S3 is switched on |
 | B3 | The title bar shows the birth date when it is set to (`ShowIDinTitleBar` 3), and the dashboard gets this module's data; neither asks for `PatientDOBView` or the practice's masks | **Both follow the masks** |
 | B4 | An archived patient, and a user without `ArchivedPatientSelect`: the program reads, writes the line of opening, and then clears the screen | **The service refuses** |
 
