@@ -122,6 +122,12 @@ namespace OpenPmsDental {
 			SetEFormHealthDisplay(importRow);
 		}
 
+		///<summary>The row that says that the form contradicts itself (HealthImportMatch.SaysBoth).</summary>
+		private void AddRowOfBoth(string newValDisplay) {
+			_listImportRows.Add(new ImportRow { FieldName="",OldValDisplay="",NewValDisplay=newValDisplay,IsNewValRed=true,
+				ImpValDisplay=Lan.g(this,"(the form says both: ask the patient)"),IsImportRed=true,IsNote=true });
+		}
+
 		private bool IsEFormHealthRow(ImportRow importRow) {
 			return EFormCur!=null && IsHealthRow(importRow);
 		}

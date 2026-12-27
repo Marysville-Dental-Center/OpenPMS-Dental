@@ -204,6 +204,9 @@ it was filled too; and an entry that came or changed after `DateTimeShown` was n
 **A medication list stored as text** (124): every reader of the list goes through `EFormMedList` (the import window, the import by itself, the required fields, the fill window with its print), and the fill window keeps a list that
 nobody changed as it is stored. Tests: `FormImportTextListDbTests`, and `EFormSignatureSaveTests` for the window, its save and the signature.
 
+**None together with an entry** (125, 126): `HealthImportMatch.SaysBoth` decides it for the window, the import by itself and its request to the API; `EForms.ValidateRequired` takes None as the answer to the required fields of its kind.
+Tests: `FormImportBothDbTests`, `ClinicalHealthTests`, `EFormLogicTests`. Pictures: `FormImportGallery` (opt-in).
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.

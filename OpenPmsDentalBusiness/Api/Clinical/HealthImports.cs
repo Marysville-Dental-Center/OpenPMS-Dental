@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			string? typed=listFieldsAll.Find(x => x.DbLink==linkOther)?.ValueString;
 			foreach(EFormField eFormField in EFormImport.OrderStopsFirst(listFields)) {
 				string value=eFormField.ValueString??"";
-				if(eFormField.DbLink==linkNone && value=="X") {
+				if(eFormField.DbLink==linkNone && value=="X" && !HealthImportMatch.SaysBoth(listFieldsAll,linkNone)) {
 					listActive.ForEach(x => actionStop(x.num));
 					listActive.Clear();
 				}

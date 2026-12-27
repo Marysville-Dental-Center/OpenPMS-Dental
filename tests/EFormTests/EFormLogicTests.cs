@@ -116,6 +116,40 @@ namespace EFormTests {
 		#endregion Prefill from guarantor
 
 		#region Auto import
+		///<summary>Bug 126 of docs/specs/api-chart-clinical.md: None answers a required entry of its kind, and an entry a required None. None beside an
+		///entry is refused as before.</summary>
+		[TestMethod]
+		[DataRow("allergiesNone","allergiesOther","allergy:Latex")]
+		[DataRow("problemsNone","problemsOther","problem:Asthma")]
+		public void Required_NoneAndAnEntry_AnswerEachOther(string linkNone,string linkOther,string linkOne) {
+			EFormField eFormFieldNone=Field(EnumEFormFieldType.CheckBox,linkNone,"","None");
+			EFormField eFormFieldTyped=Field(EnumEFormFieldType.TextField,linkOther,"","Others");
+			EFormField eFormFieldYesNo=Field(EnumEFormFieldType.RadioButtons,linkOne,"","One");
+			EForm eForm=Form(eFormFieldNone,eFormFieldTyped,eFormFieldYesNo);
+			eForm.ListEFormFields.ForEach(x => x.IsRequired=true);
+			string GetError() {
+				string error=EForms.ValidateRequired(eForm,isMedNoneChecked:false).ErrorMsg;
+				return error!="" ? error : EForms.Validate(eForm,maskedSSNOld:null).ErrorMsg;
+			}
+			Assert.AreEqual("Others is a required field",GetError());
+			eFormFieldNone.ValueString="X";
+			Assert.AreEqual("",GetError(),"None is the answer to all of them.");
+			eFormFieldNone.ValueString="";
+			eFormFieldTyped.IsRequired=false;
+			eFormFieldYesNo.ValueString="Y";
+			Assert.AreEqual("",GetError(),"An entry: None need not be checked.");
+			eFormFieldYesNo.IsRequired=false;
+			eFormFieldYesNo.ValueString="";
+			eFormFieldTyped.ValueString="Something";
+			Assert.AreEqual("",GetError(),"Typed: the same.");
+			eFormFieldNone.ValueString="X";
+			StringAssert.StartsWith(GetError(),"You cannot have 'None' checked and a");
+			eFormFieldTyped.ValueString="";
+			Assert.AreEqual("",GetError());
+			eFormFieldNone.ValueString="";
+			StringAssert.StartsWith(GetError(),"If you do not have any");
+		}
+
 		[TestMethod]
 		public void AutoImport_OnlyFlaggedVisibleAnsweredLinkedFields() {
 			EFormField eFormFieldFName=Field(EnumEFormFieldType.TextField,"FName","Ann");

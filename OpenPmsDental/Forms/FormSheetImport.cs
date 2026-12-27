@@ -1661,10 +1661,14 @@ namespace OpenPmsDental {
 					_listImportRows.Add(importRow);
 				}
 				bool? isCheckedAllergiesNone=IsCheckedEForm("allergiesNone");
+				if(HealthImportMatch.SaysBoth(EFormCur.ListEFormFields,"allergiesNone",isHiddenToo:true)) {
+					isCheckedAllergiesNone=false;//what the form names counts
+					AddRowOfBoth(Lan.g(this,"None, and an allergy"));
+					List<string> listNamed=HealthImportMatch.GetNamed(EFormCur.ListEFormFields,"allergiesNone",isHiddenToo:true);
+					listAllergiesPat.FindAll(x=>!HealthImportMatch.IsNamed(listNamed,listAllergyDefs.Find(y=>y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)).ForEach(x=>SetRemove(x,"None",isTicked:false));
+				}
 				if(isCheckedAllergiesNone!=null) {
-					//note that this is mutually exclusive with allergiesOther and allergy:...
-					//If this gets hit, none of those will,
-					//and if any of those get hit, this will not.
+					//The fill window lets nobody save None beside allergiesOther and allergy:..., but a form that was filled elsewhere can say both.
 					if(isCheckedAllergiesNone==true) {
 						for(int a=0;a<listAllergiesPat.Count;a++) {
 							SetRemove(listAllergiesPat[a],"None");
@@ -1903,10 +1907,14 @@ namespace OpenPmsDental {
 					_listImportRows.Add(importRow);
 				}
 				bool? isCheckedProblemsNone=IsCheckedEForm("problemsNone");
+				if(HealthImportMatch.SaysBoth(EFormCur.ListEFormFields,"problemsNone",isHiddenToo:true)) {
+					isCheckedProblemsNone=false;//what the form names counts
+					AddRowOfBoth(Lan.g(this,"None, and a problem"));
+					List<string> listNamed=HealthImportMatch.GetNamed(EFormCur.ListEFormFields,"problemsNone",isHiddenToo:true);
+					listDiseasesPat.FindAll(x=>!HealthImportMatch.IsNamed(listNamed,DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote)).ForEach(x=>SetRemove(x,"None",isTicked:false));
+				}
 				if(isCheckedProblemsNone!=null) {
-					//note that this is mutually exclusive with diseasesOther and disease:...
-					//If this gets hit, none of those will,
-					//and if any of those get hit, this will not.
+					//The fill window lets nobody save None beside diseasesOther and disease:..., but a form that was filled elsewhere can say both.
 					if(isCheckedProblemsNone==true) {
 						for(int a=0;a<listDiseasesPat.Count;a++) {
 							SetRemove(listDiseasesPat[a],"None");
@@ -2341,7 +2349,7 @@ namespace OpenPmsDental {
 			if(e.Col!=4) {
 				return;
 			}
-			if(_listImportRows[e.Row].IsSectionHeader) {
+			if(_listImportRows[e.Row].IsSectionHeader || _listImportRows[e.Row].IsNote) {
 				return;
 			}
 			if(!IsImportable(_listImportRows[e.Row])) {
@@ -2382,7 +2390,7 @@ namespace OpenPmsDental {
 			if(e.Col!=3) {
 				return;
 			}
-			if(_listImportRows[e.Row].IsSectionHeader) {
+			if(_listImportRows[e.Row].IsSectionHeader || _listImportRows[e.Row].IsNote) {
 				return;
 			}
 			if(!IsEditable(_listImportRows[e.Row])){
@@ -3691,6 +3699,8 @@ namespace OpenPmsDental {
 			public bool DoImport;
 			///<summary>A section header is darker and does not represent any import fields, but is instead the title for a group of them.</summary>
 			public bool IsSectionHeader;
+			///<summary>A row that only tells staff something. Nothing can be chosen or imported.</summary>
+			public bool IsNote;
 			///<summary>This can apply to Old, New, or Imp. Frequently some of those will be null and an object will only be present in other(s).</summary>
 			public Type TypeObj;
 			///<summary>Some fields are not importable, but they still need to be made obvious to user by coloring the user-entered value red.</summary>

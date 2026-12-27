@@ -1,5 +1,5 @@
-// The pictures of the import of a form and of Reconcile Problems (docs/specs/api-chart-clinical.md, 4.18): names that look almost alike, an allergy that was erased, medications of a list that began empty, and the text of a
-// problem entered as Other, at 100% and at 150% by the program's own zoom. The pictures from before are made with the windows' earlier sources.
+// The pictures of the import of a form and of Reconcile Problems (docs/specs/api-chart-clinical.md, 4.18): names that look almost alike, an allergy that was erased, medications of a list that began empty, the text of a
+// problem entered as Other, and a form that says both None and an entry, at 100% and at 150% by the program's own zoom. The pictures from before are made with the windows' earlier sources.
 // Opt-in: OPMS_FORM_IMPORT_GALLERY names the folder of the pictures. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -59,6 +59,11 @@ namespace BPROCTests {
 				new EFormField { FieldType=EnumEFormFieldType.MedicationList,DbLink="",ValueLabel=JsonConvert.SerializeObject(new EFormMedListLayout { PrefillCol1=false }),
 					ValueString=JsonConvert.SerializeObject(new[] { "Ibuprofin","Hydroxyzine","Metformin" }.Select(x => new EFormMed { MedName=x }).ToList()) },
 				new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink="problemsOther",ValueLabel="",ValueString="Athsma, Vertigo" } } };
+			EForm eFormBoth=new EForm { PatNum=patient.PatNum,Description="Medical history",DateTimeShown=DateTime.Now,ListEFormFields=new List<EFormField> {
+				new EFormField { FieldType=EnumEFormFieldType.CheckBox,DbLink="allergiesNone",ValueLabel="None",ValueString="X" },
+				new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink="allergiesOther",ValueLabel="",ValueString="Codeine, Latex" },
+				new EFormField { FieldType=EnumEFormFieldType.CheckBox,DbLink="problemsNone",ValueLabel="None",ValueString="X" },
+				new EFormField { FieldType=EnumEFormFieldType.CheckBox,DbLink="problem:Asthma",ValueLabel="Asthma",ValueString="X" } } };
 			Directory.CreateDirectory(folder);
 			foreach(int percent in new[] { 100,150 }) {
 				WindowRig.Run(() => {
@@ -68,9 +73,11 @@ namespace BPROCTests {
 					ReconcileGallery.Draw(formReconcileProblem,Path.Combine(folder,"1-reconcile-problems-"+percent+".png"),percent);
 					using FormSheetImport formSheetImport=new FormSheetImport { EFormCur=eForm };
 					ReconcileGallery.Draw(formSheetImport,Path.Combine(folder,"2-import-form-"+percent+".png"),percent);
+					using FormSheetImport formSheetImportBoth=new FormSheetImport { EFormCur=eFormBoth };
+					ReconcileGallery.Draw(formSheetImportBoth,Path.Combine(folder,"3-import-none-and-entry-"+percent+".png"),percent);
 				});
 			}
-			Assert.AreEqual(4,Directory.GetFiles(folder,"*.png").Length);
+			Assert.AreEqual(6,Directory.GetFiles(folder,"*.png").Length);
 		}
 	}
 }

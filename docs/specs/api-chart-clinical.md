@@ -117,7 +117,7 @@ changed. A problem's delete is logged before the delete, the other two after.
 |---|---|---|
 | Sheet import, medical history (`F/FormSheetImport.cs:3218-3341`) | Y: reactivates the row there is, or adds one for the definition of that name. N: allergy inactive; problem Inactive **without** a stop date; medication `DateStop` **today**. Nothing is added for N | the import's one SheetEdit line, all rows changed |
 | eForm import window (3343-3498) | adds by name (any case), else as Other with the text in `Reaction` or `PatNote` unless it is there; removed: allergy inactive, problem Inactive with `DateStop` yesterday, medication `DateStop` yesterday; a medication's strength into `PatNote`; a medication not in the list: `MedDescript` | the same line |
-| eForm auto import (`B/EForms/EFormImport.cs:315-561`) | the same for allergies and problems; `allergiesNone` and `problemsNone` set all inactive | one line per list, `Auto import from <source>:` CRLF and the changes: `Allergy added: <name>`, `Allergy added: Other (<text>)`, `Allergy set inactive: <name>`, `Problem ...` |
+| eForm auto import (`B/EForms/EFormImport.cs:315-561`) | the same for allergies and problems; `allergiesNone` and `problemsNone` set all inactive, unless the form names one too (4.18) | one line per list, `Auto import from <source>:` CRLF and the changes: `Allergy added: <name>`, `Allergy added: Other (<text>)`, `Allergy set inactive: <name>`, `Problem ...` |
 | HL7 (`B/HL7/MessageParser.cs`) | AL1: an active allergy unless there is one (785). OBX: an active medication unless there is one, provider = the patient's (1381). PRB: problems not in the message set Inactive, the message's one inserted or updated; a new one gets an `oidexternal` row (2030-2065) | none; Windows event log when verbose |
 | Reconcile (4.3) | whole lists | none |
 | Paperless Technology (`WpfControlsOD/Bridges/PaperlessTechnology.cs:335-361`) | adds a problem, or adds to its note | none |
@@ -540,7 +540,12 @@ empty list the same way whether the patient ticked None or left it alone, so Non
 *An eForm that is imported by itself* never touches medications, so it stops none. When its medication list was not known to be filled and lacks medications that the patient has, the message and the Audit Trail name them.
 
 *Allergies and problems:* the same can happen, but only with a form filled elsewhere, or with an entry that came into the chart or was changed after the form. In the program their boxes are always filled from the chart, with no setting
-against it, and an eForm that is imported by itself is always one of these, imported at once. In the other cases an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before. A sheet stops by a No only, which is an answer.
+against it, and an eForm that is imported by itself is always one of these, imported at once. In the other cases an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before (None beside an entry: below). A sheet stops by a No only, which is an answer.
+
+*None beside an entry, decided.* The fill window lets nobody save None together with an allergy (a ticked box, a Yes, or typed text), but a form that was filled elsewhere can say both. It contradicts itself, so a person asks the
+patient. The entry counts and is imported as if None were not ticked; None stops nothing. The import window has a row in red, `None, and an allergy`, `(the form says both: ask the patient)`, which cannot be ticked; what the patient has and the
+form does not name is listed with `None`, `(tick to mark inactive)`, without a tick. An import by itself, direct or through the API, names it in the message and the Audit Trail:
+`Allergies: the form says both None and an allergy. Left in the chart: Pollen`. There, a field that was hidden from the patient is no entry. Problems the same.
 
 *An allergy that the patient erased* from the typed box (owner, 2026-12-27: "Point it out"). It stayed active and nobody was told. The import window lists it as `(removed)`, `(tick to mark inactive)`, without a tick, only when the form had
 shown it (as above) and the box can hold it. Problems were treated otherwise and still are: the window ticks a problem that was erased. In an eForm that is imported by itself both have the gap: nothing is stopped, and the message and the
@@ -1007,6 +1012,10 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
      program are, closed the program when it was opened or imported. Rule (`EFormMedList`): such text is one typed entry; it is offered to add, and nothing is stopped or marked by it, because it does not say what the patient
      left out. Text longer than a medication's name (255 characters) stands whole in the medication's note. **Fixed.** Opening a form wrote the medication list anew in the program's own form, also when nobody changed it, so a
      signature made elsewhere, which is over the stored text, showed as invalid. A list that nobody changed now stays as it is stored. **Fixed.**
+125. **W** `F/FormSheetImport.cs`, `B/EForms/EFormImport.cs` (`ImportAllergies`, `ImportProblems`), `B/Api/Clinical/HealthImports.cs`: a form can say both None and an allergy or problem, because only the program's own window refuses
+     that. The import then ticked every allergy or problem of the patient to be stopped, and an import by itself stopped them. Rule (4.18, "None beside an entry"): the entry counts, None stops nothing, and staff are told. **Fixed.**
+126. **W** `DI/EForms.cs`, `ValidateRequired`: a required box for other allergies or problems, or a required Yes/No, was asked for although the patient had ticked None of the same kind, and with both filled the form was refused
+     too, so it could not be saved. None now answers them. A required None is answered by an entry, as before (`Validate`). **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

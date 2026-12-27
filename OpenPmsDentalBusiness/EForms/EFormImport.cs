@@ -72,13 +72,36 @@ namespace OpenPmsDentalBusiness {
 		private const string ALLERGIES_REMOVED="Allergies left in the chart (the patient removed them from the form): ";
 		private const string PROBLEMS_REMOVED="Problems left in the chart (the patient removed them from the form): ";
 
+		///<summary>The starts of the lines of a form that says None and names one too.</summary>
+		private const string ALLERGIES_BOTH="Allergies: the form says both None and an allergy";
+		private const string PROBLEMS_BOTH="Problems: the form says both None and a problem";
+
 		private static bool IsLeftInChart(string line) {
-			return new[] { MEDS_NOT_ON_FORM,ALLERGIES_REMOVED,PROBLEMS_REMOVED }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
+			return new[] { MEDS_NOT_ON_FORM,ALLERGIES_REMOVED,PROBLEMS_REMOVED,ALLERGIES_BOTH,PROBLEMS_BOTH }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
 		}
 
 		///<summary>The typed box of allergies or problems, when it is imported by itself. An emptied one too, which GetAutoImportFields leaves out. Null when there is none.</summary>
 		private static EFormField GetTypedField(EForm eForm,string dbLink) {
 			return eForm.ListEFormFields.Find(x => x.DbLink==dbLink && x.AutoImport && !x.IsHiddenCondit && EFormFieldsAvailable.IsAutoImportAllowed(x.DbLink));
+		}
+
+		///<summary>A line for the allergies and one for the problems when the form says both None and an entry, and what None would have stopped. Call after the import.</summary>
+		private static List<string> GetBothTexts(EForm eForm,long patNum) {
+			List<string> listLines=new List<string>();
+			bool IsBoth(string linkNone) => eForm.ListEFormFields.Exists(x => x.DbLink==linkNone && IsAutoImportField(x)) && HealthImportMatch.SaysBoth(eForm.ListEFormFields,linkNone);
+			void AddLine(string start,List<string> listNames) => listLines.Add(start+(listNames.Count==0 ? "" : ". Left in the chart: "+string.Join("; ",listNames)));
+			if(IsBoth("allergiesNone")) {
+				List<string> listNamed=HealthImportMatch.GetNamed(eForm.ListEFormFields,"allergiesNone",isHiddenToo:false);
+				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
+				AddLine(ALLERGIES_BOTH,NameLikeness.GetNames(Allergies.GetAll(patNum,showInactive:false)
+					.FindAll(x => !HealthImportMatch.IsNamed(listNamed,listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)),listAllergyDefs));
+			}
+			if(IsBoth("problemsNone")) {
+				List<string> listNamed=HealthImportMatch.GetNamed(eForm.ListEFormFields,"problemsNone",isHiddenToo:false);
+				AddLine(PROBLEMS_BOTH,NameLikeness.GetNames(Diseases.Refresh(patNum,showActiveOnly:true)
+					.FindAll(x => !HealthImportMatch.IsNamed(listNamed,DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote))));
+			}
+			return listLines;
 		}
 
 		///<summary>What the patient took off the typed boxes of a form that is imported by itself. Nothing is stopped by it: the staff learn it, and choose. Call after the import: what None or a No has
@@ -453,6 +476,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>After the import: what the form lacks and the chart still has.</summary>
 		private static void AddLeftInChart(EForm eForm,long patNum,List<string> listNotImported) {
+			listNotImported.AddRange(GetBothTexts(eForm,patNum));
 			listNotImported.AddRange(GetRemovedTexts(eForm,patNum));
 			string medsNotOnForm=GetMedsNotOnFormText(eForm,patNum);
 			if(medsNotOnForm!="") {
@@ -508,7 +532,7 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listEFormFields.Count;i++) {
 				EFormField eFormField=listEFormFields[i];
 				if(eFormField.DbLink=="allergiesNone") {
-					if(eFormField.ValueString!="X") {
+					if(eFormField.ValueString!="X" || HealthImportMatch.SaysBoth(listEFormFieldsAll,"allergiesNone")) {
 						continue;
 					}
 					for(int a=0;a<listAllergiesPat.Count;a++) {
@@ -648,7 +672,7 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listEFormFields.Count;i++) {
 				EFormField eFormField=listEFormFields[i];
 				if(eFormField.DbLink=="problemsNone") {
-					if(eFormField.ValueString!="X") {
+					if(eFormField.ValueString!="X" || HealthImportMatch.SaysBoth(listEFormFieldsAll,"problemsNone")) {
 						continue;
 					}
 					for(int a=0;a<listDiseasesPat.Count;a++) {

@@ -64,6 +64,31 @@ namespace OpenPmsDentalBusiness {
 			return (typed??"").Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x!="").ToList();
 		}
 
+		///<summary>What an eForm names as the patient's allergies (linkNone allergiesNone) or problems (problemsNone): the boxes with a check mark or a Yes, and what was typed.</summary>
+		public static List<string> GetNamed(List<EFormField> listEFormFields,string linkNone,bool isHiddenToo) {
+			(string linkOne,string linkOther)=linkNone=="allergiesNone" ? ("allergy:","allergiesOther") : ("problem:","problemsOther");
+			List<string> listNames=new List<string>();
+			foreach(EFormField eFormField in listEFormFields.FindAll(x => isHiddenToo || !x.IsHiddenCondit)) {
+				if(eFormField.DbLink==linkOther) {
+					listNames.AddRange(SplitTyped(eFormField.ValueString));
+				}
+				else if(eFormField.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && EFormImport.GetYesNo(eFormField)==true) {
+					listNames.Add(eFormField.DbLink.Substring(linkOne.Length));
+				}
+			}
+			return listNames;
+		}
+
+		///<summary>Whether an eForm says both None and an entry of the same kind. Then the entry counts, None stops nothing, and staff ask the patient.</summary>
+		public static bool SaysBoth(List<EFormField> listEFormFields,string linkNone,bool isHiddenToo=false) {
+			return listEFormFields.Exists(x => x.DbLink==linkNone && x.ValueString=="X" && (isHiddenToo || !x.IsHiddenCondit)) && GetNamed(listEFormFields,linkNone,isHiddenToo).Count>0;
+		}
+
+		///<summary>Whether an entry of the chart is one of the names of GetNamed: by its definition's name, or an "Other" one by its text.</summary>
+		public static bool IsNamed(List<string> listNamed,string? name,string? text) {
+			return listNamed.Exists(x => IsSameName(x,name) || (IsSameName(name,OTHER) && IsSameName(x,text)));
+		}
+
 		///<summary>Whether the form is known to have shown the patient their own allergies and problems: EFormFiller puts them in every form that is filled in the program. A form that was filled on
 		///another device or by another program does not say what it showed.</summary>
 		public static bool IsFilledFromChart(EForm eForm) {

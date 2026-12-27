@@ -402,15 +402,16 @@ namespace BPROCTests {
 			Assert.AreEqual(ProblemStatus.Active,Diseases.Refresh(_patNum,showActiveOnly:false).Single().ProbStatus);
 		}
 
-		///<summary>By itself: None and a typed name in one form, in either order: the old ones are stopped, the typed one stays.</summary>
+		///<summary>By itself: a No and a typed name in one form, in either order: the old one is stopped, the typed one stays.</summary>
 		[TestMethod]
 		[DataRow(true)]
 		[DataRow(false)]
-		public void EForm_ByItself_StopsBeforeItAdds(bool isNoneFirst) {
+		public void EForm_ByItself_StopsBeforeItAdds(bool isNoFirst) {
 			Allergy allergyOld=NewAllergy(Unique("Old"));
 			string typed=Unique("Pollen");
-			EFormField[] arrayFields=new[] { Field("allergiesNone","X"),Typed("allergiesOther",typed) };
-			ImportByItself(isNoneFirst ? arrayFields : arrayFields.Reverse().ToArray());
+			string old=AllergyDefs.GetDescription(allergyOld.AllergyDefNum);
+			EFormField[] arrayFields=new[] { Field("allergy:"+old,"N",EnumEFormFieldType.RadioButtons),Typed("allergiesOther",typed) };
+			ImportByItself(isNoFirst ? arrayFields : arrayFields.Reverse().ToArray());
 			Assert.IsFalse(IsActive(allergyOld));
 			Assert.AreEqual(typed,Allergies.GetAll(_patNum,showInactive:false).Single().Reaction);
 		}

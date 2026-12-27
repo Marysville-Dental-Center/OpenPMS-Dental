@@ -341,7 +341,8 @@ namespace OpenPmsDentalBusiness{
 					//This is for all the other fields. This does work with radiobuttons, for example. A Patient List field holds the picked PatNum.
 					if(listEFormFields[i].IsRequired
 						&& string.IsNullOrWhiteSpace(listEFormFields[i].ValueString)
-						&& !listEFormFields[i].IsHiddenCondit)
+						&& !listEFormFields[i].IsHiddenCondit
+						&& !IsAnsweredByNone(listEFormFields[i],listEFormFields))
 					{
 						string label=listEFormFields[i].ValueLabel;
 						if(listEFormFields[i].FieldType==EnumEFormFieldType.PatientList) {
@@ -354,6 +355,13 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			return eFormValidation;//If we get to here, this object should still have default values and everything passed validation.
+		}
+
+		///<summary>Whether the field asks for allergies or problems and the patient checked None of them. A None that is required is answered by any entry (Validate).</summary>
+		private static bool IsAnsweredByNone(EFormField eFormField,List<EFormField> listEFormFields) {
+			string linkNone=eFormField.DbLink=="allergiesOther" || eFormField.DbLink.StartsWith("allergy:") ? "allergiesNone"
+				: eFormField.DbLink=="problemsOther" || eFormField.DbLink.StartsWith("problem:") ? "problemsNone" : "";
+			return linkNone!="" && listEFormFields.Exists(x=>x.DbLink==linkNone && x.ValueString=="X" && !x.IsHiddenCondit);
 		}
 
 		///<summary>Verify that the InputField of "State" is exactly 2 characters in length. </summary>

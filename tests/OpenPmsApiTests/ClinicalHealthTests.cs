@@ -462,8 +462,11 @@ namespace OpenPmsApi.Tests {
 				new List<B.DiseaseDef> { new B.DiseaseDef { DiseaseDefNum=5,DiseaseName="Asthma" } },isAllergyAsOther:true,isProblemAsOther:false);
 			CollectionAssert.AreEqual(new[] { "Stop 31 ","Add Latex Definition","Add bee stings Other","Add shrimp Other" },
 				request.Allergies!.Select(x => x.Do+" "+(x.Name??x.AllergyNum.ToString())+" "+x.Unlisted).ToList());
-			CollectionAssert.AreEqual(new[] { "Stop 41 ","Stop 42 ","Add Asthma Definition" },
-				request.Problems!.Select(x => x.Do+" "+(x.Name??x.DiseaseNum.ToString())+" "+x.Unlisted).ToList());
+			CollectionAssert.AreEqual(new string[0],request.Problems!.Select(x => x.Do).ToList(),"None beside a Yes: the Yes counts, and the patient has it already (bug 125).");
+			listFields.Single(x => x.DbLink=="problem:Asthma").ValueString="N";
+			B.Disease MakeDisease(long diseaseNum,long diseaseDefNum) => new B.Disease { DiseaseNum=diseaseNum,DiseaseDefNum=diseaseDefNum };
+			CollectionAssert.AreEqual(new[] { "Stop 41 ","Stop 42 " },HealthImports.MakeEFormAuto(20,listFields,listFields,new List<B.Allergy>(),new List<B.AllergyDef>(),
+				new List<B.Disease> { MakeDisease(41,5),MakeDisease(42,6) },new List<B.DiseaseDef> { new B.DiseaseDef { DiseaseDefNum=5,DiseaseName="Asthma" } },isAllergyAsOther:true,isProblemAsOther:false).Problems!.Select(x => x.Do+" "+(x.Name??x.DiseaseNum.ToString())+" "+x.Unlisted).ToList());
 			ServeImport();
 			Assert.AreEqual("Allergy added: Latex",HealthImports.Import(new object(),5,request)!.Changes[0]);
 			Assert.AreEqual("EFormAuto",(string)_kit.GetBody()["Source"]!);
