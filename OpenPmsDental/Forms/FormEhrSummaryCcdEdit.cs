@@ -130,6 +130,15 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Nothing of the document is left out without a word.</summary>
+		private void ShowNotTaken(int count) {
+			if(count==0) {
+				return;
+			}
+			MessageBox.Show(Lan.g(this,"Entries of this document that have neither a code nor a name, and are not in the list that opens now:")+" "+count+".\r\n"
+				+Lan.g(this,"Read the document to see what they are."));
+		}
+
 		///<summary>Can only be called if IsReconcile is true.  This function is for EHR module b.4.</summary>
 		private void butReconcileMedications_Click(object sender,EventArgs e) {
 			XmlDocument xmlDocCcd=GetXmlDocumentForReconcile();
@@ -138,7 +147,7 @@ namespace OpenPmsDental {
 			}
 			using FormReconcileMedication formRM=new FormReconcileMedication(_patCur);
 			formRM.ListMedicationPatsNew=new List<MedicationPat>();
-			EhrCCD.GetListMedicationPats(xmlDocCcd,formRM.ListMedicationPatsNew);
+			ShowNotTaken(EhrCCD.GetListMedicationPats(xmlDocCcd,formRM.ListMedicationPatsNew));
 			formRM.ShowDialog();
 		}
 
@@ -151,7 +160,7 @@ namespace OpenPmsDental {
 			using FormReconcileProblem formRP=new FormReconcileProblem(_patCur);
 			formRP.ListDiseasesNew=new List<Disease>();
 			formRP.ListDiseaseDefsNew=new List<DiseaseDef>();
-			EhrCCD.GetListDiseases(xmlDocCcd,formRP.ListDiseasesNew,formRP.ListDiseaseDefsNew);
+			ShowNotTaken(EhrCCD.GetListDiseases(xmlDocCcd,formRP.ListDiseasesNew,formRP.ListDiseaseDefsNew));
 			formRP.ShowDialog();
 		}
 
@@ -164,9 +173,11 @@ namespace OpenPmsDental {
 			using FormReconcileAllergy formRA=new FormReconcileAllergy(_patCur);
 			formRA.ListAllergiesNew=new List<Allergy>();
 			formRA.ListAllergyDefsNew=new List<AllergyDef>();
-			if(!ClinicalL.TrySave(() => EhrCCD.GetListAllergies(xmlDocCcd,formRA.ListAllergiesNew,formRA.ListAllergyDefsNew))) {//It adds medications that the list does not have.
+			int countNotTaken=0;
+			if(!ClinicalL.TrySave(() => countNotTaken=EhrCCD.GetListAllergies(xmlDocCcd,formRA.ListAllergiesNew,formRA.ListAllergyDefsNew))) {//It adds medications that the list does not have.
 				return;
 			}
+			ShowNotTaken(countNotTaken);
 			formRA.ShowDialog();
 		}
 

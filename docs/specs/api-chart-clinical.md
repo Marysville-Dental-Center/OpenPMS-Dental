@@ -887,6 +887,15 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     allergy has no medication, and is named by its type ("Drug allergy") or "Allergy without a name", so that staff see it; each allergy keeps its own reaction, one for each; what the summary says the patient does *not*
     have is left out. 0 or less finds no medication. The medications of a summary: two without a code are two when their names differ, and a code that is no number is none. **Fixed.** Through the API the medication without a
     code is added with `createMedication`, since `findOrCreateMedication` needs a code; who may not change the list of medications gets the allergy by its name, without a medication.
+95. **W** `Misc/EhrCCD.cs`, `GetListAllergies`, `GetListMedicationPats`, `GetListDiseases`: what a received summary of care gives without a code the program knows was left out of the lists to reconcile without a word: an
+    allergy whose status is unknown or in another code system than SNOMED CT, a medication without an RxNorm code of its own, a problem without a code. A problem without a name or a status without a code stopped the list; of
+    an act with two problems only the first was read; a template that stands twice in one element, as in newer documents, gave the entry twice. Rule: only a status that is known to be another one than Active makes an allergy
+    or a problem inactive (a problem without a known status is inactive too when its end date has passed); the code is taken from a translation when the entry itself has another one; without a code the entry goes by its
+    name: the display name, the sender's words (`originalText`, also where they stand in the readable part) or the name beside the code; a code without any name shows the description of the practice's code table, else the
+    code. What the summary says the patient does *not* have or take is left out. An entry with neither a code nor a name cannot be listed: before the list opens a message says how many there are, unless the readable part of
+    the section says "None", as the program writes for a section without anything. An allergy is never among them: it is "Allergy without a name". **Fixed.**
+96. **S** `DI/EhrCodes.cs`, `GetCodesExistingInAllSets`, `GetCodeAndCodeSystem`: a value-set row with an empty code stopped the lookup of the pregnancy problems. Rule: an empty code is no code, and a problem without codes is in no
+    value set. The import takes no row without a code, so such a row could only come in another way. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

@@ -32,8 +32,10 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 92 | After the last perio exam is deleted no note is saved | `FormPerio.AutoSave.cs` | `PerioSaveTests` |
 | 93 | A medical lab or result without a status is shown without one, not as Corrected, and another provider does not store one; the report that is printed has no status | `MedLabs`, `MedLabResults`, `FormMedLabs`, `FormMedLabResultHist`, `FormMedLabEdit` | `LabOrderBugsDbTests` |
 | 94 | An allergy of a received summary keeps its own medication, name and reaction, whatever the summary leaves out; [below](#allergies-of-a-received-summary-94) | `EhrCCD`, `Medications`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `ClinicalHealthTests` |
+| 95 | Nothing of a received summary is left out without a word: an unknown status is active, what has no code goes by its name, and a message counts the entries that have neither | `EhrCCD`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `CdaGeneratedCcdTests` |
+| 96 | An empty code of a value set is no code | `EhrCodes` | `ValueSetDbTests` |
 
-30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 by looking for the mistake of 91 elsewhere.
+30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere.
 
 ## Perio readings saved while charting
 

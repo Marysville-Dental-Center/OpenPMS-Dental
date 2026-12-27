@@ -494,6 +494,31 @@ namespace EhrTests {
 				DiseaseDefs.RefreshCache();
 			}
 		}
+
+		///<summary>Bug 96: an empty code is no code: it stopped the list of the pregnancy problems, and a problem without a code would have been one of them. The import takes no row without a code; a row like
+		///this one can only come into the table by another way.</summary>
+		[TestMethod]
+		public void AnEmptyCodeInAValueSet_IsNoCode_AndAProblemWithoutCodesNoPregnancy() {
+			ImportOrFail(ParseWorkbook(TestValueSetRow.Make(OID_PREGNANCY,"ICD9CM","TEST0102"),TestValueSetRow.Make(OID_PREGNANCY,"ICD9CM","")));
+			Assert.AreEqual(1,ValueSetRows(EhrCodes.GetAllFromDb()).Count,"The import leaves out the row without a code.");
+			DiseaseDef diseaseDefPreg=new DiseaseDef { DiseaseName="TEST pregnancy with a code",ICD9Code="TEST0102" };
+			DiseaseDefs.Insert(diseaseDefPreg);
+			DiseaseDefs.Insert(new DiseaseDef { DiseaseName="TEST pregnancy not, without codes",ICD9Code="",Icd10Code="",SnomedCode="" });
+			DiseaseDefs.RefreshCache();
+			try {
+				List<string> listOids=new List<string> { OID_PREGNANCY };
+				EhrCodes.Listt=new[] { "ICD9CM","ICD10CM","SNOMEDCT" }.Select(x => new EhrCode { CodeValue="",CodeSystem=x,ValueSetOID=OID_PREGNANCY,IsInDb=true })
+					.Append(new EhrCode { CodeValue="TEST0102",CodeSystem="ICD9CM",ValueSetOID=OID_PREGNANCY,IsInDb=true }).ToList();
+				CollectionAssert.AreEqual(new[] { "TEST0102" },EhrCodes.GetCodeAndCodeSystem(listOids,true).Keys.ToList());
+				CollectionAssert.AreEqual(new[] { "TEST0102" },EhrCodes.GetCodesExistingInAllSets(listOids).Keys.ToList());
+				CollectionAssert.AreEqual(new[] { diseaseDefPreg.DiseaseDefNum },DiseaseDefs.GetAllPregDiseaseDefs().Select(x => x.DiseaseDefNum).ToList());
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM diseasedef WHERE DiseaseName LIKE 'TEST pregnancy%'");
+				DiseaseDefs.RefreshCache();
+				EhrCodes.UpdateList();
+			}
+		}
 		#endregion The list
 
 		#region Middle Tier

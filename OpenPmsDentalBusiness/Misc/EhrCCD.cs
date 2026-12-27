@@ -3149,18 +3149,108 @@ Vital Signs
 			return value.Length>255 ? value.Substring(0,255) : value;
 		}
 
-		///<summary>The RxNorm code of a received record.  0 when it is empty or is no such code.</summary>
+		///<summary>The first child with this name.  Null when there is none.</summary>
+		private static XmlNode GetChild(XmlNode xmlNode,string strTagName) {
+			for(int i=0;i<xmlNode.ChildNodes.Count;i++) {
+				if(xmlNode.ChildNodes[i].Name.Trim().ToLower()==strTagName.ToLower()) {
+					return xmlNode.ChildNodes[i];
+				}
+			}
+			return null;
+		}
+
+		///<summary>What a coded element has from this code system, by itself or as its translation from another one.  "" when it has none.</summary>
+		private static string GetCode(XmlNode xmlNodeCode,string strCodeSystem) {
+			if(GetAttribute(xmlNodeCode,"codeSystem")==strCodeSystem && GetAttribute(xmlNodeCode,"code")!="") {
+				return GetAttribute(xmlNodeCode,"code");
+			}
+			for(int i=0;i<xmlNodeCode.ChildNodes.Count;i++) {
+				if(xmlNodeCode.ChildNodes[i].Name.Trim().ToLower()=="translation" && GetAttribute(xmlNodeCode.ChildNodes[i],"codeSystem")==strCodeSystem) {
+					return GetAttribute(xmlNodeCode.ChildNodes[i],"code");
+				}
+			}
+			return "";
+		}
+
+		///<summary>The RxNorm code of a received record.  0 when it has none, or one that is no number.</summary>
 		private static long GetRxCui(XmlNode xmlNodeCode) {
-			if(!long.TryParse(GetAttribute(xmlNodeCode,"code"),NumberStyles.None,CultureInfo.InvariantCulture,out long rxCui)) {
+			if(!long.TryParse(GetCode(xmlNodeCode,strCodeSystemRxNorm),NumberStyles.None,CultureInfo.InvariantCulture,out long rxCui)) {
 				return 0;
 			}
 			return rxCui;
 		}
 
+		///<summary>What a coded element is called: by its code's name, else by the words of the sender, else by the name beside it.  "" when nothing names it.</summary>
+		private static string GetName(XmlNode xmlNodeCode) {
+			string name=GetAttribute(xmlNodeCode,"displayName");
+			if(name=="") {
+				name=GetText(GetChild(xmlNodeCode,"originalText"));
+			}
+			for(int i=0;i<xmlNodeCode.ChildNodes.Count;i++) {
+				if(name=="" && xmlNodeCode.ChildNodes[i].Name.Trim().ToLower()=="translation") {
+					name=GetAttribute(xmlNodeCode.ChildNodes[i],"displayName");
+				}
+			}
+			if(name=="" && xmlNodeCode.ParentNode!=null) {
+				name=GetText(GetChild(xmlNodeCode.ParentNode,"name"));
+			}
+			return name;
+		}
+
+		///<summary>The text of an element on one line, or the text in the readable part of the document that it refers to.  "" for null.  At most as long as the columns it may go to.</summary>
+		private static string GetText(XmlNode xmlNode) {
+			if(xmlNode==null) {
+				return "";
+			}
+			string text=xmlNode.InnerText;
+			XmlNode xmlNodeReference=GetChild(xmlNode,"reference");
+			if(string.IsNullOrWhiteSpace(text) && xmlNodeReference!=null && GetAttribute(xmlNodeReference,"value").StartsWith("#")) {
+				text=GetNodeById(xmlNode.OwnerDocument.DocumentElement,GetAttribute(xmlNodeReference,"value").Substring(1))?.InnerText??"";
+			}
+			text=Regex.Replace(text,@"\s+"," ").Trim();
+			return text.Length>255 ? text.Substring(0,255) : text;
+		}
+
+		private static XmlNode GetNodeById(XmlNode xmlNode,string id) {
+			if(GetAttribute(xmlNode,"ID")==id) {
+				return xmlNode;
+			}
+			for(int i=0;i<xmlNode.ChildNodes.Count;i++) {
+				XmlNode xmlNodeFound=GetNodeById(xmlNode.ChildNodes[i],id);
+				if(xmlNodeFound!=null) {
+					return xmlNodeFound;
+				}
+			}
+			return null;
+		}
+
+		///<summary>The entry says that the patient does not have or take this.</summary>
+		private static bool IsNegated(XmlNode xmlNode) {
+			return GetAttribute(xmlNode,"negationInd").ToLower()=="true";
+		}
+
+		///<summary>An entry without content that stands in a section because one is required: the readable part of the section says None.  GenerateCCD() writes such ones.</summary>
+		private static bool IsPlaceholder(XmlNode xmlNodeEntry) {
+			XmlNode xmlNode=xmlNodeEntry;
+			while(xmlNode!=null && xmlNode.Name.Trim().ToLower()!="section") {
+				xmlNode=xmlNode.ParentNode;
+			}
+			return xmlNode!=null && GetText(GetChild(xmlNode,"text")).ToLower()=="none";
+		}
+
+		///<summary>The SNOMED CT code of the first status observation with this template in xmlNode.  "" when there is none, or none that is known.</summary>
+		private static string GetStatusCode(XmlNode xmlNode,string strTemplate) {
+			return GetNodesByTagNameAndAttributesFromList(GetParentNodes(GetNodesByTagNameAndAttributes(xmlNode,"templateId","root",strTemplate)),"value")
+				.Select(x => GetCode(x,strCodeSystemSnomed)).FirstOrDefault(x => x!="")??"";
+		}
+
+		///<summary>Each parent once: a newer document has a template twice in the same element, with and without its version.</summary>
 		private static List<XmlNode> GetParentNodes(List<XmlNode> listXmlNodes) {
 			List<XmlNode> retVal=new List<XmlNode>();
 			for(int i=0;i<listXmlNodes.Count;i++) {
-				retVal.Add(listXmlNodes[i].ParentNode);
+				if(!retVal.Contains(listXmlNodes[i].ParentNode)) {
+					retVal.Add(listXmlNodes[i].ParentNode);
+				}
 			}
 			return retVal;
 		}
@@ -3234,14 +3324,18 @@ Vital Signs
 			return strEffectiveTimeValue;
 		}
 
-		///<summary>Fills listMedicationPats and listMedications using the information found in the CCD document xmlDocCcd.  Does NOT insert any records into the db.</summary>
-		public static void GetListMedicationPats(XmlDocument xmlDocCcd,List<MedicationPat> listMedicationPats) {
+		///<summary>Fills listMedicationPats and listMedications using the information found in the CCD document xmlDocCcd.  Does NOT insert any records into the db.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.</summary>
+		public static int GetListMedicationPats(XmlDocument xmlDocCcd,List<MedicationPat> listMedicationPats) {
 			//The length of listMedicationPats and listMedications will be the same. The information in listMedications might have duplicates.
 			//Neither list of objects will be inserted into the db, so there will be no primary or foreign keys.
 			//List<XmlNode> listMedicationDispenseTemplates=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.18");//Medication Dispense template.
 			List<XmlNode> listMedicationDispenseTemplates=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.16");//Medication Activity template.
 			List<XmlNode> listSupply=GetParentNodes(listMedicationDispenseTemplates);//POCD_HD00040.xls line 485
+			int countNotTaken=0;
 			for(int i=0;i<listSupply.Count;i++) {
+				if(IsNegated(listSupply[i])) {
+					continue;
+				}
 				//We have to start fairly high in the tree so that we can get the effective time if it is available.
 				List<XmlNode> xmlNodeEffectiveTimes=GetNodesByTagNameAndAttributes(listSupply[i],"effectiveTime");//POCD_HD00040.xls line 492. Not required.
 				DateTime dateTimeEffectiveLow=DateTime.MinValue;
@@ -3253,19 +3347,21 @@ Vital Signs
 				}
 				List<XmlNode> listMedicationActivityTemplates=GetNodesByTagNameAndAttributes(listSupply[i],"templateId","root","2.16.840.1.113883.10.20.22.4.23");//Medication Activity template.
 				List<XmlNode> listProducts=GetParentNodes(listMedicationActivityTemplates);//List of manufaturedProduct and/or manufacturedLabeledDrug. POCD_HD00040.xls line 472.
-				List<XmlNode> listCodes=GetNodesByTagNameAndAttributesFromList(listProducts,"code");
+				if(listProducts.Count==0) {
+					listProducts=GetNodesByTagNameAndAttributes(listSupply[i],"manufacturedProduct");
+				}
+				List<XmlNode> listCodes=GetNodesByTagNameAndAttributesFromList(listProducts,"code").FindAll(x => GetRxCui(x)>0);
+				if(listCodes.Count==0) {//We have nowhere to put other codes (for example, SNOMED). The medication is then known by its name.
+					listCodes=GetNodesByTagNameAndAttributesFromList(listProducts,"code").FindAll(x => GetName(x)!="").Take(1).ToList();
+				}
+				if(listCodes.Count==0 && !IsPlaceholder(listSupply[i])) {
+					countNotTaken++;
+				}
 				for(int j=0;j<listCodes.Count;j++) {
-					XmlNode xmlNodeCode=listCodes[j];
-					if(xmlNodeCode.Attributes["nullFlavor"]!=null) {
-						continue;
-					}
-					if(GetAttribute(xmlNodeCode,"codeSystem")!=strCodeSystemRxNorm) {
-						continue;//We can only import RxNorms, because we have nowhere to pull in any other codes at this time (for example, SNOMED).
-					}
 					MedicationPat medicationPat=new MedicationPat();
 					medicationPat.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
-					medicationPat.RxCui=GetRxCui(xmlNodeCode);
-					medicationPat.MedDescript=GetAttribute(xmlNodeCode,"displayName");
+					medicationPat.RxCui=GetRxCui(listCodes[j]);
+					medicationPat.MedDescript=GetMedicationName(listCodes[j]);
 					medicationPat.DateStart=dateTimeEffectiveLow;
 					medicationPat.DateStop=dateTimeEffectiveHigh;
 					listMedicationPats.Add(medicationPat);
@@ -3291,14 +3387,16 @@ Vital Signs
 			for(int dupeIndex=0;dupeIndex<listMedicationPatsNoDupes.Count;dupeIndex++) {
 				listMedicationPats.Add(listMedicationPatsNoDupes[dupeIndex]);
 			}
+			return countNotTaken;
 		}
 
-		///<summary>Fills listDiseases and listDiseaseDef using the information found in the CCD document xmlDocCcd.  Does NOT insert any records into the db.</summary>
-		public static void GetListDiseases(XmlDocument xmlDocCcd,List<Disease> listDiseases,List<DiseaseDef> listDiseaseDef) {
+		///<summary>Fills listDiseases and listDiseaseDef using the information found in the CCD document xmlDocCcd.  Does NOT insert any records into the db.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.</summary>
+		public static int GetListDiseases(XmlDocument xmlDocCcd,List<Disease> listDiseases,List<DiseaseDef> listDiseaseDef) {
 			//The length of listDiseases and listDiseaseDef will be the same. The information in listDiseaseDef might have duplicates.
 			//Neither list of objects will be inserted into the db, so there will be no primary or foreign keys.
 			List<XmlNode> listProblemActTemplate=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.3");// problem act template.
 			List<XmlNode> listProbs=GetParentNodes(listProblemActTemplate);
+			int countNotTaken=0;
 			for(int i=0;i<listProbs.Count;i++) {
 				//We have to start fairly high in the tree so that we can get the effective time if it is available.
 				List<XmlNode> xmlNodeEffectiveTimes=GetNodesByTagNameAndAttributes(listProbs[i],"effectiveTime");
@@ -3311,48 +3409,69 @@ Vital Signs
 				}
 				List<XmlNode> listProblemObservTemplate=GetNodesByTagNameAndAttributes(listProbs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.4");// problem act template.
 				List<XmlNode> listProbObs=GetParentNodes(listProblemObservTemplate);
-				List<XmlNode> listTypeCodes=GetNodesByTagNameAndAttributesFromList(listProbObs,"code");
-				List<XmlNode> listCodes=GetNodesByTagNameAndAttributesFromList(listProbObs,"value");
-				if(listCodes[0].Attributes["nullFlavor"]!=null) {
-					continue;
+				if(listProbObs.Count==0 && !IsNegated(listProbs[i]) && !IsPlaceholder(listProbs[i])) {
+					countNotTaken++;
 				}
-				string probType=listTypeCodes[0].Attributes["code"].Value;
-				string probCode=listCodes[0].Attributes["code"].Value;
-				string probName=listCodes[0].Attributes["displayName"].Value;
-				List<XmlNode> listStatusObservTemplate=GetNodesByTagNameAndAttributes(listProbs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.6");// Status Observation template.
-				List<XmlNode> listStatusObs=GetParentNodes(listStatusObservTemplate);
-				List<XmlNode> listActive=GetNodesByTagNameAndAttributesFromList(listStatusObs,"value");
-				Disease dis=new Disease();
-				dis.SnomedProblemType=probType;
-				dis.DateStart=dateTimeEffectiveLow;
-				dis.IsNew=true;
-				if(listActive.Count>0 && listActive[0].Attributes["code"].Value=="55561003") {//Active (qualifier value)
-					dis.ProbStatus=ProblemStatus.Active;
+				for(int j=0;j<listProbObs.Count;j++) {
+					if(IsNegated(listProbObs[j])) {
+						continue;
+					}
+					XmlNode xmlNodeValue=GetChild(listProbObs[j],"value");//Of the observation itself. Its status, further down, has a value too.
+					string probCode="";//Another code than SNOMED has no place here. The problem is then known by its name.
+					string probName="";
+					if(xmlNodeValue!=null) {
+						probCode=GetCode(xmlNodeValue,strCodeSystemSnomed);
+						probName=GetName(xmlNodeValue);
+					}
+					if(probName=="" && probCode!="") {
+						probName=Snomeds.GetByCode(probCode)?.Description??"";
+						if(probName=="") {
+							probName=strCodeSystemNameSnomed+" "+probCode;
+						}
+					}
+					if(probName=="") {
+						if(!IsPlaceholder(listProbs[i])) {
+							countNotTaken++;
+						}
+						continue;
+					}
+					XmlNode xmlNodeType=GetChild(listProbObs[j],"code");
+					string probStatus=GetStatusCode(listProbObs.Count==1 ? listProbs[i] : listProbObs[j],"2.16.840.1.113883.10.20.22.4.6");// Status Observation template.
+					Disease dis=new Disease();
+					dis.SnomedProblemType=xmlNodeType==null ? "" : GetCode(xmlNodeType,strCodeSystemSnomed);
+					dis.DateStart=dateTimeEffectiveLow;
+					dis.IsNew=true;
+					bool hasEnded=dateTimeEffectiveHigh.Year>1880 && dateTimeEffectiveHigh.Date<=DateTime.Today;
+					if(probStatus=="55561003" || (probStatus=="" && !hasEnded)) {//Active (qualifier value), or no status that is known, as in newer documents.
+						dis.ProbStatus=ProblemStatus.Active;
+					}
+					else if(probStatus=="413322009") {//Problem resolved (finding)
+						dis.ProbStatus=ProblemStatus.Resolved;
+						dis.DateStop=dateTimeEffectiveHigh;
+					}
+					else {
+						dis.ProbStatus=ProblemStatus.Inactive;
+						dis.DateStop=dateTimeEffectiveHigh;
+					}
+					listDiseases.Add(dis);
+					DiseaseDef disD=new DiseaseDef();
+					disD.IsHidden=false;
+					disD.IsNew=true;
+					disD.SnomedCode=probCode;
+					disD.DiseaseName=probName;
+					listDiseaseDef.Add(disD);
 				}
-				else if(listActive.Count>0 && listActive[0].Attributes["code"].Value=="413322009") {//Problem resolved (finding)
-					dis.ProbStatus=ProblemStatus.Resolved;
-					dis.DateStop=dateTimeEffectiveHigh;
-				}
-				else {
-					dis.ProbStatus=ProblemStatus.Inactive;
-					dis.DateStop=dateTimeEffectiveHigh;
-				}
-				listDiseases.Add(dis);
-				DiseaseDef disD=new DiseaseDef();
-				disD.IsHidden=false;
-				disD.IsNew=true;
-				disD.SnomedCode=probCode;
-				disD.DiseaseName=probName;
-				listDiseaseDef.Add(disD);
 			}
+			return countNotTaken;
 		}
 
-		///<summary>Fills listAllergies and listAllergyDefs using the information found in the CCD document xmlDocCcd.  Inserts a medication in the db corresponding to the allergy.</summary>
-		public static void GetListAllergies(XmlDocument xmlDocCcd,List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs) {
+		///<summary>Fills listAllergies and listAllergyDefs using the information found in the CCD document xmlDocCcd.  Inserts a medication in the db corresponding to the allergy.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.</summary>
+		public static int GetListAllergies(XmlDocument xmlDocCcd,List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs) {
 			//The length of listAllergies and listAllergyDefs will be the same: each allergy has the definition at its own place. The information in listAllergyDefs might have duplicates.
 			//Neither list of objects will be inserted into the db, so there will be no primary or foreign keys.
 			List<XmlNode> listAllergyProblemActTemplate=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.30");//Allergy problem act template.
 			List<XmlNode> listActs=GetParentNodes(listAllergyProblemActTemplate);
+			int countNotTaken=0;
 			for(int i=0;i<listActs.Count;i++) {
 				//We have to start fairly high in the tree so that we can get the effective time if it is available.
 				List<XmlNode> xmlNodeEffectiveTimes=GetNodesByTagNameAndAttributes(listActs[i],"effectiveTime");//POCD_HD00040.xls line 492. Not required.
@@ -3365,41 +3484,35 @@ Vital Signs
 				}
 				List<XmlNode> listAllergyObservationTemplates=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.7");//Allergy observation template.
 				List<XmlNode> listAllergy=GetParentNodes(listAllergyObservationTemplates);//List of Allergy Observations.
-				#region Determine if Active
-				bool isActive=true;
-				List<XmlNode> listAllergyObservationTemplatesActive=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.28");//Allergy observation template.
-				List<XmlNode> listAllergyActive=GetParentNodes(listAllergyObservationTemplatesActive);//List of Allergy Observations.
-				List<XmlNode> listCodesActive=GetNodesByTagNameAndAttributesFromList(listAllergyActive,"value");
-				if(listCodesActive.Count>0) {
-					XmlNode xmlNodeCode=listCodesActive[0];
-					if(xmlNodeCode.Attributes["nullFlavor"]!=null) {
+				if(listAllergy.Count==0 && !IsNegated(listActs[i]) && !IsPlaceholder(listActs[i])) {
+					countNotTaken++;
+				}
+				for(int j=0;j<listAllergy.Count;j++) {
+					if(IsNegated(listAllergy[j])) {
 						continue;
 					}
-					if(GetAttribute(xmlNodeCode,"codeSystem")!=strCodeSystemSnomed) {
-						continue;//We can only import Snomeds
-					}
-					isActive=(GetAttribute(xmlNodeCode,"code")=="55561003");//Active (qualifier value)
-				}
-				#endregion
-				for(int j=0;j<listAllergy.Count;j++) {
-					if(GetAttribute(listAllergy[j],"negationInd").ToLower()=="true") {
-						continue;//It says that the patient does not have this allergy.
-					}
+					XmlNode xmlNodeScope=listAllergy.Count==1 ? listActs[i] : listAllergy[j];
+					//Only a status that is known to be another one makes the allergy inactive. Without one, or with an unknown one, it is active.
+					string strStatus=GetStatusCode(xmlNodeScope,"2.16.840.1.113883.10.20.22.4.28");//Allergy status observation template.
+					bool isActive=(strStatus=="" || strStatus=="55561003");//Active (qualifier value)
+					//One allergy for each reaction, and one for an allergy without any. The severity, further down, has a value too.
+					List<XmlNode> listReactions=GetParentNodes(GetNodesByTagNameAndAttributes(xmlNodeScope,"templateId","root","2.16.840.1.113883.10.20.22.4.9"))//Reaction observation template.
+						.Select(x => GetChild(x,"value")).Where(x => x!=null && (GetName(x)!="" || GetCode(x,strCodeSystemSnomed)!="")).ToList();
 					AllergyDef allergyDef=GetAllergyDef(listAllergy[j]);
-					//One allergy for each reaction, and one for an allergy without any.
-					List<XmlNode> listReactionTemplates=GetNodesByTagNameAndAttributes(listAllergy.Count==1 ? listActs[i] : listAllergy[j],"templateId","root","2.16.840.1.113883.10.20.22.4.9");//Reaction observation template.
-					List<XmlNode> listReactions=GetNodesByTagNameAndAttributesFromList(GetParentNodes(listReactionTemplates),"value")
-						.FindAll(x => GetAttribute(x,"displayName")!="" || (GetAttribute(x,"code")!="" && GetAttribute(x,"codeSystem")==strCodeSystemSnomed));
+					if(allergyDef.Description=="") {
+						if(listReactions.Count==0 && IsPlaceholder(listActs[i])) {
+							continue;
+						}
+						allergyDef.Description=Lans.g("EhrCCD","Allergy without a name");//The staff see that there is one. The API does not take one without a name.
+					}
 					for(int k=0;k<Math.Max(listReactions.Count,1);k++) {
 						Allergy allergy=new Allergy();
 						allergy.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
 						allergy.SnomedReaction="";
 						allergy.Reaction="";
 						if(k<listReactions.Count) {
-							allergy.Reaction=GetAttribute(listReactions[k],"displayName");
-							if(GetAttribute(listReactions[k],"codeSystem")==strCodeSystemSnomed) {//We can only import Snomeds
-								allergy.SnomedReaction=GetAttribute(listReactions[k],"code");
-							}
+							allergy.Reaction=GetName(listReactions[k]);
+							allergy.SnomedReaction=GetCode(listReactions[k],strCodeSystemSnomed);//We can only import Snomeds
 						}
 						allergy.DateAdverseReaction=dateTimeEffectiveLow;
 						allergy.StatusIsActive=isActive;
@@ -3408,50 +3521,57 @@ Vital Signs
 					}
 				}
 			}
+			return countNotTaken;
 		}
 
 		///<summary>What an allergy observation says the patient does not tolerate.  Its medication is inserted in the db when the list does not have it.  Something else (a food, or what has neither a code nor a
-		///name) has no medication.</summary>
+		///name) has no medication.  The description is empty when nothing says what it is.</summary>
 		private static AllergyDef GetAllergyDef(XmlNode xmlNodeObservation) {
-			XmlNode xmlNodeType=null;//Of the observation itself. Its status and its reactions, further down, have a value too.
-			for(int i=0;i<xmlNodeObservation.ChildNodes.Count;i++) {
-				if(xmlNodeObservation.ChildNodes[i].Name.Trim().ToLower()=="value") {
-					xmlNodeType=xmlNodeObservation.ChildNodes[i];
-					break;
-				}
-			}
 			AllergyDef allergyDef=new AllergyDef();
 			allergyDef.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
 			allergyDef.IsHidden=false;
 			allergyDef.UniiCode="";
 			allergyDef.SnomedType=SnomedAllergy.None;
-			if(xmlNodeType!=null && GetAttribute(xmlNodeType,"codeSystem")==strCodeSystemSnomed) {//We can only import Snomeds
-				allergyDef.SnomedType=GetSnomedType(GetAttribute(xmlNodeType,"code"));
+			allergyDef.Description="";
+			XmlNode xmlNodeType=GetChild(xmlNodeObservation,"value");//Of the observation itself. Its status and its reactions, further down, have a value too.
+			if(xmlNodeType!=null) {
+				allergyDef.SnomedType=GetSnomedType(GetCode(xmlNodeType,strCodeSystemSnomed));//We can only import Snomeds
 			}
-			XmlNode xmlNodeCode=GetNodesByTagNameAndAttributes(xmlNodeObservation,"code").Find(x => GetAttribute(x,"codeSystem")==strCodeSystemRxNorm);
-			string name="";
-			if(xmlNodeCode!=null) {
-				name=GetAttribute(xmlNodeCode,"displayName");//Not required in a CCD.
-				Medication medication=Medications.FindOrMakeForRecord(GetRxCui(xmlNodeCode),name);
-				if(medication!=null) {
-					allergyDef.MedicationNum=medication.MedicationNum;
-					if(name=="") {
-						name=medication.MedName;
-					}
+			List<XmlNode> listSubstances=new List<XmlNode>();//Of the observation itself. A medication that a reaction was treated with, further down, has a code too.
+			for(int i=0;i<xmlNodeObservation.ChildNodes.Count;i++) {
+				if(xmlNodeObservation.ChildNodes[i].Name.Trim().ToLower()=="participant") {
+					listSubstances.AddRange(GetNodesByTagNameAndAttributes(xmlNodeObservation.ChildNodes[i],"playingEntity"));
 				}
 			}
-			else {//Not a medication. TODO: import the Unii.
-				name=GetNodesByTagNameAndAttributesFromList(GetNodesByTagNameAndAttributes(xmlNodeObservation,"playingEntity"),"code").Select(x => GetAttribute(x,"displayName"))
-					.FirstOrDefault(x => x!="")??"";
+			List<XmlNode> listCodes=GetNodesByTagNameAndAttributesFromList(listSubstances,"code");
+			XmlNode xmlNodeCode=listCodes.Find(x => GetRxCui(x)>0)??listCodes.Find(x => GetAttribute(x,"codeSystem")==strCodeSystemRxNorm);
+			if(xmlNodeCode==null) {//Not a medication. TODO: import the Unii.
+				allergyDef.Description=listCodes.Select(GetName).Concat(listSubstances.Select(x => GetText(GetChild(x,"name")))).FirstOrDefault(x => x!="")??"";
 			}
-			if(name=="" && xmlNodeType!=null) {
-				name=GetAttribute(xmlNodeType,"displayName");//"Drug allergy": what is known of it
+			else {
+				allergyDef.Description=GetMedicationName(xmlNodeCode);//Not required in a CCD.
+				Medication medication=Medications.FindOrMakeForRecord(GetRxCui(xmlNodeCode),allergyDef.Description);
+				if(medication!=null) {
+					allergyDef.MedicationNum=medication.MedicationNum;
+				}
 			}
-			if(name=="") {
-				name=Lans.g("EhrCCD","Allergy without a name");//The staff see that there is one. The API does not take one without a name.
+			if(allergyDef.Description=="" && xmlNodeType!=null) {
+				allergyDef.Description=GetName(xmlNodeType);//"Drug allergy": what is known of it
 			}
-			allergyDef.Description=name;
 			return allergyDef;
+		}
+
+		///<summary>As GetName, else by the practice's RxNorm table, else by the code itself.  "" without a code too.</summary>
+		private static string GetMedicationName(XmlNode xmlNodeCode) {
+			string name=GetName(xmlNodeCode);
+			long rxCui=GetRxCui(xmlNodeCode);
+			if(name=="" && rxCui>0) {
+				name=(RxNorms.GetDescByRxCui(rxCui.ToString())??"").Trim();
+				if(name=="") {
+					name=strCodeSystemNameRxNorm+" "+rxCui;
+				}
+			}
+			return name;
 		}
 
 		private static SnomedAllergy GetSnomedType(string strCode) {

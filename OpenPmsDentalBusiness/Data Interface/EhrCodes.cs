@@ -303,6 +303,9 @@ namespace OpenPmsDentalBusiness {
 				if(usingIsInDb && !listEhrCodes[i].IsInDb) {
 					continue;
 				}
+				if(string.IsNullOrEmpty(listEhrCodes[i].CodeValue)) {
+					continue;//Whatever has no code would have this one.
+				}
 				for(int j=0;j<listValueSetOIDs.Count;j++) {
 					if(listEhrCodes[i].ValueSetOID!=listValueSetOIDs[j]) {
 						continue;
@@ -324,6 +327,9 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listEhrCodes.Count;i++) {
 				if(!listEhrCodes[i].IsInDb) {
 					continue;
+				}
+				if(string.IsNullOrEmpty(listEhrCodes[i].CodeValue)) {
+					continue;//Whatever has no code would have this one.
 				}
 				for(int j=0;j<listValueSetOIDs.Count;j++) {
 					if(listEhrCodes[i].ValueSetOID!=listValueSetOIDs[j]) {

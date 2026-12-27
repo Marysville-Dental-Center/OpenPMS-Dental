@@ -912,6 +912,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Reconcile Allergies: a food, an allergy without a code or one without a reaction no longer stops the list or takes the reaction of the next one, one with two reactions is listed twice, and what the summary says the patient
   does not have is left out.
 - Reconcile Medications: two medications of a received summary without a code are both listed; the second was left out.
+- Reconcile Allergies: an allergy whose status the received summary does not say, or says in a way the program does not know, is listed as active. It was left out without a word. Look again at summaries you
+  received, for allergies that are not in the patient's chart.
+- Reconcile Medications and Problems: what a received summary names without a code the program knows is listed by its name; it was left out without a word. A message says how many entries have neither a code nor a name.
 - Reconcile Medications, Allergies and Problems: what comes without a code is proposed too, unless the patient has it by that name; it was left out when the patient had any other one without a code.
 - Prescription alerts: an allergy or problem that comes in by Reconcile, by a checkbox of an eForm or by converting an "Other" entry goes on the definition your list has by that name, so that its alerts appear when you
   prescribe. It got a second definition of the same name, without the alerts. Check the lists of allergies and problems for two of one name, and merge them.

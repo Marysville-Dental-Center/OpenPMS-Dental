@@ -1026,8 +1026,9 @@ namespace BPROCTests {
 			});
 		}
 
-		///<summary>One allergy of a received summary of care. code: the element of what the patient does not tolerate. type: of the value; reactions: each the attributes of one reaction's value.</summary>
-		private static string MakeCcdAllergy(string code,string type="code=\"416098002\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Drug allergy\"",string negation="",string status="55561003",
+		///<summary>One allergy of a received summary of care. code: the element of what the patient does not tolerate. type: of the value; status: its SNOMED code, or the attributes of its value, or null for
+		///an allergy without a status; reactions: each the attributes of one reaction's value.</summary>
+		private static string MakeCcdAllergy(string code,string type="code=\"416098002\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Drug allergy\"",string negation="",string? status="55561003",
 			params string[] reactions)
 		{
 			string reactionsXml=string.Concat(reactions.Select(x => "<entryRelationship><observation><templateId root=\"2.16.840.1.113883.10.20.22.4.9\"/><code code=\"ASSERTION\" codeSystem=\"2.16.840.1.113883.5.4\"/>"
@@ -1035,11 +1036,12 @@ namespace BPROCTests {
 			return "<act><templateId root=\"2.16.840.1.113883.10.20.22.4.30\"/><code code=\"48765-2\" codeSystem=\"2.16.840.1.113883.6.1\"/><entryRelationship><observation "+negation+">"
 				+"<templateId root=\"2.16.840.1.113883.10.20.22.4.7\"/><code code=\"ASSERTION\" codeSystem=\"2.16.840.1.113883.5.4\"/><value "+type+"/>"
 				+"<participant><participantRole><playingEntity>"+code+"</playingEntity></participantRole></participant>"
-				+"<entryRelationship><observation><templateId root=\"2.16.840.1.113883.10.20.22.4.28\"/><value code=\""+status+"\" codeSystem=\"2.16.840.1.113883.6.96\"/></observation></entryRelationship>"
+				+(status==null ? "" : "<entryRelationship><observation><templateId root=\"2.16.840.1.113883.10.20.22.4.28\"/><value "
+					+(status.Contains("=") ? status : "code=\""+status+"\" codeSystem=\"2.16.840.1.113883.6.96\"")+"/></observation></entryRelationship>")
 				+reactionsXml+"</observation></entryRelationship></act>";
 		}
 
-		private static string RxNormCode(string code,string name) {
+		private static string RxNormCode(string code,string? name) {
 			return "<code code=\""+code+"\""+(name==null ? "" : " displayName=\""+name+"\"")+" codeSystem=\"2.16.840.1.113883.6.88\"/>";
 		}
 
@@ -1048,7 +1050,7 @@ namespace BPROCTests {
 			xmlDocument.LoadXml("<ClinicalDocument>"+string.Concat(acts)+"</ClinicalDocument>");
 			List<Allergy> listAllergies=new List<Allergy>();
 			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
-			EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs);
+			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs),"None is left out.");
 			Assert.AreEqual(listAllergies.Count,listAllergyDefs.Count,"Each allergy with its own definition.");
 			return (listAllergies,listAllergyDefs);
 		}
@@ -1118,16 +1120,98 @@ namespace BPROCTests {
 		///<summary>Bug 94: the medications of a received summary: two without a code were taken for one, and a code that is no number stopped the list.</summary>
 		[TestMethod]
 		public void ReceivedMedications_WithoutACode_AreAllListed() {
-			string MakeMedication(string code) {
-				return "<substanceAdministration><templateId root=\"2.16.840.1.113883.10.20.22.4.16\"/><consumable><manufacturedProduct><templateId root=\"2.16.840.1.113883.10.20.22.4.23\"/>"
-					+"<manufacturedMaterial>"+code+"</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>";
-			}
 			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
 			xmlDocument.LoadXml("<ClinicalDocument>"+MakeMedication(RxNormCode("","First"))+MakeMedication(RxNormCode("see note","Second"))+MakeMedication(RxNormCode("","FIRST "))
 				+MakeMedication(RxNormCode("777302","Third"))+MakeMedication(RxNormCode("777302","Third again"))+MakeMedication(RxNormCode("777303",null))+"</ClinicalDocument>");
 			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
-			EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats);
-			CollectionAssert.AreEqual(new[] { "0 First","0 Second","777302 Third","777303 " },listMedicationPats.Select(x => x.RxCui+" "+x.MedDescript).ToList());
+			Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats));
+			CollectionAssert.AreEqual(new[] { "0 First","0 Second","777302 Third","777303 RxNorm 777303" },listMedicationPats.Select(x => x.RxCui+" "+x.MedDescript).ToList());
+		}
+
+		private static string MakeMedication(string code,string negation="") {
+			return "<substanceAdministration "+negation+"><templateId root=\"2.16.840.1.113883.10.20.22.4.16\"/><consumable><manufacturedProduct><templateId root=\"2.16.840.1.113883.10.20.22.4.23\"/>"
+				+"<manufacturedMaterial>"+code+"</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>";
+		}
+
+		///<summary>One problem of a received summary of care. value: the element. status: the attributes of its value, or null for a problem without a status.</summary>
+		private static string MakeProblem(string value,string? status=null,string high="",string negation="") {
+			return "<act><templateId root=\"2.16.840.1.113883.10.20.22.4.3\"/><effectiveTime><low value=\"20260102\"/>"+high+"</effectiveTime><entryRelationship><observation "+negation+">"
+				+"<templateId root=\"2.16.840.1.113883.10.20.22.4.4\"/><code code=\"55607006\" codeSystem=\"2.16.840.1.113883.6.96\"/>"+value
+				+(status==null ? "" : "<entryRelationship><observation><templateId root=\"2.16.840.1.113883.10.20.22.4.6\"/><value "+status+"/></observation></entryRelationship>")
+				+"</observation></entryRelationship></act>";
+		}
+
+		///<summary>Bug 95: an allergy whose status is unknown, or in another code system, was left out without a word. Only a status that is known to be another one makes it inactive.</summary>
+		[TestMethod]
+		public void ReceivedAllergy_WithAnUnknownStatus_IsActive_NeverLeftOut() {
+			string name=Unique("Status");
+			(List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs)=ReadCcdAllergies(
+				MakeCcdAllergy(RxNormCode("",name+"1"),status:"nullFlavor=\"UNK\"",reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",name+"2"),status:"code=\"inactive\" codeSystem=\"2.16.840.1.113883.5.14\"",reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",name+"3"),status:null,reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",name+"4"),status:"73425007",reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",name+"5"),status:"55561003",reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",name+"6"),status:"code=\"\" codeSystem=\"2.16.840.1.113883.6.96\"",reactions:REACTION_HIVES));
+			CollectionAssert.AreEqual(new[] { name+"1 True",name+"2 True",name+"3 True",name+"4 False",name+"5 True",name+"6 True" },
+				listAllergies.Select((x,i) => listAllergyDefs[i].Description+" "+x.StatusIsActive).ToList());
+		}
+
+		///<summary>Bug 95: an allergy named only by the sender's own words, there or in the readable part, and by another code system with the code we know as its translation.</summary>
+		[TestMethod]
+		public void ReceivedAllergy_IsNamedByTheSendersWords_AndCodedByTheTranslation() {
+			Medication medicationCoded=MedicationT.CreateMedication(Unique("Translated"),"777304");
+			(List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs)=ReadCcdAllergies(
+				MakeCcdAllergy("<code nullFlavor=\"OTH\"><originalText>Strawberry\r\n  jam</originalText></code>"),
+				MakeCcdAllergy("<code nullFlavor=\"UNK\"><originalText><reference value=\"#a2\"/></originalText></code>"),
+				MakeCcdAllergy("<name>Adhesive tape</name>"),
+				MakeCcdAllergy("<code code=\"0001\" codeSystem=\"2.16.840.1.113883.6.69\" displayName=\"By its package\"><translation code=\"777304\" codeSystem=\"2.16.840.1.113883.6.88\"/></code>"),
+				"<section><text><table><tr><td ID=\"a2\">Bee venom</td></tr></table></text></section>");
+			CollectionAssert.AreEqual(new[] { "Strawberry jam none","Bee venom none","Adhesive tape none","By its package "+medicationCoded.MedName },
+				listAllergyDefs.Select(x => x.Description+" "+MedNameOf(x)).ToList());
+		}
+
+		///<summary>Bug 95: a medication or a problem without a code that the program can store was left out without a word, and a problem without a name or a code stopped the list.</summary>
+		[TestMethod]
+		public void ReceivedMedicationsAndProblems_WithoutOurCode_AreListedByName_AndTheRestIsCounted() {
+			const string SNOMED="codeSystem=\"2.16.840.1.113883.6.96\"";
+			const string ACTIVE="code=\"55561003\" "+SNOMED;
+			string medications=MakeMedication("<code nullFlavor=\"UNK\" displayName=\"By display\"/>")+MakeMedication("<code nullFlavor=\"UNK\"><originalText>By words</originalText></code>")
+				+MakeMedication("<code code=\"0002\" codeSystem=\"2.16.840.1.113883.6.69\" displayName=\"By package\"/>")+MakeMedication("<code nullFlavor=\"UNK\"/><name>By its name</name>")
+				+MakeMedication("<code nullFlavor=\"UNK\"/>")+MakeMedication("<code code=\"0003\" codeSystem=\"2.16.840.1.113883.6.69\"/>")
+				+MakeMedication(RxNormCode("","Not taken"),"negationInd=\"true\"");
+			string problems=MakeProblem("<value code=\"195967001\" "+SNOMED+" displayName=\"Asthma\"/>",ACTIVE)
+				+MakeProblem("<value nullFlavor=\"OTH\"><originalText>In words</originalText></value>",ACTIVE)
+				+MakeProblem("<value code=\"J30.9\" codeSystem=\"2.16.840.1.113883.6.90\" displayName=\"By another code\"/>",ACTIVE)
+				+MakeProblem("<value nullFlavor=\"OTH\"><translation code=\"38341003\" "+SNOMED+" displayName=\"Translated\"/></value>","code=\"413322009\" "+SNOMED)
+				+MakeProblem("<value code=\"999999999\" "+SNOMED+"/>","code=\"73425007\" "+SNOMED)
+				+MakeProblem("<value nullFlavor=\"UNK\" displayName=\"No status\"/>")
+				+MakeProblem("<value nullFlavor=\"UNK\" displayName=\"Status unknown\"/>","nullFlavor=\"UNK\"")
+				+MakeProblem("<value nullFlavor=\"UNK\" displayName=\"Ended\"/>",high:"<high value=\"20260203\"/>")
+				+MakeProblem("<value nullFlavor=\"UNK\"/>",ACTIVE)+MakeProblem("",ACTIVE)
+				+MakeProblem("<value code=\"55607006\" "+SNOMED+" displayName=\"Problem\"/>",ACTIVE,negation:"negationInd=\"true\"");//no known problems
+			string xml="<ClinicalDocument>"+medications+problems+"</ClinicalDocument>";
+			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+			xmlDocument.LoadXml(xml);
+			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
+			Assert.AreEqual(2,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats));
+			CollectionAssert.AreEqual(new[] { "0 By display","0 By words","0 By package","0 By its name" },listMedicationPats.Select(x => x.RxCui+" "+x.MedDescript).ToList());
+			List<Disease> listDiseases=new List<Disease>();
+			List<DiseaseDef> listDiseaseDefs=new List<DiseaseDef>();
+			Assert.AreEqual(2,EhrCCD.GetListDiseases(xmlDocument,listDiseases,listDiseaseDefs));
+			CollectionAssert.AreEqual(new[] { "195967001 Asthma Active"," In words Active"," By another code Active","38341003 Translated Resolved","999999999 SNOMED CT 999999999 Inactive",
+				" No status Active"," Status unknown Active"," Ended Inactive" },listDiseases.Select((x,i) => listDiseaseDefs[i].SnomedCode+" "+listDiseaseDefs[i].DiseaseName+" "+x.ProbStatus).ToList());
+			Assert.IsTrue(listDiseases.All(x => x.SnomedProblemType=="55607006" && x.DateStart==new DateTime(2026,1,2)));
+			Assert.AreEqual(new DateTime(2026,2,3),listDiseases[7].DateStop);
+			//Staff are told, once for each list, and not when nothing is left out.
+			Patient patient=Patients.GetPat(NewPatient());
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormEhrSummaryCcdEdit formEhrSummaryCcdEdit=new FormEhrSummaryCcdEdit(xml,null!,patient,"");
+				WindowRig.Call(formEhrSummaryCcdEdit,"butReconcileMedications_Click");
+				WindowRig.Call(formEhrSummaryCcdEdit,"butReconcileProblems_Click");
+				WindowRig.Call(formEhrSummaryCcdEdit,"butReconcileAllergies_Click");
+			});
+			Assert.AreEqual(2,listMessages.Count(x => x.Contains("neither a code nor a name") && x.Contains(": 2.")),string.Join(" | ",listMessages));
+			Assert.AreEqual(5,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
 		private static void Import(EForm eForm) {

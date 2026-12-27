@@ -575,8 +575,8 @@ namespace OpenPmsDentalBusiness{
 			return Crud.MedicationCrud.SelectOne(command);
 		}
 
-		///<summary>The medication that a received record names: by its RxNorm code, without one by its name, as when medications are reconciled; made when there is none.  Null when the record
-		///has neither a code that is known nor a name, or when the user may not add a medication (through the API): then there is only the record's own text.</summary>
+		///<summary>The medication that a received record names: by its RxNorm code, without one by its name, as when medications are reconciled; made when there is none.  Null when it is
+		///not in the list and the record has no name, or when the user may not add a medication (through the API): then there is only the record's own text.</summary>
 		public static Medication FindOrMakeForRecord(long rxCui,string name) {
 			Meth.NoCheckMiddleTierRole();
 			name=(name??"").Trim();
@@ -584,9 +584,6 @@ namespace OpenPmsDentalBusiness{
 				Medication medication=GetMedicationFromDbByRxCui(rxCui);
 				if(medication!=null) {
 					return medication;
-				}
-				if(name=="") {
-					name=RxNorms.GetDescByRxCui(rxCui.ToString()).Trim();
 				}
 			}
 			else if(name!="") {
@@ -610,6 +607,7 @@ namespace OpenPmsDentalBusiness{
 			Medication medication=new Medication();
 			medication.MedName=name;
 			medication.RxCui=Math.Max(rxCui,0);
+			//TODO: when the pinned service's findOrCreateMedication takes a name without a code, it is used above for that too, and this part goes.
 			if(ClinicalCalls.IsRouted()) {//findOrCreateMedication takes no name without a code, so it is added as in the list's window, which asks a permission
 				try {
 					Insert(medication);

@@ -375,6 +375,27 @@ namespace EhrTests {
 			AssertXmlMatches(@"SummaryOfCare\SummaryOfCare-PatientB-NonAscii.xml",xml);
 		}
 
+		///<summary>Bug 95: a section without anything has one empty entry, because the standard requires one: read again, it is no allergy, medication or problem, and none that was left out.</summary>
+		[TestMethod]
+		public void SummaryOfCare_OfAPatientWithNothing_IsReadAsNothing() {
+			string xml=EhrCCD.GenerateSummaryOfCare(Patients.GetPat(_patNumB),out string warnings,canValidate:false);
+			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+			xmlDocument.LoadXml(xml);
+			foreach(string template in new[] { "2.16.840.1.113883.10.20.22.4.30","2.16.840.1.113883.10.20.22.4.16","2.16.840.1.113883.10.20.22.4.3" }) {
+				StringAssert.Contains(xml,"root=\""+template+"\"","The empty entry is there.");
+			}
+			List<Allergy> listAllergies=new List<Allergy>();
+			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
+			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs));
+			Assert.AreEqual(0,listAllergies.Count);
+			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
+			Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats));
+			Assert.AreEqual(0,listMedicationPats.Count);
+			List<Disease> listDiseases=new List<Disease>();
+			Assert.AreEqual(0,EhrCCD.GetListDiseases(xmlDocument,listDiseases,new List<DiseaseDef>()));
+			Assert.AreEqual(0,listDiseases.Count);
+		}
+
 		///<summary>The summary of care made stable by MakeStable and, as well, each day written from the clock (an eight-digit yyyyMMdd of the
 		///export's day, in an attribute or a table cell, as the last smoking status's end date) made 20261102, so the recorded file holds on any
 		///day. The synthetic rows hold no date of the day the tests run.</summary>
