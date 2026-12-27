@@ -1,5 +1,6 @@
-// The one sender of requests to the OpenPMS API: synchronous, with the token, Idempotency-Key, If-Match, JSON, the answer's ETag and every failure
-// as an ApiException. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.11).
+// The one sender of requests to the OpenPMS API, waiting (Send) or awaited (SendAsync), with the token, Idempotency-Key, If-Match, JSON, the answer's
+// ETag and every failure as an ApiException. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.11); READS-G, piece G1
+// (docs/specs/api-reads.md, sections 5.3 and 15.1): both ways are one piece of code.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -9,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -55,8 +57,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? IdempotencyKey { get; set; }
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
 		public TimeSpan? Timeout { get; set; }
-		///<summary>CLAIMS-MOVE-12 (F28): the caller's own cancellation (a window's Cancel): the call stops waiting and throws
-		///OperationCanceledException, never retried. None by default.</summary>
+		///<summary>CLAIMS-MOVE-12 (F28): the caller's own cancellation (a window's Cancel, another patient): the call stops waiting and throws
+		///OperationCanceledException, never retried. None by default. The one token of Send and SendAsync.</summary>
 		public CancellationToken CancellationToken { get; set; }
 		///<summary>Sent as Openpms-Background: true, so the API serves it without counting it as the session's activity: a request the program makes
 		///on its own, without the user's input (the event stream's reconnect after a drop), and the token refresh such a request needs (3.14; ApiSession
@@ -192,8 +194,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
-	///<summary>Sends calls to one API server over one HttpClient (ApiHttp), synchronously: HttpClient.Send and a synchronous read of the answer, so
-	///nothing here is a task (CLAUDE.md, "C#"). Only this server's base URI is ever requested. Retries once, at once, only a GET or a call with an
+	///<summary>Sends calls to one API server over one HttpClient (ApiHttp). One piece of code sends both ways: with isAsync false it takes HttpClient.Send
+	///and a synchronous read of the answer and never awaits anything that is not done, so its task is complete when it returns (TakeCompleted) and no
+	///thread waits for a task (CLAUDE.md, "C#"); with isAsync true it awaits the same steps. Only this server's base URI is ever requested. Retries once, at once, only a GET or a call with an
 	///Idempotency-Key (a POST, and since API-ROWS a PUT that takes one) whose connection failed before an answer; never an answer, never any other PUT
 	///or a DELETE, and it never sleeps. Accepts JSON and problem
 	///details answers of at most MaxAnswerBytes only.</summary>
@@ -250,10 +253,43 @@ namespace OpenPmsDentalBusiness.Api {
 		///every field kept, also those this build does not know). Throws ArgumentException or InvalidOperationException, before
 		///anything is sent, for a call the operation does not allow (a PUT or DELETE without If-Match, a token missing, a body of the wrong type).</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
+			CheckNoFile(apiCall);
+			return TakeCompleted(SendChecked<T>(false,apiCall));
+		}
+
+		///<summary>Send for a window that must go on answering the mouse: the same call with the same checks, retry, time limits, failures and log. Nothing of it runs on the
+		///caller's thread, not even making the request or reading the JSON; the caller's await comes back where the caller was. apiCall belongs to the call until it ends:
+		///the caller does not change it. Cancelled by apiCall.CancellationToken with an OperationCanceledException.</summary>
+		public async Task<ApiResponse<T>> SendAsync<T>(ApiCall apiCall) where T:class {
+			await LeaveCallersThread();
+			CheckNoFile(apiCall);
+			return await SendChecked<T>(true,apiCall).ConfigureAwait(false);
+		}
+
+		///<summary>For ApiSession, which has its own Send and SendAsync over one piece of code.</summary>
+		internal ValueTask<ApiResponse<T>> Send<T>(bool isAsync,ApiCall apiCall) where T:class {
+			CheckNoFile(apiCall);
+			return SendChecked<T>(isAsync,apiCall);
+		}
+
+		private static void CheckNoFile(ApiCall apiCall) {
 			if(apiCall.FilePart!=null) {
 				throw new ArgumentException(apiCall.Operation.OperationId+": a call with a file goes through SendMultipart.",nameof(apiCall));
 			}
-			return SendChecked<T>(apiCall);
+		}
+
+		///<summary>The first await of an asynchronous call: what follows runs on a thread of the pool.</summary>
+		internal static ConfiguredTaskAwaitable LeaveCallersThread() {
+			return System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+		}
+
+		///<summary>The result, or the exception as it was thrown, of the shared code run with isAsync false. That way awaits nothing that is not done, so this never waits;
+		///a change that breaks the rule throws here at once instead of making a window wait for a task.</summary>
+		internal static TResult TakeCompleted<TResult>(ValueTask<TResult> valueTask) {
+			if(!valueTask.IsCompleted) {
+				throw new InvalidOperationException("The synchronous way of a call to the OpenPMS API awaited something.");
+			}
+			return valueTask.GetAwaiter().GetResult();
 		}
 
 		///<summary>CRM-2 (docs/specs/crm.md, 14.12): sends the call's body as multipart/form-data: the body as a JSON part named MultipartJsonName and
@@ -272,12 +308,12 @@ namespace OpenPmsDentalBusiness.Api {
 				throw new ArgumentException(apiCall.Operation.OperationId+": the file is empty, has no part name, or is larger than "+apiFilePart.MaxLength+" bytes.",
 					nameof(apiCall));
 			}
-			return SendChecked<T>(apiCall);
+			return TakeCompleted(SendChecked<T>(false,apiCall));
 		}
 
-		private ApiResponse<T> SendChecked<T>(ApiCall apiCall) where T:class {
+		private ValueTask<ApiResponse<T>> SendChecked<T>(bool isAsync,ApiCall apiCall) where T:class {
 			CheckCall<T>(apiCall);
-			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
+			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(isAsync,apiCall,uri,idempotencyKey,timeout,
 				(httpResponseMessage,arrayAnswer) => ReadAnswer<T>(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey)));
 		}
 
@@ -295,8 +331,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
 				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
 			}
-			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
-				(httpResponseMessage,arrayAnswer) => ReadMedia(apiCall,httpResponseMessage,arrayAnswer,mediaTypesAllowed),mediaTypesAllowed));
+			return TakeCompleted(SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(false,apiCall,uri,idempotencyKey,timeout,
+				(httpResponseMessage,arrayAnswer) => ReadMedia(apiCall,httpResponseMessage,arrayAnswer,mediaTypesAllowed),mediaTypesAllowed)));
 		}
 
 		///<summary>CH-API (docs/specs/clearinghouse-openpms-api.md, 2): sends a call that speaks X12: X12Body (when set) as application/edi-x12, and
@@ -317,8 +353,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
 				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
 			}
-			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
-				(httpResponseMessage,arrayAnswer) => ReadX12(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey),new[] { MediaX12 }));
+			return TakeCompleted(SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(false,apiCall,uri,idempotencyKey,timeout,
+				(httpResponseMessage,arrayAnswer) => ReadX12(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey),new[] { MediaX12 })));
 		}
 
 		///<summary>An X12 call's answer (SendX12).</summary>
@@ -373,7 +409,7 @@ namespace OpenPmsDentalBusiness.Api {
 			return !text.Any(x => char.IsControl(x) && x!='\r' && x!='\n' && x!='\t');
 		}
 
-		private TResult SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,TResult> funcSendOnce) {
+		private async ValueTask<TResult> SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,ValueTask<TResult>> funcSendOnce) {
 			ApiOperation apiOperation=apiCall.Operation;
 			Uri uri=BuildUri(apiCall);
 			string idempotencyKey="";
@@ -386,7 +422,7 @@ namespace OpenPmsDentalBusiness.Api {
 			bool mayHaveReachedApi=false;//by any try: the first one's answer may be lost and the second one refused
 			for(int attempt=1;;attempt++) {
 				try {
-					return funcSendOnce(uri,idempotencyKey,timeout);
+					return await funcSendOnce(uri,idempotencyKey,timeout).ConfigureAwait(false);
 				}
 				catch(ApiConnectionFailedException ex) when(attempt<countAttempts && ex.IsRetryable) {
 					mayHaveReachedApi|=!Eclaims.ClaimHandOver.IsNotReached(ex);
@@ -469,7 +505,7 @@ namespace OpenPmsDentalBusiness.Api {
 			return uri;
 		}
 
-		private TResult SendOnce<TResult>(ApiCall apiCall,Uri uri,string idempotencyKey,TimeSpan timeout,
+		private async ValueTask<TResult> SendOnce<TResult>(bool isAsync,ApiCall apiCall,Uri uri,string idempotencyKey,TimeSpan timeout,
 			Func<HttpResponseMessage,byte[],TResult> funcRead,IReadOnlyCollection<string>? mediaTypesAccepted=null)
 		{
 			ApiOperation apiOperation=apiCall.Operation;
@@ -477,7 +513,7 @@ namespace OpenPmsDentalBusiness.Api {
 				DataConnectionBase.ProgramWrites.Note();//SPEED step 2, also when the answer does not come
 			}
 			using HttpRequestMessage httpRequestMessage=new HttpRequestMessage(new HttpMethod(apiOperation.Method),uri);
-			//HTTP/1.1 exactly: the synchronous HttpClient.Send supports no other version.
+			//HTTP/1.1 exactly: the synchronous HttpClient.Send supports no other version, and both ways share the open connections.
 			httpRequestMessage.Version=System.Net.HttpVersion.Version11;
 			httpRequestMessage.VersionPolicy=HttpVersionPolicy.RequestVersionExact;
 			foreach(string mediaType in mediaTypesAccepted??Array.Empty<string>()) {
@@ -539,7 +575,9 @@ namespace OpenPmsDentalBusiness.Api {
 			cancellationTokenSource.CancelAfter(timeout);
 			HttpResponseMessage httpResponseMessage;
 			try {
-				httpResponseMessage=_httpClient.Send(httpRequestMessage,HttpCompletionOption.ResponseHeadersRead,cancellationTokenSource.Token);
+				httpResponseMessage=isAsync
+					? await _httpClient.SendAsync(httpRequestMessage,HttpCompletionOption.ResponseHeadersRead,cancellationTokenSource.Token).ConfigureAwait(false)
+					: _httpClient.Send(httpRequestMessage,HttpCompletionOption.ResponseHeadersRead,cancellationTokenSource.Token);
 			}
 			catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is OperationCanceledException || ex is HttpRequestException)) {
 				throw new OperationCanceledException(apiOperation.OperationId+": cancelled by the caller.",ex,apiCall.CancellationToken);
@@ -557,7 +595,7 @@ namespace OpenPmsDentalBusiness.Api {
 				try {
 					//A stalled answer ends with the call's time limit: disposing the answer unblocks the read.
 					using CancellationTokenRegistration cancellationTokenRegistration=cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose());
-					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret);
+					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret).ConfigureAwait(false);
 				}
 				catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is IOException || ex is ObjectDisposedException
 					|| ex is OperationCanceledException || ex is HttpRequestException))
@@ -608,17 +646,18 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The answer's body, at most MaxAnswerBytes; refused as a whole when it is larger. isSecret: the read buffers are cleared after the
 		///copy (the answer is a secret shown once).</summary>
-		private static byte[] ReadBounded(HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret) {
+		private static async ValueTask<byte[]> ReadBounded(bool isAsync,HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret) {
 			long? lengthDeclared=httpResponseMessage.Content.Headers.ContentLength;
 			if(lengthDeclared>MaxAnswerBytes) {
 				throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
 			}
-			using Stream stream=httpResponseMessage.Content.ReadAsStream(cancellationToken);
+			using Stream stream=isAsync ? await httpResponseMessage.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false)
+				: httpResponseMessage.Content.ReadAsStream(cancellationToken);
 			using MemoryStream memoryStream=new MemoryStream();
 			byte[] arrayBuffer=new byte[81920];
 			try {
 				while(true) {
-					int countRead=stream.Read(arrayBuffer,0,arrayBuffer.Length);
+					int countRead=isAsync ? await stream.ReadAsync(arrayBuffer,cancellationToken).ConfigureAwait(false) : stream.Read(arrayBuffer,0,arrayBuffer.Length);
 					if(countRead==0) {
 						break;
 					}
@@ -1180,7 +1219,7 @@ namespace OpenPmsDentalBusiness.Api {
 			using(httpResponseMessage) {
 				byte[] arrayAnswer;
 				try {
-					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSourceLinked.Token,false);
+					arrayAnswer=await ReadBounded(true,httpResponseMessage,cancellationTokenSourceLinked.Token,false).ConfigureAwait(false);
 				}
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
 					if(!cancellationToken.IsCancellationRequested) {

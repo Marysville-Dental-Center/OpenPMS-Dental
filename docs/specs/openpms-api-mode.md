@@ -148,8 +148,10 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - **Synchronous, like the database calls they replace:** business methods are synchronous and screens call them on the UI thread, as they
   call the database. Adapters use `HttpClient.Send` (synchronous), never a task blocked with `.Result` or `.Wait()` (CLAUDE.md, "C#").
   Long operations stay where they are today (progress windows, background threads). The body is written and the answer read synchronously
-  too (`HttpContent.ReadAsStream`), so nothing in the transport is a task; a window that must stay responsive while it waits (Setup's
+  too (`HttpContent.ReadAsStream`), so this way never waits for a task; a window that must stay responsive while it waits (Setup's
   **Test**) runs the synchronous call on a background thread and awaits that thread, never blocking its own.
+- **And awaited** ([api-reads.md](api-reads.md), piece G1): `SendAsync`, of the transport and of the session, is the same call for a window that goes on answering
+  meanwhile. Both ways are one piece of code: checks, keys, the retry, time limits, cancelling, failures, the token and its refresh cannot differ.
 - **One transport (decision of API-0).** `ApiTransport` (in `OpenPmsDentalBusiness/Api/`) is the only code that sends a request: it adds
   the bearer token, a new `Idempotency-Key` to every call whose operation takes one (the generated table's flag; kept for that call's
   retry), `If-Match` where the caller passes an `ETag` (required where the operation's table entry says so, from its parameters, so an

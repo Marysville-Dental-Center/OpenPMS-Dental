@@ -231,7 +231,7 @@ lists it needs first, the others load when they are first used. Measured before 
 
 - **One operation, `getReferenceData`:** the names of the lists wanted (a fixed set of names in the specification), each with the version the computer holds. The answer has only those that changed, each with its version, and the number of the last event, so loading and events meet without a hole (4.1).
   The start asks for all of them in that one call; what is not needed for the first module may follow in a second.
-- **Kept on the computer.** The lists have no patient data (definitions, codes, fees, providers, preferences). The last copy is kept in the program's data folder, protected by Windows for that computer, and used only after the service
+- **Kept on the computer.** Definitions, codes, fee schedules, layouts and preferences: no patient data, no secret, and nobody by name. The eleven lists that name staff or patients, or that depend on the user, are loaded at each start. The last copy is kept in the program's data folder, protected by Windows for that computer, and used only after the service
   has said which versions still hold. A normal start then brings a few kilobytes in place of 788.
 - **Only what every signed-in user may have.** A list in memory holds no field that needs a right, and no secret. What needs such a field asks for it by itself (section 7).
 - **The program's side stays:** `CacheAbs` and its classes keep their methods. Only where a list is filled changes: `Cache.GetCacheDs`, one place.
@@ -398,7 +398,7 @@ Most reads are synchronous, on the window's thread. They get away from there in 
    patient gives up the first. Their loading is in one method each already (`AccountModules.GetAll`, `FamilyModules.GetLoadData`, `TreatmentPlanModules.GetModuleData`, `ChartModules.GetProgNotes`), so the change is there and in one method of the window.
 3. **The rest,** window by window with its area. `UiThreadReads.tsv` lists every window that still waits; a test lets the list only get shorter, as with `DirectWriters.tsv`. The database account can go before the list is empty.
 
-Nothing uses `.Result` or `.Wait()`, and no synchronous method wraps an asynchronous one: the transport has both ways, `Send` and `SendAsync`, over one piece of code.
+Nothing uses `.Result` or `.Wait()`, and no synchronous method wraps an asynchronous one: the transport has both ways, `Send` and `SendAsync`, over one piece of code ([built](../port-notes/READS-G.md#g1-sendasync-beside-send)).
 
 ### 5.4 One long read must not stop the office
 
@@ -788,7 +788,7 @@ that session begins with items 1, 2 and 9 after its next tag, design first in it
 
 | | Piece | Files | Waits for | Tested without the service by | Budget it holds, and the test |
 |---|---|---|---|---|---|
-| **G1** | **`SendAsync`** beside `Send`, over one piece of code | `ApiTransport.cs`, `ApiSession.cs` | nothing | `ApiTransportTests`: every status, time limit, cut connection and cancelling, both ways alike | the window answers the mouse within 50 ms while an answer is held back 2 seconds; one call costs no more than now (5.1): `ApiLatencyTests` as it is |
+| **G1** | **`SendAsync`** beside `Send`, over one piece of code | `ApiTransport.cs`, `ApiSession.cs` | nothing | `ApiSendAsyncTests`: every status, time limit, cut connection and cancelling, both ways alike | the window answers the mouse within 50 ms while an answer is held back 2 seconds; one call costs no more than now (5.1): `ApiLatencyTests` as it is |
 | **G2** | **What an answer says of itself:** `AsOf`, 304 with `If-None-Match`, compression, `Server-Timing`, the screen's name in a header and what became of it; connections kept while the program is in use | `ApiTransport.cs`, `ApiTls.cs`; the stand-in | G1 (same file). To be of use: items 1, 3, 9 | the stand-in answers each form. The 16 MB limit counts what is unpacked; a compressed answer with a token is refused | all lists at once: at most 0.5 MB on the wire (counted: 0.35 of 4.0); a 304 has no body: a count of bytes |
 | **G3** | **`ApiFreshness`:** the two numbers, the series, the four rules of 4.1. **[Built](../port-notes/READS-G3.md)** | `ApiFreshness.cs` | nothing | by itself, without a window: the example 97, 99, 100; every order of saves, reads, events and waits, checked against a small model of the API; a restored database; many threads at once | 1.2, the computer that saved: **0 old states drawn** in every order; 0 calls after a save that brings its screen, 1 after any other |
 | **G4** | **Events followed by number:** "up to N", three signs of life missed, `reset`, waking up, midnight, which events concern which screen | `ApiEvents.cs`, `ApiEventStream.cs`, `ApiEventRefresh.cs` | G3. To be of use: items 1, 2, 4 | `ApiEventsTests` with the events held back, dropped, cut | 1.2, other computers: 1 second in 50 of 100 cases, 2 in 95; a cut is noticed within 15 seconds and right 2 seconds after: 200 events from the stand-in |

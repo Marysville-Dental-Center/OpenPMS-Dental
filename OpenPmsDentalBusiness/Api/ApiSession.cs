@@ -1,6 +1,7 @@
 // The signed-in user's session with the OpenPMS API: open, refresh, sign out; and the ETags an adapter keeps. Package API-0
 // (docs/specs/openpms-api-mode.md, sections 3.3, 3.5 and 3.11). API-RECONNECT (3.13): how a session ended, timed out or ended early.
 // API-SESSION-END (3.14): the API's word on how it ended, the use the API counts, and Openpms-Background on a background call's refresh.
+// READS-G, piece G1 (docs/specs/api-reads.md, section 15.1): Send and SendAsync, over one piece of code, the refresh included.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -39,8 +40,9 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>One staff session for one user (3.5): POST /auth/sessions with Method Client and the user's UserNum, over mutual TLS, so no password is
 	///ever sent (the request type has no field for one). The tokens are held in memory only, never logged; the access token is refreshed a minute before
-	///it expires (the refresh token is rotated), and once more after a 401; SignOut ends the session. Thread-safe: one lock around the tokens, one
-	///around the session's use (API-RECONNECT: its last use and the requests in flight, every request counted, 3.13).</summary>
+	///it expires (the refresh token is rotated), and once more after a 401; SignOut ends the session. Thread-safe: one at a time gets new tokens or ends
+	///the session (_semaphoreTokens, held while the API is asked); one lock around the fields, never held while anything is asked, so a window can always
+	///look; one around the session's use (API-RECONNECT: its last use and the requests in flight, every request counted, 3.13).</summary>
 	public sealed class ApiSession {
 		///<summary>How long before the access token's expiry it is refreshed.</summary>
 		public static readonly TimeSpan RefreshMargin=TimeSpan.FromMinutes(1);
@@ -51,11 +53,18 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>API-RECONNECT (3.13): the message when the session timed out (its 12 hours, or idle); the program opens a new one for the same
 		///sign-in at the user's next activity.</summary>
 		public const string MessageTimedOut="The connection to the OpenPMS API timed out; it reconnects when you use the program.";
+		///<summary>The message when others have waited too long for new tokens.</summary>
+		private const string MessageRefreshing="The OpenPMS API session is still being renewed. Try again in a moment.";
 		///<summary>The code of the ApiException for a session that timed out (the program's own; the API's code is kept for an early end).</summary>
 		public const string CodeTimedOut="session_timed_out";
 		private static readonly Regex _regexDuration=new Regex(@"^(\d{1,5}):([0-5]\d):([0-5]\d)$",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 		private readonly ApiTransport _apiTransport;
 		private readonly TimeProvider _timeProvider;
+		///<summary>How long a call waits for the token that others are getting before it gives up, as for a session being opened.</summary>
+		private static readonly TimeSpan _refreshWaitLimit=ApiSignInSession.OpenWaitLimit;
+		///<summary>Held by whoever refreshes the tokens or ends the session, from the look at them until the new ones are kept: a refresh token used twice ends the session. Not a
+		///lock, for an asynchronous caller awaits its turn. Taken before _lock. Not reentrant.</summary>
+		private readonly SemaphoreSlim _semaphoreTokens=new SemaphoreSlim(1,1);
 		private readonly object _lock=new object();
 		private string _accessToken="";
 		private string _refreshToken="";
@@ -191,28 +200,70 @@ namespace OpenPmsDentalBusiness.Api {
 		///(ended, expired, the API down), and InvalidOperationException after SignOut. isBackground (3.14): the call that needs it is the program's
 		///own (Openpms-Background), and so is the refresh.</summary>
 		public string GetAccessToken(bool isBackground=false) {
-			lock(_lock) {
-				if(_accessToken=="") {
-					throw MakeEndedExceptionLocked(ApiOperations.RefreshAuthSession.OperationId);
-				}
-				DateTimeOffset dateTimeNow=_timeProvider.GetUtcNow();
-				if(dateTimeNow>=_dateTimeAccessExpires-RefreshMargin) {
+			return ApiTransport.TakeCompleted(GetAccessToken(false,isBackground,CancellationToken.None));
+		}
+
+		///<summary>cancellationToken ends the wait for a refresh of others only. A refresh once sent is never given up: its answer has the only refresh token that works from then on.</summary>
+		private async ValueTask<string> GetAccessToken(bool isAsync,bool isBackground,CancellationToken cancellationToken) {
+			await EnterTokens(isAsync,cancellationToken).ConfigureAwait(false);
+			try {
+				lock(_lock) {
+					if(_accessToken=="") {
+						throw MakeEndedExceptionLocked(ApiOperations.RefreshAuthSession.OperationId);
+					}
+					DateTimeOffset dateTimeNow=_timeProvider.GetUtcNow();
+					if(dateTimeNow<_dateTimeAccessExpires-RefreshMargin) {
+						return _accessToken;
+					}
 					if(_refreshToken=="" && dateTimeNow<_dateTimeAccessExpires) {
 						return _accessToken;//3.13: no refresh token left (the API's last before ExpiresAt): the access token is used until it expires
 					}
-					RefreshLocked(isBackground);
 				}
-				return _accessToken;
+				await RefreshInTurn(isAsync,isBackground).ConfigureAwait(false);
+				lock(_lock) {
+					return _accessToken;
+				}
+			}
+			finally {
+				_semaphoreTokens.Release();
 			}
 		}
 
 		///<summary>Refreshes the tokens now. Throws ApiException. isBackground: as GetAccessToken's.</summary>
 		public void Refresh(bool isBackground=false) {
-			lock(_lock) {
-				if(_accessToken=="") {
-					throw MakeEndedExceptionLocked(ApiOperations.RefreshAuthSession.OperationId);
+			ApiTransport.TakeCompleted(Refresh(false,isBackground,CancellationToken.None));
+		}
+
+		///<summary>True. cancellationToken: as GetAccessToken's.</summary>
+		private async ValueTask<bool> Refresh(bool isAsync,bool isBackground,CancellationToken cancellationToken) {
+			await EnterTokens(isAsync,cancellationToken).ConfigureAwait(false);
+			try {
+				lock(_lock) {
+					if(_accessToken=="") {
+						throw MakeEndedExceptionLocked(ApiOperations.RefreshAuthSession.OperationId);
+					}
 				}
-				RefreshLocked(isBackground);
+				await RefreshInTurn(isAsync,isBackground).ConfigureAwait(false);
+				return true;
+			}
+			finally {
+				_semaphoreTokens.Release();
+			}
+		}
+
+		///<summary>Takes _semaphoreTokens; whoever calls releases it. Throws ApiUnavailableException when the others take longer than _refreshWaitLimit.</summary>
+		private async ValueTask EnterTokens(bool isAsync,CancellationToken cancellationToken) {
+			string operationId=ApiOperations.RefreshAuthSession.OperationId;
+			bool isEntered;
+			try {
+				isEntered=isAsync ? await _semaphoreTokens.WaitAsync(_refreshWaitLimit,cancellationToken).ConfigureAwait(false)
+					: _semaphoreTokens.Wait(_refreshWaitLimit,cancellationToken);
+			}
+			catch(OperationCanceledException ex) {
+				throw new OperationCanceledException(operationId+": cancelled by the caller.",ex,cancellationToken);
+			}
+			if(!isEntered) {
+				throw new ApiUnavailableException(operationId,MessageRefreshing);
 			}
 		}
 
@@ -223,29 +274,32 @@ namespace OpenPmsDentalBusiness.Api {
 				: new ApiException(operationId,401,"session_ended","",MessageEnded);
 		}
 
-		private void RefreshLocked(bool isBackground) {
-			string operationId=ApiOperations.RefreshAuthSession.OperationId;
-			//3.13: certainly past the session's 12 hours: nothing to refresh, nothing sent.
-			if(_dateTimeSessionExpires!=null && _timeProvider.GetUtcNow()>=_dateTimeSessionExpires.Value) {
-				EndLocked();
-				throw MakeEndedExceptionLocked(operationId);
-			}
-			if(_refreshToken=="") {
-				EndLocked();
-				throw MakeEndedExceptionLocked(operationId);
+		///<summary>Asks for new tokens. Under _semaphoreTokens, not under _lock.</summary>
+		private async ValueTask RefreshInTurn(bool isAsync,bool isBackground) {
+			string refreshToken;
+			lock(_lock) {
+				//3.13: certainly past the session's 12 hours: nothing to refresh, nothing sent.
+				if(_refreshToken=="" || (_dateTimeSessionExpires!=null && _timeProvider.GetUtcNow()>=_dateTimeSessionExpires.Value)) {
+					EndLocked();
+					throw MakeEndedExceptionLocked(ApiOperations.RefreshAuthSession.OperationId);
+				}
+				refreshToken=_refreshToken;
 			}
 			//The key is kept for the transport's retry: a refresh lost on the wire is replayed by the server, not counted as a reuse.
 			//3.14: a refresh for the program's own call is marked so, and the API does not count it as activity.
-			ApiCall apiCall=new ApiCall(ApiOperations.RefreshAuthSession) { Body=new RefreshAuthSessionRequest { RefreshToken=_refreshToken },
+			ApiCall apiCall=new ApiCall(ApiOperations.RefreshAuthSession) { Body=new RefreshAuthSessionRequest { RefreshToken=refreshToken },
 				IsBackground=isBackground };
 			ApiResponse<AuthSessionIssued> apiResponse;
 			try {
-				apiResponse=Use(() => _apiTransport.Send<AuthSessionIssued>(apiCall),isCounted:!isBackground);
+				apiResponse=await Use(() => _apiTransport.Send<AuthSessionIssued>(isAsync,apiCall),isCounted:!isBackground).ConfigureAwait(false);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
 				//The session ended: its tokens are gone. How is decided now, once: as the API says it (3.14), else timed out only when certain (3.13).
-				EndLocked(ex.Code,ex.EndedReason);
-				bool isTimedOut=_apiSessionEnd==ApiSessionEnd.Expired || _apiSessionEnd==ApiSessionEnd.Idle;
+				bool isTimedOut;
+				lock(_lock) {
+					EndLocked(ex.Code,ex.EndedReason);
+					isTimedOut=_apiSessionEnd==ApiSessionEnd.Expired || _apiSessionEnd==ApiSessionEnd.Idle;
+				}
 				ApiException apiException=new ApiException(ex.OperationId,401,isTimedOut ? CodeTimedOut : ex.Code,ex.RequestId,
 					isTimedOut ? MessageTimedOut : MessageEnded,null,ex);
 				apiException.EndedReason=ex.EndedReason;
@@ -394,11 +448,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>3.13: a request sent with this session: in flight until it finishes, then the session's last use, whatever its outcome but a 401
 		///(which the API refused, so did not count). isCounted (3.14): the API counts it as activity (no Openpms-Background), so it is the counted use
 		///too.</summary>
-		private T Use<T>(Func<T> funcSend,bool isCounted) {
+		private async ValueTask<T> Use<T>(Func<ValueTask<T>> funcSend,bool isCounted) {
 			object key=BeginUse();
 			bool isUse=true;
 			try {
-				return funcSend();
+				return await funcSend().ConfigureAwait(false);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
 				isUse=false;
@@ -433,88 +487,76 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Sends a call with this session's token. A 401 refreshes the tokens once and sends the call again (with the same Idempotency-Key: the
 		///refused call did nothing). Throws ApiException.</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
-			apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
-				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
-			}
-			try {
-				return Use(() => _apiTransport.Send<T>(apiCall),!apiCall.IsBackground);
-			}
-			catch(ApiException ex) when(ex.Status==401) {
-				return SendAgain(apiCall,ex,() => _apiTransport.Send<T>(apiCall));
-			}
+			return ApiTransport.TakeCompleted(SendInSession(false,apiCall,() => _apiTransport.Send<T>(false,apiCall)));
 		}
 
-		///<summary>Once more after a 401, with a refreshed session. A failure of it keeps that a try before the 401 got no answer (LEGACY-SEND).</summary>
-		private T SendAgain<T>(ApiCall apiCall,ApiException apiExceptionEnded,Func<T> funcSend) {
-			try {
-				Refresh(apiCall.IsBackground);
-				apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-				return Use(funcSend,!apiCall.IsBackground);
-			}
-			catch(ApiException ex) when(apiExceptionEnded.IsEarlierTryLost) {
-				ex.IsEarlierTryLost=true;
-				throw;
-			}
+		///<summary>Send for a window that must go on answering the mouse (ApiTransport.SendAsync): the token, its refresh, the 401 and the session's use as for Send. A refresh that
+		///another call is in is awaited too, unless apiCall.CancellationToken says otherwise.</summary>
+		public async Task<ApiResponse<T>> SendAsync<T>(ApiCall apiCall) where T:class {
+			await ApiTransport.LeaveCallersThread();
+			return await SendInSession(true,apiCall,() => _apiTransport.Send<T>(true,apiCall)).ConfigureAwait(false);
 		}
 
 		///<summary>CRM-2: as Send, with a file part (ApiTransport.SendMultipart); the same Idempotency-Key on the call sent again after a 401.</summary>
 		public ApiResponse<T> SendMultipart<T>(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) where T:class {
-			apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
-				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
-			}
-			try {
-				return Use(() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed),!apiCall.IsBackground);
-			}
-			catch(ApiException ex) when(ex.Status==401) {
-				return SendAgain(apiCall,ex,() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed));
-			}
+			return SendWaiting(apiCall,() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed));
 		}
 
 		///<summary>CH-API: as Send, for a call that speaks X12 (ApiTransport.SendX12); the same Idempotency-Key on the call sent again after a 401.
 		///</summary>
 		public ApiX12Answer SendX12(ApiCall apiCall) {
-			apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
-				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
-			}
-			try {
-				return Use(() => _apiTransport.SendX12(apiCall),!apiCall.IsBackground);
-			}
-			catch(ApiException ex) when(ex.Status==401) {
-				return SendAgain(apiCall,ex,() => _apiTransport.SendX12(apiCall));
-			}
+			return SendWaiting(apiCall,() => _apiTransport.SendX12(apiCall));
 		}
 
 		///<summary>CRM-1: as Send, for an operation that answers with media (ApiTransport.SendForMedia).</summary>
 		public ApiMedia SendForMedia(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) {
-			apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
+			return SendWaiting(apiCall,() => _apiTransport.SendForMedia(apiCall,mediaTypesAllowed));
+		}
+
+		private T SendWaiting<T>(ApiCall apiCall,Func<T> funcSend) {
+			return ApiTransport.TakeCompleted(SendInSession(false,apiCall,() => new ValueTask<T>(funcSend())));
+		}
+
+		///<summary>Every call of the session: its token, one Idempotency-Key for all its tries, its use, and once more after a 401. A failure of that last try keeps that a try before
+		///the 401 got no answer (LEGACY-SEND).</summary>
+		private async ValueTask<T> SendInSession<T>(bool isAsync,ApiCall apiCall,Func<ValueTask<T>> funcSend) {
+			apiCall.AccessToken=await GetAccessToken(isAsync,apiCall.IsBackground,apiCall.CancellationToken).ConfigureAwait(false);
+			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
+				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
+			}
+			bool isEarlierTryLost;
 			try {
-				return Use(() => _apiTransport.SendForMedia(apiCall,mediaTypesAllowed),!apiCall.IsBackground);
+				return await Use(funcSend,!apiCall.IsBackground).ConfigureAwait(false);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
-				Refresh(apiCall.IsBackground);
-				apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-				return Use(() => _apiTransport.SendForMedia(apiCall,mediaTypesAllowed),!apiCall.IsBackground);
+				isEarlierTryLost=ex.IsEarlierTryLost;
+			}
+			try {
+				await Refresh(isAsync,apiCall.IsBackground,apiCall.CancellationToken).ConfigureAwait(false);
+				apiCall.AccessToken=await GetAccessToken(isAsync,apiCall.IsBackground,apiCall.CancellationToken).ConfigureAwait(false);
+				return await Use(funcSend,!apiCall.IsBackground).ConfigureAwait(false);
+			}
+			catch(ApiException ex) when(isEarlierTryLost) {
+				ex.IsEarlierTryLost=true;
+				throw;
 			}
 		}
 
 		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): opens the event stream (ApiTransport.OpenEventStreamAsync) with this
 		///session's token; a 401 refreshes once, as every call does. Throws ApiException (401 with MessageEnded or MessageTimedOut once the session has
-		///ended). For ApiEventStream; on the stream's thread, never the UI thread (a refresh is network I/O). isBackground: the stream reopens without
+		///ended). For ApiEventStream, on the stream's thread. isBackground: the stream reopens without
 		///the user's input (Openpms-Background: true). API-RECONNECT (3.13): the connection is the session's use from its open to its close.</summary>
 		public async Task<ApiEventConnection> OpenEventStreamAsync(string types,string lastEventId,TimeSpan readTimeout,bool isBackground,
 			CancellationToken cancellationToken)
 		{
-			ApiCall apiCall=MakeEventStreamCall(types,isBackground);
+			ApiCall apiCall=await MakeEventStreamCall(types,isBackground,cancellationToken).ConfigureAwait(false);
 			try {
 				return await OpenEventStreamUsingAsync(apiCall,lastEventId,readTimeout,cancellationToken).ConfigureAwait(false);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
-				Refresh(isBackground);
-				return await OpenEventStreamUsingAsync(MakeEventStreamCall(types,isBackground),lastEventId,readTimeout,cancellationToken)
-					.ConfigureAwait(false);
+				await Refresh(true,isBackground,cancellationToken).ConfigureAwait(false);
+				apiCall=await MakeEventStreamCall(types,isBackground,cancellationToken).ConfigureAwait(false);
+				return await OpenEventStreamUsingAsync(apiCall,lastEventId,readTimeout,cancellationToken).ConfigureAwait(false);
 			}
 		}
 
@@ -543,13 +585,13 @@ namespace OpenPmsDentalBusiness.Api {
 			return apiEventConnection;
 		}
 
-		private ApiCall MakeEventStreamCall(string types,bool isBackground) {
+		private async ValueTask<ApiCall> MakeEventStreamCall(string types,bool isBackground,CancellationToken cancellationToken) {
 			ApiCall apiCall=new ApiCall(ApiOperations.StreamEvents);
 			apiCall.IsBackground=isBackground;
 			if(types!="") {
 				apiCall.Query=new[] { new KeyValuePair<string,string>("Types",types) };
 			}
-			apiCall.AccessToken=GetAccessToken(isBackground);
+			apiCall.AccessToken=await GetAccessToken(true,isBackground,cancellationToken).ConfigureAwait(false);
 			return apiCall;
 		}
 
@@ -571,15 +613,27 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool End(bool isRevoke) {
 			string accessToken;
 			long sessionNum;
-			lock(_lock) {
-				if(_accessToken=="") {
-					return true;
+			if(!_semaphoreTokens.Wait(_refreshWaitLimit)) {
+				lock(_lock) {
+					ForgetLocked();
 				}
-				_dateTimeEnded=_timeProvider.GetUtcNow();
-				if(_timeProvider.GetUtcNow()>=_dateTimeAccessExpires-RefreshMargin && _refreshToken!="") {
+				return false;
+			}
+			try {
+				string refreshToken="";
+				lock(_lock) {
+					if(_accessToken=="") {
+						return true;
+					}
+					_dateTimeEnded=_timeProvider.GetUtcNow();
+					if(_timeProvider.GetUtcNow()>=_dateTimeAccessExpires-RefreshMargin) {
+						refreshToken=_refreshToken;
+					}
+				}
+				if(refreshToken!="") {
 					try {
 						ApiCall apiCallRefresh=new ApiCall(ApiOperations.RefreshAuthSession) {
-							Body=new RefreshAuthSessionRequest { RefreshToken=_refreshToken },
+							Body=new RefreshAuthSessionRequest { RefreshToken=refreshToken },
 							Timeout=SignOutTimeout,
 							IsRetryAllowed=false,
 						};
@@ -587,17 +641,20 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					catch(ApiException) {
 						//The session cannot be refreshed (ended, or the API down): nothing to sign out with; the API ends it by inactivity.
-						_accessToken="";
-						_refreshToken="";
-						_apiSessionEnd=ApiSessionEnd.Early;
+						lock(_lock) {
+							ForgetLocked();
+						}
 						return false;
 					}
 				}
-				accessToken=_accessToken;
-				sessionNum=SessionNum;
-				_accessToken="";
-				_refreshToken="";
-				_apiSessionEnd=ApiSessionEnd.Early;
+				lock(_lock) {
+					accessToken=_accessToken;
+					sessionNum=SessionNum;
+					ForgetLocked();
+				}
+			}
+			finally {
+				_semaphoreTokens.Release();
 			}
 			ApiCall apiCall;
 			if(isRevoke) {
@@ -616,6 +673,13 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(ApiException) {
 				return false;
 			}
+		}
+
+		///<summary>The program ended the session: final (Early).</summary>
+		private void ForgetLocked() {
+			_accessToken="";
+			_refreshToken="";
+			_apiSessionEnd=ApiSessionEnd.Early;
 		}
 
 		private static string? TrimTo(string? text,int maxLength) {
