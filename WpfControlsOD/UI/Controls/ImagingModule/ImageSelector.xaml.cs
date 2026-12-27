@@ -70,6 +70,9 @@ Only used once in Imaging module.
 		private NodeObjTag _nodeObjTagAnchor;
 		private Patient _patient=null;
 		private string _patFolder;
+		///<summary>SPEED step 3: the places of the small pictures, from the top, and what loads them.</summary>
+		private readonly List<(Image image,NodeObjTag nodeObjTag)> _listThumbnails=new List<(Image image,NodeObjTag nodeObjTag)>();
+		private readonly PictureLoader<BitmapImage> _pictureLoader;
 		private ToolTip _toolTip;
 		///<summary>Tracks the last user to load ContrImages</summary>
 		private long _userNumPrev=-1;
@@ -111,6 +114,7 @@ Only used once in Imaging module.
 			_toolTip=new ToolTip();
 			_toolTip.SetControlAndAction(this,ToolTipSetString);
 			Unloaded+=ImageSelector_Unloaded;
+			_pictureLoader=new PictureLoader<BitmapImage>(new DispatcherSynchronizationContext(Dispatcher));
 			IsKeyboardFocusWithinChanged+=(sender,e) => SetColors();//the selection bar: Accent with focus, SelectionBarNoFocus without
 		}
 		#endregion Constructor
@@ -479,9 +483,7 @@ Only used once in Imaging module.
 				return;
 			}
 			BitmapImage bitmapImage =null;
-			//We must await because LoadImageMount (400 lines down) must finish before this.
-			//We don't want LoadImageMount to overwrite what we are doing here.
-			//In other words, they both need to be either synch or async.
+			//LoadThumbnails does not overwrite what we are doing here.
 			await System.Threading.Tasks.Task.Run(() => {
 				using MemoryStream memoryStream = new MemoryStream();
 				bitmap.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Png);
@@ -565,6 +567,7 @@ Only used once in Imaging module.
 		///<summary>This is the only place where the ExpandCollapse status of each category gets set.  Then, it computes Xpos, Ypos, Width, and Height of each element, and _heightTotal.  Called when new data is set, after user clicks expand/collapse on any category, or if control is resized.</summary>
 		private void ComputeRows(){
 			stackPanel.Children.Clear();
+			_listThumbnails.Clear();
 			for(int i=0;i<_listNodeObjTags.Count;i++){
 				if(_listNodeObjTags[i].NodeType!=EnumImageNodeType.Category){
 					continue;
@@ -583,6 +586,7 @@ Only used once in Imaging module.
 				}
 			}
 			SetColors();
+			LoadThumbnails();
 		}
 
 		private void ComputeRowCategory(NodeObjTag nodeObjTag){
@@ -753,9 +757,6 @@ Only used once in Imaging module.
 			//The entire group of thumbnails goes into one stackpanel cell.
 			WrapPanel wrapPanel=new WrapPanel();//this will stretch horizontally to exactly fill the stackpanel cell.
 			wrapPanel.Orientation=Orientation.Horizontal;//It will grow vertically as needed to fit the content.
-			List<long> listDocNums=listNodeObjTags.FindAll(x => x.DocNum>0).Select(x => x.DocNum).ToList();
-			//SPEED step 2: the rows of all pictures with one question
-			System.Threading.Tasks.Task<Dictionary<long,Document>> taskDocuments=System.Threading.Tasks.Task.Run(() => Documents.GetByNums(listDocNums).ToDictionary(x => x.DocNum));
 			for(int i=0;i<listNodeObjTags.Count;i++){
 				Border border=new Border();
 				border.Tag=listNodeObjTags[i];
@@ -779,12 +780,7 @@ Only used once in Imaging module.
 				image.Width=100;
 				image.Height=100;
 				image.Margin=new Thickness(5);
-				if(listNodeObjTags[i].MountNum>0){
-					LoadImageMount(image,listNodeObjTags[i].MountNum);//async, so it doesn't wait
-				}
-				if(listNodeObjTags[i].DocNum>0){
-					LoadImageDoc(image,listNodeObjTags[i].DocNum,taskDocuments);//async, so it doesn't wait
-				}
+				_listThumbnails.Add((image,listNodeObjTags[i]));//LoadThumbnails
 				grid.Children.Add(image);
 				//until the above is working, I'm using a temp rectangle
 				/*Rectangle rectangle=new Rectangle();
@@ -839,51 +835,50 @@ Only used once in Imaging module.
 			return IndexFromBorder(border);
 		}
 
-		private async void LoadImageDoc(Image image,long docNum,System.Threading.Tasks.Task<Dictionary<long,Document>> taskDocuments){
-			BitmapImage bitmapImage =null;
-			Dictionary<long,Document> dictionaryDocuments;
-			try {
-				dictionaryDocuments=await taskDocuments;
+		///<summary>SPEED step 3: the small pictures of the rows just made, in the background, several at once and from the top. What was still loading for the rows before (another patient, for
+		///example) is given up. The documents' rows come with one question.</summary>
+		private void LoadThumbnails(){
+			string patFolder=_patFolder;
+			List<(Image image,NodeObjTag nodeObjTag)> listThumbnails=_listThumbnails.FindAll(x => x.nodeObjTag.MountNum>0 || x.nodeObjTag.DocNum>0);
+			List<long> listDocNums=listThumbnails.FindAll(x => x.nodeObjTag.DocNum>0).Select(x => x.nodeObjTag.DocNum).ToList();
+			Lazy<Dictionary<long,Document>> lazyDocuments=new Lazy<Dictionary<long,Document>>(() => Documents.GetByNums(listDocNums).ToDictionary(x => x.DocNum));
+			List<Func<System.Threading.CancellationToken,BitmapImage>> listLoads=new List<Func<System.Threading.CancellationToken,BitmapImage>>();
+			foreach((Image image,NodeObjTag nodeObjTag) in listThumbnails){
+				listLoads.Add(x => {
+					if(nodeObjTag.DocNum==0){
+						return ToBitmapImage(Mounts.GetThumbnail(nodeObjTag.MountNum,patFolder));
+					}
+					if(!lazyDocuments.Value.TryGetValue(nodeObjTag.DocNum,out Document document)){
+						document=new Document();//deleted meanwhile: "not available"
+					}
+					return ToBitmapImage(Documents.GetThumbnail(document,patFolder));
+				});
 			}
-			catch(Exception ex) {
-				Logger.LogToPath("The pictures' rows could not be read: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
-				return;//the list stays without the small pictures
-			}
-			await System.Threading.Tasks.Task.Run(()=>{
-				if(!dictionaryDocuments.TryGetValue(docNum,out Document document)) {
-					document=new Document();//deleted meanwhile: "not available"
+			_pictureLoader.Start(listLoads,(i,bitmapImage,ex) => {
+				if(ex!=null){//the list stays without this small picture
+					Logger.LogToPath("A small picture could not be loaded: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
+					return;
 				}
-				System.Drawing.Bitmap bitmap=Documents.GetThumbnail(document,_patFolder);
-				using MemoryStream memoryStream = new MemoryStream();
-				bitmap.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Png);
-				memoryStream.Position = 0;
-				bitmapImage=new BitmapImage();
-				bitmapImage.BeginInit();
-				bitmapImage.StreamSource = memoryStream;
-				bitmapImage.CacheOption = BitmapCacheOption.OnLoad;//makes it load into memory during EndInit
-				bitmapImage.EndInit();
-				bitmapImage.Freeze(); //for use in another thread
-				bitmap?.Dispose();
+				if(listThumbnails[i].image.Source==null){//else SetThumbnail has put a newer one there
+					listThumbnails[i].image.Source=bitmapImage;
+				}
 			});
-			image.Source=bitmapImage;
 		}
 
-		private async void LoadImageMount(Image image,long mountNum){
-			BitmapImage bitmapImage =null;
-			await System.Threading.Tasks.Task.Run(()=>{
-				System.Drawing.Bitmap bitmap=Mounts.GetThumbnail(mountNum,_patFolder);
-				using MemoryStream memoryStream = new MemoryStream();
-				bitmap.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Png);
-				memoryStream.Position = 0;
-				bitmapImage=new BitmapImage();
+		///<summary>For a background thread. Disposes bitmap.</summary>
+		private static BitmapImage ToBitmapImage(System.Drawing.Bitmap bitmap){
+			using(bitmap){
+				using MemoryStream memoryStream=new MemoryStream();
+				bitmap.Save(memoryStream,System.Drawing.Imaging.ImageFormat.Png);
+				memoryStream.Position=0;
+				BitmapImage bitmapImage=new BitmapImage();
 				bitmapImage.BeginInit();
-				bitmapImage.StreamSource = memoryStream;
-				bitmapImage.CacheOption = BitmapCacheOption.OnLoad;//makes it load into memory during EndInit
+				bitmapImage.StreamSource=memoryStream;
+				bitmapImage.CacheOption=BitmapCacheOption.OnLoad;//makes it load into memory during EndInit
 				bitmapImage.EndInit();
-				bitmapImage.Freeze(); //for use in another thread
-				bitmap?.Dispose();
-			});
-			image.Source=bitmapImage;
+				bitmapImage.Freeze();//for use in another thread
+				return bitmapImage;
+			}
 		}
 
 		///<summary>Save the ExpandAll Categories button setting as a set of user preferences.</summary>

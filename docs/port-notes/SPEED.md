@@ -34,6 +34,20 @@ Design: [speed.md](../specs/speed.md). The owner chose all three steps on 2026-1
   hours, and what changed meanwhile must be seen.
 - Tests: `FB2Tests/SpeedStep2Tests.cs`, `BPROCTests/ImagesPatientChangeDbTests.cs`.
 
+## Step 3, X-rays in the background: built
+
+- `CodeBase/Utilities/PictureLoader.cs`: loads on background threads, at most four at once, and hands each picture over on the window's thread; a new `Start`, `Cancel` or `Dispose` gives
+  up what is on its way and disposes it.
+- `ControlImageDisplay`: a mount and a single image load through it (`LoadMountInBackground`, `LoadDocumentInBackground`). `ReadPicture` reads a file without touching the window, and
+  `LoadBitmap` uses it too. `IsLoadingPictures`, `RunWhenPicturesLoaded` and `EventPicturesLoaded` are for what needs the pictures: the toolbar, the brightness slider, the unmounted
+  bar, the enhance and viewer windows, the mount's small picture.
+- A picture goes to the place that holds its document when it arrives, unless that place has one already, so a capture or a move while the mount loads is not undone.
+- `ImageStore.OpenImageStream` opens a picture's file so that it can be deleted or replaced while it is unpacked.
+- The list in Images and the Chart's strip use the same class. The strip shows its entries at once.
+- PDFs, videos and images in cloud storage load as before.
+- Known limit: leaving a mount before its last picture is there keeps the mount's previous small picture until the mount is opened next.
+- Tests: `ImagingTests/PictureLoaderTests.cs`, `BPROCTests/PicturesInBackgroundDbTests.cs`.
+
 ## Before
 
 `PerfTests` ([testing.md](../develop/testing.md)) with synthetic data: a practice of ordinary size, the program (Debug build) and the database on one computer, a relay

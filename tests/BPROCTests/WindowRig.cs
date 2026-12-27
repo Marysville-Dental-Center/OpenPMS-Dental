@@ -60,6 +60,16 @@ namespace BPROCTests {
 			return listMessages;
 		}
 
+		///<summary>The pictures of a mount or an image come in the background (SPEED step 3): lets the window's thread take them until all are there.</summary>
+		public static void WaitForPictures(OpenPmsDental.ControlImageDisplay controlImageDisplay) {
+			DateTime dateTimeEnd=DateTime.Now.AddSeconds(60);
+			while(controlImageDisplay.IsLoadingPictures) {
+				Assert.IsTrue(DateTime.Now<dateTimeEnd,"The pictures did not come.");
+				Application.DoEvents();
+				Thread.Sleep(5);
+			}
+		}
+
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		public static void Call(object window,string method) {

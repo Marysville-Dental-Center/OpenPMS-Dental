@@ -156,6 +156,12 @@ Here is the desired behavior:
 		///<summary>The saved adjust filters (IMG-P3) of the documents showing, by DocNum; null for a document without any. Read once per document
 		///(a mount's in one query) and emptied by ClearObjects.</summary>
 		private Dictionary<long,ImageAdjustSettings> _dictAdjustSettings=new Dictionary<long,ImageAdjustSettings>();
+		///<summary>SPEED step 3: loads the pictures of this window in the background. ClearObjects gives up what is still loading.</summary>
+		private readonly PictureLoader<PictureRead> _pictureLoader=new PictureLoader<PictureRead>(new WindowsFormsSynchronizationContext());
+		///<summary>The mount's images (DocNum) whose pictures are still coming: their places are not empty.</summary>
+		private readonly HashSet<long> _hashSetDocNumsComing=new HashSet<long>();
+		///<summary>What waits for the pictures (RunWhenPicturesLoaded).</summary>
+		private readonly List<Action> _listActionsWhenLoaded=new List<Action>();
 		///<summary>IMG-P3c, the viewing aids: the magnifier's zoom (0 off, 2 or 4; the M key), the spot enhancer (the S key) and its radius in
 		///panel pixels (Ctrl+wheel), the last pointer position over the image, and showing the selected image's original (the O key).</summary>
 		private int _magnifierZoom;
@@ -253,6 +259,8 @@ Here is the desired behavior:
 
 		#region Events
 		public event EventHandler<ToolBarButtonState> EventEnableToolBarButtons;
+		///<summary>SPEED step 3: the last of the pictures that were loading in the background is there.</summary>
+		public event EventHandler EventPicturesLoaded;
 		///<summary>Use this to trigger a FillTree in the parent. Bool true to keep selection, or false to not select anything.</summary>
 		public event EventHandler<bool> EventFillTree;
 		///<summary>With the various nested WPF and Winforms controls, focus wasn't working reliably, so this is an alternative built from scratch.</summary>
@@ -524,7 +532,12 @@ Here is the desired behavior:
 		///<summary>Sets appropriate toolBarButtons for document vs mount vs none/category. Works by firing off EventEnableToolBarButtons so ControlImages can actually do the work.</summary>
 		public void EnableToolBarButtons(){
 			ToolBarButtonState toolBarButtonState;
-			if(IsDocumentShowing()){
+			if(IsLoadingPictures){
+				//Everything that works on the pictures waits for the last one. EventPicturesLoaded enables it.
+				toolBarButtonState=new ToolBarButtonState(print:false, delete:false, info:false, sign:false, export:false, copy:false, brightAndContrast:false, zoom:true, zoomOne:false, crop:false, pan:true, adj:false, size:false, flip:false, rotateL:false, rotateR:false, rotate180:false, draw:false, unmount:false);
+				EventEnableToolBarButtons?.Invoke(this,toolBarButtonState);
+			}
+			else if(IsDocumentShowing()){
 				bool doShowPrint=panelMain.Visible;
 				bool doShowExport=!GetDocumentShowing(0).FileName.IsNullOrEmpty();
 				toolBarButtonState=new ToolBarButtonState(print:doShowPrint, delete:true, info:true, sign:true, export:doShowExport, copy:panelMain.Visible, brightAndContrast:panelMain.Visible, zoom:panelMain.Visible, zoomOne:false, crop:panelMain.Visible, pan:panelMain.Visible, adj:false, size:panelMain.Visible, flip:panelMain.Visible, rotateL:panelMain.Visible, rotateR:panelMain.Visible, rotate180:panelMain.Visible,draw:panelMain.Visible, unmount:false);
@@ -665,6 +678,20 @@ Here is the desired behavior:
 
 		public int GetIdxSelectedInMount(){
 			return _idxSelectedInMount;
+		}
+
+		///<summary>SPEED step 3: true from the choice of an image or a mount until its last picture is there.</summary>
+		public bool IsLoadingPictures{
+			get{ return _pictureLoader.IsLoading; }
+		}
+
+		///<summary>Runs the action when the last picture is there; at once when none is coming. Never when something else is chosen before.</summary>
+		public void RunWhenPicturesLoaded(Action action){
+			if(!IsLoadingPictures){
+				action();
+				return;
+			}
+			_listActionsWhenLoaded.Add(action);
 		}
 
 
@@ -1249,6 +1276,7 @@ Here is the desired behavior:
 
 		///<summary>Must run ClearObjects before calling this.</summary>
 		public void SelectTreeNode2(NodeTypeAndKey nodeTypeAndKey,string localPathImportedCloud="") {
+			CancelLoadingPictures();
 			_pointTranslation=new Point();
 			panelMain.Visible=true;
 			if(_odWebView2!=null) {
@@ -1278,6 +1306,12 @@ Here is the desired behavior:
 				_listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
 				_nodeTypeKeyCatSelected.DefNumCategory=document.DocCategory;
 				_bitmapArrayShowing=new Bitmap[1]; 
+				if(!CloudStorage.IsCloudStorage && (ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName))) {
+					EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);//now, not when the picture is there: the user may have chosen another mode by then
+					LoadDocumentInBackground(document,nodeTypeAndKey);
+					panelMain.Invalidate();
+					return;
+				}
 				if(CloudStorage.IsCloudStorage) {
 					ProgressWin progressOD=new ProgressWin();
 					progressOD.ActionMain=() =>	LoadBitmap(0,EnumLoadBitmapType.IdxAndRaw);
@@ -1290,47 +1324,7 @@ Here is the desired behavior:
 				else{
 					LoadBitmap(0,EnumLoadBitmapType.IdxAndRaw);
 				}
-				//_bitmapRaw will always be null for PDFs
-				//Diverges slightly from the normal use of this event, in that it is fired from SelectTreeNode() rather than ModuleSelected.  Appropriate
-				//here because this is the only data in ContrImages that might affect the PatientDashboard, and there is no "LoadData" in this Module.
-				ODEvent.Fire(ODEventType.ModuleSelected
-					,new PatientDashboardDataEventArgs() {
-						Pat=PatientCur,
-						ListDocuments=_documentArrayShowing.ToList(),
-						BitmapImagesModule=_bitmapRaw
-					}
-				);
-				DownloadDocumentNoteFile(nodeTypeAndKey);
-				if(_bitmapRaw==null && _bitmapDicomRaw==null) {
-					panelMain.Visible=false;
-					if(ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName)) {
-						string srcFileName=StoredFiles.TryGetPath(PatFolder,document);
-						if(_dicomNotShownMessage!="") {
-							MessageBox.Show(_dicomNotShownMessage+"\r\n"+document.FileName);
-						}
-						else if(srcFileName==null && PatFolder!="") {
-							MessageBox.Show(StoredFiles.TextNotUsed);
-						}
-						else if(File.Exists(srcFileName)) {
-							MessageBox.Show(Lan.g(this,"File found but cannot be opened, probably because it's too big:")+srcFileName);
-						}
-						else {
-							MessageBox.Show(Lan.g(this,"File not found")+": " + srcFileName);
-						}
-					}
-					else if(Path.GetExtension(document.FileName).ToLower()==".pdf") {
-						if(!PrefC.GetBool(PrefName.PdfLaunchWindow)) {
-							LoadPdf(PatFolder,document.FileName,localPathImportedCloud,"Downloading Document...");
-						}
-					}
-					else if(VideoMedia.IsVideoPath(document.FileName)) {
-						ShowVideo(document,localPathImportedCloud);//IMG-P4d: played here, not in an outside player
-					}
-				}
-				ImageHelper.ConvertCropIfNeeded(document,_bitmapRaw);
-				SetWindowingSlider();
-				EnableToolBarButtons();
-				CreateDocumentThumbnail();//The thumbnail created here will remain even after an import is cancelled
+				ShowLoadedDocument(document,nodeTypeAndKey,localPathImportedCloud);
 				EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);
 			}
 			if(nodeTypeAndKey.NodeType==EnumImageNodeType.Mount){
@@ -1342,6 +1336,13 @@ Here is the desired behavior:
 				_idxSelectedInMount=-1;//No selection to start.
 				//_arrayBitmapsRaw=ImageStore.OpenImages(_arrayDocumentsShowing,_patFolder,localPathImportedCloud);
 				_bitmapArrayShowing=new Bitmap[_documentArrayShowing.Length]; 
+				if(!CloudStorage.IsCloudStorage){
+					EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);
+					SetZoomSliderToFit();//the mount's size is known
+					LoadMountInBackground();
+					panelMain.Invalidate();
+					return;
+				}
 				List<int> listMissingMountNums=new List<int>();//List to count missing images not found in the A-Z folder
 				Dictionary<int,string> dictDicomNotShown=new Dictionary<int,string>();//why a DICOM item that was found is not shown
 				Cursor=Cursors.WaitCursor;
@@ -1350,19 +1351,14 @@ Here is the desired behavior:
 						_bitmapArrayShowing[i]=null;
 						continue;
 					}
-					if(CloudStorage.IsCloudStorage) {
-						//this will flicker since it will be a series of progress bars.  Improve later if needed.
-						ProgressWin progressWin=new ProgressWin();
-						progressWin.ActionMain=() =>	LoadBitmap(i,EnumLoadBitmapType.OnlyIdx);
-						progressWin.StartingMessage=Lan.g("ContrImages","Downloading...");
-						progressWin.ShowDialog();
-						if(progressWin.IsCancelled){
-							Cursor=Cursors.Default;
-							return;//not sure if we need to do any cleanup
-						}
-					}
-					else{
-						LoadBitmap(i,EnumLoadBitmapType.OnlyIdx);
+					//this will flicker since it will be a series of progress bars.  Improve later if needed.
+					ProgressWin progressWin=new ProgressWin();
+					progressWin.ActionMain=() =>	LoadBitmap(i,EnumLoadBitmapType.OnlyIdx);
+					progressWin.StartingMessage=Lan.g("ContrImages","Downloading...");
+					progressWin.ShowDialog();
+					if(progressWin.IsCancelled){
+						Cursor=Cursors.Default;
+						return;//not sure if we need to do any cleanup
 					}
 					if(_bitmapArrayShowing[i]==null) {
 						listMissingMountNums.Add(i);
@@ -1374,19 +1370,7 @@ Here is the desired behavior:
 						ImageHelper.ConvertCropIfNeeded(_documentArrayShowing[i],_bitmapArrayShowing[i]);
 					}
 				}
-				if(listMissingMountNums.Count>0) {//Notify user of any files that were unable to load
-					string errorMessage=Lan.g(this,"Files not found for mount:")+"\r\n";
-					for(int m=0;m<listMissingMountNums.Count;m++) {
-						errorMessage+=Lan.g(this,"Mount position ")+(listMissingMountNums[m]+1)+": "+_documentArrayShowing[listMissingMountNums[m]].FileName;
-						if(dictDicomNotShown.TryGetValue(listMissingMountNums[m],out string dicomNotShown)) {
-							errorMessage+=" ("+dicomNotShown+")";
-						}
-						if(m!=listMissingMountNums.Count-1) {
-							errorMessage+="\r\n";
-						}
-					}
-					MsgBox.Show(errorMessage);
-				}
+				ShowMissingInMount(listMissingMountNums,dictDicomNotShown);
 				EnableToolBarButtons();
 				CreateMountThumbnail();
 				EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);
@@ -1394,6 +1378,181 @@ Here is the desired behavior:
 			}
 			SetZoomSliderToFit();
 			panelMain.Invalidate();
+		}
+
+		///<summary>SPEED step 3: a single picture, read in the background. The window shows it, or says why not, when it is there.</summary>
+		private void LoadDocumentInBackground(Document document,NodeTypeAndKey nodeTypeAndKey){
+			Document documentRead=document.Copy();
+			string patFolder=PatFolder;
+			ImageAdjustSettings imageAdjustSettings=GetAdjustSettings(document);
+			PictureRead pictureRead=null;
+			string messageNotRead="";
+			_pictureLoader.Start(new List<Func<CancellationToken,PictureRead>> { x => ReadPicture(documentRead,patFolder,imageAdjustSettings,isMount:false,EnumLoadBitmapType.IdxAndRaw) },
+				(idx,picture,ex) => {
+					pictureRead=picture;
+					messageNotRead=GetMessageNotRead(ex,document);
+				},
+				() => {
+					document=GetDocumentShowing(0);//its data may have been changed meanwhile
+					if(document==null){
+						pictureRead?.Dispose();
+						return;
+					}
+					_dicomNotShownMessage="";
+					if(pictureRead!=null){
+						_dicomNotShownMessage=pictureRead.DicomNotShownMessage;
+						SetBitmapShowing(0,pictureRead.BitmapShowing);
+						_bitmapRaw=pictureRead.BitmapRaw;
+						_bitmapDicomRaw=pictureRead.BitmapDicomRaw;
+					}
+					ShowLoadedDocument(document,nodeTypeAndKey,"",messageNotRead);
+					if(IsDisposed || GetDocumentShowing(0)?.DocNum!=document.DocNum){//a message was shown, and meanwhile something else was chosen
+						return;
+					}
+					SetZoomSliderToFit();
+					panelMain.Invalidate();
+					OnPicturesLoaded();
+				});
+			EnableToolBarButtons();
+		}
+
+		///<summary>SPEED step 3: the pictures of the mount showing, several at once. Each appears in the place that holds its document by then, unless that place has a picture already: an X-ray
+		///taken meanwhile is newer.</summary>
+		private void LoadMountInBackground(){
+			Mount mount=_mountShowing;
+			string patFolder=PatFolder;
+			List<long> listDocNums=new List<long>();
+			List<Func<CancellationToken,PictureRead>> listLoads=new List<Func<CancellationToken,PictureRead>>();
+			foreach(Document document in _documentArrayShowing.Where(x => x!=null)){
+				Document documentRead=document.Copy();
+				ImageAdjustSettings imageAdjustSettings=GetAdjustSettings(document);//all of the mount's with the first
+				listDocNums.Add(document.DocNum);
+				listLoads.Add(x => ReadPicture(documentRead,patFolder,imageAdjustSettings,isMount:true,EnumLoadBitmapType.OnlyIdx));
+			}
+			_hashSetDocNumsComing.UnionWith(listDocNums);
+			List<int> listIdxsMissing=new List<int>();
+			Dictionary<int,string> dictReasons=new Dictionary<int,string>();
+			_pictureLoader.Start(listLoads,(i,picture,ex) => {
+				_hashSetDocNumsComing.Remove(listDocNums[i]);
+				int idx=Array.FindIndex(_documentArrayShowing,x => x!=null && x.DocNum==listDocNums[i]);
+				if(idx==-1 || _bitmapArrayShowing[idx]!=null){
+					picture?.Dispose();
+					return;
+				}
+				if(picture?.BitmapShowing==null){
+					string reason=picture==null ? GetMessageNotRead(ex,_documentArrayShowing[idx]) : picture.DicomNotShownMessage;
+					picture?.Dispose();
+					listIdxsMissing.Add(idx);
+					if(reason!=""){
+						dictReasons[idx]=reason;
+					}
+					panelMain.Invalidate();//its position number
+					return;
+				}
+				_bitmapArrayShowing[idx]=picture.BitmapShowing;
+				ImageHelper.ConvertCropIfNeeded(_documentArrayShowing[idx],_bitmapArrayShowing[idx]);
+				if(idx==_idxSelectedInMount){//selected before its picture was there
+					LoadBitmap(idx,EnumLoadBitmapType.OnlyRaw);
+				}
+				panelMain.Invalidate();
+			},() => {
+				int idxSelected=_idxSelectedInMount;
+				_idxSelectedInMount=-1;//no yellow outline in the thumbnail
+				CreateMountThumbnail();
+				_idxSelectedInMount=idxSelected;
+				panelMain.Invalidate();
+				OnPicturesLoaded();
+				if(!IsDisposed && _mountShowing==mount){
+					listIdxsMissing.Sort();
+					ShowMissingInMount(listIdxsMissing,dictReasons);//last: while the message shows, the mount is complete
+				}
+			});
+			EnableToolBarButtons();
+		}
+
+		private void OnPicturesLoaded(){
+			EventPicturesLoaded?.Invoke(this,EventArgs.Empty);
+			List<Action> listActions=_listActionsWhenLoaded.ToList();
+			_listActionsWhenLoaded.Clear();
+			listActions.ForEach(x => x());
+		}
+
+		///<summary>Why a picture could not be read, for the user: an image kept in the database says it itself (cut, for example). Otherwise "", as for a file that is missing or broken.</summary>
+		private static string GetMessageNotRead(Exception ex,Document document){
+			if(ex==null){
+				return "";
+			}
+			if(ex is ImageInDatabaseException){
+				return ex.Message;
+			}
+			Logger.LogToPath("The picture of document "+document.DocNum+" could not be read: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
+			return "";
+		}
+
+		///<summary>After the picture of a single document was loaded, or could not be, or there is none (a PDF, a video).</summary>
+		private void ShowLoadedDocument(Document document,NodeTypeAndKey nodeTypeAndKey,string localPathImportedCloud,string messageNotRead=""){
+			//_bitmapRaw will always be null for PDFs
+			//Diverges slightly from the normal use of this event, in that it is fired from SelectTreeNode() rather than ModuleSelected.  Appropriate
+			//here because this is the only data in ContrImages that might affect the PatientDashboard, and there is no "LoadData" in this Module.
+			ODEvent.Fire(ODEventType.ModuleSelected
+				,new PatientDashboardDataEventArgs() {
+					Pat=PatientCur,
+					ListDocuments=_documentArrayShowing.ToList(),
+					BitmapImagesModule=_bitmapRaw
+				}
+			);
+			DownloadDocumentNoteFile(nodeTypeAndKey);
+			if(_bitmapRaw==null && _bitmapDicomRaw==null) {
+				panelMain.Visible=false;
+				if(ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName)) {
+					string srcFileName=StoredFiles.TryGetPath(PatFolder,document);
+					if(messageNotRead!="") {
+						MessageBox.Show(messageNotRead);
+					}
+					else if(_dicomNotShownMessage!="") {
+						MessageBox.Show(_dicomNotShownMessage+"\r\n"+document.FileName);
+					}
+					else if(srcFileName==null && PatFolder!="") {
+						MessageBox.Show(StoredFiles.TextNotUsed);
+					}
+					else if(File.Exists(srcFileName)) {
+						MessageBox.Show(Lan.g(this,"File found but cannot be opened, probably because it's too big:")+srcFileName);
+					}
+					else {
+						MessageBox.Show(Lan.g(this,"File not found")+": " + srcFileName);
+					}
+				}
+				else if(Path.GetExtension(document.FileName).ToLower()==".pdf") {
+					if(!PrefC.GetBool(PrefName.PdfLaunchWindow)) {
+						LoadPdf(PatFolder,document.FileName,localPathImportedCloud,"Downloading Document...");
+					}
+				}
+				else if(VideoMedia.IsVideoPath(document.FileName)) {
+					ShowVideo(document,localPathImportedCloud);//IMG-P4d: played here, not in an outside player
+				}
+			}
+			ImageHelper.ConvertCropIfNeeded(document,_bitmapRaw);
+			SetWindowingSlider();
+			EnableToolBarButtons();
+			CreateDocumentThumbnail();//The thumbnail created here will remain even after an import is cancelled
+		}
+
+		///<summary>Names the pictures of the mount that could not be loaded, by position; dictReasons says why, where that is known.</summary>
+		private void ShowMissingInMount(List<int> listIdxsMissing,Dictionary<int,string> dictReasons){
+			if(listIdxsMissing.Count==0){
+				return;
+			}
+			string errorMessage=Lan.g(this,"Files not found for mount:")+"\r\n";
+			for(int m=0;m<listIdxsMissing.Count;m++) {
+				errorMessage+=Lan.g(this,"Mount position ")+(listIdxsMissing[m]+1)+": "+_documentArrayShowing[listIdxsMissing[m]]?.FileName;
+				if(dictReasons.TryGetValue(listIdxsMissing[m],out string reason)) {
+					errorMessage+=" ("+reason+")";
+				}
+				if(m!=listIdxsMissing.Count-1) {
+					errorMessage+="\r\n";
+				}
+			}
+			MsgBox.Show(errorMessage);
 		}
 
 		///<summary>One of these 3 states is active at any time.  This allows the value to flow down into this window.  To send cropPanAdj up to parent, use the event.</summary>
@@ -3343,6 +3502,10 @@ Here is the desired behavior:
 
 		///<summary>FB-1: Retake X-ray... shows only on a mount slot with an image, and not from the Chart module's image window.</summary>
 		private void menuPanelMain_OpeningRetake(object sender,CancelEventArgs e) {
+			if(IsLoadingPictures){
+				e.Cancel=true;//its commands work on the pictures
+				return;
+			}
 			_menuItemRetake.Visible=!DidLaunchFromChartModule && IsMountShowing() && _idxSelectedInMount>-1
 				&& _idxSelectedInMount<_listMountItems.Count && _listMountItems[_idxSelectedInMount].ItemOrder>0
 				&& _documentArrayShowing[_idxSelectedInMount]!=null;
@@ -3567,6 +3730,9 @@ Here is the desired behavior:
 
 		///<summary>Alt+Enter opens Item Info, as the Info button does, now that a double-click opens the image viewer window.</summary>
 		protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+			if(IsLoadingPictures){
+				return base.ProcessCmdKey(ref msg,keyData);
+			}
 			if(keyData==(Keys.Alt|Keys.Enter)){
 				ToolBarInfo_Click(this,EventArgs.Empty);
 				return true;
@@ -3636,6 +3802,9 @@ Here is the desired behavior:
 			}
 			if(!IsDocumentShowing() && !IsMountShowing()) {
 				return;
+			}
+			if(IsLoadingPictures && (e.Button!=MouseButtons.Left || _drawMode!=EnumDrawMode.None || _cropPanAdj!=EnumCropPanAdj.Pan)) {
+				return;//until the pictures are there: move the view and select, nothing that works on a picture
 			}
 			if(_drawMode!=EnumDrawMode.None && !IsAuthorizedToDraw(suppressMessage:e.Button==MouseButtons.Right)){//a right-click opens the menu
 				//Every drawing is added, changed or deleted by a mouse down (or what follows it), so this one check covers all the tools.
@@ -4840,8 +5009,16 @@ Here is the desired behavior:
 			}
 		}
 
+		///<summary>SPEED step 3: what is still loading was for the last choice; it is thrown away, not shown.</summary>
+		private void CancelLoadingPictures(){
+			_pictureLoader.Cancel();
+			_hashSetDocNumsComing.Clear();
+			_listActionsWhenLoaded.Clear();
+		}
+
 		///<summary>Mostly to dispose of the old bitmaps all in one place.</summary>
 		public void ClearObjects(){
+			CancelLoadingPictures();
 			_dictAdjustSettings.Clear();
 			_isShowingOriginal=false;//IMG-P3c: the pictures are gone
 			_bitmapRaw?.Dispose();
@@ -5449,6 +5626,9 @@ Here is the desired behavior:
 			if(_bitmapArrayShowing[i]!=null){
 				return;//only draw on empty spots
 			}
+			if(_documentArrayShowing[i]!=null && _hashSetDocNumsComing.Contains(_documentArrayShowing[i].DocNum)){
+				return;//not empty: its picture is coming
+			}
 			if(_listMountItems[i].ItemOrder==0){//text item
 				return;
 			}
@@ -5807,88 +5987,92 @@ Here is the desired behavior:
 					}
 				}
 			}
-			//from here down, we must be getting the image from disk===================================================================================
-			Bitmap bitmapTemp=null;
-			//BitmapDicom bitmapDicom=null;
+			PictureRead pictureRead=ReadPicture(_documentArrayShowing[idx],PatFolder,GetAdjustSettings(_documentArrayShowing[idx]),
+				isMount:_nodeTypeKeyCatSelected.ImageNodeType!=EnumImageNodeType.Document,loadBitmapType);
+			_dicomNotShownMessage=pictureRead.DicomNotShownMessage;
+			if(pictureRead.BitmapShowing!=null){
+				_bitmapArrayShowing[idx]=pictureRead.BitmapShowing;
+			}
+			if(pictureRead.BitmapRaw!=null){
+				_bitmapRaw=pictureRead.BitmapRaw;
+			}
 			if(ImageHelper.IsDicomPath(_documentArrayShowing[idx].FileName)){
-				DicomImageReadResult dicomImageReadResult=ImageStore.OpenBitmapDicomResult(_documentArrayShowing[idx],PatFolder);
-				_bitmapDicomRaw=dicomImageReadResult.BitmapDicom;
-				if(_bitmapDicomRaw==null){
+				_bitmapDicomRaw=pictureRead.BitmapDicomRaw;
+			}
+		}
+
+		///<summary>What ReadPicture made of a file. The pictures belong to the one who takes them.</summary>
+		private sealed class PictureRead:IDisposable{
+			///<summary>With brightness/contrast and the filters. Null: could not be read.</summary>
+			public Bitmap BitmapShowing;
+			public Bitmap BitmapRaw;
+			public BitmapDicom BitmapDicomRaw;
+			///<summary>As _dicomNotShownMessage.</summary>
+			public string DicomNotShownMessage="";
+
+			public void Dispose(){
+				BitmapShowing?.Dispose();
+				BitmapRaw?.Dispose();
+			}
+		}
+
+		///<summary>Reads the document's file and makes the pictures loadBitmapType asks for. Uses nothing of the window, so it can run on a background thread; document is then a copy.</summary>
+		private static PictureRead ReadPicture(Document document,string patFolder,ImageAdjustSettings imageAdjustSettings,bool isMount,EnumLoadBitmapType loadBitmapType){
+			PictureRead pictureRead=new PictureRead();
+			bool isDicom=ImageHelper.IsDicomPath(document.FileName);
+			if(isDicom){
+				DicomImageReadResult dicomImageReadResult=ImageStore.OpenBitmapDicomResult(document,patFolder);
+				pictureRead.BitmapDicomRaw=dicomImageReadResult.BitmapDicom;
+				if(pictureRead.BitmapDicomRaw==null){
 					//A missing file keeps its "File not found" message; any other reason (such as a compressed format this version does not open) is said.
 					if(dicomImageReadResult.Status!=DicomImageReadStatus.FileError){
-						_dicomNotShownMessage=DicomHelper.GetNotReadMessage(dicomImageReadResult);
+						pictureRead.DicomNotShownMessage=DicomHelper.GetNotReadMessage(dicomImageReadResult);
 					}
-					return;
+					return pictureRead;
 				}
 			}
-			else{
-				bitmapTemp=ImageStore.OpenImage(_documentArrayShowing[idx],PatFolder);
-				if(bitmapTemp==null){
-					return;
-				}
+			//Meanwhile the file can be deleted or replaced: someone may delete the picture before it is there.
+			using Stream streamFile=isDicom ? null : ImageStore.OpenImageStream(document,patFolder);
+			using Bitmap bitmapFile=isDicom ? null : streamFile==null ? ImageStore.OpenImage(document,patFolder) : ImageStore.OpenImage(streamFile);
+			if(!isDicom && bitmapFile==null){
+				return pictureRead;
 			}
-			if(_nodeTypeKeyCatSelected.ImageNodeType==EnumImageNodeType.Document){
+			if(!isMount){
 				//always IdxAndRaw
 				//single images simply load up the whole unscaled image. Mounts load the whole image, but maybe at a different scale to match mount scale.
-				if(ImageHelper.IsDicomPath(_documentArrayShowing[idx].FileName)){
-					_bitmapArrayShowing[idx]=ImageAdjust.WindowDicom(_bitmapDicomRaw,_documentArrayShowing[idx].WindowingMin,_documentArrayShowing[idx].WindowingMax,
-						GetAdjustSettings(_documentArrayShowing[idx]));//IMG-P3c-2
-					return;
+				if(isDicom){
+					pictureRead.BitmapShowing=ImageAdjust.WindowDicom(pictureRead.BitmapDicomRaw,document.WindowingMin,document.WindowingMax,imageAdjustSettings);//IMG-P3c-2
+					return pictureRead;
 				}
 				try{
-					_bitmapArrayShowing[idx]=new Bitmap(bitmapTemp);//can crash here on a large image (WxHx24 > 250M)
-					//jordan I redid my math a few months later, and it's WxHx4, not 24.  Size in memory should not be a problem, 
-					//so now I don't know why it chokes on large images or why I've watched my memory usage climb to 1G when loading images.  Revisit.
-					ImageHelper.ApplyColorSettings(_bitmapArrayShowing[idx],_documentArrayShowing[idx].WindowingMin,_documentArrayShowing[idx].WindowingMax);
-					ApplyAdjust(idx);
-					_bitmapRaw=new Bitmap(bitmapTemp);//or it can crash here
-					bitmapTemp.Dispose();//frees up the lock on the file on disk
+					pictureRead.BitmapShowing=new Bitmap(bitmapFile);//can crash here on a large image (WxHx24 > 250M)
+					ImageHelper.ApplyColorSettings(pictureRead.BitmapShowing,document.WindowingMin,document.WindowingMax);
+					ImageAdjust.Apply(pictureRead.BitmapShowing,imageAdjustSettings);
+					pictureRead.BitmapRaw=new Bitmap(bitmapFile);//or it can crash here
 				}
 				catch{
-					//This happens with large images.  Not sure why yet.
-					//It could be addressed by holding only one image in memory instead of two.  There are downsides.
-					//It could also be addressed by downgrading the image or only showing the image at just enough resolution to match screen pixels.  Difficult.
-					//It could also be addressed by compressing one bitmap into memory using a stream. e.g. _bitmapRaw. Seems good.
-					//It could also be addressed by putting the raw image on the graphics card with Direct2D instead of having a second image to apply windowing to.
-					//Yet another solution would be to maintain ref and lock to actual file on disk.
-					//The final solution will be some combination of the above.
-					//error message will show on return in SelectTreeNode because _bitmapRaw==null
+					//This happens with large images. Two pictures are held in memory instead of one: the raw one for brightness/contrast.
+					//error message will show on return in ShowLoadedDocument because _bitmapRaw==null
 				}
-				finally{
-					bitmapTemp.Dispose();//frees up the lock on the file on disk
-				}
-				return;
+				return pictureRead;
 			}
 			//From here down is mount=================================================================================================
-			//double scale;
-			//if(_arrayDocumentsShowing[idx].CropW==0){//no crop, so scaled to fit mount item
-			//	scale=ImageTools.CalcScaleFit(new Size(_listMountItems[idx].Width,_listMountItems[idx].Height),_arraySizesOriginal[idx],_arrayDocumentsShowing[idx].DegreesRotated);
-			//}
-			//else{
-			//	scale=(double)_listMountItems[idx].Width/_arrayDocumentsShowing[idx].CropW;
-			//}
 			if(loadBitmapType==EnumLoadBitmapType.OnlyIdx || loadBitmapType==EnumLoadBitmapType.IdxAndRaw){
-				if(ImageHelper.IsDicomPath(_documentArrayShowing[idx].FileName)){
-					bitmapTemp=ImageAdjust.WindowDicom(_bitmapDicomRaw,_documentArrayShowing[idx].WindowingMin,_documentArrayShowing[idx].WindowingMax,
-						GetAdjustSettings(_documentArrayShowing[idx]));//IMG-P3c-2
-					_bitmapArrayShowing[idx]=new Bitmap(bitmapTemp);
+				if(isDicom){
+					using Bitmap bitmapWindowed=ImageAdjust.WindowDicom(pictureRead.BitmapDicomRaw,document.WindowingMin,document.WindowingMax,imageAdjustSettings);//IMG-P3c-2
+					pictureRead.BitmapShowing=new Bitmap(bitmapWindowed);
 				}
 				else{
-					_bitmapArrayShowing[idx]=new Bitmap(bitmapTemp);
-					ImageHelper.ApplyColorSettings(_bitmapArrayShowing[idx],_documentArrayShowing[idx].WindowingMin,_documentArrayShowing[idx].WindowingMax);
+					pictureRead.BitmapShowing=new Bitmap(bitmapFile);
+					ImageHelper.ApplyColorSettings(pictureRead.BitmapShowing,document.WindowingMin,document.WindowingMax);
+					ImageAdjust.Apply(pictureRead.BitmapShowing,imageAdjustSettings);//a DICOM image is filtered with its window, not after it
 				}
-				ApplyAdjust(idx);
 			}
-			if(loadBitmapType==EnumLoadBitmapType.IdxAndRaw || loadBitmapType==EnumLoadBitmapType.OnlyRaw){
-				if(ImageHelper.IsDicomPath(_documentArrayShowing[idx].FileName)){
-					//already got _bitmapDicomRaw near beginning of this method
-				}
-				else{
-					_bitmapRaw=new Bitmap(bitmapTemp);
-				}
+			if((loadBitmapType==EnumLoadBitmapType.IdxAndRaw || loadBitmapType==EnumLoadBitmapType.OnlyRaw) && !isDicom){
+				pictureRead.BitmapRaw=new Bitmap(bitmapFile);
 				//don't apply color
 			}
-			bitmapTemp?.Dispose();//frees up the lock on the file on disk
+			return pictureRead;
 			//_arrayBitmapsRaw[i].Clone(  //don't ever do it this way. Messes up dpi.
 		}
 

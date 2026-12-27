@@ -73,6 +73,15 @@ namespace PerfTests {
 			}
 		}
 
+		///<summary>Whether pictures of the Images module are still on their way (SPEED step 3).</summary>
+		internal static bool IsLoadingPictures() {
+			return GetDisplays(InProcChecks.MainField<ControlImages>("controlImages")).Any(x => x.IsLoadingPictures);
+		}
+
+		private static IEnumerable<ControlImageDisplay> GetDisplays(Control control) {
+			return control.Controls.Cast<Control>().SelectMany(x => x is ControlImageDisplay controlImageDisplay ? new[] { controlImageDisplay } : GetDisplays(x));
+		}
+
 		private static ControlAppt ControlAppt_ {
 			get { return InProcChecks.MainField<ControlAppt>("controlAppt"); }
 		}

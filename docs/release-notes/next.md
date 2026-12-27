@@ -178,6 +178,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   between buildings: opening Edit Appointment waited for 78 trips, now for 39 ([SPEED](../specs/speed.md)).
 - **Edit Appointment opens and closes faster:** closed without saving, it no longer loads the whole schedule again when nothing was changed; changes of other computers show in the
   schedule at once, also behind the open window. The program also starts with fewer questions, and another patient in Images reads the list of images once, not twice.
+- **X-rays load in the background,** several at once: a mount or a large image opens at once, its pictures appear in their places as they are ready, and another patient or image can be
+  chosen meanwhile. The buttons that work on a picture are grey until it is there. The Chart's strip of small pictures no longer holds the Chart up.
 - **After a lost connection** a task in the background that waited goes on as soon as the program is connected again; before, it never heard of it and tried by itself.
 
 ## Who may do what, and rules

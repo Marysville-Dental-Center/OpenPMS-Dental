@@ -83,6 +83,7 @@ namespace BPROCTests {
 				form.Controls.Add(controlImageDisplay);
 				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
 				controlImageDisplay.SelectTreeNode2(new NodeTypeAndKey(EnumImageNodeType.Mount,_mount.MountNum));
+				WindowRig.WaitForPictures(controlImageDisplay);
 				Assert.IsTrue(controlImageDisplay.IsMountShowing());
 				typeof(ControlImages).GetMethod("RetakeInMount",FLAGS)!.Invoke(controlImages,new object[] { controlImageDisplay,0 });
 			});

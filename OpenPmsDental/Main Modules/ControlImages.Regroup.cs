@@ -113,7 +113,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mountNum));//the mount's thumbnail is made again
-			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum));
+			GetControlImageDisplaySelected()?.RunWhenPicturesLoaded(() => SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum)));
 		}
 
 		///<summary>Split into Single Images (5.1): every image of the mount, then the emptied mount deleted unless it has a note or drawings.

@@ -11,6 +11,7 @@
 		/// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
 		protected override void Dispose(bool disposing) {
 			if(disposing) {
+				_pictureLoader.Dispose();//SPEED step 3
 				components?.Dispose();
 				_odWebView2Print?.Dispose();//S0-F: in no window, so not among the controls this disposes.
 				_bitmapRaw?.Dispose();

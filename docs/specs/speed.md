@@ -3,7 +3,7 @@
 The owner, 2026-12-26, after seeing the measurements: "Yes. Do those, but you call the API now. The API call db. What does fewer trip to
 db mean?" ([owner-questions.md](../decisions/owner-questions.md#the-settings-new-places-speed-delete-eob-and-the-lists-labels-2026-12-26)).
 Three steps are built, in this order; section 6 (the way to the API) and section 7 (a precompiled program) are proposals with figures, not
-built. Package **SPEED**. Status: **steps 1 and 2 built** ([port note](../port-notes/SPEED.md)); step 3 designed.
+built. Package **SPEED**. Status: **all three steps built** ([port note](../port-notes/SPEED.md)).
 
 ## Contents
 
@@ -114,8 +114,8 @@ was changed.
 **Change.** One class (`PictureLoader`, without a window, so it can be tested) loads pictures on background threads and hands each over on
 the window's thread:
 
-- **Several at once, not all:** as many as the computer has processor cores, at most four. That also bounds the memory: at most four pictures are being
-  unpacked at any time.
+- **Several at once, not all:** as many as the computer has processor cores, at most four, for each place that loads (the image or mount, the list, the Chart's strip). That also
+  bounds the memory: a place unpacks at most four pictures at any time.
 - **The order on screen** is that of the mount's positions and of the list, never of the loading. The mount appears at once with its frame, texts and
   drawings; each picture appears in its place when it is ready. Position numbers show on empty places only, not on one whose picture is coming.
 - **Another patient, another image, a closed window:** each load belongs to what was chosen when it began. A new choice cancels it; a picture that
@@ -124,7 +124,9 @@ the window's thread:
 - **Capture into a mount while it loads:** a loaded picture goes to the place that holds its document, and only if that place has no picture yet. So a
   new X-ray is never covered by an older one, and moving or adding a place meanwhile does no harm. Which places are free is known from the database at once,
   not from the pictures.
-- **Buttons that need all pictures** (Print, Export, Copy, the small picture of the mount) wait until the last one is there: grey for that moment. Pan and zoom work at once.
+- **Buttons and menus that work on a picture** (Print, Export, Copy, Delete, drawing, brightness) wait until the last one is there: grey for that moment, and the small picture of the
+  mount is made then. Pan, zoom and choosing something else work at once.
+- **One large image** loads the same way: the window is there at once, the image comes into it. Its file can be deleted or replaced meanwhile.
 - **Memory and disposal:** each picture has one owner, the loader until it is handed over, then the window; a cancelled one is disposed by the loader.
 - **The Chart's strip of small pictures** and the list in Images use the same loader. The strip shows its entries at once.
 - Cloud storage keeps its progress window, as now.

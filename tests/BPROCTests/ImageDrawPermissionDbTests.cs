@@ -121,6 +121,7 @@ namespace BPROCTests {
 					: new List<OpenPmsDentalBusiness.Pearl.EnumCategoryOD>());
 				controlImageDisplay.SetDocumentShowing(0,document);
 				SelectDocument(controlImageDisplay,document.DocNum);
+				WindowRig.WaitForPictures(controlImageDisplay);
 				controlImageDisplay.ZoomSliderValue=100;
 				controlImageDisplay.SetCropPanAdj(EnumCropPanAdj.Pan);//as the Draw button does; in Crop, the crop's own check would answer first
 				Assert.IsTrue(controlImageDisplay.IsBitmapShowing(),"The picture is shown.");

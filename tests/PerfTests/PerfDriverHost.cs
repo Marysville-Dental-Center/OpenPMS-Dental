@@ -236,6 +236,9 @@ namespace PerfTests {
 					Dispatcher.CurrentDispatcher.Invoke(() => { },DispatcherPriority.ContextIdle);
 					return Stopwatch.GetElapsedTime(ticks).TotalMilliseconds;
 				});
+				if(UiCur.Invoke(() => PerfSteps.IsLoadingPictures())) {//unpacked in the background: no command and no file until it is there
+					Note();
+				}
 				if(msUiIdle==0 || msBusy>15) {
 					msUiIdle=Stopwatch.GetElapsedTime(ticksStart).TotalMilliseconds;
 				}

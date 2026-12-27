@@ -77,6 +77,7 @@ namespace BPROCTests {
 					controlImageDisplay.SetDocumentShowing(0,Documents.GetByNum(nodeTypeAndKey.PriKey));
 				}
 				controlImageDisplay.SelectTreeNode2(nodeTypeAndKey);
+				WindowRig.WaitForPictures(controlImageDisplay);
 				action(controlImageDisplay);
 			});
 			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));

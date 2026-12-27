@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 		///whenever the module's selection may have changed; nothing happens when the image is the same.</summary>
 		public void SetTarget(ControlImageDisplay controlImageDisplay){
 			int idx=-1;
-			if(controlImageDisplay!=null && !controlImageDisplay.IsDisposed){
+			if(controlImageDisplay!=null && !controlImageDisplay.IsDisposed && !controlImageDisplay.IsLoadingPictures){//the module calls again when the picture is there
 				idx=controlImageDisplay.GetSelectedImageIdx();
 			}
 			controlImageEnhance.SetTarget(controlImageDisplay,idx);

@@ -285,6 +285,35 @@ namespace OpenPmsDentalBusiness {
 			return Encoding.ASCII.GetString(ODCrypt.MD5.Hash(buffer));
 		}
 
+		///<summary>SPEED step 3: a picture's file in the image folder, open so that others can delete or replace it meanwhile (OpenImage's bitmap locks it until it is disposed). For
+		///OpenImage(Stream); dispose it after that bitmap. Null: no such file or not an image, or the images are kept elsewhere: OpenImage says what there is.</summary>
+		public static Stream OpenImageStream(Document doc,string patFolder) {
+			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
+				return null;
+			}
+			string srcFileName=StoredFiles.TryGetPath(patFolder,doc);
+			if(srcFileName==null || !HasImageExtension(srcFileName)) {
+				return null;
+			}
+			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,srcFileName);
+			try {
+				return new FileStream(srcFileName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,81920);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return null;
+			}
+		}
+
+		///<summary>The picture in stream (OpenImageStream), which has to stay open as long as the bitmap. Null: not a picture that can be read.</summary>
+		public static Bitmap OpenImage(Stream stream) {
+			try {
+				return new Bitmap(stream);
+			}
+			catch(Exception ex) when(ex is ArgumentException || ex is OutOfMemoryException || ex is System.Runtime.InteropServices.ExternalException) {
+				return null;
+			}
+		}
+
 		///<summary>Can be null. Analogous to OpenImage. OpenBitmapDicomResult says why there is no image.</summary>
 		public static BitmapDicom OpenBitmapDicom(Document doc,string patFolder,string localPath=""){
 			if(!ImageHelper.IsDicomPath(doc.FileName)){

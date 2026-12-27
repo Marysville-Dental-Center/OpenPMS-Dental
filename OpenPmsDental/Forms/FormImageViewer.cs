@@ -463,6 +463,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			_listIdxs=_controlImageDisplay.GetViewerIndexes();
+			if(_controlImageDisplay.IsLoadingPictures && !_listIdxs.Contains(idx)){
+				return;//its picture is coming again (SPEED step 3): what shows stays
+			}
 			if(_listIdxs.Count==0){
 				CloseLater();
 				return;

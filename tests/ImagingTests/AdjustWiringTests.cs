@@ -29,9 +29,14 @@ namespace ImagingTests {
 		[TestMethod]
 		public void Display_AppliesTheFiltersAfterEveryBrightnessContrast() {
 			string display=Display();
-			string bodyLoad=MethodBody(display,"private void LoadBitmap(int idx,EnumLoadBitmapType loadBitmapType){");
-			Assert.AreEqual(2,Regex.Matches(bodyLoad,Regex.Escape("ApplyAdjust(idx);")).Count,"A single image and a mount item (a DICOM image is filtered with its window).");
-			Assert.AreEqual(2,Regex.Matches(bodyLoad,Regex.Escape("ImageAdjust.WindowDicom(_bitmapDicomRaw,")).Count,"IMG-P3c-2: DICOM, a single image and a mount item.");
+			string bodyLoad=MethodBody(display,"private static PictureRead ReadPicture(");//SPEED step 3: LoadBitmap and the loading in the background take their pictures from it
+			Assert.AreEqual(2,Regex.Matches(bodyLoad,Regex.Escape("ImageAdjust.Apply(pictureRead.BitmapShowing,imageAdjustSettings);")).Count,"A single image and a mount item (a DICOM image is filtered with its window).");
+			Assert.AreEqual(2,Regex.Matches(bodyLoad,Regex.Escape("ImageAdjust.WindowDicom(pictureRead.BitmapDicomRaw,")).Count,"IMG-P3c-2: DICOM, a single image and a mount item.");
+			foreach(string signature in new[] { "private void LoadDocumentInBackground(","private void LoadMountInBackground(" }) {
+				StringAssert.Contains(MethodBody(display,signature),"ImageAdjustSettings imageAdjustSettings=GetAdjustSettings(document);","The image's own filters are handed over.");
+			}
+			StringAssert.Contains(MethodBody(display,"private void LoadBitmap(int idx,EnumLoadBitmapType loadBitmapType){"),
+				"ReadPicture(_documentArrayShowing[idx],PatFolder,GetAdjustSettings(_documentArrayShowing[idx]),");
 			string bodyInvalidate=MethodBody(display,"public void InvalidateSettingsColor(bool doApplyAdjust=true) {");
 			StringAssert.Contains(bodyInvalidate,"ApplyAdjust(0);","The brightness/contrast slider, a single image.");
 			StringAssert.Contains(bodyInvalidate,"ApplyAdjust(_idxSelectedInMount);","The slider, a mount item.");

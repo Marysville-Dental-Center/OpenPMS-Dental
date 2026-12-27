@@ -2694,6 +2694,10 @@ namespace OpenPmsDental{
 				MsgBox.Show("ProgramLinks","Image not selected.");
 				return;
 			}
+			if(controlImageDisplay.IsLoadingPictures) {
+				MsgBox.Show(this,"The pictures are still being loaded. Please try again in a moment.");
+				return;
+			}
 			List<Bitmap> listBitmaps=controlImageDisplay.GetListBitmaps();
 			if(listBitmaps.IsNullOrEmpty()) {
 				return;
@@ -3398,6 +3402,7 @@ namespace OpenPmsDental{
 			ControlImageDisplay controlImageDisplay=new ControlImageDisplay();
 			controlImageDisplay.ImageSelector_=imageSelector;
 			controlImageDisplay.EventEnableToolBarButtons+=(sender,toolBarButtonState)=>EnableToolBarButtons(toolBarButtonState);
+			controlImageDisplay.EventPicturesLoaded+=(sender,e)=>ControlImageDisplay_PicturesLoaded((ControlImageDisplay)sender);
 			controlImageDisplay.EventFillTree+=(sender,keepSelection)=>FillImageSelector(keepSelection);
 			controlImageDisplay.EventSelectTreeNode+=(sender,nodeTypeAndKey)=>{
 				if(nodeTypeAndKey is null){
@@ -3493,6 +3498,34 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Defined this way to force future programming to consider which tools are enabled and disabled for every possible tool in the menu.  To prevent bugs, you must always use named arguments.  Called when user clicks on Crop/Pan/Mount buttons, clicks Tree, or clicks around on a mount.</summary>
+		///<summary>SPEED step 3: the last picture of an image or mount is there: what SelectTreeNode1 did with the pictures while they were still coming.</summary>
+		private void ControlImageDisplay_PicturesLoaded(ControlImageDisplay controlImageDisplay){
+			ControlImageDisplay controlImageDisplaySelected=GetControlImageDisplaySelected();
+			if(controlImageDisplaySelected!=controlImageDisplay){
+				if(controlImageDisplaySelected==null){
+					return;
+				}
+				//Another window was selected meanwhile: the buttons and sliders are that one's.
+				controlImageDisplaySelected.EnableToolBarButtons();
+				controlImageDisplaySelected.SetWindowingSlider();
+				ZoomSliderState zoomSliderState=controlImageDisplaySelected.ZoomSliderStateInitial;
+				if(zoomSliderState!=null){
+					zoomSlider.SetValueInitialFit(zoomSliderState.SizeCanvas,zoomSliderState.SizeImage,zoomSliderState.DegreesRotated);
+					zoomSlider.SetValueAndMax(controlImageDisplaySelected.ZoomSliderValue);
+				}
+				return;
+			}
+			controlImageDisplay.EnableToolBarButtons();
+			controlImageDisplay.SetWindowingSlider();
+			EnableMenuItemTreePrintHelper(controlImageDisplay);
+			if(IsMountShowing()){
+				unmountedBar.SetObjects(controlImageDisplay.GetUmountedObjs());
+			}
+			if(!controlImageDisplay.DidLaunchFromChartModule){//else the list may show another patient
+				ThumbnailRefresh();
+			}
+		}
+
 		private void EnableToolBarButtons(ToolBarButtonState toolBarButtonState){
 			//bool print, bool delete, bool info, bool sign, bool export, bool copy, bool brightAndContrast, bool zoom, bool zoomOne, bool crop, bool pan, bool adj, bool size, bool flip, bool rotateL,bool rotateR, bool rotate180) {
 			//Some buttons don't show here because they are always enabled as long as there is a patient,

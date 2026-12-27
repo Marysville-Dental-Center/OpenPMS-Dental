@@ -75,6 +75,7 @@ namespace BPROCTests {
 				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
 				controlImageDisplay.CreateControl();
 				controlImageDisplay.SelectTreeNode2(new NodeTypeAndKey(EnumImageNodeType.Mount,_mount.MountNum));
+				WindowRig.WaitForPictures(controlImageDisplay);
 				Assert.IsTrue(controlImageDisplay.IsMountShowing());
 				controlImageDisplay.ZoomSliderValue=100;
 				action(controlImageDisplay);

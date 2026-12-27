@@ -48,6 +48,8 @@ namespace OpenPmsDental {
 		private object _apteryxLocker=new object();
 		///<summary>This is a list that is 1:1 with what's showing in current tab.</summary>
 		private List<ImageInfo> _listImageInfos;
+		///<summary>SPEED step 3: loads the small pictures of the strip in the background.</summary>
+		private PictureLoader<Bitmap> _pictureLoaderThumbnails;
 		///<summary>a list of the hidden teeth as strings. Includes "1"-"32", and "A"-"Z"</summary>
 		private List<string> _listHiddenTeeth;
 		///<summary>A list of the DefNums that is 1:1 with the image tabs that are showing.</summary>
@@ -6240,8 +6242,10 @@ namespace OpenPmsDental {
 			panelRlight.BackColor=listDefsChartGraphicColor[9].ItemColor;
 	 }
 
-		///<summary>Gets run on ModuleSelected and each time a different images tab is selected. It first creates any missing thumbnails, then displays them. So it will be faster after the first time.</summary>
+		///<summary>Gets run on ModuleSelected and each time a different images tab is selected. The entries show at once; their small pictures come from the background (SPEED step 3), missing ones are made first.</summary>
 		private void FillImages() {
+			_pictureLoaderThumbnails??=new PictureLoader<Bitmap>(new WindowsFormsSynchronizationContext());
+			_pictureLoaderThumbnails.Cancel();//those of the last patient or tab
 			_listImageInfos=new List<ImageInfo>();
 			listViewImages.Items.Clear();
 			for(int i=0;i<imageListThumbnails.Images.Count;i++){
@@ -6294,28 +6298,37 @@ namespace OpenPmsDental {
 				_listImageInfos.Add(imageInfo);
 			}
 			_listImageInfos=_listImageInfos.OrderBy(x=>x.DateCreated).ToList();
+			string patFolder=_patFolder;
+			List<Func<System.Threading.CancellationToken,Bitmap>> listLoads=new List<Func<System.Threading.CancellationToken,Bitmap>>();
+			_=imageListThumbnails.Handle;//made now, so that the list copies each picture: the originals are disposed
+			using Bitmap bitmapComing=new Bitmap(100,100);//empty until the small picture is there
 			for(int i=0;i<_listImageInfos.Count;i++){
+				string text;
 				if(_listImageInfos[i].DocNum>0){
-					Document document=Pd.ListDocuments.Find(x=>x.DocNum==_listImageInfos[i].DocNum);
-					Bitmap bitmap=Documents.GetThumbnail(document,_patFolder);
-					imageListThumbnails.Images.Add(bitmap);
-					ListViewItem listViewItem=new ListViewItem(document.DateCreated.ToShortDateString()+": "
-						+document.Description,imageListThumbnails.Images.Count-1);
-					//item.ToolTipText=patFolder+DocumentList[i].FileName;//not supported by Mono
-					listViewImages.Items.Add(listViewItem);
+					Document document=Pd.ListDocuments.Find(x=>x.DocNum==_listImageInfos[i].DocNum).Copy();
+					text=document.DateCreated.ToShortDateString()+": "+document.Description;
+					listLoads.Add(x => Documents.GetThumbnail(document,patFolder));
 				}
 				else{//mount
 					Mount mount=Pd.ListMounts.Find(x=>x.MountNum==_listImageInfos[i].MountNum);
-					//Bitmap bitmap=new Bitmap(100,100);
-					//using Graphics g=Graphics.FromImage(bitmap);
-					//g.Clear(mount.ColorBack);
-					Bitmap bitmap=Mounts.GetThumbnail(mount.MountNum,_patFolder);
-					imageListThumbnails.Images.Add(bitmap);
-					ListViewItem listViewItem=new ListViewItem(mount.DateCreated.ToShortDateString()+": "
-						+mount.Description,imageListThumbnails.Images.Count-1);
-					listViewImages.Items.Add(listViewItem);
+					text=mount.DateCreated.ToShortDateString()+": "+mount.Description;
+					long mountNum=mount.MountNum;
+					listLoads.Add(x => Mounts.GetThumbnail(mountNum,patFolder));
 				}
+				imageListThumbnails.Images.Add(bitmapComing);
+				listViewImages.Items.Add(new ListViewItem(text,i));
 			}
+			_pictureLoaderThumbnails.Start(listLoads,(i,bitmap,ex) => {
+				if(ex!=null) {//the entry stays without its small picture
+					Logger.LogToPath("A small picture could not be loaded: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
+					return;
+				}
+				using(bitmap)
+				using(Bitmap bitmapSized=new Bitmap(bitmap,imageListThumbnails.ImageSize)) {//the list takes only its own size here; a small picture is that size, unless its file came from elsewhere
+					imageListThumbnails.Images[i]=bitmapSized;
+				}
+				listViewImages.Invalidate();
+			});
 			//DisplayXVWebImages(_patCur.PatNum);	
 		}
 
