@@ -1,0 +1,263 @@
+# READS-TP: the Treatment Plan and the windows opened from it, read through the API
+
+What the Treatment Plan module and its plan windows (saved plans, signing, discounts) show today, and what the service's answers must carry for them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md).
+Nothing is switched on by this note, and no code came with it. The saves of the same area are in [api-treatment-plans.md](../specs/api-treatment-plans.md).
+
+**Compared:** the program (`TreatmentPlanModules`, `ControlTreat` with its parts, `FormTreatPlanEdit`, `FormTreatPlanCurEdit`, `FormProcTPEdit`, `FormTPsign`, `FormTreatPlanDiscount`, `FormTreatPlanAddProcs`, the discount plan windows and the data methods they call) with the
+[API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) of 2026-12-27. By reading only: nothing was run, the service's code was not read, the sizes are estimates.
+
+**Verdicts:** *BUG* the program is wrong today; *OWNER* somebody has to choose; *CLOSE (API)* the service adds or changes something; *CLOSE (program)* the program does.
+
+TPM is `Db Multi Table/TreatmentPlanModules.cs`, CT `Main Modules/ControlTreat.cs`.
+
+# Part 1. The module
+
+## 1.1 In short
+
+**The specification has no operation for this screen.** Its pieces (`listTreatPlans`, `listTreatPlanAttaches`, `listProcTPs`, `listProcedures`, `previewClaimEstimates`, `getPatientInsuranceSummary`) would be 8 calls or more, and nobody would work out the amounts.
+Needed is one operation like `getFamilyModule`: **`getTreatPlanModule`, `GET /treatplanmodules/{PatNum}`** (names proposed), permission `TPModule`, with `Parts`, `x-changed-by`, `Covers`, `ETags`, `ServerDateTime`, an `ETag`, and the line in the audit trail written by the service under the same rule.
+
+| | Today | Goal ([1.1](../specs/api-reads.md)) |
+|---|---|---|
+| Change of patient | 36 to 46 trips; 48 to 79 ms by cable, 144 by Wi-Fi | 1 call, 60 / 100 ms, of it at most 40 ms the service's |
+| A click on another plan, on each "Show" box | the plan is loaded and estimated again | 0 calls |
+| After nearly every action | the whole module, then the plan again | the save's answer brings the screen |
+
+**Parameters**
+
+| Name | Meaning |
+|---|---|
+| `AsOf` | the date in the box beside Refresh; left out: today. Only shown with the preference `InsChecksFrequency`; without it the program sends none |
+| `SortByTooth` | the choice of the Sort tab, which each computer has for itself (1.6, 3) |
+| `Parts` | `Summary`, `PreAuths`, `SavedRows`, `ToothChart`; left out: the first three |
+
+**Rights.** `TPModule` for all of it. The parts need no permission of their own: today whoever opens the module sees the pre-authorizations, the coverage and the discount plan. An archived patient without `ArchivedPatientSelect` is refused, a deleted one is answered, as in `getFamilyModule`.
+The program sets no limit by clinic here, and none is proposed.
+
+## 1.2 Reading does not write, and still it is one call
+
+Today opening the module writes three things: it brings the plans in step with the procedures (`TreatPlans.AuditPlans`), removes a coverage whose plan is gone, and stores the estimates of the active plan whenever it is shown as of today.
+
+- **At another patient** the program calls `synchronizeTreatPlans` and names this screen (`Openpms-Screen`): it only reads when all is in step. **CLOSE (API):** this operation also stores the active plan's estimates, by the rule the rows are worked out with (1.4), and `Changed` covers them.
+  It must work them out once, for the store and for the answer.
+- **For an event, on Refresh and when a plan's window closes without saving** it is the GET, which changes nothing. Its rows are worked out all the same, so they are right even when the stored ones are not. `IsInStep` false says that plans or estimates should be stored: the program then calls the save, once, behind the open screen.
+- With `AsOf` other than today nothing is ever stored, as now.
+- `HasInvalidPatPlans` and which, as in `getFamilyModule`; `repairInsSubPlan` repairs.
+- **When the plans cannot be brought in step** (the API is reached but refuses), the screen comes with the reason. Today the title of the plan list says that they may not be up to date (`TextPlansNotInStep`); that stays.
+
+## 1.3 The list of plans
+
+All plans of the patient: active, then inactive, then saved; within these by `DateTP`, then `TreatPlanNum` (today without a last key, the sort being stable over the database's order).
+
+For each: `TreatPlanNum`, `TPStatus`, `TPType`, `DateTP`, `Heading`, `Note`, `ResponsParty` **with that person's name** (`LName`, `FName`, `Preferred`, `MiddleI`; today one trip for each), `DateTDeclined`, `TreatPlanNumChosen`, `UserNumPresenter`, `DocNum`, whether that document's file is there,
+`IsSignedByPatient`, `IsSignedByPractice`, and whether it is the plan of unassigned procedures.
+
+- **Without the signatures themselves.** They are large, and only the signing window and the printed plan need them; `getTreatPlan` has them.
+- An `ETag` for each plan (`ETags`), so that the note, the heading and the priorities can be saved with `If-Match` without another read.
+- **`Rows`** for each plan: 1.4 for the current ones, 1.5 for the saved ones.
+
+## 1.4 The rows of an active or inactive plan
+
+**The rows come with the answer for every current plan,** so that a click on a plan asks nothing. Most patients have one or two. More than five current plans, or more than 200 rows in all: the plans after the first have `IsRowsLeftOut`, and the program asks for one with `TreatPlanNum=` when it is clicked.
+
+**Which procedures:** those attached to the plan (`treatplanattach`) that are TP or TPi.
+**Order:** `Procedures.SortListByTreatPlanPriority` with the priorities **of this plan**: by the order of the definitions, none last; within one by tooth when `SortByTooth`; Canadian lab fees after their procedure; then by `ProcNum`. The order is part of the figures: each procedure counts what the ones before it use up.
+
+**For each row**
+
+| What | From |
+|---|---|
+| `ProcNum`, `CodeNum`, `ProcNumLab`, `ProcStatus`, `ToothNum`, `ToothRange`, `Surf`, `IsLingualClassV`, `Dx`, `Prognosis`, `ProvNum`, `ClinicNum`, `DateTP`, `NoBillIns`, `MedicalCode` | the procedure. Words, colours and the tooth in the practice's numbering are the program's |
+| `Priority` | of the attachment, not of the procedure |
+| `AptNum` with `AptStatus`, `PlannedAptNum` | column Appt: X, U or P; "already on a planned appointment" before Plan Appt |
+| `Fee` | `ProcFeeTotal`: the fee times the units |
+| `CatPercUcr` | the fee without any insurance (`GetProcFee` with empty lists): the UCR fee by the rules of patient, provider and clinic |
+| `Tax`, `ProcDiscount` | the procedure |
+| `DiscountPlanAmount`, `IsOverFrequency`, `IsOverAnnualMax` | with a discount plan: `DiscountPlans.GetDiscountPlanProc`, in the plan's order |
+| `WriteOff` | `GetTotalWriteOffEstimateDisplay`, over all coverages |
+| `Coverages`, one for the first and one for the second coverage | below |
+| `EstimateDate`, `IsByAppointment` | "Estimated as of ...": a scheduled appointment's date, else `AsOf` (`TpEstimateDates`) |
+| `EstimateNotes` | `ClaimProcs.GetEstimateNotes`, as stored: English words of the estimate |
+| `HasSubstCode` | the column Sub: a plan of the patient that allows it has a substitution code for this one and this tooth |
+| `NeedsPreAuth` | the mark [PreAuth]: the carrier's list or the practice's, and no pre-authorization yet (`CarrierPreAuths.GetNeeds`), **without** the provider's decision, which the program adds |
+
+**Of each coverage:** `PlanNum`, `InsSubNum`, `HasEstimate`, `NoBillIns`; **both amounts**, `InsEst` with the maximum and deductible (`GetInsEstTotal`) and `BaseEst` without; `DeductibleApplied`; `Allowed` of the first coverage (null when it is not billed: today -1, left out of the sums);
+`IsZeroForFrequency` with `FrequencyNote`, each plan's whole sentence for the tooltip.
+
+**So the box "Use Ins Max and Deduct" asks nothing,** and no other box does: the program picks one of the two amounts and adds up. Its rules stay as they are and are in one place:
+
+- **Insurance:** the amount picked; 0 for a frequency limit, unless somebody entered an estimate by hand. With a discount plan the first column is `DiscountPlanAmount`.
+- **Discount:** `WriteOff` + `ProcDiscount`, and with both columns shown and a category percentage plan the part of the UCR fee above the fee.
+- **Patient:** `Fee` - both insurances - `WriteOff` - `ProcDiscount` + `Tax`, never below 0. **The part above the UCR fee is in the column Discount and not in this sum,** as now.
+- **Subtotals** by priority, and totals. They are sums of what the rows show, the patient's too, so a row that was cut off at 0 counts as 0.
+
+**One function for these amounts** ([3.1](../specs/api-reads.md)): the service works out the parts with the same code for this answer, for `previewClaimEstimates` and for what `synchronizeTreatPlans` stores. `Patient` for both ways comes with each row (`Patient`, `PatientWithoutMax`), and the program compares it with its own sum in the parity tests; it shows the service's.
+Save TP sends the rows as they are shown (`saveTreatPlan` with `Rows`), so the saved plan is what the patient saw.
+
+## 1.5 The rows of the saved plans
+
+`proctp` whole (schema `ProcTP`), by `ItemOrder`, then `ProcTPNum`. Beside each: `IsDone` (the procedure it came from is complete: column Done), `AptNum`, `AptStatus` and `PlannedAptNum` of that procedure as it is now, `IsLingualClassV` where the surface is shown by it, `HasSubstCode` by the code in the row.
+
+The program loads the rows of all saved plans with every patient. **Proposed:** those of the newest 10 saved plans in the answer, `IsRowsLeftOut` for the others; the program asks for these in the background with one `listProcTPs` by `PatNum`. Two boxes of the screen look at the sums of the plan that is clicked, so its rows have to be there first.
+
+## 1.6 Verdicts for the module
+
+1. **BUG. The two insurance boxes do not follow the date.** With a date in the box beside Refresh, what is pending and used of the **first** coverage is as of that date, but its remaining deductible, and everything of the **second**, is as of today (`DashIndividualInsurance.RefreshInsurance`). A plan shown as of next January has
+   the new year's maximum beside the old year's deductible. *All of it as of `AsOf`.*
+2. **BUG. The discount plan's box** goes by the computer's clock and not by the date, and it is empty **on the last day** of the subscription: it compares the time of day with the date (`DateTime.Now>dateTerm`), while the amounts of the rows count that day. *As of `AsOf`, last day included.*
+3. **OWNER. The stored estimates depend on the computer that showed the plan last.** The Sort tab changes the order in which the procedures use up the maximum, and the estimates are stored in that order. Near the maximum two computers store different amounts for the same procedures, and the schedule's patient portion follows.
+   *Proposed: the amounts, shown and stored, go by the practice's preference `TreatPlanSortByTooth`; the Sort tab only moves the rows.* Then `SortByTooth` is no parameter, and changing it asks nothing. Until it is answered: as today, with the parameter.
+4. **CLOSE (program). A row's estimate is shown even where storing failed.** Kept: the module shows the figures with the reason.
+5. **CLOSE (API). `getPatientInsuranceSummary` is not the box:** it has no family amounts, no family deductible, and by its description "paid on received claims" without the claims of the family where the maximum is the family's. The box's figures come by the program's rule (1.7).
+
+## 1.7 `Summary`: coverage or discount plan
+
+**With insurance**, for the first and the second coverage (`PatPlanNum`, `InsSubNum`, `PlanNum`, `CarrierNum`):
+
+| Box | Figures | Rule |
+|---|---|---|
+| Family | `FamilyAnnualMax`, `FamilyDeductible`; null where the plan has none | `Benefits.GetAnnualMaxDisplay`, `GetDeductGeneralDisplay` |
+| Individual | `AnnualMax`, `Deductible`, `DeductibleRemaining`, `Pending`, `Used`, `Remaining` (never below 0) | `InsPlans.GetPendingDisplay`, `GetInsUsedDisplay`, `GetDedRemainDisplay` over the claim history of the estimates, which has the family's claims where a limit is the family's |
+
+These are the figures of "Benefits left" in [3.1](../specs/api-reads.md): the history is the source. The Account's page and the dashboard use the same two boxes, so one part serves all three.
+
+**With a discount plan** instead: `DiscountPlanSub` and `DiscountPlan` as rows, and `Used`, the adjustments of its type in the plan's year around `AsOf` (`Adjustments.GetTotForPatByType`); null when `AsOf` is outside the subscription. A subscription whose plan is gone has no figures.
+
+**Always:** `PatPlans` by `Ordinal` with plan type and carrier, since the columns and boxes depend on whether there is any (`EasyHideInsurance`, category percentage).
+
+**Not in it:** benefits, claim history, substitution links, fees, blue book rows, all claims and all procedures of the patient. The program loads them with every patient, only to estimate; the service does that. This is the larger part of the 36 to 46 trips.
+
+## 1.8 `PreAuths`
+
+Every claim of type PreAuth: `ClaimNum`, `DateSent`, `ClaimStatus`, `CarrierNum`, `PlanNum` and **`ProcNums`**, because a click marks its procedures (today a trip). By `DateSent`, then `ClaimNum`. A pre-authorization of a plan that is no longer the family's has its carrier too; today it says "Unknown" (**BUG**, small).
+
+## 1.9 Calls of their own, as now
+
+- **The Predet column:** `listWorkflowPredeterminations`, in the background; the module does not wait for it.
+- **The payer's history** and scheduling releases: only from their windows.
+- **`Covers`** the patient alone: no figure of the family is on the screen but the two family limits, and the history events below bring those.
+
+## 1.10 `x-changed-by`
+
+- **By `PatNum`:** `treatplan.*`, `treatplanattach.*`, `proctp.*`, `procedure.*`, `procnote.*`, `claimproc.*`, `claim.*`, `patplan.*`, `inssub.*`, `discountplansub.*`, `adjustment.*` (with a discount plan), `orthocase.*`, `orthoproclink.*`, `patient.*`, `document.*`, `system.screens_changed`; `appointment.*` (status and date of a visit decide the estimate's date).
+- **The history of a family limit** comes from claims of other members. An event has only the patient of its claim, so for a patient whose plan has a family limit the service names the family in `system.screens_changed`, or the screen subscribes to `claimproc.*` of every member. **CLOSE (API):** which of the two; the answer's `HistoryPatNums` would say whose.
+- **By All:** `insplan.*`, `benefit.*`, `carrier.*`, `discountplan.*`, `fee.*`, `feesched.*`, `procedurecode.*`, `definition.*`, `displayfield.*`.
+- **Also:** `Date`; `Rights`; Preferences `InsChecksFrequency`, `TreatPlanSortByTooth`, `EasyHideInsurance`, the practice's pre-authorization codes, and those the estimate rule reads.
+- **A note being typed is not overwritten** ([4.1](../specs/api-reads.md), rule 4): the rows are filled again, the note box keeps its text.
+
+**`fee.*` by All** can be thousands in a global fee update. One event for a whole update, or `system.screens_changed`, as for the schedule.
+
+## 1.11 The module as the screen of a save
+
+`getTreatPlanModule` in `x-screens` of:
+
+- **plans:** `synchronizeTreatPlans`, `createTreatPlan`, `saveTreatPlan`, `saveTreatPlanEdit`, `updateTreatPlan`, `deleteTreatPlan`, `signTreatPlan`, `setTreatPlanPriorities`, `createTreatPlanAttach`, `deleteTreatPlanAttach`, the saves of a `proctp` row, `updateTreatPlanFees`, `discountProcedures`;
+- **procedures:** `createProcedures`, `saveProcedure`, `deleteProcedures`, `completeProcedure`;
+- **others opened from here:** the claim saves of a pre-authorization, the lab case's, `saveAppointmentEdit` for Plan Appt, the discount plan subscription's.
+
+For a plan the save makes, `$Saved` stands for its key; **the answer always has all plans**, so the program selects the new one by its number. The program keeps what is selected and marked by `ProcNum` or `ProcTPNum`, as it does now.
+
+Today most of these are followed by the module twice over: `ModuleSelected`, then `FillMain` for the plan that was selected (CT 1224, 1247, 1314, 1348, 2251 and others). With the answer in hand both are drawing only.
+
+## 1.12 The buttons, one by one
+
+| Button | Reads today | Then |
+|---|---|---|
+| Double click on a current row | the procedure, then Edit Procedure's own | `getProcedureEditData`, as extended in [READS-CHART](READS-CHART.md). **What the procedures before it use up** (the loop list, CT 1196) is given to the window today and changes its estimates: it needs a parameter `TreatPlanNum`, so that the service works it out for this plan |
+| Double click on a saved row, on a plan | part 2 | |
+| Priority | the module | the save, with the screen |
+| PreAuthorization | each selected procedure singly, the family's coverage | `createClaimsFromProcedures` asks and checks itself; for the choice of a plan `getFamilyModuleInsurance`. What the button checks before (not billed to insurance, one clinic, one place of service) it must refuse with the same texts |
+| Discount | the selected procedures, ortho links | the rows have `ProcDiscount`; `discountProcedures` asks and leaves out the ortho ones |
+| Update Fees | nothing before it; the direct way reads fees, ortho cases, estimates | `updateTreatPlanFees` |
+| Save TP | the plan's attachments, and in a bridge's mode the visit's procedures | nothing: `saveTreatPlan` |
+| Delete | the procedures, for the question | the rows have all the question names; `deleteProcedures` refuses what may not go |
+| Plan Appt, Plan + Release | **the whole progress notes with the appointments, to count the planned ones** (CT 2965), the procedures | `createPlannedAppointment` numbers it itself: nothing is read. `PlannedAptNum` is in the rows |
+| Lab case, Consent | codes of the selected procedures | the rows have `CodeNum` |
+| Add Procs | the target plan again, quick buttons | the list; `createProcedures` checks the target |
+| E-mail | the patient, the clinic's e-mail address | the patient's `Email` and `ClinicNum` in the answer |
+| Insurance Remaining (Canada) | its own window | later, with the claims' windows |
+
+**Print, e-mail and sign draw the tooth chart:** all procedures of the patient with their status (completed ones when "Show Completed" is checked), tooth marks and ortho hardware. That is the part `ToothChart`, the same shape as in `getChartModule`, asked for **only then** with one call. The sheet's other fields are of the
+patient, the benefits (`TreatPlanBenefitsFamily`, `TreatPlanBenefitsIndividual`: `Summary`) and the practice.
+
+# Part 2. The plan windows
+
+## 2.1 Edit Treatment Plan, a saved one (`FormTreatPlanEdit`)
+
+**Today:** the plan again, the names of the presenter and of who entered it (in memory), the responsible person, the document: 2 to 4 trips. **Then 1 call,** `getTreatPlan`: it must be asked again, because the patient may have signed meanwhile on a tablet.
+
+`getTreatPlan` has the row, the declines and an `ETag`. **CLOSE (API), to add:** `ResponsPartyName` as parts; `Document` with `DocNum`, `Description` and `IsFileThere` (null when the document's row is gone: "Missing Document"). `IsFileThere` is asked of the storage by the service; today the computer looks in the folder itself.
+
+- **Rights:** all is shown to whoever may open the module. `TreatPlanEdit` by `DateTP`, `TreatPlanSign` for the heading alone, and `TreatPlanPresenterEdit` make the buttons grey, in the program, from the rights in memory.
+- **View document:** the file with the operation of the images.
+- **Delete and Save ask nothing before.** Today Save looks once more whether the plan was signed or deleted meanwhile (`GetSaveProblem`); 409 `plan_signed`, 404 and 412 say it.
+- **The presenter's list** is in memory: users without a clinic limit, or whose own clinic is the one that is chosen.
+
+## 2.2 Edit a row of a saved plan (`FormProcTPEdit`)
+
+**0 calls:** the row is in the module's answer with an `ETag` of its own (`ETags`), and the save is refused when the plan was signed or the row changed. Today it reads nothing either, but saves over a colleague's change. **CLOSE (API):** the row's `ETag` in the answer.
+
+## 2.3 Edit Treatment Plan, a current one (`FormTreatPlanCurEdit`)
+
+**Today 5 trips:** the plan, the unassigned plan, all attachments of the patient, all planned procedures, their appointments. The module's answer has all of it when every current plan has its rows: **0 calls**, drawn from the module when it is up to date ([4.1](../specs/api-reads.md)), else the module's GET.
+
+- **Two lists:** the plan's procedures; and every other planned procedure of the patient. Each row: status, tooth, surface, code, words, **how many plans it is on**, and the appointment's letter. For that the answer needs the planned procedures that are on **no** plan too; after `synchronizeTreatPlans` there are none (they are on "Unassigned").
+- **Order:** `ProcedureLogic.SortProcedures`, not the plan's.
+- **For the active plan** a procedure on an appointment or a planned one always belongs to it, whether attached or not.
+- **A new plan** (New TP) has the heading, the practice's note and the type from memory and the discount plan: 0 calls.
+- **OK reads the planned procedures again today,** so that one completed meanwhile is not put back. `saveTreatPlanEdit` leaves out what is no longer planned by itself: nothing is read.
+- **Go To appointment** opens Edit Appointment ([READS-APPT](READS-APPT.md)); on closing, the lists are not filled again today ("consider refreshing data"). **CLOSE (program):** with the event they are, except while procedures were moved and not saved.
+
+## 2.4 Sign Treatment Plan (`FormTPsign`)
+
+**Today:** the plan, its rows twice, the document, and for the picture everything of the printed plan. **Then 1 call:** `getTreatPlanModule` with `TreatPlanNum=` and `Parts=ToothChart`, and in it for this one plan also the signatures (`Signature`, `SignaturePractice`, `SigIsTopaz`, the typed names and times).
+Proposed as a part of its own, **`Signatures`**, which is refused without `TreatPlanNum`.
+
+- **What is signed is what was read.** The signature is bound to the note, the date and each row's words and patient amount, in that order. So the rows in the answer must have the exact text and the exact amounts as stored, without rounding or trimming, in the order of `ItemOrder`. The window signs these rows, and `signTreatPlan` compares them with the stored
+  ones: `ETag` of the plan and `Rows`.
+- **The two boxes show stored signatures:** whether each is still valid is worked out by the program from those rows (the tablet's format needs the program's own component). **The line ends** of the note count for it: the answer must not change them.
+- **A declined plan** is refused before the window opens, from the list of plans; `signTreatPlan` refuses it too.
+- **"Already signed and saved to PDF"** and **"cannot find the saved copy"** need `IsFileThere` of the plan (1.3): no further trip.
+- **After signing** the module is the screen of `signTreatPlan`: other plans can be declined and this one made active by it, so the list of plans changes as a whole.
+- The PDF is drawn by the program and sent with the save, as now. For the time of the signature the program takes the answer's `ServerDateTime` and its own clock's difference to it, no longer a trip (`MiscData.GetNowDateTime`).
+
+## 2.5 Discount (`FormTreatmentPlanDiscount`)
+
+**0 calls:** the preference for the percentage, and `ProcDiscount` of the selected rows for the question whether to overwrite. `discountProcedures` says how many were left out for an ortho case.
+
+**CLOSE (API):** the percentage is worked out from the fee **of one unit** (`ProcFee`) in the program, while the column Fee shows the fee times the units. The service must do the same as the program until the owner says otherwise. **OWNER:** *is 10 percent of a procedure with two units 10 percent of both?* Proposed: yes, of what the plan shows.
+
+## 2.6 Add Procs (`FormTreatPlanAddProcs`)
+
+**0 calls:** quick buttons (`procbuttonquick`: a list of `getReferenceData`), codes and priorities are in memory. Today OK looks at the target plan again; `createProcedures` does it and answers with the reason.
+
+## 2.7 The discount plan windows
+
+They are opened from Family and from the lists, not from the plan, but their figures are the plan's.
+
+| Window | Today | Then |
+|---|---|---|
+| **Discount Plans** (`FormDiscountPlans`) | all plans, then the number of patients of each | `listDiscountPlans` with **`PatCount`** for each (**CLOSE (API)**), and `IsHidden` as a filter. By hidden, then description. The program can hide by itself: 1 call at opening, 0 for the box |
+| **Edit Discount Plan** (`FormDiscountPlanEdit`) | the number of patients, and with up to 10,000 all their names for the box | `getDiscountPlan` with `PatCount`; the names, each once and in order, only when the box is opened (**CLOSE (API)**: `listDiscountPlanSubs` has numbers only) |
+| **Merge** (`FormDiscountPlanMerge`) | nothing but the list for the choice | as is |
+| **Discount plan of a patient** (`FormDiscountPlanSubEdit`) | the plan, the patient's name, at OK the present subscription | `getDiscountPlanSub` with the plan and the name in one answer; from Family 0 calls, `getFamilyModule` has both. `saveDiscountPlanSub` checks for another subscription itself |
+
+The number of patients counts subscriptions, whatever their dates, as now.
+
+# Part 3. For the program
+
+- **Every word, colour, column and box;** the sums; which plan is selected; the marks of the provider's decision; the printed sheet.
+- **Open at once:** the frame, then the list of plans and rows together. Nothing is estimated on the computer any more: `GetActiveTpPlanTpRows` and `GetLoadActiveTpData` go, and with them 83 reading methods of this module.
+- **The date box and the Sort tab** are the only settings that ask (the tab only until 1.6, 3 is answered).
+- **Going back to a patient** within the session: the last answer may be shown at once and is checked with `If-None-Match`; the figures change with the day, so an answer of yesterday is never shown.
+
+# Part 4. Our faults, which go with the move
+
+1. 1.6, 1 and 2: the boxes' dates; 1.8: "Unknown" for a carrier that is known.
+2. **The Sort tab does not reach Edit Procedure:** after a click on it the list for the loop (CT 1196) keeps the former order until the module is refreshed. The service works it out from the order that is shown.
+3. **Refresh and leaving the date box** read the patient's discount subscription again and not its plan (CT 505): after a colleague changed it, the rows and the box go by the new subscription with the former plan, or none, until the whole module is read.
+4. **A saved row is stored over a colleague's change** (2.2).
+
+# Part 5. What to measure
+
+Another patient by cable and Wi-Fi, with 2 current plans of 15 procedures, 6 saved ones and two coverages; the same with a family limit and 6 members; 5 current plans of 40. The answer's size (estimate: 25 KB for the first, 8 compressed). Where the first is above 40 ms in the service, the inactive plans' rows are what to leave out first.
