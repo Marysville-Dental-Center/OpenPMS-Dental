@@ -24,8 +24,9 @@ The service's own part: at most 60 ms in 95 of 100.
 
 **`getAppointmentEdit`, `GET /appointments/{AptNum}/Edit`** (names proposed), with the `ETag` of `getAppointment` for the appointment itself, so that `saveAppointmentEdit` can send it as `If-Match` without another read.
 
-- **A new appointment** has no key while its window is open (AptNum 0). The same answer is needed by patient: `GET /appointments/NewEdit?PatNum=…&AptStatus=…&AptDateTime=…`. It has everything below except what hangs on a key:
-  no lab cases, no fields' values, no e-mails, no requirements, and no `Appointment`. `AptStatus` and `AptDateTime` decide which procedures are listed (A2, 2). The new appointment's own values stay the program's work, as now.
+- **A new appointment** has no key while its window is open (AptNum 0). The same answer is needed by patient: `GET /appointments/NewEdit?PatNum=…&AptStatus=…&AptDate=…`. It has everything below except what hangs on a key:
+  no lab cases, no fields' values, no e-mails, no requirements, and no `Appointment`. `AptStatus` and `AptDate` decide which procedures are listed (A2, 2). The new appointment's own values stay the program's work, as now.
+  **Answered:** the day alone is asked, as `AptDate`; the time changes nothing in the list.
 - **`Parts`**, as in `getFamilyModule`, so that nothing hidden is read: `Comms`, `LabCases`, `Requirements` (dental schools only), `Balances`, `EstPatientPortion`. Left out: all but `Requirements`.
 - **404** when it is gone: the program says "Appointment no longer exists." as today.
 
@@ -39,6 +40,7 @@ a scheduler without them sees the patient's portion today).
 
 1. **`Appointment`**: the whole row (schema `Appointment`), and `CarrierName` of `InsPlan1` and `InsPlan2`. Beside it `PatInsPlan1` and `PatInsPlan2`: plan number and carrier's name of the patient's **first and second dental coverage** by `Ordinal`, medical
    plans passed over (`PatPlans.GetOrdinal`). Which pair is shown is the program's: the appointment's own for a complete or broken one or a completed patient note, otherwise the patient's (FAE 355 to 369).
+   **Answered:** `ApptInsPlan1`, `ApptInsPlan2`, `PatInsPlan1` and `PatInsPlan2`, each with `PlanNum` and `CarrierName`.
 2. **`Procedures`** (`Procedures.GetProcsForApptEdit`), whole rows of schema `Procedure`, never deleted ones. A procedure of the patient is listed when one of these holds:
    - it is treatment planned, on whatever appointment;
    - it is attached to this appointment, whatever its status: `PlannedAptNum` for a planned one, `AptNum` for every other; for a new one none;
@@ -54,6 +56,7 @@ a scheduler without them sees the patient's portion today).
 5. **`Balances`**: `EstBalance` of the patient ("Total Balance") and the guarantor's `BalTotal` less `InsEst` ("Family Balance"). As stored; reading works out no aging.
 6. **`PatientPortion`** for the appointment as stored, **by the rule of `AppointmentInPeriod.PatientPortion`** (AP `GetEstPatientPortion`: the schedule's own code). And for each of `Procedures` its own part, `PatientPortion`, by the same rule, **not cut off at 0**:
    the window adds up those that are ticked and cuts off the sum. See B1.
+   **Answered:** as here; the own part of a Canadian lab procedure is 0, so that ticking adds no lab fee twice.
 7. **`ApptFields`**: one line for each custom field that this window shows, also those without a value: every definition except those hidden in Edit Appointment (`fielddeflink`, field type Appointment, place Edit Appointment), by `ItemOrder`, with
    `FieldName`, `ApptFieldNum` (null without a value) and `FieldValue`. Of two values of one name the lowest `ApptFieldNum` (B2). The definitions are in memory, so the stored values alone would do.
 8. **`Comms`**: the patient's communications and the e-mails that belong to this appointment, oldest first; the window opens at the end of the list.
@@ -62,6 +65,7 @@ a scheduler without them sees the patient's portion today).
    - **Order:** by date **and time**, then log entries before e-mails, then by number (B3).
    - **Size:** this is by far the largest part, because the program brings every entry of the patient with its whole text. Proposed: the newest 100, whole, and `HasMoreComms`. The program then asks for the others by itself in the background with
      `listCommlogs` (it is there, and AppointmentsModule suffices). Nothing that staff see today is lost, and most answers stay below 30 KB.
+   - **Answered:** the newest 100 log entries, and **all** e-mails of the appointment: the limit counts log entries only.
 9. **`LabCases`** (`LabCases.GetForApt`): by `PlannedAptNum` for a planned appointment, otherwise by `AptNum`; as in `AppointmentInPeriod` with `Instructions` and `ProvNum` beside, by number. Not the rule "planned ones that no other appointment has yet": the window shows them all.
 10. **`Requirements`** (`ReqStudents.GetForAppt`): for each `ReqStudentNum`, `ProvNum`, `Descript`, `DateCompleted`; by `ProvNum`, then `Descript`.
 11. **`HasInvalidPatPlans`** and which, as in `getFamilyModule`. Today opening the window **repairs** a coverage whose plan is gone (`PatPlans.Refresh`). Reading must not write: the program calls `repairInsSubPlan` when the answer says so.
