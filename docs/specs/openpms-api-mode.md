@@ -1102,7 +1102,7 @@ refused with a message instead of overwritten; the area waits for the API when i
 When every area that touches patient data is routed, workstations need the database only for what is left: the caches and the reports
 that run their own SQL. Those move last (the API's analytics part serves the reports; its core resources the cached tables). Then the workstation has no
 database account at all, and the shared account the owner accepted on 2026-11-28 ("Every workstation holds the shared database account:
-this is fine") is no longer needed. Not designed here in more detail: it depends on the API's coverage then.
+this is fine") is no longer needed. The design is [api-reads.md](api-reads.md).
 
 ## 6. Security by obscurity
 

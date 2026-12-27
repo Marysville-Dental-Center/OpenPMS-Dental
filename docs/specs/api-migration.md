@@ -114,12 +114,14 @@ checked and in what words; what another workstation sees and when; what staff se
 
 ## 7. Reads
 
-Not designed yet. It needs its own plan, because it is a different problem: windows join many tables, reports run their own SQL, and lists must open as fast as today. What is known:
+Designed in [api-reads.md](api-reads.md) (2026-12-26); nothing of it is built. In short:
 
-- the caches (definitions, preferences, codes, providers, fees) are read once and followed by events, so they can go first;
-- the modules' lists need operations that answer one screen in one call;
-- standard reports go to the API's analytics part, or to report operations with today's figures;
-- User Query runs any SQL a user writes, which the API does not take. What becomes of it is the owner's to decide before the database account can go.
+- At the end a workstation has a certificate and no database account (owner, 2026-12-26: "We want no db access from the program").
+- One typed operation answers one screen in one call, with its figures; plain rows and lists go through the adapter of [API-ROWS](api-rows.md); the lists kept in memory come in one call and are followed by events. No operation takes SQL.
+- Every screen is as fast as today or faster, by a budget that a test checks. The answer to a save brings the screen's new state, and other computers show it within two seconds.
+- 1,357 of the program's 2,903 reading methods answer a window and need this ([the inventory](api-reads.tsv), made by `tools/read_inventory.py`).
+- An area's reads move only when all its writes are the API's. Ten packages (RD-0 to RD-9): the groundwork, the lists in memory, then area by area, reports, and signing in last.
+- User Query, what is kept for the time the API is away, what moves to the server, and how passwords are checked are [four questions for the owner](api-reads.md#12-questions-for-the-owner).
 
 ## 8. Checks
 
@@ -167,6 +169,6 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 None of these stops the designs. Each track's design adds its own.
 
 1. **When the API is away.** As areas move, more of the program waits for the API; at the end all of it does. The rule stays that a moved area is unavailable, not written directly.
-   Two places may need more: X-rays being captured (kept on the computer and filed when it is back, as M-H will design) and the day's schedule (readable from the last copy?).
-2. **User Query**, before reads move.
+   Two places may need more: X-rays being captured (kept on the computer and filed when it is back, as M-H will design) and the day's schedule ([api-reads.md](api-reads.md#6-when-the-api-is-away) proposes a copy for reading).
+2. **User Query**, before reads move ([api-reads.md](api-reads.md#12-questions-for-the-owner), question 1).
 3. **Signatures sealed by the API** as M-B, M-E, M-H and M-J move (roadmap, "Remove security by obscurity", item 7): decided (owner, 2026-12-22): yes.
