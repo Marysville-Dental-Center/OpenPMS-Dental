@@ -30,6 +30,9 @@ namespace BPROCTests {
 				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
 				timer.Tick+=(sender,e) => {
 					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
+						if(IsProgressRunning(form)) {
+							continue;//it closes by itself; closing it is the user's Cancel, so a read that takes longer than a tick would be lost
+						}
 						if(hashSetForms.Add(form)) {
 							string text=string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text));
 							listMessages.Add(string.IsNullOrWhiteSpace(text) ? "("+form.GetType().Name+")" : text);
@@ -58,6 +61,18 @@ namespace BPROCTests {
 			}
 			exceptionDispatchInfo?.Throw();
 			return listMessages;
+		}
+
+		///<summary>True for a progress window (ProgressWin) whose action still runs. One that shows its history waits for the user when it is done:
+		///its bar is hidden then, and it is closed as any other window. By reflection: the projects of the tests don't all reference WPF's host.</summary>
+		private static bool IsProgressRunning(Form form) {
+			object? elementHost=form.GetType().GetField("ElementHostUI")?.GetValue(form);
+			object? child=elementHost?.GetType().GetProperty("Child")?.GetValue(elementHost);
+			if(child==null || child.GetType().Name!="FrmProgressAuto") {
+				return false;
+			}
+			object? progressBar=child.GetType().GetMethod("FindName",new[] { typeof(string) })?.Invoke(child,new object[] { "progressBar" });
+			return progressBar?.GetType().GetProperty("Visibility")?.GetValue(progressBar)?.ToString()!="Collapsed";
 		}
 
 		///<summary>The pictures of a mount or an image come in the background (SPEED step 3): lets the window's thread take them until all are there.</summary>
