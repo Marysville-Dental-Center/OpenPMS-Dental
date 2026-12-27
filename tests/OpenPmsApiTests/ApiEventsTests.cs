@@ -343,8 +343,8 @@ namespace OpenPmsApi.Tests {
 			Volatile.Write(ref isActive,false);
 			harness.Events.SendKeepalive();//the next line read sees the user idle
 			WaitUntil(() => harness.Events.GetConnections()[0].IsClosedByClient,"closed while idle");
+			WaitUntil(() => apiEventStream.Why==ApiEventStream.WhyInactive,"the state follows the closing");
 			Assert.AreEqual(ApiEventStreamState.NotConnected,apiEventStream.State);
-			Assert.AreEqual(ApiEventStream.WhyInactive,apiEventStream.Why);
 			Thread.Sleep(100);
 			Assert.AreEqual(1,harness.Events.GetConnections().Count,"nothing opened while idle");
 			Volatile.Write(ref isActive,true);

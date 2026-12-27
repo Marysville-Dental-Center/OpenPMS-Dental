@@ -639,15 +639,20 @@ namespace OpenPmsApi.Tests {
 				WaitUntil(() => !apiEventStream.IsConnected,"noticed");
 				double secondsNoticed=quickClock.GetElapsedTime(timestampCut).TotalSeconds;
 				Assert.IsFalse(office.IsAllShown);
-				WaitUntil(() => quickClock.GetElapsedTime(timestampCut)>=TimeSpan.FromSeconds(60),"a minute");
+				while(quickClock.GetElapsedTime(timestampCut)<TimeSpan.FromSeconds(60)) {//12 real seconds less what noticing took: longer than WaitUntil allows when it was noticed early
+					Thread.Sleep(2);
+				}
 				Volatile.Write(ref isAway,false);
 				followedEventsApi.IsAway=false;
 				long timestampBack=quickClock.GetTimestamp();
 				WaitUntil(() => office.IsAllShown,"right again");
 				double secondsRight=quickClock.GetElapsedTime(timestampBack).TotalSeconds;
 				Console.WriteLine("noticed after "+secondsNoticed.ToString("0.0")+" s, right "+secondsRight.ToString("0.0")+" s after the connection was back");
-				Assert.IsLessThanOrEqualTo(15.5,secondsNoticed,"15 seconds, and what the timers of a busy computer add at five times the speed.");
-				Assert.IsLessThanOrEqualTo(2.0,secondsRight);
+				//The exact 15 seconds are tested with a clock that the test moves (Stream_NoticesACutAfterThreeSignsMissed). Here time is real and five times as fast, so a busy computer that is late by
+				//0.4 seconds adds 2: the budget is held to where times are measured (OPMS_PERF, a quiet computer), and an ordinary run allows one real second more.
+				double secondsBusy=Environment.GetEnvironmentVariable("OPMS_PERF")=="1" ? 0 : 5;
+				Assert.IsLessThanOrEqualTo(15.5+secondsBusy,secondsNoticed,"15 seconds, and what the timers of a busy computer add at five times the speed.");
+				Assert.IsLessThanOrEqualTo(2.0+secondsBusy,secondsRight);
 			}
 		}
 		#endregion
