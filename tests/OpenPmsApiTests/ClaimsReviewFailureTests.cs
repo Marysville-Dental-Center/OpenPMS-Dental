@@ -214,6 +214,8 @@ namespace OpenPmsApi.Tests {
 			foreach(int status in new[] { 400,401,403,404,409,412,422 }) {
 				Assert.IsFalse(B.ClaimsOutsideRouted.IsRetryable(new ApiException("reassignClaimReferences",status,"x","","t")),status.ToString());
 			}
+			//The API can't say whether it saved: the same change once more is safe, and ends the doubt.
+			Assert.IsTrue(B.ClaimsOutsideRouted.IsRetryable(new ApiException("reassignClaimReferences",409,"save_in_doubt","","t")));
 		}
 
 		[TestMethod]

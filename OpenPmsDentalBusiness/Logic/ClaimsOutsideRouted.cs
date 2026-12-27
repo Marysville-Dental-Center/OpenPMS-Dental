@@ -61,10 +61,10 @@ namespace OpenPmsDentalBusiness {
 			ActionShowProgram?.Invoke(ClaimsAreaRouted.GetUserText(apiException));
 		}
 
-		///<summary>CLAIMS-MOVE-12 (F3): whether asking again can get another answer: the API did not answer, or answered 5xx, 408 or 429. Every other
-		///answer (400, 403, 404, 409, 412, 422) is a refusal a retry repeats.</summary>
+		///<summary>CLAIMS-MOVE-12 (F3): whether asking again can get another answer: the API did not answer, or answered 5xx, 408 or 429, or that it can't
+		///say whether it saved (409 save_in_doubt: a merge's part is safe to repeat). Every other answer (400, 403, 404, 409, 412, 422) is a refusal a retry repeats.</summary>
 		public static bool IsRetryable(ApiException apiException) {
-			return apiException.Status==0 || apiException.Status>=500 || apiException.Status==408 || apiException.Status==429;
+			return apiException.Status==0 || apiException.Status>=500 || apiException.Status==408 || apiException.Status==429 || apiException.IsSaveInDoubt;
 		}
 
 		private static string Num(long num) {
