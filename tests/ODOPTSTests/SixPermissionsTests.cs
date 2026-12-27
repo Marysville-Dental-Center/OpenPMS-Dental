@@ -343,6 +343,66 @@ namespace ODOPTSTests {
 		}
 		#endregion
 
+		#region The order of a finished payment's claims
+		private static ClaimPayment NewFinishedPayment(DateTime dateCheck) {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(dateCheck);
+			DataCore.NonQ("UPDATE claimpayment SET IsPartial=0 WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum));
+			return claimPayment;
+		}
+
+		///<summary>Opens the finished payment and presses Refresh; the claim's row has its number on the screen either way. Returns the number that is stored.</summary>
+		private static string LookAtFinished(ClaimPayment claimPayment,bool isNew=false) {
+			AccessRig.Run(() => {
+				using FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(ClaimPayments.GetOne(claimPayment.ClaimPaymentNum));
+				formClaimPayBatch.IsFromClaim=true;
+				formClaimPayBatch.IsNew=isNew;
+				AccessRig.Call(formClaimPayBatch,"FormClaimPayEdit_Load");
+				AccessRig.Call(formClaimPayBatch,"butRefresh_Click",null,EventArgs.Empty);
+				Assert.AreEqual("1",AccessRig.Get<GridOD>(formClaimPayBatch,"gridAttached").ListGridRows.Single().Cells[0].Text);
+			},OK_AND_YES);
+			return GetPaymentRow(claimPayment);
+		}
+
+		[TestMethod]
+		public void FinishedPayment_ItsClaimsOrder_IsWrittenOnlyWithInsPayEdit() {
+			ClaimPayment claimPayment=NewFinishedPayment(DateTime.Today.AddDays(-15));
+			LogInWith(EnumPermType.ClaimView);
+			Assert.AreEqual("0",LookAtFinished(claimPayment));
+			LogInWith(EnumPermType.ClaimView,EnumPermType.InsPayCreate);
+			Assert.AreEqual("0",LookAtFinished(claimPayment),"to create is for an unfinished one");
+			LogInWithInsPayEditOfTheLastDays(5);
+			Assert.AreEqual("0",LookAtFinished(claimPayment),"older than the date limit");
+			LogInWithInsPayEditOfTheLastDays(30);
+			Assert.AreEqual("1",LookAtFinished(claimPayment));
+			LogInWith(EnumPermType.InsPayCreate);
+			Assert.AreEqual("1",LookAtFinished(NewFinishedPayment(DateTime.Today),isNew:true),"a new one, by who makes it");
+		}
+
+		[TestMethod]
+		public void FinishedPayment_ItsClaimsOrder_IsSentToTheApiOnlyWithInsPayEdit() {
+			ClaimPayment claimPayment=NewFinishedPayment(DateTime.Today);
+			int countSent=0;
+			Api.ApiClaims.FuncGetSessionOverride=() => {
+				countSent++;
+				throw new Api.ApiException("setClaimPaymentRowOrder",403,"not_granted","req-1","Synthetic refusal");
+			};
+			Func<Api.ApiArea,bool>? funcIsRoutedBefore=Api.ApiRouting.FuncIsRoutedOverride;
+			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
+			try {
+				LogInWith(EnumPermType.ClaimView,EnumPermType.InsPayCreate);
+				LookAtFinished(claimPayment);
+				Assert.AreEqual(0,countSent);
+				LogInWith(EnumPermType.InsPayEdit);
+				LookAtFinished(claimPayment);
+				Assert.AreNotEqual(0,countSent);
+			}
+			finally {
+				Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+				Api.ApiClaims.FuncGetSessionOverride=null;
+			}
+		}
+		#endregion The order of a finished payment's claims
+
 		#region Delete EOB in the report Unfinalized Insurance Payments
 		///<summary>Delete EOB on the row of a payment as the report has it. actionMeanwhile: somebody else, after the list was filled.</summary>
 		private static (bool isDeleted,string lines,List<string> listMessages) DeleteEob(ClaimPayment claimPayment,Action? actionMeanwhile=null) {
@@ -439,6 +499,7 @@ namespace ODOPTSTests {
 				countSent++;
 				throw new Api.ApiException("getClaimPayment",403,"not_granted","req-1","Synthetic refusal");
 			};
+			Func<Api.ApiArea,bool>? funcIsRoutedBefore=Api.ApiRouting.FuncIsRoutedOverride;
 			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
 			try {
 				LogInWith(EnumPermType.Reports,EnumPermType.ClaimView);
@@ -454,7 +515,7 @@ namespace ODOPTSTests {
 				Assert.IsTrue(listMessages.Any(x => x.Contains("Synthetic refusal")),string.Join(" | ",listMessages));
 			}
 			finally {
-				Api.ApiRouting.FuncIsRoutedOverride=null;
+				Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
 				Api.ApiClaims.FuncGetSessionOverride=null;
 			}
 		}

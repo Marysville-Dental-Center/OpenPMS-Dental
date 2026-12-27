@@ -29,8 +29,9 @@ namespace OpenPmsDental{
 		private List<ClaimPaySplit> _listClaimsAttached;
 		///<summary>Set to true if the batch list was accessed originally by going through a claim.  This disables the GotoAccount feature.  It also causes OK/Cancel buttons to show so that user can cancel out of a brand new check creation.</summary>
 		public bool IsFromClaim;
-		///<summary>A partial payment is changed and deleted with the permission to create or to edit insurance payments; looking at one from its claim needs neither (owner, 2026-12-26).</summary>
-		private bool _isPartialReadOnly;
+		///<summary>A partial payment is changed and deleted with the permission to create or to edit insurance payments; looking at one from its claim needs neither (owner, 2026-12-26). A finished one needs the
+		///permission to edit them, also for the order of its claims.</summary>
+		private bool _isReadOnly;
 
 		///<summary></summary>
 		public FormClaimPayBatch(ClaimPayment claimPaymentCur,bool isRefreshNeeded=false) {
@@ -57,7 +58,7 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			_isPartialReadOnly=!IsNew && _claimPayment.IsPartial && !ClaimPayments.IsChangeAuthorized(_claimPayment,true);//whoever opened it as a new one had the permission to create it
+			_isReadOnly=!IsNew && !ClaimPayments.IsChangeAuthorized(_claimPayment,true);//whoever opened it as a new one had the permission to create it
 			if(IsFromClaim && IsNew) {
 				//ok and cancel
 				labelInstruct1.Visible=false;
@@ -81,7 +82,7 @@ namespace OpenPmsDental{
 			FillGrids();
 			if(_claimPayment.IsPartial){
 				//an incomplete payment that's not yet locked
-				if(_isPartialReadOnly) {
+				if(_isReadOnly) {
 					butDelete.Enabled=false;
 					butAttach.Enabled=false;
 					butDetach.Enabled=false;
@@ -146,7 +147,7 @@ namespace OpenPmsDental{
 					_listClaimsAttached[i].PaymentRow=i+1;
 				}
 			}
-			if(!_isPartialReadOnly) {
+			if(!_isReadOnly) {
 				ClaimProcs.SetPaymentRow(listClaimNumsToUpdate,_claimPayment.ClaimPaymentNum,listPaymentRows);
 			}
 			gridAttached.BeginUpdate();
@@ -450,7 +451,7 @@ namespace OpenPmsDental{
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
 			formClaimEdit.IsFromBatchWindow=true;
 			formClaimEdit.ShowDialog();
-			if(formClaimEdit.DialogResult!=DialogResult.OK || _isPartialReadOnly){
+			if(formClaimEdit.DialogResult!=DialogResult.OK || _isReadOnly){
 				return;
 			}
 			if(ClaimProcs.AttachToPayment(claim.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
