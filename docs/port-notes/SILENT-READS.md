@@ -87,9 +87,15 @@ What runs where nobody can be told is in the program's log, folder Failures (`Fa
 | The number of a new lab order (`EhrLabs.GetNextOrderNum`) | 1 | the error |
 | The problems in use (`DiseaseDefs.ValidateDeleteList`; nothing calls it today, the window asks `IsDiseaseDefInUse`, which always failed as it should) | those that could be looked up | all, or the error |
 
+## E-mail
+
+A message downloaded from Gmail or Microsoft 365 counts as downloaded only once it is stored, as with POP3. Before, its ID was remembered although storing it had failed, and nobody ever saw it. One that is no
+readable message is remembered, with a line in the log. With e-mail served by the OpenPMS API the program downloads nothing.
+
 ## Tests
 
 `tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`
 (`ReplicationDelayDbTests`). For claims `NotStoredClaimTests`,
 `tests/BCLAIMTests` (`NotStoredClaimDbTests`), `CanadianCarrierListDbTests` and `tests/CLAIMDCMTests` (`WiringTests`). Medical: `tests/BPROCTests` (`ClinicalBugsDbTests`,
-`LabOrderBugsDbTests`) and `tests/SheetTests` (`SecondaryInsStaticTextDbTests`). The database refuses with a trigger or a table that is away.
+`LabOrderBugsDbTests`) and `tests/SheetTests` (`SecondaryInsStaticTextDbTests`). E-mail: `tests/LibraryUpdateTests`
+(`DirectMessagingDbTests`). The database refuses with a trigger or a table that is away.

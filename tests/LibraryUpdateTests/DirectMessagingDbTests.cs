@@ -370,6 +370,31 @@ namespace LibraryUpdateTests {
 			Assert.AreEqual(1,GetAcks().Count,"No acknowledgement of an acknowledgement.");
 		}
 
+		///<summary>SILENT-READS: a message of Gmail or Microsoft 365 that can't be stored comes again with the next check. Before, its ID was remembered, and nobody ever saw the message. One that is no
+		///message at all is remembered.</summary>
+		[TestMethod]
+		public void ADownloadedMessage_ThatCannotBeStored_IsNotRemembered() {
+			const string INBOX="notstored@example.test";
+			const string RAW="From: sender@example.test\r\nTo: "+INBOX+"\r\nSubject: Synthetic\r\nMessage-Id: <1@example.test>\r\n\r\nHello\r\n";
+			EmailAddress emailAddress=new EmailAddress() { EmailUsername=INBOX };
+			string raw=Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(RAW)).TrimEnd('=').Replace('+','-').Replace('/','_');
+			string Count() {
+				return DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE Subject='Synthetic'")+" "+EmailMessageUids.GetMsgIdsRecipientAddress(INBOX).Count;
+			}
+			DataCore.NonQ("CREATE TRIGGER notstoredmail BEFORE INSERT ON emailmessage FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'");
+			try {
+				Assert.IsFalse(EmailMessages.ImportGmailMessage(emailAddress,"id-1",raw));
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER notstoredmail");
+			}
+			Assert.AreEqual("0 0",Count());
+			Assert.IsTrue(EmailMessages.ImportGmailMessage(emailAddress,"id-1",raw));
+			Assert.AreEqual("1 1",Count());
+			Assert.IsFalse(EmailMessages.ImportGmailMessage(emailAddress,"id-2","not base64 !!"));
+			Assert.AreEqual("1 2",Count());
+		}
+
 		///<summary>The corpus's encrypted message, made again for this run's certificates (the recorded one's private key was never saved): the
 		///Direct agent decrypts it and MimeKit reads it, with the fields the recording has for its headers. Without the inbox's certificate it is
 		///stored as ReceivedEncrypted with a body that says so, and decrypts later, as the email window's Decrypt button does it (from RawEmailIn).

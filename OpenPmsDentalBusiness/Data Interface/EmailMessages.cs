@@ -1460,22 +1460,36 @@ namespace OpenPmsDentalBusiness {
 			return countNewEmails;
 		}
 
-		///<summary>Imports one downloaded Gmail message: decodes its "raw" field and, if it belongs in this inbox, stores it as an email. The ID is
-		///stored even if that fails, so the message isn't downloaded again. Returns true if it was stored as a new email.</summary>
-		private static bool ImportGmailMessage(EmailAddress emailAddressInbox,string messageId,string raw) {
+		///<summary>Imports one downloaded Gmail message: decodes its "raw" field and, if it belongs in this inbox, stores it as an email. Returns true if it was stored as a new email.</summary>
+		internal static bool ImportGmailMessage(EmailAddress emailAddressInbox,string messageId,string raw) {
+			MimeKit.MimeMessage mimeMessage;
+			try {
+				//Gmail sends "raw" as base64url, usually without '=' padding.
+				byte[] byteArrayResponse=GmailInbox.DecodeRaw(raw);
+				using MemoryStream memoryStream=new MemoryStream(byteArrayResponse);
+				mimeMessage=MimeKit.MimeMessage.Load(memoryStream);
+			}
+			catch(Exception ex) {
+				//Not readable as a message, today or tomorrow: remembered, so that it isn't downloaded again.
+				FailureLog.Write("A downloaded e-mail of address "+emailAddressInbox.EmailAddressNum+" is not readable as one",ex);
+				EmailMessageUids.Insert(new EmailMessageUid { MsgId=messageId,RecipientAddress=emailAddressInbox.EmailUsername.Trim() });
+				return false;
+			}
+			return ImportDownloadedMessage(emailAddressInbox,messageId,mimeMessage);
+		}
+
+		///<summary>Stores one downloaded message, if it belongs in this inbox, and then its ID: a message counts as downloaded only once it is stored, or isn't this inbox's. When that fails, the ID is not stored, and
+		///the message comes again with the next check, as with POP3. Returns true if it was stored as a new email.</summary>
+		internal static bool ImportDownloadedMessage(EmailAddress emailAddressInbox,string messageId,MimeKit.MimeMessage mimeMessage) {
 			bool isNewEmail=false;
 			EmailMessageUid emailMessageUid=new EmailMessageUid() {
 				MsgId=messageId, //Interchangeable with response.id. Stored without a prefix and compared exactly.
 				RecipientAddress=emailAddressInbox.EmailUsername.Trim()
 			};
 			try {
-				//Gmail sends "raw" as base64url, usually without '=' padding.
-				byte[] byteArrayResponse=GmailInbox.DecodeRaw(raw);
-				using MemoryStream memoryStream=new MemoryStream(byteArrayResponse);
-				MimeKit.MimeMessage mimeMessage=MimeKit.MimeMessage.Load(memoryStream);
 				if(IsEmailFromInbox(emailAddressInbox.EmailUsername,mimeMessage.To.ToList(),mimeMessage.From.ToList(),mimeMessage.Cc.ToList(),mimeMessage.Bcc.ToList())) {
 					//Convert MIME to our Email format and store the UID in the database
-					EmailMessage recd=ProcessRawEmailMessageIn(mimeMessage.ToString(),0,emailAddressInbox,isAck:true);
+					EmailMessage recd=ProcessRawEmailMessageIn(mimeMessage.ToString(),0,emailAddressInbox,true);
 					if(emailMessageUid.RecipientAddress!=recd.RecipientAddress) {
 						emailMessageUid.RecipientAddress=recd.RecipientAddress;
 					}
@@ -1491,8 +1505,8 @@ namespace OpenPmsDentalBusiness {
 				throw;//The user cancelled (S3a-1b): the import's next write was refused. No uid either, so the message comes again next time.
 			}
 			catch(Exception ex) {
-				//Something went wrong processing this email. Still insert uid so we don't download it again.
-				ex.DoNothing();
+				FailureLog.Write("A downloaded e-mail of address "+emailAddressInbox.EmailAddressNum+" could not be stored. It is downloaded again with the next check",ex);
+				return false;
 			}
 			EmailMessageUids.Insert(emailMessageUid);
 			return isNewEmail;
@@ -1560,32 +1574,9 @@ namespace OpenPmsDentalBusiness {
 					}
 					continue;//This one message failed. No UID is stored, so it is tried again next time.
 				}
-				EmailMessageUid emailMessageUid=new EmailMessageUid();
-				emailMessageUid.MsgId=messageId;
-				emailMessageUid.RecipientAddress=emailAddressInbox.EmailUsername;
-				try {
-					if(IsEmailFromInbox(emailAddressInbox.EmailUsername,mimeMessage.To.ToList(),mimeMessage.From.ToList(),mimeMessage.Cc.ToList(),mimeMessage.Bcc.ToList())) {
-						//Convert MIME to our Email format and store the ID in the database
-						EmailMessage emailMessageProcessed=ProcessRawEmailMessageIn(mimeMessage.ToString(),0,emailAddressInbox,true);
-						if(emailMessageUid.RecipientAddress!=emailMessageProcessed.RecipientAddress) {
-							emailMessageUid.RecipientAddress=emailMessageProcessed.RecipientAddress;
-						}
-						countNewEmails++;
-					}
+				if(ImportDownloadedMessage(emailAddressInbox,messageId,mimeMessage)) {
+					countNewEmails++;
 				}
-				catch(ThreadAbortException) {
-					//This can happen if the application is exiting. We need to leave right away so the program does not lock up.
-					//Otherwise, this loop could continue for a while if there are a lot of messages to download.
-					throw;
-				}
-				catch(OperationCanceledException) {
-					throw;//The user cancelled (S3a-1b): the import's next write was refused. No uid either, so the message comes again next time.
-				}
-				catch(Exception ex) {
-					//Something went wrong with processing this email. Still add the uid to not download again later.
-					ex.DoNothing();
-				}
-				EmailMessageUids.Insert(emailMessageUid);
 			}
 			return countNewEmails;
 		}
