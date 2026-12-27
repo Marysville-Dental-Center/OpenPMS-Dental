@@ -326,6 +326,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>The guarantor's plan is deleted while a family member gets it.</summary>
 		[TestMethod]
 		public void AddInsurance_OfASubscriptionThatIsGone_IsSaidInTheProgramsWords() {
+			_kit.Serve(ApiOperations.AddPatientInsurance);
 			_kit.Lists.RefusalNext=InsuranceKit.NotThere("InsSubNum");
 			ApiException ex=Assert.Throws<ApiException>(() => InsPlanEditCalls.Add(new object(),10,11,7));
 			string text=InsuranceCalls.GetUserText(ex);
