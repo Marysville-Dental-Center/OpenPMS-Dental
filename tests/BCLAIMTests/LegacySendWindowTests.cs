@@ -61,7 +61,9 @@ namespace BCLAIMTests {
 		[DataRow(ClaimSendOutcome.Sent,true,true,false,false,false,true,true,false,true)]//resent as the original
 		[DataRow(ClaimSendOutcome.Sent,true,true,true,false,false,true,true,false,true)]
 		[DataRow(ClaimSendOutcome.Sent,true,false,true,false,false,true,true,false,true)]
-		[DataRow(ClaimSendOutcome.Sent,true,true,true,true,false,true,false,false,true)]//the user may not change the claim
+		[DataRow(ClaimSendOutcome.Sent,true,true,false,true,false,true,true,false,true)]//the user may send but not change the claim: the day of the resend is kept (also to Canada)
+		[DataRow(ClaimSendOutcome.Sent,true,true,true,true,false,true,true,false,true)]
+		[DataRow(ClaimSendOutcome.Sent,true,false,true,true,false,true,false,false,true)]//no resend: a type chosen in the window is not saved for them
 		[DataRow(ClaimSendOutcome.Sent,false,false,false,false,false,false,false,false,true)]//the API logs and dates its own sends
 		[DataRow(ClaimSendOutcome.Sent,false,true,true,false,true,false,false,false,true)]
 		[DataRow(ClaimSendOutcome.Sent,false,false,true,false,false,false,false,false,true)]

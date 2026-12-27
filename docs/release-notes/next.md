@@ -495,7 +495,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **CDAnet:** when no answer comes, the claim's message is taken back and Open PMS says that it does not know whether it went; a rejected reversal is told.
 - **MercuryDE and Denti-Cal reports:** one that fails to download is fetched the next time, and none is imported twice because of it.
 - **Every connection:** a claim that may have been sent has a warning in Send Claims, and Open PMS asks before it is sent again.
-- **Edit Claim:** the log says "Claim sent" only when it was, and a resent claim gets its new dates only then.
+- **Edit Claim:** the log says "Claim sent" only when it was, and a resent claim gets its new dates only then. It gets them also when you may send the claim but no longer change it (a limit of days).
 - **The next insurance's estimates after a payment:** after the first insurance's claim was received, Edit Claim could not work out the next insurance's claim again; it said "Only the recalculation is saved in this context", and the
   estimates stayed as they were before the payment, also in version 0.5.3. They are worked out again now. **Claims received like this before:** open the next insurance's claim, as long as it is not received, and press Recalculate
   Estimates.

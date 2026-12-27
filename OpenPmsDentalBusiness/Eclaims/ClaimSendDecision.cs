@@ -38,7 +38,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case ClaimSendOutcome.Sent:
 					return new ClaimSendNext {
 						IsLogged=isSentByProgram,
-						IsDated=!isReadOnly && (isSentByProgram ? isResend || isCorrection : !isResend && isCorrection && isReceived),
+						//The day of a resend is part of the send and no change of the claim, so it is kept for a user who may send but no longer change the claim too, as the API does.
+						IsDated=isSentByProgram ? isResend || (isCorrection && !isReadOnly) : !isReadOnly && !isResend && isCorrection && isReceived,
 						IsClosed=true,
 					};
 				case ClaimSendOutcome.NotKnown:
