@@ -9,6 +9,21 @@ using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness {
 	public class RpAging {
+		///<summary>The clinics that All stands for in the aging reports: for a user who is limited to clinics every one of theirs, for everybody else every clinic and 0, the
+		///patients without one. Hidden clinics too. For a limited user without any clinic a number that no patient has: an empty list means no limit to these reports.</summary>
+		public static List<long> GetClinicNumsOfAll(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listClinicNums=Clinics.GetAllForUserod(userod).Select(x => x.ClinicNum).ToList();
+			if(!userod.ClinicIsRestricted) {
+				listClinicNums.Insert(0,0);
+				return listClinicNums;
+			}
+			if(listClinicNums.Count==0) {
+				listClinicNums.Add(-1);
+			}
+			return listClinicNums;
+		}
+
 		public static DataTable GetAgingTable(RpAgingParamObject rpo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),rpo);

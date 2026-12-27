@@ -357,3 +357,12 @@ GROUP BY patient.Guarantor
 HAVING Hidden<0
 ORDER BY Hidden;
 ```
+
+## Afterwards: "All" in the two aging reports
+
+2026-12-27. No schema change, no layout change, no new text.
+
+In Aging of A/R and Insurance Aging, "All" for a user who is limited to clinics took only the clinic that was marked in the list below, which "All" hides: the one they work in. The report was short by their other clinics, and nothing said so.
+**Fixed** (`RpAging.GetClinicNumsOfAll`): every clinic of theirs, hidden ones too, as "All" counts hidden clinics for everybody else. For all others nothing changed: every clinic, and the patients without one.
+
+Tests: `tests/ODOPTSTests/AgingReportClinicsTests` (4), both windows with the clinics they ask for.

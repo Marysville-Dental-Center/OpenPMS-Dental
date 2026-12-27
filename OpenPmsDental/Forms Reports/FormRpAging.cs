@@ -178,11 +178,8 @@ namespace OpenPmsDental{
 				rpo.ListProvNums=listProv.SelectedIndices.OfType<int>().Select(x => _listProviders[x].ProvNum).ToList();
 			}
 			if(PrefC.HasClinicsEnabled) {
-				//if "All" is selected and the user is not restricted, show ALL clinics, including the 0 clinic.
-				if(checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted){
-					rpo.ListClinicNums.Clear();
-					rpo.ListClinicNums.Add(0);
-					rpo.ListClinicNums.AddRange(Clinics.GetDeepCopy().Select(x => x.ClinicNum));
+				if(checkAllClin.Checked) {
+					rpo.ListClinicNums=RpAging.GetClinicNumsOfAll(Security.CurUser);
 				}
 				else {
 					rpo.ListClinicNums=listClin.GetListSelected<Clinic>().Select(x => x.ClinicNum).ToList();
