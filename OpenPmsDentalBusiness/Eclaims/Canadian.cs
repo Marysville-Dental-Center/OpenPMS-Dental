@@ -1055,12 +1055,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					planList=InsPlans.RefreshForSubList(subList);
 				}
 				PatientNote patNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
-				try{
-					claim2=AccountModules.CreateClaim(claim2,"S",patPlansForPatient,planList,claimProcList,procListAll,
-					subList,patient,patNote,listSelectedProcs,"",insPlan2,insSub2,patRelat2);
-				}
-				catch{}
-				if(claim2.ClaimNum > 0) {//ClaimNum will be set if the secondary claim was created successfully.
+				claim2=TryCreateSecondaryClaim(claim2,claim.ClaimNum,isAutomatic,hasAnswer:!embeddedMsg.IsNullOrEmpty(),claimNew => AccountModules.CreateClaim(claimNew,"S",patPlansForPatient,planList,
+					claimProcList,procListAll,subList,patient,patNote,listSelectedProcs,"",insPlan2,insSub2,patRelat2));
+				if(claim2!=null && claim2.ClaimNum > 0) {//ClaimNum will be set if the secondary claim was created successfully.
 					if(claim.ProvBill!=claim2.ProvBill || claim.ProvTreat!=claim2.ProvTreat) {
 						//The billing and treating providers need to be the same on the secondary claim as they were on the primary claim.
 						//This is particularly necessary when the primary claim has a secondary provider set as the Treating Provider.
@@ -1132,6 +1129,27 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			}
 			return (queueItem2?.ClaimNum)??0;
+		}
+
+		///<summary>The secondary claim of a claim that was just sent, or null when it could not be made. Nothing is thrown: the primary claim is sent and keeps its answer. It is logged, and staff are told unless nobody
+		///is there. One that was stored only in part is not sent. hasAnswer: the secondary insurance's answer came with the primary's.</summary>
+		internal static Claim TryCreateSecondaryClaim(Claim claimNew,long claimNumPrimary,bool isAutomatic,bool hasAnswer,Func<Claim,Claim> funcCreate) {
+			try {
+				return funcCreate(claimNew);
+			}
+			catch(Exception ex) {
+				bool isStoredInPart=claimNew.ClaimNum>0;
+				FailureLog.Write("The secondary claim of claim "+claimNumPrimary+" could not be made"+(isStoredInPart ? ", claim "+claimNew.ClaimNum+" is incomplete" : "")
+					+(hasAnswer ? ", and the secondary insurance has answered" : ""),ex);
+				if(isAutomatic) {
+					return null;
+				}
+				string reason=ex.GetType()==typeof(Exception) ? "\r\n"+ex.Message : "";//the program's own words; a database's message is not shown
+				MessageBox.Show(Lans.g("Canadian","The claim was sent, but the claim to the secondary insurance could not be made.")+reason+"\r\n\r\n"
+					+(isStoredInPart ? Lans.g("Canadian","An incomplete claim is in the Account module. Delete it, then make a new one.") : Lans.g("Canadian","Make it in the Account module."))
+					+(hasAnswer ? "\r\n"+Lans.g("Canadian","The secondary insurance has already answered: its answer is in the history of the claim that was sent. Do not send the new claim electronically.") : ""));
+				return null;
+			}
 		}
 
 		///<summary>Throws exception. Similar to Etrans.SetClaimSentOrPrinted(...) but not set the claim sent in the DB.

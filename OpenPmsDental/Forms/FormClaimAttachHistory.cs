@@ -275,7 +275,13 @@ namespace OpenPmsDental {
 				ClaimConnect.AddNarrative(ClaimCur,textNarrative.Text);//revises existing narrative
 			}
 			catch(Exception ex) {
-				return;//form will close. Fails silently.
+				FailureLog.Write("The narrative of claim "+ClaimCur.ClaimNum+"'s attachments could not be changed at DentalXChange",ex);
+				if(MessageBox.Show(this,Lan.g(this,"The narrative could not be changed at DentalXChange:")+"\r\n"+ex.Message+"\r\n\r\n"+Lan.g(this,"Close without the change?"),"",
+					MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+				{
+					e.Cancel=true;
+				}
+				return;
 			}
 			ClaimCur.Narrative=textNarrative.Text;
 			ClaimL.SaveAttachments(_claimAttachmentSave);

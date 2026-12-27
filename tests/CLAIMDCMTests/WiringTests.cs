@@ -51,6 +51,14 @@ namespace CLAIMDCMTests {
 			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","new Bitmap(fileName)","A pasted .dcm file is its copy.");
 		}
 
+		///<summary>SILENT-READS: when the patient's documents can't be read, no picture is made: it would go without the crop and turn it is stored with. GetBitmapForFile says why.</summary>
+		[TestMethod]
+		public void ADocumentThatCannotBeLookedUp_IsNoPlainFile() {
+			string source=TestSupport.ReadSource("OpenPmsDental","Logic","ClaimAttachDicomL.cs").Replace("\r\n","\n");
+			Assert.IsFalse(MethodBody(source,"private static Document FindDocumentForFile(").Contains("catch"));
+			StringAssert.Contains(MethodBody(source,"public static Bitmap GetBitmapForFile("),"catch(Exception ex) {\n\t\t\t\tShowMessage(owner,");
+		}
+
 		[TestMethod]
 		public void DentalXChangePicker_SendsTheCopy_AndNeverNamesTheDcm() {
 			string source=TestSupport.ReadSource("OpenPmsDental","Forms","FormImagePickerDXC.cs").Replace("\r\n","\n");

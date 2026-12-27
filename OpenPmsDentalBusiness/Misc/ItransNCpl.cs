@@ -50,10 +50,6 @@ namespace OpenPmsDentalBusiness {
 					return Lans.g("Clearinghouse","Carrier list has not changed since last checked.");//json has not changed since we last checked, no need to update.
 				}
 			}
-			//Save json as new etrans entry.
-			Etrans etrans=Etranss.CreateEtrans(dateTimeTrans,clearinghouse.HqClearinghouseNum,json,0);
-			etrans.Etype=EtransType.ItransNcpl;
-			Etranss.Insert(etrans);
 			ItransNCpl iTransNCpl=null;
 			try {
 				iTransNCpl=JsonConvert.DeserializeObject<ItransNCpl>(json);//Deserialize n-cpl.json
@@ -65,12 +61,20 @@ namespace OpenPmsDentalBusiness {
 			if(iTransNCpl?.ListCarriers==null) {
 				return Lans.g("Clearinghouse","Failed to import json.");
 			}
+			int countFailed;
 			try {
-				UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
+				countFailed=UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
 			}
 			catch(Api.ApiException ex) {//MA-ROUTE-INS
 				return InsuranceCalls.GetUserText(ex);
 			}
+			if(countFailed>0) {
+				return Lans.g("Clearinghouse","Some carriers of the list could not be saved:")+" "+countFailed.ToString(CultureInfo.CurrentCulture)+". "+Lans.g("Clearinghouse","Import the list again.");
+			}
+			//Save json as new etrans entry. Last: a list that is there is not imported again by itself, so one that was imported only in part must not be there.
+			Etrans etrans=Etranss.CreateEtrans(dateTimeTrans,clearinghouse.HqClearinghouseNum,json,0);
+			etrans.Etype=EtransType.ItransNcpl;
+			Etranss.Insert(etrans);
 			return "";//Blank string represents a completed update.
 		}
 
@@ -142,14 +146,16 @@ namespace OpenPmsDentalBusiness {
 		///These pieces of information are only useful for printed claims (roughly 1% of all claims) and for when the dental office needs to contact the carrier for questions.
 		///The file is another program's: what a carrier in it lacks (an address, versions, a name) stays as it is in the database, or empty for a new one, and the other carriers go on. One without an ElectID is passed over,
 		///and one without a name is not added.
+		///Returns how many carriers could not be saved: they are logged, and the others go on.
 		///</summary>
-		public static void UpdateCarriersFromJsonList(ItransNCpl iTransNCpl,bool isAutomatic=true,ItransImportFields fieldsToImport=ItransImportFields.None) {
+		public static int UpdateCarriersFromJsonList(ItransNCpl iTransNCpl,bool isAutomatic=true,ItransImportFields fieldsToImport=ItransImportFields.None) {
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
 				ImportCalls.ImportCanadianCarriers(iTransNCpl.ListCarriers.Where(x => IsWhole(x)).Select(ToEntry).ToList(),
 					Enum.GetValues(typeof(ItransImportFields)).Cast<ItransImportFields>().Where(x => x!=ItransImportFields.None && fieldsToImport.HasFlag(x)).Select(x => x.ToString()).ToList(),
 					isAutomatic);
-				return;
+				return 0;
 			}
+			int countFailed=0;
 			List<CanadianNetwork> listCanadianNetworks=CanadianNetworks.GetDeepCopy();
 			//Loop through all of the carriers present within the n-cpl.json file.
 			foreach(ItransNCpl.Carrier jsonCarrier in iTransNCpl.ListCarriers) {//Update carriers.
@@ -183,15 +189,17 @@ namespace OpenPmsDentalBusiness {
 						SecurityLogs.MakeLogEntry(EnumPermType.CarrierCreate,0,"Carrier "+carrierNew.CarrierName+" imported automatically.");
 					}
 					catch(Exception ex) {
-						ex.DoNothing();
+						countFailed++;
+						FailureLog.Write("A carrier of the Canadian carrier list, ElectID "+carrierNew.ElectID+", could not be added",ex);
 					}
 					#endregion
 				}
 				//Update the carrier information within the database with the carrier information provided by the n-cpl.json file.
 				//Carrier address and phone number will be preserved since customers can create custom carriers.
 				//The user will need to blank out the address or phone number in order to have the information updated with the information provided by the n-cpl.json file.
-				listDbCarriers.ForEach(x => UpdateCarrierInDb(x,jsonCarrier,listCanadianNetworks,fieldsToImport,jsonCarrierPhone,isAutomatic));
+				countFailed+=listDbCarriers.Count(x => !TryUpdateCarrierInDb(x,jsonCarrier,listCanadianNetworks,fieldsToImport,jsonCarrierPhone,isAutomatic));
 			}
+			return countFailed;
 		}
 
 		///<summary>The OpenPMS API refuses the whole list for one carrier without an ElectID, a name or a version, so such a one is left out and stays as it is.</summary>
@@ -280,7 +288,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary></summary>
-		private static void UpdateCarrierInDb(OpenPmsDentalBusiness.Carrier odCarrier,Carrier jsonCarrier,List<CanadianNetwork> listCanadianNetworks
+		private static bool TryUpdateCarrierInDb(OpenPmsDentalBusiness.Carrier odCarrier,Carrier jsonCarrier,List<CanadianNetwork> listCanadianNetworks
 			,ItransImportFields fieldsToImport,string jsonCarrierPhone,bool isAutomatic)
 		{
 			OpenPmsDentalBusiness.Carrier odCarrierOld=odCarrier.Copy();
@@ -326,9 +334,11 @@ namespace OpenPmsDentalBusiness {
 					userNum=Security.CurUser.UserNum;
 				}
 				Carriers.Update(odCarrier,odCarrierOld,userNum);
+				return true;
 			}
 			catch(Exception ex) {
-				ex.DoNothing();
+				FailureLog.Write("Carrier "+odCarrier.CarrierNum+" could not be updated from the Canadian carrier list",ex);
+				return false;
 			}
 		}
 

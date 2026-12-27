@@ -4870,8 +4870,9 @@ namespace OpenPmsDental{
 						claim.ClaimNum,text => MessageBox.Show(text));
 				}
 			}
-			catch {
-				//Oh well, the user can manually reprint if needed.
+			catch(Exception ex) {//the claim is sent: only the paper is missing, which the carrier waits for
+				FailureLog.Write("The CDA claim form of claim "+claim.ClaimNum+" could not be printed",ex);
+				MsgBox.Show(nameof(FormClaimPrint),"The claim form could not be printed. Print it in Edit Claim: the claim has to be mailed.");
 			}
 		}
 

@@ -71,19 +71,14 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>The patient's document whose file this is, when the file is in the patient's folder (local A to Z folder only), or null.</summary>
+		///<summary>The patient's document whose file this is, when the file is in the patient's folder (local A to Z folder only), or null. Throws when that can't be read: the picture would go to the insurance
+		///without the crop, turn and brightness that it is stored with.</summary>
 		private static Document FindDocumentForFile(Patient patient,string path) {
 			if(patient==null || PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				return null;
 			}
-			try {
-				string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-				return ClaimAttachDicom.FindDocumentForFile(Documents.GetAllWithPat(patient.PatNum),patFolder,path);
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-				return null;
-			}
+			string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+			return ClaimAttachDicom.FindDocumentForFile(Documents.GetAllWithPat(patient.PatNum),patFolder,path);
 		}
 
 		///<summary>The message that a mount was not attached because some of its DICOM images cannot be read.</summary>

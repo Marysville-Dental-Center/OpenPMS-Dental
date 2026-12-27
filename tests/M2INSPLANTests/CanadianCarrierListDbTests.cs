@@ -23,10 +23,32 @@ namespace M2INSPLANTests {
 			Carriers.RefreshCache();
 		}
 
-		private static void Import(string carriers,ItransImportFields itransImportFields=ALL) {
+		private static int Import(string carriers,ItransImportFields itransImportFields=ALL) {
 			ItransNCpl itransNCpl=JsonConvert.DeserializeObject<ItransNCpl>("{\"Carriers\":["+carriers+"]}")!;
-			ItransNCpl.UpdateCarriersFromJsonList(itransNCpl,isAutomatic:false,itransImportFields);
+			int countFailed=ItransNCpl.UpdateCarriersFromJsonList(itransNCpl,isAutomatic:false,itransImportFields);
 			Carriers.RefreshCache();
+			return countFailed;
+		}
+
+		///<summary>SILENT-READS: before, "Done." whatever failed, and a list that was imported only in part was not imported again.</summary>
+		[TestMethod]
+		public void ACarrierThatCannotBeSaved_IsCounted_AndTheOthersGoOn() {
+			Insert("900002");
+			foreach(string what in new[] { "INSERT","UPDATE" }) {
+				DataCore.NonQ("CREATE TRIGGER notstoredcarrier"+what+" BEFORE "+what+" ON carrier FOR EACH ROW BEGIN IF NEW.ElectID IN ('900001','900002') THEN SIGNAL SQLSTATE '45000' "
+					+"SET MESSAGE_TEXT='refused by the test'; END IF; END");
+			}
+			const string TWO="{\"Bin\":\"900001\",\"Name\":{\"En\":\"Example One\",\"Fr\":\"Exemple Un\"},\"Versions\":[\"04\"]},"
+				+"{\"Bin\":\"900002\",\"Name\":{\"En\":\"Stored Name\",\"Fr\":\"\"},\"Versions\":[\"04\"]},";
+			try {
+				Assert.AreEqual(2,Import(TWO+LAST));
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER notstoredcarrierINSERT");
+				DataCore.NonQ("DROP TRIGGER notstoredcarrierUPDATE");
+			}
+			AssertTheLastIsThere();
+			Assert.AreEqual(0,Import(TWO+LAST));
 		}
 
 		private static Carrier Insert(string electID) {

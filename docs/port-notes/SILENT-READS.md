@@ -61,7 +61,25 @@ could be left out. `PrefC.GetRawFilled` reads them first, and fails when the dat
 | Edit Repeating Charge, Add Manual (`RepeatCharges.AddProcForRepeatCharge`) | "Procedure added." when it could not be stored | the error |
 | Fee Schedule Tools, Update Fees (`Procedures.GlobalUpdateFees`) | "Done." when a part of the planned procedures could not be read or changed; after a failure at its start the tool said it was running until the program was restarted | says that not all were changed, and how many; can be run again |
 
+## Claims
+
+| Where | Was | Is |
+|---|---|---|
+| Canada: the secondary claim made when the primary one is sent (`Canadian.TryCreateSecondaryClaim`) | nothing was said when it could not be made, and one that was stored only in part was sent | said, with the reason; one stored in part is not sent, and staff are told to delete it. If the secondary insurance's answer came with the primary's, that is said too |
+| Canada: a claim form that the carrier wants on paper (`FormClaimPrint.PrintCdaClaimForm`) | a failed print said nothing | said |
+| Canada: the carrier list | "Done." whatever failed, and the list was not imported again | says how many were not saved, and the list is imported again at the next check |
+| Canada: outstanding reports | silent | the log; asked for again the next time |
+| Claims that go to EDS (`EdsClaimValidation`) | a claim that could not be read counted as checked | it can't be sent until it is checked; another failure of the check is a warning |
+| A DICOM picture attached from a file (`ClaimAttachDicomL`) | without the crop, the turn and the brightness it is stored with, when those could not be looked up | the picture isn't attached, with the reason |
+| Attachments' narrative at DentalXChange (`FormClaimAttachHistory`) | the window closed, and the narrative stayed as it was | says so, and asks before closing |
+| DentalXChange's validation in the claim's history | silent | the log |
+
+Left as designed: a new claim takes the attachments that the provider chose from the OpenPMS API; when the API does not answer, the claim is made without them, with a line in the log.
+
+What runs where nobody can be told is in the program's log, folder Failures (`FailureLog`): the kind of the failure and its place, never its message.
+
 ## Tests
 
 `tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`
-(`ReplicationDelayDbTests`). The database refuses with a trigger or a table that is away.
+(`ReplicationDelayDbTests`). For claims `NotStoredClaimTests`,
+`tests/BCLAIMTests` (`NotStoredClaimDbTests`), `CanadianCarrierListDbTests` and `tests/CLAIMDCMTests` (`WiringTests`). The database refuses with a trigger or a table that is away.

@@ -1451,7 +1451,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return etransRequest;
 			}
 			catch(Exception ex) {
-				ex.DoNothing();
+				FailureLog.Write("The validation of claim "+claim.ClaimNum+" by DentalXChange is not in the claim's history",ex);
 				return null;
 			}
 		}

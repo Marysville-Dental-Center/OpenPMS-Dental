@@ -627,8 +627,8 @@ namespace OpenPmsDentalBusiness {
 							//Run both version 02 and version 04 reports for all carriers and all networks.
 							Eclaims.CanadianOutput.GetOutstandingForDefault(listProviders[j]);
 						}
-						catch {
-							//Supress errors importing reports.
+						catch(Exception ex) {//the other offices' reports go on; these are asked for again the next time
+							FailureLog.Write("The Canadian outstanding reports of provider "+listProviders[j].ProvNum+" could not be retrieved",ex);
 						}
 					}
 				}

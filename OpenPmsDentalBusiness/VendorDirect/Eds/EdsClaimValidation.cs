@@ -63,7 +63,8 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 
 		#region Missing data (Eclaims.GetMissingData)
 		///<summary>Called at the end of Eclaims.GetMissingData for a claim that goes to EDS: adds the local EDS errors to the queue item's Missing Info
-		///(so the claim cannot be sent until they are fixed) and the local EDS warnings to its Warnings. Never throws and never calls EDS.</summary>
+		///(so the claim cannot be sent until they are fixed) and the local EDS warnings to its Warnings. Never throws and never calls EDS. When the database fails, the claim is not taken for a checked one: that
+		///is its Missing Info until it can be checked. Whatever else fails is a warning.</summary>
 		public static void AddLocalChecksToQueueItem(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem) {
 			if(!IsEds(clearinghouseClin) || queueItem==null) {
 				return;
@@ -77,7 +78,14 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 				listIssues=EdsClaimChecks.GetLocalIssues(EdsClaimSnapshot.FromDb(claim,clearinghouseClin));
 			}
 			catch(Exception ex) {
-				ex.DoNothing();//The format validators report a claim whose data cannot be read.
+				FailureLog.Write("The EDS checks of claim "+queueItem.ClaimNum+" could not be made",ex);
+				string text=MISSING_DATA_PREFIX+Lans.g("EdsClaimValidation","The claim could not be checked. Try again.");
+				if(ex is System.Data.Common.DbException || ex.InnerException is System.Data.Common.DbException) {
+					queueItem.MissingData=AppendPart(queueItem.MissingData,text);
+				}
+				else {
+					queueItem.Warnings=AppendPart(queueItem.Warnings,text);
+				}
 				return;
 			}
 			queueItem.MissingData=AppendPart(queueItem.MissingData,FormatErrorsForMissingData(listIssues));

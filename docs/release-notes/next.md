@@ -671,6 +671,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Repeating Charge: Add Manual no longer says "Procedure added." when the procedure could not be saved.
 - Fee Schedule Tools: Update Fees says when it could not change all planned procedures. Before, it said it was done.
 - A setting changed at the moment another computer changed one is always saved. Before, it could be skipped without a word.
+- Canada: when the claim to the secondary insurance can't be made, or a claim form can't be printed, the program says so. A secondary claim that was stored only in part is no longer sent.
+- Canada: the import of the carrier list says when carriers could not be saved.
+- EDS: a claim that could not be checked isn't sent until it is.
+- A DICOM picture whose crop and rotation can't be read isn't attached to a claim without them.
+- Claim attachments at DentalXChange: a narrative that could not be changed is no longer lost without a word when the window closes.
 
 ### Card payments: voids, approvals and declines
 
