@@ -322,6 +322,19 @@ namespace OpenPmsApi.Tests {
 			InsPlanEditCalls.CancelNew(9,isNewPlan:true);//Somebody else has deleted it: no "Not found" for staff.
 			_kit.AssertRequests("POST /patplans/9/CancelNew");
 		}
+
+		///<summary>The guarantor's plan is deleted while a family member gets it.</summary>
+		[TestMethod]
+		public void AddInsurance_OfASubscriptionThatIsGone_IsSaidInTheProgramsWords() {
+			_kit.Lists.RefusalNext=InsuranceKit.NotThere("InsSubNum");
+			ApiException ex=Assert.Throws<ApiException>(() => InsPlanEditCalls.Add(new object(),10,11,7));
+			string text=InsuranceCalls.GetUserText(ex);
+			StringAssert.Contains(text,"This plan was removed by another user and no longer exists.");
+			Assert.IsFalse(text.Contains("not there"),text);
+			_kit.Lists.RefusalNext=InsuranceKit.NotThere("PatNum");
+			ex=Assert.Throws<ApiException>(() => InsPlanEditCalls.Add(new object(),10,11,7));
+			Assert.IsFalse(InsuranceCalls.GetUserText(ex).Contains("This plan was removed"),"Another field's refusal keeps its own words.");
+		}
 		#endregion Edit Insurance Plan
 
 		///<summary>Staff read the program's own refusals, which name what is in the way: the program checks before it sends anything.</summary>

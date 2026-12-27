@@ -265,11 +265,18 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		#region Add and take back
 		///<summary>Covers the patient with a subscription the subscriber has (insSubNum), or with a new empty plan and subscription (0), for Edit Insurance Plan to
-		///fill. saved: what stands for this click, so that a second try after a lost answer adds nothing twice.</summary>
+		///fill. saved: what stands for this click, so that a second try after a lost answer adds nothing twice. A subscription that somebody else has deleted since
+		///it was picked is refused in the program's words, not as a field of the request.</summary>
 		public static InsuranceAdded Add(object saved,long patNum,long subscriber,long insSubNum) {
 			ApiOperation apiOperation=ApiOperations.AddPatientInsurance;
-			JsonObject jsonObject=InsuranceCalls.Save<JsonObject>(saved,apiOperation,new AddPatientInsuranceRequest { PatNum=patNum,Subscriber=subscriber,
-				InsSubNum=SetupListCalls.ToKey(insSubNum) },"",isCreating:true);
+			JsonObject jsonObject;
+			try {
+				jsonObject=InsuranceCalls.Save<JsonObject>(saved,apiOperation,new AddPatientInsuranceRequest { PatNum=patNum,Subscriber=subscriber,
+					InsSubNum=SetupListCalls.ToKey(insSubNum) },"",isCreating:true);
+			}
+			catch(ApiException ex) when(ex.FieldErrors.Any(x => x.Field=="InsSubNum" && x.Code=="not_found")) {
+				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,Lans.g("InsuranceCalls","This plan was removed by another user and no longer exists."),null,ex);
+			}
 			return new InsuranceAdded { InsPlan=InsuranceCalls.FromJson<InsPlan>(jsonObject["Plan"],apiOperation),
 				InsSub=InsuranceCalls.FromJson<InsSub>(jsonObject["InsSub"],apiOperation),PatPlan=InsuranceCalls.FromJson<PatPlan>(jsonObject["PatPlan"],apiOperation) };
 		}
