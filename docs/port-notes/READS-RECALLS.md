@@ -1,0 +1,204 @@
+# READS-RECALLS: recall and reactivation lists, statements, e-mail, what an answer must carry
+
+Before the windows of piece RD-2 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) are built: what the Recall List with its three tabs, the billing windows and the e-mail windows read today, what one answer has to bring in its place, and what is missing in the specification.
+Nothing is switched on by this note, and no code of a window came with it.
+
+**Compared:** the program at `e5c67076f` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. The recalls on the ASAP list are in READS-APPT, part 2 (F3), and are not repeated here.
+
+FRL is `Forms/FormRecallList.cs`, R `Data Interface/Recalls.cs`, RE `Data Interface/Reactivations.cs`, FB `Forms/FormBilling.cs`, FBO `Forms/FormBillingOptions.cs`, FSO `Forms/FormStatementOptions.cs`, S `Data Interface/Statements.cs`, FEI `Forms/FormEmailInbox.cs`, FEM `Forms/FormEmailMessageEdit.cs`, EM `Data Interface/EmailMessages.cs`.
+
+**In short.** The saves of all three areas are the API's already. For reading, `listRecallList` is near to what the first tab needs. The other lists have no operation: reactivations, reminders sent, billing, a mailbox. **Five answers are new, one is extended,** and the windows for one record have what they need but for a few names.
+Three faults in the lists are worth a look before the move (LB1, LB2, MB1): they hide patients or messages, or select more rows than staff chose.
+
+# Part 1. The Recall List
+
+One window, three tabs. Each is filled when it is opened or chosen, on Refresh, and after each save. It listens to nothing. It is worked down like the lists of READS-APPT, so its rule holds: **an open list does not fill again by itself.** An event only shows that something changed, beside Refresh; rows that the window's own save changed come with the save's answer.
+
+**Rights:** `AppointmentsModule`, from which the window is opened. **Clinics:** `ClinicNum` left out means all of the user's clinics and patients without one, 0 the patients without a clinic. Today "All" on the first and the third tab asks for no clinic at all, so it also brings patients of clinics that the user is not assigned to; the second tab asks for the user's. One rule for the three (L2). With `EnterpriseApptList` the first tab does not offer "All"; that stays the program's.
+
+## 1. Recalls: `listRecallList`
+
+### 1.1 Which rows
+
+| Rule | Today | `listRecallList` |
+|---|---|---|
+| Patient | status Patient | the same |
+| Recall | not disabled; due in the range, each end may be open (`RecallDaysPast`, `RecallDaysFuture` are proposed) | the same |
+| Not scheduled | no date scheduled; with `RecallExcludeIfAnyFutureAppt` instead: no scheduled appointment after today's midnight, of any kind | does not name the preference |
+| Types | those of `RecallTypesShowingInList`, and of these the ones chosen | the same, but it leaves out "types appended to other appointments"; the program does not |
+| Disabled until | a date after today: left out. A balance: left out while the family's is higher, less the insurance estimate unless `BalancesDontSubtractIns` | not described |
+| Provider | primary **or** secondary | the same |
+| Number of reminders | all, 0 to 5, 6 and more | missing |
+| Reminded recently | hidden for `RecallShowIfDaysFirstReminder` days after the first and `RecallShowIfDaysSecondReminder` after a later one (-1: for good), and above `RecallMaxNumberReminders`; shown with "Include Reminded" | the filter is there, the three preferences are not named |
+| Conflicting types | "Show conflicting types": only prophy and perio recalls of patients whose future appointment has all procedures of the other type (R `GetConflictingPatNums`) | missing: `ConflictingTypesOnly` |
+
+**A reminder** is an entry in the commlog of the type Recall after the recall's previous date. The list counts the days on which there was one. The letters count otherwise (LB3): **one count, the list's, in the row,** and the letters use it.
+
+**Grouped by family** the list still has one row for each recall; the members only stand together. The specification has "one row per family, on the guarantor". The program's holds: staff call, tick and schedule each (L1).
+
+### 1.2 A row
+
+As in the specification, and: age in place of the birth date, billing type, recall interval, all carriers in the order of the patient's plans, the guarantor's name and e-mail, the family's latest due date, the patient's language, `ETag`. The program shows the contact by the preferred method, with `RecallUseEmailIfHasEmailAddress`, and colours the family.
+
+### 1.3 Order
+
+By due date, name, or billing type (its **name**); grouped: by the family's latest date, the guarantor's name, or the billing type. Then guarantor, due date and `RecallNum`, written into the description. Today rows that are equal are in chance order (LB4).
+
+### 1.4 How much
+
+A range with open ends can have several thousand recalls. 1,000 rows and `Next`, in the order chosen; the program draws the first and fetches the rest in the background, and Select all, Print and the letters wait for them. The count under the list is that of all rows, so it comes with the answer.
+
+The service starts from the recalls due in the range, over the index that begins with `DateDue`, and asks for reminders by patient. Without dates it reads all recalls that are open, which is the list itself.
+
+### 1.5 Beside the rows
+
+| | Today | From now on |
+|---|---|---|
+| Labels, postcards, e-mails | the address of each selected recall once more, with the family's (R `GetAddrTable`); for each e-mail the recall's clinic by itself | `Parts=Addresses` with `RecallNums`: address of patient and guarantor. The e-mail address, the clinic, the names and the number of reminders are in the row |
+| Who would be left out of an e-mail | `checkEmailRecipients` | the same |
+| Edit Recall, and the question for a commlog afterwards | the recall; then **all** commlog entries of the patient, to see whether there is one of today | the recall is in the Family's answer; whether there is an entry of today comes with `updateRecall` |
+| Schedule patient, schedule family | family, subscriptions, plans, restrictions, recalls: 5 to 10 reads | `createRecallAppointment` works that out. For the family it takes the guarantor and answers what was made, and who was skipped and why |
+| The Report button | the list's keys go to `FormRpRecall` | goes with the reports (RD-8) |
+
+**Saves:** `setRecallStatus`, `updateRecall`, the commlog entries for many and `createRecallAppointment` name the list and get the changed rows back. Setting a status for many is one call for each today; it takes a list (L4).
+
+**Undo** asks how many entries there are for a day, by a search through the whole commlog. `undoRecallCommlogs` wants that figure as `ExpectedCount`, but no operation gives it: a read `getRecallUndoCount`, permission `SecurityAdmin`, over the index of the entry's time (L5).
+
+## 2. Reminders sent: `listRecallReminders`
+
+`GET /recalls/Reminders`, `DateFrom`, `DateTo` (the last month is proposed), `ClinicNums`.
+
+**Each reminder:** time sent, patient's number and name, age, way (e-mail, text, mail, phone, or the online scheduling, by itself or by hand), and, where a reminder names a recall, its type, due date and status. It comes from two tables (`webschedrecall` and the commlog). Of several for one patient on one day from one source there is one row, the one that names a recall with the latest due date. Order: time, then name, then key. The range is always set, and both tables have an index for it.
+
+**Whose clinic:** that of the reminder where it has one, else the patient's.
+
+## 3. Reactivations: `listReactivationList`
+
+`GET /reactivations/List`, with `DateLastSeenFrom`, `DateLastSeenTo`, `ProvNum` (primary only), `ClinicNum`, `SiteNum`, `BillingType`, `NumContacts`, `IncludeInactive`, `IncludeDoNotContact`, `GroupByFamily`, `Order`, `Next`.
+
+**Which patients:** status Patient or Prospective (Inactive too if asked for), whose last completed procedure is in the range (D9986 and D9987, missed and cancelled appointments, do not count), without an appointment from today on; last contacted `ReactivationContactInterval` days ago or longer; contacted less often than `ReactivationCountContactMax`, where "no limit" means no limit (LB1).
+
+**A contact** is a commlog entry of the reactivation type. Two rules are for the owner (L3): today all contacts ever made count, also those before the patient came back last time; and any appointment from today on hides a patient, also a broken one.
+
+**A row:** `PatNum`, name, age, last seen, primary provider, clinic, site, billing type, number of contacts and the last one's time, the contact facts as in 1.2, `ReactivationNum` or null, status, note, "do not contact", guarantor with name, `ETag`. **The key of a row is the patient,** as most have no reactivation record yet (LB2).
+
+**Order:** last seen, name, billing type or last contact; then name and `PatNum`.
+
+**Cost.** Today the query goes through all completed procedures of all patients and all contacts ever made, and only then looks at the range. That is a table read from end to end (api-reads 5.4). The service goes the other way: patients of the status, clinic and provider first, then for each the last completed procedure and the next appointment by the indexes that begin with the patient. If that is still too slow on the trial's data, it is kept as a worklist that the service brings up to date.
+
+**One reactivation** (`FormReactivationEdit`): the row has all of it, with the patient's name and the last contact. Nothing is asked, unless the row is old: `getReactivation`.
+
+`setReactivationStatus` takes many already; it and `createReactivation`, `updateReactivation`, `deleteReactivation` name the list.
+
+# Part 2. Statements and billing
+
+## 4. The Billing List: `getBillingList`
+
+`GET /workflow/statements/BillingList`, permission `Billing`. `IsSent`, `DateFrom`, `DateTo`, `ClinicNums` (left out: the user's), `Order` (billing type or name), `Next`.
+
+**Each statement:** its row's facts (kind, mode, sent or not, date, super family, limited or not, `ETag`); the patient's number, name, clinic and billing type; when the family's last statement was sent (without those given in person, if `BillingIgnoreInPerson`); total balance, insurance estimate and what is due on payment plans. For a statement of a super family the sums over its families with super billing, those with a credit left out. Amount due is the program's subtraction, and blank with `BalancesDontSubtractIns`, as today.
+
+**The balances** are those of the family's aging, one source with the Account (READS-RD6, A4).
+
+**Order:** by the place of the billing type in its definitions, then name, then key; or by name, then key.
+
+**How much.** A billing run makes several thousand statements. Selecting is what the window is for, and everything is selected at first. So the program needs all keys before staff press Send: pages of 1,000, the rest fetched at once in the background, Send waits. Unsent ones by the index of `IsSent`. Sent ones must have a date range, and need an index of the date (S2). The window's own note says that reading the last statement for each row apart from the rest makes it many times quicker; so the service does. The super families are asked for one by one today.
+
+**What makes it old.** Today about 40 places send the signal `BillingList` after any change of an account, and each fills the whole list anew, on every computer that has it open. From now on:
+
+- `statement.created`, `statement.updated`, `statement.deleted`: a row comes, changes or goes;
+- the family's balances: `patient.updated` when the aging of a guarantor in the list changed, or an event of its own for it (S3). The events of procedures, payments, adjustments, claims and plans are **not** listed: what they change in this list is the balance, and nothing else;
+- `patient.updated` for a name, a clinic or a billing type;
+- `workflow.statementmailing.*` for the button of the print batches.
+
+The list is a list one works in: rows that changed are exchanged in place, the selection stays, new ones come at their place. During a run of `createBillingStatements` or of the monthly aging, thousands of events come together; then the list is asked for once, at the end of the run (`getStatementRun`).
+
+**Closing the window** offers to delete the unsent ones. It deletes what the list says is unsent. With `Unsent` in `deleteStatements` the service leaves out what somebody sent in the meantime (S4).
+
+**Is anything unsent?** The Billing button asks one or two questions to choose between the list and Billing Options. `getBillingList` with `Limit=0` answers the count for the clinic and for all; one question.
+
+## 5. Billing Options and Statement
+
+- **Billing Options** reads the dunning messages of the clinics chosen (`listDunnings`, a small table, may be kept in memory with its events) and the preferences. `createBillingStatements` does the rest, and its run says which statements it made. For the e-mail statements among them the window reads all statements again; the run should say the mode of each, or how many are for e-mail (S5).
+- **The Statement window for one:** the statement, the patient's name, clinic and e-mail address, whether the family and the super family have super billing and who heads it, whether there is a document. An answer `getStatementEdit`, permission `Billing` or `AccountModule`. Today `getStatement` allows `AccountModule` only, while the Billing List needs `Billing` (S1).
+- **The Statement window for many:** the rows of `getBillingList` lack notes, dates and options. `Parts=Options` with the `StatementNums` selected. Setting "since the balance was zero" for many needs the date for each family: today the program works the aging out for whole billing types to find it. It belongs into the save (S6).
+- **View, Print, E-mail:** `getStatementPdf` with the choices of the window, as today. The program no longer reads the account for it.
+- **Print batches:** `listStatementMailings` fits.
+
+# Part 3. E-mail
+
+## 6. A mailbox: `getMailbox`
+
+`POST /emailmessages/Mailbox` with `x-reads-only`, as the search has words and addresses in it, which must not stand in the address of a call. Permission `EmailSend` or `ChartModule`, as the other operations for messages.
+
+**Whose mailboxes.** A mailbox belongs to its users. The window offers: the user's own address first, the practice's default, those of the user's clinics, and those that belong to no user and no clinic. The service works out the same list, answers it with the mailbox, and answers messages of these only (M1).
+
+**The question:** `EmailAddressNum`, `Box` (Inbox or Sent), `DateFrom`, `DateTo` (the last 31 days are proposed; empty means no end), `Hidden`, `Failed`, `MsgTypes`, and to search: `PatNum`, `Address` (in from, to, copy, blind copy and recipient), `Words` (subject and body), `HasAttachments`, `Next`.
+
+**Each message:** number, `ETag`, from, to, subject, time, state (read or not, secure, web mail), source, by itself or by a person, hidden where, reason of a failure, the patient it is about (for web mail the subject's patient) with the name, whether it has attachments, whether it is signed and whether the signer is trusted (the service has the certificates; `getEmailTrust` once for all rows is what the window would need otherwise). **Not the text:** the program takes the first 50 characters of each body today and shows them nowhere in the list.
+
+**Rules:** an inbox has the received messages whose recipient is the address; for the address of web mail, those of its provider. Sent has those from the address or from its sender address, failed ones only if asked for.
+
+**Order:** newest first, then key; the grid can sort by its columns. 200 at first, and `Next`: a page is what fits on some screens, and today a busy month is read whole.
+
+**Fetching new mail** is not a read: the service does it by its job, and the window asks for it on opening and on Refresh (`receiveEmailMessages`), **after** the mailbox is shown and without waiting. New ones come by `emailmessage.received`.
+
+**What makes it old:** `emailmessage.*`, `emailaddress.*`, `emailattach.*`, for the address and box shown. So the events name both (M2). Only one of the two boxes is asked for; the other when its tab is chosen. An own save (read, unread, hide, patient, delete) names the mailbox and gets the row back; today hiding a message, giving it to a patient or deleting it sends a signal that has every open mailbox read both boxes again.
+
+**Searching** asks the service, also without words. Today a search without words looks only through the messages that are loaded, whatever dates are typed (MB2).
+
+## 7. One message: `getEmailMessage`
+
+The operation is there, with the body. For the preview and for FEM the answer needs beside it: the attachments with their names (`listEmailAttaches`), the patient's name, e-mail address, clinic and language, their next appointment (for templates), who wrote it, who signed and whether that is trusted. These become `Parts=Window`.
+
+- **The raw text** (`RawEmailIn`) can be many megabytes and is needed only to show pictures inside a message and for "show raw". It is a part of its own and never comes unasked (M3).
+- **Marking as read** happens when a message is clicked: `setEmailMessageRead`, sent after the message is shown. It is a save and needs no read after it.
+- **Addresses to choose from** when writing: the program reads the addresses of every message this mailbox ever sent or received (EM `GetHistoricalEmailAddresses`), or takes those of the loaded ones. An operation `listEmailContacts`: the addresses used most by this mailbox in the last year, up to 500, each once; and as one types, the service searches (by POST) (M4).
+- **Templates, autographs, addresses** are lists in memory with events, as now. The attachments of a template are read when it is chosen.
+- **A reply or forward** quotes the message that is open. The signature of the user's address is in memory.
+
+# Part 4. For the service
+
+The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, with our recommendation; **CLOSE (API)** the service adds it; **CLOSE (program)** the program adapts.
+
+| | What | Verdict |
+|---|---|---|
+| L1 | **`listRecallList`** by the rules of 1.1: a row for each recall also when grouped, types appended to others not left out, the preferences named, `NumReminders`, `ConflictingTypesOnly`; the fields of 1.2, the orders of 1.3, `Parts=Addresses` | CLOSE (API) |
+| L2 | **"All" clinics in recalls and reactivations:** every clinic, as today, or all of the user's. Recommended: the user's and patients without a clinic, as on the tab of reminders and in the billing windows. The same question as P5 and R2 of READS-DEPOSITS | OWNER |
+| L3 | **Reactivations:** which contacts count (recommended: those since the patient was last seen, as recalls count since the previous one; otherwise a patient won back once is given up sooner the next time), and which appointments hide a patient (recommended: scheduled ones, not broken ones) | OWNER |
+| L4 | **`listReactivationList`** and **`listRecallReminders`** by sections 2 and 3; `setRecallStatus` for many; the saves name the lists | CLOSE (API) |
+| L5 | **`getRecallUndoCount`** | CLOSE (API) |
+| S1 | **`getBillingList`** by section 4 and **`getStatementEdit`** by section 5; both also for a user with `Billing` alone | CLOSE (API) |
+| S2 | **Sent statements by date:** no index begins with the date. A range is always asked for; whether the filter over `IsSent` is enough is measured, else an index is a step of the service | CLOSE (API) |
+| S3 | **An event for a family whose balances changed,** once for each family and save, with the guarantor; after an aging of all families one event for all | CLOSE (API) |
+| S4 | **`deleteStatements` with `Unsent`:** what has been sent meanwhile is left alone and named in `NotDeleted` | CLOSE (API) |
+| S5 | **`getStatementRun`** names the statements for e-mail among those made | CLOSE (API) |
+| S6 | **"Since the balance was zero" for many statements** is worked out by `updateStatement`, for the families given, not by the program | CLOSE (API) |
+| M1 | **`getMailbox`** by section 6, with the mailboxes the signed-in user has | CLOSE (API) |
+| M2 | **`emailmessage.*` events name the address and the box** | CLOSE (API) |
+| M3 | **`getEmailMessage`** without `RawEmailIn` unless asked for, and `Parts=Window` | CLOSE (API) |
+| M4 | **`listEmailContacts`** | CLOSE (API) |
+
+**The size.** No budget is written here before a measure: the recall list with open dates, a billing list of 3,000 and a reactivation list over five years are the three to measure, on the trial's data. The calls: one to fill each window, one for a chosen message, none after a save.
+
+# Part 5. The program's own bugs
+
+All are in code that the move replaces. They are fixed with it, each with its test. LB1, LB2 and MB1 are a few lines each.
+
+| | Bug | Place |
+|---|---|---|
+| LB1 | With no limit for the number of contacts (the box in Reactivation Setup left empty, stored as -1) and "All" chosen, the reactivation list shows only patients never contacted: the query asks for fewer than -1 contacts | RE `GetReactivationList`, the branch for `All` |
+| LB2 | After a save the reactivation list selects every patient who has no reactivation record yet, when one of them was selected: rows are found again by that record's number, which is 0 for all of them. The next button then works on all | FRL `FillReactivationGrid`, the last lines of the loop |
+| LB3 | The number of reminders in the list and the one that chooses the first, second or third letter differ: the list counts days, the letters count days for each source, and an entry on the very day of the previous recall as well | R `GetRecallList`, `GetAddrTableRaw` |
+| LB4 | Rows that are equal in the order chosen change places; grouped by name, two families whose guarantors have the same name are mixed | R `RecallComparer`; RE `GetReactivationList` |
+| LB5 | Two insurances are named in chance order in the carrier column | R `GetRecallList` |
+| LB6 | The last contact in the reactivation list is shown as the database writes it, not as the computer's settings say | FRL `FillReactivationGrid`; RE `GetReactivationList` |
+| LB7 | "Show conflicting types" shows every patient with a fitting appointment when the other type has no procedures set up | R `GetConflictingPatNums` |
+| MB1 | After Clear the date boxes of the inbox are empty, and the next refresh, also one that comes by itself with new mail, asks for messages of the year 1: the mailbox is empty | FEI `butClear_Click`, `RefreshInboxEmailList`, `RefreshSentEmailList`, `RefreshLists` |
+| MB2 | A search without words finds nothing older than what is loaded, without saying so | FEI `FillSearch` |
+| MB3 | A message that somebody else deleted stays in the inbox after the program said that it is gone: only the Sent box is read again | FEI `FillInboxOrSent` |
+| MB4 | Slow: a search with words reads whole messages, with raw text, of all mailboxes, and the attachments of each by itself; the window then shows those of one | EM `GetBySearch` |
+
+# Part 6. Not read
+
+The service's code; texts and calls (their windows read through the API); mass e-mail and its lists; the setup windows for recall types, e-mail addresses and certificates, whose lists are in memory; finance and late charges, which are runs of the service; `FormPatienteBill` and the old ways of sending statements, which end with the move; the reports.
