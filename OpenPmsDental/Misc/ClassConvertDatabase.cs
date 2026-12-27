@@ -129,7 +129,19 @@ namespace OpenPmsDental{
 				}
 				return false;
 			}
-			if(ReplicationServers.ServerIsBlocked()) {
+			bool isServerBlocked;
+			try {
+				isServerBlocked=ReplicationServers.ServerIsBlocked();
+			}
+			catch(Exception ex) {
+				FailureLog.Write("The update was not started: the database could not say whether this server may update",ex);
+				FormOpenDental.ExitCode=150;//Replication server is blocked from performing updates
+				if(!isSilent) {
+					MsgBox.Show(this,"The database could not say whether this server may be updated, so the update was not started. Try again.");
+				}
+				return false;
+			}
+			if(isServerBlocked) {
 				FormOpenDental.ExitCode=150;//Replication server is blocked from performing updates
 				if(!isSilent) {
 					MsgBox.Show(this,"This replication server is blocked from performing updates.");

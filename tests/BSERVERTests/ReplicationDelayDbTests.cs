@@ -255,6 +255,29 @@ namespace BSERVERTests {
 			return listSecond.Select(x => x.SignalNum).ToList();
 		}
 
+		///<summary>SILENT-READS: a database that can't say whether this server may update is no yes. One that is too old for the question is.</summary>
+		[TestMethod]
+		public void ServerIsBlocked_OnlyAMissingTableMeansNo() {
+			ServerTestDb.Seed(_dbPrimary,"INSERT INTO replicationserver (ReplicationServerNum,Descript,ServerId,UpdateBlocked) VALUES (1,'Synthetic server',"+ReplicationServers.GetServerId()+",1)");
+			Assert.IsTrue(ReplicationServers.ServerIsBlocked());
+			ServerTestDb.Seed(_dbPrimary,"RENAME TABLE replicationserver TO replicationserver_away");
+			try {
+				Assert.IsFalse(ReplicationServers.ServerIsBlocked());
+				ServerTestDb.Seed(_dbPrimary,"CREATE TABLE replicationgone (ServerId INT,UpdateBlocked INT)","CREATE VIEW replicationserver AS SELECT * FROM replicationgone","DROP TABLE replicationgone");
+				Exception exception=null;
+				try {
+					ReplicationServers.ServerIsBlocked();
+				}
+				catch(Exception ex) {
+					exception=ex;
+				}
+				Assert.IsNotNull(exception);
+			}
+			finally {
+				ServerTestDb.Seed(_dbPrimary,"DROP VIEW IF EXISTS replicationserver","RENAME TABLE replicationserver_away TO replicationserver");
+			}
+		}
+
 		[TestMethod]
 		public void SignalWriteDelayOff_LateSignalIsMissed() {
 			ServerTestDb.Seed(_dbPrimary,"INSERT INTO replicationserver (ReplicationServerNum,Descript,ServerId) VALUES (1,'Synthetic server',1)");

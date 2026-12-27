@@ -92,6 +92,10 @@ What runs where nobody can be told is in the program's log, folder Failures (`Fa
 A message downloaded from Gmail or Microsoft 365 counts as downloaded only once it is stored, as with POP3. Before, its ID was remembered although storing it had failed, and nobody ever saw it. One that is no
 readable message is remembered, with a line in the log. With e-mail served by the OpenPMS API the program downloads nothing.
 
+## May this server update
+
+`ReplicationServers.ServerIsBlocked` took any failure for "no". Only a database that is too old for the question means no now; any other failure stops the update, which says so.
+
 ## Tests
 
 `tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`

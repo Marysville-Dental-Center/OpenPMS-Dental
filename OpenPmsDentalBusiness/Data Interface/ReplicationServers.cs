@@ -237,7 +237,7 @@ namespace OpenPmsDentalBusiness{
 			return GetFirstOrDefault(x => x.ServerId==GetServerId());
 		}
 
-		///<summary>Used during database maint and from update window. We cannot use objects.</summary>
+		///<summary>Used from the update window. We cannot use objects. False for a database that is too old to have the table or the column; any other failure throws: it says nothing about this server.</summary>
 		public static bool ServerIsBlocked() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				//even though we are supposed to be guaranteed to not be a web client
@@ -249,7 +249,7 @@ namespace OpenPmsDentalBusiness{
 				bool isServerBlocked=Db.GetScalar(command)!="0";
 				return isServerBlocked;
 			}
-			catch {
+			catch(MySqlConnector.MySqlException ex) when(ex.ErrorCode==MySqlConnector.MySqlErrorCode.NoSuchTable || ex.ErrorCode==MySqlConnector.MySqlErrorCode.BadFieldError) {
 				return false;
 			}
 		}
