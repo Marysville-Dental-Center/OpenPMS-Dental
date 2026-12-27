@@ -115,7 +115,7 @@ checked and in what words; what another workstation sees and when; what staff se
 
 ## 7. Reads
 
-Designed in [api-reads.md](api-reads.md) (2026-12-27, with the owner's answers and the plan for building); nothing of it is built. In short:
+Designed in [api-reads.md](api-reads.md) (2026-12-27, with the owner's answers and the plan for building); one piece of its groundwork is built, and nothing uses it yet. In short:
 
 - At the end a workstation has a certificate and no database account (owner, 2026-12-26: "We want no db access from the program").
 - One typed operation answers one screen in one call, with its figures; plain rows and lists go through the adapter of [API-ROWS](api-rows.md); the lists kept in memory come in one call and are followed by events. No operation takes SQL.

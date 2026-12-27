@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15); nothing of it is built. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: piece G3 of the groundwork (15.1), which nothing uses yet. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -247,8 +247,12 @@ A report that runs long is a run that can be watched and cancelled. It has a con
 
 ### 4.1 One number for "how new"
 
-Every change the service makes has an event with a number that only grows (`EventNum`; kept 7 days). Every answer, of a read and of a save, carries **`AsOf`**: the highest event number whose change, and all before it, is certainly in the answer. The service takes the number
-before it begins to read, so an answer may be newer than it says, never older. A save's `AsOf` includes its own events.
+Every change the service makes has an event with a number that only grows (`EventNum`; kept 7 days). Every answer carries **`AsOf`**, in a header:
+
+- **An answer to a read, and a screen that a save's answer brings,** say what is in them: the highest event number whose change, and all before it, is certainly there. The service takes the number before it begins to read, so an answer may be newer than it says, never older.
+- **A save's own `AsOf` says what its screens must have from now on:** at least its own last event. It does not say that all before it is done: a colleague's save may have drawn 99 and not be finished when this one gets 100. So a screen comes with the save's answer only when its own number has reached the save's. The service waits a moment for the
+  earlier number, else it leaves the screen out, and the program asks for it.
+- **A save whose event could not be written has no `AsOf`.** Then no number can say whether an answer has the save, only that it was asked for after the save was answered.
 
 - **`AsOf` is a series and a number.** The service's database gets a new series when it is made or restored, because its numbers then begin again or repeat. Numbers of two series are never compared: another series in an answer, an event or a sign of life is a `reset` (4.4).
 - **A number that was drawn and never written** (the service stopped in between) must not hold up all that come after it. The service declares it dead after a short time, says "this may have changed" for it (4.3), and goes on counting.
@@ -258,18 +262,30 @@ The program keeps **two numbers** for each open screen and each list in memory:
 | | **Shows** | **Must have** |
 |---|---|---|
 | What it says | what is certainly on the screen | what has to be on it |
-| Raised by | only an answer that brings the screen or list itself: its own GET, or a save's answer with the screen in it | the same; a save that changes the screen without bringing it; an event that concerns it |
-| Decides | which events are ignored | which answers are too old to draw |
+| Raised by | only an answer that brings the screen or list itself, by the number of that screen: its own GET, or a save's answer with the screen in it | the same; every save that changes the screen; an event that concerns it |
+| Decides | which events are ignored | whether to ask again; for an own save also which answers are too old to draw |
 
 **A save without a screen raises only "must have", never "shows".** An example: the account shows 97. A colleague posts a payment, event 99, which is still on its way. This computer posts an adjustment, and the answer, without a screen, says 100. The account must have 100 now and still shows 97.
 Then 99 arrives: it is above 97, so it counts. Had the save raised "shows" to 100, the program would take 99 for something it already has, and the colleague's payment would be missing from the screen, with nothing on its way to repair it.
 
-Four rules follow, in one class (`ApiFreshness`), tested without a window, the example among the tests:
+Four rules follow, in one class (`ApiFreshness`, [built](../port-notes/READS-G3.md)), tested without a window: the example, and every order in which saves, answers and events can follow each other.
 
 1. **An event up to "shows" is ignored.** That covers an event that arrives twice or late, and one's own save when its answer brought the screen.
-2. **An answer below "must have" is thrown away and asked again.** An answer still on its way from before the save is lower, and is never drawn. The same holds for a list in memory and for a 304.
-3. **While "must have" is above "shows", the screen is out of date and is asked for again,** once: however many events come while the call runs, one more call follows it (`ApiEventRefresh` works this way today). So a save without its screen costs one call more, in the background; that is why the saves of 4.2 name theirs.
-4. **What is being typed is never overwritten.** An open window with changes shows that the record was changed elsewhere; the save is refused with 412 as now.
+2. **An answer that lacks what is shown, or a save of this computer, is thrown away;** it is asked again when something is missing then. An answer still on its way from before the save is never drawn, nor is one to a question from before a save without a number. The same holds for a list in memory. Three cases more:
+   - **An answer that lacks only a colleague's event is drawn, and asked again.** It is no step back. If it were thrown away, a busy hour, with an event during every read, would keep the schedule old for as long as it lasts.
+   - **Two answers with the same number:** the one that was asked for first is not drawn over the other, which may show a change that has no number yet.
+   - **"Unchanged" (304) holds only for what was asked about.** If something else was drawn since, it says nothing of the screen.
+3. **While something is missing, the screen is out of date and is asked for again,** one call at a time: however many events come while it runs, one more follows. When it begins:
+   - for an own save, and for Refresh, at once;
+   - for events, the first at once and then at most one each second, so a hundred changes in a second are two calls and not one after each;
+   - **while a save that names the screen is on its way, not before its answer, for 2 seconds at most.** The save's own event often comes before the answer, which has the screen; without this rule every save would cost a second call;
+   - after an answer that still lacked something it was asked for: after 0.1 seconds, then twice as long each time, up to 5. Without it the program would ask without a pause while an earlier number is open;
+   - after no answer: after 1, 2, 5, 10, 30 seconds.
+4. **What is being typed is never overwritten.** An open window with changes shows that the record was changed elsewhere, but not while its own save is on its way, whose event it may be; the save is refused with 412 as now.
+
+**Another series** switches the screen only by an answer that was asked for after the present series was learned. A late event of the former database costs one call; a late answer of it cannot bring the former state back.
+
+**Judging and drawing are one step,** on the thread that draws. If an answer were judged on its own thread and handed to the window, a newer one could be drawn between the two, and the older one over it.
 
 The service's session wants everything in an answer to be "from one moment". The practice's tables are MyISAM and know no such moment: a screen read while somebody's save is half done can show half of it, as today. The number repairs it: the save's event comes after its last row, is higher, and the screen is asked again at once.
 
@@ -278,7 +294,7 @@ The service's session wants everything in an answer to be "from one moment". The
 A save today answers the row it wrote. The Account needs more: the new balance, aging, estimates, the other rows the save changed. **A save may name the screen it returns to,** one of the operations of 3.1: the service saves, reads that screen with the same code
 and the same permission check as its GET, and answers both.
 
-**The screen is named in a header** (`Openpms-Screen`, the name is a proposal), with the operation's name and the keys and parameters its GET has, and nothing else. A header is read in one place of the service for all saves, leaves their bodies as they are, and works for a delete, which has no body.
+**The screen is named in a header** (`Openpms-Screen`, the name is a proposal), with the operation's name and the keys and parameters its GET has, and nothing else. For a record that the save makes, `$Saved` stands for its key. A screen whose header would be longer than the service takes is not named. A header is read in one place of the service for all saves, leaves their bodies as they are, and works for a delete, which has no body.
 The specification lists for each save the screens it may be asked for; any other is refused before anything is saved. The answer says what became of the screen: **there**, **left out for time**, **not allowed**, or **failed**.
 
 The service's session first proposed that each save's answer gets fields for what else it changed, and agrees with this way instead. Fields stay for a few keys and warnings. For the screen they would put the same figures together in some fifty answers and once more in the program, which would have to fit each part into what it shows.
@@ -286,7 +302,7 @@ Naming the screen has one source, one test, and a save that is new later needs n
 
 - The save is finished before the screen is read, the family's aging included where the save works it out.
 - Without the screen the save's answer is complete in itself, and "shows" stays where it was (4.1). Left out for time or failed: the program asks for the screen. Not allowed: it does not. A save is never reported as failed for its screen.
-- A repeated save (the same `Idempotency-Key`) answers the stored result of the save, and the screen as it is now. The screen is never stored with the key: it holds patient data and would be old.
+- A repeated save (the same `Idempotency-Key`) answers the stored result of the save, an `AsOf` that is not below that save's own last event, and the screen as it is now. The screen is never stored with the key: it holds patient data and would be old.
 - Deletes answer 204 without a body today; with a screen named they answer 200, also when the screen was left out.
 - Where one OK still is several saves, only the last names the screen. A save in a window over another window names the one below.
 - The size counts: a large account in each answer is measured, compressed, on Wi-Fi (1.1, 5.2).
@@ -321,7 +337,9 @@ Enough as they are, with `AsOf` added: patients, forms, perio, images, preferenc
   The program asks for its open screens again when the date changes, when one of these preferences changes, and when the user's rights do.
 - **"Up to number N":** the stream says so every 5 seconds, also when nothing happened that this user may see. So a quiet stream and a broken one are told apart.
 - **What the events still need** (from the service's session, its code at `3f93582f`): an event when balances are worked out anew; `reset` in every case in which events are missing; no wait behind a gap in the numbers; events for the few lists that have none (among them
-  `ApiSubscriptions`, `ClinicErxs`, `Sops`) and for the second table of those that read two. Added here: a change is never without its event, also when the service stops between the two; it notes the intent first, and an intent found open, like a number declared dead (4.1), sends "this may have changed".
+  `ApiSubscriptions`, `ClinicErxs`, `Sops`) and for the second table of those that read two. Added here: a change is never without its event, also when the service stops between the two. Each process of the service notes when it begins and that it ended properly; one that did not, and a number declared dead (4.1), send "this may have changed",
+  with the types it may be, or for everything.
+- **An event that arrives while a read is running is looked at once more when its answer is there.** A day's answer says which patients it covers, and a patient who has just been moved into the day was not yet among them.
 - **A job, the website or a bridge** writes through the same service functions, so it sends the same events, and they wake the streams at once in every process.
 - **What goes round without a changed row** (shut down now, print here, a kiosk's messages, who is signed in where) gets events of its own.
 - **A writer beside the service** (somebody with a database tool) sends nothing, as today. **Refresh asks without `If-None-Match`,** so the service reads anew and never answers "unchanged" from what it remembers.
@@ -338,7 +356,7 @@ In the one release (section 11) this holds for every area at once. So the job th
 | The connection is cut | three signs of life missed: 15 seconds | the status line says so. The stream is opened again with the last number, at once and then after 1, 2, 5, 10, 30 seconds (as `ApiEventStream` does); the missed events follow |
 | The computer slept | Windows says it woke | the same, at once |
 | Away longer than events are kept | the stream begins with `reset` | every open screen and all lists in memory are asked for again, with their versions, in the background |
-| The service's database was restored or made anew | another series in the stream or in any answer | the same, but without versions: those of the old series say nothing. Both numbers of each screen begin again |
+| The service's database was restored or made anew | another series in the stream or in any answer | the same, but without versions: those of the old series say nothing. Both numbers of each screen begin again (4.1) |
 | The stream lives but is behind | "up to N" does not move, or stays below what a screen must have | after 15 seconds as a cut connection |
 | Nobody uses the computer | the stream is closed, as now | at the first key the open screen is asked for, then the stream |
 | Midnight passes | the computer's clock, corrected to the server's (section 9) | open screens that show aging, amounts due or a day are asked for again, in the background |
@@ -362,7 +380,7 @@ The service sits beside its database and can ask several questions at once. That
 | | Now | Then |
 |---|---|---|
 | Connections | kept open, closed after 2 idle minutes (`ApiTls.CreateHandler`) | kept while the program is in use: the first click after a pause pays no handshake |
-| The service's connections to the database | a ping before each statement; 10 connections for everything | a ping only on a connection that was idle for some seconds, which halves the trips of every operation, today's included. The size of the pool is measured with 30 workstations at once (each holds up to 5 connections of its own today). Reports have connections of their own (5.4) |
+| The service's connections to the database | a ping before each statement; 10 connections for everything | a ping only before a save, which must not find out halfway that its connection is dead. A read does without and is asked again when the connection is dead: that halves its trips. The size of the pool is measured with 30 workstations at once (each holds up to 5 connections of its own today). Reports have connections of their own (5.4) |
 | HTTP | 1.1, the only one the synchronous `HttpClient.Send` can do | stays 1.1: with one call for a screen and four for pictures HTTP/2 has little to add. Looked at again with figures |
 | Compression | none, on both sides | JSON over 1 KB is compressed. Estimate: 100 KB from the database are two to three times that as JSON, and less than 50 KB compressed. Counted: all lists in memory are 4.0 MB, and 0.35 MB with gzip. The limit of 16 MB counts what is unpacked. Pictures are not compressed again. **An answer that carries a token is never compressed,** as its length could then tell something of the token |
 | "Has it changed?" | an ETag on single objects; 304 only for a document's files | every screen, list and row answers 304 to `If-None-Match`. First that saves the transfer only; once the service keeps the last event number of each patient and list in memory, an unchanged one needs no database either. The version also holds what changes without an event (4.3) |
@@ -444,7 +462,7 @@ Rules that hold for every read, each with a test that runs over all of them:
   when somebody asked to see it.
 - **A field that needs a right is not in a list for everybody.** What must use it, whoever is signed in (a tax number on a claim form, a printed claim), is made by the service; or it is read by an operation for exactly that purpose, with its own permission and line in the audit trail. No list makes an exception.
 - **Secrets are never in an answer:** password hashes, keys, card tokens, passwords of e-mail accounts, clearinghouses and program links. The service makes the connection itself. Where a program on the workstation must have one, it gets it for one use, by an operation for that use. The value of 8.2 is the only one made from a password's hash.
-- **Audit lines of a read:** opening a module writes one today (`AccountModules.cs:211`, `FamilyModules.cs:72`, `TreatmentPlanModules.cs:42`, `ControlChart.cs:7265`, `ControlImages.cs:3886`). The screen's operation writes it when the call says it is an opening, also when the answer is 304. A reload after an event or a save writes none.
+- **Audit lines of a read:** opening a module writes one today (`AccountModules.cs:211`, `FamilyModules.cs:72`, `TreatmentPlanModules.cs:42`, `ControlChart.cs:7265`, `ControlImages.cs:3886`). The operation of such a screen writes it, also when the answer is 304, unless the call says that it is none: asked by the program itself (`Openpms-Background`) or once more by Refresh. Even then it writes the line when this session has not opened that screen for that patient yet. Operations whose window writes no line today write none.
 
 ## 8. Signing in
 
@@ -675,7 +693,7 @@ A request to their own sessions; each is designed there.
 
 | | What | Why |
 |---|---|---|
-| 1 | `AsOf`, a series and a number, on every answer; "up to N" on the stream every 5 seconds; a number never written declared dead | 4.1, 4.4 |
+| 1 | `AsOf`, a series and a number, on every answer, and the screen's own beside the save's (4.1); "up to N" on the stream every 5 seconds; a number never written declared dead | 4.1, 4.4 |
 | 2 | The events of 4.3: none without its change and no change without one, in every process, waking the streams at once; events for the signals without a row | 4.3 |
 | 3 | A save may name a screen in a header and gets it with its answer, or the reason why not: the saves of 4.2, each with the screens allowed for it | 1.2 |
 | 4 | Each screen's event types in the specification, with the test of 4.3 | 4.3 |
@@ -718,7 +736,7 @@ that session begins with items 1, 2 and 9 after its next tag, design first in it
 |---|---|---|---|---|---|
 | **G1** | **`SendAsync`** beside `Send`, over one piece of code | `ApiTransport.cs`, `ApiSession.cs` | nothing | `ApiTransportTests`: every status, time limit, cut connection and cancelling, both ways alike | the window answers the mouse within 50 ms while an answer is held back 2 seconds; one call costs no more than now (5.1): `ApiLatencyTests` as it is |
 | **G2** | **What an answer says of itself:** `AsOf`, 304 with `If-None-Match`, compression, `Server-Timing`, the screen's name in a header and what became of it; connections kept while the program is in use | `ApiTransport.cs`, `ApiTls.cs`; the stand-in | G1 (same file). To be of use: items 1, 3, 9 | the stand-in answers each form. The 16 MB limit counts what is unpacked; a compressed answer with a token is refused | all lists at once: at most 0.5 MB on the wire (counted: 0.35 of 4.0); a 304 has no body: a count of bytes |
-| **G3** | **`ApiFreshness`:** the two numbers, the series, the four rules of 4.1 | new `ApiFreshness.cs` | nothing | by itself, without a window: the example 97, 99, 100; doubled, late and turned round events; another series | 1.2, the computer that saved: **0 old states drawn** in every order of a save, an answer and an event |
+| **G3** | **`ApiFreshness`:** the two numbers, the series, the four rules of 4.1. **[Built](../port-notes/READS-G3.md)** | `ApiFreshness.cs` | nothing | by itself, without a window: the example 97, 99, 100; every order of saves, reads, events and waits, checked against a small model of the API; a restored database; many threads at once | 1.2, the computer that saved: **0 old states drawn** in every order; 0 calls after a save that brings its screen, 1 after any other |
 | **G4** | **Events followed by number:** "up to N", three signs of life missed, `reset`, waking up, midnight, which events concern which screen | `ApiEvents.cs`, `ApiEventStream.cs`, `ApiEventRefresh.cs` | G3. To be of use: items 1, 2, 4 | `ApiEventsTests` with the events held back, dropped, cut | 1.2, other computers: 1 second in 50 of 100 cases, 2 in 95; a cut is noticed within 15 seconds and right 2 seconds after: 200 events from the stand-in |
 | **G5** | **`ApiRows` reads:** `Get`, `GetMany`, `List` with declared filters. The generated description knows no list with filters yet, only a row and a whole list (`ApiRowTable.Get`, `GetAll`) | new `Rows/ApiRowReads.cs`, `ApiRowTable.cs`; `tools/api-client/` and what it generates | nothing for the filters that exist; item 7 for the 263, item 8 for the 43 operations | `ApiRowTableTests`: each table there and back, each column; pages; 200 keys | 200 keys are one call, a list of three pages three: counted |
 | **G6** | **`IsReadRouted`,** the switch, empty in the build | `ApiRouting.cs`, `ApiAreas.cs` | nothing | `ApiAreaTests`: no area is on; one cannot be on while `DirectWriters.tsv` has a writer of a table it shows | none; off, it asks nothing: counted |
