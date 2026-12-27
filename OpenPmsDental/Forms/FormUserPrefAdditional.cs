@@ -75,10 +75,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object sender,EventArgs e) {
-			ListUserOdPrefsOut=new List<UserOdPref>();
-			for(int i = 0;i<gridUserProperties.ListGridRows.Count;i++) {
-				ListUserOdPrefsOut.Add((UserOdPref)gridUserProperties.ListGridRows[i].Tag);
-			}
+			ListUserOdPrefsOut=_listUserOdPrefs;//the grid's rows are of this list. Also the IDs of clinics it does not show (hidden ones, or not the administrator's): they stay the user's.
 			DialogResult=DialogResult.OK;
 		}
 

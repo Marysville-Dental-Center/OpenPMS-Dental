@@ -20,6 +20,10 @@ namespace OpenPmsDentalBusiness{
 				return UserSettings.Sync(listUserOdPrefsNew,listUserOdPrefsOld);
 			}
 			SecurityCalls.CheckDirect("UserOdPrefs.Sync");
+			string refusal=UserRules.GetRefusalOfErxIds(listUserOdPrefsNew,listUserOdPrefsOld);//ANS-ACCESS: which Add User says before
+			if(refusal!="") {
+				throw new ApplicationException(refusal);
+			}
 			return Crud.UserOdPrefCrud.Sync(listUserOdPrefsNew,listUserOdPrefsOld);
 		}
 		#endregion

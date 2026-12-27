@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness {
 				return GetTextProvider();
 			}
 			if(hasErxIdOfOther) {
-				return Lans.g("UserRules","Another user has this DoseSpot User ID. Only a user with Security Admin can give it to a new user.");
+				return GetTextErxId();
 			}
 			if(!PrefC.HasClinicsEnabled || !Security.CurUser.ClinicIsRestricted) {
 				return "";
@@ -80,6 +80,24 @@ namespace OpenPmsDentalBusiness {
 			}
 			return UserGroups.GetRefusalAddUser()!="" ? UserGroups.GetRefusalAddUser()
 				: GetRefusalOfNewUser(userod.ProvNum,hasErxIdOfOther:false,userod.ClinicIsRestricted,new List<long> { userod.ClinicNum });
+		}
+
+		///<summary>The rule of the DoseSpot IDs where they are stored (UserOdPrefs.Sync), since a new user is stored before them; "" when there is nothing to refuse, also while nobody is signed in. An
+		///ID that somebody else has is given only by a user with Security Admin.</summary>
+		public static string GetRefusalOfErxIds(List<UserOdPref> listUserOdPrefsNew,List<UserOdPref> listUserOdPrefsOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Security.CurUser==null || IsAdminSignedIn()) {
+				return "";
+			}
+			long programNumErx=Programs.GetCur(ProgramName.eRx)?.ProgramNum??0;
+			List<UserOdPref> listUserOdPrefsChanged=listUserOdPrefsNew.FindAll(x => x.FkeyType==UserOdFkeyType.Program && x.Fkey==programNumErx
+				&& !listUserOdPrefsOld.Exists(y => y.UserOdPrefNum==x.UserOdPrefNum && y.UserNum==x.UserNum && DoseSpot.TrimUserId(y.ValueString)==DoseSpot.TrimUserId(x.ValueString)));
+			bool isOfOther=listUserOdPrefsChanged.GroupBy(x => x.UserNum).Any(x => DoseSpot.GetUserIdsOfOthers(x.Key,x.Select(y => y.ValueString)).Count>0);
+			return isOfOther ? GetTextErxId() : "";
+		}
+
+		private static string GetTextErxId() {
+			return Lans.g("UserRules","Another user has this DoseSpot User ID. Only a user with Security Admin can give it to a new user.");
 		}
 
 		public static string GetTextProvider() {

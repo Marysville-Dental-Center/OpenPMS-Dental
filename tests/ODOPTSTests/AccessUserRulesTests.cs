@@ -371,6 +371,52 @@ namespace ODOPTSTests {
 			SignInWith(EnumPermType.SecurityAdmin);
 			Assert.AreEqual("",Add(x => (x.ProvNum,x.BadgeId)=(provNum,"4711"),userGroupNumStudents));
 		}
+
+		///<summary>A new user's DoseSpot IDs are stored after the user, so the rule is asked there again.</summary>
+		[TestMethod]
+		public void DoseSpotIds_AreCheckedWhereTheyAreStored() {
+			long programNumErx=Programs.GetCur(ProgramName.eRx).ProgramNum;
+			Userod userodErx=AccessRig.NewUser();
+			Userod userodNew=AccessRig.NewUser();
+			string id=AccessRig.NewName("");
+			UserOdPrefs.Insert(new UserOdPref { UserNum=userodErx.UserNum,Fkey=programNumErx,FkeyType=UserOdFkeyType.Program,ValueString=id });
+			UserOdPrefs.RefreshCache();
+			List<UserOdPref> Rows(string value,UserOdFkeyType userOdFkeyType=UserOdFkeyType.Program) =>
+				new List<UserOdPref> { new UserOdPref { UserNum=userodNew.UserNum,Fkey=programNumErx,FkeyType=userOdFkeyType,ValueString=value } };
+			long Count() => PIn.Long(DataCore.GetScalar("SELECT COUNT(*) FROM userodpref WHERE UserNum="+POut.Long(userodNew.UserNum)));
+			SignInWith(EnumPermType.AddNewUser);
+			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => UserOdPrefs.Sync(Rows(" "+id+" "),new List<UserOdPref>()));
+			StringAssert.StartsWith(applicationException.Message,"Another user has this DoseSpot User ID.");
+			Assert.AreEqual(0,Count());
+			//One nobody has, a blank one, and a row of another kind with the same text.
+			Assert.IsTrue(UserOdPrefs.Sync(Rows(id+"9"),new List<UserOdPref>()));
+			Assert.IsTrue(UserOdPrefs.Sync(Rows(""),new List<UserOdPref>()));
+			Assert.IsTrue(UserOdPrefs.Sync(Rows(id,UserOdFkeyType.TaskListBlock),new List<UserOdPref>()));
+			Assert.AreEqual(3,Count());
+			SignInWith(EnumPermType.SecurityAdmin);
+			Assert.IsTrue(UserOdPrefs.Sync(Rows(id),new List<UserOdPref>()));
+			Assert.AreEqual(4,Count());
+			UserOdPrefs.RefreshCache();
+		}
+
+		///<summary>The window with an ID for each clinic shows those of the administrator's clinics. The user's others stay.</summary>
+		[TestMethod]
+		public void DoseSpotIdsOfClinicsThatAreNotShown_Stay() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			Clinic clinic=ClinicT.CreateClinic(AccessRig.NewName("Shown "));
+			Clinic clinicHidden=ClinicT.CreateClinic(AccessRig.NewName("Hidden "));
+			DataCore.NonQ("UPDATE clinic SET IsHidden=1 WHERE ClinicNum="+POut.Long(clinicHidden.ClinicNum));
+			Clinics.RefreshCache();
+			Userod userod=AccessRig.NewUser();
+			List<UserOdPref> listUserOdPrefs=new[] { (0L,"1"),(clinic.ClinicNum,"2"),(clinicHidden.ClinicNum,"3") }.Select(x => new UserOdPref { UserNum=userod.UserNum,
+				Fkey=Programs.GetCur(ProgramName.eRx).ProgramNum,FkeyType=UserOdFkeyType.Program,ClinicNum=x.Item1,ValueString=x.Item2 }).ToList();
+			AccessRig.Run(() => {
+				using FormUserPrefAdditional formUserPrefAdditional=new FormUserPrefAdditional(listUserOdPrefs,userod);
+				AccessRig.Call(formUserPrefAdditional,"FormProvAdditional_Load");
+				AccessRig.Call(formUserPrefAdditional,"butOK_Click");
+				CollectionAssert.AreEquivalent(new[] { "1","2","3" },formUserPrefAdditional.ListUserOdPrefsOut.Select(x => x.ValueString).Where(x => !string.IsNullOrEmpty(x)).ToList());
+			});
+		}
 		#endregion Add User without Security Admin
 
 		#region A badge without a password

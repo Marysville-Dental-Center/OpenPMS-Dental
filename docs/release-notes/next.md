@@ -645,6 +645,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit User: blanks around a DoseSpot User ID are removed.
 - Edit User: a DoseSpot User ID that a user who no longer exists still has can be given to another user. The window stopped with an error, and nobody had the ID afterwards. The question and the Audit Trail name that user as "(unknown)".
 - A user's automatic logoff time and DoseSpot IDs, a provider's supplemental IDs and the colours of dental students reach the other computers when they are changed. Before, those kept the old ones until Open PMS was started again.
+- Edit User, the DoseSpot User IDs for each clinic: OK keeps those of clinics the window does not show, which are hidden or not the administrator's. It deleted them.
+- Adding a user without Security Admin: that a DoseSpot User ID is another user's is checked again when it is stored.
 - The Audit Trail shows changed passwords (never the password), users hidden, shown, unlocked and copied, user groups added, renamed and deleted, Set All, Set None, and every change in Global Security.
 - Turning strong passwords on reaches the other computers at once, and saving Global Security no longer puts off the backup reminder.
 - A refused save in Edit Provider no longer removes the provider's future schedule.

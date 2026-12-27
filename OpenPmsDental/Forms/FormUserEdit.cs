@@ -775,7 +775,12 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			else {
 				AlertSubs.Sync(_listAlertSubsUserTypesNew,_listAlertSubsUserTypesOld);
 			}
-			isSettingsChanged|=UserOdPrefs.Sync(_listUserOdPrefsDoseSpotNew,_listUserOdPrefsDoseSpotOld);
+			try {
+				isSettingsChanged|=UserOdPrefs.Sync(_listUserOdPrefsDoseSpotNew,_listUserOdPrefsDoseSpotOld);
+			}
+			catch(ApplicationException ex) {//somebody else got the ID since it was looked for above: the user is stored without it
+				MessageBox.Show(ex.Message);
+			}
 			if(isSettingsChanged) {
 				hashSetUserNumsSettings.Add(UserodCur.UserNum);
 			}
