@@ -3940,3 +3940,7 @@ Asked as cards.
 - **Speed.** The figures were shown; three steps are built, in this order, each with its tests and measurements: fewer network trips to the database, no repeated work in Appointments, Images and at start, X-rays loaded in the background. "Yes. Do those, but you call the API now. The API call db. What does fewer trip to db mean?" (The first step concerns what the program itself still asks the database: today that is nearly everything it reads. The areas' saves go through the API.)
 - **Delete EOB in the Unfinalized Insurance Payments report** always needs the permission to create or to edit insurance payments: "Yes, require it (Recommended)".
 - **Labels of the Recall list and the Confirmation list** are printed in the order in which the list shows its rows, as those of the Reactivation list: "Yes, both lists (Recommended)".
+
+## Reading through the API: no database access from the program (2026-12-26)
+
+- The move to the OpenPMS API includes everything the program reads. "Design reading as well. We want no db access from the program". The design comes first ([api-migration.md](../specs/api-migration.md), section 7), and nothing of it is built before it is reviewed. At the end a workstation holds no database account.
