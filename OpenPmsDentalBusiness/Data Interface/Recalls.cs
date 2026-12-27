@@ -872,18 +872,11 @@ namespace OpenPmsDentalBusiness {
 			return table;
 		}
 
-		///<summary></summary>
-		public static DataTable GetAddrTable(List<long> recallNums,bool groupByFamily,RecallListSort sortBy) {
+		///<summary>The rows for postcards, labels and e-mails. recallNums are the selected recalls in the order in which the list shows them; the rows are
+		///in that order. Grouped by family, a family stands where its first selected patient stands, and names its patients in the list's order.</summary>
+		public static DataTable GetAddrTable(List<long> recallNums,bool groupByFamily) {
 			Meth.NoCheckMiddleTierRole();
-			DataTable rawTable=GetAddrTableRaw(recallNums);
-			List<DataRow> rawRows=new List<DataRow>();
-			for(int i=0;i<rawTable.Rows.Count;i++){
-				rawRows.Add(rawTable.Rows[i]);
-			}
-			RecallComparer comparer=new RecallComparer();
-			comparer.GroupByFamilies=groupByFamily;
-			comparer.SortBy=sortBy;
-			rawRows.Sort(comparer);
+			List<DataRow> rawRows=GetRowsAsShown(GetAddrTableRaw(recallNums),"RecallNum",recallNums,groupByFamily);
 			DataTable table=GetAddrTableStructure();
 			string familyAptList="";
 			string recallNumStr="";
@@ -1020,6 +1013,22 @@ namespace OpenPmsDentalBusiness {
 				table.Rows.Add(rows[i]);
 			}
 			return table;
+		}
+
+		///<summary>The rows of table in the order of listKeysShown, the numbers in columnKey as a list on screen shows them. Grouped by family, the rows of
+		///one Guarantor are together, where the first of them stands, and stay in the list's order.</summary>
+		internal static List<DataRow> GetRowsAsShown(DataTable table,string columnKey,List<long> listKeysShown,bool groupByFamily) {
+			Meth.NoCheckMiddleTierRole();
+			Dictionary<long,int> dictionaryPlaces=new Dictionary<long,int>();
+			for(int i=0;i<listKeysShown.Count;i++) {
+				dictionaryPlaces.TryAdd(listKeysShown[i],i);
+			}
+			List<DataRow> listDataRows=table.Select()
+				.OrderBy(x => dictionaryPlaces.TryGetValue(PIn.Long(x[columnKey].ToString()),out int place) ? place : int.MaxValue).ToList();
+			if(!groupByFamily) {
+				return listDataRows;
+			}
+			return listDataRows.GroupBy(x => x["Guarantor"].ToString()).SelectMany(x => x).ToList();//GroupBy keeps the order of the first of each family.
 		}
 
 		///<summary>Gets a base table used for creating recall reminders.</summary>

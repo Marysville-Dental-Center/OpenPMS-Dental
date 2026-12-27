@@ -379,9 +379,6 @@ namespace BAUDITTests {
 			string GetPatNums(bool groupFamilies,params Patient[] patientArray) {
 				return string.Join(" ",Reactivations.GetAddrTable(patientArray.Select(x => x.PatNum).ToList(),groupFamilies).Select().Select(x => x["patNums"].ToString()));
 			}
-			string Numbers(string separator,params Patient[] patientArray) {
-				return string.Join(separator,patientArray.Select(x => x.PatNum));
-			}
 			Patient[] patientArrayShown={ alone,memberB2,memberA,guarantorB,guarantorA,memberB1 };
 			Assert.AreEqual(Numbers(" ",patientArrayShown),GetPatNums(false,patientArrayShown));
 			Assert.AreEqual(Numbers(" ",patientArrayShown.Reverse().ToArray()),GetPatNums(false,patientArrayShown.Reverse().ToArray()));
@@ -389,6 +386,95 @@ namespace BAUDITTests {
 			Assert.AreEqual(alone.PatNum+" "+Numbers(",",memberB2,guarantorB,memberB1)+" "+Numbers(",",memberA,guarantorA),
 				GetPatNums(true,patientArrayShown));
 			Assert.AreEqual(memberA.PatNum+" "+Numbers(",",memberB1,memberB2),GetPatNums(true,memberA,memberB1,memberB2));
+		}
+
+		///<summary>Postcards, labels and e-mails of the Recall list: in the order in which its rows are shown, whatever the sort box says.</summary>
+		[TestMethod]
+		public void Recall_Addresses_AreInTheOrderOfTheList() {
+			Patient guarantorA=AddPatient();
+			Patient guarantorB=AddPatient();
+			Patient memberB1=AddPatient(guarantorB.PatNum);
+			Patient memberA=AddPatient(guarantorA.PatNum);
+			Patient memberB2=AddPatient(guarantorB.PatNum);
+			Patient alone=AddPatient();
+			Dictionary<long,long> dictionaryRecallNums=new Dictionary<long,long>();
+			int days=0;
+			foreach(Patient patient in new[] { memberB1,guarantorA,alone,memberB2,memberA,guarantorB }) {//Neither the names' order nor the numbers'.
+				dictionaryRecallNums[patient.PatNum]=OpenPmsDentalBusiness.Crud.RecallCrud.Insert(new Recall { PatNum=patient.PatNum,RecallTypeNum=1,
+					DateDue=new DateTime(2030,1,1).AddDays(days++),Note="" });
+			}
+			string GetPatNums(bool groupFamilies,params Patient[] patientArray) {
+				return string.Join(" ",Recalls.GetAddrTable(patientArray.Select(x => dictionaryRecallNums[x.PatNum]).ToList(),groupFamilies)
+					.Select().Select(x => x["patNums"].ToString()));
+			}
+			Patient[] patientArrayShown={ alone,memberB2,memberA,guarantorB,guarantorA,memberB1 };
+			CheckOrderOfTheList(GetPatNums,patientArrayShown,alone.PatNum+" "+Numbers(",",memberB2,guarantorB,memberB1)+" "+Numbers(",",memberA,guarantorA));
+			Assert.AreEqual(memberA.PatNum+" "+Numbers(",",memberB1,memberB2),GetPatNums(true,memberA,memberB1,memberB2));
+			//The recalls of a family's row, for the commlogs and statuses, and its text are in the same order.
+			System.Data.DataRow dataRow=Recalls.GetAddrTable(new List<long> { dictionaryRecallNums[memberB2.PatNum],dictionaryRecallNums[memberB1.PatNum] },true).Rows[0];
+			Assert.AreEqual(dictionaryRecallNums[memberB2.PatNum]+","+dictionaryRecallNums[memberB1.PatNum],dataRow["recallNums"].ToString());
+			Assert.AreEqual("Synthetic:  1/4/2030\r\nSynthetic:  1/1/2030",dataRow["famList"].ToString());
+		}
+
+		///<summary>Postcards and labels of the Confirmation list: in the order in which its rows are shown.</summary>
+		[TestMethod]
+		public void Confirmation_Addresses_AreInTheOrderOfTheList() {
+			Patient guarantorA=AddPatient();
+			Patient guarantorB=AddPatient();
+			Patient memberB1=AddPatient(guarantorB.PatNum);
+			Patient memberA=AddPatient(guarantorA.PatNum);
+			Patient memberB2=AddPatient(guarantorB.PatNum);
+			Patient alone=AddPatient();
+			Dictionary<long,long> dictionaryAptNums=new Dictionary<long,long>();
+			int hours=8;
+			foreach(Patient patient in new[] { memberB1,guarantorA,alone,memberB2,memberA,guarantorB }) {
+				dictionaryAptNums[patient.PatNum]=AddAppointment(patient.PatNum,new DateTime(2031,3,3,hours++,0,0));
+			}
+			string GetPatNums(bool groupFamilies,params Patient[] patientArray) {
+				return string.Join(" ",Appointments.GetAddrTable(patientArray.Select(x => dictionaryAptNums[x.PatNum]).ToList(),groupFamilies)
+					.Select().Select(x => x["patNums"].ToString()));
+			}
+			Patient[] patientArrayShown={ alone,memberB2,memberA,guarantorB,guarantorA,memberB1 };
+			CheckOrderOfTheList(GetPatNums,patientArrayShown,alone.PatNum+" "+Numbers(",",memberB2,guarantorB,memberB1)+" "+Numbers(",",memberA,guarantorA));
+			Assert.AreEqual(memberA.PatNum+" "+Numbers(",",memberB1,memberB2),GetPatNums(true,memberA,memberB1,memberB2));
+			Assert.AreEqual(0,Appointments.GetAddrTable(new List<long> { long.MaxValue },true).Rows.Count);//deleted since the list was filled
+		}
+
+		///<summary>Grouped by family, the Confirmation list shows a family's appointments by their time, so its postcard, e-mail and text name them so;
+		///the family stands where its last appointment stands.</summary>
+		[TestMethod]
+		public void Confirmation_List_ShowsAFamilyByTime() {
+			Patient guarantorA=AddPatient();
+			Patient memberA1=AddPatient(guarantorA.PatNum);
+			Patient memberA2=AddPatient(guarantorA.PatNum);
+			Patient alone=AddPatient();
+			DateTime date=new DateTime(2032,4,5);
+			long aptNumAlone=AddAppointment(alone.PatNum,date.AddHours(10));
+			long aptNumLast=AddAppointment(guarantorA.PatNum,date.AddHours(15));
+			long aptNumFirst=AddAppointment(memberA2.PatNum,date.AddHours(8));
+			long aptNumMiddle=AddAppointment(memberA1.PatNum,date.AddHours(11));
+			List<long> listAptNums=Appointments.GetConfirmList(date,date,0,-1,true,true,true,0,true).Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
+			CollectionAssert.AreEqual(new[] { aptNumAlone,aptNumFirst,aptNumMiddle,aptNumLast },listAptNums);
+			System.Data.DataTable table=Appointments.GetAddrTable(listAptNums,true);
+			Assert.AreEqual(alone.PatNum+" "+Numbers(",",memberA2,memberA1,guarantorA),string.Join(" ",table.Select().Select(x => x["patNums"].ToString())));
+			Assert.AreEqual(guarantorA.PatNum.ToString(),table.Rows[1]["PatNum"].ToString());//The commlog is of the family's last appointment, as before.
+		}
+
+		private static string Numbers(string separator,params Patient[] patientArray) {
+			return string.Join(separator,patientArray.Select(x => x.PatNum));
+		}
+
+		private static long AddAppointment(long patNum,DateTime dateTime) {
+			return OpenPmsDentalBusiness.Crud.AppointmentCrud.Insert(new Appointment { PatNum=patNum,AptDateTime=dateTime,AptStatus=ApptStatus.Scheduled,
+				Pattern="/XX/",Note="",ProcDescript="" });
+		}
+
+		///<summary>The rows as shown and the other way round, one for each patient, and one for each family.</summary>
+		private static void CheckOrderOfTheList(Func<bool,Patient[],string> funcGetPatNums,Patient[] patientArrayShown,string expectedFamilies) {
+			Assert.AreEqual(Numbers(" ",patientArrayShown),funcGetPatNums(false,patientArrayShown));
+			Patient[] patientArrayReversed=Enumerable.Reverse(patientArrayShown).ToArray();
+			Assert.AreEqual(Numbers(" ",patientArrayReversed),funcGetPatNums(false,patientArrayReversed));
+			Assert.AreEqual(expectedFamilies,funcGetPatNums(true,patientArrayShown));
 		}
 		#endregion
 

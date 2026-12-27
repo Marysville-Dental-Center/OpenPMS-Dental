@@ -264,8 +264,9 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - Popups: a family that leaves a super family sees each popup once, and a disbanded super family keeps them.
 - Combining two families puts the joined urgent note on the guarantor only.
 - Reactivation letters and e-mails set the status of patients who had none.
-- **Reactivation list: postcards, labels and e-mails come in the order of the list.** They came in the order of the patient numbers, whatever the list was sorted by. Grouped by family, a family
-  stands where its first selected patient stands.
+- **Recall, Confirmation and Reactivation lists: postcards, labels and e-mails (and the Confirmation list's texts) come in the order of the rows on screen,** in the Recall and Reactivation lists
+  also after a click on a column header. The Recall list followed only its Sort box, the Confirmation list with families grouped the numbers of the guarantors, the Reactivation list the numbers of
+  the patients. Grouped by family, a family stands where its first selected patient stands, its patients in the list's order; the Confirmation list shows a family's appointments by their time.
 - Cancel in Edit Patient also undoes a changed or deleted relationship.
 - Marking a patient "OK to text" from the text button needs the Patient Edit permission.
 

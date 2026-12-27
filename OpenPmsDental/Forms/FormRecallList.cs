@@ -746,7 +746,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<long> listRecallNums=gridRecalls.SelectedTags<PatRowTag>().Select(x => x.PriKeyNum).ToList();
-			_tableAddress=Recalls.GetAddrTable(listRecallNums,checkGroupFamiliesRecalls.Checked,comboSortRecalls.GetSelected<RecallListSort>());
+			_tableAddress=Recalls.GetAddrTable(listRecallNums,checkGroupFamiliesRecalls.Checked);
 			DivvyConnect.Postcard postcard;
 			DivvyConnect.Recipient recipient;
 			DivvyConnect.Postcard[] listPostcards=new DivvyConnect.Postcard[gridRecalls.SelectedIndices.Length];
@@ -1843,11 +1843,11 @@ namespace OpenPmsDental {
 			FillCurGrid();
 		}
 
-		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes.</summary>
+		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes. The rows are in the order in which the grid shows
+		///the selected patients, also after a click on a column header.</summary>
 		private DataTable GetAddrTable() {
 			if(IsRecallGridSelected()) {//RECALL
-				_tableAddress=Recalls.GetAddrTable(_grid.SelectedTags<PatRowTag>().Select(x => x.PriKeyNum).ToList(),
-					checkGroupFamiliesRecalls.Checked,comboSortRecalls.GetSelected<RecallListSort>());
+				_tableAddress=Recalls.GetAddrTable(_grid.SelectedTags<PatRowTag>().Select(x => x.PriKeyNum).ToList(),checkGroupFamiliesRecalls.Checked);
 				return _tableAddress;
 			}
 			//REACTIVATION

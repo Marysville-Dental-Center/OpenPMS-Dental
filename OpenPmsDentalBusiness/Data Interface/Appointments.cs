@@ -2033,7 +2033,7 @@ namespace OpenPmsDentalBusiness{
 						+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
 						+"AND procedurecode.IsHygiene=1)) ";
 			}
-			command+=groupFamilies?"ORDER BY LastAptDateTime, Guarantor":"ORDER BY AptDateTime";
+			command+=groupFamilies?"ORDER BY LastAptDateTime, Guarantor, AptDateTime":"ORDER BY AptDateTime";
 			DataTable tableRaw=Db.GetTable(command);
 			ContactMethod contactMethod;
 			for(int i=0;i<tableRaw.Rows.Count;i++) {
@@ -2145,7 +2145,9 @@ namespace OpenPmsDentalBusiness{
 			return table;
 		}
 
-		///<summary>Used in Confirm list to just get addresses.</summary>
+		///<summary>Used in Confirm list to just get addresses. aptNums are the selected appointments in the order in which the list shows them; the rows, and
+		///so the postcards and labels, are in that order. Grouped by family, a family stands where its first selected appointment stands, and names its
+		///appointments in the list's order.</summary>
 		public static DataTable GetAddrTable(List<long> aptNums, bool groupByFamily) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),aptNums,groupByFamily);
@@ -2162,11 +2164,14 @@ namespace OpenPmsDentalBusiness{
 				+"FROM appointment "
 				+"INNER JOIN patient ON patient.PatNum=appointment.PatNum "
 				+"INNER JOIN patient guar ON patient.Guarantor=guar.PatNum "
-				+"WHERE appointment.AptNum IN ("+string.Join(",",aptNums.Select(x => POut.Long(x)))+") "
-				+"ORDER BY "+(groupByFamily?"Guarantor,":"")+"appointment.AptDateTime";
+				+"WHERE appointment.AptNum IN ("+string.Join(",",aptNums.Select(x => POut.Long(x)))+")";
 			string strFamilyAptList="";
 			string patNumStr="";
 			DataTable tableRaw=Db.GetTable(command);
+			List<DataRow> listDataRowsShown=Recalls.GetRowsAsShown(tableRaw,"AptNum",aptNums,groupByFamily);
+			if(listDataRowsShown.Count>0) {
+				tableRaw=listDataRowsShown.CopyToDataTable();
+			}
 			DataRow dataRow;
 			List<DataRow> listDataRows=new List<DataRow>();
 			List<long> listAptNums=tableRaw.Select().Select(x => PIn.Long(x["aptNum"].ToString())).ToList();
