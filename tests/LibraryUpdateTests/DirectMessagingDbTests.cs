@@ -395,6 +395,120 @@ namespace LibraryUpdateTests {
 			Assert.AreEqual("1 2",Count());
 		}
 
+		private const string RAW_TWO_FILES="From: sender@example.test\r\nTo: twofiles@example.test\r\nSubject: {0}\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n"
+			+"--b1\r\nContent-Type: text/plain\r\n\r\nHello\r\n"
+			+"--b1\r\nContent-Type: text/plain; name=\"first.txt\"\r\nContent-Disposition: attachment; filename=\"first.txt\"\r\n\r\nOne\r\n"
+			+"--b1\r\nContent-Type: text/plain; name=\"second.txt\"\r\nContent-Disposition: attachment; filename=\"second.txt\"\r\n\r\nTwo\r\n--b1--\r\n";
+
+		///<summary>What a check does with a message in the mailbox: one whose ID is remembered is not downloaded. Returns true if it was stored as a new e-mail.</summary>
+		private static bool Check(string inbox,string messageId,byte[] arrayRaw) {
+			if(EmailMessageUids.GetMsgIdsRecipientAddress(inbox).Contains(messageId)) {
+				return false;
+			}
+			return EmailMessages.ImportGmailMessage(new EmailAddress() { EmailUsername=inbox,EmailPassword="",SMTPserver="127.0.0.1",ServerPort=GetClosedPort() },messageId,
+				Convert.ToBase64String(arrayRaw).TrimEnd('=').Replace('+','-').Replace('/','_'));
+		}
+
+		///<summary>The number of messages with the subject, of their attachments, and of the inbox's remembered IDs.</summary>
+		private static string CountStored(string subject,string inbox) {
+			return DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE Subject='"+subject+"'")
+				+" "+DataCore.GetScalar("SELECT COUNT(*) FROM emailattach INNER JOIN emailmessage ON emailmessage.EmailMessageNum=emailattach.EmailMessageNum WHERE Subject='"+subject+"'")
+				+" "+EmailMessageUids.GetMsgIdsRecipientAddress(inbox).Count;
+		}
+
+		private static int CountFilesIn() {
+			string folder=Path.Combine(EmailAttaches.GetAttachPath(),"In");
+			return Directory.Exists(folder) ? Directory.GetFiles(folder).Length : 0;
+		}
+
+		private static void WithTrigger(string trigger,Action action) {
+			DataCore.NonQ("CREATE TRIGGER s0dtrigger "+trigger);
+			try {
+				action();
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER s0dtrigger");
+			}
+		}
+
+		///<summary>SILENT-READS: when an attachment can't be stored, neither is the message, nor is its ID remembered, and the files written for it are gone. The next check stores it whole, once.</summary>
+		[TestMethod]
+		public void ADownloadedMessage_WhoseAttachmentsCannotBeStored_ComesWholeWithTheNextCheck() {
+			const string INBOX="twofiles@example.test";
+			byte[] arrayRaw=Encoding.ASCII.GetBytes(string.Format(CultureInfo.InvariantCulture,RAW_TWO_FILES,"Two files"));
+			int countFiles=CountFilesIn();
+			long countAttaches=PIn.Long(DataCore.GetScalar("SELECT COUNT(*) FROM emailattach"));
+			WithTrigger("BEFORE INSERT ON emailattach FOR EACH ROW BEGIN IF NEW.DisplayedFileName='second.txt' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'; END IF; END",() => {
+				Assert.IsFalse(Check(INBOX,"two-1",arrayRaw));
+				Assert.IsFalse(Check(INBOX,"two-1",arrayRaw));
+			});
+			Assert.AreEqual("0 0 0",CountStored("Two files",INBOX));
+			Assert.AreEqual(countAttaches,PIn.Long(DataCore.GetScalar("SELECT COUNT(*) FROM emailattach")),"No attachment is left without its message.");
+			Assert.AreEqual(countFiles,CountFilesIn(),"No file is left either.");
+			Assert.IsTrue(Check(INBOX,"two-1",arrayRaw));
+			Assert.IsFalse(Check(INBOX,"two-1",arrayRaw));
+			Assert.AreEqual("1 2 1",CountStored("Two files",INBOX));
+			Assert.AreEqual(countFiles+2,CountFilesIn());
+		}
+
+		///<summary>SILENT-READS: when the message can't be taken back, there is one incomplete copy, not one more with every check.</summary>
+		[TestMethod]
+		public void ADownloadedMessage_ThatCannotBeTakenBack_IsRemembered() {
+			const string INBOX="twofiles@example.test";
+			byte[] arrayRaw=Encoding.ASCII.GetBytes(string.Format(CultureInfo.InvariantCulture,RAW_TWO_FILES,"Stays"));
+			int countIds=EmailMessageUids.GetMsgIdsRecipientAddress(INBOX).Count;
+			WithTrigger("BEFORE INSERT ON emailattach FOR EACH ROW BEGIN IF NEW.DisplayedFileName='second.txt' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'; END IF; END",() => {
+				DataCore.NonQ("CREATE TRIGGER s0dkeeps BEFORE DELETE ON emailmessage FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'");
+				try {
+					Assert.IsTrue(Check(INBOX,"stays-1",arrayRaw));
+					Assert.IsFalse(Check(INBOX,"stays-1",arrayRaw));
+				}
+				finally {
+					DataCore.NonQ("DROP TRIGGER s0dkeeps");
+				}
+			});
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE Subject='Stays'"));
+			Assert.AreEqual(countIds+1,EmailMessageUids.GetMsgIdsRecipientAddress(INBOX).Count);
+		}
+
+		///<summary>SILENT-READS: a Direct message is stored, then its summary of care can't be: the message is remembered and does not come again, and its acknowledgement is still made. A summary that is stored
+		///belongs to its attachment, so that it follows the message to another patient (before, it had no attachment's number).</summary>
+		[TestMethod]
+		public void ADirectMessage_WhoseSummaryCannotBeStored_IsStoredOnce() {
+			GetAcks().ForEach(x => EmailMessages.Delete(x));//Of another test.
+			SetUpCertificates(out _,out _);
+			byte[] arrayReceived;
+			using(FakeSmtpServer fakeSmtpServer=new FakeSmtpServer(SENDER,PASSWORD,isStartTlsOffered:false)) {
+				EmailAttach emailAttach=EmailAttaches.CreateAttach("summary.xml","",Encoding.UTF8.GetBytes("<ClinicalDocument></ClinicalDocument>"),true);
+				EmailMessages.SendEmail(MakeMessage("Summary","See the summary.",emailAttach),MakeAddress(SENDER,fakeSmtpServer.Port,false),useDirect:true);
+				arrayReceived=fakeSmtpServer.ListReceived.Single().Data;
+			}
+			string CountReceived() {
+				return DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE Subject='Summary' AND SentOrReceived="+(int)EmailSentOrReceived.ReceivedDirect)
+					+" "+EmailMessageUids.GetMsgIdsRecipientAddress(RECEIVER).Count+" "+DataCore.GetScalar("SELECT COUNT(*) FROM ehrsummaryccd")+" "+GetAcks().Count;
+			}
+			Assert.AreEqual("0 0 0 0",CountReceived());
+			try {
+				WithTrigger("BEFORE INSERT ON ehrsummaryccd FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'",() => {
+					Assert.IsTrue(Check(RECEIVER,"direct-1",arrayReceived));
+					Assert.IsFalse(Check(RECEIVER,"direct-1",arrayReceived));
+				});
+				Assert.AreEqual("1 1 0 1",CountReceived());
+				Assert.IsTrue(Check(RECEIVER,"direct-2",arrayReceived));
+				Assert.AreEqual("2 2 1 2",CountReceived());
+				long emailMessageNum=PIn.Long(DataCore.GetScalar("SELECT MAX(EmailMessageNum) FROM emailmessage WHERE Subject='Summary' AND SentOrReceived="+(int)EmailSentOrReceived.ReceivedDirect));
+				EmailMessage emailMessage=EmailMessages.GetOne(emailMessageNum);
+				emailMessage.Attachments=EmailAttaches.GetForEmail(emailMessageNum);
+				emailMessage.PatNum=4711;
+				EmailMessages.UpdatePatNum(emailMessage);
+				Assert.AreEqual("4711",DataCore.GetScalar("SELECT PatNum FROM ehrsummaryccd"));
+			}
+			finally {
+				GetAcks().ForEach(x => EmailMessages.Delete(x));//The other tests count them.
+				DataCore.NonQ("DELETE FROM ehrsummaryccd");
+			}
+		}
+
 		///<summary>The corpus's encrypted message, made again for this run's certificates (the recorded one's private key was never saved): the
 		///Direct agent decrypts it and MimeKit reads it, with the fields the recording has for its headers. Without the inbox's certificate it is
 		///stored as ReceivedEncrypted with a body that says so, and decrypts later, as the email window's Decrypt button does it (from RawEmailIn).

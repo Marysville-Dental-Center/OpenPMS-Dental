@@ -680,7 +680,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Claim attachments at DentalXChange: a narrative that could not be changed is no longer lost without a word when the window closes.
 - Sheets: an allergy whose name was deleted from the list is shown as "(an allergy without a name in the list)". Before, it was left out.
 - Edit Rx: when the prescription can't be written into the patient's medications, the program says so, and saving again adds it once.
-- E-mail Inbox: a message of Gmail or Microsoft 365 that could not be saved is downloaded again. Before, it was lost.
+- E-mail Inbox: a message of Gmail or Microsoft 365 that could not be saved is downloaded again. Before, it was lost. A message whose attachments could not be saved comes again whole, also with POP3.
+- Direct messages: the summary of care in a received message goes along when the message is moved to another patient. Before, it stayed with the first one.
 - Update: when the database can't say whether this server may be updated, the update isn't started, and the program says so.
 
 ### Card payments: voids, approvals and declines

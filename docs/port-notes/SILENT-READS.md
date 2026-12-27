@@ -92,6 +92,16 @@ What runs where nobody can be told is in the program's log, folder Failures (`Fa
 A message downloaded from Gmail or Microsoft 365 counts as downloaded only once it is stored, as with POP3. Before, its ID was remembered although storing it had failed, and nobody ever saw it. One that is no
 readable message is remembered, with a line in the log. With e-mail served by the OpenPMS API the program downloads nothing.
 
+For Gmail, Microsoft 365 and POP3 alike (`EmailMessages.ProcessRawEmailMessageIn`, `InsertReceived`):
+
+- A message is stored with all its attachments or not at all. When an attachment can't be stored, the message is taken back and comes whole with the next check. When it can't be taken back, it stays as it is and
+  is remembered: one incomplete copy, not one more with every check.
+- What fails after the message is stored (the summary of care of a Direct message, its acknowledgement) goes into the log, and the message is remembered.
+- The files of the attachments of a message that was not stored are deleted again, only those that this try wrote. So a message that can never be stored leaves nothing behind at each check.
+- A cancel stops before a message or after it, never between the message, its attachments and its ID.
+
+Found beside it: the summary of care of a received Direct message was stored without the number of its attachment, so it stayed with the first patient when the message was given to another one. It has the number now.
+
 ## May this server update
 
 `ReplicationServers.ServerIsBlocked` took any failure for "no". Only a database that is too old for the question means no now; any other failure stops the update, which says so.

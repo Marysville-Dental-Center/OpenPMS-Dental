@@ -458,6 +458,38 @@ namespace OpenPmsDentalBusiness {
 			return emailMessage.EmailMessageNum;
 		}
 
+		///<summary>Stores a new received message with its attachments, or throws and stores nothing: when the attachments can't be stored, the message is taken back, so that it comes whole with the next
+		///check. When it can't be taken back either, it stays as it is and counts as stored: one incomplete copy, not one more with every check. Run it as one unit (ODCancellation.RunUncancellable).</summary>
+		public static long InsertReceived(EmailMessage emailMessage) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				emailMessage.EmailMessageNum=Meth.GetLong(MethodBase.GetCurrentMethod(),emailMessage);
+				return emailMessage.EmailMessageNum;
+			}
+			try {
+				return Insert(emailMessage);
+			}
+			catch(Exception ex) {
+				if(emailMessage.EmailMessageNum==0) {
+					throw;//The message itself was not stored.
+				}
+				try {
+					Db.NonQ("DELETE FROM emailmessage WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum));
+				}
+				catch(Exception exDelete) {
+					FailureLog.Write("The attachments of received e-mail "+emailMessage.EmailMessageNum+" could not be stored",ex);
+					FailureLog.Write("Received e-mail "+emailMessage.EmailMessageNum+" could not be taken back either. It stays without all its attachments and is not downloaded again",exDelete);
+					return emailMessage.EmailMessageNum;
+				}
+				try {
+					Db.NonQ("DELETE FROM emailattach WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum));//Those stored before the one that failed.
+				}
+				catch(Exception exDelete) {
+					FailureLog.Write("Attachments of e-mail "+emailMessage.EmailMessageNum+", which was taken back, could not be removed",exDelete);
+				}
+				throw;
+			}
+		}
+
 		///<summary>Deletes all EmailMessages before the given cutOffDate. Returns the number of entries deleted.</summary>
 		public static long DeleteBeforeDate(DateTime dateCutoff) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -710,6 +742,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				catch(Exception ex) {
 					strErrors=ex.Message;
+					FailureLog.Write("The acknowledgement of a received Direct message (patient "+patNum+") could not be stored, and is not sent",ex);
 				}
 				if(strErrorsAll!="") {
 					strErrorsAll+="\r\n";
@@ -719,8 +752,9 @@ namespace OpenPmsDentalBusiness {
 			try {
 				SendOldestUnsentAck(emailAddressFrom);//Send the ack(s) we created above.
 			}
-			catch {
+			catch(Exception ex) {
 				//Not critical to send the acks here, because they will be sent later if they failed now.
+				FailureLog.Write("The oldest unsent acknowledgement of a Direct message could not be sent. It is tried again with the next check",ex);
 			}
 			return strErrorsAll;
 		}
@@ -1232,7 +1266,7 @@ namespace OpenPmsDentalBusiness {
 							actionImport(GetPop3BodyEncoding(mimeMessage).GetString(arrayRawMessage));
 							countNewEmails++;
 						}
-						actionStoreUid(msgId);
+						ODCancellation.RunUncancellable(() => actionStoreUid(msgId));//A message that is stored is remembered, also when the user has cancelled meanwhile.
 						listMsgIdsDownloaded.Add(msgId);
 					}
 					catch(ThreadAbortException) {
@@ -1243,8 +1277,9 @@ namespace OpenPmsDentalBusiness {
 					catch(OperationCanceledException) {
 						throw;//The user cancelled (S3a-1b): the database layer refused the import's next write. Not a failed email; stop.
 					}
-					catch(Exception){
+					catch(Exception ex) {
 						//If one particular email fails to download, then skip it for now and move on to the next email.
+						FailureLog.Write("A downloaded e-mail of address "+emailAddress.EmailAddressNum+" could not be stored. It is downloaded again with the next check",ex);
 					}
 				}
 				client.Disconnect(true);//QUIT. Nothing is deleted from the server: no message was marked for deletion.
@@ -1508,7 +1543,7 @@ namespace OpenPmsDentalBusiness {
 				FailureLog.Write("A downloaded e-mail of address "+emailAddressInbox.EmailAddressNum+" could not be stored. It is downloaded again with the next check",ex);
 				return false;
 			}
-			EmailMessageUids.Insert(emailMessageUid);
+			ODCancellation.RunUncancellable(() => EmailMessageUids.Insert(emailMessageUid));//A message that is stored is remembered, also when the user has cancelled meanwhile.
 			return isNewEmail;
 		}
 
@@ -1744,15 +1779,31 @@ namespace OpenPmsDentalBusiness {
 		///If decryption succeeds, then EmailMessage SentOrReceived will be set to ReceivedDirect, the EmailMessage body will contain the decrypted body text, and a Direct Ack "processed" message will be sent back to the sender using the email settings from emailAddressReceiver.
 		///A signed message (multipart/signed) shows its content and keeps its signature as the attachment smime.p7s.
 		///Set isAck to true if decrypting a direct message, false otherwise.
-		///Setting sentOrReceivedUnencrypted only works for unencrypted emails.  Currently used by DBM so that it doesn't force the status to received.</summary>
+		///Setting sentOrReceivedUnencrypted only works for unencrypted emails.  Currently used by DBM so that it doesn't force the status to received.
+		///For a new message (emailMessageNum 0) an exception means that nothing was stored, and the attachment files written for it are deleted again. What fails after the message is stored (the summary of
+		///care, the acknowledgement) goes into the log only: the caller must remember the message as downloaded, or each check would add another copy.</summary>
 		public static EmailMessage ProcessRawEmailMessageIn(string strRawEmail,long emailMessageNum,EmailAddress emailAddressReceiver,bool isAck
 			,EmailSentOrReceived emailSentOrReceivedUnencrypted=EmailSentOrReceived.Received)
 		{
 			Meth.NoCheckMiddleTierRole();
+			List<EmailAttach> listEmailAttachesWritten=new List<EmailAttach>();
+			try {
+				return ReadAndStoreRawEmail(strRawEmail,emailMessageNum,emailAddressReceiver,isAck,emailSentOrReceivedUnencrypted,listEmailAttachesWritten);
+			}
+			catch {
+				DeleteAttachFiles(listEmailAttachesWritten);
+				throw;
+			}
+		}
+
+		///<summary>ProcessRawEmailMessageIn's work. listEmailAttachesWritten: the attachments whose files this call has written and that no stored message has yet.</summary>
+		private static EmailMessage ReadAndStoreRawEmail(string strRawEmail,long emailMessageNum,EmailAddress emailAddressReceiver,bool isAck,EmailSentOrReceived emailSentOrReceivedUnencrypted,
+			List<EmailAttach> listEmailAttachesWritten)
+		{
 			MimeKit.MimeMessage mimeMessage=RawEmailToMimeMessage(strRawEmail,out Encoding encodingRaw);
 			EmailMessage emailMessage=null;
 			if(IsMimeMessageEncrypted(mimeMessage)) {
-				return ProcessEncryptedEmailMessageIn(mimeMessage,strRawEmail,emailMessageNum,emailAddressReceiver,isAck);
+				return ProcessEncryptedEmailMessageIn(mimeMessage,strRawEmail,emailMessageNum,emailAddressReceiver,isAck,listEmailAttachesWritten);
 			}
 			//First check to see if attachments have already been digested for this email.
 			List<EmailAttach> listEmailAttaches=EmailAttaches.GetForEmail(emailMessageNum); //will return an empty list if emailmessagenum == 0
@@ -1764,6 +1815,9 @@ namespace OpenPmsDentalBusiness {
 				parseAttachments=false;
 			}
 			emailMessage=ConvertMimeMessageToEmailMessage(mimeMessage,parseAttachments,emailAddressReceiver);
+			if(parseAttachments) {
+				listEmailAttachesWritten.AddRange(emailMessage.Attachments);
+			}
 			emailMessage.RawEmailIn=strRawEmail;
 			//Set the Attachments on emailMessage if the attachments weren't parsed from strRawEmail.
 			if(!parseAttachments) {
@@ -1792,13 +1846,51 @@ namespace OpenPmsDentalBusiness {
 					emailMessage.PatNum=listPatientsMatched[0].PatNum;
 				}
 			}
-			if(emailMessageNum==0) {
-				Insert(emailMessage);//Also inserts all of the attachments in emailMessage.Attachments after setting each attachment EmailMessageNum properly.
-			}
-			else {
-				Update(emailMessage);
-			}
+			StoreReceived(emailMessage,listEmailAttachesWritten);
 			return emailMessage;
+		}
+
+		///<summary>Stores a message that was read from its raw text: a new one whole or not at all (InsertReceived), one already in the database with an update. Its attachments' files are the message's from then
+		///on. A new message is stored as one unit that a cancel does not split; a cancel before it stores nothing.</summary>
+		private static void StoreReceived(EmailMessage emailMessage,List<EmailAttach> listEmailAttachesWritten) {
+			if(emailMessage.EmailMessageNum==0) {
+				ODCancellation.ThrowIfCancellationRequested();
+				ODCancellation.RunUncancellable(() => InsertReceived(emailMessage));//Also inserts all of the attachments in emailMessage.Attachments after setting each attachment EmailMessageNum properly.
+				listEmailAttachesWritten.Clear();
+				return;
+			}
+			listEmailAttachesWritten.Clear();//An update that fails may have stored some of them.
+			Update(emailMessage);
+		}
+
+		///<summary>Does what belongs to a message that is stored. For a new one a failure goes into the log only and a cancel does not stop it: the message is there and must not be downloaded again. For one that
+		///was in the database before, the exception goes to the user, who asked for it.</summary>
+		private static void RunAfterStored(bool isNew,string textFailure,Action action) {
+			if(!isNew) {
+				action();
+				return;
+			}
+			try {
+				ODCancellation.RunUncancellable(action);
+			}
+			catch(Exception ex) {
+				FailureLog.Write(textFailure,ex);
+			}
+		}
+
+		///<summary>Deletes the files of attachments that no stored message has. Never throws.</summary>
+		private static void DeleteAttachFiles(List<EmailAttach> listEmailAttaches) {
+			for(int i=0;i<listEmailAttaches.Count;i++) {
+				try {
+					string attachFilePath=StoredFiles.TryGetAttachPath(listEmailAttaches[i]);
+					if(attachFilePath!=null && FileAtoZ.Exists(attachFilePath)) {
+						FileAtoZ.Delete(attachFilePath);
+					}
+				}
+				catch(Exception ex) {
+					FailureLog.Write("The file of an attachment of an e-mail that was not stored could not be deleted",ex);//Not its name: that can hold a patient's.
+				}
+			}
 		}
 
 		///<summary>ProcessRawEmailMessageIn for an encrypted message (S/MIME, application/pkcs7-mime), as before received mail moved to MimeKit: the
@@ -1806,8 +1898,9 @@ namespace OpenPmsDentalBusiness {
 		///reads any other (the Direct parser did before). A message that can't be decrypted is stored as ReceivedEncrypted, when it is new; for one
 		///already in the database the error is thrown, so the user sees it.</summary>
 		private static EmailMessage ProcessEncryptedEmailMessageIn(MimeKit.MimeMessage mimeMessage,string strRawEmail,long emailMessageNum,
-			EmailAddress emailAddressReceiver,bool isAck)
+			EmailAddress emailAddressReceiver,bool isAck,List<EmailAttach> listEmailAttachesWritten)
 		{
+			bool isNew=emailMessageNum==0;
 			EmailMessage emailMessage=ConvertMimeMessageToEmailMessage(mimeMessage,false,emailAddressReceiver);//Exclude attachments until we decrypt.
 			emailMessage.RawEmailIn=strRawEmail;//The raw encrypted email, including the message, the attachments, and the signature.  The body of the encrypted email is just a base64 string until decrypted.
 			emailMessage.EmailMessageNum=emailMessageNum;
@@ -1823,21 +1916,22 @@ namespace OpenPmsDentalBusiness {
 				//The decrypted message as the agent left it (the signature taken out, unwrapped if it was wrapped), read with MimeKit.
 				MimeKit.MimeMessage mimeMessageDecrypted=RawEmailToMimeMessage(Health.Direct.Common.Mime.MimeSerializer.Default.Serialize(incomingMessage.Message));
 				emailMessage=ConvertMimeMessageToEmailMessage(mimeMessageDecrypted,true,emailAddressReceiver);//If the message was wrapped, then the To, From, Subject and Date can change after decyption. We also need to create the attachments for the decrypted message.
+				listEmailAttachesWritten.AddRange(emailMessage.Attachments);
 				emailMessage.RawEmailIn=strRawEmail;//The raw encrypted email, including the message, the attachments, and the signature.  The body of the encrypted email is just a base64 string until decrypted.
 				emailMessage.EmailMessageNum=emailMessageNum;
 				emailMessage.SentOrReceived=EmailSentOrReceived.ReceivedDirect;
 				emailMessage.RecipientAddress=emailAddressReceiver.EmailUsername.Trim();
-				AddSenderSignatures(incomingMessage,emailMessage);
+				AddSenderSignatures(incomingMessage,emailMessage,listEmailAttachesWritten);
 			}
 			catch(Exception) {
 				//SentOrReceived will be ReceivedEncrypted, indicating to the calling code that decryption failed.
 				//The decryption step may have failed due to an untrusted sender, in which case the decrypting actually took place and the signature was extracted.
 				//We add the signature to the email message so it will show up next to the email message in the inbox and make it easier for the user to add trust for the sender.
 				if(incomingMessage!=null) {
-					AddSenderSignatures(incomingMessage,emailMessage);
+					AddSenderSignatures(incomingMessage,emailMessage,listEmailAttachesWritten);
 				}
 				if(emailMessageNum==0) {
-					Insert(emailMessage);
+					StoreReceived(emailMessage,listEmailAttachesWritten);
 					return emailMessage;//If the message was just downloaded, then this function was called from the inbox, simply return the inserted email without an exception (it can be decypted later manually by the user).
 				}
 				//Do not update if emailMessageNum<>0, because nothing changed (was encrypted and still is).
@@ -1879,32 +1973,34 @@ namespace OpenPmsDentalBusiness {
 					emailMessage.PatNum=listPatientsMatched[0].PatNum;
 				}
 			}
-			if(emailMessageNum==0) {
-				Insert(emailMessage);//Also inserts all of the attachments in emailMessage.Attachments after setting each attachment EmailMessageNum properly.
-			}
-			else {
-				Update(emailMessage);
-			}
+			StoreReceived(emailMessage,listEmailAttachesWritten);
 			if(ehrSummaryCcd!=null) {
-				ehrSummaryCcd.EmailAttachNum=emailMessage.Attachments[(int)ehrSummaryCcd.EmailAttachNum].EmailAttachNum;
-				EhrSummaryCcds.Insert(ehrSummaryCcd);
+				RunAfterStored(isNew,"The summary of care of received e-mail "+emailMessage.EmailMessageNum+" could not be stored",() => {
+					//From the database: storing many attachments at once does not give them their numbers. Without the number the summary would not follow the message to another patient (UpdatePatNum).
+					string actualFileName=emailMessage.Attachments[(int)ehrSummaryCcd.EmailAttachNum].ActualFileName;
+					ehrSummaryCcd.EmailAttachNum=EmailAttaches.GetForEmail(emailMessage.EmailMessageNum).FirstOrDefault(x => x.ActualFileName==actualFileName)?.EmailAttachNum??0;
+					EhrSummaryCcds.Insert(ehrSummaryCcd);
+				});
 			}
 			if(isAck) {
 				//Send a Message Disposition Notification (MDN) message to the sender, as required by the Direct messaging specifications.
 				//The MDN will be attached to the same patient as the incoming message.
-				SendAckDirect(incomingMessage,emailAddressReceiver,emailMessage.PatNum);
+				RunAfterStored(isNew,"The acknowledgement of received e-mail "+emailMessage.EmailMessageNum+" could not be made",() => {
+					SendAckDirect(incomingMessage,emailAddressReceiver,emailMessage.PatNum);
+				});
 			}
 			return emailMessage;
 		}
 
 		///<summary>Adds the sender's signing certificates the Direct agent took out of a decrypted message as smime.p7s attachments, so they show in the
 		///inbox's Sig column and the user can add trust for the sender.</summary>
-		private static void AddSenderSignatures(Health.Direct.Agent.IncomingMessage incomingMessage,EmailMessage emailMessage) {
+		private static void AddSenderSignatures(Health.Direct.Agent.IncomingMessage incomingMessage,EmailMessage emailMessage,List<EmailAttach> listEmailAttachesWritten) {
 			if(!incomingMessage.HasSenderSignatures) {
 				return;
 			}
 			for(int i=0;i<incomingMessage.SenderSignatures.Count;i++) {
 				EmailAttach emailAttach=EmailAttaches.CreateAttach("smime.p7s","",incomingMessage.SenderSignatures[i].Certificate.GetRawCertData(),false);
+				listEmailAttachesWritten.Add(emailAttach);
 				emailMessage.Attachments.Add(emailAttach);
 			}
 		}
