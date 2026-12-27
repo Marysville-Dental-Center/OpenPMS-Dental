@@ -1,0 +1,268 @@
+# READS-RD6: the Account and the claim windows, what an answer must carry
+
+Before piece RD-6 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the Account module shows and works out today, what one answer has to bring in its place, and what is missing in the specification.
+Nothing is switched on by this note, and no code of a screen came with it. Part 1 is the Account module, part 2 the claim windows: Edit Claim, Enter Payment, Insurance Claims and the insurance payments.
+
+**Compared:** the program's `AccountModules.GetAll` with all it calls, `ControlAccount.cs`, `ControlAccount.ClaimDelivery.cs` and `ControlAccount.ServiceDateView.cs`, and the claim windows named in part 2 with what they call, at `c289e7e5f`; OpenPMS-Dental-API at `f416ca6`. By reading only: the service's code was not read, and nothing was run or measured.
+
+AM is `Db Multi Table/AccountModules.cs`, CA `Main Modules/ControlAccount.cs`.
+
+**In short.** The specification has no screen for the Account. It has four operations that each answer a part (`getAccountAging`, `getAccountLedger`, `getAccountPatientBalances`, `getAccountServiceDateView`), none of them with `x-changed-by`, and no save names one.
+Their ledger has 10 facts for a row where the program's grid needs about 40, and it has no claims. So one operation is needed, here called **`getAccountModule`**, in the form of `getFamilyModule`.
+
+# Part 1. The Account module
+
+## 1. The answer
+
+### 1.1 The question
+
+`GET /accountmodules/{PatNum}`, permission `AccountModule`, with
+
+| Parameter | Today |
+|---|---|
+| `IsFamily` | "Entire Family" is chosen. The program then puts the guarantor's number in place of the patient's for everything it reads (AM `GetAll`). The answer must keep both numbers: the audit line, the notes and the insurance are the chosen patient's |
+| `DateFrom`, `DateTo` | the date range of the main tab. It cuts the rows after the running balance was worked out over all of them; what lies before comes as one amount (`BalanceForward`) |
+| `Parts` | 1.4 |
+
+A deleted or merged patient is answered; the program says so and clears the screen (CA `ModuleSelected`). An archived one without `ArchivedPatientSelect` is refused, as decided for S3 (B4).
+
+### 1.2 Always in it
+
+| | What | Today, and who works it out from now on |
+|---|---|---|
+| Family | the members with their ages and whether they were merged, the guarantor's notes, `OtherPatients` (payers and plan guarantors outside the family, subscribers) | `Patients.GetFamily`, read twice. The schemas of `FamilyModule` fit |
+| Aging | the four ages, the total, insurance and write-off estimate, balance after insurance of the family and of this patient, unearned, payment plans' amount due | From the guarantor's stored columns, worked out anew after the screen is shown. **The service answers the figures of now** (`getAccountAging` does). The window's own sums end: total less estimate, and the patient's stored `EstBalance` less their estimates (CA `FillAging`) |
+| Estimates in parts | expected payments and write-offs of claims that are not received, by claim, and how much of them is on claims not yet sent | `ClaimProcs.GetClaimProcEstimatesForPatients`, a read of its own at each fill, though the total comes from another place. **One source, so that the parts always add up to the total** |
+| Unearned in parts | by unearned type, hidden types left out; of the family and of everybody in its super family | `PaySplits.GetUnearnedForAccount`, summed in the window |
+| Balances | for each member, and for the family | the table "patient" (AM `GetPatientTable`), the sums of the rows. They must be the sums of the rows of this answer |
+| Entries | the rows of the main grid, 1.3 | AM `GetAccount` |
+| Balance forward | the balance before `DateFrom` | AM, a row of its own |
+| Payment plans | for each plan: patient, guarantor, kind (patient, dynamic, insurance, installment), category, date, closed or not, principal, total cost, paid, principal paid, balance, due now, accumulated due, whether it was charged too much | AM `GetPayPlans`; `PayPlans.GetOverChargedPayPlans` (nine reads); `PayPlans.GetOne` for each row of the grid. Which are shown (closed ones without a balance are hidden) stays with the program |
+| Repeating charges | the patient's, with `IsEnabled` | `RepeatCharges.Refresh` |
+| Problems | the claims of the entries that hold a procedure that is not completed, with the procedure's date, code, tooth and status | CA `ModuleSelected`, by a search in the rows; see D1 |
+
+### 1.3 The entries
+
+**All of the program's rule, none of its words.** The answer has one entry for each row that the grid has, in its order, with the facts from which `AccountModules` builds the text. The rule is `AccountModules.GetAccount`, which the service has as a port for statements ([api-reads.md, 3.1](../specs/api-reads.md#31-a-screens-operation)).
+
+Every entry: `Kind`, its keys, `PatNum`, `Date`, `ProvNum`, `ClinicNum`, `Charge`, `Credit`, and `Balance`, the running balance over **all** rows of the account, whatever the range or the page.
+
+| Kind | How rows are made of records | Facts beyond those |
+|---|---|---|
+| Procedure | completed ones. The amount is the fee times units, at least 1, less the write-off of a capitation. A Canadian lab fee follows its procedure | code, tooth, range, surface; `ProcNumLab`; billing note; invoice; signed or not; "do not bill"; not sent; in process (several visits); the breakdown: paid by patient, adjustments, paid by insurance, estimate, patient's portion |
+| Claim payment | one row for each claim, date, state, overpayment and supplemental payment. Transfers of claim payments are hidden, except those by total | claim, carrier, paid, write-off, finalized or not, payment plan, its procedures, supplemental or not, overpaid or underpaid |
+| Adjustment | one each | type, note, procedure, what was paid on it, invoice, whether it is sales tax |
+| Payment | one row for each date, payment plan, payment, patient and clinic. A payment whose money went to other families only has a row of 0.00. Hidden unearned types are left out; splits of payment plans by the version of payment plans | who paid, type, check number, the payment's own total, split or not, unearned type, transfer or not, note, its procedures and adjustments, whether it is attached to a payment plan |
+| Claim | every claim but preauthorizations; its amounts are not in the balance | type, status, carrier, date sent and received, fee, estimate, paid, write-off, deductible, patient's portion, reason for underpayment, its procedures, claim identifier |
+| Statement, invoice | the family's; with super family billing also those of the super family | kind, sent or not, mode, note, amount due of an invoice, document |
+| Payment plan, installment plan | by the version of payment plans: 1 a credit of the completed amount, 2 the charges and credits that are due, 3 credits only, 4 none | plan, charge, kind, principal and interest, note |
+
+**Order:** by date; within a date the kinds as in the table: procedures, adjustments, payments, claims, claim payments, payment plans, statements; within a kind by key, or by the time of entry when the practice uses random keys (`AccountLineComparer`); sales tax last in its date. A client cannot make this order from what it gets, so the service's order counts and has to be written down.
+
+**The program words it:** the description with its lines, the colour, abbreviations of clinic and provider, the first name or preferred name, "(unsent)", "In Process", the payment number when the practice shows it. `Description` of `getAccountLedger` is not used.
+
+### 1.4 Parts, only when asked for
+
+| Part | When the program asks |
+|---|---|
+| `Commlog` | when the screen is loaded; not beside a save that changed no commlog. Commlogs of the family, e-mails (without Direct's acknowledgements), forms of the patient, sheets that are not deleted and are no prescriptions; newest 1,000, the rest in the background. Whether automated entries are shown is a filter of the program |
+| `Insurance` | the insurance figures at the right: maximum, deductible, used, pending, remaining, for the first and second coverage and the family. The program shows them and no longer works them out from the claim history (CA `FillSummary`); discount plans too |
+| `HiddenSplits` | the tab of hidden unearned splits: the splits with their payment's note and date and their procedure |
+| `Ortho` | orthodontics are on: the first treatment day, months of treatment, last claim of the coverage, orthodontic cases with their procedures |
+| `SuperFamily` | super families are on: members, heads, custom fields, merged or not |
+| `PatFields` | a field is among the display fields of the Account |
+| `Breakdown` | "show breakdown" is on. It needs all payments, adjustments and claim rows of each procedure |
+| `ServiceDateView` | that view is chosen, in place of the entries: `getAccountServiceDateView` as a part, by the same rule as the report |
+| `PopUps` | as decided for every module (S3, B1) |
+
+### 1.5 How much
+
+- **Everything of the account is needed to work out one running balance.** So the service reads all of the family's rows each time, and only the answer can be small.
+- **An estimate, not a measurement:** a family of four, 20 years, two visits a year each with three procedures, a claim, two claim payments and a payment: about 1,100 entries. With 300 to 500 bytes each that is about 0.5 MB, and far less compressed.
+- **The newest 1,000 entries, with the figures of all.** `Next` brings the older ones in the background; `AsOf` of the pages must be compared, and a page of another state makes the program ask from the start. The grid is scrolled to the newest at first, so nobody waits for the old ones.
+- The budget stays that of [api-reads.md, 1.1](../specs/api-reads.md): one call, 90 ms by cable and 130 ms by Wi-Fi, of these at most 60 ms in the service. **It is measured on an account of this size first,** before the operation is fixed; the breakdown is what may not fit, therefore it is a part.
+
+### 1.6 What makes it old
+
+| Events | By |
+|---|---|
+| `procedure`, `claimproc`, `claim`, `claimpayment`, `payment`, `paysplit`, `adjustment`, `statement`, `payplan`, `payplancharge`, `payplanlink`, `installmentplan`, `repeatcharge`, `patient`, `patientnote`, `patplan`, `inssub`, `discountplansub`, `patfield`, `patientlink`; for the parts `commlog`, `emailmessage`, `sheet`, `formpat`, `document`, `orthocase`, `orthoproclink`, `orthoplanlink` | `PatNum` |
+| `insplan`, `benefit`, `carrier`, `definition`, `procedurecode`, `displayfield`, `deflink`, `patfielddef`, `discountplan` | all |
+
+Also the **date** (charges of payment plans that become due, ages of balances), **rights**, and the **preferences** `PayPlansVersion`, `BalancesDontSubtractIns`, `AgingCalculatedMonthlyInsteadOfDaily`, `ShowFeatureSuperfamilies`, `OrthoEnabled`, `OrthoDefaultMonthsTreat`, `OrthoClaimUseDatePlacement`.
+
+`Covers` must have more than the family: a payment by somebody else for a member, a payment of a member for another family, the patient or guarantor of a payment plan who is outside the family, and with super family billing or unearned money the super family.
+
+### 1.7 Rights
+
+- The program asks for `AccountModule` only and shows everything, also other clinics' rows. That stays ([api-reads.md, section 7](../specs/api-reads.md#7-permission)).
+- A user without `ClaimView` sees the claims' rows but cannot open one. That stays: the row is part of the balance's story.
+- Whoever may read the Account hears when it changes, as `system.screens_changed` with `PatNum`, also of a record they may not see.
+- **Opening is written to the audit trail** (AM `GetAll`), first and by the service. Not for `Openpms-Background`, an answer to a save, or Refresh.
+
+## 2. For the service
+
+The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, with our recommendation; **CLOSE (API)** the service adds it; **CLOSE (program)** the program adapts.
+
+| | What | Verdict |
+|---|---|---|
+| A1 | **`getAccountModule`** with the answer of section 1, `Covers`, `x-changed-by`, ETag and `AsOf` | CLOSE (API) |
+| A2 | **The entries' rule is `AccountModules.GetAccount`**, with claims, the grouping of payments and claim payments, the rows of 0.00, the versions of payment plans, Canadian lab fees and sales tax. `getAccountLedger` then answers from the same rule | CLOSE (API) |
+| A3 | **The order** is written into the description, oldest first; a page counts from the newest. `getAccountLedger` says only "newest first" | CLOSE (API) |
+| A4 | **One source for each figure:** the total after insurance, the estimate and its parts, the members' balances and the entries come from one reading. The stored `patient.EstBalance` is in none of them: nobody writes it any more once the Account's reads and saves are the API's | CLOSE (API) |
+| A5 | **The saves of the ledger and of claims name the screen** (`x-screens`), those of [4.2](../specs/api-reads.md#42-the-saves-answer-brings-the-screen) first. Payments, adjustments, claims made, received, split and deleted, claim payments, payment plans, repeating charges, statements, completed procedures from the Account, `updateAccountAging`. Those that can touch two families answer the one that was asked for | CLOSE (API) |
+| A6 | **Events:** a payment for a member of another family, and one taken away from it, must name both families' patients; `paysplit` has only `updated`. `stmtlink` has none: say which event an invoice sends for the procedures on it. `formpat` has only `deleted` | CLOSE (API) |
+| A7 | **Due today:** payment plan charges are issued by a job. The entries show what was issued; the plans' amounts due count to today. An answer of yesterday is old by `Date` | CLOSE (API) |
+| A8 | **Payment plans:** what `PayPlanEdit` expects for dynamic plans (total cost, not only what was issued), and whether a plan was charged too much, by `PayPlans.GetOverChargedPayPlans`, for all plans in one reading | CLOSE (API) |
+| A9 | **Insurance figures** by `InsPlans.GetInsUsedDisplay` and `GetPendingDisplay`, shown to be equal on the trial's data; each with the coverage it is for, `null` where the plan has no maximum | CLOSE (API) |
+| A10 | **Deliveries of claims:** the state of a claim's last delivery beside each claim's entry, in place of a call of its own after the screen is shown (CA `ClaimDelivery`) | CLOSE (API) |
+| A11 | **Aging that is due when the account is opened:** the program asks `updateAccountAging` today after the screen is shown, and buttons wait for it. With A4 nothing on the screen needs it. It is then needed only for what is stored for reports and billing, and the daily run does that | CLOSE (program), when A4 is there |
+| A12 | **`getAccountServiceDateView`** needs what a row of the program's view has and it lacks: clinic, procedure code, tooth and surface, the parent (payment, claim, plan) and expected insurance | CLOSE (API) |
+
+No question for the owner came up in this part.
+
+## 3. What the program does
+
+- `AccountReads` turns the answer into the raw tables that `AccountModules` makes its rows of, so the words and the grid stay one piece of code for the screen and for receipts that are printed here. The parts of `AccountModules` that sum and sort stay as the other side of the comparison until the release, and for statements until those come from the service only.
+- Choosing "Entire Family", a date range or the breakdown is a new question with the same screen; Refresh too. A click on a row, the filter of the commlog, closed payment plans and the selection for New Claim ask nothing.
+- **New Claim, Limited Statement and the like** take the numbers of the selected entries (`CreateClaimItem`) from the answer. With nothing selected they mean all rows: the program waits for the older pages first, or it would leave out old procedures without a word.
+- Windows that are opened from the Account read for themselves, as in S3.
+- The title bar's specialty and the check of the terminal (`TerminalActives`) are no part of the Account.
+- Loading runs in one call, so the four threads of AM `GetAll` end, and D3 with them.
+
+## 4. The program's own bugs
+
+| | Bug | Place | Fixed |
+|---|---|---|---|
+| D1 | With a date range, the warning "The following procedure(s) are incomplete and attached to claim(s)" also named completed procedures, when a claim is within the range and its procedure is not | CA `ModuleSelected` | now, with a test |
+| D2 | The super family's list names patients who were merged into others: the links are read for the patient's own family only | CA `GetCellTextSuperFamName`, AM `GetAll` | now, with a test |
+| D3 | Two of the parallel threads add their tables to the same `DataSet`, which is not made for that | AM `GetAll`, lines 118, 135 and 159 | with the move: there is one call |
+| D4 | The patient's portion on a claim's row takes the fee times units without "at least 1", which the procedure's own row has. A procedure with 0 units counts as 0 there | AM 1643 | with the move (A2) |
+| D5 | The family's estimate comes from the aging and its parts from the claim procedures, read at another moment: after a colleague's save they can differ until the next refresh | CA `FillInsEstBreakdown` | with the move (A4) |
+
+## 5. Slow today, or read twice
+
+46 trips for a change of patient with SPEED's changes, 92 to 120 ms by cable. Of these:
+
+- **Twice:** the family; the payment plans' charges, for the table and for the rows; the estimates, once more after the aging.
+- **For each row:** a payment plan (`PayPlans.GetOne`) to know whether it is dynamic, though the table has it; a payment for each hidden split; the name of each payer outside the family; the specialty of each member when the title bar shows it.
+- **For nothing:** the plans, benefits and claims of the family again after a save that changed only a payment or an adjustment; the discount plan of a patient who has insurance.
+- **Whole tables of a family where a sum is needed:** all claim procedures for the insurance figures, all charges of all payment plans.
+
+# Part 2. The claim windows
+
+CE is `Forms/FormClaimEdit.cs` with its parts, CS `FormClaimsSend.cs` (Insurance Claims), PB `FormClaimPayBatch.cs`, PL `FormClaimPayList.cs`, PE `FormClaimPayEdit.cs`, PT `FormClaimPayTotal.cs` (Enter Payment).
+
+**In short.** The specification has the saves of these windows and lists of single tables, but no answer for a window. Four operations are needed: one for Edit Claim, two for Insurance Claims (what waits, and the history), and one for an insurance payment with its claims; two lists are joined ones that `listClaimPayments` and `listClaims` cannot give.
+
+## 6. Edit Claim: `getClaimEdit`
+
+`GET /claims/{ClaimNum}/Edit`, permission `ClaimView`. The window is opened from more than 20 places, each of which reads the claim, the patient and the family first; all of them give the number only from now on.
+
+### 6.1 What it carries
+
+| | What | Today |
+|---|---|---|
+| Claim | the row whole, with `SeatHold` and `LegacySend` as in `getClaim`, and **its ETag, the one that `saveClaimEdit` takes**; condition codes, value codes, attachments with their kinds | the opener's `Claims.GetClaim`; `ClaimEdit.GetLoadData`; `ClaimAttachKinds` |
+| Patient and family | reference, clinic, missing or hidden teeth (Canada); of the family the names that the plans' description needs | `Patients.GetFamily`; `ToothInitials.GetPatientData` whole |
+| Both coverages | plan and subscription of the claim and of its second insurance: type (percentage, PPO, capitation), carrier, claim form, allowed fee schedule, blue book or not, order of the coverage, whether it is still the patient's | three reads for the whole family's plans. **A claim whose plan is gone is answered** with that fact: the program names the repair and closes |
+| Rows | the claim's claim procedures, labs too, each with its procedure: code, code sent, description facts, tooth, range, surface, fee with units, state, date, date of entry, site, provider, whether it is complete | `ClaimProcs.Refresh` and `Procedures.Refresh`: all of the patient, all years |
+| Rows beside them | the other claim procedures of the same procedures, of any coverage | from the same two reads. They are needed for Split, supplemental payments and what the other insurance paid |
+| Totals | fee, deductible, allowed, estimate, paid, write-off, patient's portion, of what is stored | summed while the grid is drawn (CE `ClaimProcRowHelper`), for a capitation claim 0. **The service's from now on;** what is typed in the grid and not saved is added up by the program (`ClaimPayEntry`), which has no other source |
+| Payments | each insurance payment on the claim: date, type, the amount **on this claim**, number, bank, note, partial or not, EOB there or not | `ClaimPayments.GetForClaim`; EOBs when the button is pressed |
+| Status history | entries with their user, newest first | `ClaimTrackings.RefreshForClaim` |
+| Sending | the clearinghouse the claim would go to with the clinic's overrides that concern the window (attachments allowed, kind of connection; **never its passwords**), whether it goes electronically, warnings of a send of which nobody knows; the last delivery and mailing; an ERA there or not | `Claims.GetQueueList` for one claim, in fact asked for the clearinghouse only; `Clearinghouses.OverrideFields` with the whole row; `ReadStateFromDb`, `LegacyOpenSends` and `getClaim` once more, after the window is shown |
+
+**Order of the rows,** to be stated: by line number, then the rows by total; a transfer directly behind the row of its procedure, or first when it has none; a lab behind its procedure, with the same status (and for supplemental payments the same date).
+
+**Parts, only when asked for:** `PaymentEntry` (6.3), `Narrative`, `OrthoBanding` (the claim that Ortho Payment goes to). Images to attach, perio exams and the claim form come with their own windows.
+
+### 6.2 Old, rights, amount
+
+- **Events by `ClaimNum`:** `claim`, `claimproc`, `claimpayment`, `claimattach`, `claimtracking`, `claimcondcodelog`, `claimvalcodelog`, `etrans`, `eobattach`, the claim's delivery, mailing, seat hold and legacy send; `procedure` by the procedures in the answer; `patplan`, `inssub` by `PatNum`; `insplan`, `carrier`, `definition`, `clearinghouse`: all.
+- **While somebody types, nothing is filled again.** The window says that the claim changed, and the save's ETag decides, as today (`ClaimSeen`, `ClaimProcsSeen`). Delivery and seat strip are read again at once, as today: nobody types there.
+- **Rights:** `ClaimSentEdit` or `PreAuthSentEdit` by the date sent, `ClaimDelete` by the date of entry, `InsPayCreate`, and `InsWriteOffEdit` by the oldest date of entry of the claim's procedures: the program needs these dates, all are in the rows. A claim of a clinic that is hidden from the user stays read-only and says so ([api-reads.md, section 7](../specs/api-reads.md#7-permission)).
+- **The lock of the window** ("one person at a time") is no part: taking it writes. It stays a call of its own, sent at the same moment as the question and not after it.
+- **Amount:** a claim has 1 to 30 procedures, so 5 to 40 KB, in place of all procedures and claim procedures of the patient. The budget of [1.1](../specs/api-reads.md) is not measured yet; until then 140 ms by cable and 160 ms by Wi-Fi, as Edit Appointment. It has about 18 reads today with the opener's, one after the other, so one call should be well below.
+- **After each action** (Total, By Procedure, Supplemental, Split, Finalize, Resend, attachments) the window reads the claim procedures again, all of the patient's, at some 20 places in CE. In future the save's answer brings the window's new state (A13).
+
+### 6.3 Enter Payment (By Procedure), Total, Supplemental, preauthorization's estimates, Edit Claim Procedure
+
+- They open with the rows Edit Claim has, and **ask nothing of their own.** PT reads all of the patient's procedures again today for the fees.
+- `PaymentEntry` carries what they need beyond: the blue book's rules and history for these plans and codes, valid insurance payment plans (`PayPlans.GetValidInsPayPlans`), snapshots of the estimates. It is asked for when a button of Enter Payment is pressed, or by itself in the background when the claim is sent and not received and the user may enter payments: then the button opens at once.
+- **Dividing a total among the procedures** (`ClaimProcs.ApplyAsTotalPayment`) is of typed amounts, so it stays the program's. What is saved goes through `receiveClaimPayment`, which works out what follows from it.
+- Edit Claim Procedure (`FormClaimProc`) has seven reads of its own when it is opened: what the other insurance paid and wrote off (from the rows beside them), the fees that apply, blue book log, insurance payment plans, orthodontic link. `previewClaimEstimates` has to answer them for a row that is not saved.
+
+## 7. Insurance Claims: `getClaimsToSend` and `getClaimHistory`
+
+`GET /claims/ToSend`, permission `ClaimSend`:
+
+- **Each claim that is waiting or probably sent** (`W`, `P`): claim, patient's name and number, date of service, carrier, clinic, provider, dental, medical or institutional, clearinghouse, electronic or paper and why, order of the coverage, codes of its procedures, custom tracking, whether it has old diagnosis codes, the warning of an open or doubtful send, last change. That is `ClaimSendQueueItem`; four reads today, and one more for the open sends.
+- **Order:** date of service, last name, first name, then the claim's number (E7). All are answered; the program filters by clinic, tracking, carrier, provider and code without asking again, and counts by clinic from it.
+- **Missing information is not part of it.** Checking stays an operation of its own (`validateClaims`), on opening only when the practice wants that (`ClaimsSendWindowValidatesOnLoad`). The program keeps its result by claim **and drops it when the claim's last change is another one** (E2).
+- Old by `claim`, `claimproc`, `claimattach`, `etrans`, legacy sends and deliveries, `patient`, `patplan`, `insplan`, `carrier`, `procedurecode`, `clearinghouse`: all, for every clinic the user may see. When a colleague sends a claim it leaves the list by itself.
+- 50 to 300 claims, up to about 100 KB. Budget as a worklist.
+
+`GET /claims/History`, permission `ClaimSend`, `DateFrom` (the program asks for the last 7 days), `DateTo`, `Types`: one entry for each transaction with patient, carrier (or the names the payer sent), clearinghouse, time, type, state of the acknowledgement, user, note, office number, number of carriers, ERA's number. Sorted by time, oldest first; the newest 1,000, the rest by `Next`. Canada's undone transactions are left out. It is asked beside the first, not after it.
+
+**On opening, the window fetches reports from the clearinghouses first,** and staff wait for it (CS `Load`, `FormClaimReports` by itself). That is no reading of a screen. For claims that the API sends, its workflow fetches them; for the program's own connections it stays, but behind the list and not before it.
+
+## 8. Insurance payments
+
+`GET /claimpayments/{ClaimPaymentNum}/Edit`, **`getClaimPaymentEdit`**, for PB and PE. Permission `InsPayCreate` or `InsPayEdit`; from Edit Claim `ClaimView`.
+
+- The payment with its ETag, whether an EOB is there, an ERA there, its deposit (date, account, amount, batch, whether it was made by itself and may still be changed: `ClaimPayments.HasAutoDeposit`).
+- **Its claims in their order,** each with date, clinic, status, carrier, patient, fee, amount on this payment; **and the sum of the amounts.** Whether the payment is complete (sum equal to the check) is worked out from it; the save checks it once more.
+- **The numbers of the rows 1, 2, 3 are the service's.** Today opening the window writes them when there is a gap (E3).
+- With `SecondaryClaims`, asked for when the payment is finished: the claims of the next insurance, with date and patient. The window reads each patient by itself for the message.
+
+`GET /claims/Outstanding`, **`listOutstandingClaims`**, `CarrierName` (part of it): claims that are sent, or have an amount without a payment, or (with the preference `ClaimPaymentNoShowZeroDate`) received ones without a payment since that date. The rule is `Claims.GetOutstandingClaims`, and the warning in it is part of the rule: the date is the one of receiving, never the date of service. Order: carriers that begin with the text first, then carrier, patient. Without a carrier this is every claim that is outstanding, so newest 1,000 and `Next`; staff look for the name or the claim's number, for which the service gets two filters when there is a `Next`.
+
+`GET /claimpayments/List`, **`listInsurancePayments`** for PL: by date of the check (10 days back), clinic and group; with EOB or not. `listClaimPayments` lacks the last. Sorted by date.
+
+Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments`) and needs its list: `Claims.GetInsPayNotAttachedForFixTool`. The old window for a payment (`FormClaimPayEditOld`) is reached from no button.
+
+## 9. For the service
+
+| | What | Verdict |
+|---|---|---|
+| A13 | **`getClaimEdit`** as in 6.1, and the saves of Edit Claim name it in `x-screens`: `saveClaimEdit`, `receiveClaimPayment`, `splitClaim`, `resendClaim`, `saveClaimProc`, `createSupplementalClaimProc`, `setPendingSupplementalClaimProc`, `createClaimPaymentBatch`, `attachClaimsToClaimPayment`, `detachClaimsFromClaimPayment`, `finalizeClaimPaymentDates`, `releaseClaimSeatHold`, `waitClaimSeatHold`, the attachments', `createClaimTracking` and `createClaimsFromProcedures` (which opens it). When the Account is open behind it, it is asked for with the same save | CLOSE (API) |
+| A14 | **ETag:** the claim's own (for the save) and the answer's (for "nothing changed") are two values and have to be told apart. A new status entry or a delivery must not make the save fail | CLOSE (API) |
+| A15 | **`PaymentEntry`,** and `previewClaimEstimates` for a claim procedure that is not saved, with all that `FormClaimProc` reads | CLOSE (API) |
+| A16 | **`getClaimsToSend`** and **`getClaimHistory`** as in 7. `sendClaims`, `markClaimsPrinted`, `undoClaimSends`, `beginLegacyClaimSend`, `finishLegacyClaimSend`, `settleLegacyClaimSend` and `deleteClaimWithProcedures` name them | CLOSE (API) |
+| A17 | **A claim that was received meanwhile** must be refused too. `sendClaims` refuses one that was sent (`already_sent`), but says of a received one that it keeps its status, so it would go again; `beginLegacyClaimSend` names only sent ones as well. E1 shows how such a claim gets into a batch | CLOSE (API) |
+| A18 | **`getClaimPaymentEdit`, `listOutstandingClaims`, `listInsurancePayments`** and the list for Insurance Payment Fix, as in 8 | CLOSE (API) |
+| A19 | **Events:** `claimpayment` with the numbers of its claims and patients; `eobattach` with payment or preauthorization; `etrans` with its claim; `claimcondcodelog`, `claimvalcodelog` and `claimtracking` with the claim | CLOSE (API) |
+| A20 | **Row numbers of a payment** are kept without a gap by the saves, and an answer numbers them without writing | CLOSE (API) |
+| A21 | **Who may open a payment from the list** (PL): the list opens with `InsPayCreate` or `InsPayEdit`, but a double click asks for `InsPayCreate` only, also to look. Somebody who has only `InsPayEdit` sees the list and can open nothing. Recommendation: whoever may open the list may open a payment; what they may change stays as decided for finished and unfinished ones | OWNER |
+| A22 | **Clinics:** Insurance Payments with "All", the outstanding claims and the history show rows of clinics that are hidden from the user; Insurance Claims does not. Recommendation: the lists show the user's clinics only, but a payment that is opened shows all its claims, or its sum would be wrong | OWNER |
+
+## 10. What the program does
+
+- One answer in place of `ClaimEdit.LoadData`; the grid's words, colours, "Not Final", descriptions (`Procedures.GetClaimDescript`), the identifier of the claim and the preselected status stay the program's.
+- The window opens with its frame and fills; Save, Send and Enter Payment are grey until the answer and the lock are there.
+- The openers' reads of claim, patient and family end, and the sentences for "claim deleted" and "patient gone" are said in one place.
+- The incomplete procedures that stop a new claim are in the rows; the read after the window is shown ends.
+- Printing a claim, the forms and the attachments' files are the service's or come with their own pieces.
+
+## 11. The program's own bugs in these windows
+
+| | Bug | Place | Fixed |
+|---|---|---|---|
+| E1 | **A claim that a colleague has sent or received meanwhile was sent again.** Send E-Claims and Validate read the selected claims once more before they go, but looked at the status in the old list. So the claim stayed selected. While the program sends by itself, the claim went to the payer a second time; while the API has the claims, it refuses the whole batch for a sent one, and sends a received one | CS `RefreshAndValidateSelections` | now, with a test |
+| E2 | The list keeps a claim's old row at every refresh, to keep the missing information: another carrier, clinic, date or tracking entered meanwhile is not shown until the claim is validated or the window opened again. The missing information stays too when it was corrected | CS `FillGrid` | with the move |
+| E3 | Looking at an insurance payment writes: the rows' numbers are saved when there is a gap, by opening it, without Save | PB `FillGrids` | with the move (A20) |
+| E4 | The lists of qualifiers for the date of illness and the other date have each entry twice after Split, Resend, or a seat date's change, and once more each time | CE `FillForm` | with the move |
+| E5 | Outstanding claims: a carrier typed in small letters is found, but does not come first | `Claims.GetOutstandingClaims` | with the move |
+| E6 | After a preview in Insurance Claims the row at the same place is selected, not the same claim: when the claim was printed and left the list, it is the next one | CS `gridMain_CellDoubleClick` | now, with a test |
+| E7 | Claims of one day and one name, as a patient's two for two plans, stood in no fixed order, in the list and in the file that is sent | `Claims.GetQueueList` | now, with a test |
+
+## 12. Slow today, or read twice
+
+- Edit Claim: the whole family's plans, and all procedures and claim procedures of the patient, to show a few rows; the procedures once more after the window is shown; the claim's list row with four reads to find the clearinghouse; the claim itself up to three times (opener, delivery, seat hold).
+- Insurance Claims: waits for the clearinghouses' reports; reads its list again after every preview, and all of it for one claim.
+- An insurance payment: all outstanding claims again after every claim that is opened, although only one can have changed; the numbers of rows saved one by one, two calls for each step up or down; one patient by itself for each line of the message about secondary claims.
+
+## Not read
+
+The service's code. What the windows opened from the Account read (payments, payment plans, statements, adjustments): each comes with its own piece. Printing of statements and claims, EDI files, ERAs' windows, the clearinghouses' reports. Plug-ins.
