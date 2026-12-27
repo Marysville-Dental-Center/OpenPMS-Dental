@@ -355,7 +355,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			DateTimeOffset dateTimeDue=DateTimeOffset.Now.AddMinutes(-PredetSettings.GetQuietMinutes());
-			bool isDue=predetRead.Items.Any(x => predetRead.Find(x.ProcNum)?.State==PredetLogic.STATE_WAITING && (x.DateTDecided==null || x.DateTDecided<=dateTimeDue));
+			bool isDue=predetRead.Items.Any(x => PredetLogic.IsToSend(predetRead.Find(x.ProcNum)) && (x.DateTDecided==null || x.DateTDecided<=dateTimeDue));
 			if(!isDue) {
 				return;
 			}

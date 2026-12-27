@@ -33,7 +33,7 @@ plans show the column read-only, as presented.
 |---|---|
 | (blank) | Not a candidate, not decided. |
 | `?` | A **candidate** not yet decided: a code the patient's carrier lists (`carrier.PreAuthCodes`) or the practice's own list (below). Highlighted as the `[PreAuth]` flag is today. |
-| ☑ | The provider said yes; the predetermination is waiting to go (section 3). |
+| ☑ | The provider said yes; the predetermination is waiting to go (section 3). Also a procedure in an unsent preauthorization that somebody made by hand, with no decision: a person sends that one, never the program. |
 | ☐ | The provider said no. The candidate highlight, the Chart reminder and the appointment's PreAuth tag stop for this procedure. |
 | `Sent 12/06` | Sent; the answer is expected around the date shown on hover (section 5). |
 | `$820 / $430` | Answered: plan pays / patient pays, from the payer's answer; the treatment plan's estimate uses it. Hover: the payer's notes and the date the estimate lapses. |

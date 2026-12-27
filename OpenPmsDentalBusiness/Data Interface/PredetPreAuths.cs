@@ -62,7 +62,7 @@ namespace OpenPmsDentalBusiness {
 			if(patient==null) {
 				return predetRunResult;
 			}
-			List<long> listProcNumsWanted=listStates.Where(x => x.State==PredetLogic.STATE_WAITING).Select(x => x.ProcNum).Union(listProcNumsRenewed).ToList();
+			List<long> listProcNumsWanted=listStates.Where(PredetLogic.IsToSend).Select(x => x.ProcNum).Union(listProcNumsRenewed).ToList();
 			if(listProcNumsWanted.Count==0) {
 				return predetRunResult;
 			}

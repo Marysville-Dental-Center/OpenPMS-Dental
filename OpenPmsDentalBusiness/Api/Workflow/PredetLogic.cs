@@ -88,6 +88,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string STATE_DECLINED_OPTION="DeclinedOption";
 		public const string DECISION_YES="Yes";
 		public const string DECISION_NO="No";
+
+		///<summary>The provider said yes and it is not sent yet: the program makes and sends it by itself. The API says Waiting also for a procedure in an
+		///unsent preauthorization that somebody made by hand, with no decision: a person sends that one.</summary>
+		public static bool IsToSend(WorkflowPredetermination? workflowPredetermination) {
+			return workflowPredetermination?.State==STATE_WAITING && workflowPredetermination.Decision==DECISION_YES;
+		}
 		///<summary>The two boxes (U+2611, U+2610).</summary>
 		public const string TEXT_YES="☑";
 		public const string TEXT_NO="☐";
@@ -174,7 +180,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					predetCell.Kind=PredetCellKind.Yes;
 					predetCell.Text=TEXT_YES;
 					predetCell.IsToggleable=true;
-					predetCell.ToolTip="A predetermination will be sent for this procedure. Click to send none.";
+					predetCell.ToolTip=IsToSend(workflowPredetermination) ? "A predetermination will be sent for this procedure. Click to send none."
+						: "This procedure is in a preauthorization that was made by hand and is not sent yet: send it from Insurance Claims. Click to send none.";
 					if(isInDoubt) {
 						predetCell.Text=TEXT_IN_DOUBT;
 						predetCell.IsHighlighted=true;
@@ -463,7 +470,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		#region Preauthorizations the program makes
 		///<summary>Which procedures the program puts in a new preauthorization and which waiting claims it sends (design section 3), for one patient:
-		///each procedure the API has as Waiting (or the provider asked again after it lapsed, listProcNumsRenewed) that is still treatment planned and
+		///each procedure the provider said yes to that is not sent yet (IsToSend; or the provider asked again after it lapsed, listProcNumsRenewed) that is still treatment planned and
 		///in no unsent preauth claim of the primary plan goes into a new one; an unsent (W) preauth claim of the primary plan that holds such a procedure
 		///is sent. Design section 8: a procedure only declined options hold (listProcNumsDeclinedOnly, TreatPlanDeclines.GetDeclinedOnly; the API says
 		///DeclinedOption) is never put in one, sent, or reported, whatever the API's state or a renewal says. Pure.</summary>
@@ -471,7 +478,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			PatPlan? patPlanPrimary,long planNumPrimary,List<ClaimProc> listClaimProcs,List<Claim> listClaims,IEnumerable<long>? listProcNumsDeclinedOnly=null)
 		{
 			PredetPlan predetPlan=new PredetPlan();
-			HashSet<long> hashSetWanted=new HashSet<long>(listStates.Where(x => x.State==STATE_WAITING).Select(x => x.ProcNum));
+			HashSet<long> hashSetWanted=new HashSet<long>(listStates.Where(IsToSend).Select(x => x.ProcNum));
 			hashSetWanted.UnionWith(listProcNumsRenewed);
 			if(listProcNumsDeclinedOnly!=null) {
 				predetPlan.ListProcNumsDeclinedOnly=hashSetWanted.Intersect(listProcNumsDeclinedOnly).OrderBy(x => x).ToList();

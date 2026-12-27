@@ -19,7 +19,7 @@ and each procedure's state, and files the follow-up tasks.
 
 1. Open the patient's current treatment plan. The **Predet** column, first in the procedure grid, shows each treatment-planned procedure:
    - `?` (red): a code the patient's carrier or the practice lists for a predetermination, not decided yet.
-   - ☑: a predetermination will be sent. ☐: none. Blank: not decided, not a listed code.
+   - ☑: a predetermination will be sent (one that somebody made by hand is sent from Insurance Claims). ☐: none. Blank: not decided, not a listed code.
    - `Sent 12/06`, `$820.50 / $430` (the plan pays / the patient pays) and `Lapsed`, as the payer's answer comes in.
    - `Declined 12/10`: the patient chose another treatment option on that day, and only the options they declined hold this procedure.
      It cannot be changed and no predetermination is sent for it. If the provider saves the option again, the procedure counts again,

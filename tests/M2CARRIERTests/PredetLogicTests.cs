@@ -365,6 +365,26 @@ namespace M2CARRIERTests {
 			Assert.AreEqual(PLAN_PRI,predetPlan.PlanNum);
 		}
 
+		///<summary>The API says Waiting also for a procedure in an unsent preauthorization that somebody made by hand, with no decision: a person sends
+		///it. It goes by itself only when it also holds a procedure the provider said yes to.</summary>
+		[TestMethod]
+		public void Plan_MadeByHand_WithoutADecision_IsNotSentByItself() {
+			PatPlan patPlan=new PatPlan { PatPlanNum=7,PatNum=5,InsSubNum=70,Ordinal=1 };
+			WorkflowPredetermination byHand=State(PredetLogic.STATE_WAITING,x => { x.ProcNum=11; x.Decision=null; });
+			List<Procedure> listProcedures=new List<Procedure> { Proc(11),Proc(12) };
+			List<ClaimProc> listClaimProcs=new List<ClaimProc> {
+				new ClaimProc { ProcNum=11,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=900 },
+				new ClaimProc { ProcNum=12,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=900 } };
+			List<Claim> listClaims=new List<Claim> { new Claim { ClaimNum=900,ClaimType="PreAuth",ClaimStatus="W" } };
+			Assert.IsTrue(PredetLogic.GetPlan(new List<WorkflowPredetermination> { byHand },Array.Empty<long>(),listProcedures,patPlan,PLAN_PRI,listClaimProcs,
+				listClaims).IsEmpty);
+			StringAssert.Contains(PredetLogic.GetCell(true,byHand,_cultureUs).ToolTip,"send it from Insurance Claims");
+			PredetPlan predetPlan=PredetLogic.GetPlan(new List<WorkflowPredetermination> { byHand,State(PredetLogic.STATE_WAITING,x => x.ProcNum=12) },
+				Array.Empty<long>(),listProcedures,patPlan,PLAN_PRI,listClaimProcs,listClaims);
+			CollectionAssert.AreEqual(new long[] { 900 },predetPlan.ListClaimNumsToSend);
+			Assert.AreEqual(0,predetPlan.ListProcNumsToCreate.Count);
+		}
+
 		[TestMethod]
 		public void Plan_NoInsurance_IsAReason_NothingWanted_IsEmpty() {
 			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> { State(PredetLogic.STATE_WAITING,x => x.ProcNum=11) };
@@ -527,7 +547,8 @@ namespace M2CARRIERTests {
 		#endregion The follow-up settings and the appointments' copy
 
 		private static WorkflowPredetermination State(string state,Action<WorkflowPredetermination>? actionMore=null) {
-			WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination { PatNum=5,ProcNum=1,State=state };
+			WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination { PatNum=5,ProcNum=1,State=state,
+				Decision=state==PredetLogic.STATE_WAITING ? PredetLogic.DECISION_YES : null };
 			actionMore?.Invoke(workflowPredetermination);
 			return workflowPredetermination;
 		}

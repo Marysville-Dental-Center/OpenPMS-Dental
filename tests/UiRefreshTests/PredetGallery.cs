@@ -344,8 +344,8 @@ namespace UiRefreshTests {
 			System.Globalization.CultureInfo culture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
 			List<(string Name,string Text)> listHovers=new List<(string,string)> {
 				("candidate",PredetLogic.GetCell(true,null,culture).ToolTip),
-				("ticked",PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=12,State=PredetLogic.STATE_WAITING },culture).ToolTip),
-				("readonly",PredetLogic.MakeReadOnly(PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=12,State=PredetLogic.STATE_WAITING },culture),
+				("ticked",PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=12,State=PredetLogic.STATE_WAITING,Decision=PredetLogic.DECISION_YES },culture).ToolTip),
+				("readonly",PredetLogic.MakeReadOnly(PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=12,State=PredetLogic.STATE_WAITING,Decision=PredetLogic.DECISION_YES },culture),
 					"A saved treatment plan shows the decisions read-only.").ToolTip),
 				("sent",PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=13,State=PredetLogic.STATE_SENT,DateSent=new DateOnly(2026,12,6),
 					DateExpected=new DateOnly(2026,12,13) },culture).ToolTip),

@@ -78,6 +78,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   have the warning "May have been sent", and Open PMS asks before they are sent again ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
   And when nobody knows whether claims went out, the message no longer says to send them again if the clearinghouse does not list them: a claim can be listed late. It says to ask the clearinghouse first (in Canada the carrier or
   the network), and the question before a send asks the same. The claim's warning in Send Claims says so too.
+- **A preauthorization made by hand is no longer sent by itself.** Open PMS sends by itself only what the provider ticked in the Predet column.
+  One that somebody made with the PreAuthorization button waits in Insurance Claims until a person sends it.
 - **A predetermination of which nobody knows whether it went** is no longer reported as one that the clearinghouse did not take, which could make staff send it twice. The Treatment Plan's Predet column shows **Sent?** and
   says to ask first, and the alert says it too once the API knows the reason ([how-to](../how-to/decide-predeterminations.md)).
 - **Database Maintenance and balances:** **Pay Plan Payments** and **Conversion Payment Dates** left the balances of the families they changed as they were until the next aging. They are brought up to date at the
