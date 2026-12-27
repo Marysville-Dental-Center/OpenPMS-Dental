@@ -88,8 +88,10 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				apiOperation=ApiOperations.SaveTreatPlanEdit;
 				jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,treatPlanOld.TreatPlanNum,() => {
 					(TreatPlan treatPlanStored,string eTag)=TreatPlanCalls.Read(treatPlanOld.TreatPlanNum);
-					if(treatPlanStored.TPStatus!=treatPlanOld.TPStatus || !IsOneOf(treatPlanStored.Heading,treatPlan.Heading,treatPlanOld.Heading)
-						|| !IsOneOf(treatPlanStored.Note,treatPlan.Note??"",treatPlanOld.Note) || !IsOneOf(treatPlanStored.TPType,treatPlan.TPType,treatPlanOld.TPType))
+					//Only what is sent can take away what somebody else wrote: a text that nobody touched here is theirs, and is kept, as the program does it.
+					if(treatPlanStored.TPStatus!=treatPlanOld.TPStatus || (body.ContainsKey("Heading") && !IsOneOf(treatPlanStored.Heading,treatPlan.Heading,treatPlanOld.Heading))
+						|| (body.ContainsKey("Note") && !IsOneOf(treatPlanStored.Note,treatPlan.Note??"",treatPlanOld.Note))
+						|| (body.ContainsKey("TPType") && !IsOneOf(treatPlanStored.TPType,treatPlan.TPType,treatPlanOld.TPType)))
 					{
 						throw SetupListCalls.MakeChangedElsewhere(apiOperation,TreatPlanCalls.What);
 					}

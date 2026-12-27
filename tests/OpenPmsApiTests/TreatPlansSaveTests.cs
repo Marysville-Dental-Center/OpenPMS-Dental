@@ -220,6 +220,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Mine.",treatPlan.Note,"The window keeps what was typed.");
 		}
 
+		///<summary>The program stores only what was changed in the window, so two people who change different texts both keep theirs.</summary>
+		[TestMethod]
+		public void EditPlan_AnotherTextChangedElsewhere_BothAreKept() {
+			(B.TreatPlan treatPlan,B.TreatPlan treatPlanOld)=_kit.Open(B.TreatPlanStatus.Active);
+			_kit.ServePlan(ApiOperations.SaveTreatPlanEdit);
+			_kit.Change("Heading","Named at the other desk");
+			_kit.Change("TPType","Discount");
+			treatPlan.Note="Mine.";
+			TreatPlanSaves.SaveCurrent(treatPlan,treatPlanOld,false,Procs(41));
+			AssertJson("{'Note':'Mine.','ProcNums':[41]}",_kit.GetBody());
+			Assert.AreEqual("Mine.",_kit.GetStored().Note);
+			Assert.AreEqual("Named at the other desk",_kit.GetStored().Heading);
+			(treatPlan,treatPlanOld)=_kit.Open(B.TreatPlanStatus.Inactive);
+			_kit.Change("Heading","Named at the other desk");
+			Assert.Throws<ApiPreconditionFailedException>(() => TreatPlanSaves.SaveCurrent(treatPlan,treatPlanOld,true,Procs(41)),"Make Active sends the heading always, which would take away the other one.");
+		}
+
 		///<summary>What the program's save and its next audit leave: a procedure completed meanwhile is off the plan, one on an appointment by now is on the active plan.</summary>
 		[TestMethod]
 		public void EditPlan_TheProceduresAreThoseStillPlanned() {
