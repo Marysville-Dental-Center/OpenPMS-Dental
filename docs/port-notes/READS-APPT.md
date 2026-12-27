@@ -135,3 +135,108 @@ Predetermination states, payer history, scheduling releases, the visit summary a
 1. B1, B2 and B3 above.
 2. The history of claim lines is asked for before the plans are loaded, so each plan is read singly (AE 27 and 28 in the wrong order); after the move it is not read at all.
 3. The coverage is checked without the plans that are already there, one trip for each (FAE 226).
+
+# Part 2. The lists beside the schedule
+
+The confirmation list, the unscheduled list, the planned tracker and the ASAP list (with its Recalls tab), opened from Lists in the Appointments module. Each stays open beside the schedule while staff work through it, reads once when it opens, again on Refresh and
+after each of its own actions, and never by itself. Their budget was not measured; proposed as for a small screen: **1 call to fill, 0 after a save that brings the list back**, and the figures measured both ways before the switch.
+
+CL is `Forms/FormConfirmList.cs`, UN `Forms/FormUnsched.cs`, PL `Forms/FormTrackNext.cs`, AS `Forms/FormASAP.cs`.
+
+## E. What there is, and what is missing
+
+| List | Today | In the specification | Verdict |
+|---|---|---|---|
+| Confirmation | 1 query over five tables (AP `GetConfirmList`) | nothing: `listAppointments` has no patient, no contact, no day of booking and no recall filter | an operation of its own |
+| Unscheduled | 2: the appointments, then the names (AP `RefreshUnsched`) | `listAppointments` with `AptStatuses` and dates: no filter by site, code or either provider; no names; not only active patients | an operation for this and the next two |
+| Planned | 2, the same (AP `RefreshPlannedTracker`) | the same, and nothing says "not scheduled yet" | with it |
+| ASAP, appointments | 1 to 3, and the names (AP `RefreshASAP`) | `listAsapAppointments`: bare rows; `ProvNum` without the hygienist; no site, no codes | replaced by it |
+| ASAP, recalls | 3 (`Recalls.GetRecallList` with isAsap, then the rows again) | `listRecallList`: no ASAP, no number of reminders, no codes, no billing type, no interval | the missing filters and fields |
+
+**Two operations** (names proposed): `listConfirmations`, `GET /appointments/Confirmations`, and `listAppointmentWorklist`, `GET /appointments/Worklist?List=Unscheduled|Planned|Asap`. The three share their rows, filters and columns and differ in few rules (F2).
+
+**For all of them:**
+
+- **Rights:** `AppointmentsModule`. The windows ask for nothing beyond the module they are opened from; their actions have rights of their own, which the service checks.
+- **Clinics:** `ClinicNum` left out means all, 0 the appointments without a clinic. For a user limited to clinics "all" is **all of theirs**: the service answers no others, whatever is asked. With the preference `EnterpriseApptList` the windows do not offer "All"; that stays the program's.
+- **Long lists:** the unscheduled and planned lists can hold thousands of rows when no dates are set. Pages as elsewhere, 1,000 rows, in one fixed order (F4); the program draws the first and fetches the others in the background, and Select all waits for them.
+- **`Covers`:** each patient of the rows, and with families grouped, or for the guarantor's contact, their guarantors.
+- **An open list does not fill again by itself.** Staff work down it, call and tick; a row that leaves or moves under the pointer is worse than an old one. On an event (`appointment.*`, `patient.*` of `Covers`; for ASAP `recall.*`) the window only shows that something changed, beside Refresh.
+  Rows that its own save changed come with the save's answer. This is today's behaviour, with the notice added.
+
+## F. What the answers must carry
+
+### F1. Confirmation list
+
+**Filters:** `DateFrom`, `DateTo` (days, both included); `ProvNum`; `ClinicNum`; `Confirmed`; `Kind`; `IsGroupedByFamily`.
+
+- **Which appointments:** Scheduled (and the old status ASAP, 4, while rows have it).
+- **`ProvNum`:** the provider of an appointment that is not hygiene, the hygienist of one that is. Not either of the two, unlike the other lists.
+- **`Kind`:** `All`; `Recall`: at least one procedure on it has a hygiene code **and** the patient has a completed procedure of any day; `NotRecall`: the contrary of that; `HygienePrescheduled`: the appointment is hygiene or has a hygiene code, **and** it was made more than
+  two months before its day, or nobody knows when.
+- **Order:** by time, then number. Grouped: by the time of the family's **last** appointment in the range (whatever the other filters leave out), then guarantor, then time. The program marks a family's rows itself.
+
+**A row:** `AptNum`, `ETag`, `AptDateTime`, `DateTimeAskedToArrive`, `Confirmed`, `ProcDescript`, `Note`, `ProvNum`, `ProvHyg`, `IsHygiene`, `ClinicNum`;
+**`DateTimeScheduled`**: when it was made, from the log's entry `AppointmentCreate` for it, null when there is none ("Unknown"); of several entries the first (G1);
+the patient's `PatNum`, `LName`, `FName`, `Preferred`, `AgeYears`, `ClinicNum`, `PriProv`, `HmPhone`, `WkPhone`, `WirelessPhone`, `TxtMsgOk`, `Email`, `PreferConfirmMethod`, `AddrNote`, `Premed`, `MedUrgNote`;
+the guarantor's `PatNum`, `FName`, `ClinicNum`, `WirelessPhone`, `TxtMsgOk`, `Email`, `PreferConfirmMethod`. The birth date is not needed, only the age.
+
+**With `Parts=Addresses`**, for postcards and labels: address, city, state and zip of patient and guarantor, the guarantor's last name, `MiddleI`. Asked for with `AptNums` of what is selected, when staff print.
+
+**The program:** which contact is shown (by the preferred method, or the guarantor's cell, text or e-mail when families are grouped), "Premedicate" before the medical note, colours, and the messages (`PatComm`): what they need is in the row, so the second read of the appointments before e-mails and texts
+goes (CL 556, 812, 1017).
+
+### F2. Unscheduled, planned, ASAP
+
+**Filters for all three:** `ProvNum` (**provider or hygienist**), `SiteNum` (of the patient), `ClinicNum` (of the appointment), `CodeFrom` and `CodeTo` (procedure codes as text, both included), `DateFrom` and `DateTo`, `Order`.
+
+| | Unscheduled | Planned | ASAP |
+|---|---|---|---|
+| Status | UnschedList; with `IncludeBroken` also Broken | Planned | priority ASAP; Scheduled, UnschedList, Broken, Planned, or those of `AptStatuses` |
+| Left out | | one that another appointment has as `NextAptNum` | a planned one that another appointment has as `NextAptNum` |
+| Patients | status Patient or Prospective | status Patient | any |
+| Dates | of the appointment; without `DateTo` no end | the same | none |
+| Codes | a treatment planned procedure on it (`AptNum`) with such a code, and its own date in the range too (G5) | the same by `PlannedAptNum` | any procedure on it with such a code, whatever its status |
+| Order | status, name or date | status, name or date | date |
+
+- **Without a date:** an unscheduled appointment that never had one has 0001-01-01. It is listed when `DateFrom` is empty and not otherwise, as today.
+- **A row:** `AptNum`, `ETag`, `AptDateTime`, `AptStatus`, `UnschedStatus`, `ProvNum`, `ProvHyg`, `IsHygiene`, `ClinicNum`, `ProcDescript`, `Note`, `Pattern` (the ASAP list shows the length), `Priority`; the patient's `PatNum`, `LName`, `FName`, `MiddleI`, `Preferred`, `PatStatus`.
+- **Before the pinboard** the program reads more today, one appointment after the other (AS 309 to 323): the patient's status, whether a planned one has a completed procedure, and whether it is on the schedule already. Proposed in the row: `PatStatus` (above), `HasCompletedProcedures`,
+  `ScheduledAs` (number and status of the appointment that has it as `NextAptNum`; always null where such rows are left out), `IsScheduleRestricted` (UN 164 asks it for each).
+- **The planned list with "Released" ticked** joins the releases (`listSchedulingReleases`, one call for each open state) with the list, and then reads the time of appointments that releases name, one after the other (`SchedulingReleases_GetText`). Proposed: `HasOpenRelease` as a filter, and with it in the row the
+  release with the appointment's time. Then this is 1 call as well.
+
+### F3. ASAP recalls
+
+`listRecallList` with these filters added: `Priority`, `NumReminders` (0 to 5, or `6` for six and more), `CodeFrom` and `CodeTo` (recall types whose triggers have such a code). In the row added: `RecallInterval`, `BillingType`, `GuarantorEmail`, `ETag`. With `Priority=ASAP`:
+
+- not scheduled; the patient's status Patient; due in the range;
+- **whatever the preferences say of days since the last reminder and of the highest number of reminders;** but "disabled until" a date or a balance still counts, the balance being the family's, less the insurance estimate unless `BalancesDontSubtractIns`;
+- a reminder is a log entry of the type Recall after the recall's previous date; the number is that of the different days;
+- `ProvNum`: primary **or** secondary provider;
+- by due date. Grouped: by the family's latest due date in the range, then guarantor.
+
+### F4. Orders
+
+Fixed and complete, so that a page never repeats or loses a row: by status as **the name of the definition**, then `AptDateTime`; by name: last name, first name; by date; each then by `AptNum`.
+
+### F5. The saves
+
+- `confirmAppointments`, `setAppointmentsPriority`, `updateRecall`, `deleteAppointments` and `saveAppointmentEdit` should offer these lists in `x-screens`, with the list's own filters. Of a list with several pages only the first comes, so there the program names none: it changes the rows it knows from the save's
+  answer and asks again only on Refresh.
+- **Confirming many** needs no read before it. Setting a recall to normal is one `updateRecall` for each; a list of numbers, as for appointments, would make it one.
+- **"Make appointment" from an ASAP recall** (AS 504) reads the patient, their links, the family, subscribers and plans, 5 trips. `createRecallAppointment` works all that out itself; only the question "was merged into another patient" needs an answer of its own.
+- **Delete with notes** (UN 183): the notes are in the rows.
+
+**Not part of this:** e-mails, texts, labels and postcards themselves; the Confirmation List report, whose columns staff choose, goes with the reports.
+
+## G. Verdicts for the differences
+
+1. **An appointment with two entries "created" in the log** would stand twice in the confirmation list (the join, AP `GetConfirmList`). One row, the first entry.
+2. **The order by status of the unscheduled list** goes by the number of the definition, which says nothing to staff, and with random keys is chance; the planned list goes by the name. **By the name in both** (F4).
+3. **Prov in the unscheduled list** is always the dentist, also for a hygiene appointment; the planned and ASAP lists show the hygienist there. A fault: as in the other two. The program does it, the row has both.
+4. **Disabled recalls are on the ASAP list.** The recall list leaves them out, the ASAP one does not, although a comment in the code says it does. Proposed: left out.
+5. **The code filter's dates.** In the unscheduled and planned lists the procedure's own date must be in the range as well. The date of a planned procedure normally follows its appointment, so the rows are nearly always the same; where they differ, a row disappears only because a code was chosen. Proposed: the appointment's
+   date alone decides.
+6. **ASAP, statuses:** `listAsapAppointments` answers Scheduled and UnschedList by default, the program all four. The program's holds.
+7. **A patient who is gone** is "UNKNOWN" in the ASAP list. The unscheduled and planned lists leave such rows out, and the code for the missing name in the unscheduled one shows a blank.
