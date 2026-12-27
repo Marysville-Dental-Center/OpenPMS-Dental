@@ -293,9 +293,9 @@ namespace OpenPmsDentalBusiness.Api {
 			try {
 				return ToDb(Send<Statement>(new ApiCall(ApiOperations.DeleteStatementDocument) { PathValues=PathStatement(statementNum) }).Value!);
 			}
-			catch(ApiException ex) when(Images.ImagesCalls.IsOnASheet(ex)) {
+			catch(ApiException ex) when(ImagesArea.ImagesCalls.IsOnASheet(ex)) {
 				DbDocument document=funcGetSheetDates==null ? Documents.GetByNum(docNum) : new DbDocument { DocNum=docNum };
-				throw Images.DocumentSaves.MakeOnASheet(ex,new[] { document },funcGetSheetDates)??ex;
+				throw ImagesArea.DocumentSaves.MakeOnASheet(ex,new[] { document },funcGetSheetDates)??ex;
 			}
 		}
 
