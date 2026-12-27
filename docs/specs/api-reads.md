@@ -105,6 +105,8 @@ Section 4 says how.
 [api-reads.tsv](api-reads.tsv) has every place: one row for each method that reads, with its kind, area, tables, the windows it is reached from, and the operation that could answer it. `tools/read_inventory.py` makes it
 from the source; its first lines say how to run it again. It reads the source as text and knows no types, so the figures are for planning. The proof is the connection that refuses every question (section 10).
 
+**[The list](api-reads.tsv) was made again** at `cfa7f9c33` (2026-12-27), against the specification `f416ca6`: 2,909 methods with 4,367 reads in 572 files, 1,362 of them with a need of their own. The figures below are those of the first count, and hardly differ.
+
 Counted at `aec905b68`, against the specification `07fadf5` and the operations found in the service's code at `1315ab14`: 2,903 methods with 4,362 reading statements, all but 8 in programs the setup package installs.
 
 | Kind | Methods | What becomes of it |
