@@ -230,7 +230,7 @@ namespace ODOPTSTests {
 					Assert.IsTrue(AccessRig.Get<Control>(control,button).Enabled);
 					AccessRig.Call(control,button+"_Click");
 				},x => listWindows.Add(x.GetType().Name),out List<string> listMessages);
-				bool isShown=isAllowed || window is "FormAllocationsSetup" or "FormPath";//they say so themselves, and show their settings without Save
+				bool isShown=isAllowed || window=="FormAllocationsSetup" || window=="FormPath";//they say so themselves, and show their settings without Save
 				CollectionAssert.AreEqual(isShown ? new[] { window } : new string[0],listWindows,string.Join("\r\n",listMessages));
 				Assert.AreEqual(isAllowed ? 0 : 1,listMessages.Count,string.Join("\r\n",listMessages));
 				List<string> listTexts=DataCore.GetTable("SELECT LogText FROM securitylog WHERE SecurityLogNum>"+POut.Long(_securityLogNum)).Select().Select(x => x["LogText"].ToString()!).ToList();
