@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 		
 		///<summary>This is the Etrans entry which the X12 for this X835 came from.</summary>
 		public Etrans EtransSource;
+		///<summary>What EraUnlinkedPayments read for the claims of this ERA.</summary>
+		[XmlIgnore,JsonIgnore]
+		public EraPaymentLookups PaymentLookups { get; private set; }=new EraPaymentLookups();
 		///<summary>ST02 Empty string if this instance corresponds to the first transaction (EOB) within the 835.  Otherwise, a specific Transaction Set Identifer for a particular transaction (EOB) within the 835.</summary>
 		private string _tranSetId;
 		///<summary>All segments within the 835 report.</summary>
@@ -278,6 +281,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public void RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs) {
+			PaymentLookups=new EraPaymentLookups();
 			List<long> listClaimNums=ListClaimsPaid.Select(x => x.ClaimNum).Where(x => x!=0).ToList();
 			listAttaches=Etrans835Attaches.GetForEtransNumOrClaimNums(false,EtransSource.EtransNum,listClaimNums.ToArray());//Includes manually detached and split attaches.
 			//We have to add additional claimNums from listAttaches to account for claims split from their original ERA.
@@ -3602,6 +3606,7 @@ namespace OpenPmsDentalBusiness {
 			if(EraClaimProcLinks.IsEnteredFromEraClaim(this,listEraClaimProcs,listAttaches)) {
 				return true;
 			}
+			List<Hx835_ShortClaimProc> listClaimProcsAll=listEraClaimProcs;
 			listEraClaimProcs=EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(this,listEraClaimProcs,listAttaches);//The rest match as before.
 			//List of claimNums for this ERA which were split from this ERA to a new claim.
 			List<long> listSplitClaimNums=listAttaches.Where(x => 
@@ -3652,7 +3657,8 @@ namespace OpenPmsDentalBusiness {
 					return false;
 				}
 			}
-			return true;
+			//A row of the procedure with any amount matches above. Without an ERA's link in it, it may be another payment.
+			return !EraUnlinkedPayments.IsPaymentMissing(this,listClaimProcsForEraProcs,listClaimProcsAll,listAttaches);
 		}
 
 		///<summary>Returns a description of each adjustment on the claim or its procedures that matches an entry of EraNoAutoProcessCarcCodes, such as
@@ -3688,14 +3694,21 @@ namespace OpenPmsDentalBusiness {
 				return true;
 			}
 			//If there is another etrans/ERA in the past which has the same claim attached, then we assume supplemental.
-			//The ERAs of one file have the same time: the one with the lower number came first.
-			List<Etrans835Attach> listOtherEtransAttaches=listAttaches.FindAll(x => x.EtransNum!=Era.EtransSource.EtransNum).ToList();
-			if(listOtherEtransAttaches.Exists(x => x.ClaimNum==this.ClaimNum && (x.DateTimeTrans<this.Era.EtransSource.DateTimeTrans
-				|| (x.DateTimeTrans==this.Era.EtransSource.DateTimeTrans && x.EtransNum<this.Era.EtransSource.EtransNum))))
-			{
-				return true;
+			return HasEarlierEra(listAttaches);
+		}
+
+		///<summary>True when an ERA that came earlier has the same claim attached.</summary>
+		public bool HasEarlierEra(List<Etrans835Attach> listAttaches) {
+			return listAttaches.Exists(x => x.ClaimNum==this.ClaimNum && IsEarlierEra(x));
+		}
+
+		///<summary>True when the attach is of another ERA that came before this one. The ERAs of one file have the same time: the one with the lower number came first.</summary>
+		public bool IsEarlierEra(Etrans835Attach etrans835Attach) {
+			if(etrans835Attach.EtransNum==Era.EtransSource.EtransNum) {//An attach made in memory has no DateTimeTrans.
+				return false;
 			}
-			return false;
+			return etrans835Attach.DateTimeTrans<Era.EtransSource.DateTimeTrans
+				|| (etrans835Attach.DateTimeTrans==Era.EtransSource.DateTimeTrans && etrans835Attach.EtransNum<Era.EtransSource.EtransNum);
 		}
 
 		///<summary>Returns true if listEraClaimProcs contains a supplemental for this claim that was entered
@@ -4166,6 +4179,8 @@ namespace OpenPmsDentalBusiness {
 		public DateTime SecDateEntry;
 		///<summary>A copy of the data from claimproc.Etrans835AttachNum (Open Dental 26.1, M2-ERA): the ERA claim the claimproc was entered from, or 0.</summary>
 		public long Etrans835AttachNum;
+		///<summary>A copy of the data from claimproc.ClaimPaymentNum: the insurance payment (check) that the row is in, or 0.</summary>
+		public long ClaimPaymentNum;
 
 		public Hx835_ShortClaimProc() { }
 
@@ -4185,6 +4200,7 @@ namespace OpenPmsDentalBusiness {
 			AllowedOverride=claimProc.AllowedOverride;
 			SecDateEntry=claimProc.SecDateEntry;
 			Etrans835AttachNum=claimProc.Etrans835AttachNum;//M2-ERA (26.1)
+			ClaimPaymentNum=claimProc.ClaimPaymentNum;
 		}
 
 		/// <summary>Returns a list of all Hx835_ShortClaimProcs for the list of ProcNums
@@ -4213,7 +4229,7 @@ namespace OpenPmsDentalBusiness {
 			List <string> listClaimNumStrs=listClaimNums.Select(x => POut.Long(x)).ToList();
 			string command=
 				"SELECT ClaimProcNum,ProcNum,ClaimNum,FeeBilled,InsPayEst,DedApplied,Status,InsPayAmt,WriteOff,"
-				+"WriteOffEst,WriteOffEstOverride,CodeSent,AllowedOverride,SecDateEntry,Etrans835AttachNum "//M2-ERA (26.1): Etrans835AttachNum
+				+"WriteOffEst,WriteOffEstOverride,CodeSent,AllowedOverride,SecDateEntry,ClaimPaymentNum,Etrans835AttachNum "//M2-ERA (26.1): Etrans835AttachNum
 				+"FROM claimproc "
 				+"WHERE ClaimNum IN("+String.Join(",",listClaimNumStrs)+")";
 			return SelectMany(command);
@@ -4248,6 +4264,7 @@ namespace OpenPmsDentalBusiness {
 				claimProc.CodeSent            = PIn.String(row["CodeSent"].ToString());
 				claimProc.AllowedOverride     = PIn.Double(row["AllowedOverride"].ToString());
 				claimProc.SecDateEntry        = PIn.Date  (row["SecDateEntry"].ToString());
+				claimProc.ClaimPaymentNum     = PIn.Long  (row["ClaimPaymentNum"].ToString());
 				if(table.Columns.Contains("Etrans835AttachNum")) {//M2-ERA (26.1)
 					claimProc.Etrans835AttachNum=PIn.Long(row["Etrans835AttachNum"].ToString());
 				}

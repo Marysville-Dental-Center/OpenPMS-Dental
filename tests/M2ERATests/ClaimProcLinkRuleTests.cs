@@ -108,10 +108,11 @@ namespace M2ERATests {
 			};
 			Assert.IsTrue(x835First.ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches));
 			Assert.IsFalse(x835Second.ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches));
-			//The matching of 24.3 took the first ERA's claimprocs for the second ERA's payment.
+			//Rows that name no ERA hold one payment, the first ERA's. The matching of 24.3 took it for the second ERA's too.
 			List<Hx835_ShortClaimProc> listUnlinked=listClaimProcs.Select(x => { Hx835_ShortClaimProc copy=ShortClaimProc(x.ClaimProcNum,x.ProcNum,x.CodeSent,
 				x.FeeBilled,x.InsPayAmt,0); return copy; }).ToList();
-			Assert.IsTrue(x835Second.ListClaimsPaid[0].IsProcessed(listUnlinked,listAttaches));
+			Assert.IsTrue(x835First.ListClaimsPaid[0].IsProcessed(listUnlinked,listAttaches));
+			Assert.IsFalse(x835Second.ListClaimsPaid[0].IsProcessed(listUnlinked,listAttaches));
 			//Once the second payment is entered (supplemental claimprocs linked to the second ERA claim), both show processed.
 			listClaimProcs.Add(ShortClaimProc(3,11,"Z0120",0,80,9002,ClaimProcStatus.Supplemental));
 			listClaimProcs.Add(ShortClaimProc(4,12,"Z0220",0,40,9002,ClaimProcStatus.Supplemental));

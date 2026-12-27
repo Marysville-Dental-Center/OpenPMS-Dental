@@ -24,7 +24,7 @@ namespace BERATests {
 			EraAutoSplit.SetEnabled(false);
 		}
 
-		private sealed class TwoEras {
+		internal sealed class TwoEras {
 			public Patient Patient;
 			public List<Procedure> ListProcs;
 			public Claim Claim;
@@ -37,7 +37,7 @@ namespace BERATests {
 			}
 		}
 
-		private static TwoEras Create(bool isSameTime,bool hasProcNums) {
+		internal static TwoEras Create(bool isSameTime,bool hasProcNums,decimal paidFirst=5,decimal paidSecond=3) {
 			_countCases++;
 			string suffix="ST"+_countCases.ToString(CultureInfo.InvariantCulture);
 			TwoEras twoEras=new TwoEras { Patient=PatientT.CreatePatient(suffix,lName:"Beratwo",fName:"Synth") };
@@ -53,7 +53,7 @@ namespace BERATests {
 			Claims.Update(claim);
 			twoEras.Claim=Claims.GetClaim(claim.ClaimNum);
 			long first=AddEra(twoEras,"1",hasProcNums,48,20);
-			long second=AddEra(twoEras,"2",hasProcNums,5,3);
+			long second=AddEra(twoEras,"2",hasProcNums,paidFirst,paidSecond);
 			DataCore.NonQ("UPDATE etrans SET DateTimeTrans=CURDATE() WHERE EtransNum="+POut.Long(first));
 			DataCore.NonQ("UPDATE etrans SET DateTimeTrans=CURDATE()+INTERVAL "+(isSameTime ? "0" : "1")+" SECOND WHERE EtransNum="+POut.Long(second));
 			twoEras.ArrayEtransNums=new[] { first,second };
@@ -89,7 +89,7 @@ namespace BERATests {
 			return string.Join("\r\n",listLines)+"\r\n";
 		}
 
-		private static string Post(TwoEras twoEras,int era) {
+		internal static string Post(TwoEras twoEras,int era) {
 			X835 x835=twoEras.Load(era,out List<Etrans835Attach> listAttaches);
 			EraAutomationResult result=Etranss.TryAutoProcessEraEob(x835,listAttaches,isFullyAutomatic:false);
 			return "posting ERA "+(era+1)+": entered "+result.CountClaimsProcessed+" "+string.Join(" | ",result.ListClaimErrors.Select(x => x.Substring(x.IndexOf("Errors For Claim:",StringComparison.Ordinal)).Replace("\r\n"," ")))+"\r\n";
@@ -106,7 +106,7 @@ namespace BERATests {
 			return "window ERA "+(era+1)+(isSupplemental ? " asks about a supplemental payment" : "")+"\r\n";
 		}
 
-		private static void TypeByHand(TwoEras twoEras,double moreFirst=0,double moreSecond=0) {
+		internal static void TypeByHand(TwoEras twoEras,double moreFirst=0,double moreSecond=0) {
 			foreach(ClaimProc claimProc in ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum)) {
 				bool isFirst=claimProc.ProcNum==twoEras.ListProcs[0].ProcNum;
 				claimProc.Status=ClaimProcStatus.Received;

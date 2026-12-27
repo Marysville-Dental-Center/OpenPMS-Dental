@@ -1,0 +1,212 @@
+﻿// By number (docs/port-notes/B-ERA.md, "An ERA whose payment no row shows"): an ERA claim counts as entered only when the claim's rows, typed by hand,
+// show its check number or its amount. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using TwoEras=BERATests.EraSameTimeDbTests.TwoEras;
+
+namespace BERATests {
+	[TestClass]
+	public class EraUnlinkedPaymentsDbTests {
+		[TestInitialize]
+		public void Init() {
+			EraDb.Begin();
+			Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)EraAutomationMode.SemiAutomatic);
+			Prefs.UpdateString(PrefName.EraNoAutoProcessCarcCodes,"");
+			EraAutoSplit.SetEnabled(false);
+			SetUpdates(("24.3.63.0",-400),("0.5.3",-30),("0.6",-1));
+		}
+
+		[TestCleanup]
+		public void Cleanup() {
+			SetUpdates(("24.3.63.0",-400));
+		}
+
+		private static void SetUpdates(params (string Version,int Days)[] arrayUpdates) {
+			DataCore.NonQ("DELETE FROM updatehistory");
+			foreach((string version,int days) in arrayUpdates) {
+				DataCore.NonQ("INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion,Signature) VALUES (CURDATE()+INTERVAL "+POut.Int(days)+" DAY,'"+POut.String(version)+"','')");
+			}
+		}
+
+		///<summary>A claim whose payment of 48.00 and 20.00 was typed by hand, and one ERA that pays the given amounts.</summary>
+		private static TwoEras CreateTyped(bool hasProcNums,decimal paidFirst,decimal paidSecond) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,hasProcNums,paidFirst,paidSecond);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			return twoEras;
+		}
+
+		private static bool IsEntered(TwoEras twoEras,int era,out X835 x835) {
+			x835=twoEras.Load(era,out List<Etrans835Attach> listAttaches);
+			return x835.ListClaimsPaid[0].IsProcessed(Hx835_ShortClaimProc.RefreshForClaims(new List<long> { twoEras.Claim.ClaimNum }),listAttaches);
+		}
+
+		private static void AddRow(TwoEras twoEras,ClaimProcStatus status,int proc,double paid) {
+			ClaimProc claimProc=ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum).First(x => x.ProcNum==twoEras.ListProcs[Math.Max(proc,0)].ProcNum).Copy();
+			claimProc.ClaimProcNum=0;
+			claimProc.Status=status;
+			claimProc.InsPayAmt=paid;
+			claimProc.WriteOff=0;
+			if(proc<0) {
+				claimProc.ProcNum=0;
+				claimProc.CodeSent="";
+			}
+			ClaimProcs.Insert(claimProc);
+		}
+
+		private static void PutInCheck(TwoEras twoEras,string checkNum) {
+			long claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckNum=checkNum,CheckAmt=68,CheckDate=DateTime.Today });
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+" WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+		}
+
+		///<summary>Each case with procedure numbers and with codes only. The window and the report show IsProcessed, the lists of ERAs GetStatus.</summary>
+		[TestMethod]
+		[DataRow(true,48,20,true)]//the payment that was typed
+		[DataRow(true,40,20,false)]//another amount
+		[DataRow(true,5,3,false)]//a second payment
+		[DataRow(false,48,20,true)]
+		[DataRow(false,40,20,false)]
+		[DataRow(false,5,3,false)]
+		public void OneEra_AfterAPaymentTypedByHand_IsEnteredOnlyWhenItsAmountIsThere(bool hasProcNums,int paidFirst,int paidSecond,bool isEntered) {
+			TwoEras twoEras=CreateTyped(hasProcNums,paidFirst,paidSecond);
+			Assert.AreEqual(isEntered,IsEntered(twoEras,1,out X835 x835));
+			Assert.AreEqual(isEntered ? X835Status.NotFinalized : X835Status.Unprocessed,x835.GetStatus());
+			string posted=EraSameTimeDbTests.Post(twoEras,1);
+			StringAssert.StartsWith(posted,"posting ERA 2: entered 0 ");
+			Assert.AreEqual(!isEntered,posted.Contains("already marked received"),posted);
+			Assert.AreEqual(68,Claims.GetClaim(twoEras.Claim.ClaimNum).InsPayAmt,0.001);
+		}
+
+		///<summary>The first payment typed by hand, and both ERAs come: the first is entered, the second is not and is never posted by itself.</summary>
+		[TestMethod]
+		[DataRow(true,true)]
+		[DataRow(true,false)]
+		[DataRow(false,true)]
+		[DataRow(false,false)]
+		public void SecondEra_AfterAFirstPaymentTypedByHand_IsNotEntered(bool hasProcNums,bool isSameTime) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(isSameTime,hasProcNums);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			Assert.IsTrue(IsEntered(twoEras,0,out _));
+			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835));
+			Assert.AreEqual(X835Status.Unprocessed,x835.GetStatus());
+			string posted=EraSameTimeDbTests.Post(twoEras,1);
+			StringAssert.StartsWith(posted,"posting ERA 2: entered 0 ");
+			StringAssert.Contains(posted,"may already include this one");
+			//Entered as a supplemental payment by hand, without an ERA's link, it is found.
+			AddRow(twoEras,ClaimProcStatus.Supplemental,0,5);
+			AddRow(twoEras,ClaimProcStatus.Supplemental,1,3);
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+		}
+
+		///<summary>One row with the same amount says something only when it can hold the whole payment.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void AmountOfOneRow_CountsOnlyForTheOneProcedurePaid_OrAByTotalRow(bool hasProcNums) {
+			Assert.IsFalse(IsEntered(CreateTyped(hasProcNums,20,0),1,out _),"20.00 for Z0120, the row of Z0220 has 20.00");
+			Assert.IsTrue(IsEntered(CreateTyped(hasProcNums,0,20),1,out _),"20.00 for Z0220, its row has 20.00");
+			Assert.IsFalse(IsEntered(CreateTyped(hasProcNums,28,20),1,out _),"48.00 for both, the row of Z0120 has 48.00");
+			TwoEras twoEras=CreateTyped(hasProcNums,5,3);
+			AddRow(twoEras,ClaimProcStatus.Received,-1,8);
+			Assert.IsTrue(IsEntered(twoEras,1,out _),"8.00 for both, a By Total row has 8.00");
+		}
+
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void CheckNumber_TellsThePaymentWhateverTheAmounts(bool hasProcNums) {
+			TwoEras twoEras=CreateTyped(hasProcNums,40,20);
+			PutInCheck(twoEras,"");
+			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835));
+			Assert.AreEqual("SYNCHK2N",x835.TransRefNum.Substring(0,8));
+			PutInCheck(twoEras,"OTHER");
+			Assert.IsFalse(IsEntered(twoEras,1,out _));
+			PutInCheck(twoEras," "+x835.TransRefNum.ToLowerInvariant()+" ");
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+			Assert.IsFalse(EraPaymentLookups.IsSameCheckNum("",""));
+			Assert.IsFalse(EraPaymentLookups.IsSameCheckNum(" "," "));
+			Assert.IsTrue(EraPaymentLookups.IsSameCheckNum("1234567890123456789012345","123456789012345678901234567890"),"An insurance payment holds 25 characters.");
+			Assert.IsFalse(EraPaymentLookups.IsSameCheckNum("12345","123456"));
+		}
+
+		///<summary>The same payment received twice stays entered.</summary>
+		[TestMethod]
+		public void EarlierEraWithTheSameCheck_IsTheSamePayment() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,48,20);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835),"another check");
+			Etrans835s.Insert(new Etrans835 { EtransNum=twoEras.ArrayEtransNums[0],TransRefNum=x835.TransRefNum,PayerName=x835.PayerName,ControlId="",PaymentMethodCode="",PatientName="" });
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+		}
+
+		[TestMethod]
+		public void ZeroPayment_AndEntriesFromTheEra_StayAsTheyWere() {
+			Assert.IsTrue(IsEntered(CreateTyped(true,0,0),1,out _));
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true);
+			EraSameTimeDbTests.Post(twoEras,0);
+			EraSameTimeDbTests.Post(twoEras,1);
+			DataCore.NonQ("UPDATE claimproc SET InsPayAmt=InsPayAmt+1 WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));//corrected by hand afterwards
+			Assert.IsTrue(IsEntered(twoEras,0,out _));
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+		}
+
+		///<summary>ERAs that came before the update that brought the rule stay as they were.</summary>
+		[TestMethod]
+		public void OnlyErasSinceTheUpdate() {
+			TwoEras twoEras=CreateTyped(true,5,3);
+			Assert.IsFalse(IsEntered(twoEras,1,out _));
+			SetUpdates(("24.3.63.0",-400),("0.5.3",-30),("0.6",1));
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+			DateTime Get(params string[] arrayVersions) {
+				return EraUnlinkedPayments.GetDateTimeOfReleaseAfter("0.5.3",arrayVersions.Select((x,i) => new UpdateHistory { ProgramVersion=x,DateTimeUpdated=new DateTime(2026,1,1+i) }).ToList());
+			}
+			Assert.AreEqual(new DateTime(2026,1,4),Get("24.3.63.0","26.2.10.0","0.5.3","0.5.4","0.6"));
+			Assert.AreEqual(new DateTime(2026,1,2),Get("0.5.3","0.10"));
+			Assert.AreEqual(DateTime.MinValue,Get("24.3.63.0","0.5.3",""));
+		}
+
+		///<summary>What has to be read is read once for all claims of the ERA, and nothing is read when the amounts are there.</summary>
+		[TestMethod]
+		public void ManyClaims_AreReadOnce() {
+			X835 x835=LoadMany(3,5,3,out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+			Assert.AreEqual(0,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
+			Assert.AreEqual(2,x835.PaymentLookups.CountReads,"the updates, the insurance payments");
+			x835=LoadMany(3,48,20,out listAttaches,out listClaimProcs);
+			Assert.AreEqual(3,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
+			Assert.AreEqual(0,x835.PaymentLookups.CountReads);
+		}
+
+		///<summary>One ERA for several claims whose payments were typed by hand and put in a check.</summary>
+		private static X835 LoadMany(int count,decimal paidFirst,decimal paidSecond,out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs) {
+			List<TwoEras> listTwoEras=new List<TwoEras>();
+			List<string> listLoops=new List<string>();
+			string textFirst="";
+			for(int i=0;i<count;i++) {
+				TwoEras twoEras=CreateTyped(true,paidFirst,paidSecond);
+				PutInCheck(twoEras,"TYPED"+i);
+				listTwoEras.Add(twoEras);
+				string text=EtransMessageTexts.GetMessageText(Etranss.GetEtrans(twoEras.ArrayEtransNums[1]).EtransMessageTextNum);
+				int start=text.IndexOf("CLP*",StringComparison.Ordinal);
+				int end=text.IndexOf("SE*",start,StringComparison.Ordinal);
+				listLoops.Add(text.Substring(start,end-start));
+				textFirst=text.Substring(0,start)+"{0}"+text.Substring(end);
+			}
+			string textAll=textFirst.Replace("{0}",string.Concat(listLoops));
+			DataCore.NonQ("DELETE FROM etrans835attach");
+			Etrans etrans=UnitTestsCore.EtransT.Insert835Etrans(textAll,DateTime.Today);
+			X835 x835=new X835(etrans,textAll,etrans.TranSetId835,new List<Etrans835Attach>());
+			for(int i=0;i<count;i++) {
+				Etrans835Attaches.Insert(new Etrans835Attach { EtransNum=etrans.EtransNum,ClaimNum=listTwoEras[i].Claim.ClaimNum,ClpSegmentIndex=x835.ListClaimsPaid[i].ClpSegmentIndex,DateTimeEntry=DateTime.Now });
+			}
+			listAttaches=Etrans835Attaches.GetForEtransNumOrClaimNums(false,etrans.EtransNum,listTwoEras.Select(x => x.Claim.ClaimNum).ToArray());
+			x835=new X835(etrans,textAll,etrans.TranSetId835,listAttaches);
+			listClaimProcs=Hx835_ShortClaimProc.RefreshForClaims(listTwoEras.Select(x => x.Claim.ClaimNum).ToList());
+			return x835;
+		}
+	}
+}

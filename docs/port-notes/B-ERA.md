@@ -92,6 +92,101 @@ Not changed: `Pref.cs`, `PrefInfos.xml`, `DisplayField.cs` (the enum value 23 wa
 - **M2-CLAIMRCV** (`Claims.cs`): two new methods after `InsertSplitClaim`, nothing else changed.
 - **M2-VERIFY**: `v25_4-claims-era-displayfields` is implemented here with the 25.4 detail.
 
+## An ERA whose payment no row shows (2026-12-26)
+
+Rows that were entered from an ERA name it (`claimproc.Etrans835AttachNum`). For rows that name none (typed by hand, or older than the link) `Hx835_Claim.IsProcessed` asked only whether a row of the procedure has any amount, so an ERA counted as entered when its payment was in no row: a second payment after a first one typed by hand, or a payment of another amount.
+
+`EraUnlinkedPayments.IsPaymentMissing` is asked last, when the matching so far says "entered". The ERA claim stays entered when the rows without an ERA show
+
+- its amount: the sum of all of them, of the received ones, of the supplemental ones or of those of one insurance payment; or one By Total row; or, when the ERA pays exactly one procedure, the row of that procedure. Another single row does not count, since its amount can be the same by chance. When an earlier ERA has the claim attached, only supplemental rows count, because the received ones are that ERA's payment;
+- its check or EFT number, in the insurance payment that a row is in; or
+- the same payment received twice: an earlier ERA of the claim with the same number and payer.
+
+Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pay nothing are as before. Such an ERA claim is never posted by itself: automatic processing refuses it because a payment of unknown origin is there, or because the claim is received already. What can still be shown as Unprocessed without need: a payment typed by hand that holds two ERAs' money, without either check number. Telling it for certain takes the earlier ERA's amount for the claim, which is only in its file.
+
+**Since when:** ERAs that came since the update to the first release above 0.5.3 (`EraUnlinkedPayments.GetDateTimeFirstEra`, from `updatehistory`; Open Dental's versions there have four parts and are left out). A database without such a row has the rule for all ERAs. The method is the one place to change if older ERAs shall be shown so too.
+
+**Reads:** nothing while amounts are found; else one read each for all claims of the ERA (updates, insurance payments, other ERAs), kept by the `X835` (`EraPaymentLookups`). Measured with one ERA of 400 claims: 30 ms for the status of all when the amounts are found, 50 to 70 ms when none is, with two reads.
+
+**Tests:** `EraUnlinkedPaymentsDbTests`. The OpenPMS API needs the same rule for the status of an ERA and for its posting.
+
+**How many stored ERAs would turn** if the rule were for older ones too. The query counts only and changes nothing. `A` is with an earlier ERA attached, `B` without one; of both, how many have the same check number and so stay entered.
+
+```sql
+-- Counts only, changes nothing: ERA claims by the year of the ERA whose payment no row of the claim shows.
+-- One line for each claim of an ERA (its CLP segment); an ERA claim with a row that names it (claimproc.Etrans835AttachNum) is entered and left out,
+-- and so are reversals, preauthorizations and ERA claims that pay nothing. A second payment for one procedure whose row shows it is counted too,
+-- because the ERA's procedures are not read here, so the numbers are the most that can turn.
+WITH eraclaim AS (
+	SELECT a.EtransNum,a.ClpSegmentIndex,MIN(a.ClaimNum) AS ClaimNum,MAX(e.DateTimeTrans) AS DateTimeTrans,MAX(e.EtransMessageTextNum) AS EtransMessageTextNum
+	FROM etrans835attach a
+	INNER JOIN etrans e ON e.EtransNum=a.EtransNum AND e.Etype=27
+	INNER JOIN claim c ON c.ClaimNum=a.ClaimNum AND c.ClaimType<>'PreAuth'
+	GROUP BY a.EtransNum,a.ClpSegmentIndex
+),
+clp AS (
+	SELECT x.*,SUBSTRING_INDEX(SUBSTRING_INDEX(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),SUBSTRING(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),106,1),
+			x.ClpSegmentIndex+1),SUBSTRING(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),106,1),-1) AS Segment,
+		SUBSTRING(REPLACE(REPLACE(t.MessageText,'\r',''),'\n',''),4,1) AS Sep
+	FROM eraclaim x
+	INNER JOIN etransmessagetext t ON t.EtransMessageTextNum=x.EtransMessageTextNum
+),
+paid AS (
+	SELECT EtransNum,ClpSegmentIndex,ClaimNum,DateTimeTrans,
+		CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(Segment,Sep,5),Sep,-1) AS DECIMAL(12,2)) AS Paid,
+		(SELECT MAX(TRIM(e8.TransRefNum)) FROM etrans835 e8 WHERE e8.EtransNum=clp.EtransNum) AS CheckNum
+	FROM clp
+	WHERE LEFT(Segment,3)='CLP' AND SUBSTRING_INDEX(SUBSTRING_INDEX(Segment,Sep,3),Sep,-1)<>'22'
+),
+eraearlier AS (
+	SELECT p.*,
+		EXISTS(SELECT 1 FROM etrans835attach a2 INNER JOIN etrans e2 ON e2.EtransNum=a2.EtransNum
+			WHERE a2.ClaimNum=p.ClaimNum AND a2.EtransNum<>p.EtransNum
+			AND (e2.DateTimeTrans<p.DateTimeTrans OR (e2.DateTimeTrans=p.DateTimeTrans AND e2.EtransNum<p.EtransNum))) AS HasEarlier,
+		EXISTS(SELECT 1 FROM etrans835attach a2 INNER JOIN etrans835 e8 ON e8.EtransNum=a2.EtransNum
+			WHERE a2.ClaimNum=p.ClaimNum AND a2.EtransNum<>p.EtransNum AND p.CheckNum<>'' AND TRIM(e8.TransRefNum)=p.CheckNum) AS IsSameCheckInOtherEra
+	FROM paid p
+	WHERE p.Paid<>0
+),
+pay AS (
+	-- The rows that may hold the payment: received or supplemental, of the claims this ERA claim is attached to, naming no ERA claim that still exists.
+	SELECT p.EtransNum,p.ClpSegmentIndex,cp.ProcNum,cp.Status,cp.InsPayAmt,cp.ClaimPaymentNum,
+		(cp.InsPayAmt<>0 OR cp.WriteOff NOT IN (0,-1) OR cp.DedApplied NOT IN (0,-1) OR cp.AllowedOverride<>-1) AS IsFilled,
+		IFNULL(p.CheckNum<>'' AND TRIM(cpay.CheckNum) IN (p.CheckNum,TRIM(LEFT(p.CheckNum,25))),0) AS IsSameCheck
+	FROM eraearlier p
+	INNER JOIN claimproc cp ON cp.Status IN (1,4) AND cp.ClaimNum IN (
+		SELECT a.ClaimNum FROM etrans835attach a WHERE a.EtransNum=p.EtransNum AND a.ClpSegmentIndex=p.ClpSegmentIndex)
+	LEFT JOIN claimpayment cpay ON cpay.ClaimPaymentNum=cp.ClaimPaymentNum
+	WHERE NOT EXISTS(SELECT 1 FROM etrans835attach a3 WHERE a3.Etrans835AttachNum=cp.Etrans835AttachNum)
+),
+judged AS (
+	SELECT p.EtransNum,p.ClpSegmentIndex,YEAR(p.DateTimeTrans) AS EraYear,p.HasEarlier,p.IsSameCheckInOtherEra,
+		(SELECT MAX(y.IsFilled) FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex) AS HasFilledRow,
+		(SELECT MAX(y.IsSameCheck) FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex) AS IsSameCheck,
+		-- The amount is that of a By Total row, of all rows together, of the received or the supplemental ones, or of those of one insurance payment.
+		-- With an earlier ERA only supplemental rows can be this payment.
+		EXISTS(SELECT 1 FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex AND (p.HasEarlier=0 OR y.Status=4)
+			AND y.ProcNum=0 AND ROUND(y.InsPayAmt,2)=p.Paid)
+		OR p.Paid=IF(p.HasEarlier,NULL,(SELECT ROUND(SUM(y.InsPayAmt),2) FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex))<=>1
+		OR EXISTS(SELECT 1 FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex AND (p.HasEarlier=0 OR y.Status=4)
+			GROUP BY y.Status HAVING ROUND(SUM(y.InsPayAmt),2)=p.Paid)
+		OR EXISTS(SELECT 1 FROM pay y WHERE y.EtransNum=p.EtransNum AND y.ClpSegmentIndex=p.ClpSegmentIndex AND (p.HasEarlier=0 OR y.Status=4) AND y.ClaimPaymentNum<>0
+			GROUP BY y.ClaimPaymentNum HAVING ROUND(SUM(y.InsPayAmt),2)=p.Paid) AS IsAmountFound
+	FROM eraearlier p
+	WHERE NOT EXISTS(SELECT 1 FROM claimproc cp INNER JOIN etrans835attach a ON a.Etrans835AttachNum=cp.Etrans835AttachNum
+		WHERE a.EtransNum=p.EtransNum AND a.ClpSegmentIndex=p.ClpSegmentIndex AND cp.Status IN (1,4))
+)
+SELECT EraYear,
+	COUNT(*) AS EraClaimsWithoutLink,
+	SUM(HasEarlier=1 AND HasFilledRow=1 AND NOT IsAmountFound) AS A_EarlierEra,
+	SUM(HasEarlier=1 AND HasFilledRow=1 AND NOT IsAmountFound AND (IsSameCheckInOtherEra=1 OR IsSameCheck=1)) AS A_OfThemSameCheckNumber,
+	SUM(HasEarlier=0 AND HasFilledRow=1 AND NOT IsAmountFound) AS B_NoEarlierEra,
+	SUM(HasEarlier=0 AND HasFilledRow=1 AND NOT IsAmountFound AND IsSameCheck=1) AS B_OfThemSameCheckNumber
+FROM judged
+GROUP BY EraYear
+ORDER BY EraYear;
+```
+
 ## Questions for the owner
 
 1. What is Open Dental's preference name for "Auto split ERAs with CARC denial codes listed above" in an Open Dental 25.3.48 database (census M1-00)? Until it is known, the office must turn the option on again in this program (it is stored as `ForkEraAutoSplitCarcDenials`). **Answered (2026-11-07, owner question Adoption 1):** `EraAutoProcessSplitByCarcCodes`; the code reads it now (see "Open Dental's name" below).
