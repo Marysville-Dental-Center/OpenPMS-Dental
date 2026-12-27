@@ -207,6 +207,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("26:30:00 Yes",body["OTimeHours"]+" "+body["Answers"]!["future_clock_out"]);
 		}
 
+		///<summary>The API answers the clinic of an old row, stored as -1, as none: nobody changed it, and it is not sent.</summary>
+		[TestMethod]
+		public void ACorrection_OfAnOldRowWithAClinicBelowZero_IsSaved() {
+			B.ClockEvent clockEventOld=MakeClockEvent();
+			_kit.Store(clockEventOld);
+			_kit.Api.Documents["/clockevents/41"]["ClinicNum"]=null;
+			clockEventOld.ClinicNum=-1;
+			ServeClockEvent();
+			B.ClockEvent clockEvent=clockEventOld.Copy();
+			clockEvent.Note="Late bus";
+			TimeClockSaves.UpdateClockEvent(clockEvent,clockEventOld,isFutureConfirmed:false);
+			CollectionAssert.AreEquivalent(new[] { "Note" },_kit.GetBody().Select(x => x.Key).ToList());
+		}
+
 		///<summary>Bug 16: a clock-out made while the window was open was written over.</summary>
 		[TestMethod]
 		public void ACorrection_OfARowThatChangedMeanwhile_IsRefused() {
