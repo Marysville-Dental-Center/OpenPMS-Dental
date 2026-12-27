@@ -400,7 +400,8 @@ namespace ImagingCapture.Tests {
 				Assert.AreEqual("77 0 Reassigned 42 Wrong patient was open.",captureToFile.PatNum+" "+captureToFile.MountNum+" "+captureToFile.Recovery.Kind+" "
 					+captureToFile.Recovery.PatNumFrom+" "+captureToFile.Recovery.Reason);
 				Assert.IsTrue(harness.Filer.Discard(Keep(harness,2)).IsDone);
-				StringAssert.StartsWith(filingStore.ListDiscarded.Single(),"42|");
+				StringAssert.StartsWith(filingStore.ListDiscarded.Single(),"42|"+CaptureRecoveryText.DiscardLogPrefix);
+				StringAssert.Contains(filingStore.ListDiscarded.Single(),", bound patient: ");
 				Assert.AreEqual(0,harness.Store.ListLogEntries.Count);
 			}
 		}

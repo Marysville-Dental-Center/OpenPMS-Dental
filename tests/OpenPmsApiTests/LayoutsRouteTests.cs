@@ -121,6 +121,19 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void ALayoutDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent() {
+			B.SheetDef sheetDef=StoredSheetDef();
+			SheetDefWindowSave sheetDefWindowSave=new SheetDefWindowSave(sheetDef);
+			sheetDef.Description="Mine";
+			_kit.Api.Documents.Remove("/sheetdefs/"+sheetDef.SheetDefNum+"/Whole");
+			_kit.AssertSaysDeletedElsewhere("sheet layout",() => sheetDefWindowSave.Save(sheetDef));
+			_kit.AssertRequests("GET /sheetdefs/"+sheetDef.SheetDefNum+"/Whole");
+			long eFormDefNum=StoredEFormDef().EFormDef.EFormDefNum;
+			_kit.Api.Documents.Remove("/eformdefs/"+eFormDefNum+"/Whole");
+			_kit.AssertSaysDeletedElsewhere("eForm layout",() => LayoutSaves.ReadEFormDef(eFormDefNum));
+		}
+
+		[TestMethod]
 		public void NothingChanged_NothingIsSent_AndWhatSomebodyElseChangedIsNotWrittenOver() {
 			B.SheetDef sheetDef=StoredSheetDef();
 			string path="/sheetdefs/"+sheetDef.SheetDefNum+"/Whole";

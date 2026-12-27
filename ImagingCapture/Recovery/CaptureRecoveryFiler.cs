@@ -856,8 +856,7 @@ namespace ImagingCapture.Recovery {
 			string folderKept=GetResolvedFolderText(entry);
 			try {
 				if(FilingStore!=null) {//MA-ROUTE-IMAGES
-					FilingStore.LogDiscarded(entry.IsPatientUnknown ? 0 : entry.PatNum,entry.ReceivedAt,CaptureRecoveryText.GetFileText(entry)+". The image and its sidecar are kept in "
-						+folderKept+".");
+					FilingStore.LogDiscarded(entry.IsPatientUnknown ? 0 : entry.PatNum,entry.ReceivedAt,CaptureRecoveryText.GetDiscardLogText(entry,folderKept));
 				}
 				else {
 					Store.MakeLogEntry(EnumPermType.ImageDelete,entry.IsPatientUnknown ? 0 : entry.PatNum,CaptureRecoveryText.GetDiscardLogText(entry,folderKept),0);

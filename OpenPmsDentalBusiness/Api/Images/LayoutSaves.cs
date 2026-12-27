@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				LayoutSaves.AddSheetDef(sheetDef,isCopyWithoutDate:false,saved:this);
 				return;
 			}
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetSheetDefWhole,"SheetDefNum",sheetDef.SheetDefNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(What,() => ImagesCalls.ReadWhole(ApiOperations.GetSheetDefWhole,"SheetDefNum",sheetDef.SheetDefNum));
 			SheetDef sheetDefStored=ImagesCalls.ToRow<SheetDef>(answer["SheetDef"],ApiOperations.GetSheetDefWhole,"SheetDef");
 			List<SheetFieldDef> listStored=ImagesCalls.ToRows<SheetFieldDef>(answer["Fields"],ApiOperations.GetSheetDefWhole,"Fields");
 			if(!IsAsLoaded(sheetDefStored,listStored)) {
@@ -213,7 +213,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#region eForm layouts
 		///<summary>Reads the layout with its fields and their translations, as it is to be edited or copied.</summary>
 		public static EFormDefRead ReadEFormDef(long eFormDefNum) {
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetEFormDefWhole,"EFormDefNum",eFormDefNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(WhatEFormDef,() => ImagesCalls.ReadWhole(ApiOperations.GetEFormDefWhole,"EFormDefNum",eFormDefNum));
 			return ToRead(answer,eTag,ApiOperations.GetEFormDefWhole);
 		}
 

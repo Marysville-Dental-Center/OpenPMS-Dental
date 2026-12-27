@@ -67,6 +67,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				return;
 			}
 			mountItemDef.MountItemDefNum=--_keyNew;
+			mountItemDef.TextShowing??="";//as the database gives it back: the window takes any other for a text item
+			mountItemDef.ToothNumbers??="";
 			mountItemDef.IsNew=false;//the layout has it: its window changes it from now on
 			_listMountItemDefs.Add(mountItemDef);
 		}

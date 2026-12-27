@@ -896,6 +896,20 @@ Found in the tools that draw on an image (2026-12-26). The tests named are in `I
 85. `TableTypes/ImageDraw.cs` and `ToothInitial.cs` `GetTextString`: a text was read up to its next semicolon, so what follows was not shown, and was lost when the text was opened and saved, or dragged on an image.
     **Fixed in the program**: everything after the first semicolon is the text (`MountRegroupTests.ADrawnText_KeepsItsSemicolons_AlsoWhenItIsMoved`, `MovedLabelTests.MoveTextLabel_KeepsTheTextWhole_EvenWithASemicolon`).
 
+Found by the API's trial (2026-12-26), only in the program's way through the API; the tests named fail without the fix:
+
+86. `Api/Images/MountSaves.cs` (`MountLayoutDraft`) and `Api/SetupLists/MountDefEdit.cs`: a slot added in a mount's layout, or in that of Setup, became the first slot, not the last. The layout is kept on the
+    computer until Save, where the new slot's empty text stayed unset, and the windows took it for a text item: no number, before the slots. **Fixed in the program**
+    (`MountsRouteTests.ASlotAddedToALayout_IsTheLastSlot`, `SetupLists2Tests.MountDef_NewPhotoMount_SlotsInTheirOrder_EveryPictureSlotAPhoto`).
+87. `ImagingCapture/Recovery/CaptureRecoveryFiler.cs`: the line of a discarded unassigned capture did not say which patient the capture was bound to. **Fixed in the program**: the line is the one the program writes itself
+    (`WaitingCapturesTests.Reassign_And_Discard_AreLoggedByTheApi`).
+88. `Api/Images/SheetSaves.cs`: an old sheet without any field could not be saved, because an empty list of fields is refused. **Fixed in the program**: then no list is sent
+    (`SheetsRouteTests.AnOldSheetWithoutFields_IsSaved`).
+89. `Api/Images/ImagesCalls.cs`: an old sheet or eForm whose clinic is below 0 could not be saved, because the API answers no clinic and the program took that for a change. **Fixed in the program**: both are
+    no clinic, and the stored value stays (`SheetsRouteTests.AnOldSheetWithAClinicBelowZero_IsSaved`).
+90. `Api/Images/EFormSaves.cs`, `SheetSaves.cs`, `LayoutSaves.cs` and `ScreenSaves.cs`: saving an eForm, a sheet, a layout, a screening or its group that another computer had deleted said only "Not found". **Fixed in
+    the program**: "This eForm was deleted on another computer.", as for an image (`EFormsRouteTests.DeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, and the like for the others).
+
 Through the API, a change of an AI finding (its points, colour or place) is sent as `updateImageDraw`, as for a person's drawing; adding one is not (`DrawingsRouteTests`).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):

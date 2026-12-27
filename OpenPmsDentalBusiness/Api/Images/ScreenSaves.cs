@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			List<ScreenPat> listStored=new List<ScreenPat>();
 			if(screenGroup.ScreenGroupNum>0) {
 				JsonObject answerStored;
-				(answerStored,eTag)=ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenGroup.ScreenGroupNum);
+				(answerStored,eTag)=ImagesCalls.WhileThere(WhatGroup,() => ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenGroup.ScreenGroupNum));
 				listStored=ImagesCalls.ToRows<ScreenPat>(answerStored["Patients"],ApiOperations.GetScreenGroupWhole,"Patients");
 				body[_pathGroup]=screenGroup.ScreenGroupNum;
 			}
@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		///<summary>Adds a patient to a group that exists, leaving the rest of it as it is stored.</summary>
 		public static void AddPatient(ScreenPat screenPat) {
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenPat.ScreenGroupNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(WhatGroup,() => ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenPat.ScreenGroupNum));
 			List<ScreenPat> listScreenPats=ImagesCalls.ToRows<ScreenPat>(answer["Patients"],ApiOperations.GetScreenGroupWhole,"Patients");
 			JsonObject body=new JsonObject { [_pathGroup]=screenPat.ScreenGroupNum,["Patients"]=ImagesCalls.ToArray(listScreenPats.Append(screenPat).Select(ToSent)) };
 			JsonObject answerSaved=ImagesCalls.Save<JsonObject>(screenPat,ApiOperations.SaveScreenGroup,body,eTag:eTag,what:WhatGroup).Value!;
@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>Saves what differs from the stored screening. The last save wins, as always here. screenOpened: the screening as the window opened with it: a birth date that the stored one is
 		///without goes with the save only when the person changed it.</summary>
 		public static void Update(Screen screen,Screen? screenOpened=null) {
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetScreen,_pathScreen,screen.ScreenNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(What,() => ImagesCalls.ReadWhole(ApiOperations.GetScreen,_pathScreen,screen.ScreenNum));
 			JsonObject body=ImagesCalls.ToChanges(screen,ImagesCalls.ToRow<Screen>(answer,ApiOperations.GetScreen,"Screen"));
 			foreach(ApiRowField apiRowField in FormTables.Get<Screen>().Fields.Where(x => ApiLeftOut.IsLeftOut(x,answer))) {
 				if(ApiLeftOut.IsChangedByUser(apiRowField,screen,screenOpened)) {

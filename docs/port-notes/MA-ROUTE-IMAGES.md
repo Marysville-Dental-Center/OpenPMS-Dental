@@ -297,3 +297,13 @@ Each new test was also run with the old behaviour put back, and failed there:
 | a file kept in a note | D `AFileInTheNote_IsMadeByTheApi_AndOneWithAnAddressIsSent` | nothing was sent: the request had no body |
 | deleted on another computer | D `AnImageThatIsGone_IsSaidInTheProgramsWords`, `AWindowOfAnImageThatIsGone_SaysSo_AndCloses`, `AGestureOnAnImageThatIsGone_FillsTheListAgain`; M `AGesture_SaysWhetherTheImageOrTheMountIsGone`, `AMountThatIsGone_IsSaidByItsWindows_AndDeletedWithoutAnError`, `GroupSplitAndSoOn_KeepTheirSentence`, `ACopyOfWhatIsGone_SaysWhatItWas` | "Not found", the window stayed open, the list was not filled |
 | on a sheet | D `AnImageOnASheet_IsRefusedWithTheDatesOfTheSheets`; M `AMountOnASheet_IsRefusedWithTheDates_OfItsImagesFirst`, `AMoveThatIsRefused_NamesWhatTheImageIsAttachedTo` | "A sheet shows this document", without a date |
+
+**Part 6** (what the API's trial found wrong in the program's way through the API, 2026-12-26; bugs 86 to 90 of [the design](../specs/api-images-forms.md)): each new test failed with the old behaviour put back.
+
+| Bug | Test | With the old behaviour |
+|---|---|---|
+| 86 | `MountsRouteTests.ASlotAddedToALayout_IsTheLastSlot`, `SetupLists2Tests.MountDef_NewPhotoMount_SlotsInTheirOrder_EveryPictureSlotAPhoto` | the new slot had no text at all, which the windows take for a text item |
+| 87 | `WaitingCapturesTests.Reassign_And_Discard_AreLoggedByTheApi` | the line did not name the patient of the capture |
+| 88 | `SheetsRouteTests.AnOldSheetWithoutFields_IsSaved` | refused: Fields takes a list of 1 to 5000 |
+| 89 | `SheetsRouteTests.AnOldSheetWithAClinicBelowZero_IsSaved` | not sent: a key is never negative |
+| 90 | `EFormsRouteTests.DeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, `SheetsRouteTests.OneThatIsGone_IsSaidInTheProgramsWords_AndNothingIsSent`, `LayoutsRouteTests.ALayoutDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, `LettersAndEobsRouteTests.AGroupOrAScreeningDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent` | "Not found" |

@@ -140,6 +140,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void DeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent() {
+			B.EForm eForm=StoredEForm();
+			_kit.Api.Documents.Remove(FormsKit.PathEForm(51));
+			_kit.AssertSaysDeletedElsewhere("eForm",() => Save(new EFormWindowSave(eForm),eForm,new EFormSaveOptions()));
+			_kit.AssertRequests("GET /eforms/51/Whole");
+		}
+
+		[TestMethod]
 		public void ALostAnswer_MakesNoSecondForm_AndStillImportsOnce() {
 			B.EForm eForm=NewEForm();
 			eForm.ListEFormFields[0].AutoImport=true;

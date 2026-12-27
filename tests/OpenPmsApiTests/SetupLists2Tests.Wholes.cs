@@ -246,6 +246,7 @@ namespace OpenPmsApi.Tests {
 			B.MountItemDef mountItemDefA=new B.MountItemDef { IsNew=true,ItemOrder=2,Xpos=10,ToothNumbers="8,9" };
 			mountDefEdit.InsertItem(mountItemDefA);
 			Assert.IsFalse(mountItemDefA.IsNew,"Its window changes it from now on, and does not add it again.");
+			Assert.AreEqual("",mountItemDefA.TextShowing,"The window takes what is not empty for a text item, and gives it no number.");
 			mountDefEdit.InsertItem(new B.MountItemDef { ItemOrder=1,Xpos=20 });
 			mountDefEdit.InsertItem(new B.MountItemDef { ItemOrder=0,TextShowing="[NameLF]",FontSize=12.5f });
 			mountDefEdit.UpsertGuide(new B.MountItemDefGuide { MountItemDefNum=mountItemDefA.MountItemDefNum,GuideLabel="Face",SlotKind=MountSlotKind.Extraoral });

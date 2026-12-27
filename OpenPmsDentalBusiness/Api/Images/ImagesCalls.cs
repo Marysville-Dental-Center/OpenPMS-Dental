@@ -266,10 +266,15 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return jsonArray.Select(x => ToRow<T>(x,apiOperation,field)).ToList();
 		}
 
-		///<summary>The members of a request in which the two rows differ, of the columns a save takes.</summary>
+		///<summary>The members of a request in which the two rows differ, of the columns a save takes. The clinic of an old row can be below 0, which the API answers as none.
+		///</summary>
 		public static JsonObject ToChanges<T>(T rowNew,T rowOld) where T:TableBase {
 			return ToBody(rowNew,FormTables.Get<T>().Fields.Where(x => x.Column.Uses!=ApiRowUse.None
-				&& ApiRowValues.IsChanged(x,rowNew,rowOld)));
+				&& ApiRowValues.IsChanged(x,rowNew,rowOld) && !(IsNoClinic(x,rowNew) && IsNoClinic(x,rowOld))));
+		}
+
+		private static bool IsNoClinic(ApiRowField apiRowField,TableBase row) {
+			return apiRowField.Column.Name==nameof(Clinic.ClinicNum) && (ApiRowValues.FromField(apiRowField,row) is long clinicNum ? clinicNum<=0 : true);
 		}
 
 		///<summary>Every column a save takes.</summary>

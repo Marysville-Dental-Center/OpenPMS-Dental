@@ -53,7 +53,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(eForm.IsNew) {
 				return false;
 			}
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetEFormWhole,_pathName,eForm.EFormNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(What,() => ImagesCalls.ReadWhole(ApiOperations.GetEFormWhole,_pathName,eForm.EFormNum));
 			TakeStored(answer,eTag,ApiOperations.GetEFormWhole);
 			return !_isOverwriting && _eFormStored!.DateTEdited>_dateTEditedSeen;
 		}

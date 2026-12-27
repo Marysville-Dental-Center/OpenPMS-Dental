@@ -360,6 +360,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void AGroupOrAScreeningDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent() {
+			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
+			_kit.AssertSaysDeletedElsewhere("screening group",() => ScreenSaves.SaveGroup(screenGroup,new List<B.ScreenPat>(),new List<B.ScreenPat>()));
+			_kit.AssertSaysDeletedElsewhere("screening group",() => ScreenSaves.AddPatient(PatientOfGroup(0,16)));
+			_kit.AssertSaysDeletedElsewhere("screening",() => ScreenSaves.Update(new B.Screen { ScreenNum=91,ScreenGroupNum=81,Comments="" }));
+			_kit.AssertRequests("GET /screengroups/81/Whole","GET /screengroups/81/Whole","GET /screens/91");
+		}
+
+		[TestMethod]
 		public void AScreening_IsAdded_Changed_Deleted_AndTakenFromItsSheet() {
 			_kit.Api.Serve(ApiOperations.CreateScreen,call => {
 				JsonObject screenNew=FormsKit.ToJson(new B.Screen { ScreenNum=91 });

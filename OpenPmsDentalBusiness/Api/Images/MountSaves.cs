@@ -388,7 +388,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return _listMountItems.OrderBy(x => x.ItemOrder).Select(x => x.Copy()).ToList();
 		}
 
+		///<summary>A text that was not given is empty, as the database gives it back: the layout window takes any other for a text item, and puts it before the slots.</summary>
 		public long Insert(MountItem mountItem) {
+			mountItem.TextShowing??="";
+			mountItem.ToothNumbers??="";
 			mountItem.MountItemNum=--_numTemporary;
 			_listMountItems.Add(mountItem.Copy());
 			return mountItem.MountItemNum;

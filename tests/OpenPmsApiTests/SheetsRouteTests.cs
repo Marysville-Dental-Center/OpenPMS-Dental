@@ -240,6 +240,45 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(ANSWER,_kit.StoredSheet(31).SheetFields[1].FieldValue);
 		}
 
+		///<summary>An old sheet can have no fields. An empty list of them is refused, so none is sent.</summary>
+		[TestMethod]
+		public void AnOldSheetWithoutFields_IsSaved() {
+			B.Sheet sheet=NewSheet();
+			sheet.IsNew=false;
+			sheet.SheetNum=31;
+			sheet.Parameters.Clear();
+			sheet.SheetFields.Clear();
+			sheet=_kit.StoreSheet(sheet);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			sheet.Description="Looked at again";
+			Save(sheetWindowSave,sheet,new SheetSaveOptions());
+			Assert.IsFalse(_kit.GetBody().ContainsKey("Fields"));
+			Assert.AreEqual("Looked at again",_kit.StoredSheet(31).Description);
+			_kit.TakeRequests();
+			Save(sheetWindowSave,sheet,new SheetSaveOptions());
+			_kit.AssertRequests("GET /sheets/31/Whole");//nothing changed: nothing is sent
+		}
+
+		///<summary>The clinic of an old sheet can be below 0: the API answers it as none, and it is no change of this window.</summary>
+		[TestMethod]
+		public void AnOldSheetWithAClinicBelowZero_IsSaved() {
+			B.Sheet sheet=StoredSheet();
+			sheet.ClinicNum=-1;
+			sheet.Description="Looked at again";
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions());
+			Assert.IsFalse(_kit.GetBody()["Sheet"]!.AsObject().ContainsKey(nameof(B.Sheet.ClinicNum)));
+			Assert.AreEqual("Looked at again",_kit.StoredSheet(31).Description);
+		}
+
+		///<summary>A sheet that is deleted keeps its row, and the user is asked; this one is gone with its patient's records.</summary>
+		[TestMethod]
+		public void OneThatIsGone_IsSaidInTheProgramsWords_AndNothingIsSent() {
+			B.Sheet sheet=StoredSheet();
+			_kit.Api.Documents.Remove(FormsKit.PathSheet(31));
+			_kit.AssertSaysDeletedElsewhere("sheet",() => Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions()));
+			_kit.AssertRequests("GET /sheets/31/Whole");
+		}
+
 		[TestMethod]
 		public void SavedElsewhereSince_IsAsked_AndWrittenOverOnlyAfterYes() {
 			B.Sheet sheet=StoredSheet();

@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(sheet.IsNew) {
 				return false;
 			}
-			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetSheetWhole,_pathName,sheet.SheetNum);
+			(JsonObject answer,string eTag)=ImagesCalls.WhileThere(What,() => ImagesCalls.ReadWhole(ApiOperations.GetSheetWhole,_pathName,sheet.SheetNum));
 			TakeStored(answer,eTag,ApiOperations.GetSheetWhole);
 			return !_isOverwriting && (_sheetStored!.DateTSheetEdited>_dateTEditedSeen || (_sheetStored.IsDeleted && !_isDeletedAsLoaded && !sheet.IsDeleted));
 		}
@@ -220,7 +220,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				}
 			}
 			bool isBoxChanged=_boxSignatures.Put(listSigBoxes,listBoxes,UI.SigBox.GetSignatureKeySheets(listKey),out listSigners);
-			JsonObject body=new JsonObject { [_pathName]=sheet.SheetNum,["Sheet"]=jsonObjectSheet,["Fields"]=ImagesCalls.ToArray(listFields) };
+			JsonObject body=new JsonObject { [_pathName]=sheet.SheetNum,["Sheet"]=jsonObjectSheet };
+			if(listFields.Count>0 || _listSheetFieldsStored.Count>0) {//an old sheet can have no fields, and an empty list is refused
+				body["Fields"]=ImagesCalls.ToArray(listFields);
+			}
 			bool isSigned=_listSheetFieldsStored.Any(x => SheetSignatureSigners.IsSigBox(x) && x.FieldValue.Length>1);
 			if(isSigned && (options.IsUnlocked || _isOverwriting) && !options.IsInKiosk && (isValueChanged || isBoxChanged)) {
 				body["ClearSignatures"]=true;
@@ -235,7 +238,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		///<summary>Whether the save would write something.</summary>
 		private bool IsChange(JsonObject body) {
-			JsonArray jsonArrayFields=body["Fields"]!.AsArray();
+			JsonArray jsonArrayFields=body["Fields"]?.AsArray()??new JsonArray();
 			return body["Sheet"]!.AsObject().Count>0 || jsonArrayFields.Count!=_listSheetFieldsStored.Count || jsonArrayFields.Any(x => x!.AsObject().Count>1);
 		}
 		#endregion The request

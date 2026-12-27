@@ -341,6 +341,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("63:0:0 61:1:15 62:2:200 new:3:0",items);
 		}
 
+		///<summary>Add, as the window makes the slot: without a text and without teeth. It is the last slot, and no text item.</summary>
+		[TestMethod]
+		public void ASlotAddedToALayout_IsTheLastSlot() {
+			StoreMount();
+			ServeSave();
+			using(MountLayoutDraft mountLayoutDraft=new MountLayoutDraft(40)) {
+				B.MountItems.Insert(new B.MountItem { MountNum=40,Width=50,Height=50,ItemOrder=5 });
+				B.MountItem mountItemAdded=B.MountItems.GetItemsForMount(40).Last();
+				Assert.IsTrue(mountItemAdded.MountItemNum<0);
+				Assert.AreEqual("",mountItemAdded.TextShowing,"The window takes what is not empty for a text item, gives it no number and puts it first.");
+				Assert.AreEqual("",mountItemAdded.ToothNumbers);
+				mountLayoutDraft.Save(500,250);
+			}
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("63:0 61:1 62:2 new:3",string.Join(" ",body["Items"]!.AsArray().Select(x => (x!["MountItemNum"]?.ToString()??"new")+":"+x["ItemOrder"])));
+		}
+
 		[TestMethod]
 		public void ALayout_ThatIsNotSaved_LeavesTheMountAsItWas() {
 			StoreMount();

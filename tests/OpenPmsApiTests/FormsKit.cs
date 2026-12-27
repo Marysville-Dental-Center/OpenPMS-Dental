@@ -163,6 +163,12 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Signatures, as the API seals them
 
+		///<summary>What a save says when another computer deleted what the window shows.</summary>
+		public void AssertSaysDeletedElsewhere(string what,Action action) {
+			ApiDeletedElsewhereException ex=Assert.ThrowsExactly<ApiDeletedElsewhereException>(action);
+			Assert.AreEqual("404 This "+what+" was deleted on another computer.",ex.Status+" "+ex.Message);
+		}
+
 		#region Sheets, as the API keeps them
 		public static string PathSheet(long sheetNum) {
 			return "/sheets/"+sheetNum+"/Whole";
@@ -227,7 +233,13 @@ namespace OpenPmsApi.Tests {
 			List<JsonObject> listFields=new List<JsonObject>();
 			List<(JsonObject field,JsonObject signature)> listSignatures=new List<(JsonObject,JsonObject)>();
 			bool isValueChanged=false;
-			foreach(JsonObject sent in body["Fields"]!.AsArray().Select(x => x!.AsObject())) {
+			if(body["Fields"]!=null && body["Fields"]!.AsArray().Count==0) {
+				throw new FakeSetupListsApi.Refusal(400,"","Fields takes a list of 1 to 5000.");
+			}
+			if(body["Fields"]==null && !isNew) {
+				listFields.AddRange(listStored);//fields that are not sent stay
+			}
+			foreach(JsonObject sent in (body["Fields"]?.AsArray()??new JsonArray()).Select(x => x!.AsObject())) {
 				JsonObject field;
 				if(sent["SheetFieldNum"]==null) {
 					field=ToJson(new B.SheetField { SheetNum=sheetNum,FieldValue="" });
