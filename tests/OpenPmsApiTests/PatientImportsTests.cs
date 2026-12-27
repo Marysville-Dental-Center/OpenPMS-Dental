@@ -181,6 +181,8 @@ namespace OpenPmsApi.Tests {
 			Set("_patientOld",_patientOld);
 			Set("_patientNoteOld",_patientNoteOld);
 			Set("_hasSectionAllergies",true);
+			//The practice's list has a name that looks almost like the form's: the window says so, and it is no part of what is sent.
+			((Dictionary<Type,(List<string>,List<string>)>)typeof(FormSheetImport).GetField("_dictionaryNames",MEMBER)!.GetValue(formSheetImport)!).Add(typeof(Allergy),(new List<string>(),new List<string> { "Latec" }));
 			Type typeRow=typeof(FormSheetImport).GetNestedType("ImportRow",MEMBER)!;
 			System.Collections.IList listImportRows=(System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(typeRow))!;
 			Set("_listImportRows",listImportRows);
@@ -200,6 +202,8 @@ namespace OpenPmsApi.Tests {
 				listImportRows.Add(row);
 			}
 			typeof(FormSheetImport).GetMethod("FillGrid",MEMBER)!.Invoke(formSheetImport,null);
+			OpenPmsDental.UI.GridOD gridMain=(OpenPmsDental.UI.GridOD)typeof(FormSheetImport).GetField("gridMain",MEMBER)!.GetValue(formSheetImport)!;
+			Assert.AreEqual(1,gridMain.ListGridRows.Count(x => x.Cells.Any(y => y.Text.Contains("Looks almost like \"Latec\" in the list."))));
 			return formSheetImport;
 		}
 

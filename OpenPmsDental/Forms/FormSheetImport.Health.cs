@@ -59,6 +59,19 @@ namespace OpenPmsDental {
 			}
 			return hint;
 		}
+
+		///<summary>The row's line in the Audit Trail: what is imported, without the hint. A row of an eForm's allergies, medications or problems has no field name, and what it adds stands under New Value (bug 123).</summary>
+		private string GetImportLogLine(ImportRow importRow) {
+			string fieldName=importRow.FieldDisplay??importRow.FieldName;
+			string valueNew=importRow.ImpValDisplay;
+			if(IsEFormHealthRow(importRow)) {
+				fieldName=importRow.TypeObj==typeof(Allergy) ? "Allergy" : importRow.TypeObj==typeof(Disease) ? "Problem" : "Medication";
+				if(importRow.DoAdd) {
+					valueNew=importRow.NewValDisplay+" "+valueNew;
+				}
+			}
+			return PatientFormsList.GetImportLogLine(fieldName,importRow.OldValDisplay,valueNew);
+		}
 		#endregion Names that look alike
 
 		#region Medical history sheet

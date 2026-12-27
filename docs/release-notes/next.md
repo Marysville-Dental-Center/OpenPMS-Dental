@@ -1008,6 +1008,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **An allergy that the patient erases on an eForm is pointed out.** It stayed active and nothing said so. The import window lists it as "(removed)", without a tick: tick it if the patient no longer has it. When an eForm is imported by
   itself, the message after you save it, and the Audit Trail, name the allergies and problems that the patient erased; they stay active until you stop them.
 - Importing a medical history sheet: a medication the patient typed, and that you pick from the list, is no longer added a second time when the patient has it already.
+- After you import an eForm, the Audit Trail names each allergy, medication and problem that was added. It said only that something was.
 - eForms: an allergy or problem that the patient types beside its own empty check box, in another spelling, is no longer set inactive by the box.
 - Importing a form: an allergy or problem whose entry in the list was hidden and made anew under the same name is no longer added to the patient a second time, and a No to it stops the one the patient has.
 - Reconcile Problems shows the text of a problem that was entered as Other, "Other - Vertigo", so that several of them can be told apart.

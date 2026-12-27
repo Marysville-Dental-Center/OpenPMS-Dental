@@ -526,7 +526,7 @@ So Ibuprofen and Ibuprofin, Xanax and Zanax get a hint, and so do different medi
 names mean the same. Clonidine and Klonopin get none, nor do bupropion and buspirone: too much of the word differs. Among 176 much used medicines three pairs get one, so a hint stays rare.
 
 *An eForm that is imported by itself* (4.16, `EFormAuto`) does what it did without the hint. It makes no alert and no task; what it tells staff is the message to the user who saved the form and the form's line in the Audit Trail
-(permission `EFormImport`), with what was not imported. The hint is a line in both: `Check the name of allergy "Penicilin". Looks almost like "Penicillin" in the list.`
+(permission `EFormImport`), with what was not imported. The hint is a line in both: `Check the name of allergy "Penicilin". Looks almost like "Penicillin" in the list.` An import by staff leaves it out of its line: they saw it in the window.
 
 *Stops without a tick, decided.* A medication that the form lacks is ticked to be marked inactive only when the form is known to have shown it to the patient:
 
@@ -1001,6 +1001,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
      Both tables now take the text from one method. **Fixed.**
 122. **W** `F/FormSheetImport.cs`: a medication typed on a medical history sheet, which staff then pick from the list, was added a second time when the patient had it already. The import of an eForm leaves it alone, and so does the
      API (4.16). **Fixed.**
+123. **W** The same, `SecurityLogHelper`: after staff imported an eForm, the Audit Trail said " changed from '' to '(add)'" for an allergy, medication or problem, without its name or its kind. **Fixed**
+     (`GetImportLogLine`). Through the API the line is the API's.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

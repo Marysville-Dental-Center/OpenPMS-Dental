@@ -86,6 +86,8 @@ namespace BPROCTests {
 			Import(NewEForm(Field("allergy:Kestriline","X"),Typed("problemsOther","Vastigoria, Vastigora")),action:(form,grid) => {
 				Assert.AreEqual("Kestriline | (add)"+HintPat("Kestrilene")+" | X",GetRowAdded(grid,"Kestriline"));
 				Assert.AreEqual("Vastigora | (add)"+HintPat("Vastigoria")+" | X",GetRowAdded(grid,"Vastigora"));
+				string logText=(string)typeof(OpenPmsDental.FormSheetImport).GetMethod("SecurityLogHelper",MEMBER)!.Invoke(form,null)!;
+				StringAssert.EndsWith(logText,": \r\nAllergy changed from '' to 'Kestriline (add)'\r\nProblem changed from '' to 'Vastigora (add)'\r\n");//bug 123: the names were missing
 			},isImported:false);
 		}
 

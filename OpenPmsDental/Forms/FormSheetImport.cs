@@ -3494,16 +3494,12 @@ namespace OpenPmsDental {
 		private string SecurityLogHelper() {
 			StringBuilder stringBuilder=new StringBuilder("");
 			stringBuilder.Append($"{Security.CurUser.UserName} imported {Patients.GetNameFL(_patient.PatNum)}. The following fields were changed: \r\n");
-			int indexFieldName=gridMain.Columns.GetIndex("FieldName");
-			int indexCurrentValue=gridMain.Columns.GetIndex("Current Value");
-			int indexImportValue=gridMain.Columns.GetIndex("Import Value");
 			List<GridRow> listGridRowsEdited=GetGridRowsToLog();
 			if(listGridRowsEdited.IsNullOrEmpty()) {
 				return "";
 			}
 			for(int i = 0;i<listGridRowsEdited.Count;i++) {
-				stringBuilder.Append(PatientFormsList.GetImportLogLine(listGridRowsEdited[i].Cells[indexFieldName].Text,
-					listGridRowsEdited[i].Cells[indexCurrentValue].Text,listGridRowsEdited[i].Cells[indexImportValue].Text));
+				stringBuilder.Append(GetImportLogLine(_listImportRows[gridMain.ListGridRows.IndexOf(listGridRowsEdited[i])]));
 			}
 			return stringBuilder.ToString();
 		}

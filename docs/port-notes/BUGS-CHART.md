@@ -199,6 +199,8 @@ it was filled too; and an entry that came or changed after `DateTimeShown` was n
 
 **Text of Other:** Reconcile Problems shows it in the list of the patient's problems (`FormReconcileProblem.GetProblemName`), as the import window does. Pictures: `FormImportGallery` (opt-in).
 
+**Two bugs found on the way** (122 and 123 of the design): a medication picked for a typed one was added twice, and the Audit Trail's line of an eForm that staff import did not name what was added. Tests: `FormImportHintsDbTests`.
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.
