@@ -16,6 +16,8 @@ namespace OpenPmsDental{
 	public partial class FormScreenGroupEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private ScreenGroup _screenGroup;
+		///<summary>The group as the window showed it when it opened: only what differs from it is saved.</summary>
+		private ScreenGroup _screenGroupOld;
 		private List<OpenPmsDentalBusiness.Screen> _listScreens;
 		private List<ScreenPat> _listScreenPats;
 		///<summary>Stale deep copy of _listScreenPats to use with sync.</summary>
@@ -39,6 +41,15 @@ namespace OpenPmsDental{
 		}
 
 		private void FormScreenGroup_Load(object sender, System.EventArgs e) {
+			FillWindow();
+			if(_listScreenPats==null) {
+				return;//a new group that could not be added
+			}
+			//A new group is a copy of the last one: it gets what the window shows, also where the window can't show what was copied.
+			_screenGroupOld=_screenGroup.IsNew ? _screenGroup.Copy() : GetFromWindow();
+		}
+
+		private void FillWindow() {
 			if(_screenGroup.IsNew && !SetupListsL.TrySave(() => ScreenGroups.Insert(_screenGroup))) {
 				_screenGroup.IsNew=false;//there is nothing to delete as the window closes
 				DialogResult=DialogResult.Cancel;
@@ -715,43 +726,48 @@ namespace OpenPmsDental{
 				textDescription.Focus();
 				return;
 			}
-			_screenGroup.SGDate=PIn.Date(textScreenDate.Text);
-			_screenGroup.Description=textDescription.Text;
-			_screenGroup.ProvName=textProvName.Text;
-			if (comboProv.SelectedIndex==-1) {
-				_screenGroup.ProvNum=0;//ProvNum 0 is OK for screens.
-			}
-			else {
-				_screenGroup.ProvNum=_listProviders[comboProv.SelectedIndex].ProvNum;
-			}
-			if(comboCounty.SelectedIndex==-1) {
-				_screenGroup.County="";
-			}
-			else {
-				_screenGroup.County=comboCounty.SelectedItem.ToString();
-			}
-			if(comboGradeSchool.SelectedIndex==-1) {
-				_screenGroup.GradeSchool="";
-			}
-			else {
-				_screenGroup.GradeSchool=comboGradeSchool.SelectedItem.ToString();
-			}
-			_screenGroup.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
-			if(comboSheetDefs.SelectedIndex<1) {
-				_screenGroup.SheetDefNum=0;
-			}
-			else {
-				_screenGroup.SheetDefNum=_listSheetDefsScreening[comboSheetDefs.SelectedIndex-1].SheetDefNum;
-			}
+			ScreenGroup screenGroup=GetFromWindow();
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
-				if(SetupListsL.TrySave(() => ScreenSaves.SaveGroup(_screenGroup,_listScreenPats,_listScreenPatsOld))) {
+				if(SetupListsL.TrySave(() => ScreenSaves.SaveGroup(screenGroup,_screenGroupOld,_listScreenPats,_listScreenPatsOld))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;
 			}
+			if(!ScreenGroups.Update(screenGroup,_screenGroupOld)) {
+				MsgBox.Show(this,"This screening group was deleted on another computer.");
+				return;
+			}
 			ScreenPats.Sync(_listScreenPats,_listScreenPatsOld);
-			ScreenGroups.Update(_screenGroup);
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The group with what the window shows. A county or a sheet that is not in its list any more reads as none; a school shows all the same.</summary>
+		private ScreenGroup GetFromWindow() {
+			ScreenGroup screenGroup=_screenGroup.Copy();
+			screenGroup.SGDate=PIn.Date(textScreenDate.Text);
+			screenGroup.Description=textDescription.Text;
+			screenGroup.ProvName=textProvName.Text;
+			screenGroup.ProvNum=0;//ProvNum 0 is OK for screens.
+			if(comboProv.SelectedIndex!=-1) {
+				screenGroup.ProvNum=_listProviders[comboProv.SelectedIndex].ProvNum;
+			}
+			screenGroup.County="";
+			if(comboCounty.SelectedIndex!=-1) {
+				screenGroup.County=comboCounty.SelectedItem.ToString();
+			}
+			screenGroup.GradeSchool="";
+			if(comboGradeSchool.SelectedIndex!=-1) {
+				screenGroup.GradeSchool=comboGradeSchool.SelectedItem.ToString();
+			}
+			else if(comboGradeSchool.GetSelectedKey<string>(x => 0)==-1) {//not in the list, and nobody cleared it
+				screenGroup.GradeSchool=_screenGroup.GradeSchool;
+			}
+			screenGroup.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
+			screenGroup.SheetDefNum=0;
+			if(comboSheetDefs.SelectedIndex>=1) {
+				screenGroup.SheetDefNum=_listSheetDefsScreening[comboSheetDefs.SelectedIndex-1].SheetDefNum;
+			}
+			return screenGroup;
 		}
 
 		private void FormScreenGroupEdit_FormClosing(object sender,FormClosingEventArgs e) {

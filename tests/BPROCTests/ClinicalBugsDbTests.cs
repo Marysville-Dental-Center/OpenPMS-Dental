@@ -558,6 +558,64 @@ namespace BPROCTests {
 			Assert.AreEqual(1,Screens.GetScreensForGroup(screenGroup.ScreenGroupNum).Count);
 		}
 
+		private static long NewGroup(string county="",string gradeSchool="") {
+			return ScreenGroups.Insert(new ScreenGroup { Description=Unique("School"),SGDate=DateTime.Today,ProvName="",County=county,GradeSchool=gradeSchool });
+		}
+
+		///<summary>Opens the group's window, does something in it and presses Save.</summary>
+		private static List<string> SaveInWindow(long screenGroupNum,DialogResult dialogResult,Action<FormScreenGroupEdit> action) {
+			return WindowRig.Run(() => {
+				using FormScreenGroupEdit formScreenGroupEdit=new FormScreenGroupEdit(ScreenGroups.GetScreenGroup(screenGroupNum));
+				Load(formScreenGroupEdit,"FormScreenGroup_Load");
+				action(formScreenGroupEdit);
+				WindowRig.Call(formScreenGroupEdit,"butSave_Click");
+				Assert.AreEqual(dialogResult,formScreenGroupEdit.DialogResult);
+			});
+		}
+
+		private static void Type(Form form,string name,string text) {
+			WindowRig.Get<TextBoxBase>(form,name).Text=text;
+		}
+
+		///<summary>The window wrote back every field as it had opened with it, so what another computer had saved meanwhile was lost.</summary>
+		[TestMethod]
+		public void ScreeningGroup_WhatAnotherComputerChanged_Stays() {
+			long screenGroupNum=NewGroup();
+			SaveInWindow(screenGroupNum,DialogResult.OK,form => {
+				DataCore.NonQ("UPDATE screengroup SET Description='Third grade',County='Marion' WHERE ScreenGroupNum="+POut.Long(screenGroupNum));//the other computer
+				Type(form,"textProvName","Sample, Ann");
+			});
+			Assert.AreEqual("Third grade|Marion|Sample, Ann",Scalar("SELECT CONCAT_WS('|',Description,County,ProvName) FROM screengroup WHERE ScreenGroupNum="+POut.Long(screenGroupNum)));
+			SaveInWindow(screenGroupNum,DialogResult.OK,form => {
+				DataCore.NonQ("UPDATE screengroup SET Description='Fourth grade' WHERE ScreenGroupNum="+POut.Long(screenGroupNum));
+				Type(form,"textDescription","Fifth grade");
+			});
+			Assert.AreEqual("Fifth grade",ScreenGroups.GetScreenGroup(screenGroupNum).Description,"Both changed it: the last save counts.");
+		}
+
+		///<summary>A county and a school that are not in the lists any more were emptied by any save.</summary>
+		[TestMethod]
+		public void ScreeningGroup_ACountyAndASchoolThatAreGone_Stay() {
+			long screenGroupNum=NewGroup(county:"Former county",gradeSchool:"Former school");
+			SaveInWindow(screenGroupNum,DialogResult.OK,form => Type(form,"textDescription","Third grade"));
+			Assert.AreEqual("Third grade|Former county|Former school",
+				Scalar("SELECT CONCAT_WS('|',Description,County,GradeSchool) FROM screengroup WHERE ScreenGroupNum="+POut.Long(screenGroupNum)));
+			SaveInWindow(screenGroupNum,DialogResult.OK,form => WindowRig.CallWith(form,"comboGradeSchool_KeyDown",new KeyEventArgs(Keys.Delete)));
+			Assert.AreEqual("",ScreenGroups.GetScreenGroup(screenGroupNum).GradeSchool,"The window shows it, so it can be taken away.");
+		}
+
+		///<summary>Save closed the window as if all was well, and left the patients that it had added without a group.</summary>
+		[TestMethod]
+		public void ScreeningGroup_DeletedOnAnotherComputer_IsSaid_AndNothingIsSaved() {
+			long screenGroupNum=NewGroup();
+			List<string> listMessages=SaveInWindow(screenGroupNum,DialogResult.None,form => {
+				WindowRig.Get<List<ScreenPat>>(form,"_listScreenPats").Add(new ScreenPat { PatNum=NewPatient(),ScreenGroupNum=screenGroupNum });
+				DataCore.NonQ("DELETE FROM screengroup WHERE ScreenGroupNum="+POut.Long(screenGroupNum));
+			});
+			StringAssert.Contains(string.Join("|",listMessages),"This screening group was deleted on another computer.");
+			Assert.AreEqual(0,ScreenPats.GetForScreenGroup(screenGroupNum).Count);
+		}
+
 		///<summary>The database puts a new row in the place of a deleted one, and the children were screened in that order.</summary>
 		[TestMethod]
 		public void ScreeningGroup_ItsPatients_AreInTheOrderTheyWereAdded() {

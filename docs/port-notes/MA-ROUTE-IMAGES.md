@@ -298,7 +298,7 @@ Each new test was also run with the old behaviour put back, and failed there:
 | deleted on another computer | D `AnImageThatIsGone_IsSaidInTheProgramsWords`, `AWindowOfAnImageThatIsGone_SaysSo_AndCloses`, `AGestureOnAnImageThatIsGone_FillsTheListAgain`; M `AGesture_SaysWhetherTheImageOrTheMountIsGone`, `AMountThatIsGone_IsSaidByItsWindows_AndDeletedWithoutAnError`, `GroupSplitAndSoOn_KeepTheirSentence`, `ACopyOfWhatIsGone_SaysWhatItWas` | "Not found", the window stayed open, the list was not filled |
 | on a sheet | D `AnImageOnASheet_IsRefusedWithTheDatesOfTheSheets`; M `AMountOnASheet_IsRefusedWithTheDates_OfItsImagesFirst`, `AMoveThatIsRefused_NamesWhatTheImageIsAttachedTo` | "A sheet shows this document", without a date |
 
-**Part 6** (what the API's trial found wrong in the program's way through the API, 2026-12-26; bugs 86 to 91 of [the design](../specs/api-images-forms.md)): each new test failed with the old behaviour put back.
+**Part 6** (what the API's trial found wrong in the program's way through the API, 2026-12-26; bugs 86 to 91 and 100 of [the design](../specs/api-images-forms.md)): each new test failed with the old behaviour put back.
 
 | Bug | Test | With the old behaviour |
 |---|---|---|
@@ -309,3 +309,4 @@ Each new test was also run with the old behaviour put back, and failed there:
 | 89 | `SheetsRouteTests.AnOldSheetWithAClinicBelowZero_IsSaved` | not sent: a key is never negative |
 | 90 | `EFormsRouteTests.DeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, `SheetsRouteTests.OneThatIsGone_IsSaidInTheProgramsWords_AndNothingIsSent`, `LayoutsRouteTests.ALayoutDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, `LettersAndEobsRouteTests.AGroupOrAScreeningDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent` | "Not found" |
 | 91 | `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_ItsPatients_AreInTheOrderTheyWereAdded` | the new patient stood first |
+| 100 | `LettersAndEobsRouteTests.AGroupsFields_ThatAnotherComputerChanged_Stay`, `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_WhatAnotherComputerChanged_Stays`, `_ACountyAndASchoolThatAreGone_Stay`, `_DeletedOnAnotherComputer_IsSaid_AndNothingIsSaved` | the other computer's description was written over, the county and the school emptied, and the window closed as if it was saved |

@@ -1026,6 +1026,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - The message to a vaccine registry of a refused vaccine no longer asks for a lot number, and a vaccine that was refused or not given has no amount, lot or route in it. The refusal reason "Other" asks for the reason in the note.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 - Screening groups: the patients are listed, and screened one after the other, in the order in which they were added. Before, a new patient could stand in the place of one who was taken off a list.
+- Screening groups: Save writes only what was changed in the window. Before, it also wrote back what the window had opened with, over what somebody else had saved meanwhile, and it emptied a county or a
+  school that is no longer in its list. A group that another computer deleted is named; before, the window closed as if it was saved.
 
 ### Tasks and commlogs
 

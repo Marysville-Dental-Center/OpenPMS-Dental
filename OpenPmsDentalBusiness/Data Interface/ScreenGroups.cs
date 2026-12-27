@@ -39,20 +39,53 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
 				screenGroup.ScreenGroupNum=0;//it can be a copy of the last one
-				ScreenSaves.SaveGroup(screenGroup,new List<ScreenPat>(),new List<ScreenPat>());
+				ScreenSaves.SaveGroup(screenGroup,null,new List<ScreenPat>(),new List<ScreenPat>());
 				return screenGroup.ScreenGroupNum;
 			}
 			return Crud.ScreenGroupCrud.Insert(screenGroup);
 		}
 
-		///<summary></summary>
-		public static void Update(ScreenGroup screenGroup){
+		///<summary>Saves what changed since screenGroupOld (PutChanges). False: another computer deleted the group, and nothing is saved.</summary>
+		public static bool Update(ScreenGroup screenGroup,ScreenGroup screenGroupOld) {
 			ImagesCalls.CheckDirect("ScreenGroups.Update");//MA-ROUTE-FORMS: with its patients (ScreenSaves.SaveGroup)
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),screenGroup);
-				return;
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),screenGroup,screenGroupOld);
 			}
-			Crud.ScreenGroupCrud.Update(screenGroup);
+			ScreenGroup screenGroupStored=GetScreenGroup(screenGroup.ScreenGroupNum);
+			if(screenGroupStored==null) {
+				return false;
+			}
+			Crud.ScreenGroupCrud.Update(PutChanges(screenGroupStored,screenGroup,screenGroupOld),screenGroupStored);
+			return true;
+		}
+
+		///<summary>The stored group with what a window changed since screenGroupOld, the group as the window showed it: what another computer changed meanwhile stays. Of a field that both
+		///changed, the last save counts. The provider and his name are one value: a name that is typed is nobody's.</summary>
+		public static ScreenGroup PutChanges(ScreenGroup screenGroupStored,ScreenGroup screenGroup,ScreenGroup screenGroupOld) {
+			ScreenGroup screenGroupNew=screenGroupStored.Copy();
+			if(screenGroup.Description!=screenGroupOld.Description) {
+				screenGroupNew.Description=screenGroup.Description;
+			}
+			if(screenGroup.SGDate.Date!=screenGroupOld.SGDate.Date) {
+				screenGroupNew.SGDate=screenGroup.SGDate;
+			}
+			if(screenGroup.ProvNum!=screenGroupOld.ProvNum || screenGroup.ProvName!=screenGroupOld.ProvName) {
+				screenGroupNew.ProvNum=screenGroup.ProvNum;
+				screenGroupNew.ProvName=screenGroup.ProvName;
+			}
+			if(screenGroup.PlaceService!=screenGroupOld.PlaceService) {
+				screenGroupNew.PlaceService=screenGroup.PlaceService;
+			}
+			if(screenGroup.County!=screenGroupOld.County) {
+				screenGroupNew.County=screenGroup.County;
+			}
+			if(screenGroup.GradeSchool!=screenGroupOld.GradeSchool) {
+				screenGroupNew.GradeSchool=screenGroup.GradeSchool;
+			}
+			if(screenGroup.SheetDefNum!=screenGroupOld.SheetDefNum) {
+				screenGroupNew.SheetDefNum=screenGroup.SheetDefNum;
+			}
+			return screenGroupNew;
 		}
 
 		///<summary>This will also delete all screen items, so may need to ask user first.</summary>

@@ -16,10 +16,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private const string _pathScreen="ScreenNum";
 
 		#region Group
-		///<summary>Adds the group, or saves it with the patients expected at it; one taken off the list keeps the screening. The group's own fields: the last save wins, as always
-		///here. Its patients: what the window added, changed or removed since listScreenPatsOld, the copy from when it opened, is put on top of the list as it is stored now, as
+		///<summary>Adds the group, or saves it with the patients expected at it; one taken off the list keeps the screening. Of the group's own fields only what the window
+		///changed is sent (ScreenGroups.PutChanges): screenGroupOld is the group as the window showed it, null for a new one. Its patients: what the window added, changed or removed since listScreenPatsOld, the copy from when it opened, is put on top of the list as it is stored now, as
 		///ScreenPats.Sync does; so one that another computer added stays, and one that it removed stays away. Then the new patients have their numbers.</summary>
-		public static void SaveGroup(ScreenGroup screenGroup,List<ScreenPat> listScreenPats,List<ScreenPat> listScreenPatsOld) {
+		public static void SaveGroup(ScreenGroup screenGroup,ScreenGroup? screenGroupOld,List<ScreenPat> listScreenPats,List<ScreenPat> listScreenPatsOld) {
 			string eTag="";
 			JsonObject body=ImagesCalls.ToCreate(screenGroup);
 			List<ScreenPat> listStored=new List<ScreenPat>();
@@ -27,6 +27,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				JsonObject answerStored;
 				(answerStored,eTag)=ImagesCalls.WhileThere(WhatGroup,() => ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenGroup.ScreenGroupNum));
 				listStored=ImagesCalls.ToRows<ScreenPat>(answerStored["Patients"],ApiOperations.GetScreenGroupWhole,"Patients");
+				if(screenGroupOld!=null) {
+					ScreenGroup screenGroupStored=ImagesCalls.ToRow<ScreenGroup>(answerStored,ApiOperations.GetScreenGroupWhole,"the group");
+					body=ImagesCalls.ToChanges(ScreenGroups.PutChanges(screenGroupStored,screenGroup,screenGroupOld),screenGroupStored);
+				}
 				body[_pathGroup]=screenGroup.ScreenGroupNum;
 			}
 			List<ScreenPat> listNew=listScreenPats.FindAll(x => x.ScreenPatNum==0);

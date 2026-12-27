@@ -915,6 +915,12 @@ Found by the API's trial (2026-12-26), only in the program's way through the API
 
 Through the API, a change of an AI finding (its points, colour or place) is sent as `updateImageDraw`, as for a person's drawing; adding one is not (`DrawingsRouteTests`).
 
+100. `F/FormScreenGroupEdit.cs`, with and without the API: Save wrote every field of a screening group as the window had opened with it, so what another computer had saved meanwhile was lost, and a county or a school that is
+     not in its list any more was emptied. Without the API, a group that another computer had deleted closed as if it was saved. **Fixed in the program**: only what was changed in the window is put on the stored
+     group (`DI/ScreenGroups.cs` `PutChanges`); of a field that both changed, the last save counts; the provider and the name are one value. `saveScreenGroup` takes the changed fields alone
+     (`LettersAndEobsRouteTests.AGroupsFields_ThatAnotherComputerChanged_Stay`, `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_WhatAnotherComputerChanged_Stays`, `_ACountyAndASchoolThatAreGone_Stay`,
+     `_DeletedOnAnotherComputer_IsSaid_AndNothingIsSaved`).
+
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image (3.6).

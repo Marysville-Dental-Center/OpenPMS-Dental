@@ -284,7 +284,8 @@ namespace OpenPmsApi.Tests {
 		private void ServeSaveGroup() {
 			_kit.Api.Serve(ApiOperations.SaveScreenGroup,call => {
 				long num=(long?)call.Body["ScreenGroupNum"]??81;
-				JsonObject group=FormsKit.ToJson(new B.ScreenGroup { ScreenGroupNum=num });
+				JsonObject group=_kit.Api.Documents.TryGetValue("/screengroups/"+num+"/Whole",out JsonObject? groupStored) ? groupStored.DeepClone().AsObject()
+					: FormsKit.ToJson(new B.ScreenGroup { ScreenGroupNum=num });//what is not sent stays
 				FormsKit.Take(group,call.Body);
 				group["ScreenGroupNum"]=num;
 				group["Patients"]=new JsonArray(call.Body["Patients"]!.AsArray().Select(x => {
@@ -324,11 +325,33 @@ namespace OpenPmsApi.Tests {
 			listScreenPats.Add(PatientOfGroup(0,16));
 			StoreGroup(PatientOfGroup(1,11),PatientOfGroup(2,12),PatientOfGroup(4,14,B.PatScreenPerm.NoPermission),PatientOfGroup(5,15,B.PatScreenPerm.Allowed));
 			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
-			ScreenSaves.SaveGroup(screenGroup,listScreenPats,listScreenPatsOld);
+			ScreenSaves.SaveGroup(screenGroup,screenGroup.Copy(),listScreenPats,listScreenPatsOld);
 			_kit.AssertRequests("GET /screengroups/81/Whole","POST /screengroups/Save");
 			B.ScreenPat screenPatNew=listScreenPats.Single(x => x.PatNum==16);
 			Assert.IsTrue(screenPatNew.ScreenPatNum>5);
 			Assert.AreEqual("1 11 Allowed|4 14 NoPermission|5 15 Allowed|"+screenPatNew.ScreenPatNum+" 16 Unknown",StoredPatients());
+		}
+
+		///<summary>The window sends what was changed in it. What another computer changed meanwhile stays, but for a field that both changed: the last save counts.</summary>
+		[TestMethod]
+		public void AGroupsFields_ThatAnotherComputerChanged_Stay() {
+			ServeSaveGroup();
+			StoreGroup();
+			B.ScreenGroup screenGroupOld=new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
+			JsonObject group=_kit.Api.Documents[_pathGroup];
+			group["Description"]="Third grade";
+			group["County"]="Marion";
+			group["ProvNum"]=5;
+			group["ProvName"]="Sample, Ann";
+			B.ScreenGroup screenGroup=screenGroupOld.Copy();
+			screenGroup.ProvName="Somebody else";//typed: nobody's
+			screenGroup.GradeSchool="North";
+			ScreenSaves.SaveGroup(screenGroup,screenGroupOld,new List<B.ScreenPat>(),new List<B.ScreenPat>());
+			Assert.IsFalse(_kit.GetBody().ContainsKey("Description"));
+			_kit.AssertRequests("GET /screengroups/81/Whole","POST /screengroups/Save");
+			group=_kit.Api.Documents[_pathGroup];
+			Assert.AreEqual("Third grade|Marion|North|Somebody else|"+(FormsKit.ToJson(new B.ScreenGroup())["ProvNum"]?.ToString()??""),
+				string.Join("|",new[] { "Description","County","GradeSchool","ProvName","ProvNum" }.Select(x => group[x]?.ToString()??"")));
 		}
 
 		///<summary>The patient this window adds was added by another computer meanwhile: a patient is in a group once.</summary>
@@ -337,8 +360,8 @@ namespace OpenPmsApi.Tests {
 			ServeSaveGroup();
 			StoreGroup(PatientOfGroup(5,15,B.PatScreenPerm.Allowed));
 			List<B.ScreenPat> listScreenPats=new List<B.ScreenPat> { PatientOfGroup(0,15) };
-			ScreenSaves.SaveGroup(new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" },listScreenPats,
-				new List<B.ScreenPat>());
+			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
+			ScreenSaves.SaveGroup(screenGroup,screenGroup.Copy(),listScreenPats,new List<B.ScreenPat>());
 			Assert.AreEqual("5 15 Allowed",StoredPatients());
 			Assert.AreEqual(5,listScreenPats[0].ScreenPatNum);
 		}
@@ -362,7 +385,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AGroupOrAScreeningDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent() {
 			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
-			_kit.AssertSaysDeletedElsewhere("screening group",() => ScreenSaves.SaveGroup(screenGroup,new List<B.ScreenPat>(),new List<B.ScreenPat>()));
+			_kit.AssertSaysDeletedElsewhere("screening group",() => ScreenSaves.SaveGroup(screenGroup,screenGroup.Copy(),new List<B.ScreenPat>(),new List<B.ScreenPat>()));
 			_kit.AssertSaysDeletedElsewhere("screening group",() => ScreenSaves.AddPatient(PatientOfGroup(0,16)));
 			_kit.AssertSaysDeletedElsewhere("screening",() => ScreenSaves.Update(new B.Screen { ScreenNum=91,ScreenGroupNum=81,Comments="" }));
 			_kit.AssertRequests("GET /screengroups/81/Whole","GET /screengroups/81/Whole","GET /screens/91");
