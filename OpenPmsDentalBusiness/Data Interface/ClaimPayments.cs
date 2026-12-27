@@ -358,6 +358,16 @@ namespace OpenPmsDentalBusiness{
 			return PIn.Int(Db.GetCount(command));
 		}
 
+		///<summary>Whether the signed-in user may delete this payment or change its claims (ANS-ACCESS, Six permissions): an unfinished (partial) one with Insurance Payment Create, or as any other with
+		///Insurance Payment Edit, within its date limit and the lock date. Unless suppressed, a message says so when not.</summary>
+		public static bool IsChangeAuthorized(ClaimPayment claimPayment,bool suppressMessage) {
+			Meth.NoCheckMiddleTierRole();
+			if(claimPayment.IsPartial && Security.IsAuthorized(EnumPermType.InsPayCreate,true)) {
+				return true;
+			}
+			return Security.IsAuthorized(EnumPermType.InsPayEdit,claimPayment.CheckDate,suppressMessage);
+		}
+
 		///<summary>Why Delete would refuse the payment, as it is stored, but for its EOBs: the text for the user, "" when it would not, or the payment is gone.</summary>
 		public static string GetReasonNotDeletable(long claimPaymentNum) {
 			Meth.NoCheckMiddleTierRole();

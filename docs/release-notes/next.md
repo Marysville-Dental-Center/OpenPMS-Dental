@@ -219,6 +219,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Carriers: the import of the Canadian carrier list asks for the permission Carrier Create.
 - EHR: changing or deleting a measure event asks for the permission EHR Measure Event Edit, in the event's own window and in the lists of the EHR windows. Everybody can still look.
 - Insurance payments: changing or deleting an unfinished (partial) payment that was opened from Edit Claim asks for the permission Insurance Payment Create or Insurance Payment Edit. Looking at it asks for Claim View only.
+- Reports, Unfinalized Insurance Payments: Delete EOB of an unfinished (partial) payment asks for the same, Insurance Payment Create or Insurance Payment Edit. A finished payment asks for Insurance Payment Edit, as before.
 
 ## Fixes
 

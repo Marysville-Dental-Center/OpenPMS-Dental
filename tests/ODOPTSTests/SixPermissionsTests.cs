@@ -14,6 +14,7 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using UnitTestsCore;
+using Api=OpenPmsDentalBusiness.Api;
 
 namespace ODOPTSTests {
 	[TestClass]
@@ -341,5 +342,122 @@ namespace ODOPTSTests {
 			Assert.AreEqual("1",OpenAndCountAttached(EnumPermType.ClaimView,EnumPermType.InsPayCreate));
 		}
 		#endregion
+
+		#region Delete EOB in the report Unfinalized Insurance Payments
+		///<summary>Delete EOB on the row of a payment as the report has it. actionMeanwhile: somebody else, after the list was filled.</summary>
+		private static (bool isDeleted,string lines,List<string> listMessages) DeleteEob(ClaimPayment claimPayment,Action? actionMeanwhile=null) {
+			string whereLines="securitylog WHERE PermType="+POut.Int((int)EnumPermType.InsPayEdit);
+			int countLines=PIn.Int(Count(whereLines));
+			ClaimPayment claimPaymentInRow=ClaimPayments.GetOne(claimPayment.ClaimPaymentNum);
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormRpUnfinalizedInsPay formRpUnfinalizedInsPay=new FormRpUnfinalizedInsPay();
+				GridOD gridMain=AccessRig.Get<GridOD>(formRpUnfinalizedInsPay,"gridMain");
+				gridMain.BeginUpdate();
+				gridMain.Columns.Add(new GridColumn("Type",120));
+				gridMain.ListGridRows.Add(new GridRow("Partial Payment") { Tag=new RpUnfinalizedInsPay.UnfinalizedInsPay(nameof(RpUnfinalizedInsPay.UnfinalizedInsPay.UnfinalizedPaymentType.PartialPayment),
+					null,0,"Example Dental Plan",claimPayment.CheckDate,DateTime.MinValue,100,claimPaymentInRow,null,1) });
+				gridMain.EndUpdate();
+				gridMain.SetSelected(0,true);
+				actionMeanwhile?.Invoke();
+				AccessRig.Call(formRpUnfinalizedInsPay,"deleteEOBToolStripMenuItem_Click",null,EventArgs.Empty);
+			},OK_AND_YES);
+			bool isDeleted=Count("claimpayment WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum))=="0";
+			Assert.AreEqual(isDeleted,Count("claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum))=="0","its claims go or stay with it");
+			return (isDeleted,(PIn.Int(Count(whereLines))-countLines).ToString(),listMessages);
+		}
+
+		private static void LogInWithInsPayEditOfTheLastDays(int days) {
+			long userGroupNum=UserGroups.Insert(new UserGroup { Description=AccessRig.NewName("group ") });
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.InsPayEdit,NewerDays=days });
+			UserGroups.RefreshCache();
+			GroupPermissions.RefreshCache();
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,userGroupNum);
+		}
+
+		[TestMethod]
+		public void DeleteEob_OfAPartialPayment_AsksInsPayCreateOrInsPayEdit() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			LogInWith(EnumPermType.Reports,EnumPermType.ClaimView);
+			(bool isDeleted,string lines,List<string> listMessages)=DeleteEob(claimPayment);
+			Assert.IsFalse(isDeleted);
+			Assert.AreEqual("0",lines);
+			AssertAsksFor(EnumPermType.InsPayEdit,listMessages);
+			Assert.IsFalse(listMessages.Any(x => x.Contains("Delete this insurance check?")),"nothing is asked of who may not");
+			foreach(EnumPermType permType in new[] { EnumPermType.InsPayCreate,EnumPermType.InsPayEdit }) {
+				(claimPayment,claimNum)=NewPartialPayment(DateTime.Today);
+				LogInWith(permType);
+				(isDeleted,lines,listMessages)=DeleteEob(claimPayment);
+				Assert.IsTrue(isDeleted,permType+": "+string.Join(" | ",listMessages));
+				Assert.AreEqual("1",lines);
+				Assert.IsFalse(listMessages.Any(x => x.Contains("Not authorized")),string.Join(" | ",listMessages));
+			}
+		}
+
+		[TestMethod]
+		public void DeleteEob_OlderThanTheDateLimit_IsRefusedWithInsPayEdit() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today.AddDays(-15));
+			LogInWithInsPayEditOfTheLastDays(5);
+			(bool isDeleted,string lines,List<string> listMessages)=DeleteEob(claimPayment);
+			Assert.IsFalse(isDeleted,string.Join(" | ",listMessages));
+			Assert.AreEqual("0",lines);
+			LogInWithInsPayEditOfTheLastDays(30);
+			Assert.IsTrue(DeleteEob(claimPayment).isDeleted);
+		}
+
+		///<summary>The lock date counts for Insurance Payment Edit, as for a finished payment.</summary>
+		[TestMethod]
+		public void DeleteEob_BeforeTheLockDate_IsRefusedWithInsPayEdit() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today.AddDays(-15));
+			LogInWith(EnumPermType.InsPayEdit);
+			using(PrefsFor prefsFor=new PrefsFor((PrefName.SecurityLockDate,POut.Date(DateTime.Today.AddDays(-10),false)))) {
+				Assert.IsFalse(DeleteEob(claimPayment).isDeleted);
+			}
+			Assert.IsTrue(DeleteEob(claimPayment).isDeleted);
+		}
+
+		///<summary>A payment that somebody finished while the report was open is a finished one: Insurance Payment Create is not enough. One that is gone is not deleted twice, with a line.</summary>
+		[TestMethod]
+		public void DeleteEob_GoesByThePaymentAsItIsNow() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			LogInWith(EnumPermType.InsPayCreate);
+			(bool isDeleted,string lines,List<string> listMessages)=DeleteEob(claimPayment,() => DataCore.NonQ("UPDATE claimpayment SET IsPartial=0 WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)));
+			Assert.IsFalse(isDeleted);
+			Assert.AreEqual("0",lines);
+			AssertAsksFor(EnumPermType.InsPayEdit,listMessages);
+			(claimPayment,claimNum)=NewPartialPayment(DateTime.Today);
+			(isDeleted,lines,listMessages)=DeleteEob(claimPayment,() => ClaimPayments.Delete(claimPayment));
+			Assert.AreEqual("0",lines);
+			Assert.IsTrue(listMessages.Any(x => x.Contains("This claim payment has been deleted.")),string.Join(" | ",listMessages));
+		}
+
+		///<summary>With the claims' area at the OpenPMS API: who may not is told before anything is sent, and what the API refuses is not deleted by the program, nor logged.</summary>
+		[TestMethod]
+		public void DeleteEob_ThroughTheApi_IsAskedForOnlyByWhoMay() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			int countSent=0;
+			Api.ApiClaims.FuncGetSessionOverride=() => {
+				countSent++;
+				throw new Api.ApiException("getClaimPayment",403,"not_granted","req-1","Synthetic refusal");
+			};
+			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
+			try {
+				LogInWith(EnumPermType.Reports,EnumPermType.ClaimView);
+				(bool isDeleted,string lines,List<string> listMessages)=DeleteEob(claimPayment);
+				Assert.IsFalse(isDeleted);
+				Assert.AreEqual(0,countSent);
+				AssertAsksFor(EnumPermType.InsPayEdit,listMessages);
+				LogInWith(EnumPermType.InsPayCreate);
+				(isDeleted,lines,listMessages)=DeleteEob(claimPayment);
+				Assert.IsFalse(isDeleted);
+				Assert.AreEqual(1,countSent);
+				Assert.AreEqual("0",lines);
+				Assert.IsTrue(listMessages.Any(x => x.Contains("Synthetic refusal")),string.Join(" | ",listMessages));
+			}
+			finally {
+				Api.ApiRouting.FuncIsRoutedOverride=null;
+				Api.ApiClaims.FuncGetSessionOverride=null;
+			}
+		}
+		#endregion Delete EOB in the report Unfinalized Insurance Payments
 	}
 }

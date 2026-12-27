@@ -57,8 +57,7 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			_isPartialReadOnly=!IsNew && _claimPayment.IsPartial && !Security.IsAuthorized(EnumPermType.InsPayCreate,true)//whoever opened it as a new one had the permission to create it
-				&& !Security.IsAuthorized(EnumPermType.InsPayEdit,_claimPayment.CheckDate,true);
+			_isPartialReadOnly=!IsNew && _claimPayment.IsPartial && !ClaimPayments.IsChangeAuthorized(_claimPayment,true);//whoever opened it as a new one had the permission to create it
 			if(IsFromClaim && IsNew) {
 				//ok and cancel
 				labelInstruct1.Visible=false;

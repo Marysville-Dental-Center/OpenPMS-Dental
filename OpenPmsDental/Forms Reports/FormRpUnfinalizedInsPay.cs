@@ -280,22 +280,22 @@ namespace OpenPmsDental {
 		/// <summary>Deletes the selected insurance payment selected.</summary>
 		private void deleteEOBToolStripMenuItem_Click(object sender,EventArgs e) {
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
-			if(unfinalPay.ClaimPaymentCur==null) {
+			//As it is now: somebody may have finished it, changed its date or deleted it since the list was filled.
+			ClaimPayment claimPayment=unfinalPay.ClaimPaymentCur==null ? null : ClaimPayments.GetOne(unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+			if(claimPayment==null) {
 				MsgBox.Show(this,"This claim payment has been deleted.");
 				return;
 			}
-			//Most likely this claim payment is marked as partial. Everyone should have permission to delete a partial payment.
-			//Added a check to make sure user has permission and claimpayment is not partial.
-			if(!Security.IsAuthorized(EnumPermType.InsPayEdit,unfinalPay.ClaimPaymentCur.CheckDate) && !unfinalPay.ClaimPaymentCur.IsPartial) {
+			if(!ClaimPayments.IsChangeAuthorized(claimPayment,false)) {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this insurance check?")) {
 				return;
 			}
 			try {
-				ClaimPaymentsRouted.Delete(unfinalPay.ClaimPaymentCur);//CLAIMS-MOVE-7: deleteClaimPayment, which writes the log, with the area served
+				ClaimPaymentsRouted.Delete(claimPayment);//CLAIMS-MOVE-7: deleteClaimPayment, which writes the log, with the area served
 				if(!ClaimPaymentsRouted.IsLogTheApis()) {
-					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,unfinalPay.ClaimPaymentCur.ClaimPaymentNum))+" deleted");//NAMES-2
+					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,claimPayment.ClaimPaymentNum))+" deleted");//NAMES-2
 				}
 			}
 			catch(ApplicationException ex) {
