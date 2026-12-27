@@ -245,7 +245,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Referral>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM Referral";
+			string command="SELECT * FROM referral";
 			return Crud.ReferralCrud.SelectMany(command);
 		}
 
@@ -260,7 +260,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Referral>(MethodBase.GetCurrentMethod(),LName);
 			}
-			string command="SELECT * FROM Referral WHERE LName LIKE '"+POut.String(LName)+"'";//matches regardless of case 
+			string command="SELECT * FROM referral WHERE LName LIKE '"+POut.String(LName)+"'";//matches regardless of case 
 			return Crud.ReferralCrud.SelectOne(command);
 		}
 

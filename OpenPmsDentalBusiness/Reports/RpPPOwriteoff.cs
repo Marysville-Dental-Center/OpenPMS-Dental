@@ -71,12 +71,12 @@ namespace OpenPmsDentalBusiness {
 						-IF(claimproc.Status="+(int)ClaimProcStatus.NotReceived+@","+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+@",claimproc.WriteOff)) 'PPO Fee',
 					claimproc.ClaimNum
 					FROM claimproc
-					INNER JOIN insplan ON insplan.PlanNum=claimProc.PlanNum 
+					INNER JOIN insplan ON insplan.PlanNum=claimproc.PlanNum 
 						AND insplan.PlanType='p'
-					INNER JOIN patient ON patient.PatNum=claimProc.PatNum
+					INNER JOIN patient ON patient.PatNum=claimproc.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
-					INNER JOIN provider ON provider.ProvNum=claimProc.ProvNum
+					INNER JOIN provider ON provider.ProvNum=claimproc.ProvNum
 					INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum 
 						AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" BETWEEN @DateFrom AND @DateTo
 					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 

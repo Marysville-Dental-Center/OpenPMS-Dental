@@ -197,7 +197,7 @@ namespace OpenPmsDentalBusiness {
 						continue;
 				}
 			}
-			string command=select+" "+from+" "+where+" ORDER BY Patient.LName, Patient.FName";
+			string command=select+" "+from+" "+where+" ORDER BY patient.LName, patient.FName";
 			return Db.GetTable(command);
 		}
 

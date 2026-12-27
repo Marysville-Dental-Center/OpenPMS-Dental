@@ -520,7 +520,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			#endregion
 			#region AlertSub
-			command="SELECT DISTINCT UserNum FROM AlertSub "
+			command="SELECT DISTINCT UserNum FROM alertsub "
 				+"WHERE ClinicNum ="+POut.Long(clinic.ClinicNum);
 			table=Db.GetTable(command);
 			if(table.Rows.Count>0) {

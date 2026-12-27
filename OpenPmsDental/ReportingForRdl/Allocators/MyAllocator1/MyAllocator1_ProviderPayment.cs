@@ -371,7 +371,7 @@ namespace OpenPmsDental.Reporting.Allocators {
 			string ProccessedGuarantors_command = "SELECT Guarantor FROM " + TABLENAME + "_temp WHERE AllocStatus = "
 					+ ((int)ProcessingState.Complete);
 			DataTable dt3 = Db.GetTableOld(ProccessedGuarantors_command);
-			DataTable dtODGuarantors = Db.GetTableOld("SELECT DISTINCT(Guarantor) FROM Patient");
+			DataTable dtODGuarantors = Db.GetTableOld("SELECT DISTINCT(Guarantor) FROM patient");
 			for(int i = 0;i < dtODGuarantors.Rows.Count;i++)
 				OD_Guarantors.Add(Int32.Parse(dtODGuarantors.Rows[i][0].ToString()));
 			if(dt3.Rows.Count != 0) {

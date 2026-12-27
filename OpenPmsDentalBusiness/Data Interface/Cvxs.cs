@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Cvx>(MethodBase.GetCurrentMethod(),cvxCode);
 			}
-			string command="SELECT * FROM Cvx WHERE CvxCode='"+POut.String(cvxCode)+"'";
+			string command="SELECT * FROM cvx WHERE CvxCode='"+POut.String(cvxCode)+"'";
 			return Crud.CvxCrud.SelectOne(command);
 		}
 

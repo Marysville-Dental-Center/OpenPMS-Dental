@@ -51,7 +51,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Inserts one row per UserOD if they do not have one already.</summary>
 		private static void InsertMissingValues() {
 			Meth.NoCheckMiddleTierRole();//Private static.
-			string command="SELECT * FROM userod WHERE IsHidden=0 AND UserNum NOT IN (SELECT UserNum from cdsPermission)";
+			string command="SELECT * FROM userod WHERE IsHidden=0 AND UserNum NOT IN (SELECT UserNum from cdspermission)";
 			List<Userod> listUserods=Crud.UserodCrud.SelectMany(command);
 			CDSPermission cDSPermission;
 			for(int i=0;i<listUserods.Count;i++){

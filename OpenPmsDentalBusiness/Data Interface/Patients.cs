@@ -3509,7 +3509,7 @@ namespace OpenPmsDentalBusiness {
 			string command=@"SELECT FName,MiddleI,LName,Guarantor,Address,
 								Address2,City,State,Zip,Email,EstBalance,
 								BalTotal,Bal_0_30,Bal_31_60,Bal_61_90,BalOver90
-						FROM Patient Where Patnum="+PatientID+
+						FROM patient Where Patnum="+PatientID+
 				" AND patnum=guarantor";
 			return Db.GetTable(command);
 		}
@@ -3828,7 +3828,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),PatNum);
 			}
 			string command=@"SELECT FName,LName,"+DbHelper.DateFormatColumn("birthdate","%m/%d/%Y")+" BirthDate,Gender "
-				+"FROM patient WHERE PatNum In (SELECT Guarantor FROM PATIENT WHERE patnum = "+PatNum+")";
+				+"FROM patient WHERE PatNum In (SELECT Guarantor FROM patient WHERE patnum = "+PatNum+")";
 			return Db.GetTable(command);
 		}
 

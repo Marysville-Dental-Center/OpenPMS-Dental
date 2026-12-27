@@ -105,13 +105,13 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 					+ "\n      adjustment.ProvNum, "
 					+ "\n      adjustment.ADjDate, " // AS 'ItemDate', " --was a problem if not first in union
 					+ "\n      adjustment.AdjAmt, "
-					+ "\n       Adjustment.AdjNum," // ProcNum not used For this Union
+					+ "\n       adjustment.AdjNum," // ProcNum not used For this Union
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.Adjustment
 					+ "\n FROM adjustment, patient \n WHERE "
-					+ "\n      adjustment.PatNum = Patient.PatNum "
+					+ "\n      adjustment.PatNum = patient.PatNum "
 					+ "\n      && adjustment.AdjAmt <= 0";
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 
 			//if (IsPulledFlag)
 			//    rVal += "\n    && adjustment." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
@@ -137,10 +137,10 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 						+ "\n       adjustment.AdjNum," // 
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.Adjustment
 						+ "\n FROM adjustment, patient \n WHERE "
-						+ "\n      adjustment.PatNum = Patient.PatNum "
+						+ "\n      adjustment.PatNum = patient.PatNum "
 						+ "\n      && adjustment.AdjAmt > 0";
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 			//if (IsPulledFlag)
 			//    rVal += "\n    && adjustment." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
 			//else
@@ -163,11 +163,11 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 					+ "\n       claimproc.ClaimProcNum," // 
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.ClaimProcWriteOff
 					+ "\n FROM claimpayment,claimproc, patient \n WHERE "
-					+ "\n      claimproc.PatNum = Patient.PatNum "
+					+ "\n      claimproc.PatNum = patient.PatNum "
 					+ "\n      && claimproc.ClaimPaymentNum = claimpayment.ClaimPaymentNum "
-					+ "\n      && (claimproc.Status = 1 OR Claimproc.Status = 4)";
+					+ "\n      && (claimproc.Status = 1 OR claimproc.Status = 4)";
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 			//if (IsPulledFlag)
 			//    rVal += "\n    && claimproc." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
 			//else
@@ -193,9 +193,9 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 					+ "\n       paysplit.SplitNum," // 
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.PaySplit
 					+ "\n FROM paysplit,patient \n WHERE "
-					+ "\n      paysplit.PatNum = Patient.PatNum ";
+					+ "\n      paysplit.PatNum = patient.PatNum ";
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 			//if (IsPulledFlag)
 			//    rVal += "\n    && paysplit." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
 			//else
@@ -221,9 +221,9 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 					+ "\n       payment.PayNum," // 
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.Payment
 					+ "\n FROM payment,patient \n WHERE "
-					+ "\n      payment.PatNum = Patient.PatNum ";
+					+ "\n      payment.PatNum = patient.PatNum ";
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 			//if (IsPulledFlag)
 			//    rVal += "\n    && paysplit." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
 			//else
@@ -246,10 +246,10 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 					+ "\n       claimproc.ClaimProcNum," // 
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.ClaimProcPayment
 					+ "\n FROM claimproc,patient,claimpayment \n WHERE "
-					+ "\n      claimproc.PatNum = Patient.PatNum "
+					+ "\n      claimproc.PatNum = patient.PatNum "
 					+ "\n      && claimpayment.ClaimPaymentNum = claimproc.ClaimPaymentNum ";
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 			//if (IsPulledFlag)
 			//    rVal += "\n    && claimproc." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
 			//else
@@ -265,20 +265,20 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
 			string rVal =
 				   "SELECT "
 			   + "\n    " + (int)LedgerItemTypes.Charge + ","
-			   + "\n    Patient.Guarantor,"
-			   + "\n    Patient.PatNum,"
-			   + "\n    Procedurelog.ProvNum,  "
-			   + "\n    Procedurelog.ProcDate ,  "
-			   + "\n    Procedurelog.ProcFee, "
-			   + "\n    Procedurelog.ProcNum ," // 
+			   + "\n    patient.Guarantor,"
+			   + "\n    patient.PatNum,"
+			   + "\n    procedurelog.ProvNum,  "
+			   + "\n    procedurelog.ProcDate ,  "
+			   + "\n    procedurelog.ProcFee, "
+			   + "\n    procedurelog.ProcNum ," // 
 					+ "\n       " + (int)ODTablesUsed.ODTablesPulled.ProcedureLog
 			   + "\nFROM "
-			   + "\n     Procedurelog, Patient"
+			   + "\n     procedurelog, patient"
 			   + "\nWHERE "
-			   + "\n     Patient.PatNum = Procedurelog.Patnum "  
-			   + "\n     && Procedurelog.ProcStatus = " + ((int)OpenPmsDentalBusiness.ProcStat.C).ToString(); ;
+			   + "\n     patient.PatNum = procedurelog.Patnum "  
+			   + "\n     && procedurelog.ProcStatus = " + ((int)OpenPmsDentalBusiness.ProcStat.C).ToString(); ;
 			if (Guarantor != 0)
-				rVal += "\n      && Patient.Guarantor = " + Guarantor;
+				rVal += "\n      && patient.Guarantor = " + Guarantor;
 			//if (IsPulledFlag)
 			//    rVal += "\n    && Procedurelog." + TableUtility.ColumnName_IsPulledToDansLedger + " = 1";
 			//else

@@ -3747,7 +3747,7 @@ namespace OpenPmsDentalBusiness{
 							FROM procnote 
 							GROUP BY ProcNum 
 							ORDER BY NULL
-						) newestnote ON newestnote.ProcNum = procNote.ProcNum 
+						) newestnote ON newestnote.ProcNum = procnote.ProcNum 
 							AND newestnote.NewestNoteDateTime = procnote.EntryDateTime 
 						WHERE Signature != '' 
 						AND Note != '' 
@@ -3783,7 +3783,7 @@ namespace OpenPmsDentalBusiness{
 					command="SELECT labsTable.PatNum,labsTable.LName,labsTable.FName,labImage.DocNum,STR_TO_DATE(ObservationDateTimeStart,'%Y%m%d') AS ObservationDateTimeStart FROM ( "
 							+"SELECT patient.PatNum,patient.LName,patient.FName,ehrlab.ObservationDateTimeStart,ehrlab.EhrLabNum "
 							+"FROM ehrlab "						
-							+"INNER JOIN patient ON ehrlab.PatNum=Patient.PatNum "
+							+"INNER JOIN patient ON ehrlab.PatNum=patient.PatNum "
 							+"WHERE (CASE WHEN ehrlab.OrderingProviderIdentifierTypeCode='NPI' THEN ehrlab.OrderingProviderID IN("+POut.String(provNPIs)+") " //When the lab is using a NPI number to determine provider.
 								+"WHEN ehrlab.OrderingProviderIdentifierTypeCode='PRN' THEN ( " //When the lab is using provider number to determine provider.
 								+"CASE WHEN ehrlab.OrderingProviderAssigningAuthorityUniversalID=( " //If the AssigningAuthority is OpenPmsDental.
@@ -6602,7 +6602,7 @@ namespace OpenPmsDentalBusiness{
 							FROM procnote 
 							GROUP BY ProcNum 
 							ORDER BY NULL
-						) newestnote ON newestnote.ProcNum = procNote.ProcNum 
+						) newestnote ON newestnote.ProcNum = procnote.ProcNum 
 							AND newestnote.NewestNoteDateTime = procnote.EntryDateTime 
 						WHERE Signature != '' 
 						AND Note != '' 
@@ -6638,7 +6638,7 @@ namespace OpenPmsDentalBusiness{
 					command="SELECT labsTable.PatNum,labsTable.LName,labsTable.FName,labImage.DocNum,STR_TO_DATE(ObservationDateTimeStart,'%Y%m%d') AS ObservationDateTimeStart FROM ( "
 							+"SELECT patient.PatNum,patient.LName,patient.FName,ehrlab.ObservationDateTimeStart,ehrlab.EhrLabNum "
 							+"FROM ehrlab "						
-							+"INNER JOIN patient ON ehrlab.PatNum=Patient.PatNum "
+							+"INNER JOIN patient ON ehrlab.PatNum=patient.PatNum "
 							+"WHERE (CASE WHEN ehrlab.OrderingProviderIdentifierTypeCode='NPI' THEN ehrlab.OrderingProviderID IN("+POut.String(provNPIs)+") " //When the lab is using a NPI number to determine provider.
 								+"WHEN ehrlab.OrderingProviderIdentifierTypeCode='PRN' THEN ( " //When the lab is using provider number to determine provider.
 								+"CASE WHEN ehrlab.OrderingProviderAssigningAuthorityUniversalID=( " //If the AssigningAuthority is OpenPmsDental.

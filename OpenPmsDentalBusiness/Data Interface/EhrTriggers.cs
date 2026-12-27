@@ -354,7 +354,7 @@ namespace OpenPmsDentalBusiness{
 						}
 					}
 					triggerNums.Add("-1");//to ensure the query is valid.
-					command="SELECT * FROM ehrTrigger WHERE EhrTriggerNum IN ("+String.Join(",",triggerNums)+")";
+					command="SELECT * FROM ehrtrigger WHERE EhrTriggerNum IN ("+String.Join(",",triggerNums)+")";
 					break;
 				case "Vitalsign":
 					List<string> trigNums=new List<string>();
@@ -478,7 +478,7 @@ namespace OpenPmsDentalBusiness{
 						}
 					}//end for loop for one trigger
 					trigNums.Add("-1");//to ensure the querry is valid.
-					command="SELECT * FROM ehrTrigger WHERE EhrTriggerNum IN ("+String.Join(",",trigNums)+")";
+					command="SELECT * FROM ehrtrigger WHERE EhrTriggerNum IN ("+String.Join(",",trigNums)+")";
 					break;
 				default:
 					//command="SELECT * FROM ehrtrigger WHERE false";//should not return any results.

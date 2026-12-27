@@ -120,7 +120,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//validation
 			string command;
-			command="SELECT COUNT(*) FROM VaccinePat WHERE VaccineDefNum="+POut.Long(vaccineDefNum);
+			command="SELECT COUNT(*) FROM vaccinepat WHERE VaccineDefNum="+POut.Long(vaccineDefNum);
 			if(Db.GetCount(command)!="0") {
 				throw new ApplicationException(Lans.g("FormDrugUnitEdit","Cannot delete: VaccineDef is in use by VaccinePat."));
 			}

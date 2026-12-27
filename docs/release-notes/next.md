@@ -323,6 +323,12 @@ An old database can hold an empty date in another form than Open PMS writes toda
   time keeps the appointment's.
 - An appointment of the Unscheduled List that is put on the schedule with Make Appointment no longer keeps the "asked to arrive" time of its old day.
 
+### A database server that tells upper and lower case apart
+
+- On a database server that tells upper and lower case apart (MariaDB on Linux, unless it is set otherwise) some windows stopped with an error, because their queries wrote the name of a table with a capital letter that the table does not have.
+  They work now: vaccines, clinical decision support (its rights and its alerts), two EHR measures (signed procedure notes, lab orders), the EHR patient list, the PPO Writeoffs report by the date of the claim's first estimate, deleting a clinic
+  or a vaccine definition, the procedure code list with a third fee schedule, statements through PatientBill, eligibility checks through DentalXChange for a dependent, and the reports of the income allocation by provider. On a Windows server nothing changes.
+
 ### Setup, wiki and lists
 
 ([port note](../port-notes/BUGS-SETUP.md))

@@ -785,7 +785,7 @@ namespace OpenPmsDentalBusiness{
 			if(feeSched3!=null) {
 				if(!feeSched3.IsGlobal && Clinics.ClinicNum!=0) {//Get local clinic fee if there's one present
 					command+="LEFT JOIN fee feeclinic3 ON feeclinic3.CodeNum=procedurecode.CodeNum AND feeclinic3.FeeSched="+POut.Long(feeSched3.FeeSchedNum)
-						+" AND feeClinic3.ClinicNum="+POut.Long(Clinics.ClinicNum)+" ";
+						+" AND feeclinic3.ClinicNum="+POut.Long(Clinics.ClinicNum)+" ";
 				}
 				//Get the hq clinic fee if there's one present
 				command+="LEFT JOIN fee feehq3 ON feehq3.CodeNum=procedurecode.CodeNum AND feehq3.FeeSched="+POut.Long(feeSched3.FeeSchedNum)

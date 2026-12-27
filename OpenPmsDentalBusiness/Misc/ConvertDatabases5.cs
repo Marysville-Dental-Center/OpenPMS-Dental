@@ -153,7 +153,7 @@ namespace OpenPmsDentalBusiness {
 			//All identified issue claim procs should be identical, so we pick the lowest numbered ClaimProcNum to preserve.
 			try {
 				//Get a list of duplicate Canadian labs for preauths.
-				string command="SELECT claimproc.ClaimProcNum,claimproc.ProcNum,ClaimProc.ClaimNum,claimproc.PatNum "
+				string command="SELECT claimproc.ClaimProcNum,claimproc.ProcNum,claimproc.ClaimNum,claimproc.PatNum "
 					+"FROM claimproc "
 					+"INNER JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
 					+"AND procedurelog.ProcNumLab!=0 "//Canadian Lab Fees.
@@ -1442,7 +1442,7 @@ Go to eServices -> Web Sched to activate.";
 						strAccountID=m.Result("$3");
 						strNoteNew=strNoteOld.Substring(m.Length);//We use m.length so we can additionally skip the newline if present.
 						command="UPDATE repeatcharge SET repeatcharge.Npi='"+POut.String(strNPI)+"',repeatcharge.ErxAccountId='"+POut.String(strAccountID)
-							+"',repeatCharge.Note='"+POut.String(strNoteNew)+"' WHERE repeatcharge.RepeatChargeNum="+row["RepeatChargeNum"];
+							+"',repeatcharge.Note='"+POut.String(strNoteNew)+"' WHERE repeatcharge.RepeatChargeNum="+row["RepeatChargeNum"];
 						Db.NonQ(command);
 					}
 				}

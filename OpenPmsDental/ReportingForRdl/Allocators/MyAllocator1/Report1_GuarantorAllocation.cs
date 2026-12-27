@@ -78,7 +78,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 			AddColBalance(report);// Calculates and Adds the Balance Column to the Query. // Also Adds Providers Abbreviations
 			report.Title = "Allocation to Guarantor ";
 
-			DataTable dtGuarantorName = Db.GetTableOld("SELECT "+DbHelper.Concat("LName","' '","FName")+"FROM Patient WHERE PatNum = " + Guarantor);
+			DataTable dtGuarantorName = Db.GetTableOld("SELECT "+DbHelper.Concat("LName","' '","FName")+"FROM patient WHERE PatNum = " + Guarantor);
 			string GuarantorName = dtGuarantorName.Rows[0][0].ToString();
 			report.SubTitle.Add("Guarantor Account: " + GuarantorName + " " + DateTime.Now.ToShortDateString());
 			this._MainReportTable = report.TableQ;
@@ -106,7 +106,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 					System.Collections.Hashtable htProvs = new System.Collections.Hashtable();
 					try
 					{
-						DataTable dt = Db.GetTableOld("SELECT ProvNum, Abbr FROM Provider");
+						DataTable dt = Db.GetTableOld("SELECT ProvNum, Abbr FROM provider");
 
 						if (dt.Rows.Count != 0)
 							foreach (DataRow dr in dt.Rows)
@@ -223,7 +223,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 		{
 			if (Guarantor == 0)
 				return null;
-			string cmd = "SELECT PatNum, FName, LName FROM Patient WHERE Guarantor = " + Guarantor + " ORDER BY PatNum ";
+			string cmd = "SELECT PatNum, FName, LName FROM patient WHERE Guarantor = " + Guarantor + " ORDER BY PatNum ";
 			DataTable rawTbl = Db.GetTableOld(cmd);
 			DataTable TblReturn = new DataTable();
 			DataColumn dc1 = new DataColumn();
@@ -312,7 +312,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 				+ "\n  pl.ProvNum as 'ProviderNum' "
 		+ "\nFROM "
 				+ "\n  procedurelog as pl, "
-				+ "\n  Patient as pt, "
+				+ "\n  patient as pt, "
 				+ "\n  procedurecode as pc "
 		+ "\nWHERE "
 				+ "\n    pt.Patnum = pl.PatNum "
@@ -321,7 +321,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 				+ "\n    AND pl.ProcStatus = " +  ((int)OpenPmsDentalBusiness.ProcStat.C).ToString()
 			+"\n# Regular Payments (MC/Visa/Check/Cash) Insurance Payments from the allocator_provider table\n UNION ALL "
 			+ "\nSELECT "
-					+ "\n Payment.PayDate, "
+					+ "\n payment.PayDate, "
 					+ "\n 'Cash/MC/Visa' as 'Description', "
 					+ "\n "+DbHelper.Concat("pt.LName","', '","pt.FName")+" as 'Patient', "
 					+ "\n 'Reg Payment'   as 'Type', "					
@@ -498,7 +498,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 				+ "\n SUM(ap.Amount) as Amount, "
 				+ "\n'Revenue' as Type "
 			+ "\nFROM "
-				+ "\n allocation_provider ap,  Payment as py "
+				+ "\n allocation_provider ap,  payment as py "
 			+ "\nWHERE ";
 			if (Guarantor >= 0)
 				outstring += "\n ap.Guarantor = " + Guarantor + " \nAND ";
@@ -523,7 +523,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 				+ "\nSUM(aj.AdjAmt) as Amount, "
 				+ "\n'Adjustments' as 'Type' "
 			+ "\nFROM "
-				+ "\nAdjustment as aj, "
+				+ "\nadjustment as aj, "
 				+ "\npatient as pt "
 			+ "\nWHERE "
 				+ "\naj.PatNum = pt.PatNum ";
@@ -590,7 +590,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 		{
 			DataTable rValReturnTable = null;
 			DataTable dtProviderBalance = Db.GetTableOld(ProviderRevenueByGuarantor(Guarantor,dtFrom,dtTo));
-			DataTable dtProvAbbr = Db.GetTableOld("SELECT ProvNum, Abbr FROM Provider");
+			DataTable dtProvAbbr = Db.GetTableOld("SELECT ProvNum, Abbr FROM provider");
 			if (dtProviderBalance != null && dtProviderBalance.Rows.Count != 0)
 			{
 				// Get Provider Abbreviations

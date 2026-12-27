@@ -18,11 +18,11 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1
       adjustment.ProvNum, 
       adjustment.ADjDate as Date, 
       adjustment.AdjAmt as Ammount, 
-       Adjustment.AdjNum,
+       adjustment.AdjNum,
        1 as ODTable
  FROM adjustment, patient 
  WHERE 
-      adjustment.PatNum = Patient.PatNum 
+      adjustment.PatNum = patient.PatNum 
       && adjustment.AdjAmt <= 0
 
     && adjustment.IsPulledToDansLedger = 0
@@ -38,7 +38,7 @@ SELECT
        1
  FROM adjustment, patient 
  WHERE 
-      adjustment.PatNum = Patient.PatNum 
+      adjustment.PatNum = patient.PatNum 
       && adjustment.AdjAmt > 0
 
     && adjustment.IsPulledToDansLedger = 0
@@ -54,9 +54,9 @@ SELECT
        2
  FROM claimpayment,claimproc, patient 
  WHERE 
-      claimproc.PatNum = Patient.PatNum 
+      claimproc.PatNum = patient.PatNum 
       && claimproc.ClaimPaymentNum = claimpayment.ClaimPaymentNum 
-      && (claimproc.Status = 1 OR Claimproc.Status = 4)
+      && (claimproc.Status = 1 OR claimproc.Status = 4)
 
     && claimproc.IsPulledToDansLedger = 0
  UNION ALL
@@ -71,7 +71,7 @@ SELECT
        3
  FROM paysplit,patient 
  WHERE 
-      paysplit.PatNum = Patient.PatNum 
+      paysplit.PatNum = patient.PatNum 
 
     && paysplit.IsPulledToDansLedger = 0
  UNION ALL
@@ -86,27 +86,27 @@ SELECT
        2
  FROM claimproc,patient,claimpayment 
  WHERE 
-      claimproc.PatNum = Patient.PatNum 
+      claimproc.PatNum = patient.PatNum 
       && claimpayment.ClaimPaymentNum = claimproc.ClaimPaymentNum 
 
     && claimproc.IsPulledToDansLedger = 0
  UNION ALL
 SELECT 
     0,
-    Patient.Guarantor,
-    Patient.PatNum,
-    Procedurelog.ProvNum,  
-    Procedurelog.ProcDate ,  
-    Procedurelog.ProcFee, 
-    Procedurelog.ProcNum ,
+    patient.Guarantor,
+    patient.PatNum,
+    procedurelog.ProvNum,  
+    procedurelog.ProcDate ,  
+    procedurelog.ProcFee, 
+    procedurelog.ProcNum ,
        0
 FROM 
-     Procedurelog, Patient
+     procedurelog, patient
 WHERE 
-     Patient.PatNum = Procedurelog.Patnum 
-     && Procedurelog.ProcStatus = 2
+     patient.PatNum = procedurelog.Patnum 
+     && procedurelog.ProcStatus = 2
 
-    && Procedurelog.IsPulledToDansLedger = 0
+    && procedurelog.IsPulledToDansLedger = 0
 ";
 
 
@@ -125,9 +125,9 @@ WHERE
         /// tbl1.Ammount
         /// </summary>
         public static readonly string CheckForNegPayments = ""
-            +"SELECT Patient.LName, Patient.FName, Patient.PatNum, "
+            +"SELECT patient.LName, patient.FName, patient.PatNum, "
             +" tbl1.Date,tbl1.Ammount \nFROM ( " + ODDataCheckQuerry.RawData 
-            + " ) as tbl1, Patient \nWHERE Patient.PatNum = tbl1.Patient "
+            + " ) as tbl1, patient \nWHERE patient.PatNum = tbl1.Patient "
             + "\n&& tbl1.Type = '1' "
             + "\n&& tbl1.Ammount > 0";
         #endregion
@@ -141,9 +141,9 @@ WHERE
         /// tbl1.Ammount
         /// </summary>
         public static readonly string CheckForNegCharges = ""
-            + "SELECT Patient.LName, Patient.FName, Patient.PatNum, "
+            + "SELECT patient.LName, patient.FName, patient.PatNum, "
             + " tbl1.Date,tbl1.Ammount\n FROM( " + ODDataCheckQuerry.RawData 
-            + " ) as tbl1, Patient\nWHERE Patient.PatNum = tbl1.Patient\n"
+            + " ) as tbl1, patient\nWHERE patient.PatNum = tbl1.Patient\n"
             + "\n&& tbl1.Type = '0' "
             + "\n&& tbl1.Ammount < 0";
              #endregion
@@ -154,10 +154,10 @@ WHERE
         /// </summary>
         public static  string GuarantorsOfPatient(uint[] Patients)
         {
-            string command = "SELECT DISTINCT(Patient.Guarantor) \nFROM Patient \nWHERE ";
+            string command = "SELECT DISTINCT(patient.Guarantor) \nFROM patient \nWHERE ";
             for (int i = 0; i < Patients.Length; i++)
             {
-                command += "Patient.PatNum = " + Patients[i].ToString() + " ";
+                command += "patient.PatNum = " + Patients[i].ToString() + " ";
                 if (i < Patients.Length - 1)
                     command += " \n&& ";
 
