@@ -654,7 +654,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   OpenPMS API (0.4). Messages set up for one clinic were not affected. A user who is limited to some clinics gets the messages for "All" clinics on their statements when the OpenPMS API has the feature `DunningAllClinics`;
   until then those are left out for such a user. Statements that were sent without the message stay as they are ([port note](../port-notes/SP-STMT.md)).
 - **The stored copy of a statement can be deleted in Imaging again:** since the same version the answer was "The document still exists", and nothing was deleted.
-- **A statement that could not be deleted says why in words:** its stored copy is referenced by sheets, its file is open somewhere, or the images folder cannot be reached. Before, a code was shown.
+- **A statement that could not be deleted says why in words:** its stored copy is referenced by sheets, its file is open somewhere, or the images folder cannot be reached.
+  For any other reason it says only that it could not be deleted; the reason is in the log. Before, a code was shown.
 
 ### Card charges, deposits, adjustments and payment plans
 

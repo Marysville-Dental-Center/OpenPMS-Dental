@@ -112,10 +112,10 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("AccountModule",Fake.ListDeletes[1].from);
 			Assert.AreEqual(0,Fake.DictStatements.Count);
 			long statementNum3=Fake.Add(5006).StatementNum!.Value;
-			Fake.DictDeleteRefusals[statementNum3]="The statement's document is in use.";
+			Fake.DictDeleteRefusals[statementNum3]="a_later_reason";
 			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(
 				() => B.Statements.DeleteStatements(new List<B.Statement> { new B.Statement { StatementNum=statementNum3 } }));
-			StringAssert.Contains(ex.Message,"It could not be deleted. (The statement's document is in use.)");
+			StringAssert.EndsWith(ex.Message,": It could not be deleted.");
 			foreach((string reason,string text) in new[] { ("on_a_sheet","Its stored copy is referenced by sheets."),
 				("file_in_use","The file of its stored copy is open somewhere. Close it and try again."),("images_unavailable","The images folder cannot be reached. Try again later.") })
 			{

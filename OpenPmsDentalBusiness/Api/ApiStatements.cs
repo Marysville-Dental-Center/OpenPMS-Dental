@@ -226,12 +226,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///record-names-2.md, section 5.4), or "" when all were.</summary>
 		public static string GetNotDeletedText(StatementDeleteResult statementDeleteResult) {
 			return string.Join("\r\n",statementDeleteResult.NotDeleted.Select(x => RecordReferenceText.Of(RecordKind.Statement,x.StatementNum)+": "
-				+GetNotDeletedReason(x.Reason)));
+				+GetNotDeletedReason(x)));
 		}
 
-		///<summary>The API's three reasons in words. One that it gets later is shown as it comes, after a general sentence.</summary>
-		private static string GetNotDeletedReason(string reason) {
-			switch(reason) {
+		///<summary>The API's three reasons in words. One that it gets later is a general sentence; what the API said is in the log.</summary>
+		private static string GetNotDeletedReason(StatementDeleteResultNotDeletedItem statementNotDeleted) {
+			switch(statementNotDeleted.Reason) {
 				case "on_a_sheet":
 					return Lans.g("Statements","Its stored copy is referenced by sheets.");
 				case "file_in_use":
@@ -239,7 +239,8 @@ namespace OpenPmsDentalBusiness.Api {
 				case "images_unavailable":
 					return Lans.g("Statements","The images folder cannot be reached. Try again later.");
 				default:
-					return Lans.g("Statements","It could not be deleted.")+" ("+reason+")";
+					ApiLog.Write("The API did not delete statement "+statementNotDeleted.StatementNum.ToString(CultureInfo.InvariantCulture)+": "+statementNotDeleted.Reason);
+					return Lans.g("Statements","It could not be deleted.");
 			}
 		}
 
