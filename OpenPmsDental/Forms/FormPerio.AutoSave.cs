@@ -118,7 +118,7 @@ namespace OpenPmsDental {
 			if(_textLimits.IsTooLong()) {
 				return false;
 			}
-			if(_perioExam==null || textExamNotes.ReadOnly) {
+			if(_perioExam==null || gridODExam.GetSelectedIndex()==-1 || textExamNotes.ReadOnly) {//no exam selected: the last one was deleted, and _perioExam is still that one
 				return false;
 			}
 			PerioExam perioExamOld=_perioExam.Copy();

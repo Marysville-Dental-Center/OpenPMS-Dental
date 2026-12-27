@@ -854,6 +854,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   and a line beside the exam list says so.
 - Perio Chart: when another user changed the exam meanwhile, the new exam has all readings, flags and skipped teeth, not only the last ones.
 - Perio Chart: the note and the skipped teeth of an exam you may not edit are read only, and an exam keeps a provider who was hidden.
+- Perio Chart: closing the window after the last exam was deleted no longer tries to save that exam's note, which through the OpenPMS API ended with "Not found".
 - Perio Chart: "skip" by voice on an older exam keeps that exam's skipped teeth.
 - Lab import: a newer result replaces the older one, and an older one is refused; it was the other way round.
 - Lab Orders: saving an order can no longer replace another one that has the same number. A new order gets the next free number, also when two computers save at the same moment; a typed number that another order has is

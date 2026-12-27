@@ -81,6 +81,10 @@ namespace FB2Tests {
 		}
 
 		private static List<string> Run(Action<Chart> action,params EnumPermType[] arrayPermTypes) {
+			return Run(action,form => false,arrayPermTypes);
+		}
+
+		private static List<string> Run(Action<Chart> action,Func<Form,bool> funcActOn,params EnumPermType[] arrayPermTypes) {
 			bool isUnitTestWas=ODBuild.IsUnitTest;
 			ODBuild.IsUnitTest=false;//other tests of this project leave it on, and message boxes then throw; these are shown and closed
 			try {
@@ -89,7 +93,7 @@ namespace FB2Tests {
 					Fb2Db.LogInWith(arrayPermTypes.Length==0 ? new[] { EnumPermType.PerioEdit,EnumPermType.PerioEditCopy } : arrayPermTypes);
 					using Chart chart=new Chart();
 					action(chart);
-				});
+				},funcActOn);
 			}
 			finally {
 				ODBuild.IsUnitTest=isUnitTestWas;
@@ -566,6 +570,35 @@ namespace FB2Tests {
 				WindowRig.Call(chart.Window,"textExamNotes_Leave");
 				Assert.AreEqual("Changed",chart.Stored.Single().Note);
 			});
+		}
+
+		///<summary>Bug 92: the exam is gone, and with it its note. The window kept the exam and saved the emptied note as it closed.</summary>
+		[TestMethod]
+		public void AfterTheLastExamIsDeleted_NoNoteIsSaved() {
+			List<string> listMessages=Run(chart => {
+				chart.AddExam(30,1);
+				chart.AddExam(0,1);
+				chart.Open();
+				bool SaveNote() => (bool)typeof(FormPerio).GetMethod("SaveNote",FLAGS)!.Invoke(chart.Window,null)!;
+				TextBoxBase textExamNotes=WindowRig.Get<TextBoxBase>(chart.Window,"textExamNotes");
+				WindowRig.Call(chart.Window,"butDelete_Click");
+				Assert.AreEqual("Ours",textExamNotes.Text);
+				textExamNotes.Text="Changed";
+				Assert.IsTrue(SaveNote(),"Of the exam that is left.");
+				Assert.AreEqual("Changed",chart.Stored.Single().Note);
+				WindowRig.Call(chart.Window,"butDelete_Click");
+				Assert.AreEqual(0,chart.Stored.Count);
+				Assert.AreEqual("",textExamNotes.Text);
+				Assert.IsFalse(SaveNote());
+				textExamNotes.Text="Typed without an exam";
+				Assert.IsFalse(SaveNote());
+				chart.Window.Close();
+				Assert.AreEqual(0,chart.Stored.Count);
+			},form => {//Delete Exam?
+				form.BeginInvoke(new Action(() => form.Controls.OfType<System.Windows.Forms.Button>().First().PerformClick()));
+				return true;
+			},EnumPermType.PerioEdit,EnumPermType.PerioEditCopy);
+			Assert.AreEqual(2,listMessages.Count,"The two questions.");
 		}
 
 		[TestMethod]

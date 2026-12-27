@@ -876,6 +876,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 91. **W** `TableTypes/EhrLabResult.cs`, `ListEhrLabResultNotes`: a result that is not stored yet read the notes with result 0 from the database, and 0 is on every note that belongs to an order itself, whoever's. So a new
     result, of a message or typed by hand, showed the notes of other orders, also of other patients, and stored them as its own; through the API the save was refused. Rule: a result without a number has only its own
     notes. **Fixed.**
+92. **W** `F/FormPerio.cs`: after the last exam is deleted the window still holds it, and saves the emptied note for it as it closes: directly nothing is found, through the API `Not found` is shown. Rule: without an exam
+    in the list no note is saved. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

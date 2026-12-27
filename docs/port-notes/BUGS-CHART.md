@@ -29,8 +29,9 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 34 | Adding a problem back to the reconciled list | `FormReconcileProblem` | `ClinicalBugsDbTests` |
 | 36 | The age of a screening sheet | `Screens` | `ClinicalBugsDbTests` |
 | 91 | A new lab result no longer takes the notes of other orders; [below](#notes-of-other-orders-on-a-lab-result-91) | `EhrLabResult`, `EhrLabNotes` | `LabOrderBugsDbTests`, `ClinicalLabTests` |
+| 92 | After the last perio exam is deleted no note is saved | `FormPerio.AutoSave.cs` | `PerioSaveTests` |
 
-30 to 38 were found on the way, 91 by the trial of the API.
+30 to 38 were found on the way, 91 and 92 by the trial of the API.
 
 ## Perio readings saved while charting
 
