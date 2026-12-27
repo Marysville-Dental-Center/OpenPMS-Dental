@@ -39,6 +39,13 @@ namespace BAPPTTests {
 		}
 
 		[TestMethod]
+		public void Edit_OnlyACompletedOneNeedsCompleteEdit() {
+			foreach(ApptStatus aptStatus in AllStatuses()) {
+				Assert.AreEqual(aptStatus==ApptStatus.Complete ? EnumPermType.AppointmentCompleteEdit : EnumPermType.AppointmentEdit,ApptPermissionRules.GetPermToEdit(aptStatus),aptStatus.ToString());
+			}
+		}
+
+		[TestMethod]
 		public void Pin_PlannedIsACopyAndNeedsNoMove() {
 			Assert.IsFalse(ApptPermissionRules.IsMoveNeededToPin(ApptStatus.Planned));
 			foreach(ApptStatus aptStatus in AllStatuses().Where(x => x!=ApptStatus.Planned)) {

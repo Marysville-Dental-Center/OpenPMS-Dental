@@ -173,6 +173,55 @@ namespace ODOPTSTests {
 		}
 		#endregion
 
+		#region Custom fields in Edit Appointment
+		///<summary>The window of a custom field stores the value by itself, so it opens only for who may save the appointment.</summary>
+		[TestMethod]
+		public void AppointmentFields_AskWhatSaveAsks() {
+			Patient patient=PatientT.CreatePatient(AccessRig.NewName("Field"));
+			long provNum=PrefC.GetLong(PrefName.PracticeDefaultProv);
+			Operatory operatory=OperatoryT.CreateOperatory(AccessRig.NewName("Op"),AccessRig.NewName("Op"),provDentist:provNum);
+			ApptFieldDef apptFieldDef=new ApptFieldDef { FieldName=AccessRig.NewName("Field "),FieldType=ApptFieldType.Text,PickList="",ItemOrder=0 };
+			apptFieldDef.ApptFieldDefNum=ApptFieldDefs.Insert(apptFieldDef);
+			ApptFieldDefs.RefreshCache();
+			try {
+				//How many windows opened, and what was said by the double click alone.
+				(int countWindows,List<string> listMessages) OpenField(ApptStatus apptStatus,EnumPermType permType) {
+					Appointment appointment=AppointmentT.CreateAppointment(patient.PatNum,DateTime.Today.AddDays(apptStatus==ApptStatus.Complete ? -1 : 1).AddHours(9),operatory.OperatoryNum,provNum,aptStatus:apptStatus);
+					LogInWith(EnumPermType.AppointmentsModule,permType);
+					List<string> listMessagesLoad=AccessRig.Run(() => {
+						using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);
+						AccessRig.Call(formApptEdit,"FormApptEdit_Load");
+					});
+					int countWindows=0;
+					List<string> listMessages=AccessRig.Run(() => {
+						using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);
+						AccessRig.Call(formApptEdit,"FormApptEdit_Load");
+						GridOD grid=AccessRig.Get<GridOD>(formApptEdit,"gridFields");
+						int row=grid.ListGridRows.ToList().FindIndex(x => x.Cells[0].Text==apptFieldDef.FieldName);
+						Assert.IsTrue(row>=0,"The field is not in the list.");
+						AccessRig.Call(formApptEdit,"gridFields_CellDoubleClick",null,new ODGridClickEventArgs(0,row,MouseButtons.Left));
+					},actionWindow:x => countWindows++);
+					return (countWindows,listMessages.Skip(listMessagesLoad.Count).ToList());
+				}
+				foreach((ApptStatus apptStatus,EnumPermType permTypeNeeded,EnumPermType permTypeOther) in new[] {
+					(ApptStatus.Scheduled,EnumPermType.AppointmentEdit,EnumPermType.AppointmentCompleteEdit),
+					(ApptStatus.Complete,EnumPermType.AppointmentCompleteEdit,EnumPermType.AppointmentEdit) })
+				{
+					(int countWindows,List<string> listMessages)=OpenField(apptStatus,permTypeOther);
+					Assert.AreEqual(0,countWindows,apptStatus+": the field's window opened");
+					AssertAsksFor(permTypeNeeded,listMessages);
+					(countWindows,listMessages)=OpenField(apptStatus,permTypeNeeded);
+					Assert.AreEqual(1,countWindows,apptStatus+": the field's window did not open");
+					Assert.AreEqual("",string.Join(" | ",listMessages),apptStatus.ToString());
+				}
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM apptfielddef WHERE ApptFieldDefNum="+POut.Long(apptFieldDef.ApptFieldDefNum));
+				ApptFieldDefs.RefreshCache();
+			}
+		}
+		#endregion
+
 		#region 4. The import of the Canadian carrier list
 		[TestMethod]
 		public void CanadianCarrierList_IsImportedWithCarrierCreateOnly() {

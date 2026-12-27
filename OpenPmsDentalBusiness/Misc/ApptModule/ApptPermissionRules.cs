@@ -21,6 +21,11 @@ namespace OpenPmsDentalBusiness {
 			return listPermTypes;
 		}
 
+		///<summary>The permission needed to change an appointment of this status in its window: for Save, and for what the window stores before Save.</summary>
+		public static EnumPermType GetPermToEdit(ApptStatus aptStatus) {
+			return aptStatus==ApptStatus.Complete ? EnumPermType.AppointmentCompleteEdit : EnumPermType.AppointmentEdit;
+		}
+
 		///<summary>True if sending an appointment of this status to the pinboard needs Appointment Move. A planned appointment is copied onto
 		///the pinboard, so it does not; every other status does.</summary>
 		public static bool IsMoveNeededToPin(ApptStatus aptStatus) {

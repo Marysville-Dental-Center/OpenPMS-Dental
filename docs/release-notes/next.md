@@ -226,6 +226,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Edit Referral: the communication entries of a referral source ask for the permission Referral Edit, to read them and to add, change or delete one.
 - Account and Treatment Plan: Snip, Select Image, Paste and History of a claim's attachments, by right-click, ask for the permission Claim View, as opening the claim does.
 - Edit Appointment: Req asks for the permission Appointment Edit, or Completed Appointment Edit when the appointment is completed.
+- Edit Appointment: changing a custom field asks for the same permission as the window's Save, Appointment Edit, or Completed Appointment Edit when the appointment is completed.
 - Carriers: the import of the Canadian carrier list asks for the permission Carrier Create.
 - EHR: changing or deleting a measure event asks for the permission EHR Measure Event Edit, in the event's own window and in the lists of the EHR windows. Everybody can still look.
 - Insurance payments: changing or deleting an unfinished (partial) payment that was opened from Edit Claim asks for the permission Insurance Payment Create or Insurance Payment Edit. Looking at it asks for Claim View only.

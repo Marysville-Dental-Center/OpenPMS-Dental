@@ -186,10 +186,7 @@ namespace OpenPmsDental{
 				}
 			}
 			else {
-				//The order of the conditional matters; C# will not evaluate the second part of the conditional if it is not needed. 
-				//Changing the order will cause unneeded Security MsgBoxes to pop up.
-				if(_appointment.AptStatus!=ApptStatus.Complete && !Security.IsAuthorized(EnumPermType.AppointmentEdit)
-					|| (_appointment.AptStatus==ApptStatus.Complete && !Security.IsAuthorized(EnumPermType.AppointmentCompleteEdit))) {//completed apts have their own perm.
+				if(!IsChangeAuthorized()) {
 					butSave.Enabled=false;
 					butPin.Enabled=false;
 					butTask.Enabled=false;
@@ -1150,7 +1147,16 @@ namespace OpenPmsDental{
 			RefreshEstPatientPortion();//Need to refresh in case the user changed the ProcCode or set the proc complete.
 		}
 
+		///<summary>Whether the user may change this appointment, as it is stored, with the usual message if not: for Save and what goes with it, and for what is stored before
+		///Save. A new appointment asked for Appointment Create when it was opened.</summary>
+		private bool IsChangeAuthorized() {
+			return IsNew || Security.IsAuthorized(ApptPermissionRules.GetPermToEdit(_appointmentOld.AptStatus));
+		}
+
 		private void gridFields_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(!IsChangeAuthorized()) {//the field's window stores the value by itself
+				return;
+			}
 			if(_isInsertRequired && !UpdateListAndDB(isClosing: false)) {
 				return;
 			}
