@@ -212,7 +212,7 @@ namespace OpenPmsDental.Bridges{
 			}
 			txt=GetVal("PAT_SSN");// No punct
 			if(txt!=""){
-				pat.SSN=txt;
+				pat.SSN=Patients.GetSSNToStore(txt,pat.SSN);
 			}
 			txt=GetVal("PAT_NOCALL");// T if no call
 			if(txt!=""){

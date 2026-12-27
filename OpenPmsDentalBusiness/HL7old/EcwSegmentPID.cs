@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			pat.WkPhone=PhoneParse(seg.GetFieldFullText(14));
 			pat.Position=MaritalStatusParse(seg.GetFieldFullText(16));
 			//pat.ChartNumber=seg.GetFieldFullText(18);//this is wrong.  Would also break standalone mode
-			pat.SSN=seg.GetFieldFullText(19);
+			pat.SSN=Patients.GetSSNToStore(seg.GetFieldFullText(19),pat.SSN);
 			if(ProgramProperties.GetPropVal(ProgramName.eClinicalWorks,"FeeSchedulesSetManually")=="0") {//if !FeeSchedulesSetManually
 				pat.FeeSched=FeeScheduleParse(seg.GetFieldFullText(22));
 			}
@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			guar.Birthdate=BirthdateParse(seg.GetFieldFullText(8),guar.Birthdate);
 			guar.Gender=GenderParse(seg.GetFieldFullText(9));
 			//11. Guarantor relationship to patient.  We can't really do anything with this value
-			guar.SSN=seg.GetFieldFullText(12);
+			guar.SSN=Patients.GetSSNToStore(seg.GetFieldFullText(12),guar.SSN);
 			if(isNewGuar) {
 				Patients.Insert(guar,!useChartNumber);//if using chartnumber (standalone mode), then can't insert using existing PK
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,guar.PatNum,"Created from HL7 for eCW.",LogSources.HL7);

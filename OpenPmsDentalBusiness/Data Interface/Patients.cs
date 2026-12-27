@@ -4878,6 +4878,34 @@ namespace OpenPmsDentalBusiness {
 			return retval;
 		}
 
+		private const string MASK_CHARACTERS="xX*#\u2022";
+
+		///<summary>Whether this is a number hidden as SSNFormatHelper hides it, or as other programs do (xxx-xx-1234, XXXXX1234, ***-**-1234): it says nothing about the patient's number and is never stored.
+		///Two or more mask characters and at most four letters or digits after them, so that a foreign number that begins with an X (X1234567L) is none. With the stored number, also the mask of that very
+		///number, which can have a single x.</summary>
+		public static bool IsSSNMasked(string ssn,string ssnStored="") {
+			Meth.NoCheckMiddleTierRole();
+			string text=Regex.Replace(ssn??"",@"[-.\s]","");
+			if(Regex.IsMatch(text,"^["+MASK_CHARACTERS+@"]{2,}[\p{L}\d]{0,4}$")) {
+				return true;
+			}
+			string stored=Regex.Replace(ssnStored??"",@"[-.\s]","");
+			return stored.Length>4 && text!=stored && text==SSNFormatHelper(stored,true).Replace("-","");
+		}
+
+		///<summary>The number to store when this one comes from a message or a file: a masked one leaves the stored number.</summary>
+		public static string GetSSNToStore(string ssn,string ssnStored) {
+			Meth.NoCheckMiddleTierRole();
+			return IsSSNMasked(ssn,ssnStored) ? ssnStored : ssn;
+		}
+
+		///<summary>Whether this is a birth date hidden as DOBFormatHelper hides it (xx/xx/xxxx), all of it or a part (xx/xx/1980).</summary>
+		public static bool IsDOBMasked(string birthdate) {
+			Meth.NoCheckMiddleTierRole();
+			string text=Regex.Replace(birthdate??"",@"[-./\s]","");
+			return Regex.IsMatch(text,"^["+MASK_CHARACTERS+@"\d]+$") && text.Count(x => MASK_CHARACTERS.Contains(x))>=2;
+		}
+
 		///<summary>Selects a random patient from the database.</summary>
 		public static Patient GetRandomPatient() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

@@ -34,6 +34,7 @@ Files: `DI/` is `OpenPmsDentalBusiness/Data Interface/`. Tests are in `tests/BAU
 | 27 | Cancelling a new patient saves nothing that was typed | `FormPatientEdit` | none: in the window |
 | 28 | A referral keeps its clinics the user cannot see | `DI/ReferralClinicLinks.cs`, `FrmReferralEdit` | `ReferralClinics_...` |
 | 29 | Up and Down write only the order of a patient's referrals | `DI/RefAttaches.cs`, `FrmReferralsPatient` | none: the whole-row update is removed |
+| 45 (2026-12-27) | A Social Security number or birth date shown as a mask is no answer: a form, an HL7 message, an 834 or Paperless Technology file leaves the stored one; Edit Patient and the import window refuse a typed mask | `DI/Patients.cs` (`IsSSNMasked`, `IsDOBMasked`, `GetSSNToStore`), `EForms/EFormImport.cs`, `FormSheetImport`, `FormPatientEdit`, `HL7/MessageParser.cs`, `HL7old/EcwSegmentPID.cs`, `X12/X834.cs`, `PaperlessTechnology` | `EFormLogicTests` (`AMask_...`, `AutoImport_AMasked...`), `BPROCTests` (`AMaskedNumber...`, 2), `PatientSsnWindowTests`, `Import834EmployerDbTests.AMaskedNumberOfAMember_IsNone`; none for the Paperless Technology file (one line) |
 
 ## Fixed in the API, not in the program
 

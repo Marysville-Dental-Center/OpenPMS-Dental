@@ -2598,6 +2598,11 @@ End of Checklist================================================================
 				MsgBox.Show(this,"Primary provider must be set.");
 				return;
 			}
+			if(!textSSN.ReadOnly && textSSN.Text!=_patientOld.SSN && Patients.IsSSNMasked(textSSN.Text,_patientOld.SSN)) {//typed or pasted; a number the user may not see is read-only
+				_errorProvider.SetError(textSSN,Lan.g(this,"Please enter the whole number.  A masked one cannot be saved."));
+				MsgBox.Show(this,"Please enter the whole number.  A masked one cannot be saved.");
+				return;
+			}
 			//Check SSN for US Formatting.  If SSN is masked, don't check.  Similar checks to textSSN_Validating()
 			if(CultureInfo.CurrentCulture.Name=="en-US" && textSSN.Text!=""//Only validate if US and SSN is not blank
 				&& !textSSN.ReadOnly && Patients.SSNRemoveDashes(textSSN.Text)!=_patientOld.SSN)//If SSN isn't masked, it isn't readonly, might have changed. Only validate if changed

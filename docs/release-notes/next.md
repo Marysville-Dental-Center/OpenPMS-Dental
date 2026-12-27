@@ -264,6 +264,8 @@ If all your computers have the practice's time zone in Windows, nothing changes.
   was removed or archived (step 2026122220, [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
 - **Merge Providers no longer changes the referral on claims.** A claim whose referral had, by chance, the same number as the provider merged away got another referral. If providers were merged before (Audit Trail, Provider
   Merge), look at the claims that name a referring provider.
+- **A masked Social Security number (xxx-xx-1234) never replaces the patient's own.** A form, HL7 message or import file that shows the number or the birth date as a mask leaves the stored one, and Edit Patient refuses
+  a typed mask. An eForm imported by itself stored it as xxxxx1234. Numbers stored that way before stay as they are: enter them again.
 - Moving a guarantor to their own family no longer erases the family's notes.
 - Paperless Technology: what a patient filled in is no longer lost when it cannot be saved. The file is kept, and Open PMS says where.
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.

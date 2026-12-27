@@ -188,6 +188,48 @@ namespace EFormTests {
 			Assert.IsFalse(listChanges[0].Contains("6789"));
 		}
 
+		///<summary>Bug 45 (docs/specs/api-patients.md): a number or birth date shown as a mask says nothing about the patient's own.</summary>
+		[TestMethod]
+		[DataRow("xxx-xx-1234")]
+		[DataRow("XXX-XX-1234")]
+		[DataRow("***-**-1234")]
+		[DataRow("xxxxx1234")]
+		[DataRow("xxxxxxxxx")]
+		public void AutoImport_AMaskedNumberOrBirthdate_ChangesNothing(string ssn) {
+			foreach(string ssnStored in new[] { "123456789","" }) {
+				Patient patient=Child();
+				patient.SSN=ssnStored;
+				patient.Birthdate=new DateTime(2015,1,2);
+				List<EFormField> listEFormFields=new List<EFormField>() { Field(EnumEFormFieldType.TextField,"SSN",ssn),Field(EnumEFormFieldType.DateField,"Birthdate","xx/xx/xxxx") };
+				Assert.AreEqual(0,EFormImport.ApplyPatientFields(listEFormFields,patient,new PatientNote()).Count);
+				Assert.AreEqual(ssnStored,patient.SSN);
+				Assert.AreEqual(new DateTime(2015,1,2),patient.Birthdate);
+			}
+		}
+
+		///<summary>What the program shows as a mask is known as one, whatever number it hides; a real number, also a foreign one that begins with an X, is not.</summary>
+		[TestMethod]
+		public void AMask_IsKnown_AndARealNumberIsNone() {
+			foreach(string ssn in new[] { "123456789","12345","1234567","X1234567L","AB123456C" }) {
+				string mask=Patients.SSNFormatHelper(ssn,true);
+				Assert.IsTrue(Patients.IsSSNMasked(mask,ssn),mask);
+				Assert.IsFalse(Patients.IsSSNMasked(ssn,ssn),ssn);
+				Assert.IsFalse(Patients.IsSSNMasked(ssn),ssn);
+			}
+			Assert.IsTrue(Patients.IsSSNMasked("\u2022\u2022\u2022 \u2022\u2022 1234"));
+			foreach(string ssn in new[] { "","1234","123-45-6789","x2345","X" }) {
+				Assert.IsFalse(Patients.IsSSNMasked(ssn,"987654321"),ssn);
+			}
+			Assert.IsFalse(Patients.IsSSNMasked(null));
+			Assert.IsTrue(Patients.IsDOBMasked(Patients.DOBFormatHelper(new DateTime(1980,2,10),true)));
+			foreach(string birthdate in new[] { "xx/xx/xxxx","XX-XX-XXXX","**/**/1980","xxxxxxxx" }) {
+				Assert.IsTrue(Patients.IsDOBMasked(birthdate),birthdate);
+			}
+			foreach(string birthdate in new[] { null,"","02/10/1980","19800210","not a date","X" }) {
+				Assert.IsFalse(Patients.IsDOBMasked(birthdate),birthdate);
+			}
+		}
+
 		[TestMethod]
 		public void AutoImport_AllowedLinksFollowPublishedDocs() {
 			Assert.IsTrue(EFormFieldsAvailable.IsAutoImportAllowed("FName"));

@@ -314,6 +314,9 @@ namespace OpenPmsDentalBusiness {
 						SetString(listChanges,dbLink,patient.Preferred,value,x => patient.Preferred=x);
 						break;
 					case "SSN":
+						if(Patients.IsSSNMasked(value,patient.SSN)) {
+							break;//not answered: the form shows the number as a mask
+						}
 						string ssn=value;
 						if(CultureInfo.CurrentCulture.Name=="en-US") {
 							ssn=ssn.Replace("-","");//stored without dashes

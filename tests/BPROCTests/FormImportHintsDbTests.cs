@@ -324,6 +324,32 @@ namespace BPROCTests {
 		}
 		#endregion Removed from the typed box
 
+		///<summary>A Social Security number or birth date shown as a mask is not answered (bug 45 of docs/specs/api-patients.md): no tick, nothing red, and a tick by hand changes nothing either.</summary>
+		[TestMethod]
+		[DataRow(true,false)]
+		[DataRow(true,true)]
+		[DataRow(false,false)]
+		[DataRow(false,true)]
+		public void AMaskedNumberAndBirthdate_AreNotAnswered(bool isEForm,bool isTicked) {
+			DataCore.NonQ("UPDATE patient SET SSN='123456789',Birthdate='1980-02-10' WHERE PatNum="+_patNum);
+			string birthdate=new DateTime(1980,2,10).ToShortDateString();
+			SheetField Input(string fieldName,string value) => new SheetField { FieldType=SheetFieldType.InputField,FieldName=fieldName,FieldValue=value };
+			Sheet sheet=NewSheet(Input("SSN","xxx-xx-6789"),Input("Birthdate","xx/xx/xxxx"),Input("City","Newtown"));
+			sheet.SheetType=SheetTypeEnum.PatientForm;
+			EForm eForm=NewEForm(Typed("SSN","xxx-xx-6789"),Typed("Birthdate","xx/xx/xxxx"),Typed("City","Newtown"));
+			Import(isEForm ? eForm : null,isEForm ? null : sheet,(form,grid) => {
+				Assert.AreEqual("123456789 | xxx-xx-6789 | 123456789 | ",GetRow(grid,"123456789"));
+				Assert.AreEqual(birthdate+" | xx/xx/xxxx | "+birthdate+" | ",GetRow(grid,birthdate));
+				if(isTicked) {
+					Click(form,grid,x => x.Cells[1].Text=="123456789");
+					Click(form,grid,x => x.Cells[1].Text==birthdate);
+				}
+			});
+			Patient patient=Patients.GetPat(_patNum);
+			Assert.AreEqual("123456789 "+birthdate+" Newtown",patient.SSN+" "+patient.Birthdate.ToShortDateString()+" "+patient.City);
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+_patNum+" AND (LogText LIKE '%SSN%' OR LogText LIKE '%xx/xx%')"));
+		}
+
 		///<summary>What was not imported is still said first, and in its own words.</summary>
 		[TestMethod]
 		public void EForm_ByItself_TheMessageKeepsWhatWasNotImportedApart() {

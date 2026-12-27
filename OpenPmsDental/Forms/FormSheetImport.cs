@@ -408,6 +408,7 @@ namespace OpenPmsDental {
 				//Birthdate---------------------------------------------
 				fieldVal=GetInputValue("Birthdate");
 				if(fieldVal!=null) {
+					bool isBirthdateMasked=Patients.IsDOBMasked(fieldVal);
 					importRow=new ImportRow();
 					importRow.FieldName="Birthdate";
 					if(_patient.Birthdate.Year<1880) {
@@ -427,6 +428,11 @@ namespace OpenPmsDental {
 						importRow.NewValDisplay="";
 						importRow.ImpValDisplay="";
 					}
+					else if(isBirthdateMasked) {//not answered: the patient's own date stays, ticked or not
+						importRow.NewValDisplay=fieldVal;
+						importRow.NewValObj=importRow.OldValObj;
+						importRow.ImpValDisplay=importRow.OldValDisplay;
+					}
 					else if(((DateTime)importRow.NewValObj).Year<1880) {//Patient entered date in incorrect format, consider this invalid (imports as MinValue)
 						importRow.NewValDisplay=fieldVal;
 						importRow.ImpValDisplay=INVALID_DATE;
@@ -438,7 +444,7 @@ namespace OpenPmsDental {
 					}
 					importRow.ImpValObj=importRow.NewValObj;
 					importRow.TypeObj=typeof(DateTime);
-					if(importRow.OldValDisplay!=importRow.NewValDisplay) {
+					if(!isBirthdateMasked && importRow.OldValDisplay!=importRow.NewValDisplay) {
 						importRow.DoImport=true;
 					}
 					_listImportRows.Add(importRow);
@@ -451,11 +457,15 @@ namespace OpenPmsDental {
 					importRow.OldValDisplay=_patient.SSN;
 					importRow.OldValObj=_patient.SSN;
 					importRow.NewValDisplay=fieldVal.Replace("-","");//quickly strip dashes
+					bool isSsnMasked=Patients.IsSSNMasked(fieldVal,_patient.SSN);
+					if(isSsnMasked) {//not answered: the row shows what the form has, and the patient's own number stays, ticked or not
+						importRow.NewValDisplay=fieldVal;
+					}
 					importRow.NewValObj=importRow.NewValDisplay;
-					importRow.ImpValDisplay=importRow.NewValDisplay;
-					importRow.ImpValObj=importRow.NewValObj;
+					importRow.ImpValDisplay=isSsnMasked ? importRow.OldValDisplay : importRow.NewValDisplay;
+					importRow.ImpValObj=isSsnMasked ? importRow.OldValObj : importRow.NewValObj;
 					importRow.TypeObj=typeof(string);
-					if(importRow.OldValDisplay!=importRow.NewValDisplay) {
+					if(!isSsnMasked && importRow.OldValDisplay!=importRow.NewValDisplay) {
 						importRow.DoImport=true;
 					}
 					_listImportRows.Add(importRow);
@@ -2408,6 +2418,10 @@ namespace OpenPmsDental {
 				}
 				inputBox.ShowDialog();
 				if(inputBox.IsDialogCancel) {
+					return;
+				}
+				if(_listImportRows[e.Row].FieldName=="SSN" && Patients.IsSSNMasked(inputBox.StringResult,_patient.SSN)) {
+					MsgBox.Show(this,"Please enter the whole number.  A masked one cannot be saved.");
 					return;
 				}
 				if(_listImportRows[e.Row].FieldName=="addressAndHmPhoneIsSameEntireFamily") {

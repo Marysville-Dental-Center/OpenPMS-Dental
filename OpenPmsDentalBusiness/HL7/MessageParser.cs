@@ -1294,7 +1294,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						continue;
 					//case "guar.PatNum": Maybe do nothing??
 					case "guar.SSN":
-						guar.SSN=seg.GetFieldComponent(itemOrder);
+						guar.SSN=Patients.GetSSNToStore(seg.GetFieldComponent(itemOrder),guar.SSN);
 						continue;
 					case "guar.WkPhone":
 						if(seg.GetFieldComponent(itemOrder,2)=="PH") {
@@ -1668,7 +1668,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						}
 						continue;
 					case "pat.SSN":
-						pat.SSN=seg.GetFieldComponent(itemOrder);
+						pat.SSN=Patients.GetSSNToStore(seg.GetFieldComponent(itemOrder),pat.SSN);
 						continue;
 					case "pat.WkPhone":
 						if(seg.GetFieldComponent(itemOrder,2)=="PH") {

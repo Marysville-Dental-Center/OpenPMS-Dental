@@ -72,9 +72,9 @@ namespace BPROCTests {
 		}
 
 		///<summary>The definition of eClinicalWorks standalone, and the older reader: the other program's number, in ChartNumber.</summary>
-		private string Standalone(string number,string birthdate="19800210",string address="2 New St",string guarNumber="",string guarName="") {
-			return string.Join("\r",Msh(),"EVN|A04|",Seg("PID",(1,"1"),(2,number),(5,_name+"^Jane"),(7,birthdate),(8,"F"),(10,"White"),(11,address+"^^Salem^OR^97301"),(13,"5035550100"),(16,"Single"),(22,"")),
-				Seg("GT1",(1,"1"),(2,guarNumber=="" ? number : guarNumber),(3,guarName=="" ? _name+"^Jane" : guarName),(5,address+"^^Salem^OR^97301"),(8,birthdate),(11,guarNumber=="" ? "1" : "2"),(12,"")));
+		private string Standalone(string number,string birthdate="19800210",string address="2 New St",string guarNumber="",string guarName="",string ssn="") {
+			return string.Join("\r",Msh(),"EVN|A04|",Seg("PID",(1,"1"),(2,number),(5,_name+"^Jane"),(7,birthdate),(8,"F"),(10,"White"),(11,address+"^^Salem^OR^97301"),(13,"5035550100"),(16,"Single"),(19,ssn),(22,"")),
+				Seg("GT1",(1,"1"),(2,guarNumber=="" ? number : guarNumber),(3,guarName=="" ? _name+"^Jane" : guarName),(5,address+"^^Salem^OR^97301"),(8,birthdate),(11,guarNumber=="" ? "1" : "2"),(12,ssn)));
 		}
 
 		///<summary>HL7 v2.6: our number, the numbers of other programs, and the chart number.</summary>
@@ -253,6 +253,29 @@ namespace BPROCTests {
 		#endregion Bug 43: impossible dates
 
 		#region Bug 44: two patients
+		///<summary>Bug 45 of docs/specs/api-patients.md: the other program sends the number as a mask. The stored one stays, and a whole one is taken as before.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AMaskedNumber_NeverReplacesTheStoredOne(bool isOlderReader) {
+			Enable(HL7InternalType.eCWStandalone);
+			Patient patient=NewPatient(chartNumber:_number.ToString());
+			Patient patientGuar=NewPatient("Guar",chartNumber:"6"+_number);
+			DataCore.NonQ("UPDATE patient SET SSN='123456789' WHERE PatNum IN("+patient.PatNum+","+patientGuar.PatNum+")");
+			foreach(string ssn in new[] { "xxx-xx-4321","XXXXX4321","***-**-4321","987654321" }) {
+				string message=Standalone(_number.ToString(),address:ssn+" St",guarNumber:"6"+_number,guarName:"Guar^Jane",ssn:ssn);
+				if(isOlderReader) {
+					EcwADT.ProcessMessage(new MessageHL7(message),true,false);
+				}
+				else {
+					Read(message);
+				}
+				Assert.AreEqual(ssn+" St",GetAddress(patient),"The rest is taken.");
+				string expected=ssn=="987654321" ? ssn : "123456789";
+				Assert.AreEqual(expected+" "+expected,Patients.GetPat(patient.PatNum).SSN+" "+Patients.GetPat(patientGuar.PatNum).SSN,ssn);
+			}
+		}
+
 		[TestMethod]
 		public void TwoPatientsWithTheNameAndBirthDate_TheMessageIsRefused() {
 			Enable(HL7InternalType.eCWStandalone);

@@ -885,6 +885,12 @@ Found while routing (2026-12-22):
     provider was left out when its number was the treating provider's; now the two are compared by NPI (`ClaimReferring`).
 44. `WPF/Bridges/TrophyEnhanced.cs:128, 215`: two computers that open a patient without a Trophy folder at the same time each store one, and the last one stays: images made with the first are not found.
     **Fixed in the API** (`setPatientTrophyFolder` gives a folder only to a patient without one, and answers the one they have), not in the program.
+45. `EForms/EFormImport.cs:317`, `F/FormSheetImport.cs:447`: a form whose Social Security number or birth date is shown as a mask (`xxx-xx-1234`, `xx/xx/xxxx`) counted as an answer. An eForm imported by itself stored
+    `xxxxx1234` as the patient's number; the import window offered it with a tick, and held up the import for the birth date. The number of an HL7 message (`HL7/MessageParser.cs`, `HL7old/EcwSegmentPID.cs`) and of a
+    Paperless Technology file was stored the same way, of an 834 file its last four digits, and Edit Patient took a typed mask after "Continue anyway?". **Fixed**: a mask is no answer (`Patients.IsSSNMasked` and
+    `IsDOBMasked`, beside the two methods that make one): nothing is ticked, stored or logged, and Edit Patient and the import window refuse a typed one. A mask is two or more of `x X * #` or a bullet, with or without
+    dashes, and at most four characters after them; or what the program makes of the stored number. With the API, the program leaves a masked value out of `importPatientForm`. In the API, where it reads forms or HL7
+    messages itself: the same.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

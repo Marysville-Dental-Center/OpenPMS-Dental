@@ -478,7 +478,7 @@ namespace OpenPmsDentalBusiness {
 			//NM107: Nowhere to store this information.
 			//NM108 & NM109:
 			member.Pat.SSN="";
-			if(member.MemberName.IdentificationCodeQualifier=="34") {//The only other code is "ZZ" which is useless to us.
+			if(member.MemberName.IdentificationCodeQualifier=="34" && !Patients.IsSSNMasked(member.MemberName.IdentificationCode)) {//The only other code is "ZZ" which is useless to us.
 				//Ignore puncuation (digits only) as required for this column when saved to the database.
 				member.Pat.SSN=Regex.Replace(member.MemberName.IdentificationCode,"[^0-9]","");
 			}

@@ -56,6 +56,16 @@ namespace M2INSPLANTests {
 		}
 		#endregion The file
 
+		///<summary>Bug 45 of docs/specs/api-patients.md: of a masked number only its last four digits were left, and stored.</summary>
+		[TestMethod]
+		public void AMaskedNumberOfAMember_IsNone() {
+			string text=File.ReadAllText(Get834("Import Dental "+Next(),("Newcomer"+Next(),"Example Mills")).FilePath);
+			string GetSsn(string code) => new X834(new X12object(text.Replace("*34*000000000~","*34*"+code+"~"))).ListTransactions.Single().ListMembers.Single().Pat.SSN;
+			Assert.AreEqual("",GetSsn("XXX-XX-1234"));
+			Assert.AreEqual("",GetSsn("xxxxx1234"));
+			Assert.AreEqual("000001234",GetSsn("000-00-1234"));
+		}
+
 		#region Without the API
 		[TestMethod]
 		public void Direct_AMemberWhoIsSkipped_LeavesNoEmployer_AndOneWhoIsImportedHasTheirs() {
