@@ -14,7 +14,7 @@ After a card company approved a sale, a refund or a void, a database that failed
 | The approval | Written down before anything else is done with the answer (`CardApproval`, `FormPayment.TakeApproval`): one line in the Audit Trail (`CreditCardTerminal`, `FKey` the payment), and in the program's log, folder CardApprovals. Kind, amount and the company's number; never a card number, a token or a name. If the Audit Trail can't be written and the payment can, the payment is stored |
 | The payment | Stored as before. If that fails, the approval is said with its number ("The card was charged. The payment is not recorded yet. Do not run the card again."), and "Try to record it again now?" stores it: nothing twice, also when only a part had been stored. With No the number is shown to copy |
 | The same window | While an approval is open its card buttons and Save offer to store it; closing the window asks, with the number. No card is run by that click |
-| Another window, the next day | Before a card is run, the patient's approvals since yesterday without a payment (`CardApproval.GetOpen`) are offered: save it now, or it is taken care of. They are told by the company's number in the payments' notes, never by amount and day. A refund or void of it since closes it. If the database can't say, no card is run |
+| Another window, another day | Before a card is run, the patient's approvals of the last 30 days without a payment (`CardApproval.GetOpen`, `DAYS_OFFERED`) are offered: save it now, with the day it is saved, or it is taken care of. They are told by the company's number in the payments' notes, never by amount and day; for a void the amount and the direction have to be right too, because some companies answer it with the number of the sale. A payment that was saved and deleted later is not offered, and nothing that version 0.5.3 or older wrote is. A refund or void of it since closes it. If the database can't say, no card is run |
 | Voids and refunds | The same, also the void made as the window closes, and X-Web's void and return (`CardNotStoredException`). A Global Payments V1 web refund, void or capture whose answer was lost is asked about before the next one, as a sale is |
 | What comes after the approval | A signature, a receipt or a saved card that fails no longer loses the charge: PayConnect's and PaySimple's windows say it and go on |
 
@@ -22,6 +22,8 @@ When it is stored, a second line in the Audit Trail ends in "Recorded: " and the
 same ([api-ledger.md](../specs/api-ledger.md), 4.2), and staff read the same words.
 
 Also: X-Charge's debit return was stored as money received, now as a refund; an expiry date in X-Charge's answer that can't be read no longer loses the charge.
+
+X-Charge's void run from Edit Payment: the program doesn't know which transaction was picked in X-Charge's own window. If the sale of it has no payment either, the sale is asked about; No settles it.
 
 **An insurer's card** in the insurance payment's window: the approval is in the Audit Trail and the window gets the answer, as before; its payment is stored with that window's Save.
 

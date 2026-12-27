@@ -152,7 +152,7 @@ namespace OpenPmsDental {
 			openApproval.ListPaySplits=listPaySplits;
 			openApproval.VoidPayAmt=payAmt;
 			List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
-			long payNumStored=openApproval.IsTriedBefore ? openApproval.Approval.GetPayNumStored() : 0;
+			long payNumStored=openApproval.IsTriedBefore ? openApproval.Approval.GetPayNumStored(payment,payAmt) : 0;
 			openApproval.IsTriedBefore=true;
 			Payment paymentVoid=payNumStored!=0 ? Payments.FinishVoidPayment(payment,listPaySplits,payNumStored,listReturns)
 				: Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt,listReturns:listReturns);

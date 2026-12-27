@@ -21,6 +21,8 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		public const string ProcessorXCharge="X-Charge";
 		public const string ProcessorV1="Global Payments V1";
 		public const string ProcessorXWeb="X-Web";
+		///<summary>How long an approval without a payment is asked about: longer than any weekend or holiday that the practice is closed for.</summary>
+		public const int DAYS_OFFERED=30;
 		private const string ENDING_SAVING="The payment is being saved.";
 		private const string ENDING_INSURER="It is for an insurance payment.";
 		private const string ENDING_SETTLED="Not saved: a user said that it is taken care of.";
@@ -224,7 +226,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				if(!listLines[i].Ending.EndsWith(" is being saved.",StringComparison.Ordinal) || cardApproval.IsInsurers) {
 					continue;
 				}
-				if(listLines.Skip(i+1).Any(x => cardApproval.IsClosedBy(x)) || listPaymentsAll.Any(x => cardApproval.IsStoredAs(x)) || listOpen.Any(x => x.Number!="" && x.Number==cardApproval.Number && x.Kind==cardApproval.Kind)) {
+				if(listLines.Skip(i+1).Any(x => cardApproval.IsClosedBy(x)) || listPaymentsAll.Any(x => cardApproval.IsStoredAs(x,listPaymentsAll.Find(y => cardApproval.IsOfPayment && y.PayNum==cardApproval.PayNum))) || listOpen.Any(x => x.Number!="" && x.Number==cardApproval.Number && x.Kind==cardApproval.Kind)) {
 					continue;
 				}
 				listOpen.Add(cardApproval);
@@ -248,9 +250,13 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return isGivingBack && Kind!=KindVoid && (other.NumberOriginal==Number || other.Number==Number);
 		}
 
-		///<summary>The payment has this transaction: its note or its own number names it, and money moved the same way.</summary>
-		private bool IsStoredAs(Payment payment) {
-			if(Number=="" || (IsOfPayment && payment.PayNum==PayNum)) {
+		///<summary>The payment has this transaction: its note or its own number names it, and money moved the same way. paymentGivenBack: the one that is voided, null when it isn't known. amtVoid: what the
+		///void is stored as, when that is not the amount approved.</summary>
+		private bool IsStoredAs(Payment payment,Payment? paymentGivenBack=null,double amtVoid=0) {
+			if(Number=="" || (IsOfPayment && payment.PayNum==PayNum) || payment.PayNum==paymentGivenBack?.PayNum) {
+				return false;
+			}
+			if(Kind==KindVoid && !IsOfVoid(payment,paymentGivenBack,amtVoid)) {
 				return false;
 			}
 			if(Kind==KindSale ? payment.PayAmt<0 : Kind==KindRefund && payment.PayAmt>0) {
@@ -260,23 +266,49 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				|| Regex.IsMatch(payment.PayNote??"","(?<![A-Za-z0-9_-])"+Regex.Escape(Number)+"(?![A-Za-z0-9_-])",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 		}
 
-		///<summary>The approvals of the patient's cards since yesterday that no payment has: the window was left open, or the program ended, before the payment was stored. Throws when the database can't
-		///say, so that nobody takes no answer for none.</summary>
+		///<summary>The number alone doesn't tell a void: some companies answer it with the number of the sale itself, which the sale's payment and a refund of a part have too. So the whole amount went the
+		///other way.</summary>
+		private bool IsOfVoid(Payment payment,Payment? paymentGivenBack,double amtVoid) {
+			decimal amount=(decimal)Math.Abs(payment.PayAmt);
+			if(amount!=Amount && amount!=(decimal)Math.Abs(amtVoid) && (paymentGivenBack==null || amount!=(decimal)Math.Abs(paymentGivenBack.PayAmt))) {
+				return false;
+			}
+			return paymentGivenBack!=null && paymentGivenBack.PayAmt<0 ? payment.PayAmt>0 : payment.PayAmt<0;
+		}
+
+		///<summary>The approvals of the patient's cards of the last DAYS_OFFERED days that no payment has: the window was left open, or the program ended, before the payment was stored. Throws when the
+		///database can't say, so that nobody takes no answer for none. Version 0.5.3 and older never wrote the payment (FKey) with Global Payments V2's line and wrote the other companies' only once the
+		///payment was stored, so nothing of theirs is offered.</summary>
 		public static List<CardApproval> GetOpen(long patNum) {
 			if(patNum==0) {
 				return new List<CardApproval>();
 			}
-			DateTime dateFrom=DateTime.Today.AddDays(-1);
+			DateTime dateFrom=DateTime.Today.AddDays(-DAYS_OFFERED);
 			List<(DateTime,string,long)> listLogs=SecurityLogs.GetForPatSince(patNum,EnumPermType.CreditCardTerminal,dateFrom).ConvertAll(x => (x.LogDateTime,x.LogText,x.FKey));
-			if(!listLogs.Any(x => Parse(x.Item2,patNum,x.Item3,x.Item1)!=null)) {
+			List<CardApproval> listCardApprovals=listLogs.Select(x => Parse(x.Item2,patNum,x.Item3,x.Item1)).OfType<LogLine>().Select(x => x.Approval).ToList();
+			if(listCardApprovals.Count==0) {
 				return new List<CardApproval>();//no card was run
 			}
-			return FindOpen(patNum,listLogs,Payments.GetForPatChangedSince(patNum,dateFrom));
+			List<Payment> listPayments=Payments.GetForPatChangedSince(patNum,dateFrom);
+			foreach(long payNum in listCardApprovals.Where(x => x.IsOfPayment).Select(x => x.PayNum).Distinct().Where(x => !listPayments.Any(y => y.PayNum==x)).ToList()) {//what is voided can be older
+				Payment? payment=Payments.GetPayment(payNum);
+				if(payment!=null) {
+					listPayments.Add(payment);
+				}
+			}
+			return FindOpen(patNum,listLogs,listPayments);
 		}
 
-		///<summary>The payment that has this transaction, 0 for none: what an earlier try has stored of it.</summary>
-		public long GetPayNumStored() {
-			return Number=="" ? 0 : Payments.GetForPatChangedSince(PatNum,DateTimeApproved.Date).FirstOrDefault(x => IsStoredAs(x))?.PayNum??0;
+		///<summary>The payment that has this transaction, 0 for none: what an earlier try has stored of it. For a void: the payment that it gives back when the caller has it, and the amount it is stored
+		///as.</summary>
+		public long GetPayNumStored(Payment? paymentGivenBack=null,double amtVoid=0) {
+			if(Number=="") {
+				return 0;
+			}
+			if(paymentGivenBack==null && Kind==KindVoid && IsOfPayment) {
+				paymentGivenBack=Payments.GetPayment(PayNum);
+			}
+			return Payments.GetForPatChangedSince(PatNum,DateTimeApproved.Date).FirstOrDefault(x => IsStoredAs(x,paymentGivenBack,amtVoid))?.PayNum??0;
 		}
 		#endregion From the Audit Trail
 	}

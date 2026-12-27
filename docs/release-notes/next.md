@@ -664,7 +664,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/SILENT-READS.md))
 
 - **A card that was charged is never charged again because the payment could not be saved.** When a card company has approved a sale, a refund or a void and the database fails at that moment, Edit Payment
-  says so with the company's number, and saves the payment when you click Yes. Until it is saved no other card is run from that window, and the next window for the patient, today or tomorrow, offers to save it first. This holds for PayConnect, PaySimple, X-Charge, Global Payments V1 and V2, and X-Web. The approval is in the Audit Trail even when the payment is not.
+  says so with the company's number, and saves the payment when you click Yes. Until it is saved no other card is run from that window, and for 30 days the next card run for the patient offers to save it first. This holds for PayConnect, PaySimple, X-Charge, Global Payments V1 and V2, and X-Web. The approval is in the Audit Trail even when the payment is not.
 - PaySimple and PayConnect: a receipt that could not be printed, or a card that could not be saved, no longer loses a charge that was approved.
 - X-Charge: a debit return is saved as a refund. Before, it was saved as money received.
 - Global Payments V1: a web refund or void whose answer was lost is no longer only an error; the program asks before it is run again.

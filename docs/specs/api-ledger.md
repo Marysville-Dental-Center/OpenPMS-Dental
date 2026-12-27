@@ -428,7 +428,7 @@ answer to a card's deletion, where it is empty and the note is "Deleted CreditCa
 draft's splits, the processor's payment type, dated today, its own accounting transaction when the type is linked; the first one doesn't change. An authorization isn't a charge: the sale or capture that
 follows completes the same payment. CareCredit's page is refused for such a payment: "This payment already has an approved card transaction. Enter the CareCredit purchase as a new payment."
 **An approval whose payment can't be stored** ([port note SILENT-READS](../port-notes/SILENT-READS.md)). With the ledger saved by the program: the approval is written into the Audit Trail on its own, before the
-payment, and offered again until a payment has the company's number (`CardApproval`, `CardApprovalL`). With the API the attempt is that record, and the program adds none: the result is kept on the computer until the API
+payment, and offered again for 30 days until a payment has the company's number (`CardApproval`, `CardApprovalL`). With the API the attempt is that record, and the program adds none: the result is kept on the computer until the API
 has it (`CardResultsKept`), each try with the same `Idempotency-Key`, and the API knows it by its transaction and `Reference`, so a second try or the next start of the program stores the same payment once. Refunds and voids
 are attempts too. A payment that the API can't write after it took the approval must not lose it: the attempt stays `Approved` without a payment, the alert names it, and the same result sent again writes what is missing.
 Staff read the same words either way (`CardRunL.GetNotRecordedText`): "The card was charged. The payment is not recorded yet. Do not run the card again.", and those of a void and a refund.

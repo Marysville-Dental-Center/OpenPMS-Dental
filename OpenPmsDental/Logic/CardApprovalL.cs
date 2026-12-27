@@ -45,11 +45,11 @@ namespace OpenPmsDental {
 		///<summary>With a Copy button.</summary>
 		public static void ShowNumber(IWin32Window? owner,CardApproval cardApproval) {
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(GetText(cardApproval)+"\r\n\r\n"
-				+Lan.g(LAN,"Keep this number until the payment is saved. The program asks about it when a card of this patient is run, today or tomorrow."));
+				+Lan.g(LAN,"Keep this number until the payment is saved. The program asks about it when a card of this patient is run within")+" "+CardApproval.DAYS_OFFERED+" "+Lan.g(LAN,"days."));
 			msgBoxCopyPaste.ShowDialog(owner);
 		}
 
-		///<summary>Before a patient's card is run, voided or refunded: the approvals since yesterday that no payment has. False: nothing may be run now, because one was stored instead, the user stopped,
+		///<summary>Before a patient's card is run, voided or refunded: the approvals of the last 30 days (CardApproval.DAYS_OFFERED) that no payment has. False: nothing may be run now, because one was stored instead, the user stopped,
 		///or the database can't say. funcStore stores one and returns whether it could.</summary>
 		public static bool AskOpen(IWin32Window? owner,long patNum,Func<CardApproval,bool> funcStore) {
 			List<CardApproval> listCardApprovals;
@@ -92,7 +92,7 @@ namespace OpenPmsDental {
 		public static void StoreGivenBack(IWin32Window owner,CardApproval cardApproval,Payment payment) {
 			List<PaySplit> listPaySplits=PaySplits.GetForPayment(payment.PayNum);
 			List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
-			long payNumStored=cardApproval.GetPayNumStored();
+			long payNumStored=cardApproval.GetPayNumStored(payment);
 			Payment paymentVoid=payNumStored!=0 ? Payments.FinishVoidPayment(payment,listPaySplits,payNumStored,listReturns)
 				: Payments.InsertVoidPayment(payment,listPaySplits,cardApproval.Receipt,cardApproval.Answer,cardApproval.Source,payAmt:(double)cardApproval.Amount,listReturns:listReturns);
 			LogStored(cardApproval,paymentVoid.PayNum);

@@ -273,7 +273,74 @@ namespace BPAYTests {
 		}
 		#endregion A sale
 
+		///<summary>A Friday's charge is still asked about on Monday, and after a long holiday.</summary>
+		[TestMethod]
+		public void AnApprovedCharge_WithoutAPayment_IsOfferedFor30Days() {
+			(Patient patient,Payment payment)=NewPayment();
+			new CardApproval(CreditCardSource.PayConnect,CardApproval.KindSale,50m,"R-3021",patient.PatNum,payment.PayNum).Write();
+			foreach((int days,int count) in new[] { (3,1),(29,1),(31,0) }) {
+				DataCore.NonQ("UPDATE securitylog SET LogDateTime=NOW()-INTERVAL "+days+" DAY WHERE PatNum="+patient.PatNum+" AND PermType="+(int)EnumPermType.CreditCardTerminal);
+				Assert.AreEqual(count,CardApproval.GetOpen(patient.PatNum).Count,days+" days");
+			}
+		}
+
+		///<summary>Staff had their reason to delete it: its line says that it was recorded.</summary>
+		[TestMethod]
+		public void AnApprovedCharge_ThatWasStored_AndDeletedLater_IsNotOffered() {
+			SetUpPayConnect();
+			(Patient patient,Payment payment)=NewPayment();
+			CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");
+			SetApproved("R-3022");
+			LedgerWindowRig.Run(() => {
+				FormPayment formPayment=Open(patient,payment);
+				LedgerWindowRig.WithOpen(formPayment,() => {
+					formPayment.MakePayConnectTransaction();
+					LedgerWindowRig.Call(formPayment,"butSave_Click");
+				});
+			},funcDialog:PressSaveOn<FormPayConnect2>);
+			CollectionAssert.AreEqual(new List<double> { 50 },Amounts(patient.PatNum));
+			DataCore.NonQ("DELETE FROM payment WHERE PatNum="+patient.PatNum);
+			Assert.AreEqual(1,GetTerminalLines(patient.PatNum).Count(x => x.Contains("R-3022") && x.Contains("Recorded: ")),TerminalLog(patient.PatNum));
+			Assert.AreEqual(0,CardApproval.GetOpen(patient.PatNum).Count);
+		}
+
 		#region Refunds and voids
+		///<summary>PayConnect's answer to the void has the sale's own number, and so does an earlier refund of a part: the retry stores the void, and doesn't take the refund for it.</summary>
+		[TestMethod]
+		public void AVoid_WithTheNumberOfItsSale_IsStoredBesideAnEarlierRefundOfAPart() {
+			SetUpPayConnect();
+			(Patient patient,Payment payment)=NewPayment();
+			PaySplitT.CreateOne(patient.PatNum,50,payment.PayNum,patient.PriProv);
+			Payment paymentRefund=PaymentT.MakePaymentNoSplits(patient.PatNum,-20,payType:_payType);
+			DataCore.NonQ("UPDATE payment SET PayNote='Ref Number: "+REF_NUM+"' WHERE PayNum IN ("+payment.PayNum+","+paymentRefund.PayNum+")");
+			payment=Payments.GetPayment(payment.PayNum);
+			CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");
+			_fakeHttpHandler.SetDefault((request,ct) => Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PayConnectJson(REF_NUM,"Voided"))));
+			using DatabaseFault databaseFault=new DatabaseFault("INSERT ON payment");
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				FormPayment formPayment=new FormPayment(patient,Patients.GetFamily(patient.PatNum),payment,false) { IsNew=false };
+				LedgerWindowRig.WithOpen(formPayment,() => formPayment.MakePayConnectTransaction());
+			},text => {
+				if(!text.Contains(TRY_AGAIN)) {
+					return null;
+				}
+				databaseFault.Stop();
+				return DialogResult.Yes;
+			},form => {
+				if(!(form is FormPayConnect2)) {
+					return false;
+				}
+				LedgerWindowRig.Get<RadioButton>(form,"radioVoid").Checked=true;
+				LedgerWindowRig.Get<Control>(form,"textRefNumber").Text=REF_NUM;
+				return PressSaveOn<FormPayConnect2>(form);
+			});
+			string messages=string.Join("\n",listMessages);
+			CollectionAssert.AreEqual(new List<double> { 50,-20,-50 },Amounts(patient.PatNum),messages);
+			Assert.AreEqual(0,Splits(paymentRefund.PayNum).Count,"The refund stays as it was. "+messages);
+			CollectionAssert.AreEqual(new List<double> { -50 },Splits(LastPayNum(patient.PatNum)),messages);
+			Assert.AreEqual(0,CardApproval.GetOpen(patient.PatNum).Count,TerminalLog(patient.PatNum));
+		}
+
 		[TestMethod]
 		public void AVoid_ThatCannotBeStored_IsSaid_AndStoredOnce_NotVoidedAgain() {
 			foreach(string what in new[] { "INSERT ON payment","INSERT ON paysplit" }) {

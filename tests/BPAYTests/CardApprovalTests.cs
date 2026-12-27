@@ -74,6 +74,27 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>Some companies answer a void with the number of the sale itself: the sale's payment and a refund of a part have it too.</summary>
+		[TestMethod]
+		public void AVoid_WithTheNumberOfItsSale_IsStoredOnlyAsTheWholeAmountTheOtherWay() {
+			string[] arrayTexts=new[] { Make(CreditCardSource.PayConnect,CardApproval.KindVoid,"100",100m,isOfPayment:true).GetLogText() };
+			Payment paymentSale=new Payment { PayNum=PAY,PayAmt=100,PayNote="Ref Number: 100" };
+			Payment paymentRefund=new Payment { PayNum=PAY+1,PayAmt=-40,PayNote="Ref Number: 100" };
+			Assert.AreEqual(1,FindOpen(arrayTexts,paymentSale,paymentRefund).Count);
+			Assert.AreEqual(1,FindOpen(arrayTexts,paymentRefund).Count,"The sale's payment isn't known.");
+			Assert.AreEqual(1,FindOpen(arrayTexts,paymentSale,new Payment { PayNum=PAY+2,PayAmt=100,PayNote="Ref Number: 100" }).Count,"Not the other way.");
+			Assert.AreEqual(0,FindOpen(arrayTexts,paymentSale,paymentRefund,new Payment { PayNum=PAY+2,PayAmt=-100,PayNote="Ref Number: 100" }).Count);
+			Payment paymentRefunded=new Payment { PayNum=PAY,PayAmt=-100,PayNote="Ref Number: 100" };
+			Assert.AreEqual(0,FindOpen(arrayTexts,paymentRefunded,new Payment { PayNum=PAY+2,PayAmt=100,PayNote="Ref Number: 100" }).Count,"The void of a refund.");
+		}
+
+		///<summary>Version 0.5.3 wrote Global Payments V2's line without the payment: nobody can tell whether that one was stored and deleted since.</summary>
+		[TestMethod]
+		public void ALine_OfAnOlderVersion_IsNotOffered() {
+			GlobalPaymentsV2Result result=new GlobalPaymentsV2Result { TransType=GpV2TransType.Sale,Outcome=GpV2Outcome.Approved,Amount=50m,TransactionId="TRN_1" };
+			Assert.AreEqual(0,CardApproval.FindOpen(PAT,new[] { (_dateTime,GlobalPaymentsV2.BuildLogText(result),0L) },new List<Payment>()).Count);
+		}
+
 		[TestMethod]
 		public void ASettledLine_ClosesIt_AndAnInsurersIsNotThePatients() {
 			CardApproval cardApproval=Make(CreditCardSource.XServer,CardApproval.KindSale,"100");
