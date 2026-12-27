@@ -101,7 +101,7 @@ namespace ODOPTSTests {
 				ScratchDb.SetPrefRaw(prefName,prefName==ForkVersions.PREF_OD_SCHEMA_COMPAT ? "26.2.0" : ForkVersions.SentinelVersion.ToString(4));
 			}
 			try {
-				bool isDone=(bool)typeof(PrefL).GetMethod("RunForkMigrations",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { true })!;
+				bool isDone=(bool)typeof(PrefL).GetMethod("RunForkMigrations",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object?[] { true,ForkVersions.ReadState(),null })!;
 				return (isDone,oneMoreStep.CountRuns);
 			}
 			finally {
