@@ -3945,3 +3945,22 @@ Asked as cards.
 
 - The move to the OpenPMS API includes everything the program reads. "Design reading as well. We want no db access from the program". The design comes first ([api-migration.md](../specs/api-migration.md), section 7), and nothing of it is built before it is reviewed. At the end a workstation holds no database account.
 - **Speed is a requirement of it:** "You should have performance in mind. Load fast and also update after write." A screen opens no slower than with today's direct read, and after a save the new state shows at once, on the computer that saved and on the others.
+
+## Reading without the database, one release, and answers of the day (2026-12-27)
+
+Asked as cards.
+
+- **The release:** what the program saves and what it reads through the OpenPMS API come in one release, not one after the other: "Wait for everything".
+- **Saved queries** end with the direct access to the database: "No saved queries". Those that a practice has are not replaced: "Remove them all". Only the built-in reports remain, so User Query and report files with a query of
+  their own are removed deliberately ([api-reads.md](../specs/api-reads.md), sections 9 and 12).
+- **When the API is away,** each computer has a locked copy for reading only of the schedule of today and the next working day, with phone numbers and medical alerts: "Schedule copy (Recommended)".
+- **Backups, repairs and the set-up of databases** move to the server, and add-ons that read the database must be changed: "Yes, to the server (Recommended)".
+- **Signing in:** the rule that people sign in to their client and never to the API stays: "No, keep the rule". So the proof of a password to the API is not built.
+- **The look of Reconcile Medications and Reconcile Allergies** (gallery G-RECONCILE) and of **Insurance Claims, Edit Claim, Clearinghouses and the question box** (gallery G-LEGACY-SENDS): "Approve (Recommended)", for both. With the
+  second: It Went Out takes effect at once and the other button asks first; other claims of the same file are named; "Get Reports first" is a warning that can be passed.
+- **A double click on a text of a mount** asks the permission to edit images, as Layout does: "Yes, require it (Recommended)".
+- **ERAs whose payment was never entered** are shown as unprocessed also when they came before the update: "Yes, all of them".
+- **The e-mail of a statement that covers part of an account** names the amount of that statement: "The statement's (Recommended)".
+- **Import of forms and Reconcile Problems,** all three: point out names that look almost alike; do not tick medications to be stopped when the form showed the patient an empty list; show the text of a problem entered as Other
+  (a picture first).
+- **Bugs in windows a practice does not use** are fixed like all others.
