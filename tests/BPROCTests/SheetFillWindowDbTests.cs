@@ -259,6 +259,36 @@ namespace BPROCTests {
 			Assert.AreEqual(0,sheetNow.ShowInTerminal);
 		}
 
+		///<summary>Bug 101: To Kiosk and UnDelete are on for a user without Sheet Edit. They save nothing then, but the Audit Trail got the line of a changed sheet.</summary>
+		[TestMethod]
+		public void ToKioskAndUnDelete_WithoutPermission_SaveNothing_AndAreNotLogged() {
+			Sheet sheet=NewSheet(isSigned:false);
+			Sheet sheetDeleted=NewSheet(isSigned:false);
+			Sheets.Delete(sheetDeleted.SheetNum);
+			Userod userodBefore=Security.CurUser;
+			try {
+				Security.CurUser=UserodT.CreateUser(userGroupNumbers:new List<long> { UserGroupT.CreateUserGroup("Without Sheet Edit") });
+				Fill(sheet.SheetNum,formSheetFillEdit => WindowRig.Call(formSheetFillEdit,"butToKiosk_Click"));
+				Fill(sheetDeleted.SheetNum,formSheetFillEdit => WindowRig.Call(formSheetFillEdit,"butRestore_Click"));
+			}
+			finally {
+				Security.CurUser=userodBefore;
+			}
+			Assert.AreEqual("0 True",Sheets.GetOne(sheet.SheetNum).ShowInTerminal+" "+Sheets.GetOne(sheetDeleted.SheetNum).IsDeleted);
+			Assert.AreEqual(0,CountEditLogs());
+			Fill(sheet.SheetNum,formSheetFillEdit => WindowRig.Call(formSheetFillEdit,"butToKiosk_Click"));
+			Assert.AreEqual(1,Sheets.GetOne(sheet.SheetNum).ShowInTerminal);
+			Assert.AreEqual(1,CountEditLogs());
+			Fill(sheetDeleted.SheetNum,formSheetFillEdit => WindowRig.Call(formSheetFillEdit,"butRestore_Click"));
+			Assert.IsFalse(Sheets.GetOne(sheetDeleted.SheetNum).IsDeleted);
+			Assert.AreEqual(2,CountEditLogs());
+		}
+
+		private int CountEditLogs() {
+			return OpenPmsDentalBusiness.Crud.SecurityLogCrud.SelectMany("SELECT * FROM securitylog WHERE PatNum="+_patient.PatNum+" AND PermType="+(int)EnumPermType.SheetEdit
+				+" AND LogText LIKE 'Consent from %'").Count;
+		}
+
 		///<summary>MA-ROUTE-FORMS, bug 60: a sheet deleted on another computer came back with the save, without a word. The question is answered with its X here, which is Cancel.
 		///Restoring a sheet that opened as deleted asks nothing.</summary>
 		[TestMethod]

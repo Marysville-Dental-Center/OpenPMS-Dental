@@ -565,7 +565,9 @@ namespace OpenPmsDental {
 			if(!TryToSaveData()){
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
+			if(butOK.Enabled) {//without permission nothing was saved
+				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
+			}
 			DialogResult=DialogResult.OK;
 			Close();
 		}
@@ -2825,7 +2827,7 @@ namespace OpenPmsDental {
 			if(IsAutoSaveCopyDue()) {
 				SaveAsDocument('U',"PatientForm");
 			}
-			if(!ImagesCalls.IsOn() || _isNothingSent) {//MA-ROUTE-FORMS: else written by the API with the save
+			if(butOK.Enabled && (!ImagesCalls.IsOn() || _isNothingSent)) {//MA-ROUTE-FORMS: else written by the API with the save. UnDelete without permission saves nothing.
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
 			}
 			DialogResult=DialogResult.OK;

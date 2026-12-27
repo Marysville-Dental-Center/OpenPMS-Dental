@@ -105,8 +105,10 @@ number in the list below), or **CLOSE (program)**.
 | 29 | A layout from which every field was removed | saved | refused | no effect |
 | 30 | A Social Security number on an eForm outside of the United States | not checked | checked as one of the United States | CLOSE (API), 11 |
 | 31 | A new chart letter made again after a lost answer | (the database is there) | there were two letters | closed by the program: the same letter made again on that day is found. One that the word processor merges (`.doc`, `.dot`) is another file each time, and there are two |
+| 42 | To Kiosk in a sheet, or UnDelete of a deleted one, by somebody without Sheet Edit | nothing is saved and the kiosk gets nothing, but the Audit Trail got the line of a change | the same, without the line | BUG 101, fixed in the program |
 
-31 rows: 12 bugs of the program, 7 of the owner, 4 to close by the API, 3 without effect, 5 closed, two of them by the program.
+32 rows: 13 bugs of the program, 7 of the owner, 4 to close by the API, 3 without effect, 5 closed, two of them by the program. Row 42 was found by the trial against the real service and has its number; 32 to 41 are other
+findings of it.
 
 The same, although it is done another way:
 
@@ -200,6 +202,7 @@ Each was run on the program as it was before its fix (68d2d0f15) and on the fixe
 | 60 | `BPROCTests/SheetFillWindowDbTests.ASheetDeletedElsewhere_IsAskedAbout_AndNotBroughtBackUnnoticed` | no question |
 | 61 | `BPROCTests/EFormWindowsDbTests.AnEFormSavedElsewhereMeanwhile_IsAskedAbout_AndNotWrittenOver` | the other computer's save was written over |
 | 62 | `BPROCTests/EFormWindowsDbTests.TwoPageBreaksInARow_StopTheDesignersSave` | the designer closed with OK |
+| 101 | `BPROCTests/SheetFillWindowDbTests.ToKioskAndUnDelete_WithoutPermission_SaveNothing_AndAreNotLogged` (2026-12-27) | two lines in the Audit Trail for nothing |
 | who may delete an EOB (owner) | `EobAmendmentFilesDbTests`: `DeleteEob_OfAPayment_NeedsInsurancePaymentEdit_ForThePaymentsDate` | a user past the date limit was let through |
 | the same | `DeleteEob_AtoZ_FileAndRowGone_PreAuthLogsImageDelete_EvenWhileItShows` | no line in the Audit Trail |
 | the same | `EobAmendmentWindowSourceTests.Window_UsesTheImagingModulesParts` | the window did not ask |
