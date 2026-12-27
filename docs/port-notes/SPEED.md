@@ -94,17 +94,7 @@ The same steps with the same questions; only the trips changed.
 One or two trips more than questions: a connection that waited a second or longer is asked first whether it is alive. The background tasks of a click may take a new connection,
 which costs several.
 
-How long the window stands still, in milliseconds, with time added to every trip (`MeasureLatency`). Both runs were made while the computer did other work too, so single
-values are not exact; the difference in the last two columns is well above that, the first is not.
-
-| Click | 0.3 ms added: before, after | 3 ms: before, after | 10 ms: before, after |
-|---|---|---|---|
-| Another day | 169, 140 | 485, 174 | 501, 312 |
-| Open Edit Appointment | 219, 183 | 729, 334 | 965, 517 |
-| Close it without saving | 223, 211 | 558, 220 | 661, 444 |
-| Another patient: Family | 89, 48 | 307, 197 | 641, 315 |
-| Another patient: Treatment Plan | 82, 59 | 304, 229 | 889, 399 |
-| Another patient: Chart | 148, 116 | 423, 248 | 1198, 561 |
+The times are under [How long the window stands still](#how-long-the-window-stands-still).
 
 ## After steps 2 and 3
 
@@ -123,7 +113,80 @@ Trips and data received, the clicks that changed; every other click is as after 
 - Step 3 asks nothing less; it takes the reading and unpacking of pictures off the window's thread. Its 17 trips for opening Images are not 42 small pictures for less: the list opens
   with every folder open and then closes those the user keeps closed, and what is not shown any more is given up. Before, those pictures were made for nobody. They are made when their
   folder is opened, with one question for each (its adjustments) and one for all.
-- The times (`MeasureLatency`) are still to be measured on a quiet computer.
 
-Connections one workstation holds open at the most (`MeasureOpenConnections`: the start, then Images and Appointments quickly after each other): 14 before, 5 after step 3. For 30
-workstations at their peak at the same time that is 420 and 150; MariaDB allows 151 unless `max_connections` says otherwise.
+Connections one workstation holds open at the most (`MeasureOpenConnections`: the start, then Images and Appointments quickly after each other): 12 before (14 in an earlier count), 11 after
+step 1, 13 after step 2, 5 after step 3 (5 in the earlier count too). Before step 3 each small picture loaded on a thread of its own, so the number depended on how many met. For 30
+workstations at their peak at the same time that is 360 to 420 before and 150 now; MariaDB allows 151 unless `max_connections` says otherwise.
+
+## How long the window stands still
+
+In milliseconds, from the click until the window answers again (`MeasureLatency`, Debug build, synthetic data). Every build was measured in two rounds while no other build or test ran on
+the computer. One number is the mean of both rounds; where they differ by more than a tenth, both are given. Most of those are short clicks, where 10 to 20 ms are chance.
+
+With 10 ms added to every trip:
+
+| Click | Before | After step 1 | After step 2 | After step 3 |
+|---|---|---|---|---|
+| Appointments: open the module | 517 | 330 | 326 | 329 |
+| Another day | 452 | 275 | 265 | 269 |
+| Click an appointment | 114 | 68 | 70 | 66 |
+| Open Edit Appointment, the first time | 882 | 517 | 375 | 375 |
+| Close it without saving | 553 | 335 | 108 | 108 |
+| Another patient: Family | 599 | 313 | 304 | 305 |
+| Another patient: Account | 589 | 326 | 331 | 328 |
+| Another patient: Treatment Plan | 765 | 400 | 396 | 391 |
+| Another patient: Chart | 1058 | 566 | 559 | 563 |
+| Images: open the module | 328 | 191 / 174 | 136 | 119 / 158 |
+| Another patient: Images | 366 | 202 | 144 | 135 |
+| Open a mount | 475 | 414 | 415 | 90 |
+| Open a large image | 480 | 433 | 435 | 61 / 80 |
+| Open a small image | 178 | 152 | 163 | 72 / 52 |
+| **All 28 clicks together** | 14504 | 8584 | 7995 | 7182 |
+
+With 3 ms added to every trip:
+
+| Click | Before | After step 1 | After step 2 | After step 3 |
+|---|---|---|---|---|
+| Appointments: open the module | 274 | 211 | 202 / 235 | 200 |
+| Another day | 234 / 212 | 165 | 176 | 150 / 178 |
+| Click an appointment | 54 | 37 / 27 | 37 / 24 | 36 / 29 |
+| Open Edit Appointment, the first time | 380 | 264 | 200 / 225 | 207 / 188 |
+| Close it without saving | 333 | 220 | 109 | 110 |
+| Another patient: Family | 208 | 124 | 111 | 117 |
+| Another patient: Account | 228 | 144 | 162 | 151 |
+| Another patient: Treatment Plan | 266 | 158 | 140 | 144 |
+| Another patient: Chart | 385 | 238 | 221 | 232 |
+| Images: open the module | 117 / 132 | 90 | 61 / 72 | 75 / 63 |
+| Another patient: Images | 135 | 95 / 84 | 50 / 64 | 66 |
+| Open a mount | 400 | 387 | 396 | 30 / 59 |
+| Open a large image | 414 | 486 / 427 | 423 | 60 / 53 |
+| Open a small image | 107 / 143 | 154 | 105 | 32 / 57 |
+| **All 28 clicks together** | 6439 | 4734 | 4295 | 3480 |
+
+With 0.3 ms added to every trip:
+
+| Click | Before | After step 1 | After step 2 | After step 3 |
+|---|---|---|---|---|
+| Appointments: open the module | 196 | 197 / 178 | 144 / 165 | 166 / 146 |
+| Another day | 129 / 150 | 121 / 148 | 127 | 136 / 122 |
+| Click an appointment | 37 / 24 | 32 / 11 | 26 / 22 | 25 / 27 |
+| Open Edit Appointment, the first time | 185 | 155 | 154 | 144 |
+| Close it without saving | 217 | 218 | 111 | 110 |
+| Another patient: Family | 81 / 72 | 51 | 25 / 51 | 61 |
+| Another patient: Account | 97 / 112 | 106 / 74 | 82 / 93 | 120 / 92 |
+| Another patient: Treatment Plan | 76 / 102 | 58 / 83 | 50 / 67 | 48 / 79 |
+| Another patient: Chart | 126 | 127 / 107 | 125 | 116 / 132 |
+| Images: open the module | 48 / 39 | 58 / 24 | 54 | 44 / 51 |
+| Another patient: Images | 42 / 60 | 56 / 40 | 30 / 28 | 32 |
+| Open a mount | 365 | 383 | 371 | 28 / 39 |
+| Open a large image | 396 | 411 | 387 | 45 |
+| Open a small image | 120 / 102 | 136 / 120 | 122 / 140 | 54 / 21 |
+| **All 28 clicks together** | 3444 | 3240 | 3016 | 2316 |
+
+- Step 1 counts where the network is slow: with 10 ms a trip the clicks together take 41 % less, with 3 ms 26 %. With 0.3 ms, a good wired network, its gain is within the measurement's chance.
+- Step 2 shows in Edit Appointment: closing it without saving takes about half the time or less on every network, because the schedule is not loaded and drawn again.
+- Step 3 shows on every network: a mount, a large image and a small one let go of the window after about 20 to 95 ms instead of 100 to 485. The pictures themselves come after that, so this is
+  not the time until a picture is seen.
+- All three together: 51 % less with 10 ms, 46 % with 3 ms, 33 % with 0.3 ms.
+- Most of what is left with 0.3 ms is the program's own work, not the database's trips.
+- The time until everything is loaded and drawn was recorded too, but the rounds differ up to several times over, so it shows nothing about the steps and is not given here.
