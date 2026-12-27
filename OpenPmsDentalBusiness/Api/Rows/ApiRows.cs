@@ -1,6 +1,6 @@
 // API-ROWS (docs/specs/api-rows.md, section 3): the one adapter for plain saves through the OpenPMS API: a row added, changed or deleted, a list
 // saved whole, for every table tools/api-client/rows.txt describes. The API checks, writes the security log and sends the refresh signal, so the
-// business class returns before its own.
+// business class returns before its own. Reading is in ApiRowReads.cs.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -13,7 +13,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 	///once ApiRouting.IsRouted is true for their area. Each throws ApiException (ApiPreconditionFailedException for someone else's change,
 	///ApiInUseException, ApiForbiddenException, ...), and ArgumentException or InvalidOperationException, before anything is sent, for a save the
 	///API could not store as the program means it.</summary>
-	public static class ApiRows {
+	public static partial class ApiRows {
 		///<summary>Tests only: the session the calls go through (one to the fake API). Null in the program, which uses ApiConnection's.</summary>
 		public static Func<ApiSession>? FuncGetSessionOverride { get; set; }
 

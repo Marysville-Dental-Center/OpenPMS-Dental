@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -128,6 +129,106 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 		#endregion The class and the description agree
+
+		#region As the program's own read
+		///<summary>API-READS (docs/specs/api-reads.md, section 3.2): what the database holds, read by the program's generated reader (Crud.TableToList) and through the API, is the same in every column of
+		///every table: a row with a value in each, one that is NULL in each, and one with the empty values that are stored (the date 0001-01-01).</summary>
+		[TestMethod]
+		public void EveryTable_ARowOfTheDatabase_IsReadAsTheProgramsOwnReaderReadsIt() {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);//no session here
+			List<string> listProblems=new List<string>();
+			int count=0;
+			foreach(ApiRowTable apiRowTable in ApiRowTables.All) {
+				Dictionary<string,FieldInfo> dictFields=ApiRowTable.GetDbFields(apiRowTable.TypeRow).ToDictionary(x => x.Name,StringComparer.Ordinal);
+				B.TableBase rowFull=MakeFull(apiRowTable,2);
+				foreach(string what in new[] { "full","NULL","empty" }) {
+					DataTable table=new DataTable();
+					foreach(string column in dictFields.Keys) {
+						table.Columns.Add(column);
+					}
+					DataRow dataRow=table.NewRow();
+					JsonObject jsonObject=what=="full" ? ApiRowValues.ToJson(apiRowTable,rowFull) : MakeEmptyAnswer(apiRowTable);
+					foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => what!="NULL" || x.Column.Name==apiRowTable.Key)) {
+						dataRow[apiRowField.Column.Name]=what=="full" || apiRowField.Column.Name==apiRowTable.Key ? ToDatabaseText(apiRowField,rowFull) : ToEmptyDatabaseText(apiRowField);
+					}
+					jsonObject[apiRowTable.Key]=(long)apiRowTable.FieldKey.GetValue(rowFull)!;
+					table.Rows.Add(dataRow);
+					B.TableBase rowOwn=ReadByTheProgram(apiRowTable.TypeRow,table);
+					B.TableBase rowApi=ApiRowValues.FromRead(apiRowTable,JsonNode.Parse(jsonObject.ToJsonString())!.AsObject(),"getTest");
+					foreach(ApiRowField apiRowField in apiRowTable.Fields) {
+						count++;
+						object? valueOwn=apiRowField.GetValue(rowOwn);
+						object? valueApi=apiRowField.GetValue(rowApi);
+						if(valueOwn is Color color) {
+							valueOwn=color.ToArgb();
+							valueApi=((Color)valueApi!).ToArgb();
+						}
+						if(!Equals(valueOwn,valueApi)) {
+							listProblems.Add(apiRowTable.TypeRow.Name+"."+apiRowField.Column.Name+", "+what+": the program's own "+valueOwn+", through the API "+valueApi);
+						}
+					}
+				}
+			}
+			Assert.AreEqual("",string.Join(Environment.NewLine,listProblems));
+			Assert.IsTrue(count>3*1500,"Columns compared: "+count);
+		}
+
+		private static B.TableBase ReadByTheProgram(Type typeRow,DataTable table) {
+			Type typeCrud=typeof(B.TableBase).Assembly.GetType("OpenPmsDentalBusiness.Crud."+typeRow.Name+"Crud",throwOnError:true)!;
+			return (B.TableBase)((System.Collections.IList)typeCrud.GetMethod("TableToList",new[] { typeof(DataTable) })!.Invoke(null,new object[] { table })!)[0]!;
+		}
+
+		///<summary>The value as the program's connection gives it from the database.</summary>
+		private static string ToDatabaseText(ApiRowField apiRowField,B.TableBase row) {
+			switch(apiRowField.GetValue(row)) {
+				case null:
+					return "";
+				case bool isTrue:
+					return isTrue ? "1" : "0";
+				case Color color:
+					return color.ToArgb().ToString(CultureInfo.CurrentCulture);
+				case DateTime dateTime:
+					return dateTime.ToString(CultureInfo.CurrentCulture);
+				case TimeSpan timeSpan:
+					return apiRowField.HasSpecialType(B.CrudSpecialColType.TimeSpanLong) ? timeSpan.Ticks.ToString(CultureInfo.CurrentCulture) : timeSpan.ToString();
+				case Enum valueEnum:
+					return IsStoredByName(apiRowField) ? valueEnum.ToString() : Convert.ToInt64(valueEnum,CultureInfo.InvariantCulture).ToString(CultureInfo.CurrentCulture);
+				case object value:
+					return Convert.ToString(value,CultureInfo.CurrentCulture)!;
+			}
+		}
+
+		private static bool IsStoredByName(ApiRowField apiRowField) {
+#pragma warning disable CS0618 //the program's readers still have it
+			return apiRowField.HasSpecialType(B.CrudSpecialColType.EnumAsString);
+#pragma warning restore CS0618
+		}
+
+		private static string ToEmptyDatabaseText(ApiRowField apiRowField) {
+			switch(apiRowField.Column.Kind) {
+				case ApiRowKind.Text:
+					return "";
+				case ApiRowKind.Date:
+				case ApiRowKind.DateTime:
+					return DateTime.MinValue.ToString(CultureInfo.CurrentCulture);
+				case ApiRowKind.Time:
+					return apiRowField.HasSpecialType(B.CrudSpecialColType.TimeSpanLong) ? "0" : "00:00:00";
+				case ApiRowKind.Enum:
+					return IsStoredByName(apiRowField) ? "" : "0";
+				default:
+					return "0";
+			}
+		}
+
+		///<summary>What the API answers for a row that is NULL or empty in every column (the contract's empty values).</summary>
+		private static JsonObject MakeEmptyAnswer(ApiRowTable apiRowTable) {
+			JsonObject jsonObject=new JsonObject();
+			foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns) {
+				jsonObject[apiRowColumn.Name]=FakeRowsApi.EmptyValue(apiRowColumn);
+			}
+			return jsonObject;
+		}
+		#endregion As the program's own read
 
 		#region Through the JSON and back
 		[TestMethod]

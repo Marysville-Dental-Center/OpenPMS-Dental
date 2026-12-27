@@ -109,6 +109,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public string Key { get; }
 		public IReadOnlyList<ApiRowColumn> Columns { get; }
 		public ApiOperation? Get { get; }
+		///<summary>GET /{collection}: the rows by the filters of the table's own ApiRowFilter class, in pages of at most RowsOfPage.</summary>
+		public ApiOperation? List { get; }
+		public int RowsOfPage { get; }
+		///<summary>The filter of List that takes many keys of the table itself (AptNums), "" while the specification says of none that it does (x-filter).</summary>
+		public string KeysFilter { get; }
+		///<summary>How many keys KeysFilter takes at once.</summary>
+		public int KeysMaximum { get; }
 		public ApiOperation? Create { get; }
 		public ApiOperation? Update { get; }
 		public ApiOperation? Delete { get; }
@@ -128,7 +135,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public ApiRowTable(Type typeRow,string tableName,string collection,string key,IReadOnlyList<ApiRowColumn> listColumns,ApiOperation? get=null,
 			ApiOperation? create=null,ApiOperation? update=null,ApiOperation? delete=null,ApiOperation? getAll=null,ApiOperation? replaceAll=null,
 			IReadOnlyList<string>? replaceExtraFields=null,IReadOnlyList<string>? replaceItemExtraFields=null,string placeColumn="",
-			IReadOnlyDictionary<string,string>? notServed=null)
+			IReadOnlyDictionary<string,string>? notServed=null,ApiOperation? list=null,int rowsOfPage=0,string keysFilter="",int keysMaximum=int.MaxValue)
 		{
 			TypeRow=typeRow;
 			TableName=tableName;
@@ -136,6 +143,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			Key=key;
 			Columns=listColumns;
 			Get=get;
+			List=list;
+			RowsOfPage=rowsOfPage;
+			KeysFilter=keysFilter;
+			KeysMaximum=keysMaximum;
 			Create=create;
 			Update=update;
 			Delete=delete;
@@ -159,7 +170,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		public ApiRowField FieldKey => Fields.First(x => x.Column.Name==Key);
 
-		///<summary>The operations the specification has for the table.</summary>
+		///<summary>The operations of the table that a save uses. List is none of them: no save reads by filters.</summary>
 		public IEnumerable<ApiOperation> GetOperations() {
 			return new[] { Get,Create,Update,Delete,GetAll,ReplaceAll }.Where(x => x!=null).Select(x => x!);
 		}

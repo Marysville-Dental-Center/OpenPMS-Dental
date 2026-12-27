@@ -8,7 +8,10 @@ No table of a settings schema's fields is generated: the settings windows are dr
 No description of the specification is copied: names, types and the pin.
 
 API-ROWS (docs/specs/api-rows.md, section 2): from the table classes named in rows.txt it also writes Generated/ApiRowTables.g.cs, the description
-of each table's rows (operations, columns and their kinds) that the one adapter for plain tables (Api/Rows/ApiRows.cs) maps them by.
+of each table's rows (operations, columns and their kinds) that the one adapter for plain tables (Api/Rows/ApiRows.cs) maps them by, and
+API-READS (docs/specs/api-reads.md, section 3.2) Generated/ApiRowFilters.g.cs: for each table with a list a class with the filters that the
+specification declares for it, which Api/Rows/ApiRowReads.cs sends. A filter that is added to the specification is there with the next run, once
+the specification says what it compares (RowTables.comparison).
 test_generate_api_client.py holds its rules on a small made-up specification.
 
     python -I tools/api-client/generate_api_client.py                 downloads the pinned bundle from GitHub, checks its SHA-256, writes
@@ -32,10 +35,16 @@ OPERATIONS = os.path.join(HERE, "operations.txt")
 OUT = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiModels.g.cs")
 ROWS = os.path.join(HERE, "rows.txt")
 OUT_ROWS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowTables.g.cs")
+OUT_FILTERS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowFilters.g.cs")
+TABLE_TYPES = os.path.join(ROOT, "OpenPmsDentalBusiness", "TableTypes")
 MAX_BYTES = 64 * 1024 * 1024
 RX_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 RX_SHA = re.compile(r"^[0-9a-f]{40}$")
 RX_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+# A text of a table with patients that is a code or a fixed name, so it may stand in an address (RowTables.is_private).
+RX_CODE_TEXT = re.compile(r"(Code|CodeValue|ToothNum|FieldName|ExternalId|NationalProvID|BusinessName)$")
+PAGING = ("Limit", "Offset")
+COMPARISONS = {"equals": "", "in": "one of these values", "from": "this value or a later one", "to": "this value or an earlier one"}
 
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
@@ -412,16 +421,31 @@ class Generator:
         return [found[x] for x in wanted]
 
 
+def read_enum_type(class_name, column):
+    """The C# type of a table class's field, for a filter by its enum."""
+    for folder, _, names in os.walk(TABLE_TYPES):
+        if class_name + ".cs" in names:
+            with open(os.path.join(folder, class_name + ".cs"), encoding="utf-8-sig") as f:
+                found = re.findall(r"^\s*public\s+([A-Za-z_][\w.]*)\s+" + column + r"\s*[;=]", f.read(), re.M)
+            if len(found) == 1:
+                return found[0]
+    sys.exit("The type of " + class_name + "." + column + " cannot be read from the class.")
+
+
 class RowTables:
     """API-ROWS: the description of the rows of the tables of rows.txt, from the core schemas (x-table, x-key, x-color, x-money, x-references,
     x-enum-values) and the resource's operations."""
 
-    def __init__(self, generator, rows):
+    def __init__(self, generator, rows, enum_type=read_enum_type):
         self.generator = generator
+        self.enum_type = enum_type
         self.schemas = generator.schemas
         self.paths = generator.bundle["paths"]
         self.enums = {}  # enum schema name -> [(member, value)], in the specification's order
+        self.enum_columns = {}  # enum schema name -> the first (table class, column) that is one
         self.tables = [self.table(name, not_served) for name, not_served in rows.items()]
+        for table in self.tables:  # once all enums are known: a filter may be by an enum of another table
+            table["filters"], table["private"], table["unsaid"] = self.filters(table)
 
     def enum(self, name, schema, where):
         values = schema.get("x-enum-values")
@@ -519,6 +543,18 @@ class RowTables:
             ops[use] = info
             if use in ("Create", "Update"):
                 fields[use] = g.flatten(g.json_body(g.resolve(op["requestBody"])))[0]
+        op = coll.get("get")
+        ops["List"] = None
+        page = 0
+        if op is not None:
+            _, item_schema = self.items_of(g.answer_schema(op), name, "its list")
+            if not self.is_schema(item_schema, name):
+                sys.exit("rows.txt: " + name + ": an item of its list is not its row.")
+            ops["List"] = dict(g.describe(collection, coll, "get", op), request=None, response="JsonObject")
+            limits = [g.resolve(x["schema"]) for x in self.query_parameters(collection) if x["name"] == "Limit"]
+            if len(limits) != 1 or not limits[0].get("maximum"):
+                sys.exit("rows.txt: " + name + ": its list has no Limit with a maximum.")
+            page = int(limits[0]["maximum"])
         if not any(ops[use] for use in ("Create", "Update", "Delete", "ReplaceAll")):
             sys.exit("rows.txt: " + name + ": the specification has no plain save for it.")
         extra, item_extra, place = [], [], ""
@@ -552,6 +588,8 @@ class RowTables:
             kind, enum_name, nullable = self.kind(column, column_schema, key, where)
             uses = [u for u in ("Create", "Update", "Replace") if column in fields[u] and column != key]
             columns.append((column, kind, enum_name, nullable, uses))
+            if kind == "Enum":
+                self.enum_columns.setdefault(enum_name, (name, column))
         for field in beside:
             if field in props or not any(field in fields[use] for use in ("Create", "Update")):
                 sys.exit("rows.txt: " + name + "+" + field + " is no field that its create or update takes beside the columns; take its line out.")
@@ -564,7 +602,126 @@ class RowTables:
             if column in props:
                 sys.exit("rows.txt: " + name + "." + column + " is served; take its line out.")
         return {"name": name, "table": schema["x-table"], "collection": collection, "key": key, "ops": ops, "extra": extra, "item_extra": item_extra, "place": place, "columns": columns,
-                "not_served": not_served}
+                "not_served": not_served, "page": page}
+
+    def query_parameters(self, collection):
+        """The list's query parameters, each with the name of the specification's common parameter that it is (x-common), if any."""
+        item = self.paths[collection]
+        found = [dict(self.generator.resolve(x), **{"x-common": x.get("$ref", "").rpartition("/")[2]})
+                 for x in (item.get("parameters") or []) + (item["get"].get("parameters") or [])]
+        return [x for x in found if x.get("in") == "query"]
+
+    def comparison(self, table, parameter, where):
+        """What a filter compares: (column, comparison of COMPARISONS, whether it takes many of the table's own keys), or None when the specification
+        does not say it. Nothing is guessed from a name (a phone number is compared by its digits, a carrier by the start of its name)."""
+        name = parameter["name"]
+        columns = [x[0] for x in table["columns"]]
+        declared = parameter.get("x-filter")
+        if declared is None:
+            # The filters that the specification's own generator makes from a column: by its value, and by the row's time stamp from a moment on.
+            if name in columns and parameter["x-common"] == "DateTStamp":
+                return name, "from", False
+            if name in columns and (parameter["x-common"] in ("ClinicNum", "PatNum")
+                                    or parameter.get("description") == "Only items whose " + name + " is this value."):
+                return name, "equals", False
+            return None
+        # x-filter: { column: AptNum, comparison: in, key: true }. What this program does not know yet stops it: a filter is never sent on a guess.
+        unknown = [x for x in declared if x not in ("column", "comparison", "key")] if isinstance(declared, dict) else ["its form"]
+        if unknown:
+            sys.exit(where + ": x-filter has " + ", ".join(unknown) + ", which the generator does not know.")
+        column, comparison, is_key = declared.get("column"), declared.get("comparison"), declared.get("key", False)
+        if column not in columns:
+            sys.exit(where + ": x-filter names " + str(column) + ", which is no column of the table.")
+        if comparison not in COMPARISONS:
+            sys.exit(where + ": x-filter compares by " + str(comparison) + ", which the generator does not know.")
+        is_many = self.plain(parameter.get("schema", {}), where)["type"] == "array"
+        if is_many != (comparison == "in") or not isinstance(is_key, bool) or (is_key and column != table["key"]):
+            sys.exit(where + ": x-filter does not fit the filter.")
+        return column, comparison, is_key and is_many
+
+    def is_private(self, table, name, node):
+        """Whether the filter's value would be a patient's own data (a name, a number that is called, a birth date, words of a note): no address holds that,
+        so such a filter is not made. Rather one too many: a text of a table with patients counts as private unless its name says that it is a code."""
+        props = self.generator.flatten(self.schemas[table["name"]])[0]
+        if table["table"] != "patient" and "PatNum" not in props and not any(
+                str(self.generator.resolve(x).get("x-references", "")).startswith("patient.") for x in props.values()):
+            return False
+        if node.get("format") == "date":
+            return "birth" in name.lower()
+        return node.get("type") == "string" and "enum" not in node and not node.get("format") and not RX_CODE_TEXT.search(name)
+
+    def filters(self, table):
+        """([(name, C# type, arguments of ApiRowQuery.Add after the name and the value, whether it is required, what it compares)], [names of the
+        private ones], [names of those whose comparison the specification does not say]) of a table's list."""
+        made, private, unsaid = [], [], []
+        if not table["ops"]["List"]:
+            return made, private, unsaid
+        for parameter in self.query_parameters(table["collection"]):
+            name = parameter["name"]
+            if name in PAGING:
+                continue
+            where = "rows.txt: the filter " + name + " of " + table["name"]
+            if not RX_NAME.match(name) or name in [x[0] for x in made]:
+                sys.exit(where + " cannot be a C# member.")
+            node = self.plain(parameter.get("schema", {}), where)
+            if self.is_private(table, name, self.plain(node["items"], where) if node["type"] == "array" else node):
+                private.append(name)
+                continue
+            compares = self.comparison(table, parameter, where)
+            if compares is None:
+                if parameter.get("required"):
+                    sys.exit(where + " is required, and the specification does not say what it compares.")
+                unsaid.append(name)
+                continue
+            args = []
+            if node["type"] == "array":
+                cs_type, args = self.filter_value(node["items"], where)
+                cs_type = "IReadOnlyCollection<" + cs_type + ">"
+                if "maxItems" in node:
+                    args = args + ["maxItems:" + str(int(node["maxItems"]))]
+            else:
+                cs_type, args = self.filter_value(node, where)
+            made.append((name, cs_type, args, bool(parameter.get("required")), compares))
+        return made, private, unsaid
+
+    def plain(self, schema, where):
+        """The schema itself, with its one type and the enum's name (x-name)."""
+        g = self.generator
+        node = g.resolve(schema)
+        name = g.ref_name(schema)
+        parts = node.get("allOf")
+        if isinstance(parts, list) and len(parts) == 1:
+            name = g.ref_name(parts[0])
+            node = dict(g.resolve(parts[0]), **{k: v for k, v in node.items() if k != "allOf"})
+        types = node.get("type")
+        types = [t for t in (types if isinstance(types, list) else [types]) if t != "null"]
+        if len(types) != 1 or types[0] is None:
+            sys.exit(where + " is of a kind the generator cannot tell (" + str(node)[:200] + ").")
+        node = dict(node, type=types[0])
+        return dict(node, **{"x-name": name}) if name else node
+
+    def filter_value(self, schema, where):
+        """(C# type, arguments) of one value of a filter."""
+        node = self.plain(schema, where)
+        kind, fmt = node["type"], node.get("format")
+        if kind == "string" and "enum" in node:
+            name = node.get("x-name")
+            if name in self.enums and name in self.enum_columns:
+                self.enum(name, node, where)
+                cs_type = self.enum_type(*self.enum_columns[name])
+                return "global::OpenPmsDentalBusiness." + cs_type, ["ApiRowTables._enum" + name]
+            return "string", ["arrayNames:new[] { " + ",".join(cs_string(str(x)) for x in node["enum"]) + " }"]  # the program has no enum for it
+        if kind == "string" and fmt is None:
+            return "string", [arg + ":" + str(int(node[key])) for key, arg in (("minLength", "minLength"), ("maxLength", "maxLength")) if key in node]
+        if kind == "string" and fmt == "date":
+            return "DateTime", ["hasTime:false"]
+        if kind == "string" and fmt == "date-time":
+            return "DateTime", ["hasTime:true"]
+        if kind == "integer":
+            return "long", [arg + ":" + str(int(node[key])) for key, arg in (("minimum", "minimum"), ("maximum", "maximum")) if key in node]
+        if kind == "boolean":
+            return "bool", []
+        sys.exit(where + " is of a kind the generator cannot tell (" + str(node)[:200] + ").")
 
 
 def cs_string(s):
@@ -604,7 +761,7 @@ def render_rows(pin, row_tables):
     w("\tpublic static partial class ApiRowTables {")
     w("\t\t#region Enums: each member's name and the number the program stores")
     for name in sorted(row_tables.enums):
-        w("\t\tprivate static readonly ApiRowEnum _enum" + name + "=new ApiRowEnum(" + cs_string(name) + ","
+        w("\t\tinternal static readonly ApiRowEnum _enum" + name + "=new ApiRowEnum(" + cs_string(name) + ","
           + ",".join("(" + cs_string(m) + "," + str(v) + ")" for m, v in row_tables.enums[name]) + ");")
     w("\t\t#endregion")
     w("")
@@ -618,7 +775,13 @@ def render_rows(pin, row_tables):
               + ("|".join("ApiRowUse." + u for u in uses) if uses else "ApiRowUse.None")
               + (",isNullable:true" if nullable else "") + (",apiRowEnum:_enum" + enum_name if enum_name else "") + "),")
         args = [use[0].lower() + use[1:] + ":" + cs_operation(table["ops"][use])
-                for use in ("Get", "Create", "Update", "Delete", "GetAll", "ReplaceAll") if table["ops"][use]]
+                for use in ("Get", "List", "Create", "Update", "Delete", "GetAll", "ReplaceAll") if table["ops"][use]]
+        if table["ops"]["List"]:
+            args.append("rowsOfPage:" + str(table["page"]))
+        for name, _, filter_args, _, compares in table["filters"]:
+            if compares[2]:  # many rows by their own keys (GetMany)
+                args.append("keysFilter:" + cs_string(name))
+                args += [x.replace("maxItems", "keysMaximum") for x in filter_args if x.startswith("maxItems:")]
         if table["extra"]:
             args.append("replaceExtraFields:new[] { " + ",".join(cs_string(x) for x in table["extra"]) + " }")
         if table["item_extra"]:
@@ -633,6 +796,41 @@ def render_rows(pin, row_tables):
     w("\t\t\t};")
     w("\t\t}")
     w("\t}")
+    w("}")
+    return "\r\n".join(lines) + "\r\n"
+
+
+def render_filters(pin, row_tables):
+    """Generated/ApiRowFilters.g.cs (API-READS)."""
+    lines = []
+    w = lines.append
+    write_head(w, pin, "rows.txt")
+    w("using System;")
+    w("using System.Collections.Generic;")
+    w("")
+    w("namespace OpenPmsDentalBusiness.Api.Rows {")
+    is_first = True
+    for table in row_tables.tables:
+        if not table["ops"]["List"]:
+            continue
+        if not is_first:
+            w("")
+        is_first = False
+        w("\t///<summary>The filters of " + table["ops"]["List"]["id"] + "; one that is null is not asked for."
+          + (" Not made, since an address holds no patient's data: " + ", ".join(table["private"]) + "." if table["private"] else "")
+          + (" Not made until the specification says what they compare: " + ", ".join(table["unsaid"]) + "." if table["unsaid"] else "") + "</summary>")
+        w("\tpublic sealed class " + table["name"] + "Filter:ApiRowFilter<global::OpenPmsDentalBusiness." + table["name"] + "> {")
+        for name, cs_type, _, _, (column, comparison, _) in table["filters"]:
+            if comparison != "equals" or column != name:
+                w("\t\t///<summary>" + column + " is " + (COMPARISONS[comparison] or "this value") + ".</summary>")
+            w("\t\tpublic " + cs_type + "? " + name + " { get; set; }")
+        if table["filters"]:
+            w("")
+        w("\t\tpublic override void Fill(ApiRowQuery apiRowQuery) {")
+        for name, _, args, required, _ in table["filters"]:
+            w("\t\t\tapiRowQuery.Add(" + ",".join(["nameof(" + name + ")", name] + args) + (",isRequired:true" if required else "") + ");")
+        w("\t\t}")
+        w("\t}")
     w("}")
     return "\r\n".join(lines) + "\r\n"
 
@@ -711,7 +909,7 @@ def main():
     generator.add_class("AuthRefreshRefused", {"$ref": "#/components/schemas/AuthRefreshRefused"})
     row_tables = RowTables(generator, read_rows())
     is_different = False
-    for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables))):
+    for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables)), (OUT_FILTERS, render_filters(pin, row_tables))):
         data = text.encode("utf-8")
         name = os.path.relpath(path, ROOT)
         if args.check:
@@ -728,7 +926,12 @@ def main():
             f.write(data)
         print("Wrote " + name + ".")
     if not args.check:
-        print(str(len(ops)) + " operations, " + str(len(generator.order)) + " types, " + str(len(row_tables.tables)) + " tables' rows.")
+        print(str(len(ops)) + " operations, " + str(len(generator.order)) + " types, " + str(len(row_tables.tables)) + " tables' rows, "
+              + str(sum(len(x["filters"]) for x in row_tables.tables)) + " filters of their lists.")
+        for table in row_tables.tables:
+            if table["private"]:
+                print("Not made, since an address holds no patient's data: " + table["name"] + "." + ", ".join(table["private"]))
+        print("Not made until the specification says what they compare (x-filter): " + str(sum(len(x["unsaid"]) for x in row_tables.tables)) + ".")
     return 1 if is_different else 0
 
 

@@ -118,7 +118,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   (method, path, whether they need a token, take `Idempotency-Key` or require `If-Match` (from their parameters, so `x-no-if-match` and
   `x-no-idempotency` are honoured), `x-since`, and `x-permission`). Each package adds the operations it uses to the list and
   regenerates; nothing else in the file is edited by hand. Its output is deterministic, so a regeneration at the same pin changes nothing.
-  From a second list, `rows.txt`, the script writes `ApiRowTables.g.cs`, the description of plain tables' rows ([api-rows.md](api-rows.md)).
+  From a second list, `rows.txt`, the script writes `ApiRowTables.g.cs`, the description of plain tables' rows ([api-rows.md](api-rows.md)),
+  and `ApiRowFilters.g.cs`, the filters of their lists ([api-reads.md](api-reads.md), section 3.2).
   Why not an OpenAPI client generator: Kiota emits asynchronous clients only, and NSwag's synchronous methods block on its asynchronous
   ones (sync over async, which CLAUDE.md forbids on the UI thread); both bring their own runtime libraries, and both would need path filters
   kept in step with the list to avoid generating the bundle's 1,929 operations. The business methods are synchronous and may not block on a

@@ -52,6 +52,14 @@ namespace OpenPmsApi.Tests {
 		public bool IsNextReplaceStopped { get; set; }
 		///<summary>Runs once before the next PUT or DELETE is carried out: a change made elsewhere between the program's read and its write.</summary>
 		public Action? ActionBeforeWrite { get; set; }
+		///<summary>Runs before each list by filters is answered, with the place that it is asked from: a change made elsewhere between two pages.</summary>
+		public Action<int>? ActionBeforeList { get; set; }
+		///<summary>The lists by filters are answered without Next, as the specification describes two of them.</summary>
+		public bool IsNextLeftOut { get; set; }
+		///<summary>The lists by filters have the newest row first.</summary>
+		public bool IsNewestFirst { get; set; }
+		///<summary>What every read answers in place of the rows, to see what the program makes of it.</summary>
+		public JsonObject? ReadAnswerOverride { get; set; }
 		///<summary>Writes carried out, not counting replays and refusals.</summary>
 		public int CountWrites { get; private set; }
 
@@ -162,6 +170,12 @@ namespace OpenPmsApi.Tests {
 			if(arrayParts.Length==2 && arrayParts[1]=="All" && method=="GET" && apiRowTable.GetAll!=null) {
 				return (200,MakeWhole(apiRowTable));
 			}
+			if(method=="GET" && ReadAnswerOverride!=null) {
+				return (200,ReadAnswerOverride);
+			}
+			if(arrayParts.Length==1 && method=="GET" && apiRowTable.List!=null) {
+				return (200,MakePage(apiRowTable,recordedRequest));
+			}
 			if(arrayParts.Length==1 && method=="POST") {
 				JsonObject jsonObjectBody=ParseBody(recordedRequest);
 				CheckFields(apiRowTable,jsonObjectBody,ApiRowUse.Create,"",Array.Empty<string>());
@@ -264,6 +278,45 @@ namespace OpenPmsApi.Tests {
 			return jsonObject;
 		}
 
+		///<summary>A page of the list, filtered as the service does it: a column by its value, a stamp from that moment on, many keys, all in the order of the keys. A parameter that the table's filter class
+		///does not have is refused, and so is one that this stand-in does not know how to answer.</summary>
+		private JsonObject MakePage(ApiRowTable apiRowTable,RecordedRequest recordedRequest) {
+			Dictionary<string,string> dictQuery=recordedRequest.PathAndQuery.Split('?').Skip(1).SelectMany(x => x.Split('&')).Select(x => x.Split('='))
+				.ToDictionary(x => Uri.UnescapeDataString(x[0]),x => Uri.UnescapeDataString(x[1]),StringComparer.Ordinal);
+			int limit=dictQuery.Remove("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 100;
+			int offset=dictQuery.Remove("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
+			if(limit<1 || limit>1000 || offset<0) {
+				throw new Refusal(400,"validation_failed","Between 1 and 1000.","Limit");
+			}
+			ActionBeforeList?.Invoke(offset);
+			Type typeFilter=typeof(ApiRows).Assembly.GetType("OpenPmsDentalBusiness.Api.Rows."+apiRowTable.TypeRow.Name+"Filter",throwOnError:true)!;
+			IEnumerable<JsonObject> enumerableRows=IsNewestFirst ? _dictRows[apiRowTable.Collection].Values.Reverse() : _dictRows[apiRowTable.Collection].Values;
+			foreach((string name,string value) in dictQuery.Select(x => (x.Key,x.Value))) {
+				if(typeFilter.GetProperty(name)==null && name!=apiRowTable.KeysFilter) {
+					throw new Refusal(400,"validation_failed","Unknown parameter.",name,"unknown_field");
+				}
+				if(name==apiRowTable.KeysFilter) {
+					HashSet<string> hashSetKeys=value.Split(',').ToHashSet(StringComparer.Ordinal);
+					if(hashSetKeys.Count>1000) {
+						throw new Refusal(400,"validation_failed","At most 1000.",name);
+					}
+					enumerableRows=enumerableRows.Where(x => hashSetKeys.Contains(x[apiRowTable.Key]!.ToJsonString()));
+					continue;
+				}
+				ApiRowColumn apiRowColumn=apiRowTable.Columns.FirstOrDefault(x => x.Name==name)??throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);
+				enumerableRows=enumerableRows.Where(x => apiRowColumn.Kind==ApiRowKind.DateTime
+					? x[name]!=null && DateTimeOffset.Parse(x[name]!.GetValue<string>(),CultureInfo.InvariantCulture)>=DateTimeOffset.Parse(value,CultureInfo.InvariantCulture)
+					: (x[name]==null ? "0" : x[name]!.GetValueKind()==JsonValueKind.String ? x[name]!.GetValue<string>() : x[name]!.ToJsonString())==value);
+			}
+			List<JsonObject> listRows=enumerableRows.Skip(offset).Take(limit+1).ToList();
+			JsonObject jsonObjectPage=new JsonObject { ["Items"]=new JsonArray(listRows.Take(limit).Select(x => (JsonNode?)x.DeepClone()).ToArray()) };
+			if(!IsNextLeftOut) {
+				jsonObjectPage["Next"]=listRows.Count>limit ? "/api/v1"+apiRowTable.Collection+"?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture) : null;
+				jsonObjectPage["ServerDateTime"]="2026-12-01T00:00:00Z";
+			}
+			return jsonObjectPage;
+		}
+
 		private IEnumerable<JsonObject> Ordered(ApiRowTable apiRowTable) {
 			IEnumerable<JsonObject> enumerableRows=_dictRows[apiRowTable.Collection].Values;
 			return apiRowTable.PlaceColumn=="" ? enumerableRows : enumerableRows.OrderBy(x => long.Parse(x[apiRowTable.PlaceColumn]!.ToJsonString(),CultureInfo.InvariantCulture));
@@ -310,7 +363,7 @@ namespace OpenPmsApi.Tests {
 			return jsonObject;
 		}
 
-		private static JsonNode? EmptyValue(ApiRowColumn apiRowColumn) {
+		internal static JsonNode? EmptyValue(ApiRowColumn apiRowColumn) {
 			switch(apiRowColumn.Kind) {
 				case ApiRowKind.Key:
 				case ApiRowKind.Date:

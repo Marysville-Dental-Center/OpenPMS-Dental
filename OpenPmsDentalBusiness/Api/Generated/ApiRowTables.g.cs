@@ -10,112 +10,112 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 	///<summary>The rows of the tables of tools/api-client/rows.txt, in its order: how ApiRows maps each to the API.</summary>
 	public static partial class ApiRowTables {
 		#region Enums: each member's name and the number the program stores
-		private static readonly ApiRowEnum _enumAccountType=new ApiRowEnum("AccountType",("Asset",0),("Liability",1),("Equity",2),("Income",3),("Expense",4));
-		private static readonly ApiRowEnum _enumAmendmentSource=new ApiRowEnum("AmendmentSource",("Patient",0),("Provider",1),("Organization",2),("Other",3));
-		private static readonly ApiRowEnum _enumApptFieldType=new ApiRowEnum("ApptFieldType",("Text",0),("PickList",1));
-		private static readonly ApiRowEnum _enumApptPriority=new ApiRowEnum("ApptPriority",("Normal",0),("ASAP",1));
-		private static readonly ApiRowEnum _enumApptStatus=new ApiRowEnum("ApptStatus",("None",0),("Scheduled",1),("Complete",2),("UnschedList",3),("ASAP",4),("Broken",5),("Planned",6),("PtNote",7),("PtNoteCompleted",8));
-		private static readonly ApiRowEnum _enumApptViewStackBehavior=new ApiRowEnum("ApptViewStackBehavior",("Vertical",0),("Horizontal",1));
-		private static readonly ApiRowEnum _enumBenefitCoverageLevel=new ApiRowEnum("BenefitCoverageLevel",("None",0),("Individual",1),("Family",2));
-		private static readonly ApiRowEnum _enumBenefitQuantity=new ApiRowEnum("BenefitQuantity",("None",0),("NumberOfServices",1),("AgeLimit",2),("Visits",3),("Years",4),("Months",5));
-		private static readonly ApiRowEnum _enumBenefitTimePeriod=new ApiRowEnum("BenefitTimePeriod",("None",0),("ServiceYear",1),("CalendarYear",2),("Lifetime",3),("Years",4),("NumberInLast12Months",5));
-		private static readonly ApiRowEnum _enumBypassLockStatus=new ApiRowEnum("BypassLockStatus",("NeverBypass",0),("BypassIfZero",1),("BypassAlways",2));
-		private static readonly ApiRowEnum _enumCanSupTransTypes=new ApiRowEnum("CanSupTransTypes",("None",0),("EligibilityTransaction_08",1),("EligibilityResponse_18",2),("CobClaimTransaction_07",4),("ClaimAckEmbedded_11e",8),("ClaimEobEmbedded_21e",16),("ClaimReversal_02",32),("ClaimReversalResponse_12",64),("PredeterminationSinglePage_03",128),("PredeterminationMultiPage_03",256),("PredeterminationAck_13",512),("PredeterminationAckEmbedded_13e",1024),("RequestForOutstandingTrans_04",2048),("OutstandingTransAck_14",4096),("EmailTransaction_24",8192),("RequestForSummaryReconciliation_05",16384),("SummaryReconciliation_15",32768),("RequestForPaymentReconciliation_06",65536),("PaymentReconciliation_16",131072),("Attachment_09",262144));
-		private static readonly ApiRowEnum _enumContactMethod=new ApiRowEnum("ContactMethod",("None",0),("DoNotCall",1),("HmPhone",2),("WkPhone",3),("WirelessPh",4),("Email",5),("SeeNotes",6),("Mail",7),("TextMessage",8));
-		private static readonly ApiRowEnum _enumCreditCardSource=new ApiRowEnum("CreditCardSource",("None",0),("XServer",1),("XWeb",2),("PayConnect",3),("XServerPayConnect",4),("XWebPortalLogin",5),("PaySimple",6),("PaySimpleACH",7),("PayConnectPortal",8),("PayConnectPortalLogin",9),("CareCredit",10),("EdgeExpressRCM",11),("EdgeExpressCNP",12),("API",13),("EdgeExpressPaymentPortal",14),("EdgeExpressPaymentPortalGuest",15),("PayConnectPaymentPortal",16),("PayConnectPaymentPortalGuest",17),("PaySimplePaymentPortal",18),("PaySimplePaymentPortalGuest",19),("PaySimplePaymentPortalACH",20),("XWebPaymentPortal",21),("XWebPaymentPortalGuest",22),("MeetInTheCloudTerminal",23),("MeetInTheCloudPaymentPortal",25),("MeetInTheCloudPaymentPortalGuest",26));
-		private static readonly ApiRowEnum _enumDefCat=new ApiRowEnum("DefCat",("AccountColors",0),("AdjTypes",1),("ApptConfirmed",2),("ApptProcsQuickAdd",3),("BillingTypes",4),("ClaimFormats",5),("DunningMessages",6),("FeeSchedNamesOld",7),("MedicalNotes",8),("OperatoriesOld",9),("PaymentTypes",10),("ProcCodeCats",11),("ProgNoteColors",12),("RecallUnschedStatus",13),("ServiceNotes",14),("DiscountTypes",15),("Diagnosis",16),("AppointmentColors",17),("ImageCats",18),("ApptPhoneNotes",19),("TxPriorities",20),("MiscColors",21),("ChartGraphicColors",22),("ContactCategories",23),("LetterMergeCats",24),("BlockoutTypes",25),("ProcButtonCats",26),("CommLogTypes",27),("SupplyCats",28),("PaySplitUnearnedType",29),("Prognosis",30),("ClaimCustomTracking",31),("InsurancePaymentType",32),("TaskPriorities",33),("FeeColors",34),("ProviderSpecialties",35),("ClaimPaymentTracking",36),("AccountQuickCharge",37),("InsuranceVerificationStatus",38),("Regions",39),("ClaimPaymentGroups",40),("AutoNoteCats",41),("WebSchedNewPatApptTypes",42),("ClaimErrorCode",43),("ClinicSpecialty",44),("JobPriorities",45),("CarrierGroupNames",46),("PayPlanCategories",47),("AutoDeposit",48),("InsuranceFilingCodeGroup",49),("TimeCardAdjTypes",50),("WebSchedExistingApptTypes",51),("CertificationCategories",52),("EClipboardImageCapture",53),("TaskCategories",54),("OperatoryTypes",55),("EmployeeTitles",56),("CommLogReferralTypes",57));
-		private static readonly ApiRowEnum _enumDrawingMode=new ApiRowEnum("DrawingMode",("DirectX",0),("Simple2D",1),("OpenGL",2));
-		private static readonly ApiRowEnum _enumDynamicPayPlanTPOptions=new ApiRowEnum("DynamicPayPlanTPOptions",("None",0),("AwaitComplete",1),("TreatAsComplete",2));
-		private static readonly ApiRowEnum _enumEbenefitCategory=new ApiRowEnum("EbenefitCategory",("None",0),("General",1),("Diagnostic",2),("Periodontics",3),("Restorative",4),("Endodontics",5),("MaxillofacialProsth",6),("Crowns",7),("Accident",8),("Orthodontics",9),("Prosthodontics",10),("OralSurgery",11),("RoutinePreventive",12),("DiagnosticXRay",13),("Adjunctive",14));
-		private static readonly ApiRowEnum _enumEclaimCobInsPaidBehavior=new ApiRowEnum("EclaimCobInsPaidBehavior",("Default",0),("ClaimLevel",1),("ProcedureLevel",2),("Both",3));
-		private static readonly ApiRowEnum _enumEhrAptObsIdentifier=new ApiRowEnum("EhrAptObsIdentifier",("BodyTemp",0),("DateIllnessOrInjury",1),("PatientAge",2),("PrelimDiag",3),("TriageNote",4),("OxygenSaturation",5),("CheifComplaint",6),("TreatFacilityID",7),("TreatFacilityLocation",8),("VisitType",9));
-		private static readonly ApiRowEnum _enumEhrAptObsType=new ApiRowEnum("EhrAptObsType",("Address",0),("Coded",1),("DateAndTime",2),("Numeric",3),("Text",4));
-		private static readonly ApiRowEnum _enumEhrCriterion=new ApiRowEnum("EhrCriterion",("Problem",0),("Medication",1),("Allergy",2),("Age",3),("Gender",4),("LabResult",5));
-		private static readonly ApiRowEnum _enumEhrMeasureEventType=new ApiRowEnum("EhrMeasureEventType",("EducationProvided",0),("OnlineAccessProvided",1),("ElectronicCopyRequested",2),("ElectronicCopyProvidedToPt",3),("ClinicalSummaryProvidedToPt",4),("ReminderSent",5),("MedicationReconcile",6),("SummaryOfCareProvidedToDr",7),("TobaccoUseAssessed",8),("TobaccoCessation",9),("CurrentMedsDocumented",10),("CPOE_MedOrdered",11),("CPOE_LabOrdered",12),("CPOE_RadOrdered",13),("SummaryOfCareProvidedToDrElectronic",14),("SecureMessageFromPat",15),("DrugDrugInteractChecking",16),("DrugFormularyChecking",17),("ProtectElectHealthInfo",18),("ImmunizationRegistries",19),("SyndromicSurveillance",20),("PatientList",21),("ClinicalInterventionRules",22));
-		private static readonly ApiRowEnum _enumEnumCobRule=new ApiRowEnum("EnumCobRule",("Basic",0),("Standard",1),("CarveOut",2),("SecondaryMedicaid",3));
-		private static readonly ApiRowEnum _enumEnumCodeGroupFixed=new ApiRowEnum("EnumCodeGroupFixed",("None",0),("BW",1),("PanoFMX",2),("Exam",3),("Perio",4),("Prophy",5),("SRP",6),("FMDebride",7),("Fluoride",8),("Sealant",9));
-		private static readonly ApiRowEnum _enumEnumImgDeviceType=new ApiRowEnum("EnumImgDeviceType",("TwainRadiograph",0),("XDR",1),("TwainMulti",2));
-		private static readonly ApiRowEnum _enumEnumOrthoHardwareType=new ApiRowEnum("EnumOrthoHardwareType",("Bracket",0),("Wire",1),("Elastic",2));
-		private static readonly ApiRowEnum _enumEnumOrthoInsPayConsolidate=new ApiRowEnum("EnumOrthoInsPayConsolidate",("Global",0),("ForceConsolidateOn",1),("ForceConsolidateOff",2));
-		private static readonly ApiRowEnum _enumEnumPaySuiteTransTypes=new ApiRowEnum("EnumPaySuiteTransTypes",("None",0),("ExtendedReversal",1),("PlanDetails",2),("Both",3));
-		private static readonly ApiRowEnum _enumEnumPopupLevel=new ApiRowEnum("EnumPopupLevel",("Patient",0),("Family",1),("SuperFamily",2),("Automation",3));
-		private static readonly ApiRowEnum _enumEnumProcDrugUnit=new ApiRowEnum("EnumProcDrugUnit",("None",0),("InternationalUnit",1),("Gram",2),("Milligram",3),("Milliliter",4),("Unit",5));
-		private static readonly ApiRowEnum _enumEnumRepeatChargeFrequency=new ApiRowEnum("EnumRepeatChargeFrequency",("Monthly",0),("Quarterly",1),("Annually",2));
-		private static readonly ApiRowEnum _enumEnumRequiredProcCodesNeeded=new ApiRowEnum("EnumRequiredProcCodesNeeded",("None",0),("AtLeastOne",1),("All",2));
-		private static readonly ApiRowEnum _enumEnumScaleType=new ApiRowEnum("EnumScaleType",("PickList",0),("Percentage",1),("Weighted",2));
-		private static readonly ApiRowEnum _enumEnumWaitingRmName=new ApiRowEnum("EnumWaitingRmName",("LastFirst",0),("FirstLastI",1),("First",2));
-		private static readonly ApiRowEnum _enumEraAutomationMode=new ApiRowEnum("EraAutomationMode",("UseGlobal",0),("ReviewAll",1),("SemiAutomatic",2),("FullyAutomatic",3));
-		private static readonly ApiRowEnum _enumErxEnabledStatus=new ApiRowEnum("ErxEnabledStatus",("Disabled",0),("Enabled",1),("EnabledWithLegacy",2));
-		private static readonly ApiRowEnum _enumExclusionRule=new ApiRowEnum("ExclusionRule",("PracticeDefault",0),("DoNothing",1),("UseUcrFee",2));
-		private static readonly ApiRowEnum _enumFamilyRelationship=new ApiRowEnum("FamilyRelationship",("Parent",0),("Sibling",1),("Offspring",2));
-		private static readonly ApiRowEnum _enumFeeScheduleType=new ApiRowEnum("FeeScheduleType",("Normal",0),("CoPay",1),("OutNetwork",2),("FixedBenefit",3),("ManualBlueBook",4));
-		private static readonly ApiRowEnum _enumFunctionalStatus=new ApiRowEnum("FunctionalStatus",("Problem",0),("CognitiveResult",1),("CognitiveProblem",2),("FunctionalResult",3),("FunctionalProblem",4));
-		private static readonly ApiRowEnum _enumGuardianRelationship=new ApiRowEnum("GuardianRelationship",("None",0),("Mother",1),("Stepfather",2),("Stepmother",3),("Grandfather",4),("Grandmother",5),("Father",6),("Brother",7),("CareGiver",8),("FosterChild",9),("Guardian",10),("Grandparent",11),("Other",12),("Parent",13),("Stepchild",14),("Self",15),("Sibling",16),("Sister",17),("Spouse",18),("Child",19),("LifePartner",20),("Friend",21),("Grandchild",22),("Sitter",23));
-		private static readonly ApiRowEnum _enumHieCarrierFlags=new ApiRowEnum("HieCarrierFlags",("AllCarriers",0),("Medicaid",1));
-		private static readonly ApiRowEnum _enumIdentifierType=new ApiRowEnum("IdentifierType",("Root",0),("LabOrder",1),("Patient",2),("Provider",3),("CqmItem",4),("Problem",5),("Appointment",6),("InsPlan",7),("Procedure",8));
-		private static readonly ApiRowEnum _enumImageDrawType=new ApiRowEnum("ImageDrawType",("Text",0),("Line",1),("Pen",2),("ScaleValue",3),("Polygon",4));
-		private static readonly ApiRowEnum _enumImageSmooth=new ApiRowEnum("ImageSmooth",("Off",0),("Low",1),("High",2));
-		private static readonly ApiRowEnum _enumInsBenefitType=new ApiRowEnum("InsBenefitType",("ActiveCoverage",0),("CoInsurance",1),("Deductible",2),("CoPayment",3),("Exclusions",4),("Limitations",5),("WaitingPeriod",6));
-		private static readonly ApiRowEnum _enumInsPlanPrefFKeyType=new ApiRowEnum("InsPlanPrefFKeyType",("ProcCodeNoBillIns",0));
-		private static readonly ApiRowEnum _enumInterventionCodeSet=new ApiRowEnum("InterventionCodeSet",("AboveNormalWeight",0),("BelowNormalWeight",1),("Nutrition",2),("PhysicalActivity",3),("TobaccoCessation",4),("Dialysis",5),("None",6));
-		private static readonly ApiRowEnum _enumLabAbnormalFlag=new ApiRowEnum("LabAbnormalFlag",("None",0),("Below",1),("Normal",2),("Above",3));
-		private static readonly ApiRowEnum _enumMatchCardinality=new ApiRowEnum("MatchCardinality",("One",0),("OneOfEachCategory",1),("TwoOrMore",2),("All",3));
-		private static readonly ApiRowEnum _enumMedicalOrderType=new ApiRowEnum("MedicalOrderType",("Laboratory",0),("Radiology",1));
-		private static readonly ApiRowEnum _enumNoSendElectType=new ApiRowEnum("NoSendElectType",("SendElect",0),("NoSendElect",1),("NoSendSecondaryElect",2));
-		private static readonly ApiRowEnum _enumOrthoAutoProcFrequency=new ApiRowEnum("OrthoAutoProcFrequency",("Monthly",0),("Quarterly",1),("SemiAnnual",2),("Annual",3));
-		private static readonly ApiRowEnum _enumOrthoClaimType=new ApiRowEnum("OrthoClaimType",("InitialClaimOnly",0),("InitialPlusVisit",1),("InitialPlusPeriodic",2));
-		private static readonly ApiRowEnum _enumPatConsentFlags=new ApiRowEnum("PatConsentFlags",("None",0),("ShareMedicationHistoryErx",1));
-		private static readonly ApiRowEnum _enumPatRestrict=new ApiRowEnum("PatRestrict",("None",0),("ApptSchedule",1));
-		private static readonly ApiRowEnum _enumPatientGender=new ApiRowEnum("PatientGender",("Male",0),("Female",1),("Unknown",2),("Other",3));
-		private static readonly ApiRowEnum _enumPatientGrade=new ApiRowEnum("PatientGrade",("Unknown",0),("First",1),("Second",2),("Third",3),("Fourth",4),("Fifth",5),("Sixth",6),("Seventh",7),("Eighth",8),("Ninth",9),("Tenth",10),("Eleventh",11),("Twelfth",12),("PrenatalWIC",13),("PreK",14),("Kindergarten",15),("Other",16));
-		private static readonly ApiRowEnum _enumPatientPosition=new ApiRowEnum("PatientPosition",("Single",0),("Married",1),("Child",2),("Widowed",3),("Divorced",4));
-		private static readonly ApiRowEnum _enumPatientStatus=new ApiRowEnum("PatientStatus",("Patient",0),("NonPatient",1),("Inactive",2),("Archived",3),("Deleted",4),("Deceased",5),("Prospective",6));
-		private static readonly ApiRowEnum _enumPayPlanChargeType=new ApiRowEnum("PayPlanChargeType",("Debit",0),("Credit",1));
-		private static readonly ApiRowEnum _enumPayPlanDebitTypes=new ApiRowEnum("PayPlanDebitTypes",("Unknown",0),("Principal",1),("Interest",2));
-		private static readonly ApiRowEnum _enumPayPlanFrequency=new ApiRowEnum("PayPlanFrequency",("Weekly",0),("EveryOtherWeek",1),("OrdinalWeekday",2),("Monthly",3),("Quarterly",4));
-		private static readonly ApiRowEnum _enumPayPlanLinkType=new ApiRowEnum("PayPlanLinkType",("None",0),("Adjustment",1),("Procedure",2),("OrthoCase",3));
-		private static readonly ApiRowEnum _enumPaymentSchedule=new ApiRowEnum("PaymentSchedule",("Monthly",0),("MonthlyDayOfWeek",1),("Weekly",2),("BiWeekly",3),("Quarterly",4));
-		private static readonly ApiRowEnum _enumPaymentStatus=new ApiRowEnum("PaymentStatus",("None",0),("PaySimpleAchPosted",1),("PaySimpleAchSettled",2),("PaySimpleAchFailed",3));
-		private static readonly ApiRowEnum _enumPlaceOfService=new ApiRowEnum("PlaceOfService",("Office",0),("PatientsHome",1),("InpatHospital",2),("OutpatHospital",3),("SkilledNursFac",4),("CustodialCareFacility",5),("OtherLocation",6),("MobileUnit",7),("School",8),("MilitaryTreatFac",9),("FederalHealthCenter",10),("PublicHealthClinic",11),("RuralHealthClinic",12),("EmergencyRoomHospital",13),("AmbulatorySurgicalCenter",14),("TelehealthOutsideHome",15),("TelehealthInHome",16),("OutreachSiteOrStreet",17));
-		private static readonly ApiRowEnum _enumPlatformOD=new ApiRowEnum("PlatformOD",("Undefined",-1),("Win32S",0),("Win32Windows",1),("Win32NT",2),("WinCE",3),("Unix",4),("MacOSX",6));
-		private static readonly ApiRowEnum _enumProblemStatus=new ApiRowEnum("ProblemStatus",("Active",0),("Resolved",1),("Inactive",2));
-		private static readonly ApiRowEnum _enumProcStat=new ApiRowEnum("ProcStat",("TP",1),("C",2),("EC",3),("EO",4),("R",5),("D",6),("Cn",7),("TPi",8));
-		private static readonly ApiRowEnum _enumProcUnitQtyType=new ApiRowEnum("ProcUnitQtyType",("MultProcs",0),("MinutesAnesth",1),("ServiceUnits",2),("Days",3));
-		private static readonly ApiRowEnum _enumProcUrgency=new ApiRowEnum("ProcUrgency",("Normal",0),("Emergency",1));
-		private static readonly ApiRowEnum _enumProcessStat=new ApiRowEnum("ProcessStat",("OfficeProcessed",0),("OnlineProcessed",1),("OnlinePending",2));
-		private static readonly ApiRowEnum _enumPronounPreferred=new ApiRowEnum("PronounPreferred",("None",0),("HeHim",1),("SheHer",2),("TheyThem",3));
-		private static readonly ApiRowEnum _enumProviderStatus=new ApiRowEnum("ProviderStatus",("Active",0),("Deleted",1));
-		private static readonly ApiRowEnum _enumQuestionType=new ApiRowEnum("QuestionType",("FreeformText",0),("YesNoUnknown",1));
-		private static readonly ApiRowEnum _enumReferralToStatus=new ApiRowEnum("ReferralToStatus",("None",0),("Declined",1),("Scheduled",2),("Consulted",3),("InTreatment",4),("Complete",5));
-		private static readonly ApiRowEnum _enumReferralType=new ApiRowEnum("ReferralType",("RefTo",0),("RefFrom",1),("RefCustom",2));
-		private static readonly ApiRowEnum _enumRelat=new ApiRowEnum("Relat",("Self",0),("Spouse",1),("Child",2),("Employee",3),("HandicapDep",4),("SignifOther",5),("InjuredPlaintiff",6),("LifePartner",7),("Dependent",8));
-		private static readonly ApiRowEnum _enumRxSendStatus=new ApiRowEnum("RxSendStatus",("Unsent",0),("InElectQueue",1),("SentElect",2),("Printed",3),("Faxed",4),("CalledIn",5),("GaveScript",6),("Pending",7));
-		private static readonly ApiRowEnum _enumRxTypes=new ApiRowEnum("RxTypes",("Rx",0),("LogicoyAccess",1),("BambooAccess",2));
-		private static readonly ApiRowEnum _enumSchedStatus=new ApiRowEnum("SchedStatus",("Open",0),("Override",1),("Holiday",2));
-		private static readonly ApiRowEnum _enumScheduleType=new ApiRowEnum("ScheduleType",("Practice",0),("Provider",1),("Blockout",2),("Employee",3),("WebSchedASAP",4));
-		private static readonly ApiRowEnum _enumSearchMode=new ApiRowEnum("SearchMode",("Default",0),("UseSearchButton",1),("RefreshWhileTyping",2));
-		private static readonly ApiRowEnum _enumSignalElementType=new ApiRowEnum("SignalElementType",("User",0),("Extra",1),("Message",2));
-		private static readonly ApiRowEnum _enumSnomedAllergy=new ApiRowEnum("SnomedAllergy",("None",0),("AllergyToSubstance",1),("DrugAllergy",2),("DrugIntolerance",3),("FoodAllergy",4),("FoodIntolerance",5),("AdverseReactions",6),("AdverseReactionsToDrug",7),("AdverseReactionsToFood",8),("AdverseReactionsToSubstance",9));
-		private static readonly ApiRowEnum _enumSubstitutionCondition=new ApiRowEnum("SubstitutionCondition",("Always",0),("Molar",1),("SecondMolar",2),("Never",3),("Posterior",4));
-		private static readonly ApiRowEnum _enumTimeClockStatus=new ApiRowEnum("TimeClockStatus",("Home",0),("Lunch",1),("Break",2));
-		private static readonly ApiRowEnum _enumToothInitialType=new ApiRowEnum("ToothInitialType",("Missing",0),("Hidden",1),("Primary",2),("ShiftM",3),("ShiftO",4),("ShiftB",5),("Rotate",6),("TipM",7),("TipB",8),("Drawing",9),("Text",10));
-		private static readonly ApiRowEnum _enumToothPaintingType=new ApiRowEnum("ToothPaintingType",("None",0),("Extraction",1),("Implant",2),("RCT",3),("PostBU",4),("FillingDark",5),("FillingLight",6),("CrownDark",7),("CrownLight",8),("BridgeDark",9),("BridgeLight",10),("DentureDark",11),("DentureLight",12),("Sealant",13),("Veneer",14),("Text",15),("RetainedRoot",16),("SpaceMaintainer",17),("TextBelow",18));
-		private static readonly ApiRowEnum _enumTreatPlanStatus=new ApiRowEnum("TreatPlanStatus",("Saved",0),("Active",1),("Inactive",2));
-		private static readonly ApiRowEnum _enumTreatPlanType=new ApiRowEnum("TreatPlanType",("Insurance",0),("Discount",1));
-		private static readonly ApiRowEnum _enumTreatmentArea=new ApiRowEnum("TreatmentArea",("None",0),("Surf",1),("Tooth",2),("Mouth",3),("Quad",4),("Sextant",5),("Arch",6),("ToothRange",7));
-		private static readonly ApiRowEnum _enumTreatmentUrgency=new ApiRowEnum("TreatmentUrgency",("Unknown",0),("NoProblems",1),("NeedsCare",2),("Urgent",3));
-		private static readonly ApiRowEnum _enumTrustedEtransTypes=new ApiRowEnum("TrustedEtransTypes",("None",0),("RealTimeEligibility",1));
-		private static readonly ApiRowEnum _enumVaccineAction=new ApiRowEnum("VaccineAction",("Add",0),("Delete",1),("Update",2));
-		private static readonly ApiRowEnum _enumVaccineAdministrationNote=new ApiRowEnum("VaccineAdministrationNote",("NewRecord",0),("HistoricalSourceUnknown",1),("HistoricalOtherProvider",2),("HistoricalParentsWrittenRecord",3),("HistoricalParentsRecall",4),("HistoricalOtherRegistry",5),("HistoricalBirthCertificate",6),("HistoricalSchoolRecord",7),("HistoricalPublicAgency",8));
-		private static readonly ApiRowEnum _enumVaccineAdministrationRoute=new ApiRowEnum("VaccineAdministrationRoute",("None",0),("Intradermal",1),("Intramuscular",2),("Nasal",3),("Intravenous",4),("Oral",5),("Other",6),("Subcutaneous",7),("Transdermal",8));
-		private static readonly ApiRowEnum _enumVaccineAdministrationSite=new ApiRowEnum("VaccineAdministrationSite",("None",0),("LeftThigh",1),("LeftArm",2),("LeftDeltoid",3),("LeftGluteousMedius",4),("LeftVastusLateralis",5),("LeftLowerForearm",6),("RightArm",7),("RightThigh",8),("RightVastusLateralis",9),("RightGluteousMedius",10),("RightDeltoid",11),("RightLowerForearm",12));
-		private static readonly ApiRowEnum _enumVaccineCompletionStatus=new ApiRowEnum("VaccineCompletionStatus",("Complete",0),("Refused",1),("NotAdministered",2),("PartiallyAdministered",3));
-		private static readonly ApiRowEnum _enumVaccineObsIdentifier=new ApiRowEnum("VaccineObsIdentifier",("DatePublished",0),("DatePresented",1),("DatePrecautionExpiration",2),("Precaution",3),("DatePrecautionEffective",4),("TypeOf",5),("FundsPurchasedWith",6),("DoseNumber",7),("NextDue",8),("DateDue",9),("DateEarliestAdminister",10),("ReasonForcast",11),("Reaction",12),("ComponentType",13),("TakeResponseType",14),("DateTakeResponse",15),("ScheduleUsed",16),("Series",17),("DoseValidity",18),("NumDosesPrimary",19),("StatusInSeries",20),("DiseaseWithImmunity",21),("Indication",22),("FundPgmEligCat",23),("DocumentType",24));
-		private static readonly ApiRowEnum _enumVaccineObsType=new ApiRowEnum("VaccineObsType",("Coded",0),("Dated",1),("Numeric",2),("Text",3),("DateAndTime",4));
-		private static readonly ApiRowEnum _enumVaccineObsValCodeSystem=new ApiRowEnum("VaccineObsValCodeSystem",("CVX",0),("HL70064",1),("SCT",2));
-		private static readonly ApiRowEnum _enumVaccineRefusalReason=new ApiRowEnum("VaccineRefusalReason",("None",0),("ParentalDecision",1),("ReligiousExemption",2),("Other",3),("PatientDecision",4));
-		private static readonly ApiRowEnum _enumVerifyTypes=new ApiRowEnum("VerifyTypes",("None",0),("InsuranceBenefit",1),("PatientEnrollment",2));
-		private static readonly ApiRowEnum _enumYN=new ApiRowEnum("YN",("Unknown",0),("Yes",1),("No",2));
+		internal static readonly ApiRowEnum _enumAccountType=new ApiRowEnum("AccountType",("Asset",0),("Liability",1),("Equity",2),("Income",3),("Expense",4));
+		internal static readonly ApiRowEnum _enumAmendmentSource=new ApiRowEnum("AmendmentSource",("Patient",0),("Provider",1),("Organization",2),("Other",3));
+		internal static readonly ApiRowEnum _enumApptFieldType=new ApiRowEnum("ApptFieldType",("Text",0),("PickList",1));
+		internal static readonly ApiRowEnum _enumApptPriority=new ApiRowEnum("ApptPriority",("Normal",0),("ASAP",1));
+		internal static readonly ApiRowEnum _enumApptStatus=new ApiRowEnum("ApptStatus",("None",0),("Scheduled",1),("Complete",2),("UnschedList",3),("ASAP",4),("Broken",5),("Planned",6),("PtNote",7),("PtNoteCompleted",8));
+		internal static readonly ApiRowEnum _enumApptViewStackBehavior=new ApiRowEnum("ApptViewStackBehavior",("Vertical",0),("Horizontal",1));
+		internal static readonly ApiRowEnum _enumBenefitCoverageLevel=new ApiRowEnum("BenefitCoverageLevel",("None",0),("Individual",1),("Family",2));
+		internal static readonly ApiRowEnum _enumBenefitQuantity=new ApiRowEnum("BenefitQuantity",("None",0),("NumberOfServices",1),("AgeLimit",2),("Visits",3),("Years",4),("Months",5));
+		internal static readonly ApiRowEnum _enumBenefitTimePeriod=new ApiRowEnum("BenefitTimePeriod",("None",0),("ServiceYear",1),("CalendarYear",2),("Lifetime",3),("Years",4),("NumberInLast12Months",5));
+		internal static readonly ApiRowEnum _enumBypassLockStatus=new ApiRowEnum("BypassLockStatus",("NeverBypass",0),("BypassIfZero",1),("BypassAlways",2));
+		internal static readonly ApiRowEnum _enumCanSupTransTypes=new ApiRowEnum("CanSupTransTypes",("None",0),("EligibilityTransaction_08",1),("EligibilityResponse_18",2),("CobClaimTransaction_07",4),("ClaimAckEmbedded_11e",8),("ClaimEobEmbedded_21e",16),("ClaimReversal_02",32),("ClaimReversalResponse_12",64),("PredeterminationSinglePage_03",128),("PredeterminationMultiPage_03",256),("PredeterminationAck_13",512),("PredeterminationAckEmbedded_13e",1024),("RequestForOutstandingTrans_04",2048),("OutstandingTransAck_14",4096),("EmailTransaction_24",8192),("RequestForSummaryReconciliation_05",16384),("SummaryReconciliation_15",32768),("RequestForPaymentReconciliation_06",65536),("PaymentReconciliation_16",131072),("Attachment_09",262144));
+		internal static readonly ApiRowEnum _enumContactMethod=new ApiRowEnum("ContactMethod",("None",0),("DoNotCall",1),("HmPhone",2),("WkPhone",3),("WirelessPh",4),("Email",5),("SeeNotes",6),("Mail",7),("TextMessage",8));
+		internal static readonly ApiRowEnum _enumCreditCardSource=new ApiRowEnum("CreditCardSource",("None",0),("XServer",1),("XWeb",2),("PayConnect",3),("XServerPayConnect",4),("XWebPortalLogin",5),("PaySimple",6),("PaySimpleACH",7),("PayConnectPortal",8),("PayConnectPortalLogin",9),("CareCredit",10),("EdgeExpressRCM",11),("EdgeExpressCNP",12),("API",13),("EdgeExpressPaymentPortal",14),("EdgeExpressPaymentPortalGuest",15),("PayConnectPaymentPortal",16),("PayConnectPaymentPortalGuest",17),("PaySimplePaymentPortal",18),("PaySimplePaymentPortalGuest",19),("PaySimplePaymentPortalACH",20),("XWebPaymentPortal",21),("XWebPaymentPortalGuest",22),("MeetInTheCloudTerminal",23),("MeetInTheCloudPaymentPortal",25),("MeetInTheCloudPaymentPortalGuest",26));
+		internal static readonly ApiRowEnum _enumDefCat=new ApiRowEnum("DefCat",("AccountColors",0),("AdjTypes",1),("ApptConfirmed",2),("ApptProcsQuickAdd",3),("BillingTypes",4),("ClaimFormats",5),("DunningMessages",6),("FeeSchedNamesOld",7),("MedicalNotes",8),("OperatoriesOld",9),("PaymentTypes",10),("ProcCodeCats",11),("ProgNoteColors",12),("RecallUnschedStatus",13),("ServiceNotes",14),("DiscountTypes",15),("Diagnosis",16),("AppointmentColors",17),("ImageCats",18),("ApptPhoneNotes",19),("TxPriorities",20),("MiscColors",21),("ChartGraphicColors",22),("ContactCategories",23),("LetterMergeCats",24),("BlockoutTypes",25),("ProcButtonCats",26),("CommLogTypes",27),("SupplyCats",28),("PaySplitUnearnedType",29),("Prognosis",30),("ClaimCustomTracking",31),("InsurancePaymentType",32),("TaskPriorities",33),("FeeColors",34),("ProviderSpecialties",35),("ClaimPaymentTracking",36),("AccountQuickCharge",37),("InsuranceVerificationStatus",38),("Regions",39),("ClaimPaymentGroups",40),("AutoNoteCats",41),("WebSchedNewPatApptTypes",42),("ClaimErrorCode",43),("ClinicSpecialty",44),("JobPriorities",45),("CarrierGroupNames",46),("PayPlanCategories",47),("AutoDeposit",48),("InsuranceFilingCodeGroup",49),("TimeCardAdjTypes",50),("WebSchedExistingApptTypes",51),("CertificationCategories",52),("EClipboardImageCapture",53),("TaskCategories",54),("OperatoryTypes",55),("EmployeeTitles",56),("CommLogReferralTypes",57));
+		internal static readonly ApiRowEnum _enumDrawingMode=new ApiRowEnum("DrawingMode",("DirectX",0),("Simple2D",1),("OpenGL",2));
+		internal static readonly ApiRowEnum _enumDynamicPayPlanTPOptions=new ApiRowEnum("DynamicPayPlanTPOptions",("None",0),("AwaitComplete",1),("TreatAsComplete",2));
+		internal static readonly ApiRowEnum _enumEbenefitCategory=new ApiRowEnum("EbenefitCategory",("None",0),("General",1),("Diagnostic",2),("Periodontics",3),("Restorative",4),("Endodontics",5),("MaxillofacialProsth",6),("Crowns",7),("Accident",8),("Orthodontics",9),("Prosthodontics",10),("OralSurgery",11),("RoutinePreventive",12),("DiagnosticXRay",13),("Adjunctive",14));
+		internal static readonly ApiRowEnum _enumEclaimCobInsPaidBehavior=new ApiRowEnum("EclaimCobInsPaidBehavior",("Default",0),("ClaimLevel",1),("ProcedureLevel",2),("Both",3));
+		internal static readonly ApiRowEnum _enumEhrAptObsIdentifier=new ApiRowEnum("EhrAptObsIdentifier",("BodyTemp",0),("DateIllnessOrInjury",1),("PatientAge",2),("PrelimDiag",3),("TriageNote",4),("OxygenSaturation",5),("CheifComplaint",6),("TreatFacilityID",7),("TreatFacilityLocation",8),("VisitType",9));
+		internal static readonly ApiRowEnum _enumEhrAptObsType=new ApiRowEnum("EhrAptObsType",("Address",0),("Coded",1),("DateAndTime",2),("Numeric",3),("Text",4));
+		internal static readonly ApiRowEnum _enumEhrCriterion=new ApiRowEnum("EhrCriterion",("Problem",0),("Medication",1),("Allergy",2),("Age",3),("Gender",4),("LabResult",5));
+		internal static readonly ApiRowEnum _enumEhrMeasureEventType=new ApiRowEnum("EhrMeasureEventType",("EducationProvided",0),("OnlineAccessProvided",1),("ElectronicCopyRequested",2),("ElectronicCopyProvidedToPt",3),("ClinicalSummaryProvidedToPt",4),("ReminderSent",5),("MedicationReconcile",6),("SummaryOfCareProvidedToDr",7),("TobaccoUseAssessed",8),("TobaccoCessation",9),("CurrentMedsDocumented",10),("CPOE_MedOrdered",11),("CPOE_LabOrdered",12),("CPOE_RadOrdered",13),("SummaryOfCareProvidedToDrElectronic",14),("SecureMessageFromPat",15),("DrugDrugInteractChecking",16),("DrugFormularyChecking",17),("ProtectElectHealthInfo",18),("ImmunizationRegistries",19),("SyndromicSurveillance",20),("PatientList",21),("ClinicalInterventionRules",22));
+		internal static readonly ApiRowEnum _enumEnumCobRule=new ApiRowEnum("EnumCobRule",("Basic",0),("Standard",1),("CarveOut",2),("SecondaryMedicaid",3));
+		internal static readonly ApiRowEnum _enumEnumCodeGroupFixed=new ApiRowEnum("EnumCodeGroupFixed",("None",0),("BW",1),("PanoFMX",2),("Exam",3),("Perio",4),("Prophy",5),("SRP",6),("FMDebride",7),("Fluoride",8),("Sealant",9));
+		internal static readonly ApiRowEnum _enumEnumImgDeviceType=new ApiRowEnum("EnumImgDeviceType",("TwainRadiograph",0),("XDR",1),("TwainMulti",2));
+		internal static readonly ApiRowEnum _enumEnumOrthoHardwareType=new ApiRowEnum("EnumOrthoHardwareType",("Bracket",0),("Wire",1),("Elastic",2));
+		internal static readonly ApiRowEnum _enumEnumOrthoInsPayConsolidate=new ApiRowEnum("EnumOrthoInsPayConsolidate",("Global",0),("ForceConsolidateOn",1),("ForceConsolidateOff",2));
+		internal static readonly ApiRowEnum _enumEnumPaySuiteTransTypes=new ApiRowEnum("EnumPaySuiteTransTypes",("None",0),("ExtendedReversal",1),("PlanDetails",2),("Both",3));
+		internal static readonly ApiRowEnum _enumEnumPopupLevel=new ApiRowEnum("EnumPopupLevel",("Patient",0),("Family",1),("SuperFamily",2),("Automation",3));
+		internal static readonly ApiRowEnum _enumEnumProcDrugUnit=new ApiRowEnum("EnumProcDrugUnit",("None",0),("InternationalUnit",1),("Gram",2),("Milligram",3),("Milliliter",4),("Unit",5));
+		internal static readonly ApiRowEnum _enumEnumRepeatChargeFrequency=new ApiRowEnum("EnumRepeatChargeFrequency",("Monthly",0),("Quarterly",1),("Annually",2));
+		internal static readonly ApiRowEnum _enumEnumRequiredProcCodesNeeded=new ApiRowEnum("EnumRequiredProcCodesNeeded",("None",0),("AtLeastOne",1),("All",2));
+		internal static readonly ApiRowEnum _enumEnumScaleType=new ApiRowEnum("EnumScaleType",("PickList",0),("Percentage",1),("Weighted",2));
+		internal static readonly ApiRowEnum _enumEnumWaitingRmName=new ApiRowEnum("EnumWaitingRmName",("LastFirst",0),("FirstLastI",1),("First",2));
+		internal static readonly ApiRowEnum _enumEraAutomationMode=new ApiRowEnum("EraAutomationMode",("UseGlobal",0),("ReviewAll",1),("SemiAutomatic",2),("FullyAutomatic",3));
+		internal static readonly ApiRowEnum _enumErxEnabledStatus=new ApiRowEnum("ErxEnabledStatus",("Disabled",0),("Enabled",1),("EnabledWithLegacy",2));
+		internal static readonly ApiRowEnum _enumExclusionRule=new ApiRowEnum("ExclusionRule",("PracticeDefault",0),("DoNothing",1),("UseUcrFee",2));
+		internal static readonly ApiRowEnum _enumFamilyRelationship=new ApiRowEnum("FamilyRelationship",("Parent",0),("Sibling",1),("Offspring",2));
+		internal static readonly ApiRowEnum _enumFeeScheduleType=new ApiRowEnum("FeeScheduleType",("Normal",0),("CoPay",1),("OutNetwork",2),("FixedBenefit",3),("ManualBlueBook",4));
+		internal static readonly ApiRowEnum _enumFunctionalStatus=new ApiRowEnum("FunctionalStatus",("Problem",0),("CognitiveResult",1),("CognitiveProblem",2),("FunctionalResult",3),("FunctionalProblem",4));
+		internal static readonly ApiRowEnum _enumGuardianRelationship=new ApiRowEnum("GuardianRelationship",("None",0),("Mother",1),("Stepfather",2),("Stepmother",3),("Grandfather",4),("Grandmother",5),("Father",6),("Brother",7),("CareGiver",8),("FosterChild",9),("Guardian",10),("Grandparent",11),("Other",12),("Parent",13),("Stepchild",14),("Self",15),("Sibling",16),("Sister",17),("Spouse",18),("Child",19),("LifePartner",20),("Friend",21),("Grandchild",22),("Sitter",23));
+		internal static readonly ApiRowEnum _enumHieCarrierFlags=new ApiRowEnum("HieCarrierFlags",("AllCarriers",0),("Medicaid",1));
+		internal static readonly ApiRowEnum _enumIdentifierType=new ApiRowEnum("IdentifierType",("Root",0),("LabOrder",1),("Patient",2),("Provider",3),("CqmItem",4),("Problem",5),("Appointment",6),("InsPlan",7),("Procedure",8));
+		internal static readonly ApiRowEnum _enumImageDrawType=new ApiRowEnum("ImageDrawType",("Text",0),("Line",1),("Pen",2),("ScaleValue",3),("Polygon",4));
+		internal static readonly ApiRowEnum _enumImageSmooth=new ApiRowEnum("ImageSmooth",("Off",0),("Low",1),("High",2));
+		internal static readonly ApiRowEnum _enumInsBenefitType=new ApiRowEnum("InsBenefitType",("ActiveCoverage",0),("CoInsurance",1),("Deductible",2),("CoPayment",3),("Exclusions",4),("Limitations",5),("WaitingPeriod",6));
+		internal static readonly ApiRowEnum _enumInsPlanPrefFKeyType=new ApiRowEnum("InsPlanPrefFKeyType",("ProcCodeNoBillIns",0));
+		internal static readonly ApiRowEnum _enumInterventionCodeSet=new ApiRowEnum("InterventionCodeSet",("AboveNormalWeight",0),("BelowNormalWeight",1),("Nutrition",2),("PhysicalActivity",3),("TobaccoCessation",4),("Dialysis",5),("None",6));
+		internal static readonly ApiRowEnum _enumLabAbnormalFlag=new ApiRowEnum("LabAbnormalFlag",("None",0),("Below",1),("Normal",2),("Above",3));
+		internal static readonly ApiRowEnum _enumMatchCardinality=new ApiRowEnum("MatchCardinality",("One",0),("OneOfEachCategory",1),("TwoOrMore",2),("All",3));
+		internal static readonly ApiRowEnum _enumMedicalOrderType=new ApiRowEnum("MedicalOrderType",("Laboratory",0),("Radiology",1));
+		internal static readonly ApiRowEnum _enumNoSendElectType=new ApiRowEnum("NoSendElectType",("SendElect",0),("NoSendElect",1),("NoSendSecondaryElect",2));
+		internal static readonly ApiRowEnum _enumOrthoAutoProcFrequency=new ApiRowEnum("OrthoAutoProcFrequency",("Monthly",0),("Quarterly",1),("SemiAnnual",2),("Annual",3));
+		internal static readonly ApiRowEnum _enumOrthoClaimType=new ApiRowEnum("OrthoClaimType",("InitialClaimOnly",0),("InitialPlusVisit",1),("InitialPlusPeriodic",2));
+		internal static readonly ApiRowEnum _enumPatConsentFlags=new ApiRowEnum("PatConsentFlags",("None",0),("ShareMedicationHistoryErx",1));
+		internal static readonly ApiRowEnum _enumPatRestrict=new ApiRowEnum("PatRestrict",("None",0),("ApptSchedule",1));
+		internal static readonly ApiRowEnum _enumPatientGender=new ApiRowEnum("PatientGender",("Male",0),("Female",1),("Unknown",2),("Other",3));
+		internal static readonly ApiRowEnum _enumPatientGrade=new ApiRowEnum("PatientGrade",("Unknown",0),("First",1),("Second",2),("Third",3),("Fourth",4),("Fifth",5),("Sixth",6),("Seventh",7),("Eighth",8),("Ninth",9),("Tenth",10),("Eleventh",11),("Twelfth",12),("PrenatalWIC",13),("PreK",14),("Kindergarten",15),("Other",16));
+		internal static readonly ApiRowEnum _enumPatientPosition=new ApiRowEnum("PatientPosition",("Single",0),("Married",1),("Child",2),("Widowed",3),("Divorced",4));
+		internal static readonly ApiRowEnum _enumPatientStatus=new ApiRowEnum("PatientStatus",("Patient",0),("NonPatient",1),("Inactive",2),("Archived",3),("Deleted",4),("Deceased",5),("Prospective",6));
+		internal static readonly ApiRowEnum _enumPayPlanChargeType=new ApiRowEnum("PayPlanChargeType",("Debit",0),("Credit",1));
+		internal static readonly ApiRowEnum _enumPayPlanDebitTypes=new ApiRowEnum("PayPlanDebitTypes",("Unknown",0),("Principal",1),("Interest",2));
+		internal static readonly ApiRowEnum _enumPayPlanFrequency=new ApiRowEnum("PayPlanFrequency",("Weekly",0),("EveryOtherWeek",1),("OrdinalWeekday",2),("Monthly",3),("Quarterly",4));
+		internal static readonly ApiRowEnum _enumPayPlanLinkType=new ApiRowEnum("PayPlanLinkType",("None",0),("Adjustment",1),("Procedure",2),("OrthoCase",3));
+		internal static readonly ApiRowEnum _enumPaymentSchedule=new ApiRowEnum("PaymentSchedule",("Monthly",0),("MonthlyDayOfWeek",1),("Weekly",2),("BiWeekly",3),("Quarterly",4));
+		internal static readonly ApiRowEnum _enumPaymentStatus=new ApiRowEnum("PaymentStatus",("None",0),("PaySimpleAchPosted",1),("PaySimpleAchSettled",2),("PaySimpleAchFailed",3));
+		internal static readonly ApiRowEnum _enumPlaceOfService=new ApiRowEnum("PlaceOfService",("Office",0),("PatientsHome",1),("InpatHospital",2),("OutpatHospital",3),("SkilledNursFac",4),("CustodialCareFacility",5),("OtherLocation",6),("MobileUnit",7),("School",8),("MilitaryTreatFac",9),("FederalHealthCenter",10),("PublicHealthClinic",11),("RuralHealthClinic",12),("EmergencyRoomHospital",13),("AmbulatorySurgicalCenter",14),("TelehealthOutsideHome",15),("TelehealthInHome",16),("OutreachSiteOrStreet",17));
+		internal static readonly ApiRowEnum _enumPlatformOD=new ApiRowEnum("PlatformOD",("Undefined",-1),("Win32S",0),("Win32Windows",1),("Win32NT",2),("WinCE",3),("Unix",4),("MacOSX",6));
+		internal static readonly ApiRowEnum _enumProblemStatus=new ApiRowEnum("ProblemStatus",("Active",0),("Resolved",1),("Inactive",2));
+		internal static readonly ApiRowEnum _enumProcStat=new ApiRowEnum("ProcStat",("TP",1),("C",2),("EC",3),("EO",4),("R",5),("D",6),("Cn",7),("TPi",8));
+		internal static readonly ApiRowEnum _enumProcUnitQtyType=new ApiRowEnum("ProcUnitQtyType",("MultProcs",0),("MinutesAnesth",1),("ServiceUnits",2),("Days",3));
+		internal static readonly ApiRowEnum _enumProcUrgency=new ApiRowEnum("ProcUrgency",("Normal",0),("Emergency",1));
+		internal static readonly ApiRowEnum _enumProcessStat=new ApiRowEnum("ProcessStat",("OfficeProcessed",0),("OnlineProcessed",1),("OnlinePending",2));
+		internal static readonly ApiRowEnum _enumPronounPreferred=new ApiRowEnum("PronounPreferred",("None",0),("HeHim",1),("SheHer",2),("TheyThem",3));
+		internal static readonly ApiRowEnum _enumProviderStatus=new ApiRowEnum("ProviderStatus",("Active",0),("Deleted",1));
+		internal static readonly ApiRowEnum _enumQuestionType=new ApiRowEnum("QuestionType",("FreeformText",0),("YesNoUnknown",1));
+		internal static readonly ApiRowEnum _enumReferralToStatus=new ApiRowEnum("ReferralToStatus",("None",0),("Declined",1),("Scheduled",2),("Consulted",3),("InTreatment",4),("Complete",5));
+		internal static readonly ApiRowEnum _enumReferralType=new ApiRowEnum("ReferralType",("RefTo",0),("RefFrom",1),("RefCustom",2));
+		internal static readonly ApiRowEnum _enumRelat=new ApiRowEnum("Relat",("Self",0),("Spouse",1),("Child",2),("Employee",3),("HandicapDep",4),("SignifOther",5),("InjuredPlaintiff",6),("LifePartner",7),("Dependent",8));
+		internal static readonly ApiRowEnum _enumRxSendStatus=new ApiRowEnum("RxSendStatus",("Unsent",0),("InElectQueue",1),("SentElect",2),("Printed",3),("Faxed",4),("CalledIn",5),("GaveScript",6),("Pending",7));
+		internal static readonly ApiRowEnum _enumRxTypes=new ApiRowEnum("RxTypes",("Rx",0),("LogicoyAccess",1),("BambooAccess",2));
+		internal static readonly ApiRowEnum _enumSchedStatus=new ApiRowEnum("SchedStatus",("Open",0),("Override",1),("Holiday",2));
+		internal static readonly ApiRowEnum _enumScheduleType=new ApiRowEnum("ScheduleType",("Practice",0),("Provider",1),("Blockout",2),("Employee",3),("WebSchedASAP",4));
+		internal static readonly ApiRowEnum _enumSearchMode=new ApiRowEnum("SearchMode",("Default",0),("UseSearchButton",1),("RefreshWhileTyping",2));
+		internal static readonly ApiRowEnum _enumSignalElementType=new ApiRowEnum("SignalElementType",("User",0),("Extra",1),("Message",2));
+		internal static readonly ApiRowEnum _enumSnomedAllergy=new ApiRowEnum("SnomedAllergy",("None",0),("AllergyToSubstance",1),("DrugAllergy",2),("DrugIntolerance",3),("FoodAllergy",4),("FoodIntolerance",5),("AdverseReactions",6),("AdverseReactionsToDrug",7),("AdverseReactionsToFood",8),("AdverseReactionsToSubstance",9));
+		internal static readonly ApiRowEnum _enumSubstitutionCondition=new ApiRowEnum("SubstitutionCondition",("Always",0),("Molar",1),("SecondMolar",2),("Never",3),("Posterior",4));
+		internal static readonly ApiRowEnum _enumTimeClockStatus=new ApiRowEnum("TimeClockStatus",("Home",0),("Lunch",1),("Break",2));
+		internal static readonly ApiRowEnum _enumToothInitialType=new ApiRowEnum("ToothInitialType",("Missing",0),("Hidden",1),("Primary",2),("ShiftM",3),("ShiftO",4),("ShiftB",5),("Rotate",6),("TipM",7),("TipB",8),("Drawing",9),("Text",10));
+		internal static readonly ApiRowEnum _enumToothPaintingType=new ApiRowEnum("ToothPaintingType",("None",0),("Extraction",1),("Implant",2),("RCT",3),("PostBU",4),("FillingDark",5),("FillingLight",6),("CrownDark",7),("CrownLight",8),("BridgeDark",9),("BridgeLight",10),("DentureDark",11),("DentureLight",12),("Sealant",13),("Veneer",14),("Text",15),("RetainedRoot",16),("SpaceMaintainer",17),("TextBelow",18));
+		internal static readonly ApiRowEnum _enumTreatPlanStatus=new ApiRowEnum("TreatPlanStatus",("Saved",0),("Active",1),("Inactive",2));
+		internal static readonly ApiRowEnum _enumTreatPlanType=new ApiRowEnum("TreatPlanType",("Insurance",0),("Discount",1));
+		internal static readonly ApiRowEnum _enumTreatmentArea=new ApiRowEnum("TreatmentArea",("None",0),("Surf",1),("Tooth",2),("Mouth",3),("Quad",4),("Sextant",5),("Arch",6),("ToothRange",7));
+		internal static readonly ApiRowEnum _enumTreatmentUrgency=new ApiRowEnum("TreatmentUrgency",("Unknown",0),("NoProblems",1),("NeedsCare",2),("Urgent",3));
+		internal static readonly ApiRowEnum _enumTrustedEtransTypes=new ApiRowEnum("TrustedEtransTypes",("None",0),("RealTimeEligibility",1));
+		internal static readonly ApiRowEnum _enumVaccineAction=new ApiRowEnum("VaccineAction",("Add",0),("Delete",1),("Update",2));
+		internal static readonly ApiRowEnum _enumVaccineAdministrationNote=new ApiRowEnum("VaccineAdministrationNote",("NewRecord",0),("HistoricalSourceUnknown",1),("HistoricalOtherProvider",2),("HistoricalParentsWrittenRecord",3),("HistoricalParentsRecall",4),("HistoricalOtherRegistry",5),("HistoricalBirthCertificate",6),("HistoricalSchoolRecord",7),("HistoricalPublicAgency",8));
+		internal static readonly ApiRowEnum _enumVaccineAdministrationRoute=new ApiRowEnum("VaccineAdministrationRoute",("None",0),("Intradermal",1),("Intramuscular",2),("Nasal",3),("Intravenous",4),("Oral",5),("Other",6),("Subcutaneous",7),("Transdermal",8));
+		internal static readonly ApiRowEnum _enumVaccineAdministrationSite=new ApiRowEnum("VaccineAdministrationSite",("None",0),("LeftThigh",1),("LeftArm",2),("LeftDeltoid",3),("LeftGluteousMedius",4),("LeftVastusLateralis",5),("LeftLowerForearm",6),("RightArm",7),("RightThigh",8),("RightVastusLateralis",9),("RightGluteousMedius",10),("RightDeltoid",11),("RightLowerForearm",12));
+		internal static readonly ApiRowEnum _enumVaccineCompletionStatus=new ApiRowEnum("VaccineCompletionStatus",("Complete",0),("Refused",1),("NotAdministered",2),("PartiallyAdministered",3));
+		internal static readonly ApiRowEnum _enumVaccineObsIdentifier=new ApiRowEnum("VaccineObsIdentifier",("DatePublished",0),("DatePresented",1),("DatePrecautionExpiration",2),("Precaution",3),("DatePrecautionEffective",4),("TypeOf",5),("FundsPurchasedWith",6),("DoseNumber",7),("NextDue",8),("DateDue",9),("DateEarliestAdminister",10),("ReasonForcast",11),("Reaction",12),("ComponentType",13),("TakeResponseType",14),("DateTakeResponse",15),("ScheduleUsed",16),("Series",17),("DoseValidity",18),("NumDosesPrimary",19),("StatusInSeries",20),("DiseaseWithImmunity",21),("Indication",22),("FundPgmEligCat",23),("DocumentType",24));
+		internal static readonly ApiRowEnum _enumVaccineObsType=new ApiRowEnum("VaccineObsType",("Coded",0),("Dated",1),("Numeric",2),("Text",3),("DateAndTime",4));
+		internal static readonly ApiRowEnum _enumVaccineObsValCodeSystem=new ApiRowEnum("VaccineObsValCodeSystem",("CVX",0),("HL70064",1),("SCT",2));
+		internal static readonly ApiRowEnum _enumVaccineRefusalReason=new ApiRowEnum("VaccineRefusalReason",("None",0),("ParentalDecision",1),("ReligiousExemption",2),("Other",3),("PatientDecision",4));
+		internal static readonly ApiRowEnum _enumVerifyTypes=new ApiRowEnum("VerifyTypes",("None",0),("InsuranceBenefit",1),("PatientEnrollment",2));
+		internal static readonly ApiRowEnum _enumYN=new ApiRowEnum("YN",("Unknown",0),("Yes",1),("No",2));
 		#endregion
 
 		private static ApiRowTable[] MakeAll() {
@@ -128,9 +128,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsFrequent",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getZipCode","GET","/zipcodes/{ZipCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listZipCodes","GET","/zipcodes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createZipCode","POST","/zipcodes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateZipCode","PUT","/zipcodes/{ZipCodeNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteZipCode","DELETE","/zipcodes/{ZipCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteZipCode","DELETE","/zipcodes/{ZipCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Site),"site","/sites","SiteNum",new[] {
 					new ApiRowColumn("SiteNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -144,9 +146,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("PlaceService",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumPlaceOfService),
 				},
 					get:new ApiOperation("getSite","GET","/sites/{SiteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSites","GET","/sites","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSite","POST","/sites","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSite","PUT","/sites/{SiteNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSite","DELETE","/sites/{SiteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSite","DELETE","/sites/{SiteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Laboratory),"laboratory","/laboratories","LaboratoryNum",new[] {
 					new ApiRowColumn("LaboratoryNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -162,9 +166,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsHidden",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getLaboratory","GET","/laboratories/{LaboratoryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLaboratories","GET","/laboratories","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLaboratory","POST","/laboratories","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLaboratory","PUT","/laboratories/{LaboratoryNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLaboratory","DELETE","/laboratories/{LaboratoryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLaboratory","DELETE","/laboratories/{LaboratoryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Supplier),"supplier","/suppliers","SupplierNum",new[] {
 					new ApiRowColumn("SupplierNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Name",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -174,9 +180,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Note",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getSupplier","GET","/suppliers/{SupplierNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSuppliers","GET","/suppliers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSupplier","POST","/suppliers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SupplierEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSupplier","PUT","/suppliers/{SupplierNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"SupplierEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteSupplier","DELETE","/suppliers/{SupplierNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"SupplierEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["UserName"]="the sign-in to the supplier's website is in no answer of the plain row; the Suppliers window reads it and its save sends it (Api/Supplies)",
 						["Password"]="the sign-in to the supplier's website is in no answer; the Suppliers window's save sends it (Api/Supplies)",
@@ -196,9 +204,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateTStamp",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getPharmacy","GET","/pharmacies/{PharmacyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPharmacies","GET","/pharmacies","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPharmacy","POST","/pharmacies","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePharmacy","PUT","/pharmacies/{PharmacyNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePharmacy","DELETE","/pharmacies/{PharmacyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePharmacy","DELETE","/pharmacies/{PharmacyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AppointmentType),"appointmenttype","/appointmenttypes","AppointmentTypeNum",new[] {
 					new ApiRowColumn("AppointmentTypeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("AppointmentTypeName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
@@ -212,11 +222,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("BlockoutTypes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
 				},
 					get:new ApiOperation("getAppointmentType","GET","/appointmenttypes/{AppointmentTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAppointmentTypes","GET","/appointmenttypes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAppointmentType","POST","/appointmenttypes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAppointmentType","PUT","/appointmenttypes/{AppointmentTypeNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteAppointmentType","DELETE","/appointmenttypes/{AppointmentTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
 					getAll:new ApiOperation("getAllAppointmentTypes","GET","/appointmenttypes/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceAppointmentTypes","PUT","/appointmenttypes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					replaceExtraFields:new[] { "AppointmentTypeShowPrompt","AppointmentTypeShowWarning" },
 					replaceItemExtraFields:new[] { "UpdateFutureAppointmentColor" },
 					placeColumn:"ItemOrder"),
@@ -228,11 +240,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ItemOrder",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getApptFieldDef","GET","/apptfielddefs/{ApptFieldDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listApptFieldDefs","GET","/apptfielddefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createApptFieldDef","POST","/apptfielddefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateApptFieldDef","PUT","/apptfielddefs/{ApptFieldDefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteApptFieldDef","DELETE","/apptfielddefs/{ApptFieldDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
 					getAll:new ApiOperation("getAllApptFieldDefs","GET","/apptfielddefs/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceApptFieldDefs","PUT","/apptfielddefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					placeColumn:"ItemOrder"),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.County),"county","/counties","CountyNum",new[] {
 					new ApiRowColumn("CountyNum",ApiRowKind.Key,ApiRowUse.None),
@@ -240,9 +254,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("CountyCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getCounty","GET","/counties/{CountyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCounties","GET","/counties","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCounty","POST","/counties","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCounty","PUT","/counties/{CountyNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteCounty","DELETE","/counties/{CountyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteCounty","DELETE","/counties/{CountyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Def),"definition","/definitions","DefNum",new[] {
 					new ApiRowColumn("DefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Category",ApiRowKind.Enum,ApiRowUse.Create,apiRowEnum:_enumDefCat),
@@ -254,9 +270,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Supp",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDefinition","GET","/definitions/{DefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDefinitions","GET","/definitions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDefinition","POST","/definitions","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"DefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDefinition","PUT","/definitions/{DefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"DefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDefinition","DELETE","/definitions/{DefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"DefEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDefinition","DELETE","/definitions/{DefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"DefEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Account),"account","/accounts","AccountNum",new[] {
 					new ApiRowColumn("AccountNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -267,9 +285,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsRetainedEarnings",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAccount","GET","/accounts/{AccountNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAccounts","GET","/accounts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAccount","POST","/accounts","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountingEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAccount","PUT","/accounts/{AccountNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountingEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAccount","DELETE","/accounts/{AccountNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountingEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAccount","DELETE","/accounts/{AccountNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountingEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ApptView),"apptview","/apptviews","ApptViewNum",new[] {
 					new ApiRowColumn("ApptViewNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -290,9 +310,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ShowMirroredAppts",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getApptView","GET","/apptviews/{ApptViewNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listApptViews","GET","/apptviews","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createApptView","POST","/apptviews","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateApptView","PUT","/apptviews/{ApptViewNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteApptView","DELETE","/apptviews/{ApptViewNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteApptView","DELETE","/apptviews/{ApptViewNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.HieClinic),"hieclinic","/hieclinics","HieClinicNum",new[] {
 					new ApiRowColumn("HieClinicNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ClinicNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace,isNullable:true),
@@ -302,11 +324,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsEnabled",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
 				},
 					get:new ApiOperation("getHieClinic","GET","/hieclinics/{HieClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listHieClinics","GET","/hieclinics","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createHieClinic","POST","/hieclinics","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateHieClinic","PUT","/hieclinics/{HieClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteHieClinic","DELETE","/hieclinics/{HieClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
 					getAll:new ApiOperation("getAllHieClinics","GET","/hieclinics/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
-					replaceAll:new ApiOperation("replaceHieClinics","PUT","/hieclinics","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					replaceAll:new ApiOperation("replaceHieClinics","PUT","/hieclinics","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Equipment),"equipment","/equipments","EquipmentNum",new[] {
 					new ApiRowColumn("EquipmentNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -325,9 +349,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Status",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEquipment","GET","/equipments/{EquipmentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEquipments","GET","/equipments","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEquipment","POST","/equipments","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"EquipmentSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEquipment","PUT","/equipments/{EquipmentNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"EquipmentSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEquipment","DELETE","/equipments/{EquipmentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"EquipmentDelete",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEquipment","DELETE","/equipments/{EquipmentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"EquipmentDelete",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Medication),"medication","/medications","MedicationNum",new[] {
 					new ApiRowColumn("MedicationNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("MedName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -338,9 +364,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsHidden",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getMedication","GET","/medications/{MedicationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listMedications","GET","/medications","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createMedication","POST","/medications","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"MedicationDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateMedication","PUT","/medications/{MedicationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"MedicationDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteMedication","DELETE","/medications/{MedicationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"MedicationDefEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteMedication","DELETE","/medications/{MedicationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"MedicationDefEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PayPeriod),"payperiod","/payperiods","PayPeriodNum",new[] {
 					new ApiRowColumn("PayPeriodNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DateStart",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -348,9 +376,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DatePaycheck",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getPayPeriod","GET","/payperiods/{PayPeriodNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayPeriods","GET","/payperiods","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayPeriod","POST","/payperiods","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup,TimecardsEditAll",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayPeriod","PUT","/payperiods/{PayPeriodNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,TimecardsEditAll",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayPeriod","DELETE","/payperiods/{PayPeriodNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,TimecardsEditAll",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayPeriod","DELETE","/payperiods/{PayPeriodNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,TimecardsEditAll",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.TimeAdjust),"timeadjust","/timeadjusts","TimeAdjustNum",new[] {
 					new ApiRowColumn("TimeAdjustNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("EmployeeNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -366,9 +396,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecuUserNumEntry",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getTimeAdjust","GET","/timeadjusts/{TimeAdjustNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listTimeAdjusts","GET","/timeadjusts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createTimeAdjust","POST","/timeadjusts","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateTimeAdjust","PUT","/timeadjusts/{TimeAdjustNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteTimeAdjust","DELETE","/timeadjusts/{TimeAdjustNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteTimeAdjust","DELETE","/timeadjusts/{TimeAdjustNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.TimeCardRule),"timecardrule","/timecardrules","TimeCardRuleNum",new[] {
 					new ApiRowColumn("TimeCardRuleNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("EmployeeNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -380,9 +412,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("HasWeekendRate3",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getTimeCardRule","GET","/timecardrules/{TimeCardRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listTimeCardRules","GET","/timecardrules","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createTimeCardRule","POST","/timecardrules","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup,TimecardsEditAll",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateTimeCardRule","PUT","/timecardrules/{TimeCardRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,TimecardsEditAll",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteTimeCardRule","DELETE","/timecardrules/{TimeCardRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,TimecardsEditAll",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteTimeCardRule","DELETE","/timecardrules/{TimeCardRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,TimecardsEditAll",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SupplyOrder),"supplyorder","/supplyorders","SupplyOrderNum",new[] {
 					new ApiRowColumn("SupplyOrderNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("SupplierNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -394,9 +428,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateReceived",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getSupplyOrder","GET","/supplyorders/{SupplyOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSupplyOrders","GET","/supplyorders","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSupplyOrder","POST","/supplyorders","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSupplyOrder","PUT","/supplyorders/{SupplyOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSupplyOrder","DELETE","/supplyorders/{SupplyOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSupplyOrder","DELETE","/supplyorders/{SupplyOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Contact),"contact","/contacts","ContactNum",new[] {
 					new ApiRowColumn("ContactNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("LName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -407,9 +443,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Notes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getContact","GET","/contacts/{ContactNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listContacts","GET","/contacts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createContact","POST","/contacts","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateContact","PUT","/contacts/{ContactNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteContact","DELETE","/contacts/{ContactNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteContact","DELETE","/contacts/{ContactNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.StateAbbr),"stateabbr","/stateabbrs","StateAbbrNum",new[] {
 					new ApiRowColumn("StateAbbrNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -417,26 +455,32 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MedicaidIDLength",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getStateAbbr","GET","/stateabbrs/{StateAbbrNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listStateAbbrs","GET","/stateabbrs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createStateAbbr","POST","/stateabbrs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateStateAbbr","PUT","/stateabbrs/{StateAbbrNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteStateAbbr","DELETE","/stateabbrs/{StateAbbrNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteStateAbbr","DELETE","/stateabbrs/{StateAbbrNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Letter),"letter","/letters","LetterNum",new[] {
 					new ApiRowColumn("LetterNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("BodyText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getLetter","GET","/letters/{LetterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLetters","GET","/letters","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLetter","POST","/letters","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLetter","PUT","/letters/{LetterNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLetter","DELETE","/letters/{LetterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLetter","DELETE","/letters/{LetterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.DictCustom),"dictcustom","/dictcustoms","DictCustomNum",new[] {
 					new ApiRowColumn("DictCustomNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("WordText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDictCustom","GET","/dictcustoms/{DictCustomNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDictCustoms","GET","/dictcustoms","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDictCustom","POST","/dictcustoms","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDictCustom","PUT","/dictcustoms/{DictCustomNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDictCustom","DELETE","/dictcustoms/{DictCustomNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDictCustom","DELETE","/dictcustoms/{DictCustomNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.LanguageForeign),"languageforeign","/languageforeigns","LanguageForeignNum",new[] {
 					new ApiRowColumn("LanguageForeignNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ClassType",ApiRowKind.Text,ApiRowUse.Create),
@@ -446,9 +490,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Comments",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getLanguageForeign","GET","/languageforeigns/{LanguageForeignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLanguageForeigns","GET","/languageforeigns","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLanguageForeign","POST","/languageforeigns","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLanguageForeign","PUT","/languageforeigns/{LanguageForeignNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLanguageForeign","DELETE","/languageforeigns/{LanguageForeignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLanguageForeign","DELETE","/languageforeigns/{LanguageForeignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.CertEmployee),"certemployee","/certemployees","CertEmployeeNum",new[] {
 					new ApiRowColumn("CertEmployeeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CertNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -458,9 +504,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("UserNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getCertEmployee","GET","/certemployees/{CertEmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCertEmployees","GET","/certemployees","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCertEmployee","POST","/certemployees","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CertificationEmployee",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCertEmployee","PUT","/certemployees/{CertEmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"CertificationEmployee",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteCertEmployee","DELETE","/certemployees/{CertEmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CertificationEmployee",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteCertEmployee","DELETE","/certemployees/{CertEmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CertificationEmployee",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Cert),"cert","/certs","CertNum",new[] {
 					new ApiRowColumn("CertNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -470,9 +518,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("CertCategoryNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getCert","GET","/certs/{CertNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCerts","GET","/certs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCert","POST","/certs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CertificationSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCert","PUT","/certs/{CertNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"CertificationSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteCert","DELETE","/certs/{CertNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CertificationSetup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteCert","DELETE","/certs/{CertNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CertificationSetup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AutoNote),"autonote","/autonotes","AutoNoteNum",new[] {
 					new ApiRowColumn("AutoNoteNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("AutoNoteName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -480,9 +530,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Category",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getAutoNote","GET","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAutoNotes","GET","/autonotes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAutoNote","POST","/autonotes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAutoNote","PUT","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAutoNote","DELETE","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAutoNote","DELETE","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AutoNoteControl),"autonotecontrol","/autonotecontrols","AutoNoteControlNum",new[] {
 					new ApiRowColumn("AutoNoteControlNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -491,9 +543,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ControlOptions",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAutoNoteControl","GET","/autonotecontrols/{AutoNoteControlNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAutoNoteControls","GET","/autonotecontrols","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAutoNoteControl","POST","/autonotecontrols","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAutoNoteControl","PUT","/autonotecontrols/{AutoNoteControlNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAutoNoteControl","DELETE","/autonotecontrols/{AutoNoteControlNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAutoNoteControl","DELETE","/autonotecontrols/{AutoNoteControlNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ComputerPref),"computerpref","/computerprefs","ComputerPrefNum",new[] {
 					new ApiRowColumn("ComputerPrefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ComputerName",ApiRowKind.Text,ApiRowUse.Create),
@@ -523,8 +577,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("CreditCardTerminalId",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getComputerPref","GET","/computerprefs/{ComputerPrefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listComputerPrefs","GET","/computerprefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createComputerPref","POST","/computerprefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateComputerPref","PUT","/computerprefs/{ComputerPrefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SensorType"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
 						["SensorBinned"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
@@ -543,17 +599,21 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ValueString",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getInsPlanPreference","GET","/insplanpreferences/{InsPlanPrefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsPlanPreferences","GET","/insplanpreferences","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInsPlanPreference","POST","/insplanpreferences","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ProcCodeEdit,InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsPlanPreference","PUT","/insplanpreferences/{InsPlanPrefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"ProcCodeEdit,InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteInsPlanPreference","DELETE","/insplanpreferences/{InsPlanPrefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProcCodeEdit,InsPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteInsPlanPreference","DELETE","/insplanpreferences/{InsPlanPrefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProcCodeEdit,InsPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PharmClinic),"pharmclinic","/pharmclinics","PharmClinicNum",new[] {
 					new ApiRowColumn("PharmClinicNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PharmacyNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
 					new ApiRowColumn("ClinicNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
 				},
 					get:new ApiOperation("getPharmClinic","GET","/pharmclinics/{PharmClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPharmClinics","GET","/pharmclinics","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPharmClinic","POST","/pharmclinics","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePharmClinic","DELETE","/pharmclinics/{PharmClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePharmClinic","DELETE","/pharmclinics/{PharmClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ProcApptColor),"procapptcolor","/procapptcolors","ProcApptColorNum",new[] {
 					new ApiRowColumn("ProcApptColorNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CodeRange",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -561,9 +621,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ColorText",ApiRowKind.Colour,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getProcApptColor","GET","/procapptcolors/{ProcApptColorNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProcApptColors","GET","/procapptcolors","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProcApptColor","POST","/procapptcolors","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateProcApptColor","PUT","/procapptcolors/{ProcApptColorNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteProcApptColor","DELETE","/procapptcolors/{ProcApptColorNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteProcApptColor","DELETE","/procapptcolors/{ProcApptColorNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.QuestionDef),"questiondef","/questiondefs","QuestionDefNum",new[] {
 					new ApiRowColumn("QuestionDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -571,9 +633,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("QuestType",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumQuestionType),
 				},
 					get:new ApiOperation("getQuestionDef","GET","/questiondefs/{QuestionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listQuestionDefs","GET","/questiondefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createQuestionDef","POST","/questiondefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateQuestionDef","PUT","/questiondefs/{QuestionDefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteQuestionDef","DELETE","/questiondefs/{QuestionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteQuestionDef","DELETE","/questiondefs/{QuestionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SigElementDef),"sigelementdef","/sigelementdefs","SigElementDefNum",new[] {
 					new ApiRowColumn("SigElementDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("LightRow",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
@@ -584,9 +648,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ItemOrder",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getSigElementDef","GET","/sigelementdefs/{SigElementDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSigElementDefs","GET","/sigelementdefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSigElementDef","POST","/sigelementdefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSigElementDef","PUT","/sigelementdefs/{SigElementDefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSigElementDef","DELETE","/sigelementdefs/{SigElementDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSigElementDef","DELETE","/sigelementdefs/{SigElementDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SigButDef),"sigbutdef","/sigbutdefs","SigButDefNum",new[] {
 					new ApiRowColumn("SigButDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ButtonText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -598,9 +664,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SigElementDefNumMsg",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getSigButDef","GET","/sigbutdefs/{SigButDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSigButDefs","GET","/sigbutdefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSigButDef","POST","/sigbutdefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSigButDef","PUT","/sigbutdefs/{SigButDefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSigButDef","DELETE","/sigbutdefs/{SigButDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSigButDef","DELETE","/sigbutdefs/{SigButDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ProcButtonQuick),"procbuttonquick","/procbuttonquicks","ProcButtonQuickNum",new[] {
 					new ApiRowColumn("ProcButtonQuickNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -611,9 +679,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsLabel",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getProcButtonQuick","GET","/procbuttonquicks/{ProcButtonQuickNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProcButtonQuicks","GET","/procbuttonquicks","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProcButtonQuick","POST","/procbuttonquicks","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateProcButtonQuick","PUT","/procbuttonquicks/{ProcButtonQuickNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteProcButtonQuick","DELETE","/procbuttonquicks/{ProcButtonQuickNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteProcButtonQuick","DELETE","/procbuttonquicks/{ProcButtonQuickNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ImageAdjustPreset),"imageadjustpreset","/imageadjustpresets","ImageAdjustPresetNum",new[] {
 					new ApiRowColumn("ImageAdjustPresetNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -628,9 +698,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsHidden",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getImageAdjustPreset","GET","/imageadjustpresets/{ImageAdjustPresetNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listImageAdjustPresets","GET","/imageadjustpresets","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createImageAdjustPreset","POST","/imageadjustpresets","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ImageAdjustPresets",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateImageAdjustPreset","PUT","/imageadjustpresets/{ImageAdjustPresetNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"ImageAdjustPresets",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteImageAdjustPreset","DELETE","/imageadjustpresets/{ImageAdjustPresetNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ImageAdjustPresets",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteImageAdjustPreset","DELETE","/imageadjustpresets/{ImageAdjustPresetNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ImageAdjustPresets",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ImagingDevice),"imagingdevice","/imagingdevices","ImagingDeviceNum",new[] {
 					new ApiRowColumn("ImagingDeviceNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -641,9 +713,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ShowTwainUI",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getImagingDevice","GET","/imagingdevices/{ImagingDeviceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listImagingDevices","GET","/imagingdevices","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createImagingDevice","POST","/imagingdevices","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateImagingDevice","PUT","/imagingdevices/{ImagingDeviceNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteImagingDevice","DELETE","/imagingdevices/{ImagingDeviceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteImagingDevice","DELETE","/imagingdevices/{ImagingDeviceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.UserQuery),"userquery","/userqueries","QueryNum",new[] {
 					new ApiRowColumn("QueryNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -654,9 +728,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DefaultFormatRaw",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getUserQuery","GET","/userqueries/{QueryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"UserQuery",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listUserQueries","GET","/userqueries","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"UserQuery",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createUserQuery","POST","/userqueries","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"UserQueryAdmin",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateUserQuery","PUT","/userqueries/{QueryNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"UserQueryAdmin",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteUserQuery","DELETE","/userqueries/{QueryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"UserQueryAdmin",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteUserQuery","DELETE","/userqueries/{QueryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"UserQueryAdmin",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Procedure),"procedurelog","/procedurelogs","ProcNum",new[] {
 					new ApiRowColumn("ProcNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -727,9 +803,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("NoBillIns",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getProcedure","GET","/procedurelogs/{ProcNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,TPModule,AppointmentsModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProcedures","GET","/procedurelogs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,TPModule,AppointmentsModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProcedure","POST","/procedurelogs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule,TreatPlanEdit,ProcComplCreate",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateProcedure","PUT","/procedurelogs/{ProcNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProcEdit,ProcCompleteEdit,ProcCompleteStatusEdit,ProcExistingEdit,TreatPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteProcedure","DELETE","/procedurelogs/{ProcNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProcDelete,ProcCompleteStatusEdit,ProcExistingEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["OldCode"]="a code of long ago, which nothing writes",
 					}),
@@ -773,8 +851,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DiagnosticCodes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getProcedureCode","GET","/procedurecodes/{CodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProcedureCodes","GET","/procedurecodes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProcedureCode","POST","/procedurecodes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ProcCodeEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateProcedureCode","PUT","/procedurecodes/{CodeNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"ProcCodeEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					update:new ApiOperation("updateProcedureCode","PUT","/procedurecodes/{CodeNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"ProcCodeEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ProcCodeNote),"proccodenote","/proccodenotes","ProcCodeNoteNum",new[] {
 					new ApiRowColumn("ProcCodeNoteNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CodeNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -784,9 +864,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ProcStatus",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumProcStat),
 				},
 					get:new ApiOperation("getProcCodeNote","GET","/proccodenotes/{ProcCodeNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProcCodeNotes","GET","/proccodenotes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProcCodeNote","POST","/proccodenotes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ProcCodeEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateProcCodeNote","PUT","/proccodenotes/{ProcCodeNoteNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"ProcCodeEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteProcCodeNote","DELETE","/proccodenotes/{ProcCodeNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProcCodeEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteProcCodeNote","DELETE","/proccodenotes/{ProcCodeNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProcCodeEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.CodeGroup),"codegroup","/codegroups","CodeGroupNum",new[] {
 					new ApiRowColumn("CodeGroupNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("GroupName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
@@ -802,11 +884,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsPerioFourQuads",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
 				},
 					get:new ApiOperation("getCodeGroup","GET","/codegroups/{CodeGroupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCodeGroups","GET","/codegroups","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCodeGroup","POST","/codegroups","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCodeGroup","PUT","/codegroups/{CodeGroupNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteCodeGroup","DELETE","/codegroups/{CodeGroupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
 					getAll:new ApiOperation("getAllCodeGroups","GET","/codegroups/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceCodeGroups","PUT","/codegroups","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					placeColumn:"ItemOrder"),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PatField),"patfield","/patfields","PatFieldNum",new[] {
 					new ApiRowColumn("PatFieldNum",ApiRowKind.Key,ApiRowUse.None),
@@ -818,17 +902,21 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getPatField","GET","/patfields/{PatFieldNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPatFields","GET","/patfields","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPatField","POST","/patfields","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePatField","PUT","/patfields/{PatFieldNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePatField","DELETE","/patfields/{PatFieldNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePatField","DELETE","/patfields/{PatFieldNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PatRestriction),"patrestriction","/patrestrictions","PatRestrictionNum",new[] {
 					new ApiRowColumn("PatRestrictionNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
 					new ApiRowColumn("PatRestrictType",ApiRowKind.Enum,ApiRowUse.Create,apiRowEnum:_enumPatRestrict),
 				},
 					get:new ApiOperation("getPatRestriction","GET","/patrestrictions/{PatRestrictionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPatRestrictions","GET","/patrestrictions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPatRestriction","POST","/patrestrictions","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatientApptRestrict",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePatRestriction","DELETE","/patrestrictions/{PatRestrictionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientApptRestrict",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePatRestriction","DELETE","/patrestrictions/{PatRestrictionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientApptRestrict",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrPatient),"ehrpatient","/ehrpatients","PatNum",new[] {
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 					new ApiRowColumn("MotherMaidenFname",ApiRowKind.Text,ApiRowUse.Update),
@@ -842,7 +930,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DischargeDate",ApiRowKind.DateTime,ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEhrPatient","GET","/ehrpatients/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateEhrPatient","PUT","/ehrpatients/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					list:new ApiOperation("listEhrPatients","GET","/ehrpatients","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateEhrPatient","PUT","/ehrpatients/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Employer),"employer","/employers","EmployerNum",new[] {
 					new ApiRowColumn("EmployerNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("EmpName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -854,9 +944,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Phone",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEmployer","GET","/employers/{EmployerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEmployers","GET","/employers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEmployer","POST","/employers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEmployer","PUT","/employers/{EmployerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEmployer","DELETE","/employers/{EmployerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEmployer","DELETE","/employers/{EmployerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PayorType),"payortype","/payortypes","PayorTypeNum",new[] {
 					new ApiRowColumn("PayorTypeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -865,9 +957,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Note",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getPayorType","GET","/payortypes/{PayorTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayorTypes","GET","/payortypes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayorType","POST","/payortypes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayorType","PUT","/payortypes/{PayorTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FamilyModule,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayorType","DELETE","/payortypes/{PayorTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayorType","DELETE","/payortypes/{PayorTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Question),"question","/questions","QuestionNum",new[] {
 					new ApiRowColumn("QuestionNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
@@ -877,14 +971,18 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("FormPatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getQuestion","GET","/questions/{QuestionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateQuestion","PUT","/questions/{QuestionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule,AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					list:new ApiOperation("listQuestions","GET","/questions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateQuestion","PUT","/questions/{QuestionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule,AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.FormPat),"formpat","/formpats","FormPatNum",new[] {
 					new ApiRowColumn("FormPatNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 					new ApiRowColumn("FormDateTime",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getFormPat","GET","/formpats/{FormPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteFormPat","DELETE","/formpats/{FormPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule,AccountModule",typeRequest:null,typeResponse:null)),
+					list:new ApiOperation("listFormPats","GET","/formpats","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					delete:new ApiOperation("deleteFormPat","DELETE","/formpats/{FormPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule,AccountModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Reactivation),"reactivation","/reactivations","ReactivationNum",new[] {
 					new ApiRowColumn("ReactivationNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -893,9 +991,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DoNotContact",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getReactivation","GET","/reactivations/{ReactivationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listReactivations","GET","/reactivations","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createReactivation","POST","/reactivations","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateReactivation","PUT","/reactivations/{ReactivationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteReactivation","DELETE","/reactivations/{ReactivationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteReactivation","DELETE","/reactivations/{ReactivationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.RefAttach),"refattach","/refattaches","RefAttachNum",new[] {
 					new ApiRowColumn("RefAttachNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ReferralNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -912,9 +1012,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateTStamp",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getRefAttach","GET","/refattaches/{RefAttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listRefAttachs","GET","/refattaches","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createRefAttach","POST","/refattaches","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RefAttachAdd",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateRefAttach","PUT","/refattaches/{RefAttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RefAttachAdd",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteRefAttach","DELETE","/refattaches/{RefAttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RefAttachDelete",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteRefAttach","DELETE","/refattaches/{RefAttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RefAttachDelete",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Guardian),"guardian","/guardians","GuardianNum",new[] {
 					new ApiRowColumn("GuardianNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNumChild",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -923,9 +1025,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsGuardian",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getGuardian","GET","/guardians/{GuardianNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listGuardians","GET","/guardians","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createGuardian","POST","/guardians","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatientEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateGuardian","PUT","/guardians/{GuardianNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteGuardian","DELETE","/guardians/{GuardianNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteGuardian","DELETE","/guardians/{GuardianNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Popup),"popup","/popups","PopupNum",new[] {
 					new ApiRowColumn("PopupNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -939,8 +1043,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateTimeDisabled",ApiRowKind.DateTime,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getPopup","GET","/popups/{PopupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPopups","GET","/popups","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPopup","POST","/popups","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updatePopup","PUT","/popups/{PopupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					update:new ApiOperation("updatePopup","PUT","/popups/{PopupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PatientNote),"patientnote","/patientnotes","PatNum",new[] {
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 					new ApiRowColumn("FamFinancial",ApiRowKind.Text,ApiRowUse.None),
@@ -959,7 +1065,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Pronoun",ApiRowKind.Enum,ApiRowUse.Update,apiRowEnum:_enumPronounPreferred),
 				},
 					get:new ApiOperation("getPatientNote","GET","/patientnotes/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule,AppointmentsModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPatientNotes","GET","/patientnotes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ChartModule,AppointmentsModule,AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePatientNote","PUT","/patientnotes/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit,ChartModule,AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["ApptPhone"]="nothing uses it",
 					}),
@@ -994,9 +1102,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DisplayNote",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getReferral","GET","/referrals/{ReferralNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listReferrals","GET","/referrals","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createReferral","POST","/referrals","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ReferralAdd",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateReferral","PUT","/referrals/{ReferralNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ReferralEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteReferral","DELETE","/referrals/{ReferralNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ReferralEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteReferral","DELETE","/referrals/{ReferralNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ReferralEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Patient),"patient","/patients","PatNum",new[] {
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("LName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1080,9 +1190,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ShortCodeOptIn",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumYN),
 				},
 					get:new ApiOperation("getPatient","GET","/patients/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule,AccountModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPatients","GET","/patients","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule,AccountModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPatient","POST","/patients","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatientEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePatient","PUT","/patients/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit,AppointmentsModule,ChartModule,AccountModule,PatientBillingEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deletePatient","DELETE","/patients/{PatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["DiscountPlanNum"]="the specification never serves it",
 						["EmploymentNote"]="the specification never serves it",
@@ -1127,9 +1239,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsMirrored",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAppointment","GET","/appointments/{AptNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAppointments","GET","/appointments","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAppointment","POST","/appointments","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AppointmentCreate",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAppointment","PUT","/appointments/{AptNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteAppointment","DELETE","/appointments/{AptNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentDelete",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SecurityHash"]="a checksum of the program's, which nothing reads",
 					}),
@@ -1148,9 +1262,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ClinicNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getSchedule","GET","/schedules/{ScheduleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,Schedules",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSchedules","GET","/schedules","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,Schedules",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSchedule","POST","/schedules","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Schedules,Blockouts,BlockoutAdd",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSchedule","PUT","/schedules/{ScheduleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Schedules,Blockouts",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSchedule","DELETE","/schedules/{ScheduleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Schedules,Blockouts,BlockoutDelete",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSchedule","DELETE","/schedules/{ScheduleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Schedules,Blockouts,BlockoutDelete",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Operatory),"operatory","/operatories","OperatoryNum",new[] {
 					new ApiRowColumn("OperatoryNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("OpName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
@@ -1167,10 +1283,12 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("OperatoryType",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace,isNullable:true),
 				},
 					get:new ApiOperation("getOperatory","GET","/operatories/{OperatoryNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listOperatorys","GET","/operatories","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createOperatory","POST","/operatories","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateOperatory","PUT","/operatories/{OperatoryNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					getAll:new ApiOperation("getAllOperatorys","GET","/operatories/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceOperatorys","PUT","/operatories","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					replaceItemExtraFields:new[] { "WebSchedDefNums" },
 					placeColumn:"ItemOrder",
 					notServed:new Dictionary<string,string> {
@@ -1194,9 +1312,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("InvoiceNum",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getLabCase","GET","/labcases/{LabCaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLabCases","GET","/labcases","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLabCase","POST","/labcases","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLabCase","PUT","/labcases/{LabCaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLabCase","DELETE","/labcases/{LabCaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLabCase","DELETE","/labcases/{LabCaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.LabCaseProduct),"labcaseproduct","/labcaseproducts","LabCaseProductNum",new[] {
 					new ApiRowColumn("LabCaseProductNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("LabCaseNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1207,9 +1327,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Notes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getLabCaseProduct","GET","/labcaseproducts/{LabCaseProductNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLabCaseProducts","GET","/labcaseproducts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLabCaseProduct","POST","/labcaseproducts","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLabCaseProduct","PUT","/labcaseproducts/{LabCaseProductNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteLabCaseProduct","DELETE","/labcaseproducts/{LabCaseProductNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["GlidewellProduct"]="a value of the vendor's list, which is not published: the API leaves it as it is",
 					}),
@@ -1221,9 +1343,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DaysActual",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getLabTurnaround","GET","/labturnarounds/{LabTurnaroundNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLabTurnarounds","GET","/labturnarounds","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLabTurnaround","POST","/labturnarounds","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLabTurnaround","PUT","/labturnarounds/{LabTurnaroundNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLabTurnaround","DELETE","/labturnarounds/{LabTurnaroundNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLabTurnaround","DELETE","/labturnarounds/{LabTurnaroundNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AppointmentRule),"appointmentrule","/appointmentrules","AppointmentRuleNum",new[] {
 					new ApiRowColumn("AppointmentRuleNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("RuleDesc",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1232,9 +1356,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsEnabled",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAppointmentRule","GET","/appointmentrules/{AppointmentRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAppointmentRules","GET","/appointmentrules","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAppointmentRule","POST","/appointmentrules","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAppointmentRule","PUT","/appointmentrules/{AppointmentRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAppointmentRule","DELETE","/appointmentrules/{AppointmentRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAppointmentRule","DELETE","/appointmentrules/{AppointmentRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InsPlan),"insplan","/insplans","PlanNum",new[] {
 					new ApiRowColumn("PlanNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("GroupName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1285,9 +1411,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("PerVisitInsAmount",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getInsPlan","GET","/insplans/{PlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsPlans","GET","/insplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInsPlan","POST","/insplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsPlan","PUT","/insplans/{PlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteInsPlan","DELETE","/insplans/{PlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteInsPlan","DELETE","/insplans/{PlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InsSub),"inssub","/inssubs","InsSubNum",new[] {
 					new ApiRowColumn("InsSubNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1304,9 +1432,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getInsSub","GET","/inssubs/{InsSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsSubs","GET","/inssubs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInsSub","POST","/inssubs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsSub","PUT","/inssubs/{InsSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteInsSub","DELETE","/inssubs/{InsSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SecurityHash"]="the hash is no longer checked; no window changes it",
 					}),
@@ -1324,9 +1454,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getPatPlan","GET","/patplans/{PatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPatPlans","GET","/patplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPatPlan","POST","/patplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePatPlan","PUT","/patplans/{PatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePatPlan","DELETE","/patplans/{PatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePatPlan","DELETE","/patplans/{PatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Benefit),"benefit","/benefits","BenefitNum",new[] {
 					new ApiRowColumn("BenefitNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1347,9 +1479,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ToothRange",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getBenefit","GET","/benefits/{BenefitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,TPModule,ClaimView",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listBenefits","GET","/benefits","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,TPModule,ClaimView",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createBenefit","POST","/benefits","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateBenefit","PUT","/benefits/{BenefitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteBenefit","DELETE","/benefits/{BenefitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteBenefit","DELETE","/benefits/{BenefitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SubstitutionLink),"substitutionlink","/substitutionlinks","SubstitutionLinkNum",new[] {
 					new ApiRowColumn("SubstitutionLinkNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1358,9 +1492,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SubstOnlyIf",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumSubstitutionCondition),
 				},
 					get:new ApiOperation("getSubstitutionLink","GET","/substitutionlinks/{SubstitutionLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSubstitutionLinks","GET","/substitutionlinks","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSubstitutionLink","POST","/substitutionlinks","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSubstitutionLink","PUT","/substitutionlinks/{SubstitutionLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSubstitutionLink","DELETE","/substitutionlinks/{SubstitutionLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSubstitutionLink","DELETE","/substitutionlinks/{SubstitutionLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Carrier),"carrier","/carriers","CarrierNum",new[] {
 					new ApiRowColumn("CarrierNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CarrierName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1393,9 +1529,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("PreAuthCodes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getCarrier","GET","/carriers/{CarrierNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCarriers","GET","/carriers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,ClaimView",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCarrier","POST","/carriers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CarrierCreate",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCarrier","PUT","/carriers/{CarrierNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CarrierEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteCarrier","DELETE","/carriers/{CarrierNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CarrierEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteCarrier","DELETE","/carriers/{CarrierNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CarrierEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Fee),"fee","/fees","FeeNum",new[] {
 					new ApiRowColumn("FeeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Amount",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
@@ -1411,9 +1549,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateEffective",ApiRowKind.Date,ApiRowUse.Create,isNullable:true),
 				},
 					get:new ApiOperation("getFee","GET","/fees/{FeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listFees","GET","/fees","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createFee","POST","/fees","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateFee","PUT","/fees/{FeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteFee","DELETE","/fees/{FeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["OldCode"]="replaced by CodeNum; no window changes it",
 					}),
@@ -1429,8 +1569,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getFeeSched","GET","/feescheds/{FeeSchedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listFeeScheds","GET","/feescheds","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createFeeSched","POST","/feescheds","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateFeeSched","PUT","/feescheds/{FeeSchedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					update:new ApiOperation("updateFeeSched","PUT","/feescheds/{FeeSchedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.FeeSchedGroup),"feeschedgroup","/feeschedgroups","FeeSchedGroupNum",new[] {
 					new ApiRowColumn("FeeSchedGroupNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.None),
@@ -1438,7 +1580,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ClinicNums",ApiRowKind.Text,ApiRowUse.None),
 				},
 					get:new ApiOperation("getFeeSchedGroup","GET","/feeschedgroups/{FeeSchedGroupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteFeeSchedGroup","DELETE","/feeschedgroups/{FeeSchedGroupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:null,typeResponse:null)),
+					list:new ApiOperation("listFeeSchedGroups","GET","/feeschedgroups","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					delete:new ApiOperation("deleteFeeSchedGroup","DELETE","/feeschedgroups/{FeeSchedGroupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.FeeSchedNote),"feeschednote","/feeschednotes","FeeSchedNoteNum",new[] {
 					new ApiRowColumn("FeeSchedNoteNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("FeeSchedNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1450,9 +1594,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getFeeSchedNote","GET","/feeschednotes/{FeeSchedNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listFeeSchedNotes","GET","/feeschednotes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createFeeSchedNote","POST","/feeschednotes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateFeeSchedNote","PUT","/feeschednotes/{FeeSchedNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteFeeSchedNote","DELETE","/feeschednotes/{FeeSchedNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteFeeSchedNote","DELETE","/feeschednotes/{FeeSchedNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"FeeSchedEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.DiscountPlan),"discountplan","/discountplans","DiscountPlanNum",new[] {
 					new ApiRowColumn("DiscountPlanNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1470,8 +1616,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("AnnualMax",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDiscountPlan","GET","/discountplans/{DiscountPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDiscountPlans","GET","/discountplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDiscountPlan","POST","/discountplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateDiscountPlan","PUT","/discountplans/{DiscountPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					update:new ApiOperation("updateDiscountPlan","PUT","/discountplans/{DiscountPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.DiscountPlanSub),"discountplansub","/discountplansubs","DiscountSubNum",new[] {
 					new ApiRowColumn("DiscountSubNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DiscountPlanNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1481,9 +1629,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SubNote",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDiscountPlanSub","GET","/discountplansubs/{DiscountSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDiscountPlanSubs","GET","/discountplansubs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDiscountPlanSub","POST","/discountplansubs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDiscountPlanSub","PUT","/discountplansubs/{DiscountSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDiscountPlanSub","DELETE","/discountplansubs/{DiscountSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDiscountPlanSub","DELETE","/discountplansubs/{DiscountSubNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.CovCat),"covcat","/covcats","CovCatNum",new[] {
 					new ApiRowColumn("CovCatNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1493,8 +1643,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("EbenefitCat",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumEbenefitCategory),
 				},
 					get:new ApiOperation("getCovCat","GET","/covcats/{CovCatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCovCats","GET","/covcats","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCovCat","POST","/covcats","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateCovCat","PUT","/covcats/{CovCatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					update:new ApiOperation("updateCovCat","PUT","/covcats/{CovCatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.CovSpan),"covspan","/covspans","CovSpanNum",new[] {
 					new ApiRowColumn("CovSpanNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CovCatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1502,9 +1654,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ToCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getCovSpan","GET","/covspans/{CovSpanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCovSpans","GET","/covspans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCovSpan","POST","/covspans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCovSpan","PUT","/covspans/{CovSpanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteCovSpan","DELETE","/covspans/{CovSpanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteCovSpan","DELETE","/covspans/{CovSpanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InsFilingCode),"insfilingcode","/insfilingcodes","InsFilingCodeNum",new[] {
 					new ApiRowColumn("InsFilingCodeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1514,18 +1668,22 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ExcludeOtherCoverageOnPriClaims",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getInsFilingCode","GET","/insfilingcodes/{InsFilingCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsFilingCodes","GET","/insfilingcodes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInsFilingCode","POST","/insfilingcodes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsFilingCode","PUT","/insfilingcodes/{InsFilingCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteInsFilingCode","DELETE","/insfilingcodes/{InsFilingCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteInsFilingCode","DELETE","/insfilingcodes/{InsFilingCodeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InsFilingCodeSubtype),"insfilingcodesubtype","/insfilingcodesubtypes","InsFilingCodeSubtypeNum",new[] {
 					new ApiRowColumn("InsFilingCodeSubtypeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("InsFilingCodeNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getInsFilingCodeSubtype","GET","/insfilingcodesubtypes/{InsFilingCodeSubtypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsFilingCodeSubtypes","GET","/insfilingcodesubtypes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInsFilingCodeSubtype","POST","/insfilingcodesubtypes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsFilingCodeSubtype","PUT","/insfilingcodesubtypes/{InsFilingCodeSubtypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteInsFilingCodeSubtype","DELETE","/insfilingcodesubtypes/{InsFilingCodeSubtypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteInsFilingCodeSubtype","DELETE","/insfilingcodesubtypes/{InsFilingCodeSubtypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ElectID),"electid","/electids","ElectIDNum",new[] {
 					new ApiRowColumn("ElectIDNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PayorID",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1535,8 +1693,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Comments",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getElectID","GET","/electids/{ElectIDNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listElectIDs","GET","/electids","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createElectID","POST","/electids","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateElectID","PUT","/electids/{ElectIDNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["CommBridge"]="set by the payer lists of a connection (upsertElectIDs)",
 						["Attributes"]="set by the payer lists of a connection (upsertElectIDs)",
@@ -1555,9 +1715,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("CarrierName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getInsPending","GET","/inspendings/{InsPendingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsPendings","GET","/inspendings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInsPending","POST","/inspendings","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsPending","PUT","/inspendings/{InsPendingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteInsPending","DELETE","/inspendings/{InsPendingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteInsPending","DELETE","/inspendings/{InsPendingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InsVerify),"insverify","/insverifies","InsVerifyNum",new[] {
 					new ApiRowColumn("InsVerifyNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DateLastVerified",ApiRowKind.Date,ApiRowUse.None,isNullable:true),
@@ -1572,7 +1734,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getInsVerify","GET","/insverifies/{InsVerifyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"InsuranceVerification,InsPlanVerifyList",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInsVerifies","GET","/insverifies","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"InsuranceVerification,InsPlanVerifyList",typeRequest:null,typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInsVerify","PUT","/insverifies/{InsVerifyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsuranceVerification",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SecurityHash"]="the hash is no longer checked; no window changes it",
 					}),
@@ -1588,9 +1752,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Height",ApiRowKind.Number,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getClaimFormItem","GET","/claimformitems/{ClaimFormItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listClaimFormItems","GET","/claimformitems","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createClaimFormItem","POST","/claimformitems","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateClaimFormItem","PUT","/claimformitems/{ClaimFormItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteClaimFormItem","DELETE","/claimformitems/{ClaimFormItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteClaimFormItem","DELETE","/claimformitems/{ClaimFormItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ClaimForm),"claimform","/claimforms","ClaimFormNum",new[] {
 					new ApiRowColumn("ClaimFormNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.None),
@@ -1605,7 +1771,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Height",ApiRowKind.Whole,ApiRowUse.None),
 				},
 					get:new ApiOperation("getClaimForm","GET","/claimforms/{ClaimFormNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteClaimForm","DELETE","/claimforms/{ClaimFormNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					list:new ApiOperation("listClaimForms","GET","/claimforms","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					delete:new ApiOperation("deleteClaimForm","DELETE","/claimforms/{ClaimFormNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.TreatPlan),"treatplan","/treatplans","TreatPlanNum",new[] {
 					new ApiRowColumn("TreatPlanNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1630,9 +1798,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MobileAppDeviceNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getTreatPlan","GET","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listTreatPlans","GET","/treatplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createTreatPlan","POST","/treatplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"TPModule,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateTreatPlan","PUT","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TPModule,ChartModule,TreatPlanEdit,TreatPlanSign",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteTreatPlan","DELETE","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TPModule,ChartModule,TreatPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteTreatPlan","DELETE","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TPModule,ChartModule,TreatPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ProcTP),"proctp","/proctps","ProcTPNum",new[] {
 					new ApiRowColumn("ProcTPNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("TreatPlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1663,9 +1833,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("CatPercUCR",ApiRowKind.Number,ApiRowUse.None),
 				},
 					get:new ApiOperation("getProcTP","GET","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProcTPs","GET","/proctps","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProcTP","POST","/proctps","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"TreatPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateProcTP","PUT","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TreatPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteProcTP","DELETE","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TreatPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteProcTP","DELETE","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TreatPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Allergy),"allergy","/allergies","AllergyNum",new[] {
 					new ApiRowColumn("AllergyNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("AllergyDefNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1677,9 +1849,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SnomedReaction",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAllergy","GET","/allergies/{AllergyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAllergies","GET","/allergies","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAllergy","POST","/allergies","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatAllergyListEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAllergy","PUT","/allergies/{AllergyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatAllergyListEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAllergy","DELETE","/allergies/{AllergyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatAllergyListEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAllergy","DELETE","/allergies/{AllergyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatAllergyListEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AllergyDef),"allergydef","/allergydefs","AllergyDefNum",new[] {
 					new ApiRowColumn("AllergyDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1690,9 +1864,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("UniiCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAllergyDef","GET","/allergydefs/{AllergyDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAllergyDefs","GET","/allergydefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAllergyDef","POST","/allergydefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AllergyDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAllergyDef","PUT","/allergydefs/{AllergyDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AllergyDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAllergyDef","DELETE","/allergydefs/{AllergyDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AllergyDefEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAllergyDef","DELETE","/allergydefs/{AllergyDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AllergyDefEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Disease),"disease","/diseases","DiseaseNum",new[] {
 					new ApiRowColumn("DiseaseNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1706,9 +1882,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("FunctionStatus",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumFunctionalStatus),
 				},
 					get:new ApiOperation("getDisease","GET","/diseases/{DiseaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDiseases","GET","/diseases","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDisease","POST","/diseases","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatProblemListEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDisease","PUT","/diseases/{DiseaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatProblemListEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDisease","DELETE","/diseases/{DiseaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatProblemListEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDisease","DELETE","/diseases/{DiseaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatProblemListEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.DiseaseDef),"diseasedef","/diseasedefs","DiseaseDefNum",new[] {
 					new ApiRowColumn("DiseaseDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DiseaseName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
@@ -1720,11 +1898,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Icd10Code",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
 				},
 					get:new ApiOperation("getDiseaseDef","GET","/diseasedefs/{DiseaseDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDiseaseDefs","GET","/diseasedefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDiseaseDef","POST","/diseasedefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ProblemDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDiseaseDef","PUT","/diseasedefs/{DiseaseDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProblemDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteDiseaseDef","DELETE","/diseasedefs/{DiseaseDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProblemDefEdit",typeRequest:null,typeResponse:null),
 					getAll:new ApiOperation("getAllDiseaseDefs","GET","/diseasedefs/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceDiseaseDefs","PUT","/diseasedefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"ProblemDefEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					placeColumn:"ItemOrder"),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.MedicationPat),"medicationpat","/medicationpats","MedicationPatNum",new[] {
 					new ApiRowColumn("MedicationPatNum",ApiRowKind.Key,ApiRowUse.None),
@@ -1741,9 +1921,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsCpoe",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getMedicationPat","GET","/medicationpats/{MedicationPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listMedicationPats","GET","/medicationpats","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule,FamilyModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createMedicationPat","POST","/medicationpats","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatMedicationListEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateMedicationPat","PUT","/medicationpats/{MedicationPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatMedicationListEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteMedicationPat","DELETE","/medicationpats/{MedicationPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatMedicationListEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteMedicationPat","DELETE","/medicationpats/{MedicationPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatMedicationListEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.FamilyHealth),"familyhealth","/familyhealths","FamilyHealthNum",new[] {
 					new ApiRowColumn("FamilyHealthNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1752,9 +1934,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("PersonName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getFamilyHealth","GET","/familyhealths/{FamilyHealthNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listFamilyHealths","GET","/familyhealths","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createFamilyHealth","POST","/familyhealths","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateFamilyHealth","PUT","/familyhealths/{FamilyHealthNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteFamilyHealth","DELETE","/familyhealths/{FamilyHealthNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteFamilyHealth","DELETE","/familyhealths/{FamilyHealthNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Vitalsign),"vitalsign","/vitalsigns","VitalsignNum",new[] {
 					new ApiRowColumn("VitalsignNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1778,9 +1962,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Pulse",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getVitalsign","GET","/vitalsigns/{VitalsignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listVitalsigns","GET","/vitalsigns","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createVitalsign","POST","/vitalsigns","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateVitalsign","PUT","/vitalsigns/{VitalsignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteVitalsign","DELETE","/vitalsigns/{VitalsignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteVitalsign","DELETE","/vitalsigns/{VitalsignNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.RxPat),"rxpat","/rxpats","RxNum",new[] {
 					new ApiRowColumn("RxNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1809,9 +1995,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("RxType",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumRxTypes),
 				},
 					get:new ApiOperation("getRxPat","GET","/rxpats/{RxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listRxPats","GET","/rxpats","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createRxPat","POST","/rxpats","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RxCreate",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateRxPat","PUT","/rxpats/{RxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RxEdit,RxCreate",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteRxPat","DELETE","/rxpats/{RxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RxEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteRxPat","DELETE","/rxpats/{RxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RxEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PerioExam),"perioexam","/perioexams","PerioExamNum",new[] {
 					new ApiRowColumn("PerioExamNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1821,9 +2009,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Note",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getPerioExam","GET","/perioexams/{PerioExamNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPerioExams","GET","/perioexams","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPerioExam","POST","/perioexams","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PerioEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePerioExam","PUT","/perioexams/{PerioExamNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PerioEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePerioExam","DELETE","/perioexams/{PerioExamNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PerioEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePerioExam","DELETE","/perioexams/{PerioExamNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PerioEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ToothInitial),"toothinitial","/toothinitials","ToothInitialNum",new[] {
 					new ApiRowColumn("ToothInitialNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1837,9 +2027,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DrawText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getToothInitial","GET","/toothinitials/{ToothInitialNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listToothInitials","GET","/toothinitials","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createToothInitial","POST","/toothinitials","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateToothInitial","PUT","/toothinitials/{ToothInitialNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteToothInitial","DELETE","/toothinitials/{ToothInitialNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteToothInitial","DELETE","/toothinitials/{ToothInitialNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.OrthoHardware),"orthohardware","/orthohardwares","OrthoHardwareNum",new[] {
 					new ApiRowColumn("OrthoHardwareNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1851,9 +2043,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsHidden",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getOrthoHardware","GET","/orthohardwares/{OrthoHardwareNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listOrthoHardwares","GET","/orthohardwares","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createOrthoHardware","POST","/orthohardwares","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateOrthoHardware","PUT","/orthohardwares/{OrthoHardwareNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteOrthoHardware","DELETE","/orthohardwares/{OrthoHardwareNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteOrthoHardware","DELETE","/orthohardwares/{OrthoHardwareNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.OrthoHardwareSpec),"orthohardwarespec","/orthohardwarespecs","OrthoHardwareSpecNum",new[] {
 					new ApiRowColumn("OrthoHardwareSpecNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("OrthoHardwareType",ApiRowKind.Enum,ApiRowUse.Create,apiRowEnum:_enumEnumOrthoHardwareType),
@@ -1863,9 +2057,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ItemOrder",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getOrthoHardwareSpec","GET","/orthohardwarespecs/{OrthoHardwareSpecNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listOrthoHardwareSpecs","GET","/orthohardwarespecs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createOrthoHardwareSpec","POST","/orthohardwarespecs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateOrthoHardwareSpec","PUT","/orthohardwarespecs/{OrthoHardwareSpecNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteOrthoHardwareSpec","DELETE","/orthohardwarespecs/{OrthoHardwareSpecNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteOrthoHardwareSpec","DELETE","/orthohardwarespecs/{OrthoHardwareSpecNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.OrthoRx),"orthorx","/orthorxs","OrthoRxNum",new[] {
 					new ApiRowColumn("OrthoRxNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("OrthoHardwareSpecNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1874,9 +2070,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ItemOrder",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getOrthoRx","GET","/orthorxs/{OrthoRxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listOrthoRxs","GET","/orthorxs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createOrthoRx","POST","/orthorxs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateOrthoRx","PUT","/orthorxs/{OrthoRxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteOrthoRx","DELETE","/orthorxs/{OrthoRxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteOrthoRx","DELETE","/orthorxs/{OrthoRxNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.MedicalOrder),"medicalorder","/medicalorders","MedicalOrderNum",new[] {
 					new ApiRowColumn("MedicalOrderNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("MedOrderType",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumMedicalOrderType),
@@ -1887,9 +2085,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ProvNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getMedicalOrder","GET","/medicalorders/{MedicalOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listMedicalOrders","GET","/medicalorders","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createMedicalOrder","POST","/medicalorders","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateMedicalOrder","PUT","/medicalorders/{MedicalOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteMedicalOrder","DELETE","/medicalorders/{MedicalOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteMedicalOrder","DELETE","/medicalorders/{MedicalOrderNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.LabPanel),"labpanel","/labpanels","LabPanelNum",new[] {
 					new ApiRowColumn("LabPanelNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1903,9 +2103,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MedicalOrderNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getLabPanel","GET","/labpanels/{LabPanelNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLabPanels","GET","/labpanels","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLabPanel","POST","/labpanels","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLabPanel","PUT","/labpanels/{LabPanelNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLabPanel","DELETE","/labpanels/{LabPanelNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLabPanel","DELETE","/labpanels/{LabPanelNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.LabResult),"labresult","/labresults","LabResultNum",new[] {
 					new ApiRowColumn("LabResultNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("LabPanelNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -1919,9 +2121,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("AbnormalFlag",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumLabAbnormalFlag),
 				},
 					get:new ApiOperation("getLabResult","GET","/labresults/{LabResultNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listLabResults","GET","/labresults","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createLabResult","POST","/labresults","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateLabResult","PUT","/labresults/{LabResultNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteLabResult","DELETE","/labresults/{LabResultNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteLabResult","DELETE","/labresults/{LabResultNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ClockEvent),"clockevent","/clockevents","ClockEventNum",new[] {
 					new ApiRowColumn("ClockEventNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("EmployeeNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1944,9 +2148,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsWorkingHome",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getClockEvent","GET","/clockevents/{ClockEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listClockEvents","GET","/clockevents","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createClockEvent","POST","/clockevents","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"TimecardsEditAll",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateClockEvent","PUT","/clockevents/{ClockEventNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteClockEvent","DELETE","/clockevents/{ClockEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TimecardDeleteEntry",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteClockEvent","DELETE","/clockevents/{ClockEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TimecardDeleteEntry",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Employee),"employee","/employees","EmployeeNum",new[] {
 					new ApiRowColumn("EmployeeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("LName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -1965,9 +2171,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Title",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEmployee","GET","/employees/{EmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEmployees","GET","/employees","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEmployee","POST","/employees","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEmployee","PUT","/employees/{EmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEmployee","DELETE","/employees/{EmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEmployee","DELETE","/employees/{EmployeeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Supply),"supply","/supplies","SupplyNum",new[] {
 					new ApiRowColumn("SupplyNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("SupplierNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -1986,9 +2194,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("OrderQty",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getSupply","GET","/supplies/{SupplyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSupplies","GET","/supplies","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSupply","POST","/supplies","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSupply","PUT","/supplies/{SupplyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSupply","DELETE","/supplies/{SupplyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSupply","DELETE","/supplies/{SupplyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SupplyLot),"supplylot","/supplylots","SupplyLotNum",new[] {
 					new ApiRowColumn("SupplyLotNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("SupplyNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
@@ -1999,16 +2209,20 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateTimeEntry",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getSupplyLot","GET","/supplylots/{SupplyLotNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateSupplyLot","PUT","/supplylots/{SupplyLotNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InventoryAdjust",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					list:new ApiOperation("listSupplyLots","GET","/supplylots","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateSupplyLot","PUT","/supplylots/{SupplyLotNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InventoryAdjust",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SupplyNeeded),"supplyneeded","/supplyneededs","SupplyNeededNum",new[] {
 					new ApiRowColumn("SupplyNeededNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("DateAdded",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getSupplyNeeded","GET","/supplyneededs/{SupplyNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSupplyNeededs","GET","/supplyneededs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSupplyNeeded","POST","/supplyneededs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSupplyNeeded","PUT","/supplyneededs/{SupplyNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSupplyNeeded","DELETE","/supplyneededs/{SupplyNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSupplyNeeded","DELETE","/supplyneededs/{SupplyNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SupplyOrderItem),"supplyorderitem","/supplyorderitems","SupplyOrderItemNum",new[] {
 					new ApiRowColumn("SupplyOrderItemNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("SupplyOrderNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2018,9 +2232,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateReceived",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getSupplyOrderItem","GET","/supplyorderitems/{SupplyOrderItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSupplyOrderItems","GET","/supplyorderitems","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSupplyOrderItem","POST","/supplyorderitems","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSupplyOrderItem","PUT","/supplyorderitems/{SupplyOrderItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSupplyOrderItem","DELETE","/supplyorderitems/{SupplyOrderItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSupplyOrderItem","DELETE","/supplyorderitems/{SupplyOrderItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Adjustment),"adjustment","/adjustments","AdjNum",new[] {
 					new ApiRowColumn("AdjNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("AdjDate",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2039,9 +2255,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("TaxTransID",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAdjustment","GET","/adjustments/{AdjNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listAdjustments","GET","/adjustments","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAdjustment","POST","/adjustments","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AdjustmentCreate,AdjustmentEditZero",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAdjustment","PUT","/adjustments/{AdjNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"AdjustmentEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteAdjustment","DELETE","/adjustments/{AdjNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AdjustmentEdit,AdjustmentEditZero",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteAdjustment","DELETE","/adjustments/{AdjNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AdjustmentEdit,AdjustmentEditZero",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Payment),"payment","/payments","PayNum",new[] {
 					new ApiRowColumn("PayNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PayType",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2068,9 +2286,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MerchantFee",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getPayment","GET","/payments/{PayNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayments","GET","/payments","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayment","POST","/payments","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PaymentCreate",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayment","PUT","/payments/{PayNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PaymentEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayment","DELETE","/payments/{PayNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PaymentEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayment","DELETE","/payments/{PayNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PaymentEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PaySplit),"paysplit","/paysplits","SplitNum",new[] {
 					new ApiRowColumn("SplitNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("SplitAmt",ApiRowKind.Money,ApiRowUse.None),
@@ -2094,7 +2314,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("PayPlanDebitType",ApiRowKind.Enum,ApiRowUse.Update,apiRowEnum:_enumPayPlanDebitTypes),
 				},
 					get:new ApiOperation("getPaySplit","GET","/paysplits/{SplitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPaySplits","GET","/paysplits","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePaySplit","PUT","/paysplits/{SplitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PaymentEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SecurityHash"]="the program's own hash, which is no longer checked",
 					}),
@@ -2126,9 +2348,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SheetDefNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getPayPlan","GET","/payplans/{PayPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayPlans","GET","/payplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayPlan","POST","/payplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PayPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayPlan","PUT","/payplans/{PayPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deletePayPlan","DELETE","/payplans/{PayPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SecurityHash"]="the program's own hash, which is no longer checked",
 					}),
@@ -2154,9 +2378,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsDownPayment",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getPayPlanCharge","GET","/payplancharges/{PayPlanChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayPlanCharges","GET","/payplancharges","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayPlanCharge","POST","/payplancharges","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PayPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayPlanCharge","PUT","/payplancharges/{PayPlanChargeNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"PayPlanEdit,PayPlanChargeDateEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayPlanCharge","DELETE","/payplancharges/{PayPlanChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayPlanCharge","DELETE","/payplancharges/{PayPlanChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PayPlanLink),"payplanlink","/payplanlinks","PayPlanLinkNum",new[] {
 					new ApiRowColumn("PayPlanLinkNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PayPlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2166,9 +2392,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SecDateTEntry",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
 				},
 					get:new ApiOperation("getPayPlanLink","GET","/payplanlinks/{PayPlanLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayPlanLinks","GET","/payplanlinks","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayPlanLink","POST","/payplanlinks","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PayPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayPlanLink","PUT","/payplanlinks/{PayPlanLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayPlanLink","DELETE","/payplanlinks/{PayPlanLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayPlanLink","DELETE","/payplanlinks/{PayPlanLinkNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PayPlanEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Deposit),"deposit","/deposits","DepositNum",new[] {
 					new ApiRowColumn("DepositNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DateDeposit",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2180,9 +2408,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsSentToQuickBooksOnline",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDeposit","GET","/deposits/{DepositNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"DepositSlips",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDeposits","GET","/deposits","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"DepositSlips",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDeposit","POST","/deposits","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"DepositSlips",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDeposit","PUT","/deposits/{DepositNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"DepositSlips",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDeposit","DELETE","/deposits/{DepositNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"DepositSlips",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDeposit","DELETE","/deposits/{DepositNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"DepositSlips",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.RepeatCharge),"repeatcharge","/repeatcharges","RepeatChargeNum",new[] {
 					new ApiRowColumn("RepeatChargeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2203,9 +2433,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Frequency",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumEnumRepeatChargeFrequency),
 				},
 					get:new ApiOperation("getRepeatCharge","GET","/repeatcharges/{RepeatChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listRepeatCharges","GET","/repeatcharges","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createRepeatCharge","POST","/repeatcharges","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateRepeatCharge","PUT","/repeatcharges/{RepeatChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteRepeatCharge","DELETE","/repeatcharges/{RepeatChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteRepeatCharge","DELETE","/repeatcharges/{RepeatChargeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InstallmentPlan),"installmentplan","/installmentplans","InstallmentPlanNum",new[] {
 					new ApiRowColumn("InstallmentPlanNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2216,9 +2448,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Note",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getInstallmentPlan","GET","/installmentplans/{InstallmentPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInstallmentPlans","GET","/installmentplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createInstallmentPlan","POST","/installmentplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateInstallmentPlan","PUT","/installmentplans/{InstallmentPlanNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"AccountModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteInstallmentPlan","DELETE","/installmentplans/{InstallmentPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteInstallmentPlan","DELETE","/installmentplans/{InstallmentPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PayPlanTemplate),"payplantemplate","/payplantemplates","PayPlanTemplateNum",new[] {
 					new ApiRowColumn("PayPlanTemplateNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PayPlanTemplateName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -2235,9 +2469,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SheetDefNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getPayPlanTemplate","GET","/payplantemplates/{PayPlanTemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayPlanTemplates","GET","/payplantemplates","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayPlanTemplate","POST","/payplantemplates","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayPlanTemplate","PUT","/payplantemplates/{PayPlanTemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayPlanTemplate","DELETE","/payplantemplates/{PayPlanTemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayPlanTemplate","DELETE","/payplantemplates/{PayPlanTemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.PayTerminal),"payterminal","/payterminals","PayTerminalNum",new[] {
 					new ApiRowColumn("PayTerminalNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Name",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -2246,9 +2482,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("CCIntegration",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getPayTerminal","GET","/payterminals/{PayTerminalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listPayTerminals","GET","/payterminals","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createPayTerminal","POST","/payterminals","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updatePayTerminal","PUT","/payterminals/{PayTerminalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deletePayTerminal","DELETE","/payterminals/{PayTerminalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deletePayTerminal","DELETE","/payterminals/{PayTerminalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ImageDraw),"imagedraw","/imagedraws","ImageDrawNum",new[] {
 					new ApiRowColumn("ImageDrawNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DocNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2261,9 +2499,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DrawType",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumImageDrawType),
 				},
 					get:new ApiOperation("getImageDraw","GET","/imagedraws/{ImageDrawNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ImagingModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listImageDraws","GET","/imagedraws","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ImagingModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createImageDraw","POST","/imagedraws","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ImageEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateImageDraw","PUT","/imagedraws/{ImageDrawNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ImageEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteImageDraw","DELETE","/imagedraws/{ImageDrawNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ImageEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["ImageAnnotVendor"]="an analysis service's findings are saved whole (saveImageAnalysis)",
 						["Details"]="an analysis service's findings are saved whole (saveImageAnalysis)",
@@ -2285,9 +2525,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("TobaccoCessationDesire",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEhrMeasureEvent","GET","/ehrmeasureevents/{EhrMeasureEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrMeasureEvents","GET","/ehrmeasureevents","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrMeasureEvent","POST","/ehrmeasureevents","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrMeasureEvent","PUT","/ehrmeasureevents/{EhrMeasureEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule,EhrMeasureEventEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrMeasureEvent","DELETE","/ehrmeasureevents/{EhrMeasureEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrMeasureEvent","DELETE","/ehrmeasureevents/{EhrMeasureEventNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrNotPerformed),"ehrnotperformed","/ehrnotperformeds","EhrNotPerformedNum",new[] {
 					new ApiRowColumn("EhrNotPerformedNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2300,9 +2542,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateEntry",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEhrNotPerformed","GET","/ehrnotperformeds/{EhrNotPerformedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrNotPerformeds","GET","/ehrnotperformeds","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrNotPerformed","POST","/ehrnotperformeds","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrNotPerformed","PUT","/ehrnotperformeds/{EhrNotPerformedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrNotPerformed","DELETE","/ehrnotperformeds/{EhrNotPerformedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrNotPerformed","DELETE","/ehrnotperformeds/{EhrNotPerformedNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrCarePlan),"ehrcareplan","/ehrcareplans","EhrCarePlanNum",new[] {
 					new ApiRowColumn("EhrCarePlanNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2311,9 +2555,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DatePlanned",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEhrCarePlan","GET","/ehrcareplans/{EhrCarePlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrCarePlans","GET","/ehrcareplans","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrCarePlan","POST","/ehrcareplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrCarePlan","PUT","/ehrcareplans/{EhrCarePlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrCarePlan","DELETE","/ehrcareplans/{EhrCarePlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrCarePlan","DELETE","/ehrcareplans/{EhrCarePlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Encounter),"encounter","/encounters","EncounterNum",new[] {
 					new ApiRowColumn("EncounterNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2324,9 +2570,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateEncounter",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEncounter","GET","/encounters/{EncounterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEncounters","GET","/encounters","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEncounter","POST","/encounters","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEncounter","PUT","/encounters/{EncounterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEncounter","DELETE","/encounters/{EncounterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEncounter","DELETE","/encounters/{EncounterNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Intervention),"intervention","/interventions","InterventionNum",new[] {
 					new ApiRowColumn("InterventionNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2339,9 +2587,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("IsPatDeclined",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getIntervention","GET","/interventions/{InterventionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listInterventions","GET","/interventions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createIntervention","POST","/interventions","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateIntervention","PUT","/interventions/{InterventionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteIntervention","DELETE","/interventions/{InterventionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteIntervention","DELETE","/interventions/{InterventionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrAmendment),"ehramendment","/ehramendments","EhrAmendmentNum",new[] {
 					new ApiRowColumn("EhrAmendmentNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2355,9 +2605,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DateTAppend",ApiRowKind.DateTime,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEhrAmendment","GET","/ehramendments/{EhrAmendmentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrAmendments","GET","/ehramendments","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrAmendment","POST","/ehramendments","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrAmendment","PUT","/ehramendments/{EhrAmendmentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteEhrAmendment","DELETE","/ehramendments/{EhrAmendmentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["RawBase64"]="the scan of a practice that keeps images in the database; a scan has its own operations (saveEhrAmendmentFile)",
 					}),
@@ -2371,9 +2623,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ValCodeSystem",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEhrAptObs","GET","/ehraptobses/{EhrAptObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrAptObses","GET","/ehraptobses","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrAptObs","POST","/ehraptobses","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrAptObs","PUT","/ehraptobses/{EhrAptObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrAptObs","DELETE","/ehraptobses/{EhrAptObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrAptObs","DELETE","/ehraptobses/{EhrAptObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AppointmentsModule,ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.VaccinePat),"vaccinepat","/vaccinepats","VaccinePatNum",new[] {
 					new ApiRowColumn("VaccinePatNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("VaccineDefNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2398,9 +2652,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("AdministrationSite",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumVaccineAdministrationSite),
 				},
 					get:new ApiOperation("getVaccinePat","GET","/vaccinepats/{VaccinePatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listVaccinePats","GET","/vaccinepats","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createVaccinePat","POST","/vaccinepats","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateVaccinePat","PUT","/vaccinepats/{VaccinePatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteVaccinePat","DELETE","/vaccinepats/{VaccinePatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteVaccinePat","DELETE","/vaccinepats/{VaccinePatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.VaccineObs),"vaccineobs","/vaccineobses","VaccineObsNum",new[] {
 					new ApiRowColumn("VaccineObsNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("VaccinePatNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2414,9 +2670,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MethodCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getVaccineObs","GET","/vaccineobses/{VaccineObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listVaccineObses","GET","/vaccineobses","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createVaccineObs","POST","/vaccineobses","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateVaccineObs","PUT","/vaccineobses/{VaccineObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteVaccineObs","DELETE","/vaccineobses/{VaccineObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteVaccineObs","DELETE","/vaccineobses/{VaccineObsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrSummaryCcd),"ehrsummaryccd","/ehrsummaryccds","EhrSummaryCcdNum",new[] {
 					new ApiRowColumn("EhrSummaryCcdNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
@@ -2425,8 +2683,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("EmailAttachNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
 				},
 					get:new ApiOperation("getEhrSummaryCcd","GET","/ehrsummaryccds/{EhrSummaryCcdNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrSummaryCcds","GET","/ehrsummaryccds","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrSummaryCcd","POST","/ehrsummaryccds","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrSummaryCcd","DELETE","/ehrsummaryccds/{EhrSummaryCcdNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrSummaryCcd","DELETE","/ehrsummaryccds/{EhrSummaryCcdNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ChartModule",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrTrigger),"ehrtrigger","/ehrtriggers","EhrTriggerNum",new[] {
 					new ApiRowColumn("EhrTriggerNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -2446,9 +2706,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Cardinality",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumMatchCardinality),
 				},
 					get:new ApiOperation("getEhrTrigger","GET","/ehrtriggers/{EhrTriggerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrTriggers","GET","/ehrtriggers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrTrigger","POST","/ehrtriggers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrTrigger","PUT","/ehrtriggers/{EhrTriggerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrTrigger","DELETE","/ehrtriggers/{EhrTriggerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrTrigger","DELETE","/ehrtriggers/{EhrTriggerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.CDSPermission),"cdspermission","/cdspermissions","CDSPermissionNum",new[] {
 					new ApiRowColumn("CDSPermissionNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("UserNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2464,8 +2726,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("VitalCDS",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getCDSPermission","GET","/cdspermissions/{CDSPermissionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listCDSPermissions","GET","/cdspermissions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createCDSPermission","POST","/cdspermissions","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateCDSPermission","PUT","/cdspermissions/{CDSPermissionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"SecurityAdmin",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					update:new ApiOperation("updateCDSPermission","PUT","/cdspermissions/{CDSPermissionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"SecurityAdmin",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ReminderRule),"reminderrule","/reminderrules","ReminderRuleNum",new[] {
 					new ApiRowColumn("ReminderRuleNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ReminderCriterion",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumEhrCriterion),
@@ -2474,9 +2738,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Message",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getReminderRule","GET","/reminderrules/{ReminderRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listReminderRules","GET","/reminderrules","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createReminderRule","POST","/reminderrules","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateReminderRule","PUT","/reminderrules/{ReminderRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteReminderRule","DELETE","/reminderrules/{ReminderRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteReminderRule","DELETE","/reminderrules/{ReminderRuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EduResource),"eduresource","/eduresources","EduResourceNum",new[] {
 					new ApiRowColumn("EduResourceNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("DiseaseDefNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2488,9 +2754,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SmokingSnoMed",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEduResource","GET","/eduresources/{EduResourceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEduResources","GET","/eduresources","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEduResource","POST","/eduresources","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEduResource","PUT","/eduresources/{EduResourceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEduResource","DELETE","/eduresources/{EduResourceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEduResource","DELETE","/eduresources/{EduResourceNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EhrProvKey),"ehrprovkey","/ehrprovkeys","EhrProvKeyNum",new[] {
 					new ApiRowColumn("EhrProvKeyNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2502,16 +2770,20 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("YearValue",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEhrProvKey","GET","/ehrprovkeys/{EhrProvKeyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEhrProvKeys","GET","/ehrprovkeys","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEhrProvKey","POST","/ehrprovkeys","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEhrProvKey","PUT","/ehrprovkeys/{EhrProvKeyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEhrProvKey","DELETE","/ehrprovkeys/{EhrProvKeyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEhrProvKey","DELETE","/ehrprovkeys/{EhrProvKeyNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.OIDInternal),"oidinternal","/oidinternals","OIDInternalNum",new[] {
 					new ApiRowColumn("OIDInternalNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("IDType",ApiRowKind.Enum,ApiRowUse.Update,apiRowEnum:_enumIdentifierType),
 					new ApiRowColumn("IDRoot",ApiRowKind.Text,ApiRowUse.Update),
 				},
 					get:new ApiOperation("getOIDInternal","GET","/oidinternals/{OIDInternalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
-					update:new ApiOperation("updateOIDInternal","PUT","/oidinternals/{OIDInternalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject))),
+					list:new ApiOperation("listOIDInternals","GET","/oidinternals","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateOIDInternal","PUT","/oidinternals/{OIDInternalNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.VaccineDef),"vaccinedef","/vaccinedefs","VaccineDefNum",new[] {
 					new ApiRowColumn("VaccineDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CVXCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -2519,36 +2791,44 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("DrugManufacturerNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getVaccineDef","GET","/vaccinedefs/{VaccineDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listVaccineDefs","GET","/vaccinedefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createVaccineDef","POST","/vaccinedefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateVaccineDef","PUT","/vaccinedefs/{VaccineDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteVaccineDef","DELETE","/vaccinedefs/{VaccineDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteVaccineDef","DELETE","/vaccinedefs/{VaccineDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.DrugManufacturer),"drugmanufacturer","/drugmanufacturers","DrugManufacturerNum",new[] {
 					new ApiRowColumn("DrugManufacturerNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ManufacturerName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("ManufacturerCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDrugManufacturer","GET","/drugmanufacturers/{DrugManufacturerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDrugManufacturers","GET","/drugmanufacturers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDrugManufacturer","POST","/drugmanufacturers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDrugManufacturer","PUT","/drugmanufacturers/{DrugManufacturerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDrugManufacturer","DELETE","/drugmanufacturers/{DrugManufacturerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDrugManufacturer","DELETE","/drugmanufacturers/{DrugManufacturerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.DrugUnit),"drugunit","/drugunits","DrugUnitNum",new[] {
 					new ApiRowColumn("DrugUnitNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("UnitIdentifier",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("UnitText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getDrugUnit","GET","/drugunits/{DrugUnitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listDrugUnits","GET","/drugunits","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createDrugUnit","POST","/drugunits","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateDrugUnit","PUT","/drugunits/{DrugUnitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteDrugUnit","DELETE","/drugunits/{DrugUnitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteDrugUnit","DELETE","/drugunits/{DrugUnitNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SchoolClass),"schoolclass","/schoolclasses","SchoolClassNum",new[] {
 					new ApiRowColumn("SchoolClassNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("GradYear",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getSchoolClass","GET","/schoolclasses/{SchoolClassNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSchoolClasses","GET","/schoolclasses","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSchoolClass","POST","/schoolclasses","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSchoolClass","PUT","/schoolclasses/{SchoolClassNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSchoolClass","DELETE","/schoolclasses/{SchoolClassNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSchoolClass","DELETE","/schoolclasses/{SchoolClassNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.SchoolCourse),"schoolcourse","/schoolcourses","SchoolCourseNum",new[] {
 					new ApiRowColumn("SchoolCourseNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("CourseID",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -2559,9 +2839,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("GradingScaleNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getSchoolCourse","GET","/schoolcourses/{SchoolCourseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listSchoolCourses","GET","/schoolcourses","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createSchoolCourse","POST","/schoolcourses","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateSchoolCourse","PUT","/schoolcourses/{SchoolCourseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteSchoolCourse","DELETE","/schoolcourses/{SchoolCourseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteSchoolCourse","DELETE","/schoolcourses/{SchoolCourseNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ReqNeeded),"reqneeded","/reqneededs","ReqNeededNum",new[] {
 					new ApiRowColumn("ReqNeededNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace),
@@ -2569,11 +2851,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("SchoolClassNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update|ApiRowUse.Replace,isNullable:true),
 				},
 					get:new ApiOperation("getReqNeeded","GET","/reqneededs/{ReqNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listReqNeededs","GET","/reqneededs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createReqNeeded","POST","/reqneededs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateReqNeeded","PUT","/reqneededs/{ReqNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteReqNeeded","DELETE","/reqneededs/{ReqNeededNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
 					getAll:new ApiOperation("getAllReqNeededs","GET","/reqneededs/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceReqNeededs","PUT","/reqneededs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SchoolCourseDefNum"]="a course definition of a later schema (25.3), which the program does not have",
 					}),
@@ -2590,18 +2874,22 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ProcNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getReqStudent","GET","/reqstudents/{ReqStudentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listReqStudents","GET","/reqstudents","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createReqStudent","POST","/reqstudents","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateReqStudent","PUT","/reqstudents/{ReqStudentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteReqStudent","DELETE","/reqstudents/{ReqStudentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteReqStudent","DELETE","/reqstudents/{ReqStudentNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.GradingScale),"gradingscale","/gradingscales","GradingScaleNum",new[] {
 					new ApiRowColumn("GradingScaleNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ScaleType",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumEnumScaleType),
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getGradingScale","GET","/gradingscales/{GradingScaleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listGradingScales","GET","/gradingscales","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createGradingScale","POST","/gradingscales","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateGradingScale","PUT","/gradingscales/{GradingScaleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteGradingScale","DELETE","/gradingscales/{GradingScaleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteGradingScale","DELETE","/gradingscales/{GradingScaleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.GradingScaleItem),"gradingscaleitem","/gradingscaleitems","GradingScaleItemNum",new[] {
 					new ApiRowColumn("GradingScaleItemNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("GradingScaleNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2610,9 +2898,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getGradingScaleItem","GET","/gradingscaleitems/{GradingScaleItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listGradingScaleItems","GET","/gradingscaleitems","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createGradingScaleItem","POST","/gradingscaleitems","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateGradingScaleItem","PUT","/gradingscaleitems/{GradingScaleItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteGradingScaleItem","DELETE","/gradingscaleitems/{GradingScaleItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteGradingScaleItem","DELETE","/gradingscaleitems/{GradingScaleItemNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EvaluationDef),"evaluationdef","/evaluationdefs","EvaluationDefNum",new[] {
 					new ApiRowColumn("EvaluationDefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("SchoolCourseNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2620,9 +2910,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("GradingScaleNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getEvaluationDef","GET","/evaluationdefs/{EvaluationDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEvaluationDefs","GET","/evaluationdefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEvaluationDef","POST","/evaluationdefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEvaluationDef","PUT","/evaluationdefs/{EvaluationDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteEvaluationDef","DELETE","/evaluationdefs/{EvaluationDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SchoolCourseDefNum"]="a course definition of a later schema (25.4), which the program does not have",
 					}),
@@ -2636,9 +2928,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MaxPointsPoss",ApiRowKind.Number,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEvaluationCriterionDef","GET","/evaluationcriteriondefs/{EvaluationCriterionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEvaluationCriterionDefs","GET","/evaluationcriteriondefs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEvaluationCriterionDef","POST","/evaluationcriteriondefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEvaluationCriterionDef","PUT","/evaluationcriteriondefs/{EvaluationCriterionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEvaluationCriterionDef","DELETE","/evaluationcriteriondefs/{EvaluationCriterionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEvaluationCriterionDef","DELETE","/evaluationcriteriondefs/{EvaluationCriterionDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Evaluation),"evaluation","/evaluations","EvaluationNum",new[] {
 					new ApiRowColumn("EvaluationNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("InstructNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
@@ -2652,9 +2946,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("Notes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEvaluation","GET","/evaluations/{EvaluationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEvaluations","GET","/evaluations","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEvaluation","POST","/evaluations","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEvaluation","PUT","/evaluations/{EvaluationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteEvaluation","DELETE","/evaluations/{EvaluationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["GradeOverride"]="a grade of a later schema (25.4) in place of the computed one, which the program does not have",
 					}),
@@ -2671,9 +2967,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("MaxPointsPoss",ApiRowKind.Number,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getEvaluationCriterion","GET","/evaluationcriterions/{EvaluationCriterionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listEvaluationCriterions","GET","/evaluationcriterions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createEvaluationCriterion","POST","/evaluationcriterions","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AdminDentalEvaluations",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateEvaluationCriterion","PUT","/evaluationcriterions/{EvaluationCriterionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AdminDentalEvaluations",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
-					delete:new ApiOperation("deleteEvaluationCriterion","DELETE","/evaluationcriterions/{EvaluationCriterionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AdminDentalEvaluations",typeRequest:null,typeResponse:null)),
+					delete:new ApiOperation("deleteEvaluationCriterion","DELETE","/evaluationcriterions/{EvaluationCriterionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AdminDentalEvaluations",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Provider),"provider","/providers","ProvNum",new[] {
 					new ApiRowColumn("ProvNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Abbr",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -2718,8 +3016,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("ClaimFormNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
 				},
 					get:new ApiOperation("getProvider","GET","/providers/{ProvNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listProviders","GET","/providers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createProvider","POST","/providers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ProviderAdd",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateProvider","PUT","/providers/{ProvNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ProviderEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["StateLicense"]="a default number, saved with the provider's numbers (ProviderEdit)",
 						["DEANum"]="a default number, saved with the provider's numbers (ProviderEdit)",
@@ -2769,9 +3069,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("EmailAliasOverride",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getClinic","GET","/clinics/{ClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listClinics","GET","/clinics","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createClinic","POST","/clinics","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClinicEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateClinic","PUT","/clinics/{ClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClinicEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteClinic","DELETE","/clinics/{ClinicNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClinicEdit",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["MedLabAccountNum"]="saved beside the clinic (ClinicEdit)",
 						["SmsContractDate"]="no window changes it",
@@ -2789,9 +3091,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("UpdateBlocked",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getReplicationServer","GET","/replicationservers/{ReplicationServerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listReplicationServers","GET","/replicationservers","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createReplicationServer","POST","/replicationservers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ReplicationSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateReplicationServer","PUT","/replicationservers/{ReplicationServerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ReplicationSetup,Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteReplicationServer","DELETE","/replicationservers/{ReplicationServerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ReplicationSetup",typeRequest:null,typeResponse:null),
+					rowsOfPage:1000,
 					notServed:new Dictionary<string,string> {
 						["SlaveMonitor"]="the server's own mark of its failures, never saved by a window",
 					}),

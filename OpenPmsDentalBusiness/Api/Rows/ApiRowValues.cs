@@ -291,6 +291,27 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return row;
 		}
 
+		///<summary>A row that was read to be used (ApiRowReads), as the database holds it: as FromJson, but a text and a number are the answer's own. FromJson makes of them what a save would store (a note
+		///without its long blank runs, a number with the column's decimal places), and the program's own read does not. The columns that the API does not serve are as in a new row (0 can mean something: a grade), and not known, as those left out.
+		///Throws ApiException (invalid_answer).</summary>
+		public static TableBase FromRead(ApiRowTable apiRowTable,JsonObject jsonObject,string operationId) {
+			TableBase row=FromJson(apiRowTable,jsonObject,operationId);
+			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => !row.IsColumnNotKnown(x.Column.Name))) {
+				JsonNode? jsonNode=jsonObject[apiRowField.Column.Name];
+				if(apiRowField.Column.Kind==ApiRowKind.Text) {
+					apiRowField.FieldInfo.SetValue(row,jsonNode?.GetValue<string>()??"");
+				}
+				else if(apiRowField.Column.Kind==ApiRowKind.Number && apiRowField.FieldInfo.FieldType!=typeof(float)) {
+					apiRowField.FieldInfo.SetValue(row,Convert.ChangeType(jsonNode!.GetValue<double>(),apiRowField.FieldInfo.FieldType,CultureInfo.InvariantCulture));
+				}
+			}
+			foreach(ApiRowField apiRowField in apiRowTable.FieldsNotServed.Where(x => x.FieldInfo.FieldType==typeof(string))) {
+				apiRowField.FieldInfo.SetValue(row,"");//the program's rows have no null text
+			}
+			row.SetColumnsNotKnown(apiRowTable.Fields.Select(x => x.Column.Name).Where(x => row.IsColumnNotKnown(x)).Concat(apiRowTable.NotServed.Keys).ToArray());
+			return row;
+		}
+
 		private static object ToFieldValue(ApiRowField apiRowField,object? value) {
 			Type type=apiRowField.FieldInfo.FieldType;
 			switch(apiRowField.Column.Kind) {
