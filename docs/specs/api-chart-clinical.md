@@ -542,6 +542,10 @@ empty list the same way whether the patient ticked None or left it alone, so Non
 *Allergies and problems:* the same can happen, but only with a form filled elsewhere, or with an entry that came into the chart or was changed after the form. In the program their boxes are always filled from the chart, with no setting
 against it, and an eForm that is imported by itself is always one of these, imported at once. In the other cases an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before. A sheet stops by a No only, which is an answer.
 
+*An allergy that the patient erased* from the typed box (owner, 2026-12-27: "Point it out"). It stayed active and nobody was told. The import window lists it as `(removed)`, `(tick to mark inactive)`, without a tick, only when the form had
+shown it (as above) and the box can hold it. Problems were treated otherwise and still are: the window ticks a problem that was erased. In an eForm that is imported by itself both have the gap: nothing is stopped, and the message and the
+Audit Trail now name them, `Allergies left in the chart (the patient removed them from the form): Penicillin`, also when the emptied box is all that the form has to import.
+
 *Text of Other, decided.* Reconcile Problems shows a problem of the patient that was entered as Other with its text, "Other - Vertigo", as the import window does. The list below it has the text in its Notes.
 
 *Not decided:* whether a name that contains the other one ("Penicillin" and "Penicillin V Potassium", "Lisinopril" and "Lisinopril 10 MG Oral Tablet") is pointed out too (now it is not, unless only a strength is left over); whether what the patient no

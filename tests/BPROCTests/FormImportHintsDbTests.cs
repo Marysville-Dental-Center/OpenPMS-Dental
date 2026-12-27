@@ -55,7 +55,7 @@ namespace BPROCTests {
 			Import(NewMedForm(null,("Hydralazine","25 mg"),("Hydroxyzine","10 mg")),action:(form,grid) =>
 				Assert.AreEqual("Hydroxyzine (10 mg) | (add)"+HintPat("Hydralazine")+" | X",GetRowAdded(grid,"Hydroxyzine (10 mg)")));
 			Assert.IsTrue(IsTaken(medicationPat));
-			CollectionAssert.AreEquivalent(new[] { "Hydralazine","Hydroxyzine" },MedicationPats.Refresh(_patNum,includeDiscontinued:false).Select(x => x.MedDescript).ToList());
+			CollectionAssert.AreEquivalent(new[] { "Hydralazine","Hydroxyzine" },NameLikeness.GetNames(MedicationPats.Refresh(_patNum,includeDiscontinued:false)));
 		}
 
 		///<summary>The practice's list has the name: found, and nothing to say. It has almost the name: the entry would come in beside it, as text.</summary>
@@ -221,10 +221,11 @@ namespace BPROCTests {
 			MedicationPat medicationPatA=NewMed(Unique("Text A"));
 			MedicationPat medicationPatB=NewMed(Unique("Text B"));
 			MedicationPat medicationPatC=NewMed(Unique("Text C"));
+			string typed=Unique("Pollen");
 			EForm NewForm(EFormMedListLayout eFormMedListLayout,string valueString) {
 				EForm eForm=NewMedForm(eFormMedListLayout,(medicationPatA.MedDescript,""));
 				eForm.ListEFormFields[0].ValueString=valueString??eForm.ListEFormFields[0].ValueString;
-				eForm.ListEFormFields.Add(Typed("allergiesOther",Unique("Pollen")));
+				eForm.ListEFormFields.Add(Typed("allergiesOther",typed));
 				eForm.ListEFormFields[1].AutoImport=true;
 				return eForm;
 			}
@@ -232,7 +233,7 @@ namespace BPROCTests {
 			string line="Medications left in the chart (the form did not show them to the patient, and they are not on it): "+medicationPatB.MedDescript+"; "+medicationPatC.MedDescript;
 			CollectionAssert.AreEqual(new[] { line },listNotImported);
 			Assert.IsTrue(new[] { medicationPatA,medicationPatB,medicationPatC }.All(IsTaken));
-			Assert.AreEqual(line+"\r\nAsk the patient, then use Import on the form to stop the ones they no longer take.",EFormImport.GetNotImportedMessage(listNotImported));
+			Assert.AreEqual(line+"\r\nAsk the patient, then use Import on the form to stop the ones that no longer apply.",EFormImport.GetNotImportedMessage(listNotImported));
 			StringAssert.EndsWith(DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString(),"\r\n"+line);
 			//Nothing to tell: the list was filled from the chart, says nothing, or is set not to be imported.
 			foreach(EForm eForm in new[] { NewForm(new EFormMedListLayout(),null!),NewForm(new EFormMedListLayout { PrefillCol1=false },""),
@@ -243,6 +244,83 @@ namespace BPROCTests {
 			}
 		}
 		#endregion Not known to have been shown
+
+		#region Removed from the typed box
+		///<summary>An allergy that the patient erased: listed as removed, without a tick, and stopped only when staff tick it. Not one the box can't hold, nor one that the form had not shown.</summary>
+		[TestMethod]
+		public void EForm_AnAllergyThatThePatientErased_IsOfferedToStop_WithoutATick() {
+			string kept=Unique("Latex");
+			string box=Unique("Pollen");
+			Allergy allergyErased=NewAllergy(Unique("Penicillin"));
+			Allergy allergyOther=NewAllergy("Other","Kiwi");
+			Allergy allergyComma=NewAllergy("Other","Nuts, all kinds");
+			NewAllergy(kept);
+			NewAllergy(box);
+			string erased=AllergyDefs.GetOne(allergyErased.AllergyDefNum).Description;
+			EForm eForm=NewEForm(Field("allergy:"+box,""),Typed("allergiesOther",""));
+			EFormFiller.FillFields(eForm);
+			CollectionAssert.AreEquivalent(new[] { erased,"Kiwi",kept },HealthImportMatch.SplitTyped(eForm.ListEFormFields[1].ValueString),"What the patient was shown.");
+			eForm.ListEFormFields[1].ValueString=kept.ToLower();
+			Assert.AreEqual(0,Import(eForm,action:(form,grid) => {
+				Assert.AreEqual(erased+" | (removed) | (tick to mark inactive) | ",GetRow(grid,erased));
+				Assert.AreEqual("Other - Kiwi | (removed) | (tick to mark inactive) | ",GetRow(grid,"Other - Kiwi"));
+				foreach(string current in new[] { kept,box,"Other - Nuts, all kinds" }) {
+					Assert.AreEqual(current+" |  |  | ",GetRow(grid,current));
+				}
+			}).Count);
+			Assert.IsTrue(IsActive(allergyErased) && IsActive(allergyOther));
+			eForm.Status=EnumEFormStatus.Filled;
+			Import(eForm,action:(form,grid) => Assert.AreEqual(erased+" |  |  | ",GetRow(grid,erased),"Filled elsewhere: not known to have been shown."),isImported:false);
+			eForm.Status=EnumEFormStatus.None;
+			Import(eForm,action:(form,grid) => Click(form,grid,x => x.Cells[1].Text==erased));
+			Assert.IsFalse(IsActive(allergyErased),"Staff ticked it.");
+			Assert.IsTrue(IsActive(allergyOther) && IsActive(allergyComma));
+		}
+
+		///<summary>None stops all, once, as before.</summary>
+		[TestMethod]
+		public void EForm_NoneAndAnEmptyBox_StopTheAllergies() {
+			Allergy allergy=NewAllergy(Unique("Penicillin"));
+			CollectionAssert.AreEqual(new[] { "Stop "+allergy.AllergyNum },Import(NewEForm(Field("allergiesNone","X"),Typed("allergiesOther",""))));
+			Assert.IsFalse(IsActive(allergy));
+		}
+
+		///<summary>By itself nothing is stopped, for problems neither; staff are told, also when the emptied boxes are all there is to import. What None has stopped is not named.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void EForm_ByItself_WhatThePatientErased_IsTold(bool isAllErased) {
+			Allergy allergyErased=NewAllergy("Other","Fenwickine");
+			Disease diseaseErased=NewProblem(Unique("Gout"));
+			string problem=DiseaseDefs.GetName(diseaseErased.DiseaseDefNum);
+			string kept=Unique("Asthma");
+			NewProblem(kept);
+			EForm eForm=NewEForm(Typed("allergiesOther",""),Typed("problemsOther",isAllErased ? "" : kept));
+			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
+			Assert.AreEqual(0,EFormImport.ImportAutoFields(eForm,out List<string> listNotImported).Count);
+			List<string> listLines=new List<string> { "Allergies left in the chart (the patient removed them from the form): Fenwickine",
+				"Problems left in the chart (the patient removed them from the form): "+problem+(isAllErased ? "; "+kept : "") };
+			CollectionAssert.AreEqual(listLines,listNotImported);
+			Assert.IsTrue(IsActive(allergyErased) && IsActive(diseaseErased));
+			Assert.AreEqual(string.Join("\r\n",listLines)+"\r\nAsk the patient, then use Import on the form to stop the ones that no longer apply.",EFormImport.GetNotImportedMessage(listNotImported));
+			StringAssert.EndsWith(DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString(),
+				": 0 change(s).\r\n"+string.Join("\r\n",listLines));
+			eForm.ListEFormFields.AddRange(new[] { Field("allergiesNone","X"),Field("problemsNone","X") });
+			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
+			eForm.ListEFormFields[1].ValueString="";
+			EFormImport.ImportAutoFields(eForm,out listNotImported);
+			Assert.AreEqual(0,listNotImported.Count);
+			Assert.IsFalse(IsActive(allergyErased) || IsActive(diseaseErased));
+		}
+
+		///<summary>A box that is not imported by itself: the import window shows it to staff, and a form without one that is imports nothing.</summary>
+		[TestMethod]
+		public void EForm_ByItself_ABoxThatIsNotImported_SaysNothing() {
+			NewAllergy(Unique("Latex"));
+			EFormImport.ImportAutoFields(NewEForm(Typed("allergiesOther","")),out List<string> listNotImported);
+			Assert.AreEqual(0,listNotImported.Count);
+		}
+		#endregion Removed from the typed box
 
 		///<summary>What was not imported is still said first, and in its own words.</summary>
 		[TestMethod]

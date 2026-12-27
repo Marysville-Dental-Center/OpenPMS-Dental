@@ -66,8 +66,46 @@ namespace OpenPmsDentalBusiness {
 			return "Problems not set inactive (No to \"Other\", and the patient has several)";
 		}
 
-		///<summary>The start of the line of the medications that the patient has and did not put on a list that began empty.</summary>
+		///<summary>The starts of the lines of what stays in the chart though the form lacks it: medications that the patient did not put on a list that began empty, and allergies and problems that they
+		///took off the typed box.</summary>
 		private const string MEDS_NOT_ON_FORM="Medications left in the chart (the form did not show them to the patient, and they are not on it): ";
+		private const string ALLERGIES_REMOVED="Allergies left in the chart (the patient removed them from the form): ";
+		private const string PROBLEMS_REMOVED="Problems left in the chart (the patient removed them from the form): ";
+
+		private static bool IsLeftInChart(string line) {
+			return new[] { MEDS_NOT_ON_FORM,ALLERGIES_REMOVED,PROBLEMS_REMOVED }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
+		}
+
+		///<summary>The typed box of allergies or problems, when it is imported by itself. An emptied one too, which GetAutoImportFields leaves out. Null when there is none.</summary>
+		private static EFormField GetTypedField(EForm eForm,string dbLink) {
+			return eForm.ListEFormFields.Find(x => x.DbLink==dbLink && x.AutoImport && !x.IsHiddenCondit && EFormFieldsAvailable.IsAutoImportAllowed(x.DbLink));
+		}
+
+		///<summary>What the patient took off the typed boxes of a form that is imported by itself. Nothing is stopped by it: the staff learn it, and choose. Call after the import: what None or a No has
+		///stopped is not named.</summary>
+		private static List<string> GetRemovedTexts(EForm eForm,long patNum) {
+			List<string> listLines=new List<string>();
+			List<string> GetChecks(string link) => eForm.ListEFormFields.FindAll(x => x.DbLink.StartsWith(link,StringComparison.Ordinal)).ConvertAll(x => x.DbLink.Substring(link.Length));
+			void AddLine(string start,List<string> listNames) {
+				if(listNames.Count>0) {
+					listLines.Add(start+string.Join("; ",listNames));
+				}
+			}
+			EFormField eFormFieldAllergies=GetTypedField(eForm,"allergiesOther");
+			if(eFormFieldAllergies!=null) {
+				List<string> listChecks=GetChecks("allergy:");
+				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
+				AddLine(ALLERGIES_REMOVED,NameLikeness.GetNames(Allergies.GetAll(patNum,showInactive:false).FindAll(x => HealthImportMatch.WasShown(eForm,x.DateTStamp)
+					&& HealthImportMatch.IsNotTyped(eFormFieldAllergies.ValueString,listChecks,listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)),listAllergyDefs));
+			}
+			EFormField eFormFieldProblems=GetTypedField(eForm,"problemsOther");
+			if(eFormFieldProblems!=null) {
+				List<string> listChecks=GetChecks("problem:");
+				AddLine(PROBLEMS_REMOVED,NameLikeness.GetNames(Diseases.Refresh(patNum,showActiveOnly:true).FindAll(x => HealthImportMatch.WasShown(eForm,x.DateTStamp)
+					&& HealthImportMatch.IsNotTyped(eFormFieldProblems.ValueString,listChecks,DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote))));
+			}
+			return listLines;
+		}
 
 		///<summary>An import by itself never stops or adds a medication. When the list began empty, the staff learn which ones the patient did not name; blank when there are none.</summary>
 		private static string GetMedsNotOnFormText(EForm eForm,long patNum) {
@@ -135,13 +173,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<string> listNamesToCheck=listNotImported.FindAll(x => x.StartsWith(CHECK_NAME,StringComparison.Ordinal));
 			List<string> listMessages=new List<string>();
-			List<string> listMedsNotOnForm=listNotImported.FindAll(x => x.StartsWith(MEDS_NOT_ON_FORM,StringComparison.Ordinal));
-			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x) && !listMedsNotOnForm.Contains(x))));
+			List<string> listLeftInChart=listNotImported.FindAll(x => IsLeftInChart(x));
+			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x) && !listLeftInChart.Contains(x))));
 			if(listNamesToCheck.Count>0) {
 				listMessages.Add(Lans.g("EFormImport","These names may be misspelled, or be in the chart twice:")+"\r\n"+string.Join("\r\n",listNamesToCheck));
 			}
-			if(listMedsNotOnForm.Count>0) {
-				listMessages.Add(string.Join("\r\n",listMedsNotOnForm)+"\r\n"+Lans.g("EFormImport","Ask the patient, then use Import on the form to stop the ones they no longer take."));
+			if(listLeftInChart.Count>0) {
+				listMessages.Add(string.Join("\r\n",listLeftInChart)+"\r\n"+Lans.g("EFormImport","Ask the patient, then use Import on the form to stop the ones that no longer apply."));
 			}
 			return string.Join("\r\n\r\n",listMessages.Where(x => x!=""));
 		}
@@ -341,7 +379,7 @@ namespace OpenPmsDentalBusiness {
 			listNotImported=new List<string>();
 			List<string> listChangesAll=new List<string>();
 			List<EFormField> listEFormFields=GetAutoImportFields(eForm);
-			if(listEFormFields.Count==0) {
+			if(listEFormFields.Count==0 && GetTypedField(eForm,"allergiesOther")==null && GetTypedField(eForm,"problemsOther")==null) {
 				return listChangesAll;
 			}
 			Patient patientOld=Patients.GetPat(eForm.PatNum);
@@ -349,6 +387,11 @@ namespace OpenPmsDentalBusiness {
 				return listChangesAll;
 			}
 			string strSource="eForm #"+eForm.EFormNum+" ("+eForm.Description+")";
+			if(listEFormFields.Count==0) {//only a typed box that the patient emptied
+				AddLeftInChart(eForm,patientOld.PatNum,listNotImported);
+				LogAutoImport(patientOld.PatNum,strSource,listChangesAll,listNotImported);
+				return listChangesAll;
+			}
 			Patient patient=patientOld.Copy();
 			PatientNote patientNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
 			PatientNote patientNoteOld=patientNote.Copy();
@@ -385,10 +428,7 @@ namespace OpenPmsDentalBusiness {
 				listChangesAll.AddRange(listChangesProblems);
 			}
 			listNotImported.AddRange(listNamesToCheck);
-			string medsNotOnForm=GetMedsNotOnFormText(eForm,patient.PatNum);
-			if(medsNotOnForm!="") {
-				listNotImported.Add(medsNotOnForm);
-			}
+			AddLeftInChart(eForm,patient.PatNum,listNotImported);
 			EFormField eFormFieldReferral=listEFormFields.Find(x => x.DbLink=="referredFrom");
 			if(eFormFieldReferral!=null && !isRouted) {
 				string changeReferral=ImportReferredFrom(patient.PatNum,eFormFieldReferral.ValueString);
@@ -404,15 +444,29 @@ namespace OpenPmsDentalBusiness {
 				List<InsPickImportResult> listInsPickImportResults=ImportInsPickFields(eForm,listEFormFieldsInsPick);
 				listChangesAll.AddRange(listInsPickImportResults.FindAll(x => x.IsCreated).Select(x => x.Description));
 			}
-			if(listChangesAll.Count>0 || listNotImported.Count>0) {
-				//ODOPTS: the entries skipped for EFormImportAllergiesAsOther or EFormImportProblemsAsOther off are listed after the count, not in it.
-				string logText="Auto import from "+strSource+": "+listChangesAll.Count+" change(s).";
-				if(listNotImported.Count>0) {
-					logText+="\r\n"+string.Join("\r\n",listNotImported);
-				}
-				SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patient.PatNum,logText);
-			}
+			LogAutoImport(patient.PatNum,strSource,listChangesAll,listNotImported);
 			return listChangesAll;
+		}
+
+		///<summary>After the import: what the form lacks and the chart still has.</summary>
+		private static void AddLeftInChart(EForm eForm,long patNum,List<string> listNotImported) {
+			listNotImported.AddRange(GetRemovedTexts(eForm,patNum));
+			string medsNotOnForm=GetMedsNotOnFormText(eForm,patNum);
+			if(medsNotOnForm!="") {
+				listNotImported.Add(medsNotOnForm);
+			}
+		}
+
+		private static void LogAutoImport(long patNum,string strSource,List<string> listChangesAll,List<string> listNotImported) {
+			if(listChangesAll.Count==0 && listNotImported.Count==0) {
+				return;
+			}
+			//ODOPTS: the entries skipped for EFormImportAllergiesAsOther or EFormImportProblemsAsOther off are listed after the count, not in it.
+			string logText="Auto import from "+strSource+": "+listChangesAll.Count+" change(s).";
+			if(listNotImported.Count>0) {
+				logText+="\r\n"+string.Join("\r\n",listNotImported);
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patNum,logText);
 		}
 
 		///<summary>MA-ROUTE-CHART: the allergy and problem fields through the OpenPMS API. A refusal is reported with what was not imported.</summary>

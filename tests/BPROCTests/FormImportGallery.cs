@@ -1,4 +1,4 @@
-// The pictures of the import of a form and of Reconcile Problems (docs/specs/api-chart-clinical.md, 4.18): names that look almost alike, medications of a list that began empty, and the text of a
+// The pictures of the import of a form and of Reconcile Problems (docs/specs/api-chart-clinical.md, 4.18): names that look almost alike, an allergy that was erased, medications of a list that began empty, and the text of a
 // problem entered as Other, at 100% and at 150% by the program's own zoom. The pictures from before are made with the windows' earlier sources.
 // Opt-in: OPMS_FORM_IMPORT_GALLERY names the folder of the pictures. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -35,6 +35,9 @@ namespace BPROCTests {
 			}
 			AllergyDef allergyDef=new AllergyDef { Description="Penicillin",UniiCode="" };
 			AllergyDefs.Insert(allergyDef);
+			AllergyDef allergyDefErased=new AllergyDef { Description="Codeine",UniiCode="" };
+			AllergyDefs.Insert(allergyDefErased);
+			Allergies.Insert(new Allergy { PatNum=patient.PatNum,AllergyDefNum=allergyDefErased.AllergyDefNum,Reaction="",StatusIsActive=true });
 			long diseaseDefNumOther=0;
 			foreach(string name in new[] { "Asthma","Other" }) {
 				DiseaseDef diseaseDef=DiseaseDefs.GetForName(name);

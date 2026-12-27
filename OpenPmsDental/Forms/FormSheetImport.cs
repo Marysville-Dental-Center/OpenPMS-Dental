@@ -1701,9 +1701,16 @@ namespace OpenPmsDental {
 						}
 						_listImportRows.Add(importRow);
 					}//for
-					//Second loop here could consider which ones to remove, but this doesn't seem very useful.
-					//It would make more sense for a problem or certainly for a med.
-					//But nobody stops having an allergy, so ignore this for now.
+					//Second loop to consider which ones the patient removed. Nobody stops having an allergy, so staff decide: it is listed without a tick.
+					for(int a=0;a<listAllergiesPat.Count;a++){
+						if(isCheckedAllergiesNone==true || !HealthImportMatch.WasShown(EFormCur,listAllergiesPat[a].DateTStamp)) {
+							continue;//None has stopped it already, or the patient did not see it there
+						}
+						string strAllergyDef=listAllergyDefs.Find(x=>x.AllergyDefNum==listAllergiesPat[a].AllergyDefNum)?.Description;
+						if(HealthImportMatch.IsNotTyped(fieldVal,listStrAllergiesChecks,strAllergyDef,listAllergiesPat[a].Reaction)) {
+							SetRemove(listAllergiesPat[a],"(removed)",isTicked:false);
+						}
+					}
 				}//if allergiesOther
 				List<EFormField> listEFormFieldsAllergyCheck=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("allergy:"));
 				//Allergy checkboxes and radiobuttons:

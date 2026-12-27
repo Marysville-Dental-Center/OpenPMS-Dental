@@ -1005,6 +1005,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   listed without a tick: tick the ones that the patient no longer takes. The same goes for a medication, allergy or problem that came into the chart, or was changed there, after the form was filled, and for forms that were not filled
   in the program: what they had shown is not known. A No and a None of the patient are ticked as before. When such an eForm is imported by itself, the message after you save it, and the Audit Trail, name the medications that
   are not on it; it never stopped medications, and still does not.
+- **An allergy that the patient erases on an eForm is pointed out.** It stayed active and nothing said so. The import window lists it as "(removed)", without a tick: tick it if the patient no longer has it. When an eForm is imported by
+  itself, the message after you save it, and the Audit Trail, name the allergies and problems that the patient erased; they stay active until you stop them.
 - Importing a medical history sheet: a medication the patient typed, and that you pick from the list, is no longer added a second time when the patient has it already.
 - eForms: an allergy or problem that the patient types beside its own empty check box, in another spelling, is no longer set inactive by the box.
 - Importing a form: an allergy or problem whose entry in the list was hidden and made anew under the same name is no longer added to the patient a second time, and a No to it stops the one the patient has.

@@ -195,6 +195,8 @@ program, before the import, from the same request. Tests: `NameLikenessTests` (t
 it was filled too; and an entry that came or changed after `DateTimeShown` was not on it. What is not known to have been shown is offered without a tick. An eForm that is imported by itself names those medications to staff
 (`EFormImport.GetMedsNotOnFormText`).
 
+**An allergy that was erased** from the typed box is offered without a tick (`HealthImportMatch.IsNotTyped` with `WasShown`); an eForm that is imported by itself names erased allergies and problems (`EFormImport.GetRemovedTexts`).
+
 **Text of Other:** Reconcile Problems shows it in the list of the patient's problems (`FormReconcileProblem.GetProblemName`), as the import window does. Pictures: `FormImportGallery` (opt-in).
 
 ## Fixed in the API, not in the program

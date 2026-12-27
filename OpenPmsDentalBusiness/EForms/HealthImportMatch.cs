@@ -78,6 +78,13 @@ namespace OpenPmsDentalBusiness {
 			return eFormMedListLayout.PrefillCol1 && WasShown(eForm,medicationPat.DateTStamp);
 		}
 
+		///<summary>Whether the typed box of the form (typed) lacks an entry of the chart that EFormFiller puts in it: name is the one of its definition, text what an "Other" entry is called. Not one with
+		///a check box of its own (listChecks). It was erased only if the form had shown it (WasShown).</summary>
+		public static bool IsNotTyped(string? typed,List<string> listChecks,string? name,string? text) {
+			string? nameTyped=name==OTHER ? text : name;
+			return CanBeTyped(nameTyped) && !listChecks.Exists(x => IsSameName(x,name)) && !SplitTyped(typed).Exists(x => IsSameName(x,nameTyped));
+		}
+
 		///<summary>Whether the name of a check box also stands in the typed box as an entry that is imported, which is one that is not spelled exactly as a check box (listChecks). Then its
 		///empty check box does not stop it.</summary>
 		public static bool IsTypedToo(string name,string? typed,List<string> listChecks) {
