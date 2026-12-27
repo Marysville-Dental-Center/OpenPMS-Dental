@@ -840,7 +840,7 @@ Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9
 |---|---|---|---|---|
 | **S1** Select Patient | `Patients.GetPtDataTable`, also used by three other windows | new reads class, one line in `Patients.cs`, `FrmPatientSelect.xaml.cs` | G1, G5, G11; item 6 | opens in 220 / 260 ms; a letter typed 60 / 80; 1 call |
 | **S2** A day of the schedule | `Appointments.GetPeriodApptsTable`, its fields, the three schedule tables, the waiting room | new reads class, a line in each method, `ControlAppt.cs` | G1 to G6, G9 to G12, L2; items 1 to 4, 6 | 120 / 150 ms; after Edit Appointment 0 calls and 100 / 100; 1 call |
-| **S3** Family | `FamilyModules.GetLoadData` | new reads class, `ControlFamily.cs` | as S2; items 5, 10 | 50 / 100 ms; 1 call |
+| **S3** Family. [Compared](../port-notes/READS-S3.md) | `FamilyModules.GetLoadData` | new reads class, `ControlFamily.cs` | as S2; items 5, 10 | 50 / 100 ms; 1 call |
 
 **S2 gives the measure, S3 checks it.** Family is the smallest screen of one patient, and adds what a day does not have: whether this user may open this patient, masked numbers, and the audit line of opening. For each of the three is written down:
 
