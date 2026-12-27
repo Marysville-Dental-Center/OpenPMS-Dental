@@ -81,4 +81,5 @@ told once, a save of nothing changes nothing, and Preferences does not have them
 `PreferencesRoutedWindowTests` save them in their windows now.
 
 `SettingsPlacesGallery` (ODOPTSTests, only when asked: `OPMS_SETTINGS_PLACES_GALLERY` names a folder, `OPMS_SETTINGS_PLACES_STAGE` is before or after)
-draws the pages and windows at 100% and 150%.
+draws the pages and windows at 100% and 150%. The owner approved the pictures on 2026-12-26 (gallery G-SETTINGS); the 42 after pictures are rows of
+`tests/WindowChecksTests/UiApproved/approved.tsv`.

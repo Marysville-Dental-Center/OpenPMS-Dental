@@ -1,7 +1,7 @@
 # Port note: SETUP-MENU (no Experimental page, and the Setup menu in groups)
 
-Why and design: [setup-menu.md](../specs/setup-menu.md) (owner, 2026-12-26). The settings that still break its rule are in
-[settings-places.md](../specs/settings-places.md); none of them is moved.
+Why and design: [setup-menu.md](../specs/setup-menu.md) (owner, 2026-12-26). The settings that broke its rule are in
+[settings-places.md](../specs/settings-places.md); they moved afterwards ([SETTINGS-PLACES](SETTINGS-PLACES.md)).
 
 - **Experimental page.** `UserControlExperimentalPrefs` and the category `Experimental` are removed. Its one setting, `AgingProcLifo`, is the box
   `checkAgingProcLifo` in `UserControlAccountGeneral`. It has two states: a stored 0 (not set) counts as on and shows as checked, and only a changed

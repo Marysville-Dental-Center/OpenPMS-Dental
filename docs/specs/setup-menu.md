@@ -3,7 +3,8 @@
 Owner, 2026-12-26: "Move all features out of OD experimental. We don't have this concept anymore. Reorganize the set up drop down as well".
 
 **Status:** parts 1 and 2 are built; the owner approved the menu and the rule of section 3 on 2026-12-26 (rule U11 of
-[ui-organization.md](ui-organization.md)). The settings that break the rule are listed for the owner first; none moves before that.
+[ui-organization.md](ui-organization.md)). The settings that broke the rule have moved, as the owner approved
+on the same day ([settings-places.md](settings-places.md)).
 Port note: [SETUP-MENU](../port-notes/SETUP-MENU.md).
 
 ## 1. No experimental settings
@@ -77,8 +78,8 @@ The owner asked what divides the two; nothing had been written down. The rule, a
 3. Lists are never in Preferences.
 4. A setting is in one place only; where staff may look for it elsewhere, that place links to it.
 
-Settings that break the rule today (setup windows that are mostly single choices, subjects split over both, settings shown on two pages of
-Preferences) are on a list with the place each would move to: [settings-places.md](settings-places.md). The owner approved the list on 2026-12-26; how it is built is in the
+Settings that broke the rule (setup windows that are mostly single choices, subjects split over both, settings shown on two pages of
+Preferences) are on a list with the place each moved to: [settings-places.md](settings-places.md). The owner approved the list and the new places on 2026-12-26; how it is built is in the
 [port note SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md).
 
 ## 4. Tests

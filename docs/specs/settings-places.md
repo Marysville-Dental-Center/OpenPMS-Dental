@@ -4,7 +4,7 @@ The rule (owner, 2026-12-26; [setup-menu.md](setup-menu.md), section 3): a subje
 single choice without such a window is in Preferences, on its module's page; lists are never in Preferences; a setting is in one place, and
 other places link to it.
 
-**Status:** approved (owner, 2026-12-26: "Yes, all 58"). Built one window at a time, each with pictures before and after
+**Status:** built. The owner approved the list ("Yes, all 58") and the new places as in the pictures before and after ("Approve (Recommended)"), both on 2026-12-26
 ([port note SETTINGS-PLACES](../port-notes/SETTINGS-PLACES.md)); the last column of a table says which rows are done. 57 have moved; the replication delay stays (section 3).
 
 Read from [api-preferences.md](api-preferences.md), sections 2 and 3, and the windows' code: 58 settings break the rule. Recall, Reactivation,
@@ -75,8 +75,8 @@ Replication window (random primary keys, ranges of keys, syncing) asks another p
   never finished it. The menu entry asks staff to set a type they cannot see. Either the box is shown or the entry goes; to be decided with
   the ledger's design.
 
-## 6. How it would be built
+## 6. How it is built
 
 One change per window, each with pictures before and after at 100% and 150%. The stored values, their names and who may change them stay as they
-are, so the OpenPMS API is not touched. Moving a setting to a window that asks for another permission (Security) needs that permission from
+are. Moving a setting to a window that asks for another permission (Security) needs that permission from
 then on, which section 1 already has for the window that stays.
