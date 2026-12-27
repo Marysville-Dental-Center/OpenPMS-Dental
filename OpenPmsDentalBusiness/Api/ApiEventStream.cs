@@ -233,6 +233,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly List<ApiEventSubscription> _listRereadOnConnect=new List<ApiEventSubscription>();
 		///<summary>Set once Dispose ran: the state stays Off.</summary>
 		private bool _isStopped;
+		///<summary>What is disposed with the stream.</summary>
+		private readonly List<IDisposable> _listEndTogether=new List<IDisposable>();
 		///<summary>The current attempt got as far as an open stream (the next wait starts again from the first).</summary>
 		private bool _isConnectedThisAttempt;
 		///<summary>The next open follows the user's input (the first open, or the reopen after the user was inactive): it counts as the session's
@@ -368,6 +370,8 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		public int CountFollowers => GetFollowers().Count;
+
 		public void Unfollow(IApiEventFollower follower) {
 			lock(_lock) {
 				_listFollowers.Remove(follower);
@@ -460,11 +464,25 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>Disposes disposable when the stream ends; now, when it has ended.</summary>
+		public void EndTogether(IDisposable disposable) {
+			lock(_lock) {
+				if(!_isStopped) {
+					_listEndTogether.Add(disposable);
+					return;
+				}
+			}
+			disposable.Dispose();
+		}
+
 		///<summary>Stops the stream (log off, user switch, exit): its connection is closed and its task ends on its own (never waited for, so the UI
 		///thread is not blocked); the subscribers get nothing more.</summary>
 		public void Dispose() {
 			CancellationTokenSource? cancellationTokenSource;
+			List<IDisposable> listEndTogether;
 			lock(_lock) {
+				listEndTogether=_listEndTogether.ToList();
+				_listEndTogether.Clear();
 				cancellationTokenSource=_cancellationTokenSource;
 				_cancellationTokenSource=null;
 				_taskLoop=null;
@@ -474,6 +492,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			cancellationTokenSource?.Cancel();
 			cancellationTokenSource?.Dispose();
+			listEndTogether.ForEach(x => x.Dispose());
 		}
 
 		private async Task RunAsync(CancellationToken cancellationToken) {

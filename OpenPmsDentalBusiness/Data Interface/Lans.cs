@@ -117,7 +117,7 @@ namespace OpenPmsDentalBusiness {
 			if(text.Trim()=="") {
 				return "";
 			}
-			if(!DataConnection.HasDatabaseConnection) {//Use this just in case this check is happening before the db connection is established (e.g. Splash Screen)
+			if(!Cache.HasSource()) {//Use this just in case this check is happening before the db connection is established (e.g. Splash Screen)
 				return text;
 			}
 			Language language=new Language();

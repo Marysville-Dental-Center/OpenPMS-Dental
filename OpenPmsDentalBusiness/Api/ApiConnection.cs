@@ -54,7 +54,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The session of a user who is no longer the one signed in: ended in the background, with what was kept of it.</summary>
 		private static void EndOfFormerUser(ApiSession apiSession,ApiEventStream? apiEventStream) {
 			ETags.Clear();
+			ApiLists.ForgetUser();
 			System.Threading.Tasks.Task.Run(() => {
+				ApiLists.ClearCachesOfUser();//not here: this runs under the sign-in's lock, and a thread that reads one of these caches may be waiting for that
 				apiEventStream?.Dispose();
 				apiSession.SignOut();//never throws
 			});
@@ -214,9 +216,13 @@ namespace OpenPmsDentalBusiness.Api {
 		///session is open and its capabilities list streamEvents; null otherwise. The sign-in's, ended with it (EndSession); API-RECONNECT (3.13): it
 		///opens through the sign-in's current session, so after a reopen it connects again by itself. Never sends anything.</summary>
 		public static ApiEventStream? GetEvents() {
-			return _apiSignInSession.GetEvents(generation => new ApiEventStream(
-				(apiEventStreamRequest,cancellationToken) => GetSession(generation).OpenEventsAsync(apiEventStreamRequest,cancellationToken),
-				TimeProvider.System,ApiEventStream.IsPositionServed(GetCapabilities())));
+			return _apiSignInSession.GetEvents(generation => {
+				ApiEventStream apiEventStream=new ApiEventStream(
+					(apiEventStreamRequest,cancellationToken) => GetSession(generation).OpenEventsAsync(apiEventStreamRequest,cancellationToken),
+					TimeProvider.System,ApiEventStream.IsPositionServed(GetCapabilities()));
+				ApiLists.FollowIfOn(apiEventStream,GetUserNumSignedIn,TimeProvider.System);
+				return apiEventStream;
+			});
 		}
 
 		///<summary>At a sign-in, before anything is asked of the API: how the user showed who they are.</summary>
@@ -264,6 +270,8 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiSession? apiSession=_apiSignInSession.EndSignIn(out ApiEventStream? apiEventStream);
 			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();
+			ApiLists.ForgetUser();
+			ApiLists.ClearCachesOfUser();
 			if(apiSession==null) {
 				return;
 			}

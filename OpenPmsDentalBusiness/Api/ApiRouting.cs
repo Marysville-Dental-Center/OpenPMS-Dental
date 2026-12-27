@@ -84,6 +84,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///clinics and their own preferences, replication servers, SSH host keys, old Audit Trail entries and Database Maintenance's checks of these. Not in AreasInThisBuild: switched on last of all and
 		///whole. Signing in works without it.</summary>
 		Security,
+		///<summary>RD-1 (docs/specs/api-reads.md, section 3.3): the lists the program keeps in memory. An area for reading only (IsReadRouted): each list is saved by the area it belongs to.</summary>
+		ReferenceData,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -177,7 +179,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>READS-G6: the operations that the area's reads use; the server must list them all. Each screen adds its own with the piece that builds it. Empty is "not served", so an
 		///area without its operations cannot be switched on.</summary>
 		public static IReadOnlyList<string> GetReadOperationIds(ApiArea apiArea) {
-			return Array.Empty<string>();
+			switch(apiArea) {
+				case ApiArea.ReferenceData:
+					return new[] { "getReferenceData" };
+				default:
+					return Array.Empty<string>();
+			}
 		}
 
 		///<summary>Throws ApiAreaUnavailableException when the area cannot be used now: no address, no answer, or not served (funcIsServed).</summary>
@@ -242,6 +249,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Preferences:
 				case ApiArea.Ledger:
 				case ApiArea.Security:
+				case ApiArea.ReferenceData://nothing is saved by it
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -294,6 +302,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "payments, adjustments and payment plans";
 				case ApiArea.Security:
 					return "saving users, user groups and permissions";
+				case ApiArea.ReferenceData:
+					return "the program's lists";
 				default:
 					return apiArea.ToString();
 			}

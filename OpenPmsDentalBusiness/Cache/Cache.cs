@@ -63,6 +63,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetDS(MethodBase.GetCurrentMethod(),doRefreshServerCache,arrayITypes);
 			}
+			Api.ListsInMemory listsInMemory=Api.ApiLists.GetIfOn();
+			if(listsInMemory!=null) {
+				RefreshThroughApi(listsInMemory,doRefreshServerCache,arrayITypes);
+				return new DataSet();//only a Middle Tier client reads it
+			}
 			string prefix=Lans.g(nameof(Cache),"Refreshing Caches")+": ";
 			Logger.LogToPath("",LogPath.Signals,LogPhase.Start,"InvalidType(s): "+string.Join(" - ",arrayITypes.OrderBy(x => x.ToString())));
 			List<InvalidType> listITypes=arrayITypes.ToList();
@@ -234,8 +239,7 @@ namespace OpenPmsDentalBusiness {
 				ds.Tables.Add(LetterMerges.GetTableFromCache(doRefreshServerCache));
 			}
 			if(listITypes.Contains(InvalidType.LimitedBetaFeature) || isAll) {
-				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.LimitedBetaFeature.ToString());
-				ds.Tables.Add(LimitedBetaFeatures.GetTableFromCache(doRefreshServerCache));
+				LimitedBetaFeatures.ClearCache();//Nobody asks it anything, so nothing is read for it here (docs/specs/api-reads.md, section 3.3); whoever does ask one day fills it then.
 			}
 			if(listITypes.Contains(InvalidType.Medications) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.Medications.ToString());
@@ -414,6 +418,38 @@ namespace OpenPmsDentalBusiness {
 			return ds;
 		}
 
+		///<summary>RD-1 (docs/specs/api-reads.md, section 3.3): the same through the OpenPMS API: one call for all these lists, which answers with the ones that changed.</summary>
+		private static void RefreshThroughApi(Api.ListsInMemory listsInMemory,bool doRefresh,InvalidType[] arrayITypes) {
+			ODEvent.Fire(ODEventType.Cache,Lans.g(nameof(Cache),"Refreshing Caches")+"...");
+			List<string> listNames=CacheLists.GetNames(arrayITypes);
+			if(doRefresh) {
+				listsInMemory.Load(listNames,isAgain:true,isBackground:false);
+				//The few that the API has no list for are read anew when they are next used.
+				listNames.Where(x => !listsInMemory.Has(x)).ToList().ForEach(ClearCacheOf);
+			}
+			if(arrayITypes.Contains(InvalidType.EhrCodes)) {//as below: no list of the API's
+				EhrCodes.UpdateList();
+			}
+		}
+
+		///<summary>Whether there is anything to read a list from: a database, or the OpenPMS API.</summary>
+		public static bool HasSource() {
+			return DataConnectionBase.DataConnection.HasDatabaseConnection || Api.ApiLists.IsOn();
+		}
+
+		///<summary>Clears the cache of the class with this name (nameof(Defs)); nothing when it was not used yet or has none.</summary>
+		internal static void ClearCacheOf(string className) {
+			if(className==nameof(WikiPages)) {//keeps one page, without a cache object
+				WikiPages.ClearCache();
+				return;
+			}
+			for(int i=0;i<_listCacheAbssAll.Count;i++) {//as ClearCaches: a class that is used for the first time meanwhile adds to it
+				if(_listCacheAbssAll[i] is ICacheOfList cacheOfList && cacheOfList.ListName==className) {
+					cacheOfList.ClearCache();
+				}
+			}
+		}
+
 		///<summary>only if ClientWeb</summary>
 		public static void FillCache(DataSet ds,params InvalidType[] arrayITypes) {
 			string suffix=Lans.g(nameof(Cache),"Refreshing Caches")+": ";
@@ -582,8 +618,7 @@ namespace OpenPmsDentalBusiness {
 				LetterMerges.FillCacheFromTable(ds.Tables["LetterMerge"]);
 			}
 			if(listITypes.Contains(InvalidType.LimitedBetaFeature) || isAll) {
-				ODEvent.Fire(ODEventType.Cache,suffix+InvalidType.LimitedBetaFeature.ToString());
-				LimitedBetaFeatures.FillCacheFromTable(ds.Tables["LimitedBetaFeature"]);
+				LimitedBetaFeatures.ClearCache();//see GetCacheDs
 			}
 			if(listITypes.Contains(InvalidType.Medications) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,suffix+InvalidType.Medications.ToString());

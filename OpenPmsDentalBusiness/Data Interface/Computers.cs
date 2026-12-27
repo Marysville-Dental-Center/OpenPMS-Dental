@@ -56,7 +56,7 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable GetTableFromCache(bool doRefreshCache) {
 			//It is important to call EnsureComputerInDB prior to the remoting role check.
 			//Get MachineName before the remoting role check so Environment.MachineName is not the middle tier server.
-			if(Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1: else reading writes nothing; the first heartbeat after sign-in adds the computer
+			if(Api.SetupLists.SetupListCalls.IsDirect() && !Api.ApiLists.IsOn()) {//MA-ROUTE-1: else reading writes nothing; the first heartbeat after sign-in adds the computer
 				EnsureComputerInDB(ODEnvironment.MachineName,Environment.MachineName);//ODEnvironment.MachineName and Environment.MachineName are different in RDP.
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

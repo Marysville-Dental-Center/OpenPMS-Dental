@@ -26,6 +26,7 @@ namespace OpenPmsDentalBusiness {
 				_isCacheAllowed=value;
 				//Someone just flipped the bit to no longer allow caching items.  Wipe out any currently cached items.
 				if(!_isCacheAllowed) {
+					NoteCleared();
 					_lock.EnterWriteLock();
 					try {
 						_listAllItems=null;
@@ -39,6 +40,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Clears the current cache by setting the list of all items to null.</summary>
 		public override void ClearCache() {
+			NoteCleared();
 			if(IsCacheNull()) {
 				return;//Cache is already null.
 			}

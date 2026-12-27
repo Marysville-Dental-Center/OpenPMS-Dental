@@ -123,7 +123,7 @@ namespace OpenPmsDentalBusiness {
 			value=null;
 			try {
 				if(_forkSettingCache.DictIsNull()) {
-					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !DataConnection.HasDatabaseConnection) {
+					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !Cache.HasSource()) {
 						return true;
 					}
 					GetTableFromCache(false);

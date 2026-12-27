@@ -11,8 +11,15 @@ using CodeBase;
 using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>What Cache needs of a cache object whose type it does not know.</summary>
+	internal interface ICacheOfList {
+		///<summary>The class that has the cache, for example Defs; the list of the OpenPMS API's getReferenceData has the same name.</summary>
+		string ListName { get; }
+		void ClearCache();
+	}
+
 	///<summary>The purpose of this class is to provide a shared read lock and an exclusive write lock on a cache.</summary>
-	public abstract class CacheAbs<T> where T : TableBase {
+	public abstract class CacheAbs<T> : ICacheOfList where T : TableBase {
 		///<summary>Called at the end of FillCache which tells all implementors to refresh their caches with the new items within listItemsAll.</summary>
 		protected abstract void OnNewCacheReceived(List<T> listItemsAll);
 		///<summary>This method queries the database for the list of objects and return it. Remoting role does not need to be checked.</summary>
@@ -29,6 +36,24 @@ namespace OpenPmsDentalBusiness {
 		protected abstract bool IsCacheNull();
 		///<summary>Clears out this cache by setting the cache entity to null. IsCacheNull() should yield true after this method is invoked which will cause the cache to automatically refresh the next time it is used.</summary>
 		public abstract void ClearCache();
+
+		///<summary>RD-1: see ICacheOfList. A cache class stands inside the class that has it.</summary>
+		string ICacheOfList.ListName {
+			get {
+				return ListName;
+			}
+		}
+
+		private string ListName {
+			get {
+				return GetType().DeclaringType?.Name??"";
+			}
+		}
+
+		///<summary>RD-1: for whoever empties this cache: the next use has to ask again, also while the lists are read through the OpenPMS API, which keeps them.</summary>
+		protected void NoteCleared() {
+			Api.ApiLists.NoteCleared(ListName);
+		}
 
 		public CacheAbs() {
 			Cache.TrackCacheObject(this); //So we can keep track of all cache objects in one place
@@ -56,6 +81,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets the table from the cache. This should not be called from ClientWeb.</summary>
 		public DataTable GetTableFromCache(bool doRefreshCache) {
+			if((doRefreshCache || IsCacheNull()) && FillFromApi(doRefreshCache)) {
+				return CacheToTable();
+			}
 			//Always go to the database in order to initialize this cache if it is null.
 			if(IsCacheNull()) {
 				//Throw an exception when there is no database connection which is required in order to fill this cache.
@@ -90,6 +118,17 @@ namespace OpenPmsDentalBusiness {
 				FillCache(FillCacheSource.Database,null);
 			}
 			return CacheToTable();
+		}
+
+		///<summary>RD-1 (docs/specs/api-reads.md, section 3.3): fills this cache through the OpenPMS API. False while the lists are read from the database, and for the few that the API has no list for.
+		///Throws when the API cannot be used, and leaves the cache as it was: never the database instead.</summary>
+		private bool FillFromApi(bool doRefreshCache) {
+			Api.ListsInMemory listsInMemory=Api.ApiLists.GetIfOn();
+			if(listsInMemory==null || !listsInMemory.Has(ListName)) {
+				return false;
+			}
+			listsInMemory.Use(ListName,doRefreshCache);
+			return true;
 		}
 
 		///<summary>The source that the cache will be filled from.</summary>

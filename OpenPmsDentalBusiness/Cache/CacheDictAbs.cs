@@ -101,6 +101,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Clears the current cache by setting the dictionary of all items and the list of short keys to null.</summary>
 		public override void ClearCache() {
+			NoteCleared();
 			if(IsCacheNull()) {
 				return;//Cache is already null.
 			}

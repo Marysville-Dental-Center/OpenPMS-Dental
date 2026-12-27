@@ -117,6 +117,9 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.Contains(listPatients,"Patients shows patient, which Patients still writes directly");
 			CollectionAssert.Contains(listPatients,"Patients shows insplan, which InsuranceSetup still writes directly");
 			Assert.IsFalse(listPatients.Any(x => x.Contains("shows recall,")),"Recalls are the API's.");
+			List<string> listLists=FindDirectWriters(new[] { ApiArea.ReferenceData },ApiRouting.AreasInThisBuild);
+			CollectionAssert.Contains(listLists,"ReferenceData shows definition, which SetupLists still writes directly");
+			CollectionAssert.Contains(listLists,"ReferenceData shows provider, which Security still writes directly");
 			//With every area's saves on nothing is left, but the claims, whose area has a setting (Legacy Open Dental claims) and never is in AreasInThisBuild.
 			ApiArea[] arrayAll=Enum.GetValues<ApiArea>().Where(x => x!=ApiArea.Claims).ToArray();
 			List<string> listAll=FindDirectWriters(arrayAll,arrayAll);
@@ -149,7 +152,8 @@ namespace OpenPmsApi.Tests {
 					continue;
 				}
 				Assert.IsTrue(_dictionaryAreas.ContainsKey(arrayRow[area]),"api-reads.tsv has an area that this test does not know: "+arrayRow[area]);
-				foreach(ApiArea apiArea in _dictionaryAreas[arrayRow[area]].Where(x => listAreasRead.Contains(x))) {
+				//A list in memory is read with all others (RD-1), whichever area saves it.
+				foreach(ApiArea apiArea in (arrayRow[kind]=="cache" ? new[] { ApiArea.ReferenceData } : _dictionaryAreas[arrayRow[area]]).Where(x => listAreasRead.Contains(x))) {
 					foreach(string table in arrayRow[tables].Split(' ',StringSplitOptions.RemoveEmptyEntries)) {
 						if(dictionaryWriters.TryGetValue(table,out ApiArea apiAreaWriter) && !listAreasWritten.Contains(apiAreaWriter)) {
 							setFound.Add(apiArea+" shows "+table+", which "+apiAreaWriter+" still writes directly");

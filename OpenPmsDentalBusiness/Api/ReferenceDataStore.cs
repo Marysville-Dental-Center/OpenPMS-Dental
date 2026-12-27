@@ -191,7 +191,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>A clinic's preference may come with the number of its name.</summary>
-		private static string ToSettingName(JsonElement jsonElement) {
+		internal static string ToSettingName(JsonElement jsonElement) {
 			return jsonElement.ValueKind==JsonValueKind.Number && jsonElement.TryGetInt32(out int number) ? ((PrefName)number).ToString() : jsonElement.ToString();
 		}
 

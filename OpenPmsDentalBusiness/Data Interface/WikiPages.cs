@@ -44,7 +44,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary></summary>
 		public static WikiPage WikiPageMaster {
 			get {
-				if(_wikiPageMaster==null) {
+				if(_wikiPageMaster==null && !FillFromApi(isAnew:false)) {
 					RefreshCache();
 				}
 				return _wikiPageMaster;
@@ -57,6 +57,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary></summary>
 		public static DataTable RefreshCache() {
 			Meth.NoCheckMiddleTierRole();//Calls GetTableRemotelyIfNeeded().
+			if(FillFromApi(isAnew:true)) {
+				return new DataTable("WikiPage");//only a Middle Tier client reads it
+			}
 			string command="SELECT * FROM wikipage WHERE PageTitle='_Master' AND IsDraft=0";//There is currently no way for a master page to be a draft.
 			DataTable table=Cache.GetTableRemotelyIfNeeded(MethodBase.GetCurrentMethod(),command);
 			table.TableName="WikiPage";
@@ -64,7 +67,18 @@ namespace OpenPmsDentalBusiness{
 			return table;
 		}
 
+		///<summary>RD-1: as CacheAbs has it. False while the lists are read from the database.</summary>
+		private static bool FillFromApi(bool isAnew) {
+			Api.ListsInMemory listsInMemory=RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT ? null : Api.ApiLists.GetIfOn();
+			if(listsInMemory==null) {
+				return false;
+			}
+			listsInMemory.Use(nameof(WikiPages),isAnew);
+			return true;
+		}
+
 		public static void ClearCache() {
+			Api.ApiLists.NoteCleared(nameof(WikiPages));
 			_wikiPageMaster=null;
 		}
 

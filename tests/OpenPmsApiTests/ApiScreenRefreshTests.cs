@@ -163,6 +163,25 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>An event that the user may not see and that a screen compares by day, or with nothing, comes without a patient: it concerns every open screen that lists it.</summary>
+		[TestMethod]
+		public void AnEventTheUserMayNotSee_WithoutAPatient_ConcernsEveryScreenThatListsIt() {
+			ApiEvent apiEvent=new ApiEvent { EventNum=101,Type="system.screens_changed" };
+			foreach(ApiChangedByMember by in new[] { ApiChangedByMember.Day,ApiChangedByMember.All,ApiChangedByMember.PatNum }) {
+				ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(by,"appointment.*","system.screens_changed") });
+				foreach(ApiScreenScope apiScreenScope in new[] { new ApiScreenScope(),new ApiScreenScope(new long[] { 7 },new DateTime(2026,12,10)),new ApiScreenScope(new long[0],new DateTime(2026,12,11),null,new long[] { 3 }) }) {
+					Assert.IsTrue(apiChangedBy.IsConcerned(apiEvent,apiScreenScope),by.ToString());
+				}
+				Assert.IsFalse(new ApiChangedBy(new[] { new ApiChangedByEvents(by,"appointment.*") }).IsConcerned(apiEvent,new ApiScreenScope()),"A screen that does not list it.");
+				TimersClock timersClock=new TimersClock();
+				using Rig rig=new Rig(timersClock,apiChangedBy).Open();
+				timersClock.Advance(TimeSpan.FromSeconds(1));
+				rig.Num=101;
+				rig.Happens(101,"system.screens_changed",patNum:null);
+				rig.WaitForQuestions(2);
+			}
+		}
+
 		[TestMethod]
 		public void AHundredEventsInASecondAreTwoQuestions() {
 			using Rig rig=new Rig(_clock).Open();

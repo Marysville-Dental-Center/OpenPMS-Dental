@@ -74,6 +74,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.TimeClock:
 				case ApiArea.Supplies:
 				case ApiArea.Accounting:
+				case ApiArea.ReferenceData://nothing is saved by it
 					return Array.Empty<Hl7Exchange>();
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its HL7 messages.");

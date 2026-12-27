@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11 and L3 of the groundwork (section 15); no screen uses them yet. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11 and L2 to L4 of the groundwork (section 15); switched off, and no screen uses them yet. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -252,8 +252,10 @@ lists it needs first, the others load when they are first used. Measured before 
 - **Kept on the computer.** Definitions, codes, fee schedules, layouts and preferences: no patient data, no secret, and nobody by name. The eleven lists that name staff or patients, or that depend on the user, are loaded at each start. The last copy is kept in the program's data folder, protected by Windows for that computer, and used only after the service
   has said which versions still hold. A normal start then brings a few kilobytes in place of 788.
 - **Only what every signed-in user may have.** A list in memory holds no field that needs a right, and no secret. What needs such a field asks for it by itself (section 7).
-- **The program's side stays:** `CacheAbs` and its classes keep their methods. Only where a list is filled changes: `Cache.GetCacheDs`, one place.
-- **Kept current by events:** `definition.updated` asks `getReferenceData` for that one list. Several events in a row ask once.
+- **The program's side stays:** `CacheAbs` and its classes keep their methods. Only where a list is filled changes, in two places: `CacheAbs.GetTableFromCache` for one list, `Cache.GetCacheDs` for a refresh of several. The answer is kept as it came; a list is turned into rows when somebody first uses it.
+- **When the API cannot be used, a refresh fails** and leaves the list as it was. A list that was never loaded is an error, never an empty list, and the database is not asked instead.
+- **What depends on the user is forgotten** when another signs in, also an answer to the former user that is still on its way.
+- **Kept current by events:** `definition.updated` asks `getReferenceData` for that one list. Several events in a row ask once, and never more than once a second. Which list an event concerns is said by the specification, not by the program.
 - Large code lists (Snomed, ICD-10) are not in it; the service searches them.
 
 ### 3.4 Reports
@@ -832,9 +834,9 @@ that session begins with items 1, 2 and 9 after its next tag, design first in it
 | | Piece | Files | Waits for | Tested without the service by | Budget it holds, and the test |
 |---|---|---|---|---|---|
 | **L1** | **`getReferenceData`** read, and each list turned into the table its cache expects | new `ReferenceData.cs`; the generated client | G2, G5; the specification of item 6 | the stand-in serves all lists; each cache filled from it equals the one filled from the database, column by column | one call for the lists of the start: counted |
-| **L2** | **Where a cache is filled:** from L1 when switched on. `LimitedBetaFeatures` leaves the refresh | `Cache.cs`, `CacheAbs.cs`, `FeeCache` | L1, G6 | each of the 118 lists that stay (120 without `LimitedBetaFeatures` and the saved queries) asked for by its own methods, both ways | the lists' part of the start: 1 call in place of 41 questions |
+| **L2** | **Where a cache is filled:** from L1 when switched on. `LimitedBetaFeatures` leaves the refresh. **[Built](../port-notes/READS-L2-L4.md)** | `Cache.cs`, `CacheAbs.cs`; new `ListsInMemory.cs`, `CacheLists.cs` (`FeeCache` holds no list of its own and stays) | L1, G6 | each of the 118 lists that stay (120 without `LimitedBetaFeatures` and the saved queries) asked for by its own methods, both ways | the lists' part of the start: 1 call in place of 41 questions |
 | **L3** | **The kept copy** on the computer: protected by Windows, with versions, used only after the service has said which hold. **[Built](../port-notes/READS-G.md#l3-the-lists-kept-on-the-computer-referencedatastore)** | new `ReferenceDataStore.cs` | nothing | a damaged file, one from another computer, an older version, another series: each is thrown away and all is loaded | a normal start brings less than 20 KB of lists (goal; today 788 KB for the whole start): a count of bytes |
-| **L4** | **Lists follow events:** one list asked for again, several events once. Tells the screens which preferences have another value (`NotePreferencesChanged`), as an event names only their key, and that the user's permissions or clinics changed (`NoteRightsChanged`) | new `ReferenceDataFollower.cs` | G3, G4, L2. To be of use: item 2 | 100 changes of definitions in a second make at most 2 calls; an event during loading is not lost | 1.2, other computers |
+| **L4** | **Lists follow events:** one list asked for again, several events once. Tells the screens which preferences have another value (`NotePreferencesChanged`), as an event names only their key, and that the user's permissions or clinics changed (`NoteRightsChanged`). **[Built](../port-notes/READS-L2-L4.md)** | new `ReferenceDataFollower.cs` | G3, G4, L2. To be of use: item 2 | 100 changes of definitions in a second make at most 2 calls; an event during loading is not lost | 1.2, other computers |
 | **L5** | **The start:** session, lists, first module. The main window tells the stream when Windows woke and at each input (`ComputerWoke`, `NoteInput`), and says when it is not open. **[First half built](../port-notes/READS-G.md#l5-the-start-first-half)**, with what is left | `FormOpenDental.cs` and its parts, new `ApiStreamWatch.cs` | L2, L3; item 6 | the program starts against the stand-in, by `PerfTests`' own step for the start | 3 calls, 300 / 400 ms together, and the whole start no longer than today: G9 |
 
 The job that turns the program's signals into events is no longer needed: in the one release nobody writes directly any more, so every change has its event.

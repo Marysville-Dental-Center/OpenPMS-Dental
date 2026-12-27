@@ -464,7 +464,7 @@ namespace OpenPmsDentalBusiness {
 		///taken for the stored value. The default without any database (the program's start, a test), and for a missing row.</summary>
 		public static string GetRawFilled(string prefName,string defaultValue) {
 			Meth.NoCheckMiddleTierRole();
-			if(Prefs.DictIsNull() && !DataConnectionBase.DataConnection.HasDatabaseConnection && RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT) {
+			if(Prefs.DictIsNull() && !Cache.HasSource() && RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT) {
 				return defaultValue;
 			}
 			return Prefs.GetContainsKey(prefName) ? Prefs.GetOne(prefName).ValueString??defaultValue : defaultValue;
