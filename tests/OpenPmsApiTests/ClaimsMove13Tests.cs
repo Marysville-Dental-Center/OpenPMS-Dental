@@ -353,6 +353,22 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("?Context=ClaimProcWindow&Opener=ProcEdit",Fake.Calls.Last().Query);
 		}
 
+		///<summary>The delete says that the window was opened from an ERA's payment; from Edit Claim and the other payment windows it names no opener.</summary>
+		[TestMethod]
+		public void DeleteClaimProc_ClaimProcWindowFromAnErasPayment_TheOpener_NoneFromEditClaim() {
+			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=5 },"\"3\"");
+			Fake.Answer("deleteClaimProc",call => new FakeAnswer { Status=204,Body="" });
+			Assert.IsTrue(B.ClaimsEditRouted.DeleteClaimProc(new B.ClaimProc { ClaimProcNum=5 },out _,ApiClaims.ContextClaimProcWindow,ApiClaims.OpenerEraClaimPay));
+			Assert.AreEqual("?Context=ClaimProcWindow&Opener=EraClaimPay",Fake.Calls.Last().Query);
+			Assert.IsTrue(B.ClaimsEditRouted.DeleteClaimProc(new B.ClaimProc { ClaimProcNum=5 },out _,ApiClaims.ContextClaimProcWindow,null));
+			Assert.AreEqual("?Context=ClaimProcWindow",Fake.Calls.Last().Query);
+			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormEtrans835ClaimPay.cs"),"private void gridMain_CellDoubleClick(");
+			AssertBefore(body,"formClaimProc.IsOpenedFromEraClaimPay=true;","formClaimProc.ShowDialog();");
+			foreach(string form in new[] { "FormClaimEdit.cs","FormClaimPayPreAuth.cs","FormClaimPayTotal.cs","FormProcEdit.cs" }) {
+				Assert.IsFalse(ReadSource("OpenPmsDental","Forms",form).Contains("IsOpenedFromEraClaimPay"),form);
+			}
+		}
+
 		[TestMethod]
 		public void ClaimProcWindow_Wiring_TheOutageCaught_TheApisChecks_TheLogsTheApis() {
 			string source=ReadSource("OpenPmsDental","Forms","FormClaimProc.cs");
@@ -360,7 +376,8 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(bodyServed,"catch(OpenPmsDentalBusiness.Api.ApiException ex) {","return true;");
 			string bodyDelete=MethodBody(source,"private void butDelete_Click(");
 			StringAssert.Contains(bodyDelete,"if(IsClaimsAreaServedNow()) {");
-			StringAssert.Contains(bodyDelete,"IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit : null");
+			StringAssert.Contains(bodyDelete,"IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit");
+			StringAssert.Contains(bodyDelete,": IsOpenedFromEraClaimPay ? OpenPmsDentalBusiness.Api.ApiClaims.OpenerEraClaimPay : null");
 			Assert.IsFalse(bodyDelete.Contains("if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed())"),"Gap (a): no outage escapes the click.");
 			string bodySave=MethodBody(source,"private void butSave_Click(");
 			Assert.IsFalse(bodySave.Contains("ApiClaims.IsClaimsAreaServed()"),"Gap (a).");

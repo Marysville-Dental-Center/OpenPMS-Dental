@@ -68,6 +68,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>saveClaimProc's Context and deleteClaimProc's Opener (CLAIMS-MOVE-13, e404dcf): the Claim Procedure window opened from Edit
 		///Procedure's insurance grid (its NoPermissionProc rule: 403 for a locked procedure or one the caller may not edit).</summary>
 		public const string ContextProcEdit="ProcEdit";
+		///<summary>deleteClaimProc's Opener, with ContextClaimProcWindow: says that the window was opened from an ERA's payment.</summary>
+		public const string OpenerEraClaimPay="EraClaimPay";
 		///<summary>reassignClaimReferences SubscriberDeleted (CLAIMS-MOVE-13, S26): the program's repair of a subscriber whose plan is missing
 		///(InsSubs.ValidatePlanNum); no permission.</summary>
 		public const string ContextPlanRepair="PlanRepair";

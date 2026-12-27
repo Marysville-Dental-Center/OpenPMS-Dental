@@ -442,6 +442,7 @@ namespace OpenPmsDental {
 			formClaimProc.IsInClaim=true;
 			//CLAIMS-MOVE-13 follow-up (D23, OpenPMS-Dental-API d4c17a0): served, receiveEraClaim writes the window's logs for the rows changed here.
 			formClaimProc.IsLogTheApis=EraClaimPayRouted!=null;
+			formClaimProc.IsOpenedFromEraClaimPay=true;//served, its delete says that the window was opened from an ERA's payment
 			//no need to worry about permissions here
 			formClaimProc.ShowDialog();//Modal because this window can change information.
 			if(formClaimProc.DialogResult!=DialogResult.OK){

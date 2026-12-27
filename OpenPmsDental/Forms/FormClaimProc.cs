@@ -62,6 +62,8 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-13 (e404dcf): set when opened from Edit Procedure's insurance grid: with the claims area served, the save sends
 		///Context ProcEdit and the delete Opener ProcEdit, so the API checks the procedure as NoPermissionProc does.</summary>
 		public bool IsOpenedFromProcEdit;
+		///<summary>Set when opened from an ERA's payment: with the claims area served, the delete sends Opener EraClaimPay.</summary>
+		public bool IsOpenedFromEraClaimPay;
 
 		private List<SubstitutionLink> GetListSubLinks() {
 			if(_listSubstitutionLinks==null) {
@@ -1226,10 +1228,11 @@ namespace OpenPmsDental {
 			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: deleteClaimProc (its checks and the transfers' removal)
 				//CLAIMS-MOVE G18 and G23: a row a payment window made and has not saved yet (ClaimProcNum 0) is only taken out of the window's list.
 				//CLAIMS-MOVE-12 (G32): the window's case, ClaimProcWindow (the permissions checked above, DeleteAfterValidating's refusals).
-				//CLAIMS-MOVE-13: Opener ProcEdit when opened from Edit Procedure's insurance grid.
+				//CLAIMS-MOVE-13: Opener ProcEdit when opened from Edit Procedure's insurance grid; EraClaimPay from an ERA's payment.
 				if(_claimProc.ClaimProcNum!=0
 					&& !ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow,
-						IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit : null))
+						IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit
+							: IsOpenedFromEraClaimPay ? OpenPmsDentalBusiness.Api.ApiClaims.OpenerEraClaimPay : null))
 				{
 					MessageBox.Show(errorText);
 					return;

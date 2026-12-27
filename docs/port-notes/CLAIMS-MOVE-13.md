@@ -32,7 +32,8 @@ payment window):**
 - Its save through `saveClaimProc` leaves the overpaid and write-off checks to the API (e404dcf): the overpaid Warn is the API's question
   `overpaid_procedures`, asked as the program asks it (OK and Cancel under "Overpaid Procedure Warning"; Cancel sends nothing), the Block a
   refusal in the program's words. Opened from Edit Procedure's insurance grid it sends `Context` `ProcEdit` (the save) and `Opener`
-  `ProcEdit` (the delete), so the API checks the procedure as `NoPermissionProc` does.
+  `ProcEdit` (the delete), so the API checks the procedure as `NoPermissionProc` does. Opened from an ERA's payment, its delete sends
+  `Opener` `EraClaimPay`, which says so (2026-12-27); from Edit Claim and the other payment windows it sends none.
 
 **Edit Claim and Edit Procedure (S11 to S14):**
 

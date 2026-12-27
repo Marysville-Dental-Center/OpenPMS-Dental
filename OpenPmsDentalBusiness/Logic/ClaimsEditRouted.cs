@@ -319,7 +319,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The Claim Procedure window's delete (ClaimProcs.DeleteAfterValidating, the supplemental transfers) through deleteClaimProc. False
 		///with errorText when refused (the program's own refusals are the API's). context: the caller's case (CLAIMS-MOVE-12: ClaimProcWindow,
 		///NewProcedureCancel), null for the delete as published. opener (CLAIMS-MOVE-13): ApiClaims.ContextProcEdit with ClaimProcWindow when the
-		///window was opened from Edit Procedure's insurance grid.</summary>
+		///window was opened from Edit Procedure's insurance grid, ApiClaims.OpenerEraClaimPay when it was opened from an ERA's payment.</summary>
 		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText,string? context=null,string? opener=null) {
 			errorText="";
 			try {
