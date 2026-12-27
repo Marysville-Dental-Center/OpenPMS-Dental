@@ -358,7 +358,7 @@ namespace OpenPmsDentalBusiness{
 			return listMedicationNums;
 		}
 
-		///<summary>Returns a list of all patient names who are using this medication.</summary>
+		///<summary>Returns the names of all patients who have this medication, each patient once, by name.</summary>
 		public static List<string> GetPatNamesForMed(long medicationNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),medicationNum);
@@ -366,7 +366,9 @@ namespace OpenPmsDentalBusiness{
 			string command =
 				"SELECT CONCAT(CONCAT(CONCAT(CONCAT(LName,', '),FName),' '),Preferred) FROM medicationpat,patient "
 				+"WHERE medicationpat.PatNum=patient.PatNum "
-				+"AND medicationpat.MedicationNum="+POut.Long(medicationNum);
+				+"AND medicationpat.MedicationNum="+POut.Long(medicationNum)+" "
+				+"GROUP BY patient.PatNum "
+				+"ORDER BY LName,FName,patient.PatNum";
 			DataTable table=Db.GetTable(command);
 			List<string> listNames=new List<string>();
 			for(int i=0;i<table.Rows.Count;i++){

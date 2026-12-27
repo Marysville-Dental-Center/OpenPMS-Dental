@@ -352,6 +352,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
+- **Hiding a fee schedule** now also says so when insurance plans use it as their out of network or manual blue book fee schedule. Before, such a fee schedule was hidden without a word.
+- **Merge Referrals** counts each patient once, also one who was referred several times.
+- **Edit Medication** names each patient once, by name, also one who has the medication or the allergy several times in the chart.
 - **Settings of a clinic that were stored without a clinic are removed by the update** (owner, 2026-12-25). When a clinic was added, three of its settings could be stored for everything that has no clinic: **Default Billing Type**, **Always Assign
   Benefits to the Patient** and **Auto receive claims with no assignment of benefits**. From now on the practice's own settings hold there again: new patients without a clinic get the Default Billing Type of Setup, Practice; for claims without a clinic
   the box "Auto receive claims with no assignment of benefits" counts (Setup, Preferences, Account - General, Claim - Receive), and the assignment of benefits is that of the insurance plan (new plans follow "Insurance plans default to assignment of

@@ -230,12 +230,14 @@ namespace OpenPmsDentalBusiness {
 			return false;
 		}
 
-		///<summary>Gets all insurance plans where the feeSched or copayFeeSched is equal to feeSchedNum</summary>
+		///<summary>Gets all insurance plans that use this fee schedule in one of the four places a plan has for one: its own, copay, out of network (allowed) or manual blue
+		///book. A plan that names it twice is there once.</summary>
 		public static List<InsPlan> GetForFeeSchedNum(long feeSchedNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPlan>>(MethodBase.GetCurrentMethod(),feeSchedNum);
 			}
-			string command = "SELECT * FROM insplan WHERE insplan.FeeSched = " + POut.Long(feeSchedNum)+" OR insplan.CopayFeeSched="+POut.Long(feeSchedNum);
+			string command="SELECT * FROM insplan WHERE insplan.FeeSched="+POut.Long(feeSchedNum)+" OR insplan.CopayFeeSched="+POut.Long(feeSchedNum)
+				+" OR insplan.AllowedFeeSched="+POut.Long(feeSchedNum)+" OR insplan.ManualFeeSchedNum="+POut.Long(feeSchedNum);
 			return Crud.InsPlanCrud.SelectMany(command);
 		}
 

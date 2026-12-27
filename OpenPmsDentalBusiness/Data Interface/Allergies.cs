@@ -135,14 +135,16 @@ namespace OpenPmsDentalBusiness{
 			return listAllergies;
 		}
 
-		///<summary>Returns an array of all patient names who are using this allergy.</summary>
+		///<summary>Returns the names of all patients who have this allergy, each patient once, by name.</summary>
 		public static string[] GetPatNamesForAllergy(long allergyDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<string[]>(MethodBase.GetCurrentMethod(),allergyDefNum);
 			}
 			string command="SELECT CONCAT(CONCAT(CONCAT(CONCAT(LName,', '),FName),' '),Preferred) FROM allergy,patient "
 				+"WHERE allergy.PatNum=patient.PatNum "
-				+"AND allergy.AllergyDefNum="+POut.Long(allergyDefNum);
+				+"AND allergy.AllergyDefNum="+POut.Long(allergyDefNum)+" "
+				+"GROUP BY patient.PatNum "
+				+"ORDER BY LName,FName,patient.PatNum";
 			DataTable table=Db.GetTable(command);
 			string[] retVal=new string[table.Rows.Count];
 			for(int i=0;i<table.Rows.Count;i++) {

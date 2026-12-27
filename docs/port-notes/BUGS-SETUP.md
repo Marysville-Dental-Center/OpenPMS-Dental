@@ -38,6 +38,18 @@ the API must do. P1 14 and P2 3 are one bug. P1 23 is the insurance track's.
 | P2 14 | HL7: a message without segments and a new header segment no longer crash, nor does their Delete | HL7DefMessages, HL7DefSegments, FormHL7DefMessageEdit, FormHL7DefSegmentEdit | `Hl7MessageAndSegment_...` |
 | P2 22 | two Middle Tier calls return | PatFieldPickItems | none: dead code |
 
+## Afterwards: who uses it
+
+2026-12-27, found while the setup windows' reads were compared. No schema change, no layout change, no new text.
+
+| Fault | Now | Files | Test (`SetupUseCountsTests`) |
+|---|---|---|---|
+| Hiding a fee schedule asks when insurance plans use it, but counted only plans that have it as their own or as their copay schedule | also as out of network or manual blue book schedule; each plan once | InsPlans | `FeeSchedHidden_...` |
+| Merge Referrals said to how many patients the referral is attached, and counted the attachments | each patient once | Referrals | `ReferralsMerged_...` |
+| Edit Medication named a patient once for each entry of the medication, or of the allergy that belongs to it, in no order | each patient once, by name | Medications, Allergies | `MedicationPatients_...`, `AllergyPatients_...` |
+
+These counts stay in the program until the setup windows read through the OpenPMS API, which then follows the same rules.
+
 ## Fixed in the API, not in the program
 
 Minor, and only in saving code the API's operation replaces; the entry in section 9 says what the operation does.

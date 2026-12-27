@@ -504,12 +504,12 @@ namespace OpenPmsDentalBusiness{
 			return true;
 		}
 
-		///<summary>Returns the number of refattaches that this referral has.</summary>
+		///<summary>Returns how many patients this referral is attached to. A patient who was referred twice counts once.</summary>
 		public static int CountReferralAttach(long referralNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),referralNum);
 			}
-			string command="SELECT COUNT(*) FROM refattach "
+			string command="SELECT COUNT(DISTINCT PatNum) FROM refattach "
 				+"WHERE ReferralNum="+POut.Long(referralNum);
 			return PIn.Int(Db.GetCount(command));
 		}
