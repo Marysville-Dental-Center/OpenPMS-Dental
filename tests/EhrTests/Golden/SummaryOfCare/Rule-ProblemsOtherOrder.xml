@@ -227,7 +227,29 @@ Functional and Cognitive Status
                <!--Functional Status section template-->
                <code code="TEST0008" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Functional Status</title>
-               <text>None</text>
+               <text>
+                  <table width="100%" border="1">
+                     <thead>
+                        <tr>
+                           <th>Condition</th>
+                           <th>Effective Dates</th>
+                           <th>Condition Status</th>
+                        </tr>
+                     </thead>
+                     <tbody>
+                        <tr>
+                           <td>TESTICD2 - TEST hearing</td>
+                           <td>20230102</td>
+                           <td>Completed</td>
+                        </tr>
+                        <tr>
+                           <td>TESTICD8 - TEST attention</td>
+                           <td>20230203</td>
+                           <td>Completed</td>
+                        </tr>
+                     </tbody>
+                  </table>
+               </text>
                <entry typeCode="DRIV">
                   <observation classCode="OBS" moodCode="EVN">
                      <templateId root="2.16.840.1.113883.10.20.22.4.68" />
@@ -236,9 +258,28 @@ Functional and Cognitive Status
                      <code code="TEST0009" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED CT" displayName="TEST display" />
                      <statusCode code="completed" />
                      <effectiveTime>
-                        <low nullFlavor="UNK" />
+                        <low value="20230102" />
                      </effectiveTime>
-                     <value xsi:type="CD" nullFlavor="UNK" />
+                     <value xsi:type="CD" nullFlavor="OTH">
+                        <originalText>TEST hearing</originalText>
+                        <translation code="TEST0010" codeSystem="2.16.840.1.113883.6.90" codeSystemName="ICD10CM" />
+                     </value>
+                  </observation>
+               </entry>
+               <entry typeCode="DRIV">
+                  <observation classCode="OBS" moodCode="EVN">
+                     <templateId root="2.16.840.1.113883.10.20.22.4.73" />
+                     <!--Cognitive Status Problem Observation-->
+                     <id root="00000000-0000-0000-0000-000000000006" />
+                     <code code="TEST0011" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED CT" displayName="TEST display" />
+                     <statusCode code="completed" />
+                     <effectiveTime>
+                        <low value="20230203" />
+                     </effectiveTime>
+                     <value xsi:type="CD" nullFlavor="OTH">
+                        <originalText>TEST attention</originalText>
+                        <translation code="TEST0012" codeSystem="2.16.840.1.113883.6.103" codeSystemName="ICD9CM" />
+                     </value>
                   </observation>
                </entry>
             </section>
@@ -251,14 +292,14 @@ Immunizations
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.2.1" />
                <!--Immunizations section template-->
-               <code code="TEST0010" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0013" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Immunizations</title>
                <text>None</text>
                <entry typeCode="DRIV">
                   <substanceAdministration classCode="SBADM" moodCode="EVN" negationInd="false">
                      <templateId root="2.16.840.1.113883.10.20.22.4.52" />
                      <!--Immunization Activity Template-->
-                     <id root="00000000-0000-0000-0000-000000000006" />
+                     <id root="00000000-0000-0000-0000-000000000007" />
                      <statusCode code="completed" />
                      <effectiveTime xsi:type="IVL_TS" nullFlavor="UNK" />
                      <consumable>
@@ -282,7 +323,7 @@ Medications
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.1.1" />
                <!--Medications section template-->
-               <code code="TEST0011" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0014" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Medications</title>
                <text>None recorded</text>
                <entry typeCode="DRIV">
@@ -314,7 +355,7 @@ Care Plan
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.10" />
                <!--Plan of Care section template-->
-               <code code="TEST0012" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0015" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Care Plan</title>
                <text>None</text>
                <entry typeCode="DRIV">
@@ -336,7 +377,7 @@ Problems
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.5.1" />
                <!--Problems section template-->
-               <code code="TEST0013" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0016" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Problems</title>
                <text>
                   <table width="100%" border="1">
@@ -368,7 +409,7 @@ Problems
                   <act classCode="ACT" moodCode="EVN">
                      <!--Problem Concern Act template-->
                      <templateId root="2.16.840.1.113883.10.20.22.4.3" />
-                     <id root="00000000-0000-0000-0000-000000000007" />
+                     <id root="00000000-0000-0000-0000-000000000008" />
                      <code code="CONC" codeSystem="2.16.840.1.113883.5.6" displayName="Concern" />
                      <statusCode code="completed" />
                      <effectiveTime>
@@ -379,21 +420,21 @@ Problems
                         <observation classCode="OBS" moodCode="EVN">
                            <!--Problem Observation template-->
                            <templateId root="2.16.840.1.113883.10.20.22.4.4" />
-                           <id root="00000000-0000-0000-0000-000000000008" />
-                           <code code="TEST0014" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
+                           <id root="00000000-0000-0000-0000-000000000009" />
+                           <code code="TEST0017" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime>
                               <low value="20200102" />
                               <high nullFlavor="UNK" />
                            </effectiveTime>
-                           <value xsi:type="CD" code="TEST0015" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
+                           <value xsi:type="CD" code="TEST0018" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
                            <entryRelationship typeCode="REFR">
                               <observation classCode="OBS" moodCode="EVN">
                                  <!--Status Observation template-->
                                  <templateId root="2.16.840.1.113883.10.20.22.4.6" />
-                                 <code xsi:type="CE" code="TEST0016" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                                 <code xsi:type="CE" code="TEST0019" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                                  <statusCode code="completed" />
-                                 <value xsi:type="CD" code="TEST0017" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
+                                 <value xsi:type="CD" code="TEST0020" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
                               </observation>
                            </entryRelationship>
                         </observation>
@@ -404,7 +445,7 @@ Problems
                   <act classCode="ACT" moodCode="EVN">
                      <!--Problem Concern Act template-->
                      <templateId root="2.16.840.1.113883.10.20.22.4.3" />
-                     <id root="00000000-0000-0000-0000-000000000009" />
+                     <id root="00000000-0000-0000-0000-000000000010" />
                      <code code="CONC" codeSystem="2.16.840.1.113883.5.6" displayName="Concern" />
                      <statusCode code="active" />
                      <effectiveTime>
@@ -414,20 +455,20 @@ Problems
                         <observation classCode="OBS" moodCode="EVN">
                            <!--Problem Observation template-->
                            <templateId root="2.16.840.1.113883.10.20.22.4.4" />
-                           <id root="00000000-0000-0000-0000-000000000010" />
-                           <code code="TEST0014" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
+                           <id root="00000000-0000-0000-0000-000000000011" />
+                           <code code="TEST0017" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime>
                               <low value="20210102" />
                            </effectiveTime>
-                           <value xsi:type="CD" code="TEST0018" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
+                           <value xsi:type="CD" code="TEST0021" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
                            <entryRelationship typeCode="REFR">
                               <observation classCode="OBS" moodCode="EVN">
                                  <!--Status Observation template-->
                                  <templateId root="2.16.840.1.113883.10.20.22.4.6" />
-                                 <code xsi:type="CE" code="TEST0016" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                                 <code xsi:type="CE" code="TEST0019" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                                  <statusCode code="completed" />
-                                 <value xsi:type="CD" code="TEST0019" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
+                                 <value xsi:type="CD" code="TEST0022" codeSystem="2.16.840.1.113883.6.96" displayName="TEST display" />
                               </observation>
                            </entryRelationship>
                         </observation>
@@ -444,14 +485,14 @@ Procedures
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.7.1" />
                <!--Procedures section template-->
-               <code code="TEST0020" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0023" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Procedures</title>
                <text>None</text>
                <entry typeCode="DRIV">
                   <procedure classCode="PROC" moodCode="EVN">
                      <templateId root="2.16.840.1.113883.10.20.22.4.14" />
                      <!--Procedure Activity Template-->
-                     <id root="00000000-0000-0000-0000-000000000011" />
+                     <id root="00000000-0000-0000-0000-000000000012" />
                      <code nullFlavor="UNK" />
                      <statusCode code="completed" />
                      <effectiveTime nullFlavor="UNK" />
@@ -467,7 +508,7 @@ Reason for Referral
             <section>
                <templateId root="1.3.6.1.4.1.19376.1.5.3.1.3.1" />
                <!--Reason for Referral Section Template-->
-               <code codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" code="TEST0021" displayName="TEST display" />
+               <code codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" code="TEST0024" displayName="TEST display" />
                <title>Reason for Referral</title>
                <text>
                   <paragraph>Transfer of care to another provider.</paragraph>
@@ -482,21 +523,21 @@ Laboratory Test Results
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.3.1" />
                <!--Diagnostic Results section template-->
-               <code code="TEST0022" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0025" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Diagnostic Results</title>
                <text>None</text>
                <entry typeCode="DRIV">
                   <organizer classCode="BATTERY" moodCode="EVN">
                      <templateId root="2.16.840.1.113883.10.20.22.4.1" />
                      <!--Result organizer template-->
-                     <id root="00000000-0000-0000-0000-000000000012" />
+                     <id root="00000000-0000-0000-0000-000000000013" />
                      <code nullFlavor="NA" />
                      <statusCode code="completed" />
                      <component>
                         <observation classCode="OBS" moodCode="EVN">
                            <templateId root="2.16.840.1.113883.10.20.22.4.2" />
                            <!--Result observation template-->
-                           <id root="00000000-0000-0000-0000-000000000013" />
+                           <id root="00000000-0000-0000-0000-000000000014" />
                            <code nullFlavor="UNK" />
                            <statusCode code="completed" />
                            <effectiveTime nullFlavor="UNK" />
@@ -520,7 +561,7 @@ Social History
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.17" />
                <!--Social History section template-->
-               <code code="TEST0023" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0026" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Social History</title>
                <text>None</text>
                <entry typeCode="DRIV">
@@ -545,55 +586,22 @@ Vital Signs
             <section>
                <templateId root="2.16.840.1.113883.10.20.22.2.4.1" />
                <!--Vital Signs section template-->
-               <code code="TEST0024" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+               <code code="TEST0027" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                <title>Vital Signs</title>
                <text>None</text>
                <entry typeCode="DRIV">
                   <organizer classCode="CLUSTER" moodCode="EVN">
                      <!--Vital Signs Organizer template-->
                      <templateId root="2.16.840.1.113883.10.20.22.4.26" />
-                     <id root="00000000-0000-0000-0000-000000000014" />
-                     <code code="TEST0025" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED CT" displayName="TEST display" />
+                     <id root="00000000-0000-0000-0000-000000000015" />
+                     <code code="TEST0028" codeSystem="2.16.840.1.113883.6.96" codeSystemName="SNOMED CT" displayName="TEST display" />
                      <statusCode code="completed" />
                      <effectiveTime nullFlavor="UNK" />
                      <component>
                         <observation classCode="OBS" moodCode="EVN">
                            <!--Vital Sign Observation template-->
                            <templateId root="2.16.840.1.113883.10.20.22.4.27" />
-                           <id root="00000000-0000-0000-0000-000000000015" />
-                           <code code="TEST0026" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
-                           <statusCode code="completed" />
-                           <effectiveTime nullFlavor="UNK" />
-                           <value xsi:type="PQ" nullFlavor="UNK" />
-                        </observation>
-                     </component>
-                     <component>
-                        <observation classCode="OBS" moodCode="EVN">
-                           <!--Vital Sign Observation template-->
-                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
                            <id root="00000000-0000-0000-0000-000000000016" />
-                           <code code="TEST0027" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
-                           <statusCode code="completed" />
-                           <effectiveTime nullFlavor="UNK" />
-                           <value xsi:type="PQ" nullFlavor="UNK" />
-                        </observation>
-                     </component>
-                     <component>
-                        <observation classCode="OBS" moodCode="EVN">
-                           <!--Vital Sign Observation template-->
-                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
-                           <id root="00000000-0000-0000-0000-000000000017" />
-                           <code code="TEST0028" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
-                           <statusCode code="completed" />
-                           <effectiveTime nullFlavor="UNK" />
-                           <value xsi:type="PQ" nullFlavor="UNK" />
-                        </observation>
-                     </component>
-                     <component>
-                        <observation classCode="OBS" moodCode="EVN">
-                           <!--Vital Sign Observation template-->
-                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
-                           <id root="00000000-0000-0000-0000-000000000018" />
                            <code code="TEST0029" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime nullFlavor="UNK" />
@@ -604,8 +612,41 @@ Vital Signs
                         <observation classCode="OBS" moodCode="EVN">
                            <!--Vital Sign Observation template-->
                            <templateId root="2.16.840.1.113883.10.20.22.4.27" />
-                           <id root="00000000-0000-0000-0000-000000000019" />
+                           <id root="00000000-0000-0000-0000-000000000017" />
                            <code code="TEST0030" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime nullFlavor="UNK" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000018" />
+                           <code code="TEST0031" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime nullFlavor="UNK" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000019" />
+                           <code code="TEST0032" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
+                           <statusCode code="completed" />
+                           <effectiveTime nullFlavor="UNK" />
+                           <value xsi:type="PQ" nullFlavor="UNK" />
+                        </observation>
+                     </component>
+                     <component>
+                        <observation classCode="OBS" moodCode="EVN">
+                           <!--Vital Sign Observation template-->
+                           <templateId root="2.16.840.1.113883.10.20.22.4.27" />
+                           <id root="00000000-0000-0000-0000-000000000020" />
+                           <code code="TEST0033" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" displayName="TEST display" />
                            <statusCode code="completed" />
                            <effectiveTime nullFlavor="UNK" />
                            <value xsi:type="PQ" nullFlavor="UNK" />

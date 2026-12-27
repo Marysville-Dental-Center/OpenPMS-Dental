@@ -1021,6 +1021,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Reconcile Allergies: an allergy of a received summary that does not say when it began has no date; the day its entry was written stood there.
 - Reconcile Allergies: an allergy that comes with a UNII code is found by it, also when your list has it under another name; the row then shows both names. Look whether they are the same substance before you save.
 - The summary of care has height and weight with their decimals; 65.5 inches went out as 66. It no longer calls every encounter an outpatient visit with the code 99212, which the chart does not say.
+- The functional status in the summary of care shows a problem's ICD code when it has no SNOMED CT code. It showed the name alone.
 - The summary of care warns when no OID is set up for patients, because the receiver then cannot recognize the patient by the patient number: Setup, Chart, EHR, Internal OID Registry. HL7 messages use the same OID, so ask who receives
   yours before you change one.
 - The message to a vaccine registry of a refused vaccine no longer asks for a lot number, and a vaccine that was refused or not given has no amount, lot or route in it. The refusal reason "Other" asks for the reason in the note.

@@ -1012,7 +1012,7 @@ Functional and Cognitive Status
 				for(int i=0;i<listProblemsFiltered.Count;i++) {
 					Start("tr");
 					string problemName=GetProblemName(listProblemsFiltered[i],out string snomedCode);
-					_w.WriteElementString("td",snomedCode=="" ? problemName : snomedCode+" - "+problemName);
+					_w.WriteElementString("td",GetProblemText(listProblemsFiltered[i],snomedCode,problemName));
 					if(listProblemsFiltered[i].FunctionStatus==FunctionalStatus.FunctionalResult || listProblemsFiltered[i].FunctionStatus==FunctionalStatus.CognitiveResult) {
 						DateText("td",listProblemsFiltered[i].DateStart);
 					}
@@ -1596,8 +1596,7 @@ Problems
 					string problemName=GetProblemName(listProblemsFiltered[i]);
 					string snomedCode=GetProblemCode(listProblemsFiltered[i]);
 					Start("tr");
-					string code=snomedCode=="" ? GetProblemCodesIcd(listProblemsFiltered[i]).FirstOrDefault().code??"" : snomedCode;
-					_w.WriteElementString("td",code=="" ? problemName : code+" - "+problemName);
+					_w.WriteElementString("td",GetProblemText(listProblemsFiltered[i],snomedCode,problemName));
 					if(listProblemsFiltered[i].DateStart.Year<1880) {
 						_w.WriteElementString("td","");//Directions
 					}
@@ -3187,6 +3186,12 @@ Vital Signs
 			snomedCode=GetProblemCode(disease);
 			string description=snomedCode=="" ? "" : Snomeds.GetByCode(snomedCode)?.Description;
 			return string.IsNullOrWhiteSpace(description) ? GetProblemName(disease) : description;
+		}
+
+		///<summary>A problem in a readable table: its code and its name.  Without a SNOMED CT code it has the ICD code, ICD-10 before ICD-9; without any, the name alone.</summary>
+		private static string GetProblemText(Disease disease,string snomedCode,string problemName) {
+			string code=snomedCode=="" ? GetProblemCodesIcd(disease).FirstOrDefault().code??"" : snomedCode;
+			return code=="" ? problemName : code+" - "+problemName;
 		}
 
 		///<summary>The types that the Edit Problem window offers.  "" for another one, which a received document may have brought.</summary>

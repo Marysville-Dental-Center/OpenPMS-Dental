@@ -184,6 +184,20 @@ namespace EhrTests {
 			Assert.AreEqual(4,GetRows(xml,"2.14").Count);
 		}
 
+		///<summary>Bug 121: the readable table of the functional status showed a problem that has only an ICD code by its name alone, unlike the table of the problems.</summary>
+		[TestMethod]
+		public void SummaryOfCare_AFunctionalStatusWithAnIcdCodeOnly_ShowsTheCode() {
+			string xml=Generate(PAT_NUM_PROBLEMS_OTHER_ORDER);
+			CollectionAssert.AreEqual(new[] { "TESTICD2 - TEST hearing | 20230102 | Completed","TESTICD8 - TEST attention | 20230203 | Completed" },GetRows(xml,"2.14"));
+			//The coded part has it as a translation, as before.
+			CollectionAssert.AreEqual(new[] { "4.68 OTH TESTICD2","4.73 OTH TESTICD8" },Select(xml,"//h:section[h:templateId/@root='"+T+"2.14']/h:entry/h:observation").Select(x => {
+				XmlNode xmlNodeValue=x.ChildNodes.Cast<XmlNode>().Single(y => y.LocalName=="value");
+				return Attribute(x.FirstChild!,"root").Substring(T.Length)+" "+Attribute(xmlNodeValue,"nullFlavor")+" "+string.Join(",",xmlNodeValue.ChildNodes.Cast<XmlNode>().Select(y => Attribute(y,"code")).Where(y => y!=""));
+			}).ToList());
+			//With a SNOMED CT code, or without any, the row is what it was.
+			CollectionAssert.AreEqual(new[] { true,false,true,false },GetRows(Generate(PAT_NUM_PROBLEMS_MEDICATIONS),"2.14").Select(x => x.StartsWith("TEST0302 - ",StringComparison.Ordinal)).ToList());
+		}
+
 		private static List<string> GetProblemStatuses(string xml) {
 			Load(xml,out XmlNamespaceManager xmlNamespaceManager);
 			return Select(xml,"//h:act[h:templateId/@root='"+T+"4.3']").Select(x => {

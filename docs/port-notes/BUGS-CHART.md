@@ -34,7 +34,7 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 94 | An allergy of a received summary keeps its own medication, name and reaction, whatever the summary leaves out; [below](#allergies-of-a-received-summary-94) | `EhrCCD`, `Medications`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `ClinicalHealthTests` |
 | 95 | Nothing of a received summary is left out without a word: an unknown status is active, what has no code goes by its name, and a message counts the entries that have neither | `EhrCCD`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `CdaGeneratedCcdTests` |
 | 96 | An empty code of a value set is no code | `EhrCodes` | `ValueSetDbTests` |
-| 97 to 104 | The summary of care has everything the chart has, by its name, and says of nothing what the chart does not; [below](#the-summary-of-care-97-to-105-and-116-to-120) | `EhrCCD`, `AllergyDefs` | `HieExportGoldenTests`, `CdaGeneratedCcdTests` |
+| 97 to 104 | The summary of care has everything the chart has, by its name, and says of nothing what the chart does not; [below](#the-summary-of-care-97-to-105-and-116-to-121) | `EhrCCD`, `AllergyDefs` | `HieExportGoldenTests`, `CdaGeneratedCcdTests` |
 | 105 | A received medication that is taken again is not hidden by the row of when it was stopped | `EhrCCD` | `HieExportGoldenTests` |
 | 106 to 113 | A form's import stops the very entry the patient left out or answered No, and nothing that the form cannot tell; [below](#what-the-import-of-a-form-stopped-106-to-115) | `HealthImportMatch` (new), `FormSheetImport`, `EFormImport`, `HealthImports`, `EFormFiller`, `SheetFiller` | `FormImportStopsDbTests`, `ClinicalHealthTests` |
 | 114 | One of the patient's own entries on the list to reconcile keeps only itself | `FormReconcileAllergy`, `FormReconcileProblem`, `FormReconcileMedication`, `MedicationPats` | `FormImportStopsDbTests` |
@@ -44,10 +44,11 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 118 | Height and weight with their decimals | `EhrCCD` | `HieExportGoldenTests` |
 | 119 | An encounter has no code that the chart does not say | `EhrCCD` | `HieExportGoldenTests` |
 | 120 | No empty id: without an OID for patients, or an NPI, it says that it is not known, with a warning | `EhrCCD`, `FormEhrPatientExport` | `HieExportGoldenTests` |
+| 121 | The functional status shows a problem's ICD code when it has no SNOMED CT code, as the table of the problems does | `EhrCCD` | `HieExportGoldenTests` |
 
 30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere, 97 to 105 by looking at
 the documents the program sends after those it receives, 106 to 115 by reading how a form's import stops something, 116 to 120 with the last
-of the summary of care's rule.
+of the summary of care's rule, 121 by comparing the API's documents with the program's.
 
 ## Perio readings saved while charting
 
@@ -121,7 +122,7 @@ WHERE m.RxCui=0;
 Another name is no proof: a practice may name a definition "Penicillins" and give it one penicillin. A person looks at them in the list of allergies. A patient's allergy
 that went on a definition the practice already had for that medication is not among them: it looks like one that was entered by hand.
 
-## The summary of care (97 to 105 and 116 to 120)
+## The summary of care (97 to 105 and 116 to 121)
 
 The rule is [What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says); the OpenPMS API builds its documents by the same text and compares them with the recorded ones.
 

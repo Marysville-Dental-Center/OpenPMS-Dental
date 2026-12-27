@@ -955,6 +955,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 119. **W** The same, `GenerateCcdSectionEncounters`: every encounter went out as "Outpatient Visit" with the code 99212, which the chart does not say. No code says it now. **Fixed.**
 120. **W** The same, `GenerateCCD`: without an OID for patients the patient's id was the patient number with an empty root, and a provider without an NPI had an empty id, both against the schema. They say that the id is not known,
      and a warning says that no OID is set up and where to set one up. Nothing sets one by itself: HL7 messages use the same one. **Fixed.**
+121. **W** The same, `GenerateCcdSectionFunctionalStatus`: the readable table showed a functional or cognitive problem that has only an ICD code by its name alone; its coded part had the code, and the table of the problems shows it.
+     Both tables now take the text from one method. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.
