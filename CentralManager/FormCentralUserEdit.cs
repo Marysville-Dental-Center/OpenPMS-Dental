@@ -59,9 +59,7 @@ namespace CentralManager {
 			if(UserCur.IsNew) {
 				butUnlock.Visible=false;
 			}
-			if(!string.IsNullOrEmpty(UserCur.DomainUser) && UserCur.DomainUser.Split('\\').Length>1) {
-				textDomainUser.Text=UserCur.DomainUser.Split('\\')[1];
-			}
+			textDomainUser.Text=DomainLogin.GetAccountName(UserCur.DomainUser);
 			if(!PrefC.GetBool(PrefName.DomainLoginEnabled)) {
 				labelDomainUser.Visible=false;
 				textDomainUser.Visible=false;
@@ -98,7 +96,7 @@ namespace CentralManager {
 			}
 			using FormDomainUserPick FormDU=new FormDomainUserPick();
 			if(FormDU.ShowDialog()==DialogResult.OK && FormDU.SelectedDomainName!=null) { //only check for null, as empty string should clear the field
-				UserCur.DomainUser=$@"{DomainGuid.Get()}\{FormDU.SelectedDomainName}"; 
+				UserCur.DomainUser=DomainLogin.BuildDomainUser(DomainGuid.Get(),FormDU.SelectedDomainName);//"" for None
 				textDomainUser.Text=FormDU.SelectedDomainName;//only display username
 			}
 		}

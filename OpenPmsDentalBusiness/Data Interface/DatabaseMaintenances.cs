@@ -11668,7 +11668,7 @@ namespace OpenPmsDentalBusiness {
 			DataTable table=Db.GetTable("SELECT UserNum,UserName,Password,DomainUser FROM userod WHERE IsHidden=0 ORDER BY UserName");
 			List<string> listUserNames=table.Select()
 				.Where(x => Authentication.IsNoPassword(x["Password"].ToString()) && PIn.Long(x["UserNum"].ToString())!=userNumFirstAdmin
-					&& !(isDomainLoginOn && x["DomainUser"].ToString()!=""))
+					&& !(isDomainLoginOn && DomainLogin.IsLinked(x["DomainUser"].ToString())))
 				.Select(x => x["UserName"].ToString()).ToList();
 			if(listUserNames.Count>0) {
 				log+=Lans.g("FormDatabaseMaintenance","Users who cannot log on because they have no password. In Setup, Users and Security, Security, give each one")+": "

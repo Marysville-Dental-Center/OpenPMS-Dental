@@ -127,9 +127,20 @@ namespace OpenPmsDentalBusiness {
 			return account.Trim();
 		}
 
-		///<summary>The userod.DomainUser value for an account: "{DomainObjectGuid}\{account}", the format FormUserEdit stores and startup matches.</summary>
+		///<summary>The userod.DomainUser value for an account: "{DomainObjectGuid}\{account}", the format FormUserEdit stores and startup matches. "" without an account: no link.</summary>
 		public static string BuildDomainUser(string domainObjectGuid,string accountName) {
-			return (domainObjectGuid??"")+"\\"+(accountName??"");
+			return string.IsNullOrWhiteSpace(accountName) ? "" : (domainObjectGuid??"")+"\\"+accountName;
+		}
+
+		///<summary>The account name in a userod.DomainUser, "" for a user who is linked to no account. A row can hold the domain's identifier without a name: "None" was stored like that.</summary>
+		public static string GetAccountName(string domainUser) {
+			string text=domainUser??"";
+			return text.Substring(text.LastIndexOf('\\')+1).Trim();
+		}
+
+		///<summary>Whether a userod.DomainUser is a link to a Windows account.</summary>
+		public static bool IsLinked(string domainUser) {
+			return GetAccountName(domainUser)!="";
 		}
 
 		///<summary>The userod.DomainUser value program start signs in without asking for a password, or "" for the log-on window: always the Windows user who

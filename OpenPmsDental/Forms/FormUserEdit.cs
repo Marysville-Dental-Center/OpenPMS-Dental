@@ -93,9 +93,7 @@ namespace OpenPmsDental{
 				textUserNum.Text=UserodCur.UserNum.ToString();
 			}
 			textUserName.Text=UserodCur.UserName;
-			if(!string.IsNullOrEmpty(UserodCur.DomainUser) && UserodCur.DomainUser.Split('\\').Length>1) {
-				textDomainUser.Text=UserodCur.DomainUser.Split('\\')[1];
-			}
+			textDomainUser.Text=DomainLogin.GetAccountName(UserodCur.DomainUser);
 			if(!PrefC.GetBool(PrefName.DomainLoginEnabled)) {
 				labelDomainUser.Visible=false;
 				textDomainUser.Visible=false;
@@ -309,7 +307,7 @@ namespace OpenPmsDental{
 			using FormDomainUserPick formDomainUserPick=new FormDomainUserPick();
 			formDomainUserPick.ShowDialog();
 			if(formDomainUserPick.DialogResult==DialogResult.OK && formDomainUserPick.SelectedDomainName!=null) { //only check for null, as empty string should clear the field
-				UserodCur.DomainUser=$@"{DomainGuid.Get()}\{formDomainUserPick.SelectedDomainName}";
+				UserodCur.DomainUser=DomainLogin.BuildDomainUser(DomainGuid.Get(),formDomainUserPick.SelectedDomainName);//"" for None
 				textDomainUser.Text=formDomainUserPick.SelectedDomainName;
 			}
 		}

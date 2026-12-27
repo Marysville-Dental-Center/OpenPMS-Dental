@@ -114,7 +114,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Whether the user signs in with their Windows account, and so needs no password of this program: while domain login is on.</summary>
 		private static bool HasWindowsSignIn(Userod userod) {
-			return PrefC.GetBool(PrefName.DomainLoginEnabled) && !string.IsNullOrEmpty(userod.DomainUser);
+			return PrefC.GetBool(PrefName.DomainLoginEnabled) && DomainLogin.IsLinked(userod.DomainUser);
 		}
 
 		///<summary>What somebody is told whose badge signs them in nowhere, because no password is stored for them; the same when the OpenPMS API refuses their session (badge_needs_password).</summary>

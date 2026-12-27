@@ -440,6 +440,9 @@ namespace ODOPTSTests {
 			Assert.AreEqual(BadgeLogOnStatus.NoPassword,UserLogOn.CheckBadge("60606061").Status);
 			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"1"));
 			Assert.AreEqual(BadgeLogOnStatus.Found,UserLogOn.CheckBadge("60606061").Status);
+			DataCore.NonQ("UPDATE userod SET DomainUser='example\\\\' WHERE UserNum="+POut.Long(userod.UserNum));
+			Assert.AreEqual(BadgeLogOnStatus.NoPassword,UserLogOn.CheckBadge("60606061").Status,"The domain's identifier without a name is no Windows account.");
+			DataCore.NonQ("UPDATE userod SET DomainUser='example\\\\pat' WHERE UserNum="+POut.Long(userod.UserNum));
 			ApiConnection.NoteSignIn(userod,ApiAuthMethod.Badge);
 			Security.CurUser=userod;
 			PasswordResetStatus passwordResetStatus=UserLogOn.ResetPasswordIfRequired(userod,() => throw new AssertFailedException("No window for a new password."),out string message);

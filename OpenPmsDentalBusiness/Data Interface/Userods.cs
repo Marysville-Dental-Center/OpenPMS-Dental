@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			DataTable table=Db.GetTable("SELECT Password,DomainUser FROM userod WHERE IsHidden=0");
-			if(table.Select().Any(x => !Authentication.IsNoPassword(x["Password"].ToString()) || x["DomainUser"].ToString()!="")) {
+			if(table.Select().Any(x => !Authentication.IsNoPassword(x["Password"].ToString()) || DomainLogin.IsLinked(x["DomainUser"].ToString()))) {
 				return false;
 			}
 			return Db.GetTable("SELECT PatNum FROM patient LIMIT 1").Rows.Count==0;
@@ -589,7 +589,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<Userod> listUserodAdmins=GetSecurityAdminsNoCache(isCentralManager);
 			bool isDomainLoginOn=DomainLogin.IsEnabled();
-			if(listUserodAdmins.Exists(x => x.GetPasswordContainer().HashType!=HashTypes.None || (isDomainLoginOn && !string.IsNullOrEmpty(x.DomainUser)))) {
+			if(listUserodAdmins.Exists(x => x.GetPasswordContainer().HashType!=HashTypes.None || (isDomainLoginOn && DomainLogin.IsLinked(x.DomainUser)))) {
 				return null;
 			}
 			Userod userod=listUserodAdmins.Find(x => string.Equals(x.UserName,userName,StringComparison.OrdinalIgnoreCase) && Authentication.IsNoPassword(x.Password));

@@ -122,6 +122,9 @@ namespace ODOPTSTests {
 				Assert.IsTrue(IsLetIn(userodBlank),"Nor one with a Windows account, while domain login is off.");
 				ScratchDb.SetPrefRaw("DomainLoginEnabled","1");
 				Assert.IsFalse(IsLetIn(userodBlank),"Domain login is on.");
+				Set(userodOther,"DomainUser='guid\\\\'");
+				Assert.IsTrue(IsLetIn(userodBlank),"The domain's identifier without a name is no Windows account.");
+				StringAssert.Contains(DatabaseMaintenances.UserodWithoutPassword(false,DbmMode.Check),userodOther.UserName);
 				Set(userodOther,"DomainUser=''");
 				Set(userodCentral,"Password='"+POut.String(hash)+"'");
 				Assert.IsTrue(IsLetIn(userodBlank),"A central user does not count in a practice.");
@@ -190,7 +193,9 @@ namespace ODOPTSTests {
 				AssertIsNew(true,"New.");
 				Set(userodStaff,"DomainUser='guid\\\\jsmith'");
 				AssertIsNew(false,"A user has a Windows account.");
-				Set(userodStaff,"IsHidden=1");
+				Set(userodStaff,"DomainUser='guid\\\\'");
+				AssertIsNew(true,"The domain's identifier without a name is no Windows account.");
+				Set(userodStaff,"DomainUser='guid\\\\jsmith',IsHidden=1");
 				AssertIsNew(true,"A hidden user does not count.");
 				ScratchDb.SetPrefRaw("DomainLoginEnabled","1");
 				AssertIsNew(false,"Domain login is on, also before its path is entered.");

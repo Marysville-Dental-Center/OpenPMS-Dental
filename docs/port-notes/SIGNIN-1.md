@@ -34,6 +34,10 @@ A computer of the domain is one of the conditions of the change (8.5), so the se
 
 The state without a password comes from the account's attributes `userAccountControl`, `msDS-User-Account-Control-Computed` (whether a lock still holds) and `accountExpires`, read with the Windows account that runs the program. What cannot be read is "no answer" and never "active".
 
+## A user without a link
+
+"None" in the list of accounts (Edit User, and the Central Manager's) stores a blank. It stored the domain's identifier with a backslash and no name, which counted as a Windows account wherever only "not blank" was asked. Such rows stay; every place that reads the link asks `DomainLogin.IsLinked`, to which an identifier without a name is no link: whether an administrator has a way in, whether a database is new, whether a badge needs a password, the check of Database Maintenance, and how the API is told that somebody signed in.
+
 ## Not proven yet
 
 No real domain was asked for this, by a test or otherwise. What has to be tried on a test domain, first of all how often the domain counts one wrong password: [windows-sign-in-test.md](../develop/windows-sign-in-test.md).
@@ -42,5 +46,6 @@ No real domain was asked for this, by a test or otherwise. What has to be tried 
 
 - `tests/SignatureTests/DomainLoginTests.cs`: `WindowsAccountCheckTests` (6: Windows' errors, the texts, blanks, no answer, the account's attributes, names in a filter), and in `DomainLoginSwitchTests` the account linked to nobody, one question for each password, and what counts as an attempt.
 - `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
+- An identifier without a name: `AnIdentifierWithoutAName_IsNoLink`, and lines in `AccessAnswersRulesTests` (an administrator's way in, a new database) and `AccessUserRulesTests` (a badge).
 
 The tests give the program a directory of their own (`DomainLogin.Directory`). The program has no setting that would.

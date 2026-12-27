@@ -226,7 +226,7 @@ namespace OpenPmsDentalBusiness.Api {
 				return tupleSignedInWith.Item2;
 			}
 			bool isDomain=false;
-			ODException.SwallowAnyException(() => isDomain=PrefC.GetBool(PrefName.DomainLoginEnabled) && !string.IsNullOrEmpty(userod.DomainUser));
+			ODException.SwallowAnyException(() => isDomain=PrefC.GetBool(PrefName.DomainLoginEnabled) && DomainLogin.IsLinked(userod.DomainUser));
 			return isDomain ? ApiAuthMethod.OperatingSystem : ApiAuthMethod.Password;
 		}
 

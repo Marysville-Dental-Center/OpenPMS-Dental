@@ -70,6 +70,18 @@ namespace SignatureTests {
 			Assert.AreEqual(@"abc-123\jsmith",DomainLogin.BuildDomainUser("abc-123","jsmith"));
 		}
 
+		///<summary>"None" in the list of accounts stored the domain's identifier alone, and such rows stay.</summary>
+		[TestMethod]
+		public void AnIdentifierWithoutAName_IsNoLink() {
+			Assert.AreEqual("",DomainLogin.BuildDomainUser("abc-123",""));
+			Assert.IsTrue(DomainLogin.IsLinked(@"abc-123\jsmith"));
+			Assert.IsTrue(DomainLogin.IsLinked("jsmith"),"Stored before the domain's identifier was.");
+			foreach(string domainUser in new[] { null,"","  ",@"abc-123\",@"abc-123\ ",@"\" }) {
+				Assert.IsFalse(DomainLogin.IsLinked(domainUser),domainUser);
+			}
+			Assert.AreEqual("jsmith",DomainLogin.GetAccountName(@"abc-123\jsmith"));
+		}
+
 		[TestMethod]
 		public void TryGetPrincipalContextArgs_DcComponentsBecomeTheDomainName() {
 			Assert.IsTrue(DomainLogin.TryGetPrincipalContextArgs("LDAP://DC=example,DC=local",out string name,out string container));
