@@ -165,6 +165,42 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Every table of the row adapter
 
+		///<summary>A preference comes with its name and without its value: read, it says that the value is not known, a save of the row as it came or with another change sends no empty value, and one that
+		///was typed goes. A preference whose value is empty is another thing: that value is known.</summary>
+		[TestMethod]
+		public void APreferenceWithoutItsValue_SaysSo_AndIsNotSavedAsEmpty() {
+			ApiOperation MakeOperation(string operationId,string method,bool requiresIfMatch) => new ApiOperation(operationId,method,"/preferences/{PrefNum}","0.1",needsToken:true,takesIdempotencyKey:false,
+				requiresIfMatch:requiresIfMatch,permission:"",typeRequest:method=="PUT" ? typeof(JsonObject) : null,typeResponse:typeof(JsonObject));
+			ApiRowTable apiRowTable=new ApiRowTable(typeof(B.Pref),"preference","/preferences","PrefNum",new[] {
+				new ApiRowColumn("PrefNum",ApiRowKind.Key,ApiRowUse.None),new ApiRowColumn("PrefName",ApiRowKind.Text,ApiRowUse.None),
+				new ApiRowColumn("ValueString",ApiRowKind.Text,ApiRowUse.Update),new ApiRowColumn("Comments",ApiRowKind.Text,ApiRowUse.Update) },
+				get:MakeOperation("getPreference","GET",false),update:MakeOperation("updatePreference","PUT",true));
+			_server.Rows=new FakeRowsApi(apiRowTable);
+			long key=Fake.Add(apiRowTable,new JsonObject { ["PrefName"]="ExampleSetting",["ValueString"]="Synthetic 1" });
+			Fake.ColumnsLeftOut=new HashSet<string> { "ValueString" };
+			ApiSession apiSession=ApiRows.FuncGetSessionOverride!();
+			B.Pref pref=new ApiRowReader<B.Pref>(apiRowTable,() => apiSession).Get(key)!;
+			ApiRowField apiRowFieldValue=apiRowTable.Fields.First(x => x.Column.Name=="ValueString");
+			Assert.AreEqual("ExampleSetting",pref.PrefName);
+			Assert.IsTrue(ApiLeftOut.IsNotKnown(apiRowFieldValue,pref));
+			Assert.IsTrue(ApiLeftOut.IsNotKnown(apiRowFieldValue,pref.Copy()));
+			ApiRowAdapter<B.Pref> apiRowAdapter=new ApiRowAdapter<B.Pref>(apiRowTable,() => apiSession);
+			Assert.IsFalse(apiRowAdapter.Update(pref.Copy()));
+			B.Pref prefNew=pref.Copy();
+			prefNew.Comments="Changed";
+			Assert.IsTrue(apiRowAdapter.Update(prefNew,pref));
+			Assert.AreEqual("{\"Comments\":\"Changed\"}",TakeWrites().Single());
+			Assert.AreEqual("Synthetic 1",(string?)Fake.Get(apiRowTable,key)!["ValueString"]);
+			prefNew=pref.Copy();
+			prefNew.Comments="Changed";
+			prefNew.ValueString="Synthetic 2";
+			Assert.IsTrue(apiRowAdapter.Update(prefNew));
+			Assert.AreEqual("{\"ValueString\":\"Synthetic 2\"}",TakeWrites().Single());
+			Fake.ColumnsLeftOut=new HashSet<string>();
+			Fake.ChangeElsewhere(apiRowTable,key,"ValueString","");
+			Assert.IsFalse(ApiLeftOut.IsNotKnown(apiRowFieldValue,new ApiRowReader<B.Pref>(apiRowTable,() => apiSession).Get(key)!));
+		}
+
 		#region A patient
 		[TestMethod]
 		public void APatientWithoutABirthDate_SaysSo_AndATypedOneIsAChange() {

@@ -141,7 +141,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The columns that no list in the file may have a value in.</summary>
 		public static HashSet<string> GetColumnsForbidden() {
 			HashSet<string> hashSetColumns=new HashSet<string>(_hashSetColumnsForbidden,StringComparer.OrdinalIgnoreCase);
-			hashSetColumns.UnionWith(ApiLeftOut.Types.SelectMany(ApiLeftOut.GetColumns));
+			//A preference's value is left out of single rows, by their name (IsSecretSetting), never of the list.
+			hashSetColumns.UnionWith(ApiLeftOut.Types.Where(x => x!=typeof(Pref)).SelectMany(ApiLeftOut.GetColumns));
 			return hashSetColumns;
 		}
 
@@ -149,6 +150,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public static bool IsSecretSetting(string name,string value) {
 			if(value=="" || value=="0" || value=="1") {
 				return false;
+			}
+			if(name==nameof(PrefName.PracticeBankNumber)) {//no credential, but as Clinic.BankNumber: only with a right
+				return true;
 			}
 			PreferenceKey? preferenceKey=PreferenceKeys.Find(name);
 			return preferenceKey!=null ? preferenceKey.Type=="secret" : LocalDiagnostics.IsSecretPrefName(name);

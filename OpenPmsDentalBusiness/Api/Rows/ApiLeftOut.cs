@@ -19,6 +19,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			[typeof(EhrProvKey)]=new[] { nameof(EhrProvKey.ProvKey) },
 			[typeof(Employee)]=new[] { nameof(Employee.PayrollID),nameof(Employee.WirelessPhone),nameof(Employee.EmailPersonal) },
 			[typeof(Patient)]=new[] { nameof(Patient.Birthdate) },
+			[typeof(Pref)]=new[] { nameof(Pref.ValueString) },
 			[typeof(Provider)]=new[] { nameof(Provider.SSN),nameof(Provider.Birthdate),nameof(Provider.HourlyProdGoalAmt),nameof(Provider.MedicaidID) },
 			[typeof(Referral)]=new[] { nameof(Referral.SSN) },
 			[typeof(Screen)]=new[] { nameof(Screen.Birthdate) },

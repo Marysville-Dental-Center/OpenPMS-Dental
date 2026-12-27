@@ -369,6 +369,8 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(ReferenceDataLists.IsSecretSetting(name,"x"),name);
 			}
 			Assert.IsFalse(ReferenceDataLists.IsSecretSetting(nameof(PrefName.CloudPasswordNeedsReset),"1"),"a yes or no");
+			Assert.IsTrue(ReferenceDataLists.IsSecretSetting(nameof(PrefName.PracticeBankNumber),"x"),"no credential, but given only with a right");
+			Assert.IsFalse(ReferenceDataLists.GetColumnsForbidden().Contains(nameof(Pref.ValueString)),"The other preferences are kept with their values.");
 		}
 		#endregion What may be in it
 
