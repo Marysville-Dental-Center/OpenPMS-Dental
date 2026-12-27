@@ -561,8 +561,7 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(ApiException ex) when(ex.Status==401) {
 				await Refresh(true,apiEventStreamRequest.IsBackground,cancellationToken).ConfigureAwait(false);
 				apiCall=await MakeEventStreamCall(apiEventStreamRequest,cancellationToken).ConfigureAwait(false);
-				return await OpenEventStreamUsingAsync(apiCall,apiEventStreamRequest.LastEventId,apiEventStreamRequest.ReadTimeout,cancellationToken)
-					.ConfigureAwait(false);
+				return await OpenEventStreamUsingAsync(apiCall,apiEventStreamRequest.LastEventId,apiEventStreamRequest.ReadTimeout,cancellationToken).ConfigureAwait(false);
 			}
 		}
 
