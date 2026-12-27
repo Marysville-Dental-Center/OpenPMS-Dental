@@ -951,6 +951,23 @@ An old database can hold an empty date in another form than Open PMS writes toda
   because a prescription there has the same number.
 - NewCrop: a prescription that comes without a prescriber is shown under ERX UNKNOWN, no longer under a provider who did not write it. Check older prescriptions of providers without an NPI.
 - Importing an eForm: an allergy, problem or medication the patient already has stays as it is, also when it is typed in capitals or twice.
+- **Importing an eForm stopped the wrong medication.** When a patient has two or more medications that came from electronic prescriptions or an earlier eForm, and left one out on the form, another one was stopped, though the
+  form named it, and the one left out stayed active. Now the one left out is stopped. **Check the medications of patients whose eForms with a medication list you imported**: compare the form with the chart, and tick
+  Show Discontinued Medications in the Medical window to see what was stopped. How many there may be: [port note](../port-notes/BUGS-CHART.md#what-the-import-of-a-form-stopped-106-to-115).
+- **Importing an eForm no longer stops problems that have a comma in their name,** such as "Diabetes, type 2". The form's box for other problems cannot show them, and every import set them inactive. Check the problem lists of
+  patients whose eForms you imported.
+- Importing a form: a No to a medication, allergy or problem that is in the chart twice stops both. Where the form can't say which one it means (one name with two strengths, or several "Other" entries), nothing is
+  stopped by itself: the import window lists them without a tick, and you choose.
+- Importing an eForm: the strengths of two medications of one name each go to their own, and a second strength typed for one medication is kept. A medication list that is set not to import column 1, or that nobody filled in, no
+  longer stops medications.
+- Importing an eForm: you can click the tick of an allergy, medication or problem away, or set it, and a Yes or No you choose by double-click is what is done. A medication that is only spelled differently is listed twice, once
+  to be marked inactive and once to be added: look at both before you import.
+- Importing a medical history sheet: an old inactive allergy or problem no longer hides the active one, on the sheet and in the import, and the Yes and No boxes of the medications are read correctly wherever they stand on the
+  sheet. Check your sheet if its Yes boxes are not each followed by the No box of the same medication: there, a Yes could stop a medication and a No could be missed.
+- eForms: an allergy or problem that the patient types beside its own empty check box, in another spelling, is no longer set inactive by the box.
+- Importing a form: an allergy or problem whose entry in the list was hidden and made anew under the same name is no longer added to the patient a second time, and a No to it stops the one the patient has.
+- Reconcile Medications, Allergies and Problems: one of several "Other" entries, or one of two entries of a medication, that you take off the list is stopped, and can be put back; it stayed active while another one was on the
+  list.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
 - A result in a message of a laboratory that does not name the laboratory's physician is no longer left out, and a message that leaves out the laboratory or the name of a unit is read.
 - A rule of the Clinical Decision Support opens, and can be made for a problem, also when the practice did not import the list of the problem's ICD-9, ICD-10 or SNOMED codes, and it is met by that problem: before, an error

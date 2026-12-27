@@ -413,14 +413,31 @@ namespace OpenPmsApi.Tests {
 			ClinicalKit.AssertJson("[{\"Do\":\"Add\",\"Name\":\"Asthma\",\"Unlisted\":\"Definition\"}]",body["Problems"]);
 		}
 
-		///<summary>A No beside a hidden and a shown definition of one name is about the shown one, as AllergyDefs.GetForName finds it, whatever spaces the name has.</summary>
+		///<summary>A No is about every row of the name, whatever spaces the name has, of a hidden definition as of a shown one (bug 115).</summary>
 		[TestMethod]
-		public void EFormByItself_ANoStopsTheRowOfTheShownDefinition() {
+		public void EFormByItself_ANoStopsTheRowsOfTheHiddenAndTheShownDefinition() {
 			ImportHealthHistoryRequest request=HealthImports.MakeEFormAuto(3,new List<B.EFormField> { MakeField("allergy:Latex ","N",B.EnumEFormFieldType.RadioButtons) },
 				new List<B.EFormField>(),new List<B.Allergy> { new B.Allergy { AllergyNum=71,AllergyDefNum=1 },new B.Allergy { AllergyNum=72,AllergyDefNum=2 } },
 				new[] { new B.AllergyDef { AllergyDefNum=1,Description="LATEX",IsHidden=true },new B.AllergyDef { AllergyDefNum=2,Description="latex" } }.OrderBy(x => x.IsHidden).ToList(),
 				new List<B.Disease>(),new List<B.DiseaseDef>(),true,true);
-			Assert.AreEqual("Stop 72",request.Allergies!.Single().Do+" "+request.Allergies!.Single().AllergyNum);
+			CollectionAssert.AreEqual(new[] { "Stop 71","Stop 72" },request.Allergies!.Select(x => x.Do+" "+x.AllergyNum).ToList());
+		}
+
+		///<summary>What the patient confirms is not added a second time: under a hidden definition of the name, checked or typed, or as the text of an "Other" (bug 115).</summary>
+		[TestMethod]
+		public void EFormByItself_WhatThePatientHasUnderAHiddenDefinition_IsNotAdded() {
+			List<B.EFormField> listFields=new List<B.EFormField> { MakeField("allergy:Latex","X"),MakeField("allergiesOther","penicillin, kiwi, shrimp",B.EnumEFormFieldType.TextField),
+				MakeField("problem:Asthma","Y"),MakeField("problemsOther","gout",B.EnumEFormFieldType.TextField) };
+			ImportHealthHistoryRequest request=HealthImports.MakeEFormAuto(3,listFields,listFields,new List<B.Allergy> { new B.Allergy { AllergyNum=71,AllergyDefNum=1 },
+					new B.Allergy { AllergyNum=72,AllergyDefNum=3 },new B.Allergy { AllergyNum=73,AllergyDefNum=4,Reaction="Kiwi" } },
+				new List<B.AllergyDef> { new B.AllergyDef { AllergyDefNum=2,Description="Latex" },new B.AllergyDef { AllergyDefNum=5,Description="Other" },
+					new B.AllergyDef { AllergyDefNum=1,Description="Latex",IsHidden=true },new B.AllergyDef { AllergyDefNum=3,Description="Penicillin",IsHidden=true },
+					new B.AllergyDef { AllergyDefNum=4,Description="Other",IsHidden=true } },
+				new List<B.Disease> { new B.Disease { DiseaseNum=81,DiseaseDefNum=1 },new B.Disease { DiseaseNum=82,DiseaseDefNum=2 } },
+				new List<B.DiseaseDef> { new B.DiseaseDef { DiseaseDefNum=3,DiseaseName="Asthma" },new B.DiseaseDef { DiseaseDefNum=1,DiseaseName="Asthma",IsHidden=true },
+					new B.DiseaseDef { DiseaseDefNum=2,DiseaseName="Gout",IsHidden=true } },true,true);
+			Assert.AreEqual("Add shrimp",request.Allergies!.Select(x => x.Do+" "+x.Name).Single());
+			Assert.AreEqual(0,request.Problems!.Count);
 		}
 		#endregion Lists
 
@@ -436,14 +453,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void EFormByItself_ChecksTypedNamesAndNone_InTheFormsOrder() {
+		public void EFormByItself_ChecksTypedNamesAndNone_WhatIsStoppedFirst() {
 			List<B.EFormField> listFields=new List<B.EFormField> { MakeField("allergy:Latex","X"),MakeField("allergy:Penicillin",""),MakeField("allergy:Aspirin",""),
 				MakeField("allergiesOther","Latex, bee stings ,shrimp",B.EnumEFormFieldType.TextField),MakeField("problemsNone","X"),MakeField("problem:Asthma","Y") };
 			ImportHealthHistoryRequest request=HealthImports.MakeEFormAuto(20,listFields,listFields,new List<B.Allergy> { new B.Allergy { AllergyNum=31,AllergyDefNum=2 } },
 				new List<B.AllergyDef> { new B.AllergyDef { AllergyDefNum=2,Description="penicillin" },new B.AllergyDef { AllergyDefNum=3,Description="Aspirin" } },
 				new List<B.Disease> { new B.Disease { DiseaseNum=41,DiseaseDefNum=5 },new B.Disease { DiseaseNum=42,DiseaseDefNum=6 } },
 				new List<B.DiseaseDef> { new B.DiseaseDef { DiseaseDefNum=5,DiseaseName="Asthma" } },isAllergyAsOther:true,isProblemAsOther:false);
-			CollectionAssert.AreEqual(new[] { "Add Latex Definition","Stop 31 ","Add bee stings Other","Add shrimp Other" },
+			CollectionAssert.AreEqual(new[] { "Stop 31 ","Add Latex Definition","Add bee stings Other","Add shrimp Other" },
 				request.Allergies!.Select(x => x.Do+" "+(x.Name??x.AllergyNum.ToString())+" "+x.Unlisted).ToList());
 			CollectionAssert.AreEqual(new[] { "Stop 41 ","Stop 42 ","Add Asthma Definition" },
 				request.Problems!.Select(x => x.Do+" "+(x.Name??x.DiseaseNum.ToString())+" "+x.Unlisted).ToList());
@@ -452,6 +469,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("EFormAuto",(string)_kit.GetBody()["Source"]!);
 			Assert.AreEqual(20,(long)_kit.GetBody()["EFormNum"]!);
 			Assert.IsNull(HealthImports.Import(new object(),5,HealthImports.MakeRequest("EForm",eFormNum:20)),"Nothing to do: nothing is sent.");
+		}
+
+		///<summary>Bugs 106, 110 and 113, through the API: every row of a definition is stopped, none of several that share "Other", and not what the patient typed in another spelling.</summary>
+		[TestMethod]
+		public void EFormByItself_ANo_StopsEachRowOfTheName_AndNoneOfSeveralOthers() {
+			List<B.EFormField> listFields=new List<B.EFormField> { MakeField("allergiesOther","kiwi, latex",B.EnumEFormFieldType.TextField),MakeField("allergy:Latex",""),
+				MakeField("allergy:Penicillin",""),MakeField("allergy:Other",""),MakeField("problem:Asthma","N",B.EnumEFormFieldType.RadioButtons),MakeField("problem:Other","") };
+			List<string> listNotImported=new List<string>();
+			ImportHealthHistoryRequest request=HealthImports.MakeEFormAuto(20,listFields,listFields,new List<B.Allergy> { new B.Allergy { AllergyNum=31,AllergyDefNum=1 },
+					new B.Allergy { AllergyNum=32,AllergyDefNum=2 },new B.Allergy { AllergyNum=33,AllergyDefNum=2 },new B.Allergy { AllergyNum=34,AllergyDefNum=3,Reaction="Kiwi" },
+					new B.Allergy { AllergyNum=35,AllergyDefNum=3,Reaction="Peanut" } },
+				new List<B.AllergyDef> { new B.AllergyDef { AllergyDefNum=1,Description="Latex" },new B.AllergyDef { AllergyDefNum=2,Description="Penicillin" },
+					new B.AllergyDef { AllergyDefNum=3,Description="Other" } },
+				new List<B.Disease> { new B.Disease { DiseaseNum=41,DiseaseDefNum=5 },new B.Disease { DiseaseNum=42,DiseaseDefNum=5 },new B.Disease { DiseaseNum=43,DiseaseDefNum=6,PatNote="Gout" } },
+				new List<B.DiseaseDef> { new B.DiseaseDef { DiseaseDefNum=5,DiseaseName="Asthma" },new B.DiseaseDef { DiseaseDefNum=6,DiseaseName="Other" } },true,true,listNotImported);
+			CollectionAssert.AreEqual(new[] { "Stop 32","Stop 33" },request.Allergies!.Select(x => x.Do+" "+(x.Name??x.AllergyNum.ToString())).ToList());
+			CollectionAssert.AreEqual(new[] { "Stop 41","Stop 42","Stop 43" },request.Problems!.Select(x => x.Do+" "+x.DiseaseNum).ToList(),"One entry of Other is the one that is meant.");
+			Assert.AreEqual(B.EFormImport.GetAllergiesNotStoppedText(),listNotImported.Single());
+			StringAssert.Contains(B.EFormImport.GetNotImportedMessage(listNotImported),"left these in the chart");
 		}
 
 		[TestMethod]

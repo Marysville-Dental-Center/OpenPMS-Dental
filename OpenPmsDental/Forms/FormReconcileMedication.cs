@@ -315,13 +315,9 @@ namespace OpenPmsDental {
 				//Since gridMedImport and ListMedicationPatNew are a 1:1 list we can use the selected index position to get our medP
 				medicationPat=_listMedicationPats[gridMedExisting.SelectedIndices[i]];
 				for(int j=0;j<gridMedReconcile.ListGridRows.Count;j++) {
-					if(medicationPat.RxCui > 0 && medicationPat.RxCui==_listMedicationPatsReconcile[j].RxCui) {
-						isValid=false;
-						skipCount++;
-						break;
-					}
-					if(medicationPat.MedicationPatNum==_listMedicationPatsReconcile[j].MedicationPatNum
-						|| (medicationPat.MedicationNum!=0 && medicationPat.MedicationNum==_listMedicationPatsReconcile[j].MedicationNum))
+					//A medication that comes in with the same code, or this very one: the patient may have two of one medication, of different strengths.
+					if(_listMedicationPatsReconcile[j].IsNew ? medicationPat.RxCui > 0 && medicationPat.RxCui==_listMedicationPatsReconcile[j].RxCui
+						: medicationPat.MedicationPatNum==_listMedicationPatsReconcile[j].MedicationPatNum)
 					{
 						isValid=false;
 						skipCount++;

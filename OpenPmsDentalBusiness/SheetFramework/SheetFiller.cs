@@ -2531,9 +2531,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(field.FieldType==SheetFieldType.CheckBox) {
 					if(field.FieldName.StartsWith("allergy:")) {//"allergy:Pen"
-						List<Allergy> allergies=Allergies.GetAll(pat.PatNum,true);
+						List<Allergy> allergies=Allergies.GetAll(pat.PatNum,true).OrderBy(x => x.StatusIsActive ? 0 : 1).ToList();//an active one before an old inactive one
 						for(int i=0;i<allergies.Count;i++) {
-							if(AllergyDefs.GetDescription(allergies[i].AllergyDefNum)==field.FieldName.Remove(0,8)) {
+							if(HealthImportMatch.IsSameName(AllergyDefs.GetDescription(allergies[i].AllergyDefNum),field.FieldName.Remove(0,8))) {
 								if(allergies[i].StatusIsActive && field.RadioButtonValue=="Y") {
 									field.FieldValue="X";
 								}
@@ -2545,9 +2545,9 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 					else if(field.FieldName.StartsWith("problem:")) {//"problem:Hepatitis B"
-						List<Disease> diseases=Diseases.Refresh(pat.PatNum,false);
+						List<Disease> diseases=Diseases.Refresh(pat.PatNum,false).OrderBy(x => x.ProbStatus==ProblemStatus.Active ? 0 : 1).ToList();
 						for(int i=0;i<diseases.Count;i++) {
-							if(DiseaseDefs.GetName(diseases[i].DiseaseDefNum)==field.FieldName.Remove(0,8)) {
+							if(HealthImportMatch.IsSameName(DiseaseDefs.GetName(diseases[i].DiseaseDefNum),field.FieldName.Remove(0,8))) {
 								if(diseases[i].ProbStatus==ProblemStatus.Active && field.RadioButtonValue=="Y") {
 									field.FieldValue="X";
 								}

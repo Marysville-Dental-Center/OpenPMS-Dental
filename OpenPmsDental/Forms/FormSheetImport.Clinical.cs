@@ -21,14 +21,14 @@ namespace OpenPmsDental {
 			ImportHealthHistoryRequest request;
 			if(EFormCur!=null) {
 				request=HealthImports.MakeRequest("EForm",eFormNum:EFormCur.EFormNum);
-				foreach(ImportRow importRow in _listImportRows.Where(x => x.DoImport)) {
+				foreach(ImportRow importRow in OrderStopsFirst(_listImportRows.Where(x => x.DoImport))) {
 					AddEFormRow(request,importRow);
 				}
 			}
 			else {
 				request=HealthImports.MakeRequest("Sheet",sheetNum:SheetCur.SheetNum);
 				if(SheetCur.SheetType==SheetTypeEnum.MedicalHistory) {
-					foreach(ImportRow importRow in _listImportRows.Where(x => x.DoImport && (x.ImpValDisplay=="Y" || x.ImpValDisplay=="N"))) {
+					foreach(ImportRow importRow in OrderStopsFirst(_listImportRows.Where(x => x.DoImport && (x.ImpValDisplay=="Y" || x.ImpValDisplay=="N")))) {
 						AddSheetRow(request,importRow,importRow.ImpValDisplay=="Y");
 					}
 				}

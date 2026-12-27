@@ -314,7 +314,8 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT allergydef.* FROM allergydef "
 				+"INNER JOIN medication ON allergydef.MedicationNum=medication.MedicationNum "
 				+"AND medication.RxCui="+POut.Long(rxCui)+" "
-				+"WHERE allergydef.SnomedType IN("+(int)SnomedAllergy.DrugAllergy+","+(int)SnomedAllergy.DrugIntolerance+") ";
+				+"WHERE allergydef.SnomedType IN("+(int)SnomedAllergy.DrugAllergy+","+(int)SnomedAllergy.DrugIntolerance+") "
+				+"ORDER BY allergydef.IsHidden,allergydef.AllergyDefNum";
 			return Crud.AllergyDefCrud.SelectOne(command);
 		}
 

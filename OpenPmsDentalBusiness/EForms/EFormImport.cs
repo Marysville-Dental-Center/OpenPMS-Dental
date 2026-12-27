@@ -55,6 +55,22 @@ namespace OpenPmsDentalBusiness {
 			return "Problem not imported (matches no problem in the list; "+PREF_PROBLEMS_AS_OTHER+" off): "+problemTyped;
 		}
 
+		///<summary>The line of a No to "Other" of a patient with several of them. It names none: it goes in the Audit Trail.</summary>
+		public static string GetAllergiesNotStoppedText() {
+			return "Allergies not set inactive (No to \"Other\", and the patient has several)";
+		}
+
+		///<summary>The same for problems.</summary>
+		public static string GetProblemsNotStoppedText() {
+			return "Problems not set inactive (No to \"Other\", and the patient has several)";
+		}
+
+		///<summary>The fields that stop something before those that add, so that nothing is stopped that the same form adds.</summary>
+		internal static List<EFormField> OrderStopsFirst(List<EFormField> listEFormFields) {
+			return listEFormFields.OrderBy(x => x.DbLink.In("allergiesNone","problemsNone")
+				|| ((x.DbLink.StartsWith("allergy:",StringComparison.Ordinal) || x.DbLink.StartsWith("problem:",StringComparison.Ordinal)) && GetYesNo(x)==false) ? 0 : 1).ToList();
+		}
+
 		///<summary>The line of an e-mail address that auto import left out because another patient's chart has it (UNIQUE-EMAIL). It goes in the Audit
 		///Trail too, so it names neither the address nor the other patient; Import on the form names them.</summary>
 		public static string GetEmailNotImportedText() {
@@ -65,6 +81,10 @@ namespace OpenPmsDentalBusiness {
 		public static string GetNotImportedMessage(List<string> listNotImported) {
 			if(listNotImported==null || listNotImported.Count==0) {
 				return "";
+			}
+			if(listNotImported.All(x => x==GetAllergiesNotStoppedText() || x==GetProblemsNotStoppedText())) {
+				return Lans.g("EFormImport","Auto import left these in the chart:")+"\r\n"+string.Join("\r\n",listNotImported)+"\r\n\r\n"
+					+Lans.g("EFormImport","Ask the patient which ones no longer apply, then use Import on the form to choose them.");
 			}
 			return Lans.g("EFormImport","Auto import did not add these entries to the chart:")+"\r\n"+string.Join("\r\n",listNotImported)+"\r\n\r\n"
 				+Lans.g("EFormImport",listNotImported.All(x => x==GetEmailNotImportedText())
@@ -326,7 +346,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				Api.HealthImportResult healthImportResult=Api.Clinical.HealthImports.Import(eForm,patNum,Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
 					eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),
-					DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),IsAllergiesAsOther(),IsProblemsAsOther()));
+					DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),IsAllergiesAsOther(),IsProblemsAsOther(),listNotImported));
 				if(healthImportResult==null) {
 					return new List<string>();
 				}
@@ -349,8 +369,11 @@ namespace OpenPmsDentalBusiness {
 			if(!listEFormFields.Exists(x => x.DbLink.In("allergiesNone","allergiesOther") || x.DbLink.StartsWith("allergy:"))) {
 				return listChanges;
 			}
+			listEFormFields=OrderStopsFirst(listEFormFields);
+			string allergiesTyped=listEFormFieldsAll.Find(x=>x.DbLink=="allergiesOther")?.ValueString;
+			List<string> listStrAllergiesChecks=listEFormFieldsAll.FindAll(x=>x.DbLink.StartsWith("allergy:")).Select(x=>x.DbLink.Substring(8)).ToList();
 			List<Allergy> listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);//just active allergies
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);//AllergyDefs are not cached
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);//AllergyDefs are not cached
 			for(int i=0;i<listEFormFields.Count;i++) {
 				EFormField eFormField=listEFormFields[i];
 				if(eFormField.DbLink=="allergiesNone") {
@@ -366,11 +389,13 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				if(eFormField.DbLink=="allergiesOther") {
-					List<string> listStrsInput=eFormField.ValueString.Split(new char[]{','},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x!="").ToList();
-					List<string> listStrAllergiesChecks=listEFormFieldsAll.FindAll(x=>x.DbLink.StartsWith("allergy:")).Select(x=>x.DbLink.Substring(8)).ToList();
+					List<string> listStrsInput=HealthImportMatch.SplitTyped(eFormField.ValueString);
 					for(int a=0;a<listStrsInput.Count;a++) {
 						if(listStrAllergiesChecks.Contains(listStrsInput[a])) {
 							continue;//covered by a checkbox or radio button
+						}
+						if(HealthImportMatch.HasTypedAllergy(listAllergiesPat,listAllergyDefs,listStrsInput[a])) {
+							continue;//the patient has it already
 						}
 						AllergyDef allergyDef=AllergyDefs.GetForName(listStrsInput[a]);//also a hidden one, whose alerts the patient needs too
 						if(allergyDef==null && !IsAllergiesAsOther()) {
@@ -385,10 +410,7 @@ namespace OpenPmsDentalBusiness {
 								allergyDefOther=new AllergyDef();
 								allergyDefOther.Description="Other";
 								AllergyDefs.Insert(allergyDefOther);
-								listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
-							}
-							if(listAllergiesPat.Exists(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && x.Reaction==listStrsInput[a])) {
-								continue;
+								listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
 							}
 							Allergy allergyOther=new Allergy();
 							allergyOther.PatNum=patNum;
@@ -398,9 +420,6 @@ namespace OpenPmsDentalBusiness {
 							Allergies.Insert(allergyOther);
 							listChanges.Add("Allergy added: Other ("+listStrsInput[a]+")");
 							listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
-							continue;
-						}
-						if(listAllergiesPat.Exists(x=>x.AllergyDefNum==allergyDef.AllergyDefNum)) {
 							continue;
 						}
 						Allergy allergyMatch=new Allergy();
@@ -420,19 +439,16 @@ namespace OpenPmsDentalBusiness {
 					}
 					string strAllergy=eFormField.DbLink.Substring(8);
 					AllergyDef allergyDef=AllergyDefs.GetForName(strAllergy);//also a hidden one, instead of making a second one of the name
-					Allergy allergyPat=null;
-					if(allergyDef!=null) {
-						allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDef.AllergyDefNum);
-					}
-					if(hasAllergy.Value && allergyPat==null) {
+					List<Allergy> listAllergiesSame=HealthImportMatch.FindAllergies(listAllergiesPat,listAllergyDefs,strAllergy);
+					if(hasAllergy.Value && listAllergiesSame.Count==0) {
 						if(allergyDef==null) {
 							//The definition was renamed or never existed in this database. Add it so the answer is kept.
 							allergyDef=new AllergyDef();
 							allergyDef.Description=strAllergy;
 							AllergyDefs.Insert(allergyDef);
-							listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
+							listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
 						}
-						allergyPat=new Allergy();
+						Allergy allergyPat=new Allergy();
 						allergyPat.PatNum=patNum;
 						allergyPat.AllergyDefNum=allergyDef.AllergyDefNum;
 						allergyPat.StatusIsActive=true;
@@ -440,10 +456,19 @@ namespace OpenPmsDentalBusiness {
 						listChanges.Add("Allergy added: "+allergyDef.Description);
 						listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
 					}
-					else if(!hasAllergy.Value && allergyPat!=null) {
-						allergyPat.StatusIsActive=false;
-						Allergies.Update(allergyPat);
-						listChanges.Add("Allergy set inactive: "+allergyDef.Description);
+					else if(!hasAllergy.Value && listAllergiesSame.Count>0) {
+						if(HealthImportMatch.IsTypedToo(strAllergy,allergiesTyped,listStrAllergiesChecks)) {
+							continue;//the patient typed it, in another spelling than the box
+						}
+						if(HealthImportMatch.IsWhichUnknown(strAllergy,listAllergiesSame.Select(x=>x.Reaction))) {
+							listNotImported.Add(GetAllergiesNotStoppedText());
+							continue;
+						}
+						foreach(Allergy allergy in listAllergiesSame) {
+							allergy.StatusIsActive=false;
+							Allergies.Update(allergy);
+							listChanges.Add("Allergy set inactive: "+allergyDef.Description);
+						}
 						listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
 					}
 				}
@@ -485,6 +510,9 @@ namespace OpenPmsDentalBusiness {
 			if(!listEFormFields.Exists(x => x.DbLink.In("problemsNone","problemsOther") || x.DbLink.StartsWith("problem:"))) {
 				return listChanges;
 			}
+			listEFormFields=OrderStopsFirst(listEFormFields);
+			string problemsTyped=listEFormFieldsAll.Find(x=>x.DbLink=="problemsOther")?.ValueString;
+			List<string> listStrProbsChecks=listEFormFieldsAll.FindAll(x=>x.DbLink.StartsWith("problem:")).Select(x=>x.DbLink.Substring(8)).ToList();
 			List<Disease> listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
 			for(int i=0;i<listEFormFields.Count;i++) {
 				EFormField eFormField=listEFormFields[i];
@@ -502,11 +530,13 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				if(eFormField.DbLink=="problemsOther") {
-					List<string> listStrsInput=eFormField.ValueString.Split(new char[]{','},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x!="").ToList();
-					List<string> listStrProbsChecks=listEFormFieldsAll.FindAll(x=>x.DbLink.StartsWith("problem:")).Select(x=>x.DbLink.Substring(8)).ToList();
+					List<string> listStrsInput=HealthImportMatch.SplitTyped(eFormField.ValueString);
 					for(int a=0;a<listStrsInput.Count;a++) {
 						if(listStrProbsChecks.Contains(listStrsInput[a])) {
 							continue;
+						}
+						if(HealthImportMatch.HasTypedProblem(listDiseasesPat,listStrsInput[a])) {
+							continue;//the patient has it already
 						}
 						DiseaseDef diseaseDef=DiseaseDefs.GetForName(listStrsInput[a]);
 						if(diseaseDef==null && !IsProblemsAsOther()) {
@@ -516,9 +546,6 @@ namespace OpenPmsDentalBusiness {
 						}
 						if(diseaseDef==null) {
 							DiseaseDef diseaseDefOther=GetOrInsertDiseaseDef("Other");
-							if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && x.PatNote==listStrsInput[a])) {
-								continue;
-							}
 							Disease diseaseOther=new Disease();
 							diseaseOther.PatNum=patNum;
 							diseaseOther.DiseaseDefNum=diseaseDefOther.DiseaseDefNum;
@@ -527,9 +554,6 @@ namespace OpenPmsDentalBusiness {
 							Diseases.Insert(diseaseOther);
 							listChanges.Add("Problem added: Other ("+listStrsInput[a]+")");
 							listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-							continue;
-						}
-						if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum)) {
 							continue;
 						}
 						Disease diseaseMatch=new Disease();
@@ -549,15 +573,12 @@ namespace OpenPmsDentalBusiness {
 					}
 					string strProblem=eFormField.DbLink.Substring(8);
 					DiseaseDef diseaseDef=DiseaseDefs.GetForName(strProblem);
-					Disease diseasePat=null;
-					if(diseaseDef!=null) {
-						diseasePat=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum);
-					}
-					if(hasProblem.Value && diseasePat==null) {
+					List<Disease> listDiseasesSame=HealthImportMatch.FindProblems(listDiseasesPat,strProblem);
+					if(hasProblem.Value && listDiseasesSame.Count==0) {
 						if(diseaseDef==null) {
 							diseaseDef=GetOrInsertDiseaseDef(strProblem);
 						}
-						diseasePat=new Disease();
+						Disease diseasePat=new Disease();
 						diseasePat.PatNum=patNum;
 						diseasePat.DiseaseDefNum=diseaseDef.DiseaseDefNum;
 						diseasePat.ProbStatus=ProblemStatus.Active;
@@ -565,11 +586,20 @@ namespace OpenPmsDentalBusiness {
 						listChanges.Add("Problem added: "+diseaseDef.DiseaseName);
 						listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
 					}
-					else if(!hasProblem.Value && diseasePat!=null) {
-						diseasePat.ProbStatus=ProblemStatus.Inactive;
-						diseasePat.DateStop=DateTime.Today.AddDays(-1);//yesterday
-						Diseases.Update(diseasePat);
-						listChanges.Add("Problem set inactive: "+diseaseDef.DiseaseName);
+					else if(!hasProblem.Value && listDiseasesSame.Count>0) {
+						if(HealthImportMatch.IsTypedToo(strProblem,problemsTyped,listStrProbsChecks)) {
+							continue;//the patient typed it, in another spelling than the box
+						}
+						if(HealthImportMatch.IsWhichUnknown(strProblem,listDiseasesSame.Select(x=>x.PatNote))) {
+							listNotImported.Add(GetProblemsNotStoppedText());
+							continue;
+						}
+						foreach(Disease disease in listDiseasesSame) {
+							disease.ProbStatus=ProblemStatus.Inactive;
+							disease.DateStop=DateTime.Today.AddDays(-1);//yesterday
+							Diseases.Update(disease);
+							listChanges.Add("Problem set inactive: "+diseaseDef.DiseaseName);
+						}
 						listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
 					}
 				}

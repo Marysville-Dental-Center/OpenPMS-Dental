@@ -846,9 +846,12 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			//see if there is already an active allergy with this AllergyDefNum for this patient
 			List<Allergy> listAllergForPat=Allergies.GetAll(pat.PatNum,false);
+			List<AllergyDef> listAllergyDefsPat=AllergyDefs.GetMultAllergyDefs(listAllergForPat.ConvertAll(x => x.AllergyDefNum));
 			for(int i=0;i<listAllergForPat.Count;i++) {
-				if(listAllergForPat[i].AllergyDefNum==allergyDefCur.AllergyDefNum) {
-					return;//already an active allergy with this AllergyDefNum
+				if(listAllergForPat[i].AllergyDefNum==allergyDefCur.AllergyDefNum
+					|| listAllergyDefsPat.Exists(x => x.AllergyDefNum==listAllergForPat[i].AllergyDefNum && x.MedicationNum!=0 && x.MedicationNum==allergyDefCur.MedicationNum))
+				{
+					return;//already an active allergy with this AllergyDefNum, or with another definition of the medication, which may be hidden
 				}
 			}
 			Allergy allergyCur=new Allergy();

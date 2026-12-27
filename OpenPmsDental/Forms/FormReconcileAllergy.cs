@@ -434,11 +434,6 @@ namespace OpenPmsDental {
 							break;
 						}
 					}
-					if(allergy.AllergyDefNum==_listAllergiesReconcile[j].AllergyDefNum) {
-						isValid=false;
-						skipCount++;
-						break;
-					}
 					if(!isValid) {
 						break;
 					}
@@ -490,6 +485,13 @@ namespace OpenPmsDental {
 				allergy=_listAllergies[i];
 				allergyDef=AllergyDefs.GetOne(allergy.AllergyDefNum,_listAllergyDefs);
 				for(int j=0;j<_listAllergiesReconcile.Count;j++) {//Compare each reconcile allergy to the current allergy
+					if(_listAllergiesReconcile[j].AllergyNum!=0) {//One of the patient's own keeps only itself: several are "Other", and only their text tells them apart.
+						if(_listAllergiesReconcile[j].AllergyNum==allergy.AllergyNum) {
+							isActive=true;
+							break;
+						}
+						continue;
+					}
 					AllergyDef allergyDefCur=AllergyDefs.GetOne(_listAllergiesReconcile[j].AllergyDefNum,_listAllergyDefs);
 					if(_listAllergiesReconcile[j].AllergyDefNum==_listAllergies[i].AllergyDefNum) {//Has identical AllergyDefNums
 						isActive=true;

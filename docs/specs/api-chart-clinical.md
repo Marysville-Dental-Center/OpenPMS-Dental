@@ -20,8 +20,8 @@ Short names: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDen
    (5.2).
 6. Permissions of the specification that would lock staff out: `PatFamilyHealthEdit` (only a log type, not in the security tree) and `AppointmentEdit` for the school's
    requirements (5.1).
-7. 61 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
-   stopped every medication without an RxNorm code.
+7. 115 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
+   stopped every medication without an RxNorm code; importing an eForm stopped another medication than the one the patient left out (106).
 
 ## 2. Tables
 
@@ -501,7 +501,7 @@ clean-up while filling the grid becomes part of deleting the sheet, in the API.
 
 **4.16 An import's history part** → **`importHealthHistory`** `{PatNum, Source, Allergies[], Problems[], Medications[], Vitals}`, each item
 `{Do: Add | Stop | Reactivate | SetNote, Key, DefNum, Name, Text}`: used by sheets, eForms (both ways), HL7 and the file bridge. The API finds or makes the definition by name
-(any case) or "Other", skips what is there, and writes the lines of 3.1 for its `Source`. It does not check the pregnancy dates, as today. M-H's import calls it once.
+(any case) or "Other", skips what is there, does what is stopped before what is added, and writes the lines of 3.1 for its `Source`. It does not check the pregnancy dates, as today. M-H's import calls it once.
 
 **4.17 Merges, tools:** `mergeAllergyDefs`, `mergeDiseaseDefs`, `mergeMedications`, `fillDiseaseDefSnomedCodes`, `importMedications` `{Rows}`, `importCpts` `{Version, Rows}` and
 `importEhrValueSets` (files, a job with progress), `createEncountersFromProcedures` `{DateFrom, DateTo, Code}`. Order in a merge: preference, linked rows, definition last;
@@ -682,7 +682,7 @@ What the program does now, and the files and tests: [port note BUGS-CHART](../po
    allergy to it. Rule: the row's own definition is always listed, marked hidden. **Fixed.** Its own definition is last in the list, marked `(hidden)`. A definition that no
    longer exists: nothing is selected, and Save says `Please select an allergy.`
 2. **W** `F/FormReconcileMedication.cs:360`: a current medication is kept only when it has an RxNorm code; one without is stopped although it is in the reconciled list. Rule:
-   kept by its row; else by RxNorm and medication. **Fixed.** Kept: the same row; else the same RxNorm code (not 0) and the same medication. Only the stop date is written for one
+   kept by its row; else by RxNorm and medication. **Fixed.** Kept: the same row; else one that comes in with the same RxNorm code (not 0) and the same medication (114). Only the stop date is written for one
    that is stopped.
 3. **W** `F/FormDiseaseDefEdit.cs:49-53`: Delete is switched off without ProblemDefEdit, then on again by the next line, so anyone who can open the list deletes definitions.
    Rule: both conditions. **Fixed.**
@@ -912,6 +912,38 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 104. **S** The same, `GenerateCcdVitalSign`: every vital sign was called "Height" in the coded part, with units that are not UCUM; the readable body mass index had the unit "lbs/in". **Fixed.**
 105. **W** The same, `GetListMedicationPats`: of a medication that a received document has twice, the import kept the first row, also when that one was stopped and a later one is what the patient takes now, so Reconcile
      Medications showed a stopped medication only. The one that is taken stays. **Fixed.**
+106. **W** `F/FormSheetImport.cs`, `B/EForms/EFormImport.cs`: the import of an eForm stopped the wrong medication. It looked for the row to stop by the number of the medication in the list, and medications that came as
+    text (an electronic prescription, an earlier eForm) all have number 0: a patient with two of them who left one out had the first one stopped, though the form named it, and the other went on. With all of them left
+    out, and with a medication, allergy or problem that is in the chart twice, only the first row was stopped, also by a No on an eForm or a sheet; on a sheet two medications of one name were both the last of them.
+    Rule: the row that is stopped is the one that was looked at, by itself, and a No to a name stops every row of that name. **Fixed** (`B/EForms/HealthImportMatch.cs`).
+107. **W** `F/FormSheetImport.cs`: one name twice in the chart, with different strengths. An eForm's strengths went to the first row, the last one over the first, and of a new medication that was typed with two strengths
+    the second was lost, though the window said that it would be added. Rule: an entry goes with the row that has its strength, else with the first of its name that has no entry yet; a second strength for one row is
+    kept beside the first. When the form names it fewer times than the chart has it, or a sheet, which shows no strengths, says No to one of two, nobody can tell which row is meant: both stay, and the window lists the one
+    in question without a tick. **Fixed.**
+108. **W** `F/FormSheetImport.cs`: medications were stopped by a form that says nothing about them: one whose medication list is set not to import column 1 (what was typed was then not added either), and one whose list was
+    never filled in (empty, where None is a list without a medication). Rule: those stop nothing; with column 1 not imported the window offers it without a tick. **Fixed.**
+109. **W** `F/FormSheetImport.cs`: in the rows of an eForm's allergies, medications and problems a click on Do Import was refused ("Please enter a value for this row first"), so staff could not take away what was
+    ticked nor tick what was only offered; a double-click with the answer Yes on a row marked to be stopped showed Y and stopped it, and No on a row marked to be added added it. Rule: the tick can be set and taken away,
+    Yes keeps, No stops or does not add. **Fixed.**
+110. **W** the same two files: No to a box named "Other" stopped the first of the patient's "Other" entries, whichever it was. Rule: with one, that one; with several different ones none, the window lists each without a tick,
+    and an eForm that imports by itself says so when it is saved and in the Audit Trail. **Fixed.**
+111. **W** `F/FormSheetImport.cs`: every import of an eForm with the box for other problems stopped the patient's problems whose name, or whose text under "Other", has a comma, or that have no text. The box separates by
+    commas, so the form leaves them out when it is filled, and their absence was read as an answer. A problem whose text ends with a space was stopped although it was typed. Rule: what the box cannot hold is not stopped
+    by it; None still stops all. **Fixed.**
+112. **W** `F/FormSheetImport.cs`, `B/SheetFramework/SheetFiller.cs`: a medical history sheet. An old inactive entry before the active one of the same allergy or problem was taken for it: No was printed on the sheet, and a No
+    of the patient changed nothing. The Yes and No boxes of a medication were read from the boxes of the whole sheet by their place, so on a sheet where they do not stand as Yes, No, Yes, No a Yes stopped the medication or a No
+    did not. A No to a name in another case than the list's was left out. Rule: the active entry counts, a box is read as itself, names in any case. A No where an inactive entry stands first is listed without a tick, since the
+    sheet may have been filled before. **Fixed.**
+113. **W** the same files and `B/EForms/EFormFiller.cs`: a name typed in another spelling than its box ("latex" beside an empty box Latex). An eForm that imports by itself added it and, coming to the box, set it inactive
+    again; one that the patient had was stopped. A definition written in another case than the box left the box empty when the form was filled, so an untouched form stopped it. Rule: what is stopped comes first, and what the
+    patient typed is not stopped by its empty box; the box is filled in any case. **Fixed.** Every import, direct or through the API, now stops first and adds after.
+114. **W** `F/FormReconcileAllergy.cs`, `F/FormReconcileProblem.cs`, `DI/MedicationPats.cs`, `IsInReconciledList`: an "Other" allergy or problem taken off the list to reconcile stayed active when another "Other" was still on it,
+    and so did one of two rows of a medication; one that was taken off could not be put back beside the other. Through the API the list was right (kept by row number, 4.3). Rule: one of the patient's own entries keeps only
+    itself. **Fixed.**
+115. **W** the same files, `DI/AllergyDefs.cs`, `B/HL7/MessageParser.cs`: a definition that staff have hidden and made anew under the same name. The form showed the patient's entry, which has the hidden one; when the patient left
+    it as it was, the import added a second one under the visible definition, and a No to its box stopped nothing. The same with a hidden "Other", and with a drug allergy of an HL7 message (AL1) by its medication. None by itself
+    wrote `#<number>` for a hidden allergy in the Audit Trail. Rule: an entry of the chart is matched by the name of its definition, whichever has it; hidden only means that it is not offered for new ones. **Fixed.**
+    The forms were always filled with hidden ones too, and Reconcile matches by code or name.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

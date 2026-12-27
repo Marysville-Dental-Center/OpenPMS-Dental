@@ -97,20 +97,23 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		#region eForm, by itself
 		///<summary>The allergy and problem fields of an eForm that is imported by itself, as EFormImport reads them: "none" stops every active one, a list typed in adds
-		///each that no check box covers, a check box or radio button adds its own or stops it. listFieldsAll: every field of the form. listAllergies, listDiseases: the
-		///patient's active ones. listAllergyDefs, listDiseaseDefs: those looked for by name, in their order.</summary>
+		///each that no check box covers, a check box or radio button adds its own or stops all of its name. What is stopped comes first, and what the patient has already is not
+		///added, whichever definition of the name it has, also a hidden one. A No to "Other" of a patient who has several stops none, and listNotImported says so. listFieldsAll:
+		///every field of the form. listAllergies, listDiseases: the patient's active ones. listAllergyDefs, listDiseaseDefs: every definition, also the hidden ones.</summary>
 		public static ImportHealthHistoryRequest MakeEFormAuto(long eFormNum,List<EFormField> listFields,List<EFormField> listFieldsAll,List<Allergy> listAllergies,
-			List<AllergyDef> listAllergyDefs,List<Disease> listDiseases,List<DiseaseDef> listDiseaseDefs,bool isAllergyAsOther,bool isProblemAsOther)
+			List<AllergyDef> listAllergyDefs,List<Disease> listDiseases,List<DiseaseDef> listDiseaseDefs,bool isAllergyAsOther,bool isProblemAsOther,List<string>? listNotImported=null)
 		{
 			ImportHealthHistoryRequest request=MakeRequest("EFormAuto",eFormNum:eFormNum);
-			Read(listFields,listFieldsAll,"allergiesNone","allergiesOther","allergy:",listAllergies.Select(x => (x.AllergyNum,x.AllergyDefNum)).ToList(),
-				name => listAllergyDefs.Find(x => IsSameName(x.Description,name))?.AllergyDefNum??0,
+			Read(listFields,listFieldsAll,"allergiesNone","allergiesOther","allergy:",listAllergies.Select(x => (x.AllergyNum,
+				listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)?.Description??"",x.Reaction)).ToList(),name => listAllergyDefs.Exists(x => HealthImportMatch.IsSameName(x.Description,name)),
 				num => request.Allergies!.Add(new HealthImportAllergy { Do=DoStop,AllergyNum=num }),
-				(name,isChecked) => request.Allergies!.Add(new HealthImportAllergy { Do=DoAdd,Name=name,Unlisted=GetUnlisted(isChecked,isAllergyAsOther) }));
-			Read(listFields,listFieldsAll,"problemsNone","problemsOther","problem:",listDiseases.Select(x => (x.DiseaseNum,x.DiseaseDefNum)).ToList(),
-				name => listDiseaseDefs.Find(x => IsSameName(x.DiseaseName,name))?.DiseaseDefNum??0,
+				(name,isChecked) => request.Allergies!.Add(new HealthImportAllergy { Do=DoAdd,Name=name,Unlisted=GetUnlisted(isChecked,isAllergyAsOther) }),
+				() => listNotImported?.Add(EFormImport.GetAllergiesNotStoppedText()));
+			Read(listFields,listFieldsAll,"problemsNone","problemsOther","problem:",listDiseases.Select(x => (x.DiseaseNum,
+				listDiseaseDefs.Find(y => y.DiseaseDefNum==x.DiseaseDefNum)?.DiseaseName??"",x.PatNote)).ToList(),name => listDiseaseDefs.Exists(x => HealthImportMatch.IsSameName(x.DiseaseName,name)),
 				num => request.Problems!.Add(new HealthImportProblem { Do=DoStop,DiseaseNum=num }),
-				(name,isChecked) => request.Problems!.Add(new HealthImportProblem { Do=DoAdd,Name=name,Unlisted=GetUnlisted(isChecked,isProblemAsOther) }));
+				(name,isChecked) => request.Problems!.Add(new HealthImportProblem { Do=DoAdd,Name=name,Unlisted=GetUnlisted(isChecked,isProblemAsOther) }),
+				() => listNotImported?.Add(EFormImport.GetProblemsNotStoppedText()));
 			return request;
 		}
 
@@ -118,43 +121,49 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			return isChecked ? UnlistedDefinition : isAsOther ? UnlistedOther : UnlistedLeaveOut;
 		}
 
-		///<summary>One kind's fields, in their order. actionAdd: whether the name is a check box's own.</summary>
-		private static void Read(List<EFormField> listFields,List<EFormField> listFieldsAll,string linkNone,string linkOther,string linkOne,List<(long num,long defNum)> listActive,
-			Func<string,long> funcFindDef,Action<long> actionStop,Action<string,bool> actionAdd)
+		///<summary>One kind's fields: those that stop something, then those that add. actionAdd: whether the name is a check box's own.</summary>
+		private static void Read(List<EFormField> listFields,List<EFormField> listFieldsAll,string linkNone,string linkOther,string linkOne,List<(long num,string name,string text)> listActive,
+			Func<string,bool> funcIsListed,Action<long> actionStop,Action<string,bool> actionAdd,Action actionWhichUnknown)
 		{
-			foreach(EFormField eFormField in listFields) {
+			List<string> listChecks=listFieldsAll.FindAll(x => x.DbLink.StartsWith(linkOne,StringComparison.Ordinal)).Select(x => x.DbLink.Substring(linkOne.Length)).ToList();
+			string? typed=listFieldsAll.Find(x => x.DbLink==linkOther)?.ValueString;
+			foreach(EFormField eFormField in EFormImport.OrderStopsFirst(listFields)) {
 				string value=eFormField.ValueString??"";
 				if(eFormField.DbLink==linkNone && value=="X") {
 					listActive.ForEach(x => actionStop(x.num));
 					listActive.Clear();
 				}
 				else if(eFormField.DbLink==linkOther) {
-					List<string> listChecks=listFieldsAll.FindAll(x => x.DbLink.StartsWith(linkOne,StringComparison.Ordinal)).Select(x => x.DbLink.Substring(linkOne.Length)).ToList();
-					foreach(string name in value.Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x!="" && !listChecks.Contains(x))) {
-						actionAdd(name,false);
+					foreach(string name in HealthImportMatch.SplitTyped(value).Where(x => !listChecks.Contains(x))) {
+						bool isThere=listActive.Exists(x => HealthImportMatch.IsSameName(x.name,name))
+							|| (!funcIsListed(name) && listActive.Exists(x => HealthImportMatch.IsSameName(x.name,HealthImportMatch.OTHER) && HealthImportMatch.IsSameName(x.text,name)));
+						if(!isThere) {
+							actionAdd(name,false);
+						}
 					}
 				}
 				else if(eFormField.DbLink.StartsWith(linkOne,StringComparison.Ordinal)) {
 					string name=eFormField.DbLink.Substring(linkOne.Length);
 					bool? hasIt=EFormImport.GetYesNo(eFormField);
-					if(hasIt==true) {
+					List<(long num,string name,string text)> listSame=listActive.FindAll(x => HealthImportMatch.IsSameName(x.name,name));
+					if(hasIt==true && listSame.Count==0) {
 						actionAdd(name,true);
 					}
 					else if(hasIt==false) {
-						long defNum=funcFindDef(name);
-						int index=defNum==0 ? -1 : listActive.FindIndex(x => x.defNum==defNum);
-						if(index>=0) {
-							actionStop(listActive[index].num);
-							listActive.RemoveAt(index);
+						if(listSame.Count==0 || HealthImportMatch.IsTypedToo(name,typed,listChecks)) {
+							continue;
 						}
+						if(HealthImportMatch.IsWhichUnknown(name,listSame.Select(x => x.text))) {
+							actionWhichUnknown();
+							continue;
+						}
+						listSame.ForEach(x => actionStop(x.num));
+						listActive.RemoveAll(x => HealthImportMatch.IsSameName(x.name,name));
 					}
 				}
 			}
 		}
 
-		private static bool IsSameName(string? name1,string name2) {
-			return string.Equals((name1??"").Trim(),name2.Trim(),StringComparison.OrdinalIgnoreCase);
-		}
 		#endregion eForm, by itself
 
 		#region Vital signs of an eForm

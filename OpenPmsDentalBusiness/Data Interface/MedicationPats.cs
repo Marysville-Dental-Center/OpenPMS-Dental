@@ -296,13 +296,13 @@ namespace OpenPmsDentalBusiness{
 			return false;
 		}
 
-		///<summary>True when the patient's current medication is still in the reconciled list: the same row, or one with its RxNorm code for the same medication.  Reconcile
-		///Medications stops the others.</summary>
+		///<summary>True when the patient's current medication is still in the reconciled list: the same row, or one that comes in with its RxNorm code for the same
+		///medication.  Another row of the patient's own does not keep it.  Reconcile Medications stops the others.</summary>
 		public static bool IsInReconciledList(MedicationPat medicationPat,List<MedicationPat> listMedicationPatsReconciled) {
 			Meth.NoCheckMiddleTierRole();
 			return listMedicationPatsReconciled.Exists(x => x==medicationPat
 				|| (medicationPat.MedicationPatNum!=0 && x.MedicationPatNum==medicationPat.MedicationPatNum)
-				|| (medicationPat.RxCui>0 && x.RxCui==medicationPat.RxCui && x.MedicationNum==medicationPat.MedicationNum));
+				|| (x.MedicationPatNum==0 && medicationPat.RxCui>0 && x.RxCui==medicationPat.RxCui && x.MedicationNum==medicationPat.MedicationNum));
 		}
 
 		///<summary>Stops the medication: its stop date is yesterday, because one that ends today is active today (IsMedActive).  Writes only the stop date.</summary>

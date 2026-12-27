@@ -1388,17 +1388,12 @@ namespace OpenPmsDental {
 						importRow.OldValDisplay="";
 						importRow.OldValObj=null;
 						//Check if allergy exists.
-						for(int j=0;j<listAllergiesPat.Count;j++) {
-							if(AllergyDefs.GetDescription(listAllergiesPat[j].AllergyDefNum)==listSheetFieldsAllergy[i].FieldName.Remove(0,8)) {
-								if(listAllergiesPat[j].StatusIsActive) {
-									importRow.OldValDisplay="Y";
-								}
-								else {
-									importRow.OldValDisplay="N";
-								}
-								importRow.OldValObj=listAllergiesPat[j];
-								break;
-							}
+						string nameAllergy=listSheetFieldsAllergy[i].FieldName.Remove(0,8);
+						List<Allergy> listAllergiesSame=listAllergiesPat.FindAll(x=>HealthImportMatch.IsSameName(AllergyDefs.GetDescription(x.AllergyDefNum),nameAllergy));
+						List<Allergy> listAllergiesActive=listAllergiesSame.FindAll(x=>x.StatusIsActive);
+						if(listAllergiesSame.Count>0) {
+							importRow.OldValDisplay=listAllergiesActive.Count>0 ? "Y" : "N";
+							importRow.OldValObj=listAllergiesActive.Count>0 ? listAllergiesActive[0] : listAllergiesSame[0];//an active one before an old inactive one
 						}
 						SheetField sheetFieldOppositeBox=GetOppositeSheetFieldCheckBox(listSheetFieldsAllergy,listSheetFieldsAllergy[i]);
 						if(listSheetFieldsAllergy[i].FieldValue=="") {//Current box not checked.
@@ -1444,6 +1439,10 @@ namespace OpenPmsDental {
 							importRow.DoImport=true;
 						}
 						_listImportRows.Add(importRow);
+						if(fieldVal=="N" && listAllergiesActive.Count>0) {
+							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(nameAllergy,listAllergiesActive.Select(x=>x.Reaction)) || !listAllergiesSame[0].StatusIsActive;
+							AddRowsOfSameName(importRow,listAllergiesActive.ConvertAll(x=>((object)x,x.Reaction)),isWhichUnknown);
+						}
 					}
 				}
 				#endregion Allergies (Sheets)
@@ -1472,20 +1471,18 @@ namespace OpenPmsDental {
 					importRow.FieldName=listSheetFieldsCurrentMed[i].FieldValue;//Will be the name of the drug.
 					importRow.OldValDisplay="N";
 					importRow.OldValObj=null;
-					for(int j=0;j<listMedicationPatsFull.Count;j++) {
-						string strMedName=listMedicationPatsFull[j].MedDescript;//for meds that came back from NewCrop
-						if(listMedicationPatsFull[j].MedicationNum!=0) {//For meds entered in OD and linked to Medication list.
-							strMedName=Medications.GetDescription(listMedicationPatsFull[j].MedicationNum);
-						}
-						if(listSheetFieldsCurrentMed[i].FieldValue==strMedName) {
-							importRow.OldValDisplay="Y";
-							importRow.OldValObj=listMedicationPatsFull[j];
-						}
+					//The sheet has a name only. One name that is there more than once: the fields go with the patient's medications of that name in their order, as they were filled.
+					List<MedicationPat> listMedicationPatsSame=listMedicationPatsFull.FindAll(x=>HealthImportMatch.IsSameName(GetSheetMedName(x),listSheetFieldsCurrentMed[i].FieldValue));
+					List<SheetField> listSheetFieldsSame=listSheetFieldsCurrentMed.FindAll(x=>HealthImportMatch.IsSameName(x.FieldValue,listSheetFieldsCurrentMed[i].FieldValue));
+					int idxSame=listSheetFieldsSame.IndexOf(listSheetFieldsCurrentMed[i]);
+					if(listMedicationPatsSame.Count>0) {
+						importRow.OldValDisplay="Y";
+						importRow.OldValObj=listMedicationPatsSame[Math.Min(idxSame,listMedicationPatsSame.Count-1)];
 					}
 					List<SheetField> listSheetFieldsRelatedChkBoxes=GetRelatedMedicalCheckBoxes(listSheetFieldsCheckMed,listSheetFieldsCurrentMed[i]);
 					for(int j=0;j<listSheetFieldsRelatedChkBoxes.Count;j++) {//Figure out which corresponding checkbox is checked.
 						if(listSheetFieldsRelatedChkBoxes[j].FieldValue!="") {//Patient checked this box.
-							if(listSheetFieldsCheckMed[j].RadioButtonValue=="Y") {
+							if(listSheetFieldsRelatedChkBoxes[j].RadioButtonValue=="Y") {
 								fieldVal="Y";
 							}
 							else {
@@ -1518,6 +1515,22 @@ namespace OpenPmsDental {
 						importRow.DoImport=true;
 					}
 					_listImportRows.Add(importRow);
+					if(listMedicationPatsSame.Count>0 && (listMedicationPatsSame.Count>1 || listSheetFieldsSame.Count>1)) {
+						bool isAllNo=listSheetFieldsSame.All(x=>IsMedAnsweredNo(listSheetFieldsCheckMed,x));
+						bool isDifferent=HealthImportMatch.AreDifferent(listMedicationPatsSame.Select(x=>x.PatNote));
+						bool isWhichUnknown=isAllNo ? isDifferent && listSheetFieldsSame.Count<listMedicationPatsSame.Count
+							: isDifferent || listSheetFieldsSame.Count>listMedicationPatsSame.Count;
+						if(listMedicationPatsSame.Count>1) {
+							importRow.FieldDisplay=GetSameNameDisplay(importRow.FieldName,((MedicationPat)importRow.OldValObj).PatNote);
+						}
+						if(fieldVal=="N" && (isWhichUnknown || idxSame>=listMedicationPatsSame.Count)) {
+							importRow.DoImport=false;
+							importRow.IsImportRed=isWhichUnknown;
+						}
+						if(isAllNo && idxSame==listSheetFieldsSame.Count-1) {//what the sheet has no field for
+							AddRowsOfSameName(importRow,listMedicationPatsSame.Skip(idxSame).ToList().ConvertAll(x=>((object)x,x.PatNote)),isWhichUnknown);
+						}
+					}
 					#endregion
 				}
 				for(int i=0;i<listSheetFieldsNewMed.Count;i++) {
@@ -1556,17 +1569,12 @@ namespace OpenPmsDental {
 					//Figure out the current status of this allergy
 					importRow.OldValDisplay="";
 					importRow.OldValObj=null;
-					for(int j=0;j<listDiseases.Count;j++) {
-						if(DiseaseDefs.GetName(listDiseases[j].DiseaseDefNum)==listSheetFieldsProblems[i].FieldName.Remove(0,8)) {
-							if(listDiseases[j].ProbStatus==ProblemStatus.Active) {
-								importRow.OldValDisplay="Y";
-							}
-							else {
-								importRow.OldValDisplay="N";
-							}
-							importRow.OldValObj=listDiseases[j];
-							break;
-						}
+					string nameProblem=listSheetFieldsProblems[i].FieldName.Remove(0,8);
+					List<Disease> listDiseasesSame=listDiseases.FindAll(x=>HealthImportMatch.IsSameName(DiseaseDefs.GetName(x.DiseaseDefNum),nameProblem));
+					List<Disease> listDiseasesActive=listDiseasesSame.FindAll(x=>x.ProbStatus==ProblemStatus.Active);
+					if(listDiseasesSame.Count>0) {
+						importRow.OldValDisplay=listDiseasesActive.Count>0 ? "Y" : "N";
+						importRow.OldValObj=listDiseasesActive.Count>0 ? listDiseasesActive[0] : listDiseasesSame[0];//an active one before an old inactive one
 					}
 					SheetField sheetFieldOppositeBox=GetOppositeSheetFieldCheckBox(listSheetFieldsProblems,listSheetFieldsProblems[i]);
 					if(listSheetFieldsProblems[i].FieldValue=="") {//Current box not checked.
@@ -1612,6 +1620,10 @@ namespace OpenPmsDental {
 						importRow.DoImport=true;
 					}
 					_listImportRows.Add(importRow);
+					if(fieldVal=="N" && listDiseasesActive.Count>0) {
+						bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(nameProblem,listDiseasesActive.Select(x=>x.PatNote)) || listDiseasesSame[0].ProbStatus!=ProblemStatus.Active;
+						AddRowsOfSameName(importRow,listDiseasesActive.ConvertAll(x=>((object)x,x.PatNote)),isWhichUnknown);
+					}
 				}
 				#endregion Problems (Sheets only)
 			}
@@ -1619,17 +1631,13 @@ namespace OpenPmsDental {
 			#region Allergies (eForms)
 			if(EFormCur!=null && _hasSectionAllergies){
 				_listImportRows.Add(CreateSeparator("Allergies"));
-				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);//from db. AllergyDefs are oddly not cached.
+				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);//from db. AllergyDefs are oddly not cached. Hidden ones too: the patient may have one.
 				List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:false);//just active allergies
-				List<string> listStringsPat=new List<string>();//this is for later
 				//First, we add a list of all existing allergies
 				for(int i=0;i<listAllergiesPat.Count;i++){
-					string descript=AllergyDefs.GetDescription(listAllergiesPat[i].AllergyDefNum);//also of a hidden one, which is not in the list above
+					string descript=AllergyDefs.GetDescription(listAllergiesPat[i].AllergyDefNum);
 					if(descript=="Other"){
 						descript+=" - "+listAllergiesPat[i].Reaction;
-					}
-					else{
-						listStringsPat.Add(descript);
 					}
 					importRow=new ImportRow();
 					importRow.FieldName="";//There is no fieldname that makes sense. It's a combination of multiple.
@@ -1649,28 +1657,21 @@ namespace OpenPmsDental {
 					//and if any of those get hit, this will not.
 					if(isCheckedAllergiesNone==true) {
 						for(int a=0;a<listAllergiesPat.Count;a++) {
-							ImportRow importRowAllerg=_listImportRows.Find(x=>x.OldValObj==listAllergiesPat[a]);
-							if(importRowAllerg==null){
-								continue;//should never happen
-							}
-							importRowAllerg.DoRemove=true;//this is our trigger to remove the allergy
-							importRowAllerg.NewValDisplay="None";
-							importRowAllerg.ImpValDisplay="(mark inactive)";
-							importRowAllerg.DoImport=true;
+							SetRemove(listAllergiesPat[a],"None");
 						}
 					}
 				}
 				fieldVal=GetInputValue("allergiesOther");
 				if(fieldVal!=null) {
 					//if allergiesNone was checked, this box will be empty, so loop list will also be empty.
-					List<string> listStrsInput=fieldVal.Split(new char[]{','},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).ToList();
+					List<string> listStrsInput=HealthImportMatch.SplitTyped(fieldVal);
 					//get list of allergies already covered by checkboxes or radiobuttons
 					List<string> listStrAllergiesChecks=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("allergy:")).Select(x=>x.DbLink.Substring(8)).ToList();
 					//First loop is to consider which ones to add based on user input
 					for(int a=0;a<listStrsInput.Count;a++){
-						if(listStringsPat.Contains(listStrsInput[a],StringComparer.OrdinalIgnoreCase)){
+						if(HealthImportMatch.HasTypedAllergy(listAllergiesPat,listAllergyDefs,listStrsInput[a])){
 							continue;
-							//The patient already has this as an active allergy, so there's no action for us to take.
+							//The patient already has this as an active allergy, by its name or as "Other", so there's no action for us to take.
 							//This is common because of prefill.
 						}
 						if(listStrAllergiesChecks.Contains(listStrsInput[a])) {
@@ -1680,17 +1681,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						AllergyDef allergyDef=AllergyDefs.GetForName(listStrsInput[a]);//also a hidden one
-						if(allergyDef==null){
-							//this allergy that they typed in does not have any matching allergyDef, so we will use "Other".
-							//So we have to check if it exists as an "Other" allergy
-							AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");//also a hidden one, instead of making a second one
-							if(allergyDefOther!=null){
-								if(listAllergiesPat.Exists(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && IsSameName(x.Reaction,listStrsInput[a]))){
-									//this is common because of prefill
-									continue;
-								}
-							}
-						}
+						//Without a matching allergyDef we will use "Other".
 						//need to add one
 						importRow=new ImportRow();
 						importRow.FieldName="";//There is no fieldname that makes sense. It's a combination of multiple.
@@ -1718,20 +1709,16 @@ namespace OpenPmsDental {
 				//Allergy checkboxes and radiobuttons:
 				for(int i=0;i<listEFormFieldsAllergyCheck.Count;i++){
 					string strAllergyCheck=listEFormFieldsAllergyCheck[i].DbLink.Substring(8);
-					AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==strAllergyCheck.ToLower());
+					AllergyDef allergyDef=AllergyDefs.GetForName(strAllergyCheck);//also a hidden one: the import uses it, instead of making a second one
 					if(allergyDef==null){
 						//This shouldn't normally happen, but it certainly is possible because user could change an allergyDef name after adding the checkbox or radiobutton,
 						//or this could be an imported form with no allergyDef in the db representing the value in this checkbox/radiobut.
 						//We will just add this for them. That way, all imported forms will correctly work.
 						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
 					}
-					Allergy allergyPat=null;
-					AllergyDef allergyDefAny=allergyDef??AllergyDefs.GetForName(strAllergyCheck);//a hidden one: the import uses it, instead of making a second one
-					if(allergyDefAny!=null){
-						allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDefAny.AllergyDefNum);
-					}
+					List<Allergy> listAllergiesSame=HealthImportMatch.FindAllergies(listAllergiesPat,listAllergyDefs,strAllergyCheck);
 					//We don't also need to check list of pending imports because allergiesOther defers to this section.
-					if(allergyPat==null){
+					if(listAllergiesSame.Count==0){
 						//This patient does not have an active allergy matching the allergy for this checkbox.
 						//Notice that we do not look at inactive allergies and consider flipping them back to active.
 						//Once someone has an allergy, it doesn't go away. We don't need to consider that fancy edge case.
@@ -1745,7 +1732,7 @@ namespace OpenPmsDental {
 							importRow.OldValDisplay="";
 							importRow.OldValObj=null;
 							importRow.NewValDisplay=strAllergyCheck;//this is how we will know what to add
-							importRow.IsDefToAdd=allergyDef==null;
+							importRow.IsDefToAdd=allergyDef==null || allergyDef.IsHidden;
 							importRow.NewValObj=null;//no object until we later create one
 							importRow.ImpValDisplay="(add)";
 							importRow.ImpValObj=null;//no object until we later create one
@@ -1765,17 +1752,11 @@ namespace OpenPmsDental {
 							|| listEFormFieldsAllergyCheck[i].ValueString=="N")//radiobutton (empty rb indicates no change)
 						{
 							//remove
-							ImportRow importRowAllerg=_listImportRows.Find(x=>
-								x.TypeObj==typeof(Allergy)
-								&& x.OldValObj!=null
-								&& ((Allergy)x.OldValObj).AllergyDefNum==allergyDefAny.AllergyDefNum);
-							if(importRowAllerg==null){
-								continue;//should never happen
+							if(isCheckedAllergiesNone==true || HealthImportMatch.IsTypedToo(strAllergyCheck,fieldVal,listEFormFieldsAllergyCheck.ConvertAll(x=>x.DbLink.Substring(8)))){
+								continue;//None has stopped it already, or the patient typed it, in another spelling than the box
 							}
-							importRowAllerg.DoRemove=true;//this is our trigger to remove the allergy
-							importRowAllerg.NewValDisplay="(unchecked)";
-							importRowAllerg.ImpValDisplay="(mark inactive)";
-							importRowAllerg.DoImport=true;
+							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(strAllergyCheck,listAllergiesSame.Select(x=>x.Reaction));
+							listAllergiesSame.ForEach(x=>SetRemove(x,"(unchecked)",isTicked:!isWhichUnknown));
 						}
 						else{
 							//db is already accurate
@@ -1791,6 +1772,7 @@ namespace OpenPmsDental {
 				//No need to check for null because we already did that when setting _hasSectionMeds
 				EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormFieldMedList.ValueLabel);
 				List<MedicationPat> listMedicationPats=MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:false);
+				List<(string name,string note)> listMedNames=new List<(string name,string note)>();
 				//First, we add a list of all existing meds
 				for(int i=0;i<listMedicationPats.Count;i++){
 					Medication medication=Medications.GetMedication(listMedicationPats[i].MedicationNum);
@@ -1798,6 +1780,7 @@ namespace OpenPmsDental {
 					if(medication!=null){
 						strMed=medication.MedName;
 					}
+					listMedNames.Add((strMed,listMedicationPats[i].PatNote));
 					if(listMedicationPats[i].PatNote!=""){
 						strMed+=" ("+listMedicationPats[i].PatNote+")";
 					}
@@ -1816,86 +1799,47 @@ namespace OpenPmsDental {
 				if(!String.IsNullOrEmpty(eFormFieldMedList.ValueString)){
 					listEFormMeds=JsonConvert.DeserializeObject<List<EFormMed>>(eFormFieldMedList.ValueString);
 				}
-				//add any new ones
+				List<EFormMedMatch> listEFormMedMatchesAdd=HealthImportMatch.MatchMeds(listMedNames,listEFormMeds,out List<EFormMedMatch> listEFormMedMatches);
 				//If the med is already present, import the freq & quant.
-				for(int m=0;m<listEFormMeds.Count;m++){
-					string strMedNewVal=listEFormMeds[m].MedName;
-					if(listEFormMeds[m].StrengthFreq!=""){
-						strMedNewVal+=" ("+listEFormMeds[m].StrengthFreq+")";
-					}
-					MedicationPat medicationPat=null;
-					for(int a=0;a<listMedicationPats.Count;a++){
-						Medication medication=Medications.GetMedication(listMedicationPats[a].MedicationNum);
-						string strMed=listMedicationPats[a].MedDescript;//used if this medicationPat came from an eRx or eForm import and medication is null
-						if(medication!=null){
-							strMed=medication.MedName;
+				bool isCol2=eFormMedListLayout.ImportCol2AppendDate || eFormMedListLayout.ImportCol2OverwriteDate || eFormMedListLayout.ImportCol2Append || eFormMedListLayout.ImportCol2Overwrite;
+				bool isDated=!eFormMedListLayout.ImportCol2Overwrite && !eFormMedListLayout.ImportCol2Append;
+				bool isAppend=!eFormMedListLayout.ImportCol2Overwrite && !(isDated && eFormMedListLayout.ImportCol2OverwriteDate);
+				for(int a=0;a<listMedicationPats.Count;a++){
+					EFormMedMatch eFormMedMatch=listEFormMedMatches[a];
+					if(!eFormMedMatch.IsOnForm){
+						if(string.IsNullOrEmpty(eFormFieldMedList.ValueString) || string.IsNullOrWhiteSpace(listMedNames[a].name)){
+							continue;//The list was never filled in: it says nothing. One without any medication is "[]". And a medication without a name can't be on it.
 						}
-						if(IsSameName(strMed,listEFormMeds[m].MedName)){
-							medicationPat=listMedicationPats[a];
-							break;
-						}
-					}
-					if(medicationPat!=null){
-						//Now we know that this med is already present in the list.
-						ImportRow importRowMed=_listImportRows.Find(x=>x.OldValObj==medicationPat);
-						if(importRowMed==null){
-							continue;//should never happen
-						}
-						//Show user that the same med was entered in the eForm or was at least echoed back.
-						//Show it in same format as OldValDisplay.
-						importRowMed.NewValDisplay=strMedNewVal;
-						if(listEFormMeds[m].StrengthFreq==""){
-							continue;
-						}
-						//Might need to import the strength and freq
-						if(eFormMedListLayout.ImportCol2AppendDate){
-							importRowMed.MedStrengthFreq=medicationPat.PatNote;
-							if(medicationPat.PatNote!=""){
-								importRowMed.MedStrengthFreq+="\r\n";
-							}
-							importRowMed.MedStrengthFreq+=DateTime.Today.ToShortDateString()+"-"+listEFormMeds[m].StrengthFreq;
-							importRowMed.MedDoImportCol2=true;
-							importRowMed.ImpValDisplay="(append)";
-						}
-						if(eFormMedListLayout.ImportCol2OverwriteDate){
-							importRowMed.MedStrengthFreq=DateTime.Today.ToShortDateString()+"-"+listEFormMeds[m].StrengthFreq;
-							importRowMed.MedDoImportCol2=true;
-							importRowMed.ImpValDisplay="(overwrite)";
-						}
-						if(eFormMedListLayout.ImportCol2Append){
-							importRowMed.MedStrengthFreq=medicationPat.PatNote;
-							if(medicationPat.PatNote!=""){
-								importRowMed.MedStrengthFreq+="\r\n";
-							}
-							importRowMed.MedStrengthFreq+=listEFormMeds[m].StrengthFreq;
-							importRowMed.MedDoImportCol2=true;
-							importRowMed.ImpValDisplay="(append)";
-						}
-						if(eFormMedListLayout.ImportCol2Overwrite){
-							importRowMed.MedStrengthFreq=listEFormMeds[m].StrengthFreq;
-							importRowMed.MedDoImportCol2=true;
-							importRowMed.ImpValDisplay="(overwrite)";
-						}
-						if(importRowMed.MedDoImportCol2){
-							importRowMed.DoImport=true;
-							//	importRowMed.MedStrengthFreq=strengthFreq;
-							//	MedicationPats.Update(medicationPat);
-							//	listMedicationPats=MedicationPats.Refresh(patient.PatNum,includeDiscontinued:false);
-						}
-						if(!eFormMedListLayout.ImportCol1){
-							importRowMed.DoImport=false;
-							importRowMed.MedDoImportCol2=false;
-							importRowMed.ImpValDisplay="";
-						}
+						//This patient med is not in the import list, so it needs to be removed. If only its name is there, for another one of the same name, then staff decide.
+						SetRemove(listMedicationPats[a],eFormMedMatch.IsNameOnForm ? "(same name on the form)" : "(removed)",
+							isTicked:!eFormMedMatch.IsNameOnForm && eFormMedListLayout.ImportCol1);
 						continue;
 					}
-					//missing in pat, so add it
+					//Now we know that this med is already present in the list.
+					ImportRow importRowMed=_listImportRows.Find(x=>x.OldValObj==listMedicationPats[a]);
+					//Show user that the same med was entered in the eForm or was at least echoed back.
+					//Show it in same format as OldValDisplay.
+					importRowMed.NewValDisplay=eFormMedMatch.GetDisplay();
+					if(eFormMedMatch.Strengths.Count==0 || !isCol2 || !eFormMedListLayout.ImportCol1){
+						continue;
+					}
+					//Need to import the strength and freq
+					importRowMed.MedStrengthFreq=eFormMedMatch.GetNote(isDated ? DateTime.Today.ToShortDateString()+"-" : "");
+					if(isAppend && !string.IsNullOrEmpty(listMedicationPats[a].PatNote)){
+						importRowMed.MedStrengthFreq=listMedicationPats[a].PatNote+"\r\n"+importRowMed.MedStrengthFreq;
+					}
+					importRowMed.MedDoImportCol2=true;
+					importRowMed.ImpValDisplay=isAppend ? "(append)" : "(overwrite)";
+					importRowMed.DoImport=true;
+				}
+				//missing in pat, so add them
+				for(int m=0;m<listEFormMedMatchesAdd.Count;m++){
 					importRow=new ImportRow();
 					importRow.FieldName="";//Don't show anything here
 					importRow.OldValDisplay="";
 					importRow.OldValObj=null;
-					importRow.MedName=listEFormMeds[m].MedName;//this is how we will know what to add
-					importRow.NewValDisplay=strMedNewVal;
+					importRow.MedName=listEFormMedMatchesAdd[m].MedName;//this is how we will know what to add
+					importRow.NewValDisplay=listEFormMedMatchesAdd[m].GetDisplay();
 					importRow.NewValObj=null;//no object until we later create one
 					importRow.ImpValDisplay="(add)";
 					importRow.ImpValObj=null;//no object until we later create one
@@ -1903,40 +1847,12 @@ namespace OpenPmsDental {
 					if(eFormMedListLayout.ImportCol1){
 						importRow.DoImport=true;
 						importRow.DoAdd=true;//although this will be ignored if not importing.
-						if(eFormMedListLayout.ImportCol2AppendDate
-							|| eFormMedListLayout.ImportCol2Append
-							|| eFormMedListLayout.ImportCol2Overwrite
-							|| eFormMedListLayout.ImportCol2OverwriteDate)
-						{
-							importRow.MedStrengthFreq=listEFormMeds[m].StrengthFreq;
+						if(isCol2){
+							importRow.MedStrengthFreq=listEFormMedMatchesAdd[m].GetNote();
 							importRow.MedDoImportCol2=true;
 						}
 					}
 					_listImportRows.Add(importRow);
-				}
-				//remove 
-				for(int a=0;a<listMedicationPats.Count;a++){
-					Medication medication=Medications.GetMedication(listMedicationPats[a].MedicationNum);
-					string strMed=listMedicationPats[a].MedDescript;//used if this medicationPat came from an eRx or eForm import and medication is null
-					if(medication!=null){
-						strMed=medication.MedName;
-					}
-					EFormMed eFormMed=listEFormMeds.Find(x=>IsSameName(x.MedName,strMed));
-					if(eFormMed!=null){//in the import list
-						continue;
-					}
-					//this patient med is not in the import list, so it needs to be removed.
-					ImportRow importRowMed=_listImportRows.Find(x=>
-						x.TypeObj==typeof(MedicationPat)
-						&& x.OldValObj!=null
-						&& ((MedicationPat)x.OldValObj).MedicationNum==listMedicationPats[a].MedicationNum);
-					if(importRowMed==null){
-						continue;//should never happen
-					}
-					importRowMed.DoRemove=true;//this is our trigger to remove the med
-					importRowMed.NewValDisplay="(removed)";
-					importRowMed.ImpValDisplay="(mark inactive)";
-					importRowMed.DoImport=true;
 				}
 			}
 			#endregion Medications (eForms)
@@ -1944,16 +1860,12 @@ namespace OpenPmsDental {
 			if(EFormCur!=null && _hasSectionProblems){
 				_listImportRows.Add(CreateSeparator("Problems"));
 				List<Disease> listDiseasesPat=Diseases.Refresh(_patient.PatNum,showActiveOnly:true);
-				List<string> listStringsPat=new List<string>();//this is for later
 				//First, we add a list of all existing diseases
 				for(int i=0;i<listDiseasesPat.Count;i++){
 					DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseDefNum==listDiseasesPat[i].DiseaseDefNum);
 					string descript=diseaseDef.DiseaseName;
 					if(diseaseDef.DiseaseName=="Other"){
 						descript+=" - "+listDiseasesPat[i].PatNote;
-					}
-					else{
-						listStringsPat.Add(diseaseDef.DiseaseName);
 					}
 					//no need to check diseaseDef null for existing diseases
 					importRow=new ImportRow();
@@ -1974,28 +1886,21 @@ namespace OpenPmsDental {
 					//and if any of those get hit, this will not.
 					if(isCheckedProblemsNone==true) {
 						for(int a=0;a<listDiseasesPat.Count;a++) {
-							ImportRow importRowDisease=_listImportRows.Find(x=>x.OldValObj==listDiseasesPat[a]);
-							if(importRowDisease==null){
-								continue;//should never happen
-							}
-							importRowDisease.DoRemove=true;//this is our trigger to remove the disease
-							importRowDisease.NewValDisplay="None";
-							importRowDisease.ImpValDisplay="(mark inactive)";
-							importRowDisease.DoImport=true;
+							SetRemove(listDiseasesPat[a],"None");
 						}
 					}
 				}
 				fieldVal=GetInputValue("problemsOther");
 				if(fieldVal!=null) {
 					//if problemsNone was checked, this box will be empty, so loop list will also be empty.
-					List<string> listStrsInput=fieldVal.Split(new char[]{','},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).ToList();
+					List<string> listStrsInput=HealthImportMatch.SplitTyped(fieldVal);
 					//get list of diseases already covered by checkboxes or radiobuttons
 					List<string> listStrProblemChecks=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:")).Select(x=>x.DbLink.Substring(8)).ToList();
 					//First loop is to consider which ones to add based on user input
 					for(int a=0;a<listStrsInput.Count;a++){
-						if(listStringsPat.Contains(listStrsInput[a],StringComparer.OrdinalIgnoreCase)){
+						if(HealthImportMatch.HasTypedProblem(listDiseasesPat,listStrsInput[a])){
 							continue;
-							//The patient already has this as an active problem, so there's no action for us to take.
+							//The patient already has this as an active problem, by its name or as "Other", so there's no action for us to take.
 							//This is common because of prefill.
 						}
 						if(listStrProblemChecks.Contains(listStrsInput[a])) {
@@ -2005,17 +1910,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						DiseaseDef diseaseDef=DiseaseDefs.GetForName(listStrsInput[a]);
-						if(diseaseDef==null){
-							//this problem that they typed in does not have any matching diseaseDef, so we will use "Other".
-							//So we have to check if it exists as an "Other" problem
-							DiseaseDef diseaseDefOther=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName=="Other");
-							if(diseaseDefOther!=null){
-								if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && IsSameName(x.PatNote,listStrsInput[a]))){
-									//this is common because of prefill
-									continue;
-								}
-							}
-						}
+						//Without a matching diseaseDef we will use "Other".
 						//need to add one
 						importRow=new ImportRow();
 						importRow.FieldName="";//There is no fieldname that makes sense. It's a combination of multiple.
@@ -2038,35 +1933,22 @@ namespace OpenPmsDental {
 					//Second loop to consider which ones to remove (this was not done for allergies)
 					for(int a=0;a<listDiseasesPat.Count;a++){
 						DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseDefNum==listDiseasesPat[a].DiseaseDefNum);
-						if(listStrProblemChecks.Contains(diseaseDef.DiseaseName)) {
+						if(listStrProblemChecks.Exists(x=>HealthImportMatch.IsSameName(x,diseaseDef.DiseaseName))) {
 							//If there is a checkbox for a problem then we only pay attention to the checkbox.
 							//An Other disease wouldn't be represented by a checkbox, so it would automatically pass through this check.
 							continue;
 						}
-						if(diseaseDef.DiseaseName=="Other"){
-							if(listStrsInput.Contains(listDiseasesPat[a].PatNote,StringComparer.OrdinalIgnoreCase)){
-								//This Other disease is still present in the typed box.
-								//This is common because of prefill.
-								continue;
-							}
+						string nameTyped=diseaseDef.DiseaseName=="Other" ? listDiseasesPat[a].PatNote : diseaseDef.DiseaseName;//as EFormFiller puts it in the box
+						if(!HealthImportMatch.CanBeTyped(nameTyped)){
+							continue;//The box can't hold a name with a comma, or none at all, so the patient never saw it there.
 						}
-						else if(listStrsInput.Contains(diseaseDef.DiseaseName,StringComparer.OrdinalIgnoreCase)){
+						if(listStrsInput.Exists(x=>HealthImportMatch.IsSameName(x,nameTyped))){
 							//This disease is still present in the typed box.
 							//This is common because of prefill.
 							continue;
 						}
 						//This pt disease is not in typed in the box, so we remove it.
-						ImportRow importRowProb=_listImportRows.Find(x=>
-							x.TypeObj==typeof(Disease)
-							&& x.OldValObj!=null
-							&& ((Disease)x.OldValObj).DiseaseNum==listDiseasesPat[a].DiseaseNum);
-						if(importRowProb==null){
-							continue;//should never happen
-						}
-						importRowProb.DoRemove=true;//this is our trigger to remove the problem
-						importRowProb.NewValDisplay="(removed)";
-						importRowProb.ImpValDisplay="(mark inactive)";
-						importRowProb.DoImport=true;
+						SetRemove(listDiseasesPat[a],"(removed)");
 					}
 				}//if problemsOther
 				List<EFormField> listEFormFieldsProblemCheck=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:"));
@@ -2080,12 +1962,9 @@ namespace OpenPmsDental {
 						//We will just add this for them. That way, all imported forms will correctly work.
 						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
 					}
-					Disease diseasePat=null;
-					if(diseaseDef!=null){
-						diseasePat=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum);
-					}
+					List<Disease> listDiseasesSame=HealthImportMatch.FindProblems(listDiseasesPat,strProblemCheck);
 					//We don't also need to check list of pending imports because diseasesOther defers to this section.
-					if(diseasePat==null){
+					if(listDiseasesSame.Count==0){
 						//This patient does not have an active disease matching the problem for this checkbox or radiobutton.
 						//Notice that we do not look at inactive diseases and consider flipping them back to active.
 						//Once someone has a problem, it tends to not go away. We don't need to consider that fancy edge case.
@@ -2119,17 +1998,11 @@ namespace OpenPmsDental {
 							|| listEFormFieldsProblemCheck[i].ValueString=="N")//radiobutton (empty rb indicates no change)
 						{
 							//remove
-							ImportRow importRowProblem=_listImportRows.Find(x=>
-								x.TypeObj==typeof(Disease)
-								&& x.OldValObj!=null
-								&& ((Disease)x.OldValObj).DiseaseDefNum==diseaseDef.DiseaseDefNum);
-							if(importRowProblem==null){
-								continue;//should never happen
+							if(isCheckedProblemsNone==true || HealthImportMatch.IsTypedToo(strProblemCheck,fieldVal,listEFormFieldsProblemCheck.ConvertAll(x=>x.DbLink.Substring(8)))){
+								continue;//None has stopped it already, or the patient typed it, in another spelling than the box
 							}
-							importRowProblem.DoRemove=true;//this is our trigger to remove the allergy
-							importRowProblem.NewValDisplay="(unchecked)";
-							importRowProblem.ImpValDisplay="(mark inactive)";
-							importRowProblem.DoImport=true;
+							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(strProblemCheck,listDiseasesSame.Select(x=>x.PatNote));
+							listDiseasesSame.ForEach(x=>SetRemove(x,"(unchecked)",isTicked:!isWhichUnknown));
 						}
 						else{
 							//db is already accurate
@@ -2448,6 +2321,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_listImportRows[e.Row].DoImport=!_listImportRows[e.Row].DoImport;
+			SetEFormHealthDisplay(_listImportRows[e.Row]);
 			FillGrid();
 		}
 
@@ -2467,6 +2341,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsImportable(ImportRow row) {
+			if(IsEFormHealthRow(row) && (row.DoAdd || row.DoRemove || row.MedDoImportCol2)) {
+				return true;//what it does is known, and staff may choose not to
+			}
 			if(row.ImpValObj==null) {
 				MsgBox.Show(this,"Please enter a value for this row first.");
 				return false;
@@ -2655,6 +2532,11 @@ namespace OpenPmsDental {
 						return;
 					}
 					int selectedI=formSheetImportEnumPicker.listResult.SelectedIndex;
+					if(IsEFormHealthRow(_listImportRows[e.Row])) {
+						AnswerEFormHealthRow(_listImportRows[e.Row],(YN)selectedI);
+						FillGrid();
+						return;
+					}
 					switch(selectedI) {
 						case 0:
 							_listImportRows[e.Row].ImpValDisplay="";
@@ -3009,11 +2891,6 @@ namespace OpenPmsDental {
 				+createNewPlanMsg,Lan.g(this,"Import ")+insStr+importValue,msgBoxButton);
 		}
 
-		///<summary>Whether what was typed names what the patient has: a patient types "latex" for "Latex".</summary>
-		private static bool IsSameName(string name,string nameTyped) {
-			return string.Equals((name??"").Trim(),(nameTyped??"").Trim(),StringComparison.OrdinalIgnoreCase);
-		}
-
 		private void butImport_Click(object sender,EventArgs e) {
 			if(!_listImportRows.Any(x => x.DoImport)) {
 				MsgBox.Show(this,"No rows are set for import.");
@@ -3239,30 +3116,31 @@ namespace OpenPmsDental {
 			}
 			#region Medical History (Sheets)
 			if(!isHealthRouted && SheetCur!=null && SheetCur.SheetType==SheetTypeEnum.MedicalHistory){
-				for(int i=0;i<_listImportRows.Count;i++) {
-					if(!_listImportRows[i].DoImport) {
+				List<ImportRow> listImportRowsHealth=OrderStopsFirst(_listImportRows);
+				for(int i=0;i<listImportRowsHealth.Count;i++) {
+					if(!listImportRowsHealth[i].DoImport) {
 						continue;
 					}
-					if(_listImportRows[i].TypeObj==null) {//Should never happen.
+					if(listImportRowsHealth[i].TypeObj==null) {//Should never happen.
 						continue;
 					}
 					//The reason it was written like this was to catch all allergies, meds, and diseases.
 					//All of those would have a Y or N in the import column. 
 					YN hasValue=YN.Unknown;
-					if(_listImportRows[i].ImpValDisplay=="Y") {
+					if(listImportRowsHealth[i].ImpValDisplay=="Y") {
 						hasValue=YN.Yes;
 					}
-					if(_listImportRows[i].ImpValDisplay=="N") {
+					if(listImportRowsHealth[i].ImpValDisplay=="N") {
 						hasValue=YN.No;
 					}
 					if(hasValue==YN.Unknown) {//Unknown, nothing to do.
 						continue;
 					}
 					#region Allergies (sheets)
-					if(_listImportRows[i].TypeObj==typeof(Allergy)) {
+					if(listImportRowsHealth[i].TypeObj==typeof(Allergy)) {
 						//Patient has this allergy in the db so just update the value.
-						if(_listImportRows[i].OldValObj!=null) {
-							Allergy allergyOld=(Allergy)_listImportRows[i].OldValObj;
+						if(listImportRowsHealth[i].OldValObj!=null) {
+							Allergy allergyOld=(Allergy)listImportRowsHealth[i].OldValObj;
 							if(hasValue==YN.Yes) {
 								allergyOld.StatusIsActive=true;
 							}
@@ -3276,15 +3154,15 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//Allergy does not exist for this patient yet so create one.
-						SheetImportHealth.AddAllergy(_patient.PatNum,((SheetField)_listImportRows[i].NewValObj).FieldName.Remove(0,8));
+						SheetImportHealth.AddAllergy(_patient.PatNum,((SheetField)listImportRowsHealth[i].NewValObj).FieldName.Remove(0,8));
 					}
 					#endregion Allergies (sheets)
 					#region Medications (sheets)
-					else if(_listImportRows[i].TypeObj==typeof(MedicationPat)) {
+					else if(listImportRowsHealth[i].TypeObj==typeof(MedicationPat)) {
 						//Patient has this medication in the db so leave it alone or set the stop date.
-						if(_listImportRows[i].OldValObj!=null) {
+						if(listImportRowsHealth[i].OldValObj!=null) {
 						//Set the stop date for the current medication(s).
-							MedicationPat medicationPatOld=(MedicationPat)_listImportRows[i].OldValObj;
+							MedicationPat medicationPatOld=(MedicationPat)listImportRowsHealth[i].OldValObj;
 							if(hasValue==YN.Yes) {
 								if(!MedicationPats.IsMedActive(medicationPatOld)) {
 									medicationPatOld.DateStop=new DateTime(0001,1,1);//This will activate the med.
@@ -3302,7 +3180,7 @@ namespace OpenPmsDental {
 						}
 						//Medication does not exist for this patient yet so create it.
 						List<Medication> listMedications=Medications.GetList("");
-						SheetField sheetFieldMed=(SheetField)_listImportRows[i].NewValObj;
+						SheetField sheetFieldMed=(SheetField)listImportRowsHealth[i].NewValObj;
 						//Find what medication user wants to import.
 						for(int j=0;j<listMedications.Count;j++) {
 							if(Medications.GetDescription(listMedications[j].MedicationNum)==sheetFieldMed.FieldValue) {
@@ -3316,10 +3194,10 @@ namespace OpenPmsDental {
 					}
 					#endregion Medications (sheets)
 					#region Diseases (sheets)
-					else if(_listImportRows[i].TypeObj==typeof(Disease)) {
+					else if(listImportRowsHealth[i].TypeObj==typeof(Disease)) {
 						//Patient has this problem in the db so just update the value.
-						if(_listImportRows[i].OldValObj!=null) {
-							Disease diseaseOld=(Disease)_listImportRows[i].OldValObj;
+						if(listImportRowsHealth[i].OldValObj!=null) {
+							Disease diseaseOld=(Disease)listImportRowsHealth[i].OldValObj;
 							if(hasValue==YN.Yes) {
 								diseaseOld.ProbStatus=ProblemStatus.Active;
 							}
@@ -3333,7 +3211,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//Problem does not exist for this patient yet so create one.
-						SheetImportHealth.AddProblem(_patient.PatNum,((SheetField)_listImportRows[i].NewValObj).FieldName.Remove(0,8));
+						SheetImportHealth.AddProblem(_patient.PatNum,((SheetField)listImportRowsHealth[i].NewValObj).FieldName.Remove(0,8));
 					}
 					#endregion Diseases (sheets)
 				}
@@ -3341,7 +3219,7 @@ namespace OpenPmsDental {
 			#endregion Medical History (Sheets)
 			#region Allergies (eForms)
 			if(!isHealthRouted && EFormCur!=null && _hasSectionAllergies){
-				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);//from db. AllergyDefs are oddly not cached.
+				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);//from db. AllergyDefs are oddly not cached.
 				List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:false);//just active allergies
 				for(int i=0;i<_listImportRows.Count;i++) {
 					if(_listImportRows[i].TypeObj!=typeof(Allergy)){
@@ -3359,12 +3237,15 @@ namespace OpenPmsDental {
 					}
 					if(_listImportRows[i].DoAdd){
 						//The allergy could be here from checking a box or typing it in.
+						if(HealthImportMatch.HasTypedAllergy(listAllergiesPat,listAllergyDefs,_listImportRows[i].NewValDisplay)){
+							continue;//the patient has it already
+						}
 						AllergyDef allergyDef=AllergyDefs.GetForName(_listImportRows[i].NewValDisplay);//also a hidden one
 						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
 							allergyDef=new AllergyDef();
 							allergyDef.Description=TextFit.Start(_listImportRows[i].NewValDisplay,ColumnWidths.Get<AllergyDef>(nameof(AllergyDef.Description)));
 							AllergyDefs.Insert(allergyDef);
-							listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
+							listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
 						}
 						if(allergyDef==null){
 							//This allergy that they typed in does not have any matching allergyDef, so we will use "Other".
@@ -3374,29 +3255,19 @@ namespace OpenPmsDental {
 								allergyDefOther=new AllergyDef();
 								allergyDefOther.Description="Other";
 								AllergyDefs.Insert(allergyDefOther);
-								listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
+								listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
 								//DataValid.SetInvalid would be used instead if this was cached.
 							}
 							//allergyDefOther is now guaranteed to be valid
-							Allergy allergyOther=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && IsSameName(x.Reaction,_listImportRows[i].NewValDisplay));
-							if(allergyOther==null){
-								//This patient does not have an active "Other" allergy representing the allergy that was typed in
-								allergyOther=new Allergy();
-								allergyOther.PatNum=_patient.PatNum;
-								allergyOther.AllergyDefNum=allergyDefOther.AllergyDefNum;
-								allergyOther.Reaction=TextFit.AtWord(_listImportRows[i].NewValDisplay,ColumnWidths.Get<Allergy>(nameof(Allergy.Reaction)));
-								allergyOther.StatusIsActive=true;
-								Allergies.Insert(allergyOther);
-								listAllergiesPat.Add(allergyOther);
-								continue;
-							}
-							//This patient already has an active "Other" allergy representing the allergy that was typed in
-							//so db will not need to change.
+							Allergy allergyOther=new Allergy();
+							allergyOther.PatNum=_patient.PatNum;
+							allergyOther.AllergyDefNum=allergyDefOther.AllergyDefNum;
+							allergyOther.Reaction=TextFit.AtWord(_listImportRows[i].NewValDisplay,ColumnWidths.Get<Allergy>(nameof(Allergy.Reaction)));
+							allergyOther.StatusIsActive=true;
+							Allergies.Insert(allergyOther);
+							listAllergiesPat.Add(allergyOther);
 							continue;
 						}//allergyDef==null
-						if(listAllergiesPat.Exists(x=>x.StatusIsActive && x.AllergyDefNum==allergyDef.AllergyDefNum)){
-							continue;//the patient has it already
-						}
 						//adding an allergy with known defNum
 						Allergy allergy=new Allergy();
 						allergy.PatNum=_patient.PatNum;
@@ -3444,7 +3315,7 @@ namespace OpenPmsDental {
 							medicationPat.MedicationNum=medication.MedicationNum;
 						}
 						if(listMedicationPats.Exists(x=>x.MedicationNum==medicationPat.MedicationNum
-							&& (medicationPat.MedicationNum!=0 || IsSameName(x.MedDescript,medicationPat.MedDescript))))
+							&& (medicationPat.MedicationNum!=0 || HealthImportMatch.IsSameName(x.MedDescript,medicationPat.MedDescript))))
 						{
 							continue;//the patient takes it already
 						}
@@ -3477,6 +3348,9 @@ namespace OpenPmsDental {
 					}
 					if(_listImportRows[i].DoAdd){
 						//The disease could be here from checking a box or typing it in.
+						if(HealthImportMatch.HasTypedProblem(listDiseasesPat,_listImportRows[i].NewValDisplay)){
+							continue;//the patient has it already
+						}
 						DiseaseDef diseaseDef=DiseaseDefs.GetForName(_listImportRows[i].NewValDisplay);
 						if(diseaseDef==null && _listImportRows[i].IsDefToAdd){
 							diseaseDef=new DiseaseDef();
@@ -3495,25 +3369,15 @@ namespace OpenPmsDental {
 								DataValid.SetInvalid(InvalidType.Diseases);
 							}
 							//diseaseDefOther is now guaranteed to be valid
-							Disease diseaseOther=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && IsSameName(x.PatNote,_listImportRows[i].NewValDisplay));
-							if(diseaseOther==null){
-								//This patient does not have an active "Other" disease representing the disease that was typed in
-								diseaseOther=new Disease();
-								diseaseOther.PatNum=_patient.PatNum;
-								diseaseOther.DiseaseDefNum=diseaseDefOther.DiseaseDefNum;
-								diseaseOther.PatNote=_listImportRows[i].NewValDisplay;
-								diseaseOther.ProbStatus=ProblemStatus.Active;
-								Diseases.Insert(diseaseOther);
-								listDiseasesPat.Add(diseaseOther);
-								continue;
-							}
-							//This patient already has an active "Other" disease representing the disease that was typed in
-							//so db will not need to change.
+							Disease diseaseOther=new Disease();
+							diseaseOther.PatNum=_patient.PatNum;
+							diseaseOther.DiseaseDefNum=diseaseDefOther.DiseaseDefNum;
+							diseaseOther.PatNote=_listImportRows[i].NewValDisplay;
+							diseaseOther.ProbStatus=ProblemStatus.Active;
+							Diseases.Insert(diseaseOther);
+							listDiseasesPat.Add(diseaseOther);
 							continue;
 						}//diseaseDef==null
-						if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum)){
-							continue;//the patient has it already
-						}
 						//adding an disease with known defNum
 						Disease disease=new Disease();
 						disease.PatNum=_patient.PatNum;

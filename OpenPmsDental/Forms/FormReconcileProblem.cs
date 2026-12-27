@@ -415,7 +415,7 @@ namespace OpenPmsDental {
 						skipCount++;
 						break;
 					}
-					if(disease.DiseaseDefNum==_listDiseasesReconcile[j].DiseaseDefNum) {
+					if(indexNew==-1 && disease.DiseaseNum==_listDiseasesReconcile[j].DiseaseNum) {
 						isValid=false;
 						skipCount++;
 						break;
@@ -469,6 +469,13 @@ namespace OpenPmsDental {
 				disease=_listDiseases[i];
 				diseaseDef=DiseaseDefs.GetItem(disease.DiseaseDefNum);
 				for(int j=0;j<_listDiseasesReconcile.Count;j++) {//Compare each reconcile diseases to the current disease
+					if(_listDiseasesReconcile[j].DiseaseNum!=0) {//One of the patient's own keeps only itself: several are "Other", and only their text tells them apart.
+						if(_listDiseasesReconcile[j].DiseaseNum==disease.DiseaseNum) {
+							isActive=true;
+							break;
+						}
+						continue;
+					}
 					DiseaseDef diseaseDefR=DiseaseDefs.GetItem(_listDiseasesReconcile[j].DiseaseDefNum);
 					if(_listDiseasesReconcile[j].DiseaseDefNum==_listDiseases[i].DiseaseDefNum) {//Has identical DiseaseDefNums
 						isActive=true;

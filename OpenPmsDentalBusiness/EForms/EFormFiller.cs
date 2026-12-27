@@ -82,7 +82,7 @@ namespace OpenPmsDentalBusiness {
 					for(int a=0;a<listAllergiesPat.Count;a++){
 						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.AllergyDefNum==listAllergiesPat[a].AllergyDefNum);
 						string strAllerg=allergyDef.Description;
-						if(listStrAllergiesChecks.Contains(strAllerg)) {
+						if(listStrAllergiesChecks.Exists(x=>HealthImportMatch.IsSameName(x,strAllerg))) {
 							continue;//this allergy is already covered by a checkbox or radiobutton
 						}
 						if(strAllerg.Contains(",")){
@@ -110,7 +110,7 @@ namespace OpenPmsDentalBusiness {
 							continue;
 						}
 						string strAllergDes=allergyDef.Description;
-						if(strAllergDes==strAllergyName) {
+						if(HealthImportMatch.IsSameName(strAllergDes,strAllergyName)) {
 							hasAllergy=true;
 							break;
 						}
@@ -335,7 +335,7 @@ namespace OpenPmsDentalBusiness {
 					for(int a=0;a<listDiseasesPat.Count;a++) {
 						DiseaseDef diseaseDef=DiseaseDefs.GetItem(listDiseasesPat[a].DiseaseDefNum);
 						string strDisease=diseaseDef.DiseaseName;
-						if(listStrDiseasesChecks.Contains(strDisease)) {
+						if(listStrDiseasesChecks.Exists(x=>HealthImportMatch.IsSameName(x,strDisease))) {
 							continue;//this disease is already covered by a checkbox or radiobutton
 						}
 						if(strDisease.Contains(",")){
@@ -363,7 +363,7 @@ namespace OpenPmsDentalBusiness {
 							continue;
 						}
 						string strDiseaseName=diseaseDef.DiseaseName;
-						if(strDiseaseName==strProblemName) {
+						if(HealthImportMatch.IsSameName(strDiseaseName,strProblemName)) {
 							hasProblem=true;
 							break;
 						}

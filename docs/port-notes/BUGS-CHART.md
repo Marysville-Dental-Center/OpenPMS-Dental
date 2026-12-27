@@ -36,9 +36,12 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 96 | An empty code of a value set is no code | `EhrCodes` | `ValueSetDbTests` |
 | 97 to 104 | The summary of care has everything the chart has, by its name, and says of nothing what the chart does not; [below](#the-summary-of-care-97-to-104) | `EhrCCD`, `AllergyDefs` | `HieExportGoldenTests`, `CdaGeneratedCcdTests` |
 | 105 | A received medication that is taken again is not hidden by the row of when it was stopped | `EhrCCD` | `HieExportGoldenTests` |
+| 106 to 113 | A form's import stops the very entry the patient left out or answered No, and nothing that the form cannot tell; [below](#what-the-import-of-a-form-stopped-106-to-115) | `HealthImportMatch` (new), `FormSheetImport`, `EFormImport`, `HealthImports`, `EFormFiller`, `SheetFiller` | `FormImportStopsDbTests`, `ClinicalHealthTests` |
+| 114 | One of the patient's own entries on the list to reconcile keeps only itself | `FormReconcileAllergy`, `FormReconcileProblem`, `FormReconcileMedication`, `MedicationPats` | `FormImportStopsDbTests` |
+| 115 | What the patient has under a hidden definition is matched by its name: not added again beside a visible one, and stopped by a No | `HealthImportMatch`, `FormSheetImport`, `EFormImport`, `HealthImports`, `AllergyDefs`, `MessageParser` | `FormImportStopsDbTests`, `ClinicalHealthTests` |
 
-30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere, 97 to 104 by looking at
-the documents the program sends after those it receives.
+30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere, 97 to 105 by looking at
+the documents the program sends after those it receives, 106 to 115 by reading how a form's import stops something.
 
 ## Perio readings saved while charting
 
@@ -131,6 +134,45 @@ finds is not in these sections: the document's own id has no root while no OID i
 
 **Documents that were sent before** are not changed, and the program keeps no list of what was missing in them. A practice that sent summaries of care can send them again.
 
+## What the import of a form stopped (106 to 115)
+
+The first is the worst: a patient with two medications that came as text, from electronic prescriptions or an earlier eForm, left one out on the form, and the import stopped the other. Released versions up to 0.5.3 have it.
+`HealthImportMatch` now decides which of the patient's entries an answer is about, for the window and for an eForm that is imported by itself; the window's rows each hold one entry of the chart
+(`FormSheetImport.Health.cs`), and what goes to the API is made from them.
+
+A medication that is spelled in another way on the form is another medication to the program: the window lists the old one as "(removed)", to be marked inactive, and the new one as "(add)", each with its own tick, and staff can
+now take a tick away.
+
+**Charts to look at**, for a database where eForms were imported. These queries only read and give counts, no names. A medication counts when it came as text, its stop date is the day before an import, as that import set it, and
+the imported form itself names it; a problem, when it was stopped by an import and the form's box could not hold it. The third counts allergies that stand twice, once under a hidden definition (115), however they came:
+
+```sql
+SELECT COUNT(*) AS MedicationsStoppedThoughTheFormNamedThem,COUNT(DISTINCT m.PatNum) AS Patients
+FROM medicationpat m
+WHERE m.MedicationNum=0 AND EXISTS(SELECT 1 FROM securitylog l
+  INNER JOIN eformfield f ON f.EFormNum=l.FKey AND f.FieldType=7
+  WHERE l.PatNum=m.PatNum AND l.PermType=271 AND l.FKey>0 AND m.DateStop=DATE(l.LogDateTime)-INTERVAL 1 DAY
+    AND JSON_VALID(f.ValueString) AND JSON_SEARCH(f.ValueString,'one',m.MedDescript,NULL,'$[*].MedName') IS NOT NULL);
+
+SELECT COUNT(*) AS ProblemsStoppedThoughTheFormCouldNotShowThem,COUNT(DISTINCT p.PatNum) AS Patients
+FROM disease p
+INNER JOIN diseasedef d ON d.DiseaseDefNum=p.DiseaseDefNum
+WHERE p.ProbStatus=2 AND (d.DiseaseName LIKE '%,%' OR (d.DiseaseName='Other' AND (COALESCE(p.PatNote,'')='' OR p.PatNote LIKE '%,%')))
+  AND EXISTS(SELECT 1 FROM securitylog l
+    INNER JOIN eformfield f ON f.EFormNum=l.FKey AND f.DbLink='problemsOther'
+    WHERE l.PatNum=p.PatNum AND l.PermType=271 AND l.FKey>0 AND p.DateStop=DATE(l.LogDateTime)-INTERVAL 1 DAY);
+
+SELECT COUNT(*) AS AllergiesTwiceUnderAHiddenAndAVisibleDefinition,COUNT(DISTINCT a.PatNum) AS Patients
+FROM allergy a
+INNER JOIN allergydef d ON d.AllergyDefNum=a.AllergyDefNum AND d.IsHidden=1
+WHERE a.StatusIsActive=1 AND EXISTS(SELECT 1 FROM allergy b
+  INNER JOIN allergydef v ON v.AllergyDefNum=b.AllergyDefNum AND v.IsHidden=0
+  WHERE b.PatNum=a.PatNum AND b.StatusIsActive=1 AND TRIM(v.Description)=TRIM(d.Description) AND (d.Description<>'Other' OR TRIM(a.Reaction)=TRIM(b.Reaction)));
+```
+
+They cannot tell a stop by the import from one by hand with the same date, nor a problem that None stopped, and one that was set active again since is not among them. What was left out and went on is not counted: nothing in the
+data tells it from a medication that was added after the form. A person compares the form with the chart.
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.
@@ -176,4 +218,5 @@ The new exam made while charting came after that: `PerioSaveTests` has 23 tests 
 - Amendments: the request and answer dates filled in by themselves are saved.
 - Orthodontic chart: a user who takes the chart while it is being saved gets the saved chart.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
+- Importing an eForm no longer stops another medication than the one the patient left out, nor problems with a comma in their name.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
