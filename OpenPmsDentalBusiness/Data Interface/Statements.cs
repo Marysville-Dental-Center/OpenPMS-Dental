@@ -592,12 +592,13 @@ namespace OpenPmsDentalBusiness {
 				Api.ApiStatements.SendStatements(new List<long> { statement.StatementNum });
 				return;
 			}
+			AgeAndSetBalances(statement);
 			//Create the Statement Object
 			Insert(statement);
 			//Create the .pdf file
 			SheetDef sheetDef=SheetUtil.GetStatementSheetDef(statement);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,statement.PatNum,statement.HidePayment);
-			DataSet dataSet=AccountModules.GetAccount(statement.PatNum,statement,doShowHiddenPaySplits:statement.IsReceipt);
+			DataSet dataSet=AccountModules.GetAccount(statement.PatNum,statement,isComputeAging:false,doShowHiddenPaySplits:statement.IsReceipt);
 			sheet.Parameters.Add(new SheetParameter(true,"Statement") { ParamValue=statement });
 			SheetFiller.FillFields(sheet,dataSet,statement);
 			SheetUtil.CalculateHeights(sheet,dataSet,statement);
@@ -682,6 +683,55 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException("Thank you for your recent payment. An error occurred when attempting to send an email receipt," 
 					+" please refresh your page to view your statement.",ODException.ErrorCodes.ReceiptEmailFailedToSend);
 			}
+		}
+
+		///<summary>Brings the aging of every family that the statement bills up to date, then gives the statement their balances, for a statement that is about to be drawn: what its row says is then
+		///what the statement says ([StatementBalance] in the e-mail or text is read from the row). It is not saved here. Make the data set after this with isComputeAging false, so that nothing changes
+		///in between. isSuperFamily: a super family's statement, before SuperFamily is set. An invoice keeps the total of its adjustments in InsEst. The Billing List's statements are not made here:
+		///they keep the balances of their list, which was made right after an aging of all families. Direct way only: the OpenPMS API does this itself.</summary>
+		public static void AgeAndSetBalances(Statement statement,bool isSuperFamily=false) {
+			Meth.NoCheckMiddleTierRole();
+			Patient patient=Patients.GetPat(statement.PatNum);
+			Patient patientGuarantor=patient==null ? null : Patients.GetPat(patient.Guarantor);
+			if(patientGuarantor==null) {
+				return;
+			}
+			bool isLimitedCustom=statement.LimitedCustomFamily!=EnumLimitedCustomFamily.None;
+			bool isSumOfFamilies=(isSuperFamily || isLimitedCustom) && patientGuarantor.SuperFamily!=0;
+			List<long> listGuarantorNums=new List<long>();
+			if(isSumOfFamilies) {
+				listGuarantorNums.AddRange(GetSuperFamilyBilled(patientGuarantor.SuperFamily).Select(x => x.PatNum));
+			}
+			else {
+				listGuarantorNums.Add(patientGuarantor.PatNum);
+			}
+			if(isLimitedCustom) {//its patients can be of families that are not billed with the super family
+				listGuarantorNums.AddRange(Patients.GetGuarantorsForPatNums(statement.ListPatNums));
+			}
+			listGuarantorNums=listGuarantorNums.Distinct().ToList();
+			for(int i=0;i<listGuarantorNums.Count;i++) {
+				Ledgers.ComputeAging(listGuarantorNums[i],DateTime.Today);//one by one: several at once would empty the famaging table that a run for all families may be using
+			}
+			statement.IsBalValid=true;
+			if(isSumOfFamilies) {
+				//The families that the statement's own total counts (SheetFiller): exclude fams with neg balances in the total for super family stmts (per Nathan 5/25/2016)
+				bool isInsNotSubtracted=PrefC.GetBool(PrefName.BalancesDontSubtractIns);
+				List<Patient> listGuarantors=GetSuperFamilyBilled(patientGuarantor.SuperFamily).FindAll(x => isInsNotSubtracted ? x.BalTotal>0 : x.BalTotal-x.InsEst>=0);
+				statement.BalTotal=listGuarantors.Sum(x => x.BalTotal);
+				statement.InsEst=listGuarantors.Sum(x => x.InsEst);
+			}
+			else {
+				patientGuarantor=Patients.GetPat(patientGuarantor.PatNum);
+				statement.BalTotal=patientGuarantor.BalTotal;
+				statement.InsEst=patientGuarantor.InsEst;
+			}
+			SetInvoiceAdjustmentTotal(statement);
+		}
+
+		///<summary>The guarantors of the super family that are billed with it.</summary>
+		private static List<Patient> GetSuperFamilyBilled(long superFamily) {
+			Meth.NoCheckMiddleTierRole();
+			return Patients.GetSuperFamilyGuarantors(superFamily).FindAll(x => x.HasSuperBilling);
 		}
 
 		public static Statement CreateReceiptStatement(Patient patient, StatementMode statementMode) {

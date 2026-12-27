@@ -4628,10 +4628,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			Statements.AgeAndSetBalances(statement);
 			Statements.Insert(statement);
 			SheetDef sheetDef=SheetUtil.GetStatementSheetDef(statement);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,statement.PatNum,statement.HidePayment);
-			DataSet dataSet=AccountModules.GetAccount(statement.PatNum,statement,doShowHiddenPaySplits:statement.IsReceipt);
+			DataSet dataSet=AccountModules.GetAccount(statement.PatNum,statement,isComputeAging:false,doShowHiddenPaySplits:statement.IsReceipt);
 			sheet.Parameters.Add(new SheetParameter(true,"Statement") { ParamValue=statement });
 			SheetFiller.FillFields(sheet,dataSet,statement);
 			SheetUtil.CalculateHeights(sheet,dataSet,statement);
@@ -4758,8 +4759,7 @@ namespace OpenPmsDental {
 			progressWin.ActionMain=() => {
 				statement.StatementNum=Statements.Insert(statement);
 				Statement statementFiled=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(statement.StatementNum,false,false);
-				statement.DocNum=statementFiled.DocNum;
-				statement.DateSent=statementFiled.DateSent;
+				OpenPmsDentalBusiness.Api.ApiStatements.CopyFiled(statementFiled,statement);
 				if(!isEmail) {
 					pdf=OpenPmsDentalBusiness.Api.ApiStatements.GetPdf(statement.StatementNum,false,false,false);
 				}

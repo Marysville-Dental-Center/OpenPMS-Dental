@@ -712,6 +712,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **The stored copy of a statement can be deleted in Imaging again:** since the same version the answer was "The document still exists", and nothing was deleted.
 - **A statement that could not be deleted says why in words:** its stored copy is referenced by sheets, its file is open somewhere, or the images folder cannot be reached.
   For any other reason it says only that it could not be deleted; the reason is in the log. Before, a code was shown.
+- **The balance in a statement's e-mail is the one on the statement:** when an account had changed since its balances were last calculated, `[StatementBalance]` in the e-mail named the older amount. The balances
+  are now calculated first, for a super family's statement those of every family on it. When the OpenPMS API cannot calculate them, it makes no statement and says so. Statements sent from the Billing List keep the balances
+  of the list. This needs the API of this release ([port note](../port-notes/SP-STMT.md#the-balance-on-a-statements-row)).
 
 ### Card charges, deposits, adjustments and payment plans
 

@@ -191,6 +191,40 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(422,ex.Status);
 			Assert.IsFalse(ex.Message.Contains("Synthetic detail",StringComparison.Ordinal),"The problem's detail never reaches the user.");
 		}
+
+		///<summary>The account changed after the statement was made: the API ages before it draws, and the statement that the window holds takes the balances of its document. One family and a super family.
+		///</summary>
+		[TestMethod]
+		public void Document_BringsTheBalancesOfTheAgingBeforeIt() {
+			foreach(long superFamily in new long[] { 0,5030 }) {
+				B.Statement statement=NewStatement(5030);
+				statement.SuperFamily=superFamily;
+				B.Statements.Insert(statement);
+				Fake.DictBalancesNow[statement.StatementNum]=(180.25m,20);
+				ApiStatements.CopyFiled(ApiStatements.CreateDocument(statement.StatementNum,false,false),statement);
+				Assert.AreEqual(180.25,statement.BalTotal,0.001);
+				Assert.AreEqual(20,statement.InsEst,0.001);
+				Assert.AreEqual(180.25m,Fake.DictStatements[statement.StatementNum].BalTotal,"The row that the e-mail's [StatementBalance] is read from.");
+				Assert.AreNotEqual(0L,statement.DocNum);
+				Assert.AreEqual(new DateTime(2026,12,12),statement.DateSent);
+			}
+		}
+
+		[TestMethod]
+		public void AgingUnavailable_NoStatement_TheApisOwnWordsAreShown() {
+			const string TITLE="The balances of this account cannot be calculated now, so no statement was made. Try again in a minute.";
+			Fake.TitleAgingUnavailable=TITLE;
+			B.Statement statement=NewStatement(5031);
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.Statements.Insert(statement));
+			Assert.AreEqual(503,ex.Status);
+			Assert.AreEqual("aging_unavailable",ex.Code);
+			Assert.AreEqual(TITLE,ex.Message);
+			Assert.AreEqual(0L,statement.StatementNum);
+			Assert.AreEqual(0,Fake.DictStatements.Count);
+			long statementNum=Fake.Add(5031).StatementNum!.Value;
+			ex=Assert.ThrowsExactly<ApiException>(() => ApiStatements.CreateDocument(statementNum,false,false));
+			Assert.AreEqual(TITLE,ex.Message);
+		}
 		#endregion Statements
 
 		#region Late charges, e-bills, dunning

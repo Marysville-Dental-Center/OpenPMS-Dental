@@ -68,6 +68,29 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   Patients through the API ships with SP-RECALL, in the same release), and moves the EHR record (`ehrpatient`) when only the merged patient
   has one, the bug fix the owner chose the same day.
 
+## The balance on a statement's row
+
+BUG of the program, corrected on both sides. A statement's row holds the account's balance and insurance estimate (`BalTotal`, `InsEst`), and `[StatementBalance]` and `[StatementInsuranceEst]` in its
+e-mail or text are read from there. The program filled the row from the stored aging, saved it, and only then aged the family, in making the statement's data set. After a change to the account since its last
+aging, the e-mail named the older amount and the statement attached the right one.
+
+`Statements.AgeAndSetBalances` now does both, in this order: it ages every family that the statement bills, then fills the row; the data set is made without a second aging, so nothing changes in between. It is
+used by Print, Preview, E-mail and Save (when Save makes the document) of the Statement window, by the Account module's Statement, Receipt, Walkout and E-mail Statement, and by the receipt e-mailed after a
+payment in the patient portal. Through the API, the service ages and fills the row itself before it draws the statement, and the program takes the balances from the answer (`ApiStatements.CopyFiled`).
+
+- **A super family:** each family that is billed with it is aged, then the row gets their sum, by the rule of the statement's own total (families that owe nothing are left out).
+- **Limited statements:** the row gets the family's balance of now. It was 0 when the statement was only saved, not printed or e-mailed. The statement itself still shows the total of its own lines, so for these the two amounts can differ.
+- **An invoice** keeps the total of its adjustments in `InsEst`.
+- **The Billing List** keeps the balances of its list, as before: Create List has just aged every family.
+
+Named differences:
+
+| What | Open Dental 24.3 | Now |
+|---|---|---|
+| The aging fails | The statement is made with the balances of the last aging | Through the API no statement is made (503 `aging_unavailable`); the program shows the API's text as it is |
+| Print of a limited statement for several families of a super family | The row got the first family's balance; Preview and E-mail the super family's | The super family's, in every way |
+| `InsEst` of a super family's statement with "Balances don't subtract insurance estimate" on | The first family's estimate | The sum of the families counted |
+
 ## Removed
 
 - **Preferences > Account - General: Clear aging lock** and the aging lock's date and time: the API keeps one aging at a time itself.
@@ -85,6 +108,9 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   2026-12-05); inventory ledger and awaiting rows follow the procedures. The capture recovery tests now make the merged state themselves.
 
 ## Tests
+
+The balance on the row: `StatementTests/StatementBalanceTests` (direct: one family, a super family, limited statements, an invoice, the windows' order) and
+`StatementsApiTests` (`Document_BringsTheBalancesOfTheAgingBeforeIt`, `AgingUnavailable_NoStatement_TheApisOwnWordsAreShown`).
 
 `tests/OpenPmsApiTests`: `StatementsApiTests` (every routed business method against the fake API, `FakeStatementsApi`), `StatementRunTextTests`
 (the run texts, `ChannelUnavailable` by the statement's mode, and the billing options), `PatientMergeApiTests` (the per-field question, the request, the refusals, the feature),

@@ -288,6 +288,16 @@ namespace OpenPmsDentalBusiness.Api {
 				Body=new CreateStatementDocumentRequest { IncludePatientLastName=isIncludePatientLastName,ExcludeTransfers=isExcludeTransfers } }).Value!);
 		}
 
+		///<summary>What createStatementDocument answered into the statement that a window holds: its document and date, and the balances, which the API brought up to date before it drew the
+		///statement (the exported CSV shows them).</summary>
+		public static void CopyFiled(DbStatement statementFiled,DbStatement statement) {
+			statement.DocNum=statementFiled.DocNum;
+			statement.DateSent=statementFiled.DateSent;
+			statement.IsBalValid=statementFiled.IsBalValid;
+			statement.InsEst=statementFiled.InsEst;
+			statement.BalTotal=statementFiled.BalTotal;
+		}
+
 		///<summary>deleteStatementDocument: the statement's archived copy deleted (the Sent box unchecked to edit it). Returns the statement. A copy that a sheet shows is
 		///refused, with the program's words and the dates of the sheets. funcGetSheetDates: as in DocumentSaves.Delete.</summary>
 		public static DbStatement DeleteDocument(long statementNum,long docNum,Func<DbDocument,List<DateTime>>? funcGetSheetDates=null) {

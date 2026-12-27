@@ -1338,7 +1338,7 @@ namespace OpenPmsDentalBusiness {
 			return "";
 		}
 
-		///<summary>Throws exception. Creates and Saves a PDF document for the given statement.</summary>
+		///<summary>Throws exception. Creates and Saves a PDF document for the given statement. The caller has aged the account with Statements.AgeAndSetBalances, or passes the data set.</summary>
 		public static DataSet CreateAndSaveStatementPDF(Statement statement,SheetDef sheetDef,bool isLimitedCustom,bool showLName,bool excludeTxfr,List<Def> listDefsImageCat,string pdfFileName="",Sheet sheet=null,DataSet dataSet=null,string description="") {
 			Meth.NoCheckMiddleTierRole();
 			string tempPath;
@@ -1347,11 +1347,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(dataSet==null) {
 				if(isLimitedCustom) {
-					dataSet=AccountModules.GetSuperFamAccount(statement,doIncludePatLName:showLName,doShowHiddenPaySplits:statement.IsReceipt,doExcludeTxfrs:excludeTxfr);
+					dataSet=AccountModules.GetSuperFamAccount(statement,isComputeAging:false,doIncludePatLName:showLName,doShowHiddenPaySplits:statement.IsReceipt,doExcludeTxfrs:excludeTxfr);
 				}
 				else {
 					long patNum=Statements.GetPatNumForGetAccount(statement);
-					dataSet=AccountModules.GetAccount(patNum,statement,doIncludePatLName:showLName,doShowHiddenPaySplits:statement.IsReceipt,doExcludeTxfrs:excludeTxfr);
+					dataSet=AccountModules.GetAccount(patNum,statement,isComputeAging:false,doIncludePatLName:showLName,doShowHiddenPaySplits:statement.IsReceipt,doExcludeTxfrs:excludeTxfr);
 				}
 			}
 			if(pdfFileName=="") {

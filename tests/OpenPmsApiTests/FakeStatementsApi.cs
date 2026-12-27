@@ -56,6 +56,10 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> HashSetForbidden { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>getStatementPdf answers 422 layout_unusable.</summary>
 		public bool IsLayoutUnusable { get; set; }
+		///<summary>The accounts that changed since the statement was made: the balance and the insurance estimate that the aging before a statement's document brings, by StatementNum.</summary>
+		public Dictionary<long,(decimal balTotal,decimal insEst)> DictBalancesNow { get; }=new Dictionary<long,(decimal,decimal)>();
+		///<summary>createStatement and createStatementDocument answer 503 aging_unavailable with this title; "" when the aging works.</summary>
+		public string TitleAgingUnavailable { get; set; }="";
 		///<summary>deleteStatementDocument answers 409 on_a_sheet.</summary>
 		public bool IsDocumentOnASheet { get; set; }
 		///<summary>The merges asked (mergePatients' bodies), and the refusal the next one gets (422 or 409 with the code), if any.</summary>
@@ -141,6 +145,9 @@ namespace OpenPmsApi.Tests {
 			if(HashSetForbidden.Contains(operation)) {
 				return Problem(403,"forbidden","You do not have permission for this.");
 			}
+			if(TitleAgingUnavailable!="" && (operation=="createStatement" || operation=="createStatementDocument")) {
+				return Problem(503,"aging_unavailable",TitleAgingUnavailable);
+			}
 			switch(operation) {
 				case "mergePatients": {
 					MergePatientsRequest mergePatientsRequest=JsonSerializer.Deserialize<MergePatientsRequest>(body,ApiJson.Options)!;
@@ -220,6 +227,10 @@ namespace OpenPmsApi.Tests {
 				case "createStatementDocument": {
 					if(!DictStatements.TryGetValue(GetNum(arrayParts,1),out Statement? statement)) {
 						return Problem(404,"not_found","No such statement.");
+					}
+					if(DictBalancesNow.TryGetValue(statement.StatementNum!.Value,out (decimal balTotal,decimal insEst) balancesNow)) {
+						statement.BalTotal=balancesNow.balTotal;
+						statement.InsEst=balancesNow.insEst;
 					}
 					statement.DocNum=NextNum();
 					statement.DateSent=new DateOnly(2026,12,12);

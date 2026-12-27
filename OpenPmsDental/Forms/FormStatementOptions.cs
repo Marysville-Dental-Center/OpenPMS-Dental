@@ -511,28 +511,7 @@ namespace OpenPmsDental{
 			}
 			checkIsSent.Checked=true;
 			Cursor=Cursors.WaitCursor;
-			Patient patientGuarantor = null;
-			if(patient!=null) {
-				patientGuarantor = Patients.GetPat(patient.Guarantor);
-			}
-			if(checkSuperStatement.Checked && patientGuarantor!=null && patientGuarantor.SuperFamily!=0) {
-				List<Patient> listPatientsFamilyGuarantors=Patients.GetSuperFamilyGuarantors(patientGuarantor.SuperFamily).FindAll(x => x.HasSuperBilling);
-				//exclude fams with neg balances in the total for super family stmts (per Nathan 5/25/2016)
-				if(PrefC.GetBool(PrefName.BalancesDontSubtractIns)) {
-					listPatientsFamilyGuarantors=listPatientsFamilyGuarantors.FindAll(x => x.BalTotal>0);
-				}
-				else {
-					listPatientsFamilyGuarantors=listPatientsFamilyGuarantors.FindAll(x => (x.BalTotal-x.InsEst)>=0);
-					StatementCur.InsEst=listPatientsFamilyGuarantors.Sum(x => x.InsEst);
-				}
-				StatementCur.BalTotal=listPatientsFamilyGuarantors.Sum(x => x.BalTotal);
-				StatementCur.IsBalValid=true;
-			}
-			else if(patientGuarantor!=null) {
-				StatementCur.BalTotal=patientGuarantor.BalTotal;
-				StatementCur.InsEst=patientGuarantor.InsEst;
-				StatementCur.IsBalValid=true;
-			}
+			SetBalancesAged();
 			if(!SaveToDb()) {
 				Cursor=Cursors.Default;
 				return;
@@ -548,6 +527,15 @@ namespace OpenPmsDental{
 			}
 			Cursor=Cursors.Default;
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Before a statement is drawn: ages the account and gives the statement the balances of now (Statements.AgeAndSetBalances), so that the e-mail's [StatementBalance] is what the
+		///statement says. SaveToDb stores them. The OpenPMS API does both itself.</summary>
+		private void SetBalancesAged() {
+			if(StatementRunL.IsApiWay()) {
+				return;
+			}
+			Statements.AgeAndSetBalances(StatementCur,checkSuperStatement.Checked);
 		}
 
 		///<summary>Creates a PDF if necessary and attaches the statement document to the statement.</summary>
@@ -633,28 +621,7 @@ namespace OpenPmsDental{
 			_isStatementNew=false;//At this point, the statment will no longer be new. 
 			Cursor=Cursors.WaitCursor;
 			Patient patient=Patients.GetPat(StatementCur.PatNum);
-			Patient patientGuarantor=null;
-			if(patient!=null) {
-				patientGuarantor=Patients.GetPat(patient.Guarantor);
-			}
-			if((checkSuperStatement.Checked || IsLimitedCustomStatement()) && patientGuarantor!=null && patientGuarantor.SuperFamily!=0) {
-				List<Patient> listPatientsFamilyGuarantors=Patients.GetSuperFamilyGuarantors(patientGuarantor.SuperFamily).FindAll(x => x.HasSuperBilling);
-				//exclude fams with neg balances in the total for super family stmts (per Nathan 5/25/2016)
-				if(PrefC.GetBool(PrefName.BalancesDontSubtractIns)) {
-					listPatientsFamilyGuarantors=listPatientsFamilyGuarantors.FindAll(x => x.BalTotal>0);
-				}
-				else {
-					listPatientsFamilyGuarantors=listPatientsFamilyGuarantors.FindAll(x => (x.BalTotal-x.InsEst)>=0);
-					StatementCur.InsEst=listPatientsFamilyGuarantors.Sum(x => x.InsEst);
-				}
-				StatementCur.BalTotal=listPatientsFamilyGuarantors.Sum(x => x.BalTotal);
-				StatementCur.IsBalValid=true;
-			}
-			else if(patientGuarantor!=null) {
-				StatementCur.BalTotal=patientGuarantor.BalTotal;
-				StatementCur.InsEst=patientGuarantor.InsEst;
-				StatementCur.IsBalValid=true;
-			}
+			SetBalancesAged();
 			if(!SaveToDb()) {
 				return false;
 			}
@@ -674,11 +641,11 @@ namespace OpenPmsDental{
 				//handled in SaveToDb()
 				//StmtCur.SuperFamily=Patients.GetPat(StmtCur.PatNum).SuperFamily;
 				//StmtCur.PatNum=StmtCur.SuperFamily;
-				dataSet=AccountModules.GetSuperFamAccount(StatementCur,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
+				dataSet=AccountModules.GetSuperFamAccount(StatementCur,isComputeAging:false,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
 			}
 			else {
 				long patNum=Statements.GetPatNumForGetAccount(StatementCur);
-				dataSet=AccountModules.GetAccount(patNum,StatementCur,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
+				dataSet=AccountModules.GetAccount(patNum,StatementCur,isComputeAging:false,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,StatementCur.PatNum,StatementCur.HidePayment);
 			sheet.Parameters.Add(new SheetParameter(true,"Statement") { ParamValue=StatementCur });
@@ -827,28 +794,7 @@ namespace OpenPmsDental{
 			}
 			//was not initially sent, or else user has unchecked the sent box
 			Cursor=Cursors.WaitCursor;
-			Patient patientGuarantor = null;
-			if(patient!=null) {
-				patientGuarantor = Patients.GetPat(patient.Guarantor);
-			}
-			if((checkSuperStatement.Checked || IsLimitedCustomStatement()) && patientGuarantor!=null && patientGuarantor.SuperFamily!=0) {
-				List<Patient> listPatientsFamilyGuarantors=Patients.GetSuperFamilyGuarantors(patientGuarantor.SuperFamily).FindAll(x => x.HasSuperBilling);
-				//exclude fams with neg balances in the total for super family stmts (per Nathan 5/25/2016)
-				if(PrefC.GetBool(PrefName.BalancesDontSubtractIns)) {
-					listPatientsFamilyGuarantors=listPatientsFamilyGuarantors.FindAll(x => x.BalTotal>0);
-				}
-				else {
-					listPatientsFamilyGuarantors=listPatientsFamilyGuarantors.FindAll(x => (x.BalTotal-x.InsEst)>=0);
-					StatementCur.InsEst=listPatientsFamilyGuarantors.Sum(x => x.InsEst);
-				}
-				StatementCur.BalTotal=listPatientsFamilyGuarantors.Sum(x => x.BalTotal);
-				StatementCur.IsBalValid=true;
-			}
-			else if(patientGuarantor!=null) {
-				StatementCur.BalTotal=patientGuarantor.BalTotal;
-				StatementCur.InsEst=patientGuarantor.InsEst;
-				StatementCur.IsBalValid=true;
-			}
+			SetBalancesAged();
 			if(!SaveToDb()) {
 				Cursor=Cursors.Default;
 				return;
@@ -864,11 +810,11 @@ namespace OpenPmsDental{
 				//handled in SaveToDb()
 				//StmtCur.SuperFamily=Patients.GetPat(StmtCur.PatNum).SuperFamily;
 				//StmtCur.PatNum=StmtCur.SuperFamily;
-				dataSet=AccountModules.GetSuperFamAccount(StatementCur,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
+				dataSet=AccountModules.GetSuperFamAccount(StatementCur,isComputeAging:false,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
 			}
 			else {
 				long patNum=Statements.GetPatNumForGetAccount(StatementCur);
-				dataSet=AccountModules.GetAccount(patNum,StatementCur,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
+				dataSet=AccountModules.GetAccount(patNum,StatementCur,isComputeAging:false,doIncludePatLName:checkShowLName.Checked,doShowHiddenPaySplits:StatementCur.IsReceipt,doExcludeTxfrs:checkExcludeTxfr.Checked);
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,StatementCur.PatNum,StatementCur.HidePayment);
 			sheet.Parameters.Add(new SheetParameter(true,"Statement") { ParamValue=StatementCur });
@@ -935,14 +881,13 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>SP-STMT: createStatementDocument, with the window's two boxes. Copies the new DocNum and DateSent. Shows the reason and returns false
+		///<summary>SP-STMT: createStatementDocument, with the window's two boxes. Copies the new DocNum and DateSent, and the balances. Shows the reason and returns false
 		///when refused.</summary>
 		private bool ArchiveThroughApi() {
 			try {
 				Statement statement=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(StatementCur.StatementNum,checkShowLName.Checked,
 					checkExcludeTxfr.Checked);
-				StatementCur.DocNum=statement.DocNum;
-				StatementCur.DateSent=statement.DateSent;
+				OpenPmsDentalBusiness.Api.ApiStatements.CopyFiled(statement,StatementCur);
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
@@ -1353,7 +1298,11 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			//Do not set IsBalValid, BalTotal, or InsEst here. This would edit old statments.
+			//Do not set IsBalValid, BalTotal, or InsEst here for a statement that has its document. This would edit old statments.
+			bool isDocumentMade=ListStatements==null && StatementCur.DocNum==0 && !_isFromBilling;
+			if(isDocumentMade) {//the document that is made below is drawn from the account as it is now
+				SetBalancesAged();
+			}
 			if(!SaveToDb()){
 				return;
 			}
@@ -1362,7 +1311,7 @@ namespace OpenPmsDental{
 			//This would not result in two statement entries, but would result in two PDFs.
 			//This is normal behavior. B47386 tried to fix this, but that was wrong.
 			//If saving a statement that doesn't yet have an image/doc, create one.
-			if(ListStatements==null && StatementCur.DocNum==0 && !_isFromBilling) {
+			if(isDocumentMade) {
 				if(StatementRunL.IsApiWay()) {
 					ArchiveThroughApi();//SP-STMT: createStatementDocument; a refusal is shown and the statement stays saved.
 				}
