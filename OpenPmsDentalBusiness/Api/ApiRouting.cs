@@ -135,6 +135,55 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!AreasInThisBuild.Contains(apiArea)) {
 				return false;
 			}
+			ThrowIfUnavailable(apiArea,hasAddress,funcGetCapabilities,x => IsAreaServed(x,apiArea),apiFailFast,addressText);
+			return true;
+		}
+
+		///<summary>READS-G6 (docs/specs/api-reads.md, section 11): the areas whose screens and lists this build reads through the API. Empty: every area lands switched off, and the one
+		///release that has everything puts them all in at once. Only tests switch one on (FuncIsReadRoutedOverride). An area goes in together with its operations (GetReadOperationIds),
+		///and only when no table its screens show is still written directly (ReadAreaTests).</summary>
+		public static IReadOnlyList<ApiArea> AreasReadInThisBuild { get; }=Array.Empty<ApiArea>();
+
+		///<summary>READS-G6: whether the area's screens and lists are read through the API: the first line of a reading method, as IsRouted is of a writing one. False, without
+		///asking anything, for an area that AreasReadInThisBuild has not. For one it has: true, or as IsRouted an ApiAreaUnavailableException when the API cannot be used, never the
+		///database instead.</summary>
+		public static bool IsReadRouted(ApiArea apiArea) {
+			if(FuncIsReadRoutedOverride!=null) {
+				return FuncIsReadRoutedOverride(apiArea);
+			}
+			if(!AreasReadInThisBuild.Contains(apiArea)) {
+				return false;
+			}
+			return IsReadRouted(apiArea,AreasReadInThisBuild,ApiConnection.GetAddress()!=null,ApiConnection.GetCapabilitiesOpening,ApiConnection.FailFast,
+				ApiConnection.GetAddressText());
+		}
+
+		///<summary>Tests and the trial only: decides IsReadRouted, by itself: an area can be saved through the API and read from the database, as before the release, or the other way
+		///round for a comparison. Null in the program.</summary>
+		public static Func<ApiArea,bool>? FuncIsReadRoutedOverride { get; set; }
+
+		///<summary>IsReadRouted with its inputs, for the tests, as IsRouted's; listAreasRead in place of AreasReadInThisBuild.</summary>
+		public static bool IsReadRouted(ApiArea apiArea,IReadOnlyList<ApiArea> listAreasRead,bool hasAddress,Func<SystemCapabilities?> funcGetCapabilities,ApiFailFast apiFailFast,
+			string addressText,Func<ApiArea,IReadOnlyList<string>>? funcGetReadOperationIds=null)
+		{
+			if(!listAreasRead.Contains(apiArea)) {
+				return false;
+			}
+			IReadOnlyList<string> listOperationIds=(funcGetReadOperationIds??GetReadOperationIds)(apiArea);
+			ThrowIfUnavailable(apiArea,hasAddress,funcGetCapabilities,x => IsServed(x,listOperationIds),apiFailFast,addressText);
+			return true;
+		}
+
+		///<summary>READS-G6: the operations that the area's reads use; the server must list them all. Each screen adds its own with the piece that builds it. Empty is "not served", so an
+		///area without its operations cannot be switched on.</summary>
+		public static IReadOnlyList<string> GetReadOperationIds(ApiArea apiArea) {
+			return Array.Empty<string>();
+		}
+
+		///<summary>Throws ApiAreaUnavailableException when the area cannot be used now: no address, no answer, or not served (funcIsServed).</summary>
+		private static void ThrowIfUnavailable(ApiArea apiArea,bool hasAddress,Func<SystemCapabilities?> funcGetCapabilities,Func<SystemCapabilities,bool> funcIsServed,
+			ApiFailFast apiFailFast,string addressText)
+		{
 			if(!hasAddress) {
 				throw ApiAreaUnavailableException.MakeNoAddress(apiArea);
 			}
@@ -152,11 +201,10 @@ namespace OpenPmsDentalBusiness.Api {
 				apiFailFast.NoteFailure();
 				throw ApiAreaUnavailableException.MakeNotAnswering(apiArea,addressText,ex);
 			}
-			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !IsAreaServed(systemCapabilities,apiArea)) {
+			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !funcIsServed(systemCapabilities)) {
 				throw ApiAreaUnavailableException.MakeNotServed(apiArea);
 			}
 			//PERF-FIX (performance-fixes.md, 2.1): capabilities kept from the session's opening are no answer; only the transport notes success.
-			return true;
 		}
 
 		///<summary>How staff read the area's name in a sentence.</summary>

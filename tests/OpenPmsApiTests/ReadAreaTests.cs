@@ -1,0 +1,187 @@
+// READS-G6 (docs/specs/api-reads.md, sections 4.3, 11 and 15.1): the switch for reading through the OpenPMS API. No area is on in this build, off it asks nothing, and one cannot be put
+// on while a table that its screens show is still written directly.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ReadAreaTests {
+		private const string ADDRESS="api.example.com:8443";
+		private static readonly string[] _arrayOperationsMade=new[] { "getMaintItem","listMaintItems" };
+		///<summary>The names of docs/specs/api-reads.tsv for the areas.</summary>
+		private static readonly Dictionary<string,ApiArea[]> _dictionaryAreas=new Dictionary<string,ApiArea[]> {
+			["Accounting, time clock and supplies"]=new[] { ApiArea.Accounting,ApiArea.TimeClock,ApiArea.Supplies },
+			["Appointments and schedule"]=new[] { ApiArea.Appointments },
+			["Chart and clinical"]=new[] { ApiArea.Clinical },
+			["Claims"]=new[] { ApiArea.Claims },
+			["E-mail"]=new[] { ApiArea.Email,ApiArea.CommOptOut },
+			["Images, sheets and forms"]=new[] { ApiArea.Images },
+			["Insurance setup and fees"]=new[] { ApiArea.InsuranceSetup },
+			["Ledger"]=new[] { ApiArea.Ledger },
+			["Maintenance"]=new[] { ApiArea.Maintenance },
+			["Patients and family"]=new[] { ApiArea.Patients,ApiArea.PatientMerge },
+			["Procedures"]=new[] { ApiArea.Procedures },
+			["Recalls"]=new[] { ApiArea.Recalls },
+			["Security and practice"]=new[] { ApiArea.Security,ApiArea.Preferences },
+			["Setup lists"]=new[] { ApiArea.SetupLists },
+			["Statements and aging"]=new[] { ApiArea.Statements },
+			["Tasks, commlog and alerts"]=new[] { ApiArea.TasksCommlog },
+			["Treatment plans"]=new[] { ApiArea.TreatmentPlans },
+		};
+		///<summary>The tracks of tests/ProjectFileTests/DirectWriters.tsv. "routed" and "M-L" are told by the table (GetWriter), "none" is no area's.</summary>
+		private static readonly Dictionary<string,ApiArea> _dictionaryTracks=new Dictionary<string,ApiArea> {
+			["M-A"]=ApiArea.SetupLists,["M-B"]=ApiArea.Procedures,["M-C"]=ApiArea.Patients,["M-D"]=ApiArea.Appointments,["M-E"]=ApiArea.TreatmentPlans,["M-F"]=ApiArea.InsuranceSetup,
+			["M-G"]=ApiArea.Clinical,["M-H"]=ApiArea.Images,["M-I"]=ApiArea.TasksCommlog,["M-J"]=ApiArea.Ledger,["M-K"]=ApiArea.Security,
+		};
+
+		private static SystemCapabilities CapabilitiesWith(params string[] arrayOperationIds) {
+			SystemCapabilities systemCapabilities=FakeApiServer.MakeCapabilities();
+			SystemPart systemPart=new SystemPart { Name="reads",Enabled=true };
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/maintitems",Since="1.1",Operations=arrayOperationIds.ToList() });
+			systemCapabilities.Parts.Add(systemPart);
+			return systemCapabilities;
+		}
+
+		[TestCleanup]
+		public void CleanUp() {
+			ApiRouting.FuncIsReadRoutedOverride=null;
+			ApiRouting.FuncIsRoutedOverride=null;
+		}
+
+		[TestMethod]
+		public void IsReadRouted_NoAreaOfThisBuild_AndNothingIsAsked() {
+			Assert.AreEqual(0,ApiRouting.AreasReadInThisBuild.Count,"Every area lands switched off; the one release puts them all in (docs/specs/api-reads.md, section 11).");
+			int countAsked=0;
+			//Even with the API down and no address: an area that is off is read from the database, as today.
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			apiFailFast.NoteFailure();
+			foreach(ApiArea apiArea in Enum.GetValues<ApiArea>()) {
+				Assert.IsFalse(ApiRouting.IsReadRouted(apiArea),apiArea.ToString());
+				Assert.IsFalse(ApiRouting.IsReadRouted(apiArea,ApiRouting.AreasReadInThisBuild,false,() => { countAsked++; return null; },apiFailFast,"",x => { countAsked++; return new[] { "a" }; }),
+					apiArea.ToString());
+			}
+			Assert.AreEqual(0,countAsked);
+		}
+
+		[TestMethod]
+		public void IsReadRouted_IsASwitchOfItsOwn() {
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			Assert.IsFalse(ApiRouting.IsReadRouted(ApiArea.Maintenance),"Saved through the API, read from the database: as today.");
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients;
+			Assert.IsTrue(ApiRouting.IsReadRouted(ApiArea.Patients));
+			Assert.IsFalse(ApiRouting.IsReadRouted(ApiArea.Ledger));
+			Assert.IsFalse(ApiRouting.IsRouted(ApiArea.Patients),"A test that reads through the API does not save through it for that.");
+		}
+
+		[TestMethod]
+		public void IsReadRouted_SwitchedOn_Served_True_ElseUnavailable_NeverTheDatabase() {
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			ApiArea[] arrayAreas=new[] { ApiArea.Maintenance };
+			bool IsOn(ApiArea apiArea,bool hasAddress,Func<SystemCapabilities?> func,Func<ApiArea,IReadOnlyList<string>>? funcOperations) {
+				return ApiRouting.IsReadRouted(apiArea,arrayAreas,hasAddress,func,apiFailFast,ADDRESS,funcOperations);
+			}
+			void AssertUnavailable(string code,bool hasAddress,Func<SystemCapabilities?> func,Func<ApiArea,IReadOnlyList<string>>? funcOperations,string message) {
+				Assert.AreEqual(code,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn(ApiArea.Maintenance,hasAddress,func,funcOperations),message).Code,message);
+			}
+			SystemCapabilities Served() => CapabilitiesWith(_arrayOperationsMade);
+			Assert.IsTrue(IsOn(ApiArea.Maintenance,true,Served,x => _arrayOperationsMade));
+			Assert.IsFalse(IsOn(ApiArea.Ledger,true,Served,x => _arrayOperationsMade),"Another area stays off.");
+			AssertUnavailable(ApiAreaUnavailableException.CODE_NOT_SERVED,true,() => CapabilitiesWith(_arrayOperationsMade[0]),x => _arrayOperationsMade,"One operation is not served.");
+			AssertUnavailable(ApiAreaUnavailableException.CODE_NOT_SERVED,true,Served,null,"No operations are named yet: it cannot be switched on by the list alone.");
+			AssertUnavailable(ApiAreaUnavailableException.CODE_NOT_SERVED,true,() => null,x => _arrayOperationsMade,"Capabilities that could not be read.");
+			AssertUnavailable(ApiAreaUnavailableException.CODE_NO_ADDRESS,false,Served,x => _arrayOperationsMade,"No address on this computer.");
+			AssertUnavailable(ApiAreaUnavailableException.CODE_NOT_ANSWERING,true,() => throw new ApiException("createAuthSession",0,"","","No connection could be made."),
+				x => _arrayOperationsMade,"The API is down.");
+			AssertUnavailable(ApiAreaUnavailableException.CODE_NOT_ANSWERING,true,Served,x => _arrayOperationsMade,"And stays so, without waiting, until an answer comes.");
+			apiFailFast.NoteSuccess();
+			Assert.IsTrue(IsOn(ApiArea.Maintenance,true,Served,x => _arrayOperationsMade));
+		}
+
+		[TestMethod]
+		public void AreasRead_NoTableTheirScreensShowIsWrittenDirectly() {
+			Assert.AreEqual("",string.Join("\r\n",FindDirectWriters(ApiRouting.AreasReadInThisBuild,ApiRouting.AreasInThisBuild)),
+				"docs/specs/api-reads.md, section 4.3: a computer that still writes such a table directly sends no event, and the screen stays old. Switch these areas' saves on first.");
+		}
+
+		[TestMethod]
+		public void FindDirectWriters_NamesTheAreasThatAreMissing() {
+			Assert.AreEqual("",string.Join("\r\n",FindDirectWriters(new[] { ApiArea.Maintenance },ApiRouting.AreasInThisBuild)),"Its own windows show its own tables, and it is saved through the API.");
+			List<string> listPatients=FindDirectWriters(new[] { ApiArea.Patients },ApiRouting.AreasInThisBuild);
+			CollectionAssert.Contains(listPatients,"Patients shows patient, which Patients still writes directly");
+			CollectionAssert.Contains(listPatients,"Patients shows insplan, which InsuranceSetup still writes directly");
+			Assert.IsFalse(listPatients.Any(x => x.Contains("shows recall,")),"Recalls are the API's.");
+			//With every area's saves on nothing is left, but the claims, whose area has a setting (Legacy Open Dental claims) and never is in AreasInThisBuild.
+			ApiArea[] arrayAll=Enum.GetValues<ApiArea>().Where(x => x!=ApiArea.Claims).ToArray();
+			List<string> listAll=FindDirectWriters(arrayAll,arrayAll);
+			Assert.IsTrue(listAll.Count>0 && listAll.All(x => x.EndsWith("which Claims still writes directly",StringComparison.Ordinal)),string.Join("\r\n",listAll));
+			Assert.AreEqual(0,FindDirectWriters(arrayAll,Enum.GetValues<ApiArea>()).Count);
+		}
+
+		///<summary>Each table that a window of listAreasRead shows and that an area outside listAreasWritten writes: from the inventory of reads and the list of direct writers.</summary>
+		private static List<string> FindDirectWriters(IReadOnlyCollection<ApiArea> listAreasRead,IReadOnlyCollection<ApiArea> listAreasWritten) {
+			string root=ApiAreaTests.FindRepoRoot();
+			Dictionary<string,ApiArea> dictionaryWriters=new Dictionary<string,ApiArea>(StringComparer.Ordinal);
+			foreach(string[] arrayRow in File.ReadAllLines(Path.Combine(root,"tests","ProjectFileTests","DirectWriters.tsv")).Where(x => x!="" && x[0]!='#').Select(x => x.Split('\t'))) {
+				if(arrayRow[0]!="none") {
+					dictionaryWriters.Add(arrayRow[1],GetWriter(arrayRow[0],arrayRow[1]));
+				}
+			}
+			string[][] arrayReads=File.ReadAllLines(Path.Combine(root,"docs","specs","api-reads.tsv")).Select(x => x.Split('\t')).ToArray();
+			int Column(string name) => Array.IndexOf(arrayReads[0],name);
+			int shipped=Column("shipped");
+			int kind=Column("kind");
+			int use=Column("use");
+			int area=Column("area");
+			int tables=Column("tables");
+			SortedSet<string> setFound=new SortedSet<string>(StringComparer.Ordinal);
+			foreach(string[] arrayRow in arrayReads.Skip(1)) {
+				//Not what a window shows: tools, the schema's steps and Database Maintenance, what only a save reads, and what nothing calls.
+				if(arrayRow[shipped]!="yes" || arrayRow[use]=="part of a save" || arrayRow[use]=="no caller"
+					|| new[] { "schema","maintenance","connection and tools","SQL a user wrote" }.Contains(arrayRow[kind]) || arrayRow[area]=="Other" || arrayRow[area]=="Removed features")
+				{
+					continue;
+				}
+				Assert.IsTrue(_dictionaryAreas.ContainsKey(arrayRow[area]),"api-reads.tsv has an area that this test does not know: "+arrayRow[area]);
+				foreach(ApiArea apiArea in _dictionaryAreas[arrayRow[area]].Where(x => listAreasRead.Contains(x))) {
+					foreach(string table in arrayRow[tables].Split(' ',StringSplitOptions.RemoveEmptyEntries)) {
+						if(dictionaryWriters.TryGetValue(table,out ApiArea apiAreaWriter) && !listAreasWritten.Contains(apiAreaWriter)) {
+							setFound.Add(apiArea+" shows "+table+", which "+apiAreaWriter+" still writes directly");
+						}
+					}
+				}
+			}
+			return setFound.ToList();
+		}
+
+		private static ApiArea GetWriter(string track,string table) {
+			if(table=="preference") {
+				return ApiArea.Preferences;
+			}
+			if(track=="M-L") {
+				return table.StartsWith("suppl",StringComparison.Ordinal) ? ApiArea.Supplies
+					: new[] { "clockevent","timeadjust","payperiod","timecardrule","employee" }.Contains(table) ? ApiArea.TimeClock : ApiArea.Accounting;
+			}
+			if(track!="routed") {
+				Assert.IsTrue(_dictionaryTracks.ContainsKey(track),"DirectWriters.tsv has a track that this test does not know: "+track);
+				return _dictionaryTracks[track];
+			}
+			foreach((string start,ApiArea apiArea) in new[] { ("email",ApiArea.Email),("commoptout",ApiArea.CommOptOut),("recall",ApiArea.Recalls),("maint",ApiArea.Maintenance),
+				("statement",ApiArea.Statements),("stmt",ApiArea.Statements),("dunning",ApiArea.Statements),("ebill",ApiArea.Statements),("famaging",ApiArea.Statements),
+				("claim",ApiArea.Claims),("etrans",ApiArea.Claims) })
+			{
+				if(table.StartsWith(start,StringComparison.Ordinal)) {
+					return apiArea;
+				}
+			}
+			Assert.Fail("DirectWriters.tsv: which area writes "+table+"? Add it here.");
+			return default;
+		}
+	}
+}
