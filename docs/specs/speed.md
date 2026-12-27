@@ -3,7 +3,7 @@
 The owner, 2026-12-26, after seeing the measurements: "Yes. Do those, but you call the API now. The API call db. What does fewer trip to
 db mean?" ([owner-questions.md](../decisions/owner-questions.md#the-settings-new-places-speed-delete-eob-and-the-lists-labels-2026-12-26)).
 Three steps are built, in this order; section 6 (the way to the API) and section 7 (a precompiled program) are proposals with figures, not
-built. Package **SPEED**. Status: **step 1 built** ([port note](../port-notes/SPEED.md)); steps 2 and 3 designed.
+built. Package **SPEED**. Status: **steps 1 and 2 built** ([port note](../port-notes/SPEED.md)); step 3 designed.
 
 ## Contents
 
@@ -55,7 +55,7 @@ What is left in a session today, and what happens to it:
 |---|---|---|
 | `SET SESSION sql_mode` | `DatabaseMaintenances` (in code that is commented out) | not plain |
 | `SET SESSION sql_log_bin=0; …; =1` | `MiscData.DisableBinaryLoggingForCommand`: after an error the second SET does not run | not plain: the reset puts it back, also after an error |
-| `SET group_concat_max_len` | `Schedules.GetPeriodSchedule` (a command of its own, so the reset has undone it before the query it was for: it never worked), `DatabaseMaintenances` (in one text with its query) | not plain; the first one goes away with step 2 |
+| `SET group_concat_max_len` | `Schedules.GetPeriodSchedule` (a command of its own, so the reset has undone it before the query it was for: it never worked), `DatabaseMaintenances` (in one text with its query) | not plain; step 2 took the first one away |
 | User variables (`SET @pos=0`, `@row:=`) | reports, letters, `LargeTableHelper`, `Procedures`, `FeeScheds`, `FormXChargeReconcile` | not plain |
 | `SET STATEMENT … FOR` | the fork's migration steps: holds for its one statement only | not plain |
 | Temporary tables | none in the program; a User Query may make them | CREATE and DROP are not plain: a query run twice does not find its own table |
@@ -98,12 +98,12 @@ What staff see stays the same, also when another computer changed something mean
 
 | Row | Now | Change | Why nothing gets old |
 |---|---|---|---|
-| 2 | Closing Edit Appointment without saving loads the whole schedule again (19 questions) | It is loaded again when the window saved, or when this program wrote anything while it was open (`ProgramWrites`: a count of the writing commands and API calls; an added procedure, a lab case, a commlog all count) | another computer's change comes with its signal, as with no window open. Through the Middle Tier the count is not known, so it loads as today. The blocking window's `HasProcsChangedAndCancel`, which nothing set any more, gets the same rule |
+| 2 | Closing Edit Appointment without saving loads the whole schedule again (19 questions) | It is loaded again when the window saved, or when this program wrote anything while it was open (`ProgramWrites`: a count of the writing commands and API calls; an added procedure, a lab case, a commlog all count) | another computer's change comes with its signal, as with no window open: the timer goes on behind the window. When signals are not followed (no interval set, held back while the computer is idle, given up after an error), or none are sent for a day shown (before today, or after the days of the setting "auto refresh range"), it loads as before. Through the Middle Tier the count is not known, so it loads as today. The blocking window's `HasProcsChangedAndCancel`, which nothing set any more, gets the same rule |
 | 3 | Opening it reads the appointment three times, the note of each procedure with a question of its own, and a whole day's schedule query set for one amount | one read, handed on; one question for the notes of all procedures; the patient portion from the same code with the one appointment | same moment, fewer questions |
 | 4 | A patient in Images: the list of images is filled twice, and each picture's row read again by itself | filled once; the rows of all pictures in one question | the list is read when the patient is chosen, as now |
-| 7 | At the start: the version state is read five times, the server's version twice, five lists twice | the version state is read once more only after something could have changed it (a conversion, a window that waited for somebody); a list that this start has read is not read again | the signals are followed from **before** the first read, not from after the log-on, so a change made while the log-on window waited arrives with the first signals |
-| 8 | At every start: "are indexes of a restored backup switched off?", a question that opens every table (0.4 to 0.6 s after the server started) | asked in the background after the window shows; only when it finds one does the known progress window come | same check, same repair. A silent update keeps it in its place |
-| 10 | Three queries make a table on the server's disk (a text column in a UNION, GROUP BY or GROUP_CONCAT) | coverage: first the keys, then the rows; schedules: the operatories in a second question, put together here; adjustments: two questions, put together by key | the same rows in the same order; a test compares them with the old queries on data with ties, empty and double values |
+| 7 | At the start: the version state is read five times, the server's version twice | the version state is read once more only after something could have changed it (a conversion, a window that waited for somebody) | the checks that follow each other at once share one answer. Not changed: some lists kept in memory are read once before the log-on and again after it, because the log-on window can wait for hours |
+| 8 | At every start: "are indexes of a restored backup switched off?", a question that opens every table (0.4 to 0.6 s after the server started) | asked in the background after the window shows; only when it finds one does the known progress window come | same check, same repair. A silent update, and a start that has steps of a new version to run, keep it in its place |
+| 10 | Three queries make a table on the server's disk (a text column in a UNION, GROUP BY or GROUP_CONCAT) | coverage and adjustments: the server puts the keys together, not the whole rows; schedules: one row for each operatory, put together here | the same rows in the same order; a test compares them with the old queries on data with ties, empty and double values |
 
 ## 4. Step 3: X-rays in the background
 

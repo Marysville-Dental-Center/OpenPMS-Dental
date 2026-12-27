@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using CodeBase;
+using DataConnectionBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
@@ -113,9 +114,16 @@ namespace OpenPmsDental {
 			long patnum=e.Appt.PatNum;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the schedule and the pinboard refresh when it closes
 				long aptNumBeside=contrApptPanel.SelectedAptNum;
-				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNumBeside,isSaved => AfterApptEditBeside(aptNumBeside,isSaved),Routed_PrepareEdit);
+				long countWritesBeside=ProgramWrites.Count;
+				FormApptEdit formApptEditBeside=null;
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNumBeside,isSaved => AfterApptEditBeside(aptNumBeside,isSaved,countWritesBeside,formApptEditBeside),
+					x => {
+						formApptEditBeside=x;
+						Routed_PrepareEdit(x);
+					});
 				return;
 			}
+			long countWrites=ProgramWrites.Count;
 			using FormApptEdit formApptEdit=new FormApptEdit(contrApptPanel.SelectedAptNum);
 			Routed_PrepareEdit(formApptEdit);
 			formApptEdit.ShowDialog();
@@ -148,23 +156,51 @@ namespace OpenPmsDental {
 				}
 				ModuleSelected(patnum);//apt.PatNum);//apt might be null if user deleted appt.
 			}
-			else if(formApptEdit.DialogResult==DialogResult.Cancel && formApptEdit.HasProcsChangedAndCancel) { //If user canceled but changed the procs on appt first
+			else if(IsScheduleMaybeOld(countWrites)) {
 				//Refresh the grid, don't need to check length because it didn't change.  Plus user might not want to change length.
 				ModuleSelected(patnum);
-				if(AppointmentCalls.IsOn()) {
-					return;
-				}
-				Signalods.SetInvalidAppt(formApptEdit.GetAppointmentOld());//use old here because they cancelled.  Only calling this because there is no S-Class call.
+				SignalApptEditNotSaved(countWrites,formApptEdit);
 			}
+		}
+
+		///<summary>SPEED step 2 (docs/specs/speed.md, section 3, row 2): whether the schedule on screen may be old after a window closed without saving. Not when this program wrote
+		///nothing meanwhile and the changes of other computers come with their signals; then it is left as it is. countWrites: ProgramWrites.Count from before the window opened.
+		///</summary>
+		private bool IsScheduleMaybeOld(long countWrites) {
+			return ProgramWrites.Count!=countWrites
+				|| RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT//its writes are counted on the server
+				|| FuncAreSignalsFollowed?.Invoke()!=true
+				|| !AreSignalsSentFor(contrApptPanel.DateStart,contrApptPanel.DateEnd);
+		}
+
+		///<summary>Whether computers tell each other of a change on every one of these days: only today and the days of the preference ApptAutoRefreshRange (Signalods.IsApptInRefreshRange).
+		///</summary>
+		private static bool AreSignalsSentFor(DateTime dateStart,DateTime dateEnd) {
+			int days=PrefC.GetInt(PrefName.ApptAutoRefreshRange);
+			return days==-1 || (dateStart.Date>=DateTime.Today && dateEnd.Date<DateTime.Today.AddDays(days));//the last day counts only until midnight
+		}
+
+		///<summary>Edit Appointment was closed without saving, but procedures may have been added to or taken from the appointment by then: the other computers hear of it. Nothing
+		///else tells them: the appointment itself was not saved.</summary>
+		private static void SignalApptEditNotSaved(long countWrites,FormApptEdit formApptEdit) {
+			if(ProgramWrites.Count==countWrites || AppointmentCalls.IsOn() || formApptEdit?.HasLoadedAppointment!=true) {
+				return;
+			}
+			Signalods.SetInvalidAppt(formApptEdit.GetAppointmentOld());//use old here because they cancelled.  Only calling this because there is no S-Class call.
 		}
 
 		#region FB-2d-3 - Windows beside the program
 		///<summary>The windows open beside the program (FB-2d), given by the main window. Null in a test: Edit Appointment then blocks, as before.</summary>
 		public PatientWindows PatientWindowsOpen { get; set; }
 
+		///<summary>Whether this computer applies the changes of other computers as they happen (FormOpenDental.AreSignalsFollowed), given by the main window. Null: no, so the
+		///schedule loads after each window.</summary>
+		public Func<bool> FuncAreSignalsFollowed { get; set; }
+
 		///<summary>After Edit Appointment beside the program closed: a saved appointment gets the checks the blocking window's caller made (a
-		///blockout of the wrong type sends it to the pinboard; one too long is shortened), then the schedule and the pinboard refresh.</summary>
-		private void AfterApptEditBeside(long aptNum,bool isSaved) {
+		///blockout of the wrong type sends it to the pinboard; one too long is shortened), then the schedule and the pinboard refresh. Without saving they
+		///refresh only when they may be old (IsScheduleMaybeOld).</summary>
+		private void AfterApptEditBeside(long aptNum,bool isSaved,long countWrites,FormApptEdit formApptEdit) {
 			if(IsDisposed) {
 				return;
 			}
@@ -192,6 +228,13 @@ namespace OpenPmsDental {
 					else if(appointment.AptStatus==ApptStatus.Scheduled && !HasValidStartTime(appointment)) {
 						MsgBox.Show(this,AppointmentL.TEXT_START_TAKEN);
 					}
+				}
+			}
+			if(!isSaved) {
+				bool isMaybeOld=IsScheduleMaybeOld(countWrites);
+				SignalApptEditNotSaved(countWrites,formApptEdit);
+				if(!isMaybeOld) {
+					return;
 				}
 			}
 			if(Visible) {
@@ -3061,6 +3104,31 @@ namespace OpenPmsDental {
 			RefreshModuleDataPeriod(listPinApptNums,listOpNums:listOpNums,listProvNums:listProvNums,forceRefreshAppointments:isRefreshAppointments,forceRefreshSchedules:isRefreshSchedules);
 			RefreshModuleScreenPeriod();
 			contrApptPanel.EndUpdate();
+		}
+
+		///<summary>The signals of this and other computers, from the main window's timer, which also runs while a window is open over the schedule or beside it: what concerns the
+		///days, operatories and providers on screen is read and drawn anew.</summary>
+		public void ProcessSignals(List<Signalod> listSignalods) {
+			List<long> listOpNumsVisible=contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList();
+			List<long> listProvNumsVisible=contrApptPanel.ListProvsVisible.Select(x => x.ProvNum).ToList();
+			//DateStart to DateEnd: in the week view, a change on any of its days
+			bool isRefreshAppts=Signalods.IsApptRefreshNeeded(contrApptPanel.DateStart,contrApptPanel.DateEnd,listSignalods,listOpNumsVisible,listProvNumsVisible);
+			bool isRefreshScheds=Signalods.IsSchedRefreshNeeded(contrApptPanel.DateStart,contrApptPanel.DateEnd,listSignalods,listOpNumsVisible,listProvNumsVisible);
+			if(isRefreshAppts || isRefreshScheds) {
+				Logger.LogToPath("RefreshPeriod",LogPath.Signals,LogPhase.Start);
+				try {
+					RefreshPeriod(isRefreshAppointments:isRefreshAppts,isRefreshSchedules:isRefreshScheds);
+				}
+				catch {
+					ProgramWrites.Note();//the news is lost: whoever asks next whether the schedule is old loads it
+					throw;
+				}
+				Logger.LogToPath("RefreshPeriod",LogPath.Signals,LogPhase.End);
+				ODEvent.Fire(ODEventType.AppointmentEdited,listSignalods);
+			}
+			if(Signalods.IsContrApptButtonRefreshNeeded(listSignalods)) {
+				RefreshModuleScreenButtonsRight();
+			}
 		}
 
 		/// <summary>Wrapper for RefreshPeriod, refreshes the schedules, but not the appointments</summary>

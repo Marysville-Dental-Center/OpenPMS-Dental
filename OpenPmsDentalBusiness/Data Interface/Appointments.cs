@@ -801,88 +801,9 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			else{
-				//QUERY 2: tableRawProc: joins procedurelog, claimproc=========================================================================================================
-				command="SELECT AptNum,PlannedAptNum,"
-					+"ProcFee*(UnitQty+BaseUnits) ProcFee,procedurelog.CodeNum,procedurelog.ClinicNum,procedurelog.ProvNum,"
-					+"SUM(CASE WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
-					+"WHEN claimproc.ClaimNum>0 THEN claimproc.WriteOff "
-					+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
-					+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
-					+"ELSE 0 END) writeoffPPO,"
-					+"SUM(CASE WHEN claimproc.Status NOT IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","
-						+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
-					+"WHEN claimproc.ClaimNum>0 THEN claimproc.WriteOff "
-					+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
-					+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
-					+"ELSE 0 END) writeoffCap,"
-					+"SUM(CASE WHEN claimproc.Status IN( "+POut.Int((int)ClaimProcStatus.NotReceived)+","+POut.Int((int)ClaimProcStatus.Estimate)+") THEN claimproc.InsPayEst "
-					+"WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.Received)+","+POut.Int((int)ClaimProcStatus.Supplemental)+") "
-					+"THEN claimproc.InsPayAmt "
-					+"ELSE 0 END) AS insAmt, "
-					+"procedurelog.ProcNum,procedurelog.ProcStatus,procedurelog.Discount,procedurelog.DiscountPlanAmt "
-					+"FROM procedurelog "
-					+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
-					+"AND claimproc.Status NOT IN ("+(int)ClaimProcStatus.CapClaim +","+POut.Int((int)ClaimProcStatus.Preauth)+") "
-					+"WHERE ProcNumLab=0 AND ";
-				if(isPlanned) {
-					command+="PlannedAptNum!=0 AND PlannedAptNum ";
-				} 
-				else {
-					command+="AptNum!=0 AND AptNum ";
-				}
-				command+="IN(";//this was far too slow:SELECT a.AptNum FROM appointment a WHERE ";
-				if(aptNum==0) {
-					for(int a=0;a<tableRaw.Rows.Count;a++){
-						if(a>0){
-							command+=",";
-						}
-						command+=tableRaw.Rows[a]["apptAptNum"].ToString();
-					}
-				}
-				else {
-					command+=POut.Long(aptNum);
-				}
-				if(DataConnection.DBtype==DatabaseType.MySql) {
-					command+=") GROUP BY procedurelog.ProcNum";
-				}
-				else {//Oracle
-					command+=") GROUP BY procedurelog.ProcNum,AptNum,PlannedAptNum,ProcFee";
-				}
-				tableRawProc=dcon.GetTable(command);
-				if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && tableRawProc.Rows.Count>0) {//Canadian. en-CA or fr-CA
-					command="SELECT procedurelog.ProcNum,ProcNumLab,ProcFee*(UnitQty+BaseUnits) ProcFee,"
-						+"SUM(CASE WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","
-							+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
-						+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
-						+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
-						+"ELSE 0 END) writeoffPPO,"
-						+"SUM(CASE WHEN claimproc.Status NOT IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","
-							+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
-						+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
-						+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
-						+"ELSE 0 END) writeoffCap, "						
-						+"SUM(CASE WHEN claimproc.Status IN( "+POut.Int((int)ClaimProcStatus.NotReceived)+","+POut.Int((int)ClaimProcStatus.Estimate)+") THEN claimproc.InsPayEst "
-						+"WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.Received)+","+POut.Int((int)ClaimProcStatus.Supplemental)+") "
-						+"THEN claimproc.InsPayAmt "
-						+"ELSE 0 END) AS insAmt "
-						+"FROM procedurelog "
-						+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
-						+"WHERE ProcStatus != "+POut.Int((int)ProcStat.D)+" "
-						+"AND ProcNumLab IN (";
-					for(int i=0;i<tableRawProc.Rows.Count;i++) {
-						if(i>0) {
-							command+=",";
-						}
-						command+=tableRawProc.Rows[i]["ProcNum"].ToString();
-					}
-					if(DataConnection.DBtype==DatabaseType.MySql) {
-						command+=") GROUP BY procedurelog.ProcNum";
-					}
-					else {//Oracle
-						command+=") GROUP BY procedurelog.ProcNum,ProcNumLab,ProcFee";
-					}
-					tableRawProcLab=dcon.GetTable(command);
-				}
+				//QUERY 2: tableRawProc and tableRawProcLab: joins procedurelog, claimproc====================================================================================
+				List<long> listAptNums=aptNum==0 ? tableRaw.Rows.OfType<DataRow>().Select(x => PIn.Long(x["apptAptNum"].ToString())).ToList() : new List<long> { aptNum };
+				(tableRawProc,tableRawProcLab)=GetRawProcs(dcon,listAptNums,isPlanned);
 			}
 			List<long> listPatNums=new List<long>();
 			List<long> listPlanNums=new List<long>();
@@ -962,15 +883,12 @@ namespace OpenPmsDentalBusiness{
 			//QUERY 10: listRecallsPastDue: recall=================================================================================================================
 			List<Recall> listRecallsPastDue=Recalls.GetPastDueForPats(dateTStart,listPatNums);
 			//QUERY 11: listAdjustments: adjustment, appointment union adjustment=====================================================================================
-			command=Adjustments.GetQueryAdjustmentsForAppointments(dateTStart,dateTEnd,listOpNums,doGetSum:false);
-			if(tableRawProc!=null && tableRawProc.Rows.Count > 0) {
-				string procNums=string.Join(",",tableRawProc.AsEnumerable().Select(x => x["ProcNum"].ToString()));
-				if(tableRawProcLab!=null && tableRawProcLab.Rows.Count>0) {
-					procNums+=","+string.Join(",",tableRawProcLab.AsEnumerable().Select(x => x["ProcNum"].ToString()));
-				}
-				command+=@" UNION 
-					SELECT * FROM adjustment WHERE ProcNum IN("+procNums+")";
+			//SPEED step 2: first the keys, then the rows. A UNION of whole rows made the server write a table to its disk each time, because of the note's column.
+			command="SELECT adjustment.* FROM adjustment INNER JOIN ("+Adjustments.GetQueryAdjustmentsForAppointments(dateTStart,dateTEnd,listOpNums,"AdjNum");
+			if(tableRawProc.Rows.Count>0) {
+				command+=" UNION SELECT AdjNum FROM adjustment WHERE ProcNum IN("+GetProcNums(tableRawProc,tableRawProcLab)+")";
 			}
+			command+=") keyadj ON keyadj.AdjNum=adjustment.AdjNum";
 			List<Adjustment> listAdjustments=Crud.AdjustmentCrud.SelectMany(command);
 			//This will be set to all rows out of convenience. It will only be accessed from row-0.
 			decimal adjustmentAmt=listAdjustments.Sum(x => (decimal)x.AdjAmt);
@@ -1036,7 +954,6 @@ namespace OpenPmsDentalBusiness{
 				DateTime timeAskedToArrive;
 				decimal productionAmt;
 				decimal writeoffPPOAmt;
-				decimal insAmt;
 				#region Make Row
 				dataRow["address"]=Patients.GetAddressFull(tableRaw.Rows[d]["patAddress1"].ToString(),tableRaw.Rows[d]["patAddress2"].ToString(),
 				tableRaw.Rows[d]["patCity"].ToString(),tableRaw.Rows[d]["patState"].ToString(),tableRaw.Rows[d]["patZip"].ToString());
@@ -1295,63 +1212,19 @@ namespace OpenPmsDentalBusiness{
 				}
 				dataRow["procs"]=tableRaw.Rows[d]["apptProcDescript"].ToString();
 				dataRow["procsColored"]+=tableRaw.Rows[d]["apptProcsColored"].ToString();
-				productionAmt=0;
-				writeoffPPOAmt=0;
-				insAmt=0;
-				decimal adjAmtForAppt=0;
-				decimal discountPlanAmt=0;
-				decimal procDiscountAmt=0;
-				if(tableRawProc!=null) {
-					for(int p = 0;p<tableRawProc.Rows.Count;p++) {
-						ProcStat procStat=PIn.Enum<ProcStat>(PIn.Int(tableRawProc.Rows[p]["ProcStatus"].ToString()));
-						if(isPlanned && tableRaw.Rows[d]["apptAptNum"].ToString()!=tableRawProc.Rows[p]["PlannedAptNum"].ToString()) {
-							continue;
-						}
-						else if(!isPlanned && tableRaw.Rows[d]["apptAptNum"].ToString()!=tableRawProc.Rows[p]["AptNum"].ToString()) {
-							continue;
-						}
-						//We only want to include C, TP, and TPi procedures in the production calculation.
-						if(!procStat.In(ProcStat.C,ProcStat.TP,ProcStat.TPi)) {
-							continue;
-						}
-						decimal procFee=PIn.Decimal(tableRawProc.Rows[p]["ProcFee"].ToString());
-						productionAmt+=procFee;
-						productionAmt-=PIn.Decimal(tableRawProc.Rows[p]["writeoffCap"].ToString());
-						//WriteOffEst -1 and WriteOffEstOverride -1 already excluded
-						//production-=
-						writeoffPPOAmt+=PIn.Decimal(tableRawProc.Rows[p]["writeoffPPO"].ToString());//frequently zero
-						insAmt+=PIn.Decimal(tableRawProc.Rows[p]["insAmt"].ToString());
-						adjAmtForAppt+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProc.Rows[p]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
-						if(tableRawProcLab!=null) { //Will be null if not Canada.
-							for(int a = 0;a<tableRawProcLab.Rows.Count;a++) {
-								if(tableRawProcLab.Rows[a]["ProcNumLab"].ToString()==tableRawProc.Rows[p]["ProcNum"].ToString()) {
-									productionAmt+=PIn.Decimal(tableRawProcLab.Rows[a]["ProcFee"].ToString());
-									productionAmt-=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffCap"].ToString());
-									writeoffPPOAmt+=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffPPO"].ToString());//frequently zero
-									insAmt+=PIn.Decimal(tableRawProcLab.Rows[a]["insAmt"].ToString());
-									adjAmtForAppt+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProcLab.Rows[a]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
-								}
-							}
-						}
-						if(procStat!=ProcStat.C) {
-							procDiscountAmt+=PIn.Decimal(tableRawProc.Rows[p]["Discount"].ToString());//procedurelog.Discount
-							decimal procDiscountPlanAmount=PIn.Decimal(tableRawProc.Rows[p]["DiscountPlanAmt"].ToString());//procedurelog.DiscountPlanAmt
-							if(discountPlan!=null && CompareDecimal.IsGreaterThanOrEqualToZero(procDiscountPlanAmount)) {
-								discountPlanAmt+=procDiscountPlanAmount;
-							}
-						}
-					}
-				}
+				ApptAmounts apptAmounts=GetAmounts(tableRaw.Rows[d]["apptAptNum"].ToString(),isPlanned,tableRawProc,tableRawProcLab,listAdjustments,discountPlan!=null);
+				productionAmt=apptAmounts.Production;
+				writeoffPPOAmt=apptAmounts.WriteoffPPO;
 				dataRow["prophy/PerioPastDue[P]"]=(Recalls.IsPatientPastDue(PIn.Long(tableRaw.Rows[d]["apptPatNum"].ToString()),dateTApt,true,listRecallsPastDue)? "P":"");
 				dataRow["production"]=productionAmt.ToString("c");//PIn.Double(tableRaw.Rows[r]["Production"].ToString()).ToString("c");
 				dataRow["productionVal"]=productionAmt.ToString();//tableRaw.Rows[r]["Production"].ToString();
 				decimal netProductionAmt=(productionAmt-writeoffPPOAmt);
 				if(PrefC.GetBool(PrefName.ApptModuleAdjustmentsInProd)) {
-					netProductionAmt+=adjAmtForAppt-procDiscountAmt-discountPlanAmt;
+					netProductionAmt+=apptAmounts.Adjustments-apptAmounts.ProcDiscount-apptAmounts.DiscountPlan;
 				}
 				dataRow["netProduction"]=netProductionAmt.ToString("c");
 				dataRow["netProductionVal"]=netProductionAmt.ToString();
-				decimal feePatientPortion=Math.Max(productionAmt-writeoffPPOAmt+adjAmtForAppt-insAmt-discountPlanAmt-procDiscountAmt,0);
+				decimal feePatientPortion=apptAmounts.GetPatientPortion();
 				dataRow["estPatientPortion"]=feePatientPortion.ToString("c");
 				dataRow["estPatientPortionRaw"]=feePatientPortion;
 				dataRow["adjustmentTotal"]=adjustmentAmt.ToString();
@@ -1799,13 +1672,172 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<decimal>(MethodBase.GetCurrentMethod(),appointment);
 			}
-			DateTime dateStart=appointment.AptDateTime.Date;//Use the entire day.
-			DateTime dateEnd=appointment.AptDateTime.Date.AddDays(1).AddMilliseconds(-1);//Use the entire day.
-			DataTable table=GetPeriodApptsTable(dateStart,dateEnd,appointment.AptNum,appointment.AptStatus==ApptStatus.Planned);
+			//SPEED step 2: only what the amount needs. GetPeriodApptsTable, which works it out with the same GetAmounts, asks 13 questions for all its columns.
+			DataConnection dcon=new DataConnection();
+			string command="SELECT discountplan.DiscountPlanNum FROM appointment "
+				+"LEFT JOIN discountplansub ON discountplansub.PatNum=appointment.PatNum "
+				+"LEFT JOIN discountplan ON discountplan.DiscountPlanNum=discountplansub.DiscountPlanNum "
+				+"WHERE appointment.AptNum="+POut.Long(appointment.AptNum);
+			DataTable table=dcon.GetTable(command);
 			if(table.Rows.Count==0) {
 				return 0;
 			}
-			return PIn.Decimal(table.Rows[0]["estPatientPortionRaw"].ToString());
+			bool isPlanned=appointment.AptStatus==ApptStatus.Planned;
+			(DataTable tableRawProc,DataTable tableRawProcLab)=GetRawProcs(dcon,new List<long> { appointment.AptNum },isPlanned);
+			if(tableRawProc.Rows.Count==0) {
+				return 0;
+			}
+			List<Adjustment> listAdjustments=Crud.AdjustmentCrud.SelectMany("SELECT * FROM adjustment WHERE ProcNum IN("+GetProcNums(tableRawProc,tableRawProcLab)+")");
+			return GetAmounts(POut.Long(appointment.AptNum),isPlanned,tableRawProc,tableRawProcLab,listAdjustments,PIn.Long(table.Rows[0]["DiscountPlanNum"].ToString())>0)
+				.GetPatientPortion();
+		}
+
+		///<summary>What the amounts of these appointments are worked out from (GetAmounts): their procedures with the insurance's share, and in Canada the lab fees of those
+		///procedures (else, or without procedures, null).</summary>
+		private static (DataTable tableRawProc,DataTable tableRawProcLab) GetRawProcs(DataConnection dcon,List<long> listAptNums,bool isPlanned) {
+			//QUERY 2: tableRawProc: joins procedurelog, claimproc=========================================================================================================
+			string command="SELECT AptNum,PlannedAptNum,"
+				+"ProcFee*(UnitQty+BaseUnits) ProcFee,procedurelog.CodeNum,procedurelog.ClinicNum,procedurelog.ProvNum,"
+				+"SUM(CASE WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
+				+"WHEN claimproc.ClaimNum>0 THEN claimproc.WriteOff "
+				+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
+				+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
+				+"ELSE 0 END) writeoffPPO,"
+				+"SUM(CASE WHEN claimproc.Status NOT IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","
+					+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
+				+"WHEN claimproc.ClaimNum>0 THEN claimproc.WriteOff "
+				+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
+				+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
+				+"ELSE 0 END) writeoffCap,"
+				+"SUM(CASE WHEN claimproc.Status IN( "+POut.Int((int)ClaimProcStatus.NotReceived)+","+POut.Int((int)ClaimProcStatus.Estimate)+") THEN claimproc.InsPayEst "
+				+"WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.Received)+","+POut.Int((int)ClaimProcStatus.Supplemental)+") "
+				+"THEN claimproc.InsPayAmt "
+				+"ELSE 0 END) AS insAmt, "
+				+"procedurelog.ProcNum,procedurelog.ProcStatus,procedurelog.Discount,procedurelog.DiscountPlanAmt "
+				+"FROM procedurelog "
+				+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
+				+"AND claimproc.Status NOT IN ("+(int)ClaimProcStatus.CapClaim +","+POut.Int((int)ClaimProcStatus.Preauth)+") "
+				+"WHERE ProcNumLab=0 AND ";
+			if(isPlanned) {
+				command+="PlannedAptNum!=0 AND PlannedAptNum ";
+			} 
+			else {
+				command+="AptNum!=0 AND AptNum ";
+			}
+			command+="IN("+string.Join(",",listAptNums.Select(x => POut.Long(x)));//this was far too slow:SELECT a.AptNum FROM appointment a WHERE ";
+			if(DataConnection.DBtype==DatabaseType.MySql) {
+				command+=") GROUP BY procedurelog.ProcNum";
+			}
+			else {//Oracle
+				command+=") GROUP BY procedurelog.ProcNum,AptNum,PlannedAptNum,ProcFee";
+			}
+			DataTable tableRawProc=dcon.GetTable(command);
+			DataTable tableRawProcLab=null;
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && tableRawProc.Rows.Count>0) {//Canadian. en-CA or fr-CA
+				command="SELECT procedurelog.ProcNum,ProcNumLab,ProcFee*(UnitQty+BaseUnits) ProcFee,"
+					+"SUM(CASE WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","
+						+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
+					+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
+					+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
+					+"ELSE 0 END) writeoffPPO,"
+					+"SUM(CASE WHEN claimproc.Status NOT IN("+POut.Int((int)ClaimProcStatus.CapComplete)+","
+						+POut.Int((int)ClaimProcStatus.CapEstimate)+") THEN 0 "
+					+"WHEN WriteOffEstOverride!=-1 THEN WriteOffEstOverride "
+					+"WHEN WriteOffEst!=-1 THEN WriteOffEst "
+					+"ELSE 0 END) writeoffCap, "						
+					+"SUM(CASE WHEN claimproc.Status IN( "+POut.Int((int)ClaimProcStatus.NotReceived)+","+POut.Int((int)ClaimProcStatus.Estimate)+") THEN claimproc.InsPayEst "
+					+"WHEN claimproc.Status IN("+POut.Int((int)ClaimProcStatus.Received)+","+POut.Int((int)ClaimProcStatus.Supplemental)+") "
+					+"THEN claimproc.InsPayAmt "
+					+"ELSE 0 END) AS insAmt "
+					+"FROM procedurelog "
+					+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
+					+"WHERE ProcStatus != "+POut.Int((int)ProcStat.D)+" "
+					+"AND ProcNumLab IN (";
+				for(int i=0;i<tableRawProc.Rows.Count;i++) {
+					if(i>0) {
+						command+=",";
+					}
+					command+=tableRawProc.Rows[i]["ProcNum"].ToString();
+				}
+				if(DataConnection.DBtype==DatabaseType.MySql) {
+					command+=") GROUP BY procedurelog.ProcNum";
+				}
+				else {//Oracle
+					command+=") GROUP BY procedurelog.ProcNum,ProcNumLab,ProcFee";
+				}
+				tableRawProcLab=dcon.GetTable(command);
+			}
+			return (tableRawProc,tableRawProcLab);
+		}
+
+		///<summary>The numbers of the procedures and of their lab fees, for SQL. At least one procedure.</summary>
+		private static string GetProcNums(DataTable tableRawProc,DataTable tableRawProcLab) {
+			IEnumerable<DataRow> enumerableRows=tableRawProc.Rows.OfType<DataRow>();
+			if(tableRawProcLab!=null) {
+				enumerableRows=enumerableRows.Concat(tableRawProcLab.Rows.OfType<DataRow>());
+			}
+			return string.Join(",",enumerableRows.Select(x => x["ProcNum"].ToString()));
+		}
+
+		///<summary>The amounts of one appointment, before they are made into text.</summary>
+		private class ApptAmounts {
+			public decimal Production;
+			public decimal WriteoffPPO;
+			public decimal Insurance;
+			public decimal Adjustments;
+			public decimal DiscountPlan;
+			public decimal ProcDiscount;
+
+			public decimal GetPatientPortion() {
+				return Math.Max(Production-WriteoffPPO+Adjustments-Insurance-DiscountPlan-ProcDiscount,0);
+			}
+		}
+
+		///<summary>The amounts of one appointment, from the procedures of GetRawProcs and all adjustments of those procedures (others do not matter).</summary>
+		private static ApptAmounts GetAmounts(string aptNum,bool isPlanned,DataTable tableRawProc,DataTable tableRawProcLab,List<Adjustment> listAdjustments,bool hasDiscountPlan) {
+			ApptAmounts apptAmounts=new ApptAmounts();
+			if(tableRawProc!=null) {
+				for(int p = 0;p<tableRawProc.Rows.Count;p++) {
+					ProcStat procStat=PIn.Enum<ProcStat>(PIn.Int(tableRawProc.Rows[p]["ProcStatus"].ToString()));
+					if(isPlanned && aptNum!=tableRawProc.Rows[p]["PlannedAptNum"].ToString()) {
+						continue;
+					}
+					else if(!isPlanned && aptNum!=tableRawProc.Rows[p]["AptNum"].ToString()) {
+						continue;
+					}
+					//We only want to include C, TP, and TPi procedures in the production calculation.
+					if(!procStat.In(ProcStat.C,ProcStat.TP,ProcStat.TPi)) {
+						continue;
+					}
+					decimal procFee=PIn.Decimal(tableRawProc.Rows[p]["ProcFee"].ToString());
+					apptAmounts.Production+=procFee;
+					apptAmounts.Production-=PIn.Decimal(tableRawProc.Rows[p]["writeoffCap"].ToString());
+					//WriteOffEst -1 and WriteOffEstOverride -1 already excluded
+					//production-=
+					apptAmounts.WriteoffPPO+=PIn.Decimal(tableRawProc.Rows[p]["writeoffPPO"].ToString());//frequently zero
+					apptAmounts.Insurance+=PIn.Decimal(tableRawProc.Rows[p]["insAmt"].ToString());
+					apptAmounts.Adjustments+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProc.Rows[p]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
+					if(tableRawProcLab!=null) { //Will be null if not Canada.
+						for(int a = 0;a<tableRawProcLab.Rows.Count;a++) {
+							if(tableRawProcLab.Rows[a]["ProcNumLab"].ToString()==tableRawProc.Rows[p]["ProcNum"].ToString()) {
+								apptAmounts.Production+=PIn.Decimal(tableRawProcLab.Rows[a]["ProcFee"].ToString());
+								apptAmounts.Production-=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffCap"].ToString());
+								apptAmounts.WriteoffPPO+=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffPPO"].ToString());//frequently zero
+								apptAmounts.Insurance+=PIn.Decimal(tableRawProcLab.Rows[a]["insAmt"].ToString());
+								apptAmounts.Adjustments+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProcLab.Rows[a]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
+							}
+						}
+					}
+					if(procStat!=ProcStat.C) {
+						apptAmounts.ProcDiscount+=PIn.Decimal(tableRawProc.Rows[p]["Discount"].ToString());//procedurelog.Discount
+						decimal procDiscountPlanAmount=PIn.Decimal(tableRawProc.Rows[p]["DiscountPlanAmt"].ToString());//procedurelog.DiscountPlanAmt
+						if(hasDiscountPlan && CompareDecimal.IsGreaterThanOrEqualToZero(procDiscountPlanAmount)) {
+							apptAmounts.DiscountPlan+=procDiscountPlanAmount;
+						}
+					}
+				}
+			}
+			return apptAmounts;
 		}
 
 		public static DataTable GetProcTable(string strPatNum,string strAptNum,string strApptStatus,string strAptDateTime) {

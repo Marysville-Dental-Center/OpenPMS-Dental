@@ -753,6 +753,9 @@ Only used once in Imaging module.
 			//The entire group of thumbnails goes into one stackpanel cell.
 			WrapPanel wrapPanel=new WrapPanel();//this will stretch horizontally to exactly fill the stackpanel cell.
 			wrapPanel.Orientation=Orientation.Horizontal;//It will grow vertically as needed to fit the content.
+			List<long> listDocNums=listNodeObjTags.FindAll(x => x.DocNum>0).Select(x => x.DocNum).ToList();
+			//SPEED step 2: the rows of all pictures with one question
+			System.Threading.Tasks.Task<Dictionary<long,Document>> taskDocuments=System.Threading.Tasks.Task.Run(() => Documents.GetByNums(listDocNums).ToDictionary(x => x.DocNum));
 			for(int i=0;i<listNodeObjTags.Count;i++){
 				Border border=new Border();
 				border.Tag=listNodeObjTags[i];
@@ -780,7 +783,7 @@ Only used once in Imaging module.
 					LoadImageMount(image,listNodeObjTags[i].MountNum);//async, so it doesn't wait
 				}
 				if(listNodeObjTags[i].DocNum>0){
-					LoadImageDoc(image,listNodeObjTags[i].DocNum);//async, so it doesn't wait
+					LoadImageDoc(image,listNodeObjTags[i].DocNum,taskDocuments);//async, so it doesn't wait
 				}
 				grid.Children.Add(image);
 				//until the above is working, I'm using a temp rectangle
@@ -836,10 +839,20 @@ Only used once in Imaging module.
 			return IndexFromBorder(border);
 		}
 
-		private async void LoadImageDoc(Image image,long docNum){
+		private async void LoadImageDoc(Image image,long docNum,System.Threading.Tasks.Task<Dictionary<long,Document>> taskDocuments){
 			BitmapImage bitmapImage =null;
+			Dictionary<long,Document> dictionaryDocuments;
+			try {
+				dictionaryDocuments=await taskDocuments;
+			}
+			catch(Exception ex) {
+				Logger.LogToPath("The pictures' rows could not be read: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
+				return;//the list stays without the small pictures
+			}
 			await System.Threading.Tasks.Task.Run(()=>{
-				Document document=Documents.GetByNum(docNum);
+				if(!dictionaryDocuments.TryGetValue(docNum,out Document document)) {
+					document=new Document();//deleted meanwhile: "not available"
+				}
 				System.Drawing.Bitmap bitmap=Documents.GetThumbnail(document,_patFolder);
 				using MemoryStream memoryStream = new MemoryStream();
 				bitmap.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Png);

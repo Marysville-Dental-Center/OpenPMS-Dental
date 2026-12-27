@@ -984,6 +984,7 @@ namespace DataConnectionBase {
 				OpenCon();
 				RunMySqlAction(new Action(() => rowsChanged=_cmd.ExecuteNonQuery()));
 				InsertID=_cmd.LastInsertedId;//This field was not reliable prior to using version 6.9.9 of the MySQL connector
+				ProgramWrites.NoteCommand(commands,rowsChanged);
 			}
 			catch(MySqlException ex) {//MySqlExceptions are the only ones we want to catch.
 				if(ex.Number==1153) {

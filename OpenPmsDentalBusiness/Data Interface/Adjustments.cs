@@ -768,12 +768,18 @@ namespace OpenPmsDentalBusiness{
 		///passed in.</summary>
 		public static string GetQueryAdjustmentsForAppointments(DateTime dateStart,DateTime dateEnd,List<long> listOperatoryNums,bool doGetSum) {
 			Meth.NoCheckMiddleTierRole();
+			return GetQueryAdjustmentsForAppointments(dateStart,dateEnd,listOperatoryNums,doGetSum ? "SUM(adjustment.AdjAmt)" : "*");
+		}
+
+		///<summary>The same with what to select, SQL of the caller's own (never text somebody entered).</summary>
+		internal static string GetQueryAdjustmentsForAppointments(DateTime dateStart,DateTime dateEnd,List<long> listOperatoryNums,string columns) {
+			Meth.NoCheckMiddleTierRole();
 			if(listOperatoryNums.IsNullOrEmpty()) {
-				return "SELECT "+(doGetSum ? "SUM(adjustment.AdjAmt)" : "*")
+				return "SELECT "+columns
 					+" FROM adjustment WHERE AdjDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" ";
 			}
 			string command="SELECT "
-				+(doGetSum ? "SUM(adjustment.AdjAmt)" : "*")
+				+columns
 				+" FROM adjustment WHERE AdjDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
 					+" AND PatNum IN("
 						+"SELECT PatNum FROM appointment "

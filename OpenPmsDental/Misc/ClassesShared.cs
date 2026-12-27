@@ -162,6 +162,11 @@ namespace OpenPmsDental {
 			if(listTableNames.IsNullOrEmpty()) {
 				return;
 			}
+			EnableIndexes(listTableNames,isSilent);
+		}
+
+		///<summary>Switches the indexes of these tables (MiscData.GetTablesDisabledIndexes) on, with the progress window.</summary>
+		public static void EnableIndexes(List<string> listTableNames,bool isSilent) {
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lans.g("EnableIndexes","Enabling indexes...");
 			progressWin.ActionMain=()=>MiscData.EnableIndexesIfNeeded(listTableNames);

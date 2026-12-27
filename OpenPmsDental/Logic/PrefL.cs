@@ -39,9 +39,9 @@ namespace OpenPmsDental {
 		///<summary>Runs at startup before any conversion, in Debug and Release builds alike (Open Dental skipped its version check in Debug builds;
 		///the fork does not). Refuses unadopted Open Dental databases above 24.3.63, adopted databases whose markers disagree, and adopted databases
 		///that a newer release has updated (after trying to pull that release). Normal startup never adopts: for a database on the adoption allowlist
-		///it only offers to open the adoption tool. Returns false if the program must exit.</summary>
-		public static bool CheckForkVersionGuard(Form form,bool isSilent) {
-			ForkGuardResult forkGuardResult=ForkVersionGuard.Evaluate(ForkVersions.ReadState());
+		///it only offers to open the adoption tool. Returns false if the program must exit. forkDbState: the state the caller has just read; null reads it.</summary>
+		public static bool CheckForkVersionGuard(Form form,bool isSilent,ForkDbState forkDbState=null) {
+			ForkGuardResult forkGuardResult=ForkVersionGuard.Evaluate(forkDbState??ForkVersions.ReadState());
 			if(forkGuardResult.CanProceed) {
 				return true;
 			}
@@ -96,9 +96,20 @@ namespace OpenPmsDental {
 		///An adopted database never enters the frozen legacy chain: the fork migration runner (M1-01) takes over. Any other database is converted by
 		///the legacy chain up to the compatibility version (24.3.63.0), never further.</summary>
 		public static bool ConvertDB(bool isSilent,Form form,bool useDynamicMode) {
+			return ConvertDB(isSilent,form,useDynamicMode,out ForkDbState _);
+		}
+
+		///<summary>forkDbStateUnchanged: the version state as it was read here when nothing was converted and nobody was asked anything, so that the checks which follow at once
+		///need not read it again (SPEED step 2). Null otherwise: read it again.</summary>
+		public static bool ConvertDB(bool isSilent,Form form,bool useDynamicMode,out ForkDbState forkDbStateUnchanged) {
+			forkDbStateUnchanged=null;
 			bool isSuccess;
-			if(ForkVersions.ReadState().IsForkMarked) {
-				isSuccess=RunForkMigrations(isSilent);
+			ForkDbState forkDbState=ForkVersions.ReadState();
+			if(forkDbState.IsForkMarked) {
+				isSuccess=RunForkMigrations(isSilent,forkDbState,out bool isUnchanged);
+				if(isUnchanged) {
+					forkDbStateUnchanged=forkDbState;
+				}
 			}
 			else {
 				ClassConvertDatabase classConvertDatabase=new ClassConvertDatabase();
@@ -123,10 +134,10 @@ namespace OpenPmsDental {
 		///<summary>The hand-off from the frozen legacy chain: runs the pending fork migration steps of an adopted database, every step of this build
 		///whose level is not in the database's ForkMigrationsApplied (ForkGuardResult.ListPendingLevels), also one below its ForkSchemaLevel. Only the
 		///update server runs them, after a backup (Release builds), with the same in-progress flags as a conversion. Steps are idempotent, so a failed
-		///run can be repeated. Returns false if the program must exit.</summary>
-		private static bool RunForkMigrations(bool isSilent) {
+		///run can be repeated. Returns false if the program must exit. isUnchanged: true when there was nothing to run.</summary>
+		private static bool RunForkMigrations(bool isSilent,ForkDbState forkDbState,out bool isUnchanged) {
+			isUnchanged=false;
 			IForkMigrationRunner runner=ForkMigrationHandOff.Runner;
-			ForkDbState forkDbState=ForkVersions.ReadState();
 			ForkGuardResult forkGuardResult=ForkVersionGuard.Evaluate(forkDbState,runner);
 			if(!forkGuardResult.CanProceed) {
 				FormOpenDental.ExitCode=forkGuardResult.ExitCode;
@@ -136,6 +147,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(!forkGuardResult.HasPendingMigrations) {
+				isUnchanged=true;
 				return true;
 			}
 			if(!IsUpdateServer()) {
@@ -244,8 +256,9 @@ namespace OpenPmsDental {
 		///<param name="formCurrent">The form where the method is being called from.</param>
 		///<param name="isSilent">Whether this is a silent update. A silent update will have no UI elements appear.</param>
 		///<param name="chooseDatabaseInfo">May be null. Dynamic mode (per-version program folders) is not supported by the fork's release channel.</param>
-		public static bool CheckProgramVersion(Form formCurrent,bool isSilent,ChooseDatabaseInfo chooseDatabaseInfo,CommandLineArgs commandLineArgs) {
-			ForkDbState forkDbState=ForkVersions.ReadState();
+		///<param name="forkDbState">The version state the caller has just read; null reads it.</param>
+		public static bool CheckProgramVersion(Form formCurrent,bool isSilent,ChooseDatabaseInfo chooseDatabaseInfo,CommandLineArgs commandLineArgs,ForkDbState forkDbState=null) {
+			forkDbState??=ForkVersions.ReadState();
 			bool isUpdateServer=IsUpdateServer();
 			if(!forkDbState.IsForkMarked && isUpdateServer && !ODBuild.IsDebug()) {
 				//Compatibility line: ProgramVersion keeps its Open Dental meaning. After the legacy chain converted an older database, raise it to
@@ -619,11 +632,17 @@ namespace OpenPmsDental {
 
 		///<summary>This ONLY runs when first opening the program.  Gets run early in the sequence. Returns false if the program should exit.</summary>
 		public static bool CheckMySqlVersion(bool isSilent) {
+			return CheckMySqlVersion(isSilent,out string _);
+		}
+
+		///<summary>thisVersion: the server's version, for MySqlVersion55Remind; empty when the database is not MySQL.</summary>
+		public static bool CheckMySqlVersion(bool isSilent,out string thisVersion) {
+			thisVersion="";
 			if(DataConnection.DBtype!=DatabaseType.MySql) {
 				return true;
 			}
 			bool hasBackup=false;
-			string thisVersion=MiscData.GetMySqlVersion();
+			thisVersion=MiscData.GetMySqlVersion();
 			Version versionMySQL=new Version(thisVersion);
 			if(versionMySQL < new Version(5,0)) {
 				FormOpenDental.ExitCode=110;//MySQL version lower than 5.0
@@ -692,12 +711,11 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>This runs when first opening the program.  If MySql is not at 5.5 or higher, it reminds the user, but does not force them to upgrade.</summary>
-		public static void MySqlVersion55Remind(){
+		///<summary>This runs when first opening the program.  If MySql is not at 5.5 or higher, it reminds the user, but does not force them to upgrade. thisVersion: from CheckMySqlVersion.</summary>
+		public static void MySqlVersion55Remind(string thisVersion){
 			if(DataConnection.DBtype!=DatabaseType.MySql) {
 				return;
 			}
-			string thisVersion=MiscData.GetMySqlVersion();
 			Version versionMySQL=new Version(thisVersion);
 			if(versionMySQL < new Version(5,5) && !Programs.IsEnabled(ProgramName.eClinicalWorks)) {//Do not show msg if MySQL version is 5.5 or greater or eCW is enabled
 				MsgBox.Show("Prefs","You should upgrade to MySQL 5.5 using the installer posted on our website.  It's not urgent, but until you upgrade, you are likely to get a few errors each day which will require restarting the MySQL service.");

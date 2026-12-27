@@ -120,29 +120,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsSub>>(MethodBase.GetCurrentMethod(),family);
 			}
-			//The command is written in a nested fashion in order to be compatible with both MySQL and Oracle.
-			string command=
-				"SELECT D.* FROM inssub D,"+
-				"((SELECT A.InsSubNum FROM inssub A WHERE";
-			//subscribers in family
-			for(int i = 0;i<family.ListPats.Length;i++) {
-				if(i>0) {
-					command+=" OR";
-				}
-				command+=" A.Subscriber="+POut.Long(family.ListPats[i].PatNum);
-			}
-			//in union, distinct is implied
-			command+=") UNION (SELECT B.InsSubNum FROM inssub B,patplan P WHERE B.InsSubNum=P.InsSubNum AND (";
-			for(int i = 0;i<family.ListPats.Length;i++) {
-				if(i>0) {
-					command+=" OR";
-				}
-				command+=" P.PatNum="+POut.Long(family.ListPats[i].PatNum);
-			}
-			command+="))) C "
-				+"WHERE D.InsSubNum=C.InsSubNum "
-				+"ORDER BY "+DbHelper.UnionOrderBy("DateEffective",4);
-			return Crud.InsSubCrud.SelectMany(command);
+			string patNums=string.Join(",",family.ListPats.Select(x => POut.Long(x.PatNum)));
+			//subscribers in the family, and coverage of the family. In a union, distinct is implied.
+			string command="SELECT inssub.* FROM inssub "
+				+"INNER JOIN (SELECT InsSubNum FROM inssub WHERE Subscriber IN ("+patNums+") "
+					+"UNION SELECT InsSubNum FROM patplan WHERE PatNum IN ("+patNums+")) keysub ON keysub.InsSubNum=inssub.InsSubNum";
+			//SPEED step 2: sorted here. With ORDER BY the server wrote a table to its disk each time, because of the columns of text.
+			return Crud.InsSubCrud.SelectMany(command).OrderBy(x => x.DateEffective).ThenBy(x => x.InsSubNum).ToList();
 		}
 
 		///<summary>Gets a list of InsSubs where the subscribers are in the passed-in list of patnums.</summary>

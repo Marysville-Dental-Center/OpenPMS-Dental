@@ -11,7 +11,6 @@ using DataConnectionBase;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class Schedules {
-		private static bool _hasSet_group_concat_max_len;
 
 		#region Get Methods
 		public static List<Schedule> GetSchedListForDateRange(long employeeNum, DateTime dateStart, DateTime dateEnd) {
@@ -2270,22 +2269,10 @@ namespace OpenPmsDentalBusiness{
 				//without ops.
 				return table;
 			}
-			//Set group_concat_max_len for this session so that the comma-separated 'Ops' string may not be truncated.
-			//The default length of 1024 could easily get hit with random primary keys.
-			//Group_concat_max_len is constrained by max_allowed_packet, so set group_concat_max_len to the global value of max_allowed_packet.
-			//If that's not big enough, they will have problems in other places before here.
-			string command;
-			if(!_hasSet_group_concat_max_len){
-				int maxAllowedPacket=MiscData.GetMaxAllowedPacket();
-				command="SET SESSION group_concat_max_len = " + POut.Int(maxAllowedPacket);
-				Db.NonQ(command);
-				_hasSet_group_concat_max_len=true;
-			}
-			//Go get every schedule for the date range passed in.
-			//Left join on the scheduleop table as to get the necessary information needed to fill the custom "ops" column (above).
-			command="SELECT schedule.ScheduleNum,SchedDate,StartTime,StopTime,SchedType,ProvNum,BlockoutType,Note,"
-				+"Status,EmployeeNum,DateTStamp,schedule.ClinicNum,"
-				+"GROUP_CONCAT(DISTINCT scheduleop.OperatoryNum SEPARATOR ',') 'Ops' "
+			//Go get every schedule for the date range passed in, one row for each of its operatories, which are put together below in the "ops" column.
+			//SPEED step 2: the server did that with GROUP_CONCAT, wrote a table to its disk each time, and cut the list at group_concat_max_len.
+			string command="SELECT schedule.ScheduleNum,SchedDate,StartTime,StopTime,SchedType,ProvNum,BlockoutType,Note,"
+				+"Status,EmployeeNum,DateTStamp,schedule.ClinicNum,scheduleop.OperatoryNum "
 				+"FROM schedule "
 				+"LEFT JOIN scheduleop ON schedule.ScheduleNum=scheduleop.ScheduleNum "
 				+"WHERE SchedDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" ";
@@ -2293,12 +2280,22 @@ namespace OpenPmsDentalBusiness{
 				List<string> listStrOps=listOpNums.Select(x => POut.Long(x)).ToList();
 				command+="AND (scheduleop.OperatoryNum IN ("+string.Join(",",listStrOps)+") OR scheduleop.OperatoryNum IS NULL) ";
 			}
-			command+="GROUP BY ScheduleNum ";
-			command+="ORDER BY StartTime ";
+			command+="ORDER BY StartTime,schedule.ScheduleNum,scheduleop.ScheduleOpNum";
 			DataTable tableRaw=Db.GetTable(command);
+			DataRow dataRow=null;
+			HashSet<string> hashSetOps=new HashSet<string>();
 			for(int i=0;i<tableRaw.Rows.Count;i++) {
-				DataRow dataRow=table.NewRow();
-				dataRow["ScheduleNum"]=tableRaw.Rows[i]["ScheduleNum"].ToString();
+				string scheduleNum=tableRaw.Rows[i]["ScheduleNum"].ToString();
+				string operatoryNum=tableRaw.Rows[i]["OperatoryNum"].ToString();//empty when the schedule is for no operatory in particular
+				if(dataRow!=null && dataRow["ScheduleNum"].ToString()==scheduleNum) {//the next operatory of the schedule above
+					if(hashSetOps.Add(operatoryNum)) {
+						dataRow["ops"]+=","+operatoryNum;
+					}
+					continue;
+				}
+				hashSetOps=new HashSet<string> { operatoryNum };
+				dataRow=table.NewRow();
+				dataRow["ScheduleNum"]=scheduleNum;
 				dataRow["SchedDate"]=tableRaw.Rows[i]["SchedDate"].ToString();
 				dataRow["StartTime"]=tableRaw.Rows[i]["StartTime"].ToString();
 				dataRow["StopTime"]=tableRaw.Rows[i]["StopTime"].ToString();
@@ -2307,7 +2304,7 @@ namespace OpenPmsDentalBusiness{
 				dataRow["BlockoutType"]=tableRaw.Rows[i]["BlockoutType"].ToString();
 				dataRow["Note"]=tableRaw.Rows[i]["Note"].ToString();
 				dataRow["Status"]=tableRaw.Rows[i]["Status"].ToString();
-				dataRow["ops"]=tableRaw.Rows[i]["Ops"].ToString();
+				dataRow["ops"]=operatoryNum;
 				dataRow["EmployeeNum"]=tableRaw.Rows[i]["EmployeeNum"].ToString();
 				dataRow["DateTStamp"]=tableRaw.Rows[i]["DateTStamp"].ToString();
 				dataRow["ClinicNum"]=tableRaw.Rows[i]["ClinicNum"].ToString();

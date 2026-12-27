@@ -29,6 +29,7 @@ namespace OpenPmsDental {
 			if(refusal==null) {
 				return true;
 			}
+			DataConnectionBase.ProgramWrites.Note();//SPEED step 2: another computer's change, met before its signal: the schedule loads when this window closes
 			if(ActionReopen==null) {
 				MessageBox.Show(this,refusal+"\r\n\r\n"+Lan.g(this,ApptEditCheck.TEXT_CLOSE));
 				return false;

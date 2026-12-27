@@ -56,11 +56,12 @@ namespace OpenPmsDental {
 			Appointment? appointment=Appointments.GetOneApt(aptNum);
 			if(appointment==null) {
 				MsgBox.Show(nameof(FormApptEdit),"The appointment has been deleted.");
+				DataConnectionBase.ProgramWrites.Note();//SPEED step 2: another computer's change, met before its signal
 				actionClosed(false);
 				return;
 			}
 			Patient? patient=Patients.GetLim(appointment.PatNum);
-			FormApptEdit formApptEdit=new FormApptEdit(aptNum);
+			FormApptEdit formApptEdit=new FormApptEdit(aptNum,appointmentStored:appointment);
 			actionPrepare?.Invoke(formApptEdit);
 			formApptEdit.ActionReopen=aptNumAgain => ShowApptEdit(patientWindows,formMain,aptNumAgain,actionClosed,actionPrepare);
 			formApptEdit.Shown+=(sender,e) => formApptEdit.WatchUnsavedEdits();

@@ -474,20 +474,35 @@ namespace OpenPmsDentalBusiness {
 			}
 			command+=") AND procedurelog.ProcStatus != "+POut.Long((int)ProcStat.D);
 			List<Procedure> result=Crud.ProcedureCrud.SelectMany(command);
-			for(int i=0;i<result.Count;i++){
-				command="SELECT * FROM procnote WHERE ProcNum="+POut.Long(result[i].ProcNum)+" ORDER BY EntryDateTime DESC";
-				command=DbHelper.LimitOrderBy(command,1);
-				DataTable table=Db.GetTable(command);
-				if(table.Rows.Count==0) {
-					continue;
-				}
-				result[i].UserNum   =PIn.Long(table.Rows[0]["UserNum"].ToString());
-				result[i].Note      =PIn.String(table.Rows[0]["Note"].ToString());
-				result[i].SigIsTopaz=PIn.Bool(table.Rows[0]["SigIsTopaz"].ToString());
-				result[i].Signature =PIn.String(table.Rows[0]["Signature"].ToString());
-			}
+			FillNotes(result);
 			ProcedureLogic.SortProcedures(result);
 			return result;
+		}
+
+		///<summary>SPEED step 2: the newest note of each procedure, with one question for all of them. Of notes saved in the same second the one with the highest ProcNoteNum, as
+		///GetOneProc and GetManyProc do (FB-3g). A procedure without a note stays as it is.</summary>
+		private static void FillNotes(List<Procedure> listProcedures) {
+			if(listProcedures.Count==0) {
+				return;
+			}
+			string command="SELECT ProcNum,UserNum,Note,SigIsTopaz,Signature FROM procnote "
+				+"WHERE ProcNum IN ("+string.Join(",",listProcedures.Select(x => POut.Long(x.ProcNum)))+") "
+				+"AND EntryDateTime=(SELECT MAX(pm.EntryDateTime) FROM procnote pm WHERE pm.ProcNum=procnote.ProcNum) "
+				+"ORDER BY ProcNoteNum";
+			DataTable table=Db.GetTable(command);
+			Dictionary<long,DataRow> dictionaryRows=new Dictionary<long,DataRow>();
+			for(int i=0;i<table.Rows.Count;i++) {
+				dictionaryRows[PIn.Long(table.Rows[i]["ProcNum"].ToString())]=table.Rows[i];//the last one stays
+			}
+			for(int i=0;i<listProcedures.Count;i++) {
+				if(!dictionaryRows.TryGetValue(listProcedures[i].ProcNum,out DataRow dataRow)) {
+					continue;
+				}
+				listProcedures[i].UserNum   =PIn.Long(dataRow["UserNum"].ToString());
+				listProcedures[i].Note      =PIn.String(dataRow["Note"].ToString());
+				listProcedures[i].SigIsTopaz=PIn.Bool(dataRow["SigIsTopaz"].ToString());
+				listProcedures[i].Signature =PIn.String(dataRow["Signature"].ToString());
+			}
 		}
 
 		///<summary>Gets all Procedures for a single date for the specified patient directly from the database.  Excludes deleted procs.</summary>
@@ -500,18 +515,7 @@ namespace OpenPmsDentalBusiness {
 				+"AND (ProcDate="+POut.Date(date)+" OR DateEntryC="+POut.Date(date)+") "
 				+"AND ProcStatus!="+POut.Int((int)ProcStat.D);//exclude deleted procs
 			List<Procedure> result=Crud.ProcedureCrud.SelectMany(command);
-			for(int i=0;i<result.Count;i++){
-				command="SELECT * FROM procnote WHERE ProcNum="+POut.Long(result[i].ProcNum)+" ORDER BY EntryDateTime DESC";
-				command=DbHelper.LimitOrderBy(command,1);
-				DataTable table=Db.GetTable(command);
-				if(table.Rows.Count==0) {
-					continue;
-				}
-				result[i].UserNum   =PIn.Long(table.Rows[0]["UserNum"].ToString());
-				result[i].Note      =PIn.String(table.Rows[0]["Note"].ToString());
-				result[i].SigIsTopaz=PIn.Bool(table.Rows[0]["SigIsTopaz"].ToString());
-				result[i].Signature =PIn.String(table.Rows[0]["Signature"].ToString());
-			}
+			FillNotes(result);
 			return result;
 		}
 
@@ -4517,7 +4521,7 @@ namespace OpenPmsDentalBusiness {
 			//most recent note will be first in list.
 			string command="SELECT * FROM procnote "
 				+"WHERE ProcNum IN("+string.Join(",",listProcsForAppt.Select(x => x.ProcNum))+") "
-				+"ORDER BY EntryDateTime DESC";
+				+"ORDER BY EntryDateTime DESC,ProcNoteNum DESC";//notes saved in the same second (FB-3g)
 			DataTable rawNotes=Db.GetTable(command);
 			List<SubstitutionLink> listSubstLinks=SubstitutionLinks.GetAllForPlans(planList);
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode>();

@@ -68,7 +68,6 @@ namespace DbConnectionSecurityTests {
 			("OpenPmsDentalBusiness/Data Interface/Procedures.cs","SET @",1,SAME_TEXT),
 			("OpenPmsDentalBusiness/Data Interface/Procedures.cs","@MAXPROCNUM:=",1,SAME_TEXT),
 			("OpenPmsDentalBusiness/Data Interface/Procedures.cs","@ROW:=",1,SAME_TEXT),
-			("OpenPmsDentalBusiness/Data Interface/Schedules.cs","SET SESSION",1,"undone by the reset before its query, as before; goes away with step 2"),
 			("OpenPmsDentalBusiness/Db Multi Table/MiscData.cs","SET GLOBAL",2,"the server's setting: DataConnection empties the pools"),
 			("OpenPmsDentalBusiness/Db Multi Table/MiscData.cs","SET SESSION",2,"off and on again in one text; after an error the reset puts it back"),
 			("OpenPmsDentalBusiness/Db/LargeTableHelper.cs","SET @",1,SAME_TEXT),

@@ -14,6 +14,26 @@ Design: [speed.md](../specs/speed.md). The owner chose all three steps on 2026-1
   `PlainConnectionTests` (one trip, counted by the relay of `PerfTests`; what each kind of command leaves, also after an error, is never met; killed connections; `SET GLOBAL`;
   a write whose answer never came is not sent again).
 
+## Step 2, no repeated work: built
+
+- `DataConnectionBase/ProgramWrites.cs` counts what this program wrote: commands that changed rows (not the audit trail, the signals or the computer's own row) and saves through the API.
+  Edit Appointment closed without saving loads the schedule only when the count went up, when signals are not followed, when a day is shown for which none are sent (`ApptAutoRefreshRange`), or through the Middle Tier
+  (`ControlAppt.IsScheduleMaybeOld`).
+- A signal that arrives while the window is open is applied at once, beside the schedule and over it: the main window's timer ticks in the blocking window's message loop too, and hands
+  the signals to `ControlAppt.ProcessSignals`. Signals that are held back, or given up after an error, count as "maybe old", so the schedule loads when the window closes.
+- One read of the appointment for the window (`FormApptEdit(..., appointmentStored)`), one question for all notes (`Procedures.FillNotes`), three questions for the patient's portion
+  (`Appointments.GetEstPatientPortion`, with the schedule's own code).
+- Images: the list is filled once for each patient, and the rows of its small pictures come with one question.
+- Start: the checks that follow each other share the version state; the question about switched off indexes runs after the window shows, except before an update.
+- `InsSubs.RefreshForFam`, `Schedules.GetPeriodSchedule` and the schedule's adjustments no longer make the server write a table to its disk (5.3, 4.7 and 4.8 ms before; 0.4 each after,
+  on the synthetic practice). `Schedules` no longer sets `group_concat_max_len`, which never reached its query.
+- Bugs of Open Dental's found on the way and fixed: the week view took signals of the selected day only; **Cancel** after procedures were changed in the blocking window did not refresh the
+  schedule (`HasProcsChangedAndCancel` was never set) nor tell the other computers; of two notes saved in the same second Edit Appointment and the day's list showed either one; a patient
+  whose image folder cannot be used showed the last patient's list, and picture, behind the message.
+- Not done: some lists kept in memory are read before the log-on and again after it (toolbar buttons, definitions, programs, permissions, preferences): the log-on window can wait for
+  hours, and what changed meanwhile must be seen.
+- Tests: `FB2Tests/SpeedStep2Tests.cs`, `BPROCTests/ImagesPatientChangeDbTests.cs`.
+
 ## Before
 
 `PerfTests` ([testing.md](../develop/testing.md)) with synthetic data: a practice of ordinary size, the program (Debug build) and the database on one computer, a relay

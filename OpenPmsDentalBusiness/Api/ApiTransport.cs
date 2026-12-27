@@ -473,6 +473,9 @@ namespace OpenPmsDentalBusiness.Api {
 			Func<HttpResponseMessage,byte[],TResult> funcRead,IReadOnlyCollection<string>? mediaTypesAccepted=null)
 		{
 			ApiOperation apiOperation=apiCall.Operation;
+			if(apiOperation.Method!="GET") {
+				DataConnectionBase.ProgramWrites.Note();//SPEED step 2, also when the answer does not come
+			}
 			using HttpRequestMessage httpRequestMessage=new HttpRequestMessage(new HttpMethod(apiOperation.Method),uri);
 			//HTTP/1.1 exactly: the synchronous HttpClient.Send supports no other version.
 			httpRequestMessage.Version=System.Net.HttpVersion.Version11;

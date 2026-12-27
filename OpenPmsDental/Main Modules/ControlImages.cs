@@ -59,6 +59,8 @@ namespace OpenPmsDental{
 		///<summary>The Enhance window (IMG-P3b). One window, following the selection. Null or disposed when none is open.</summary>
 		private FormImageEnhance _formImageEnhance;
 		private bool _initializedOnStartup=false;
+		///<summary>SPEED step 2: true while RefreshModuleData clears the last patient's image: the list is filled once, by RefreshModuleScreen, not when the image closes too.</summary>
+		private bool _isImageSelectorFilledLater;
 		///<summary>Gets set to true when acquiring so that the unmounted bar will show.  Once you click on an image in the tree, this is set back to false.</summary>
 		private bool _isAcquiring;
 		///<summary>Collapse is toggled with the triangle on the sizer.  Always starts out not collapsed.</summary>
@@ -535,6 +537,7 @@ namespace OpenPmsDental{
 				FriendlyException.Show(Lan.g(this,"Error accessing images."),ex);
 			}
 			if(_patient!=null && _patient.PatStatus==PatientStatus.Deleted) {
+				FillImageSelector(false);//not the last patient's list behind the message
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
 				PatientL.RemoveFromMenu(_patient.PatNum);
 				GlobalFormOpenDental.PatientSelected(new Patient(),false);
@@ -1529,7 +1532,9 @@ namespace OpenPmsDental{
 			DisableAllToolBarButtons();
 			//Maintain scrollbar location when a category is selected
 			bool isCategorySelected=imageSelector.GetSelectedType()==EnumImageNodeType.Category;
-			FillImageSelector(keepSelection:isCategorySelected);
+			if(!_isImageSelectorFilledLater) {
+				FillImageSelector(keepSelection:isCategorySelected);
+			}
 			//In case the image had a signature or note:
 			SetPanelNoteVisibility();
 			SetUnmountedBarVisibility();
@@ -3889,19 +3894,31 @@ namespace OpenPmsDental{
 			_familyCur=Patients.GetFamily(patNum);
 			_patient=_familyCur.GetPatient(patNum);
 			_patFolder="";//not the last patient's when this one's cannot be used, which throws
-			_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.
-			SelectTreeNode1(null);//needs _patCur, etc.
-			if(_patNumLastSecurityLog!=patNum) {
-				SecurityLogs.MakeLogEntry(EnumPermType.ImagingModule,patNum,"");
-				_patNumLastSecurityLog=patNum;
+			try {
+				_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.
+				//SPEED step 2: RefreshModuleScreen fills the list, once, with the missing files in it. Cloud storage shows a window in between, so the list fills here too.
+				_isImageSelectorFilledLater=!CloudStorage.IsCloudStorage;
+				SelectTreeNode1(null);//needs _patCur, etc.
+				_isImageSelectorFilledLater=false;
+				if(_patNumLastSecurityLog!=patNum) {
+					SecurityLogs.MakeLogEntry(EnumPermType.ImagingModule,patNum,"");
+					_patNumLastSecurityLog=patNum;
+				}
+				if(CloudStorage.IsCloudStorage) {
+					ProgressWin progressOD=new ProgressWin();
+					progressOD.ActionMain=() =>ImageStore.AddMissingFilesToDatabase(_patient);
+					progressOD.ShowDialog();
+				}
+				else{
+					ImageStore.AddMissingFilesToDatabase(_patient);
+				}
 			}
-			if(CloudStorage.IsCloudStorage) {
-				ProgressWin progressOD=new ProgressWin();
-				progressOD.ActionMain=() =>ImageStore.AddMissingFilesToDatabase(_patient);
-				progressOD.ShowDialog();
-			}
-			else{
-				ImageStore.AddMissingFilesToDatabase(_patient);
+			catch {
+				//The caller says what went wrong. Nothing of the last patient, picture or list, may show behind the message.
+				_isImageSelectorFilledLater=false;
+				SelectTreeNode1(null);
+				FillImageSelector(false);
+				throw;
 			}
 		}
 

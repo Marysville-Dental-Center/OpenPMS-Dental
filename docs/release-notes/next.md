@@ -176,6 +176,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   site for up to half a day.
 - **Less waiting for the database:** each question the program asks the database takes one trip over the network, not two. Staff notice it most over Wi-Fi or
   between buildings: opening Edit Appointment waited for 78 trips, now for 39 ([SPEED](../specs/speed.md)).
+- **Edit Appointment opens and closes faster:** closed without saving, it no longer loads the whole schedule again when nothing was changed; changes of other computers show in the
+  schedule at once, also behind the open window. The program also starts with fewer questions, and another patient in Images reads the list of images once, not twice.
 - **After a lost connection** a task in the background that waited goes on as soon as the program is connected again; before, it never heard of it and tried by itself.
 
 ## Who may do what, and rules
@@ -322,6 +324,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - HL7 messages: an appointment without a time, or with one that is not a time, is refused with the reason in the message, where it was stored on the year 1; a very short one gets the shortest length instead of none; a cancellation without a
   time keeps the appointment's.
 - An appointment of the Unscheduled List that is put on the schedule with Make Appointment no longer keeps the "asked to arrive" time of its old day.
+- The week view shows another computer's change on any of its days at once, not only one on the day selected.
+- Edit Appointment closed with Cancel after its procedures were changed: the schedule, here and on the other computers, shows the procedures the appointment has now.
+- Of two notes of a procedure saved in the same second, Edit Appointment shows the later one, as Edit Procedure does.
 
 ### A database server that tells upper and lower case apart
 
@@ -1007,6 +1012,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 
 ([port note](../port-notes/BUGS-IMAGES.md))
 
+- A patient whose image folder cannot be used no longer shows the last patient's picture and list behind the message.
 - Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a
   sheet, or belonging to a statement or a signed treatment plan.
 - An image that could not be deleted, because its file is in use or a form shows it, stays on the screen and in its slot; before, it looked deleted.

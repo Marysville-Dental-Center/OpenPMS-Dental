@@ -144,6 +144,8 @@ namespace OpenPmsDental{
 		private FormCareCreditTransactions _formCareCreditTransactions;
 		///<summary>This is used for checking for shutdown signals while inactive, see SignalsTickWhileInactive()</summary>
 		private DateTime _dateTimeSignalShutdownLastChecked=DateTime.MinValue;
+		///<summary>SPEED step 2: the start has not asked yet whether indexes are switched off. See CheckIndexesInBackground().</summary>
+		private bool _isIndexCheckDue;
 		///<summary>Only instance of Dynamic Pay Plan Overcharge window.</summary>
 		private FormRpDPPOvercharged _formRpDPPOvercharged;
 		///<summary>There is one instance of this object. References are passed to each module. This object is never initialized other than this one spot. This abbreviation is approved because this will be very heavily used and needs to not take up space.</summary>
@@ -548,7 +550,7 @@ namespace OpenPmsDental{
 				if(chooseDatabaseInfo2==null && chooseDatabaseInfo.NoShow==YN.Yes && chooseDatabaseInfo.UseDynamicMode) {
 					chooseDatabaseInfo2=chooseDatabaseInfo;
 				}
-				if(!PrefsStartup(isSilentUpdate,chooseDatabaseInfo2)) {//In Release, refreshes the Pref cache if conversion successful.
+				if(!PrefsStartup(isSilentUpdate,chooseDatabaseInfo2,isIndexCheckLater:true)) {//In Release, refreshes the Pref cache if conversion successful.
 					Cursor=Cursors.Default;
 					formSplash.Close();
 					if(ExitCode==0) {
@@ -857,6 +859,7 @@ namespace OpenPmsDental{
 			SetTimersAndThreads(true);//Safe to start timers since this method call is on the main thread.
 			StartCrm();//CRM-1: whether the CRM is there for this user, decided on a background thread (sign-in never waits for the API)
 			StartDictation();//SCRIBE-1c: the same for dictation
+			_=CheckIndexesInBackground();
 			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again
 			Logger.LogToPath("MainBorderColors",LogPath.Startup,LogPhase.Unspecified);
 			List<Def> listDefsMisColors=Defs.GetDefsForCategory(DefCat.MiscColors);
@@ -1244,8 +1247,9 @@ namespace OpenPmsDental{
 			return PrefsStartup(false,null);
 		}
 
-		///<summary>Returns false if it can't complete a conversion, find datapath, or validate registration key. A silent update will have no UI elements appear. model stores all the info used within the choose database window. Stores all information entered within the window.</summary>
-		private bool PrefsStartup(bool isSilentUpdate,ChooseDatabaseInfo chooseDatabaseInfo){
+		///<summary>Returns false if it can't complete a conversion, find datapath, or validate registration key. A silent update will have no UI elements appear. model stores all the info used within the choose database window. Stores all information entered within the window. isIndexCheckLater: at the program's start; the check for switched off indexes may wait until the program shows
+		///(CheckIndexesInBackground), and _isIndexCheckDue says so.</summary>
+		private bool PrefsStartup(bool isSilentUpdate,ChooseDatabaseInfo chooseDatabaseInfo,bool isIndexCheckLater=false){
 			try {
 				Cache.Refresh(InvalidType.Prefs);
 			}
@@ -1264,14 +1268,19 @@ namespace OpenPmsDental{
 			}
 			//Fork version guard (backlog Risk R1). Runs before anything writes to the database (index re-enabling, the MySQL version backup and
 			//repair, any conversion), in Debug builds too. It only reads the version preferences and fork markers.
-			if(!PrefL.CheckForkVersionGuard(this,isSilentUpdate)) {
+			ForkDbState forkDbState=ForkVersions.ReadState();
+			if(!PrefL.CheckForkVersionGuard(this,isSilentUpdate,forkDbState)) {
 				if(isSilentUpdate) {
 					Environment.Exit(ExitCode);
 				}
 				return false;
 			}
-			//Check to see if this is a backup that needs it's indexes re-enabled. This check takes milliseconds if there are no indexes to re-enable.
-			Shared.EnableIndexesIfNeeded(isSilentUpdate);
+			//Check to see if this is a backup that needs it's indexes re-enabled. The question opens every table: half a second after the server started. So the start
+			//asks it in the background (SPEED step 2, row 8), except before an update of the database, whose steps should find the indexes working.
+			_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations;
+			if(!_isIndexCheckDue) {
+				Shared.EnableIndexesIfNeeded(isSilentUpdate);
+			}
 			//The preference cache has been filled from the local database connection at this point.
 			//It is now safe to have all cache classes check for a read-only server and use it if set up correctly.
 			PrefC.HasReadOnlyServer=() => {
@@ -1290,7 +1299,7 @@ namespace OpenPmsDental{
 				}
 				return true;//One of the preferences is set to some value and needs to be considered.
 			};
-			if(!PrefL.CheckMySqlVersion(isSilentUpdate)){
+			if(!PrefL.CheckMySqlVersion(isSilentUpdate,out string mySqlVersion)){
 				return false;
 			}
 			if(DataConnection.DBtype==DatabaseType.MySql) {
@@ -1332,7 +1341,7 @@ namespace OpenPmsDental{
 			//ClientWeb version can be older than this version, but that will be caught in a moment.
 			string dbVersionOld = PrefC.GetString(PrefName.DataBaseVersion);
 			if(isSilentUpdate) {
-				if(!PrefL.ConvertDB(true,this,false)) {//refreshes Prefs if converted successfully.
+				if(!PrefL.ConvertDB(true,this,false,out forkDbState)) {//refreshes Prefs if converted successfully.
 					if(ExitCode==0) {//Unknown error occurred
 						ExitCode=200;//Convert Database has failed during execution (Unknown Error)
 					}
@@ -1341,12 +1350,13 @@ namespace OpenPmsDental{
 				}
 			}
 			else {
-				if(!PrefL.ConvertDB(this,chooseDatabaseInfo?.UseDynamicMode??false)) {//refreshes Prefs if converted successfully.
+				if(!PrefL.ConvertDB(false,this,chooseDatabaseInfo?.UseDynamicMode??false,out forkDbState)) {//refreshes Prefs if converted successfully.
 					return false;
 				}
 			}
 			//Again after conversion: the legacy chain may have brought an older database to 24.3.63, where the guard can now ask for adoption.
-			if(!PrefL.CheckForkVersionGuard(this,isSilentUpdate)) {
+			//forkDbState: as ConvertDB has just read it, or null when it converted something; then the guard reads it.
+			if(!PrefL.CheckForkVersionGuard(this,isSilentUpdate,forkDbState)) {
 				if(isSilentUpdate) {
 					Environment.Exit(ExitCode);
 				}
@@ -1358,9 +1368,9 @@ namespace OpenPmsDental{
 				return false;
 			}
 			if(!isSilentUpdate) {
-				PrefL.MySqlVersion55Remind();
+				PrefL.MySqlVersion55Remind(mySqlVersion);
 			}
-			if(!PrefL.CheckProgramVersion(this,isSilentUpdate,chooseDatabaseInfo,CommandLineArgs_)) {
+			if(!PrefL.CheckProgramVersion(this,isSilentUpdate,chooseDatabaseInfo,CommandLineArgs_,forkDbState)) {
 				return false;
 			}
 			if(dbVersionOld!=PrefC.GetString(PrefName.DataBaseVersion) && !isSilentUpdate) {
@@ -1372,6 +1382,24 @@ namespace OpenPmsDental{
 			LanguageForeigns.RefreshCache();//automatically skips if current culture is en-US
 			//menuItemMergeDatabases.Visible=PrefC.GetBool(PrefName.RandomPrimaryKeys");
 			return true;
+		}
+
+		///<summary>SPEED step 2, row 8: asks in the background whether this is a restored backup whose indexes are switched off (PrefsStartup left it open). Only when it is, the
+		///progress window comes and switches them on, as at the start before.</summary>
+		private async System.Threading.Tasks.Task CheckIndexesInBackground() {
+			if(!_isIndexCheckDue) {
+				return;
+			}
+			_isIndexCheckDue=false;
+			try {
+				List<string> listTableNames=await System.Threading.Tasks.Task.Run(() => MiscData.GetTablesDisabledIndexes());
+				if(listTableNames.Count>0 && !IsDisposed) {
+					Shared.EnableIndexes(listTableNames,isSilent:false);
+				}
+			}
+			catch(Exception ex) {
+				Logger.LogToPath("GetTablesDisabledIndexes failed: "+ex.GetType().Name,LogPath.Startup,LogPhase.Unspecified);//as before, nobody is told: the program works without
+			}
 		}
 
 		private bool CheckProgramVersionsReportandReadOnly(bool isSilentUpdate) {
@@ -3509,6 +3537,7 @@ namespace OpenPmsDental{
 				}
 				Signalods.DateTRegularPrioritySignalLastRefreshed=dateTimeRefreshed;
 				Signalods.DateTApptSignalLastRefreshed=dateTimeRefreshed;
+				DataConnectionBase.ProgramWrites.Note();//SPEED step 2: the signals until now are given up, so what is shown may be old
 				Logger.LogToPath(MiscUtils.GetExceptionText(e),LogPath.Signals,LogPhase.Unspecified);
 			});
 			threadRefreshSignals.AddExitHandler((o) => {
@@ -3627,20 +3656,7 @@ namespace OpenPmsDental{
 			#endregion Tasks
 			#region Appointment Module
 			if(controlAppt.Visible) {
-				List<long> listOpNumsVisible =controlAppt.GetListOpsVisible().Select(x => x.OperatoryNum).ToList();
-				List<long> listProvNumsVisible =controlAppt.GetListProvsVisible().Select(x => x.ProvNum).ToList();
-				bool isRefreshAppts=Signalods.IsApptRefreshNeeded(controlAppt.GetDateSelected().Date,listSignalods,listOpNumsVisible,listProvNumsVisible);
-				bool isRefreshScheds=Signalods.IsSchedRefreshNeeded(controlAppt.GetDateSelected().Date,listSignalods,listOpNumsVisible,listProvNumsVisible);
-				bool isRefreshPanelButtons=Signalods.IsContrApptButtonRefreshNeeded(listSignalods);
-				if(isRefreshAppts || isRefreshScheds) {
-					Logger.LogToPath("RefreshPeriod",LogPath.Signals,LogPhase.Start);
-					controlAppt.RefreshPeriod(isRefreshAppointments:isRefreshAppts,isRefreshSchedules:isRefreshScheds);
-					Logger.LogToPath("RefreshPeriod",LogPath.Signals,LogPhase.End);
-					ODEvent.Fire(ODEventType.AppointmentEdited,listSignalods);
-				}
-				if(isRefreshPanelButtons) {
-					controlAppt.RefreshModuleScreenButtonsRight();
-				}
+				controlAppt.ProcessSignals(listSignalods);
 			}
 			if(controlTreat.Visible && Signalods.IsPatientModuleRefreshNeeded(listSignalods,InvalidType.TPModule,controlTreat.PatientCur?.PatNum??0)) {
 				RefreshCurrentModule();

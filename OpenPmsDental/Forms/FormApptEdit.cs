@@ -25,8 +25,6 @@ namespace OpenPmsDental{
 	public partial class FormApptEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		#region Fields - Public
-		///<summary>Procedure were attached/detached from appt and the user clicked cancel or closed the form.  Used in ApptModule to tell if we need to refresh.</summary>
-		public bool HasProcsChangedAndCancel;
 		///<summary>This is the way to pass a "signal" up to the parent form that OD is to close.</summary>
 		public bool IsEcwCloseOD;
 		///<summary>True if appt was double clicked on from the chart module gridProg.  Currently only used to trigger an appointment overlap check.</summary>
@@ -97,9 +95,10 @@ namespace OpenPmsDental{
 		///<summary>When aptNum is 0, make sure to set a valid patNum because a new appointment will be created/inserted on OK click.
 		///Set useApptDrawingSettings to true if the user double clicked on the appointment schedule in order to make a new appointment.
 		///listPreSelectedProcNums is used to preselect procs in the grid without pre-altering the procs properties, such as AptNum/PlannedAptNum.
-		///appointmentNew: MA-ROUTE-APPT, a new appointment of patient's that the caller made and nothing has stored (aptNum 0): this window's save stores it.</summary>
+		///appointmentNew: MA-ROUTE-APPT, a new appointment of patient's that the caller made and nothing has stored (aptNum 0): this window's save stores it.
+		///appointmentStored: the appointment of aptNum when the caller has just read it (SPEED step 2), so it is not read again.</summary>
 		public FormApptEdit(long aptNum,long patNum = 0,bool useApptDrawingSettings = false,Patient patient = null,
-			List<long> listProcNumsPreSelected = null,DateTime? dateTNew = null,long? opNumNew = null,Appointment appointmentNew = null) 
+			List<long> listProcNumsPreSelected = null,DateTime? dateTNew = null,long? opNumNew = null,Appointment appointmentNew = null,Appointment appointmentStored = null) 
 			{
 			//
 			// Required for Windows Form Designer support
@@ -126,7 +125,7 @@ namespace OpenPmsDental{
 				_appointment=appointmentNew??AppointmentL.MakeNewAppointment(patientCur,useApptDrawingSettings,dateTNew,opNumNew);
 			}
 			else {
-				_appointment=Appointments.GetOneApt(aptNum);//We need this query to get the PatNum for the appointment.
+				_appointment=appointmentStored??Appointments.GetOneApt(aptNum);//We need this query to get the PatNum for the appointment.
 			}
 			_listProcNumsPreSelected=listProcNumsPreSelected;
 			this.contrApptProvSlider.FormApptEdit_CheckTimeLocked=checkTimeLocked;
@@ -438,7 +437,6 @@ namespace OpenPmsDental{
 			comboApptType.SelectedIndex=0;
 			comboApptType.Items.AddList(listAppointmentTypes,x=>x.AppointmentTypeName);
 			comboApptType.SetSelectedKey<AppointmentType>(appointmentTypeNum,x=>x.AppointmentTypeNum,x=>AppointmentTypes.GetName(x));
-			HasProcsChangedAndCancel=false;
 			FillProcedures();
 			if(IsNew && comboApptType.SelectedIndex!=0) {
 				AptTypeHelper();
@@ -1454,6 +1452,9 @@ namespace OpenPmsDental{
 		public Appointment GetAppointmentCur() {
 			return _appointment.Copy();
 		}
+
+		///<summary>False when the window closed before it had read its appointment (it was deleted).</summary>
+		public bool HasLoadedAppointment => _appointmentOld!=null;
 
 		public Appointment GetAppointmentOld() {
 			return _appointmentOld.Copy();
