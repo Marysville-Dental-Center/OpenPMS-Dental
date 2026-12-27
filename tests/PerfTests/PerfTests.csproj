@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Measures what staff wait for (PERF-MEASURE): starting the program, changing the patient and the module, the appointment schedule, and
+       images. The real program runs in its own process on a scratch database of synthetic data, through a local relay that counts each
+       round trip to the database and can add a network's latency (WireProxy); a recorder in the program notes who asked for each query, on
+       which thread, and which image files were read.
+       OPT-IN: without OPMS_PERF=1 every test is inconclusive, so Core and Full runs are unaffected. The results (tab-separated files) go to
+       the folder OPMS_PERF_OUT, never into the repository. The database's name starts with perf_ and it is dropped at the end, also after a
+       failure. The program's own output folder (OpenPmsDental\bin\Debug, or the folder OPMS_PERF_PROGRAM names) is the one started. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+    <!-- The program started in its own process and driven from it (ProgramDriver, Ui). -->
+    <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
+    <ProjectReference Include="..\WindowChecksTests\WindowChecksTests.csproj" />
+  </ItemGroup>
+</Project>

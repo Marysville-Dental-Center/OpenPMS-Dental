@@ -40,6 +40,11 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   [port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)).
   `SampleDumpTool` (`UiRefreshTests`, opt-in `OPMS_SAMPLE_DUMP=<file>`) writes that dump on any machine from the screenshots' fictional
   practice.
+- **Measurements are opt-in, too.** `PerfTests` starts the program on a synthetic database of its own (5,000 patients, three years of
+  appointments, generated X-rays) through a relay that counts every round trip to the database: `OPMS_PERF=1` and `OPMS_PERF_OUT`, a folder
+  for its tables. `CountRoundTrips` gives the queries, round trips, bytes and image files of each click, the same on a busy computer;
+  `MeasureLatency` adds a network's latency; `MeasureTimes` and `CompareRuntimes` need a quiet computer, and a Release build named by
+  `OPMS_PERF_PROGRAM` for figures of what staff run.
 - **Every change is checked in full before it merges.** Each change is a small package: its own tests, an independent review, and then
   a full build and run of the 19 main suites on `main` before it is pushed. Work split into parallel tracks is checked differently:
   each track runs its build and the suites its change affects, and one `Full` run covers `main` once all the tracks have landed.
