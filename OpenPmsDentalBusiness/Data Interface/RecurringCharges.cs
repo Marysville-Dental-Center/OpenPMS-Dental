@@ -320,6 +320,8 @@ namespace OpenPmsDentalBusiness {
 		public Action SingleCardFinished;
 		///<summary>True if the Chargerator is currently running cards.</summary>
 		public bool IsCharging;
+		///<summary>Set by the tests that call SendCharges; it refuses to run without it.</summary>
+		public bool IsForTest;
 		///<summary>For translating.</summary>
 		private const string _lanThis="FormCreditRecurringCharges";
 		///<summary>If true, the remaining charges should not be processed. The current card that is being processed will be finished before shutting
@@ -460,8 +462,13 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Processes charges for the enabled program. The object is used while a payment is processed.
-		///When the program is signalled to shutdown, it will wait until an in-progress payment finishes before shutting down.</summary>
+		///When the program is signalled to shutdown, it will wait until an in-progress payment finishes before shutting down.
+		///Nothing in the program calls it: the OpenPMS API's workflow runs the practice's recurring charges. It stays for the tests that hold the workflow to it, and refuses to charge a card outside of
+		///them (docs/port-notes/SILENT-READS.md): an approval whose payment can't be stored would be charged again by its next run.</summary>
 		public void SendCharges(List<RecurringChargeData> listRecurringChargeData,bool forceDuplicates) {
+			if(!IsForTest) {
+				throw new ODException("Recurring charges are run by the OpenPMS API.");
+			}
 			List<RecurringChargeData> listRecurringChargesNoBackPayments=PaymentsWithinLockDate(listRecurringChargeData);
 			if(listRecurringChargesNoBackPayments.Count==0) {
 				return;

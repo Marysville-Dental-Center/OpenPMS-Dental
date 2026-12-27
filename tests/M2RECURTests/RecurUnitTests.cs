@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using CodeBase;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -35,6 +36,13 @@ namespace M2RECURTests {
 			Assert.AreEqual("4321",RecurringChargeFailEmails.GetCardLast4(" XXXX4321 "));
 			Assert.AreEqual("12",RecurringChargeFailEmails.GetCardLast4("12"));
 			Assert.AreEqual("",RecurringChargeFailEmails.GetCardLast4(null));
+		}
+
+		///<summary>SILENT-READS: the program charges no card on its own; the OpenPMS API's workflow does.</summary>
+		[TestMethod]
+		public void SendCharges_OutsideATest_IsRefused() {
+			ODException exception=Assert.ThrowsExactly<ODException>(() => new RecurringChargerator(null,isManual:true).SendCharges(new List<RecurringChargeData>(),forceDuplicates:false));
+			StringAssert.Contains(exception.Message,"OpenPMS API");
 		}
 
 		[TestMethod]

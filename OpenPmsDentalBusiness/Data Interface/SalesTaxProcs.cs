@@ -21,19 +21,11 @@ namespace OpenPmsDentalBusiness {
 		public const string PREF_PROC_CODE="SalesTaxProcCode";
 
 		#region Setting
-		///<summary>The stored setting, trimmed. Blank when the row is missing or the cache is not loaded. Never throws.</summary>
+		///<summary>The stored setting, trimmed. Blank when the row is missing. Throws when the database can't say, so that no
+		///sales tax is left out for that.</summary>
 		public static string GetProcCodeSetting() {
 			Meth.NoCheckMiddleTierRole();
-			try {
-				if(Prefs.DictIsNull() || !Prefs.GetContainsKey(PREF_PROC_CODE)) {
-					return "";
-				}
-				return (Prefs.GetOne(PREF_PROC_CODE).ValueString??"").Trim();
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-				return "";
-			}
+			return PrefC.GetRawFilled(PREF_PROC_CODE,"").Trim();
 		}
 
 		///<summary>CodeNum of the configured sales-tax procedure code, or 0 when the setting is blank or names no procedure code.</summary>
@@ -105,7 +97,7 @@ namespace OpenPmsDentalBusiness {
 		public static bool SaveProcCodeSetting(string procCode) {
 			Meth.NoCheckMiddleTierRole();
 			string value=(procCode??"").Trim();
-			bool hasRow=!Prefs.DictIsNull() && Prefs.GetContainsKey(PREF_PROC_CODE);
+			bool hasRow=PrefC.GetRawFilled(PREF_PROC_CODE,null)!=null;
 			if(GetProcCodeSetting()==value && (hasRow || value=="")) {
 				return false;
 			}

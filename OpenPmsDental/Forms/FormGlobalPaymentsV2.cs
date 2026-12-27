@@ -46,6 +46,8 @@ namespace OpenPmsDental {
 		public Action<string> ActionEndCard;
 		///<summary>The payment this window is opened from: it doesn't count as an earlier one of the same amount.</summary>
 		public long PayNumFrom;
+		///<summary>The Audit Trail has the line of the last transaction run here.</summary>
+		public bool IsLogged;
 
 		///<summary>creditCardSaved: the payment window's selected card if it is a Global Payments V2 card, else null. canUseNewCard is false when the clinic's
 		///"Prevent saving new cards" is set. transactionIdVoid and amountVoid: the transaction of the payment being edited, to offer a void; "" for none.
@@ -294,12 +296,8 @@ namespace OpenPmsDental {
 			if(ActionEndCard!=null && !result.IsApproved) {
 				ActionEndCard(GetCardResult(result));
 			}
-			if(FuncStartCard==null)//with it the OpenPMS API writes the line
-			try {
-				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,GlobalPaymentsV2.BuildLogText(result));
-			}
-			catch(Exception ex) {
-				ex.DoNothing();//Never loses the result: an approved transaction still reaches the payment.
+			if(FuncStartCard==null) {//with it the OpenPMS API writes the line. Never loses the result: an approved transaction still reaches the payment.
+				IsLogged=CardApproval.TryWriteTerminalLine(patNum,GlobalPaymentsV2.BuildLogText(result),PayNumFrom);
 			}
 			FillControls();
 			if(result.IsApproved) {

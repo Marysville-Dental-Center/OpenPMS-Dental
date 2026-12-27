@@ -237,6 +237,16 @@ namespace OpenPmsDentalBusiness{
 			return Crud.SecurityLogCrud.SelectMany(command);
 		}
 
+		///<summary>The patient's lines of one kind since then, oldest first.</summary>
+		public static List<SecurityLog> GetForPatSince(long patNum,EnumPermType permType,DateTime dateTime) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<SecurityLog>>(MethodBase.GetCurrentMethod(),patNum,permType,dateTime);
+			}
+			string command="SELECT * FROM securitylog WHERE PatNum="+POut.Long(patNum)+" AND PermType="+POut.Int((int)permType)+" AND LogDateTime>="+POut.DateT(dateTime)
+				+" ORDER BY SecurityLogNum";
+			return Crud.SecurityLogCrud.SelectMany(command);
+		}
+
 		///<summary>Used to insert a list of security logs.</summary>
 		///<param name="permType">The type of permission to be logged in the security log.</param>
 		///<param name="patNum">The PatNum for the patient associated to the security log. Can be 0.</param>

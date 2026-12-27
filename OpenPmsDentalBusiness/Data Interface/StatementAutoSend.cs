@@ -77,12 +77,12 @@ namespace OpenPmsDentalBusiness {
 
 		public static StatementAutoSendMode GetEmailMode() {
 			Meth.NoCheckMiddleTierRole();
-			return GetModeFromValue(PrefC.GetRawOrDefault(PREF_EMAIL,null));
+			return GetModeFromValue(PrefC.GetRawFilled(PREF_EMAIL,null));
 		}
 
 		public static StatementAutoSendMode GetSmsMode() {
 			Meth.NoCheckMiddleTierRole();
-			return GetModeFromValue(PrefC.GetRawOrDefault(PREF_SMS,null));
+			return GetModeFromValue(PrefC.GetRawFilled(PREF_SMS,null));
 		}
 
 		///<summary>The e-mail mode billing uses (GetModeToUse): the stored mode, except a stored Always while the Statement Send Setup window has not
@@ -153,7 +153,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static bool SetMode(string prefName,StatementAutoSendMode mode) {
-			string valueStored=PrefC.GetRawOrDefault(prefName,null);
+			string valueStored=PrefC.GetRawFilled(prefName,null);
 			if(valueStored==null && mode==StatementAutoSendMode.Never) {
 				return false;
 			}

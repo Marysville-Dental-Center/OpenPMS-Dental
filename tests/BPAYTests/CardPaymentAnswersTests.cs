@@ -166,11 +166,18 @@ namespace BPAYTests {
 			WithTerminal(RcmJson("'RESULT':'0','RESULTMSG':'Success','APPROVEDAMOUNT':'50.00','TRANSACTIONID':'T77'"),() => LedgerWindowRig.Run(() => {
 				FormPayment formPayment=Open(patient,payment);
 				LedgerWindowRig.WithOpen(formPayment,() => {
-					LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditSale,50d,false,"","",0m,null);
-					LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditVoid,50d,false,"","T77",0m,null);
+					foreach((EdgeExpressTransType transType,string number) in new[] { (EdgeExpressTransType.CreditSale,""),(EdgeExpressTransType.CreditVoid,"T77") }) {
+						RunAtTerminal(formPayment,transType,number);
+					}
 				});
 			}));
 			CollectionAssert.AreEqual(new List<double> { 50,-50 },Amounts(patient.PatNum));
+		}
+
+		///<summary>$50.00 at the terminal of Global Payments V1, run as its card button runs it.</summary>
+		private static void RunAtTerminal(FormPayment formPayment,EdgeExpressTransType transType,string numberToVoid="") {
+			LedgerWindowRig.Call(formPayment,"RunCardTransaction",0d,new Func<string?>(() =>
+				(string?)LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",transType,50d,false,"",numberToVoid,0m,null)));
 		}
 
 		[TestMethod]

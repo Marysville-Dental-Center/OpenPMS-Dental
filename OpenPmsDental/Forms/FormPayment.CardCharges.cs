@@ -143,8 +143,21 @@ namespace OpenPmsDental {
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 				return RecordVoidRouted(payment,receipt,payNote,payAmt);
 			}
+			if(_openApproval==null) {
+				CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(payNote);
+				TakeApproval(creditCardSource,CardApproval.KindVoid,payAmt!=0 ? payAmt : payment.PayAmt,cardTransaction.Number,payNote,receipt);
+			}
+			OpenApproval openApproval=_openApproval!;
+			openApproval.PaymentToVoid=payment;
+			openApproval.ListPaySplits=listPaySplits;
+			openApproval.VoidPayAmt=payAmt;
 			List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
-			Payment paymentVoid=Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt,listReturns:listReturns);
+			long payNumStored=openApproval.IsTriedBefore ? openApproval.Approval.GetPayNumStored() : 0;
+			openApproval.IsTriedBefore=true;
+			Payment paymentVoid=payNumStored!=0 ? Payments.FinishVoidPayment(payment,listPaySplits,payNumStored,listReturns)
+				: Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt,listReturns:listReturns);
+			_openApproval=null;
+			CardApprovalL.LogStored(openApproval.Approval,paymentVoid.PayNum);
 			CardVoidL.MakeAccountingTransaction(payment.PayNum,paymentVoid);
 			if(!_isReturnTold) {//made in the card company's own window, which asks nothing about it
 				ShowReturned(this,listReturns);
@@ -240,34 +253,27 @@ namespace OpenPmsDental {
 				listPaySplits.ForEach(x => x.DatePay=_payment.PayDate);
 				PaySplits.Sync(listPaySplits,_payment.PayNum);
 			}
+			CardApproval? cardApproval=_openApproval?.Approval;
+			_openApproval=null;//stored
 			_datePayRecorded=_payment.PayDate;
+			if(cardApproval!=null) {
+				CardApprovalL.LogStored(cardApproval,_payment.PayNum);
+				return;
+			}
 			LogCardCharge(_payment.PayNum,PIn.Double(textAmount.Text),transaction);
 		}
 
 		///<summary>The Audit Trail's line of an approved transaction, from the processor's last answer.</summary>
 		private void LogCardCharge(long payNum,double amount,string transaction="") {
-			if(_payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal) {
-				return;//its window has written the line
-			}
 			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(_cardAnswer);
 			string reference=GetReference("reference number",cardTransaction.RefNum)+GetReference("transaction",cardTransaction.TransactionId)
-				+GetReference("payment",cardTransaction.PaySimplePaymentId);
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,CardTransactionLog.GetApproved(GetProcessorName(),
+				+GetReference("payment",cardTransaction.PaySimplePaymentId)+GetReference("transaction",cardTransaction.GlobalPaymentsV2Id);
+			CardApproval.TryWriteTerminalLine(_patient.PatNum,CardTransactionLog.GetApproved(GetProcessorName(),
 				transaction!="" ? transaction : amount<0 ? "refund" : "sale",(decimal)Math.Abs(amount),reference,RecordReferenceText.Of(RecordKind.Payment,payNum)));
 		}
 
 		private string GetProcessorName() {
-			switch(_payment.PaymentSource) {
-				case CreditCardSource.PayConnect:
-					return "PayConnect";
-				case CreditCardSource.PaySimple:
-				case CreditCardSource.PaySimpleACH:
-					return "PaySimple";
-				case CreditCardSource.XServer:
-					return "X-Charge";
-				default:
-					return "Global Payments V1";
-			}
+			return CardApproval.GetProcessor(_payment.PaymentSource);
 		}
 
 		///<summary>The type staff selected, else the one the processor's setup has, else the first: a payment without a type would be an income transfer. Save asks for one that is

@@ -23,11 +23,11 @@ namespace OpenPmsDentalBusiness {
 			StatementAutoSend.PREF_SMS,
 		};
 
-		///<summary>Reads a bool row: a missing row, an empty cache or a blank value reads as defaultValue; any other value as PIn.Bool reads it (Open
-		///Dental stores 1 and 0). Never throws.</summary>
+		///<summary>Reads a bool row: a missing row or a blank value reads as defaultValue; any other value as PIn.Bool reads it (Open
+		///Dental stores 1 and 0). Throws when the database can't say (PrefC.GetRawFilled).</summary>
 		public static bool GetBool(string prefName,bool defaultValue) {
 			Meth.NoCheckMiddleTierRole();
-			return GetBoolFromValue(PrefC.GetRawOrDefault(prefName,null),defaultValue);
+			return GetBoolFromValue(PrefC.GetRawFilled(prefName,null),defaultValue);
 		}
 
 		///<summary>The bool a stored value stands for. Null or blank: defaultValue.</summary>
@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 		///nothing then. Returns true if the stored value changed; the caller signals InvalidType.Prefs and makes the security log entry.</summary>
 		public static bool SetBool(string prefName,bool value,bool defaultValue) {
 			Meth.NoCheckMiddleTierRole();
-			string valueStored=PrefC.GetRawOrDefault(prefName,null);
+			string valueStored=PrefC.GetRawFilled(prefName,null);
 			if(valueStored==null && value==defaultValue) {
 				return false;
 			}
@@ -64,7 +64,7 @@ namespace OpenPmsDentalBusiness {
 		public static bool SetString(string prefName,string value) {
 			Meth.NoCheckMiddleTierRole();
 			value=(value??"").Trim();
-			string valueStored=PrefC.GetRawOrDefault(prefName,null);
+			string valueStored=PrefC.GetRawFilled(prefName,null);
 			if(valueStored==null && value=="") {
 				return false;
 			}

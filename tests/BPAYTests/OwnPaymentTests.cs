@@ -259,10 +259,10 @@ namespace BPAYTests {
 			WithTerminal(RcmJson("'RESULT':'0','RESULTMSG':'Success','APPROVEDAMOUNT':'50.00','TRANSACTIONID':'T77'"),() => listMessages=LedgerWindowRig.Run(() => {
 				FormPayment formPayment=Open(patient,payment);
 				LedgerWindowRig.WithOpen(formPayment,() => {
-					LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditSale,50d,false,"","",0m,null);
+					RunAtTerminal(formPayment,EdgeExpressTransType.CreditSale);
 					Type30(formPayment,patient,payment.PayNum);
 					LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="50.00";
-					LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditVoid,50d,false,"","T77",0m,null);
+					RunAtTerminal(formPayment,EdgeExpressTransType.CreditVoid,"T77");
 				});
 			}));
 			string messages=string.Join("\n",listMessages);

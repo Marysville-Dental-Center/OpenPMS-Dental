@@ -360,17 +360,20 @@ namespace OpenPmsDental {
 			if(_transType.In(PaySimple.TransType.SALE,PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//Only print a receipt if transaction is an approved SALE, RETURN, or VOID			
 				//The isSwiped boolean could be incorrectly set if the user swipes a card and then changes the data that was entered to a different card.
 				bool isVoidingRefund=PIn.Double(textAmount.Text)>0 && _transType==PaySimple.TransType.VOID;
-				apiResponseRetVal.BuildReceiptString(cardNumber,expMonth,expYear,textNameOnCard.Text,_clinicNum,_magstripCardParser!=null,
-					isVoidingRefund:isVoidingRefund);
-				if(checkPrintReceipt.Checked) {
-					PrintReceipt(apiResponseRetVal.TransactionReceipt);
-				}
+				CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. Its receipt could not be made or printed."),() => {
+					apiResponseRetVal.BuildReceiptString(cardNumber,expMonth,expYear,textNameOnCard.Text,_clinicNum,_magstripCardParser!=null,
+						isVoidingRefund:isVoidingRefund);
+					if(checkPrintReceipt.Checked) {
+						PrintReceipt(apiResponseRetVal.TransactionReceipt);
+					}
+				});
 			}
 			if(checkOneTimePayment.Checked) {//not storing the card token
 				return apiResponseRetVal;
 			}
-			UpsertCreditCard(apiResponseRetVal,StringTools.TruncateBeginning(textCardNumber.Text,4).PadLeft(textCardNumber.Text.Length,'X'),CreditCardSource.PaySimple,
-				new DateTime(expYear,expMonth,DateTime.DaysInMonth(expYear,expMonth)));
+			CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. The card or account could not be saved."),() =>
+				UpsertCreditCard(apiResponseRetVal,StringTools.TruncateBeginning(textCardNumber.Text,4).PadLeft(textCardNumber.Text.Length,'X'),CreditCardSource.PaySimple,
+					new DateTime(expYear,expMonth,DateTime.DaysInMonth(expYear,expMonth))));
 			return apiResponseRetVal;
 		}
 
@@ -428,16 +431,23 @@ namespace OpenPmsDental {
 			//The payment's settlement is tracked locally: FormPayment stores the PaySimple payment ID in payment.ExternalId with PaymentStatus
 			//PaySimpleAchPosted, and PaySimpleAchStatusSync asks PaySimple for its status. Nothing is registered anywhere else.
 			if(!_isAddingCard) {
-				apiResponseRetVal.BuildReceiptString(accountNumber,-1,-1,_patient?.GetNameFL(),_clinicNum,wasSwiped: false,isACH:true);
-				if(checkPrintReceiptACH.Checked) {
-					PrintReceipt(apiResponseRetVal.TransactionReceipt);
-				}
+				CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. Its receipt could not be made or printed."),() => {
+					apiResponseRetVal.BuildReceiptString(accountNumber,-1,-1,_patient?.GetNameFL(),_clinicNum,wasSwiped: false,isACH:true);
+					if(checkPrintReceiptACH.Checked) {
+						PrintReceipt(apiResponseRetVal.TransactionReceipt);
+					}
+				});
 			}
 			if(checkOneTimePaymentACH.Checked) {//not storing the account token
 				return apiResponseRetVal;
 			}
 			CreditCardSource source=_creditCard?.CCSource??CreditCardSource.PaySimpleACH;
-			UpsertCreditCard(apiResponseRetVal,StringTools.TruncateBeginning(textCheckSaveNumber.Text,4).PadLeft(textCheckSaveNumber.Text.Length,'*'),source,DateTime.MinValue);
+			string numberMasked=StringTools.TruncateBeginning(textCheckSaveNumber.Text,4).PadLeft(textCheckSaveNumber.Text.Length,'*');
+			if(_isAddingCard) {
+				UpsertCreditCard(apiResponseRetVal,numberMasked,source,DateTime.MinValue);//no money moved
+				return apiResponseRetVal;
+			}
+			CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. The card or account could not be saved."),() => UpsertCreditCard(apiResponseRetVal,numberMasked,source,DateTime.MinValue));
 			return apiResponseRetVal;
 		}
 

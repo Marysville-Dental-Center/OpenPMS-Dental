@@ -460,6 +460,16 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>GetRawOrDefault for whatever is decided or saved by the value: a cache that was just cleared is filled first, and a database that doesn't answer throws, so that the default is never
+		///taken for the stored value. The default without any database (the program's start, a test), and for a missing row.</summary>
+		public static string GetRawFilled(string prefName,string defaultValue) {
+			Meth.NoCheckMiddleTierRole();
+			if(Prefs.DictIsNull() && !DataConnectionBase.DataConnection.HasDatabaseConnection && RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT) {
+				return defaultValue;
+			}
+			return Prefs.GetContainsKey(prefName) ? Prefs.GetOne(prefName).ValueString??defaultValue : defaultValue;
+		}
+
 		///<summary>Stores a preference that is not in the PrefName enum (see GetRawOrDefault): inserts the row the first time, otherwise updates it,
 		///then updates this workstation's cache. Returns true if the value changed. The caller signals InvalidType.Prefs so other workstations reload.
 		///Nothing needs a migration: a missing row reads as the caller's default.</summary>
@@ -469,7 +479,7 @@ namespace OpenPmsDentalBusiness {
 			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName)) {//MA-ROUTE-PREFS: a missing row is made too
 				return Api.PreferencesArea.PreferenceSave.SetText(prefName,newValue);
 			}
-			if(GetRawOrDefault(prefName,null)==newValue) {
+			if(GetRawFilled(prefName,null)==newValue) {
 				return false;
 			}
 			UpsertRawNoCache(prefName,newValue);

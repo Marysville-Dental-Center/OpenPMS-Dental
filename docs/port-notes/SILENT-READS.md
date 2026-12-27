@@ -1,0 +1,65 @@
+# Port note: SILENT-READS, a failed question is no answer
+
+Places where the program caught a failed read (of the database, the OpenPMS API or a file) and went on as if there were nothing there: an empty list, 0, a default. Fixed where something was then saved,
+sent, charged, deleted, printed for a patient or allowed. Display only, a clean-up, or a file that may be missing stays as it was.
+
+**The rule:** in doubt the action stops with a plain sentence, and a line in the program's log (IDs only); nothing is half done. What runs in the background writes the log and tries again the next time.
+
+## Card payments whose payment can't be stored
+
+After a card company approved a sale, a refund or a void, a database that failed at that moment left the card charged, the payment without it, and at best an error message; the next click charged again.
+
+| Step | What the program does now (ledger saved by the program) |
+|---|---|
+| The approval | Written down before anything else is done with the answer (`CardApproval`, `FormPayment.TakeApproval`): one line in the Audit Trail (`CreditCardTerminal`, `FKey` the payment), and in the program's log, folder CardApprovals. Kind, amount and the company's number; never a card number, a token or a name. If the Audit Trail can't be written and the payment can, the payment is stored |
+| The payment | Stored as before. If that fails, the approval is said with its number ("The card was charged. The payment is not recorded yet. Do not run the card again."), and "Try to record it again now?" stores it: nothing twice, also when only a part had been stored. With No the number is shown to copy |
+| The same window | While an approval is open its card buttons and Save offer to store it; closing the window asks, with the number. No card is run by that click |
+| Another window, the next day | Before a card is run, the patient's approvals since yesterday without a payment (`CardApproval.GetOpen`) are offered: save it now, or it is taken care of. They are told by the company's number in the payments' notes, never by amount and day. A refund or void of it since closes it. If the database can't say, no card is run |
+| Voids and refunds | The same, also the void made as the window closes, and X-Web's void and return (`CardNotStoredException`). A Global Payments V1 web refund, void or capture whose answer was lost is asked about before the next one, as a sale is |
+| What comes after the approval | A signature, a receipt or a saved card that fails no longer loses the charge: PayConnect's and PaySimple's windows say it and go on |
+
+When it is stored, a second line in the Audit Trail ends in "Recorded: " and the payment. No table is new or changed. With the ledger saved through the OpenPMS API the API's record of the attempt does the
+same ([api-ledger.md](../specs/api-ledger.md), 4.2), and staff read the same words.
+
+Also: X-Charge's debit return was stored as money received, now as a refund; an expiry date in X-Charge's answer that can't be read no longer loses the charge.
+
+**An insurer's card** in the insurance payment's window: the approval is in the Audit Trail and the window gets the answer, as before; its payment is stored with that window's Save.
+
+## Recurring charges
+
+The program's own run (`RecurringChargerator.SendCharges`) could charge a card and leave no payment, and would have charged it again at the next run. No window calls it: the OpenPMS API's workflow runs the
+practice's recurring charges. It refuses to run now outside the tests that hold the workflow to it. For a practice that ran them in an earlier version, this counts what may be left of it. It changes
+nothing and shows no patient; run it only when the practice's owner asks for it:
+
+```sql
+SELECT 'PaySimple payments of 0.00 by a recurring charge' AS What, COUNT(*) AS HowMany, MIN(PayDate) AS FirstDay, MAX(PayDate) AS LastDay
+FROM payment WHERE IsRecurringCC=1 AND PayAmt=0 AND PaymentSource IN (6,7)
+UNION ALL
+SELECT 'Failed charges whose message has a transaction number or an approval', COUNT(*), MIN(DATE(DateTimeCharge)), MAX(DATE(DateTimeCharge))
+FROM recurringcharge WHERE ChargeStatus=2 AND PayNum=0 AND (ErrorMsg LIKE '%TRANSACTIONID%' OR ErrorMsg LIKE '%Ref Number%' OR ErrorMsg LIKE '%APPROV%')
+UNION ALL
+SELECT 'X-Charge failures after the card was run', COUNT(*), MIN(DATE(DateTimeCharge)), MAX(DATE(DateTimeCharge))
+FROM recurringcharge WHERE ChargeStatus=2 AND PayNum=0 AND ErrorMsg LIKE 'XCharge error:%'
+UNION ALL
+SELECT 'Charges that were started and never finished', COUNT(*), MIN(DATE(DateTimeCharge)), MAX(DATE(DateTimeCharge))
+FROM recurringcharge WHERE ChargeStatus=0 AND DateTimeCharge<CURDATE();
+```
+
+Look up what it counts at the card company before anything is changed.
+
+## Settings read while the settings are being read again
+
+The settings are cleared and read again whenever somebody changes one. Read in that moment, some settings gave their default: a save that compared with it did nothing or wrote the wrong value, and a sales tax
+could be left out. `PrefC.GetRawFilled` reads them first, and fails when the database does. `PrefC.GetRawOrDefault` stays for what must work before there is a database.
+
+## Other money
+
+| Where | Was | Is |
+|---|---|---|
+| Edit Repeating Charge, Add Manual (`RepeatCharges.AddProcForRepeatCharge`) | "Procedure added." when it could not be stored | the error |
+| Fee Schedule Tools, Update Fees (`Procedures.GlobalUpdateFees`) | "Done." when a part of the planned procedures could not be read or changed; after a failure at its start the tool said it was running until the program was restarted | says that not all were changed, and how many; can be run again |
+
+## Tests
+
+`tests/BPAYTests` (`NotStoredCardTests`, `CardApprovalTests`), `tests/M2INSPLANTests` (`InsuranceFixes2DbTests`), `tests/M2RECURTests` (`BackdatingTests`, `RecurUnitTests`), `tests/BSERVERTests`
+(`ReplicationDelayDbTests`). The database refuses with a trigger or a table that is away.

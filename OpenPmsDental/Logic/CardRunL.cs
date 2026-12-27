@@ -197,7 +197,12 @@ namespace OpenPmsDental {
 		}
 
 		public static string GetNotRecordedText(CardRun cardRun) {
-			switch(cardRun.Start.Kind) {
+			return GetNotRecordedText(cardRun.Start.Kind);
+		}
+
+		///<summary>kind: as in CardKinds. The same words with the ledger saved by the program (CardApprovalL).</summary>
+		public static string GetNotRecordedText(string kind) {
+			switch(kind) {
 				case CardKinds.Void:
 					return Lan.g(LAN,"The card transaction was voided. The void is not recorded yet. Do not void it again.");
 				case CardKinds.Refund:

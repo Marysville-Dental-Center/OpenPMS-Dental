@@ -143,6 +143,28 @@ namespace BSERVERTests {
 			Assert.AreEqual(0,ReplicationDelay.GetReadDelayMs(),"Enabled 0: no delay.");
 		}
 
+		///<summary>SILENT-READS: a setting is compared with what is stored, also when the preferences were just cleared; a database that does not answer is no default.</summary>
+		[TestMethod]
+		public void RawPrefs_WithTheCacheCleared_TheStoredValueIsReadFirst() {
+			Assert.IsTrue(OdOptions.SetBool("ForkBServerTestPref2",false,defaultValue:true));
+			Prefs.ClearCache();
+			Assert.IsTrue(OdOptions.SetBool("ForkBServerTestPref2",true,defaultValue:true),"The default is not what is stored.");
+			Assert.AreEqual("1",ServerTestDb.Scalar(_dbPrimary,"SELECT ValueString FROM preference WHERE PrefName='ForkBServerTestPref2'"));
+			Assert.IsTrue(OdOptions.SetBool("ForkBServerTestPref2",false,defaultValue:true));
+			Prefs.ClearCache();
+			Assert.IsFalse(OdOptions.GetBool("ForkBServerTestPref2",defaultValue:true));
+			ServerTestDb.Seed(_dbPrimary,"RENAME TABLE preference TO preference_away");
+			try {
+				Prefs.ClearCache();
+				Assert.Throws<Exception>(() => OdOptions.GetBool("ForkBServerTestPref2",defaultValue:true));
+				Assert.AreEqual("dflt",PrefC.GetRawOrDefault("ForkBServerTestPref2","dflt"),"This one never asks the database.");
+			}
+			finally {
+				ServerTestDb.Seed(_dbPrimary,"RENAME TABLE preference_away TO preference");
+				Prefs.RefreshCache();
+			}
+		}
+
 		[TestMethod]
 		public void RawPrefs_UpsertRawInsertsTheRowAndUpdatesTheCache() {
 			Assert.AreEqual("dflt",PrefC.GetRawOrDefault("ForkBServerTestPref","dflt"));

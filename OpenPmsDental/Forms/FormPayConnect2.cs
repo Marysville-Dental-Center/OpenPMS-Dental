@@ -427,19 +427,24 @@ namespace OpenPmsDental {
 			}
 			bool doShowSignatureLine=true;
 			if(TransType==transType.SALE || TransType==transType.AUTH || TransType==transType.RETURN) {
-				PayConnect2Response signatureResponse=SendSignature();
+				PayConnect2Response signatureResponse=null;
+				CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","PayConnect has answered, and the payment window goes on with it. The signature could not be sent to it."),() => signatureResponse=SendSignature());
 				if(signatureResponse!=null && signatureResponse.SignatureResponse!=null && signatureResponse.SignatureResponse.Status=="Processed") {
 					doShowSignatureLine=false;
 				}
 			}
 			decimal surchargeAmount=_response.AmountSurcharged;
 			//25.1: the receipt names the cardholder: from PayConnect's response, else (for a saved card's token) the name saved on the card.
+			CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","PayConnect has answered, and the payment window goes on with it. Its receipt could not be made or printed."),() => BuildReceipt(magData,doShowSignatureLine,surchargeAmount));
+			return true;
+		}
+
+		private void BuildReceipt(string magData,bool doShowSignatureLine,decimal surchargeAmount) {
 			string cardHolder=PayConnect2.GetCardHolderForReceipt(_response.CardHolder,_didChargeSavedToken ? _creditCard : null);
 			ReceiptStr=PayConnect.BuildReceiptString(TransType,_response.RefNumber,_patient.GetNameFLnoPref(),_response.CardNumber,magData,_response.AuthCode,_response.Description,messages:null,_response.Amount,doShowSignatureLine,_clinicNum,_response.CardType,surchargeAmount:surchargeAmount,cardHolder:cardHolder);
 			if(_isSandbox) {
 				ReceiptStr="SANDBOX TEST - NOT A REAL CHARGE"+Environment.NewLine+ReceiptStr;
 			}
-			return true;
 		}
 
 		///<summary>Handles a call that didn't get a normal answer. NotSent: says nothing was charged and returns false, so the user can try again. It
@@ -918,7 +923,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(!ReceiptStr.IsNullOrEmpty()) {
-				PayConnectL.PrintReceipt(ReceiptStr,_patient);
+				CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","PayConnect has answered, and the payment window goes on with it. Its receipt could not be made or printed."),() => PayConnectL.PrintReceipt(ReceiptStr,_patient));
 			}
 			DialogResult=DialogResult.OK;
 		}

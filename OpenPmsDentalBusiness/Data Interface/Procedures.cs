@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
@@ -37,6 +38,8 @@ namespace OpenPmsDentalBusiness {
 		private static ODThread _odThreadQueueData;
 		///<summary></summary>
 		private static List<long> _listProcNumsMaxForGroups;
+		///<summary>What failed in the run of GlobalUpdateFees, on whichever thread.</summary>
+		private static ConcurrentQueue<Exception> _listExceptionsFeeUpdate=new ConcurrentQueue<Exception>();
 		private static int _totCount;
 		#endregion Global Update Fees Variables
 
@@ -3084,6 +3087,25 @@ namespace OpenPmsDentalBusiness {
 			if(_odThreadQueueData!=null) {
 				throw new ApplicationException("Global update fees tool is already running.");
 			}
+			_listExceptionsFeeUpdate=new ConcurrentQueue<Exception>();
+			long procFeesUpdated;
+			try {
+				procFeesUpdated=GlobalUpdateFeesDirect(listFeesHQ,clinicNumGlobal,progressText);
+			}
+			finally {
+				_odThreadQueueData?.QuitAsync();
+				_odThreadQueueData=null;
+			}
+			if(_listExceptionsFeeUpdate.TryPeek(out Exception exception)) {
+				Logger.WriteLine("Global fee update of clinic "+clinicNumGlobal+": "+_listExceptionsFeeUpdate.Count+" parts failed ("+exception.GetType().Name+"), "+procFeesUpdated+" procedures changed.","FeeUpdate");
+				throw new ApplicationException(Lans.g("FormFeeSchedTools","Not all of the planned procedures got their new fee: the database did not answer every question. Procedures changed:")+" "
+					+procFeesUpdated+".\r\n"+Lans.g("FormFeeSchedTools","Run the update again. A procedure that has its new fee already stays as it is."));
+			}
+			return procFeesUpdated;
+		}
+
+		private static long GlobalUpdateFeesDirect(List<Fee> listFeesHQ,long clinicNumGlobal,string progressText) {
+			Meth.NoCheckMiddleTierRole();//Private; GlobalUpdateFees is at the server already.
 			ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper(("Getting table of fees to update...")
 				,progressBarEventType:ProgBarEventType.TextMsg));
 			Stopwatch s=new Stopwatch();
@@ -3093,14 +3115,16 @@ namespace OpenPmsDentalBusiness {
 			#region Create Thread Queue Data
 			_odThreadQueueData=new ODThread(QueueDataBatches,clinicNumGlobal);
 			_odThreadQueueData.Name="GlobalUpdateFeesQueueDataThread";
-			_odThreadQueueData.AddExceptionHandler(new ODThread.ExceptionDelegate((Exception ex) => { _isQueueDone=true; }));
+			_odThreadQueueData.AddExceptionHandler(new ODThread.ExceptionDelegate((Exception ex) => {
+				_listExceptionsFeeUpdate.Enqueue(ex);
+				_isQueueDone=true;
+			}));
 			_isQueueDone=false;
 			lock(_lockObjQueueThread) {
 				_queueDataTables=new Queue<DataTable>();
 			}
 			_listProcNumsMaxForGroups=GetProcNumMaxForGroups(ROWS_BATCH_MAX_SIZE,new List<ProcStat>() { ProcStat.TP,ProcStat.TPi },clinicNumGlobal);//those the batches read
 			if(_totCount==0 || _listProcNumsMaxForGroups.Count==0) {//not likely to happen, this would mean there are 0 TP procedures in the db, nothing to do
-				_odThreadQueueData=null;
 				return 0;
 			}
 			_odThreadQueueData.Start(true);
@@ -3331,19 +3355,18 @@ namespace OpenPmsDentalBusiness {
 				#endregion Create List of Actions
 				ODThread.RunParallel(listActions,TimeSpan.FromMinutes(30)
 					,onException:new ODThread.ExceptionDelegate((ex) => {
+						_listExceptionsFeeUpdate.Enqueue(ex);
 						//Notify the user what went wrong via the text box.
 						ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper("Error updating ProcFee: "+ex.Message
 							,progressBarEventType:ProgBarEventType.TextMsg));
 				}));//each group of actions gets X minutes.
-				ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper("Fees Updated Successfully",
+				if(_listExceptionsFeeUpdate.IsEmpty) {
+					ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper("Fees Updated Successfully",
 						progressBarEventType:ProgBarEventType.TextMsg));
+				}
 			}//end of try
 			catch(Exception ex) {
-				ex.DoNothing();
-			}
-			finally {
-				_odThreadQueueData?.QuitAsync();
-				_odThreadQueueData=null;
+				_listExceptionsFeeUpdate.Enqueue(ex);
 			}
 			if(ODBuild.IsDebug()) {
 				s.Stop();
@@ -3431,13 +3454,14 @@ namespace OpenPmsDentalBusiness {
 				})).ToList();
 				#endregion Create List of Actions
 				ODThread.RunParallel(listActions,TimeSpan.FromMinutes(30),onException:new ODThread.ExceptionDelegate((ex) => {
+						_listExceptionsFeeUpdate.Enqueue(ex);
 						//Notify the user what went wrong via the text box.
 						ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper("Error getting TP procedures batch: "+ex.Message
 							,progressBarEventType:ProgBarEventType.TextMsg));
 				}));
 			}
 			catch(Exception ex) {
-				ex.DoNothing();//if error happens, just swallow the error and kill the thread
+				_listExceptionsFeeUpdate.Enqueue(ex);//GlobalUpdateFees says that not all of them were read
 			}
 			finally {//always make sure to notify the main thread that the thread is done so the main thread doesn't wait for eternity
 				_isQueueDone=true;

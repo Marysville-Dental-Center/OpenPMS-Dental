@@ -331,7 +331,7 @@ namespace VGPTests {
 			SetUpV2ForRecurring();
 			(Patient patient,CreditCard creditCard)=MakePatientWithCard("vgprc1");
 			_gpFakeHttp.Enqueue(HttpStatusCode.OK,GpSamples.Transaction("TRN_rc1","CAPTURED","3000"));
-			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true);
+			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true };
 			RecurringChargeData recurringChargeData=MakeChargeData(patient,creditCard,30);
 			recurringChargerator.SendCharges(new List<RecurringChargeData> { recurringChargeData },forceDuplicates:false);
 			Assert.AreEqual(RecurringChargeStatus.ChargeSuccessful,recurringChargeData.RecurringCharge.ChargeStatus,
@@ -358,8 +358,8 @@ namespace VGPTests {
 			SetUpV2ForRecurring();
 			(Patient patient,CreditCard creditCard)=MakePatientWithCard("vgprc2");
 			_gpFakeHttp.Enqueue(HttpStatusCode.OK,GpSamples.Transaction("TRN_rc2","CAPTURED","3000"));
-			new RecurringChargerator(new TestLog(),isManual:true).SendCharges(new List<RecurringChargeData> { MakeChargeData(patient,creditCard,30) },false);
-			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true);
+			new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true }.SendCharges(new List<RecurringChargeData> { MakeChargeData(patient,creditCard,30) },false);
+			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true };
 			RecurringChargeData recurringChargeData=MakeChargeData(patient,creditCard,30);
 			recurringChargerator.SendCharges(new List<RecurringChargeData> { recurringChargeData },forceDuplicates:false);
 			Assert.AreEqual(RecurringChargeStatus.ChargeFailed,recurringChargeData.RecurringCharge.ChargeStatus);
@@ -369,7 +369,7 @@ namespace VGPTests {
 			//Forced: charged again.
 			_gpFakeHttp.Enqueue(HttpStatusCode.OK,GpSamples.Transaction("TRN_rc3","CAPTURED","3000"));
 			recurringChargeData=MakeChargeData(patient,creditCard,30);
-			new RecurringChargerator(new TestLog(),isManual:true).SendCharges(new List<RecurringChargeData> { recurringChargeData },forceDuplicates:true);
+			new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true }.SendCharges(new List<RecurringChargeData> { recurringChargeData },forceDuplicates:true);
 			Assert.AreEqual(RecurringChargeStatus.ChargeSuccessful,recurringChargeData.RecurringCharge.ChargeStatus,recurringChargeData.RecurringCharge.ErrorMsg);
 			Assert.AreEqual(2,_gpFakeHttp.ApiRequests.Count);
 		}
@@ -379,7 +379,7 @@ namespace VGPTests {
 			SetUpV2ForRecurring();
 			(Patient patient,CreditCard creditCard)=MakePatientWithCard("vgprc4");
 			_gpFakeHttp.Enqueue(HttpStatusCode.OK,GpSamples.Transaction("TRN_rc4","DECLINED","3000","05"));
-			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true);
+			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true };
 			RecurringChargeData recurringChargeData=MakeChargeData(patient,creditCard,30);
 			recurringChargerator.SendCharges(new List<RecurringChargeData> { recurringChargeData },false);
 			Assert.AreNotEqual(RecurringChargeStatus.ChargeSuccessful,recurringChargeData.RecurringCharge.ChargeStatus);
@@ -394,7 +394,7 @@ namespace VGPTests {
 			SetUpV2ForRecurring();
 			(Patient patient,CreditCard creditCard)=MakePatientWithCard("vgprc5");
 			_gpFakeHttp.Enqueue(HttpStatusCode.InternalServerError,"");
-			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true);
+			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true };
 			RecurringChargeData recurringChargeData=MakeChargeData(patient,creditCard,30);
 			recurringChargerator.SendCharges(new List<RecurringChargeData> { recurringChargeData },false);
 			Assert.AreEqual(RecurringChargeStatus.ChargeFailed,recurringChargeData.RecurringCharge.ChargeStatus);
@@ -408,7 +408,7 @@ namespace VGPTests {
 		private static RecurringChargeData RunOne(RecurringChargeData recurringChargeData,bool isManual,bool forceDuplicates,
 			HashSet<long> setRecurringChargeNumsRetryInDoubt=null)
 		{
-			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual);
+			RecurringChargerator recurringChargerator=new RecurringChargerator(new TestLog(),isManual) { IsForTest=true };
 			if(setRecurringChargeNumsRetryInDoubt!=null) {
 				recurringChargerator.SetRecurringChargeNumsRetryInDoubt=setRecurringChargeNumsRetryInDoubt;
 			}
@@ -642,7 +642,7 @@ namespace VGPTests {
 			SetCredentials(0,"hq-app",APP_KEY_HQ,"acct");//Set up but not enabled.
 			(Patient patient,CreditCard creditCard)=MakePatientWithCard("vgprc6");
 			RecurringChargeData recurringChargeData=MakeChargeData(patient,creditCard,30);
-			new RecurringChargerator(new TestLog(),isManual:true).SendCharges(new List<RecurringChargeData> { recurringChargeData },false);
+			new RecurringChargerator(new TestLog(),isManual:true) { IsForTest=true }.SendCharges(new List<RecurringChargeData> { recurringChargeData },false);
 			Assert.AreEqual(0,_gpFakeHttp.Requests.Count);
 			Assert.AreEqual(0,GetPayments(patient.PatNum).Count);
 		}

@@ -10,6 +10,7 @@ using CodeBase.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
+using CardApproval=OpenPmsDentalBusiness.VendorDirect.CardApproval;
 using CardTransactionToVoid=OpenPmsDentalBusiness.VendorDirect.CardTransactionToVoid;
 
 namespace OpenPmsDental {
@@ -105,21 +106,24 @@ namespace OpenPmsDental {
 				return;
 			}
 			AddNumberOriginal(transactionIdVoid);
-			ApplyGlobalPaymentsV2Result(formGlobalPaymentsV2.ResultOut,formGlobalPaymentsV2.ReceiptOut,formGlobalPaymentsV2.DoSaveCard,config);
+			ApplyGlobalPaymentsV2Result(formGlobalPaymentsV2.ResultOut,formGlobalPaymentsV2.ReceiptOut,formGlobalPaymentsV2.DoSaveCard,config,formGlobalPaymentsV2.IsLogged);
 		}
 
 		///<summary>Puts an approved transaction on this payment: amount (negative for a refund), note, receipt, source, the transaction ID (ExternalId, used
 		///to void it). A void instead adds the negative payment and closes the window. Cancelling the window after a sale or refund voids it
 		///(VoidGlobalPaymentsV2OnClosing), as for the other card processors.</summary>
-		private void ApplyGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config) {
+		private void ApplyGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config,bool isLogged=false) {
 			RunCardTransaction(0,() => {
-				TakeGlobalPaymentsV2Result(result,receipt,doSaveCard,config);
+				TakeGlobalPaymentsV2Result(result,receipt,doSaveCard,config,isLogged);
 				return null;
 			});
 		}
 
-		private void TakeGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config) {
+		///<summary>isLogged: its window has written the Audit Trail's line.</summary>
+		private void TakeGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config,bool isLogged) {
 			string note=GlobalPaymentsV2.BuildPayNote(result);
+			TakeApproval(CreditCardSource.MeetInTheCloudTerminal,result.TransType==GpV2TransType.Void ? CardApproval.KindVoid : result.TransType==GpV2TransType.Refund ? CardApproval.KindRefund
+				: CardApproval.KindSale,(double)result.Amount,result.TransactionId,note,receipt??"",isWritten:isLogged);
 			if(result.TransType==GpV2TransType.Void) {
 				if(_listPaySplits.Count==0) {
 					AddOneSplit();
@@ -257,7 +261,7 @@ namespace OpenPmsDental {
 				result.Outcome=GpV2Outcome.Unknown;
 			}
 			if(!LedgerCalls.IsOn()) {
-				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_payment.PatNum,GlobalPaymentsV2.BuildLogText(result));
+				CardApproval.TryWriteTerminalLine(_payment.PatNum,GlobalPaymentsV2.BuildLogText(result),_payment.PayNum);
 			}
 			if(!result.IsApproved) {
 				EndCard(FormGlobalPaymentsV2.GetCardResult(result));

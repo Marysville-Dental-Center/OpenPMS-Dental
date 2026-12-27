@@ -746,7 +746,7 @@ namespace UnitTests.RecurringCharges_Tests {
 			CreditCard cc=CreditCardT.CreateCard(pat.PatNum,50,DateTime.Today,0);
 			ProcedureT.CreateProcedure(pat,"D0120",ProcStat.C,"0",100);
 			Ledgers.ComputeAging(pat.Guarantor,DateTime.Today);
-			RecurringChargerator charger=new RecurringChargerator(_log,false);
+			RecurringChargerator charger=new RecurringChargerator(_log,false) { IsForTest=true };
 			List<RecurringChargeData> listCharges=charger.FillCharges(new List<Clinic> { });
 			string strRecurringChargesBeginDateTimeExpected="";//Should be blank after recurring charges completes.
 			string strRecurringChargesBeginDateTimeStarting="RecurringChargesBeginDateTime should be blank after running "+suffix;

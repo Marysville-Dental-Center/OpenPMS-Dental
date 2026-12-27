@@ -30,6 +30,8 @@ namespace OpenPmsDental {
 		public XWebResponse XWebResponse_;
 		///<summary>MA-ROUTE-LEDGER: what the return is started with, for its amount. The payment is then made by the OpenPMS API with X-Web's answer.</summary>
 		public Func<decimal,CardStart> FuncMakeCardStart;
+		///<summary>The payment that is given back, 0 when it is not known.</summary>
+		public long PayNumOriginal;
 
 		public FormXWeb(long patNum,CreditCard creditCard,XWebTransactionType xWebTransactionType,bool createPayment,double payAmtOriginal=0) {
 			InitializeComponent();
@@ -140,7 +142,10 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			if(_xWebTransactionType==XWebTransactionType.CreditReturnTransaction) {
 				try {
-					XWebResponse_=XWebs.ReturnPayment(_creditCard.PatNum,textPayNote.Text,amount,_creditCard.CreditCardNum,_createPayment);
+					XWebResponse_=XWebs.ReturnPayment(_creditCard.PatNum,textPayNote.Text,amount,_creditCard.CreditCardNum,_createPayment,PayNumOriginal);
+				}
+				catch(CardNotStoredException ex) {//the money was given back: the caller makes its payment, with or without X-Web's own row
+					XWebResponse_=ex.XWebResponseCur;
 				}
 				catch(ODException ex) {
 					Cursor=Cursors.Default;

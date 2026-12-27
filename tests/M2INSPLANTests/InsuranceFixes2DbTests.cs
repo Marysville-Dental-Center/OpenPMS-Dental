@@ -89,6 +89,31 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(100,Procedures.GetOneProc(procNumCompleted,false).ProcFee,"It is on the patient's ledger.");
 		}
 
+		///<summary>SILENT-READS: a part of the update that the database refused is said, and the tool can be run again.</summary>
+		[TestMethod]
+		public void GlobalUpdateFees_ThatCouldNotWriteEveryFee_SaysSo_AndRunsAgain() {
+			Clinic clinic=NewClinic();
+			FeeSched feeSched=new FeeSched { Description="Synthetic refused "+Next(),FeeSchedType=FeeScheduleType.Normal };
+			FeeScheds.Insert(feeSched);
+			FeeScheds.RefreshCache();
+			long codeNum=PIn.Long(DataCore.GetScalar("SELECT MIN(CodeNum) FROM procedurecode"));
+			Fees.Insert(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=codeNum,Amount=150 });
+			Patient patient=NewPatient();
+			DataCore.NonQ("UPDATE patient SET FeeSched="+POut.Long(feeSched.FeeSchedNum)+" WHERE PatNum="+POut.Long(patient.PatNum));
+			long procNum=NewProc(patient,clinic.ClinicNum,codeNum,100);
+			DataCore.NonQ("CREATE TRIGGER silentfees BEFORE UPDATE ON procedurelog FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'");
+			try {
+				ApplicationException exception=Assert.ThrowsExactly<ApplicationException>(() => Procedures.GlobalUpdateFees(Fees.GetByClinicNum(0),clinic.ClinicNum,clinic.Abbr));
+				StringAssert.Contains(exception.Message,"Not all");
+				Assert.IsFalse(exception.Message.Contains("refused by the test"),exception.Message);
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER silentfees");
+			}
+			Assert.AreEqual(1,Procedures.GlobalUpdateFees(Fees.GetByClinicNum(0),clinic.ClinicNum,clinic.Abbr));
+			Assert.AreEqual(150,Procedures.GetOneProc(procNum,false).ProcFee);
+		}
+
 		[TestMethod]
 		public void GlobalUpdateWriteoffs_AProcedureCompletedMeanwhile_KeepsItsEstimate_AndIsNotCounted() {
 			Clinic clinic=NewClinic();

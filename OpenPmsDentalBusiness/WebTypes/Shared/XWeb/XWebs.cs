@@ -1,4 +1,5 @@
 ﻿using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -41,13 +42,31 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 		///<summary>Void a payment using DTG directly. This is only valid for payments on the same day on which they originated.  Throws exceptions.</summary>
 		public static XWebResponse VoidPayment(long patNum,string payNote,long xWebResponseNum) {
 			Meth.NoCheckMiddleTierRole();
-			return new XWebInputDTGPaymentVoid(patNum,payNote,xWebResponseNum).GenerateOutput();
+			return GenerateOutputGivenBack(new XWebInputDTGPaymentVoid(patNum,payNote,xWebResponseNum));
+		}
+
+		///<summary>X-Web's answer to a void or a refund. When it was made and its rows can't be stored, a CardNotStoredException that says so and can store them; the program writes the approval into the
+		///Audit Trail before them.</summary>
+		private static XWebResponse GenerateOutputGivenBack(XWebInputDTG xWebInputDTG) {
+			try {
+				return xWebInputDTG.GenerateOutput();
+			}
+			catch(Exception ex) when(xWebInputDTG.ApprovalCur!=null) {
+				throw new CardNotStoredException(xWebInputDTG.ApprovalCur,xWebInputDTG.ResponseApproved,xWebInputDTG.StoreAgain,ex);
+			}
+		}
+
+		public static CardApproval MakeApproval(XWebResponse xWebResponse,string kind,long patNum,long payNum,string numberOriginal="",bool isWritten=false) {
+			Meth.NoCheckMiddleTierRole();
+			return new CardApproval(CreditCardSource.XWeb,kind,(decimal)xWebResponse.Amount,xWebResponse.TransactionID,patNum,payNum,isOfPayment:payNum!=0,numberOriginal:numberOriginal,isWritten:isWritten) {
+				Answer=xWebResponse.GetFormattedNote(false) };
 		}
 
 		///<summary>Return a payment amount to a credit card using DTG directly.  Use this when void is not an option or you want to credit directly to the credit card without first having a transaction to void.  Throws exceptions.</summary>
-		public static XWebResponse ReturnPayment(long patNum,string payNote,double amount,long creditCardNum,bool createPayment) {
+		///payNumOriginal: the payment that is given back, 0 when it is not known.
+		public static XWebResponse ReturnPayment(long patNum,string payNote,double amount,long creditCardNum,bool createPayment,long payNumOriginal=0) {
 			Meth.NoCheckMiddleTierRole();
-			return new XWebInputDTGPaymentReturn(patNum,payNote,amount,creditCardNum,createPayment).GenerateOutput();
+			return GenerateOutputGivenBack(new XWebInputDTGPaymentReturn(patNum,payNote,amount,creditCardNum,createPayment,payNumOriginal));
 		}
 
 		///<summary>Delete a credit card from the database and delete it from XWeb repository using DTG directly.  Throws exceptions.</summary>
@@ -389,6 +408,30 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				}
 			}
 			protected abstract XWebTransactionStatus ApprovalStatus { get; }
+			///<summary>A void or a refund that X-Web made, for the staff's program without the OpenPMS API; null for anything else.</summary>
+			public CardApproval ApprovalCur { get; private set; }
+			public XWebResponse ResponseApproved { get; private set; }
+
+			///<summary>What X-Web approved as a void or a refund, null for the other transactions.</summary>
+			protected virtual CardApproval MakeApproval(XWebResponse response) {
+				return null;
+			}
+
+			///<summary>Makes the payment of an approved void or refund. Nothing for the other transactions, and for a refund whose window makes it.</summary>
+			protected virtual void InsertPaymentOfApproval(XWebResponse response) { }
+
+			///<summary>Stores what could not be stored when X-Web answered; nothing twice.</summary>
+			public void StoreAgain() {
+				if(ResponseApproved.PaymentNum==0) {
+					ResponseApproved.PaymentNum=ApprovalCur.GetPayNumStored();
+				}
+				if(ResponseApproved.PaymentNum==0) {
+					InsertPaymentOfApproval(ResponseApproved);
+				}
+				if(ResponseApproved.XWebResponseNum==0) {
+					XWebResponses.Insert(ResponseApproved);
+				}
+			}
 
 			public XWebInputDTG(XWebTransactionType transactionType,long patNum,string payNote) : base(transactionType,patNum) {
 				_payNote=payNote;
@@ -405,6 +448,11 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				}
 				response.PayNote=_payNote;
 				response.TransactionStatus=ApprovalStatus;
+				if(!Api.Ledger.LedgerCalls.IsOn()) {//else the API has the transaction before and after the card is run
+					ResponseApproved=response;
+					ApprovalCur=MakeApproval(response);
+					ApprovalCur?.Write();
+				}
 			}
 		}
 
@@ -516,6 +564,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			}
 			protected override XWebTransactionStatus ApprovalStatus { get { return XWebTransactionStatus.DtgPaymentVoided; } }
 			protected bool _insertPositivePayment=true;
+			private readonly long _payNumOriginal;
 
 			public XWebInputDTGPaymentVoid(long patNum,string payNote,long xWebResponseNum) : base(XWebTransactionType.CreditVoidTransaction,patNum,payNote) {
 				XWebResponse xwr=XWebResponses.GetOne(xWebResponseNum);
@@ -536,6 +585,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 					default:
 						throw new ODException("Voiding invalid transaction type: "+xwr.TransactionType,ODException.ErrorCodes.OtkArgsInvalid);
 				}
+				_payNumOriginal=xwr.PaymentNum;
 				_transactionID=xwr.TransactionID;
 				if(string.IsNullOrEmpty(_transactionID)) {
 					throw new ODException("Invalid TransactionID",ODException.ErrorCodes.OtkArgsInvalid);
@@ -548,7 +598,17 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				if(Api.Ledger.LedgerCalls.IsOn()) {
 					return;//MA-ROUTE-LEDGER: CardRunL sends the result
 				}
-				//Insert Payment, PaySplit, and set FK.
+				InsertPaymentOfApproval(response);
+			}
+
+			protected override CardApproval MakeApproval(XWebResponse response) {
+				CardApproval cardApproval=XWebs.MakeApproval(response,CardApproval.KindVoid,_patNum,_payNumOriginal,_transactionID);
+				cardApproval.Answer=response.GetFormattedNote(_insertPositivePayment);
+				return cardApproval;
+			}
+
+			///<summary>Insert Payment, PaySplit, and set FK.</summary>
+			protected override void InsertPaymentOfApproval(XWebResponse response) {
 				response.PaymentNum=OpenPmsDentalBusiness.Payments.InsertFromXWeb(
 					_patNum,_provNum,_clinicNum,
 					(_insertPositivePayment ? response.Amount : -response.Amount),
@@ -560,12 +620,25 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 		private class XWebInputDTGPaymentReturn:XWebInputDTGPaymentSale {
 			protected override XWebTransactionStatus ApprovalStatus { get { return XWebTransactionStatus.DtgPaymentReturned; } }
 			protected override bool InsertPositivePayment {	get {	return false; } }
-			
+			private readonly long _payNumOriginal;
 
-			public XWebInputDTGPaymentReturn(long patNum,string payNote,double amount,long creditCardNum,bool createPayment) 
+			public XWebInputDTGPaymentReturn(long patNum,string payNote,double amount,long creditCardNum,bool createPayment,long payNumOriginal) 
 				: base(patNum,payNote,amount,creditCardNum,XWebTransactionType.CreditReturnTransaction) 
 			{
 				InsertPaymentOnApproval=createPayment;
+				_payNumOriginal=payNumOriginal;
+			}
+
+			protected override CardApproval MakeApproval(XWebResponse response) {
+				CardApproval cardApproval=XWebs.MakeApproval(response,CardApproval.KindRefund,_patNum,_payNumOriginal);
+				cardApproval.Amount=(decimal)_amount;
+				return cardApproval;
+			}
+
+			protected override void InsertPaymentOfApproval(XWebResponse response) {
+				if(InsertPaymentOnApproval) {
+					response.PaymentNum=OpenPmsDentalBusiness.Payments.InsertFromXWeb(_patNum,_provNum,_clinicNum,-_amount,response.GetFormattedNote(false),"",_ccSource);
+				}
 			}
 		}
 

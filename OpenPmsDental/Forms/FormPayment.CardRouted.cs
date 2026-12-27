@@ -207,6 +207,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			_cardRun=null;
+			_openApproval=null;//from here on the API has it, or this window and this computer until it does
 			if(CardRunL.Record(this,cardRun,cardOutcome)) {
 				return true;
 			}
@@ -329,6 +330,7 @@ namespace OpenPmsDental {
 
 		///<summary>An insurer's card charged or voided: the text goes into the insurance payment's note.</summary>
 		private void RecordInsurersCard(string answer) {
+			_openApproval=null;
 			if(_cardRun!=null) {
 				EndCard(MakeApproved(answer,(double)(_cardRun.Start.Amount??0),"",""));
 			}
@@ -448,6 +450,10 @@ namespace OpenPmsDental {
 		#region Closing the window
 		///<summary>Closing with an approval that the API does not have, or that someone has to check: there is nothing here to void. True when the window may close, null for any other payment.</summary>
 		private bool? IsCloseAllowedUnrecorded() {
+			bool? isCloseAllowed=IsCloseAllowedUnstored();
+			if(isCloseAllowed!=null) {
+				return isCloseAllowed;
+			}
 			EndCardUnknown(isShown:true);
 			if(_isCardToSettle) {
 				return true;

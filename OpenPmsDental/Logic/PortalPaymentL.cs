@@ -77,17 +77,10 @@ namespace OpenPmsDental {
 					}
 					return false;
 				}
-				XWebResponse xWebResponseVoid;
-				try {
-					xWebResponseVoid=XWebs.VoidPayment(patNum,payNote,responseNum); 
-				}
-				catch(ODException ex) {
+				if(!VoidXWeb(owner,patNum,responseNum,PIn.Long(dataRow["PaymentNum"].ToString()),payNote)) {
 					owner.Cursor=Cursors.Default;
-					MessageBox.Show(ex.Message);
 					return false;
 				}
-				owner.Cursor=Cursors.Default;
-				CardVoidL.MakeAccountingTransaction(PIn.Long(dataRow["PaymentNum"].ToString()),Payments.GetPayment(xWebResponseVoid.PaymentNum));
 			}
 			else {
 				Payment payment=Payments.GetPayment(PIn.Long(dataRow["PaymentNum"].ToString()));
@@ -101,6 +94,69 @@ namespace OpenPmsDental {
 			}
 			owner.Cursor=Cursors.Default;
 			MsgBox.Show(owner,"Void successful");
+			return true;
+		}
+
+		///<summary>Voids an X-Web transaction and stores the void. False when it was not voided, or when its payment could not be stored: staff know, and are asked about it before the next one.</summary>
+		public static bool VoidXWeb(Form owner,long patNum,long xWebResponseNum,long payNum,string payNote) {
+			if(!CardApprovalL.AskOpenGivenBack(owner,patNum)) {
+				return false;
+			}
+			XWebResponse xWebResponseVoid;
+			try {
+				xWebResponseVoid=XWebs.VoidPayment(patNum,payNote,xWebResponseNum);
+			}
+			catch(CardNotStoredException ex) {
+				owner.Cursor=Cursors.Default;
+				if(!CardApprovalL.Store(owner,ex.Approval,ex.ActionStore)) {
+					return false;
+				}
+				xWebResponseVoid=ex.XWebResponseCur;
+			}
+			catch(ODException ex) {
+				owner.Cursor=Cursors.Default;
+				MessageBox.Show(ex.Message);
+				return false;
+			}
+			owner.Cursor=Cursors.Default;
+			CardVoidL.MakeAccountingTransaction(payNum,Payments.GetPayment(xWebResponseVoid.PaymentNum));
+			return true;
+		}
+
+		///<summary>The payment of money that X-Web gave back (FormXWeb). False when it could not be stored: staff know, and are asked about it before the next one.</summary>
+		public static bool StoreReturnXWeb(Form owner,Payment payment,XWebResponse xWebResponse) {
+			CardApproval cardApproval=XWebs.MakeApproval(xWebResponse,CardApproval.KindRefund,payment.PatNum,payment.PayNum,isWritten:true);
+			List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
+			Payment paymentReturn=null;
+			bool isTriedBefore=false;
+			if(!CardApprovalL.Store(owner,cardApproval,() => {
+				if(paymentReturn!=null) {
+					return;
+				}
+				long payNumStored=isTriedBefore ? cardApproval.GetPayNumStored() : 0;
+				isTriedBefore=true;
+				paymentReturn=payNumStored!=0 ? Payments.FinishVoidPayment(payment,PaySplits.GetForPayment(payment.PayNum),payNumStored,listReturns)
+					: Payments.InsertReturnXWebPayment(payment,cardApproval.Answer,-xWebResponse.Amount,listReturns:listReturns);
+			})) {
+				return false;
+			}
+			CardApprovalL.LogStored(cardApproval,paymentReturn.PayNum);
+			xWebResponse.PaymentNum=paymentReturn.PayNum;
+			try {
+				if(xWebResponse.XWebResponseNum==0) {//it could not be stored when X-Web answered
+					XWebResponses.Insert(xWebResponse);
+				}
+				else {
+					XWebResponses.Update(xWebResponse);
+				}
+				SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
+					RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
+			}
+			catch(Exception ex) {//the refund and its payment are there: the window closes as after any refund, so nobody runs it again
+				CardApproval.WriteToLogFile("X-Web's row of the refund of patient "+payment.PatNum+", payment "+paymentReturn.PayNum+", not stored ("+ex.GetType().Name+").");
+				FriendlyException.Show(Lan.g("CardApprovalL","The payment is saved, but not everything that goes with it was done."),ex);
+			}
+			FormPayment.ShowReturned(owner,listReturns);
 			return true;
 		}
 
@@ -140,6 +196,7 @@ namespace OpenPmsDental {
 				double amt=PIn.Double(dataRow["Amount"].ToString());
 				using FormXWeb formXWeb=new FormXWeb(patNum,listCreditCards.FirstOrDefault(),XWebTransactionType.CreditReturnTransaction,createPayment:false,amt);
 				formXWeb.LockCardInfo=true;
+				formXWeb.PayNumOriginal=payment?.PayNum??0;
 				formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment?.ClinicNum??0,x) { PatNum=patNum,OriginalPayNum=payment?.PayNum??0,
 					CreditCardNum=listCreditCards[0].CreditCardNum };
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer
@@ -148,17 +205,11 @@ namespace OpenPmsDental {
 					}
 					return false;
 				}
-				if(formXWeb.ShowDialog()==DialogResult.OK) {
-					List<PrepaymentReturn> listReturns=new List<PrepaymentReturn>();
-					Payment paymentReturn=Payments.InsertReturnXWebPayment(payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount),listReturns:listReturns);
-					formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
-					XWebResponses.Update(formXWeb.XWebResponse_);
-					SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
-						RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
-					FormPayment.ShowReturned(owner,listReturns);
-					return true;
+				if(payment==null) {//nothing to store the refund from
+					MsgBox.Show(owner,"This payment no longer exists.");
+					return false;
 				}
-				return false;
+				return CardApprovalL.AskOpenGivenBack(owner,patNum) && formXWeb.ShowDialog()==DialogResult.OK && StoreReturnXWeb(owner,payment,formXWeb.XWebResponse_);
 			}
 			PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()));
 			decimal amount=PIn.Decimal(dataRow["Amount"].ToString());

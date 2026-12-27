@@ -30,6 +30,9 @@ namespace OpenPmsDental {
 			public bool WasCreditCardSuccessful;
 			public DateTime DatePayRecorded;
 			public CardRunResult Result;
+			///<summary>As they were stored before the run, for when they can't be read after it.</summary>
+			public Payment? PaymentStored;
+			public List<PaySplit> ListPaySplitsStored=new List<PaySplit>();
 			///<summary>The payment the new charge was stored as, for the message.</summary>
 			public Payment? PaymentOwn;
 		}
@@ -46,25 +49,34 @@ namespace OpenPmsDental {
 		///transaction. prepaidAmt: an insurer's card, which has no payment here.</summary>
 		private string? RunCardTransaction(double prepaidAmt,Func<string?> funcRun) {
 			_isInsurersCard=prepaidAmt!=0;
+			if(_isCardRunning) {//Global Payments V2: its answer is taken within the run
+				return RunOneCardTransaction(prepaidAmt,funcRun);
+			}
+			if(!IsCardRunAllowed()) {
+				return null;
+			}
+			_isCardRunning=true;
 			try {
 				return RunOneCardTransaction(prepaidAmt,funcRun);
 			}
 			finally {
+				_isCardRunning=false;
 				EndCardUnknown(isShown:true);//MA-ROUTE-LEDGER: nothing is left when the run came to an end of its own
 			}
 		}
 
 		private string? RunOneCardTransaction(double prepaidAmt,Func<string?> funcRun) {
 			if(prepaidAmt!=0 || _approvedPaymentState!=null || !HasApprovedCharge()) {
-				return funcRun();
+				return _approvedPaymentState!=null ? funcRun() : RunCardGuarded(funcRun);
 			}
 			ApprovedPaymentState state=new ApprovedPaymentState {
 				PaymentCopy=_payment.Clone(),Note=textNote.Text,Surcharge=textSurcharge.Text,IndexPayType=listPayType.SelectedIndex,IsDepositAccountShown=comboDepositAccount.Visible,CardAnswer=_cardAnswer,
-				XWebResponseCur=_xWebResponse,ApiResponsePaySimple=_apiResponsePaySimple,WasCreditCardSuccessful=_wasCreditCardSuccessful,DatePayRecorded=_datePayRecorded
+				XWebResponseCur=_xWebResponse,ApiResponsePaySimple=_apiResponsePaySimple,WasCreditCardSuccessful=_wasCreditCardSuccessful,DatePayRecorded=_datePayRecorded,
+				PaymentStored=Payments.GetPayment(_payment.PayNum),ListPaySplitsStored=PaySplits.GetForPayment(_payment.PayNum)
 			};
 			_approvedPaymentState=state;
 			try {
-				return funcRun();
+				return RunCardGuarded(funcRun);//here, so that what fails is stored before the window shows the other payment again
 			}
 			finally {
 				bool isSamePayment=_approvedPaymentState==null;//an adjustment or a capture, which are about this payment
@@ -114,7 +126,7 @@ namespace OpenPmsDental {
 			labelDepositAccount.Visible=state.IsDepositAccountShown;
 			comboDepositAccount.Visible=state.IsDepositAccountShown;
 			if(state.Result!=CardRunResult.None || isAuthorized) {//a transaction was run: the amount and the splits typed for it are not this payment's
-				ShowStoredAmounts();
+				ShowStoredAmounts(state);
 			}
 			if(state.PaymentOwn!=null) {
 				string text=Lan.g(this,"This payment already had an approved card transaction, so the new one was saved as a payment of its own")+": "+state.PaymentOwn.PayAmt.ToStringNetFx("c")+", "
@@ -124,8 +136,18 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The payment's amount, date, type and splits as they are stored, which is as the card was charged.</summary>
-		private void ShowStoredAmounts() {
-			Payment? payment=Payments.GetPayment(_payment.PayNum);
+		private void ShowStoredAmounts(ApprovedPaymentState? state=null) {
+			Payment? payment;
+			List<PaySplit> listPaySplits;
+			try {
+				payment=Payments.GetPayment(_payment.PayNum);
+				listPaySplits=PaySplits.GetForPayment(_payment.PayNum);
+			}
+			catch(Exception ex) when(state!=null) {//the run has not changed them
+				CardApproval.WriteToLogFile("Payment "+_payment.PayNum+" not read after a card run ("+ex.GetType().Name+"): shown as it was before it.");
+				payment=state.PaymentStored;
+				listPaySplits=state.ListPaySplitsStored;
+			}
 			if(payment==null) {
 				return;
 			}
@@ -135,7 +157,7 @@ namespace OpenPmsDental {
 			if(indexPayType>=0) {
 				listPayType.SelectedIndex=indexPayType;
 			}
-			_listPaySplits=PaySplits.GetForPayment(payment.PayNum);
+			_listPaySplits=listPaySplits;
 			_listPaySplitsForSecLog.RemoveAll(x => _listPaySplits.Exists(y => y.SplitNum==x.SplitNum));
 			Reinitialize();
 			textSplitTotal.Text=_listPaySplits.Sum(x => x.SplitAmt).ToStringNetFx("f");
@@ -163,13 +185,36 @@ namespace OpenPmsDental {
 				listPaySplits[i].DatePay=payment.PayDate;
 			}
 			payment.IsSplit=listPaySplits.Count>1;
-			Payments.Insert(payment,listPaySplits);
+			OpenApproval openApproval=_openApproval??new OpenApproval();
+			openApproval.PaymentOwn=payment;
+			openApproval.ListPaySplits=listPaySplits;
+			openApproval.State=state;
+			StoreOwnPayment(openApproval);
+		}
+
+		///<summary>Stores the payment that RecordOwnPayment made. After a failure it can be called again, also when the window shows the other payment again: nothing is stored twice.</summary>
+		private void StoreOwnPayment(OpenApproval openApproval) {
+			Payment payment=openApproval.PaymentOwn!;
+			List<PaySplit> listPaySplits=openApproval.ListPaySplits;
+			ApprovedPaymentState state=openApproval.State!;
+			if(payment.PayNum==0) {
+				Payments.Insert(payment,listPaySplits);
+			}
+			else if(PaySplits.GetForPayment(payment.PayNum).Count==0) {//an earlier try has stored the payment alone
+				PaySplits.InsertMany(payment.PayNum,listPaySplits);
+			}
+			_openApproval=null;
 			state.PaymentOwn=payment;
 			if(_xWebResponse!=null && _xWebResponse!=state.XWebResponseCur) {//Global Payments V1's web page: its answer belongs to the new payment, for X-Web Transactions
 				_xWebResponse.PaymentNum=payment.PayNum;
 				XWebResponses.Update(_xWebResponse);
 			}
-			LogCardCharge(payment.PayNum,payment.PayAmt);
+			if(openApproval.Approval!=null) {
+				CardApprovalL.LogStored(openApproval.Approval,payment.PayNum);
+			}
+			else {
+				LogCardCharge(payment.PayNum,payment.PayAmt);
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,payment.PatNum,Payments.GetSecuritylogEntryText(payment,payment,true,_listDefsPaymentType));
 			ShowReturned(this,PrepaymentsGivenBack.Write(PrepaymentsGivenBack.ForNew(listPaySplits,DateTime.MinValue),payment.PayDate,
 				RecordReferenceText.Of(RecordKind.Payment,payment.PayNum)+", a refund"));

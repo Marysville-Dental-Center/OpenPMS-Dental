@@ -63,14 +63,13 @@ namespace OpenPmsDentalBusiness {
 		///v0.0 kept the setting in the row ForkEraAutoSplitCarcDenials; the fork migration step OdSettingNamesStep moves it here.</summary>
 		public const string PREF_NAME="EraAutoProcessSplitByCarcCodes";
 
-		///<summary>True when the office turned on "Auto split ERAs with CARC denial codes listed above". Reads the preference cache. Never throws.</summary>
+		///<summary>True when the office turned on "Auto split ERAs with CARC denial codes listed above". Reads the preference cache. Throws when the
+		///database can't say.</summary>
 		public static bool IsEnabled() {
 			Meth.NoCheckMiddleTierRole();
+			string valueString=PrefC.GetRawFilled(PREF_NAME,"");
 			try {
-				if(Prefs.DictIsNull() || !Prefs.GetContainsKey(PREF_NAME)) {
-					return false;
-				}
-				return PIn.Bool(Prefs.GetOne(PREF_NAME).ValueString);
+				return PIn.Bool(valueString);
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

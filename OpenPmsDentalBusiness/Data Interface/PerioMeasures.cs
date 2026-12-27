@@ -272,16 +272,12 @@ namespace OpenPmsDentalBusiness{
 			return TermGingMarg;
 		}
 
-		///<summary>The Perio Setup option "Use the term Recession", from the preference cache. False when the cache is not loaded or the database has no
-		///row for it.</summary>
+		///<summary>The Perio Setup option "Use the term Recession", from the preference cache. False when the database has no row for it.</summary>
 		public static bool GetUseRecessionTerm() {
 			Meth.NoCheckMiddleTierRole();
+			string valueString=PrefC.GetRawFilled(PrefNameUseRecessionTerm,"");
 			bool useRecessionTerm=false;
-			ODException.SwallowAnyException(() => {
-				if(!Prefs.DictIsNull() && Prefs.GetContainsKey(PrefNameUseRecessionTerm)) {
-					useRecessionTerm=PIn.Bool(Prefs.GetOne(PrefNameUseRecessionTerm).ValueString);
-				}
-			});
+			ODException.SwallowAnyException(() => useRecessionTerm=PIn.Bool(valueString));//unreadable: off
 			return useRecessionTerm;
 		}
 
@@ -334,7 +330,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The red threshold of the auto Att Ging row, from the preference cache. Null when there is none (see PrefNameRedAttGing).</summary>
 		public static int? GetRedAttGing() {
 			Meth.NoCheckMiddleTierRole();
-			return GetRedAttGingFromValue(PrefC.GetRawOrDefault(PrefNameRedAttGing,null));
+			return GetRedAttGingFromValue(PrefC.GetRawFilled(PrefNameRedAttGing,null));
 		}
 
 		///<summary>The threshold a stored value stands for: a whole number of mm, or null for a missing, blank or unreadable value.</summary>

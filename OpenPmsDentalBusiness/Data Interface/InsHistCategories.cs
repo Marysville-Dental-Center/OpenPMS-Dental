@@ -102,10 +102,10 @@ namespace OpenPmsDentalBusiness {
 		///is read too, in case Open Dental stores a CodeNum. docs/port-notes/ODOPTS.md.</summary>
 		public const string PREF_PERIO_SCALING_CODE="InsHistPerioScalingCode";
 
-		///<summary>The stored setting, trimmed. Blank when the row is missing or the cache is not loaded.</summary>
+		///<summary>The stored setting, trimmed. Blank when the row is missing.</summary>
 		public static string GetPerioScalingCodeSetting() {
 			Meth.NoCheckMiddleTierRole();
-			return (PrefC.GetRawOrDefault(PREF_PERIO_SCALING_CODE,"")??"").Trim();
+			return (PrefC.GetRawFilled(PREF_PERIO_SCALING_CODE,"")??"").Trim();
 		}
 
 		///<summary>The procedure code (as the procedure code list spells it) the setting names, or blank when it is blank or names none.</summary>

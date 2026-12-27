@@ -275,8 +275,8 @@ namespace BPAYTests {
 								formPayment.Close();
 							}
 							else {
-								LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditSale,50d,false,"","",0m,null);
-								LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditVoid,50d,false,"","T77",0m,null);
+								RunAtTerminal(formPayment,EdgeExpressTransType.CreditSale);
+								RunAtTerminal(formPayment,EdgeExpressTransType.CreditVoid,"T77");
 							}
 						});
 					},text => text.Contains("This will void the transaction") ? DialogResult.Yes : (DialogResult?)null,PressSaveOn<FormPayConnect2>));

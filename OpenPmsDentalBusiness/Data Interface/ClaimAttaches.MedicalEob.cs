@@ -20,12 +20,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Prefix of the displayed name of an EOB file attached by the Medical EOB prompt.</summary>
 		public const string MEDICAL_EOB_DISPLAY_PREFIX="MedicalEOB_";
 
-		///<summary>True when "Prompt for Medical EOB on primary claims" is turned on. A missing row, an empty cache or an unreadable value reads as
-		///off.</summary>
+		///<summary>True when "Prompt for Medical EOB on primary claims" is turned on. A missing row or an unreadable value reads as
+		///off; throws when the database can't say.</summary>
 		public static bool IsMedicalEobPromptEnabled() {
 			Meth.NoCheckMiddleTierRole();
+			string valueString=PrefC.GetRawFilled(PREF_NAME_MEDICAL_EOB_PROMPT,null);//preference rows outside PrefName
 			try {
-				string valueString=PrefC.GetRawOrDefault(PREF_NAME_MEDICAL_EOB_PROMPT,null);//B-SERVER's shared helper for preference rows outside PrefName.
 				return valueString!=null && PIn.Bool(valueString);
 			}
 			catch(Exception ex) {
@@ -40,7 +40,7 @@ namespace OpenPmsDentalBusiness {
 		public static bool SetMedicalEobPromptEnabled(bool isEnabled) {
 			Meth.NoCheckMiddleTierRole();
 			string prefName=PREF_NAME_MEDICAL_EOB_PROMPT;
-			if(PrefC.GetRawOrDefault(prefName,null)==null && !isEnabled) {
+			if(PrefC.GetRawFilled(prefName,null)==null && !isEnabled) {
 				return false;
 			}
 			if(IsMedicalEobPromptEnabled()==isEnabled) {

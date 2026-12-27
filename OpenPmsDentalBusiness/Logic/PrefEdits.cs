@@ -164,7 +164,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private bool SavePref(PrefName prefName,string valueNew,Func<bool> funcWrite,string label,Action? actionWritten=null) {
-			return Save(prefName.ToString(),valueNew,() => PrefC.GetRawOrDefault(prefName.ToString(),null),() => {
+			return Save(prefName.ToString(),valueNew,() => PrefC.GetRawFilled(prefName.ToString(),null),() => {
 				if(!funcWrite()) {
 					return false;
 				}

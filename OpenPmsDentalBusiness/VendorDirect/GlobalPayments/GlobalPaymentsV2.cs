@@ -589,6 +589,31 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 			}
 			return text;
 		}
+
+		///<summary>An approved transaction out of its line in the Audit Trail (BuildLogText). kind: as in CardApproval. False for any other line.</summary>
+		public static bool TryParseLogText(string text,out string kind,out decimal amount,out string transactionId) {
+			Meth.NoCheckMiddleTierRole();
+			kind="";
+			amount=0;
+			transactionId="";
+			foreach((GpV2TransType transType,string kindOfType) in new[] { (GpV2TransType.Sale,CardApproval.KindSale),(GpV2TransType.Refund,CardApproval.KindRefund),(GpV2TransType.Void,CardApproval.KindVoid) }) {
+				string start=DisplayName+" "+GetTransTypeText(transType).ToLowerInvariant()+" ";
+				if(text.StartsWith(start,StringComparison.Ordinal)) {
+					kind=kindOfType;
+					text=text.Substring(start.Length);
+					break;
+				}
+			}
+			string outcome=": "+GetOutcomeText(GpV2Outcome.Approved)+", "+Lans.g("GlobalPayments","transaction")+" ";
+			int index=text.LastIndexOf(outcome,StringComparison.Ordinal);
+			if(kind=="" || index<0) {
+				return false;
+			}
+			transactionId=text.Substring(index+outcome.Length).Split(' ')[0].Trim();
+			string amountText=text.Substring(0,index);
+			int indexNext=amountText.IndexOf(", ",StringComparison.Ordinal);
+			return transactionId!="" && decimal.TryParse(indexNext<0 ? amountText : amountText.Substring(0,indexNext),NumberStyles.Currency,CultureInfo.CurrentCulture,out amount);
+		}
 		#endregion Notes, receipts and logs
 	}
 

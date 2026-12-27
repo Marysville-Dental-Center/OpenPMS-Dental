@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		///<summary>Saves one preference, or adds it to the save that is collected. valueNew: as it is stored. funcIsSame: whether a stored value is the new one, as the
 		///preference's Update compares them. Returns true when it is changed (collected: when it differs from what the window showed).</summary>
 		public static bool Set(string prefName,string valueNew,Func<string,bool> funcIsSame) {
-			string? valueStored=PrefC.GetRawOrDefault(prefName,null);
+			string? valueStored=PrefC.GetRawFilled(prefName,null);
 			Collected? collected=_collected;
 			if(collected==null) {
 				if(valueStored!=null && funcIsSame(valueStored)) {
@@ -291,7 +291,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			ReadAgain();
 			List<(List<Item> list,Item item,string? valueNow)> listConflicts=new List<(List<Item>,Item,string?)>();
 			foreach(Item item in collected.ListItems) {
-				listConflicts.Add((collected.ListItems,item,PrefC.GetRawOrDefault(item.PrefName,null)));
+				listConflicts.Add((collected.ListItems,item,PrefC.GetRawFilled(item.PrefName,null)));
 			}
 			foreach(Item item in collected.ListSettings) {
 				listConflicts.Add((collected.ListSettings,item,ForkSettings.GetCachedOrDefault(item.PrefName,null)));

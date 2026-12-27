@@ -352,6 +352,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PaymentCrud.Insert(pay,useExistingPK);
 		}
 
+		///<summary>The patient's payments that were made or changed since then, whatever date they have.</summary>
+		public static List<Payment> GetForPatChangedSince(long patNum,DateTime dateTime) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Payment>>(MethodBase.GetCurrentMethod(),patNum,dateTime);
+			}
+			return Crud.PaymentCrud.SelectMany("SELECT * FROM payment WHERE PatNum="+POut.Long(patNum)+" AND SecDateTEdit>="+POut.DateT(dateTime));
+		}
+
 		///<summary>True if patNum has a completed card payment of exactly amount on date, by any card company. Every sale asks before the card is charged again (owner, 2026-12-24: "Yes, always ask").
 		///The card isn't known before it is read, so "same card" is checked as "same patient". payNumExclude: the payment the sale is started from.</summary>
 		public static bool HasSameCardPaymentOnDate(long patNum,double amount,DateTime date,long payNumExclude) {
@@ -599,6 +607,20 @@ namespace OpenPmsDentalBusiness{
 			paymentVoid.ProcessStatus=processStat;
 			paymentVoid.IsCcCompleted=true;
 			paymentVoid.PayNum=Payments.Insert(paymentVoid);
+			InsertVoidSplits(payment,listPaySplits,paymentVoid,listReturns);
+			return paymentVoid;
+		}
+
+		///<summary>A void whose payment an earlier try has stored, but not its splits: stores what is missing. listPaySplits: those of the payment that was voided.</summary>
+		public static Payment FinishVoidPayment(Payment payment,List<PaySplit> listPaySplits,long payNumVoid,List<PrepaymentReturn> listReturns=null) {
+			Payment paymentVoid=GetPayment(payNumVoid);
+			if(PaySplits.GetForPayment(payNumVoid).Count==0) {
+				InsertVoidSplits(payment,listPaySplits,paymentVoid,listReturns);
+			}
+			return paymentVoid;
+		}
+
+		private static void InsertVoidSplits(Payment payment,List<PaySplit> listPaySplits,Payment paymentVoid,List<PrepaymentReturn> listReturns) {
 			List<PaySplit> listClonedPaySplits=GetSplitsForVoid(listPaySplits,paymentVoid.PayAmt);
 			for(int i=0;i<listClonedPaySplits.Count;i++) {
 				listClonedPaySplits[i].PayNum=paymentVoid.PayNum;
@@ -608,7 +630,6 @@ namespace OpenPmsDentalBusiness{
 			List<PrepaymentReturn> listReturnsWritten=PrepaymentsGivenBack.Write(PrepaymentsGivenBack.ForVoid(listPaySplits,listClonedPaySplits,payment.PayDate),paymentVoid.PayDate,
 				RecordReferenceText.Of(RecordKind.Payment,payment.PayNum)+" voided");
 			listReturns?.AddRange(listReturnsWritten);
-			return paymentVoid;
 		}
 
 		///<summary>BUGS-LEDGER: the splits of a void: the original's with the opposite sign, adding up to amtVoid. A void of part takes the splits in their order until it is used up, as a

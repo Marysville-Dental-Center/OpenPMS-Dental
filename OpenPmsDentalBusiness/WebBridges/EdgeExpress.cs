@@ -752,6 +752,27 @@ namespace OpenPmsDentalBusiness {
 				XWebResponses.Insert(response);
 			}
 
+			///<summary>The row of a void, a refund or a capture. The money has moved when it was approved: its answer goes on to the payment then, whether the row could be stored or not.</summary>
+			private static void FinishEdgeExpressTransaction(XWebResponse response) {
+				try {
+					FinishEdgeExpressUrlRequest(response);
+				}
+				catch(Exception ex) when(response.XWebResponseCode==XWebResponseCodes.Approval) {
+					VendorDirect.CardApproval.WriteToLogFile("The row of transaction "+response.TransactionID+" of patient "+response.PatNum+" was not stored ("+ex.GetType().Name+").");
+				}
+			}
+
+			///<summary>True when a request was sent, or may have been, and its answer did not arrive or can't be read: nobody knows then whether it was done.</summary>
+			public static bool IsAnswerLost(Exception exception) {
+				Meth.NoCheckMiddleTierRole();
+				for(Exception ex=exception;ex!=null;ex=ex.InnerException) {
+					if(ex is WebException || ex is IOException || ex is XmlException) {
+						return PayConnect2.ClassifyFailure(ex)!=PayConnect2.PayConnectRequestOutcome.NotSent;
+					}
+				}
+				return false;
+			}
+
 			///<summary>Converts the XML string result from the EdgeExpress API to an XWebResponse. Throws exceptions.</summary>
 			internal static XWebResponse CreateEdgeExpressXWebResponse(string result,EdgeExpressTransType edgeExpressTransactionType,bool isDirectPay) {
 				XWebResponse xResponse=new XWebResponse();
@@ -993,7 +1014,7 @@ namespace OpenPmsDentalBusiness {
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditVoid,isHostPay:false,isWebPayment,amount:amount,
 						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
-					FinishEdgeExpressUrlRequest(response);
+					FinishEdgeExpressTransaction(response);
 					return response;
 				}
 				catch(Exception ex) {
@@ -1006,7 +1027,7 @@ namespace OpenPmsDentalBusiness {
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditReturn,isHostPay:false,isWebPayment,amount:amount,
 						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
-					FinishEdgeExpressUrlRequest(response);
+					FinishEdgeExpressTransaction(response);
 					return response;
 				}
 				catch(Exception ex) {
@@ -1019,7 +1040,7 @@ namespace OpenPmsDentalBusiness {
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditOnlineCapture,isHostPay:false,isWebPayment,amount:amount,
 						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
-					FinishEdgeExpressUrlRequest(response);
+					FinishEdgeExpressTransaction(response);
 					return response;
 				}
 				catch(Exception ex) {

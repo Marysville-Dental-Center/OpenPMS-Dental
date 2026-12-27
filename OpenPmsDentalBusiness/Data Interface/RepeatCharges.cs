@@ -591,6 +591,7 @@ namespace OpenPmsDentalBusiness {
 					RepeatCharges.Update(repeatCharge);//save the note with the error
 					return new Procedure(); //main thing is this has proc num 0 so we know to skip this procedure
 				}
+				throw;//the charge is not there, or not whole: nobody is told that it was added
 			}
 			return procedure;
 		}

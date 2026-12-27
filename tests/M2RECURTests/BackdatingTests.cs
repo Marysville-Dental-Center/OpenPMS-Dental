@@ -64,6 +64,22 @@ namespace M2RECURTests {
 			CollectionAssert.AreEqual(new List<DateTime> { new DateTime(2026,2,5),new DateTime(2026,3,5) },GetProcDates(patient));
 		}
 
+		///<summary>SILENT-READS: a charge that could not be stored is an error, not a charge that was added.</summary>
+		[TestMethod]
+		public void AChargeThatCannotBeStored_IsNotSaidToBeAdded() {
+			Patient patient=RecurDb.CreatePatient("Refused");
+			RepeatCharge repeatCharge=AddRepeatCharge(patient,DateTime.Today);
+			DataCore.NonQ("CREATE TRIGGER silentcharge BEFORE INSERT ON procedurelog FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'");
+			try {
+				Assert.Throws<Exception>(() => RepeatCharges.AddManualCharge(repeatCharge));
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER silentcharge");
+			}
+			Assert.AreEqual(0,GetProcDates(patient).Count);
+			Assert.AreNotEqual(0L,RepeatCharges.AddManualCharge(repeatCharge).ProcNum);
+		}
+
 		[TestMethod]
 		public void Prevented_NothingBeforeTheRunDate_AndMissedDatesAreNeverPostedLater() {
 			Prefs.UpdateBool(PrefName.RepeatingChargesAllowBackdating,false);

@@ -115,7 +115,8 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///<summary>As the processor names it: AUTH, CreditSale, Purchase; "" when the answer does not say.</summary>
 		private string _type="";
 
-		private string Number {
+		///<summary>Whichever number the answer has.</summary>
+		public string Number {
 			get { return RefNum!="" ? RefNum : TransactionId!="" ? TransactionId : PaySimplePaymentId!="" ? PaySimplePaymentId : GlobalPaymentsV2Id; }
 		}
 
