@@ -42,12 +42,13 @@ How-to: [Take claim snapshots and export CCDs to the HIE](../how-to/take-claim-s
 - **Unchanged:** the program's 13 HIE queueing sites (an insert is not the export); `HieQueues.ProcessQueues` and
   `ClaimSnapshots.CreateClaimSnapShotService` keep their code and tests, with no program caller (nothing is cut); the program still takes
   snapshots itself for Claim Created and Insurance Payment Received.
-- **The reference documents for the API's port:** `tests/EhrTests/Golden/SummaryOfCare/` holds the two synthetic patients' summaries of
+- **The reference documents for the API's port:** `tests/EhrTests/Golden/SummaryOfCare/` holds synthetic patients' summaries of
   care as the HIE export makes them (`EhrCCD.GenerateSummaryOfCare` without validation), made stable by `CdaGeneratedCcdTests.MakeStable`
   (GUIDs numbered in order, times `20261102093000-0500`, offsets `-0500`, codes outside HL7, CDC race, CVX and HCPCS `TEST000n`,
-  `displayName` "TEST display"), and each `value="yyyyMMdd"` of the export's day made `20261102` (`GenerateStableXml`):
-  `SummaryOfCare-PatientA.xml` (with race and a vaccine) and `SummaryOfCare-PatientB-NonAscii.xml` (accents
-  in the names and city). UTF-8 without a BOM, the generator's CRLF line ends, `-text` in `.gitattributes`; the tests compare byte for byte.
+  `displayName` "TEST display", the SNOMED CT code before an allergy's type and a former smoker in the readable part "TEST code"), and
+  each `value="yyyyMMdd"` of the export's day made `20261102` (`GenerateStableXml`): `SummaryOfCare-PatientA.xml` (with race and a
+  vaccine) and `SummaryOfCare-PatientB-NonAscii.xml` (accents in the names and city); and the five `Rule-*.xml`, one for each case of
+  [What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says). UTF-8 without a BOM, the generator's CRLF line ends, `-text` in `.gitattributes`; the tests compare byte for byte.
   The service fetches them from the pinned program commit, applies the same stabilisation to its own document and compares.
 - **The HIE export's reference patient:** `tests/EhrTests/Golden/Generated-SummaryOfCare.xml` is the summary of care of the patient of
   `tests/EhrTests/Golden/Generated-SummaryOfCare.seed.sql`, plain SQL run on an empty database made from `db/init/new-database.sql` (the
@@ -55,12 +56,15 @@ How-to: [Take claim snapshots and export CCDs to the HIE](../how-to/take-claim-s
   the same way and compared byte for byte. The seed's comments say what each row covers: a provider with blank first name and NPI (the
   author and performer get the generator's cleaned copy, the legal authenticator and the encounter table the provider as read); two
   races written 3, 2, 1 and read without `ORDER BY` in key order, so the race in the header is the one written last; eighteen smoking
-  statuses at one moment (more than 16 rows: .NET's introsort orders the ties) and the last one ending on the export's day; vital signs
+  statuses at one moment (more than 16 rows: .NET's introsort orders the ties) and the last one without an end; vital signs
   with halves, a large, a negative and a sub-one value (MariaDB `FLOAT` sends 1234567.5 as 1234570); lab results of every value-type
   spelling the parser takes (and falls back from) with numbers in decimals, negatives, `-0`, E notation and 16 digits, read without
   `ORDER BY` in the order written; and a second patient whose name holds U+0001, for which the generator throws and no document is
   written. The test also pins those row orders as MariaDB returns them. The clock is not fixed (the legacy generator reads
   `DateTime.Now`); the stabilisation replaces what it writes.
+- **The examples of the rule:** the seed's patients 3 to 7, each with its document `SummaryOfCare/Rule-*.xml`: allergies, problems and
+  medications, the problems in the other order, an empty chart, and the other sections, with what has no code or points to a row that is
+  gone ([What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says)).
 - [ui-organization.md](../specs/ui-organization.md) #59; the layout snapshot and the element inventory (`UI-13-inventory.tsv`); the
   how-to and its pictures; the Workflow how-to's practice-jobs section; the release notes.
 

@@ -955,6 +955,18 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A patient's vaccines open again when one of them, or its manufacturer, is no longer in the list of vaccines: it is shown as "(vaccine deleted)" until another one is chosen. The summary of care is made with such a vaccine and
   with one that was not given, and the message to a vaccine registry says which vaccine to correct.
 - The summary of care no longer says "Completed" of a vaccine that was refused, not given or given in part: it says so, with the reason of a refusal, and a refused vaccine no longer counts as given.
+- **The summary of care has every allergy, problem and medication of the chart,** also what has no code: it goes in by its name. The clinical summary, the electronic copy, the patient export and the HIE export are the same
+  document. **Missing before, without a word:** allergies whose type was not one of the three for drugs or whose medication has no RxNorm code, so that a patient with a latex allergy could go out with "None"; problems of another type
+  than Problem, such as Diagnosis; smoking assessments and encounters in another code system; laboratory results without a code. **Send the summary of care again** when another office relies on one you sent.
+- The part of the summary of care that other programs read gives each problem its own status (each had that of the last one), a stopped medication as stopped, no end to what still goes on, a laboratory result its value also when
+  it is text, and the laboratory's own abnormal flag ("normal" stood with every result).
+- The summary of care says "None recorded" for allergies, medications and problems when the chart has none, since it cannot tell "none" from "never asked". Record "No known allergies" as an allergy to say so. A section
+  you leave out says "Not included in this document"; it said "None".
+- A summary of care is made when an allergy, medication, problem, vaccine, procedure code or provider in it is no longer in its list; the warnings name it, and what could not go in.
+- Allergy types have their own SNOMED codes: a food allergy, a food intolerance, and an allergy and an adverse reaction to a substance had each other's, in what is sent and in what is received. What you chose at an allergy
+  stays as it is.
+- Reconcile Medications: a medication that a received summary has twice, stopped once and taken again, comes in as taken; only the stopped one was shown.
+- Reconcile Allergies: an allergy of a received summary that does not say when it began has no date; the day its entry was written stood there.
 - The message to a vaccine registry of a refused vaccine no longer asks for a lot number, and a vaccine that was refused or not given has no amount, lot or route in it. The refusal reason "Other" asks for the reason in the note.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 - Screening groups: the patients are listed, and screened one after the other, in the order in which they were added. Before, a new patient could stand in the place of one who was taken off a list.

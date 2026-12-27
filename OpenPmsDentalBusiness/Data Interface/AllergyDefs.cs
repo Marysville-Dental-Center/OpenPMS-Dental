@@ -237,10 +237,10 @@ namespace OpenPmsDentalBusiness{
 					result="418471000 - Propensity to adverse reactions to food (disorder)";
 					break;
 				case SnomedAllergy.AdverseReactionsToSubstance:
-					result="419199007 - Propensity to adverse reactions to substance (disorder)";
+					result="418038007 - Propensity to adverse reactions to substance (disorder)";
 					break;
 				case SnomedAllergy.AllergyToSubstance:
-					result="418038007 - Allergy to substance (disorder)";
+					result="419199007 - Allergy to substance (disorder)";
 					break;
 				case SnomedAllergy.DrugAllergy:
 					result="416098002 - Drug allergy (disorder)";
@@ -249,10 +249,10 @@ namespace OpenPmsDentalBusiness{
 					result="59037007 - Drug intolerance (disorder)";
 					break;
 				case SnomedAllergy.FoodAllergy:
-					result="235719002 - Food allergy (disorder)";
+					result="414285001 - Food allergy (disorder)";
 					break;
 				case SnomedAllergy.FoodIntolerance:
-					result="420134006 - Food intolerance (disorder)";
+					result="235719002 - Food intolerance (disorder)";
 					break;
 				case SnomedAllergy.None:
 					result="";

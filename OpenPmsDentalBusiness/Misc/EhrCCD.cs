@@ -437,36 +437,36 @@ Body
 				if(!canValidate) {
 					List<string> listIgnoredWarnings=new List<string>();//We only care about errors in this context.
 					//Skip ones that have validation errors. Set bool to false to skip.
-					if(!string.IsNullOrWhiteSpace(ValidateAllergy(pat))) {
+					if(!string.IsNullOrWhiteSpace(ValidateAllergy(pat,listIgnoredWarnings))) {
 						hasAllergy=false;
 					}
-					if(!string.IsNullOrWhiteSpace(ValidateEncounter(pat,date))) {
+					if(!string.IsNullOrWhiteSpace(ValidateEncounter(pat,date,listIgnoredWarnings))) {
 						hasEncounter=false;
 					}
-					if(!string.IsNullOrWhiteSpace(ValidateFunctionalStatus(pat))) {
+					if(!string.IsNullOrWhiteSpace(ValidateFunctionalStatus(pat,listIgnoredWarnings))) {
 						hasFunctionalStatus=false;
 					}
-					if(!string.IsNullOrWhiteSpace(ValidateImmunization(pat))) {
+					if(!string.IsNullOrWhiteSpace(ValidateImmunization(pat,listIgnoredWarnings))) {
 						hasImmunization=false;
 					}
 					//Instructions
-					if(!string.IsNullOrWhiteSpace(ValidateMedication(pat))) {
+					if(!string.IsNullOrWhiteSpace(ValidateMedication(pat,listIgnoredWarnings))) {
 						hasMedication=false;
 					}
-					if(!string.IsNullOrWhiteSpace(ValidatePlanOfCare(pat,date))) {
+					if(!string.IsNullOrWhiteSpace(ValidatePlanOfCare(pat,date,listIgnoredWarnings))) {
 						hasPlanOfCare=false;
 					}
 					if(!string.IsNullOrWhiteSpace(ValidateProblem(pat,listIgnoredWarnings))) {
 						hasProblem=false;
 					}
-					if(!string.IsNullOrWhiteSpace(ValidateProcedure(pat,date))) {
+					if(!string.IsNullOrWhiteSpace(ValidateProcedure(pat,date,listIgnoredWarnings))) {
 						hasProcedure=false;
 					}
 					//Reason for Referral
-					if(!string.IsNullOrWhiteSpace(ValidateLabResults(pat))) {
+					if(!string.IsNullOrWhiteSpace(ValidateLabResults(pat,listIgnoredWarnings))) {
 						hasResult=false;
 					}
-					if(!string.IsNullOrWhiteSpace(ValidateSocialHistory(pat))) {
+					if(!string.IsNullOrWhiteSpace(ValidateSocialHistory(pat,listIgnoredWarnings))) {
 						hasSocialHistory=false;
 					}
 					if(!string.IsNullOrWhiteSpace(ValidateVitalsSign(pat,date))) {
@@ -581,32 +581,9 @@ Allergies
 				Start("tbody");
 				for(int i=0;i<listAllergiesFiltered.Count;i++) {
 					Allergy allergy=listAllergiesFiltered[i];
-					if(allergy.PatNum==0) {
-						allergyDef=new AllergyDef();
-					}
-					else {
-						allergyDef=AllergyDefs.GetOne(allergy.AllergyDefNum);
-					}
+					allergyDef=GetAllergyDef(allergy);
 					Start("tr");
-					//if(allergyDef.SnomedAllergyTo!="") {//Is Snomed allergy.
-					//	Snomed snomedAllergyTo=Snomeds.GetByCode(allergyDef.SnomedAllergyTo);
-					//	_w.WriteElementString("td",snomedAllergyTo.SnomedCode+" - "+snomedAllergyTo.Description);
-					//}
-					//else {//Medication allergy
-					Medication med;
-					if(allergyDef.MedicationNum==0) {
-						if(allergyDef.UniiCode=="") {
-							_w.WriteElementString("td","");
-						}
-						else {
-							_w.WriteElementString("td",allergyDef.UniiCode+" - "+allergyDef.Description);
-						}
-					}
-					else {
-						med=Medications.GetMedication(allergyDef.MedicationNum);
-						_w.WriteElementString("td",med.RxCui.ToString()+" - "+med.MedName);
-					}
-					//}
+					_w.WriteElementString("td",GetSubstance(allergyDef));
 					_w.WriteElementString("td",allergy.Reaction);
 					_w.WriteElementString("td",AllergyDefs.GetSnomedAllergyDesc(allergyDef.SnomedType));
 					_w.WriteElementString("td",allergy.StatusIsActive?"Active":"Inactive");
@@ -616,21 +593,44 @@ Allergies
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextEmpty(hasAllergy));
 			}
 			End("text");
-			if(listAllergiesFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
-				Allergy al=new Allergy();
-				listAllergiesFiltered.Add(al);
+			if(listAllergiesFiltered.Count==0) {//At least one entry is required: one that says that there is no information.
+				string nullFlavor=hasAllergy ? "NI" : NOT_INCLUDED;
+				Start("entry","typeCode","DRIV");
+				Start("act","classCode","ACT","moodCode","EVN","nullFlavor",nullFlavor);
+				TemplateId("2.16.840.1.113883.10.20.22.4.30");//Allergy Problem Act template
+				StartAndEnd("id","nullFlavor",nullFlavor);
+				StartAndEnd("code","code","48765-2","codeSystem",strCodeSystemLoinc,"codeSystemName",strCodeSystemNameLoinc,"displayName","Allergies and adverse reactions");
+				StartAndEnd("statusCode","code","completed");
+				IntervalNoInformation(hasAllergy,hasHigh:true);
+				Start("entryRelationship","typeCode","SUBJ");
+				Start("observation","classCode","OBS","moodCode","EVN","nullFlavor",nullFlavor);
+				TemplateId("2.16.840.1.113883.10.20.22.4.7");//Allergy Observation template
+				StartAndEnd("id","nullFlavor",nullFlavor);
+				StartAndEnd("code","code","ASSERTION","codeSystem","2.16.840.1.113883.5.4");
+				StartAndEnd("statusCode","code","completed");
+				StartAndEnd("effectiveTime","nullFlavor",hasAllergy ? "UNK" : NOT_INCLUDED);
+				Start("value");
+				_w.WriteAttributeString("xsi","type",null,"CD");
+				Attribs("code","420134006","displayName","Adverse reaction","codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+				End("value");
+				Start("participant","typeCode","CSM");
+				Start("participantRole","classCode","MANU");
+				Start("playingEntity","classCode","MMAT");
+				StartAndEnd("code","nullFlavor",nullFlavor);
+				End("playingEntity");
+				End("participantRole");
+				End("participant");
+				End("observation");
+				End("entryRelationship");
+				End("act");
+				End("entry");
 			}
 			for(int i=0;i<listAllergiesFiltered.Count;i++) {
 				Allergy allergy=listAllergiesFiltered[i];
-				if(allergy.PatNum==0) {
-					allergyDef=new AllergyDef();
-				}
-				else {
-					allergyDef=AllergyDefs.GetOne(allergy.AllergyDefNum);
-				}
+				allergyDef=GetAllergyDef(allergy);
 				string allergyType="";
 				string allergyTypeName="";
 				#region Allergy Type
@@ -643,11 +643,11 @@ Allergies
 					allergyTypeName="Propensity to adverse reaction to food";
 				}
 				else if(allergyDef.SnomedType==SnomedAllergy.AdverseReactionsToSubstance) {
-					allergyType="419199007";
+					allergyType="418038007";
 					allergyTypeName="Propensity to adverse reaction to substance";
 				}
 				else if(allergyDef.SnomedType==SnomedAllergy.AllergyToSubstance) {
-					allergyType="418038007";
+					allergyType="419199007";
 					allergyTypeName="Allergy to substance";
 				}
 				else if(allergyDef.SnomedType==SnomedAllergy.DrugAllergy) {
@@ -666,13 +666,9 @@ Allergies
 					allergyType="235719002";
 					allergyTypeName="Food intolerance";
 				}
-				else if(allergyDef.SnomedType==SnomedAllergy.AdverseReactions) {
+				else {//AdverseReactions, and an allergy whose type nobody chose: the general code.
 					allergyType="420134006";
 					allergyTypeName="Adverse reaction";
-				}
-				else {
-					allergyType="";
-					allergyTypeName="None";
 				}
 				#endregion
 				Start("entry","typeCode","DRIV");
@@ -687,18 +683,13 @@ Allergies
 				else {
 					StartAndEnd("statusCode","code","completed");
 				}
-				Start("effectiveTime");
-				if(allergy.DateTStamp.Year<1880) {
-					StartAndEnd("low","nullFlavor","UNK");
-					StartAndEnd("high","nullFlavor","UNK");
-				}
-				else if(allergy.StatusIsActive) {
-					StartAndEnd("low","value",allergy.DateTStamp.ToString("yyyyMMdd"));
-					StartAndEnd("high","nullFlavor","UNK");
+				Start("effectiveTime");//When it was written down as active, or as inactive. Without a high it goes on.
+				if(allergy.StatusIsActive) {
+					DateElement("low",allergy.DateTStamp);
 				}
 				else {
 					StartAndEnd("low","nullFlavor","UNK");
-					StartAndEnd("high","value",allergy.DateTStamp.ToString("yyyyMMdd"));
+					DateElement("high",allergy.DateTStamp);
 				}
 				End("effectiveTime");
 				Start("entryRelationship","typeCode","SUBJ");
@@ -708,15 +699,20 @@ Allergies
 				Guid();
 				StartAndEnd("code","code","ASSERTION","codeSystem","2.16.840.1.113883.5.4");//Fixed Value
 				StartAndEnd("statusCode","code","completed");//fixed value (required)
-				StartAndEnd("effectiveTime","nullFlavor","UNK");//We have no field to store the date the allergy became active. DateTStamp is not the same as the active date.
-				Start("value");
-				_w.WriteAttributeString("xsi","type",null,"CD");
-				if(allergyDef.SnomedType==SnomedAllergy.None) {
-					Attribs("nullFlavor","UNK");
+				if(allergy.DateAdverseReaction.Year<1880 && allergy.StatusIsActive) {
+					StartAndEnd("effectiveTime","nullFlavor","UNK");//DateTStamp is not the date the allergy became active.
 				}
 				else {
-					Attribs("code",allergyType,"displayName",allergyTypeName,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+					Start("effectiveTime");
+					DateElement("low",allergy.DateAdverseReaction);
+					if(!allergy.StatusIsActive) {
+						StartAndEnd("high","nullFlavor","UNK");//It has ended. The chart does not say when.
+					}
+					End("effectiveTime");
 				}
+				Start("value");
+				_w.WriteAttributeString("xsi","type",null,"CD");
+				Attribs("code",allergyType,"displayName",allergyTypeName,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
 				End("value");
 				Start("participant","typeCode","CSM");
 				Start("participantRole","classCode","MANU");
@@ -726,13 +722,28 @@ Allergies
 				//Or the ValueSet 2.16.840.1.113883.3.88.12.80.17 Medication Clinical Drug (code system: RxNorm 2.16.840.1.113883.6.88). Example: 313850	RxNorm	Amoxicillin 40 MG/ML Oral Suspensionv 
 				//In an allergy to a class of medications the code SHALL be selected from the ValueSet 2.16.840.1.113883.3.88.12.80.18 Medication Drug Class (code system: NDF-RT 2.16.840.1.113883.3.26.1.5). Example: 2-Propanol, Inhibitors
 				//In an allergy to a food or other substance the code SHALL be selected from the ValueSet 2.16.840.1.113883.3.88.12.80.20 Ingredient Name (code system: Unique Ingredient Identifier (UNII) 2.16.840.1.113883.4.9). Example: Peanut, Red 40
-				if(allergyDef.MedicationNum==0) {//Unique Ingredient Identifier (UNII codes)
-					if(allergyDef.UniiCode=="") {
-						StartAndEnd("code","nullFlavor","UNK");
+				Medication medication=Medications.GetMedication(allergyDef.MedicationNum);//Null without one, or when its row is gone.
+				if(GetRxCui(medication)!=0) {//Medication Brand Name or Medication Clinical Drug (RxNorm codes)
+					string medName=string.IsNullOrWhiteSpace(medication.MedName) ? allergyDef.Description : medication.MedName;
+					Start("code","code",medication.RxCui.ToString(),"displayName",medName,"codeSystem",strCodeSystemRxNorm,"codeSystemName",strCodeSystemNameRxNorm);
+					if(!IsSameName(medName,allergyDef.Description)) {
+						_w.WriteElementString("originalText",allergyDef.Description);
 					}
-					else {
-						StartAndEnd("code","code",allergyDef.UniiCode,"displayName",allergyDef.Description,"codeSystem",strCodeSystemUnii,"codeSystemName",strCodeSystemNameUnii);
+					if(!string.IsNullOrWhiteSpace(allergyDef.UniiCode)) {
+						StartAndEnd("translation","code",allergyDef.UniiCode,"displayName",allergyDef.Description,"codeSystem",strCodeSystemUnii,"codeSystemName",strCodeSystemNameUnii);
 					}
+					End("code");
+				}
+				else if(!string.IsNullOrWhiteSpace(allergyDef.UniiCode)) {//Unique Ingredient Identifier (UNII codes)
+					StartAndEnd("code","code",allergyDef.UniiCode,"displayName",allergyDef.Description,"codeSystem",strCodeSystemUnii,"codeSystemName",strCodeSystemNameUnii);
+				}
+				else {//Without a code it goes by its name. The code system says that it is a medication.
+					Start("code","nullFlavor","UNK");
+					if(allergyDef.MedicationNum!=0) {
+						Attribs("codeSystem",strCodeSystemRxNorm,"codeSystemName",strCodeSystemNameRxNorm);
+					}
+					_w.WriteElementString("originalText",GetSubstance(allergyDef));
+					End("code");
 				}
 				//else if() {//Medication Drug Class (NDF-RT codes) //TODO: We need a UI box for this in allergy def.
 				//Current work around is (per js on 10/02/2013):
@@ -743,10 +754,6 @@ Allergies
 				//If you are using paper Rx and you are trying to generate allergy warnings, then you also enter any specific medications that you might prescribe.
 				//For example, you might enter an allergy for Vicoprofen.
 				//}
-				else {//Medication Brand Name or Medication Clinical Drug (RxNorm codes)
-					Medication med=Medications.GetMedication(allergyDef.MedicationNum);
-					StartAndEnd("code","code",med.RxCui.ToString(),"displayName",med.MedName,"codeSystem",strCodeSystemRxNorm,"codeSystemName",strCodeSystemNameRxNorm);
-				}
 				End("playingEntity");
 				End("participantRole");
 				End("participant");
@@ -757,13 +764,7 @@ Allergies
 				StartAndEnd("code","code","33999-4","codeSystem",strCodeSystemLoinc,"codeSystemName",strCodeSystemNameLoinc,"displayName","Status");
 				StartAndEnd("statusCode","code","completed");//fixed value (required)
 				string status=allergy.StatusIsActive?"Active":"Inactive";
-				if(allergy.AllergyNum==0) {
-					Start("value");
-					_w.WriteAttributeString("xsi","type",null,"CE");
-					Attribs("nullFlavor","UNK");
-					End("value");
-				}
-				else if(status=="Active") {
+				if(status=="Active") {
 					Start("value");
 					_w.WriteAttributeString("xsi","type",null,"CE");
 					Attribs("code","55561003","codeSystem",strCodeSystemSnomed,"displayName",status);
@@ -777,7 +778,7 @@ Allergies
 				}
 				End("observation");
 				End("entryRelationship");
-				Start("entryRelationship","typeCode","SUBJ","inversionInd","true");
+				Start("entryRelationship","typeCode","MFST","inversionInd","true");//CONF:7907
 				Start("observation","classCode","OBS","moodCode","EVN");
 				_w.WriteComment("Reaction Observation template");
 				TemplateId("2.16.840.1.113883.10.20.22.4.9");
@@ -785,26 +786,15 @@ Allergies
 				StartAndEnd("code","code","ASSERTION","codeSystem","2.16.840.1.113883.5.4");
 				StartAndEnd("statusCode","code","completed");//fixed value (required)
 				Start("effectiveTime");
-				if(allergy.DateTStamp.Year<1880) {
-					StartAndEnd("low","nullFlavor","UNK");
-				}
-				else if(allergy.StatusIsActive) {
-					StartAndEnd("low","value",allergy.DateTStamp.ToString("yyyyMMdd"));
-				}
-				else {
-					StartAndEnd("low","nullFlavor","UNK");
-				}
+				DateElement("low",allergy.DateAdverseReaction);
 				End("effectiveTime");
-				if(String.IsNullOrEmpty(allergy.SnomedReaction)) {
-					Start("value");
-					_w.WriteAttributeString("xsi","type",null,"CD");
-					Attribs("nullFlavor","UNK");
-					End("value");
+				if(string.IsNullOrWhiteSpace(allergy.SnomedReaction)) {
+					ValueNoCode("CD","UNK",allergy.Reaction);
 				}
 				else {
 					Start("value");
 					_w.WriteAttributeString("xsi","type",null,"CD");
-					Attribs("code",allergy.SnomedReaction,"codeSystem",strCodeSystemSnomed,"displayName",allergy.Reaction);
+					AttribsCode(allergy.SnomedReaction,strCodeSystemSnomed,"",string.IsNullOrWhiteSpace(allergy.Reaction) ? GetCodeDescription("SNOMEDCT",allergy.SnomedReaction) : allergy.Reaction);
 					End("value");
 				}
 				End("observation");
@@ -851,19 +841,9 @@ Encounters
 				Start("tbody");
 				for(int i=0;i<listEncountersFiltered.Count;i++) {
 					Start("tr");
-					if(listEncountersFiltered[i].ProvNum==0) {
-						_w.WriteElementString("td","");
-					}
-					else {
-						_w.WriteElementString("td",Providers.GetProv(listEncountersFiltered[i].ProvNum).GetFormalName());
-					}
-					Snomed snomedDiagnosis=Snomeds.GetByCode(listEncountersFiltered[i].CodeValue);
-					if(snomedDiagnosis==null) {//Could be null if the code was imported from another EHR.
-						_w.WriteElementString("td","");
-					}
-					else {
-						_w.WriteElementString("td",snomedDiagnosis.SnomedCode+" - "+snomedDiagnosis.Description);
-					}
+					Provider provider=Providers.GetProv(listEncountersFiltered[i].ProvNum);
+					_w.WriteElementString("td",provider==null ? "" : provider.GetFormalName());//"" without one, or when its row is gone.
+					_w.WriteElementString("td",GetCodeName(listEncountersFiltered[i].CodeSystem,listEncountersFiltered[i].CodeValue));
 					if(listEncountersFiltered[i].DateEncounter.Year<1880) {
 						_w.WriteElementString("td","");
 					}
@@ -877,10 +857,13 @@ Encounters
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasEncounter));
 			}
 			End("text");
-			if(listEncountersFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(!hasEncounter) {
+				GenerateCcdEntryNotIncluded("encounter","ENC","2.16.840.1.113883.10.20.22.4.49");
+			}
+			else if(listEncountersFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
 				Encounter enc=new Encounter();
 				listEncountersFiltered.Add(enc);
 			}
@@ -968,19 +951,16 @@ Encounters
 				//then the high element SHALL be present, and the nullFlavor attribute SHALL be set to 'UNK'.
 				//Therefore, the existence of an high element within a problem does indicate that the problem has been resolved."
 				End("effectiveTime");
-				Snomed snomedDiagnosis=Snomeds.GetByCode(listEncountersFiltered[i].CodeValue);
-				if(snomedDiagnosis==null) {
+				if(listEncountersFiltered[i].CodeSystem!="SNOMEDCT" || string.IsNullOrWhiteSpace(listEncountersFiltered[i].CodeValue)) {
 					Start("value");
 					_w.WriteAttributeString("xsi","type",null,"CD");
-					Attribs("nullFlavor","UNK");
+					GenerateCcdOtherCode(listEncountersFiltered[i].CodeSystem,listEncountersFiltered[i].CodeValue);
 					End("value");
 				}
 				else {
 					Start("value");
 					_w.WriteAttributeString("xsi","type",null,"CD");
-					//The format only allows SNOMED and ICD10 code systems. If we support ICD10 in the future, then the value must be specified in a special manner. SNOMED appears to be preferred. See the guide for details.
-					//Snomed snomedDiagnosis=Snomeds.GetByCode(listEncountersFiltered[i].CodeValue);
-					Attribs("code",snomedDiagnosis.SnomedCode,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed,"displayName",snomedDiagnosis.Description);
+					AttribsSnomed(listEncountersFiltered[i].CodeValue,isNameFirst:false);
 					End("value");
 				}
 				End("observation");
@@ -1025,21 +1005,9 @@ Functional and Cognitive Status
 				End("thead");
 				Start("tbody");
 				for(int i=0;i<listProblemsFiltered.Count;i++) {
-					DiseaseDef diseaseDef=null;
-					Snomed snomedProblem=null;
-					if(listProblemsFiltered[i].DiseaseDefNum>0) {
-						diseaseDef=DiseaseDefs.GetItem(listProblemsFiltered[i].DiseaseDefNum);
-						if(diseaseDef!=null && !String.IsNullOrEmpty(diseaseDef.SnomedCode)) {
-							snomedProblem=Snomeds.GetByCode(diseaseDef.SnomedCode);
-						}
-					}
 					Start("tr");
-					if(diseaseDef==null || snomedProblem==null) {
-						_w.WriteElementString("td","");
-					}
-					else {
-						_w.WriteElementString("td",snomedProblem.SnomedCode+" - "+snomedProblem.Description);
-					}
+					string problemName=GetProblemName(listProblemsFiltered[i],out string snomedCode);
+					_w.WriteElementString("td",snomedCode=="" ? problemName : snomedCode+" - "+problemName);
 					if(listProblemsFiltered[i].FunctionStatus==FunctionalStatus.FunctionalResult || listProblemsFiltered[i].FunctionStatus==FunctionalStatus.CognitiveResult) {
 						DateText("td",listProblemsFiltered[i].DateStart);
 					}
@@ -1058,26 +1026,19 @@ Functional and Cognitive Status
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasFunctionalStatus));
 			}
 			End("text");
-			if(listProblemsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(listProblemsFiltered.Count==0 && hasFunctionalStatus) {//An empty entry. A section that was left out of the document has none, because none is required here.
 				Disease dis=new Disease();
 				dis.FunctionStatus=FunctionalStatus.FunctionalProblem;//Just needs a version other than problem.
 				listProblemsFiltered.Add(dis);
 			}
 			for(int i=0;i<listProblemsFiltered.Count;i++) {
-				DiseaseDef diseaseDef=null;
-				Snomed snomedProblem=null;
+				string problemName="";
+				string snomedCode="";
 				if(listProblemsFiltered[i].PatNum!=0) {
-					diseaseDef=DiseaseDefs.GetItem(listProblemsFiltered[i].DiseaseDefNum);
-					snomedProblem=Snomeds.GetByCode(diseaseDef.SnomedCode);
-				}
-				if(diseaseDef==null) {
-					diseaseDef=new DiseaseDef();
-				}
-				if(snomedProblem==null) {
-					snomedProblem=new Snomed();
+					problemName=GetProblemName(listProblemsFiltered[i],out snomedCode);
 				}
 				Start("entry","typeCode","DRIV");
 				Start("observation","classCode","OBS","moodCode","EVN");
@@ -1093,16 +1054,16 @@ Functional and Cognitive Status
 					else {
 						DateElement("effectiveTime",listProblemsFiltered[i].DateStart);
 					}
-					if(String.IsNullOrEmpty(snomedProblem.SnomedCode)) {
+					if(snomedCode=="") {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("nullFlavor","UNK");
+						GenerateCcdOtherCode(problemName,GetProblemCodesIcd(listProblemsFiltered[i]));
 						End("value");
 					}
 					else {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("code",snomedProblem.SnomedCode,"displayName",snomedProblem.Description,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+						Attribs("code",snomedCode,"displayName",problemName,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
 						End("value");
 					}
 				}
@@ -1118,16 +1079,16 @@ Functional and Cognitive Status
 					else {
 						DateElement("effectiveTime",listProblemsFiltered[i].DateStart);
 					}
-					if(String.IsNullOrEmpty(snomedProblem.SnomedCode)) {
+					if(snomedCode=="") {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("nullFlavor","UNK");
+						GenerateCcdOtherCode(problemName,GetProblemCodesIcd(listProblemsFiltered[i]));
 						End("value");
 					}
 					else {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("code",snomedProblem.SnomedCode,"displayName",snomedProblem.Description,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+						Attribs("code",snomedCode,"displayName",problemName,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
 						End("value");
 					}
 				}
@@ -1146,23 +1107,20 @@ Functional and Cognitive Status
 					}
 					//"If the problem is known to be resolved, but the date of resolution is not known, then the high element SHALL be present, and 
 					//the nullFlavor attribute SHALL be set to 'UNK'. Therefore, the existence of an high element within a problem does indicate that the problem has been resolved."
-					if(listProblemsFiltered[i].DateStop.Year<1880) {
-						StartAndEnd("high","nullFlavor","UNK");
-					}
-					else {
-						DateElement("high",listProblemsFiltered[i].DateStop);
+					if(listProblemsFiltered[i].ProbStatus!=ProblemStatus.Active) {//A high, even an unknown one, says that the problem has ended.
+						DateElement("high",GetDateStop(listProblemsFiltered[i].DateStart,listProblemsFiltered[i].DateStop));
 					}
 					End("effectiveTime");
-					if(String.IsNullOrEmpty(snomedProblem.SnomedCode)) {
+					if(snomedCode=="") {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("nullFlavor","UNK");
+						GenerateCcdOtherCode(problemName,GetProblemCodesIcd(listProblemsFiltered[i]));
 						End("value");
 					}
 					else {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("code",snomedProblem.SnomedCode,"displayName",snomedProblem.Description,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+						Attribs("code",snomedCode,"displayName",problemName,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
 						End("value");
 					}
 				}
@@ -1181,23 +1139,20 @@ Functional and Cognitive Status
 					else {
 						DateElement("low",listProblemsFiltered[i].DateStart);
 					}
-					if(listProblemsFiltered[i].DateStop.Year<1880) {
-						StartAndEnd("high","nullFlavor","UNK");
-					}
-					else {
-						DateElement("high",listProblemsFiltered[i].DateStop);
+					if(listProblemsFiltered[i].ProbStatus!=ProblemStatus.Active) {//A high, even an unknown one, says that the problem has ended.
+						DateElement("high",GetDateStop(listProblemsFiltered[i].DateStart,listProblemsFiltered[i].DateStop));
 					}
 					End("effectiveTime");
-					if(String.IsNullOrEmpty(snomedProblem.SnomedCode)) {
+					if(snomedCode=="") {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("nullFlavor","UNK");
+						GenerateCcdOtherCode(problemName,GetProblemCodesIcd(listProblemsFiltered[i]));
 						End("value");
 					}
 					else {
 						Start("value");
 						_w.WriteAttributeString("xsi","type",null,"CD");
-						Attribs("code",snomedProblem.SnomedCode,"displayName",snomedProblem.Description,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+						Attribs("code",snomedCode,"displayName",problemName,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
 						End("value");
 					}
 				}
@@ -1239,27 +1194,9 @@ Immunizations
 				End("thead");
 				Start("tbody");
 				for(int i=0;i<listVaccinePatsFiltered.Count;i++) {
-					VaccineDef vaccineDef;
-					if(listVaccinePatsFiltered[i].VaccineDefNum==0) {
-						vaccineDef=new VaccineDef();
-					}
-					else {
-						vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum)??new VaccineDef();//deleted from the list of vaccines
-					}
 					Start("tr");
-					Cvx cvx;
-					if(String.IsNullOrEmpty(vaccineDef.CVXCode)) {
-						cvx=new Cvx();
-					}
-					else {
-						cvx=Cvxs.GetOneFromDb(vaccineDef.CVXCode);
-					}
-					if(String.IsNullOrEmpty(cvx.CvxCode)) {
-						_w.WriteElementString("td","");
-					}
-					else {
-						_w.WriteElementString("td",cvx.CvxCode+" - "+cvx.Description);
-					}
+					string vaccineName=GetVaccineName(listVaccinePatsFiltered[i],out string cvxCode);
+					_w.WriteElementString("td",cvxCode=="" ? vaccineName : cvxCode+" - "+vaccineName);
 					if(listVaccinePatsFiltered[i].DateTimeStart.Year<1880) {
 						_w.WriteElementString("td","");
 					}
@@ -1273,20 +1210,21 @@ Immunizations
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasImmunization));
 			}
 			End("text");
-			if(listVaccinePatsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(!hasImmunization) {
+				GenerateCcdEntryNotIncluded("substanceAdministration","SBADM","2.16.840.1.113883.10.20.22.4.52");
+			}
+			else if(listVaccinePatsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
 				VaccinePat vacPat=new VaccinePat();
 				listVaccinePatsFiltered.Add(vacPat);
 			}
 			for(int i=0;i<listVaccinePatsFiltered.Count;i++) {
-				VaccineDef vaccineDef;
-				if(listVaccinePatsFiltered[i].VaccinePatNum==0) {
-					vaccineDef=new VaccineDef();
-				}
-				else {
-					vaccineDef=VaccineDefs.GetOne(listVaccinePatsFiltered[i].VaccineDefNum)??new VaccineDef();//not administered, or deleted from the list of vaccines
+				string vaccineName="";
+				string cvxCode="";
+				if(listVaccinePatsFiltered[i].VaccinePatNum!=0) {
+					vaccineName=GetVaccineName(listVaccinePatsFiltered[i],out cvxCode);
 				}
 				Start("entry","typeCode","DRIV");
 				Start("substanceAdministration","classCode","SBADM","moodCode","EVN","negationInd",listVaccinePatsFiltered[i].CompletionStatus.In(VaccineCompletionStatus.NotAdministered,VaccineCompletionStatus.Refused)?"true":"false");//true: it was not given
@@ -1308,12 +1246,11 @@ Immunizations
 				TemplateId("2.16.840.1.113883.10.20.22.4.54");
 				_w.WriteComment("Immunization Medication Information");
 				Start("manufacturedMaterial");
-				if(String.IsNullOrEmpty(vaccineDef.CVXCode)) {
-					StartAndEnd("code","nullFlavor","UNK");
+				if(cvxCode=="") {
+					CodeNoCode(vaccineName);
 				}
 				else {
-					Cvx cvx=Cvxs.GetOneFromDb(vaccineDef.CVXCode);
-					StartAndEnd("code","code",cvx.CvxCode,"codeSystem",strCodeSystemCvx,"displayName",cvx.Description,"codeSystemName",strCodeSystemNameCvx);
+					StartAndEnd("code","code",cvxCode,"codeSystem",strCodeSystemCvx,"displayName",vaccineName,"codeSystemName",strCodeSystemNameCvx);
 				}
 				End("manufacturedMaterial");
 				End("manufacturedProduct");
@@ -1429,13 +1366,10 @@ Medications
 				End("thead");
 				Start("tbody");
 				for(int i=0;i<listMedPatsFiltered.Count;i++) {
-					string strMedName=listMedPatsFiltered[i].MedDescript;
-					if(listMedPatsFiltered[i].MedicationNum!=0) {
-						strMedName=Medications.GetNameOnly(listMedPatsFiltered[i].MedicationNum);
-					}
+					string strMedName=GetMedicationName(listMedPatsFiltered[i]);
 					Start("tr");
 					if(listMedPatsFiltered[i].RxCui==0) {
-						_w.WriteElementString("td","");
+						_w.WriteElementString("td",strMedName);
 					}
 					else {
 						_w.WriteElementString("td",listMedPatsFiltered[i].RxCui+" - "+strMedName);//Medication
@@ -1462,21 +1396,30 @@ Medications
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextEmpty(hasMedication));
 			}
 			End("text");
-			if(listMedPatsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
-				MedicationPat medPat=new MedicationPat();
-				listMedPatsFiltered.Add(medPat);
+			if(listMedPatsFiltered.Count==0) {//At least one entry is required: one that says that there is no information.
+				string nullFlavor=hasMedication ? "NI" : NOT_INCLUDED;
+				Start("entry","typeCode","DRIV");
+				Start("substanceAdministration","classCode","SBADM","moodCode","EVN","nullFlavor",nullFlavor);
+				TemplateId("2.16.840.1.113883.10.20.22.4.16");//Medication activity template
+				StartAndEnd("id","nullFlavor",nullFlavor);
+				StartAndEnd("statusCode","code","completed");
+				IntervalNoInformation(hasMedication,hasHigh:true);
+				Start("consumable");
+				Start("manufacturedProduct","classCode","MANU");
+				TemplateId("2.16.840.1.113883.10.20.22.4.23");//Medication Information template
+				Start("manufacturedMaterial");
+				StartAndEnd("code","nullFlavor",nullFlavor);
+				End("manufacturedMaterial");
+				End("manufacturedProduct");
+				End("consumable");
+				End("substanceAdministration");
+				End("entry");
 			}
 			for(int i=0;i<listMedPatsFiltered.Count;i++) {
-				string strMedName="";
-				if(listMedPatsFiltered[i].MedDescript!=null) {
-					strMedName=listMedPatsFiltered[i].MedDescript;//This might be blank, for example not from NewCrop.
-				}
-				if(listMedPatsFiltered[i].MedicationNum!=0) {//If NewCrop, this will be 0.  Also might be zero in the future when we start allowing freeform medications.
-					strMedName=Medications.GetNameOnly(listMedPatsFiltered[i].MedicationNum);
-				}
+				string strMedName=GetMedicationName(listMedPatsFiltered[i]);
 				Start("entry","typeCode","DRIV");
 				Start("substanceAdministration","classCode","SBADM","moodCode","EVN");
 				TemplateId("2.16.840.1.113883.10.20.22.4.16");
@@ -1488,7 +1431,7 @@ Medications
 				else {
 					_w.WriteElementString("text",listMedPatsFiltered[i].PatNote);
 				}
-				StartAndEnd("statusCode","code","active");
+				StartAndEnd("statusCode","code",MedicationPats.IsMedActive(listMedPatsFiltered[i])?"active":"completed");
 				Start("effectiveTime");
 				_w.WriteAttributeString("xsi","type",null,"IVL_TS");
 				if(listMedPatsFiltered[i].DateStart.Year<1880) {
@@ -1497,12 +1440,7 @@ Medications
 				else {
 					DateElement("low",listMedPatsFiltered[i].DateStart);//Only one of these dates can be null, because of our filter above.
 				}
-				if(listMedPatsFiltered[i].DateStop.Year<1880) {
-					StartAndEnd("high","nullFlavor","UNK");
-				}
-				else {
-					DateElement("high",listMedPatsFiltered[i].DateStop);//Only one of these dates can be null, because of our filter above.
-				}
+				DateElement("high",GetDateStop(listMedPatsFiltered[i].DateStart,listMedPatsFiltered[i].DateStop));//Required, also while the patient takes it.
 				End("effectiveTime");
 				Start("consumable");
 				Start("manufacturedProduct","classCode","MANU");
@@ -1512,6 +1450,7 @@ Medications
 				//The code must be an RxNorm.
 				if(listMedPatsFiltered[i].RxCui==0) {
 					Start("code","nullFlavor","UNK");
+					_w.WriteElementString("originalText",strMedName);
 				}
 				else {
 					Start("code","code",listMedPatsFiltered[i].RxCui.ToString(),"codeSystem",strCodeSystemRxNorm,"displayName",strMedName,"codeSystemName",strCodeSystemNameRxNorm);
@@ -1559,21 +1498,12 @@ Care Plan
 				Start("tbody");
 				for(int i=0;i<listEhrCarePlansFiltered.Count;i++) {
 					Start("tr");
-					Snomed snomedEducation;
-					snomedEducation=Snomeds.GetByCode(listEhrCarePlansFiltered[i].SnomedEducation);
-					if(snomedEducation==null) {
-						snomedEducation=new Snomed();
-					}
-					if(String.IsNullOrEmpty(snomedEducation.Description)) {
-						if(String.IsNullOrEmpty(listEhrCarePlansFiltered[i].Instructions)) {
-							_w.WriteElementString("td","");//Planned Activity
-						}
-						else {
-							_w.WriteElementString("td","Goal: ; Instructions: "+listEhrCarePlansFiltered[i].Instructions);//Planned Activity
-						}
+					string education=string.IsNullOrWhiteSpace(listEhrCarePlansFiltered[i].SnomedEducation) ? "" : GetCodeName("SNOMEDCT",listEhrCarePlansFiltered[i].SnomedEducation);
+					if(education=="" && String.IsNullOrEmpty(listEhrCarePlansFiltered[i].Instructions)) {
+						_w.WriteElementString("td","");//Planned Activity
 					}
 					else {
-						_w.WriteElementString("td","Goal: "+snomedEducation.SnomedCode+" - "+snomedEducation.Description+"; Instructions: "+listEhrCarePlansFiltered[i].Instructions);//Planned Activity
+						_w.WriteElementString("td","Goal: "+education+"; Instructions: "+listEhrCarePlansFiltered[i].Instructions);//Planned Activity
 					}
 					if(listEhrCarePlansFiltered[i].DatePlanned.Year<1880) {
 						_w.WriteElementString("td","");
@@ -1587,10 +1517,10 @@ Care Plan
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasPlanOfCare));
 			}
 			End("text");
-			if(listEhrCarePlansFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(listEhrCarePlansFiltered.Count==0 && hasPlanOfCare) {//An empty entry. A section that was left out of the document has none, because none is required here.
 				EhrCarePlan eCP=new EhrCarePlan();
 				listEhrCarePlansFiltered.Add(eCP);
 			}
@@ -1601,12 +1531,15 @@ Care Plan
 				_w.WriteComment("Instructions template");
 				Start("code");
 				_w.WriteAttributeString("xsi","type",null,"CE");
-				Snomed snomedEducation=Snomeds.GetByCode(listEhrCarePlansFiltered[i].SnomedEducation);
-				if(snomedEducation==null) {
+				if(string.IsNullOrWhiteSpace(listEhrCarePlansFiltered[i].SnomedEducation)) {
 					Attribs("nullFlavor","UNK");
 				}
 				else {
-					Attribs("code",snomedEducation.SnomedCode,"codeSystem",strCodeSystemSnomed,"displayName",snomedEducation.Description);
+					Attribs("code",listEhrCarePlansFiltered[i].SnomedEducation,"codeSystem",strCodeSystemSnomed);
+					string description=Snomeds.GetByCode(listEhrCarePlansFiltered[i].SnomedEducation)?.Description;
+					if(!string.IsNullOrWhiteSpace(description)) {
+						Attribs("displayName",description);
+					}
 				}
 				End("code");
 				if(listEhrCarePlansFiltered[i].Instructions=="") {
@@ -1629,7 +1562,6 @@ Care Plan
 =====================================================================================================
 Problems
 =====================================================================================================");
-			string snomedProblemType="55607006";
 			List<Disease> listProblemsFiltered;
 			if(!hasProblem) {
 				listProblemsFiltered=new List<Disease>();
@@ -1637,9 +1569,6 @@ Problems
 			else {
 				listProblemsFiltered=_listProblemsFiltered;
 			}
-			string status="Inactive";
-			string statusCode="73425007";
-			string statusOther="active";
 			Start("component");
 			Start("section");
 			TemplateId("2.16.840.1.113883.10.20.22.2.5.1");//Problems section with coded entries required.
@@ -1659,20 +1588,11 @@ Problems
 				End("thead");
 				Start("tbody");
 				for(int i=0;i<listProblemsFiltered.Count;i++) {
-					DiseaseDef diseaseDef;
-					if(listProblemsFiltered[i].DiseaseDefNum==0) {
-						diseaseDef=new DiseaseDef();
-					}
-					else {
-						diseaseDef=DiseaseDefs.GetItem(listProblemsFiltered[i].DiseaseDefNum);
-					}
+					string problemName=GetProblemName(listProblemsFiltered[i]);
+					string snomedCode=GetProblemCode(listProblemsFiltered[i]);
 					Start("tr");
-					if(String.IsNullOrEmpty(diseaseDef.SnomedCode)) {
-						_w.WriteElementString("td","");
-					}
-					else {
-						_w.WriteElementString("td",diseaseDef.SnomedCode+" - "+diseaseDef.DiseaseName);
-					}
+					string code=snomedCode=="" ? GetProblemCodesIcd(listProblemsFiltered[i]).FirstOrDefault().code??"" : snomedCode;
+					_w.WriteElementString("td",code=="" ? problemName : code+" - "+problemName);
 					if(listProblemsFiltered[i].DateStart.Year<1880) {
 						_w.WriteElementString("td","");//Directions
 					}
@@ -1685,20 +1605,12 @@ Problems
 					else {
 						DateText("td",listProblemsFiltered[i].DateStop);//End Date
 					}
+					string status="Resolved";
 					if(listProblemsFiltered[i].ProbStatus==ProblemStatus.Active) {
 						status="Active";
-						statusCode="55561003";
-						statusOther="active";
 					}
 					else if(listProblemsFiltered[i].ProbStatus==ProblemStatus.Inactive) {
 						status="Inactive";
-						statusCode="73425007";
-						statusOther="completed";
-					}
-					else {
-						status="Resolved";
-						statusCode="413322009";
-						statusOther="completed";
 					}
 					_w.WriteElementString("td",status);
 					End("tr");
@@ -1707,49 +1619,45 @@ Problems
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextEmpty(hasProblem));
 			}
 			End("text");
-			//Start("text");
-			//StartAndEnd("content","ID","problems");
-			//Start("list","listType","ordered");
-			//for(int i=0;i<listProblemsFiltered.Count;i++) {//Fill Problems Table
-			//	DiseaseDef diseaseDef=DiseaseDefs.GetItem(listProblemsFiltered[i].DiseaseDefNum);
-			//	Start("item");
-			//	_w.WriteString(diseaseDef.SnomedCode+" - "+diseaseDef.DiseaseName+" : "+"Status - ");
-			//	if(listProblemsFiltered[i].ProbStatus==ProblemStatus.Active) {
-			//		_w.WriteString("Active");
-			//		status="Active";
-			//		statusCode="55561003";
-			//		statusOther="active";
-			//	}
-			//	else if(listProblemsFiltered[i].ProbStatus==ProblemStatus.Inactive) {
-			//		_w.WriteString("Inactive");
-			//		status="Inactive";
-			//		statusCode="73425007";
-			//		statusOther="completed";
-			//	}
-			//	else {
-			//		_w.WriteString("Resolved");
-			//		status="Resolved";
-			//		statusCode="413322009";
-			//		statusOther="completed";
-			//	}
-			//	End("item");
-			//}
-			//End("list");
-			//End("text");
-			if(listProblemsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
-				Disease dis=new Disease();
-				listProblemsFiltered.Add(dis);
+			if(listProblemsFiltered.Count==0) {//At least one entry is required: one that says that there is no information.
+				string nullFlavor=hasProblem ? "NI" : NOT_INCLUDED;
+				Start("entry","typeCode","DRIV");
+				Start("act","classCode","ACT","moodCode","EVN","nullFlavor",nullFlavor);
+				TemplateId("2.16.840.1.113883.10.20.22.4.3");//Problem Concern Act template
+				StartAndEnd("id","nullFlavor",nullFlavor);
+				StartAndEnd("code","code","CONC","codeSystem","2.16.840.1.113883.5.6","displayName","Concern");
+				StartAndEnd("statusCode","code","completed");
+				IntervalNoInformation(hasProblem,hasHigh:false);
+				Start("entryRelationship","typeCode","SUBJ");
+				Start("observation","classCode","OBS","moodCode","EVN","nullFlavor",nullFlavor);
+				TemplateId("2.16.840.1.113883.10.20.22.4.4");//Problem Observation template
+				StartAndEnd("id","nullFlavor",nullFlavor);
+				StartAndEnd("code","code","55607006","codeSystem",strCodeSystemSnomed,"displayName","Problem");
+				StartAndEnd("statusCode","code","completed");
+				IntervalNoInformation(hasProblem,hasHigh:false);
+				ValueNoCode("CD",nullFlavor,"");
+				End("observation");
+				End("entryRelationship");
+				End("act");
+				End("entry");
 			}
 			for(int i=0;i<listProblemsFiltered.Count;i++) {//Fill Problems Info
-				DiseaseDef diseaseDef;
-				if(listProblemsFiltered[i].DiseaseDefNum==0) {
-					diseaseDef=new DiseaseDef();
+				string problemName=GetProblemName(listProblemsFiltered[i]);
+				string snomedCode=GetProblemCode(listProblemsFiltered[i]);
+				string status="Resolved";
+				string statusCode="413322009";
+				string statusOther="completed";
+				if(listProblemsFiltered[i].ProbStatus==ProblemStatus.Active) {
+					status="Active";
+					statusCode="55561003";
+					statusOther="active";
 				}
-				else {
-					diseaseDef=DiseaseDefs.GetItem(listProblemsFiltered[i].DiseaseDefNum);
+				else if(listProblemsFiltered[i].ProbStatus==ProblemStatus.Inactive) {
+					status="Inactive";
+					statusCode="73425007";
 				}
 				Start("entry","typeCode","DRIV");
 				Start("act","classCode","ACT","moodCode","EVN");
@@ -1765,11 +1673,8 @@ Problems
 				else {
 					DateElement("low",listProblemsFiltered[i].DateStart);
 				}
-				if(listProblemsFiltered[i].DateStop.Year<1880) {
-					StartAndEnd("high","nullFlavor","UNK");
-				}
-				else {
-					DateElement("high",listProblemsFiltered[i].DateStop);
+				if(listProblemsFiltered[i].ProbStatus!=ProblemStatus.Active) {//A high, even an unknown one, says that the problem has ended.
+					DateElement("high",GetDateStop(listProblemsFiltered[i].DateStart,listProblemsFiltered[i].DateStop));
 				}
 				End("effectiveTime");
 				Start("entryRelationship","typeCode","SUBJ");
@@ -1777,7 +1682,12 @@ Problems
 				_w.WriteComment("Problem Observation template");//Observation Section
 				TemplateId("2.16.840.1.113883.10.20.22.4.4");
 				Guid();
-				StartAndEnd("code","code",snomedProblemType,"codeSystem",strCodeSystemSnomed,"displayName","Problem");
+				string snomedProblemType=string.IsNullOrWhiteSpace(listProblemsFiltered[i].SnomedProblemType) ? "55607006" : listProblemsFiltered[i].SnomedProblemType;
+				Start("code","code",snomedProblemType,"codeSystem",strCodeSystemSnomed);
+				if(GetProblemTypeName(snomedProblemType)!="") {
+					Attribs("displayName",GetProblemTypeName(snomedProblemType));
+				}
+				End("code");
 				StartAndEnd("statusCode","code","completed");//Allowed values: completed.
 				Start("effectiveTime");
 				if(listProblemsFiltered[i].DateStart.Year<1880) {
@@ -1786,16 +1696,22 @@ Problems
 				else {
 					DateElement("low",listProblemsFiltered[i].DateStart);
 				}
+				if(listProblemsFiltered[i].ProbStatus!=ProblemStatus.Active) {//A high, even an unknown one, says that the problem has ended.
+					DateElement("high",GetDateStop(listProblemsFiltered[i].DateStart,listProblemsFiltered[i].DateStop));
+				}
 				End("effectiveTime");
-				Start("value");
-				_w.WriteAttributeString("xsi","type",null,"CD");
-				if(String.IsNullOrEmpty(diseaseDef.SnomedCode)) {
-					Attribs("nullFlavor","UNK");
+				if(snomedCode=="") {
+					Start("value");
+					_w.WriteAttributeString("xsi","type",null,"CD");
+					GenerateCcdOtherCode(problemName,GetProblemCodesIcd(listProblemsFiltered[i]));
+					End("value");
 				}
 				else {
-					Attribs("code",diseaseDef.SnomedCode,"codeSystem",strCodeSystemSnomed,"displayName",diseaseDef.DiseaseName);
+					Start("value");
+					_w.WriteAttributeString("xsi","type",null,"CD");
+					Attribs("code",snomedCode,"codeSystem",strCodeSystemSnomed,"displayName",problemName);
+					End("value");
 				}
-				End("value");
 				Start("entryRelationship","typeCode","REFR");
 				Start("observation","classCode","OBS","moodCode","EVN");
 				_w.WriteComment("Status Observation template");//Status Observation Section
@@ -1861,21 +1777,9 @@ Procedures
 				End("thead");
 				Start("tbody");
 				for(int i=0;i<listProcsFiltered.Count;i++) {
-					ProcedureCode procCode=ProcedureCodes.GetProcCode(listProcsFiltered[i].CodeNum);
+					string procName=GetProcedureName(listProcsFiltered[i],out string procCode,out string _,out string _);
 					Start("tr");
-					if(Regex.IsMatch(procCode.ProcCode,"^D[0-9]{4}$")) {//CDT code (ADA code)
-						_w.WriteElementString("td",procCode.ProcCode+" - "+procCode.Descript);
-					}
-					else if(Regex.IsMatch(procCode.ProcCode,"^[0-9]{5}$")) {//CPT-4 code (medical code)
-						_w.WriteElementString("td",procCode.ProcCode+" - "+procCode.Descript);
-					}
-					else if(Snomeds.CodeExists(procCode.ProcCode)) {//The SNOMED CT code system contains numerical codes which are between 6 and 18 digits in length as far as we know. Should not overlap CPT codes.
-						Snomed snomed=Snomeds.GetByCode(procCode.ProcCode);
-						_w.WriteElementString("td",snomed.SnomedCode+" - "+snomed.Description);
-					}
-					else {//Unknown code.  Output a "blank" procedure row as required by CCD standard.
-						_w.WriteElementString("td","");
-					}
+					_w.WriteElementString("td",procCode=="" ? procName : procCode+" - "+procName);
 					if(hasBodySite) {
 						Snomed snomedBodySite=Snomeds.GetByCode(listProcsFiltered[i].SnomedBodySite);//snomedBodySite can be null if procCode.SnomedBodySite is blank or invalid.
 						if(snomedBodySite==null) {
@@ -1897,15 +1801,17 @@ Procedures
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasProcedure));
 			}
 			End("text");
-			if(listProcsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(!hasProcedure) {
+				GenerateCcdEntryNotIncluded("procedure","PROC","2.16.840.1.113883.10.20.22.4.14");
+			}
+			else if(listProcsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
 				Procedure proc=new Procedure();
 				listProcsFiltered.Add(proc);
 			}
 			for(int i=0;i<listProcsFiltered.Count;i++) {
-				ProcedureCode procCode=ProcedureCodes.GetProcCode(listProcsFiltered[i].CodeNum);
 				Start("entry","typeCode","DRIV");
 				Start("procedure","classCode","PROC","moodCode","EVN");
 				TemplateId("2.16.840.1.113883.10.20.22.4.14");//Procedure Activity Section (Page 487).
@@ -1916,21 +1822,20 @@ Procedures
 				//ICD10 Procedure Coding System (CodeSystem: 2.16.840.1.113883.6.4) (CONF:7657)."
 				//In November of 2013, ONC addopted CDT into EHR certification. http://ehrintelligence.com/2013/11/05/ehr-adoption-may-be-easier-for-dentists-with-new-onc-ruling/
 				//The CDT OID is 2.16.840.1.113883.6.13 and the code system description is cdt-ADAcodes.
-				if(procCode.ProcCode==null) {//Happens when listProcsFiltered[i].CodeNum is invalid or 0 (we create a procedure with CodeNum=0 above this loop if the procedure list is empty).
-					StartAndEnd("code","nullFlavor","UNK");//Unknown code.  Output a "blank" procedure row as required by CCD standard.
+				string procName="";
+				string procCode="";
+				string codeSystem="";
+				string codeSystemName="";
+				if(listProcsFiltered[i].ProcNum!=0) {//0 is the empty one from above.
+					procName=GetProcedureName(listProcsFiltered[i],out procCode,out codeSystem,out codeSystemName);
 				}
-				else if(Regex.IsMatch(procCode.ProcCode,"^D[0-9]{4}$")) {//CDT code (ADA code)
-					StartAndEnd("code","code",procCode.ProcCode,"codeSystem",strCodeSystemCdt,"displayName",procCode.Descript,"codeSystemName",strCodeSystemNameCdt);
+				if(codeSystem=="") {//Not a code that others know, such as one of the practice's own.
+					Start("code");
+					GenerateCcdOtherCode(procCode=="" ? procName : procCode+" - "+procName,procCode=="" ? null : new[] { ("",CODES_OF_THE_PRACTICE,procCode,procName) });
+					End("code");
 				}
-				else if(Regex.IsMatch(procCode.ProcCode,"^[0-9]{5}$")) {//CPT-4 code (medical code)
-					StartAndEnd("code","code",procCode.ProcCode,"codeSystem",strCodeSystemCpt4,"displayName",procCode.Descript,"codeSystemName",strCodeSystemNameCpt4);
-				}
-				else if(Snomeds.CodeExists(procCode.ProcCode)) {//The SNOMED CT code system contains numerical codes which are between 6 and 18 digits in length as far as we know. Should not overlap CPT codes.
-					Snomed snomed=Snomeds.GetByCode(procCode.ProcCode);
-					StartAndEnd("code","code",snomed.SnomedCode,"codeSystem",strCodeSystemSnomed,"displayName",snomed.Description,"codeSystemName",strCodeSystemNameSnomed);
-				}
-				else {//Unknown code.  Output a "blank" procedure row as required by CCD standard.
-					StartAndEnd("code","nullFlavor","UNK");
+				else {
+					StartAndEnd("code","code",procCode,"codeSystem",codeSystem,"displayName",procName,"codeSystemName",codeSystemName);
 				}
 				StartAndEnd("statusCode","code","completed");//Allowed values: completed, active, aborted, cancelled.
 				if(listProcsFiltered[i].ProcDate.Year<1880) {
@@ -2004,57 +1909,28 @@ Laboratory Test Results
 				End("thead");
 				Start("tbody");
 				for(int i=0;i<listLabResultFiltered.Count;i++) {
-					Loinc labLoinc=Loincs.GetByCode(listLabResultFiltered[i].ObservationIdentifierID);
-					string value="";
-					switch(listLabResultFiltered[i].ValueType) {
-						case EhrLaboratories.HL70125.CE:
-							break;
-						case EhrLaboratories.HL70125.CWE:
-							break;
-						case EhrLaboratories.HL70125.DT:
-							break;
-						case EhrLaboratories.HL70125.FT:
-							break;
-						case EhrLaboratories.HL70125.NM:
-							value=listLabResultFiltered[i].ObservationValueNumeric.ToStringNetFx();
-							break;
-						case EhrLaboratories.HL70125.SN:
-							break;
-						case EhrLaboratories.HL70125.ST:
-							break;
-						case EhrLaboratories.HL70125.TM:
-							break;
-						case EhrLaboratories.HL70125.TS:
-							break;
-						case EhrLaboratories.HL70125.TX:
-							break;
-					}
+					string labName=GetLabName(listLabResultFiltered[i]);
+					string value=GetLabValue(listLabResultFiltered[i],out string unit);
 					Start("tr");
-					_w.WriteElementString("td",listLabResultFiltered[i].ObservationIdentifierID);//LOINC Code
-					if(labLoinc==null) {
-						_w.WriteElementString("td",listLabResultFiltered[i].ObservationIdentifierText);//Test
-					}
-					else {
-						_w.WriteElementString("td",labLoinc.NameShort);//Test
-					}
-					_w.WriteElementString("td",value+" "+listLabResultFiltered[i].UnitsID);//Result
-					_w.WriteElementString("td",listLabResultFiltered[i].AbnormalFlags);//Abnormal Flag
-					if(String.Compare(Regex.Match("input string",@"^\d{0,4}").Value.PadLeft(4,'0'),"1880")!=-1) {
-						_w.WriteElementString("td","");//Test
-					}
-					else {
-						_w.WriteElementString("td",listLabResultFiltered[i].ObservationDateTime);
-					}
+					_w.WriteElementString("td",IsLoinc(listLabResultFiltered[i]) ? listLabResultFiltered[i].ObservationIdentifierID : (listLabResultFiltered[i].ObservationIdentifierCodeSystemName+" "+listLabResultFiltered[i].ObservationIdentifierID).Trim());//LOINC Code
+					string nameShort=IsLoinc(listLabResultFiltered[i]) ? Loincs.GetByCode(listLabResultFiltered[i].ObservationIdentifierID)?.NameShort : "";
+					_w.WriteElementString("td",string.IsNullOrWhiteSpace(nameShort) ? labName : nameShort);//Test
+					_w.WriteElementString("td",(value+" "+unit).Trim());//Result
+					_w.WriteElementString("td",string.Join(", ",GetAbnormalFlags(listLabResultFiltered[i])));//Abnormal Flag
+					_w.WriteElementString("td",listLabResultFiltered[i].ObservationDateTime);
 					End("tr");
 				}
 				End("tbody");
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasSectionResult));
 			}
 			End("text");
-			if(listLabResultFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(!hasSectionResult) {
+				GenerateCcdEntryNotIncluded("organizer","BATTERY","2.16.840.1.113883.10.20.22.4.1","2.16.840.1.113883.10.20.22.4.2");
+			}
+			else if(listLabResultFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
 				EhrLabResult labR=new EhrLabResult();
 				listLabResultFiltered.Add(labR);
 			}
@@ -2063,33 +1939,9 @@ Laboratory Test Results
 					labPanel=new EhrLab();
 				}
 				else {
-					labPanel=EhrLabs.GetOne(listLabResultFiltered[i].EhrLabNum);
+					labPanel=EhrLabs.GetOne(listLabResultFiltered[i].EhrLabNum)??new EhrLab();
 				}
 				Loinc labLoinc=Loincs.GetByCode(listLabResultFiltered[i].ObservationIdentifierID);
-				string value="";
-				switch(listLabResultFiltered[i].ValueType) {
-					case EhrLaboratories.HL70125.CE:
-						break;
-					case EhrLaboratories.HL70125.CWE:
-						break;
-					case EhrLaboratories.HL70125.DT:
-						break;
-					case EhrLaboratories.HL70125.FT:
-						break;
-					case EhrLaboratories.HL70125.NM:
-						value=listLabResultFiltered[i].ObservationValueNumeric.ToStringNetFx();
-						break;
-					case EhrLaboratories.HL70125.SN:
-						break;
-					case EhrLaboratories.HL70125.ST:
-						break;
-					case EhrLaboratories.HL70125.TM:
-						break;
-					case EhrLaboratories.HL70125.TS:
-						break;
-					case EhrLaboratories.HL70125.TX:
-						break;
-				}
 				Start("entry","typeCode","DRIV");
 				Start("organizer","classCode","BATTERY","moodCode","EVN");
 				StartAndEnd("templateId","root","2.16.840.1.113883.10.20.22.4.1");
@@ -2107,14 +1959,23 @@ Laboratory Test Results
 				TemplateId("2.16.840.1.113883.10.20.22.4.2");
 				_w.WriteComment("Result observation template");
 				Guid();
-				if(String.IsNullOrEmpty(listLabResultFiltered[i].ObservationIdentifierID)) {
+				if(listLabResultFiltered[i].EhrLabResultNum==0) {//The empty one from above.
 					StartAndEnd("code","nullFlavor","UNK");
 				}
-				else if(labLoinc==null) {
-					StartAndEnd("code","code",listLabResultFiltered[i].ObservationIdentifierID,"displayName",listLabResultFiltered[i].ObservationIdentifierText,"codeSystem",strCodeSystemLoinc,"codeSystemName",strCodeSystemNameLoinc);
+				else if(string.IsNullOrWhiteSpace(listLabResultFiltered[i].ObservationIdentifierID)) {
+					CodeNoCode(GetLabName(listLabResultFiltered[i]));
+				}
+				else if(!IsLoinc(listLabResultFiltered[i])) {
+					string codeSystemName=listLabResultFiltered[i].ObservationIdentifierCodeSystemName??"";
+					Start("code");
+					GenerateCcdOtherCode(GetLabName(listLabResultFiltered[i])=="" ? (codeSystemName+" "+listLabResultFiltered[i].ObservationIdentifierID).Trim() : GetLabName(listLabResultFiltered[i]),
+						(codeSystemName=="SCT" ? strCodeSystemSnomed : "",codeSystemName,listLabResultFiltered[i].ObservationIdentifierID,listLabResultFiltered[i].ObservationIdentifierText));
+					End("code");
 				}
 				else {
-					StartAndEnd("code","code",listLabResultFiltered[i].ObservationIdentifierID,"displayName",labLoinc.NameLongCommon,"codeSystem",strCodeSystemLoinc,"codeSystemName",strCodeSystemNameLoinc);
+					Start("code");
+					AttribsCode(listLabResultFiltered[i].ObservationIdentifierID,strCodeSystemLoinc,strCodeSystemNameLoinc,string.IsNullOrWhiteSpace(labLoinc?.NameLongCommon) ? GetLabName(listLabResultFiltered[i]) : labLoinc.NameLongCommon);
+					End("code");
 				}
 				StartAndEnd("statusCode","code","completed");//Allowed values: aborted, active, cancelled, completed, held, or suspended.
 				DateTime dateTimeEffective=DateTimeFromString(listLabResultFiltered[i].ObservationDateTime);
@@ -2124,16 +1985,18 @@ Laboratory Test Results
 				else {
 					StartAndEnd("effectiveTime","value",listLabResultFiltered[i].ObservationDateTime);
 				}
-				Start("value");
-				_w.WriteAttributeString("xsi","type",null,"PQ");
-				if(value==null || value=="") {
-					Attribs("nullFlavor","UNK");
+				GenerateCcdLabValue(listLabResultFiltered[i]);
+				List<string> listFlags=GetAbnormalFlags(listLabResultFiltered[i]);
+				for(int j=0;j<listFlags.Count;j++) {//None at all: nobody said whether it is normal.
+					if(_arrayInterpretations.Contains(listFlags[j])) {
+						StartAndEnd("interpretationCode","code",listFlags[j],"codeSystem","2.16.840.1.113883.5.83");
+					}
+					else {
+						Start("interpretationCode","nullFlavor","UNK");
+						_w.WriteElementString("originalText",listFlags[j]);
+						End("interpretationCode");
+					}
 				}
-				else {
-					Attribs("value",value,"unit",listLabResultFiltered[i].UnitsID);
-				}
-				End("value");
-				StartAndEnd("interpretationCode","code","N","codeSystem","2.16.840.1.113883.5.83");
 				Start("referenceRange");
 				Start("observationRange");
 				if(String.IsNullOrEmpty(listLabResultFiltered[i].referenceRange)) {
@@ -2151,6 +2014,132 @@ Laboratory Test Results
 			}
 			End("section");
 			End("component");
+		}
+
+		///<summary>The codes of an abnormal flag (HL7 table 0078) that the value set of the standard has (Observation Interpretation, 2.16.840.1.113883.5.83).</summary>
+		private static readonly string[] _arrayInterpretations={ "A",">","H","HH","<","L","LL","B","I","MS","N","R","D","U","S","AA","VS","W" };
+
+		///<summary>The flags as the laboratory writes them.  Empty when it sent none.</summary>
+		private static List<string> GetAbnormalFlags(EhrLabResult ehrLabResult) {
+			return (ehrLabResult.AbnormalFlags??"").Split(',').Select(x => x.Trim())
+				.Where(x => x!="" && x!=nameof(EhrLaboratories.HL70078._null))//no range is defined
+				.Select(x => x==nameof(EhrLaboratories.HL70078._gt) ? ">" : x==nameof(EhrLaboratories.HL70078._lt) ? "<" : x).ToList();
+		}
+
+		///<summary>The code of what was tested is one of LOINC: the laboratory says so, or it names no code system and the practice's list of LOINC codes has it.</summary>
+		private static bool IsLoinc(EhrLabResult ehrLabResult) {
+			if(string.IsNullOrWhiteSpace(ehrLabResult.ObservationIdentifierCodeSystemName)) {
+				return !string.IsNullOrWhiteSpace(ehrLabResult.ObservationIdentifierID) && Loincs.GetByCode(ehrLabResult.ObservationIdentifierID)!=null;
+			}
+			return ehrLabResult.ObservationIdentifierCodeSystemName=="LN";
+		}
+
+		///<summary>What was tested, in the words of the laboratory.  "" when it sent neither a code nor a name.</summary>
+		private static string GetLabName(EhrLabResult ehrLabResult) {
+			return new[] { ehrLabResult.ObservationIdentifierText,ehrLabResult.ObservationIdentifierTextAlt,ehrLabResult.ObservationIdentifierTextOriginal,ehrLabResult.ObservationIdentifierIDAlt }
+				.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+		}
+
+		///<summary>The result as text, whatever its type.  "" when there is none.  unit is "" without one.</summary>
+		private static string GetLabValue(EhrLabResult ehrLabResult,out string unit) {
+			unit=new[] { ehrLabResult.UnitsID,ehrLabResult.UnitsText,ehrLabResult.UnitsTextOriginal }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+			string text=ehrLabResult.ObservationValueText??"";
+			string coded=GetLabValueCoded(ehrLabResult);
+			string dateTime=ehrLabResult.ObservationValueDateTime??"";
+			string value="";
+			switch(ehrLabResult.ValueType) {
+				case EhrLaboratories.HL70125.CE:
+				case EhrLaboratories.HL70125.CWE:
+					value=coded;
+					break;
+				case EhrLaboratories.HL70125.DT:
+				case EhrLaboratories.HL70125.TS:
+					value=dateTime;
+					break;
+				case EhrLaboratories.HL70125.FT:
+				case EhrLaboratories.HL70125.ST:
+				case EhrLaboratories.HL70125.TX:
+					value=text;
+					break;
+				case EhrLaboratories.HL70125.NM:
+					return ehrLabResult.ObservationValueNumeric.ToStringNetFx();
+				case EhrLaboratories.HL70125.SN:
+					value=ehrLabResult.ObservationValueComparator+ehrLabResult.ObservationValueNumber1.ToStringNetFx();
+					if(!string.IsNullOrWhiteSpace(ehrLabResult.ObservationValueSeparatorOrSuffix)) {
+						value+=ehrLabResult.ObservationValueSeparatorOrSuffix;
+						if(ehrLabResult.ObservationValueSeparatorOrSuffix!="+" || ehrLabResult.ObservationValueNumber2!=0) {//2+
+							value+=ehrLabResult.ObservationValueNumber2.ToStringNetFx();
+						}
+					}
+					break;
+				case EhrLaboratories.HL70125.TM:
+					value=ehrLabResult.ObservationValueTime.ToString(@"hh\:mm\:ss",CultureInfo.InvariantCulture);
+					break;
+			}
+			if(!string.IsNullOrWhiteSpace(value)) {
+				return value;
+			}
+			//The type says nothing about where the value is (a laboratory's own type is read as CE).
+			value=new[] { coded,text,dateTime }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+			if(value=="" && ehrLabResult.ObservationValueNumeric!=0) {
+				value=ehrLabResult.ObservationValueNumeric.ToStringNetFx();
+			}
+			return value;
+		}
+
+		private static string GetLabValueCoded(EhrLabResult ehrLabResult) {
+			string name=new[] { ehrLabResult.ObservationValueCodedElementText,ehrLabResult.ObservationValueCodedElementTextAlt,ehrLabResult.ObservationValueCodedElementTextOriginal }
+				.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+			string code=new[] { ehrLabResult.ObservationValueCodedElementID,ehrLabResult.ObservationValueCodedElementIDAlt }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+			return code=="" || name=="" ? code+name : code+" - "+name;
+		}
+
+		///<summary>Helper for GenerateCcdSectionResults().  A quantity only when it is a number with a unit that stands in the practice's list of units (UCUM), letter for letter.  A coded result by its
+		///code.  Everything else as text.</summary>
+		private void GenerateCcdLabValue(EhrLabResult ehrLabResult) {
+			string value=GetLabValue(ehrLabResult,out string unit);
+			if(value=="") {
+				Start("value");
+				_w.WriteAttributeString("xsi","type",null,"PQ");
+				Attribs("nullFlavor","UNK");
+				End("value");
+				return;
+			}
+			if(ehrLabResult.ValueType==EhrLaboratories.HL70125.NM && !double.IsNaN(ehrLabResult.ObservationValueNumeric) && !double.IsInfinity(ehrLabResult.ObservationValueNumeric)
+				&& unit!="" && Ucums.GetAllCodes().Contains(unit))
+			{
+				Start("value");
+				_w.WriteAttributeString("xsi","type",null,"PQ");
+				Attribs("value",value,"unit",unit);
+				End("value");
+				return;
+			}
+			if(ehrLabResult.ValueType==EhrLaboratories.HL70125.CE || ehrLabResult.ValueType==EhrLaboratories.HL70125.CWE) {
+				string code=ehrLabResult.ObservationValueCodedElementID;
+				string codeSystem=ehrLabResult.ObservationValueCodedElementCodeSystemName??"";
+				string name=ehrLabResult.ObservationValueCodedElementText;
+				if(string.IsNullOrWhiteSpace(code)) {
+					code=ehrLabResult.ObservationValueCodedElementIDAlt;
+					codeSystem=ehrLabResult.ObservationValueCodedElementCodeSystemNameAlt??"";
+					name=ehrLabResult.ObservationValueCodedElementTextAlt;
+				}
+				if(!string.IsNullOrWhiteSpace(code)) {
+					Start("value");
+					_w.WriteAttributeString("xsi","type",null,"CD");
+					if(codeSystem=="SCT" || codeSystem=="LN") {
+						AttribsCode(code,codeSystem=="SCT" ? strCodeSystemSnomed : strCodeSystemLoinc,codeSystem=="SCT" ? strCodeSystemNameSnomed : strCodeSystemNameLoinc,name);
+					}
+					else {
+						GenerateCcdOtherCode(string.IsNullOrWhiteSpace(name) ? value : name,("",codeSystem,code,name));
+					}
+					End("value");
+					return;
+				}
+			}
+			Start("value");
+			_w.WriteAttributeString("xsi","type",null,"ST");
+			_w.WriteString((value+" "+unit).Trim());
+			End("value");
 		}
 
 		///<summary>Helper for GenerateCCD().  Exports smoking and pregnancy information.</summary>
@@ -2189,17 +2178,12 @@ Social History
 				for(int i=0;i<listEhrMeasureEventsFiltered.Count;i++) {
 					Start("tr");
 					_w.WriteElementString("td","Smoking");
-					Snomed snomedSmoking=Snomeds.GetByCode(listEhrMeasureEventsFiltered[i].CodeValueResult);
-					if(snomedSmoking==null) {//Could be null if the code was imported from another EHR.
-						_w.WriteElementString("td","");
-					}
-					else {
-						_w.WriteElementString("td",snomedSmoking.SnomedCode+" - "+snomedSmoking.Description);
-					}
+					_w.WriteElementString("td",GetCodeName(listEhrMeasureEventsFiltered[i].CodeSystemResult,listEhrMeasureEventsFiltered[i].CodeValueResult));
 					DateTime dateTimeLow=listEhrMeasureEventsFiltered[i].DateTEvent;
-					DateTime dateTimeHigh=DateTime.Now;
+					DateTime dateTimeHigh=DateTime.MinValue;//The last one goes on.
 					if(i<listEhrMeasureEventsFiltered.Count-1) {//There is another smoking event after this one (remember, they are sorted by date).
-						dateTimeHigh=listEhrMeasureEventsFiltered[i+1].DateTEvent.AddDays(-1);//The day before the next smoking event.
+						DateTime dateTimeNext=listEhrMeasureEventsFiltered[i+1].DateTEvent;
+						dateTimeHigh=dateTimeNext.Year<1880 ? DateTime.MinValue : dateTimeNext.AddDays(-1);//The day before the next smoking event. Unknown when that has no date.
 						if(dateTimeHigh<dateTimeLow) {
 							dateTimeHigh=dateTimeLow;//Just in case the user entered two measures for the same date.
 						}
@@ -2209,7 +2193,7 @@ Social History
 							_w.WriteElementString("td","");
 						}
 						else {
-							_w.WriteElementString("td",dateTimeHigh.ToString("yyyyMMdd"));
+							_w.WriteElementString("td","to "+dateTimeHigh.ToString("yyyyMMdd"));
 						}
 					}
 					else if(dateTimeHigh.Year<1880) {
@@ -2229,10 +2213,10 @@ Social History
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasSocialHistory));
 			}
 			End("text");
-			if(listEhrMeasureEventsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(listEhrMeasureEventsFiltered.Count==0 && hasSocialHistory) {//An empty entry. A section that was left out of the document has none, because none is required here.
 				EhrMeasureEvent eME=new EhrMeasureEvent();
 				listEhrMeasureEventsFiltered.Add(eME);
 			}
@@ -2244,11 +2228,13 @@ Social History
 				_w.WriteComment("Smoking Status Observation Template");
 				StartAndEnd("code","code","ASSERTION","codeSystem","2.16.840.1.113883.5.4");
 				StartAndEnd("statusCode","code","completed");//Allowed values: completed.
-				//The effectiveTime/low element must be present. If the patient is an ex-smoker (8517006), the effectiveTime/high element must also be present. For simplicity, we always export both low and high dates.
+				//The effectiveTime/low element must be present. If the patient is an ex-smoker (8517006), the effectiveTime/high element must also be present. A high says that this status has ended.
 				DateTime dateTimeLow=listEhrMeasureEventsFiltered[i].DateTEvent;
-				DateTime dateTimeHigh=DateTime.Now;
-				if(i<listEhrMeasureEventsFiltered.Count-1) {//There is another smoking event after this one (remember, they are sorted by date).
-					dateTimeHigh=listEhrMeasureEventsFiltered[i+1].DateTEvent.AddDays(-1);//The day before the next smoking event.
+				DateTime dateTimeHigh=DateTime.MinValue;
+				bool hasEnded=(i<listEhrMeasureEventsFiltered.Count-1);
+				if(hasEnded) {//There is another smoking event after this one (remember, they are sorted by date).
+					DateTime dateTimeNext=listEhrMeasureEventsFiltered[i+1].DateTEvent;
+					dateTimeHigh=dateTimeNext.Year<1880 ? DateTime.MinValue : dateTimeNext.AddDays(-1);//The day before the next smoking event. Unknown when that has no date.
 					if(dateTimeHigh<dateTimeLow) {
 						dateTimeHigh=dateTimeLow;//Just in case the user entered two measures for the same date.
 					}
@@ -2260,23 +2246,22 @@ Social History
 				else {
 					DateElement("low",dateTimeLow);
 				}
-				if(dateTimeHigh.Year<1880) {
-					StartAndEnd("high","nullFlavor","UNK");
-				}
-				else {
+				if(hasEnded || listEhrMeasureEventsFiltered[i].CodeValueResult=="8517006") {//Unknown for an ex-smoker: the chart does not say when the patient stopped.
 					DateElement("high",dateTimeHigh);
 				}
 				End("effectiveTime");
-				Start("value");
-				_w.WriteAttributeString("xsi","type",null,"CD");
-				Snomed snomedSmoking=Snomeds.GetByCode(listEhrMeasureEventsFiltered[i].CodeValueResult);
-				if(snomedSmoking==null) {
-					Attribs("nullFlavor","UNK");
+				if(listEhrMeasureEventsFiltered[i].EhrMeasureEventNum!=0 && listEhrMeasureEventsFiltered[i].CodeSystemResult=="SNOMEDCT") {
+					Start("value");
+					_w.WriteAttributeString("xsi","type",null,"CD");
+					AttribsSnomed(listEhrMeasureEventsFiltered[i].CodeValueResult,isNameFirst:true);
+					End("value");
 				}
 				else {
-					Attribs("code",snomedSmoking.SnomedCode,"displayName",snomedSmoking.Description,"codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+					Start("value");
+					_w.WriteAttributeString("xsi","type",null,"CD");
+					GenerateCcdOtherCode(listEhrMeasureEventsFiltered[i].CodeSystemResult,listEhrMeasureEventsFiltered[i].CodeValueResult);
+					End("value");
 				}
-				End("value");
 				End("observation");
 				End("entry");
 			}
@@ -2291,6 +2276,9 @@ Social History
 			}
 			else if(ehrMeasureEventL.DateTEvent>ehrMeasureEventR.DateTEvent) {
 				return 1;
+			}
+			if(ehrMeasureEventL.DateTEvent.Year<1880) {//Without a date, in the order they were written down.
+				return ehrMeasureEventL.EhrMeasureEventNum.CompareTo(ehrMeasureEventR.EhrMeasureEventNum);
 			}
 			return 0;//equal
 		}
@@ -2350,7 +2338,7 @@ Vital Signs
 					}
 					float bmi=Vitalsigns.CalcBMI(vitalsign.Weight,vitalsign.Height);//will be 0 if either wight is 0 or height is 0.
 					if(bmi>0) {
-						_w.WriteElementString("td",bmi.ToStringNetFx("f1")+" lbs/in");
+						_w.WriteElementString("td",bmi.ToStringNetFx("f1")+" kg/m2");
 					}
 					else {
 						_w.WriteElementString("td","");
@@ -2367,10 +2355,13 @@ Vital Signs
 				End("table");
 			}
 			else {
-				_w.WriteString("None");
+				_w.WriteString(GetTextNone(hasVitalSign));
 			}
 			End("text");
-			if(listVitalSignsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
+			if(!hasVitalSign) {
+				GenerateCcdEntryNotIncluded("organizer","CLUSTER","2.16.840.1.113883.10.20.22.4.26","2.16.840.1.113883.10.20.22.4.27");
+			}
+			else if(listVitalSignsFiltered.Count==0) {//If there are no entries in the filtered list, then we want to add a dummy entry since at least one is required.
 				Vitalsign viS=new Vitalsign();
 				listVitalSignsFiltered.Add(viS);
 			}
@@ -2389,12 +2380,12 @@ Vital Signs
 				else {
 					DateElement("effectiveTime",vitalsign.DateTaken);
 				}
-				GenerateCcdVitalSign("8302-2",vitalsign.DateTaken,vitalsign.Height,"in");//Height
-				GenerateCcdVitalSign("3141-9",vitalsign.DateTaken,vitalsign.Weight,"lbs");//Weight
+				GenerateCcdVitalSign("8302-2","Height",vitalsign.DateTaken,vitalsign.Height,"f0","[in_i]");
+				GenerateCcdVitalSign("3141-9","Weight Measured",vitalsign.DateTaken,vitalsign.Weight,"f0","[lb_av]");
 				float bmi=Vitalsigns.CalcBMI(vitalsign.Weight,vitalsign.Height);//will be 0 if either wight is 0 or height is 0.
-				GenerateCcdVitalSign("39156-5",vitalsign.DateTaken,bmi,"lbs/in");//BMI
-				GenerateCcdVitalSign("8480-6",vitalsign.DateTaken,vitalsign.BpSystolic,"mmHg");//Blood Pressure Systolic
-				GenerateCcdVitalSign("8462-4",vitalsign.DateTaken,vitalsign.BpDiastolic,"mmHg");//Blood Pressure Diastolic
+				GenerateCcdVitalSign("39156-5","BMI (Body Mass Index)",vitalsign.DateTaken,bmi,"f1","kg/m2");
+				GenerateCcdVitalSign("8480-6","BP Systolic",vitalsign.DateTaken,vitalsign.BpSystolic,"f0","mm[Hg]");
+				GenerateCcdVitalSign("8462-4","BP Diastolic",vitalsign.DateTaken,vitalsign.BpDiastolic,"f0","mm[Hg]");
 				End("organizer");
 				End("entry");
 			}
@@ -2416,13 +2407,13 @@ Vital Signs
 		///3141-9		Weight Measured
 		///39156-5	BMI (Body Mass Index)
 		///3140-1 BSA (Body Surface Area)</summary>
-		private void GenerateCcdVitalSign(string strLoincObservationCode,DateTime dateTimeObservation,float observationValue,string observationUnits) {
+		private void GenerateCcdVitalSign(string strLoincObservationCode,string name,DateTime dateTimeObservation,float observationValue,string format,string observationUnits) {
 			Start("component");
 			Start("observation","classCode","OBS","moodCode","EVN");
 			_w.WriteComment("Vital Sign Observation template");//Vital Sign Observation Section
 			TemplateId("2.16.840.1.113883.10.20.22.4.27");
 			Guid();
-			StartAndEnd("code","code",strLoincObservationCode,"codeSystem",strCodeSystemLoinc,"codeSystemName",strCodeSystemNameLoinc,"displayName","Height");
+			StartAndEnd("code","code",strLoincObservationCode,"codeSystem",strCodeSystemLoinc,"codeSystemName",strCodeSystemNameLoinc,"displayName",name);
 			StartAndEnd("statusCode","code","completed");//Allowed values: completed.
 			if(dateTimeObservation.Year<1880) {
 				StartAndEnd("effectiveTime","nullFlavor","UNK");
@@ -2436,7 +2427,7 @@ Vital Signs
 				Attribs("nullFlavor","UNK");
 			}
 			else {
-				Attribs("value",observationValue.ToStringNetFx("f0"),"unit",observationUnits);
+				Attribs("value",observationValue.ToStringNetFx(format),"unit",observationUnits);
 			}
 			End("value");
 			End("observation");
@@ -2561,16 +2552,16 @@ Vital Signs
 			string err="";
 			err=err+NewLineHelper(ValidateSettings());
 			err=err+NewLineHelper(ValidatePatient(pat));
-			err=err+NewLineHelper(ValidateAllergy(pat));
-			err=err+NewLineHelper(ValidateEncounter(pat,date));
-			err=err+NewLineHelper(ValidateFunctionalStatus(pat));
-			err=err+NewLineHelper(ValidateImmunization(pat));
-			err=err+NewLineHelper(ValidateLabResults(pat));
-			err=err+NewLineHelper(ValidateMedication(pat));
-			err=err+NewLineHelper(ValidatePlanOfCare(pat,date));
+			err=err+NewLineHelper(ValidateAllergy(pat,listWarnings));
+			err=err+NewLineHelper(ValidateEncounter(pat,date,listWarnings));
+			err=err+NewLineHelper(ValidateFunctionalStatus(pat,listWarnings));
+			err=err+NewLineHelper(ValidateImmunization(pat,listWarnings));
+			err=err+NewLineHelper(ValidateLabResults(pat,listWarnings));
+			err=err+NewLineHelper(ValidateMedication(pat,listWarnings));
+			err=err+NewLineHelper(ValidatePlanOfCare(pat,date,listWarnings));
 			err=err+NewLineHelper(ValidateProblem(pat,listWarnings));
-			err=err+NewLineHelper(ValidateProcedure(pat,date));
-			err=err+NewLineHelper(ValidateSocialHistory(pat));
+			err=err+NewLineHelper(ValidateProcedure(pat,date,listWarnings));
+			err=err+NewLineHelper(ValidateSocialHistory(pat,listWarnings));
 			err=err+ValidateVitalsSign(pat,date);
 			return err;
 		}
@@ -2784,49 +2775,419 @@ Vital Signs
 			return strErrors;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateAllergy(Patient pat) {
+		///<summary>What the readable part of an empty section says: the chart cannot tell "none" from "never asked".  hasSection is false when the section was left out of this document.</summary>
+		private static string GetTextEmpty(bool hasSection) {
+			return hasSection ? "None recorded" : "Not included in this document";
+		}
+
+		///<summary>As GetTextEmpty, for a section of what the practice itself does.</summary>
+		private static string GetTextNone(bool hasSection) {
+			return hasSection ? "None" : GetTextEmpty(false);
+		}
+
+		///<summary>The nullFlavor of what is left out of a document (masked): the sender has not provided it.  Not NI, which would say that the chart was looked up.</summary>
+		private const string NOT_INCLUDED="MSK";
+
+		///<summary>Helper for GenerateCCD().  The entry that the standard requires in a section that was left out of this document.  It says nothing about what the chart holds.</summary>
+		private void GenerateCcdEntryNotIncluded(string element,string classCode,string templateId,string templateIdObservation="") {
+			Start("entry","typeCode","DRIV");
+			Start(element,"classCode",classCode,"moodCode","EVN","nullFlavor",NOT_INCLUDED);
+			if(element=="substanceAdministration") {
+				Attribs("negationInd","false");
+			}
+			TemplateId(templateId);
+			StartAndEnd("id","nullFlavor",NOT_INCLUDED);
+			if(element!="substanceAdministration") {
+				StartAndEnd("code","nullFlavor",NOT_INCLUDED);
+			}
+			if(element!="encounter") {
+				StartAndEnd("statusCode","code","completed");
+			}
+			StartAndEnd("effectiveTime","nullFlavor",NOT_INCLUDED);
+			if(element=="substanceAdministration") {
+				Start("consumable");
+				Start("manufacturedProduct","classCode","MANU");
+				TemplateId("2.16.840.1.113883.10.20.22.4.54");//Immunization Medication Information
+				Start("manufacturedMaterial");
+				StartAndEnd("code","nullFlavor",NOT_INCLUDED);
+				End("manufacturedMaterial");
+				End("manufacturedProduct");
+				End("consumable");
+			}
+			if(templateIdObservation!="") {
+				Start("component");
+				Start("observation","classCode","OBS","moodCode","EVN","nullFlavor",NOT_INCLUDED);
+				TemplateId(templateIdObservation);
+				StartAndEnd("id","nullFlavor",NOT_INCLUDED);
+				StartAndEnd("code","nullFlavor",NOT_INCLUDED);
+				StartAndEnd("statusCode","code","completed");
+				StartAndEnd("effectiveTime","nullFlavor",NOT_INCLUDED);
+				ValueNoCode("PQ",NOT_INCLUDED,"");
+				End("observation");
+				End("component");
+			}
+			End(element);
+			End("entry");
+		}
+
+		///<summary>Helper for GenerateCCD().  A code element without a code, with the words of the chart when there are any.</summary>
+		private void CodeNoCode(string text) {
+			Start("code","nullFlavor","UNK");
+			if(!string.IsNullOrWhiteSpace(text)) {
+				_w.WriteElementString("originalText",text);
+			}
+			End("code");
+		}
+
+		private const string CODES_OF_THE_PRACTICE="Practice's own codes";
+
+		///<summary>Helper for GenerateCCD().  The attributes and the content of a code or value element whose code is not one of the code system that the standard wants there: no code of that system (nullFlavor
+		///OTH), the words, and each code as a translation (without the OID of a system that has none).  Without any code at all, unknown (UNK) and the words.  "" writes no words.</summary>
+		private void GenerateCcdOtherCode(string text,params (string codeSystem,string codeSystemName,string code,string name)[] arrayCodes) {
+			bool hasCode=arrayCodes!=null && arrayCodes.Length>0;
+			Attribs("nullFlavor",hasCode ? "OTH" : "UNK");
+			if(!string.IsNullOrWhiteSpace(text)) {
+				_w.WriteElementString("originalText",text);
+			}
+			for(int i=0;hasCode && i<arrayCodes.Length;i++) {
+				Start("translation","code",arrayCodes[i].code);
+				if(!string.IsNullOrWhiteSpace(arrayCodes[i].name)) {
+					Attribs("displayName",arrayCodes[i].name);
+				}
+				if(arrayCodes[i].codeSystem!="") {
+					Attribs("codeSystem",arrayCodes[i].codeSystem);
+				}
+				if(!string.IsNullOrWhiteSpace(arrayCodes[i].codeSystemName)) {
+					Attribs("codeSystemName",arrayCodes[i].codeSystemName);
+				}
+				End("translation");
+			}
+		}
+
+		///<summary>For a code that names its system the way the program does (encounters, results of an assessment).  Without a code nothing but that it is unknown.</summary>
+		private void GenerateCcdOtherCode(string codeSystem,string code) {
+			if(string.IsNullOrWhiteSpace(code)) {
+				GenerateCcdOtherCode("");
+				return;
+			}
+			GenerateCcdOtherCode(GetCodeName(codeSystem,code),(GetOid(codeSystem),codeSystem,code,GetCodeDescription(codeSystem,code)));
+		}
+
+		///<summary>"" for a system that is not known.</summary>
+		private static string GetOid(string codeSystem) {
+			switch(codeSystem) {
+				case "SNOMEDCT":
+					return strCodeSystemSnomed;
+				case "CDT":
+					return strCodeSystemCdt;
+				case "CPT":
+					return strCodeSystemCpt4;
+				case "HCPCS":
+					return "2.16.840.1.113883.6.285";
+				case "LOINC":
+					return strCodeSystemLoinc;
+				case "ICD10CM":
+					return "2.16.840.1.113883.6.90";
+				case "ICD9CM":
+					return "2.16.840.1.113883.6.103";
+				default:
+					return "";
+			}
+		}
+
+		///<summary>The ICD codes of a problem that has no SNOMED CT code.  Empty without any.</summary>
+		private static (string codeSystem,string codeSystemName,string code,string name)[] GetProblemCodesIcd(Disease disease) {
+			DiseaseDef diseaseDef=DiseaseDefs.GetItem(disease.DiseaseDefNum);
+			List<(string,string,string,string)> listCodes=new List<(string,string,string,string)>();
+			if(!string.IsNullOrWhiteSpace(diseaseDef?.Icd10Code)) {
+				listCodes.Add((GetOid("ICD10CM"),"ICD10CM",diseaseDef.Icd10Code,Icd10s.GetByCode(diseaseDef.Icd10Code)?.Description));
+			}
+			if(!string.IsNullOrWhiteSpace(diseaseDef?.ICD9Code)) {
+				listCodes.Add((GetOid("ICD9CM"),"ICD9CM",diseaseDef.ICD9Code,ICD9s.GetByCode(diseaseDef.ICD9Code)?.Description));
+			}
+			return listCodes.ToArray();
+		}
+
+		///<summary>Helper for GenerateCCD().  The code, and its name when the practice's list has it: a received record may have brought another one.</summary>
+		private void AttribsSnomed(string snomedCode,bool isNameFirst) {
+			string description=Snomeds.GetByCode(snomedCode)?.Description;
+			bool hasName=!string.IsNullOrWhiteSpace(description);
+			Attribs("code",snomedCode);
+			if(hasName && isNameFirst) {
+				Attribs("displayName",description);
+			}
+			Attribs("codeSystem",strCodeSystemSnomed,"codeSystemName",strCodeSystemNameSnomed);
+			if(hasName && !isNameFirst) {
+				Attribs("displayName",description);
+			}
+		}
+
+		///<summary>Helper for GenerateCCD().  The attributes of a code or value element: the code and its name, when there is one.  codeSystemName can be "".</summary>
+		private void AttribsCode(string code,string codeSystem,string codeSystemName,string name) {
+			Attribs("code",code);
+			if(!string.IsNullOrWhiteSpace(name)) {
+				Attribs("displayName",name);
+			}
+			Attribs("codeSystem",codeSystem);
+			if(codeSystemName!="") {
+				Attribs("codeSystemName",codeSystemName);
+			}
+		}
+
+		///<summary>The end that a coded entry can give.  None (unknown) for a date before the start, which stays in the readable part as it was written down.</summary>
+		private static DateTime GetDateStop(DateTime dateStart,DateTime dateStop) {
+			return dateStop.Date<dateStart.Date ? DateTime.MinValue : dateStop;
+		}
+
+		///<summary>Adds a warning when the reader of the document will see a code only.</summary>
+		private static void WarnCodeWithoutName(string codeSystem,string code,List<string> listWarnings) {
+			if(!string.IsNullOrWhiteSpace(code) && GetCodeDescription(codeSystem,code)=="") {
+				listWarnings.Add(Lans.g("EhrCCD","Code without a name, because it is not in the list of codes")+": "+(codeSystem+" "+code).Trim());
+			}
+		}
+
+		///<summary>The code's name in the practice's list of that code system.  "" when it is not there.</summary>
+		private static string GetCodeDescription(string codeSystem,string code) {
+			string description=null;
+			switch(codeSystem) {
+				case "SNOMEDCT":
+					description=Snomeds.GetByCode(code)?.Description;
+					break;
+				case "CDT":
+					description=ProcedureCodes.GetProcCode(code)?.Descript;
+					break;
+				case "CPT":
+					description=Cpts.GetByCode(code)?.Description;
+					break;
+				case "HCPCS":
+					description=Hcpcses.GetByCode(code)?.DescriptionShort;
+					break;
+				case "LOINC":
+					description=Loincs.GetByCode(code)?.NameLongCommon;
+					break;
+				case "ICD10CM":
+					description=Icd10s.GetByCode(code)?.Description;
+					break;
+				case "ICD9CM":
+					description=ICD9s.GetByCode(code)?.Description;
+					break;
+			}
+			return description??"";
+		}
+
+		///<summary>A code with its name from the practice's list of that code system.  One that has no name there, by itself.  "" without a code.</summary>
+		private static string GetCodeName(string codeSystem,string code) {
+			if(string.IsNullOrWhiteSpace(code)) {
+				return "";
+			}
+			string description=GetCodeDescription(codeSystem,code);
+			string name=codeSystem=="SNOMEDCT" ? code : (codeSystem+" "+code).Trim();
+			return string.IsNullOrWhiteSpace(description) ? name : name+" - "+description;
+		}
+
+		private const string VACCINE_WITHOUT_A_NAME="Vaccine without a name";
+
+		///<summary>By its code in the practice's list of vaccine codes, else as the practice calls it.  Never empty.  cvxCode is "" without one.</summary>
+		private static string GetVaccineName(VaccinePat vaccinePat,out string cvxCode) {
+			cvxCode="";
+			VaccineDef vaccineDef=vaccinePat.VaccineDefNum==0 ? null : VaccineDefs.GetOne(vaccinePat.VaccineDefNum);//Null when it was deleted from the list of vaccines.
+			if(vaccineDef==null) {
+				return vaccinePat.VaccineDefNum==0 && vaccinePat.CompletionStatus==VaccineCompletionStatus.NotAdministered ? "No vaccine administered" : VACCINE_WITHOUT_A_NAME;
+			}
+			string description="";
+			if(!string.IsNullOrWhiteSpace(vaccineDef.CVXCode)) {
+				cvxCode=vaccineDef.CVXCode;
+				description=Cvxs.GetOneFromDb(cvxCode)?.Description;
+			}
+			return new[] { description,vaccineDef.VaccineName }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??VACCINE_WITHOUT_A_NAME;
+		}
+
+		///<summary>Never empty.  procCode is "" when the procedure's code is gone.  codeSystem is "" for a code that others do not know, such as one of the practice's own.</summary>
+		private static string GetProcedureName(Procedure procedure,out string procCode,out string codeSystem,out string codeSystemName) {
+			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
+			procCode=string.IsNullOrWhiteSpace(procedureCode.ProcCode) ? "" : procedureCode.ProcCode;
+			codeSystem="";
+			codeSystemName="";
+			string name=procedureCode.Descript;
+			if(Regex.IsMatch(procCode,"^D[0-9]{4}$")) {//CDT code (ADA code)
+				codeSystem=strCodeSystemCdt;
+				codeSystemName=strCodeSystemNameCdt;
+			}
+			else if(Regex.IsMatch(procCode,"^[0-9]{5}$")) {//CPT-4 code (medical code)
+				codeSystem=strCodeSystemCpt4;
+				codeSystemName=strCodeSystemNameCpt4;
+			}
+			else if(procCode!="" && Hcpcses.GetByCode(procCode)!=null) {
+				codeSystem=GetOid("HCPCS");
+				codeSystemName="HCPCS";
+			}
+			else if(procCode!="") {//The SNOMED CT code system contains numerical codes which are between 6 and 18 digits in length as far as we know. Should not overlap CPT codes.
+				Snomed snomed=Snomeds.GetByCode(procCode);
+				if(snomed!=null) {
+					codeSystem=strCodeSystemSnomed;
+					codeSystemName=strCodeSystemNameSnomed;
+					name=snomed.Description;
+				}
+			}
+			return string.IsNullOrWhiteSpace(name) ? "Procedure without a name" : name;
+		}
+
+		///<summary>Helper for GenerateCCD().</summary>
+		private void IntervalNoInformation(bool hasSection,bool hasHigh) {
+			string nullFlavor=hasSection ? "UNK" : NOT_INCLUDED;
+			Start("effectiveTime");
+			_w.WriteAttributeString("xsi","type",null,"IVL_TS");
+			StartAndEnd("low","nullFlavor",nullFlavor);
+			if(hasHigh) {
+				StartAndEnd("high","nullFlavor",nullFlavor);
+			}
+			End("effectiveTime");
+		}
+
+		///<summary>Helper for GenerateCCD().  A value without a code, with the words of the chart when there are any.</summary>
+		private void ValueNoCode(string type,string nullFlavor,string text) {
+			Start("value");
+			_w.WriteAttributeString("xsi","type",null,type);
+			Attribs("nullFlavor",nullFlavor);
+			if(!string.IsNullOrWhiteSpace(text)) {
+				_w.WriteElementString("originalText",text);
+			}
+			End("value");
+		}
+
+		private static bool IsSameName(string name1,string name2) {
+			return string.Equals(name1.Trim(),name2.Trim(),StringComparison.OrdinalIgnoreCase);
+		}
+
+		///<summary>The allergy's definition.  One with a name in any case: when its row is gone, the document says that there is an allergy.</summary>
+		private static AllergyDef GetAllergyDef(Allergy allergy) {
+			AllergyDef allergyDef=AllergyDefs.GetOne(allergy.AllergyDefNum)??new AllergyDef { UniiCode="" };
+			if(string.IsNullOrWhiteSpace(allergyDef.Description)) {
+				allergyDef.Description="Allergy without a name";
+			}
+			return allergyDef;
+		}
+
+		private static long GetRxCui(Medication medication) {
+			return medication==null ? 0 : medication.RxCui;
+		}
+
+		///<summary>An allergy in the readable part: its name in the chart, the code that it has, and the medication when that is called otherwise.</summary>
+		private static string GetSubstance(AllergyDef allergyDef) {
+			Medication medication=Medications.GetMedication(allergyDef.MedicationNum);
+			string medName=medication==null || string.IsNullOrWhiteSpace(medication.MedName) ? allergyDef.Description : medication.MedName;
+			string substance=allergyDef.Description;
+			List<string> listBeside=new List<string>();
+			if(GetRxCui(medication)!=0) {
+				if(IsSameName(medName,allergyDef.Description)) {
+					substance=medication.RxCui+" - "+medName;
+				}
+				else {
+					listBeside.Add(medication.RxCui+" - "+medName);
+				}
+				if(!string.IsNullOrWhiteSpace(allergyDef.UniiCode)) {
+					listBeside.Add(strCodeSystemNameUnii+" "+allergyDef.UniiCode);
+				}
+			}
+			else {
+				if(!string.IsNullOrWhiteSpace(allergyDef.UniiCode)) {
+					substance=allergyDef.UniiCode+" - "+allergyDef.Description;
+				}
+				if(!IsSameName(medName,allergyDef.Description)) {
+					listBeside.Add(medName);
+				}
+			}
+			return listBeside.Count==0 ? substance : substance+" ("+string.Join("; ",listBeside)+")";
+		}
+
+		///<summary>By the list of medications, else by the words of the patient's own row, else by its code.  Never empty.</summary>
+		private static string GetMedicationName(MedicationPat medicationPat) {
+			string name=Medications.GetNameOnly(medicationPat.MedicationNum);//"" without one, or when its row is gone.
+			if(string.IsNullOrWhiteSpace(name)) {
+				name=medicationPat.MedDescript;
+			}
+			if(string.IsNullOrWhiteSpace(name)) {
+				name=medicationPat.RxCui==0 ? "Medication without a name" : strCodeSystemNameRxNorm+" "+medicationPat.RxCui;
+			}
+			return name;
+		}
+
+		///<summary>Never empty: a problem whose definition is gone goes by its note.</summary>
+		private static string GetProblemName(Disease disease) {
+			string name=DiseaseDefs.GetItem(disease.DiseaseDefNum)?.DiseaseName;
+			if(!string.IsNullOrWhiteSpace(name)) {
+				return name;
+			}
+			return "Problem without a name"+(string.IsNullOrWhiteSpace(disease.PatNote) ? "" : " ("+disease.PatNote.Trim()+")");
+		}
+
+		///<summary>"" without one.</summary>
+		private static string GetProblemCode(Disease disease) {
+			string snomedCode=DiseaseDefs.GetItem(disease.DiseaseDefNum)?.SnomedCode;
+			return string.IsNullOrWhiteSpace(snomedCode) ? "" : snomedCode;
+		}
+
+		///<summary>For the functional status: the code's own description when the practice has it.</summary>
+		private static string GetProblemName(Disease disease,out string snomedCode) {
+			snomedCode=GetProblemCode(disease);
+			string description=snomedCode=="" ? "" : Snomeds.GetByCode(snomedCode)?.Description;
+			return string.IsNullOrWhiteSpace(description) ? GetProblemName(disease) : description;
+		}
+
+		///<summary>The types that the Edit Problem window offers.  "" for another one, which a received document may have brought.</summary>
+		private static string GetProblemTypeName(string snomedProblemType) {
+			switch(snomedProblemType) {
+				case "55607006":
+					return "Problem";
+				case "404684003":
+					return "Finding";
+				case "409586006":
+					return "Complaint";
+				case "282291009":
+					return "Diagnosis";
+				case "64572001":
+					return "Condition";
+				case "248536006":
+					return "Functional Limitation";
+				case "418799008":
+					return "Symptom";
+				default:
+					return "";
+			}
+		}
+
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateAllergy(Patient pat,List<string> listWarnings) {
 			FilterAllergy(pat);
-			//TODO: Add validation
+			for(int i=0;i<_listAllergiesFiltered.Count;i++) {
+				AllergyDef allergyDef=AllergyDefs.GetOne(_listAllergiesFiltered[i].AllergyDefNum);
+				if(string.IsNullOrWhiteSpace(allergyDef?.Description)) {
+					listWarnings.Add(Lans.g("EhrCCD","Allergy without a name, because it is no longer in the list of allergies")
+						+(string.IsNullOrWhiteSpace(_listAllergiesFiltered[i].Reaction) ? "" : ": "+_listAllergiesFiltered[i].Reaction));
+				}
+				else if(allergyDef.MedicationNum!=0 && Medications.GetMedication(allergyDef.MedicationNum)==null) {
+					listWarnings.Add(Lans.g("EhrCCD","Allergy whose medication is no longer in the list of medications")+": "+allergyDef.Description);
+				}
+			}
 			return "";
 		}
 
-		///<summary>Filters list of allergies. Also runs validation.</summary>
+		///<summary>Every allergy of the patient, whatever its type and with or without a code: one that is left out reads as if there were none.</summary>
 		private static void FilterAllergy(Patient patCur) {
-			//TODO: Add validation for UNII codes once the table has been implemented.
-			AllergyDef allergyDef;
-			List<Allergy> listAllergiesAll=Allergies.Refresh(patCur.PatNum);
-			List<Allergy> listAllergiesFiltered=new List<Allergy>();
-			for(int i=0;i<listAllergiesAll.Count;i++) {
-				allergyDef=AllergyDefs.GetOne(listAllergiesAll[i].AllergyDefNum);
-				bool isMedAllergy=false;
-				if(allergyDef.MedicationNum!=0) {
-					Medication med=Medications.GetMedication(allergyDef.MedicationNum);
-					if(med.RxCui!=0) {
-						isMedAllergy=true;
-					}
-				}
-				if(allergyDef.SnomedType!=SnomedAllergy.AdverseReactionsToDrug && allergyDef.SnomedType!=SnomedAllergy.DrugAllergy && allergyDef.SnomedType!=SnomedAllergy.DrugIntolerance) {
-					isMedAllergy=false;
-				}
-				//bool isSnomedAllergy=false;
-				//if(allergyDef.SnomedAllergyTo!="") {
-				//	isSnomedAllergy=true;
-				//}
-				if(!isMedAllergy) {// && !isSnomedAllergy) {
-					if(allergyDef.UniiCode=="") {
-						continue;//TODO: We need to add support for Ndf-RT 
-					}
-				}
-				listAllergiesFiltered.Add(listAllergiesAll[i]);
-			}
-			_listAllergiesFiltered=listAllergiesFiltered;
+			_listAllergiesFiltered=Allergies.Refresh(patCur.PatNum);
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateEncounter(Patient pat,DateTime date) {
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateEncounter(Patient pat,DateTime date,List<string> listWarnings) {
 			FilterEncounter(pat,date);
-			//TODO: Add validation
+			for(int i=0;i<_listEncountersFiltered.Count;i++) {
+				if(_listEncountersFiltered[i].ProvNum!=0 && Providers.GetProv(_listEncountersFiltered[i].ProvNum)==null) {
+					listWarnings.Add(Lans.g("EhrCCD","Encounter whose provider is no longer in the list of providers")+": "+_listEncountersFiltered[i].DateEncounter.ToShortDateString());
+				}
+				WarnCodeWithoutName(_listEncountersFiltered[i].CodeSystem,_listEncountersFiltered[i].CodeValue,listWarnings);
+			}
 			return "";
 		}
 
@@ -2835,9 +3196,6 @@ Vital Signs
 			List<Encounter> listEncountersAll=Encounters.Refresh(patCur.PatNum);
 			List<Encounter> listEncountersFiltered=new List<Encounter>();
 			for(int i=0;i<listEncountersAll.Count;i++) {
-				if(listEncountersAll[i].CodeSystem!="SNOMEDCT") {
-					continue;//The format only allows SNOMED codes and ICD10 codes. We do not have a way to enter ICD10 codes, and SNOMED appears to be the preferred code system anyway.
-				}
 				if(date!=DateTime.MinValue && listEncountersAll[i].DateEncounter.Date!=date.Date) {
 					continue;//If there is a date restriction, then ignore encounters which are not on the given date.
 				}
@@ -2846,22 +3204,19 @@ Vital Signs
 			_listEncountersFiltered=listEncountersFiltered;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateFunctionalStatus(Patient pat) {
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateFunctionalStatus(Patient pat,List<string> listWarnings) {
 			FilterFunctionalStatus(pat);
-			//TODO: Add validation
+			AddWarningsProblemsWithoutAName(_listProblemsFuncFiltered,listWarnings);
 			return "";
 		}
 
-		///<summary>Filters list of encounters. Also runs validation.</summary>
+		///<summary>The functional and cognitive problems and results, whatever their type (diagnosis, finding, ...).</summary>
 		private static void FilterFunctionalStatus(Patient patCur) {
-			string snomedProblemType="55607006";
 			List<Disease> listProblemsAll=Diseases.Refresh(patCur.PatNum);
 			List<Disease> listProblemsFiltered=new List<Disease>();
 			for(int i=0;i<listProblemsAll.Count;i++) {
-				if(listProblemsAll[i].SnomedProblemType!="" && listProblemsAll[i].SnomedProblemType!=snomedProblemType) {
-					continue;//Not a "problem".
-				}
 				if(listProblemsAll[i].FunctionStatus==FunctionalStatus.Problem) {
 					continue;//Is a standard problem, not a cognitive or functional problem.
 				}
@@ -2870,10 +3225,15 @@ Vital Signs
 			_listProblemsFuncFiltered=listProblemsFiltered;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateImmunization(Patient pat) {
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateImmunization(Patient pat,List<string> listWarnings) {
 			FilterImmunization(pat);
-			//TODO: Add validation
+			for(int i=0;i<_listVaccinePatsFiltered.Count;i++) {
+				if(GetVaccineName(_listVaccinePatsFiltered[i],out string _)==VACCINE_WITHOUT_A_NAME) {
+					listWarnings.Add(Lans.g("EhrCCD","Vaccine without a name, because it is not in the list of vaccines")+": "+_listVaccinePatsFiltered[i].DateTimeStart.ToShortDateString());
+				}
+			}
 			return "";
 		}
 
@@ -2888,10 +3248,15 @@ Vital Signs
 			_listVaccinePatsFiltered=listVaccinePatsFiltered;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateMedication(Patient pat) {
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateMedication(Patient pat,List<string> listWarnings) {
 			FilterMedication(pat);
-			//TODO: Add validation
+			for(int i=0;i<_listMedPatsFiltered.Count;i++) {
+				if(string.IsNullOrWhiteSpace(Medications.GetNameOnly(_listMedPatsFiltered[i].MedicationNum)) && string.IsNullOrWhiteSpace(_listMedPatsFiltered[i].MedDescript)) {
+					listWarnings.Add(Lans.g("EhrCCD","Medication without a name")+(_listMedPatsFiltered[i].RxCui==0 ? "" : ": "+strCodeSystemNameRxNorm+" "+_listMedPatsFiltered[i].RxCui));
+				}
+			}
 			return "";
 		}
 
@@ -2907,9 +3272,11 @@ Vital Signs
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidatePlanOfCare(Patient pat,DateTime date) {
+		private static string ValidatePlanOfCare(Patient pat,DateTime date,List<string> listWarnings) {
 			FilterPlanOfCare(pat,date);
-			//TODO: Add validation
+			for(int i=0;i<_listEhrCarePlansFiltered.Count;i++) {
+				WarnCodeWithoutName("SNOMEDCT",_listEhrCarePlansFiltered[i].SnomedEducation,listWarnings);
+			}
 			return "";
 		}
 
@@ -2932,24 +3299,30 @@ Vital Signs
 			FilterProblem(pat);
 			for(int i=0;i<_listProblemsFiltered.Count;i++) {
 				DiseaseDef diseaseDef=DiseaseDefs.GetItem(_listProblemsFiltered[i].DiseaseDefNum);//Uses cache.
-				if(string.IsNullOrEmpty(diseaseDef?.SnomedCode)) {
+				if(diseaseDef!=null && string.IsNullOrEmpty(diseaseDef.SnomedCode)) {
 					//It is OK to add duplicate warnings here, because duplicates are removed later.
 					listWarnings.Add(Lans.g("EhrCCD","Problem missing SNOMED CT Code")+": "+diseaseDef.DiseaseName+(diseaseDef.IsHidden?" (hidden)":""));
 				}
 			}
+			AddWarningsProblemsWithoutAName(_listProblemsFiltered,listWarnings);
 			//TODO: Add error validation
 			return "";
 		}
 
-		///<summary>Filters list of problems. Also runs validation.</summary>
+		private static void AddWarningsProblemsWithoutAName(List<Disease> listDiseases,List<string> listWarnings) {
+			for(int i=0;i<listDiseases.Count;i++) {
+				if(string.IsNullOrWhiteSpace(DiseaseDefs.GetItem(listDiseases[i].DiseaseDefNum)?.DiseaseName)) {
+					listWarnings.Add(Lans.g("EhrCCD","Problem without a name, because it is no longer in the list of problems")
+						+(string.IsNullOrWhiteSpace(listDiseases[i].PatNote) ? "" : ": "+listDiseases[i].PatNote.Trim()));
+				}
+			}
+		}
+
+		///<summary>The standard problems, whatever their type (diagnosis, finding, ...).</summary>
 		private static void FilterProblem(Patient patCur) {
-			string snomedProblemType="55607006";
 			List<Disease> listProblemsAll=Diseases.Refresh(patCur.PatNum);
 			List<Disease> listProblemsFiltered=new List<Disease>();
 			for(int i=0;i<listProblemsAll.Count;i++) {
-				if(listProblemsAll[i].SnomedProblemType!="" && listProblemsAll[i].SnomedProblemType!=snomedProblemType) {
-					continue;//Not a "problem".
-				}
 				if(listProblemsAll[i].FunctionStatus!=FunctionalStatus.Problem) {
 					continue;//Not a "problem".
 				}
@@ -2958,10 +3331,15 @@ Vital Signs
 			_listProblemsFiltered=listProblemsFiltered;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateProcedure(Patient pat,DateTime date) {
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateProcedure(Patient pat,DateTime date,List<string> listWarnings) {
 			FilterProcedure(pat,date);
-			//TODO: Add validation
+			for(int i=0;i<_listProcsFiltered.Count;i++) {
+				if(string.IsNullOrWhiteSpace(ProcedureCodes.GetProcCode(_listProcsFiltered[i].CodeNum).ProcCode)) {
+					listWarnings.Add(Lans.g("EhrCCD","Procedure whose code is no longer in the list of procedure codes")+": "+_listProcsFiltered[i].ProcDate.ToShortDateString());
+				}
+			}
 			return "";
 		}
 
@@ -2988,44 +3366,53 @@ Vital Signs
 			_listProcsFiltered=listProcsFiltered;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateLabResults(Patient pat) {
-			FilterLabResults(pat);
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateLabResults(Patient pat,List<string> listWarnings) {
+			FilterLabResults(pat,listWarnings);
 			//TODO: Add validation
 			return "";
 		}
 
-		///<summary>Filters list of lab results. Also runs validation.</summary>
-		private static void FilterLabResults(Patient patCur) {
+		///<summary>All results but those of which nobody knows what was tested: these are named in listWarnings.</summary>
+		private static void FilterLabResults(Patient patCur,List<string> listWarnings) {
 			List<EhrLabResult> listLabResultAll=EhrLabResults.GetAllForPatient(patCur.PatNum);
 			List<EhrLabResult> listLabResultFiltered=new List<EhrLabResult>();
 			for(int i=0;i<listLabResultAll.Count;i++) {
-				if(listLabResultAll[i].ObservationIdentifierID=="") {
-					continue;//Blank codes not allowed in format.
+				if(string.IsNullOrWhiteSpace(listLabResultAll[i].ObservationIdentifierID) && GetLabName(listLabResultAll[i])=="") {
+					string value=GetLabValue(listLabResultAll[i],out string unit);
+					listWarnings.Add(Lans.g("EhrCCD","Laboratory result left out, because it does not say what was tested")+": "+(listLabResultAll[i].ObservationDateTime+" "+value+" "+unit).Trim());
+					continue;
 				}
 				listLabResultFiltered.Add(listLabResultAll[i]);
 			}
 			_listLabResultFiltered=listLabResultFiltered;
 		}
 
-		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.</summary>
-		private static string ValidateSocialHistory(Patient pat) {
-			FilterSocialHistory(pat);
+		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
+		///The listWarnings cannot be null. Adds warnings to listWarnings. Warnings can be duplicated.</summary>
+		private static string ValidateSocialHistory(Patient pat,List<string> listWarnings) {
+			FilterSocialHistory(pat,listWarnings);
 			//TODO: Add validation
 			return "";
 		}
 
-		///<summary>Filters list of procedures. Also runs validation.</summary>
-		private static void FilterSocialHistory(Patient patCur) {
+		///<summary>The smoking assessments that have a result.  The others are named in listWarnings.</summary>
+		private static void FilterSocialHistory(Patient patCur,List<string> listWarnings) {
 			List<EhrMeasureEvent> listEhrMeasureEventsAll=EhrMeasureEvents.Refresh(patCur.PatNum);
 			List<EhrMeasureEvent> listEhrMeasureEventsFiltered=new List<EhrMeasureEvent>();
 			for(int i=0;i<listEhrMeasureEventsAll.Count;i++) {
 				if(listEhrMeasureEventsAll[i].EventType!=EhrMeasureEventType.TobaccoUseAssessed) {
 					continue;
 				}
-				if(listEhrMeasureEventsAll[i].CodeSystemResult!="SNOMEDCT") {
-					continue;//The user is currently only allowed to pick SNOMED smoking statuses. This is here in case we add more code system in the future, to prevent the format from breaking until we enhance.
+				if(string.IsNullOrWhiteSpace(listEhrMeasureEventsAll[i].CodeValueResult)) {
+					listWarnings.Add(Lans.g("EhrCCD","Smoking assessment left out, because it has no result")+(listEhrMeasureEventsAll[i].DateTEvent.Year<1880 ? "" : ": "+listEhrMeasureEventsAll[i].DateTEvent.ToShortDateString()));
+					continue;
 				}
+				if(listEhrMeasureEventsAll[i].DateTEvent.Year<1880) {
+					listWarnings.Add(Lans.g("EhrCCD","Smoking assessment without a date")+": "+GetCodeName(listEhrMeasureEventsAll[i].CodeSystemResult,listEhrMeasureEventsAll[i].CodeValueResult));
+				}
+				WarnCodeWithoutName(listEhrMeasureEventsAll[i].CodeSystemResult,listEhrMeasureEventsAll[i].CodeValueResult,listWarnings);
 				listEhrMeasureEventsFiltered.Add(listEhrMeasureEventsAll[i]);
 			}
 			_listEhrMeasureEventsFiltered=listEhrMeasureEventsFiltered;
@@ -3229,13 +3616,21 @@ Vital Signs
 			return GetAttribute(xmlNode,"negationInd").ToLower()=="true";
 		}
 
-		///<summary>An entry without content that stands in a section because one is required: the readable part of the section says None.  GenerateCCD() writes such ones.</summary>
+		///<summary>An entry without content that stands in a section because one is required: it, or its section, says that there is no information (nullFlavor NI), or the readable part of the section is one of
+		///those that GenerateCCD() writes for an empty section, now or before.</summary>
 		private static bool IsPlaceholder(XmlNode xmlNodeEntry) {
 			XmlNode xmlNode=xmlNodeEntry;
-			while(xmlNode!=null && xmlNode.Name.Trim().ToLower()!="section") {
+			while(xmlNode!=null) {
+				if(GetAttribute(xmlNode,"nullFlavor")=="NI") {
+					return true;
+				}
+				if(xmlNode.Name.Trim().ToLower()=="section") {
+					string text=GetText(GetChild(xmlNode,"text"));
+					return text.ToLower()=="none" || text==GetTextEmpty(true) || text==GetTextEmpty(false);
+				}
 				xmlNode=xmlNode.ParentNode;
 			}
-			return xmlNode!=null && GetText(GetChild(xmlNode,"text")).ToLower()=="none";
+			return false;
 		}
 
 		///<summary>The SNOMED CT code of the first status observation with this template in xmlNode.  "" when there is none, or none that is known.</summary>
@@ -3368,19 +3763,15 @@ Vital Signs
 				}
 			}
 			List<MedicationPat> listMedicationPatsNoDupes=new List<MedicationPat>();
-			bool isDupe;
 			for(int index=0;index<listMedicationPats.Count;index++) {
-				isDupe=false;
-				for(int index2=0;index2<listMedicationPatsNoDupes.Count;index2++) {
-					if(listMedicationPatsNoDupes[index2].RxCui==listMedicationPats[index].RxCui
-						&& (listMedicationPats[index].RxCui!=0 || string.Equals(listMedicationPatsNoDupes[index2].MedDescript,listMedicationPats[index].MedDescript,StringComparison.OrdinalIgnoreCase)))//without a code, by name
-					{
-						isDupe=true;
-						break;
-					}
+				MedicationPat medicationPatNew=listMedicationPats[index];
+				int indexDupe=listMedicationPatsNoDupes.FindIndex(x => x.RxCui==medicationPatNew.RxCui
+					&& (medicationPatNew.RxCui!=0 || string.Equals(x.MedDescript,medicationPatNew.MedDescript,StringComparison.OrdinalIgnoreCase)));//without a code, by name
+				if(indexDupe==-1) {
+					listMedicationPatsNoDupes.Add(medicationPatNew);
 				}
-				if(!isDupe) {
-					listMedicationPatsNoDupes.Add(listMedicationPats[index]);
+				else if(!MedicationPats.IsMedActive(listMedicationPatsNoDupes[indexDupe]) && MedicationPats.IsMedActive(medicationPatNew)) {
+					listMedicationPatsNoDupes[indexDupe]=medicationPatNew;//The patient takes it again: the one that was stopped earlier does not hide that.
 				}
 			}
 			listMedicationPats.Clear();
@@ -3473,15 +3864,6 @@ Vital Signs
 			List<XmlNode> listActs=GetParentNodes(listAllergyProblemActTemplate);
 			int countNotTaken=0;
 			for(int i=0;i<listActs.Count;i++) {
-				//We have to start fairly high in the tree so that we can get the effective time if it is available.
-				List<XmlNode> xmlNodeEffectiveTimes=GetNodesByTagNameAndAttributes(listActs[i],"effectiveTime");//POCD_HD00040.xls line 492. Not required.
-				DateTime dateTimeEffectiveLow=DateTime.MinValue;
-				DateTime dateTimeEffectiveHigh=DateTime.MinValue;
-				if(xmlNodeEffectiveTimes.Count>0) {
-					XmlNode xmlNodeEffectiveTime=xmlNodeEffectiveTimes[0];
-					dateTimeEffectiveLow=GetEffectiveTimeLow(xmlNodeEffectiveTime);
-					dateTimeEffectiveHigh=GetEffectiveTimeHigh(xmlNodeEffectiveTime);
-				}
 				List<XmlNode> listAllergyObservationTemplates=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.7");//Allergy observation template.
 				List<XmlNode> listAllergy=GetParentNodes(listAllergyObservationTemplates);//List of Allergy Observations.
 				if(listAllergy.Count==0 && !IsNegated(listActs[i]) && !IsPlaceholder(listActs[i])) {
@@ -3499,11 +3881,17 @@ Vital Signs
 					List<XmlNode> listReactions=GetParentNodes(GetNodesByTagNameAndAttributes(xmlNodeScope,"templateId","root","2.16.840.1.113883.10.20.22.4.9"))//Reaction observation template.
 						.Select(x => GetChild(x,"value")).Where(x => x!=null && (GetName(x)!="" || GetCode(x,strCodeSystemSnomed)!="")).ToList();
 					AllergyDef allergyDef=GetAllergyDef(listAllergy[j]);
+					XmlNode xmlNodeOnset=GetChild(listAllergy[j],"effectiveTime");//Of the observation itself: when the allergy began. That of the act, further up, is when it was written down.
+					DateTime dateAdverseReaction=xmlNodeOnset==null ? DateTime.MinValue : GetEffectiveTimeLow(xmlNodeOnset);
 					if(allergyDef.Description=="") {
 						if(listReactions.Count==0 && IsPlaceholder(listActs[i])) {
-							continue;
+							continue;//Also when the entry has a type, as the empty one of GenerateCCD() does.
 						}
-						allergyDef.Description=Lans.g("EhrCCD","Allergy without a name");//The staff see that there is one. The API does not take one without a name.
+						XmlNode xmlNodeType=GetChild(listAllergy[j],"value");
+						allergyDef.Description=xmlNodeType==null ? "" : GetName(xmlNodeType);//"Drug allergy": what is known of it
+						if(allergyDef.Description=="") {
+							allergyDef.Description=Lans.g("EhrCCD","Allergy without a name");//The staff see that there is one. The API does not take one without a name.
+						}
 					}
 					for(int k=0;k<Math.Max(listReactions.Count,1);k++) {
 						Allergy allergy=new Allergy();
@@ -3514,7 +3902,7 @@ Vital Signs
 							allergy.Reaction=GetName(listReactions[k]);
 							allergy.SnomedReaction=GetCode(listReactions[k],strCodeSystemSnomed);//We can only import Snomeds
 						}
-						allergy.DateAdverseReaction=dateTimeEffectiveLow;
+						allergy.DateAdverseReaction=dateAdverseReaction;
 						allergy.StatusIsActive=isActive;
 						listAllergies.Add(allergy);
 						listAllergyDefs.Add(allergyDef);
@@ -3551,12 +3939,13 @@ Vital Signs
 			else {
 				allergyDef.Description=GetMedicationName(xmlNodeCode);//Not required in a CCD.
 				Medication medication=Medications.FindOrMakeForRecord(GetRxCui(xmlNodeCode),allergyDef.Description);
+				XmlNode xmlNodeOriginalText=GetChild(xmlNodeCode,"originalText");
+				if(xmlNodeOriginalText!=null && GetChild(xmlNodeOriginalText,"reference")==null && GetText(xmlNodeOriginalText)!="") {
+					allergyDef.Description=GetText(xmlNodeOriginalText);//As the sender calls the allergy. The medication keeps its own name.
+				}
 				if(medication!=null) {
 					allergyDef.MedicationNum=medication.MedicationNum;
 				}
-			}
-			if(allergyDef.Description=="" && xmlNodeType!=null) {
-				allergyDef.Description=GetName(xmlNodeType);//"Drug allergy": what is known of it
 			}
 			return allergyDef;
 		}
@@ -3580,9 +3969,9 @@ Vital Signs
 					return SnomedAllergy.AdverseReactionsToDrug;
 				case "418471000":
 					return SnomedAllergy.AdverseReactionsToFood;
-				case "419199007":
-					return SnomedAllergy.AdverseReactionsToSubstance;
 				case "418038007":
+					return SnomedAllergy.AdverseReactionsToSubstance;
+				case "419199007":
 					return SnomedAllergy.AllergyToSubstance;
 				case "416098002":
 					return SnomedAllergy.DrugAllergy;

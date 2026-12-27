@@ -896,6 +896,22 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     the section says "None", as the program writes for a section without anything. An allergy is never among them: it is "Allergy without a name". **Fixed.**
 96. **S** `DI/EhrCodes.cs`, `GetCodesExistingInAllSets`, `GetCodeAndCodeSystem`: a value-set row with an empty code stopped the lookup of the pregnancy problems. Rule: an empty code is no code, and a problem without codes is in no
     value set. The import takes no row without a code, so such a row could only come in another way. **Fixed.**
+97. **W** `Misc/EhrCCD.cs`, `FilterAllergy`: the summary of care (also the clinical summary, the electronic copy, the patient export and the HIE export) had an allergy only when its type was one of the three for drugs, its
+    medication had an RxNorm code, or it had a UNII; every other one was missing without a word, and a patient with nothing else had "None". A definition or medication that is gone stopped the document. Rule for 97 to 104:
+    [What the summary of care says](od-service-jobs-api.md#what-the-summary-of-care-says). `GetSnomedAllergyDesc` and the type codes mixed up five types (allergy and propensity to a substance the wrong way round, a food
+    allergy as a food intolerance, a food intolerance as the general type); a received document's types are read by the right codes too. The words staff chose are unchanged. The date of the reaction was not sent, the day of
+    the row's last change stood in its place, and the import took it for the date of the reaction. **Fixed.**
+98. **W** The same, `FilterProblem`, `FilterFunctionalStatus`: a problem whose type is not empty or "Problem" (a diagnosis, a finding, what an imported document called a condition) was missing. **Fixed.**
+99. **W** The same, `GenerateCcdSectionProblems`: the coded part gave every problem the status of the last one in the list; every active problem, allergy and smoking status had an end, which says that it is over. **Fixed.**
+100. **W** The same, `GenerateCcdSectionMedications`: every medication went out as active in the coded part, also one that was stopped, and one whose row is gone had no name. **Fixed.**
+101. **W** The same: "None" for a list where nothing was recorded, with an entry of empty codes, and for a section that the user had left out. **Fixed.**
+102. **W** The same, `GenerateCcdSectionResults`: a laboratory result that is no number had no value, and every result was "normal" in the coded part, also with an abnormal flag. A result without a code was missing, and a
+     laboratory's own code went out as LOINC. **Fixed.**
+103. **W** The same: encounters and smoking assessments of another code system were missing; a procedure of the practice's own codes and a vaccine without a CVX code had no name in the coded part; a vaccine code that is not
+     in the list, or a procedure code, provider or date that is gone, stopped the document. **Fixed.**
+104. **S** The same, `GenerateCcdVitalSign`: every vital sign was called "Height" in the coded part, with units that are not UCUM; the readable body mass index had the unit "lbs/in". **Fixed.**
+105. **W** The same, `GetListMedicationPats`: of a medication that a received document has twice, the import kept the first row, also when that one was stopped and a later one is what the patient takes now, so Reconcile
+     Medications showed a stopped medication only. The one that is taken stays. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

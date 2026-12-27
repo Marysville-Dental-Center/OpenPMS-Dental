@@ -34,8 +34,11 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 94 | An allergy of a received summary keeps its own medication, name and reaction, whatever the summary leaves out; [below](#allergies-of-a-received-summary-94) | `EhrCCD`, `Medications`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `ClinicalHealthTests` |
 | 95 | Nothing of a received summary is left out without a word: an unknown status is active, what has no code goes by its name, and a message counts the entries that have neither | `EhrCCD`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `CdaGeneratedCcdTests` |
 | 96 | An empty code of a value set is no code | `EhrCodes` | `ValueSetDbTests` |
+| 97 to 104 | The summary of care has everything the chart has, by its name, and says of nothing what the chart does not; [below](#the-summary-of-care-97-to-104) | `EhrCCD`, `AllergyDefs` | `HieExportGoldenTests`, `CdaGeneratedCcdTests` |
+| 105 | A received medication that is taken again is not hidden by the row of when it was stopped | `EhrCCD` | `HieExportGoldenTests` |
 
-30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere.
+30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 to 96 by looking for the mistake of 91 elsewhere, 97 to 104 by looking at
+the documents the program sends after those it receives.
 
 ## Perio readings saved while charting
 
@@ -108,6 +111,25 @@ WHERE m.RxCui=0;
 
 Another name is no proof: a practice may name a definition "Penicillins" and give it one penicillin. A person looks at them in the list of allergies. A patient's allergy
 that went on a definition the practice already had for that medication is not among them: it looks like one that was entered by hand.
+
+## The summary of care (97 to 104)
+
+The rule is [What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says); the OpenPMS API builds its documents by the same text and compares them with the recorded ones.
+
+**How it is checked.** `HieExportGoldenTests.Rule.cs`: the documents of five made-up patients, byte for byte; what the program's own import reads back from them; the warnings; and the SHALL rules of C-CDA R1.1 for the sections
+and entries the program writes, by their numbers:
+
+- sections: CONF:7111, 7112, 7275, 7276, 7530, 7531, 7571, 7572, 7894, 8708, 8709, 9018, 9019, 9182, 9183, 15446, 15468, 15495, 15500, 15506, 15516, 15964;
+- allergies: 7321, 7322, 7328, 7329, 7335, 7382, 7387, 7390, 7472, 7477, 7485, 7498, 7509, 7907, 9139, 14925, 15947, 16851, 19084, 19086;
+- problems and functional status: 7364, 7365, 9026, 9027, 9029, 9030, 9032, 9034, 9043, 9045, 9049, 9058, 13907, 13908, 13929, 13930, 13932, 14284, 14286, 14291, 14314, 14321, 14323, 14349, 14804, 15980, 26448;
+- medications and vaccines: 7411, 7500, 7507, 7508, 7511, 7512, 7520, 8829, 8833, 8834, 8847, 8985, 9006, 9007, 15546, 16085;
+- encounters, procedures, smoking: 7655, 7656, 7661, 8713, 8715, 14809, 14810, 14814, 14818, 14892, 14898;
+- results and vital signs: 7123, 7124, 7127, 7128, 7133, 7134, 7137, 7140, 7143, 7282, 7284, 7285, 7288, 7300, 7301, 7303, 7304, 7305, 14848, 14849, 14850, 15946, 19176.
+
+HL7 publishes a Schematron for R2.1 only, so there is none to run for R1.1. The recorded documents were checked against HL7's own schema (`CDA_SDTC.xsd` of the repository CDA-core-2.0) on this computer. What it still
+finds is not in these sections: the document's own id has no root while no OID is set up, and a provider without an NPI has an empty one. No document goes to a validator on the Internet.
+
+**Documents that were sent before** are not changed, and the program keeps no list of what was missing in them. A practice that sent summaries of care can send them again.
 
 ## Fixed in the API, not in the program
 

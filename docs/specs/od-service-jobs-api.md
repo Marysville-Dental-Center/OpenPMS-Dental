@@ -135,6 +135,71 @@ patient's own plans (Recommended)", which the specification already says).
 - **The reference documents:** `tests/EhrTests` records the summaries of care as XML, made stable as `CdaGeneratedCcdTests.MakeStable`
   does, beside the rendered pages, so the API's port compares byte for byte at the pinned program commit.
 
+### What the summary of care says
+
+The one rule for every document `EhrCCD.GenerateCCD` writes (summary of care, clinical summary, electronic copy, patient export, HIE
+export) and for the API's port of it. The documents declare the templates of C-CDA R1.1 (July 2012); the CONF numbers are that guide's.
+The recorded examples are `tests/EhrTests/Golden/SummaryOfCare/Rule-*.xml`, from the patients 3 to 7 of
+`Generated-SummaryOfCare.seed.sql`.
+
+**Everything the chart has is in the document, by its name.** Only what is left out on purpose is not: treatment planned, deleted and
+referred procedures. What cannot go in (a laboratory result that does not say what was tested, a smoking assessment without a result) is
+named in the warnings, and so is a row that points to something gone from its list, and a code without a name.
+
+- **The readable part** lists each row by name, with its code when it has one, and with its status (Active, Inactive, Resolved).
+- **The coded part** has an entry for each row:
+  - a code of the code system the guide wants: that code;
+  - a code of another system only (an encounter or a problem with an ICD code, a procedure of the practice's own codes, a laboratory's own
+    code): `nullFlavor="OTH"`, the name as `originalText` (an encounter's and a procedure's with its code before it), each code as a
+    `translation` (ICD-10 before ICD-9; without `codeSystem` when the system has no OID) (CONF:14293);
+  - no code: `nullFlavor="UNK"` and the name as `originalText`, so that a reader takes it by its name.
+- **A definition that is gone** does not stop the document: the entry has what is still known, as "Allergy without a name", "Problem
+  without a name (its note)", "Medication without a name", "Vaccine without a name", "Procedure without a name".
+- **An end** (`high`) says that something is over, also an unknown one. It stands only in what has ended: with its date, or `UNK` without
+  one or when the date is before the start (the readable part keeps the date). A medication always has one, because the guide asks for it
+  (CONF:7512): `UNK` while the patient takes it.
+- **Each entry has its own status:** a problem by `ProbStatus`, an allergy by `StatusIsActive`, a medication "completed" once its stop date
+  has passed.
+
+**Allergies.** An allergy to a medication is one whose definition has a medication, whatever its type.
+
+| The definition has | Readable | Coded |
+|---|---|---|
+| a medication with an RxNorm code, of the same name | code - name | the RxNorm code |
+| the same, of another name | name (code - medication) | the RxNorm code, the name as `originalText` |
+| the same and a UNII | as above, with "UNII code" in the brackets | the RxNorm code, the UNII as `translation` |
+| a UNII and no RxNorm code | UNII - name, "(medication)" when that has another name | the UNII |
+| no code | name, "(medication)" when that has another name | `UNK`, the same words as `originalText`; for a medication with the code system RxNorm |
+
+The type is the definition's own (Allergy and Intolerance Type, 2.16.840.1.113883.3.88.12.3221.6.2: 419199007 allergy to a substance,
+418038007 propensity to a substance, 414285001 food allergy, 235719002 food intolerance); without one it is the general 420134006, never
+a drug type by guess. The observation and its reaction (`MFST`, CONF:7907) begin on the date of the reaction, `UNK` without one; the day
+the row was last changed is the time of the act only. An inactive allergy is listed as Inactive. "No known allergies" goes out only when
+somebody recorded it, as any other allergy.
+
+**Problems.** Every type goes out with its own code (empty: 55607006). `FunctionStatus` alone decides between the problem list and the
+functional status section.
+
+**Results.** A quantity (`PQ`) only for a number whose unit stands in the practice's UCUM list, letter for letter; a coded result as `CD`;
+everything else as text (`ST`), such as ">200 mg/dL", "1:128", a date. The interpretation is the laboratory's own flag when the value
+set 2.16.840.1.113883.5.83 has it, else `UNK` with the flag as `originalText`; no flag, no interpretation. The code of a test is LOINC
+when the laboratory says so (`LN`), or names no system and the practice's LOINC list has it.
+
+**Smoking.** A status ends the day before the next one, but never before it began; the last one has no end, except a former smoker's
+(8517006), which is `UNK`. Those without a date come first, in the order they were written down; the readable part says "to" and the
+date for one of which only the end is known.
+
+**Nothing recorded.** The chart cannot tell "none" from "never asked". Allergies, medications and problems say "None recorded", with the one
+entry the guide demands (CONF:7531, 7572, 9183): `nullFlavor="NI"` on the act, not on the section. The other sections say "None".
+
+**A section left out** (the user's choice, or not allowed) says "Not included in this document". Where the guide demands an entry it has one
+with `nullFlavor="MSK"`: the sender has not provided it. Functional status, plan of care and social history then have none.
+
+**Read back.** The program's own import takes all of this, and its own older documents: "None", "None recorded" and "Not included in this
+document" are empty; an allergy without a date of the reaction gets none; a problem's status decides, and only without a status an end date
+that has passed; of one medication that is there twice, the row that the patient takes stays, not one that was stopped. The functional
+status section and a UNII are not read.
+
 ## 5. Outside vendors: Podium, CareCredit, PaySimple, Transworld, other clearinghouses' reports
 
 Each is off until the practice turns it on, with its credentials in the API's key store.

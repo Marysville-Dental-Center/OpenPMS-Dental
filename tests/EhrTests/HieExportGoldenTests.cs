@@ -19,7 +19,7 @@ using OpenPmsDentalBusiness;
 
 namespace EhrTests {
 	[TestClass]
-	public class HieExportGoldenTests {
+	public partial class HieExportGoldenTests {
 		public const string SEED=@"tests\EhrTests\Golden\Generated-SummaryOfCare.seed.sql";
 		public const string GOLDEN="Generated-SummaryOfCare.xml";
 		private const long PAT_NUM=1;
@@ -146,11 +146,10 @@ namespace EhrTests {
 			CollectionAssert.AreEqual(new long[] { 1,2,3 },PatientRaces.GetForPatient(PAT_NUM).Select(x => x.PatientRaceNum).ToList(),"patientrace");
 			CollectionAssert.AreEqual(new long[] { 9,2,14,1,3,4,5,6,7,8,10,11,12,13,15 },
 				EhrLabResults.GetAllForPatient(PAT_NUM).Select(x => x.EhrLabResultNum).ToList(),"ehrlabresult");
-			List<EhrMeasureEvent> listEvents=EhrMeasureEvents.Refresh(PAT_NUM).FindAll(x => x.EventType==EhrMeasureEventType.TobaccoUseAssessed
-				&& x.CodeSystemResult=="SNOMEDCT");
-			Assert.AreEqual(20,listEvents.Count);
+			List<EhrMeasureEvent> listEvents=EhrMeasureEvents.Refresh(PAT_NUM).FindAll(x => x.EventType==EhrMeasureEventType.TobaccoUseAssessed);
+			Assert.AreEqual(21,listEvents.Count);
 			Assert.AreEqual(18,listEvents.Count(x => x.DateTEvent==new DateTime(2025,3,4,9,0,0)));
-			CollectionAssert.AreEqual(new long[] { 11,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19,20,1 },
+			CollectionAssert.AreEqual(new long[] { 11,21,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19,20,1 },
 				listEvents.Select(x => x.EhrMeasureEventNum).ToList(),"ehrmeasureevent");
 		}
 
@@ -199,6 +198,11 @@ namespace EhrTests {
 				Prefs.ClearCache();
 			}
 			Cache.Refresh(InvalidType.Prefs,InvalidType.Providers,InvalidType.Security);
+			Medications.RefreshCache();//The lists of the seed, not of another class's database.
+			DiseaseDefs.RefreshCache();
+			ICD9s.RefreshCache();
+			ProcedureCodes.RefreshCache();
+			VaccineDefs.RefreshCache();
 			Userods.RefreshCache();
 			Security.CurUser=Userods.GetUser(1);
 			Security.PasswordTyped="";

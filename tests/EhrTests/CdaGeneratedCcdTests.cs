@@ -286,6 +286,7 @@ namespace EhrTests {
 				});
 				return Regex.Replace(tag,@"(\sdisplayName="")([^""]*)("")","$1TEST display$3");
 			});
+			xml=Regex.Replace(xml,@"<td>\d{6,18} - ([^<]*\((?:disorder|finding)\))</td>","<td>TEST code - $1</td>");//The type of an allergy and a former smoker in the readable part, with the SNOMED CT code.
 			Dictionary<string,string> dictGuids=new Dictionary<string,string>();
 			xml=Regex.Replace(xml,@"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",match => {
 				if(!dictGuids.TryGetValue(match.Value,out string guid)) {

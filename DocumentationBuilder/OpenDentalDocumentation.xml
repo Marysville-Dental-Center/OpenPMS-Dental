@@ -401,7 +401,7 @@
       <Enumeration name="SnomedAllergy">
         <summary></summary>
         <EnumValue name="None">0-No SNOMED allergy type code has been assigned.</EnumValue>
-        <EnumValue name="AllergyToSubstance">1-Allergy to substance (disorder), code number 418038007.</EnumValue>
+        <EnumValue name="AllergyToSubstance">1-Allergy to substance (disorder), code number 419199007.</EnumValue>
         <EnumValue name="DrugAllergy">2-Drug allergy (disorder), code number 416098002.</EnumValue>
         <EnumValue name="DrugIntolerance">3-Drug intolerance (disorder), code number 59037007.</EnumValue>
         <EnumValue name="FoodAllergy">4-Food allergy (disorder), code number 414285001.</EnumValue>
@@ -409,7 +409,7 @@
         <EnumValue name="AdverseReactions">6-Propensity to adverse reactions (disorder), code number 420134006.</EnumValue>
         <EnumValue name="AdverseReactionsToDrug">7-Propensity to adverse reactions to drug (disorder), code number 419511003</EnumValue>
         <EnumValue name="AdverseReactionsToFood">8-Propensity to adverse reactions to food (disorder), code number 418471000.</EnumValue>
-        <EnumValue name="AdverseReactionsToSubstance">9-Propensity to adverse reactions to substance (disorder), code number 419199007.</EnumValue>
+        <EnumValue name="AdverseReactionsToSubstance">9-Propensity to adverse reactions to substance (disorder), code number 418038007.</EnumValue>
       </Enumeration>
     </column>
     <column order="5" name="MedicationNum" type="bigint(20)" fk="medication">

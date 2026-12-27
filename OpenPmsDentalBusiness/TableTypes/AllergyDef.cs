@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness {
 	public enum SnomedAllergy{
 		///<summary>0-No SNOMED allergy type code has been assigned.</summary>
 		None,
-		///<summary>1-Allergy to substance (disorder), code number 418038007.</summary>
+		///<summary>1-Allergy to substance (disorder), code number 419199007.</summary>
 		AllergyToSubstance,
 		///<summary>2-Drug allergy (disorder), code number 416098002.</summary>
 		DrugAllergy,
@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness {
 		AdverseReactionsToDrug,
 		///<summary>8-Propensity to adverse reactions to food (disorder), code number 418471000.</summary>
 		AdverseReactionsToFood,
-		///<summary>9-Propensity to adverse reactions to substance (disorder), code number 419199007.</summary>
+		///<summary>9-Propensity to adverse reactions to substance (disorder), code number 418038007.</summary>
 		AdverseReactionsToSubstance
 	}
 }
