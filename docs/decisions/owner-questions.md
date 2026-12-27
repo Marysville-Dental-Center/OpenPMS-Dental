@@ -3915,3 +3915,19 @@ Asked as cards.
 
 - **Experimental settings:** "Move all features out of OD experimental. We don't have this concept anymore. Reorganize the set up drop down as well". The page's one setting is on Preferences, Account - General.
 - **The Setup menu in groups, the rule for what is in Preferences, and a list of the settings that break it before any moves** ([setup-menu.md](../specs/setup-menu.md)), asked as one question: "Yes".
+- **The new Setup menu and Preferences, Account - General** (gallery G-SETUP-MENU), asked as a card: "Approve (Recommended)".
+- **The 58 settings that are not where the rule puts them** ([settings-places.md](../specs/settings-places.md)) are moved as the list says, one window at a time, each with pictures first; asked as a card: "Yes, all 58 (Recommended)".
+
+## Six permissions, Add User and the unearned list (2026-12-26)
+
+Asked as cards. The permissions are for the program and the OpenPMS API alike.
+
+- **Which permission these ask:** "Yes, all six (Recommended)".
+  1. A referral source's communication entries, reading and saving: the permission to edit referrals.
+  2. A claim's attachments by right-click in the Account and the Treatment Plan: to view claims.
+  3. Req in Edit Appointment: to edit appointments, or completed ones when it is completed.
+  4. The import of the Canadian carrier list: to create carriers.
+  5. EHR measure events: to edit them.
+  6. An unfinished insurance payment reached from Edit Claim, changing or deleting it: to create or to edit insurance payments; looking at it stays with viewing claims.
+- **The three Add User windows** (gallery G-ADD-USER) and **the Account's unearned list with one line per row** (gallery G-SMALL-2): "Approve both (Recommended)".
+- **Speed:** starting the program, changing patients, the appointments and images are measured first; nothing is changed before the owner has seen the figures.

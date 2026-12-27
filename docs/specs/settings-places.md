@@ -4,7 +4,8 @@ The rule (owner, 2026-12-26; [setup-menu.md](setup-menu.md), section 3): a subje
 single choice without such a window is in Preferences, on its module's page; lists are never in Preferences; a setting is in one place, and
 other places link to it.
 
-**Status:** a list for the owner. Nothing is moved before the owner has decided on it.
+**Status:** approved (owner, 2026-12-26: "Yes, all 58"). Built one window at a time, each with pictures before and after; a row is done when its
+window's port note says so.
 
 Read from [api-preferences.md](api-preferences.md), sections 2 and 3, and the windows' code: 58 settings break the rule. Recall, Reactivation,
 Insurance Verification, Practice, Show Features, Allocations and Tasks follow it already: they are windows with all or most of their
