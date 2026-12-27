@@ -9,11 +9,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -77,98 +74,6 @@ namespace OpenPmsApi.Tests {
 			}
 			Directory.CreateDirectory(folder);
 			File.WriteAllText(Path.Combine(folder,"api-calls.tsv"),stringBuilder.ToString());
-		}
-
-		///<summary>Passes bytes both ways between this computer's client and the fake API, counts the round trips (what the client sends after the server's last
-		///answer) and adds LatencyMs to each and to each new connection.</summary>
-		private sealed class LatencyRelay:IDisposable {
-			private readonly TcpListener _tcpListener=new TcpListener(IPAddress.Loopback,0);
-			private readonly int _portServer;
-			private readonly object _lock=new object();
-			private readonly List<TcpClient> _listTcpClients=new List<TcpClient>();
-			private volatile bool _isStopped;
-			public double LatencyMs;
-			public int Turns;
-			public int Connections;
-			public int Port => ((IPEndPoint)_tcpListener.LocalEndpoint).Port;
-
-			public LatencyRelay(int portServer) {
-				_portServer=portServer;
-				_tcpListener.Start();
-				new Thread(Accept) { IsBackground=true,Name="LatencyRelay" }.Start();
-			}
-
-			private void Accept() {
-				while(!_isStopped) {
-					TcpClient tcpClient;
-					try {
-						tcpClient=_tcpListener.AcceptTcpClient();
-					}
-					catch(Exception ex) when(ex is SocketException || ex is InvalidOperationException) {
-						return;//stopped
-					}
-					Interlocked.Increment(ref Connections);
-					Wait();
-					TcpClient tcpClientServer=new TcpClient { NoDelay=true };
-					tcpClient.NoDelay=true;
-					tcpClientServer.Connect(IPAddress.Loopback,_portServer);
-					lock(_lock) {
-						_listTcpClients.Add(tcpClient);
-						_listTcpClients.Add(tcpClientServer);
-					}
-					StrongBox<bool> hasAnswered=new StrongBox<bool>(true);
-					new Thread(() => Copy(tcpClient,tcpClientServer,() => {
-						if(hasAnswered.Value) {
-							hasAnswered.Value=false;
-							Interlocked.Increment(ref Turns);
-							Wait();
-						}
-					})) { IsBackground=true }.Start();
-					new Thread(() => Copy(tcpClientServer,tcpClient,() => hasAnswered.Value=true)) { IsBackground=true }.Start();
-				}
-			}
-
-			private void Wait() {
-				if(LatencyMs<=0) {
-					return;
-				}
-				long ticksEnd=Stopwatch.GetTimestamp()+(long)(LatencyMs*Stopwatch.Frequency/1000);
-				while(Stopwatch.GetTimestamp()<ticksEnd) {//Sleep is no finer than some milliseconds
-					Thread.SpinWait(50);
-				}
-			}
-
-			private static void Copy(TcpClient tcpClientFrom,TcpClient tcpClientTo,Action actionBefore) {
-				byte[] arrayBuffer=new byte[65536];
-				try {
-					NetworkStream networkStreamFrom=tcpClientFrom.GetStream();
-					NetworkStream networkStreamTo=tcpClientTo.GetStream();
-					int count;
-					while((count=networkStreamFrom.Read(arrayBuffer,0,arrayBuffer.Length))>0) {
-						actionBefore();
-						networkStreamTo.Write(arrayBuffer,0,count);
-					}
-				}
-				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException) {
-					Trace.WriteLine("The relay's connection ended: "+ex.GetType().Name);
-				}
-				tcpClientTo.Close();
-			}
-
-			public void Dispose() {
-				_isStopped=true;
-				_tcpListener.Stop();
-				lock(_lock) {
-					_listTcpClients.ForEach(x => x.Close());
-				}
-			}
-		}
-
-		private sealed class StrongBox<T> {
-			public T Value;
-			public StrongBox(T value) {
-				Value=value;
-			}
 		}
 	}
 }

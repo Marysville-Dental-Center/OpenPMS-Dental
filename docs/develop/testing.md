@@ -45,7 +45,8 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   for its tables. `CountRoundTrips` gives the queries, round trips, bytes and image files of each click, the same on a busy computer;
   `MeasureLatency` adds a network's latency; `MeasureOpenConnections` counts the connections one workstation holds; `MeasureTimes` and `CompareRuntimes` need a quiet computer, and a Release build named by
   `OPMS_PERF_PROGRAM` for figures of what staff run. `ApiLatencyTests` (`OpenPmsApiTests`, the same two variables) measures what a sign-in, a read
-  and a save through the OpenPMS API cost, with a network's latency added, against the tests' stand-in API ([speed.md](../specs/speed.md), section 6).
+  and a save through the OpenPMS API cost, with a network's latency added, against the tests' stand-in API ([speed.md](../specs/speed.md), section 6);
+  `ReadBudgetTests` compares each screen that reads through the API with its budget and with the direct read ([READS-G](../port-notes/READS-G.md)); its count of calls runs always.
 - **Every change is checked in full before it merges.** Each change is a small package: its own tests, an independent review, and then
   a full build and run of the 19 main suites on `main` before it is pushed. Work split into parallel tracks is checked differently:
   each track runs its build and the suites its change affects, and one `Full` run covers `main` once all the tracks have landed.

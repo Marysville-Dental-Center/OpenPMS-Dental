@@ -26,12 +26,27 @@ Measured with `ApiLatencyTests` and `MeasureTheWindow_AndOneAwaitedCall` (`OPMS_
 
 | Added to a trip | Before | Since |
 |---|---|---|
-| 0 | 1.0 to 2.1 | 0.6 |
-| 0.3 | 0.8 to 1.0 | 0.9 |
-| 3 | 3.5 to 3.8 | 3.8 |
-| 10 | 10.8 to 10.9 | 11.0 |
+| 0 | 1.0 to 2.1 | 0.6 to 1.0 |
+| 0.3 | 0.8 to 1.0 | 0.9 to 1.1 |
+| 3 | 3.5 to 3.8 | 3.8 to 4.1 |
+| 10 | 10.8 to 10.9 | 10.8 to 11.0 |
 
 In one run, 0.22 to 0.25 with `Send` and 0.26 with `SendAsync`. While an answer is held back for 2 seconds, a window that awaits it answers everything else within 1.4 milliseconds.
+
+## G9: each screen's budget as a test
+
+| Part | Where (`OpenPmsApiTests`) |
+|---|---|
+| The budgets | `ReadBudgets.tsv`: the table of [section 1.1](../specs/api-reads.md#11-load-fast), one row for each screen. A test compares the two, so a budget is changed in both or not at all |
+| The screens built so far | `ReadScreen.All` in `ReadBudgets.cs`. **Each package adds its screens there:** how staff open it through the API, and the same with today's reads |
+| The tests | `ReadBudgetTests` |
+| The network's latency | `LatencyRelay.cs`, taken out of `ApiLatencyTests`; it now stands before MariaDB too, so that both ways of reading pass the same one |
+
+- **Calls are counted in every run,** at the stand-in API: a call too many fails however busy the computer is. Pictures that come one by one after the screen are counted apart, and only for a screen whose budget has them.
+- **Times are taken with `OPMS_PERF=1` and `OPMS_PERF_OUT` only,** on a quiet computer: with 0, 0.3, 3 and 10 ms added, both ways in turn in one run, the middle of 15. A screen fails above its budget at 0.3 or 3 ms, and at any latency
+  when it is slower than the direct read by more than 1 ms. The results go to `read-budgets.tsv`.
+- **What the times leave out:** the stand-in answers with what the test gives it, so the service's own time is not in them. The service's session measures that against [section 10](../specs/api-reads.md)'s limits.
+- **No screen reads through the API yet,** so the list is empty. Made-up screens prove that a call too many and a slow screen fail.
 
 ## G11: a screen's answer in the background (ScreenLoader)
 

@@ -1,0 +1,18 @@
+Screen	Calls	CableMs	WifiMs	PicturesAfter
+Start, until the first module can be used	3	300	400	
+Select Patient opens	1	220	260	
+Select Patient, a letter typed	1	60	80	
+Appointments, click an appointment (another patient)	1	25	30	
+A day of the schedule	1	120	150	
+A week of the schedule	1			
+Edit Appointment opens	1	140	160	
+Edit Appointment, closed without saving	0			
+Edit Appointment, OK, until the schedule is right	0	100	100	
+Family, change of patient	1	50	100	
+Account, change of patient	1	90	130	
+Treatment Plan, change of patient	1	60	100	
+Chart, change of patient	1	115	160	
+Images, change of patient	1	30	60	yes
+One X-ray (up to 2.4 MB)	1			
+A mount of 18 X-rays (4.5 MB)	1	30	50	yes
+Edit Claim opens	1	140	160	
