@@ -33,6 +33,10 @@ namespace OpenPmsApi.Tests {
 			return listNums.ToDictionary(x => x,x => "Sample "+x);
 		}
 
+		private static Dictionary<long,ClaimToSendInfo> GetClaims(List<long> listNums) {
+			return listNums.ToDictionary(x => x,x => new ClaimToSendInfo { CarrierName="Sample "+x });
+		}
+
 		[TestMethod]
 		public void Refresh_OneAtATimeWithOneMoreQueued() {
 			List<int> listStatesRead=new List<int>();
@@ -178,24 +182,24 @@ namespace OpenPmsApi.Tests {
 			ClearinghouseApiClient clearinghouseApiClient=new ClearinghouseApiClient(() => apiSession);
 			fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(4,ClearinghouseApiClient.StateHeld,"",ClearinghouseApiClient.ChannelMail));
 			fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(8));
-			List<HeldClaimRow>? listHeld=OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,false,GetNames,GetNames);
+			List<HeldClaimRow>? listHeld=OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,false,ClaimsToSendClinics.All,GetNames,GetClaims);
 			Assert.AreEqual(4,listHeld!.Single().DeliveryNum);
-			Assert.AreEqual(0,OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,true,GetNames,GetNames)!.Count);
-			Assert.AreEqual(8,OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,GetNames,GetNames)!.Single().MailingNum);
+			Assert.AreEqual(0,OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,true,ClaimsToSendClinics.All,GetNames,GetClaims)!.Count);
+			Assert.AreEqual(8,OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,ClaimsToSendClinics.All,GetNames,GetClaims)!.Single().MailingNum);
 			Assert.IsNotNull(OpenPmsApiClearinghouseEvents.ReadPayerRows(clearinghouseApiClient,x => "Example Plan"));
 			//Refused (403), dropped (not answering): null, the window keeps what it shows.
 			fake.IsMailForbidden=true;
-			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,GetNames,GetNames));
+			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,ClaimsToSendClinics.All,GetNames,GetClaims));
 			fake.IsPayersForbidden=true;
 			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadPayerRows(clearinghouseApiClient,x => "Example Plan"));
 			fake.IsMailDropped=true;
 			fake.IsMailForbidden=false;
-			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,GetNames,GetNames));
+			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,ClaimsToSendClinics.All,GetNames,GetClaims));
 			//Not offered: null.
 			fake.IsHeldServed=false;
 			fake.IsMailServed=false;
 			ClearinghouseApiClient clearinghouseApiClientNotServed=new ClearinghouseApiClient(() => apiSession);
-			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClientNotServed,false,GetNames,GetNames));
+			Assert.IsNull(OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClientNotServed,false,ClaimsToSendClinics.All,GetNames,GetClaims));
 		}
 
 		[TestMethod]

@@ -65,6 +65,10 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
   (and `clearinghouse.mailing.*` for To mail, since CH-MAIL); Refresh stays for when the stream is down. A failure also raises the API's DeliveryFailed workflow alert,
   which the Workflow window shows already.
 - Double-click opens the claim (Edit Claim), as Insurance Claims does.
+- With clinics, every view of the window (To mail and Waiting for Seat too) shows the claims of the clinics that Insurance Claims offers the
+  user: for a user limited to certain clinics, only those of these clinics, without the hidden ones and without claims that have no clinic.
+  Opened by an alert on another clinic's claim, the window says that the claim isn't in any of the clinics the user works in
+  (`ClaimsToSendClinics`).
 
 ## 3. Clearinghouse Payers
 

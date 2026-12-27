@@ -249,16 +249,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return Patients.GetLimForPats(listPatNums).ToDictionary(x => x.PatNum,x => x.GetNameLF());
 		}
 
-		///<summary>Each claim's carrier name from the practice database.</summary>
-		public static Dictionary<long,string> GetCarrierNamesFromDb(List<long> listClaimNums) {
+		///<summary>Each claim's clinic and carrier name from the practice database; a claim that is no longer there has no entry.</summary>
+		public static Dictionary<long,ClaimToSendInfo> GetClaimsFromDb(List<long> listClaimNums) {
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums);
 			List<InsPlan> listInsPlans=InsPlans.GetPlans(listClaims.Select(x => x.PlanNum).Distinct().ToList());
-			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			Dictionary<long,ClaimToSendInfo> dictClaims=new Dictionary<long,ClaimToSendInfo>();
 			foreach(Claim claim in listClaims) {
 				InsPlan? insPlan=listInsPlans.FirstOrDefault(x => x.PlanNum==claim.PlanNum);
-				dictNames[claim.ClaimNum]=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum);
+				dictClaims[claim.ClaimNum]=new ClaimToSendInfo { ClinicNum=claim.ClinicNum,CarrierName=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum) };
 			}
-			return dictNames;
+			return dictClaims;
 		}
 	}
 }

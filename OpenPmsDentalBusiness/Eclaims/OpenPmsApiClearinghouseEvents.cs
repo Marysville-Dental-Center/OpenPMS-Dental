@@ -62,48 +62,29 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Claims to Send's Held or Failed read again: null when the API failed (logged).</summary>
-		public static List<HeldClaimRow>? ReadHeldRows(ClearinghouseApiClient clearinghouseApiClient,bool isFailed,
-			Func<List<long>,Dictionary<long,string>> funcPatientNames,Func<List<long>,Dictionary<long,string>> funcCarrierNames)
+		public static List<HeldClaimRow>? ReadHeldRows(ClearinghouseApiClient clearinghouseApiClient,bool isFailed,ClaimsToSendClinics claimsToSendClinics,
+			Func<List<long>,Dictionary<long,string>> funcPatientNames,Func<List<long>,Dictionary<long,ClaimToSendInfo>> funcClaims)
 		{
-			string state=isFailed ? ClearinghouseApiClient.StateFailed : ClearinghouseApiClient.StateHeld;
-			List<ClearinghouseDelivery> listDeliveries;
 			try {
-				listDeliveries=clearinghouseApiClient.ListDeliveries(state);
+				return OpenPmsApiClaimsToSend.ReadHeldRows(clearinghouseApiClient,isFailed,claimsToSendClinics,funcPatientNames,funcClaims).ListRows;
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 				ApiLog.Write("API-EVENTS: Claims to Send could not read the deliveries again: "+ex.GetType().Name);
 				return null;
 			}
-			List<ClearinghousePayer>? listPayers=null;
-			if(listDeliveries.Count>0) {//Held: Send by Fax; Failed: Retry by Fax (CH-RETRY)
-				try {
-					listPayers=clearinghouseApiClient.ListPayers();
-				}
-				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
-					ApiLog.Write("API-EVENTS: the payers could not be read; no claim offers fax: "+ex.GetType().Name);
-				}
-			}
-			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(listDeliveries,funcPatientNames,funcCarrierNames);
-			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
-			if(isFailed) {
-				OpenPmsApiClaimDelivery.ReadSentAgain(clearinghouseApiClient,listRows);//CH-DELIVERY: a claim sent again since
-			}
-			return listRows;
 		}
 
 		///<summary>Claims to Send's To mail read again: null when the API failed (logged).</summary>
-		public static List<MailingRow>? ReadMailingRows(ClearinghouseApiClient clearinghouseApiClient,long? clinicNum,
-			Func<List<long>,Dictionary<long,string>> funcPatientNames,Func<List<long>,Dictionary<long,string>> funcCarrierNames)
+		public static List<MailingRow>? ReadMailingRows(ClearinghouseApiClient clearinghouseApiClient,long? clinicNum,ClaimsToSendClinics claimsToSendClinics,
+			Func<List<long>,Dictionary<long,string>> funcPatientNames,Func<List<long>,Dictionary<long,ClaimToSendInfo>> funcClaims)
 		{
-			List<ClearinghouseMailing> listMailings;
 			try {
-				listMailings=clearinghouseApiClient.ListMailings(clinicNum);
+				return OpenPmsApiClaimsToSend.ReadMailingRows(clearinghouseApiClient,clinicNum,claimsToSendClinics,funcPatientNames,funcClaims).ListRows;
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 				ApiLog.Write("API-EVENTS: Claims to Send could not read the mailings again: "+ex.GetType().Name);
 				return null;
 			}
-			return OpenPmsApiClaimsToSend.GetMailingRows(listMailings,funcPatientNames,funcCarrierNames);
 		}
 
 		///<summary>Clearinghouse Payers read again: null when the API failed (logged).</summary>

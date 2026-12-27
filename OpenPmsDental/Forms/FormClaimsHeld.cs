@@ -10,7 +10,8 @@
 // part C): the Alerts window's Open on a work-list entry opens the window on the delivery's row (Held or Failed, DeliveryNumShown) or the mailing's
 // (To mail, MailingNumShown), or says the entry no longer waits here (OpenPmsApiClaimsToSend.WorkList.cs). SEAT-DATE-2 (docs/specs/seat-date-claims.md,
 // section 3): Waiting for Seat, the claims the OpenPMS API keeps until their procedures' seat (listClaimSeatHolds), with Open, Keep Waiting and Send
-// on Prep Date; in the Show box only when the API serves the feature ClaimSeatDate with the claims area (ClaimsSeatDate).
+// on Prep Date; in the Show box only when the API serves the feature ClaimSeatDate with the claims area (ClaimsSeatDate). With clinics, every view
+// shows the claims of the clinics that Insurance Claims offers the user (OpenPmsApiClaimsToSend.Clinics.cs).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -56,6 +57,10 @@ namespace OpenPmsDental {
 		public long MailingNumShown { get; set; }
 		///<summary>CH-AUTO-2: the last read of what is shown came back without an error and was not cancelled.</summary>
 		private bool _isReadOk;
+		///<summary>The clinics whose claims the user is shown, as of the last read asked for on the UI thread; the event reads use it on their own.</summary>
+		private volatile ClaimsToSendClinics _claimsToSendClinics=ClaimsToSendClinics.All;
+		///<summary>The deliveries or mailings that the last read of what is shown left out: of clinics the user doesn't work in.</summary>
+		private HashSet<long> _hashSetNumsNotShown=new HashSet<long>();
 
 		public FormClaimsHeld() {
 			InitializeComponent();
@@ -95,7 +100,8 @@ namespace OpenPmsDental {
 					gridMain.ScrollToIndex(indexMailing);
 				}
 				else if(_isReadOk) {
-					MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageMailingNotWaiting);
+					MsgBox.Show(this,_hashSetNumsNotShown.Contains(MailingNumShown) ? OpenPmsApiClaimsToSend.MessageOtherClinic
+						: OpenPmsApiClaimsToSend.MessageMailingNotWaiting);
 				}
 				return;
 			}
@@ -115,6 +121,10 @@ namespace OpenPmsDental {
 						gridMain.SetSelected(indexDelivery,true);
 						gridMain.ScrollToIndex(indexDelivery);
 						SetFaxButton();
+						return;
+					}
+					if(_hashSetNumsNotShown.Contains(DeliveryNumShown)) {
+						MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageOtherClinic);
 						return;
 					}
 				}
@@ -139,8 +149,8 @@ namespace OpenPmsDental {
 			}
 			ClearinghouseApiClient clearinghouseApiClient=GetClient();
 			long? clinicNum=ClinicNum;
-			_apiEventRefresh=new ApiEventRefresh<int,ClaimsToSendRead>("Claims to Send",index => ReadForEvent(clearinghouseApiClient,clinicNum,index),
-				ApplyEventRead,x => BeginInvoke(x));
+			_apiEventRefresh=new ApiEventRefresh<int,ClaimsToSendRead>("Claims to Send",index => ReadForEvent(clearinghouseApiClient,clinicNum,
+				_claimsToSendClinics,index),ApplyEventRead,x => BeginInvoke(x));
 			_listApiEventSubscriptions.Add(apiEventStream.Subscribe(OpenPmsApiClearinghouseEvents.PatternDeliveries,x => RequestEventRead(false),
 				() => RequestEventRead(false),x => BeginInvoke(x)));
 			_listApiEventSubscriptions.Add(apiEventStream.Subscribe(OpenPmsApiClearinghouseEvents.PatternMailings,x => RequestEventRead(true),
@@ -158,14 +168,16 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Off the UI thread: the rows of the view index; null when the API failed (logged; the grid keeps what it shows).</summary>
-		private static ClaimsToSendRead? ReadForEvent(ClearinghouseApiClient clearinghouseApiClient,long? clinicNum,int index) {
+		private static ClaimsToSendRead? ReadForEvent(ClearinghouseApiClient clearinghouseApiClient,long? clinicNum,
+			ClaimsToSendClinics claimsToSendClinics,int index)
+		{
 			if(index==INDEX_MAIL) {
 				List<MailingRow>? listMailingRows=OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,clinicNum,
-					OpenPmsApiClaimsToSend.GetPatientNamesFromDb,OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
+					claimsToSendClinics,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,OpenPmsApiClaimsToSend.GetClaimsFromDb);
 				return listMailingRows==null ? null : new ClaimsToSendRead { ListMailingRows=listMailingRows };
 			}
 			List<HeldClaimRow>? listRows=OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,index==INDEX_FAILED,
-				OpenPmsApiClaimsToSend.GetPatientNamesFromDb,OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
+				claimsToSendClinics,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,OpenPmsApiClaimsToSend.GetClaimsFromDb);
 			return listRows==null ? null : new ClaimsToSendRead { ListRows=listRows };
 		}
 
@@ -258,6 +270,8 @@ namespace OpenPmsDental {
 		///<summary>Reads what is shown from the API and fills the grid; a failure is shown and leaves the grid empty.</summary>
 		private void RefreshRows() {
 			_isReadOk=false;
+			ClaimsToSendClinics claimsToSendClinics=ClaimsToSendClinics.ForUser(Security.CurUser);
+			_claimsToSendClinics=claimsToSendClinics;
 			if(IsMailShown()) {
 				RefreshMailingRows();
 				return;
@@ -266,33 +280,18 @@ namespace OpenPmsDental {
 				RefreshSeatRows();
 				return;
 			}
-			string state=IsFailedShown() ? ClearinghouseApiClient.StateFailed : ClearinghouseApiClient.StateHeld;
-			List<ClearinghouseDelivery> listDeliveries=new List<ClearinghouseDelivery>();
-			List<ClearinghousePayer>? listPayers=null;
-			Dictionary<long,ClearinghouseDelivery?> dictNewest=new Dictionary<long,ClearinghouseDelivery?>();
+			bool isFailed=IsFailedShown();
+			ClaimsToSendRows<HeldClaimRow> claimsToSendRows=new ClaimsToSendRows<HeldClaimRow>();
 			string error="";
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Reading the claims from the OpenPMS API...");
 			progressWin.ActionMain=() => {
 				try {
-					listDeliveries=GetClient().ListDeliveries(state);
+					claimsToSendRows=OpenPmsApiClaimsToSend.ReadHeldRows(GetClient(),isFailed,claimsToSendClinics,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
+						OpenPmsApiClaimsToSend.GetClaimsFromDb);
 				}
 				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 					error=OpenPmsApiClearinghouse.GetFailureMessage(ex);
-					return;
-				}
-				if(state==ClearinghouseApiClient.StateFailed) {
-					//CH-DELIVERY: each failed claim's newest delivery, so a claim sent again since shows Sent again
-					dictNewest=OpenPmsApiClaimDelivery.ReadNewest(GetClient(),listDeliveries.Select(x => x.ClaimNum??0).ToList());
-				}
-				if(listDeliveries.Count==0) {
-					return;
-				}
-				try {
-					listPayers=GetClient().ListPayers();//which payers take faxes now: Send by Fax, Retry by Fax (CH-RETRY)
-				}
-				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
-					ApiLog.Write("HELD-FAX: the payers could not be read; no claim offers fax.");
 				}
 			};
 			progressWin.ShowDialog();
@@ -303,24 +302,23 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
 			_isReadOk=error=="";
-			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(listDeliveries,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
-				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
-			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
-			OpenPmsApiClaimDelivery.ApplySentAgain(listRows,dictNewest);
-			FillGrid(listRows);
+			_hashSetNumsNotShown=claimsToSendRows.HashSetNumsNotShown;
+			FillGrid(claimsToSendRows.ListRows);
 		}
 
 		///<summary>CH-MAIL: reads the mailings waiting to be printed or mailed (the clinic's, when one is shown) and fills the grid. When the API does
 		///not offer them the message says so; Held and Failed work as before.</summary>
 		private void RefreshMailingRows() {
-			List<ClearinghouseMailing> listMailings=new List<ClearinghouseMailing>();
+			ClaimsToSendRows<MailingRow> claimsToSendRows=new ClaimsToSendRows<MailingRow>();
 			string error="";
 			long? clinicNum=ClinicNum;
+			ClaimsToSendClinics claimsToSendClinics=_claimsToSendClinics;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Reading the mailings from the OpenPMS API...");
 			progressWin.ActionMain=() => {
 				try {
-					listMailings=GetClient().ListMailings(clinicNum);
+					claimsToSendRows=OpenPmsApiClaimsToSend.ReadMailingRows(GetClient(),clinicNum,claimsToSendClinics,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
+						OpenPmsApiClaimsToSend.GetClaimsFromDb);
 				}
 				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 					error=OpenPmsApiClearinghouse.GetFailureMessage(ex);
@@ -334,21 +332,26 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
 			_isReadOk=error=="";
-			FillMailingGrid(OpenPmsApiClaimsToSend.GetMailingRows(listMailings,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
-				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb));
+			_hashSetNumsNotShown=claimsToSendRows.HashSetNumsNotShown;
+			FillMailingGrid(claimsToSendRows.ListRows);
 		}
 
 		///<summary>SEAT-DATE-2: reads the claims waiting for their seat (the clinic's, when one is shown) and fills the grid; a failure is shown and
 		///leaves the grid empty.</summary>
 		private void RefreshSeatRows() {
-			List<ClaimSeatHoldListItem> listItems=new List<ClaimSeatHoldListItem>();
+			List<SeatHoldRow> listRows=new List<SeatHoldRow>();
 			string error="";
 			long? clinicNum=ClinicNum;
+			ClaimsToSendClinics claimsToSendClinics=_claimsToSendClinics;
+			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Reading the claims from the OpenPMS API...");
 			progressWin.ActionMain=() => {
 				try {
-					listItems=ApiClaims.ListClaimSeatHolds(ApiClaims.SeatHoldWaiting,clinicNum);
+					List<ClaimSeatHoldListItem> listItems=OpenPmsApiClaimsToSend.GetSeatHoldsShown(ApiClaims.ListClaimSeatHolds(ApiClaims.SeatHoldWaiting,clinicNum),
+						claimsToSendClinics,OpenPmsApiClaimsToSend.GetClaimsFromDb);
+					listRows=ClaimsSeatDate.GetRows(listItems,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,x => Procedures.GetManyProc(x,false),DateTime.Today,
+						toothNumberingNomenclature,x => Lan.g(this,x));
 				}
 				catch(ApiException ex) {
 					ApiLog.Write("SEAT-DATE: listClaimSeatHolds failed: "+ex.ToLogLine());
@@ -363,8 +366,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,error);
 			}
 			_isReadOk=error=="";
-			FillSeatGrid(ClaimsSeatDate.GetRows(listItems,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,x => Procedures.GetManyProc(x,false),DateTime.Today,
-				(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),x => Lan.g(this,x)));
+			FillSeatGrid(listRows);
 		}
 
 		///<summary>SEAT-DATE-2: fills the grid with the claims waiting for their seat (the gallery passes its fictional rows here).</summary>

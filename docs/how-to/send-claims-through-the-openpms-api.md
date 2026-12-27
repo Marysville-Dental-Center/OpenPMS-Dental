@@ -126,7 +126,8 @@ The design is [procedure-attachments-flow.md](../specs/procedure-attachments-flo
 
 Until the practice trusts how the API enters claims on a payer's website, each such claim waits for a person to send it.
 
-1. **Manage** > **Send Claims**, then **Claims to Send** in the toolbar. **Show** is **Held**.
+1. **Manage** > **Send Claims**, then **Claims to Send** in the toolbar. **Show** is **Held**. With
+   clinics, a user who is limited to certain clinics sees the claims of these clinics, as in Insurance Claims.
 2. Select a claim and click **Send** to send it the way the payer takes it, **Send by Mail** to have it printed with the day's
    mailings instead, or **Send by Fax** to fax it. Send by Fax is enabled when the payer has a claims fax number; it faxes once the
    OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
