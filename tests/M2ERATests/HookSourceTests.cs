@@ -43,7 +43,7 @@ namespace M2ERATests {
 			string body=GetMethodBody(source,"private bool HasMatchingRows(");
 			int indexLink=body.IndexOf("EraClaimProcLinks.IsEnteredFromEraClaim(this,listEraClaimProcs,listAttaches)",StringComparison.Ordinal);
 			int indexRemove=body.IndexOf("EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(this,listEraClaimProcs,listAttaches)",StringComparison.Ordinal);
-			int indexMatching=body.IndexOf("GetClaimProcsForEraProcs(listEraClaimProcs",StringComparison.Ordinal);
+			int indexMatching=body.IndexOf("HasMatchingRowsForLoops(",StringComparison.Ordinal);
 			Assert.IsTrue(indexLink>0 && indexRemove>indexLink && indexMatching>indexRemove,"The link is read before the old matching.");
 		}
 

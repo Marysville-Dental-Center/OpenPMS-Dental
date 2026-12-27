@@ -3607,11 +3607,11 @@ namespace OpenPmsDentalBusiness {
 		///We identify if a payment is supplemental based on if listAttaches contains an entry from a previous etrans/ERA for this.ClaimNum.
 		///Also attempts to match a by totals payment if a Hx835_Proc could not be matched.</summary>
 		public bool IsProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches) {
-			if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out List<Hx835_ShortClaimProc> listClaimProcsMatched)) {
+			if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out bool hasRowOfThisEra)) {
 				return false;
 			}
 			//A row of the procedure with any amount matches. Without an ERA's link in it, it may be another payment.
-			return listClaimProcsMatched==null || !EraUnlinkedPayments.IsPaymentMissing(this,listClaimProcsMatched,listEraClaimProcs,listAttaches);
+			return hasRowOfThisEra || !EraUnlinkedPayments.IsPaymentMissing(this,listEraClaimProcs,listAttaches);
 		}
 
 		///<summary>True when IsProcessed is, and also when rows that name no ERA match the procedures but show another payment (EraUnlinkedPayments): this one may be in them or not. For what the
@@ -3625,12 +3625,12 @@ namespace OpenPmsDentalBusiness {
 			return listAttachesOtherTime.Count<listAttaches.Count && HasMatchingRows(listEraClaimProcs,listAttaches,listAttachesOtherTime,out _);
 		}
 
-		///<summary>listAttachesForSupplemental: those that say whether this ERA is a supplemental payment. listClaimProcsMatched is null when a row names this ERA claim, else the rows that were
+		///<summary>listAttachesForSupplemental: those that say whether this ERA is a supplemental payment. hasRowOfThisEra: a row names this ERA claim, so nothing was
 		///compared.</summary>
 		private bool HasMatchingRows(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches,List<Etrans835Attach> listAttachesForSupplemental,
-			out List<Hx835_ShortClaimProc> listClaimProcsMatched)
+			out bool hasRowOfThisEra)
 		{
-			listClaimProcsMatched=null;
+			hasRowOfThisEra=false;
 			Etrans835Attach attach=listAttaches.FirstOrDefault(x => x.EtransNum==Era.EtransSource.EtransNum && x.ClaimNum==ClaimNum && x.ClpSegmentIndex==ClpSegmentIndex);
 			if(ClaimNum==0 || attach==null) {
 				//Attaches are made after double clicking into the claim EOB on an ERA to process it or by auto-processing an ERA.
@@ -3638,29 +3638,61 @@ namespace OpenPmsDentalBusiness {
 			}
 			//M2-ERA (26.1): claimprocs entered from an ERA name the ERA claim they came from (claimproc.Etrans835AttachNum). See EraClaimProcLinks.
 			if(EraClaimProcLinks.IsEnteredFromEraClaim(this,listEraClaimProcs,listAttaches)) {
+				hasRowOfThisEra=true;
 				return true;
 			}
 			listEraClaimProcs=EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(this,listEraClaimProcs,listAttaches);//The rest match as before.
+			if(HasMatchingRowsForLoops(new List<Hx835_Claim>() { this },listEraClaimProcs,listAttaches,listAttachesForSupplemental)) {
+				return true;
+			}
+			//When the payer split the claim over several CLP loops: a procedure of this loop can be on the claim that staff attached to another loop, or split off from it.
+			List<Hx835_Claim> listLoops=GetLoopsEnteredTogether();
+			return listLoops.Count>1 && HasMatchingRowsForLoops(listLoops,listEraClaimProcs,listAttaches,listAttachesForSupplemental);
+		}
+
+		///<summary>This CLP loop, and the others over which the payer split the claim, which are entered together with it.</summary>
+		internal List<Hx835_Claim> GetLoopsEnteredTogether() {
+			List<Hx835_Claim> listLoops=new List<Hx835_Claim>() { this };
+			if(IsSplitClaim) {
+				listLoops.AddRange(GetOtherNotDetachedSplitClaims().Where(x => !x.IsReversal));
+			}
+			return listLoops;
+		}
+
+		///<summary>The rows on the claims of these CLP loops, and on the claims that staff split off from them. listClaimProcs: without those entered from other ERA claims.</summary>
+		internal static List<Hx835_ShortClaimProc> GetClaimProcsForLoops(List<Hx835_Claim> listLoops,List<Hx835_ShortClaimProc> listClaimProcs,List<Etrans835Attach> listAttaches) {
+			List<long> listClaimNums=listLoops.Select(x => x.ClaimNum).Where(x => x!=0).ToList();
 			//List of claimNums for this ERA which were split from this ERA to a new claim.
 			List<long> listSplitClaimNums=listAttaches.Where(x => 
-				x.EtransNum==this.Era.EtransSource.EtransNum//Same ERA
-				&& x.ClpSegmentIndex==this.ClpSegmentIndex //Same claim
-				&& x.ClaimNum!=this.ClaimNum//Different claim, this was split from the original ERA payment window
+				x.EtransNum==listLoops[0].Era.EtransSource.EtransNum//Same ERA
+				&& listLoops.Any(y => y.ClpSegmentIndex==x.ClpSegmentIndex) //Same claim
+				&& !listClaimNums.Contains(x.ClaimNum)//Different claim, this was split from the original ERA payment window
 			).Select(x => x.ClaimNum).ToList();
-			List<Hx835_ShortClaimProc> listClaimProcsForEraProcs=GetClaimProcsForEraProcs(listEraClaimProcs,listSplitClaimNums);
+			return GetClaimProcsForEraProcs(listClaimProcs,listClaimNums,listSplitClaimNums);
+		}
+
+		///<summary>True when each procedure of the CLP loops has a row of its own on their claims, or else when the rows have the same totals as the procedures.</summary>
+		private static bool HasMatchingRowsForLoops(List<Hx835_Claim> listLoops,List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches,
+			List<Etrans835Attach> listAttachesForSupplemental)
+		{
+			List<Hx835_ShortClaimProc> listClaimProcsForEraProcs=GetClaimProcsForLoops(listLoops,listEraClaimProcs,listAttaches);
 			if(listClaimProcsForEraProcs.Count==0) {
 				return false;
 			}
-			bool isEraClaimSupplemental=GetIsSupplemental(listAttachesForSupplemental,listClaimProcsForEraProcs);
 			List<Hx835_ShortClaimProc> listUnmatchedClaimProcsForEraProcs=new List<Hx835_ShortClaimProc>(listClaimProcsForEraProcs);
+			List<Hx835_Proc> listProcs=listLoops.SelectMany(x => x.ListProcs).ToList();
 			List<Hx835_Proc> listProcsNotMatched=new List<Hx835_Proc>();
-			foreach(Hx835_Proc proc in ListProcs) {
-				Hx835_ShortClaimProc matchedClaimProc=null;
-				if(!proc.TryGetMatchedClaimProc(out matchedClaimProc,listUnmatchedClaimProcsForEraProcs,isEraClaimSupplemental)) {
-					listProcsNotMatched.Add(proc);
-					continue;
+			List<long> listClaimNums=listLoops.Select(x => x.ClaimNum).ToList();
+			foreach(Hx835_Claim hx835_Claim in listLoops) {
+				bool isEraClaimSupplemental=hx835_Claim.GetIsSupplemental(listAttachesForSupplemental,listClaimProcsForEraProcs);
+				foreach(Hx835_Proc proc in hx835_Claim.ListProcs) {
+					Hx835_ShortClaimProc matchedClaimProc=null;
+					if(!proc.TryGetMatchedClaimProc(out matchedClaimProc,listUnmatchedClaimProcsForEraProcs,isEraClaimSupplemental,listClaimNums)) {
+						listProcsNotMatched.Add(proc);
+						continue;
+					}
+					listUnmatchedClaimProcsForEraProcs.Remove(matchedClaimProc);//So it cannot be matched twice.
 				}
-				listUnmatchedClaimProcsForEraProcs.Remove(matchedClaimProc);//So it cannot be matched twice.
 			}
 			if(listProcsNotMatched.Count>0) {//At least one procedure on this claim has not been matched. The claim could also have a total payment as a result.
 				//Automatic entry does not proceed unless all procedures are matched, therefore this block of code is only for manual entry.
@@ -3670,27 +3702,26 @@ namespace OpenPmsDentalBusiness {
 				//We just want to ensure that the totals made it from the ERA to the claim in our database.
 				//This strategy also works for ERAs with By Total payments as well as supplemental claims.
 				double deductibleOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.DedApplied),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				double deductibleOnERA=(double)Math.Round(ListProcs.Sum(x => x.DeductibleAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				double deductibleOnERA=(double)Math.Round(listProcs.Sum(x => x.DeductibleAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				if(deductibleOnClaim!=deductibleOnERA) {
 					return false;
 				}
 				double paidOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.InsPayAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				double paidOnERA=(double)Math.Round(ListProcs.Sum(x => x.InsPaid),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				double paidOnERA=(double)Math.Round(listProcs.Sum(x => x.InsPaid),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				if(paidOnClaim!=paidOnERA) {
 					return false;
 				}
 				double writeoffOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.WriteOff),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				double writeoffOnERA=(double)Math.Round(ListProcs.Sum(x => x.WriteoffAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				double writeoffOnERA=(double)Math.Round(listProcs.Sum(x => x.WriteoffAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				if(writeoffOnClaim!=writeoffOnERA) {
 					return false;
 				}
 				double allowedOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.AllowedOverride),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				double allowedOnERA=(double)Math.Round(ListProcs.Sum(x => x.AllowedAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				double allowedOnERA=(double)Math.Round(listProcs.Sum(x => x.AllowedAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				if(allowedOnClaim!=allowedOnERA) {
 					return false;
 				}
 			}
-			listClaimProcsMatched=listClaimProcsForEraProcs;
 			return true;
 		}
 
@@ -3700,10 +3731,10 @@ namespace OpenPmsDentalBusiness {
 			return EraCarcRules.GetMatches(EraCarcRules.GetRulesFromPref(),this).Select(x => x.GetDescription()).Distinct().ToList();
 		}
 		
-		private List<Hx835_ShortClaimProc> GetClaimProcsForEraProcs(List<Hx835_ShortClaimProc> listAllClaimProcs,List<long> listSplitClaimNums) {
+		private static List<Hx835_ShortClaimProc> GetClaimProcsForEraProcs(List<Hx835_ShortClaimProc> listAllClaimProcs,List<long> listClaimNums,List<long> listSplitClaimNums) {
 			List<Hx835_ShortClaimProc> listClaimProcs=new List<Hx835_ShortClaimProc>();
 			foreach(Hx835_ShortClaimProc claimProc in listAllClaimProcs) {
-				if(claimProc.ClaimNum==ClaimNum && claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.Preauth)) {
+				if(listClaimNums.Contains(claimProc.ClaimNum) && claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.Preauth)) {
 					listClaimProcs.Add(claimProc);
 				}
 				else if(listSplitClaimNums.Contains(claimProc.ClaimNum) && claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.NotReceived)) {
@@ -3950,8 +3981,9 @@ namespace OpenPmsDentalBusiness {
 		
 		///<summary>Returns true and sets out matchedClaimProc if a claimProc from listClaimProcs can be matched to this Hx835_Proc.
 		///The listClaimProcs must only contain claim procs associated to this ERAs claim and claim procs for a claim split from this ERA if any.
-		///IsSupplemental should only be set by Hx835_Claim.GetIsSupplemental(...).</summary>
-		public bool TryGetMatchedClaimProc(out Hx835_ShortClaimProc matchedClaimProc,List<Hx835_ShortClaimProc> listClaimProcs,bool isSupplemental) {
+		///IsSupplemental should only be set by Hx835_Claim.GetIsSupplemental(...).
+		///listClaimNumsNotSplit: when the payer split the claim over several CLP loops, the claims that the loops pay; null for the claim of this one.</summary>
+		public bool TryGetMatchedClaimProc(out Hx835_ShortClaimProc matchedClaimProc,List<Hx835_ShortClaimProc> listClaimProcs,bool isSupplemental,List<long> listClaimNumsNotSplit=null) {
 			//Mimics proc matching in claimPaid.GetPaymentsForClaimProcs(...)
 			matchedClaimProc=null;
 			foreach(Hx835_ShortClaimProc claimProc in listClaimProcs) {
@@ -3959,7 +3991,8 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				//Since we passed basic matching we now need to consider if we matched to a claimProc on the claim for this ERA or a potential split claim.
-				if(claimProc.ClaimNum==ClaimPaid.ClaimNum && !HasPaymentBeenEntered(claimProc)) {//Proc was not split from original ERA and payment not entered.
+				bool isNotSplit=claimProc.ClaimNum==ClaimPaid.ClaimNum || (listClaimNumsNotSplit!=null && listClaimNumsNotSplit.Contains(claimProc.ClaimNum));
+				if(isNotSplit && !HasPaymentBeenEntered(claimProc)) {//Proc was not split from original ERA and payment not entered.
 					continue;
 				}
 				//Otherwise claimProc is a split claim claimProc or is a claimProc for this ERAs claim with payment information entered.

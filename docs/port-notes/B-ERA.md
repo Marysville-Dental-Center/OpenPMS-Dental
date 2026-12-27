@@ -102,6 +102,8 @@ Rows that were entered from an ERA name it (`claimproc.Etrans835AttachNum`). For
 - its check or EFT number, in the insurance payment that a row is in; or
 - the same payment received twice: an earlier ERA of the claim with the same number and payer.
 
+When the payer split the claim over several CLP loops, the loops are entered together: the money of all of them is compared with the rows on the claims of all of them, those that staff attached to a loop and those they split off from one, whichever loop it was. The matching before it does the same when a loop's procedures are not all on its own claims (so also `MayBeProcessed`). Rows that only wait for a payment (Not Received, on a claim that was split off) show none. Numbers and payer names are compared as far as the record holds them: 25 characters in an insurance payment, 50 and 60 in `etrans835`.
+
 Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pay nothing are as before. Such an ERA claim is never posted by itself: automatic processing refuses it because a payment of unknown origin is there, or because the claim is received already.
 
 **What the payment in the claim decides.** `Hx835_Claim.MayBeProcessed` is the matching without this rule, and of two ERAs of one time also the one from before the second was a supplemental payment. It stands where the status would open or close something although a payment is in the claim, whichever ERA it is from:

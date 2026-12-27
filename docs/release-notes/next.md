@@ -526,6 +526,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   3. in the ERA window, select the claim and click **Detach Claim**.
 
   When that number is removed from the insurance payment, or the claim is detached from it, or the payment is deleted, the ERA is open again in the list. Such an ERA cannot be deleted while its claim is received, as before.
+- **A claim that the payer split into several parts of one ERA:** when its procedures are on two claims here, each part counts as entered once the payments of all parts are there. Before, a part stayed Unprocessed when its procedure had been split off from another part.
 - **The message after Auto Process** says again whose claims were not entered. With the claims in the OpenPMS API it gave only the reason.
 - **Ortho Auto Claims:** each automatic procedure kept a second estimate that belonged to no claim, since version 0.5. It has one now. The claims and the balances were right, but the Account said "(unsent)" beside the procedure, and New Claim without a selection could stop with "Not allowed to send a procedure to the same insurance company twice." Database Maintenance removes the old ones ("Duplicate ClaimProc estimates for the same InsPlan").
 - **Ortho Auto Claims, when a claim is refused:** the message at the end names each patient with the reason. The completed procedure made for the refused claim is taken back; before, it stayed on the account, and each

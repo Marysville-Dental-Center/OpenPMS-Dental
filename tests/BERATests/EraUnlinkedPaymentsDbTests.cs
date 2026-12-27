@@ -400,6 +400,111 @@ namespace BERATests {
 			Assert.IsFalse(EraPaymentLookups.IsSameCheckNum("12345","123456"));
 		}
 
+		///<summary>The claim, of 48.00 for Z0120 and 20.00 for Z0220, comes back in two CLP loops, one for each procedure. paidLoops: what the payer pays in them.</summary>
+		private static TwoEras CreateTwoLoops(bool hasProcNums,params decimal[] paidLoops) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,hasProcNums,paidLoops[0],paidLoops[1]);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			string text=GetFile(twoEras);
+			int indexClp=text.IndexOf("CLP*",StringComparison.Ordinal);
+			int indexSvcFirst=text.IndexOf("SVC*",StringComparison.Ordinal);
+			int indexSvcSecond=text.IndexOf("SVC*",indexSvcFirst+1,StringComparison.Ordinal);
+			string clp=text.Substring(indexClp,indexSvcFirst-indexClp);
+			string GetClp(int i) => System.Text.RegularExpressions.Regex.Replace(clp,@"^(CLP\*[^*]*\*[^*]*\*)[^*]*\*[^*]*",x => x.Groups[1].Value+(i==0 ? "60" : "40")
+				+"*"+paidLoops[i].ToString("0.##",System.Globalization.CultureInfo.InvariantCulture));
+			text=text.Substring(0,indexClp)+GetClp(0)+text.Substring(indexSvcFirst,indexSvcSecond-indexSvcFirst)+GetClp(1)+text.Substring(indexSvcSecond);
+			SetFile(twoEras,"'"+POut.String(text)+"'");
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+			X835 x835=twoEras.Load(1,out _);
+			Assert.AreEqual(2,x835.ListClaimsPaid.Count);
+			CollectionAssert.AreEqual(paidLoops,x835.ListClaimsPaid.Select(x => x.InsPaid).ToArray());
+			Assert.IsTrue(x835.ListClaimsPaid.All(x => x.IsSplitClaim && x.ListProcs.Count==1));
+			return twoEras;
+		}
+
+		private static string GetFile(TwoEras twoEras) {
+			return EtransMessageTexts.GetMessageText(Etranss.GetEtrans(twoEras.ArrayEtransNums[1]).EtransMessageTextNum).Replace("\r","").Replace("\n","");
+		}
+
+		private static void Attach(TwoEras twoEras,long claimNum,int loop) {
+			X835 x835=twoEras.Load(1,out _);
+			Claims.InsertEraSplitAttach(claimNum,x835.EtransSource.EtransNum,x835.ListClaimsPaid[loop].ClpSegmentIndex);
+		}
+
+		private static Claim SplitOff(TwoEras twoEras,int proc) {
+			return Claims.InsertSplitClaim(Claims.GetClaim(twoEras.Claim.ClaimNum),
+				ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum).FindAll(x => x.ProcNum==twoEras.ListProcs[proc].ProcNum));
+		}
+
+		///<summary>IsProcessed and MayBeProcessed of each CLP loop.</summary>
+		private static string SayLoops(TwoEras twoEras) {
+			X835 x835=twoEras.Load(1,out _);
+			x835.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+			return string.Join(", ",x835.ListClaimsPaid.Select(x => (x.IsProcessed(listClaimProcs,listAttaches) ? "entered" : "missing")
+				+(x.MayBeProcessed(listClaimProcs,listAttaches) ? "" : " for certain")));
+		}
+
+		///<summary>The payment typed by hand on two claims: one procedure was split off in the ERA payment window of either loop, or the second loop is attached to a claim of its own. The loops are
+		///entered together, so the money of both is compared with the rows on the claims of both.</summary>
+		[TestMethod]
+		[DataRow("Z0120 split off from the second loop",true)]
+		[DataRow("Z0120 split off from the second loop",false)]
+		[DataRow("Z0220 split off from the second loop",true)]
+		[DataRow("Z0220 split off from the second loop",false)]
+		[DataRow("Z0220 split off from the first loop",true)]
+		[DataRow("Z0220 split off from the first loop",false)]
+		[DataRow("second loop on another claim",true)]
+		[DataRow("second loop on another claim",false)]
+		public void ClaimInTwoLoops_TypedOnTwoClaims(string way,bool hasProcNums) {
+			foreach(bool isTypedAmount in new[] { true,false }) {
+				TwoEras twoEras=CreateTwoLoops(hasProcNums,isTypedAmount ? 48 : 30,20);
+				Attach(twoEras,twoEras.Claim.ClaimNum,0);
+				if(way!="second loop on another claim") {
+					Attach(twoEras,twoEras.Claim.ClaimNum,1);
+				}
+				Claim claimSplit=SplitOff(twoEras,way.StartsWith("Z0120",StringComparison.Ordinal) ? 0 : 1);
+				Attach(twoEras,claimSplit.ClaimNum,way.EndsWith("first loop",StringComparison.Ordinal) ? 0 : 1);
+				foreach(long claimNum in new[] { twoEras.Claim.ClaimNum,claimSplit.ClaimNum }) {
+					foreach(ClaimProc claimProc in ClaimProcs.RefreshForClaim(claimNum)) {
+						bool isFirst=claimProc.ProcNum==twoEras.ListProcs[0].ProcNum;
+						claimProc.Status=ClaimProcStatus.Received;
+						claimProc.InsPayAmt=isFirst ? 48 : 20;
+						claimProc.WriteOff=isFirst ? 12 : 20;
+						ClaimProcs.Update(claimProc);
+					}
+				}
+				Assert.AreEqual(isTypedAmount ? "entered, entered" : "missing, missing",SayLoops(twoEras),"typed amount: "+isTypedAmount);
+			}
+		}
+
+		///<summary>The second loop's claim is not received: its procedure has no payment, so neither loop counts as entered by the rows of the other.</summary>
+		[TestMethod]
+		public void ClaimInTwoLoops_OneOfThemNotTyped() {
+			TwoEras twoEras=CreateTwoLoops(true,48,20);
+			Attach(twoEras,twoEras.Claim.ClaimNum,0);
+			Claim claimSplit=SplitOff(twoEras,1);
+			Attach(twoEras,claimSplit.ClaimNum,1);
+			DataCore.NonQ("UPDATE claimproc SET Status="+POut.Int((int)ClaimProcStatus.Received)+",InsPayAmt=48,WriteOff=12 WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			Assert.AreEqual("missing, missing for certain",SayLoops(twoEras));
+		}
+
+		///<summary>The only procedure that the ERA pays was split off and waits on the new claim: no row holds the payment. An ERA that pays nothing is done with, as before.</summary>
+		[TestMethod]
+		public void OnlyARowThatWaits_IsNoPayment() {
+			foreach(bool isPaid in new[] { true,false }) {
+				TwoEras twoEras=CreateTwoLoops(true,isPaid ? 48 : 0,20);
+				Attach(twoEras,twoEras.Claim.ClaimNum,0);
+				X835 x835=twoEras.Load(1,out _);
+				Etrans835Attaches.DetachEraClaim(x835.ListClaimsPaid[1]);
+				Claim claimSplit=SplitOff(twoEras,0);
+				Attach(twoEras,claimSplit.ClaimNum,0);
+				Assert.IsTrue(ClaimProcs.RefreshForClaim(claimSplit.ClaimNum).All(x => x.Status==ClaimProcStatus.NotReceived));
+				StringAssert.StartsWith(SayLoops(twoEras),isPaid ? "missing" : "entered");
+				SetUpdates(("0.5.3",-30),("0.6",1));
+				StringAssert.StartsWith(SayLoops(twoEras),"entered","An ERA from before the update that brought the rule.");
+				SetUpdates(("0.5.3",-30),("0.6",-1));
+			}
+		}
+
 		///<summary>The same payment received twice stays entered.</summary>
 		[TestMethod]
 		public void EarlierEraWithTheSameCheck_IsTheSamePayment() {
@@ -408,6 +513,21 @@ namespace BERATests {
 			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835),"another check");
 			Etrans835s.Insert(new Etrans835 { EtransNum=twoEras.ArrayEtransNums[0],TransRefNum=x835.TransRefNum,PayerName=x835.PayerName,ControlId="",PaymentMethodCode="",PatientName="" });
 			Assert.IsTrue(IsEntered(twoEras,1,out _));
+		}
+
+		///<summary>The record of the earlier ERA holds 60 characters of the payer's name.</summary>
+		[TestMethod]
+		public void EarlierEraWithTheSameCheck_LongNameOfThePayer() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,48,20);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			string payerName="SYNTHETIC TEST PAYER "+new string('N',50);
+			SetFile(twoEras,"REPLACE(MessageText,'SYNTHETIC TEST PAYER','"+payerName+"')");
+			X835 x835=twoEras.Load(1,out _);
+			Assert.AreEqual(payerName,x835.PayerName);
+			Etrans835s.Insert(new Etrans835 { EtransNum=twoEras.ArrayEtransNums[0],TransRefNum=x835.TransRefNum,PayerName=payerName.Substring(0,60),ControlId="",PaymentMethodCode="",PatientName="" });
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+			DataCore.NonQ("UPDATE etrans835 SET PayerName='SYNTHETIC TEST PAYER' WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			Assert.IsFalse(IsEntered(twoEras,1,out _),"another payer");
 		}
 
 		[TestMethod]

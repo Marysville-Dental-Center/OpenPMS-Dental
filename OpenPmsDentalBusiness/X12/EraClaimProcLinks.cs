@@ -138,16 +138,19 @@ namespace OpenPmsDentalBusiness {
 				.ToList();
 		}
 
-		///<summary>True when the stored ERA has the given check or EFT trace number and payer name (both compared without case and outer spaces).
-		///</summary>
+		///<summary>True when the stored ERA has the given check or EFT trace number and payer name (both compared without case and outer spaces, and as far as
+		///the record holds them).</summary>
 		public static bool IsSamePayment(Etrans835 etrans835,string transRefNum,string payerName) {
 			if(etrans835==null || string.IsNullOrWhiteSpace(transRefNum)) {
 				return false;
 			}
-			if(!string.Equals((etrans835.TransRefNum??"").Trim(),transRefNum.Trim(),StringComparison.OrdinalIgnoreCase)) {
-				return false;
-			}
-			return string.Equals((etrans835.PayerName??"").Trim(),(payerName??"").Trim(),StringComparison.OrdinalIgnoreCase);
+			return IsSameStored(etrans835.TransRefNum,transRefNum,nameof(Etrans835.TransRefNum)) && IsSameStored(etrans835.PayerName,payerName,nameof(Etrans835.PayerName));
+		}
+
+		///<summary>A longer text is stored without its end, so both are cut.</summary>
+		private static bool IsSameStored(string stored,string text,string column) {
+			ColumnWidth columnWidth=ColumnWidths.Get<Etrans835>(column);
+			return string.Equals(TextFit.Start(stored,columnWidth).Trim(),TextFit.Start(text,columnWidth).Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 	}
 }

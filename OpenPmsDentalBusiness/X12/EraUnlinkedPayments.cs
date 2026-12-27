@@ -28,31 +28,26 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>True when the ERA claim pays something and the claim's rows, which name no ERA, show neither its check number nor its amount: the payment is still to be entered,
-		///or a person has to look. listClaimProcsForEraClaim: the rows that IsProcessed matches. listClaimProcsAll, listEtrans835Attaches: of all claims of the ERA, so that
-		///what has to be read is read once for all of them.</summary>
-		public static bool IsPaymentMissing(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsForEraClaim,List<Hx835_ShortClaimProc> listClaimProcsAll,
-			List<Etrans835Attach> listEtrans835Attaches)
-		{
+		///or a person has to look. When the payer split the claim over several CLP loops: the money of all of them, and the rows on the claims of all of them. listClaimProcsAll,
+		///listEtrans835Attaches: of all claims of the ERA, so that what has to be read is read once for all of them.</summary>
+		public static bool IsPaymentMissing(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
 			if(hx835_Claim.IsReversal || hx835_Claim.IsPreauth) {
 				return false;
 			}
-			List<Hx835_Claim> listClpLoops=new List<Hx835_Claim>() { hx835_Claim };
-			if(hx835_Claim.IsSplitClaim) {//Entered together (EraClaimProcLinks.GetAttachNumsForEraClaim).
-				listClpLoops.AddRange(hx835_Claim.GetOtherNotDetachedSplitClaims().Where(x => !x.IsReversal));
-			}
+			List<Hx835_Claim> listClpLoops=hx835_Claim.GetLoopsEnteredTogether();
 			List<Hx835_Proc> listProcs=listClpLoops.SelectMany(x => x.ListProcs).ToList();
 			decimal paidEra=Math.Round(listClpLoops.Sum(x => x.InsPaid),2);
 			if(paidEra==0) {
 				return false;
 			}
+			List<Hx835_ShortClaimProc> listClaimProcsForEraClaim=Hx835_Claim.GetClaimProcsForLoops(listClpLoops,
+				EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcsAll,listEtrans835Attaches),listEtrans835Attaches);
 			List<long> listAttachNumsThis=EraClaimProcLinks.GetAttachNumsForEraClaim(hx835_Claim,listEtrans835Attaches);
 			if(listClaimProcsForEraClaim.Any(x => listAttachNumsThis.Contains(x.Etrans835AttachNum))) {
 				return false;//Entered from this ERA.
 			}
+			//None when only rows that wait for a payment match, on a claim that was split off: the ERA's payment is nowhere then.
 			List<Hx835_ShortClaimProc> listRows=listClaimProcsForEraClaim.FindAll(x => x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental);
-			if(listRows.Count==0) {
-				return false;
-			}
 			bool hasEarlierEra=hx835_Claim.HasEarlierEra(listEtrans835Attaches);
 			//The received rows are the earlier ERA's payment then.
 			List<Hx835_ShortClaimProc> listRowsOfAmount=hasEarlierEra ? listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental) : listRows;
