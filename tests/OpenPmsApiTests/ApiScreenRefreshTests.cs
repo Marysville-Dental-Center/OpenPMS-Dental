@@ -37,12 +37,12 @@ namespace OpenPmsApi.Tests {
 			///<summary>While set, a read waits for it.</summary>
 			public ManualResetEventSlim? Hold;
 
-			public Rig(TimeProvider timeProvider,ApiChangedBy? apiChangedBy=null) {
+			public Rig(TimeProvider timeProvider,ApiChangedBy? apiChangedBy=null,ApiScreenScope? apiScreenScope=null) {
 				Stream=new ApiEventStream((x,y) => throw new InvalidOperationException(),timeProvider,isPosition:true,Log);
 				Stream.History.NotePosition(new ApiEventPosition(Series,Num,DateTimeOffset.UnixEpoch),out _);
 				FuncAnswer=x => new ApiScreenAnswer<string>(new ApiAsOf(Series,Num),"at "+Num,PatNums);
 				ApiScreenDescription apiScreenDescription=new ApiScreenDescription("a screen",apiChangedBy??new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"patient.*"),
-					new ApiChangedByEvents(ApiChangedByMember.All,"task.*") }),new ApiScreenScope(),TimeZoneInfo.Utc);
+					new ApiChangedByEvents(ApiChangedByMember.All,"task.*") }),apiScreenScope??new ApiScreenScope(),TimeZoneInfo.Utc);
 				Screen=new ApiScreenRefresh<string>(apiScreenDescription,ReadAsync,x => { lock(ListDrawn) { ListDrawn.Add(x); } },x => { Interlocked.Increment(ref CountInvokes);x(); },Stream,timeProvider,Log);
 			}
 
@@ -180,6 +180,40 @@ namespace OpenPmsApi.Tests {
 				rig.Happens(101,"system.screens_changed",patNum:null);
 				rig.WaitForQuestions(2);
 			}
+		}
+
+		///<summary>Also: NewRows. No event tells of a row that newly belongs in the list, so each opening and each Refresh asks the service, though nothing is known to have changed; an event of another patient asks nothing.</summary>
+		[TestMethod]
+		public void AListThatIsNotToldOfNewRows_AsksWhenItIsOpenedAndAtRefresh() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"recall.*") },isNewRows:true);
+			Assert.IsTrue(apiChangedBy.IsNewRows);
+			Assert.IsFalse(new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"recall.*") }).IsNewRows);
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(_clock,apiChangedBy).Open();
+				rig.WaitForQuestions(1);
+				Assert.AreEqual(ApiScreenWhy.Opened,rig.ListQuestions[0].Why);
+				_clock.Advance(TimeSpan.FromSeconds(5));
+				rig.Happens(101,"recall.created",patNum:8);
+				rig.WaitForQuestions(1);
+				rig.Screen.Refresh();
+				rig.WaitForQuestions(2);
+				Assert.AreEqual(ApiScreenWhy.Person,rig.ListQuestions[1].Why);
+			}
+		}
+
+		///<summary>What was asked stays compared after an answer: When, the key and the caller.</summary>
+		[TestMethod]
+		public void WhatWasAsked_IsComparedAfterEachAnswer() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.All,"procedure.*") { When=new[] { "Kind" } },new ApiChangedByEvents(ApiChangedByMember.Key,"statement.*") });
+			using Rig rig=new Rig(_clock,apiChangedBy,new ApiScreenScope().WithRequest(new string[0],key:12)).Open();
+			_clock.Advance(TimeSpan.FromSeconds(1));
+			rig.Happens(101,"procedure.updated");
+			rig.WaitForQuestions(1);
+			rig.Num=102;
+			ApiEvent apiEvent=new ApiEvent { EventNum=102,Type="statement.updated",Key=12 };
+			rig.Stream.History.Add(apiEvent,out _);
+			rig.Screen.Hear(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,rig.Series));
+			rig.WaitForQuestions(2);
 		}
 
 		[TestMethod]

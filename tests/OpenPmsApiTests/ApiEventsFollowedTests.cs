@@ -167,6 +167,105 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(OfUser(apiScreenScope.WithAnswer(null,null,new long[0]),5),"Nobody's marks are shown.");
 		}
 
+		///<summary>When: an entry that counts only while a parameter was sent or a preference is on.</summary>
+		[TestMethod]
+		public void AnEntryWithWhen_CountsOnlyWhileOneOfItsNamesHolds() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"recall.*"),
+				new ApiChangedByEvents(ApiChangedByMember.PatNum,"appointment.*") { When=new[] { "ConflictingTypesOnly","RecallExcludeIfAnyFutureAppt" } } },preferences:new[] { "RecallExcludeIfAnyFutureAppt" });
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 });
+			ApiScreenScope apiScreenScopeNone=apiScreenScope.WithRequest(new[] { "ClinicNums" },x => false);
+			ApiScreenScope apiScreenScopeSent=apiScreenScope.WithRequest(new[] { "ConflictingTypesOnly" },x => false);
+			bool Is(ApiScreenScope apiScreenScopeOne,long patNum=7,string type="appointment.updated") {
+				return apiChangedBy.IsConcerned(new ApiEvent { Type=type,PatNum=patNum },apiScreenScopeOne);
+			}
+			Assert.IsFalse(Is(apiScreenScopeNone));
+			Assert.IsTrue(Is(apiScreenScopeNone,type:"recall.updated"),"An entry without When always counts.");
+			Assert.IsTrue(Is(apiScreenScopeSent));
+			Assert.IsFalse(Is(apiScreenScopeSent,patNum:8),"It is still compared.");
+			Assert.IsTrue(Is(apiScreenScope.WithRequest(new string[0],x => x=="RecallExcludeIfAnyFutureAppt")),"The preference is on.");
+			Assert.IsFalse(Is(apiScreenScope.WithRequest(new[] { "RecallExcludeIfAnyFutureAppt" },x => false)),"A preference is not a parameter.");
+			//The answer's patients change nothing of it.
+			Assert.IsFalse(Is(apiScreenScopeNone.WithAnswer(new long[] { 8 },null,null),patNum:8));
+			Assert.IsTrue(Is(apiScreenScopeSent.WithAnswer(new long[] { 8 },null,null),patNum:8));
+			//Not known: it counts.
+			Assert.IsTrue(Is(apiScreenScope));
+			Assert.IsTrue(Is(apiScreenScope.WithRequest(new string[0],null)));
+			Assert.IsTrue(Is(apiScreenScope.WithRequest(null,x => false)));
+			Assert.IsTrue(Is(apiScreenScope.WithRequest(new string[0],x => throw new InvalidOperationException())));
+			//Something unknown changed.
+			ApiEvent apiEventUnknown=new ApiEvent { Type=ApiChangedBy.TypeChangesUnknown,Types=new[] { "appointment.*" } };
+			Assert.IsFalse(apiChangedBy.IsConcerned(apiEventUnknown,apiScreenScopeNone));
+			Assert.IsTrue(apiChangedBy.IsConcerned(apiEventUnknown,apiScreenScopeSent));
+		}
+
+		///<summary>By: Key, and By: UserNum where the answer names no users.</summary>
+		[TestMethod]
+		public void AnEventIsComparedWithTheRecordAskedForAndWithTheCaller() {
+			ApiChangedByEvents[] arrayEvents={ new ApiChangedByEvents(ApiChangedByMember.Key,"statement.*"),new ApiChangedByEvents(ApiChangedByMember.UserNum,"task.unread.updated") };
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 }).WithRequest(key:12,userNumCaller:5);
+			bool OfKey(ApiScreenScope apiScreenScopeOne,long? key) {
+				return new ApiChangedBy(arrayEvents).IsConcerned(new ApiEvent { Type="statement.updated",Key=key,PatNum=7 },apiScreenScopeOne);
+			}
+			Assert.IsTrue(OfKey(apiScreenScope,12));
+			Assert.IsFalse(OfKey(apiScreenScope,13),"Another record of the same patient.");
+			Assert.IsTrue(OfKey(apiScreenScope,null));
+			Assert.IsTrue(OfKey(_apiScreenScopeAll,13));
+			Assert.IsFalse(OfKey(apiScreenScope.WithAnswer(new long[] { 9 },null,null),13));
+			bool OfUser(bool isUserOfCaller,ApiScreenScope apiScreenScopeOne,long? userNum) {
+				return new ApiChangedBy(arrayEvents,isUserOfCaller:isUserOfCaller).IsConcerned(new ApiEvent { Type="task.unread.updated",UserNum=userNum },apiScreenScopeOne);
+			}
+			Assert.IsTrue(OfUser(true,apiScreenScope,5));
+			Assert.IsFalse(OfUser(true,apiScreenScope,6));
+			Assert.IsTrue(OfUser(true,apiScreenScope,null));
+			Assert.IsTrue(OfUser(true,_apiScreenScopeAll,6),"Who asks is not known.");
+			//Where the answer has UserNums, a null in it is any user and never the caller alone.
+			Assert.IsTrue(OfUser(false,apiScreenScope.WithAnswer(null,null,null),6));
+			Assert.IsFalse(OfUser(false,apiScreenScope.WithAnswer(null,null,new long[] { 5 }),6));
+		}
+
+		///<summary>With: the events' keys are enough, unless another entry needs the whole.</summary>
+		[TestMethod]
+		public void AnEntryWithWith_NeedsOnlyTheEventsKeys() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.Day,"appointment.*") { With="AptNums" },new ApiChangedByEvents(ApiChangedByMember.PatNum,"appointment.*","patient.*"),
+				new ApiChangedByEvents(ApiChangedByMember.All,"operatory.*") { With="OperatoryNums" },new ApiChangedByEvents(ApiChangedByMember.All,"operatory.deleted") { With="AptNums" } });
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 },new DateTime(2026,12,10));
+			string Get(ApiEvent apiEvent) {
+				return apiChangedBy.IsKeyEnough(apiEvent,apiScreenScope,out string parameter) ? parameter : "no"+parameter;
+			}
+			DateTime[] arrayDays={ new DateTime(2026,12,10) };
+			Assert.AreEqual("AptNums",Get(new ApiEvent { Type="appointment.updated",Key=1,PatNum=8,Days=arrayDays }));
+			Assert.AreEqual("no",Get(new ApiEvent { Type="appointment.updated",Key=1,PatNum=7,Days=arrayDays }),"The patient's entry needs the whole.");
+			Assert.AreEqual("no",Get(new ApiEvent { Type="appointment.updated",PatNum=8,Days=arrayDays }),"Without a key.");
+			Assert.AreEqual("no",Get(new ApiEvent { Type="appointment.updated",Key=1,PatNum=8,Days=new[] { new DateTime(2026,12,11) } }),"Of no concern.");
+			Assert.AreEqual("OperatoryNums",Get(new ApiEvent { Type="operatory.updated",Key=1 }));
+			Assert.AreEqual("no",Get(new ApiEvent { Type="operatory.deleted",Key=1 }),"Two parameters.");
+			Assert.AreEqual("no",Get(new ApiEvent { Type=ApiChangedBy.TypeChangesUnknown,Key=1,Types=new[] { "operatory.updated" } }));
+			Assert.IsTrue(apiChangedBy.IsConcerned(new ApiEvent { Type="appointment.updated",Key=1,PatNum=8,Days=arrayDays },apiScreenScope),"It concerns the screen like any other.");
+		}
+
+		///<summary>What this program does not know of the specification costs calls, never an old screen.</summary>
+		[TestMethod]
+		public void AnUnknownKeyword_ConcernsEverything() {
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 }).WithRequest(new string[0],x => false,1,1);
+			ApiEvent apiEvent=new ApiEvent { Type="patient.updated",PatNum=8,Key=8 };
+			ApiChangedBy apiChangedByEntry=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.Unknown,"patient.*") { When=new[] { "Kind" },With="PatNums" } });
+			Assert.IsTrue(apiChangedByEntry.IsConcerned(apiEvent,apiScreenScope));
+			Assert.IsFalse(apiChangedByEntry.IsKeyEnough(apiEvent,apiScreenScope,out _));
+			Assert.IsFalse(apiChangedByEntry.IsConcerned(new ApiEvent { Type="claim.updated",PatNum=8 },apiScreenScope),"The types are known.");
+			ApiChangedBy apiChangedByWhole=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"claim.*") { With="ClaimNums" } },isUnknown:true);
+			Assert.IsTrue(apiChangedByWhole.IsConcerned(apiEvent,apiScreenScope));
+			Assert.IsFalse(apiChangedByWhole.IsKeyEnough(new ApiEvent { Type="claim.updated",PatNum=7,Key=1 },apiScreenScope,out _));
+			Assert.IsFalse(new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"claim.*") }).IsConcerned(apiEvent,apiScreenScope));
+		}
+
+		///<summary>Fails when the specification got a keyword that nobody has built in yet: such an operation would be asked for far too often.</summary>
+		[TestMethod]
+		public void NoOperationOfThisBuild_HasAnUnknownKeyword() {
+			ApiOperation[] arrayOperations=ApiOperations.All.Where(x => x.ChangedBy!=null).ToArray();
+			Assert.IsTrue(arrayOperations.Length>0);
+			CollectionAssert.AreEqual(new string[0],arrayOperations.Where(x => x.ChangedBy!.IsUnknown || x.ChangedBy.ListEvents.Any(y => y.By==ApiChangedByMember.Unknown)).Select(x => x.OperationId).ToArray());
+		}
+
 		[TestMethod]
 		public void ChangesUnknown_ConcernsWhatItNamesOrEverything() {
 			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"patient.updated"),new ApiChangedByEvents(ApiChangedByMember.All,"claim.*") });
