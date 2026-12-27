@@ -18,6 +18,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>How long a call waits for another thread's open (the open and the capabilities' read, each within a call's time limit and its retry)
 		///before it gives up.</summary>
 		public static readonly TimeSpan OpenWaitLimit=TimeSpan.FromTicks(ApiTransport.DefaultTimeout.Ticks*3);
+		///<summary>The longest that the program believes a user is locked, whatever Retry-After says.</summary>
+		public static readonly TimeSpan LockedWaitMax=TimeSpan.FromMinutes(5);
 		public const string MessageSignedOut="The user signed out while the OpenPMS API session was being opened.";
 		public const string MessageOpening="The OpenPMS API session is still being opened. Try again in a moment.";
 		private readonly object _lock=new object();
@@ -44,6 +46,9 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool _isEndFinal;
 		///<summary>When the last reopen got no answer, or null.</summary>
 		private DateTimeOffset? _dateTimeReopenFailed;
+		///<summary>Until when the API opens no session for this user, who is locked (423 locked_out); null when it did not say so. Nothing is asked before: neither work in the background nor a
+		///user who clicks on makes a loop of refused sign-ins.</summary>
+		private DateTimeOffset? _dateTimeLockedUntil;
 
 		///<summary>funcLastActivity: the user's last input in the program (Security.DateTimeLastActivity), on timeProvider's clock. funcGetUserNum: who is signed in now, 0 for nobody: a session is
 		///never handed out to anybody but its own user, however the user changed. actionUserChanged: gets the session and the stream of the former user, to end them without waiting; called under
@@ -112,7 +117,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The sign-in's session, opened on first use; after a time-out, a new one at the user's next activity (3.13). generationSignIn (not
 		///null): work asked in that sign-in; once it has ended this throws ApiException signed_out and never opens a session for whoever is signed in
 		///now. Throws ApiConfigurationException, ApiException (the API refused or is down), and ApiException 401 with ApiSession.MessageEnded (ended
-		///early: final for the sign-in) or ApiSession.MessageTimedOut (timed out, no input since).</summary>
+		///early: final for the sign-in) or ApiSession.MessageTimedOut (timed out, no input since); ApiUserLockedException while the user is locked, without asking again before the time is over.</summary>
 		public ApiSession GetSession(long? generationSignIn) {
 			long generation;
 			ApiSession? apiSessionEnded;
@@ -139,10 +144,31 @@ namespace OpenPmsDentalBusiness.Api {
 				if(apiSessionEnded!=null) {
 					CheckReopenLocked(apiSessionEnded);//throws when it stays ended for now
 				}
+				if(_dateTimeLockedUntil!=null && _timeProvider.GetUtcNow()<_dateTimeLockedUntil.Value) {
+					throw MakeLocked(_dateTimeLockedUntil.Value,null);
+				}
 				_isOpening=true;
 				generation=_generationSignIn;
 			}
 			return OpenOutsideLock(generation,apiSessionEnded);
+		}
+
+		///<summary>The refusal of a locked user, in the program's words. generation: the sign-in it was opened for, which waits from now on.</summary>
+		private ApiUserLockedException NoteLocked(ApiException apiException,long generation) {
+			TimeSpan timeSpan=TimeSpan.FromSeconds(apiException.RetryAfterSeconds??0);
+			timeSpan=timeSpan<ReopenRetryInterval ? ReopenRetryInterval : timeSpan>LockedWaitMax ? LockedWaitMax : timeSpan;
+			DateTimeOffset dateTimeUntil=_timeProvider.GetUtcNow()+timeSpan;
+			lock(_lock) {
+				if(generation==_generationSignIn) {
+					_dateTimeLockedUntil=dateTimeUntil;
+				}
+			}
+			_actionLog("The OpenPMS API opens no session, for the user is locked; not asked again for "+(int)timeSpan.TotalSeconds+" seconds: "+apiException.ToLogLine());
+			return MakeLocked(dateTimeUntil,apiException);
+		}
+
+		private ApiUserLockedException MakeLocked(DateTimeOffset dateTimeUntil,Exception? inner) {
+			return new ApiUserLockedException(TimeZoneInfo.ConvertTime(dateTimeUntil,_timeProvider.LocalTimeZone),inner);
 		}
 
 		///<summary>Throws unless the ended session may be replaced now.</summary>
@@ -189,6 +215,9 @@ namespace OpenPmsDentalBusiness.Api {
 				systemCapabilities=GetCapabilitiesKept()??ReadCapabilities(apiSessionOpened);
 				apiPracticeTime=GetPracticeTime()??ReadPracticeTime(systemCapabilities);//this can be the sign-in's first session: a password that must be changed
 			}
+			catch(ApiException ex) when(ex.Code==ApiUserLockedException.CODE_LOCKED_OUT) {
+				throw NoteLocked(ex,generation);
+			}
 			finally {
 				lock(_lock) {
 					_isOpening=false;
@@ -205,6 +234,7 @@ namespace OpenPmsDentalBusiness.Api {
 					_systemCapabilities=systemCapabilities;
 					_apiPracticeTime=apiPracticeTime??_apiPracticeTime;
 					_dateTimeReopenFailed=null;
+					_dateTimeLockedUntil=null;
 					return apiSessionOpened;
 				}
 			}
@@ -237,11 +267,14 @@ namespace OpenPmsDentalBusiness.Api {
 				apiPracticeTime=ReadPracticeTime(systemCapabilities);
 				isDone=true;
 			}
+			catch(ApiException ex) when(ex.Code==ApiUserLockedException.CODE_LOCKED_OUT) {
+				throw NoteLocked(ex,generation);//for minutes, not final: whoever is at work stays signed in
+			}
 			catch(ApiException ex) when(apiSessionEnded!=null) {
 				lock(_lock) {
 					if(generation==_generationSignIn) {
 						if(ex.Status>=400 && ex.Status<500) {
-							//3.13: the API refused the new session (the user hidden or locked, the certificate): final for the sign-in.
+							//3.13: the API refused the new session (the user hidden, the certificate): final for the sign-in.
 							_isEndFinal=true;
 							_actionLog("The OpenPMS API refused a new session for the same sign-in after session "+apiSessionEnded.SessionNum
 								+" timed out; it stays ended: "+ex.ToLogLine());
@@ -270,6 +303,7 @@ namespace OpenPmsDentalBusiness.Api {
 						_systemCapabilities=systemCapabilities;
 						_apiPracticeTime=apiPracticeTime??_apiPracticeTime;
 						_dateTimeReopenFailed=null;
+						_dateTimeLockedUntil=null;
 						if(apiSessionEnded!=null) {
 							_actionLog("The OpenPMS API session "+apiSessionEnded.SessionNum+" timed out ("+apiSessionEnded.EndReason+"); session "
 								+apiSessionOpened.SessionNum+" opened for the same sign-in.");
@@ -361,6 +395,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_apiEventStream=null;
 			_isEndFinal=false;
 			_dateTimeReopenFailed=null;
+			_dateTimeLockedUntil=null;
 			_userNumSignIn=0;
 			_generationSignIn++;
 			Monitor.PulseAll(_lock);

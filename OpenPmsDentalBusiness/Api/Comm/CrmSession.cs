@@ -166,13 +166,15 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///sign-in); false shows the not-answering banner and disables writes.</summary>
 		public bool IsApiAnswering { get; private set; }=true;
 
+		///<summary>Why a session that timed out is not opened again yet, when the user is locked; "" otherwise.</summary>
+		private string _messageLocked="";
 		///<summary>Ended early: final for the sign-in (ApiSession.MessageEnded). False while the CRM is not Ended, and for a time-out.</summary>
 		public bool IsEndFinal { get; private set; }
 
 		///<summary>The banner's words while Ended: the time-out's (it reconnects) or the early end's (log off and sign in again).</summary>
 		public string MessageEnded {
 			get {
-				return IsEndFinal ? ApiSession.MessageEnded : ApiSession.MessageTimedOut;
+				return IsEndFinal ? ApiSession.MessageEnded : _messageLocked!="" ? _messageLocked : ApiSession.MessageTimedOut;
 			}
 		}
 
@@ -204,9 +206,11 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 					if(crmStateOld==CrmState.Ended) {
 						//Still ended: timed out with no activity since, or the API not answering the new session (asked again next time); or now
 						//final (the API refused the new session, or it ended early). The module stays with its banner either way.
+						string messageBefore=MessageEnded;
 						IsEndFinal=ApiSession.IsEndedException(ex) && !ApiSession.IsTimedOutException(ex);
+						_messageLocked=ex is ApiUserLockedException ? ex.Message : "";
 						Reason=MessageEnded;
-						return IsEndFinal;
+						return MessageEnded!=messageBefore;
 					}
 				}
 			}
@@ -250,6 +254,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(ApiSession.IsEndedException(apiException)) {
 				State=CrmState.Ended;
 				IsEndFinal=!ApiSession.IsTimedOutException(apiException);
+				_messageLocked="";
 				Reason=MessageEnded;
 				IsApiAnswering=false;
 				return true;

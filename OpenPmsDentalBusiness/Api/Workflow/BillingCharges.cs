@@ -162,9 +162,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(ex is ApiConfigurationException) {
 				return "The OpenPMS API cannot be used from this computer: "+ex.Message;
 			}
-			if(ex is ApiUnavailableException) {
-				return "The OpenPMS API at "+address+" is not answering, so "+GetToolText(billingChargeTool)+" could not be run or read. Try again when it is "
-					+"back.";
+			if(ex is ApiUnavailableException apiUnavailableException) {
+				return apiUnavailableException.GetNoAnswerText("The OpenPMS API at "+address+" is not answering, so "+GetToolText(billingChargeTool)+" could not be run or read. Try again when it is "
+					+"back.");
 			}
 			if(ex is ApiForbiddenException) {
 				return "The OpenPMS API refused: "+ex.Message;

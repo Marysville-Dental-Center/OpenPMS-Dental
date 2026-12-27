@@ -82,6 +82,8 @@ namespace OpenPmsApi.Tests {
 		public string? TimeZone { get; set; }="America/Los_Angeles";
 		///<summary>When set, POST /auth/sessions answers 403 with this code.</summary>
 		public string RefuseSessionsCode { get; set; }="";
+		///<summary>READS-G: more than 0: createAuthSession answers 423 locked_out with this Retry-After, as for a user who is locked.</summary>
+		public int LockedSeconds { get; set; }
 		public TimeSpan AccessTokenLifetime { get; set; }=TimeSpan.FromMinutes(15);
 		///<summary>API-RECONNECT: the IdleTimeout every issue and refresh carries (duration-hms), null for none, as the API's staff sessions.</summary>
 		public string? SessionIdleTimeout { get; set; }
@@ -512,6 +514,10 @@ namespace OpenPmsApi.Tests {
 				if(idempotencyKey!="" && _dictIdempotent.TryGetValue("sessions:"+idempotencyKey,out (int status,string body,string eTag) replay)) {
 					return (replay.status,replay.body,replay.eTag,"application/json",true,false);
 				}
+			}
+			if(LockedSeconds>0) {
+				recordedRequest.DictHeadersAnswer["Retry-After"]=LockedSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+				return Problem(423,"locked_out","The user is locked out.");
 			}
 			if(RefuseSessionsCode!="") {
 				return Problem(403,RefuseSessionsCode,"This client may not open staff sessions.");

@@ -78,6 +78,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return IsMaybeSaved ? Message : textNotSaved+textBetween+Message;
 		}
 
+		///<summary>For a window with words of its own for an API that does not answer: those, but the plain reason when the user is locked.</summary>
+		public string GetNoAnswerText(string textNotAnswering) {
+			return this is ApiUserLockedException ? Message : textNotAnswering;
+		}
+
 		///<summary>What staff read for save_in_doubt: what may have been done, and where to look before it is done again.</summary>
 		public static string GetInDoubtText(string operationId) {
 			switch(operationId) {
@@ -192,6 +197,24 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiUnavailableException(string operationId,string message,Exception? inner=null)
 			:base(operationId,0,"","",message,null,inner)
 		{
+		}
+	}
+
+	///<summary>No new session for the user who is signed in, because the user is locked for a few minutes (423 locked_out: somebody typed wrong passwords for them). To a window it is a call that got
+	///no answer: nothing was done, what is typed stays, try again. Message says until about when.</summary>
+	public sealed class ApiUserLockedException:ApiUnavailableException {
+		public const string CODE_LOCKED_OUT="locked_out";
+
+		///<summary>dateTimeUntil: on this computer's clock.</summary>
+		public ApiUserLockedException(DateTimeOffset dateTimeUntil,Exception? inner=null)
+			:base(ApiOperations.CreateAuthSession.OperationId,GetText(dateTimeUntil),inner)
+		{
+		}
+
+		private static string GetText(DateTimeOffset dateTimeUntil) {
+			DateTime dateTimeShown=dateTimeUntil.DateTime.AddMinutes(1).AddTicks(-1);//"until 10:45" for 10:44:20 too
+			return Lans.g("ApiException","Your user is locked until about")+" "+dateTimeShown.ToShortTimeString()+Lans.g("ApiException",
+				", because a wrong password was entered for it several times, perhaps on another computer. You are still signed in. Keep your window open and try again then.");
 		}
 	}
 

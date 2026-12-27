@@ -25,7 +25,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: the open sends were not read: "+ex.ToLogLine());
-				MessageBox.Show(ex is ApiUnavailableException ? Lan.g("Eclaims",textNotAnswering) : ClaimsAreaRouted.GetUserText(ex));
+				MessageBox.Show(ex is ApiUnavailableException ? ex.GetNoAnswerText(Lan.g("Eclaims",textNotAnswering)) : ClaimsAreaRouted.GetUserText(ex));
 				return null;
 			}
 			LegacySendRecovery.ShowLeft(x => MessageBox.Show(x));

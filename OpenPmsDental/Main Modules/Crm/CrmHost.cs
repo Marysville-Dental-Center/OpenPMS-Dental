@@ -343,7 +343,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>A recheck changed the state (on the UI thread): Ended after a time-out that is Available again keeps its module and windows and
-		///reads the count now; Ended that turned final shows the early end's banner and stops; anything else is the sign-in's check (ApplyCheck).
+		///reads the count now; Ended that turned final shows the early end's banner and stops; one of a locked user says until when, and is asked again; anything else is the sign-in's check (ApplyCheck).
 		///</summary>
 		private void ApplyRechecked(CrmSession crmSession) {
 			if(crmSession.State==CrmState.Available && Ui!=null && Ui.Session==crmSession) {
@@ -356,7 +356,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(crmSession.State==CrmState.Ended) {
-				_crmRefreshTrigger.Stop();//ended early now: final for the sign-in
+				if(crmSession.IsEndFinal) {
+					_crmRefreshTrigger.Stop();//ended early now: final for the sign-in
+				}
 				_controlCrm.ShowBanner(crmSession.MessageEnded,false);
 				_controlCrm.SetWriteEnabled();
 				return;
@@ -386,6 +388,7 @@ namespace OpenPmsDental {
 			}
 			else if(!isAnswering) {
 				banner="The OpenPMS API is not answering; the CRM's lists may be out of date and changes cannot be saved until it is back.";
+				banner=apiException?.GetNoAnswerText(banner)??banner;
 				isSyncProblem=false;
 			}
 			ShowBadge();

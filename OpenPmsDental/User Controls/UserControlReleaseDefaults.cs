@@ -101,8 +101,8 @@ namespace OpenPmsDental {
 			}
 			catch(ApiUnavailableException ex) {
 				ApiLog.Write("SREL-2: the rule sets for provider "+provNum.ToString(CultureInfo.InvariantCulture)+" could not be read: "+ex.ToLogLine());
-				return (null,"The OpenPMS API at "+client.Address+" is not answering, so this provider's online scheduling defaults cannot be shown. "
-					+"Open the provider again to try again.");
+				return (null,ex.GetNoAnswerText("The OpenPMS API at "+client.Address+" is not answering, so this provider's online scheduling defaults cannot be shown. "
+					+"Open the provider again to try again."));
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ApiConfigurationException) {
 				ApiLog.Write("SREL-2: the rule sets for provider "+provNum.ToString(CultureInfo.InvariantCulture)+" could not be read: "+ex.GetType().Name);

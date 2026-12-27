@@ -171,7 +171,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(exception!=null) {
-				string reason=exception is ApiUnavailableException ? Lans.g("BillingChargesL","the OpenPMS API is not answering.") : exception.Message;
+				string reason=exception is ApiUnavailableException apiUnavailableException ? apiUnavailableException.GetNoAnswerText(Lans.g("BillingChargesL","the OpenPMS API is not answering.")) : exception.Message;
 				MsgBox.Show(BillingCredentials.GetNotSentText(reason));
 			}
 		}
@@ -201,7 +201,7 @@ namespace OpenPmsDental {
 			catch(ApiException ex) {
 				ApiLog.Write("OS-BILLING: "+ex.ToLogLine());
 				text=Lans.g("BillingChargesL","The OpenPMS API's test could not be run:")+" "+(ex is ApiUnavailableException
-					? Lans.g("BillingChargesL","the OpenPMS API is not answering.") : ex.Message);
+					? ex.GetNoAnswerText(Lans.g("BillingChargesL","the OpenPMS API is not answering.")) : ex.Message);
 			}
 			return text;
 		}
@@ -270,8 +270,8 @@ namespace OpenPmsDental {
 			catch(ApiException ex) {
 				ApiLog.Write("OS-BILLING: run "+RunNum+" read: "+ex.ToLogLine());
 				if(!_isDisposed) {
-					_actionError(ex is ApiUnavailableException ? Lans.g("BillingChargesL","The OpenPMS API is not answering; the run goes on there. "
-						+"Asking again...") : ex.Message);
+					_actionError(ex is ApiUnavailableException ? ex.GetNoAnswerText(Lans.g("BillingChargesL","The OpenPMS API is not answering; the run goes on there. "
+						+"Asking again...")) : ex.Message);
 				}
 			}
 			catch(Exception ex) {

@@ -303,7 +303,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///for the message when it is not answering.</summary>
 		public static string Get(ApiException apiException,string what,string address) {
 			if(apiException is ApiUnavailableException) {
-				return "The OpenPMS API at "+address+" is not answering; Front Desk Devices cannot be used until it is back.";
+				return apiException.GetNoAnswerText("The OpenPMS API at "+address+" is not answering; Front Desk Devices cannot be used until it is back.");
 			}
 			if(apiException is ApiPreconditionFailedException) {
 				if(what=="settings") {
@@ -332,7 +332,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The message when a new PIN was asked for and no answer came: a PIN may have been made and not shown.</summary>
 		public static string GetForNewPin(ApiException apiException,string address) {
-			if(apiException is ApiUnavailableException) {
+			if(apiException is ApiUnavailableException && !(apiException is ApiUserLockedException)) {
 				return "The OpenPMS API at "+address+" did not answer. If it made a new PIN, the PIN was not shown and the old one may no longer work: "
 					+"get a new PIN again.";
 			}

@@ -204,7 +204,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: settleLegacyClaimSend: "+ex.ToLogLine());
 				if(ex is ApiUnavailableException || LegacyFinish.IsBusy(ex)) {
-					_actionShow(Lans.g("Eclaims",LegacyOpenSends.TextNotAnsweringSettle));
+					_actionShow(ex.GetNoAnswerText(Lans.g("Eclaims",LegacyOpenSends.TextNotAnsweringSettle)));
 					return false;
 				}
 				string text=LegacySender.GetRefusalText(ex);

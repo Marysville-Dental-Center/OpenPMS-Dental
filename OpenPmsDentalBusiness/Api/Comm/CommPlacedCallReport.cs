@@ -304,7 +304,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				catch(ApiException ex) {
 					LogFailure("the call could not be moved to the number given",ex);
 					problem=ex.Status==422 ? "The OpenPMS API did not take that number: "+CommFormat.Clean(ex.Message,120)
-						: ex is ApiUnavailableException ? "The OpenPMS API is not answering; try again in a moment."
+						: ex is ApiUnavailableException ? ex.GetNoAnswerText("The OpenPMS API is not answering; try again in a moment.")
 						: "The OpenPMS API refused: "+CommFormat.Clean(ex.Message,120);
 				}
 			},cancellationToken).ConfigureAwait(false);

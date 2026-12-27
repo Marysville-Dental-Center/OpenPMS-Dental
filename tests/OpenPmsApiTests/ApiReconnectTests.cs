@@ -349,12 +349,102 @@ namespace OpenPmsApi.Tests {
 			CrmSession crmSession=CheckCrm(rig);
 			rig.Clock.Advance(TimeSpan.FromHours(12)+TimeSpan.FromMinutes(1));
 			crmSession.ApplyRefresh(false,Assert.ThrowsExactly<ApiException>(() => crmSession.Client.CountInbox()));
-			rig.Server.RefuseSessionsCode="locked_out";
+			rig.Server.RefuseSessionsCode="user_not_available";
 			rig.Act();
 			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)),"What the banner says changed.");
 			Assert.AreEqual(CrmState.Ended,crmSession.State);
 			Assert.IsTrue(crmSession.IsEndFinal);
 			Assert.AreEqual(ApiSession.MessageEnded,crmSession.MessageEnded);
+		}
+
+		[TestMethod]
+		public void Crm_OfALockedUser_SaysSo_AndIsBackWhenTheTimeIsOver() {
+			using Rig rig=new Rig();
+			rig.Server.Comm=new FakeCommApi(rig.Server);
+			CrmSession crmSession=CheckCrm(rig);
+			rig.Clock.Advance(TimeSpan.FromHours(12)+TimeSpan.FromMinutes(1));
+			crmSession.ApplyRefresh(false,Assert.ThrowsExactly<ApiException>(() => crmSession.Client.CountInbox()));
+			rig.Server.LockedSeconds=240;
+			rig.Act();
+			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)),"What the banner says changed.");
+			Assert.IsFalse(crmSession.IsEndFinal);
+			StringAssert.StartsWith(crmSession.MessageEnded,"Your user is locked until about ");
+			rig.Server.LockedSeconds=0;
+			rig.Clock.Advance(TimeSpan.FromSeconds(241));
+			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)));
+			Assert.AreEqual(CrmState.Available,crmSession.State);
+		}
+
+		///<summary>Somebody typed wrong passwords for the user, whose session then times out while they work: they stay signed in, read until when, and nothing asks the API before.</summary>
+		[TestMethod]
+		public void Locked_SaysUntilWhen_AsksOnce_AndGoesOnWhenTheTimeIsOver() {
+			using Rig rig=new Rig();
+			ApiSession apiSessionFirst=rig.SignIn.GetSession(null);
+			long generation=rig.SignIn.GetGenerationSignIn();
+			rig.Clock.Advance(TimeSpan.FromHours(12)+TimeSpan.FromMinutes(1));
+			rig.CallFails();
+			rig.Server.LockedSeconds=200;
+			rig.Act();
+			ApiUserLockedException apiUserLockedException=Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.GetSession(null));
+			DateTime dateTimeUntil=TimeZoneInfo.ConvertTime(rig.Clock.GetUtcNow().AddSeconds(200),rig.Clock.LocalTimeZone).DateTime.AddMinutes(1).AddTicks(-1);
+			StringAssert.StartsWith(apiUserLockedException.Message,"Your user is locked until about "+dateTimeUntil.ToShortTimeString()+", because a wrong password was entered for it");
+			StringAssert.Contains(apiUserLockedException.Message,"You are still signed in.");
+			//A save takes it as one that got no answer: surely not done, to be tried again.
+			Assert.IsFalse(apiUserLockedException.IsMaybeDone);
+			Assert.AreEqual(0,apiUserLockedException.Status);
+			Assert.IsFalse(ApiSession.IsEndedException(apiUserLockedException));
+			Assert.AreEqual(apiUserLockedException.Message,((ApiException)apiUserLockedException).GetNoAnswerText("Not answering."));
+			Assert.AreEqual("Not answering.",new ApiUnavailableException("getTestItem","No answer.").GetNoAnswerText("Not answering."));
+			//Whoever clicks on, and work in the background: the same words, nothing sent.
+			for(int i=0;i<19;i++) {
+				rig.Clock.Advance(TimeSpan.FromSeconds(10));
+				rig.Act();
+				Assert.AreEqual(apiUserLockedException.Message,Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.GetSession(i%2==0 ? generation : (long?)null)).Message);
+			}
+			Assert.AreEqual(2,rig.CountCreates,"The first session, and one refusal.");
+			//Still locked when the time is over: one more question, and a new time.
+			rig.Clock.Advance(TimeSpan.FromSeconds(11));
+			Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.GetSession(null));
+			Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.GetSession(null));
+			Assert.AreEqual(3,rig.CountCreates);
+			rig.Server.LockedSeconds=0;
+			rig.Clock.Advance(TimeSpan.FromSeconds(201));
+			ApiSession apiSession=rig.SignIn.GetSession(generation);
+			Assert.IsTrue(apiSession.IsOpen,"The same sign-in goes on.");
+			Assert.AreNotEqual(apiSessionFirst.SessionNum,apiSession.SessionNum);
+			Assert.AreEqual(4,rig.CountCreates);
+		}
+
+		///<summary>What Retry-After says is believed between 30 seconds and 5 minutes; and the next user to sign in does not wait for the one before.</summary>
+		[TestMethod]
+		public void Locked_AtTheFirstSession_TheTimeIsBounded_AndIsTheUsersOwn() {
+			foreach((int secondsSaid,int secondsWaited) in new[] { (1,30),(86400,300) }) {
+				using Rig rig=new Rig();
+				rig.Server.LockedSeconds=secondsSaid;
+				Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.GetSession(null));
+				rig.Server.LockedSeconds=0;
+				rig.Clock.Advance(TimeSpan.FromSeconds(secondsWaited-1));
+				Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.GetSession(null));
+				Assert.AreEqual(1,rig.CountCreates);
+				rig.Clock.Advance(TimeSpan.FromSeconds(2));
+				Assert.IsTrue(rig.SignIn.GetSession(null).IsOpen);
+			}
+			using Rig rigNext=new Rig();
+			rigNext.Server.LockedSeconds=300;
+			Assert.ThrowsExactly<ApiUserLockedException>(() => rigNext.SignIn.GetSession(null));
+			rigNext.Server.LockedSeconds=0;
+			rigNext.SignIn.EndSignIn(out _);
+			Assert.IsTrue(rigNext.SignIn.GetSession(null).IsOpen);
+		}
+
+		///<summary>A new session after the password was typed again (a password change): refused, and the open one stays in its place.</summary>
+		[TestMethod]
+		public void Locked_WhenOpenedAgainAfterThePassword_KeepsTheOpenSession() {
+			using Rig rig=new Rig();
+			ApiSession apiSession=rig.SignIn.GetSession(null);
+			rig.Server.LockedSeconds=300;
+			Assert.ThrowsExactly<ApiUserLockedException>(() => rig.SignIn.OpenAgain(() => ApiSession.Open(rig.Transport,rig.Clock,UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1"),out _));
+			Assert.AreSame(apiSession,rig.SignIn.GetSession(null));
 		}
 
 		[TestMethod]

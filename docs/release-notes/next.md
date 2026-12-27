@@ -617,6 +617,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **After the update, an administrator goes through a short list:** badge numbers, users restricted to clinics, users who can no longer log on, and who has Security Admin
   ([the list](../port-notes/BUGS-ACCESS.md#after-the-update-an-administrator-checks)).
 - Security: a badge signs in only a user who is shown, not locked, and the only one with that number.
+- **A user who is locked while at work stays signed in.** When somebody enters wrong passwords for a user on another computer, and the connection to the OpenPMS API times out in these few minutes, the program says until about when the user is
+  locked, keeps the windows as they are, and goes on by itself after that. It told the user to log off and sign in again, which was refused too.
 - Security: domain log-on at start signs in only the Windows user who runs the program, also from the Central Manager.
 - **Several clinics, one computer:** after a log-off the next user no longer goes on in the clinic that the user before had chosen in the menu. They start in their own, as Setup says; it could be a clinic they may not see.
 - Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.

@@ -105,7 +105,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApiUnavailableException ex) {
 				ApiLog.Write("The online scheduling rule sets could not be read: "+ex.ToLogLine());
-				Show(SchedulingRulesRead.NotServed(SchedulingRulesClient.GetNotAnsweringMessage(schedulingRulesClient.Address)));
+				Show(SchedulingRulesRead.NotServed(ex.GetNoAnswerText(SchedulingRulesClient.GetNotAnsweringMessage(schedulingRulesClient.Address))));
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("The online scheduling rule sets could not be read: "+ex.ToLogLine());

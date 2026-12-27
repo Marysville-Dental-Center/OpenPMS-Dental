@@ -448,10 +448,10 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 
 		public static CrmTextSendOutcome FromException(Exception exception) {
 			CrmTextSendOutcome crmTextSendOutcome=new CrmTextSendOutcome { IsProblem=true };
-			if(exception is ApiUnavailableException) {
+			if(exception is ApiUnavailableException apiUnavailableException) {
 				//Words, picture and key kept: the same draft sent again gets the first attempt's answer back (14.5, 14.11).
 				crmTextSendOutcome.IsNoAnswer=true;
-				crmTextSendOutcome.Message=MessageNoAnswer;
+				crmTextSendOutcome.Message=apiUnavailableException.GetNoAnswerText(MessageNoAnswer);
 				return crmTextSendOutcome;
 			}
 			if(!(exception is ApiException apiException)) {

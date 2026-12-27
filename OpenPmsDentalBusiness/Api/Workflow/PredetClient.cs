@@ -193,7 +193,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>A failed read, in staff words: the API not answering, not set up on this computer, or its own message.</summary>
 		public static string GetReadFailureMessage(ApiException ex,string address) {
 			if(ex is ApiUnavailableException) {
-				return GetNotAnsweringMessage(address);
+				return ex.GetNoAnswerText(GetNotAnsweringMessage(address));
 			}
 			if(ex is ApiForbiddenException) {
 				return "You may not see predeterminations: that needs the Treatment Plan module permission.";
@@ -207,7 +207,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>A refused or failed decision, in staff words (403 the permission, 409 a predetermination already sent, 422 the API's words).</summary>
 		public static string GetDecideFailureMessage(ApiException ex,string address) {
 			if(ex is ApiUnavailableException) {
-				return "The OpenPMS API at "+address+" is not answering, so the decision was not saved. Try again when it is back.";
+				return ex.GetNoAnswerText("The OpenPMS API at "+address+" is not answering, so the decision was not saved. Try again when it is back.");
 			}
 			if(ex is ApiForbiddenException) {
 				return "The decision was not saved: deciding predeterminations needs the Predetermination Decision permission (Setup > Users and Security > Security).";
@@ -493,7 +493,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			catch(ApiException ex) {
 				ApiLog.Write("PREDET: the follow-up job could not be read: "+ex.ToLogLine());
 				if(ex is ApiUnavailableException) {
-					predetFollowUpRead.NotShownMessage="The OpenPMS API at "+Address+" is not answering, so its predetermination settings cannot be shown.";
+					predetFollowUpRead.NotShownMessage=ex.GetNoAnswerText("The OpenPMS API at "+Address+" is not answering, so its predetermination settings cannot be shown.");
 				}
 				else if(ex is ApiForbiddenException) {
 					predetFollowUpRead.NotShownMessage="The API's predetermination settings need the Workflow Setup permission.";

@@ -87,8 +87,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 			if(ex is ApiUnavailableException) {
 				return PayPlanProjection.MakeNotRead(PayPlanProjectionState.Unavailable,
-					"The charges to come cannot be shown right now: the OpenPMS API at "+address+" is not answering."+OnlyMade.TrimEnd('.')
-					+"; reopen the plan when it is back.");
+					ex.GetNoAnswerText("The charges to come cannot be shown right now: the OpenPMS API at "+address+" is not answering."+OnlyMade.TrimEnd('.')
+					+"; reopen the plan when it is back."));
 			}
 			if(ex.Status==404) {
 				return PayPlanProjection.MakeNotRead(PayPlanProjectionState.NotFound,
