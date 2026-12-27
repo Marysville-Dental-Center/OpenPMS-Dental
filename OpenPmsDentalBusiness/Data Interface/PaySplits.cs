@@ -283,6 +283,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>For a given PayPlan, returns a list of PaySplits associated to that PayPlan.</summary>
 		public static List<PaySplit> GetForPayPlans(List<long> listPayPlanNums) {
+			listPayPlanNums=listPayPlanNums.FindAll(x => x>0);//a plan that is not stored yet has none (MA-ROUTE-LEDGER); 0 is every split without a plan
 			if(listPayPlanNums.Count==0) {
 				return new List<PaySplit>();
 			}

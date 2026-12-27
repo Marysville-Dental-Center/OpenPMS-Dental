@@ -349,6 +349,27 @@ missing with the reason, Go On and Undo. It takes the place of the question "Go 
   5. The same payment saved on two computers.
   6. Finance and late charges on a copy of a practice's database, by the program and by the API, the rows compared.
 
+## Before a new record is stored
+
+With the area on, a new payment, deposit or payment plan has the number 0 until Save; without it, the program stores it when its window opens. A lookup by its own number then finds everything that has *no* payment, deposit or plan. On 2026-12-26 every lookup of that kind in the windows of a payment, a deposit, an adjustment and a payment plan was read. What was wrong is corrected in the program; all of it only with the area on:
+
+| Lookup | With 0 | Now |
+|---|---|---|
+| `Transactions.GetAttachedToPayment`: Save's two checks of accounting (`Payments.ValidateLinkedEntries`, `Payments.ValidateAccountingLock`) and the same two before a card is run | the first transaction that somebody typed in accounting: Save, or the card, was refused for its amount, its age, its reconcile or its lock date | null |
+| `Transactions.GetAttachedToDeposit` | the same; no window asks before the deposit is stored | null |
+| `CreditCards.GetForPayPlan`: the sheet of a new dynamic plan, printed before it is saved | the field for the plan's card listed every card without a plan, the masked numbers and dates of other patients | none |
+| `PaySplits.GetForPayPlans`: the same sheet's schedule | every split without a plan: the print stopped with an error | none |
+| `PayPlanCharges.GetForPayPlan`: the same sheet; the down payment of a new plan | charges that had lost their plan (rows of earlier versions) | none |
+
+Read and right as they are:
+
+- **Payment:** its splits, the answers of X-Charge's web service, PayConnect and CareCredit, the family's balances, unearned money, the charges to pay, the invoices to choose from, the limit of income transfers and the split's own window leave 0 out or ask by a list in the window. Delete is off for a new payment.
+- **Deposit:** Print stores a draft first, and the payments and insurance payments of a deposit are read by its number after that only.
+- **Adjustment:** its splits and its plan are read for a stored one only; Attach asks for a plan's link to 0, which no row has.
+- **Payment plan:** `PaySplits.GetForPayPlan`, `ClaimProcs.GetBundlesForPayPlan`, `PayPlans.GetAmtPaid` and `PayPlanPeriodsSkipped` leave 0 out already; Delete and Close Plan are hidden for a new plan, so `CreditCards.RemoveRecurringCharges` always has a number. An older plan is saved before it is printed.
+
+Tests: `NotStoredYetTests.cs` in `tests/BPAYTests`.
+
 ## Tests
 
 New in `OpenPmsApiTests`, against the stand-in (`LedgerApiKit`), whose bodies are read by the generated request types: `LedgerAdjustmentTests` (17), `LedgerPaymentTests` (17), `LedgerPayPlanTests` (12), `LedgerChargeTests` (8),

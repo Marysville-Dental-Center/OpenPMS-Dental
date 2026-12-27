@@ -29,6 +29,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets one transaction directly from the database which has this deposit attached to it.  If none exist, then returns null.</summary>
 		public static Transaction GetAttachedToDeposit(long depositNum) {
+			if(depositNum<=0) {//not stored yet (MA-ROUTE-LEDGER); 0 is every transaction without a deposit
+				return null;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Transaction>(MethodBase.GetCurrentMethod(),depositNum);
 			}
@@ -40,6 +43,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets one transaction directly from the database which has this payment attached to it.  If none exist, then returns null.  There should never be more than one, so that's why it doesn't return more than one.</summary>
 		public static Transaction GetAttachedToPayment(long payNum) {
+			if(payNum<=0) {//not stored yet (MA-ROUTE-LEDGER); 0 is every transaction without a payment
+				return null;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Transaction>(MethodBase.GetCurrentMethod(),payNum);
 			}

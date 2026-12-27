@@ -40,6 +40,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets all payplancharges for a specific payment plan.</summary>
 		public static List<PayPlanCharge> GetForPayPlan(long payPlanNum) {
+			if(payPlanNum<=0) {//a plan that is not stored yet has none (MA-ROUTE-LEDGER); 0 is every charge that lost its plan
+				return new List<PayPlanCharge>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanCharge>>(MethodBase.GetCurrentMethod(),payPlanNum);
 			}

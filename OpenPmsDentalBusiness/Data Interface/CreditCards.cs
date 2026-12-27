@@ -14,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 		#region Get Methods
 		///<summary>Returns a list of all credit cards associated to the passed in PayPlanNum.</summary>
 		public static List<CreditCard> GetForPayPlan(long payPlanNum) {
+			if(payPlanNum<=0) {//a plan that is not stored yet has none (MA-ROUTE-LEDGER); 0 is every card without a plan
+				return new List<CreditCard>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CreditCard>>(MethodBase.GetCurrentMethod(),payPlanNum);
 			}
