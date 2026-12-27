@@ -116,6 +116,26 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PaymentSaves.Save(paymentToSave2,_kit.Yes));
 		}
 
+		///<summary>A row of an earlier version can have a clinic below 0, which the API answers as none: that is no change by somebody else, and it is never sent.</summary>
+		[TestMethod]
+		public void Save_OfAnOldPayment_WithAClinicBelowZero_IsNoConflict() {
+			PaymentToSave paymentToSave=Open(x => x.ClinicNum=0);//as the API answers it
+			paymentToSave.PaymentCur.ClinicNum=paymentToSave.PaymentOld!.ClinicNum=-1;
+			paymentToSave.ListPaySplits[0].ClinicNum=paymentToSave.ListPaySplitsOld[0].ClinicNum=-1;
+			_kit.GetWhole("payments",PAY)["Splits"]![0]!["ClinicNum"]=null;
+			paymentToSave.PaymentCur.PayNote="Called";
+			PaymentSaves.Save(paymentToSave,_kit.Yes);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual(0,(long)body["ClinicNum"]!);
+			Assert.IsNull(body["Splits"]![0]!["ClinicNum"]);
+			Assert.AreEqual(3,(long)body["Splits"]![1]!["ClinicNum"]!);
+			_kit.AssertRequests("GET /payments/71/Whole","POST /payments/Save");
+			//one row by itself: only a clinic that somebody has chosen is a change
+			B.Adjustment adjustment=new B.Adjustment { ClinicNum=-1 };
+			Assert.AreEqual(0,LedgerCalls.GetChanged(new B.Adjustment(),adjustment).Count);
+			Assert.AreEqual("ClinicNum",LedgerCalls.GetChanged(new B.Adjustment { ClinicNum=3 },adjustment).Single().Column.Name);
+		}
+
 		///<summary>No whole card number reaches the API (number 77; owner, 2026-12-12). A processor's number that looks like one arrives when it stood in the stored note behind its label, when a card run
 		///has just written it, and when it is the payment's own.</summary>
 		[TestMethod]

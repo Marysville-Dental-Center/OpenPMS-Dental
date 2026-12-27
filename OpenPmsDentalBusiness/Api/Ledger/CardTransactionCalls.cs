@@ -134,7 +134,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Asks whether the card may be run, and says that it is now being sent. Throws ApiException, ApiConfirmDeclinedException for a No: the card company was not asked then, and must not be.
 		///</summary>
 		public static CardRun Start(CardStart cardStart,Func<ApiQuestion,string?>? funcAsk) {
-			JsonObject body=new JsonObject { ["Kind"]=cardStart.Kind,["Source"]=cardStart.Source.ToString(),["ClinicNum"]=cardStart.ClinicNum,
+			JsonObject body=new JsonObject { ["Kind"]=cardStart.Kind,["Source"]=cardStart.Source.ToString(),["ClinicNum"]=LedgerCalls.ToClinic(cardStart.ClinicNum),
 				["PatNum"]=PaymentSaves.ToKey(cardStart.PatNum),["ComputerName"]=ODEnvironment.MachineName };
 			if(cardStart.Amount!=null) {
 				body["Amount"]=Math.Abs(cardStart.Amount.Value);

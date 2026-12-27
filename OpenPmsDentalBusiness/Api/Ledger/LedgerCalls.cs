@@ -233,7 +233,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The columns that differ between the two rows and that the operation takes.</summary>
 		public static List<ApiRowField> GetChanged<T>(T rowNew,T rowOld,ApiRowUse apiRowUse=ApiRowUse.Update) where T:TableBase {
 			return ApiRowTables.Get<T>().Fields.Where(x => x.Column.Uses.HasFlag(apiRowUse) && x.Column.Name!=ApiRowTables.Get<T>().Key
-				&& ApiRowValues.IsChanged(x,rowNew,rowOld)).ToList();
+				&& ApiRowValues.IsChanged(x,rowNew,rowOld) && !(IsWithoutClinic(x,rowNew) && IsWithoutClinic(x,rowOld))).ToList();
+		}
+
+		///<summary>Whether this is the row's clinic and it has none. A row of an earlier version can have a number below 0 there, which the API answers as none (api-rows.md).</summary>
+		private static bool IsWithoutClinic(ApiRowField apiRowField,TableBase row) {
+			return apiRowField.Column.Name=="ClinicNum" && apiRowField.FieldInfo.GetValue(row) is long clinicNum && clinicNum<=0;
+		}
+
+		///<summary>The clinic as it is sent: 0 for none, also when an old row has a number below 0.</summary>
+		public static long ToClinic(long clinicNum) {
+			return Math.Max(0,clinicNum);
 		}
 
 		///<summary>The columns with what people type.</summary>

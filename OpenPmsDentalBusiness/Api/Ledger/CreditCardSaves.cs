@@ -24,7 +24,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static void Create(CreditCard creditCard,CreditCard? copyOf,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
 			JsonObject body=ToBody(creditCard);
 			body["PatNum"]=creditCard.PatNum;
-			body["ClinicNum"]=creditCard.ClinicNum;
+			body["ClinicNum"]=LedgerCalls.ToClinic(creditCard.ClinicNum);
 			if(copyOf!=null) {
 				body["CopyOfCreditCardNum"]=copyOf.CreditCardNum;
 			}

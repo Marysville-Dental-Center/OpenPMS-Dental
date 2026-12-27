@@ -99,7 +99,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["PlanNum"]=payPlan.PlanNum;
 			body["InsSubNum"]=payPlan.InsSubNum;
 			body["ProvNum"]=payPlanToSave.ProvNum;
-			body["ClinicNum"]=payPlanToSave.ClinicNum;
+			body["ClinicNum"]=LedgerCalls.ToClinic(payPlanToSave.ClinicNum);
 			body["PaySchedule"]=payPlan.PaySchedule.ToString();
 			body["NumberOfPayments"]=payPlan.NumberOfPayments;
 			body["PayAmt"]=PaymentSaves.ToMoney(payPlan.PayAmt);

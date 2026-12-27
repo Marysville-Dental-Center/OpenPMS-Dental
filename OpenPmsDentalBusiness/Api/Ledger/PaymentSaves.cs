@@ -98,7 +98,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["PatNum"]=payment.PatNum;
 			body["PayDate"]=ToDate(payment.PayDate);
 			body["PayType"]=ToKey(payment.PayType);
-			body["ClinicNum"]=payment.ClinicNum;
+			body["ClinicNum"]=LedgerCalls.ToClinic(payment.ClinicNum);
 			body["PayAmt"]=ToMoney(payment.PayAmt);
 			body["CheckNum"]=payment.CheckNum??"";
 			body["BankBranch"]=payment.BankBranch??"";
@@ -159,7 +159,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(payment.PayType!=0) {//left out: the card company's type of the setup
 				jsonObject["PayType"]=payment.PayType;
 			}
-			jsonObject["ClinicNum"]=payment.ClinicNum;
+			jsonObject["ClinicNum"]=LedgerCalls.ToClinic(payment.ClinicNum);
 			string payNote=paymentToSave.PaymentOld!=null ? "" : GetNoteToSend(payment,null);//a stored payment has its note
 			if(payNote!="") {//stands where the server writes the payment by itself; the note of a result comes in its place, CareCredit's own goes under it
 				jsonObject["PayNote"]=payNote;
@@ -239,7 +239,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			jsonObject["PatNum"]=paySplit.PatNum;
 			jsonObject["SplitAmt"]=ToMoney(paySplit.SplitAmt);
 			jsonObject["ProvNum"]=ToKey(paySplit.ProvNum);
-			jsonObject["ClinicNum"]=ToKey(paySplit.ClinicNum);
+			jsonObject["ClinicNum"]=ToKey(LedgerCalls.ToClinic(paySplit.ClinicNum));
 			jsonObject["ProcNum"]=ToKey(paySplit.ProcNum);
 			jsonObject["AdjNum"]=ToKey(paySplit.AdjNum);
 			jsonObject["PayPlanNum"]=ToKey(paySplit.PayPlanNum);
@@ -299,7 +299,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Works out the transfer as the account is now, and makes it. Returns what could not be moved, in the program's words; nothing to move makes no payment. saved: the window. A plan that
 		///doesn't add up and the like are a refusal, with nothing written.</summary>
 		public static List<string> Transfer(object saved,long patNum,DateTime dateAsOf,bool isRigorous,long clinicNum) {
-			JsonObject body=new JsonObject { ["PatNum"]=patNum,["DateAsOf"]=ToDate(dateAsOf),["ClinicNum"]=clinicNum,["Logic"]=isRigorous ? "Rigorous" : "Fifo" };
+			JsonObject body=new JsonObject { ["PatNum"]=patNum,["DateAsOf"]=ToDate(dateAsOf),["ClinicNum"]=LedgerCalls.ToClinic(clinicNum),["Logic"]=isRigorous ? "Rigorous" : "Fifo" };
 			return LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,body,isCreating:true,what:"account").Value!.Warnings;
 		}
 
@@ -309,7 +309,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static void TransferForClaim(object saved,long patNum,long claimNum,long clinicNum) {
 			try {
 				IncomeTransferMade incomeTransferMade=LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,
-					new JsonObject { ["PatNum"]=patNum,["ClinicNum"]=clinicNum,["Logic"]="ClaimReceived",["ClaimNum"]=claimNum },isCreating:true,what:"account").Value!;
+					new JsonObject { ["PatNum"]=patNum,["ClinicNum"]=LedgerCalls.ToClinic(clinicNum),["Logic"]="ClaimReceived",["ClaimNum"]=claimNum },isCreating:true,what:"account").Value!;
 				if(incomeTransferMade.Errors?.Count>0) {
 					ApiLog.Write("MA-ROUTE-LEDGER: the income transfer of claim "+claimNum+" left "+incomeTransferMade.Errors.Count+" thing(s) as they were.");
 				}

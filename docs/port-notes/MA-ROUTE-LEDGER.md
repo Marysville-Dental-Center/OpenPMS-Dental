@@ -370,6 +370,14 @@ Read and right as they are:
 
 Tests: `NotStoredYetTests.cs` in `tests/BPAYTests`.
 
+## An old row whose clinic is below 0
+
+A row of an earlier version can have a number below 0 for its clinic. It means none, and the API answers it as none ([api-rows.md](../specs/api-rows.md)). The ledger's saves compare two rows, not the row with the answer, so an old
+payment with such a clinic could not be saved: the window said that it was changed on another computer. Now `LedgerCalls.GetChanged` takes the two for the same, for every row of the ledger, and a save of a payment, a split, a payment plan
+or a card sends 0 or none for it (`LedgerCalls.ToClinic`). The payment has the clinic 0 after that; both show none.
+
+Test: `Save_OfAnOldPayment_WithAClinicBelowZero_IsNoConflict` in `tests/OpenPmsApiTests`.
+
 ## Tests
 
 New in `OpenPmsApiTests`, against the stand-in (`LedgerApiKit`), whose bodies are read by the generated request types: `LedgerAdjustmentTests` (17), `LedgerPaymentTests` (17), `LedgerPayPlanTests` (12), `LedgerChargeTests` (8),
