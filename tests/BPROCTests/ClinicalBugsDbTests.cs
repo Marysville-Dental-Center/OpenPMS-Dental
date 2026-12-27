@@ -1026,6 +1026,110 @@ namespace BPROCTests {
 			});
 		}
 
+		///<summary>One allergy of a received summary of care. code: the element of what the patient does not tolerate. type: of the value; reactions: each the attributes of one reaction's value.</summary>
+		private static string MakeCcdAllergy(string code,string type="code=\"416098002\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Drug allergy\"",string negation="",string status="55561003",
+			params string[] reactions)
+		{
+			string reactionsXml=string.Concat(reactions.Select(x => "<entryRelationship><observation><templateId root=\"2.16.840.1.113883.10.20.22.4.9\"/><code code=\"ASSERTION\" codeSystem=\"2.16.840.1.113883.5.4\"/>"
+				+"<value "+x+"/></observation></entryRelationship>"));
+			return "<act><templateId root=\"2.16.840.1.113883.10.20.22.4.30\"/><code code=\"48765-2\" codeSystem=\"2.16.840.1.113883.6.1\"/><entryRelationship><observation "+negation+">"
+				+"<templateId root=\"2.16.840.1.113883.10.20.22.4.7\"/><code code=\"ASSERTION\" codeSystem=\"2.16.840.1.113883.5.4\"/><value "+type+"/>"
+				+"<participant><participantRole><playingEntity>"+code+"</playingEntity></participantRole></participant>"
+				+"<entryRelationship><observation><templateId root=\"2.16.840.1.113883.10.20.22.4.28\"/><value code=\""+status+"\" codeSystem=\"2.16.840.1.113883.6.96\"/></observation></entryRelationship>"
+				+reactionsXml+"</observation></entryRelationship></act>";
+		}
+
+		private static string RxNormCode(string code,string name) {
+			return "<code code=\""+code+"\""+(name==null ? "" : " displayName=\""+name+"\"")+" codeSystem=\"2.16.840.1.113883.6.88\"/>";
+		}
+
+		private static (List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs) ReadCcdAllergies(params string[] acts) {
+			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+			xmlDocument.LoadXml("<ClinicalDocument>"+string.Concat(acts)+"</ClinicalDocument>");
+			List<Allergy> listAllergies=new List<Allergy>();
+			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
+			EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs);
+			Assert.AreEqual(listAllergies.Count,listAllergyDefs.Count,"Each allergy with its own definition.");
+			return (listAllergies,listAllergyDefs);
+		}
+
+		private static string MedNameOf(AllergyDef allergyDef) {
+			return allergyDef.MedicationNum==0 ? "none" : Scalar("SELECT MedName FROM medication WHERE MedicationNum="+allergyDef.MedicationNum);
+		}
+
+		private const string REACTION_HIVES="code=\"247472004\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Hives\"";
+
+		///<summary>Bug 94: an allergy of a received summary became an allergy to the first medication of the list that has no code.</summary>
+		[TestMethod]
+		public void ReceivedAllergy_WithoutACode_IsFoundByItsName_ElseAdded_NeverAnotherMedication() {
+			Medication medicationOther=MedicationT.CreateMedication(Unique("AAA another without a code"));
+			Medication medicationListed=MedicationT.CreateMedication(Unique("Listed"));
+			Medication medicationCoded=MedicationT.CreateMedication(Unique("Coded"),"777301");
+			string nameNew=Unique("Not listed");
+			string nameText=Unique("Not a number");
+			Assert.IsNull(Medications.GetMedicationFromDbByRxCui(0),"No code is no medication's code.");
+			Assert.IsNull(Medications.GetMedicationFromDbByRxCui(-1));
+			(List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs)=ReadCcdAllergies(
+				MakeCcdAllergy(RxNormCode(""," "+medicationListed.MedName.ToUpper()+" "),reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",nameNew),reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("",null),reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("0",nameNew),reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("see note",nameText),reactions:REACTION_HIVES),
+				MakeCcdAllergy(RxNormCode("777301","Another name for it"),reactions:REACTION_HIVES));
+			CollectionAssert.AreEqual(new[] { medicationListed.MedName,nameNew,"none",nameNew,nameText,medicationCoded.MedName },listAllergyDefs.Select(MedNameOf).ToList());
+			CollectionAssert.AreEqual(new[] { medicationListed.MedName.ToUpper(),nameNew,"Drug allergy",nameNew,nameText,"Another name for it" },listAllergyDefs.Select(x => x.Description).ToList());
+			Assert.IsFalse(listAllergyDefs.Any(x => x.MedicationNum==medicationOther.MedicationNum));
+			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM medication WHERE MedName='"+nameNew+"' AND RxCui=0 AND GenericNum=MedicationNum"),"Made once.");
+			Assert.IsTrue(listAllergies.All(x => x.Reaction=="Hives" && x.SnomedReaction=="247472004" && x.StatusIsActive));
+		}
+
+		///<summary>Bug 94: one that is no medication (a food, or nothing coded) stopped the whole list, and one without a reaction gave its place to the next one, which took its name.</summary>
+		[TestMethod]
+		public void ReceivedAllergies_EachKeepsItsOwnReaction_WhateverIsMissing() {
+			string namePeanut=Unique("Peanut");
+			string nameCream=Unique("Cream");
+			string nameTwo=Unique("Two reactions");
+			(List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs)=ReadCcdAllergies(
+				MakeCcdAllergy(RxNormCode("",nameCream)),//no reaction
+				MakeCcdAllergy("<code code=\"QE1QX6B99R\" codeSystem=\"2.16.840.1.113883.4.9\" displayName=\""+namePeanut+"\"/>",
+					"code=\"414285001\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Food allergy\"",reactions:REACTION_HIVES),
+				MakeCcdAllergy("<code nullFlavor=\"UNK\"/>","nullFlavor=\"UNK\"",status:"73425007",reactions:"nullFlavor=\"UNK\""),//as the program writes one without a medication, a code and a type
+				MakeCcdAllergy(RxNormCode("",nameTwo),reactions:new[] { REACTION_HIVES,"code=\"49727002\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Cough\"" }),
+				MakeCcdAllergy(RxNormCode("",Unique("Denied")),negation:"negationInd=\"true\"",reactions:REACTION_HIVES));//the patient does not have it
+			CollectionAssert.AreEqual(new[] { nameCream+": ",namePeanut+": Hives","Allergy without a name: ",nameTwo+": Hives",nameTwo+": Cough" },
+				listAllergies.Select((x,i) => listAllergyDefs[i].Description+": "+x.Reaction).ToList());
+			CollectionAssert.AreEqual(new[] { nameCream,"none","none",nameTwo,nameTwo },listAllergyDefs.Select(MedNameOf).ToList());
+			CollectionAssert.AreEqual(new[] { SnomedAllergy.DrugAllergy,SnomedAllergy.FoodAllergy,SnomedAllergy.None,SnomedAllergy.DrugAllergy,SnomedAllergy.DrugAllergy },
+				listAllergyDefs.Select(x => x.SnomedType).ToList());
+			CollectionAssert.AreEqual(new[] { true,true,false,true,true },listAllergies.Select(x => x.StatusIsActive).ToList());
+			//The window shows them and saves each to its own definition.
+			Patient patient=Patients.GetPat(NewPatient());
+			WindowRig.Run(() => {
+				using FormReconcileAllergy formReconcileAllergy=new FormReconcileAllergy(patient) { ListAllergiesNew=listAllergies,ListAllergyDefsNew=listAllergyDefs };
+				Load(formReconcileAllergy,"FormReconcileAllergy_Load");
+				WindowRig.Call(formReconcileAllergy,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formReconcileAllergy.DialogResult);
+			});
+			CollectionAssert.AreEquivalent(new[] { nameCream+": ",namePeanut+": Hives","Allergy without a name: ",nameTwo+": Hives",nameTwo+": Cough" },
+				DataCore.GetTable("SELECT d.Description,a.Reaction FROM allergy a INNER JOIN allergydef d ON d.AllergyDefNum=a.AllergyDefNum WHERE a.PatNum="+patient.PatNum).Rows
+				.Cast<System.Data.DataRow>().Select(x => x[0]+": "+x[1]).ToList());
+		}
+
+		///<summary>Bug 94: the medications of a received summary: two without a code were taken for one, and a code that is no number stopped the list.</summary>
+		[TestMethod]
+		public void ReceivedMedications_WithoutACode_AreAllListed() {
+			string MakeMedication(string code) {
+				return "<substanceAdministration><templateId root=\"2.16.840.1.113883.10.20.22.4.16\"/><consumable><manufacturedProduct><templateId root=\"2.16.840.1.113883.10.20.22.4.23\"/>"
+					+"<manufacturedMaterial>"+code+"</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration>";
+			}
+			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+			xmlDocument.LoadXml("<ClinicalDocument>"+MakeMedication(RxNormCode("","First"))+MakeMedication(RxNormCode("see note","Second"))+MakeMedication(RxNormCode("","FIRST "))
+				+MakeMedication(RxNormCode("777302","Third"))+MakeMedication(RxNormCode("777302","Third again"))+MakeMedication(RxNormCode("777303",null))+"</ClinicalDocument>");
+			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
+			EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats);
+			CollectionAssert.AreEqual(new[] { "0 First","0 Second","777302 Third","777303 " },listMedicationPats.Select(x => x.RxCui+" "+x.MedDescript).ToList());
+		}
+
 		private static void Import(EForm eForm) {
 			WindowRig.Run(() => {
 				using FormSheetImport formSheetImport=new FormSheetImport { EFormCur=eForm };

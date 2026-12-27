@@ -31,8 +31,9 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 91 | A new lab result no longer takes the notes of other orders; [below](#notes-of-other-orders-on-a-lab-result-91) | `EhrLabResult`, `EhrLabNotes` | `LabOrderBugsDbTests`, `ClinicalLabTests` |
 | 92 | After the last perio exam is deleted no note is saved | `FormPerio.AutoSave.cs` | `PerioSaveTests` |
 | 93 | A medical lab or result without a status is shown without one, not as Corrected, and another provider does not store one; the report that is printed has no status | `MedLabs`, `MedLabResults`, `FormMedLabs`, `FormMedLabResultHist`, `FormMedLabEdit` | `LabOrderBugsDbTests` |
+| 94 | An allergy of a received summary keeps its own medication, name and reaction, whatever the summary leaves out; [below](#allergies-of-a-received-summary-94) | `EhrCCD`, `Medications`, `FormEhrSummaryCcdEdit` | `ClinicalBugsDbTests`, `ClinicalHealthTests` |
 
-30 to 38 were found on the way, 91 to 93 by the trial of the API.
+30 to 38 were found on the way, 91 to 93 by the trial of the API, 94 by looking for the mistake of 91 elsewhere.
 
 ## Perio readings saved while charting
 
@@ -58,8 +59,7 @@ result is empty, and `EhrLabNotes.GetForLabResult` finds nothing for 0 or less.
 **The same mistake elsewhere.** Read by hand: every list a row fills by itself (`TableTypes`: `EhrLab`, `EhrLabSpecimen`, `MedLab`, `RequiredField`, `Statement`, `FHIRSubscription`, `LetterMerge`), and every method of
 the `Data Interface` folder that finds rows by one number other than their own key and the patient's and does not check for 0 itself (185 lists and 116 single rows, found by a script), with the places that call it. The
 others are asked for a stored row only, or the caller leaves 0 out (`EhrLab`, `EhrLabSpecimen`, `MedLab`, `EmailAttaches.GetForEmails`, the window of an e-mail template, `Popups` in `FrmPopupEdit`, an HL7 message's and
-Reconcile Medications' medication without an RxNorm code), or 0 is on no row. One more has it, still open: an allergy of a received summary whose RxNorm code is there but empty gets the first medication of the list that
-has no code (`EhrCCD.GetListAllergies`, `Medications.GetMedicationFromDbByRxCui`).
+Reconcile Medications' medication without an RxNorm code), or 0 is on no row. One more had it, the allergies of a received summary ([94](#allergies-of-a-received-summary-94)).
 
 **Notes that were stored that way** stay as they are. How many there may be, for a database where lab orders are used: this query only reads and gives counts, no names and no texts.
 
@@ -84,6 +84,28 @@ FROM (
 They cannot be corrected exactly. A note is its text and nothing else: no date, no author, no mark of where it came from. A copy looks like a note the laboratory really sent with that result ("Fasting" on two orders), and
 its original may have been changed, or stored again under a higher number, since. A count above 0 therefore shows where to look, not what is wrong: a person compares the result with the laboratory's report. No repair is
 built.
+
+## Allergies of a received summary (94)
+
+Reconcile Allergies of a received summary of care asked for the medication with the code 0 when the summary has the medication's name without its code, and got the first medication of the practice's list that has no code. The
+allergy's definition was made with the name of the summary and the number of that other medication, and an existing definition of that medication was used in its place. `Medications.GetMedicationFromDbByRxCui` now finds
+nothing for 0 or less. Its other callers want none then: Reconcile Medications looks by name before, an HL7 message logs that the medication is not in the list, and the windows of an intervention (`FormInterventionEdit`,
+`FormEhrPatientSmoking`, `FormMedical`) take the code from a list of codes, where it is never 0.
+
+**Definitions that were made that way**, for a database where summaries were received: this query only reads and gives counts, no names.
+
+```sql
+SELECT COUNT(*) AS DefinitionsWithAMedicationWithoutACode,
+  COALESCE(SUM(TRIM(d.Description)<>TRIM(COALESCE(m.MedName,''))),0) AS WithAnotherNameThanTheMedication,
+  COALESCE(SUM(TRIM(d.Description)<>TRIM(COALESCE(m.MedName,'')) AND EXISTS(SELECT 1 FROM allergy a WHERE a.AllergyDefNum=d.AllergyDefNum)),0) AS OfThoseUsedByAPatient,
+  COALESCE(SUM(m.MedicationNum=(SELECT MIN(f.MedicationNum) FROM medication f WHERE f.RxCui=0)),0) AS WithTheFirstMedicationWithoutACode
+FROM allergydef d
+INNER JOIN medication m ON m.MedicationNum=d.MedicationNum
+WHERE m.RxCui=0;
+```
+
+Another name is no proof: a practice may name a definition "Penicillins" and give it one penicillin. A person looks at them in the list of allergies. A patient's allergy
+that went on a definition the practice already had for that medication is not among them: it looks like one that was entered by hand.
 
 ## Fixed in the API, not in the program
 

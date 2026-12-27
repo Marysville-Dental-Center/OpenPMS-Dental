@@ -881,6 +881,12 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 93. **W** `DI/MedLabs.cs`, `F/FormMedLabs.cs`, `F/FormMedLabResultHist.cs`: a medical lab or result whose status is empty is read as the first of the list, `C`, and shown as Corrected, which no laboratory said; another
     provider then stored it (`FormMedLabEdit`, with the action code `None` in the same way). Rule: an empty or unknown status is shown empty, and another provider writes only the provider. Stored rows are not changed.
     **Fixed.** Where the program still works directly this ends rows 54 and 56 of the differences ([MA-ROUTE-CHART](../port-notes/MA-ROUTE-CHART.md)) for that window.
+94. **W** `Misc/EhrCCD.cs`, `GetListAllergies`; `DI/Medications.cs`, `GetMedicationFromDbByRxCui`: an allergy of a received summary of care whose RxNorm code is empty was looked up by the code 0, which every medication
+    without a code has, and became an allergy to the first of them. A food, or an allergy without any code, and a code that is no number, stopped the whole list with an error; an allergy without a reaction gave its place to the next
+    one, which got its name, and one with two reactions was one too many. Rule: without a code the medication is found by its name, else made by it, as when medications are reconciled (bug 43); without a name too, the
+    allergy has no medication, and is named by its type ("Drug allergy") or "Allergy without a name", so that staff see it; each allergy keeps its own reaction, one for each; what the summary says the patient does *not*
+    have is left out. 0 or less finds no medication. The medications of a summary: two without a code are two when their names differ, and a code that is no number is none. **Fixed.** Through the API the medication without a
+    code is added with `createMedication`, since `findOrCreateMedication` needs a code; who may not change the list of medications gets the allergy by its name, without a medication.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

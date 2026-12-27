@@ -562,13 +562,68 @@ namespace OpenPmsDentalBusiness{
 			return Crud.MedicationCrud.SelectMany(command);
 		}
 
+		///<summary>Null when no medication has this RxNorm code, and for 0 or less, which is no code.</summary>
 		public static Medication GetMedicationFromDbByRxCui(long rxCui) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Medication>(MethodBase.GetCurrentMethod(),rxCui);
 			}
+			if(rxCui<=0) {//0 is on every medication without a code
+				return null;
+			}
 			//an RxCui could be linked to multiple medications, the ORDER BY ensures we get the same medication every time we call this function
 			string command="SELECT * FROM medication WHERE RxCui="+POut.Long(rxCui)+" ORDER BY MedicationNum";
 			return Crud.MedicationCrud.SelectOne(command);
+		}
+
+		///<summary>The medication that a received record names: by its RxNorm code, without one by its name, as when medications are reconciled; made when there is none.  Null when the record
+		///has neither a code that is known nor a name, or when the user may not add a medication (through the API): then there is only the record's own text.</summary>
+		public static Medication FindOrMakeForRecord(long rxCui,string name) {
+			Meth.NoCheckMiddleTierRole();
+			name=(name??"").Trim();
+			if(rxCui>0) {
+				Medication medication=GetMedicationFromDbByRxCui(rxCui);
+				if(medication!=null) {
+					return medication;
+				}
+				if(name=="") {
+					name=RxNorms.GetDescByRxCui(rxCui.ToString()).Trim();
+				}
+			}
+			else if(name!="") {
+				Medication medication=GetMedicationFromDbByName(name);
+				if(medication!=null) {
+					return medication;
+				}
+			}
+			if(name=="") {
+				return null;
+			}
+			return MakeForRecord(rxCui,name);
+		}
+
+		///<summary>The second half of FindOrMakeForRecord: neither the code nor the name is in the list.</summary>
+		public static Medication MakeForRecord(long rxCui,string name) {
+			Meth.NoCheckMiddleTierRole();
+			if(ClinicalCalls.IsRouted() && rxCui>0) {//MA-ROUTE-CHART
+				return HealthSaves.FindOrCreateMedication(rxCui,name);
+			}
+			Medication medication=new Medication();
+			medication.MedName=name;
+			medication.RxCui=Math.Max(rxCui,0);
+			if(ClinicalCalls.IsRouted()) {//findOrCreateMedication takes no name without a code, so it is added as in the list's window, which asks a permission
+				try {
+					Insert(medication);
+				}
+				catch(Api.ApiForbiddenException ex) when(ex.IsPermissionNamed) {
+					return null;
+				}
+				medication.GenericNum=medication.MedicationNum;//so the API has stored it
+				return medication;
+			}
+			Insert(medication);
+			medication.GenericNum=medication.MedicationNum;
+			Update(medication);
+			return medication;
 		}
 
 		public static List<Medication> GetAllMedsByRxCui(long rxCui) {

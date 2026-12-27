@@ -164,7 +164,9 @@ namespace OpenPmsDental {
 			using FormReconcileAllergy formRA=new FormReconcileAllergy(_patCur);
 			formRA.ListAllergiesNew=new List<Allergy>();
 			formRA.ListAllergyDefsNew=new List<AllergyDef>();
-			EhrCCD.GetListAllergies(xmlDocCcd,formRA.ListAllergiesNew,formRA.ListAllergyDefsNew);
+			if(!ClinicalL.TrySave(() => EhrCCD.GetListAllergies(xmlDocCcd,formRA.ListAllergiesNew,formRA.ListAllergyDefsNew))) {//It adds medications that the list does not have.
+				return;
+			}
 			formRA.ShowDialog();
 		}
 

@@ -3127,7 +3127,7 @@ Vital Signs
 				for(int i=0;i<arrayAttributes.Length;i+=2) {
 					string strAttributeName=arrayAttributes[i];
 					string strAttributeValue=arrayAttributes[i+1];
-					if(xmlNode.Attributes[strAttributeName].Value.Trim().ToLower()!=strAttributeValue.Trim().ToLower()) {
+					if(GetAttribute(xmlNode,strAttributeName).ToLower()!=strAttributeValue.Trim().ToLower()) {
 						isAttributeMatch=false;
 						break;
 					}
@@ -3141,6 +3141,20 @@ Vital Signs
 				retVal.AddRange(GetNodesByTagNameAndAttributes(xmlNode.ChildNodes[i],strTagName,arrayAttributes));
 			}
 			return retVal;
+		}
+
+		///<summary>Trimmed.  "" when the node does not have it.  At most as long as the columns it may go to.</summary>
+		private static string GetAttribute(XmlNode xmlNode,string name) {
+			string value=xmlNode.Attributes?[name]?.Value.Trim()??"";
+			return value.Length>255 ? value.Substring(0,255) : value;
+		}
+
+		///<summary>The RxNorm code of a received record.  0 when it is empty or is no such code.</summary>
+		private static long GetRxCui(XmlNode xmlNodeCode) {
+			if(!long.TryParse(GetAttribute(xmlNodeCode,"code"),NumberStyles.None,CultureInfo.InvariantCulture,out long rxCui)) {
+				return 0;
+			}
+			return rxCui;
 		}
 
 		private static List<XmlNode> GetParentNodes(List<XmlNode> listXmlNodes) {
@@ -3245,15 +3259,13 @@ Vital Signs
 					if(xmlNodeCode.Attributes["nullFlavor"]!=null) {
 						continue;
 					}
-					string strCode=xmlNodeCode.Attributes["code"].Value;
-					string strMedDescript=xmlNodeCode.Attributes["displayName"].Value;
-					if(xmlNodeCode.Attributes["codeSystem"].Value!=strCodeSystemRxNorm) {
+					if(GetAttribute(xmlNodeCode,"codeSystem")!=strCodeSystemRxNorm) {
 						continue;//We can only import RxNorms, because we have nowhere to pull in any other codes at this time (for example, SNOMED).
 					}
 					MedicationPat medicationPat=new MedicationPat();
 					medicationPat.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
-					medicationPat.RxCui=PIn.Long(strCode);
-					medicationPat.MedDescript=strMedDescript;
+					medicationPat.RxCui=GetRxCui(xmlNodeCode);
+					medicationPat.MedDescript=GetAttribute(xmlNodeCode,"displayName");
 					medicationPat.DateStart=dateTimeEffectiveLow;
 					medicationPat.DateStop=dateTimeEffectiveHigh;
 					listMedicationPats.Add(medicationPat);
@@ -3264,7 +3276,9 @@ Vital Signs
 			for(int index=0;index<listMedicationPats.Count;index++) {
 				isDupe=false;
 				for(int index2=0;index2<listMedicationPatsNoDupes.Count;index2++) {
-					if(listMedicationPatsNoDupes[index2].RxCui==listMedicationPats[index].RxCui) {
+					if(listMedicationPatsNoDupes[index2].RxCui==listMedicationPats[index].RxCui
+						&& (listMedicationPats[index].RxCui!=0 || string.Equals(listMedicationPatsNoDupes[index2].MedDescript,listMedicationPats[index].MedDescript,StringComparison.OrdinalIgnoreCase)))//without a code, by name
+					{
 						isDupe=true;
 						break;
 					}
@@ -3335,7 +3349,7 @@ Vital Signs
 
 		///<summary>Fills listAllergies and listAllergyDefs using the information found in the CCD document xmlDocCcd.  Inserts a medication in the db corresponding to the allergy.</summary>
 		public static void GetListAllergies(XmlDocument xmlDocCcd,List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs) {
-			//The length of listAllergies and listAllergyDefs will be the same. The information in listAllergyDefs might have duplicates.
+			//The length of listAllergies and listAllergyDefs will be the same: each allergy has the definition at its own place. The information in listAllergyDefs might have duplicates.
 			//Neither list of objects will be inserted into the db, so there will be no primary or foreign keys.
 			List<XmlNode> listAllergyProblemActTemplate=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.30");//Allergy problem act template.
 			List<XmlNode> listActs=GetParentNodes(listAllergyProblemActTemplate);
@@ -3351,143 +3365,117 @@ Vital Signs
 				}
 				List<XmlNode> listAllergyObservationTemplates=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.7");//Allergy observation template.
 				List<XmlNode> listAllergy=GetParentNodes(listAllergyObservationTemplates);//List of Allergy Observations.
-				List<XmlNode> listCodes=GetNodesByTagNameAndAttributesFromList(listAllergy,"value");
 				#region Determine if Active
 				bool isActive=true;
-				string strStatus="";
 				List<XmlNode> listAllergyObservationTemplatesActive=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.28");//Allergy observation template.
 				List<XmlNode> listAllergyActive=GetParentNodes(listAllergyObservationTemplatesActive);//List of Allergy Observations.
 				List<XmlNode> listCodesActive=GetNodesByTagNameAndAttributesFromList(listAllergyActive,"value");
 				if(listCodesActive.Count>0) {
-					listCodes.Remove(listCodesActive[0]);
 					XmlNode xmlNodeCode=listCodesActive[0];
 					if(xmlNodeCode.Attributes["nullFlavor"]!=null) {
 						continue;
 					}
-					strStatus=xmlNodeCode.Attributes["code"].Value;
-					if(xmlNodeCode.Attributes["codeSystem"].Value!=strCodeSystemSnomed) {
+					if(GetAttribute(xmlNodeCode,"codeSystem")!=strCodeSystemSnomed) {
 						continue;//We can only import Snomeds
 					}
-					isActive=(strStatus=="55561003");//Active (qualifier value)
+					isActive=(GetAttribute(xmlNodeCode,"code")=="55561003");//Active (qualifier value)
 				}
 				#endregion
-				#region Find Reaction Snomed
-				List<XmlNode> listAllergyStatusObservationTemplates=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.9");//Allergy status observation template.
-				List<XmlNode> listAllergyStatus=GetParentNodes(listAllergyStatusObservationTemplates);//List of Allergy Observations.
-				List<XmlNode> listAlgCodes=GetNodesByTagNameAndAttributesFromList(listAllergyStatus,"value");
-				for(int j=0;j<listAlgCodes.Count;j++) {
-					listCodes.Remove(listAlgCodes[j]);
-					XmlNode xmlNodeCode=listAlgCodes[j];
-					string strCodeReaction=xmlNodeCode.Attributes["code"].Value;
-					string strAlgStatusDescript=xmlNodeCode.Attributes["displayName"].Value;
-					if(xmlNodeCode.Attributes["codeSystem"].Value!=strCodeSystemSnomed) {
-						continue;//We can only import Snomeds
+				for(int j=0;j<listAllergy.Count;j++) {
+					if(GetAttribute(listAllergy[j],"negationInd").ToLower()=="true") {
+						continue;//It says that the patient does not have this allergy.
 					}
-					Allergy allergy=new Allergy();
-					allergy.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
-					allergy.SnomedReaction=PIn.String(strCodeReaction);
-					allergy.Reaction=PIn.String(strAlgStatusDescript);
-					allergy.DateAdverseReaction=dateTimeEffectiveLow;
-					allergy.StatusIsActive=isActive;
-					listAllergies.Add(allergy);
-				}
-				#endregion
-				#region Remove Severe Reaction
-				List<XmlNode> listAllergySevereTemplates=GetNodesByTagNameAndAttributes(listActs[i],"templateId","root","2.16.840.1.113883.10.20.22.4.8");//Allergy observation template.
-				List<XmlNode> listAllergySevere=GetParentNodes(listAllergySevereTemplates);//List of Allergy Observations.
-				List<XmlNode> listCodesSevere=GetNodesByTagNameAndAttributesFromList(listAllergySevere,"value");
-				for(int j=0;j<listCodesSevere.Count;j++) {
-					listCodes.Remove(listCodesSevere[j]);
-					XmlNode xmlNodeCode=listCodesSevere[j];
-					string strCodeReaction=xmlNodeCode.Attributes["code"].Value;
-					string strAlgStatusDescript=xmlNodeCode.Attributes["displayName"].Value;
-					if(xmlNodeCode.Attributes["codeSystem"].Value!=strCodeSystemSnomed) {
-						continue;//We can only import Snomeds
+					AllergyDef allergyDef=GetAllergyDef(listAllergy[j]);
+					//One allergy for each reaction, and one for an allergy without any.
+					List<XmlNode> listReactionTemplates=GetNodesByTagNameAndAttributes(listAllergy.Count==1 ? listActs[i] : listAllergy[j],"templateId","root","2.16.840.1.113883.10.20.22.4.9");//Reaction observation template.
+					List<XmlNode> listReactions=GetNodesByTagNameAndAttributesFromList(GetParentNodes(listReactionTemplates),"value")
+						.FindAll(x => GetAttribute(x,"displayName")!="" || (GetAttribute(x,"code")!="" && GetAttribute(x,"codeSystem")==strCodeSystemSnomed));
+					for(int k=0;k<Math.Max(listReactions.Count,1);k++) {
+						Allergy allergy=new Allergy();
+						allergy.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
+						allergy.SnomedReaction="";
+						allergy.Reaction="";
+						if(k<listReactions.Count) {
+							allergy.Reaction=GetAttribute(listReactions[k],"displayName");
+							if(GetAttribute(listReactions[k],"codeSystem")==strCodeSystemSnomed) {//We can only import Snomeds
+								allergy.SnomedReaction=GetAttribute(listReactions[k],"code");
+							}
+						}
+						allergy.DateAdverseReaction=dateTimeEffectiveLow;
+						allergy.StatusIsActive=isActive;
+						listAllergies.Add(allergy);
+						listAllergyDefs.Add(allergyDef);
 					}
 				}
-				#endregion
-				#region Find RxNorm or Snomed
-				string allergyDefName="";
-				Medication med=new Medication();
-				List<XmlNode> listRxCodes=GetNodesByTagNameAndAttributesFromList(listAllergy,"code");
-				List<Medication> allergyMeds=new List<Medication>();
-				for(int j=0;j<listRxCodes.Count;j++) {
-					XmlNode xmlNodeCode=listRxCodes[j];
-					if(xmlNodeCode.Attributes[0].Name!="code") {
-						continue;
-					}
-					if(xmlNodeCode.Attributes["codeSystem"].Value!=strCodeSystemRxNorm) {
-						continue;//We only want RxNorms here.
-					}
-					string strCodeRx=xmlNodeCode.Attributes["code"].Value;
-					string strRxName=xmlNodeCode.Attributes["displayName"].Value;//Look into this being required or not.
-					allergyDefName=strRxName;
-					med=Medications.GetMedicationFromDbByRxCui(PIn.Long(strCodeRx));
-					if(med==null && Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-						med=Api.Clinical.HealthSaves.FindOrCreateMedication(PIn.Long(strCodeRx),strRxName);
-					}
-					if(med==null) {
-						med=new Medication();
-						med.MedName=strRxName;
-						med.RxCui=PIn.Long(strCodeRx);
-						Medications.Insert(med);
-						med.GenericNum=med.MedicationNum;
-						Medications.Update(med);
-					}
-					allergyMeds.Add(med);
+			}
+		}
+
+		///<summary>What an allergy observation says the patient does not tolerate.  Its medication is inserted in the db when the list does not have it.  Something else (a food, or what has neither a code nor a
+		///name) has no medication.</summary>
+		private static AllergyDef GetAllergyDef(XmlNode xmlNodeObservation) {
+			XmlNode xmlNodeType=null;//Of the observation itself. Its status and its reactions, further down, have a value too.
+			for(int i=0;i<xmlNodeObservation.ChildNodes.Count;i++) {
+				if(xmlNodeObservation.ChildNodes[i].Name.Trim().ToLower()=="value") {
+					xmlNodeType=xmlNodeObservation.ChildNodes[i];
+					break;
 				}
-				#endregion
-				for(int j=0;j<listCodes.Count;j++) {
-					XmlNode xmlNodeCode=listCodes[j];
-					string strCode=xmlNodeCode.Attributes["code"].Value;
-					if(xmlNodeCode.Attributes["codeSystem"].Value!=strCodeSystemSnomed) {
-						continue;//We can only import Snomeds
+			}
+			AllergyDef allergyDef=new AllergyDef();
+			allergyDef.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
+			allergyDef.IsHidden=false;
+			allergyDef.UniiCode="";
+			allergyDef.SnomedType=SnomedAllergy.None;
+			if(xmlNodeType!=null && GetAttribute(xmlNodeType,"codeSystem")==strCodeSystemSnomed) {//We can only import Snomeds
+				allergyDef.SnomedType=GetSnomedType(GetAttribute(xmlNodeType,"code"));
+			}
+			XmlNode xmlNodeCode=GetNodesByTagNameAndAttributes(xmlNodeObservation,"code").Find(x => GetAttribute(x,"codeSystem")==strCodeSystemRxNorm);
+			string name="";
+			if(xmlNodeCode!=null) {
+				name=GetAttribute(xmlNodeCode,"displayName");//Not required in a CCD.
+				Medication medication=Medications.FindOrMakeForRecord(GetRxCui(xmlNodeCode),name);
+				if(medication!=null) {
+					allergyDef.MedicationNum=medication.MedicationNum;
+					if(name=="") {
+						name=medication.MedName;
 					}
-					AllergyDef allergyDef=new AllergyDef();
-					allergyDef.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
-					if(med.MedicationNum!=0) {
-						allergyDef.MedicationNum=med.MedicationNum;
-					}
-					//else {TODO: Change to Unii
-					//	allergyDef.SnomedAllergyTo=PIn.String(strCode);
-					//}
-					allergyDef.Description=allergyDefName;
-					allergyDef.IsHidden=false;
-					allergyDef.MedicationNum=allergyMeds[j].MedicationNum;
-					#region Snomed type determination
-					if(strCode=="419511003") {
-						allergyDef.SnomedType=SnomedAllergy.AdverseReactionsToDrug;
-					}
-					else if(strCode=="418471000") {
-						allergyDef.SnomedType=SnomedAllergy.AdverseReactionsToFood;
-					}
-					else if(strCode=="419199007") {
-						allergyDef.SnomedType=SnomedAllergy.AdverseReactionsToSubstance;
-					}
-					else if(strCode=="418038007") {
-						allergyDef.SnomedType=SnomedAllergy.AllergyToSubstance;
-					}
-					else if(strCode=="416098002") {
-						allergyDef.SnomedType=SnomedAllergy.DrugAllergy;
-					}
-					else if(strCode=="59037007") {
-						allergyDef.SnomedType=SnomedAllergy.DrugIntolerance;
-					}
-					else if(strCode=="414285001") {
-						allergyDef.SnomedType=SnomedAllergy.FoodAllergy;
-					}
-					else if(strCode=="235719002") {
-						allergyDef.SnomedType=SnomedAllergy.FoodIntolerance;
-					}
-					else if(strCode=="420134006") {
-						allergyDef.SnomedType=SnomedAllergy.AdverseReactions;
-					}
-					else {
-						allergyDef.SnomedType=SnomedAllergy.None;
-					}
-					#endregion
-					listAllergyDefs.Add(allergyDef);
 				}
+			}
+			else {//Not a medication. TODO: import the Unii.
+				name=GetNodesByTagNameAndAttributesFromList(GetNodesByTagNameAndAttributes(xmlNodeObservation,"playingEntity"),"code").Select(x => GetAttribute(x,"displayName"))
+					.FirstOrDefault(x => x!="")??"";
+			}
+			if(name=="" && xmlNodeType!=null) {
+				name=GetAttribute(xmlNodeType,"displayName");//"Drug allergy": what is known of it
+			}
+			if(name=="") {
+				name=Lans.g("EhrCCD","Allergy without a name");//The staff see that there is one. The API does not take one without a name.
+			}
+			allergyDef.Description=name;
+			return allergyDef;
+		}
+
+		private static SnomedAllergy GetSnomedType(string strCode) {
+			switch(strCode) {
+				case "419511003":
+					return SnomedAllergy.AdverseReactionsToDrug;
+				case "418471000":
+					return SnomedAllergy.AdverseReactionsToFood;
+				case "419199007":
+					return SnomedAllergy.AdverseReactionsToSubstance;
+				case "418038007":
+					return SnomedAllergy.AllergyToSubstance;
+				case "416098002":
+					return SnomedAllergy.DrugAllergy;
+				case "59037007":
+					return SnomedAllergy.DrugIntolerance;
+				case "414285001":
+					return SnomedAllergy.FoodAllergy;
+				case "235719002":
+					return SnomedAllergy.FoodIntolerance;
+				case "420134006":
+					return SnomedAllergy.AdverseReactions;
+				default:
+					return SnomedAllergy.None;
 			}
 		}
 

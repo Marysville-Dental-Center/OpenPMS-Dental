@@ -369,6 +369,36 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "POST /medications/FindOrCreate","POST /medications/FindOrCreate" },_kit.TakeRequests());
 		}
 
+		///<summary>Bug 94: findOrCreateMedication takes no name without a code, so a medication that a received record names without one is added as in the list's window. Who may not do that
+		///keeps the allergy by its name.</summary>
+		[TestMethod]
+		public void AReceivedMedication_WithoutACode_IsAddedByItsName_OrTheAllergyGoesWithoutIt() {
+			Assert.IsNull(B.Medications.GetMedicationFromDbByRxCui(0),"The database (there is none here) is not asked.");
+			Assert.IsNull(B.Medications.FindOrMakeForRecord(0," "),"Neither a code nor a name.");
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			B.Medication medication=B.Medications.MakeForRecord(0,"Example cream");
+			Assert.AreEqual("Example cream 0",(string)_kit.GetBody()["MedName"]!+" "+medication.RxCui);
+			CollectionAssert.AreEqual(new[] { "POST /medications" },_kit.TakeRequests(),"One save: the API makes it its own generic.");
+			Assert.AreNotEqual(0,medication.MedicationNum);
+			Assert.AreEqual(medication.MedicationNum,medication.GenericNum);
+			_kit.Api.Serve(ApiOperations.FindOrCreateMedication,call => ClinicalKit.ToJson(new B.Medication { MedicationNum=61,MedName="Example gel",RxCui=99,GenericNum=61 }));
+			Assert.AreEqual(61,B.Medications.MakeForRecord(99,"Example gel").MedicationNum);
+			CollectionAssert.AreEqual(new[] { "POST /medications/FindOrCreate" },_kit.TakeRequests());
+			_kit.Api.Serve(ApiOperations.CreateMedication,call => throw new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("MedicationDefEdit")));
+			Assert.IsNull(B.Medications.MakeForRecord(0,"Example lotion"));
+			//The allergy of it: by its name alone.
+			B.Allergy allergy=new B.Allergy { PatNum=5,Reaction="Hives",SnomedReaction="",StatusIsActive=true };
+			_kit.Store(new B.Allergy { AllergyNum=53,PatNum=5,AllergyDefNum=6,Reaction="Hives",StatusIsActive=true });
+			_kit.Api.Serve(ApiOperations.ReconcilePatientAllergies,call => new JsonObject { ["Added"]=new JsonArray(53L),["Stopped"]=new JsonArray(),
+				["Items"]=new JsonArray(_kit.Api.Documents["/allergies/53"].DeepClone()) });
+			List<B.Allergy> listNew=new List<B.Allergy> { allergy };
+			HealthSaves.Reconcile(5,listNew,new List<B.Allergy>(),() => new List<B.Allergy>(),listNew,new List<B.AllergyDef> { new B.AllergyDef { Description="Example lotion" } });
+			JsonNode jsonNode=_kit.GetBody()["New"]![0]!;
+			Assert.AreEqual("Example lotion",(string)jsonNode["Description"]!);
+			Assert.IsNull(jsonNode["MedicationNum"]);
+			Assert.AreEqual(6,allergy.AllergyDefNum);
+		}
+
 		///<summary>As the program (SheetImportHealth): found by the name, made when there is none; the API sets an inactive row active because the source is a sheet.</summary>
 		[TestMethod]
 		public void AYesOnASheet_GoesByItsName() {
