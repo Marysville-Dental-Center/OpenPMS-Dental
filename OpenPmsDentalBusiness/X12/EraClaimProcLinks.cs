@@ -78,6 +78,16 @@ namespace OpenPmsDentalBusiness {
 			return hashSetAttachNumsKnown.Contains(claimProc.Etrans835AttachNum);
 		}
 
+		///<summary>True when the claim has a payment that names no ERA claim it was entered from: typed by hand, or older than the link. It may hold the payment of this ERA already, so
+		///automatic processing does not add this one to it. For a reversal, only an amount that was taken back already counts.</summary>
+		public static bool HasPaymentOfUnknownOrigin(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcs,List<Etrans835Attach> listEtrans835Attaches) {
+			List<long> listAttachNumsThis=GetAttachNumsForEraClaim(hx835_Claim,listEtrans835Attaches);
+			return RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcs,listEtrans835Attaches).Any(x => x.ClaimNum==hx835_Claim.ClaimNum
+				&& !listAttachNumsThis.Contains(x.Etrans835AttachNum)
+				&& (x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental)
+				&& (hx835_Claim.IsReversal ? x.InsPayAmt<0 : (x.InsPayAmt!=0 || x.WriteOff!=0)));
+		}
+
 		///<summary>The claimprocs of the claim that were entered from this ERA claim and are still received. Used to warn before the same ERA claim is
 		///posted twice.</summary>
 		public static List<ClaimProc> GetEnteredFromEraClaim(Hx835_Claim hx835_Claim,List<ClaimProc> listClaimProcsForClaim,

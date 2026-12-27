@@ -3688,8 +3688,11 @@ namespace OpenPmsDentalBusiness {
 				return true;
 			}
 			//If there is another etrans/ERA in the past which has the same claim attached, then we assume supplemental.
+			//The ERAs of one file have the same time: the one with the lower number came first.
 			List<Etrans835Attach> listOtherEtransAttaches=listAttaches.FindAll(x => x.EtransNum!=Era.EtransSource.EtransNum).ToList();
-			if(listOtherEtransAttaches.Exists(x => x.ClaimNum==this.ClaimNum && x.DateTimeTrans<this.Era.EtransSource.DateTimeTrans)) {
+			if(listOtherEtransAttaches.Exists(x => x.ClaimNum==this.ClaimNum && (x.DateTimeTrans<this.Era.EtransSource.DateTimeTrans
+				|| (x.DateTimeTrans==this.Era.EtransSource.DateTimeTrans && x.EtransNum<this.Era.EtransSource.EtransNum))))
+			{
 				return true;
 			}
 			return false;
@@ -4340,6 +4343,10 @@ namespace OpenPmsDentalBusiness {
 					+"This ERA may have been received twice."));
 			}
 			bool is835ClaimSupplemental=claimPaid.GetIsSupplemental(listAttaches,listClaimProcsAll);
+			if(!is835ClaimProcessed && is835ClaimSupplemental && EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches)) {
+				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on the claim was not entered from an ERA, and may already include this one. "
+					+"Check the claim. If this payment is missing there, enter it from the ERA by hand."));
+			}
 			bool areAnyClaimProcsReceived=listClaimProcsForClaim.Any(x => ClaimProcs.GetInsPaidStatuses().Contains(x.Status));
 			//Autoprocessing can only happen if payment is supplemental and claim is received OR payment is not supplemental and claim is not received.
 			if(!is835ClaimSupplemental && areAnyClaimProcsReceived) {
