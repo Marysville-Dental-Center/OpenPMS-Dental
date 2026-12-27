@@ -485,52 +485,6 @@ namespace OpenPmsDental {
 				for(int j = 0;j<hx834_Tran.ListMembers.Count;j++) {
 					Hx834_Member hx834_Member=hx834_Tran.ListMembers[j];
 					actionShowStatus?.Invoke(rowIndex,hx834_Member.Pat);
-					Employer employerLocal=null;
-					if(doCreateEmployer) {
-						Hx834_Employer hx834_EmployerImport=hx834_Member.ListMemberEmployers.FirstOrDefault();
-						if(hx834_EmployerImport!=null && hx834_EmployerImport.MemberEmployer!=null && !hx834_EmployerImport.MemberEmployer.GetNameLF().IsNullOrEmpty()) {
-							string employerPhone="";
-							string employerAddr="";
-							string employerCity="";
-							string employerState="";
-							string employerPostal="";
-							if(hx834_EmployerImport.MemberEmployerCommunicationsNumbers!=null
-								&& !hx834_EmployerImport.MemberEmployerCommunicationsNumbers.CommunicationNumber1.IsNullOrEmpty()) {
-								employerPhone=hx834_EmployerImport.MemberEmployerCommunicationsNumbers.CommunicationNumber1;
-							}
-							if(hx834_EmployerImport.MemberEmployerStreetAddress!=null
-								&& !hx834_EmployerImport.MemberEmployerStreetAddress.AddressInformation1.IsNullOrEmpty()) {
-								employerAddr=hx834_EmployerImport.MemberEmployerStreetAddress.AddressInformation1;
-							}
-							if(hx834_EmployerImport.MemberEmployerCityStateZipCode!=null) {
-								if(!hx834_EmployerImport.MemberEmployerCityStateZipCode.CityName.IsNullOrEmpty()) {
-									employerCity=hx834_EmployerImport.MemberEmployerCityStateZipCode.CityName;
-								}
-								if(!hx834_EmployerImport.MemberEmployerCityStateZipCode.PostalCode.IsNullOrEmpty()) {
-									employerPostal=hx834_EmployerImport.MemberEmployerCityStateZipCode.PostalCode;
-								}
-								if(!hx834_EmployerImport.MemberEmployerCityStateZipCode.StateOrProvinceCode.IsNullOrEmpty()) {
-									employerState=hx834_EmployerImport.MemberEmployerCityStateZipCode.StateOrProvinceCode;
-								}
-							}
-							string employerName=hx834_EmployerImport.MemberEmployer.GetNameLF();
-							List<Employer> listEmployersSimilar=Employers.GetAllByName(employerName);
-							employerLocal=listEmployersSimilar.FindAll(x => Regex.Replace(x.Phone,"[^0-9]","")==Regex.Replace(employerPhone,"[^0-9]","")
-								&& x.Address==employerAddr).FirstOrDefault(); //Check for employers with the imported name, phone, and addr
-							if(employerLocal==null) { //If none exist, create one.
-								employerLocal=new Employer();
-								employerLocal.EmpName=hx834_EmployerImport.MemberEmployer.GetNameLF();
-								employerLocal.Address=employerAddr;
-								employerLocal.City=employerCity;
-								employerLocal.State=employerState;
-								employerLocal.Zip=employerPostal;
-								employerLocal.Phone=employerPhone;
-								Employers.InsertFromImport834(employerLocal);
-								Employers.RefreshCache();
-								importInsurancePlansReturnData.createdEmployerCount++;
-							}
-						}
-					}
 					//The patient's status is not affected by the maintenance code.  After reviewing all of the possible maintenance codes in 
 					//member.MemberLevelDetail.MaintenanceTypeCode, we believe that all statuses suggest either insert or update, except for "Cancel".
 					//Nathan and Derek feel that archiving the patinet in response to a Cancel request is a bit drastic.
@@ -543,7 +497,7 @@ namespace OpenPmsDental {
 						continue;
 					}
 					if(isRouted) {
-						isMemberImported=ImportMemberRouted(hx834_Tran,hx834_Member,employerLocal,listPatientsFor834ImportsLimited,doCreatePatient,doCreateEmployer,doDropExistingInsurance,
+						isMemberImported=ImportMemberRouted(hx834_Tran,hx834_Member,listPatientsFor834ImportsLimited,doCreatePatient,doCreateEmployer,doDropExistingInsurance,
 							importInsurancePlansReturnData);
 						rowIndex+=Math.Max(0,hx834_Member.ListHealthCoverage.Count-1);
 						if(isMemberImported) {
@@ -618,6 +572,7 @@ namespace OpenPmsDental {
 						importInsurancePlansReturnData.emailsLeftOutCount++;
 					}
 					if(isMemberImported) {
+						Employer employerLocal=doCreateEmployer ? GetOrCreateEmployer834(hx834_Member,importInsurancePlansReturnData) : null;
 						//A list of pat plans that should be removed. Only after going through the list of health coverages do we actually drop the plans.
 						//Fill this list once and mark all plans to be removed. As the plans appear in the 834, they will be removed from the list.
 						bool isCoverageChanged=false;//added or dropped: the patient's appointments get their plans

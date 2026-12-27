@@ -68,7 +68,7 @@ What is written beside the API's part, always after it. None is live.
 | Save | After it | If that fails |
 |---|---|---|
 | Add Family | the insurance, a request for each of the two | the family is there; the message names the insurance to add in the Family module |
-| 834 import, one member | the patient, then the coverage | the patient is saved; the member stays in the file and is named in the result |
+| 834 import, one member | the patient, then the employer the file names, then the coverage | what was saved before stays and is found by the next import; the member stays in the file and is named in the result |
 | Clearinghouse | the window's other settings (preferences) | the clearinghouse is saved |
 | Clearinghouse payer | its Medicaid mark | the payer is saved, the mark is not, and the refusal is shown |
 | The automatic orthodontic claim, with claims not served | the next claim date | the claim is made; the refusal is shown |
@@ -168,8 +168,8 @@ pending insurance; a fee file of more than 20,000 lines (several runs).
 
 In `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types: `InsuranceRouteTests` (15), `InsurancePlanToolsTests` (11), `InsuranceFeesTests` (14), `InsuranceSetupListsTests` (12) and
 `InsuranceImportsTests` (10); the adjustment's edit log in `ClaimsLastGapsApiTests`. No database exists in that suite, so a routed writer that touches one fails; `ProgramsOwnChecks_ComeBeforeTheRequest` uses that to show that the program checks before it sends,
-and the other tests leave those checks out. The windows were built and their source rules checked; none was driven against the stand-in, and neither were the loop of Update Write-offs over the clinics with its Pause (only a clinic's run), the 834 import's loop
-over a file (its counts and lines for staff) and the Trojan bridge's over its own: only the calls they make. The comparison above was made by reading; the program and the service were not run side by side on one database.
+and the other tests leave those checks out. The windows were built and their source rules checked; none was driven against the stand-in, and neither were the loop of Update Write-offs over the clinics with its Pause (only a clinic's run), the 834 import's lines
+for staff and the Trojan bridge's over its own: only the calls they make. The import's loop over an 834 file runs against the stand-in in `M2INSPLANTests` (`Import834EmployerDbTests`). The comparison above was made by reading; the program and the service were not run side by side on one database.
 
 Gate of 2026-12-23 for the comparison and what it closed, a full build with analyzers: `OpenPmsApiTests` 2,075 passed, 24 skipped, 1 failed of 2,100; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `NoHqTests` 147;
 `M2INSPLANTests` 82; `FeeTests` 53; `InsuranceTests` 50; `INSVERIFYTests` 38; `M2CARRIERTests` 104; `BCLAIMTests` 158, 1 skipped of 159; `BAUDITTests` 87. The one failure, `OperationsThatTakeNoSigner_AreNeverSentOne`, is not this area's: its list of the

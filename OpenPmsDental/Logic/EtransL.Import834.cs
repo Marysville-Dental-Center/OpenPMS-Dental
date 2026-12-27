@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
@@ -14,7 +15,7 @@ namespace OpenPmsDental {
 	public partial class EtransL {
 		///<summary>Returns whether the member was imported. A member who is not, for want of a patient or because the API refused, is counted as skipped and stays in
 		///the file. When the API does not answer, the rest of the file is left for another try (isStopped).</summary>
-		private static bool ImportMemberRouted(Hx834_Tran hx834_Tran,Hx834_Member hx834_Member,Employer? employer,List<PatientFor834Import> listPatients,bool doCreatePatient,
+		private static bool ImportMemberRouted(Hx834_Tran hx834_Tran,Hx834_Member hx834_Member,List<PatientFor834Import> listPatients,bool doCreatePatient,
 			bool doCreateEmployer,bool doDropExistingInsurance,ImportInsurancePlansReturnData returnData)
 		{
 			if(hx834_Member.Pat.PatNum==0) {
@@ -45,7 +46,8 @@ namespace OpenPmsDental {
 				if(hx834_Member.IsEmailLeftOut) {
 					returnData.emailsLeftOutCount++;
 				}
-				ImportCoverageRouted(hx834_Tran,hx834_Member,doCreateEmployer ? employer : null,doDropExistingInsurance,returnData);
+				Employer? employer=doCreateEmployer ? GetOrCreateEmployer834(hx834_Member,returnData) : null;
+				ImportCoverageRouted(hx834_Tran,hx834_Member,employer,doDropExistingInsurance,returnData);
 				return true;
 			}
 			catch(ApiException ex) {
@@ -54,6 +56,30 @@ namespace OpenPmsDental {
 				returnData.isStopped=ex.Status<400 || ex.Status>=500;//else the next member can be fine
 				return false;
 			}
+		}
+
+		///<summary>The employer the file names for the member, by name, phone and address, or a new one; null when it names none. Only the member's plan uses it, so it is
+		///called once the member's patient is saved (api-insurance-setup.md, bug 73): a member who is skipped or refused leaves no employer behind. When only the coverage
+		///is refused, the employer stays, as the patient does: the member stays in the file, and the next import finds both.</summary>
+		private static Employer? GetOrCreateEmployer834(Hx834_Member hx834_Member,ImportInsurancePlansReturnData returnData) {
+			Hx834_Employer? hx834_Employer=hx834_Member.ListMemberEmployers.FirstOrDefault();
+			string name=hx834_Employer?.MemberEmployer?.GetNameLF()??"";
+			if(name=="") {
+				return null;
+			}
+			string phone=hx834_Employer!.MemberEmployerCommunicationsNumbers?.CommunicationNumber1??"";
+			string address=hx834_Employer.MemberEmployerStreetAddress?.AddressInformation1??"";
+			string ToDigits(string text) => Regex.Replace(text,"[^0-9]","");
+			Employer? employer=Employers.GetAllByName(name).Find(x => ToDigits(x.Phone)==ToDigits(phone) && x.Address==address);
+			if(employer!=null) {
+				return employer;
+			}
+			employer=new Employer { EmpName=name,Phone=phone,Address=address,City=hx834_Employer.MemberEmployerCityStateZipCode?.CityName??"",
+				State=hx834_Employer.MemberEmployerCityStateZipCode?.StateOrProvinceCode??"",Zip=hx834_Employer.MemberEmployerCityStateZipCode?.PostalCode??"" };
+			Employers.InsertFromImport834(employer);
+			Employers.RefreshCache();
+			returnData.createdEmployerCount++;
+			return employer;
 		}
 
 		///<summary>A new patient as the import always made one: status Patient, the clinic's billing type, the practice's provider unless one has to be chosen.</summary>

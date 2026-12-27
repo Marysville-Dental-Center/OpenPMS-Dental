@@ -1,0 +1,162 @@
+// Bug 73 (docs/specs/api-insurance-setup.md, section 9): the employer an 834 file names for a member is made only when the member is imported, after the patient is saved: a member who is skipped or refused
+// leaves none behind. On the scratch database, without the OpenPMS API and through it (against the fake API of OpenPmsApiTests). Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsApi.Tests;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using static M2INSPLANTests.InsTestData;
+
+namespace M2INSPLANTests {
+	[TestClass]
+	public class Import834EmployerDbTests {
+		private string _folder="";
+
+		[TestInitialize]
+		public void TestInitialize() {
+			InsPlanDb.Begin();
+			_folder=Path.Combine(Path.GetTempPath(),"Import834Employer_"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(_folder);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			if(_folder!="") {
+				Directory.Delete(_folder,true);
+			}
+		}
+
+		#region The file
+		///<summary>An enrollment file with new members, each with an employer of their own.</summary>
+		private X834 Get834(string carrierName,params (string LName,string Employer)[] arrayMembers) {
+			string text="ISA*00*          *00*          *ZZ*SENDER         *ZZ*RECEIVER       *201209*0602*=*00501*001423769*0*P*>~\n"
+				+"GS*BE*SENDER*RECEIVER*20201209*0602*1*X*005010X220A1~\nST*834*1*005010X220A1~\nBGN*00*1*20201209*0602****2~\n"
+				+"N1*P5*"+carrierName+"*FI*930000000~\nN1*IN*"+carrierName+"*FI*930000000~\n"
+				+string.Concat(arrayMembers.Select(x => "INS*Y*18*001*33*A~\nREF*0F*"+x.LName+"~\nREF*1L*G1~\nREF*23*"+x.LName+"~\nNM1*IL*1*"+x.LName+"*Dana****34*000000000~\nN3*1 Example St~\n"
+					+"N4*Salem*OR*97301~\nDMG*D8*19900506*F**N~\nNM1*36*2*"+x.Employer+"~\nPER*EP**TE*5035550188~\nN3*400 Fourth Street~\nN4*Salem*OR*97301~\n"
+					+"HD*001**DEN*N*IND~\nDTP*348*D8*20200101~\nDTP*349*D8*20301231~\n"))
+				+"SE*"+(5+15*arrayMembers.Length)+"*1~\nGE*1*1~\nIEA*1*001423769~";
+			X834 x834=new X834(new X12object(text)) { FilePath=Path.Combine(_folder,"test.834") };
+			File.WriteAllText(x834.FilePath,text);//the import moves it to an Archive folder beside it
+			return x834;
+		}
+
+		private static EtransL.ImportInsurancePlansReturnData Import(X834 x834,bool doCreatePatient=true) {
+			return EtransL.ImportInsurancePlansUsingPatientLimited(x834,new List<PatientFor834Import>(),doCreatePatient,doCreateEmployer:true,doDropExistingInsurance:false);
+		}
+
+		private static List<Employer> GetEmployers(string name) {
+			return Employers.GetAllByName(name);
+		}
+		#endregion The file
+
+		#region Without the API
+		[TestMethod]
+		public void Direct_AMemberWhoIsSkipped_LeavesNoEmployer_AndOneWhoIsImportedHasTheirs() {
+			string carrierName="Import Dental "+Next();
+			string lName="Newcomer"+Next();
+			string employer="Example Mills "+Next();
+			EtransL.ImportInsurancePlansReturnData returnData=Import(Get834(carrierName,(lName,employer)),doCreatePatient:false);
+			Assert.AreEqual((1,0,0),(returnData.skippedPatsCount,returnData.createdPatsCount,returnData.createdEmployerCount));
+			Assert.AreEqual(0,GetEmployers(employer).Count,"The member is no patient, and none is made.");
+			returnData=Import(Get834(carrierName,(lName,employer)));
+			Assert.AreEqual((0,1,1),(returnData.skippedPatsCount,returnData.createdPatsCount,returnData.createdEmployerCount));
+			Employer employerNew=GetEmployers(employer).Single();
+			Assert.AreEqual(("5035550188","400 Fourth Street","Salem","OR","97301"),(employerNew.Phone,employerNew.Address,employerNew.City,employerNew.State,employerNew.Zip));
+			Assert.AreEqual(employerNew.EmployerNum,InsPlans.GetByCarrierName(carrierName).Single().EmployerNum);
+		}
+
+		[TestMethod]
+		public void Direct_APatientWhoCannotBeSaved_LeavesNoEmployer() {
+			string lName="Newcomer"+Next();
+			string employer="Example Mills "+Next();
+			DataCore.NonQ("CREATE TRIGGER import834_refuses BEFORE INSERT ON patient FOR EACH ROW BEGIN IF NEW.LName='"+lName+"' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'; END IF; END");
+			try {
+				Exception ex=Assert.Throws<Exception>(() => Import(Get834("Import Dental "+Next(),(lName,employer))));
+				StringAssert.Contains(ex.ToString(),"refused by the test");
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER import834_refuses");
+			}
+			Assert.AreEqual(0,GetEmployers(employer).Count);
+		}
+		#endregion Without the API
+
+		#region Through the API
+		///<summary>With patients and insurance setup saved through the fake API. The program still reads from the scratch database.</summary>
+		private static void WithApi(Action<InsuranceKit> action) {
+			Func<ApiArea,bool>? funcWas=ApiRouting.FuncIsRoutedOverride;
+			ApiTestKit.MakeCertificates();
+			try {
+				using InsuranceKit kit=new InsuranceKit();
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.InsuranceSetup || x==ApiArea.Patients;
+				long patNum=900000;
+				kit.Lists.Serve(ApiOperations.CreatePatient,call => PatientsKit.ToJson(PatientsKit.MakePatient(++patNum)));
+				kit.Lists.Serve(ApiOperations.CreateEmployer,call => {
+					call.Body.Remove("Source");
+					call.Body["EmployerNum"]=5100;
+					return call.Body.DeepClone();
+				});
+				kit.Serve(ApiOperations.ImportInsPlanMember,"{\"CarrierNum\":3,\"IsCarrierCreated\":false,\"DroppedPatPlanNums\":[],\"Coverages\":[{\"Differs\":[],\"InsSubNum\":7,\"IsInsSubCreated\":true,"
+					+"\"IsPatPlanCreated\":true,\"IsPlanCreated\":true,\"PatPlanNum\":9,\"PlanNum\":5,\"Result\":\"Written\"}]}");
+				action(kit);
+			}
+			finally {
+				ApiTestKit.AssemblyCleanup();
+				ApiRouting.FuncIsRoutedOverride=funcWas;
+				UserGroupAttaches.RefreshCache();//the kit has filled them
+				GroupPermissions.RefreshCache();
+			}
+		}
+
+		private const string CREATE_PATIENT="POST /patients";
+		private const string CREATE_EMPLOYER="POST /employers";
+		private const string IMPORT_MEMBER="POST /insplans/ImportMember";
+
+		[TestMethod]
+		public void Routed_TheEmployerIsMadeAfterThePatient_AndGoesWithTheCoverage() {
+			WithApi(kit => {
+				EtransL.ImportInsurancePlansReturnData returnData=Import(Get834("Import Dental "+Next(),("Newcomer"+Next(),"Example Mills "+Next())));
+				Assert.AreEqual((0,1,1,1),(returnData.skippedPatsCount,returnData.createdPatsCount,returnData.createdEmployerCount,returnData.createdPatPlanCount));
+				StringAssert.Contains(kit.GetBody(),"\"EmployerNum\":5100");
+				kit.AssertRequests(CREATE_PATIENT,CREATE_EMPLOYER,IMPORT_MEMBER);
+			});
+		}
+
+		[TestMethod]
+		public void Routed_AMemberWhoIsSkippedOrRefused_LeavesNoEmployer_AndTheNextOneIsImported() {
+			WithApi(kit => {
+				EtransL.ImportInsurancePlansReturnData returnData=Import(Get834("Import Dental "+Next(),("Newcomer"+Next(),"Example Mills "+Next())),doCreatePatient:false);
+				Assert.AreEqual((1,0),(returnData.skippedPatsCount,returnData.createdEmployerCount));
+				kit.AssertRequests();
+				kit.Lists.RefusalNext=InsuranceKit.Refused(403,"not_granted","You do not have permission for this.");
+				returnData=Import(Get834("Import Dental "+Next(),("Newcomer"+Next(),"Example Mills "+Next()),("Newcomer"+Next(),"Example Works "+Next())));
+				Assert.AreEqual((1,1,1,1),(returnData.skippedPatsCount,returnData.listRefused.Count,returnData.createdPatsCount,returnData.createdEmployerCount));
+				kit.AssertRequests(CREATE_PATIENT,CREATE_PATIENT,CREATE_EMPLOYER,IMPORT_MEMBER);
+			});
+		}
+
+		///<summary>Before, the import broke at the employer, outside the part that names who was not imported.</summary>
+		[TestMethod]
+		public void Routed_TheApiStopsAtTheEmployer_TheMemberIsNamed_AndTheRestIsLeftInTheFile() {
+			WithApi(kit => {
+				kit.Lists.Serve(ApiOperations.CreateEmployer,call => throw InsuranceKit.Refused(503,"unavailable","The service is stopping."));
+				X834 x834=Get834("Import Dental "+Next(),("Newcomer"+Next(),"Example Mills "+Next()),("Newcomer"+Next(),"Example Works "+Next()));
+				EtransL.ImportInsurancePlansReturnData returnData=Import(x834);
+				Assert.IsTrue(returnData.isStopped);
+				Assert.AreEqual((2,1,0),(returnData.skippedPatsCount,returnData.listRefused.Count,returnData.createdEmployerCount));
+				Assert.IsTrue(File.Exists(x834.FilePath),"The file stays where it is, for another try.");
+				List<string> listRequests=kit.TakeRequests();
+				Assert.AreEqual(1,listRequests.Count(x => x==CREATE_PATIENT),"Nothing is sent for the second member.");
+				Assert.AreEqual(0,listRequests.Count(x => x==IMPORT_MEMBER));
+			});
+		}
+		#endregion Through the API
+	}
+}

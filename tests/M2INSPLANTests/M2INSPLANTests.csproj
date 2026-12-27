@@ -32,5 +32,7 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <!-- For FormInsPlan, which the window tests build without showing it. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <!-- MA-ROUTE-INS: the fake OpenPMS API, for the 834 import through it (Import834EmployerDbTests). -->
+    <ProjectReference Include="..\OpenPmsApiTests\OpenPmsApiTests.csproj" />
   </ItemGroup>
 </Project>

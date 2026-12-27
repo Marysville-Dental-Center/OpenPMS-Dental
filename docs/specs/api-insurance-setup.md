@@ -547,6 +547,9 @@ only loses its row, with the note `N: already had this insurance; pending row re
 
 ### S14. X12 834 import (OpenPmsDental/Logic/EtransL.cs:535-927) → `importInsPlanMember`, one call per member and coverage
 
+For each member: the patient, then the employer the file names (`createEmployer`, unless one of its name, phone and address is there), then the coverage. A refusal at one of them names the member in the result and leaves them in
+the file; the import goes on with the next member, or stops when the service does not answer (bug 73).
+
 The program reads the file, matches the patient and shows the preview; importing needs InsPlanEdit, asked in both windows before anything is written. (Which plan is meant: bugs 8, 35, 36 and 38.) Per coverage: the carrier by name and tax ID, or made (CarrierCreate
 `Carrier 'C' created from Import Ins Plans 834.`); the subscription by ID and carrier name in the family, one that covers the patient first, and
 of those one whose plan does not contradict the file; the plan the subscription is on; without a subscription a plan whose compared columns equal the imported ones, else one that only lacks the filing code or
@@ -1004,6 +1007,9 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
     one place in a list that had some. **Fixed**: by `CovOrder`, then `CovCatNum`, as the API sorts them.
 72. **A carrier typed for insurance that had none** (`F/FormInsPlan.cs` `GetSecurityLogMessage`, `Carriers.GetSecurityLogMessage`): the Audit Trail's entry began with ` has split`, without a name before it, and the entry of the change had
     a line `changed from '' to ''` for each field that stayed empty (an empty text beside none). **Fixed in the API**, which enters `New carrier X:` with its values, and only the fields that changed.
+73. **834 import left an employer behind for a member who was not imported** (`OpenPmsDental/Logic/EtransL.cs`): it was made before the member's patient was looked for, so also for one who is skipped or whose patient is refused.
+    Through the API a service that stopped at that moment broke the import off, without a word about who was not imported. **Fixed**: the employer, which only the member's plan uses, is made once the patient is saved. When only the
+    coverage is refused then, patient and employer stay, and the next import of the file finds both.
 
 ## 10. Questions for the owner
 
