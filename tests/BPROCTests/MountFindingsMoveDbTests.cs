@@ -108,6 +108,34 @@ namespace BPROCTests {
 				WindowRig.Get<List<ImageDraw>>(controlImageDisplay,"_listImageDraws").OrderBy(x => x.ImageDrawNum).Select(x => x.DrawingSegment).ToList());
 		}
 
+		///<summary>Bug 102 (owner, 2026-12-27): a double click on a text of a mount opened its window without a question. It asks what Layout, the other way to it, asks: Image Edit for the mount's
+		///date, and Signed Image Edit when one of the images is signed.</summary>
+		[TestMethod]
+		public void ATextOfAMount_IsOpenedOnlyByWhoeverMayEditTheMount() {
+			MountItems.Insert(new MountItem { MountNum=_mount.MountNum,ItemOrder=0,Xpos=10,Ypos=182,Width=300,Height=16,ToothNumbers="",TextShowing="Words",FontSize=8 });
+			void DoubleClick(string messageExpected) {
+				OnDisplay(x => Mouse(x,"panelMain_MouseDoubleClick",new PointF(60,190)),messageExpected);
+			}
+			DoubleClick("(FormFrame)");//the text's own window
+			long userGroupNum=UserGroupT.CreateUserGroup("Mount text group "+Guid.NewGuid().ToString("N").Substring(0,8));
+			Userod userodAllowed=Security.CurUser;
+			Security.CurUser=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
+			DoubleClick("Image Edit");
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ImageEdit,NewerDate=DateTime.MinValue,NewerDays=3 });
+			GroupPermissions.RefreshCache();
+			DoubleClick("(FormFrame)");
+			_mount.DateCreated=DateTime.Now.AddDays(-10);
+			Mounts.Update(_mount);
+			DoubleClick("Image Edit");
+			Security.CurUser=userodAllowed;
+			DoubleClick("(FormFrame)");
+			Document document=Documents.GetByNum(MakeImage(_listSlots[0]));
+			Document documentOld=document.Copy();
+			document.Signature="synthetic-signature";
+			Documents.Update(document,documentOld);
+			DoubleClick("This image is signed.");
+		}
+
 		private void ShowInASheet(long docNum) {
 			Sheet sheet=new Sheet { IsNew=true,PatNum=_patient.PatNum,DateTimeSheet=DateTime.Now,SheetType=SheetTypeEnum.PatientLetter,Description="Letter",FontName="Arial",FontSize=9,
 				Width=850,Height=1100,InternalNote="" };

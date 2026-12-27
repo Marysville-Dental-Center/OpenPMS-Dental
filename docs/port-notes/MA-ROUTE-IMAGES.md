@@ -165,9 +165,10 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 30 | The answer of the analysis for an image whose size the API cannot read from the file | drawn | was not stored | closed by the program: the size is given then, as with a turn |
 | 31 | A redelivered image that nobody confirmed, reassigned to the patient that its old notes name | filed | was refused as a move to the same patient | closed by the program: it comes from no patient |
 | 32 | An X-ray taken without a provider into a mount that has one | the mount loses it | the mount keeps it | no effect |
+| 47 | A text of a mount, changed after a double click by somebody without Image Edit for the mount's date | stored: only the way over Layout asked | refused, with the reason | OWNER (2026-12-27: "Yes, require it"): the program asks too, what Layout asks, before the window opens (bug 102) |
 | 48 | A document kept by somebody without the Imaging module: the letter, the sheet or the chart of a window that lets them keep it | kept | was refused: `getDocumentStore`, which the program asks for the largest file, needs the Imaging module | closed by the program: refused that, the file is sent, and the server says whether it is too large (bug 103) |
 
-33 rows: 8 bugs of the program, 7 of the owner, 10 without effect or none, 6 closed by the program, 2 to close by the API. Row 48 was found by the trial against the real service and has its number; the numbers before it are other
+34 rows: 8 bugs of the program, 8 of the owner, 10 without effect or none, 6 closed by the program, 2 to close by the API. Rows 47 and 48 were found by the trial against the real service and have its numbers; 33 to 46 are other
 findings of it.
 
 ## To close by the API
@@ -314,10 +315,11 @@ Each new test was also run with the old behaviour put back, and failed there:
 | 91 | `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_ItsPatients_AreInTheOrderTheyWereAdded` | the new patient stood first |
 | 100 | `LettersAndEobsRouteTests.AGroupsFields_ThatAnotherComputerChanged_Stay`, `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_WhatAnotherComputerChanged_Stays`, `_ACountyAndASchoolThatAreGone_Stay`, `_DeletedOnAnotherComputer_IsSaid_AndNothingIsSaved` | the other computer's description was written over, the county and the school emptied, and the window closed as if it was saved |
 
-**Part 7** (bug 103, row 48), with the area off, 2026-12-27: `DocumentsRouteTests`. With the old behaviour put back the new tests fail:
+**Part 7** (bugs 102 and 103, rows 47 and 48), with the area off, 2026-12-27: `BPROCTests/MountFindingsMoveDbTests` and `DocumentsRouteTests`. With the old behaviour put back the new tests fail:
 
 | Test | With the old behaviour |
 |---|---|
+| `ATextOfAMount_IsOpenedOnlyByWhoeverMayEditTheMount` | the text's window opened without a question |
 | `WithoutTheImagingModule_TheFileIsSentAllTheSame` (a referral letter or a sheet, a treatment plan's archive, a perio chart, a task's attachment) | refused, nothing was sent |
 | `AFileThatTheServerFindsTooLarge_IsRefusedInTheSameWords` | the question was refused; asked by somebody who may, the server's refusal was "The file is too large", without the most |
 

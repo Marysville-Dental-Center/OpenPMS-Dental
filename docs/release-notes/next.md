@@ -231,6 +231,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Insurance payments: changing or deleting an unfinished (partial) payment that was opened from Edit Claim asks for the permission Insurance Payment Create or Insurance Payment Edit. Looking at it asks for Claim View only.
 - Reports, Unfinalized Insurance Payments: Delete EOB of an unfinished (partial) payment asks for the same, Insurance Payment Create or Insurance Payment Edit. A finished payment asks for Insurance Payment Edit, as before.
 - Insurance payments: opening a finished payment to look at it no longer saves the numbers of its claims' rows, unless the user has Insurance Payment Edit for its date.
+- Imaging: a double click on a text of a mount asks for Image Edit for the mount's date, and for Signed Image Edit when one of its images is signed, as Mount Info, Layout does. Before, it asked for nothing.
 
 ## Fixes
 

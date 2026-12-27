@@ -923,6 +923,9 @@ Through the API, a change of an AI finding (its points, colour or place) is sent
 101. `F/FormSheetFillEdit.cs` `butToKiosk_Click` and `ValidateSaveAndExit`: To Kiosk, and UnDelete of a deleted sheet, are on for a user without Sheet Edit. Nothing is saved then, but the Audit Trail got the line of a
      changed sheet. **Fixed in the program**: the line is written only when the sheet was saved; who may press them is as it was
      (`BPROCTests/SheetFillWindowDbTests.ToKioskAndUnDelete_WithoutPermission_SaveNothing_AndAreNotLogged`).
+102. `CID` (double click on a text of a mount): the text's window opened without a question, though Layout, the other way to it, asks Image Edit for the mount's date, as the API does for both. **Fixed in the program** (owner,
+     2026-12-27: "Yes, require it"): the double click asks what Layout asks, before the window opens: Image Edit for the mount's date, and Signed Image Edit when one of the mount's images is signed
+     (`BPROCTests/MountFindingsMoveDbTests.ATextOfAMount_IsOpenedOnlyByWhoeverMayEditTheMount`).
 103. `Api/Images/ImagesCalls.cs`, only through the API: before a file is sent the program asks for the largest one (`getDocumentStore`), which needs the Imaging module. Somebody without it could not keep a referral letter,
      a sheet, a treatment plan's archive, a perio chart or a task's attachment, which their own window lets them keep. **Fixed in the program**: refused that question for the missing right (403), the file is sent and the
      server decides; one it finds too large is refused in the words the program has for it, with the most when the server says it. Any other failure of the question stops the save, as before

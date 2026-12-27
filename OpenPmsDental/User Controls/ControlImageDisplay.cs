@@ -3709,6 +3709,10 @@ Here is the desired behavior:
 				if(_idxSelectedInMount==-1){
 					int idx=HitTestInMount(e.X,e.Y,includeText:true);
 					if(idx>-1){//double clicked on text
+						//As Layout, the other way to it, does (owner, 2026-12-27).
+						if(!ImageSignaturePermissions.IsAuthorizedToEditMount(_mountShowing,Documents.GetDocumentsForMountItems(_listMountItems))){
+							return;
+						}
 						FrmMountItemEdit frmMountItemEdit=new FrmMountItemEdit();
 						frmMountItemEdit.MountItemCur=_listMountItems[idx];
 						frmMountItemEdit.ShowDialog();
