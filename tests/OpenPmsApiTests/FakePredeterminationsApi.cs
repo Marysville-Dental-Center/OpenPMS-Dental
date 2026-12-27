@@ -40,6 +40,10 @@ namespace OpenPmsApi.Tests {
 		public bool IsDueServed { get; set; }=true;
 		///<summary>PREDET-CATCHUP: users the API refuses the lists to (403): they lack TPModule and AppointmentsModule.</summary>
 		public HashSet<long> UsersWithoutListPermission { get; }=new HashSet<long>();
+		///<summary>Procedures whose preauthorization was reported as MayHaveBeenSent: the list of what is due leaves them out, their state stays Waiting.</summary>
+		public HashSet<long> ProcNumsMayHaveBeenSent { get; }=new HashSet<long>();
+		///<summary>Something that happens right after the list of what is due was made.</summary>
+		public Action? ActionAfterDue { get; set; }
 		///<summary>PREDET-CATCHUP: the DecidedBefore of each listDueWorkflowPredeterminations request, in order.</summary>
 		public List<DateTimeOffset> ListDecidedBefore { get; }=new List<DateTimeOffset>();
 		///<summary>The row of the catch-up's lease (forksetting, PredetCatchUpLease), which takeWorkflowPredeterminationCatchUp and its release write in the service's form;
@@ -157,9 +161,11 @@ namespace OpenPmsApi.Tests {
 				.Select(x => x.PatNum).ToHashSet();
 			List<WorkflowPredeterminationDue> listDue=ListStates
 				.Where(x => x.State==PredetLogic.STATE_WAITING && x.Decision==PredetLogic.DECISION_YES && x.DateTDecided!=null
-					&& !hashSetPatNumsChanged.Contains(x.PatNum) && !ProcNumsNotPlanned.Contains(x.ProcNum))
+					&& !hashSetPatNumsChanged.Contains(x.PatNum) && !ProcNumsNotPlanned.Contains(x.ProcNum)
+					&& !ProcNumsMayHaveBeenSent.Contains(x.ProcNum))
 				.OrderBy(x => x.PatNum).ThenBy(x => x.ProcNum)
 				.Select(x => new WorkflowPredeterminationDue { PatNum=x.PatNum,ProcNum=x.ProcNum,DateTDecided=x.DateTDecided!.Value }).ToList();
+			ActionAfterDue?.Invoke();
 			WorkflowPredeterminationDueList workflowPredeterminationDueList=new WorkflowPredeterminationDueList { ServerDateTime=DateTimeNow };
 			workflowPredeterminationDueList.Items.AddRange(listDue.Skip(offset).Take(limit));
 			if(offset+limit<listDue.Count) {

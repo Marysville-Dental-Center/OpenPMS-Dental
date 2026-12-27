@@ -82,6 +82,33 @@ namespace OpenPmsApi.Tests {
 			return new PredetRunResult();
 		}
 
+		///<summary>One patient's run asks what is due whenever it was decided. A procedure whose preauthorization may have been sent is not in the list though it still waits.</summary>
+		[TestMethod]
+		public void DueOfOnePatient_LeavesOutWhatMayHaveBeenSent() {
+			using Rig rig=new Rig();
+			rig.Waiting(5,11,0);//decided just now
+			rig.Waiting(5,12,60);
+			rig.Waiting(6,21,60);
+			rig.Fake.ProcNumsMayHaveBeenSent.Add(12);
+			HashSet<long>? hashSetDue=rig.Client.ListDueProcNums(5);
+			CollectionAssert.AreEqual(new long[] { 11 },hashSetDue!.ToList());
+			CollectionAssert.AreEqual(new long[] { 12 },PredetLogic.GetMayHaveGone(rig.Client.List(5),hashSetDue));
+			Assert.AreEqual(1,rig.CountDueCalls(),"No probe for the time.");
+			(List<WorkflowPredetermination> listStates,List<long> listMayHaveGone)=rig.Client.ReadToRun(5);
+			CollectionAssert.AreEqual(new long[] { 12 },listMayHaveGone);
+			Assert.AreEqual(2,listStates.Count);
+			Assert.AreEqual(3,rig.CountDueCalls(),"Read again before it is said.");
+			rig.Fake.ActionAfterDue=() => {//sent by another computer just before the list was read
+				rig.Fake.ActionAfterDue=null;
+				rig.Fake.ProcNumsMayHaveBeenSent.Clear();
+			};
+			Assert.AreEqual(0,rig.Client.ReadToRun(5).listProcNumsMayHaveGone.Count,"It was only the moment between two reads.");
+			rig.Fake.ProcNumsMayHaveBeenSent.Add(12);
+			rig.Fake.UsersWithoutListPermission.Add(rig.Session.UserNum);
+			Assert.ThrowsExactly<ApiForbiddenException>(() => rig.Client.ListDueProcNums(5),"Not read: the run sends nothing.");
+			Assert.AreEqual(0,PredetLogic.GetMayHaveGone(new List<WorkflowPredetermination>(),null).Count);
+		}
+
 		[TestMethod]
 		public void ReadDue_DecidedBefore_IsTheApisTimeLessTheQuietTime_AndOnlyPatientsQuietSinceThenAreDue() {
 			using Rig rig=new Rig();

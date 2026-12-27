@@ -25,6 +25,8 @@ namespace OpenPmsDentalBusiness {
 		public List<long> ListClaimNumsSent { get; }=new List<long>();
 		///<summary>Each predetermination not made or not sent, with the OpenPMS API's reason, to report (PREDET-4).</summary>
 		public List<PredetNotSent> ListNotSent { get; }=new List<PredetNotSent>();
+		///<summary>Procedures left alone: an earlier run reported their preauthorization as one that may have been sent, so only a person sends it. Not reported again.</summary>
+		public List<long> ListProcNumsMayHaveGone { get; }=new List<long>();
 		///<summary>What became of each report, in ListNotSent's order (empty until Report).</summary>
 		public List<PredetReportOutcome> ListReportOutcomes { get; }=new List<PredetReportOutcome>();
 
@@ -42,7 +44,8 @@ namespace OpenPmsDentalBusiness {
 		///says it. Throws ApiException when the states cannot be read (nothing is made then). Needs the database; runs on the thread that calls it.</summary>
 		public static PredetRunResult RunAndReport(PredetClient predetClient,long patNum,List<long> listProcNumsRenewed,DateTimeOffset dateTimeAttempt) {
 			Meth.NoCheckMiddleTierRole();
-			PredetRunResult predetRunResult=Run(patNum,predetClient.List(patNum),listProcNumsRenewed);
+			(List<WorkflowPredetermination> listStates,List<long> listProcNumsMayHaveGone)=predetClient.ReadToRun(patNum);
+			PredetRunResult predetRunResult=Run(patNum,listStates,listProcNumsRenewed,listProcNumsMayHaveGone);
 			Report(predetClient,predetRunResult,dateTimeAttempt);
 			if(predetRunResult.ListReportOutcomes.Count>0
 				&& predetRunResult.ListReportOutcomes.All(x => x==PredetReportOutcome.Reported || x==PredetReportOutcome.DeclinedOption))
@@ -54,21 +57,31 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Makes and sends the patient's predeterminations (design section 3): the plan from the API's states (listStates) and the procedures the
 		///provider asked for again after their estimate lapsed (listProcNumsRenewed), then each new preauthorization made and each unsent one sent.
-		///Every problem goes in ListNotSent with its reason, to report; nothing is raised here. Needs the database; runs on the thread that calls it.</summary>
-		public static PredetRunResult Run(long patNum,List<WorkflowPredetermination> listStates,List<long> listProcNumsRenewed) {
+		///Every problem goes in ListNotSent with its reason, to report; nothing is raised here. Needs the database; runs on the thread that calls it.
+		///listProcNumsMayHaveGone (PredetLogic.GetMayHaveGone): left alone, and so is a preauthorization that holds one.</summary>
+		public static PredetRunResult Run(long patNum,List<WorkflowPredetermination> listStates,List<long> listProcNumsRenewed,List<long>? listProcNumsMayHaveGone=null) {
 			Meth.NoCheckMiddleTierRole();
 			PredetRunResult predetRunResult=new PredetRunResult();
 			Patient? patient=Patients.GetPat(patNum);
 			if(patient==null) {
 				return predetRunResult;
 			}
+			HashSet<long> hashSetMayHaveGone=new HashSet<long>(listProcNumsMayHaveGone??new List<long>());
+			listStates=listStates.FindAll(x => !hashSetMayHaveGone.Contains(x.ProcNum));
+			listProcNumsRenewed=listProcNumsRenewed.FindAll(x => !hashSetMayHaveGone.Contains(x));
 			List<long> listProcNumsWanted=listStates.Where(PredetLogic.IsToSend).Select(x => x.ProcNum).Union(listProcNumsRenewed).ToList();
-			if(listProcNumsWanted.Count==0) {
+			if(listProcNumsWanted.Count==0 && hashSetMayHaveGone.Count==0) {
 				return predetRunResult;
 			}
 			//Design section 8 (F7): a procedure only treatment options the patient declined hold is never made, sent or reported, whatever the API's
 			//state says (an API before specification 0c97d67 still says Waiting) or a renewal asks; the API's own rule is the same.
 			Dictionary<long,DateTime> dictDeclinedOnly=TreatPlanDeclines.GetDeclinedOnlyForPat(patNum);
+			if(hashSetMayHaveGone.Count>0) {
+				predetRunResult.ListProcNumsMayHaveGone.AddRange(Procedures.GetManyProc(hashSetMayHaveGone.ToList(),false)
+					.Where(x => x.PatNum==patNum && x.ProcStatus.In(ProcStat.TP,ProcStat.TPi) && x.ProcNumLab==0 && !dictDeclinedOnly.ContainsKey(x.ProcNum)).Select(x => x.ProcNum));
+				Logger.WriteLine("PREDET: "+predetRunResult.ListProcNumsMayHaveGone.Count.ToString(CultureInfo.InvariantCulture)+" procedure(s) of patient "
+					+patNum.ToString(CultureInfo.InvariantCulture)+" left alone: their preauthorization may have been sent.","OpenPmsApi");
+			}
 			int countDeclinedOnly=listProcNumsWanted.RemoveAll(x => dictDeclinedOnly.ContainsKey(x));
 			if(countDeclinedOnly>0) {
 				Logger.WriteLine("PREDET: "+countDeclinedOnly.ToString(CultureInfo.InvariantCulture)+" procedure(s) of patient "
@@ -94,6 +107,10 @@ namespace OpenPmsDentalBusiness {
 			if(predetPlan.Reason!="") {
 				AddNotSent(predetRunResult,patNum,0,predetPlan.ListProcNumsBlocked,new PredetCheck(predetPlan.ReasonCode,predetPlan.Reason),0);
 				return predetRunResult;
+			}
+			foreach(long claimNum in predetPlan.ListClaimNumsToSend.FindAll(x => listClaimProcs.Any(y => y.ClaimNum==x && hashSetMayHaveGone.Contains(y.ProcNum)))) {
+				predetPlan.ListClaimNumsToSend.Remove(claimNum);
+				predetRunResult.ListProcNumsMayHaveGone.AddRange(listClaimProcs.Where(x => x.ClaimNum==claimNum && listProcNumsWanted.Contains(x.ProcNum)).Select(x => x.ProcNum).Distinct());
 			}
 			//The procedures each preauthorization to send holds that the provider asked for: what a report about it names.
 			Dictionary<long,List<long>> dictProcNumsByClaim=new Dictionary<long,List<long>>();
@@ -128,7 +145,7 @@ namespace OpenPmsDentalBusiness {
 				AddNotSent(predetRunResult,patNum,predetPlan.PlanNum,dictProcNumsByClaim.TryGetValue(claimNum,out List<long>? listProcNums) ? listProcNums
 					: new List<long>(),predetCheck,claimNum);
 			}
-			if(predetRunResult.ListNotSent.Count==0) {
+			if(predetRunResult.ListNotSent.Count==0 && predetRunResult.ListProcNumsMayHaveGone.Count==0) {
 				ClearAlerts(patNum);//Sent: a PREDET-2 alert of this patient still in the Alerts menu is over.
 			}
 			return predetRunResult;

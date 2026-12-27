@@ -94,6 +94,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public static bool IsToSend(WorkflowPredetermination? workflowPredetermination) {
 			return workflowPredetermination?.State==STATE_WAITING && workflowPredetermination.Decision==DECISION_YES;
 		}
+
+		///<summary>The procedures to send (IsToSend) that the API's list of what is due leaves out: their preauthorization was reported as one that may have been sent
+		///(MayHaveBeenSent), so only a person sends it again. None when the API doesn't offer that list (hashSetProcNumsDue null).</summary>
+		public static List<long> GetMayHaveGone(List<WorkflowPredetermination> listStates,HashSet<long>? hashSetProcNumsDue) {
+			if(hashSetProcNumsDue==null) {
+				return new List<long>();
+			}
+			return listStates.Where(x => IsToSend(x) && !hashSetProcNumsDue.Contains(x.ProcNum)).Select(x => x.ProcNum).ToList();
+		}
 		///<summary>The two boxes (U+2611, U+2610).</summary>
 		public const string TEXT_YES="☑";
 		public const string TEXT_NO="☐";

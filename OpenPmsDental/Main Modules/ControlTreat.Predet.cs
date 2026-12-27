@@ -382,7 +382,8 @@ namespace OpenPmsDental {
 				if(IsDisposed || PatientCur==null || PatientCur.PatNum!=patNum) {
 					return;
 				}
-				HashSet<long> hashSetInDoubt=new HashSet<long>(predetRunResult.ListNotSent.Where(x => x.Reason==PredetReasons.MAY_HAVE_BEEN_SENT).SelectMany(x => x.ProcNums));
+				HashSet<long> hashSetInDoubt=new HashSet<long>(predetRunResult.ListNotSent.Where(x => x.Reason==PredetReasons.MAY_HAVE_BEEN_SENT).SelectMany(x => x.ProcNums)
+					.Concat(predetRunResult.ListProcNumsMayHaveGone));
 				bool isDoubtChanged=!hashSetInDoubt.SetEquals(_predetPatNumInDoubt==patNum ? _hashSetPredetInDoubt : new HashSet<long>());
 				_predetPatNumInDoubt=patNum;
 				_hashSetPredetInDoubt=hashSetInDoubt;

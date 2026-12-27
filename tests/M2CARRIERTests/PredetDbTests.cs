@@ -192,6 +192,32 @@ namespace M2CARRIERTests {
 			Assert.AreEqual(0,GetAlerts(patient.PatNum).Count);
 		}
 
+		///<summary>A preauthorization reported as one that may have been sent is left alone, and not reported again; another procedure gets its own.</summary>
+		[TestMethod]
+		public void Run_WhatMayHaveBeenSent_IsLeftAlone_AndNotReportedAgain() {
+			Patient patient=AddInsuredPatient("Z7212",out InsPlan insPlan,out InsSub insSub);
+			AddClearinghouse();
+			Procedure procedureCrown=AddProc(patient.PatNum,_codeNumCrown);
+			long claimNum=PreAuthClaims.Create(patient,Patients.GetFamily(patient.PatNum),new List<long> { procedureCrown.ProcNum },insPlan.PlanNum,insSub.InsSubNum,x => true)
+				.Claim!.ClaimNum;
+			List<long> listMayHaveGone=new List<long> { procedureCrown.ProcNum };
+			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedureCrown),new List<long>(),listMayHaveGone);
+			Assert.IsFalse(predetRunResult.IsChanged);
+			Assert.AreEqual(0,predetRunResult.ListNotSent.Count);
+			CollectionAssert.AreEqual(listMayHaveGone,predetRunResult.ListProcNumsMayHaveGone,"The column says Sent?.");
+			Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge);
+			predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedureCrown,procedureBridge),new List<long>(),listMayHaveGone);
+			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count);
+			Assert.AreNotEqual(claimNum,predetRunResult.ListClaimNumsCreated[0]);
+			CollectionAssert.AreEqual(new[] { procedureBridge.ProcNum },ClaimProcs.RefreshForClaim(predetRunResult.ListClaimNumsCreated[0]).Select(x => x.ProcNum).ToList());
+			Assert.IsFalse(predetRunResult.ListClaimNumsSent.Contains(claimNum));
+			Assert.IsFalse(predetRunResult.ListNotSent.Any(x => x.ProcNums.Contains(procedureCrown.ProcNum)));
+			Assert.AreEqual("W",Claims.GetClaim(claimNum).ClaimStatus);
+			//A procedure ticked later that is in the same preauthorization waits with it.
+			predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedureCrown,procedureBridge),new List<long>(),new List<long> { procedureBridge.ProcNum });
+			Assert.IsTrue(predetRunResult.ListProcNumsMayHaveGone.Contains(procedureBridge.ProcNum));
+		}
+
 		///<summary>PREDET-4: a patient without a plan is reported as NoInsurance, with no plan; an alert PREDET-2 raised before is removed once the
 		///predeterminations go out.</summary>
 		[TestMethod]

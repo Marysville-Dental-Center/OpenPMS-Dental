@@ -414,6 +414,49 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return predetDueRead;
 		}
 
+		///<summary>DecidedBefore for one patient's run: later than any decision, as the run is made at once also right after one.</summary>
+		private static readonly DateTimeOffset _dateTimeAnyDecision=new DateTimeOffset(2099,1,1,0,0,0,TimeSpan.Zero);
+
+		///<summary>The patient's procedures the API lists as due (listDueWorkflowPredeterminations, whenever they were decided). It leaves out those whose preauthorization may
+		///have been sent. Null when the API doesn't offer the list. Throws ApiException when it can't be read: nothing is sent then.</summary>
+		public HashSet<long>? ListDueProcNums(long patNum) {
+			if(!IsDueServed(_funcCapabilities())) {
+				return null;
+			}
+			HashSet<long> hashSetProcNums=new HashSet<long>();
+			int offset=0;
+			for(int page=0;page<PredetCatchUp.PAGES_MAX;page++) {
+				WorkflowPredeterminationDueList workflowPredeterminationDueList=SendDue(_dateTimeAnyDecision,offset,PredetCatchUp.PAGE_SIZE);
+				List<WorkflowPredeterminationDue> listPage=workflowPredeterminationDueList.Items??new List<WorkflowPredeterminationDue>();
+				offset+=listPage.Count;
+				hashSetProcNums.UnionWith(listPage.Where(x => x.PatNum==patNum).Select(x => x.ProcNum));
+				if(workflowPredeterminationDueList.Next==null || listPage.Count==0 || listPage[listPage.Count-1].PatNum>patNum) {//in the order of the patients
+					return hashSetProcNums;
+				}
+			}
+			throw new ApiException(ApiOperations.ListDueWorkflowPredeterminations.OperationId,200,"invalid_answer","",
+				"The OpenPMS API's list of due predeterminations did not end after "+PredetCatchUp.PAGES_MAX.ToString(CultureInfo.InvariantCulture)+" pages.");
+		}
+
+		///<summary>What a patient's run starts from: the states, and the procedures it leaves alone because their preauthorization may have been sent
+		///(PredetLogic.GetMayHaveGone). Something decided or sent between the two reads looks the same, so both are read again before any is named. Throws ApiException.</summary>
+		public (List<WorkflowPredetermination> listStates,List<long> listProcNumsMayHaveGone) ReadToRun(long patNum) {
+			List<WorkflowPredetermination> listStates=List(patNum);
+			if(!listStates.Any(PredetLogic.IsToSend)) {
+				return (listStates,new List<long>());
+			}
+			List<long> listProcNumsFirst=PredetLogic.GetMayHaveGone(listStates,ListDueProcNums(patNum));
+			if(listProcNumsFirst.Count==0) {
+				return (listStates,listProcNumsFirst);
+			}
+			HashSet<long>? hashSetDue=ListDueProcNums(patNum);
+			listStates=List(patNum);
+			List<long> listProcNumsSecond=PredetLogic.GetMayHaveGone(listStates,hashSetDue);
+			//Decided between the last two reads: not to send yet either, and not named; the next run has it.
+			listStates=listStates.FindAll(x => listProcNumsFirst.Contains(x.ProcNum) || !listProcNumsSecond.Contains(x.ProcNum));
+			return (listStates,listProcNumsSecond.Intersect(listProcNumsFirst).ToList());
+		}
+
 		private WorkflowPredeterminationDueList SendDue(DateTimeOffset dateTimeDecidedBefore,int offset,int limit) {
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
 				new KeyValuePair<string,string>("DecidedBefore",FormatDecidedBefore(dateTimeDecidedBefore)),
