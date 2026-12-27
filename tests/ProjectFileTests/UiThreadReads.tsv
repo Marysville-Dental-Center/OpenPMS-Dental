@@ -26,7 +26,7 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	65
+ControlAccount	64
 ControlAppt	47
 ControlApptPanel	9
 ControlCameraSession	5
@@ -363,7 +363,7 @@ FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
 FormOnlinePayments	4
-FormOpenDental	60
+FormOpenDental	59
 FormOperatories	2
 FormOperatoryEdit	4
 FormOrthoAutoClaims	9
@@ -586,7 +586,7 @@ FormTaskAttachments	3
 FormTaskEdit	19
 FormTaskHist	3
 FormTaskInboxSetup	1
-FormTaskListBlocks	3
+FormTaskListBlocks	4
 FormTaskListSelect	4
 FormTaskNoteEdit	6
 FormTaskPreferences	1
@@ -619,7 +619,7 @@ FormUnschedListPatient	1
 FormUpdate	3
 FormUpdateHistory	1
 FormUpdateSetup	4
-FormUserEdit	4
+FormUserEdit	5
 FormUserQuery	7
 FormUspsAddressSetup	1
 FormVaccineObsEdit	1
