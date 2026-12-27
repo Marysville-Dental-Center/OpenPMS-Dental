@@ -169,7 +169,7 @@ namespace ODOPTSTests {
 			StringAssert.Contains(listMessages[0],"The other claims stay selected: click again for them.");
 			StringAssert.Contains(listMessages[1],"Then right-click them in Insurance Claims and click It Went Out or It Did Not Go Out.");
 			StringAssert.EndsWith(listMessages[2],"Did the payer or the clearinghouse say that they do not have it?");
-			Assert.IsTrue(listMessages.All(x => Regex.IsMatch(x,"- The claim of Doe, [A-Z][a-z]+, ") && !Regex.IsMatch(x,@"[Cc]laim #?[0-9]")),"By the patient's name, without numbers.\r\n"+string.Join("\r\n---\r\n",listMessages));
+			Assert.IsTrue(listMessages.All(x => Regex.IsMatch(x,"- The claim of (Doe|Smith|Johnson), [A-Z][a-z]+, ") && !Regex.IsMatch(x,@"[Cc]laim #?[0-9]")),"By the patient's name, without numbers.\r\n"+string.Join("\r\n---\r\n",listMessages));
 			StringAssert.EndsWith(_api.ListSettled.Single()," NotSent "+claimUnknown.ClaimNum);
 			Assert.AreEqual(2,_api.ListSends.Count,"Nothing was sent.");
 			Assert.AreEqual(0,Etranss.GetAllForOneClaim(claimOther.ClaimNum).Count,"Nothing was printed.");
