@@ -175,3 +175,174 @@ So it fits into the budget only with compression, without empty fields, and with
 - **More than is shown:** every version of every note outside audit mode; whole e-mails; the money rows for the menus.
 - **While the window waits:** all of it.
 
+## 2. Edit Procedure
+
+Opened from the Chart, the Treatment Plan, the Account and Edit Appointment. Today about 25 questions, counted in the code. `getProcedureEditData` and `getProcedure` answer most of it, in two calls; the rest would take several more.
+**One call:** `getProcedureEditData` also carries the procedure itself and what is marked "missing" below. Design 1.1 has no budget for this window; proposed: that of Edit Appointment, 140 ms on the cable and 160 ms on Wi-Fi.
+
+| What the window shows or works out | Read today | The answer | |
+|---|---|---|---|
+| The procedure, 60 fields | the caller (`Procedures.GetOneProc`), some with a row that is minutes old | the row, with its `ETag` for the save | in `getProcedure`; put it in |
+| Its note: read only here since notes are typed in group notes; who wrote it; whether it is signed; the newest note's number for the merge question | with the procedure, and once more (`NoteMerge_Load`) | newest note: number, time, text, users, signed or not | missing |
+| The note's signature | read and filled into a box that is never visible (`MakeNoteReadOnly`) | nothing | the program stops asking |
+| Whether it is one of several visits, and in process | `ProcMultiVisits.IsProcInProcess`, from the database | group and state | missing |
+| Coverage: plans, subscriptions, benefits, estimates | `ProcEdit.GetLoadData` | as today | there |
+| Codes replaced by a plan (`substitutionlink`) | `SubstitutionLinks.GetAllForPlans` | for the plans in the answer | missing |
+| Fees for a changed code, provider or clinic | all fees of the code for **every** provider of the clinic (`FillFees`) | nothing: the changed code asks `previewClaimEstimates`, which knows fee and estimates | the program stops asking, once the fee comes from there too |
+| Used and pending benefits | the caller's lists (`ClaimProcHists`), and of the treatment planned procedures before this one (`GetTpForPats`, `RefreshForTP`: three to four questions before the window opens) | nothing: the preview's `History` and `Cumulative` | the program stops asking |
+| Claims and pre-authorizations it is on | all claims of the patient | only its own | there |
+| Payments, adjustments | its splits and payments; **all** adjustments of the patient, of which it shows its own | its own | there |
+| The referral, the ortho case's link | as answered | | there |
+| The case's fee schedule when it is linked | asked at Save | asked at Save | |
+| Canadian lab fees of it | `Procedures.GetCanadianLabFees` | the lab procedures: number, code, fee, status | missing |
+| Teeth shown as primary | tooth marks, unless the caller had them | the marks of the kind "primary" | missing |
+| Body site, ordering provider or referral, site | one question for a SNOMED code; lists in memory | the code's description | missing |
+| Materials used, with an implant's lot | three questions, also where inventory was never used | number of rows, the lot's text; nothing while the feature is off | missing |
+
+- **Order:** plans by `Ordinal`; estimates by `LineNumber`, then number (the program names none for one procedure); claims by date of service; adjustments by date; payments by date; the first referral by `ItemOrder` is the one shown. The key last, everywhere.
+- **Worked out in the program:** pri/sec/med, the words of the states, the discount of a completed procedure (the sum of the adjustments of the discount's type), what is grey. **By the service:** every estimate.
+- **Rights.** The window opens for `ChartModule`, `TPModule` or `AccountModule`; `AppointmentsModule` is missing, though Edit Appointment opens it. `ProcEditShowFee` hides the fee and the tax (Q2). `ProcTPEditFee`, `ProcComplCreate`, `ProcDelete`, `AdjustmentEdit`, `InsWriteOffEdit` and the ortho link make things grey; the saves check them. The patient's other money is not in the answer.
+- **Reading does not write.** Today the window repairs a coverage whose plan is gone (`PatPlans.IsPatPlanListValid`, two questions for each coverage). As in Family: the answer names it, `repairInsSubPlan` repairs.
+- **What makes it old:** `procedure.*`, `procnote.*`, `procmultivisit.*`, `claimproc.*`, `claim.*`, `paysplit.*`, `payment.*`, `adjustment.*`, `refattache.*`, `orthoproclink.*`, `patplan.*`, `inssub.*`, `benefit.*`, `insplan.*`, `substitutionlink.*`. An open window is not filled anew while somebody types in it: it says that something changed, and the save's `If-Match` decides.
+- **Covers:** the patient; the members of the family by their subscriptions.
+- **Size:** 15 to 30 KB before compression, whatever the patient's history, once claims and adjustments are its own.
+- **Only when asked for:** older versions of the note (`listProcNotes`), the history of a claim, the materials' list, the windows behind the buttons.
+- **During and after:** the window asks for the time of the server at "Now" and for the estimates again after each window it opened (`FillIns`). The save answers them, or this operation is asked once more.
+
+## 3. Group Note
+
+The caller reads the group note, its links, and **each attached procedure by itself** (`ControlChart.OpenProgNotesRow`); the window then reads the patient, the family, the newest note, the links once more, the display fields from the database, and "In Process" for each procedure. With 6 procedures about 20 questions.
+**One operation is missing:** `getProcedureGroupNote` (`/procedurelogs/{ProcNum}/GroupNote`; `ChartModule`), with an `ETag` for `updateProcedureGroupNote`. `listProcedureGroupNotes` answers all of the patient's, without what is marked:
+
+| | Fields | |
+|---|---|---|
+| The group note | number, `PatNum`, date, date of entry, provider, clinic, appointment, status, `IsLocked` | status, date of entry and appointment missing |
+| Its newest note | number, time, text, both users, both signed or not | there |
+| The attached procedures, by number | number, date, tooth, surfaces with `IsLingualClassV`, code, status, in process, provider, fee, and whether they are locked | numbers only |
+| **The signatures** | both, with whether they came from a pad of the encrypting kind, and **whether each still holds** | missing |
+
+- **Signatures.** The window checks each signature against a text made of the note, its date, its user and its procedures, and shows it only when it fits. That text is the service's as well (it makes it for `getProcedureNoteSignatureKey`), so it can say `IsValid`. The picture of the signature is needed here, unlike in the Chart.
+- **Order:** the attached procedures by number; the signature's text depends on it.
+- **Rights:** `ChartModule` to see it. Who may change the text (`ProcCompleteNote`, or `ProcDelete` when only planned work is attached), the date, the provider and the procedures, and a note that another person signed (`GroupNoteEditSigned`), is worked out in the program from the statuses and dates above, and checked by the save. No part is hidden.
+- **What makes it old:** `procedure.*`, `procnote.*`, `procgroupitem.*`, `procmultivisit.*` by patient. An open window with typed text is never filled anew; the merge question at Save is the answer to somebody else's note.
+- **Size:** 5 to 20 KB with two signatures.
+- **Only when asked for:** older versions; the patient's procedures for "Add" (`FormSheetProcSelect` reads all of them: the Chart's rows serve it).
+- **Making one:** `createProcedureGroupNote` should answer the same as this read, so the window opens from the save's answer without another call.
+
+## 4. Perio
+
+Read by `FormPerio` when it opens: the tooth marks (missing teeth), all exams, **all readings of all exams**, two or three settings of the user, all procedures of the patient (implants), the skipped teeth of the last exam: about 9 questions. After Add, Copy, Delete and a change of exam that saved something, exams and readings are read again.
+The service has `listPerioExams` (exams only) and `getPerioExamWhole` (one exam with its readings, 1 call an exam). **Missing: one call for the window:** `getPerioChart` (`/patients/{PatNum}/PerioChart`; `ChartModule`).
+
+| | |
+|---|---|
+| Exams | all: number, date, provider, note, `DateTMeasureEdit`, `ETag` (for `savePerioExam` and the note's save). By date, then number; the last one is selected |
+| Readings | of **all** exams, in the short form `PerioReading` has: probing and bleeding are drawn for six exams, but in the other rows (mobility, furcation, margin, MGJ) the value of any earlier exam shows in grey where the later ones have none. With "Show previous exams" off the program needs only the selected one; it still gets all, since staff click from exam to exam |
+| Skipped teeth | for each exam |
+| Missing teeth | the numbers, or the marks "missing" and "hidden" |
+| Implants and crowns | the teeth with an implant that is not hidden, and those with a crown, from completed and existing procedures (`PerioMeasures.IsImplantTooth`, `FormPerioGraphical`) |
+| The user's settings, the limits for red, the colours | with the sign-in and the lists in memory |
+
+- **Worked out in the program:** CAL, attached gingiva, indexes, counts, what is red.
+- **Rights:** `ChartModule` to see it. `PerioEdit` with its date, and `PerioEditCopy`, for changes; the saves check. The birth date on the printed page follows the masks (D13).
+- **What makes it old:** `perioexam.*`, `periomeasure.*`, `toothinitial.*`, `procedure.*`, by patient. While somebody charts, nothing is filled anew: `savePerioExam` answers 412 when the exam was changed elsewhere, and the program saves the readings as a new exam (`createPerioExam`).
+- **Size:** two exams a year for 20 years, 32 teeth with four rows each: 5,000 readings, 550 KB before compression. Almost all of it is the same field names, so about 40 KB compressed; without values of -1. It must not be paged: the grey values need the old exams.
+- **Budget:** proposed 60 ms on the cable and 90 ms on Wi-Fi.
+- **A save answers the exam with its new `ETag`,** and after Add, Copy and Delete the list of exams; the readings of the others stay as they are.
+- **The Chart** shows nothing of Perio. The perio picture of Edit Claim and the graphical chart use the same answer.
+
+## 5. What the service has to add
+
+Most important first.
+
+| | What | For |
+|---|---|---|
+| A1 | **`getChartModule`** with the parts of 1.1 | the Chart |
+| A2 | Rows as facts instead of words, and all kinds: questionnaires, chart letters, `RxType`, statuses, both signers, three states of a signed form | 1.2 |
+| A3 | All procedures without a page, the rest newest first; the order of 1.2 with the key last | 1.2, 1.3 |
+| A4 | The five facts for the menus, so that no money rows are sent | 1.2 |
+| A5 | The compression of answers (planned in RD-0): the Chart does not fit into its budget without it | 1.11 |
+| A6 | Saves that name the Chart (`x-screens`) and bring it; none does yet | 1.10 |
+| A7 | Events: `system.screens_changed` for the Chart's four kinds that need another module's right; `sheet.*`, `eform.*`, `commlog.*`, `task.*` count for the patient whose row it is, so `Covers` has the family, super family and clones by the boxes | 1.10 |
+| A8 | `getProcedureEditData`: the procedure with its `ETag`, newest note, several visits, substitution codes, lab fees, primary teeth, materials, body site; right `AppointmentsModule` too | 2 |
+| A9 | `previewClaimEstimates` answers the fee of a changed code, provider or clinic, or `Procedures.GetProcFee` stays with all its questions | 2 |
+| A10 | `getProcedureGroupNote` with both signatures, `IsValid` and an `ETag`; the same as the answer of `createProcedureGroupNote` | 3 |
+| A11 | `getPerioChart` | 4 |
+| A12 | Bringing the plans in step as a save that names the Chart | 1.5 |
+| A13 | The releases of planned appointments in their rows | 1.4 |
+| A14 | `getChartProgressNotes`, `getChartPlannedAppts` and `getChartPatientInfo` stay as they are for other clients. Their text says "the program's", which holds no longer: `ProcDescript` without the added words, and that the notes' page starts with the oldest, or not | |
+
+## 6. Differences and verdicts
+
+Questions first; then what is wrong today. "Read" means found by reading the code; none was tried in the running program.
+
+### 6.1 Questions
+
+| | Question | Recommendation |
+|---|---|---|
+| Q1 *OWNER* | eForms and questionnaires stand above everything else of their day, sheets at its end (D3). Where do they belong? | with the sheets. The code's own list of kinds stops at sheets, so it was forgotten when eForms came |
+| Q2 *OWNER* | `ProcEditShowFee` hides the fee in Edit Procedure only. The same person sees it in the Chart's column "Amount", in the Group Note, the Treatment Plan and the Account. The design says that a field which needs a right is not sent to everybody | keep it as it is, a matter of that window: the answer carries the fee, the program hides it. Hiding it everywhere would change what staff see |
+| Q3 *CLOSE (API)* | The text of e-mails: 30,000 characters as the grid shows, or whole? | 30,000. Only the search could notice it: a word after that is not found in the Chart, but in the e-mail |
+| Q4 *OWNER* | Who asks the prescribing service (6.2)? | the service of the practice |
+
+### 6.2 Q4: the prescribing service's counts
+
+**Today** the workstation asks, in the background, each time a patient's Chart is opened; nothing happens while the eRx link is off or not set up.
+
+| | Where | How often |
+|---|---|---|
+| DoseSpot: number of pending prescriptions, refill requests and errors, shown on the eRx button and its menu | `ControlChart.RefreshDoseSpotNotifications` (7133), `DoseSpot.GetPrescriberNotificationCounts` | every 2 minutes for a user and clinic |
+| DoseSpot: renewing the patient's consent to share the medication history | the same, `DoseSpot.SetMedicationHistConsent` | once a day for a patient |
+| DoseSpot: fetching the patient's prescriptions, storing them, starting the automation "Rx created", loading the module again | the same, `DoseSpot.SyncPrescriptionsFromDoseSpot` | every 10 minutes for a patient |
+| NewCrop: the same fetch, **while the window waits** | `ControlChart.NewCropRefreshPrescriptions` (6990), called by `ModuleSelected` | every 10 minutes for a patient |
+| Opening the vendor's page | `Tool_eRx_Click`, `LaunchDoseSpot` (7685), `LaunchNewCrop` | when staff press eRx |
+
+The limits (`ErxPollThrottle`) count on each workstation by itself: ten workstations with one patient or one user ask ten times.
+
+**What a workstation needs for it:** for DoseSpot the practice's subscription key, the clinic's ID and key (`DoseSpotConfig`, program properties, the secret ones encrypted) and the user's own DoseSpot ID (a user setting); for NewCrop the partner's name, the account's name, password and ID (`NewCropConfig`). It also needs `EhrPatients`, `OIDExternals` and `ProviderErx` for the patient's and prescribers' numbers.
+By the design's section 7 such keys are never in an answer, or for one use by an operation for that use.
+
+| Proposal | |
+|---|---|
+| **a (recommended)** | **The service of the practice asks.** The program tells it nothing more than it does today: opening the Chart makes the patient due. The service fetches at most every 10 minutes for a patient and every 2 for a user, for the whole practice; stores new prescriptions (`rxpat.*` makes the Chart old) and sends the counts as an event for that user. An operation gives the vendor's page its address for one use, so the program can open it. Needed: the program's vendor code once more in the service, and the service's server must reach the vendor; the link stays off until the practice turns it on. The automation "Rx created" shows windows, so the program starts it when the event says which prescriptions are new |
+| b | The workstation goes on, and gets the keys by an operation of their own for each connection, with a line in the audit trail. Less work; the secrets are on every workstation that opens a Chart, all day |
+| Until then | b for the release that moves the Chart, if a is not ready. The Chart's own answer is the same in both |
+
+### 6.3 The program's own bugs
+
+| | *BUG*, read | Place |
+|---|---|---|
+| D1 | **Implants of another patient in a perio chart.** The control reads the procedures of the patient whom the main window shows, not of its own. The perio picture attached to a claim marks the wrong teeth with "i" when the claim was opened from a report (Outstanding Insurance, Unfinalized Payments, Pending Supplementals) with somebody else in the main window. The list is static besides, shared by all perio charts that are open. The graphical chart asks in the same way | `ContrPerio.IsImplant` (515, 91), `FormClaimEdit.cs:2816`, `FormPerioGraphical.cs:205` |
+| D2 | Planned appointments are never coloured by the state of the appointment made from them: `aptStatus` is set to `None` and stays so, and three branches below it can never run. A broken or unscheduled one looks past or future by its date | `ChartModules.GetPlannedApt`, 1494 to 1525 |
+| D3 | eForms and questionnaires sort as appointments: `CompareChartRows` has no case for them (Q1) | `ChartModules.CompareChartRows`, 1940 |
+| D4 | Searching for a clinic finds nothing: the clinic's *number* is put into lower case, its name is not, and the words searched for are | `ControlChart.CheckForSearchMatch`, 9882 and 9889 |
+| D5 | "(pending)" behind the primary and secondary insurance is taken from the first and second row, not from the plan shown: wrong when a medical plan comes first | `ControlChart.FillPtInfo`, 4331 and 4439 |
+| D6 | "Broken Appts" counts the rows the chart view has loaded: 0 when it shows no procedures, and more in audit mode, which has deleted ones | `ControlChart.FillPtInfo`, 4095 |
+| D7 | "Super Head" can stop the Chart: it asks whether the *patient* has a super family, but the head is loaded by the *guarantor's*, and is null when the two differ or the head is gone | `ControlChart.cs:4468`, `PatientDataGenerated.cs:309` |
+| D8 | The first Chart after the start is loaded before the first chart view sets its boxes: a view in audit mode shows no deleted procedures and old notes until something is refreshed | `RefreshModuleData` (7258) before `FillProgNotesInternal` (3755) |
+| D9 | The menu item "View DOB" and its handler are added again at each refresh, as in Family | `ControlChart.RefreshModuleScreen`, 5134 to 5147 |
+| D10 | A priority whose colour is white: the text of the plan's rows stays white on white. The check compares with the *named* colour, which never equals one read from the database | `ControlChart.FillGridTpProcs`, 6636; `TreatmentPlanModules`, 176 and 195 |
+| D11 | A change that bringing the plans in step makes to a procedure shows only at the next refresh: the notes were read before | `ControlChart.ModuleSelected` |
+| D12 | A lab case whose laboratory is gone, and a Canadian lab fee whose procedure is not in the list, are missing from the notes without a word | `ChartModules.GetProgNotes`, 646 and 1333 |
+| D13 | The printed perio chart says "DOB: 1/1/0001" for a patient without a birth date (the graphical one leaves it out), and prints the date also for a user without `PatientDOBView` | `FormPerio.DrawPrintPage` |
+| D14 | The Group Note shows a lingual Class V as `L`, the Chart as `L5`; and its "Amount" is the fee of one unit, the Chart's the fee times the units | `FormProcGroup.FillProcedures` |
+
+D2, D4, D5, D7, D9, D10 and D12 are in code that makes rows or menus and stays with the program: they are worth fixing now. D1 is the one to fix first. D6, D8 and D11 end with the move and are fixed there, each with its test.
+
+### 6.4 The rest
+
+| | Difference | Verdict |
+|---|---|---|
+| E1 | `getChartPatientInfo` answers words, thirteen fields | *CLOSE (program)*: not used |
+| E2 | The order among equal rows changes from one refresh to the next | *CLOSE (API)* and *(program)*: the key last |
+| E3 | eForms and questionnaires are not hidden by the box "Sheets" once everything is loaded | *CLOSE (program)*: `DoesGridProgRowPassFilter` gets the two kinds |
+| E4 | Reading writes: the places of planned appointments, a coverage's repair, the image folder's name | *CLOSE (API)*: no reading writes |
+| E5 | The static table shared by the notes and the planned appointments | *CLOSE (program)*: ends |
+| E6 | `FormPerio` gets a list of procedures from the Chart and never uses it | *CLOSE (program)*: goes |
+| E7 | `FormProcGroup.butRx_Click` belongs to no button, and would name the pharmacy by a prescription's number | *CLOSE (program)*: goes |
+| E8 | All events of a patient while a window is open | *CLOSE (program)*: windows with typed text are never filled anew |
+| E9 | Budgets for Edit Procedure, Group Note and Perio are missing in the design | *CLOSE (program)*: 140 / 160, 60 / 90 and 60 / 90 ms proposed, measured first |
+
+## 7. Not read
+
+The service's code. Plug-ins' hooks. The ortho chart's own window, `FormProcEditAll`, the appointment's and plan's use of Edit Procedure beyond what they pass to it, voice charting. The windows behind the buttons only for what they take. The sizes were not measured.
