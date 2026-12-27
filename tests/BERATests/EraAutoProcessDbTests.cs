@@ -166,6 +166,46 @@ namespace BERATests {
 			Assert.IsTrue(x835Reloaded.ListClaimsPaid[0].IsProcessed(listShortClaimProcs,listAttachesDb));
 		}
 
+		///<summary>The split in the ERA payment window (Claims.InsertEraSplitAttach), pressed in the second in which the ERA was attached: the ERA still pays the original claim.</summary>
+		[TestMethod]
+		public void SplitInTheWindow_InTheSecondOfTheAttach_IsBehindTheOriginalClaim() {
+			EraCase eraCase=CreateOnePaidOneDenied();
+			int clpSegmentIndex=eraCase.X835.ListClaimsPaid[0].ClpSegmentIndex;
+			//a time that the split's own cannot be later than, however slow the test is
+			DataCore.NonQ("UPDATE etrans835attach SET DateTimeEntry=NOW()+INTERVAL 1 HOUR WHERE EtransNum="+POut.Long(eraCase.Etrans.EtransNum));
+			Claim claimSplit=Claims.InsertSplitClaim(eraCase.Claim,ClaimProcs.RefreshForClaim(eraCase.Claim.ClaimNum).FindAll(x => x.ProcNum==ProcNum(eraCase,1)));
+			Claims.InsertEraSplitAttach(claimSplit.ClaimNum,eraCase.Etrans.EtransNum,clpSegmentIndex);
+			List<Etrans835Attach> listAttaches=Etrans835Attaches.GetForEtrans(eraCase.Etrans.EtransNum);
+			CollectionAssert.AreEqual(new[] { eraCase.Claim.ClaimNum,claimSplit.ClaimNum },listAttaches.Select(x => x.ClaimNum).ToArray());
+			Assert.IsTrue(listAttaches[1].DateTimeEntry>listAttaches[0].DateTimeEntry);
+			X835 x835Reloaded=new X835(eraCase.Etrans,eraCase.MessageText,eraCase.Etrans.TranSetId835,listAttaches);
+			Assert.AreEqual(eraCase.Claim.ClaimNum,x835Reloaded.ListClaimsPaid[0].ClaimNum);
+		}
+
+		///<summary>Rows that a split left in the same second: the one entered first is the claim that the ERA pays. The table takes the place of a deleted row for the next new one, so
+		///without the number in the order the split can come first.</summary>
+		[TestMethod]
+		public void AttachesOfOneSecond_AreInTheOrderTheyWereEntered() {
+			EraCase eraCase=CreateOnePaidOneDenied();
+			long etransNum=eraCase.Etrans.EtransNum;
+			int clpSegmentIndex=eraCase.X835.ListClaimsPaid[0].ClpSegmentIndex;
+			List<Etrans835Attach> listGone=new List<Etrans835Attach>();
+			for(int i=0;i<2;i++) {
+				listGone.Add(new Etrans835Attach { EtransNum=-1,ClaimNum=-1,ClpSegmentIndex=clpSegmentIndex });
+				Etrans835Attaches.Insert(listGone[i]);
+			}
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(etransNum));
+			listGone.ForEach(x => DataCore.NonQ("DELETE FROM etrans835attach WHERE Etrans835AttachNum="+POut.Long(x.Etrans835AttachNum)));//the last place that was left is taken first
+			long claimNumSplit=eraCase.Claim.ClaimNum+1000000;//only its place in the list matters
+			foreach(long claimNum in new[] { eraCase.Claim.ClaimNum,claimNumSplit }) {
+				Etrans835Attaches.Insert(new Etrans835Attach { EtransNum=etransNum,ClaimNum=claimNum,ClpSegmentIndex=clpSegmentIndex });
+			}
+			DataCore.NonQ("UPDATE etrans835attach SET DateTimeEntry=NOW() WHERE EtransNum="+POut.Long(etransNum));
+			long[] arrayExpected=new[] { eraCase.Claim.ClaimNum,claimNumSplit };
+			CollectionAssert.AreEqual(arrayExpected,Etrans835Attaches.GetForEtrans(etransNum).Select(x => x.ClaimNum).ToArray());
+			CollectionAssert.AreEqual(arrayExpected,Etrans835Attaches.GetForEtransNumOrClaimNums(false,etransNum,arrayExpected).Select(x => x.ClaimNum).ToArray());
+		}
+
 		///<summary>Integration with M2-ERA (26.1 claimproc-to-ERA link): the claimprocs automatic processing posts after an auto split remember the ERA
 		///claim they came from (the original claim's etrans835attach row); the claimproc split off to the new claim stays Not Received, without a link.
 		///</summary>

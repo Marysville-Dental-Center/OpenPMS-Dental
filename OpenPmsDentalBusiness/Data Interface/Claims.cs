@@ -1766,12 +1766,7 @@ namespace OpenPmsDentalBusiness{
 				claimSplit.ClaimStatus="U";
 				Update(claimSplit,claimSplitOld);
 			}
-			etrans835AttachSplit=new Etrans835Attach();
-			etrans835AttachSplit.EtransNum=etransNum;
-			etrans835AttachSplit.ClpSegmentIndex=clpSegmentIndex;
-			etrans835AttachSplit.ClaimNum=claimSplit.ClaimNum;
-			Etrans835Attaches.Insert(etrans835AttachSplit);
-			MoveEraSplitAttachAfterOriginal(etrans835AttachSplit.Etrans835AttachNum,etransNum,clpSegmentIndex);
+			etrans835AttachSplit=InsertEraSplitAttach(claimSplit.ClaimNum,etransNum,clpSegmentIndex);
 			List<long> listProcNums=listClaimProcsAllForClaim.Select(x => x.ProcNum).Where(x => x!=0).Distinct().ToList();
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);
 			for(int i=0;i<listProcedures.Count;i++) {
@@ -1780,8 +1775,21 @@ namespace OpenPmsDentalBusiness{
 			return claimSplit;
 		}
 
+		///<summary>Ties a claim that was split off to the ERA claim it came from, behind the original claim, which stays the one that the ERA pays. For the split
+		///by automatic processing and the one in the ERA payment window.</summary>
+		public static Etrans835Attach InsertEraSplitAttach(long claimNumSplit,long etransNum,int clpSegmentIndex) {
+			Meth.NoCheckMiddleTierRole();
+			Etrans835Attach etrans835AttachSplit=new Etrans835Attach();
+			etrans835AttachSplit.EtransNum=etransNum;
+			etrans835AttachSplit.ClpSegmentIndex=clpSegmentIndex;
+			etrans835AttachSplit.ClaimNum=claimNumSplit;
+			Etrans835Attaches.Insert(etrans835AttachSplit);
+			MoveEraSplitAttachAfterOriginal(etrans835AttachSplit.Etrans835AttachNum,etransNum,clpSegmentIndex);
+			return etrans835AttachSplit;
+		}
+
 		///<summary>B-ERA: the X835 takes the first etrans835attach row of an ERA claim, ordered by DateTimeEntry, as the claim the ERA pays, and later
-		///rows as claims split from it. A split made by automatic processing is inserted within the same second as the original attach, so this moves
+		///rows as claims split from it. A split can be inserted within the same second as the original attach, so this moves
 		///the split row's DateTimeEntry one second past every other row of that ERA claim when it is not later already.</summary>
 		public static void MoveEraSplitAttachAfterOriginal(long etrans835AttachNumSplit,long etransNum,int clpSegmentIndex) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

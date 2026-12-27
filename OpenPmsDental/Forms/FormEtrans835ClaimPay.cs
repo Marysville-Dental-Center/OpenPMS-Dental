@@ -795,11 +795,7 @@ namespace OpenPmsDental {
 				#region Split Etrans835Attach
 				//Insert a Etrans835Attach row to allow us to associate the split claim back to the original ERA/Claim it is split from.
 				//The split attach is inserted immediately.  If the user cancels the current window, changes will be saved anyway.
-				Etrans835Attach etrans835AttachSplit=new Etrans835Attach();
-				etrans835AttachSplit.EtransNum=_x835.EtransSource.EtransNum;
-				etrans835AttachSplit.ClpSegmentIndex=_hx835_Claim.ClpSegmentIndex;
-				etrans835AttachSplit.ClaimNum=claimSplit.ClaimNum;
-				Etrans835Attaches.Insert(etrans835AttachSplit);
+				Claims.InsertEraSplitAttach(claimSplit.ClaimNum,_x835.EtransSource.EtransNum,_hx835_Claim.ClpSegmentIndex);
 				#endregion
 				//Update the multi-visit groups
 				//CLAIMS-MOVE G18: served, splitEraClaim updates them for every row that was on the claim (OpenPMS-Dental-API 94bbe06).

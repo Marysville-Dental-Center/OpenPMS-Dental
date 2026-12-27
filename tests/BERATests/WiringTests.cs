@@ -11,6 +11,13 @@ using ProjectFileTests;
 namespace BERATests {
 	[TestClass]
 	public class WiringTests {
+		[TestMethod]
+		public void SplitInTheEraPaymentWindow_PutsTheNewClaimBehindTheOriginal() {
+			string source=Read("OpenPmsDental","Forms","FormEtrans835ClaimPay.cs");
+			StringAssert.Contains(source,"Claims.InsertEraSplitAttach(claimSplit.ClaimNum,_x835.EtransSource.EtransNum,_hx835_Claim.ClpSegmentIndex);");
+			Assert.IsFalse(source.Contains("Etrans835Attaches.Insert("),"A row without its place behind the original claim's.");
+		}
+
 		private static string Read(params string[] arrayParts) {
 			return File.ReadAllText(TestDb.FindRepoFile(Path.Combine(arrayParts)));
 		}

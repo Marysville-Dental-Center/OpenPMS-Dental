@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness{
 				+"FROM etrans835attach "
 				+(isSimple?"":"INNER JOIN etrans ON etrans.EtransNum=etrans835attach.EtransNum ")
 				+"WHERE "+string.Join(" OR ",listWhereClauses)+" "
-				+"ORDER BY etrans835attach.DateTimeEntry";//Attaches created from splitting an ERA need to be after the original claim attach.
+				+"ORDER BY etrans835attach.DateTimeEntry,etrans835attach.Etrans835AttachNum";//Attaches created from splitting an ERA need to be after the original claim attach, also in the same second.
 			DataTable table=Db.GetTable(command);
 			if(isSimple) {
 				return Crud.Etrans835AttachCrud.TableToList(table);
@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness{
 				+(isSimple?"":"INNER JOIN claim ON claim.ClaimNum=etrans835attach.ClaimNum ")
 				+(isSimple?"":"INNER JOIN insplan ON insplan.PlanNum=claim.PlanNum ")
 				+"WHERE etrans835attach.EtransNum IN ("+String.Join(",",listEtrans835Nums.Select(x => POut.Long(x)))+") "
-				+"ORDER BY etrans835attach.DateTimeEntry";//Attaches created from splitting an ERA need to be after the original claim attach.
+				+"ORDER BY etrans835attach.DateTimeEntry,etrans835attach.Etrans835AttachNum";//Attaches created from splitting an ERA need to be after the original claim attach, also in the same second.
 			DataTable table=Db.GetTable(command);
 			if(isSimple) {
 				return Crud.Etrans835AttachCrud.TableToList(table);
