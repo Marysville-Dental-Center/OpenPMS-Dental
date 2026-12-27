@@ -174,6 +174,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   in Global Payments need nothing beyond the payment itself. The claims and the CRM ones also need the OpenPMS API's matching change.
 - **A benefits request the payer has not answered** says that it can take some hours and need not be asked again: the OpenPMS API keeps asking a slow payer's
   site for up to half a day.
+- **Less waiting for the database:** each question the program asks the database takes one trip over the network, not two. Staff notice it most over Wi-Fi or
+  between buildings: opening Edit Appointment waited for 78 trips, now for 39 ([SPEED](../specs/speed.md)).
+- **After a lost connection** a task in the background that waited goes on as soon as the program is connected again; before, it never heard of it and tried by itself.
 
 ## Who may do what, and rules
 

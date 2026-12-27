@@ -42,16 +42,6 @@ namespace PerfTests {
 					msClose=stopwatch.Elapsed.TotalMilliseconds;
 					hwndOpened=IntPtr.Zero;
 					return msClose;
-				case "noreset"://the program's connection string with the driver's session reset off, to prove what that would save
-					return Time(ui,() => {
-						foreach(string field in new[] { "_connectionString","_connectionStringT" }) {
-							System.Reflection.FieldInfo fieldInfo=typeof(DataConnectionBase.DataConnection).GetField(field,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
-							string connectionString=(string)fieldInfo.GetValue(null);
-							if(!string.IsNullOrEmpty(connectionString)) {
-								fieldInfo.SetValue(null,connectionString+";ConnectionReset=False");
-							}
-						}
-					});
 				case "day"://the arrow buttons of the schedule: days from today
 					return Time(ui,() => ControlAppt_.ModuleSelected(DateTime.Today.AddDays(int.Parse(argument,CultureInfo.InvariantCulture))));
 				case "week":

@@ -3,7 +3,7 @@
 The owner, 2026-12-26, after seeing the measurements: "Yes. Do those, but you call the API now. The API call db. What does fewer trip to
 db mean?" ([owner-questions.md](../decisions/owner-questions.md#the-settings-new-places-speed-delete-eob-and-the-lists-labels-2026-12-26)).
 Three steps are built, in this order; section 6 (the way to the API) and section 7 (a precompiled program) are proposals with figures, not
-built. Package **SPEED**. Status: **design**.
+built. Package **SPEED**. Status: **step 1 built** ([port note](../port-notes/SPEED.md)); steps 2 and 3 designed.
 
 ## Contents
 
@@ -24,12 +24,12 @@ other wait ten times, however small they are. On a cabled network one trip takes
 | | Asked of | Why |
 |---|---|---|
 | **Saves** of the areas that go through the OpenPMS API (claims, recalls, statements, e-mail and the others that a release switches on) | the API, which asks the database itself | one writer per table; the API checks the permission and writes the log |
-| **Everything the program reads** to show a window: the schedule, the Chart, the Account, Edit Appointment, the list of images, the lists kept in memory (definitions, codes, providers), the signals of other computers | the database, directly | the reads of the API are not designed yet ([api-migration.md](api-migration.md#7-reads), section 7) |
+| **Everything the program reads** to show a window: the schedule, the Chart, the Account, Edit Appointment, the list of images, the lists kept in memory (definitions, codes, providers), the signals of other computers | the database, directly | the reads of the API are designed and not built ([api-reads.md](api-reads.md)) |
 | Saves of areas not switched on yet | the database, directly | they move with their area |
 
 So "fewer trips to the database" is about what the program reads itself, which is nearly every wait staff notice today: opening Edit
-Appointment asked the database 34 to 39 questions, the Chart of a patient 48. **The reads stay direct** until section 7 of the migration is
-designed. Steps 1 and 2 help until then, and step 2 afterwards too: a question that is not asked needs no answer from the API either, and the
+Appointment asked the database 34 to 39 questions, the Chart of a patient 48. **The reads stay direct** until an area's reads move to
+the API ([api-reads.md](api-reads.md): one call for one screen). Steps 1 and 2 help until then, and step 2 afterwards too: a question that is not asked needs no answer from the API either, and the
 places that ask forty questions in a row are the ones that need one operation "everything this window shows".
 
 ## 2. Step 1: one trip per question
@@ -57,6 +57,7 @@ What is left in a session today, and what happens to it:
 | `SET SESSION sql_log_bin=0; …; =1` | `MiscData.DisableBinaryLoggingForCommand`: after an error the second SET does not run | not plain: the reset puts it back, also after an error |
 | `SET group_concat_max_len` | `Schedules.GetPeriodSchedule` (a command of its own, so the reset has undone it before the query it was for: it never worked), `DatabaseMaintenances` (in one text with its query) | not plain; the first one goes away with step 2 |
 | User variables (`SET @pos=0`, `@row:=`) | reports, letters, `LargeTableHelper`, `Procedures`, `FeeScheds`, `FormXChargeReconcile` | not plain |
+| `SET STATEMENT … FOR` | the fork's migration steps: holds for its one statement only | not plain |
 | Temporary tables | none in the program; a User Query may make them | CREATE and DROP are not plain: a query run twice does not find its own table |
 | `GET_LOCK` | `EhrLabs.SaveWindow`, `ImagingDeviceSettings.Save` | connections of their own, with the reset; released in a `finally`, and by the reset |
 | Transactions | `Documents.MoveToPatient` | a connection of its own, with the reset; an open one is rolled back when it is disposed |
@@ -75,6 +76,10 @@ What is left in a session today, and what happens to it:
    empty the plain pool. Another computer's change reaches a plain connection when it is five minutes old at the latest, because plain connections
    live no longer (`ConnectionLifeTime=300`); a new one costs about five trips.
 3. **It ended what a command that failed half way left.** A plain command leaves nothing. A connection that broke is closed by the driver, as before.
+
+**A write is never sent twice.** The question whether a connection is alive comes before the command, never after it. When the connection breaks during an INSERT or
+UPDATE, nobody knows whether the server did it, so the error reaches the window, as before; neither the driver nor `PlainConnections` sends it again
+(test `AWriteWhoseAnswerNeverCame_IsNotSentAgain`).
 
 **Where it holds.** The choice is in `DataConnection`, so it is the same for all who use it:
 
@@ -165,7 +170,7 @@ What could be better, by its worth:
    not go on typing in what is being saved.
 4. **Keep the connection longer than two idle minutes** (the event stream holds one of its own anyway): saves three trips and the TLS handshake, about 20 ms, on the first
    save after a pause. Small.
-5. **The reads** ([api-migration.md](api-migration.md#7-reads)): one operation per screen, never one per question. The Chart's 48 questions sent as 48 calls
+5. **The reads** ([api-reads.md](api-reads.md)): one operation per screen, never one per question. The Chart's 48 questions sent as 48 calls
    would be slower than today: a call costs about 1 ms more than a question to the database, whatever the network.
 
 ## 7. Proposal: a precompiled program

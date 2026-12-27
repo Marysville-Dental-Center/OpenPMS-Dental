@@ -17,6 +17,13 @@ namespace DataConnectionBase {
 		private MySqlDataAdapter _da;
 		///<summary>This is the connection that is used by the data adapter for all queries.  8/30/2010 js Changed this to be not static so that we can use it with multiple threads.  Has potential to cause bugs.</summary>
 		private MySqlConnection _con;
+		///<summary>SPEED step 1: the program's connection string of _con, with its password, which the driver's own string has no longer once it was open.</summary>
+		private string _connectStrCon="";
+		///<summary>SPEED step 1: the second connection of this object, not in use while _con is: of the pool without the reset while _con is of the one with it, and the
+		///other way round (_isConPlain). Null until a command needs it (ChooseCon).</summary>
+		private MySqlConnection _conOther;
+		private bool _isConPlain;
+		private string _poolPlain;
 		///<summary>Used to get very small bits of data from the db when the data adapter would be overkill.  For instance retrieving the response after a command is sent.</summary>
 		private MySqlDataReader _dr;
 		///<summary>Stores the string of the command that will be sent to the database.</summary>
@@ -507,7 +514,7 @@ namespace DataConnectionBase {
 				ServerNameCur=serverName;
 				UserCur=mysqlUser;
 			}
-			_con=DbConnectionSecurity.NewMySqlConnection(connectStr);
+			SetCon(DbConnectionSecurity.NewMySqlConnection(connectStr),connectStr);
 			_cmd=new MySqlCommand();
 			_cmd.Connection=_con;
 		}
@@ -651,7 +658,7 @@ namespace DataConnectionBase {
 		public static DataConnection CreateForPreferenceServer(string server,string database,string user,string password,string sslCa) {
 			string connectStr=BuildPreferenceServerConnectionString(server,database,user,password,sslCa);
 			DataConnection dataConnection=new DataConnection(DatabaseType.MySql);
-			dataConnection._con=DbConnectionSecurity.NewMySqlConnection(connectStr);
+			dataConnection.SetCon(DbConnectionSecurity.NewMySqlConnection(connectStr),connectStr);
 			dataConnection._cmd=new MySqlCommand();
 			dataConnection._cmd.Connection=dataConnection._con;
 			dataConnection.ServerNameCur=server;
@@ -810,7 +817,7 @@ namespace DataConnectionBase {
 
 		private void TestConnection(string connectStr,string connectStrLow,DatabaseType dbtype,bool skipValidation) {
 			DBtype=dbtype;
-			_con=DbConnectionSecurity.NewMySqlConnection(connectStr);
+			SetCon(DbConnectionSecurity.NewMySqlConnection(connectStr),connectStr);
 			_cmd=new MySqlCommand();
 			_cmd.Connection=_con;
 			_con.Open();
@@ -820,7 +827,7 @@ namespace DataConnectionBase {
 			}
 			_con.Close();
 			if(connectStrLow!="") {
-				_con=DbConnectionSecurity.NewMySqlConnection(connectStrLow);
+				SetCon(DbConnectionSecurity.NewMySqlConnection(connectStrLow),connectStrLow);
 				_cmd = new MySqlCommand();
 				_cmd.Connection=_con;
 				OpenCon();
@@ -1128,12 +1135,44 @@ namespace DataConnectionBase {
 			if(_con.State==ConnectionState.Broken) {
 				_con.Close();
 			}
+			ChooseCon();
+			if(_isConPlain) {
+				PlainConnections.Open(_con,_poolPlain);
+				return;
+			}
 			_con.Open();
+		}
+
+		///<summary>SPEED step 1 (docs/specs/speed.md, section 2): a command that leaves nothing in its session (SessionSql.IsPlain) goes over the pool whose
+		///connections are not reset before each use, one trip instead of two; every other command over the pool with the reset, as before.</summary>
+		private void ChooseCon() {
+			bool isPlain=SessionSql.IsPlain(_cmd.CommandText,_cmd.Parameters.Cast<MySqlParameter>().Select(x => x.ParameterName));
+			if(isPlain==_isConPlain || _con.State!=ConnectionState.Closed) {
+				return;
+			}
+			if(_conOther==null) {//a new object starts with the reset
+				_conOther=DbConnectionSecurity.NewPlainMySqlConnection(_connectStrCon,out _poolPlain);
+			}
+			(_con,_conOther)=(_conOther,_con);
+			_isConPlain=isPlain;
+			_cmd.Connection=_con;
+		}
+
+		///<summary>The connection of this object, from the pool with the reset (ChooseCon changes it for each command). connectStr: the program's string it was made from.</summary>
+		private void SetCon(MySqlConnection mySqlConnection,string connectStr) {
+			_conOther?.Dispose();
+			_conOther=null;
+			_con=mySqlConnection;
+			_connectStrCon=connectStr;
+			_isConPlain=false;
 		}
 
 		///<summary>Run an action using the MySqlConnection and close the MySqlConnection if the action throws an exception. Re-throws the exception. This is strictly used to close the orphaned connection.</summary>
 		private void RunMySqlAction(Action actionDb) {
 			RunDbAction(actionDb,_con,_cmd);
+			if(SessionSql.ChangesServer(_cmd.CommandText)) {
+				MySqlConnection.ClearAllPools();//SPEED step 1: a connection made before keeps the server's old setting; a reset would have taken the new one
+			}
 		}
 
 		///<summary>Run an action using the given connection and close the connection if the action throws an exception. Re-throws the exception.
@@ -1224,7 +1263,7 @@ namespace DataConnectionBase {
 
 		///<summary>Listens to see if the connection has been restored.</summary>
 		private void DataConnectionEvent_Fired(DataConnectionEventArgs e) {
-			if(e.IsConnectionRestored && e.ConnectionString==_con.ConnectionString) {
+			if(e.IsConnectionRestored && e.ConnectionString==_connectStrCon) {
 				_isConnectionRestored=true;
 			}
 		}
@@ -1498,6 +1537,9 @@ namespace DataConnectionBase {
 			try {
 				//First, we will close the connection as depending on the situation, the connection may have already been forcefully closed.
 				connection.Close();
+				if(connection is MySqlConnection mySqlConnection) {
+					MySqlConnection.ClearPool(mySqlConnection);//SPEED step 1: those that wait may be as dead as this one, and nothing asks them here
+				}
 				connection.Open();//Re-open the connection.
 				actionDb();//Try the query one more time.
 				return;//The retry attempt worked, so do not continue to bubble up the exception.  Let the user go back to work.
@@ -1532,6 +1574,7 @@ namespace DataConnectionBase {
 			if(disposing) {
 				ODException.SwallowAnyException(new Action(() => _con?.Close()));
 				_con?.Dispose();//closes the connection if necessary
+				_conOther?.Dispose();//closed already: one of the two is in use at a time
 				ODException.SwallowAnyException(new Action(() => _dr?.Close()));
 				_dr?.Dispose();
 				_da?.Dispose();

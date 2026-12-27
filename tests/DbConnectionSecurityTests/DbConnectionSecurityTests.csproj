@@ -18,6 +18,10 @@
     <Compile Include="..\..\tools\DevDbTool\NetworkGuard.cs">
       <Link>DevDbTool\NetworkGuard.cs</Link>
     </Compile>
+    <!-- SPEED: the relay that counts a connection's trips to the server (PlainConnectionTests). -->
+    <Compile Include="..\PerfTests\WireProxy.cs">
+      <Link>WireProxy.cs</Link>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

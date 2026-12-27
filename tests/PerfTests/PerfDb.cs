@@ -111,7 +111,7 @@ namespace PerfTests {
 			}
 			string text="Server=127.0.0.1;Port="+port.ToString(CultureInfo.InvariantCulture)+";User ID=root;Password=;Connection Timeout=15;Default Command Timeout=600;"
 				+"Allow User Variables=true;"+(database=="" ? "" : "Database="+database+";")+options;
-			MySqlConnection connection=new MySqlConnection(port==3306 ? DevDbTls.Apply(text) : text+"SslMode=None;");
+			MySqlConnection connection=new MySqlConnection(DevDbTls.Apply(text+(port==3306 ? "" : "SslMode=None;")));
 			connection.Open();
 			return connection;
 		}

@@ -59,8 +59,7 @@ namespace PerfTests {
 			Assert.IsTrue(perfSession.CountErrors<5,"Too many steps failed: see "+PerfEnv.GetOutFile("count-steps.tsv"));
 		}
 
-		///<summary>The same steps without the recorder, with a network's latency added by the relay: 0, 0.3, 3 and 10 ms for each round trip;
-		///then once more with the driver's session reset off.</summary>
+		///<summary>The same steps without the recorder, with a network's latency added by the relay: 0, 0.3, 3 and 10 ms for each round trip.</summary>
 		[TestMethod]
 		public void MeasureLatency() {
 			PerfEnv.RequireOn();
@@ -70,16 +69,11 @@ namespace PerfTests {
 			foreach(string step in _arrayStepsTime) {
 				perfSession.Run(step);
 			}
-			foreach(string variant in new[] { ""," noreset" }) {
-				if(variant!="") {
-					perfSession.Run("noreset");
-				}
-				foreach(double latency in new[] { 0,0.3,3,10 }) {
-					perfSession.LatencyMs=latency;
-					foreach(string step in _arrayStepsTime) {
-						perfSession.Run(step);
-						perfReport.Add(latency.ToString(CultureInfo.InvariantCulture)+variant,step,perfSession.ListWire,perfSession.ListLines);
-					}
+			foreach(double latency in new[] { 0,0.3,3,10 }) {
+				perfSession.LatencyMs=latency;
+				foreach(string step in _arrayStepsTime) {
+					perfSession.Run(step);
+					perfReport.Add(latency.ToString(CultureInfo.InvariantCulture),step,perfSession.ListWire,perfSession.ListLines);
 				}
 			}
 			Assert.AreEqual(0,perfSession.CountErrors,"Steps failed: see "+PerfEnv.GetOutFile("latency-steps.tsv"));

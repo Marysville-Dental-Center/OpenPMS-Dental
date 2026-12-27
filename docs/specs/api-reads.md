@@ -41,7 +41,7 @@ Each has numbers, and a test fails when one is not met. An area that misses one 
 
 **Never slower than the direct read,** measured in the same run, on the same data and with the same delay added. Beside that rule each screen has a budget: the time from the click until staff can read what they came for.
 
-"Today" is measured (2026-12-26, the `PerfTests` of package SPEED, a synthetic practice of 5,000 patients with 80 appointments that day, on a busy computer): the time the window's own code took, with 0.3 ms added to each network trip
+"Today" is measured (2026-12-26, the `PerfTests` of package [SPEED](speed.md), a synthetic practice of 5,000 patients with 80 appointments that day, on a busy computer): the time the window's own code took, with 0.3 ms added to each network trip
 (a cable) and 3 ms (Wi-Fi). Two figures are two patients or days. The budgets are goals, set from these figures. **Nothing is measured against the service yet;** its first measurement confirms or corrects them.
 
 | Screen | Questions to the database today | Today, cable / Wi-Fi (ms) | Calls then | Budget, cable / Wi-Fi (ms) |
@@ -308,7 +308,7 @@ The service's session offers a job that turns the program's signals into events,
 | The service, before the operation begins | 8 statements (certificate, client, session, last use; user, preferences, groups, grants), each two trips to its database | the service's session, from its code at `3f93582f`; **not measured** |
 | The operation | one statement for a patient, 3 for a list of procedures, 4 to 5 for a page of the account's ledger, 9 for aging, 2 and 8 for each coverage for the insurance summary | the same; not measured |
 
-A question to the database costs the program two trips today, because the driver resets the connection first (package SPEED makes it one). On Wi-Fi the Chart's 48 questions wait 288 ms for the network alone, one call 3.
+A question to the database costs the program two trips today, because the driver resets the connection first (package [SPEED](speed.md) makes it one). On Wi-Fi the Chart's 48 questions wait 288 ms for the network alone, one call 3.
 The service sits beside its database and can ask several questions at once. That is the gain, and why **one call for a screen is the rule**. The 8 statements before each call are the reason to call seldom, and to keep them in memory.
 
 ### 5.2 The means
@@ -320,7 +320,7 @@ The service sits beside its database and can ask several questions at once. That
 | Compression | none, on both sides | JSON over 1 KB is compressed. Estimate: 100 KB from the database are two to three times that as JSON, and less than 50 KB compressed. The limit of 16 MB counts what is unpacked. Pictures are not compressed again |
 | "Has it changed?" | an ETag on single objects; 304 only for a document's files | every screen, list and row answers 304 to `If-None-Match`. First that saves the transfer only; once the service keeps the last event number of each patient and list in memory, an unchanged one needs no database either |
 | Sign-in and permission checks | read from the database for each request | kept in the service's memory, emptied at once by a change, and never older than a few seconds (its session's proposal; agreed) |
-| Pictures | from the shared folder, one after the other on the window's thread | streamed, small ones first, four at a time, in the background, given up when the patient changes (the loader of package SPEED) |
+| Pictures | from the shared folder, one after the other on the window's thread | streamed, small ones first, four at a time, in the background, given up when the patient changes (the loader of package [SPEED](speed.md#4-step-3-x-rays-in-the-background)) |
 | Typing a name | a question for each pause | the call before is given up; at most one runs |
 | The next patient | nothing | nothing is fetched ahead: a patient's data is read when somebody opens the patient, so the audit trail stays true |
 

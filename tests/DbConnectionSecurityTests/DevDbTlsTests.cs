@@ -398,6 +398,8 @@ namespace DbConnectionSecurityTests {
 			//the server refuses that string), and the next test's connection with the CA, which it reads into sslCa from DevDbTls.GetSslCa(SERVER).
 			new[] { @"tests\DbConnectionSecurityTests\LoopbackDatabaseTests.cs","DataConnection","SERVER,_dbName,\"root\",\"\",DatabaseType.MySql" },
 			new[] { @"tests\DbConnectionSecurityTests\LoopbackDatabaseTests.cs","NewMySqlConnection","connectionString" },
+			//SPEED: the string itself, from DevDbTls.GetSslCa(SERVER) for the test server, and without TLS for the relay that counts the trips.
+			new[] { @"tests\DbConnectionSecurityTests\PlainConnectionTests.cs","DataConnection","connectionString" },
 			//The thread's own string (DataConnection.GetCurrentConnectionString) of the read-only server, which the test seeded with its CA
 			//preference from DevDbTls.GetSslCa(SERVER).
 			new[] { @"tests\DbConnectionSecurityTests\PreferenceServerDatabaseTests.cs","NewMySqlConnection","connectionString" },

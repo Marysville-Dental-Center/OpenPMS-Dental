@@ -41,6 +41,9 @@ namespace PerfTests {
 		private long _ticksLast;
 		///<summary>The round trip added to each turn, in ms.</summary>
 		public double LatencyMs;
+		///<summary>When the server answers a command whose text holds this, the connection breaks in place of the answer: the server did the work, the program does not
+		///know. Null: never.</summary>
+		public volatile string BreakAnswerTo;
 
 		public WireProxy() {
 			_tcpListener=new TcpListener(IPAddress.Loopback,0);
@@ -187,7 +190,11 @@ namespace PerfTests {
 						if(count<=0) {
 							break;
 						}
+						string breakAnswerTo=_wireProxy.BreakAnswerTo;
 						lock(_lockState) {
+							if(breakAnswerTo!=null && _wireCommand.Sql.Contains(breakAnswerTo,StringComparison.Ordinal)) {
+								break;
+							}
 							_hasServerSpoken=true;
 							_wireCommand.BytesReceived+=count;
 							_wireCommand.TicksEnd=Stopwatch.GetTimestamp();

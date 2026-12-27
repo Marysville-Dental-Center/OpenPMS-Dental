@@ -309,7 +309,15 @@ namespace DataConnectionBase {
 		///the network with a CA, the program verifies the server itself in the TLS handshake). Throws DbConnectionRefusedException.</summary>
 		public static MySqlConnection NewMySqlConnection(string connectionString) {
 			CheckConnectionString(connectionString);
-			return CreateConnection(connectionString);
+			return CreateConnection(connectionString,false,out _);
+		}
+
+		///<summary>SPEED step 1 (docs/specs/speed.md, section 2): NewMySqlConnection from the pool whose connections are not reset before each use, for a
+		///command that leaves nothing behind (SessionSql.IsPlain). Checked and verified as every other; only the driver's string has the two options
+		///more. pool: what PlainConnections.Open needs. Only DataConnection uses it.</summary>
+		internal static MySqlConnection NewPlainMySqlConnection(string connectionString,out string pool) {
+			CheckConnectionString(connectionString);
+			return CreateConnection(connectionString,true,out pool);
 		}
 
 		///<summary>NewMySqlConnection for a connection of its own, outside the pool (Pooling=false), as DataConnectionCancelable keeps for a user
@@ -319,7 +327,7 @@ namespace DataConnectionBase {
 			CheckConnectionString(connectionString);
 			MySqlConnectionStringBuilder builder=new MySqlConnectionStringBuilder(connectionString??"");
 			builder.Pooling=false;
-			return CreateConnection(builder.ConnectionString);
+			return CreateConnection(builder.ConnectionString,false,out _);
 		}
 		#endregion The rule
 
@@ -342,6 +350,8 @@ namespace DataConnectionBase {
 		///server itself (CaPath "" otherwise).</summary>
 		private class DriverConnection {
 			public string DriverString;
+			///<summary>The same for the pool without the reset (PlainConnections).</summary>
+			public string DriverStringPlain;
 			///<summary>Whether the program checks the server's certificate itself (OfficeCaServerVerifier), with CaPath, or with the Group Policy
 			///roots when CaPath is "" (CA-GPO).</summary>
 			public bool IsChecked;
@@ -366,6 +376,11 @@ namespace DataConnectionBase {
 		///goes to the driver unchanged. A driver string whose check differs from the one its pool was made with gets Pooling=false (_dictPoolChecks).
 		///Throws ArgumentException when MySqlConnector cannot read the string.</summary>
 		public static string GetDriverConnectionString(string connectionString,out OfficeCaServerVerifier verifier) {
+			return GetDriverConnectionString(connectionString,false,out verifier);
+		}
+
+		///<summary>isPlain: the string of the pool without the reset (PlainConnections), else as above.</summary>
+		private static string GetDriverConnectionString(string connectionString,bool isPlain,out OfficeCaServerVerifier verifier) {
 			connectionString=connectionString??"";
 			DriverConnection driverConnection;
 			lock(_lockDriverConnections) {
@@ -373,6 +388,7 @@ namespace DataConnectionBase {
 			}
 			if(driverConnection==null) {
 				driverConnection=GetDriverConnection(connectionString);
+				driverConnection.DriverStringPlain=PlainConnections.GetDriverString(driverConnection.DriverString);
 				lock(_lockDriverConnections) {
 					if(_dictDriverConnections.Count>=MAX_PASSED) {
 						_dictDriverConnections.Clear();
@@ -384,7 +400,7 @@ namespace DataConnectionBase {
 			if(driverConnection.IsChecked) {
 				verifier=new OfficeCaServerVerifier(driverConnection.CaPath,driverConnection.Server,driverConnection.IsHostNameChecked);
 			}
-			return driverConnection.DriverString;
+			return isPlain ? driverConnection.DriverStringPlain : driverConnection.DriverString;
 		}
 
 		private static DriverConnection GetDriverConnection(string connectionString) {
@@ -435,12 +451,14 @@ namespace DataConnectionBase {
 		///<summary>The MySqlConnection for connectionString, already checked by the rule (NewMySqlConnection): the driver string of
 		///GetDriverConnectionString, with its check as the connection's RemoteCertificateValidationCallback when the program verifies the server
 		///itself. MySqlConnection.Clone and CloneWith keep the callback.</summary>
-		private static MySqlConnection CreateConnection(string connectionString) {
+		private static MySqlConnection CreateConnection(string connectionString,bool isPlain,out string driverString) {
 			OfficeCaServerVerifier verifier;
-			string driverString=GetDriverConnectionString(connectionString,out verifier);
+			driverString=GetDriverConnectionString(connectionString,isPlain,out verifier);
 			MySqlConnection mySqlConnection=new MySqlConnection(driverString);
 			if(verifier!=null) {
 				mySqlConnection.RemoteCertificateValidationCallback=verifier.ValidateServerCertificate;
+			}
+			if(verifier!=null || isPlain) {
 				_tableProgramStrings.Add(mySqlConnection,connectionString??"");
 			}
 			return mySqlConnection;
