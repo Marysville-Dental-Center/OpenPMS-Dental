@@ -44,5 +44,23 @@ namespace BINSHTests {
 			Assert.AreEqual("X",GetInNet(insPlanCap));
 			Assert.AreEqual("p",table.Select().Single(x => x["PlanNum"].ToString()==insPlanPpo.PlanNum.ToString())["PlanType"].ToString());
 		}
+
+		///<summary>Open Dental 24.3.63 lost the carrier's name and electronic ID in the query: the two search boxes of Lists, Carriers changed nothing.</summary>
+		[TestMethod]
+		public void CarriersGetBigList_FindsByNameAndElectID() {
+			BinshDb.Begin();
+			string mark=Guid.NewGuid().ToString("N").Substring(0,8);
+			Carrier carrierA=CarrierT.CreateCarrier("Example "+mark+" O'Brien",electID:"A"+mark);
+			Carrier carrierB=CarrierT.CreateCarrier("Example "+mark+" Other",electID:"B"+mark);
+			string Find(string carrierName,string electID) {
+				DataTable table=Carriers.GetBigList(false,false,carrierName,"",electID);
+				return string.Join(",",table.Select().Select(x => x["CarrierNum"].ToString()));
+			}
+			Assert.AreEqual(carrierA.CarrierNum+","+carrierB.CarrierNum,Find(mark,""));
+			Assert.AreEqual(carrierA.CarrierNum.ToString(),Find(mark+" o'br",""));
+			Assert.AreEqual(carrierB.CarrierNum.ToString(),Find("","b"+mark));
+			Assert.AreEqual("",Find(mark+" O'Brien","B"+mark));
+			CollectionAssert.IsSubsetOf(new[] { carrierA.CarrierNum.ToString(),carrierB.CarrierNum.ToString() },Find("","").Split(','));
+		}
 	}
 }

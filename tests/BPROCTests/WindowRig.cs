@@ -31,7 +31,8 @@ namespace BPROCTests {
 				timer.Tick+=(sender,e) => {
 					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
 						if(hashSetForms.Add(form)) {
-							listMessages.Add(string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text)));
+							string text=string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text));
+							listMessages.Add(string.IsNullOrWhiteSpace(text) ? "("+form.GetType().Name+")" : text);
 							if(funcActOn(form)) {
 								hashSetFormsLeft.Add(form);
 							}

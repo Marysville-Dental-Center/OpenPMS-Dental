@@ -124,6 +124,12 @@ namespace OpenPmsDentalBusiness{
 				+"LEFT JOIN canadiannetwork ON canadiannetwork.CanadianNetworkNum=carrier.CanadianNetworkNum "
 				+"LEFT JOIN insplan ON insplan.CarrierNum=carrier.CarrierNum "
 				+"WHERE 1 ";
+			if(!string.IsNullOrEmpty(carrierName)) {//Open Dental 24.3.63 lost this and the next one: the two search boxes did nothing
+				command+="AND carrier.CarrierName LIKE '%"+POut.String(carrierName)+"%' ";
+			}
+			if(!string.IsNullOrEmpty(carrierElectId)) {
+				command+="AND carrier.ElectID LIKE '%"+POut.String(carrierElectId)+"%' ";
+			}
 			if(regexp!="") {
 				command+="AND Phone REGEXP '"+POut.String(regexp)+"' ";
 			}

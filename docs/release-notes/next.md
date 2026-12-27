@@ -470,6 +470,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-INSURANCE.md))
 
+- **Lists, Insurance Carriers finds a carrier by its name and by its electronic ID again.** Typing in these two search boxes changed nothing, as in Open Dental
+  24.3.63; only the phone number was searched.
 - **Trojan:** a line without a Trojan ID in Trojan's list of deleted plans no longer takes patients off their insurance. Before, such a line dropped the insurance of every patient whose plan is not from Trojan. If you use Trojan, an administrator can check whether it happened ([how](../port-notes/BUGS-INSURANCE-3.md)).
 - **Trojan:** a line that is not complete no longer stops the list; the program says how many lines it skipped. Plans that you do not have no longer add insurance companies to your list.
 - **834 import:** an insurance company without a name in the file is not imported; the result says so, and its patients stay in the file.
