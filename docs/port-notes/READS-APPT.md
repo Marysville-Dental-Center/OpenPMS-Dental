@@ -244,3 +244,23 @@ Fixed and complete, so that a page never repeats or loses a row: by status as **
    date alone decides.
 6. **ASAP, statuses:** `listAsapAppointments` answers Scheduled and UnschedList by default, the program all four. The program's holds.
 7. **A patient who is gone** is "UNKNOWN" in the ASAP list. The unscheduled and planned lists leave such rows out, and the code for the missing name in the unscheduled one shows a blank.
+
+## H. What staff will see differently after the switch
+
+For the release notes of the release that switches these screens. Still open: whether Edit Appointment masks the
+birth date (A2, 4), which it shows to everybody today.
+
+**Edit Appointment**
+
+1. "Est. Patient Portion" follows the schedule's rule all the time: ticking, adding or removing a procedure no longer changes the rule (B1).
+2. Communications of one day are in the order of their time (B3). The newest 100 log entries are there first; the older ones follow by themselves a moment later (A2, 8).
+3. Opening the window no longer repairs a coverage whose plan is gone. The program asks for the repair as a step of its own (B5).
+
+**The lists**
+
+4. The Unscheduled List by status is in the order of the status's name, no longer of its number (G2).
+5. The Unscheduled List shows the hygienist as the provider of a hygiene appointment, as the other two lists do (G3).
+6. With procedure codes chosen, the dates of the Unscheduled List and the Planned Appointment Tracker count for the appointment only. A row whose procedure has a date outside the range is no longer missing (G5).
+7. An appointment with two entries "created" in the log stands once in the Confirmation List (G1).
+8. An appointment at exactly 0:00 on the first day chosen is in the Confirmation List; until now it was left out.
+9. The ASAP List leaves out recalls that are disabled, as the Recall List does (G4).
