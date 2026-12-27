@@ -558,6 +558,20 @@ namespace BPROCTests {
 			Assert.AreEqual(1,Screens.GetScreensForGroup(screenGroup.ScreenGroupNum).Count);
 		}
 
+		///<summary>The database puts a new row in the place of a deleted one, and the children were screened in that order.</summary>
+		[TestMethod]
+		public void ScreeningGroup_ItsPatients_AreInTheOrderTheyWereAdded() {
+			long screenGroupNum=ScreenGroups.Insert(new ScreenGroup { Description=Unique("School") });
+			List<long> listScreenPatNums=new List<long>();
+			for(int i=0;i<3;i++) {
+				listScreenPatNums.Add(ScreenPats.Insert(new ScreenPat { PatNum=NewPatient(),ScreenGroupNum=screenGroupNum }));
+			}
+			DataCore.NonQ("DELETE FROM screenpat WHERE ScreenPatNum="+POut.Long(listScreenPatNums[0]));
+			listScreenPatNums.RemoveAt(0);
+			listScreenPatNums.Add(ScreenPats.Insert(new ScreenPat { PatNum=NewPatient(),ScreenGroupNum=screenGroupNum }));
+			CollectionAssert.AreEqual(listScreenPatNums,ScreenPats.GetForScreenGroup(screenGroupNum).Select(x => x.ScreenPatNum).ToList());
+		}
+
 		[TestMethod]
 		public void Screening_TheNextOne_IsACopyOfItsOwn_WithThePatientsOwnData() {
 			OpenPmsDentalBusiness.Screen screenBefore=NewScreen(1);

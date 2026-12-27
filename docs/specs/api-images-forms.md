@@ -910,6 +910,8 @@ Found by the API's trial (2026-12-26), only in the program's way through the API
     no clinic, and the stored value stays (`SheetsRouteTests.AnOldSheetWithAClinicBelowZero_IsSaved`).
 90. `Api/Images/EFormSaves.cs`, `SheetSaves.cs`, `LayoutSaves.cs` and `ScreenSaves.cs`: saving an eForm, a sheet, a layout, a screening or its group that another computer had deleted said only "Not found". **Fixed in
     the program**: "This eForm was deleted on another computer.", as for an image (`EFormsRouteTests.DeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, and the like for the others).
+91. `DI/ScreenPats.cs` `GetForScreenGroup`, also without the API: the patients of a screening group came in the order in which the database keeps the rows, where a new one takes the place of a deleted one. **Fixed in the
+    program**: in the order in which they were added (`BPROCTests/ClinicalBugsDbTests.ScreeningGroup_ItsPatients_AreInTheOrderTheyWereAdded`).
 
 Through the API, a change of an AI finding (its points, colour or place) is sent as `updateImageDraw`, as for a person's drawing; adding one is not (`DrawingsRouteTests`).
 
