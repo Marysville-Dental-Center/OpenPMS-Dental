@@ -486,8 +486,8 @@ A **hash** is what is stored in place of a password; today `SHA3_512$salt$hash`,
 
 **Counting, and the attempt nobody reports.** Today the check and the count are one step in one method. Here a computer could ask, compare and keep quiet. So:
 
-- **The number holds for one report and one minute.** The service counts a wrong one by today's rule, with the database's clock (five within five minutes lock for five minutes; a right one resets nothing), as `recordAuthDirectoryAttempt` does for the directory. It becomes the only writer of `FailedAttempts` and `DateTFail`.
-- **An attempt without a report is marked so in the audit trail.** It does not count as a wrong one: a window closed at the wrong moment would lock people out.
+- **The number holds for one report and one minute,** and only for the workstation that asked and the name it asked for. The service counts a wrong one by today's rule, with the database's clock (five within five minutes lock for five minutes; a right one resets nothing), as `recordAuthDirectoryAttempt` does for the directory. It becomes the only writer of `FailedAttempts` and `DateTFail`.
+- **An attempt without a report is marked so in the audit trail.** It does not count as a wrong one, as a window closed at the wrong moment would lock people out; it does count toward the limit of requests for that computer.
 - **Requests are limited** for each computer, and refused above the limit. For each name over all computers they are only slowed down: a refusal would let one computer keep a person from signing in on all others.
 - **Many names from one computer** raise an alert.
 - **Every request, report and session** stands in the audit trail, with the certificate and the user's number, never the name that was typed.
