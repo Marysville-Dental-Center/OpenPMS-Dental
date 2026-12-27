@@ -13,8 +13,11 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EhrLabNoteCrud.SelectMany(command);
 		}
 
-		///<summary></summary>
+		///<summary>None for 0 or less: a result that is not stored yet has none, and 0 is on the notes that belong to an order and not to one of its results.</summary>
 		public static List<EhrLabNote> GetForLabResult(long ehrLabResultNum) {
+			if(ehrLabResultNum<=0) {
+				return new List<EhrLabNote>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabNote>>(MethodBase.GetCurrentMethod(),ehrLabResultNum);
 			}

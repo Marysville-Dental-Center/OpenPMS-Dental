@@ -858,6 +858,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Lab import: a newer result replaces the older one, and an older one is refused; it was the other way round.
 - Lab Orders: saving an order can no longer replace another one that has the same number. A new order gets the next free number, also when two computers save at the same moment; a typed number that another order has is
   refused, and a message says which order has it.
+- Lab Orders: a new result, imported or typed, no longer gets the notes of other lab orders, which could be another patient's. Results stored before may have such notes: compare a note that does not fit with the
+  laboratory's report. (How many there may be: [port note](../port-notes/BUGS-CHART.md#notes-of-other-orders-on-a-lab-result-91).)
 - Lab Orders: Delete in the window of a new order stores nothing; it left an empty order in the chart and counted it as ordered.
 - Lab Orders, Import: when a provider imports, the imported order is marked as entered by the provider, not another one of the list.
 - Lab import: a message with the number of an order in another patient's chart moves that order to the patient you chose, as before. Now a message says from whose chart it was taken and how many of its images stayed there (look at

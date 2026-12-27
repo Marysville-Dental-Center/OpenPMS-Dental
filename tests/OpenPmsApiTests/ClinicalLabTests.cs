@@ -177,6 +177,33 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0L,patNumFrom);
 		}
 
+		///<summary>Bug 91: a result without a number has no notes in the database (there is none here), neither one of a message nor one typed in its window: nothing is asked, and none
+		///of another order goes along.</summary>
+		[TestMethod]
+		public void ANewResult_GoesWithItsOwnNotesOnly() {
+			SynchronizationContext? synchronizationContext=SynchronizationContext.Current;
+			try {
+				ServeSave();
+				B.EhrLab MakeOrder(params B.EhrLabResult[] arrayEhrLabResults) {
+					return new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3",ListEhrLabResults=arrayEhrLabResults.ToList() };
+				}
+				string GetNotes() {
+					return string.Join(",",_kit.GetBody()["Results"]!.AsArray().Select(x => string.Join("/",x!["Notes"]!.AsArray().Select(y => (string)y!["Comments"]!))));
+				}
+				B.EhrLabResult ehrLabResultWithNote=new B.EhrLabResult();
+				ehrLabResultWithNote.ListEhrLabResultNotes.Add(new B.EhrLabNote { Comments="Seen twice" });
+				LabSaves.SaveMessage(MakeOrder(new B.EhrLabResult(),ehrLabResultWithNote),isEvenIfOlder:false,out _,out _);
+				Assert.AreEqual(",Seen twice",GetNotes());
+				using OpenPmsDental.FormEhrLabResultEdit2014 formEhrLabResultEdit=new OpenPmsDental.FormEhrLabResultEdit2014 { EhrLabResultCur=new B.EhrLabResult { IsNew=true } };
+				typeof(OpenPmsDental.FormEhrLabResultEdit2014).GetMethod("FillGridNotes",MEMBER)!.Invoke(formEhrLabResultEdit,null);
+				LabSaves.SaveWindow(MakeOrder(formEhrLabResultEdit.EhrLabResultCur),isNew:true,isAutoOrderNumber:false,"");
+				Assert.AreEqual("",GetNotes());
+			}
+			finally {
+				SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+			}
+		}
+
 		///<summary>The windows ask the database nothing before an order is saved (there is none here): the API says from whose chart it was taken, and refuses a number another order
 		///has.</summary>
 		[TestMethod]

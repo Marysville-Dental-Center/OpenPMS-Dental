@@ -1,6 +1,6 @@
-// Lab orders and medical labs in the program's own database code (docs/specs/api-chart-clinical.md, section 9, bugs 68 to 74): whose order an import marks, a new order
-// deleted in its window, an order number two orders would share, an order that an import moves to another chart, old messages that cannot be read again, and a medical lab without results. The windows
-// are driven (WindowRig) on this run's scratch database. Synthetic data only.
+// Lab orders and medical labs in the program's own database code (docs/specs/api-chart-clinical.md, section 9, bugs 68 to 74, and 91): whose order an import marks, a new order
+// deleted in its window, a new result that took the notes of other orders, an order number two orders would share, an order that an import moves to another chart, old messages that
+// cannot be read again, and a medical lab without results. The windows are driven (WindowRig) on this run's scratch database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -218,6 +218,61 @@ namespace BPROCTests {
 			StringAssert.Contains(listMessages.Single(),"A7");
 			StringAssert.Contains(listMessages.Single(),"stayed in the old chart: 2.");
 			Assert.IsTrue(listDocNums.All(x => Documents.GetByNum(x).PatNum==patientFrom.PatNum),"The images are not moved.");
+		}
+
+		///<summary>Another patient's order with a note of its own, which belongs to no result.</summary>
+		private void AddOrderWithANote() {
+			EhrLab ehrLab=MakeLab(NewPatient().PatNum,"N1");
+			ehrLab.ListEhrLabNotes=new List<EhrLabNote> { new EhrLabNote { Comments="Fasting" } };
+			EhrLabs.SaveToDB(ehrLab);
+			Assert.AreEqual("Fasting",EhrLabNotes.GetForLab(ehrLab.EhrLabNum).Single().Comments);
+		}
+
+		private static string GetNotesOfResults(long ehrLabNum) {
+			return string.Join(",",EhrLabResults.GetForLab(ehrLabNum).Select(x => x.ObservationIdentifierText+": "+string.Join("/",EhrLabNotes.GetForLabResult(x.EhrLabResultNum).Select(y => y.Comments))));
+		}
+
+		///<summary>Bug 91: a result has no number before it is saved, and 0 is on every note that belongs to an order, whoever's.</summary>
+		[TestMethod]
+		public void Import_ANewResult_HasItsOwnNotesOnly_NotThoseOfOtherOrders() {
+			AddOrderWithANote();
+			string message=string.Join("\r\n",
+				"MSH|^~\\&|Lab|Example Laboratory|||20260302110000-0800||ORU^R01^ORU_R01|1|T|2.5.1|||||||||2.16.840.1.113883.9.17",
+				"PID|1||100^^^Trial&"+_root+".9&ISO||Example^Robin",
+				"ORC|RE|N2^Trial^"+_root+"^ISO|F2^Lab^"+_root+"^ISO|||||||||57422^Example^Kim^^^^^^NPI&2.16.840.1.113883.4.6&ISO^L^^^NPI",
+				"OBR|1||F2^Lab^"+_root+"^ISO|2345-7^Glucose^LN|||20260302090000-0800|||||||||||||||20260302100000-0800|||F",
+				"OBX|1|NM|2345-7^Glucose^LN||95|mg/dL^^UCUM|70-105||||F",
+				"OBX|2|NM|2823-3^Potassium^LN||4|mmol/L^^UCUM|3-5||||F",
+				"NTE|1||Seen twice",
+				"SPM|1|||119364003^Serum^SCT|||||||||||||20260302090000-0800");
+			EhrLab ehrLab=EhrLabs.ProcessHl7Message(message,NewPatient(),true).Single();
+			EhrLabs.SaveToDB(ehrLab);
+			Assert.AreEqual("Glucose: ,Potassium: Seen twice",GetNotesOfResults(ehrLab.EhrLabNum));
+		}
+
+		///<summary>Bug 91: the window of a new result showed the notes, and the order stored them.</summary>
+		[TestMethod]
+		public void AResultTypedByHand_ShowsAndStoresNoNoteOfOtherOrders() {
+			AddOrderWithANote();
+			EhrLabResult ehrLabResult=new EhrLabResult { IsNew=true,ObservationIdentifierText="Glucose" };
+			WindowRig.Run(() => {
+				using FormEhrLabResultEdit2014 formEhrLabResultEdit=new FormEhrLabResultEdit2014 { EhrLabResultCur=ehrLabResult };
+				Assert.AreNotEqual(IntPtr.Zero,formEhrLabResultEdit.Handle);
+				WindowRig.Call(formEhrLabResultEdit,"FormLabResultEdit_Load");
+				Assert.AreEqual(0,WindowRig.Get<OpenPmsDental.UI.GridOD>(formEhrLabResultEdit,"gridNotes").ListGridRows.Count);
+			});
+			ehrLabResult.ListEhrLabResultNotes.Add(new EhrLabNote { Comments="Typed" });
+			EhrLab ehrLab=MakeLab(NewPatient().PatNum,"N3");
+			ehrLab.ListEhrLabResults=new List<EhrLabResult> { ehrLabResult };
+			EhrLabs.SaveWindow(ehrLab,isNew:true,isAutoOrderNumber:false);
+			Assert.AreEqual("Glucose: Typed",GetNotesOfResults(ehrLab.EhrLabNum));
+		}
+
+		///<summary>Bug 91: whoever asks.</summary>
+		[TestMethod]
+		public void NoResult_HasNoNotes() {
+			AddOrderWithANote();
+			Assert.AreEqual(0,EhrLabNotes.GetForLabResult(0).Count+EhrLabNotes.GetForLabResult(-1).Count);
 		}
 
 		///<summary>Bug 72: labs without a patient whose message cannot be read again.</summary>

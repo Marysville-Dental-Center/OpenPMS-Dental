@@ -203,7 +203,12 @@ namespace OpenPmsDentalBusiness {
 		public List<EhrLabNote> ListEhrLabResultNotes {
 			get {
 				if(_listEhrLabResultNotes==null) {
-					_listEhrLabResultNotes=EhrLabNotes.GetForLabResult(EhrLabResultNum);
+					if(EhrLabResultNum==0) {//Not stored yet. 0 is on every note of an order itself, whoever's order.
+						_listEhrLabResultNotes=new List<EhrLabNote>();
+					}
+					else {
+						_listEhrLabResultNotes=EhrLabNotes.GetForLabResult(EhrLabResultNum);
+					}
 				}
 				return _listEhrLabResultNotes;
 			}

@@ -28,8 +28,9 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 | 31 | A signal for the patient's exams does not drop readings that are not saved | `FormPerio` | `PerioSaveTests` |
 | 34 | Adding a problem back to the reconciled list | `FormReconcileProblem` | `ClinicalBugsDbTests` |
 | 36 | The age of a screening sheet | `Screens` | `ClinicalBugsDbTests` |
+| 91 | A new lab result no longer takes the notes of other orders; [below](#notes-of-other-orders-on-a-lab-result-91) | `EhrLabResult`, `EhrLabNotes` | `LabOrderBugsDbTests`, `ClinicalLabTests` |
 
-30 to 38 were found on the way.
+30 to 38 were found on the way, 91 by the trial of the API.
 
 ## Perio readings saved while charting
 
@@ -45,6 +46,42 @@ user's comes after it, so the rows, the cell, the direction, a "10+" waiting for
 again. Only the exam list is filled again, where it was scrolled to. A label in the gap beside the Show previous boxes, not there otherwise, says "Another user changed this exam. Your
 readings were saved as a new exam." until an exam is selected or the window closes. The new exam waits while a mouse button is down or a message or window is open over the chart, and is
 tried every second. One that the database refused halfway is deleted before the next try.
+
+## Notes of other orders on a lab result (91)
+
+`ehrlabnote.EhrLabResultNum` is 0 for a note that belongs to an order and not to one of its results. `EhrLabResult.ListEhrLabResultNotes` asked the database for the notes of the result's number also when the result had
+none yet, and so got the notes of all orders. Every way a new result comes in went through it: an imported message, a result typed in its window (which also showed them), a new save of either. Now the list of such a
+result is empty, and `EhrLabNotes.GetForLabResult` finds nothing for 0 or less.
+
+**The same mistake elsewhere.** Read by hand: every list a row fills by itself (`TableTypes`: `EhrLab`, `EhrLabSpecimen`, `MedLab`, `RequiredField`, `Statement`, `FHIRSubscription`, `LetterMerge`), and every method of
+the `Data Interface` folder that finds rows by one number other than their own key and the patient's and does not check for 0 itself (185 lists and 116 single rows, found by a script), with the places that call it. The
+others are asked for a stored row only, or the caller leaves 0 out (`EhrLab`, `EhrLabSpecimen`, `MedLab`, `EmailAttaches.GetForEmails`, the window of an e-mail template, `Popups` in `FrmPopupEdit`, an HL7 message's and
+Reconcile Medications' medication without an RxNorm code), or 0 is on no row. One more has it, still open: an allergy of a received summary whose RxNorm code is there but empty gets the first medication of the list that
+has no code (`EhrCCD.GetListAllergies`, `Medications.GetMedicationFromDbByRxCui`).
+
+**Notes that were stored that way** stay as they are. How many there may be, for a database where lab orders are used: this query only reads and gives counts, no names and no texts.
+
+```sql
+SELECT COUNT(*) AS NotesOfResults,
+  COALESCE(SUM(c.OtherOrder),0) AS SameTextInAnotherOrder,
+  COALESCE(SUM(c.OtherPatient),0) AS SameTextInAnotherPatientsOrder,
+  COUNT(DISTINCT IF(c.OtherOrder,c.EhrLabResultNum,NULL)) AS ResultsWithSuchANote,
+  COUNT(DISTINCT IF(c.OtherOrder,c.EhrLabNum,NULL)) AS OrdersWithSuchANote,
+  COALESCE(SUM(c.OwnOrder),0) AS SameTextInItsOwnOrder
+FROM (
+  SELECT n.EhrLabResultNum,n.EhrLabNum,
+    EXISTS(SELECT 1 FROM ehrlabnote o WHERE o.EhrLabResultNum=0 AND o.EhrLabNum<>n.EhrLabNum AND o.Comments=n.Comments) AS OtherOrder,
+    EXISTS(SELECT 1 FROM ehrlabnote o INNER JOIN ehrlab lo ON lo.EhrLabNum=o.EhrLabNum INNER JOIN ehrlab ln ON ln.EhrLabNum=n.EhrLabNum
+      WHERE o.EhrLabResultNum=0 AND lo.PatNum<>ln.PatNum AND o.Comments=n.Comments) AS OtherPatient,
+    EXISTS(SELECT 1 FROM ehrlabnote o WHERE o.EhrLabResultNum=0 AND o.EhrLabNum=n.EhrLabNum AND o.Comments=n.Comments) AS OwnOrder
+  FROM ehrlabnote n
+  WHERE n.EhrLabResultNum>0
+) c;
+```
+
+They cannot be corrected exactly. A note is its text and nothing else: no date, no author, no mark of where it came from. A copy looks like a note the laboratory really sent with that result ("Fasting" on two orders), and
+its original may have been changed, or stored again under a higher number, since. A count above 0 therefore shows where to look, not what is wrong: a person compares the result with the laboratory's report. No repair is
+built.
 
 ## Fixed in the API, not in the program
 
