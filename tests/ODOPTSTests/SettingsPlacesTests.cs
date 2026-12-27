@@ -334,6 +334,7 @@ namespace ODOPTSTests {
 		public void TheSearch_FindsItByItsOldWords(string prefName,string words,string page) {
 			ScratchDb.SetPrefRaw("ShowFeatureEnterprise","1");
 			ScratchDb.SetPrefRaw("ShowFeatureSuperfamilies","1");
+			ScratchDb.SetPrefRaw("EasyNoClinics","0");//the box of the restricted clinics shows with clinics only
 			InPreferences(x => {
 				Control control=AccessRig.Get<Control>(x,page);
 				TreeNode treeNode=GetNodes(AccessRig.Get<TreeView>(x,"treeMain").Nodes).Single(y => y.Tag==control);

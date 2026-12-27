@@ -221,10 +221,10 @@ namespace OpenPmsDental {
 			// checkCanadianPpoLabEst
 			// 
 			this.checkCanadianPpoLabEst.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkCanadianPpoLabEst.Location = new System.Drawing.Point(8, 446);
+			this.checkCanadianPpoLabEst.Location = new System.Drawing.Point(8, 473);
 			this.checkCanadianPpoLabEst.Name = "checkCanadianPpoLabEst";
 			this.checkCanadianPpoLabEst.Size = new System.Drawing.Size(299, 20);
-			this.checkCanadianPpoLabEst.TabIndex = 5;
+			this.checkCanadianPpoLabEst.TabIndex = 7;
 			this.checkCanadianPpoLabEst.Text = "Canadian PPO insurance plans create lab estimates";
 			// 
 			// checkClaimEditRequireNoMissingData
@@ -238,19 +238,19 @@ namespace OpenPmsDental {
 			// 
 			// labelDataPaths
 			// 
-			this.labelDataPaths.Location = new System.Drawing.Point(24, 470);
+			this.labelDataPaths.Location = new System.Drawing.Point(24, 446);
 			this.labelDataPaths.Name = "labelDataPaths";
 			this.labelDataPaths.Size = new System.Drawing.Size(226, 23);
-			this.labelDataPaths.TabIndex = 6;
+			this.labelDataPaths.TabIndex = 5;
 			this.labelDataPaths.Text = "Folder for claim attachments";
 			this.labelDataPaths.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// butDataPaths
 			// 
-			this.butDataPaths.Location = new System.Drawing.Point(256, 470);
+			this.butDataPaths.Location = new System.Drawing.Point(256, 446);
 			this.butDataPaths.Name = "butDataPaths";
 			this.butDataPaths.Size = new System.Drawing.Size(120, 23);
-			this.butDataPaths.TabIndex = 7;
+			this.butDataPaths.TabIndex = 6;
 			this.butDataPaths.Text = "Data Paths";
 			this.butDataPaths.Click += new System.EventHandler(this.butDataPaths_Click);
 			// 

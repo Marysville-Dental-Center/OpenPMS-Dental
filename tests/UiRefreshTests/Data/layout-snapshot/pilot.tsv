@@ -2176,10 +2176,10 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	butReplacements	363,50	91,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	textClaimIdPrefix	240,23	214,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	checkClaimsValidateACN	8,146	347,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	checkCanadianPpoLabEst	8,446	299,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	checkCanadianPpoLabEst	8,473	299,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	checkClaimEditRequireNoMissingData	8,194	235,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	labelDataPaths	24,470	226,23	
-OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	butDataPaths	256,470	120,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	labelDataPaths	24,446	226,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	butDataPaths	256,446	120,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	.		494,660	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	label62	8,383	470,52	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	groupBoxFunctionality	8,91	478,158	

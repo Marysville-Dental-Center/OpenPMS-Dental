@@ -122,7 +122,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;
 			}
-			if(FormOpenDental.IsDashboardVisible && checkTaskListAlwaysShow.Checked && !checkBoxTaskKeepListHidden.Checked && radioRight.Checked) {
+			if(checkTaskListAlwaysShow.Checked && !checkBoxTaskKeepListHidden.Checked && radioRight.Checked && FormOpenDental.IsDashboardVisible) {
 				MsgBox.Show(this,"Tasks cannot be docked to the right when Dashboards are in use.");
 				return;
 			}
