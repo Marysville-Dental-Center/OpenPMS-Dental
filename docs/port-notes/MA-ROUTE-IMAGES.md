@@ -46,6 +46,8 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
 - **The findings of an image analysis** are sent in the image's own pixels, and the API puts them where the image is then. The program does not move them any more.
 - **The largest file** is what the server's store takes (`MaxFileBytes`), and files are read while they are sent: a video is never whole in memory. A user without the Imaging module, who may keep the letter or the sheet of
   another window, may not ask for it: the file is sent, and the server says whether it is too large, in the same words (row 48).
+  Known (bug 103): a file above the most that the server takes in one request (1,024 MB, unless its setting says otherwise) can be refused while it is still being sent; the program may then say that no answer came,
+  and not that the file is too large. The smaller limit of images that are kept in the database is not concerned.
 - **A store that cannot be reached** (503 `store_unavailable`) is "try again later" in plain words, never "not there".
 
 ## An image that was taken is never lost
