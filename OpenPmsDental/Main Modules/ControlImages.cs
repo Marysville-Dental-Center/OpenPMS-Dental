@@ -871,13 +871,22 @@ namespace OpenPmsDental{
 			if(dialogResult!=DialogResult.OK){
 				return;
 			}
-			if(textImportAuto.Text==""){
+			if(textImportAuto.Text=="" && CanSetImportDefault()){
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Set as default?")){
-					PrefsL.TrySave(() => Prefs.UpdateString(PrefName.AutoImportFolder,folderBrowserDialog.SelectedPath));//MA-ROUTE-PREFS
-					DataValid.SetInvalid(InvalidType.Prefs);
+					PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+						if(Prefs.UpdateString(PrefName.AutoImportFolder,folderBrowserDialog.SelectedPath)) {
+							DataValid.SetInvalid(InvalidType.Prefs);
+						}
+					});
 				}
 			}
 			textImportAuto.Text=folderBrowserDialog.SelectedPath;
+		}
+
+		///<summary>The practice's default folder for automatic import is anybody's to set while there is none. One that is there is changed with Setup, as in Data Paths: an emptied box here does not say
+		///that there is none.</summary>
+		public static bool CanSetImportDefault() {
+			return string.IsNullOrWhiteSpace(PrefC.GetString(PrefName.AutoImportFolder)) || Security.IsAuthorized(EnumPermType.Setup,true);
 		}
 
 		private void butGoTo_Click(object sender,EventArgs e) {

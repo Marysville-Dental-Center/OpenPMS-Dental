@@ -383,6 +383,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Signing in with a domain account: the identifier of the domain is stored when a user with Security Admin signs in; until then each computer finds it by itself.
 - On a computer that writes decimals with a comma, a setting stored with a point (a sales tax percentage from another computer, for example) is read as that number; it was read as 0.
 - Running billing charges no longer changes the two pending insurance filters among the defaults of statements.
+- **Three settings of the practice ask for Setup where they did not:**
+  - Time Synchronization, opened from an alert: without Setup it measures and shows the clocks, and no longer stores the time server that was typed.
+  - The alert that an email address needs to sign in to Microsoft 365 again opens Email Addresses with Setup only. Without Setup, a user can still sign in the address of their own from it.
+  - Images, import automatically: "Set as default?" is asked while the practice has no default folder, or with Setup. Before, somebody who emptied the box could replace the practice's folder.
 - **Show Site counts** ([port note](../port-notes/THREE-SETTINGS.md)): the patient's site is in the main window's title only with the box "Show Site" (Setup, Preferences, Main Window - General) on and Public Health on. It showed for every patient
   with a site, whatever the box said. The update ticks the box once where Public Health is on and patients have sites, so nothing disappears there; with Public Health off, the site no longer shows.
 - The box about a text when Text OK goes from Yes to No (Family - General) says what it is for, and is greyed: no text was ever sent. It needs the OpenPMS API and comes with a later release.

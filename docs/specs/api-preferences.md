@@ -707,7 +707,7 @@ the API's list.
 | `ShowFeatureGoogleMaps` ° | Advanced Setup, Show Features | bool | "Show Google Maps in Patient Edit window" | `1` |  | Setup | C | F/FormShowFeatures.cs |
 | `ClaimAttachExportPath` ° | Advanced Setup, Data Paths | text | a folder; not checked | `C:\TempImages\` |  | Setup | CL | F/FormPath.cs |
 | `DefaultImageImportFolder` ° | Advanced Setup, Data Paths | text | a folder; not checked |  |  | Setup | H | F/FormPath.cs |
-| `AutoImportFolder` ° | Advanced Setup, Data Paths | text | a folder; not checked |  |  | Setup | H | MM/ControlImages.cs:873; F/FormPath.cs |
+| `AutoImportFolder` ° | Advanced Setup, Data Paths | text | a folder; not checked |  |  | Setup; any signed-in user while it is blank | H | MM/ControlImages.cs:877; F/FormPath.cs |
 
 The five of the reporting server are saved with a sixth, `ReportingServerSslCa` (section 3.1). All six go blank when the server is turned off; with a Middle
 Tier address only the address stays.
@@ -1371,7 +1371,7 @@ A key of the first three groups is still saved: nothing is cut, and an older pro
 | Keys of the servers (`ReadOnlyServer...`, `ReportingServer...`, `ReplicationWriteReadDelay...`, `UpdateInProgressOnComputerName`, the archive's) | They say how the **program** reaches a database. A mistake in them is put right in this window, which then needs the API and not the server it names |
 | Central Manager's writes | It writes `SecurityLock...` and its own keys into **other** practices' databases by a direct connection. No area's document covers it |
 | Which keys `updateProgramSettings` knows | The specification gives examples, not a list; `getSettingsCatalog` lists the API's own settings |
-| `AccountShowCompletedPaymentPlans`, `ProcCodeListShowHidden`, `AutoImportFolder`, `SpellCheckIsEnabled`, `ClaimProcsNotBilledToInsAutoGroup`, `DateDepositsStarted`, the days of the planned and unscheduled lists, appointment printing, `EmailMasterTemplate` | Set for the whole practice by any user, or by a permission of daily work. The move keeps that (parity); the registry says "any signed-in user" |
+| `AccountShowCompletedPaymentPlans`, `ProcCodeListShowHidden`, `AutoImportFolder` (while it is blank, bug 29), `SpellCheckIsEnabled`, `ClaimProcsNotBilledToInsAutoGroup`, `DateDepositsStarted`, the days of the planned and unscheduled lists, appointment printing, `EmailMasterTemplate` | Set for the whole practice by any user, or by a permission of daily work. The move keeps that (parity); the registry says "any signed-in user" |
 
 ### 5.5 In the program (MA-ROUTE-PREFS, switched off)
 
@@ -1417,6 +1417,9 @@ Fixed in the program ([port note](../port-notes/BUGS-PREFERENCES.md)) but for 9,
 | 21 | `F/FormFinanceCharges.cs:344-345` | Running billing charges overwrites two filters of the statements' defaults (`BillingExcludeInsPending`, `BillingDaysExcludeInsPending`) with that run's | a run does not change another window's defaults | **Fixed.** The run no longer writes them |
 | 22 | `B/Cache/PrefC.cs:202` | In a culture with a decimal comma (fr-CA) a number stored with a point, as `UpdateDouble` rounds it and as a new database has it, is read as 0: the default discount, the postcard's position, the balances of the A/R Manager; an appointment font size stops the module | a stored number is read as the number it is | **Fixed** with MA-ROUTE-PREFS. `PrefC.ParseStoredDouble`; the boxes show it with the comma |
 | 23 | `F/FormBillingOptions.cs`, `F/FormFinanceCharges.cs`, `F/FormLateCharges.cs`, `F/FormPodiumSetup.cs` | **Money.** An amount was stored as it was typed. The box and the program take "1,000"; the API's statements read it as 0, for the practice's default and a clinic's own, and `savePreferences` refuses it: in Finance Charges after the charges were made | a stored number is a plain number with a point | **Fixed.** `PrefC.ToStoredDouble`, by `Prefs.UpdateString` and `UpdateRaw` for every key of the type `double`, for a clinic's own and for Podium's minutes; `ToApiValue` the same. A blank APR is stored as the 0 it is charged with. Boxes for whole numbers take no comma. The API reads what is stored with a comma already |
+| 27 | `F/FormEhrTimeSynch.cs:72` | The window opens for everybody from an alert of the workflow about a computer's clock, and every valid measurement stored the server in its box for the practice, also without Setup | a setting of the practice is saved with its permission | **Fixed.** Without Setup it measures and shows, and stores nothing |
+| 28 | `MM/FormOpenDental.cs`, `menuItemAlerts_Click` | The alert that a mailbox has to sign in to Microsoft 365 again opened Email Addresses without asking Setup, which its other ways ask: the practice's default address, WebMail Notify, the inbox interval and the disclaimer could be changed | the same window asks for the same permission everywhere | **Fixed.** The alert asks Setup. Without it, a user signs in the address of their own again: the alert opens Edit Email Address for it, as File, User Email Address |
+| 29 | `MM/ControlImages.cs:875` | Import automatically asked "Set as default?" when its box was empty, not when the practice had no default: whoever emptied the box could replace the practice's folder | one that is there is changed with Setup, as in Data Paths | **Fixed.** Asked while no default is stored, or with Setup |
 
 ### 6.1 What only the operation can do (bugs 9 and 16)
 

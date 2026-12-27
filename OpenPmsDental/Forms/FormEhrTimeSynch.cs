@@ -64,16 +64,19 @@ namespace OpenPmsDental {
 			MeasureTimes();
 		}
 
-		///<summary>Refresh the time textboxes and the set button. Saves the server's address when it gave a valid reply.</summary>
+		///<summary>Refresh the time textboxes and the set button. Saves the server's address when it gave a valid reply and the user has
+		///Setup: an alert of the workflow opens this window for everybody, and without Setup it only measures and shows.</summary>
 		private void refreshDisplays() {
 			textLocalTime.Text=_timeLocal==DateTime.MinValue ? "" : _timeLocal.ToString("hh:mm:ss.fff tt");
 			textServerTime.Text=_timeServer==DateTime.MinValue ? "" : _timeServer.ToString("hh:mm:ss.fff tt");
 			textNistTime.Text=_timeNist==DateTime.MinValue ? "" : _timeNist.ToString("hh:mm:ss.fff tt");
-			PrefsL.TrySave(() => {//MA-ROUTE-PREFS
-				if(_ntpResultLast!=null && _ntpResultLast.IsValid && Prefs.UpdateString(PrefName.NistTimeServerUrl,textNistUrl.Text)) {
-					DataValid.SetInvalid(InvalidType.Prefs);
-				}
-			});
+			if(_ntpResultLast!=null && _ntpResultLast.IsValid && Security.IsAuthorized(EnumPermType.Setup,true)) {
+				PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+					if(Prefs.UpdateString(PrefName.NistTimeServerUrl,textNistUrl.Text)) {
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
+				});
+			}
 			RefreshSetButton();
 		}
 

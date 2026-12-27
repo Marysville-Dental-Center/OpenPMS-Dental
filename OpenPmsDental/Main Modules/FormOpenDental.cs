@@ -6752,6 +6752,17 @@ namespace OpenPmsDental{
 						+"user's settings in Setup, Users and Security, Security.");
 					break;
 				case FormType.FormEmailAddresses:
+					//A mailbox has to sign in again. Who may do that is the same as when an email cannot be sent (FormEmailMessageEdit.OpenAddressSetup): the
+					//user for the address of their own, as from File, User Email Address; for any other, Setup.
+					if(!Security.IsAuthorized(EnumPermType.Setup,true)
+						&& OpenPmsDentalBusiness.Microsoft365.Microsoft365Session.IsSignInAlertFor(alertItem,EmailAddresses.GetForUserDb(Security.CurUser.UserNum)))
+					{
+						menuItemUserEmailAddress_Click(this,EventArgs.Empty);
+						return;
+					}
+					if(!Security.IsAuthorized(EnumPermType.Setup)) {
+						return;
+					}
 					//Will open the email addresses window that is usually opened from email inbox setup.
 					using(FormEmailAddresses formEmailAddresses=new FormEmailAddresses()) {
 						formEmailAddresses.FormClosed+=this.alertFormClosingHelper;

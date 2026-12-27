@@ -240,7 +240,7 @@ ProcFeeUpdatePrompt	M-B	window	Setup	int	0 no prompt, don't change fee; 1 no pro
 ProcProvChangesClaimProcWithClaim	M-B	window	Setup	bool	0, 1	1				page Chart: Procedures	Changing treating provider updates Claim Proc provider	
 ProcNoteSigsBlockedAutoNoteIncomplete	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures	Block procedure note signatures when there are uncompleted auto note prompts	
 DefaultImageImportFolder	M-H	window	Setup	string	a folder; not checked				F/FormPath.cs	window Advanced Setup > Data Paths	Images: Default import folder	
-AutoImportFolder	M-H	window	Setup	string	a folder; not checked				MM/ControlImages.cs:873; F/FormPath.cs	window Advanced Setup > Data Paths	Images: Default folder for automatic import	
+AutoImportFolder	M-H	window	Setup	string	a folder; not checked				MM/ControlImages.cs:877; F/FormPath.cs	window Advanced Setup > Data Paths; any signed-in user while it is blank	Images: Default folder for automatic import	
 PdfLaunchWindow	M-H	window	Setup	bool	0, 1	0				page Imaging - General	PDF files always launch in a separate window	
 ImageCategoryDefault	M-H	window	Setup	long	definition ImageCats, hidden ones too; 0 = the first	0	mergeDefinitions moves it		DI/Defs.cs:827	page Imaging - General	Default Image Category	
 VideoImageCategoryDefault	M-H	window	Setup	long	definition ImageCats, hidden ones too; 0 = none	0	mergeDefinitions moves it		ImagingCapture/VideoCategoryPref.cs:40; UC/ControlCameraSession.cs:734; DI/Defs.cs:827	page Imaging - General	Camera photo category	

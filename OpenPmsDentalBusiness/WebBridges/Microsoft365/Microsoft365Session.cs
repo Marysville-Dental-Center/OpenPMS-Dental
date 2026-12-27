@@ -704,11 +704,20 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			}
 		}
 
+		private const string ALERT_SIGN_IN="The following email address needs to sign in to Microsoft 365 again: ";
+
+		///<summary>True if the alert asks for a new sign-in of this address. emailAddress: null for a user without an address of their own.</summary>
+		public static bool IsSignInAlertFor(AlertItem alertItem,EmailAddress emailAddress) {
+			Meth.NoCheckMiddleTierRole();
+			return emailAddress!=null && !string.IsNullOrWhiteSpace(emailAddress.EmailUsername)
+				&& string.Equals(alertItem.Description,ALERT_SIGN_IN+emailAddress.EmailUsername,StringComparison.OrdinalIgnoreCase);
+		}
+
 		///<summary>One alert per mailbox per day: "needs to sign in again", opening Setup > Manage > E-mail.</summary>
 		private static void RaiseReauthenticationAlertDefault(string emailUsername) {
 			AlertItem alertItem=new AlertItem();
 			alertItem.ClinicNum=-1;
-			alertItem.Description="The following email address needs to sign in to Microsoft 365 again: "+emailUsername;
+			alertItem.Description=ALERT_SIGN_IN+emailUsername;
 			alertItem.Type=AlertType.Generic;
 			alertItem.Severity=SeverityType.Medium;
 			alertItem.Actions=ActionType.Delete|ActionType.MarkAsRead|ActionType.OpenForm;
