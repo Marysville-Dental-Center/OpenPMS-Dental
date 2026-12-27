@@ -44,7 +44,8 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
   Image, Split, Group into Mount, a drop into a mount and Move to Patient keep their one sentence for changed and deleted. Deleting what is gone is no error.
 - **An image or a mount that a sheet shows** is not deleted or moved, and the program names the sheets by their dates. The API's refusal does not say which sheets, so the program reads them after it (`IsOnASheet`).
 - **The findings of an image analysis** are sent in the image's own pixels, and the API puts them where the image is then. The program does not move them any more.
-- **The largest file** is what the server's store takes (`MaxFileBytes`), and files are read while they are sent: a video is never whole in memory.
+- **The largest file** is what the server's store takes (`MaxFileBytes`), and files are read while they are sent: a video is never whole in memory. A user without the Imaging module, who may keep the letter or the sheet of
+  another window, may not ask for it: the file is sent, and the server says whether it is too large, in the same words (row 48).
 - **A store that cannot be reached** (503 `store_unavailable`) is "try again later" in plain words, never "not there".
 
 ## An image that was taken is never lost
@@ -164,8 +165,10 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 30 | The answer of the analysis for an image whose size the API cannot read from the file | drawn | was not stored | closed by the program: the size is given then, as with a turn |
 | 31 | A redelivered image that nobody confirmed, reassigned to the patient that its old notes name | filed | was refused as a move to the same patient | closed by the program: it comes from no patient |
 | 32 | An X-ray taken without a provider into a mount that has one | the mount loses it | the mount keeps it | no effect |
+| 48 | A document kept by somebody without the Imaging module: the letter, the sheet or the chart of a window that lets them keep it | kept | was refused: `getDocumentStore`, which the program asks for the largest file, needs the Imaging module | closed by the program: refused that, the file is sent, and the server says whether it is too large (bug 103) |
 
-32 rows: 8 bugs of the program, 7 of the owner, 10 without effect or none, 5 closed by the program, 2 to close by the API.
+33 rows: 8 bugs of the program, 7 of the owner, 10 without effect or none, 6 closed by the program, 2 to close by the API. Row 48 was found by the trial against the real service and has its number; the numbers before it are other
+findings of it.
 
 ## To close by the API
 
@@ -310,3 +313,12 @@ Each new test was also run with the old behaviour put back, and failed there:
 | 90 | `EFormsRouteTests.DeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, `SheetsRouteTests.OneThatIsGone_IsSaidInTheProgramsWords_AndNothingIsSent`, `LayoutsRouteTests.ALayoutDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent`, `LettersAndEobsRouteTests.AGroupOrAScreeningDeletedElsewhere_IsSaidInTheProgramsWords_AndNothingIsSent` | "Not found" |
 | 91 | `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_ItsPatients_AreInTheOrderTheyWereAdded` | the new patient stood first |
 | 100 | `LettersAndEobsRouteTests.AGroupsFields_ThatAnotherComputerChanged_Stay`, `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_WhatAnotherComputerChanged_Stays`, `_ACountyAndASchoolThatAreGone_Stay`, `_DeletedOnAnotherComputer_IsSaid_AndNothingIsSaved` | the other computer's description was written over, the county and the school emptied, and the window closed as if it was saved |
+
+**Part 7** (bug 103, row 48), with the area off, 2026-12-27: `DocumentsRouteTests`. With the old behaviour put back the new tests fail:
+
+| Test | With the old behaviour |
+|---|---|
+| `WithoutTheImagingModule_TheFileIsSentAllTheSame` (a referral letter or a sheet, a treatment plan's archive, a perio chart, a task's attachment) | refused, nothing was sent |
+| `AFileThatTheServerFindsTooLarge_IsRefusedInTheSameWords` | the question was refused; asked by somebody who may, the server's refusal was "The file is too large", without the most |
+
+`ALargestFileThatCannotBeRead_ForAnotherReason_StopsTheSave` passes on both: any other failure of the question stops the save, as before.

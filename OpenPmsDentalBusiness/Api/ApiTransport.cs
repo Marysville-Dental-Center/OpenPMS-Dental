@@ -733,6 +733,9 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.Clients=GetTextsMember(arrayAnswer,"Clients",20,200);
 			}
 			apiException.UserDetail=GetUserDetail(apiOperation,status,code,problem);
+			if(code==ImagesArea.ImagesCalls.CodeFileTooLarge) {
+				apiException.MaxFileMegabytes=GetMaxFileMegabytes(problem);
+			}
 			if(apiOperation==ApiOperations.CreatePatientClone) {
 				apiException.PatNumClone=GetMember(arrayAnswer,"PatNumClone",0);
 			}
@@ -800,6 +803,12 @@ namespace OpenPmsDentalBusiness.Api {
 				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId)
 				|| (code==SetupLists.SetupListCalls.CodeConfirmRequired && apiOperation==ApiOperations.SaveProgramLink)//the fingerprint that the question is about
 				|| SecurityArea.SecurityOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
+		}
+
+		///<summary>The number in "At most 47 MiB are taken", which the server says of a file that is too large; 0 when it says something else.</summary>
+		private static int GetMaxFileMegabytes(Problem? problem) {
+			System.Text.RegularExpressions.Match match=System.Text.RegularExpressions.Regex.Match(problem?.Detail??"","^At most ([0-9]{1,9}) MiB ");
+			return match.Success ? int.Parse(match.Groups[1].Value,System.Globalization.CultureInfo.InvariantCulture) : 0;
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks

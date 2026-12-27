@@ -99,6 +99,47 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Bug 103: who may keep the letter, the sheet or the chart of a window need not have the Imaging module, which the question for the largest file asks for. The file is sent then,
+		///and the question isn't asked again.</summary>
+		[TestMethod]
+		[DataRow(B.DocumentOrigin.Sheet,0L,DisplayName="a referral letter, the copy of a sheet")]
+		[DataRow(B.DocumentOrigin.TreatPlan,0L,DisplayName="the archive of a treatment plan")]
+		[DataRow(B.DocumentOrigin.PerioChart,0L,DisplayName="a perio chart")]
+		[DataRow(B.DocumentOrigin.TaskAttachment,7L,DisplayName="a task's attachment")]
+		public void WithoutTheImagingModule_TheFileIsSentAllTheSame(B.DocumentOrigin documentOrigin,long taskNum) {
+			_kit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(403,"not_granted","Not permitted.");
+			Assert.AreEqual(81L,DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:documentOrigin,taskNum:taskNum).DocNum);
+			Assert.AreEqual(documentOrigin.ToString(),(string)_kit.Api.ListFiles.Single().body["Origin"]!);
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents");
+			DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:documentOrigin,taskNum:taskNum);
+			_kit.AssertRequests("POST /documents/Files","POST /documents");
+		}
+
+		///<summary>What the server finds too large is refused in the words of a file that isn't sent, with the most when the server says it.</summary>
+		[TestMethod]
+		[DataRow(422,"file_too_large","At most 47 MiB are taken while the practice keeps its images in the database."," The most, in megabytes, is 47.")]
+		[DataRow(422,"file_too_large","At most 1024 MiB are taken."," The most, in megabytes, is 1024.")]
+		[DataRow(422,"file_too_large","Something else.","")]
+		[DataRow(413,"too_large","","")]
+		public void AFileThatTheServerFindsTooLarge_IsRefusedInTheSameWords(int status,string code,string detail,string most) {
+			_kit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(403,"not_granted","Not permitted.");
+			_kit.Api.Serve(ApiOperations.UploadDocumentFile,call => throw new FakeSetupListsApi.Refusal(status,code,"The request body is too large",x => x["detail"]=detail));
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:B.DocumentOrigin.Sheet));
+			Assert.AreEqual("file_too_large: The file is too large to be saved."+most,ex.Code+": "+ex.Message);
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files");
+		}
+
+		///<summary>Only the missing right lets the file go without the answer. Any other failure of the question stops the save, and the next save asks again.</summary>
+		[TestMethod]
+		public void ALargestFileThatCannotBeRead_ForAnotherReason_StopsTheSave() {
+			_kit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(409,"not_in_folders","The images are not in folders");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:B.DocumentOrigin.Sheet));
+			Assert.AreEqual("not_in_folders: The images are not in folders",ex.Code+": "+ex.Message);
+			_kit.AssertRequests("GET /documents/Store");
+			DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:B.DocumentOrigin.Sheet);
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents");
+		}
+
 		///<summary>Imported into a slot: the slot's teeth are the API's to give, and the image is turned as the phone noted it: the slot's rotation is for images that a device takes.
 		///</summary>
 		[TestMethod]

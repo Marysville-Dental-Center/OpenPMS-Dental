@@ -21,6 +21,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private static readonly TimeSpan _timeoutFile=TimeSpan.FromMinutes(2);
 		///<summary>A large file, a video, has more time: as long as this much of it a second takes.</summary>
 		private const long _bytesPerSecondSlowest=1024*1024;
+		///<summary>422: the file is larger than the server takes, or than its store keeps.</summary>
+		public const string CodeFileTooLarge="file_too_large";
 		///<summary>What the store takes, by the session it was read in.</summary>
 		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ApiSession,DocumentStore> _conditionalWeakTableStores
 			=new System.Runtime.CompilerServices.ConditionalWeakTable<ApiSession,DocumentStore>();
@@ -220,21 +222,38 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			long lengthMax=GetMaxFileBytes(apiSession);
 			if(imageFile.Length>lengthMax) {
-				throw MakeRefused(apiOperation,422,"file_too_large",Lans.g("ImagesCalls","The file is too large to be saved. The most, in megabytes, is")+" "
-					+(lengthMax/1024/1024)+".");
+				throw MakeTooLarge(apiOperation,lengthMax/1024/1024);
 			}
 			JsonObject body=record.DeepClone().AsObject();
 			body["FileKey"]=fileKey.ToString("D");
 			body["Sha256"]=imageFile.Sha256;
-			return SendFile<T>(apiSession,new ApiCall(apiOperation) { PathValues=pathValues,IfMatch=ifMatch,Body=body,MultipartJsonName=nameJsonPart,
-				FilePart=new ApiFilePart("File",MediaFile,imageFile.Open,imageFile.Length,lengthMax),
-				Timeout=_timeoutFile+TimeSpan.FromSeconds(imageFile.Length/_bytesPerSecondSlowest) });
+			try {
+				return SendFile<T>(apiSession,new ApiCall(apiOperation) { PathValues=pathValues,IfMatch=ifMatch,Body=body,MultipartJsonName=nameJsonPart,
+					FilePart=new ApiFilePart("File",MediaFile,imageFile.Open,imageFile.Length,lengthMax),
+					Timeout=_timeoutFile+TimeSpan.FromSeconds(imageFile.Length/_bytesPerSecondSlowest) });
+			}
+			catch(ApiException ex) when(ex.Status==413 || ex.Code==CodeFileTooLarge) {
+				throw MakeTooLarge(apiOperation,ex.MaxFileMegabytes,ex);
+			}
 		}
 
-		///<summary>The largest file the server takes (getDocumentStore), read once in a session. A server that names none decides by itself when it gets the file.</summary>
+		///<summary>The same words, whether the size was known before the file was sent or the server said it. megabytesMax: 0 when the server did not say how much it takes.</summary>
+		private static ApiException MakeTooLarge(ApiOperation apiOperation,long megabytesMax,ApiException? inner=null) {
+			return MakeRefused(apiOperation,422,CodeFileTooLarge,megabytesMax==0 ? Lans.g("ImagesCalls","The file is too large to be saved.")
+				: Lans.g("ImagesCalls","The file is too large to be saved. The most, in megabytes, is")+" "+megabytesMax+".",inner);
+		}
+
+		///<summary>The largest file the server takes (getDocumentStore), read once in a session. A server that names none decides by itself when it gets the file. So it does for a user
+		///without the Imaging module, who may not ask it but may keep the letter or the sheet of another window (bug 103).</summary>
 		private static long GetMaxFileBytes(ApiSession apiSession) {
 			if(!_conditionalWeakTableStores.TryGetValue(apiSession,out DocumentStore? documentStore)) {
-				documentStore=apiSession.Send<DocumentStore>(new ApiCall(ApiOperations.GetDocumentStore)).Value!;
+				try {
+					documentStore=apiSession.Send<DocumentStore>(new ApiCall(ApiOperations.GetDocumentStore)).Value!;
+				}
+				catch(ApiForbiddenException ex) {
+					ApiLog.Write("MA-ROUTE-IMAGES: the largest file is not known to this user, the server decides: "+ex.ToLogLine());
+					documentStore=new DocumentStore();
+				}
 				_conditionalWeakTableStores.AddOrUpdate(apiSession,documentStore);
 			}
 			return documentStore.MaxFileBytes??long.MaxValue;

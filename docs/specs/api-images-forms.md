@@ -920,6 +920,10 @@ Through the API, a change of an AI finding (its points, colour or place) is sent
      group (`DI/ScreenGroups.cs` `PutChanges`); of a field that both changed, the last save counts; the provider and the name are one value. `saveScreenGroup` takes the changed fields alone
      (`LettersAndEobsRouteTests.AGroupsFields_ThatAnotherComputerChanged_Stay`, `BPROCTests/ClinicalBugsDbTests.ScreeningGroup_WhatAnotherComputerChanged_Stays`, `_ACountyAndASchoolThatAreGone_Stay`,
      `_DeletedOnAnotherComputer_IsSaid_AndNothingIsSaved`).
+103. `Api/Images/ImagesCalls.cs`, only through the API: before a file is sent the program asks for the largest one (`getDocumentStore`), which needs the Imaging module. Somebody without it could not keep a referral letter,
+     a sheet, a treatment plan's archive, a perio chart or a task's attachment, which their own window lets them keep. **Fixed in the program**: refused that question for the missing right (403), the file is sent and the
+     server decides; one it finds too large is refused in the words the program has for it, with the most when the server says it. Any other failure of the question stops the save, as before
+     (`DocumentsRouteTests.WithoutTheImagingModule_TheFileIsSentAllTheSame`, `AFileThatTheServerFindsTooLarge_IsRefusedInTheSameWords`, `ALargestFileThatCannotBeRead_ForAnotherReason_StopsTheSave`).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

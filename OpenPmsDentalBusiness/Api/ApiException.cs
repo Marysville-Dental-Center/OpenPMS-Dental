@@ -34,6 +34,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff
 		///(ApiTransport.CodesWithUserDetail: claim_not_made), cleaned and bounded; for the message shown, never logged. "" otherwise.</summary>
 		public string UserDetail { get; internal set; }="";
+		///<summary>Of a file that is too large (file_too_large): the most the server takes, in megabytes, when it says so; 0 otherwise.</summary>
+		public int MaxFileMegabytes { get; internal set; }
 		///<summary>createPatientClone (docs/specs/api-patients.md, 7.1): the clone that was made though the call failed after it, 0 for none.</summary>
 		public long PatNumClone { get; internal set; }
 		///<summary>MA-ROUTE-PROC: the place, from 0, of the entry the refusal is about, when the request had several (createProcedures); -1 when it names none.</summary>
