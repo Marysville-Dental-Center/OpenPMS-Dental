@@ -425,7 +425,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			patField.FieldName=patFieldCC.FieldName;
 			patField.FieldValue=status;
-			PatFields.Upsert(patField);
+			PatFields.Upsert(patField,PatFields.ContextCareCredit);
 			if(isBatch) {
 				UpsertPatFieldForMinors(patNum,patField);
 			}
@@ -447,7 +447,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				patFieldMinor.FieldName=patField.FieldName;
 				patFieldMinor.FieldValue=patField.FieldValue;
-				PatFields.Upsert(patFieldMinor);
+				PatFields.Upsert(patFieldMinor,PatFields.ContextCareCredit);
 			}
 		}
 
@@ -469,7 +469,7 @@ namespace OpenPmsDentalBusiness{
 			else{
 				UpsertAvailableCredit(-1,patNum);
 			}
-			PatFields.Upsert(patField);
+			PatFields.Upsert(patField,PatFields.ContextCareCredit);
 		}
 
 		public static void UpsertAvailableCredit(double amount,long patNum) {
@@ -490,7 +490,7 @@ namespace OpenPmsDentalBusiness{
 			else{
 				UpsertPreApprovalAmt(-1,patNum);
 			}
-			PatFields.Upsert(patField);
+			PatFields.Upsert(patField,PatFields.ContextCareCredit);
 		}
 
 		#endregion Misc Methods

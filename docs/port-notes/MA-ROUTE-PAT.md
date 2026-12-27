@@ -32,7 +32,7 @@ The code is in `OpenPmsDentalBusiness/Api/Patients`. The tests are in `tests/Ope
 | Telephone, Reformat; the phone table filled again | `Patients.ReformatAllPhoneNumbers`, `PhoneNumbers.SyncAllPats` | `reformatPhoneNumbers`, `rebuildPatientPhoneIndex` | E |
 | `patient.TrophyFolder`, given by the Trophy bridge to a patient without one | `Patients.SetTrophyFolder` | `setPatientTrophyFolder` | E |
 | `patient.ImageFolder`, named at the first use of a chart without one | `ImageStore.GetNewImageFolderName`: `GetPatientFolder`, the Guru bridge | `ensurePatientImageFolder` | P |
-| `patfield` | `PatFields.Insert`, `Update`, `Delete`, `Upsert` | `createPatField`, `updatePatField`, `deletePatField` | E |
+| `patfield` | `PatFields.Insert`, `Update`, `Delete`, `Upsert` | `createPatField`, `updatePatField`, `deletePatField`, with `Context` where the program itself writes the field (`EFormPatFields.Import`, `CareCreditWebResponses`) | E |
 | `popup` | `Popups.Insert`, `Update`, `SaveChanges` | `createPopup`, `updatePopup` | E |
 | `referral` with `referralcliniclink` and its commlogs | `Referrals.Save`, `DeleteWithCommlogs`, `Delete`, `MergeReferrals` | `createReferral`, `updateReferral`, `deleteReferral`, `mergeReferrals` | E |
 | `refattach` | `RefAttaches.Insert`, `Update`, `UpdateAsUser`, `Delete`, `SwapOrder` | `createRefAttach`, `updateRefAttach`, `deleteRefAttach`, `moveRefAttach` | E |

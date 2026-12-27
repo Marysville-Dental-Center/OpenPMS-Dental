@@ -86,8 +86,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			PostPat<ApiEmpty>(apiOperation,patNum);
 		}
 
-		public static ApiRowAdapter<T> Rows<T>() where T:TableBase {
-			return new ApiRowAdapter<T>(ApiRowTables.Get<T>(),SetupListCalls.GetSession);
+		///<summary>context: what the program does when it writes the rows itself, for an operation that takes a Context; null when a person changes them in a window.</summary>
+		public static ApiRowAdapter<T> Rows<T>(string? context=null) where T:TableBase {
+			return new ApiRowAdapter<T>(ApiRowTables.Get<T>(),SetupListCalls.GetSession,
+				string.IsNullOrEmpty(context) ? null : new[] { new KeyValuePair<string,string>("Context",context!) });
 		}
 
 		///<summary>What a list operation of a patient's rows answers (at most a page of them), for a row the program knows only by its patient.</summary>

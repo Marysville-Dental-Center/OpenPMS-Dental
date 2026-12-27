@@ -366,7 +366,7 @@ namespace OpenPmsDentalBusiness {
 				if(valueNew=="") {
 					List<PatField> listPatFieldsToDelete=listPatFields.FindAll(x => string.Equals(x.FieldName,fieldName,StringComparison.OrdinalIgnoreCase));
 					for(int d=0;d<listPatFieldsToDelete.Count;d++) {
-						PatFields.Delete(listPatFieldsToDelete[d]);
+						PatFields.Delete(listPatFieldsToDelete[d],PatFields.ContextFormImport);
 						listPatFields.Remove(listPatFieldsToDelete[d]);
 					}
 					string change="Deleted patient field "+fieldName+" from "+source+". Value before deletion: \""+valueOld+"\"";
@@ -379,7 +379,7 @@ namespace OpenPmsDentalBusiness {
 					patField.PatNum=patNum;
 					patField.FieldName=fieldName;
 					patField.FieldValue=valueNew;
-					PatFields.Insert(patField);
+					PatFields.Insert(patField,PatFields.ContextFormImport);
 					listPatFields.Add(patField);
 					string changeAdded="Added patient field "+fieldName+" from "+source+". Value: \""+valueNew+"\"";
 					SecurityLogs.MakeLogEntry(EnumPermType.PatientFieldEdit,patNum,changeAdded);
@@ -387,7 +387,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				patField.FieldValue=valueNew;
-				PatFields.Update(patField);
+				PatFields.Update(patField,context:PatFields.ContextFormImport);
 				string changeEdited="Edited patient field "+fieldName+" from "+source+"\r\nOld value: \""+valueOld+"\"  New value: \""+valueNew+"\"";
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientFieldEdit,patNum,changeEdited);
 				listChanges.Add(changeEdited);

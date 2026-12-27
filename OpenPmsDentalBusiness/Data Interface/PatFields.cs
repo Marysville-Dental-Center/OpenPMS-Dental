@@ -9,17 +9,23 @@ using System.Reflection;
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
 	public class PatFields {
+		///<summary>The Context of createPatField, updatePatField and deletePatField: the program writes what a patient filled in on a form.</summary>
+		public const string ContextFormImport="FormImport";
+		///<summary>The same: the program writes CareCredit's own fields.</summary>
+		public const string ContextCareCredit="CareCredit";
+
 		#region Misc Methods
-		public static void Upsert(PatField patField) {
+		///<summary>context: see Update.</summary>
+		public static void Upsert(PatField patField,string context=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patField);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),patField,context);
 				return;
 			}
 			if(patField.PatFieldNum > 0) {
-				Update(patField);
+				Update(patField,null,context);
 			}
 			else {
-				Insert(patField);
+				Insert(patField,context);
 			}
 		}
 		#endregion
@@ -97,18 +103,18 @@ namespace OpenPmsDentalBusiness {
 			return Crud.PatFieldCrud.SelectMany(command);
 		}
 
-		///<summary></summary>
-		public static void Update(PatField patField,PatField patFieldOld=null) {
+		///<summary>context: ContextFormImport or ContextCareCredit when the program itself writes the field; null when a person does, in a window. Only the OpenPMS API gets it.</summary>
+		public static void Update(PatField patField,PatField patFieldOld=null,string context=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patField,patFieldOld);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),patField,patFieldOld,context);
 				return;
 			}
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
 				if(patFieldOld==null) {
-					Api.PatientsArea.PatientCalls.Rows<PatField>().Update(patField);
+					Api.PatientsArea.PatientCalls.Rows<PatField>(context).Update(patField);
 				}
 				else {//as the window loaded it: a value changed elsewhere meanwhile is refused
-					Api.PatientsArea.PatientCalls.Rows<PatField>().Update(patField,patFieldOld);
+					Api.PatientsArea.PatientCalls.Rows<PatField>(context).Update(patField,patFieldOld);
 				}
 				return;
 			}
@@ -140,12 +146,17 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static long Insert(PatField patField) {
+			return Insert(patField,null);
+		}
+
+		///<summary>context: see Update.</summary>
+		public static long Insert(PatField patField,string context) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				patField.PatFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patField);
+				patField.PatFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patField,context);
 				return patField.PatFieldNum;
 			}
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
-				return Api.PatientsArea.PatientCalls.Rows<PatField>().Insert(patField);
+				return Api.PatientsArea.PatientCalls.Rows<PatField>(context).Insert(patField);
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			patField.SecUserNumEntry=Security.CurUser.UserNum;
@@ -154,12 +165,17 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static void Delete(PatField pf) {
+			Delete(pf,null);
+		}
+
+		///<summary>context: see Update.</summary>
+		public static void Delete(PatField pf,string context) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),pf);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),pf,context);
 				return;
 			}
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
-				Api.PatientsArea.PatientCalls.Rows<PatField>().Delete(pf);
+				Api.PatientsArea.PatientCalls.Rows<PatField>(context).Delete(pf);
 				return;
 			}
 			string command="DELETE FROM patfield WHERE PatFieldNum ="+POut.Long(pf.PatFieldNum);

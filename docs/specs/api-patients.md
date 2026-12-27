@@ -622,7 +622,7 @@ S served, N specified but not served, X missing. "Change" says what the specific
 | `deletePatient` | N | its checks: the 21 of 4.3, not six |
 | `setPatientGuarantor`, `movePatient` | N, short | 4.4, 4.5: super family, popups, notes, merged members, confirmation |
 | `setPatientNoteFamilyFinancial` | N | |
-| `createPatField`, `updatePatField`, `deletePatField` | N | values as stored (3.3); 409 for a second row of a field; an empty value is a delete |
+| `createPatField`, `updatePatField`, `deletePatField` | N | values as stored (3.3); 409 for a second row of a field; an empty value is a delete. `Context` in the query says that the program itself writes the field: `FormImport` (the import of a filled form) or `CareCredit` (CareCredit's own fields); a window sends none |
 | `createPatRestriction`, `deletePatRestriction` | N | log line; "exists" answers 200 |
 | `createPatientRace`, `deletePatientRace` | N | replaced by `replacePatientRaces` (PUT, whole list) |
 | `createGuardian`, `updateGuardian`, `deleteGuardian` | N | for the website; the program sends the list in `savePatientEdit` |

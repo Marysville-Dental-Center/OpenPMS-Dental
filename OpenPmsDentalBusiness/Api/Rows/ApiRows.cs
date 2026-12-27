@@ -55,13 +55,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private const string ITEMS="Items";
 		private readonly ApiRowTable _apiRowTable;
 		private readonly Func<ApiSession> _funcGetSession;
+		private readonly IReadOnlyList<KeyValuePair<string,string>>? _listQuery;
 
-		public ApiRowAdapter(ApiRowTable apiRowTable,Func<ApiSession> funcGetSession) {
+		///<summary>listQuery: goes with each row that is added, changed or deleted, not with what is read first.</summary>
+		public ApiRowAdapter(ApiRowTable apiRowTable,Func<ApiSession> funcGetSession,IReadOnlyList<KeyValuePair<string,string>>? listQuery=null) {
 			if(apiRowTable.TypeRow!=typeof(T)) {
 				throw new ArgumentException("The description of "+apiRowTable.TypeRow.Name+" is not "+typeof(T).Name+"'s.",nameof(apiRowTable));
 			}
 			_apiRowTable=apiRowTable;
 			_funcGetSession=funcGetSession;
+			_listQuery=listQuery;
 		}
 
 		#region Rows
@@ -73,7 +76,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			//The key of an earlier try that got no answer goes with the row, also when the row was changed since: had that try reached the API, a new key
 			//would add the row twice, while the old one is refused (idempotency_mismatch).
 			ApiKeptSave apiKeptSave=apiSession.KeptSaves.Get(row)??new ApiKeptSave("","",jsonObjectBody);
-			ApiResponse<JsonObject> apiResponse=SendKept(apiSession,row,apiKeptSave,new ApiCall(apiOperation) { Body=jsonObjectBody });
+			ApiResponse<JsonObject> apiResponse=SendKept(apiSession,row,apiKeptSave,new ApiCall(apiOperation) { Body=jsonObjectBody,Query=_listQuery });
 			long key=GetAnswerKey(apiResponse.Value!,apiOperation.OperationId);
 			SetKey(row,key);
 			apiSession.KeptSaves.Forget(row);
@@ -128,7 +131,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			long key=GetKey(row);
 			ApiSession apiSession=_funcGetSession();
 			ApiResponse<JsonObject> apiResponse=Read(apiSession,key);
-			apiSession.Send<ApiEmpty>(new ApiCall(apiOperation) { PathValues=PathOf(key),IfMatch=apiResponse.ETag });
+			apiSession.Send<ApiEmpty>(new ApiCall(apiOperation) { PathValues=PathOf(key),IfMatch=apiResponse.ETag,Query=_listQuery });
 		}
 
 		private void SendUpdate(ApiSession apiSession,ApiOperation apiOperation,T rowNew,long key,List<ApiRowField> listChanged,string eTag) {
@@ -142,7 +145,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature || apiKeptSave.ETag!=eTag) {
 				apiKeptSave=new ApiKeptSave(signature,eTag,jsonObjectBody);
 			}
-			SendKept(apiSession,rowNew,apiKeptSave,new ApiCall(apiOperation) { PathValues=PathOf(key),Body=jsonObjectBody,IfMatch=eTag });
+			SendKept(apiSession,rowNew,apiKeptSave,new ApiCall(apiOperation) { PathValues=PathOf(key),Body=jsonObjectBody,IfMatch=eTag,Query=_listQuery });
 			apiSession.KeptSaves.Forget(rowNew);
 		}
 
