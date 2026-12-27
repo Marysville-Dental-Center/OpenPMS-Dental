@@ -29,6 +29,8 @@ namespace OpenPmsDental{
 		private List<ClaimPaySplit> _listClaimsAttached;
 		///<summary>Set to true if the batch list was accessed originally by going through a claim.  This disables the GotoAccount feature.  It also causes OK/Cancel buttons to show so that user can cancel out of a brand new check creation.</summary>
 		public bool IsFromClaim;
+		///<summary>A partial payment is changed and deleted with the permission to create or to edit insurance payments; looking at one from its claim needs neither (owner, 2026-12-26).</summary>
+		private bool _isPartialReadOnly;
 
 		///<summary></summary>
 		public FormClaimPayBatch(ClaimPayment claimPaymentCur,bool isRefreshNeeded=false) {
@@ -55,6 +57,8 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
+			_isPartialReadOnly=!IsNew && _claimPayment.IsPartial && !Security.IsAuthorized(EnumPermType.InsPayCreate,true)//whoever opened it as a new one had the permission to create it
+				&& !Security.IsAuthorized(EnumPermType.InsPayEdit,_claimPayment.CheckDate,true);
 			if(IsFromClaim && IsNew) {
 				//ok and cancel
 				labelInstruct1.Visible=false;
@@ -78,6 +82,13 @@ namespace OpenPmsDental{
 			FillGrids();
 			if(_claimPayment.IsPartial){
 				//an incomplete payment that's not yet locked
+				if(_isPartialReadOnly) {
+					butDelete.Enabled=false;
+					butAttach.Enabled=false;
+					butDetach.Enabled=false;
+					butUp.Visible=false;
+					butDown.Visible=false;
+				}
 			}
 			else{//locked
 				if(!Security.IsAuthorized(EnumPermType.InsPayEdit,_claimPayment.CheckDate)) {
@@ -136,7 +147,9 @@ namespace OpenPmsDental{
 					_listClaimsAttached[i].PaymentRow=i+1;
 				}
 			}
-			ClaimProcs.SetPaymentRow(listClaimNumsToUpdate,_claimPayment.ClaimPaymentNum,listPaymentRows);
+			if(!_isPartialReadOnly) {
+				ClaimProcs.SetPaymentRow(listClaimNumsToUpdate,_claimPayment.ClaimPaymentNum,listPaymentRows);
+			}
 			gridAttached.BeginUpdate();
 			gridAttached.Columns.Clear();
 			GridColumn col;
@@ -438,7 +451,7 @@ namespace OpenPmsDental{
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
 			formClaimEdit.IsFromBatchWindow=true;
 			formClaimEdit.ShowDialog();
-			if(formClaimEdit.DialogResult!=DialogResult.OK){
+			if(formClaimEdit.DialogResult!=DialogResult.OK || _isPartialReadOnly){
 				return;
 			}
 			if(ClaimProcs.AttachToPayment(claim.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
@@ -581,7 +594,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(_claimPayment.IsPartial) {//probably new
-				//everyone should have permission to delete a partial payment
+				//this delete button already disabled without the permission to create or edit insurance payments
 			}
 			else {//locked
 				//this delete button already disabled if no permission

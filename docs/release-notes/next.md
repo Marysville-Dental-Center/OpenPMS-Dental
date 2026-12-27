@@ -167,6 +167,19 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - When a patient gets insurance and the discount plan is dropped, its subscriber note is kept as a commlog.
 - Definitions: unused Auto Deposit Accounts, Task Categories and Operatory Types can be deleted.
 
+### Six permissions to check before the update
+
+([port note](../port-notes/ANS-ACCESS.md#six-permissions))
+
+**An administrator checks before the update** (Setup, Users and Security, Security) that whoever does these has the permission. No permission is new.
+
+- Edit Referral: the communication entries of a referral source ask for the permission Referral Edit, to read them and to add, change or delete one.
+- Account and Treatment Plan: Snip, Select Image, Paste and History of a claim's attachments, by right-click, ask for the permission Claim View, as opening the claim does.
+- Edit Appointment: Req asks for the permission Appointment Edit, or Completed Appointment Edit when the appointment is completed.
+- Carriers: the import of the Canadian carrier list asks for the permission Carrier Create.
+- EHR: changing or deleting a measure event asks for the permission EHR Measure Event Edit, in the event's own window and in the lists of the EHR windows. Everybody can still look.
+- Insurance payments: changing or deleting an unfinished (partial) payment that was opened from Edit Claim asks for the permission Insurance Payment Create or Insurance Payment Edit. Looking at it asks for Claim View only.
+
 ## Fixes
 
 Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.

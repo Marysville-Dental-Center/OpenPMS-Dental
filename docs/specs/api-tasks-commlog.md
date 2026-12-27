@@ -265,7 +265,7 @@ signed-in user, and **none checks a permission or writes a log line**, unless sa
 | | the lists' Commlog button and Set Status `:1434` | as the first | the window for the first patient; then the same entry, unsigned, for each other patient selected; none when it was deleted in the window |
 | | Undo `F/FormRecallListUndo.cs:49` | | **deletes** every RECALL commlog of a day, whoever made it: `SecurityAdmin`; "Delete all <n> commlog entries?"; "Date is from more than one week ago.  Continue anyway?"; log `CommlogEdit` "Recall list undo tool ran", patient 0 |
 | Patients (M-C) | Add Family `Frm/FrmPatientAddAll.xaml.cs:2946,3307` | MISC | the window's entry has no patient until the family is saved; then `PatNum` is set. Deleted when the window is cancelled |
-| | referral commlogs `Frm/FrmCommReferral.xaml.cs:97,100` | a CommLogReferralTypes definition or 0 | no patient, `ReferralNum`, `CommReferralBehavior`; a blank note saves nothing; no permission, no line. Added to a new referral: saved with `ReferralNum` 0, set later, deleted on Cancel (`Frm/FrmReferralEdit.xaml.cs:332,440,468`). Deleted with the referral (`:351`), moved with a merge (`DI/Referrals.cs:426`) |
+| | referral commlogs `Frm/FrmCommReferral.xaml.cs:97,100` | a CommLogReferralTypes definition or 0 | no patient, `ReferralNum`, `CommReferralBehavior`; a blank note saves nothing; `ReferralEdit` to read and to save, for a referral not saved yet `ReferralAdd` too ([2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26)), no line. Added to a new referral: saved with `ReferralNum` 0, set later, deleted on Cancel (`Frm/FrmReferralEdit.xaml.cs:332,440,468`). Deleted with the referral (`:351`), moved with a merge (`DI/Referrals.cs:426`) |
 | Insurance (M-F) | discount plan dropped `F/FormDiscountPlanSubEdit.cs:95`, `MM/ControlFamily.cs:444`, `DI/DiscountPlanSubs.cs:186` | MISC | `Subscriber note from dropped discount plan, saved copy: ` + note |
 | Ledger (M-J) | many repeating charges at once `F/FormRepeatChargeEditMulti.cs:102` | FIN | `From Multi Repeat Charge Edit: ` LF `ProcCode: <c>, Old Charge Amount: <a>, New Charge Amount: <b>` |
 | | failed recurring charge `DI/RecurringChargeFailEmails.cs:252` | FIN, Email, Sent | `Recurring charge declined. E-mail sent to <address> (card ending in <4>, <amount>).` The API's job writes the same; whether the program still runs charges itself is M-J's |
@@ -497,8 +497,8 @@ S served, N specified but not served, X missing. **The program is right** unless
   below it; the program archives it (bug 21).
 - `reopenTask` clears `DateTimeFinished`; the program keeps it (bug 18: the specification is right).
 - `createTaskNote` marks and reopens: as the program. `deleteTaskNote`: `TaskDelete`.
-- `updateCommlog` and `deleteCommlog`: `CommlogEdit` with the date limit on the **stored** `CommDateTime`: right. A referral's commlogs need no permission in the program: `[]` when
-  `ReferralNum` is set.
+- `updateCommlog` and `deleteCommlog`: `CommlogEdit` with the date limit on the **stored** `CommDateTime`: right. A referral's commlogs need `ReferralEdit` instead (`ReferralAdd` too
+  while the referral isn't saved), read and saved, when `ReferralNum` is set ([2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26)).
 - `createCommlog` requires `Note`; the program allows a blank one. `listCommlogHists` says the API saves each earlier version: the program does not (question 3).
 - `createAlertItem` answers 409 for an alert that is there already: the program inserts it again and shows both as one. Keep the program's way, or a second change of the same note
   is an error for staff.

@@ -225,6 +225,9 @@ namespace OpenPmsDental {
 				this.Text+=" - "+Lang.g(this,"Read Only");
 			}
 			checkIsPreferred.Checked=ReferralCur.IsPreferred;
+			if(!IsCommAuthorized(true)) {
+				gridComm.Title+=" - "+Lang.g(this,"Not authorized");//else an empty list would say that there are none
+			}
 			FillCommlogGrid();
 		}
 
@@ -236,9 +239,17 @@ namespace OpenPmsDental {
 			ReferralCur.UsingTIN=true;
 		}
 
+		///<summary>The entries are read, added and changed with the permission to edit referrals (owner, 2026-12-26); those of a source that is not saved yet also by whoever may add one.</summary>
+		private bool IsCommAuthorized(bool suppressMessage) {
+			return (IsNew && Security.IsAuthorized(EnumPermType.ReferralAdd,true)) || Security.IsAuthorized(EnumPermType.ReferralEdit,suppressMessage);
+		}
+
 		private void FillCommlogGrid() {
 			List<Commlog> listCommlogs=new List<Commlog>();
-			if(IsNew) {
+			if(!IsCommAuthorized(true)) {
+				//none are read
+			}
+			else if(IsNew) {
 				listCommlogs=new List<Commlog>(_listCommlogIsNews);
 			}
 			else {
@@ -317,6 +328,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridComm_CellDoubleClick(object sender,GridClickEventArgs e) {
+			if(!IsCommAuthorized(false)) {
+				return;
+			}
 			FrmCommReferral frmCommReferral=new FrmCommReferral();
 			frmCommReferral.CommlogCur=(Commlog)gridComm.ListGridRows[gridComm.GetSelectedIndex()].Tag;
 			frmCommReferral.CommlogCur.IsNew=false;
@@ -327,6 +341,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butAddComm_Click(object sender,EventArgs e) {
+			if(!IsCommAuthorized(false)) {
+				return;
+			}
 			Commlog commlog=new Commlog();
 			commlog.IsNew=true;
 			commlog.CommDateTime=DateTime.Now;

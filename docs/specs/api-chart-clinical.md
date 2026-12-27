@@ -319,11 +319,12 @@ selected rows. Edit (`F/FormOrthoHardwareEdit.cs:54`): `Please enter a tooth.`, 
 ### 3.9 EHR records and their setup (G5)
 
 Shown only with EHR on (`ShowFeatureEhr`), except the vital signs and Setup, Chart, EHR. The EHR window (`F/FormEHR.cs`) opens from the Chart. **None of the patient's EHR windows
-checks a permission or writes a log line**, except where the table says so. No signal, unless named.
+checks a permission or writes a log line**, except where the table says so; changing and deleting a measure event asks for EhrMeasureEventEdit in all of them, but for the referral of a sent summary
+([ANS-ACCESS](../port-notes/ANS-ACCESS.md#six-permissions)). No signal, unless named.
 
 | Table | Written from | Checks, exact messages | Delete |
 |---|---|---|---|
-| `ehrmeasureevent` | about 30 places, always a plain insert of a counted thing (below) | none | plain, by the lists of the EHR windows, no question, no log; in Measure Events (`F/FormEhrMeasureEventEdit.cs`; permission EhrMeasureEventEdit, checked at `F/FormEHR.cs:604`): `Delete?` and a log line |
+| `ehrmeasureevent` | about 30 places, always a plain insert of a counted thing (below) | none | plain, by the lists of the EHR windows, no question, no log; in Measure Events (`F/FormEhrMeasureEventEdit.cs`; permission EhrMeasureEventEdit, as the lists): `Delete?` and a log line |
 | `ehrnotperformed` | `F/FormEhrNotPerformedEdit.cs:261` | `Please enter a date.`; `Please fix date first.`; no reason is a question | `Delete?`; linked to a vital sign: `Deleting this will remove it from the vitalsign exam it refers to.` CRLF `Delete anyway?`, then that exam's link is set to 0 |
 | `ehrcareplan` | `F/FormEhrCarePlanEdit.cs:50` | `Date invalid`; `Missing SNOMED CT goal` | free, no question |
 | `encounter` | `F/FormEncounterEdit.cs:157`; the tool (below); `InsertDefaultEncounter` inside M-B's saves (`DI/Encounters.cs:28`) | `You must enter a valid date`; `You must select a code`; `You must select a provider` | `Delete?` |
@@ -484,7 +485,7 @@ Permission `ChartModule`.
 7. *Log:* the program writes the MedLabNum of the labs whose message could not be read, in one line of its log file. The API writes one, for no patient, with the four numbers, as for its other deletes
    ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)); never a path or a name.
 
-**4.12 Requirements of an appointment, Save** (`DI/ReqStudents.cs:170`) → **`saveAppointmentRequirements`** `{AptNum, Items[]}`: removed rows deleted; all of the appointment
+**4.12 Requirements of an appointment, Save** (`DI/ReqStudents.cs:170`) → **`saveAppointmentRequirements`** `{AptNum, Items[]}`, with AppointmentEdit, or AppointmentCompleteEdit for a completed one ([2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26)): removed rows deleted; all of the appointment
 detached; the listed ones inserted or updated.
 
 **4.13 Evaluations** → **`saveEvaluationDef`** (form and rows, order 0..n; the rows are saved one by one today, in their own window), **`copyEvaluationDef`** (title + `-copy`),
@@ -519,7 +520,7 @@ stopped, it can be run again.
 | `screenpats` | PatientEdit | none | `[]`, as the other two |
 | `rxpats` update | RxEdit | RxCreate is enough while the new prescription's window is open (it saves, prints, saves again) | RxEdit, or RxCreate for a row the same user made today |
 | `orthocharts`, `orthochartrows`; `perioexams`; `periomeasures` | the names only | the date limit of the row's, or exam's, date | say so; `deleteOrthoChartRow`: Full with the row's date |
-| `ehrmeasureevents` delete | EhrMeasureEventEdit | the EHR windows' lists delete without it | ChartModule there; the log line only from Measure Events |
+| `ehrmeasureevents` delete | EhrMeasureEventEdit | the same, also in the EHR windows' lists ([2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26)) | as it is; the log line only from Measure Events |
 | `medicationpats`, `allergies`, `diseases` through 4.16, 4.10 | the list permissions | imports and eRx check none of them | the import's own permission; RxCreate for eRx |
 | `cdspermissions` | SecurityAdmin | Decision Support, Settings: `SetupCDS` is enough (`F/FormCdsTriggers.cs:31,90`) | `SetupCDS` or SecurityAdmin |
 

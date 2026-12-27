@@ -60,6 +60,7 @@ namespace OpenPmsDental{
 			}
 			if(!Security.IsAuthorized(EnumPermType.CarrierCreate,true)) {
 				butAdd.Enabled=false;
+				butItransUpdateCarriers.Enabled=false;//it adds carriers and changes their phone and address
 			}
 			Clearinghouse clearingHouse=Clearinghouses.GetDefaultDental();
 			//The carrier list comes only from the office's own ITRANS Claims Director, so the box shows only for a Canadian default clearinghouse.

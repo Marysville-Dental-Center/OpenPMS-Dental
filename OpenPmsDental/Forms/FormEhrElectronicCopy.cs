@@ -166,6 +166,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.EhrMeasureEventEdit)) {
+				return;
+			}
 			if(gridMain.SelectedIndices.Length < 1) {
 				MessageBox.Show("Please select at least one record to delete.");
 				return;

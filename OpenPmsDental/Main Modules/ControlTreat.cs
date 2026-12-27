@@ -3207,6 +3207,9 @@ namespace OpenPmsDental{
 
 		///<summary>Centralize validation for the DXC right click options. Validation logic taken from the FormClaimEdit.cs OpenAttachmentForm method.</summary>
 		private bool ValidateRightClickDXC(Claim claimPreAuth) {
+			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {//as opening the claim from the same list (owner, 2026-12-26)
+				return false;
+			}
 			if(claimPreAuth.ClaimStatus=="W") {
 				ClaimSendQueueItem[] claimSendQueueItemsArray=Claims.GetQueueList(claimPreAuth.ClaimNum,claimPreAuth.ClinicNum,0);
 				if(!claimSendQueueItemsArray[0].CanSendElect) {

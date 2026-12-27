@@ -1,6 +1,6 @@
 # ANS-ACCESS: start passwords, whole badge numbers, old Audit Trail entries, screenings
 
-Built on the owner's answers (owner, 2026-12-23). This note says what the program does now.
+Built on the owner's answers (owner, 2026-12-23, 2026-12-25 and 2026-12-26). This note says what the program does now.
 
 ## Start passwords
 
@@ -67,6 +67,19 @@ The owner's answers of 2026-12-25, with the OpenPMS API or without it. The rules
 - **Add User without Security Admin** (Add New User alone) gives the new user no provider, no DoseSpot User ID that somebody else has, and, from somebody who is restricted to clinics, only their own clinics, never All. The provider
   list is off and the Clinics tab has only those clinics; the window says why. Alerts can be subscribed to at every clinic, as before.
 
+## Six permissions
+
+[The owner's answers of 2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26), for the program and the OpenPMS API alike. No permission is new.
+
+| What | Permission | In the program |
+|---|---|---|
+| The communication entries of a referral source: reading, adding, changing, deleting | Referral Edit | Edit Referral, the only window that has them (`FrmReferralEdit`). Without it the list is empty and its title ends with "Not authorized"; Add and a double click say who can give the permission. A source that is being added gets its entries with Referral, Add too |
+| A claim's attachments by right-click in the Account and the Treatment Plan (Snip, Select Image, Paste, History) | Claim View, as opening the claim | `ControlAccount` and `ControlTreat`, `ValidateRightClickDXC`, which all eight menu items go through |
+| Req in Edit Appointment | Appointment Edit; for a completed appointment Completed Appointment Edit | the button is off, as the window's other buttons (`FormApptEdit`). A new appointment asks for Appointment Create, as the window does. Students and instructors keep [their own rule](../specs/api-chart-clinical.md) for a student's requirement |
+| The import of the Canadian carrier list, by hand | Carrier Create | Carriers, Update Carriers is off, as Add is (`FormCarriers`). The hourly update runs by itself as before |
+| EHR measure events: changing and deleting | EHR Measure Event Edit; it has no date limit | Save and Delete of the event's window, whichever window opens it, an explanation typed in EHR too (`FormEhrMeasureEventEdit`); Delete in Reminders, Clinical Summary, Electronic Copy, Educational Resources, Reconcile Medications and Summary of Care. The windows still open to look. Giving a sent summary its referral stays with the Chart, as it opens no event. What the program counts by itself asks nothing, nor does Medical when it takes back its own count of the same day |
+| An unfinished (partial) insurance payment that is there already: Delete, Attach, Detach, the order of its claims, and a claim attached by opening it | Insurance Payment Create, or Insurance Payment Edit within its date limit and the lock date | the buttons are off (`FormClaimPayBatch`, `_isPartialReadOnly`); looking at it from Edit Claim stays with Claim View and writes no order. Edit asks for Insurance Payment Edit, and closing the window with equal amounts finishes the payment, both as before |
+
 ## Old Audit Trail entries
 
 Backup, Remove Old Data: deleting Audit Trail entries needs Security Admin besides Backup, and those of the last 12 months stay, by the database server's clock. The Audit Trail then says `<number> Audit Trail entries up to
@@ -89,6 +102,7 @@ user is told which procedures are not in the chart and why, in the words the pro
 - `AccessNewPasswordTests` (`tests/ODOPTSTests`): the two rules about new passwords, through the windows.
 - `AccessUserRulesTests` (`tests/ODOPTSTests`, 9): who may change what of a user, and badges without a password, with the API's area off and on; `SecurityUsersTests.EditUser_OnesOwnPassword_...` the session. Pictures: G-ADD-USER
   (`SecurityRoutedGallery.AddUserAndOwnPassword`), before and after at 100% and 150%.
+- `SixPermissionsTests` (`tests/ODOPTSTests`, 11): the six permissions, each window with a user who has the permission and one who has not; 10 fail on the code before, the other checks that each of the eight menu items asks.
 - **Not tested by a run:** the badge reader itself, and the Central Manager's windows.
 
 ## After the update, an administrator checks
@@ -99,7 +113,9 @@ user is told which procedures are not in the chart and why, in the words the pro
 - **Central Manager:** sync the users after a new central user has changed the start password.
 - **Backup, Remove Old Data:** who uses it for the Audit Trail has Security Admin.
 - **Screenings:** who fills them in and completes work there has Create Completed Procedure.
+- **Before the update, in Security:** who works with these has [the permission they ask for](#six-permissions): Referral Edit, Claim View, Appointment Edit or Completed Appointment Edit, Carrier Create, EHR Measure Event Edit, and Insurance Payment
+  Create or Insurance Payment Edit.
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Signing in: start passwords, badges and old Audit Trail entries".
+In [the next version's release notes](../release-notes/next.md), "Signing in: start passwords, badges and old Audit Trail entries" and "Who may do what, and rules".

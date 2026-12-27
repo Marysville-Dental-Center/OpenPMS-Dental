@@ -201,6 +201,7 @@ namespace OpenPmsDental{
 					butInsPlan1.Enabled=false;
 					butInsPlan2.Enabled=false;
 					butComplete.Enabled=false;
+					butRequirement.Enabled=false;//its window saves by itself
 				}
 				if(_appointment.AptStatus!=ApptStatus.Complete && !Security.IsAuthorized(EnumPermType.AppointmentDelete,suppressMessage: true)) {//Suppress message because it would be very annoying to users.
 					butDelete.Enabled=false;

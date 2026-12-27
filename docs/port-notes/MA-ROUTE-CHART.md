@@ -130,7 +130,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Deleting a vaccine or an amendment | no log line | one line, under `EhrMeasureEventEdit` | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
 | Deleting a counted event from a list of an EHR window | no log line; from its own window, one | one line | bug 83 |
 | The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
-| Giving a sent summary of care its referral; editing an assessment of tobacco use from Medical or the smoking window | asks no permission, on purpose | asks for Edit EHR Event | to close, by the API (8) |
+| Giving a sent summary of care its referral | goes with the Chart, on purpose | asks for Edit EHR Event | to close, by the API (8) |
 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
 | Scan in a new amendment without words | the amendment is stored | the service refuses one without words | to close, by the API (10) |
 | A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (12) |
@@ -173,7 +173,7 @@ matched, which lab message is older, the counts and texts of the value-set impor
 6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area): still refused at `527b3abb` (`documents.rs:77`).
 7. `createEhrMeasureEvent`: no patient for `ClinicalInterventionRules`, `PatientList`, `DrugDrugInteractChecking`, `DrugFormularyChecking`, `ProtectElectHealthInfo`, `ImmunizationRegistries` and `SyndromicSurveillance`; for the last five
    the API writes the line of a changed explanation, and the window none (`FormEhrMeasureEventEdit`).
-8. `updateEhrMeasureEvent` without `EhrMeasureEventEdit`: `FKey` alone of a `SummaryOfCareProvidedToDr`, and a `TobaccoUseAssessed` with `ChartModule`.
+8. `updateEhrMeasureEvent` without `EhrMeasureEventEdit`: `FKey` alone of a `SummaryOfCareProvidedToDr`, with `ChartModule`. An assessment of tobacco use asks for `EhrMeasureEventEdit` in the program too ([ANS-ACCESS](ANS-ACCESS.md#six-permissions)).
 9. `ehraptobses`: for whoever may read the appointment; they are edited from there.
 10. `createEhrAmendment`: blank `SourceName` and `Description`, for an amendment that is stored for its scan; an update does not make them blank.
 11. ~~`saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`: serve them.~~ Served since `b716e25c` (`stored_files.rs`), as the program does it: a new name, the time it was added, no line in the Audit Trail.

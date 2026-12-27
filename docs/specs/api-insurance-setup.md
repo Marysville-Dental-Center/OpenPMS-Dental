@@ -571,7 +571,7 @@ deleted only after every call succeeded.
 
 ### S16. Canadian carrier list (OpenPmsDentalBusiness/Misc/ItransNCpl.cs:134) → `importCanadianCarriers`
 
-Hourly at a computer whose default clearinghouse is ITRANS 2.0, and by hand from Carriers. The program (which alone can reach the vendor's program) sends the list; the API
+Hourly at a computer whose default clearinghouse is ITRANS 2.0, and by hand from Carriers (CarrierCreate, [2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26)). The program (which alone can reach the vendor's program) sends the list; the API
 inserts and updates as lines 137-258 (automatic: `UserNum` 0). Log CarrierCreate `Carrier X imported automatically.` Signal by hand only today: always. What a carrier of the list lacks stays as it is stored, or empty for a new one (bug 65).
 
 ### S17. The fee tools (FRM/FormFeeSchedTools.cs) → `startFeeToolRun`, `getFeeToolRun`, `cancelFeeToolRun`
@@ -694,7 +694,7 @@ Not used by the program, for other clients only: `createBenefit`, `updateBenefit
 | `coverPatients` | `POST /patplans/Cover` | none (InsPlanEdit for a new plan, CarrierCreate for a carrier) | S11, S12 |
 | `importInsPlanMember` | `POST /insplans/ImportMember` | InsPlanEdit | S14 |
 | `applyTrojanPlan`, `dropTrojanPlan` | `POST /insplans/Trojan...` | none today | S15 |
-| `importCanadianCarriers` | `POST /carriers/ImportCanadian` | none today | S16 |
+| `importCanadianCarriers` | `POST /carriers/ImportCanadian` | CarrierCreate by hand; none for the hourly update | S16 |
 | `repairInsSubPlan` | `POST /inssubs/{InsSubNum}/RepairPlan` | none | 3.4; answers `Valid`, `Deleted`, `BlankPlan` |
 | `changeInsPlansFeeSched`, `changeInsPlansPlanType` | `POST /insplans/Change...` | InsPlanEdit | 3.3; plan numbers (all checked first), the new value, blue book on or off |
 | `setAllInsPlans` | `POST /insplans/SetAll` | Setup | one of `ClaimsUseUCR`, `CobRule`, `PlanType` |

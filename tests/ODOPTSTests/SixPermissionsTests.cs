@@ -1,0 +1,345 @@
+﻿// The owner's six permissions of 2026-12-26 (docs/port-notes/ANS-ACCESS.md): what a user without each can still see, and what they can't do.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace ODOPTSTests {
+	[TestClass]
+	public class SixPermissionsTests {
+		private static readonly DialogResult[] OK_AND_YES={ DialogResult.OK,DialogResult.Yes };
+
+		[TestInitialize]
+		public void Begin() {
+			ScratchDb.Begin();
+			Cache.Refresh(InvalidType.AllLocal);
+		}
+
+		[TestCleanup]
+		public void Cleanup() {
+			Security.CurUser=Userods.GetUser(1)??new Userod { UserNum=1,UserName="Synthetic" };
+		}
+
+		private static void LogInWith(params EnumPermType[] arrayPermTypes) {
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(arrayPermTypes));
+		}
+
+		private static void AssertAsksFor(EnumPermType permType,List<string> listMessages) {
+			Assert.IsTrue(listMessages.Any(x => x.Contains("Not authorized") && x.Contains(GroupPermissions.GetDesc(permType))),string.Join(" | ",listMessages));
+		}
+
+		private static string Count(string tableAndWhere) {
+			return DataCore.GetScalar("SELECT COUNT(*) FROM "+tableAndWhere);
+		}
+
+		#region 1. A referral source's communication entries
+		///<summary>null: a new source. Returns the entries shown and the grid's title. actionShown runs while the window is open.</summary>
+		private static (int count,string title,List<string> listMessages,int countWindows) ShowReferral(Referral? referral,Action<FrmReferralEdit> actionShown) {
+			int count=-1;
+			string title="";
+			int countWindows=0;
+			List<string> listMessages=AccessRig.Run(() => {
+				FrmReferralEdit frmReferralEdit=new FrmReferralEdit(referral?.Copy()??new Referral()) { IsNew=referral==null };
+				frmReferralEdit.Show();
+				Form form=AccessRig.Get<Form>(frmReferralEdit,"_formFrame");
+				form.Location=new System.Drawing.Point(-10000,-10000);
+				Application.DoEvents();
+				try {
+					WpfControls.UI.Grid grid=AccessRig.Get<WpfControls.UI.Grid>(frmReferralEdit,"gridComm");
+					count=grid.ListGridRows.Count;
+					title=grid.Title;
+					actionShown(frmReferralEdit);
+				}
+				finally {
+					form.Close();
+				}
+			},OK_AND_YES,form => {
+				countWindows++;
+				form.Close();
+			});
+			return (count,title,listMessages,countWindows);
+		}
+
+		[TestMethod]
+		public void ReferralEntries_AreReadAndChangedWithReferralEditOnly() {
+			Referral referral=new Referral { LName=AccessRig.NewName("Sampleton"),FName="Lee" };
+			Referrals.Insert(referral);
+			Referrals.RefreshCache();
+			Commlogs.Insert(new Commlog { ReferralNum=referral.ReferralNum,CommDateTime=DateTime.Now,Note="Asked for a brochure",UserNum=1,CommReferralBehavior=EnumCommReferralBehavior.None });
+			void Open(FrmReferralEdit frmReferralEdit) {
+				AccessRig.Get<WpfControls.UI.Grid>(frmReferralEdit,"gridComm").SetSelected(0,true);
+				AccessRig.Call(frmReferralEdit,"gridComm_CellDoubleClick");
+			}
+			void Add(FrmReferralEdit frmReferralEdit) {
+				AccessRig.Call(frmReferralEdit,"butAddComm_Click");
+			}
+			LogInWith(EnumPermType.ReferralAdd,EnumPermType.CommlogCreate,EnumPermType.CommlogEdit);
+			(int count,string title,List<string> listMessages,int countWindows) result=ShowReferral(referral,Add);
+			Assert.AreEqual(0,result.count);
+			StringAssert.EndsWith(result.title,"Not authorized");
+			AssertAsksFor(EnumPermType.ReferralEdit,result.listMessages);
+			Assert.AreEqual(0,result.countWindows);
+			LogInWith(EnumPermType.ReferralEdit);
+			result=ShowReferral(referral,Add);
+			Assert.AreEqual(1,result.count);
+			Assert.IsFalse(result.title.Contains("Not authorized"),result.title);
+			Assert.AreEqual(1,result.countWindows);
+			result=ShowReferral(referral,Open);
+			Assert.AreEqual(1,result.countWindows);
+			Assert.AreEqual("1",Count("commlog WHERE ReferralNum="+POut.Long(referral.ReferralNum)));
+		}
+
+		///<summary>A source that is being added gets its entries from whoever may add it.</summary>
+		[TestMethod]
+		public void ReferralEntries_OfANewSource_AreAddedWithReferralAddToo() {
+			foreach((EnumPermType permType,int countWindowsExpected) in new[] { (EnumPermType.ReferralAdd,1),(EnumPermType.ReferralEdit,1),(EnumPermType.CommlogCreate,0) }) {
+				LogInWith(permType);
+				(int count,string title,List<string> listMessages,int countWindows) result=ShowReferral(null,x => AccessRig.Call(x,"butAddComm_Click"));
+				Assert.AreEqual(countWindowsExpected,result.countWindows,permType.ToString());
+				Assert.AreEqual(countWindowsExpected==0,result.title.Contains("Not authorized"),permType.ToString());
+			}
+		}
+		#endregion
+
+		#region 2. A claim's attachments by right-click
+		[TestMethod]
+		public void ClaimAttachments_ByRightClick_AskClaimView() {
+			foreach(Func<Control> funcModule in new Func<Control>[] { () => new ControlAccount(),() => new ControlTreat() }) {
+				bool Ask(out List<string> listMessages) {
+					bool isAllowed=false;
+					listMessages=AccessRig.Run(() => {
+						using Control control=funcModule();
+						MethodInfo? methodInfo=control.GetType().GetMethod("ValidateRightClickDXC",BindingFlags.Instance|BindingFlags.NonPublic);
+						Assert.IsNotNull(methodInfo);
+						isAllowed=(bool)methodInfo!.Invoke(control,new object[] { new Claim { ClaimStatus="S" } })!;
+					});
+					return isAllowed;
+				}
+				LogInWith(EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ClaimSend);
+				Assert.IsFalse(Ask(out List<string> listMessagesWithout));
+				AssertAsksFor(EnumPermType.ClaimView,listMessagesWithout);
+				LogInWith(EnumPermType.ClaimView);
+				Assert.IsTrue(Ask(out List<string> listMessagesWith),string.Join(" | ",listMessagesWith));
+			}
+		}
+
+		///<summary>Each of the four menu items of both modules asks it: Snip, Select Image, Paste and History.</summary>
+		[TestMethod]
+		public void ClaimAttachments_EveryMenuItemAsks() {
+			foreach(string file in new[] { "ControlAccount.cs","ControlTreat.cs" }) {
+				string code=File.ReadAllText(ScratchDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules",file)));
+				List<string> listOpen=Regex.Split(code,@"\r?\n\t\t(?=private |public |protected |internal )").Where(x => Regex.IsMatch(x,@"new (FormClaimAttachSnipDXC|FormImagePickerDXC|FormClaimAttachPasteDXC|FormClaimAttachHistory)\(")).ToList();
+				Assert.IsTrue(listOpen.Count>=4,file+": "+listOpen.Count);
+				foreach(string method in listOpen) {
+					StringAssert.Contains(method,"if(!ValidateRightClickDXC(",file);
+				}
+			}
+		}
+		#endregion
+
+		#region 3. Req in Edit Appointment
+		[TestMethod]
+		public void AppointmentRequirements_AskWhatChangingTheAppointmentAsks() {
+			Patient patient=PatientT.CreatePatient(AccessRig.NewName("Req"));
+			long provNum=PrefC.GetLong(PrefName.PracticeDefaultProv);
+			Operatory operatory=OperatoryT.CreateOperatory(AccessRig.NewName("Op"),AccessRig.NewName("Op"),provDentist:provNum);
+			bool IsReqOn(ApptStatus apptStatus,EnumPermType permType) {
+				Appointment appointment=AppointmentT.CreateAppointment(patient.PatNum,DateTime.Today.AddDays(apptStatus==ApptStatus.Complete ? -1 : 1).AddHours(9),operatory.OperatoryNum,provNum,aptStatus:apptStatus);
+				LogInWith(EnumPermType.AppointmentsModule,permType);
+				bool isOn=false;
+				AccessRig.Run(() => {
+					using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);
+					AccessRig.Call(formApptEdit,"FormApptEdit_Load");
+					isOn=AccessRig.Get<Control>(formApptEdit,"butRequirement").Enabled;
+				});
+				return isOn;
+			}
+			Assert.IsFalse(IsReqOn(ApptStatus.Scheduled,EnumPermType.AppointmentCompleteEdit));
+			Assert.IsTrue(IsReqOn(ApptStatus.Scheduled,EnumPermType.AppointmentEdit));
+			Assert.IsFalse(IsReqOn(ApptStatus.Complete,EnumPermType.AppointmentEdit));
+			Assert.IsTrue(IsReqOn(ApptStatus.Complete,EnumPermType.AppointmentCompleteEdit));
+		}
+		#endregion
+
+		#region 4. The import of the Canadian carrier list
+		[TestMethod]
+		public void CanadianCarrierList_IsImportedWithCarrierCreateOnly() {
+			bool IsImportOn(EnumPermType permType) {
+				LogInWith(permType);
+				bool isOn=false;
+				AccessRig.Run(() => {
+					using FormCarriers formCarriers=new FormCarriers();
+					AccessRig.Call(formCarriers,"FormCarriers_Load");
+					isOn=AccessRig.Get<Control>(formCarriers,"butItransUpdateCarriers").Enabled;
+				});
+				return isOn;
+			}
+			Assert.IsFalse(IsImportOn(EnumPermType.CarrierEdit));
+			Assert.IsTrue(IsImportOn(EnumPermType.CarrierCreate));
+		}
+		#endregion
+
+		#region 5. EHR measure events
+		private static long InsertEvent(long patNum,EhrMeasureEventType ehrMeasureEventType) {
+			return EhrMeasureEvents.Insert(new EhrMeasureEvent { PatNum=patNum,EventType=ehrMeasureEventType,DateTEvent=DateTime.Now,MoreInfo="Before" });
+		}
+
+		///<summary>The lists of the six EHR windows.</summary>
+		[TestMethod]
+		public void MeasureEvents_AreDeletedFromTheEhrWindowsWithEhrMeasureEventEditOnly() {
+			Patient patient=PatientT.CreatePatient(AccessRig.NewName("Ehr"));
+			(Func<Form> funcForm,string load,string grid,EhrMeasureEventType ehrMeasureEventType)[] arrayWindows={
+				(() => new FormEhrReminders { PatCur=patient },"FormReminders_Load","gridProvided",EhrMeasureEventType.ReminderSent),
+				(() => new FormEhrClinicalSummary { PatCur=patient },"FormClinicalSummary_Load","gridEHRMeasureEvents",EhrMeasureEventType.ClinicalSummaryProvidedToPt),
+				(() => new FormEhrElectronicCopy { PatCur=patient },"FormElectronicCopy_Load","gridMain",EhrMeasureEventType.ElectronicCopyProvidedToPt),
+				(() => new FormEhrEduResourcesPat { patCur=patient },"FormEduResourcesPat_Load","gridProvided",EhrMeasureEventType.EducationProvided),
+				(() => new FormMedicationReconcile { PatientCur=patient },"FormMedicationReconcile_Load","gridReconcileEvents",EhrMeasureEventType.MedicationReconcile),
+				(() => new FormEhrSummaryOfCare { PatCur=patient },"FormSummaryOfCare_Load","gridSent",EhrMeasureEventType.SummaryOfCareProvidedToDr),
+			};
+			foreach((Func<Form> funcForm,string load,string grid,EhrMeasureEventType ehrMeasureEventType) in arrayWindows) {
+				long ehrMeasureEventNum=InsertEvent(patient.PatNum,ehrMeasureEventType);
+				string name="";
+				List<string> Delete() {
+					return AccessRig.Run(() => {
+						using Form form=funcForm();
+						name=form.GetType().Name;
+						AccessRig.Call(form,load);
+						AccessRig.Get<GridOD>(form,grid).SetSelected(0,true);
+						AccessRig.Call(form,"butDelete_Click");
+					});
+				}
+				LogInWith(EnumPermType.ChartModule);
+				List<string> listMessages=Delete();
+				Assert.AreEqual("1",Count("ehrmeasureevent WHERE EhrMeasureEventNum="+POut.Long(ehrMeasureEventNum)),name);
+				AssertAsksFor(EnumPermType.EhrMeasureEventEdit,listMessages);
+				LogInWith(EnumPermType.EhrMeasureEventEdit);
+				listMessages=Delete();
+				Assert.AreEqual("0",Count("ehrmeasureevent WHERE EhrMeasureEventNum="+POut.Long(ehrMeasureEventNum)),name+": "+string.Join(" | ",listMessages));
+			}
+		}
+
+		///<summary>Its own window opens to look, from Medical, the smoking window and EHR; Save and Delete ask.</summary>
+		[TestMethod]
+		public void MeasureEvent_IsChangedInItsWindowWithEhrMeasureEventEditOnly() {
+			Patient patient=PatientT.CreatePatient(AccessRig.NewName("Ehr"));
+			long ehrMeasureEventNum=InsertEvent(patient.PatNum,EhrMeasureEventType.TobaccoUseAssessed);
+			List<string> Do(string handler) {
+				return AccessRig.Run(() => {
+					using FormEhrMeasureEventEdit formEhrMeasureEventEdit=new FormEhrMeasureEventEdit(EhrMeasureEvents.GetPatientData(patient.PatNum).Single());
+					AccessRig.Call(formEhrMeasureEventEdit,"FormEhrMeasureEventEdit_Load");
+					AccessRig.Get<Control>(formEhrMeasureEventEdit,"textMoreInfo").Text="After";
+					AccessRig.Call(formEhrMeasureEventEdit,handler);
+				});
+			}
+			string GetMoreInfo() {
+				return AccessRig.Value("ehrmeasureevent","MoreInfo","EhrMeasureEventNum",ehrMeasureEventNum);
+			}
+			LogInWith(EnumPermType.ChartModule);
+			AssertAsksFor(EnumPermType.EhrMeasureEventEdit,Do("butSave_Click"));
+			AssertAsksFor(EnumPermType.EhrMeasureEventEdit,Do("butDelete_Click"));
+			Assert.AreEqual("Before",GetMoreInfo());
+			LogInWith(EnumPermType.EhrMeasureEventEdit);
+			Do("butSave_Click");
+			Assert.AreEqual("After",GetMoreInfo());
+			Do("butDelete_Click");
+			Assert.AreEqual("0",Count("ehrmeasureevent WHERE EhrMeasureEventNum="+POut.Long(ehrMeasureEventNum)));
+		}
+		#endregion
+
+		#region 6. An unfinished insurance payment
+		///<summary>An unfinished payment of 100 with one claim attached, whose place in the list isn't stored yet.</summary>
+		private static (ClaimPayment claimPayment,long claimNum) NewPartialPayment(DateTime dateCheck) {
+			Patient patient=PatientT.CreatePatWithProcAndClaim(DateTime.Today.AddDays(-20),procFee:100);
+			long claimNum=PIn.Long(DataCore.GetScalar("SELECT ClaimNum FROM claim WHERE PatNum="+POut.Long(patient.PatNum)));
+			ClaimPayment claimPayment=ClaimPaymentT.CreateClaimPayment(dateCheck,100,"1234","","","Example Dental Plan",dateCheck,0,0,0,isPartial:true);
+			DataCore.NonQ("UPDATE claim SET ClaimStatus='R' WHERE ClaimNum="+POut.Long(claimNum));
+			DataCore.NonQ("UPDATE claimproc SET Status="+POut.Int((int)ClaimProcStatus.Received)+",InsPayAmt=40,PaymentRow=0,ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+" WHERE ClaimNum="+POut.Long(claimNum));
+			Assert.AreNotEqual("0",Count("claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)));
+			return (claimPayment,claimNum);
+		}
+
+		private static List<string> WithBatch(ClaimPayment claimPayment,Action<FormClaimPayBatch> action,Action<Form>? actionWindow=null) {
+			return AccessRig.Run(() => {
+				using FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(ClaimPayments.GetOne(claimPayment.ClaimPaymentNum));
+				formClaimPayBatch.IsFromClaim=true;//as Edit Claim opens it
+				AccessRig.Call(formClaimPayBatch,"FormClaimPayEdit_Load");
+				action(formClaimPayBatch);
+			},OK_AND_YES,actionWindow);
+		}
+
+		private static string GetPaymentRow(ClaimPayment claimPayment) {
+			return DataCore.GetScalar("SELECT MAX(PaymentRow) FROM claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum));
+		}
+
+		[TestMethod]
+		public void PartialPayment_IsChangedWithInsPayCreateOrInsPayEdit_AndOthersCanLook() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			string GetOn(params EnumPermType[] arrayPermTypes) {
+				LogInWith(arrayPermTypes);
+				string on="";
+				WithBatch(claimPayment,formClaimPayBatch => {
+					Assert.AreEqual(1,AccessRig.Get<GridOD>(formClaimPayBatch,"gridAttached").ListGridRows.Count,"who may look sees the claim");
+					on=string.Join(" ",new[] { "butDelete","butAttach","butDetach" }.Where(x => AccessRig.Get<Control>(formClaimPayBatch,x).Enabled));
+				});
+				return on;
+			}
+			Assert.AreEqual("",GetOn(EnumPermType.ClaimView));
+			Assert.AreEqual("0",GetPaymentRow(claimPayment),"looking writes nothing");
+			Assert.AreEqual("butDelete butAttach butDetach",GetOn(EnumPermType.ClaimView,EnumPermType.InsPayCreate));
+			Assert.AreEqual("1",GetPaymentRow(claimPayment));
+			Assert.AreEqual("butDelete butAttach butDetach",GetOn(EnumPermType.ClaimView,EnumPermType.InsPayEdit));
+		}
+
+		///<summary>Edit insurance payments has a date limit, which counts here as for a finished payment.</summary>
+		[TestMethod]
+		public void PartialPayment_OlderThanTheDateLimit_IsNotChangedWithInsPayEdit() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today.AddDays(-15));
+			long userGroupNum=UserGroups.Insert(new UserGroup { Description=AccessRig.NewName("group ") });
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ClaimView });
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.InsPayEdit,NewerDays=5 });
+			UserGroups.RefreshCache();
+			GroupPermissions.RefreshCache();
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,userGroupNum);
+			WithBatch(claimPayment,formClaimPayBatch => Assert.IsFalse(AccessRig.Get<Control>(formClaimPayBatch,"butDelete").Enabled));
+		}
+
+		///<summary>A double click on an outstanding claim opens it; OK attaches it only for who may change the payment.</summary>
+		[TestMethod]
+		public void PartialPayment_AnOutstandingClaimThatIsOpened_IsNotAttachedByWhoOnlyLooks() {
+			string OpenAndCountAttached(params EnumPermType[] arrayPermTypes) {
+				(ClaimPayment claimPayment,long claimNumAttached)=NewPartialPayment(DateTime.Today);
+				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum=0 WHERE ClaimNum="+POut.Long(claimNumAttached));//outstanding now
+				LogInWith(arrayPermTypes);
+				int countWindows=0;
+				WithBatch(claimPayment,formClaimPayBatch => {
+					GridOD gridOut=AccessRig.Get<GridOD>(formClaimPayBatch,"gridOut");
+					gridOut.BeginUpdate();
+					gridOut.ListGridRows.Clear();
+					gridOut.ListGridRows.Add(new GridRow { Tag=new ClaimPaySplit { ClaimNum=claimNumAttached } });
+					gridOut.EndUpdate();
+					AccessRig.Call(formClaimPayBatch,"gridOut_CellDoubleClick",gridOut,new ODGridClickEventArgs(0,0,MouseButtons.Left));
+				},form => {
+					countWindows++;
+					Assert.IsInstanceOfType(form,typeof(FormClaimEdit));
+					form.DialogResult=DialogResult.OK;
+				});
+				Assert.AreEqual(1,countWindows);
+				return Count("claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum));
+			}
+			Assert.AreEqual("0",OpenAndCountAttached(EnumPermType.ClaimView));
+			Assert.AreEqual("1",OpenAndCountAttached(EnumPermType.ClaimView,EnumPermType.InsPayCreate));
+		}
+		#endregion
+	}
+}

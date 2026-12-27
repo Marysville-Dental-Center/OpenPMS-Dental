@@ -97,6 +97,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.EhrMeasureEventEdit)) {
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
@@ -106,6 +109,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.EhrMeasureEventEdit)) {
+				return;
+			}
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
