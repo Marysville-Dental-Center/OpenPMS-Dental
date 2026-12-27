@@ -21,7 +21,7 @@ using UnitTestsCore;
 
 namespace BPROCTests {
 	[TestClass]
-	public class FormImportStopsDbTests {
+	public partial class FormImportStopsDbTests {
 		private const BindingFlags MEMBER=BindingFlags.Instance|BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
 		private long _patNum;
 

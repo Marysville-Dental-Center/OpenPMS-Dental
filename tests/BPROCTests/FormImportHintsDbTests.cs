@@ -1,0 +1,152 @@
+// What a form's import points out: a name that looks almost like one the patient or the practice's list has (docs/specs/api-chart-clinical.md, 4.18). In the import window, and for an eForm that is
+// imported by itself in the message to staff and the Audit Trail. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using DataConnectionBase;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace BPROCTests {
+	public partial class FormImportStopsDbTests {
+		///<summary>The row that adds this name: "entered | import | ticked".</summary>
+		private static string GetRowAdded(GridOD gridOD,string name,int column=2) {
+			GridRow gridRow=gridOD.ListGridRows.Single(x => x.Cells[1].Text=="" && x.Cells[column].Text==name);
+			return string.Join(" | ",gridRow.Cells.Skip(2).Select(x => x.Text));
+		}
+
+		///<summary>A line of the sheet where the patient types a medication.</summary>
+		private static SheetField MedTyped(int number,string name) {
+			return new SheetField { FieldType=SheetFieldType.InputField,FieldName="inputMed"+number,FieldValue=name };
+		}
+
+		private static string HintPat(string name) {
+			return "\r\nLooks almost like \""+name+"\", which the patient has.";
+		}
+
+		private static string HintList(string name) {
+			return "\r\nLooks almost like \""+name+"\" in the list.";
+		}
+
+		///<summary>A misspelled medication is still stopped and added as the form says: the hint is only shown.</summary>
+		[TestMethod]
+		public void EForm_AMedicationAlmostLikeThePatients_HasAHint_AndNothingElseChanges() {
+			MedicationPat medicationPat=NewMed("Zolvatine 200 mg");
+			List<string> listRequest=Import(NewMedForm(null,("Zolvatin","")),action:(form,grid) => {
+				Assert.AreEqual("Zolvatin | (add)"+HintPat("Zolvatine 200 mg")+" | X",GetRowAdded(grid,"Zolvatin"));
+				Assert.AreEqual("Zolvatine 200 mg | (removed) | (mark inactive) | X",GetRow(grid,"Zolvatine 200 mg"));
+				Click(form,grid,x => x.Cells[2].Text=="Zolvatin");
+				Assert.AreEqual("Zolvatin | (tick to add)"+HintPat("Zolvatine 200 mg")+" | ",GetRowAdded(grid,"Zolvatin"));
+				Click(form,grid,x => x.Cells[2].Text=="Zolvatin");
+			});
+			CollectionAssert.AreEqual(new[] { "Stop "+medicationPat.MedicationPatNum,"Add Zolvatin" },listRequest);
+			Assert.IsFalse(IsTaken(medicationPat));
+			Assert.AreEqual("Zolvatin",MedicationPats.Refresh(_patNum,includeDiscontinued:false).Single().MedDescript);
+		}
+
+		///<summary>Two real medicines that look alike, one in the chart and both on the form.</summary>
+		[TestMethod]
+		public void EForm_ADifferentMedicineThatLooksAlike_HasAHint_AndIsAdded() {
+			MedicationPat medicationPat=NewMed("Hydralazine","25 mg");
+			Import(NewMedForm(null,("Hydralazine","25 mg"),("Hydroxyzine","10 mg")),action:(form,grid) =>
+				Assert.AreEqual("Hydroxyzine (10 mg) | (add)"+HintPat("Hydralazine")+" | X",GetRowAdded(grid,"Hydroxyzine (10 mg)")));
+			Assert.IsTrue(IsTaken(medicationPat));
+			CollectionAssert.AreEquivalent(new[] { "Hydralazine","Hydroxyzine" },MedicationPats.Refresh(_patNum,includeDiscontinued:false).Select(x => x.MedDescript).ToList());
+		}
+
+		///<summary>The practice's list has the name: found, and nothing to say. It has almost the name: the entry would come in beside it, as text.</summary>
+		[TestMethod]
+		public void EForm_NamesAlmostLikeOnesInTheList_HaveAHint() {
+			MedicationT.CreateMedication("Quorimavene");
+			MedicationT.CreateMedication("Quorimavane");
+			Medications.RefreshCache();
+			GetAllergyDefNum("Brellipollen");
+			GetDiseaseDefNum("Morvathitis");
+			AllergyDefs.Insert(new AllergyDef { Description="Hiddenbrelpollen",IsHidden=true });
+			EForm eForm=NewMedForm(null,("quorimavene",""),("Quorimavenne",""));
+			eForm.ListEFormFields.AddRange(new[] { Typed("allergiesOther","Brelipollen, Hiddenbrelpolen"),Typed("problemsOther","Morvatitis") });
+			Import(eForm,action:(form,grid) => {
+				Assert.AreEqual("quorimavene | (add) | X",GetRowAdded(grid,"quorimavene"));
+				Assert.AreEqual("Quorimavenne | (add)\r\nLooks almost like \"Quorimavene\", \"Quorimavane\" in the list. | X",GetRowAdded(grid,"Quorimavenne"));
+				Assert.AreEqual("Brelipollen | (add)"+HintList("Brellipollen")+" | X",GetRowAdded(grid,"Brelipollen"));
+				Assert.AreEqual("Hiddenbrelpolen | (add) | X",GetRowAdded(grid,"Hiddenbrelpolen"));//a hidden name is not offered
+				Assert.AreEqual("Morvatitis | (add)"+HintList("Morvathitis")+" | X",GetRowAdded(grid,"Morvatitis"));
+			},isImported:false);
+		}
+
+		///<summary>The patient's entries that were made as Other are compared by their text, and a check box's name too.</summary>
+		[TestMethod]
+		public void EForm_NamesAlmostLikeATextUnderOther_HaveAHint() {
+			NewAllergy("Other","Kestrilene");
+			NewProblem("Other","Vastigoria");
+			Import(NewEForm(Field("allergy:Kestriline","X"),Typed("problemsOther","Vastigoria, Vastigora")),action:(form,grid) => {
+				Assert.AreEqual("Kestriline | (add)"+HintPat("Kestrilene")+" | X",GetRowAdded(grid,"Kestriline"));
+				Assert.AreEqual("Vastigora | (add)"+HintPat("Vastigoria")+" | X",GetRowAdded(grid,"Vastigora"));
+			},isImported:false);
+		}
+
+		///<summary>A sheet: what is typed under medications, before and after staff pick one from the list, and a Yes box.</summary>
+		[TestMethod]
+		public void Sheet_NamesAlmostLikeThePatients_HaveAHint() {
+			NewMed("Dorvexamine");
+			NewAllergy("Other","Tamberlite");
+			Import(null,NewSheet(MedTyped(1,"Dorvexamin"),Box("checkMed1","Y",isChecked:false),Box("allergy:Tamberlitte","Y"),Box("allergy:Tamberlita","N")),action:(form,grid) => {
+				GridRow gridRow=grid.ListGridRows.Single(x => x.Cells[0].Text=="Dorvexamin");
+				Assert.AreEqual("[double click to pick]"+HintPat("Dorvexamine"),gridRow.Cells[3].Text);
+				Assert.AreEqual("Y"+HintPat("Tamberlite"),grid.ListGridRows.Single(x => x.Cells[0].Text=="Tamberlitte").Cells[3].Text);
+				Assert.IsFalse(grid.ListGridRows.Single(x => x.Cells[0].Text=="Tamberlita").Cells[3].Text.Contains("Looks"),"A No adds nothing.");
+			},isImported:false);
+		}
+
+		///<summary>Bug 122: a medication typed on a sheet, that staff pick from the list and the patient has already, was added a second time.</summary>
+		[TestMethod]
+		public void Sheet_AMedicationPickedThatThePatientHas_IsNotAddedAgain() {
+			Medication medication=MedicationT.CreateMedication(Unique("Picked"));
+			Medications.RefreshCache();
+			NewMed("",medication:medication);
+			Import(null,NewSheet(MedTyped(1,"typed by hand"),Box("checkMed1","Y",isChecked:false)),action:(form,grid) => PickMedication(form,medication));
+			Assert.AreEqual(1,MedicationPats.Refresh(_patNum,includeDiscontinued:false).Count);
+		}
+
+		///<summary>What the double-click does after the choice in the list of medications.</summary>
+		private static void PickMedication(OpenPmsDental.FormSheetImport formSheetImport,Medication medication) {
+			object importRow=((System.Collections.IList)typeof(OpenPmsDental.FormSheetImport).GetField("_listImportRows",MEMBER)!.GetValue(formSheetImport)!).Cast<object>()
+				.Single(x => (string?)x.GetType().GetField("FieldName")!.GetValue(x)=="typed by hand");
+			void Set(string name,object value) => importRow.GetType().GetField(name)!.SetValue(importRow,value);
+			Set("ImpValDisplay","Y");
+			Set("ImpValObj",medication.MedicationNum);
+			Set("FieldDisplay",medication.MedName);
+			((SheetField)importRow.GetType().GetField("NewValObj")!.GetValue(importRow)!).FieldValue=medication.MedName;
+			Set("DoImport",true);
+		}
+
+		///<summary>An eForm that is imported by itself adds what was typed, as before; the user who saved it is told, and the Audit Trail has it.</summary>
+		[TestMethod]
+		public void EForm_ByItself_AddsTheNames_AndTellsStaffWhatToCheck() {
+			NewAllergy("Fenwickine");
+			GetDiseaseDefNum("Lorribundosis");
+			EForm eForm=NewEForm(Typed("allergiesOther","Fenwikine, fenwickine"),Typed("problemsOther","Lorribundosys"));
+			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
+			List<string> listChanges=EFormImport.ImportAutoFields(eForm,out List<string> listNotImported);
+			CollectionAssert.AreEqual(new[] { "Allergy added: Other (Fenwikine)","Problem added: Other (Lorribundosys)" },listChanges);
+			CollectionAssert.AreEqual(new[] { "Check the name of allergy \"Fenwikine\". Looks almost like \"Fenwickine\", which the patient has.",
+				"Check the name of problem \"Lorribundosys\". Looks almost like \"Lorribundosis\" in the list." },listNotImported);
+			Assert.AreEqual("These names may be misspelled, or be in the chart twice:\r\n"+string.Join("\r\n",listNotImported),EFormImport.GetNotImportedMessage(listNotImported));
+			string logText=DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString()!;
+			StringAssert.EndsWith(logText,": 2 change(s).\r\n"+string.Join("\r\n",listNotImported));
+		}
+
+		///<summary>What was not imported is still said first, and in its own words.</summary>
+		[TestMethod]
+		public void EForm_ByItself_TheMessageKeepsWhatWasNotImportedApart() {
+			string skipped=EFormImport.GetAllergyNotImportedText("Synthetic pollen");
+			string check="Check the name of allergy \"Synthetic pollen\". Looks almost like \"Synthetic polen\" in the list.";
+			string message=EFormImport.GetNotImportedMessage(new List<string> { skipped,check });
+			Assert.AreEqual(EFormImport.GetNotImportedMessage(new List<string> { skipped })+"\r\n\r\nThese names may be misspelled, or be in the chart twice:\r\n"+check,message);
+			StringAssert.StartsWith(message,"Auto import did not add these entries to the chart:\r\n"+skipped+"\r\n\r\nUse Import on the form");
+		}
+	}
+}

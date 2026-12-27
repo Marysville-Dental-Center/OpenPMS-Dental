@@ -65,6 +65,34 @@ namespace OpenPmsDentalBusiness {
 			return "Problems not set inactive (No to \"Other\", and the patient has several)";
 		}
 
+		///<summary>The start of the line of a name that looks almost like another one. It says nothing of whether the entry was imported: it may have been, or not.</summary>
+		private const string CHECK_NAME="Check the name of ";
+
+		///<summary>What to check of the names that a form adds by itself, before it is imported (docs/specs/api-chart-clinical.md, 4.18). It changes nothing.</summary>
+		private static List<string> GetNamesToCheck(EForm eForm,List<EFormField> listEFormFields,long patNum) {
+			List<string> listLines=new List<string>();
+			if(!listEFormFields.Exists(x => x.DbLink.StartsWith("allerg",StringComparison.Ordinal) || x.DbLink.StartsWith("problem",StringComparison.Ordinal))) {
+				return listLines;
+			}
+			List<Allergy> listAllergies=Allergies.GetAll(patNum,showInactive:false);
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
+			List<Disease> listDiseases=Diseases.Refresh(patNum,showActiveOnly:true);
+			Api.ImportHealthHistoryRequest request=Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,eForm.ListEFormFields,listAllergies,listAllergyDefs,listDiseases,
+				DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther());
+			AddNamesToCheck(listLines,"allergy",request.Allergies.Select(x => x.Name),NameLikeness.GetNames(listAllergies,listAllergyDefs),NameLikeness.GetListNames(listAllergyDefs));
+			AddNamesToCheck(listLines,"problem",request.Problems.Select(x => x.Name),NameLikeness.GetNames(listDiseases),NameLikeness.GetListNamesProblems());
+			return listLines;
+		}
+
+		private static void AddNamesToCheck(List<string> listLines,string kind,IEnumerable<string> listNames,List<string> listNamesPat,List<string> listNamesList) {
+			foreach(string name in listNames.Where(x => !string.IsNullOrEmpty(x))) {//what is stopped has no name
+				string hint=NameLikeness.GetHint(name,listNamesPat,listNamesList,isMedication:false);
+				if(hint!="") {
+					listLines.Add(CHECK_NAME+kind+" \""+name+"\". "+hint);
+				}
+			}
+		}
+
 		///<summary>The fields that stop something before those that add, so that nothing is stopped that the same form adds.</summary>
 		internal static List<EFormField> OrderStopsFirst(List<EFormField> listEFormFields) {
 			return listEFormFields.OrderBy(x => x.DbLink.In("allergiesNone","problemsNone")
@@ -77,9 +105,22 @@ namespace OpenPmsDentalBusiness {
 			return "E-mail address not imported (it is already on another patient's chart)";
 		}
 
-		///<summary>The text shown to the user who saved the form when auto import skipped typed entries. Blank when it skipped none.</summary>
+		///<summary>The text shown to the user who saved the form when auto import skipped typed entries, or added a name that looks almost like another one. Blank when there is nothing to say.</summary>
 		public static string GetNotImportedMessage(List<string> listNotImported) {
 			if(listNotImported==null || listNotImported.Count==0) {
+				return "";
+			}
+			List<string> listNamesToCheck=listNotImported.FindAll(x => x.StartsWith(CHECK_NAME,StringComparison.Ordinal));
+			List<string> listMessages=new List<string>();
+			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x))));
+			if(listNamesToCheck.Count>0) {
+				listMessages.Add(Lans.g("EFormImport","These names may be misspelled, or be in the chart twice:")+"\r\n"+string.Join("\r\n",listNamesToCheck));
+			}
+			return string.Join("\r\n\r\n",listMessages.Where(x => x!=""));
+		}
+
+		private static string GetSkippedMessage(List<string> listNotImported) {
+			if(listNotImported.Count==0) {
 				return "";
 			}
 			if(listNotImported.All(x => x==GetAllergiesNotStoppedText() || x==GetProblemsNotStoppedText())) {
@@ -267,7 +308,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>ImportAutoFields, and listNotImported gets the typed allergies and problems that auto import skipped because they match no list
-		///entry while EFormImportAllergiesAsOther or EFormImportProblemsAsOther is off (ODOPTS). Those lines go in the form's EFormImport Audit Trail
+		///entry while EFormImportAllergiesAsOther or EFormImportProblemsAsOther is off (ODOPTS), and the names that look almost like another one. Those lines go in the form's EFormImport Audit Trail
 		///entry, apart from its count of changes, so a skipped entry is never dropped without a trace; the caller shows them to the user.</summary>
 		public static List<string> ImportAutoFields(EForm eForm,out List<string> listNotImported) {
 			listNotImported=new List<string>();
@@ -301,6 +342,7 @@ namespace OpenPmsDentalBusiness {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesPatient));
 				listChangesAll.AddRange(listChangesPatient);
 			}
+			List<string> listNamesToCheck=GetNamesToCheck(eForm,listEFormFields,patient.PatNum);
 			bool isHealthRouted=Api.Clinical.ClinicalCalls.IsOn();
 			if(isHealthRouted) {//MA-ROUTE-CHART: allergies and problems in one save, which writes a line in the security log for each list that changed
 				listChangesAll.AddRange(ImportHealthRouted(eForm,listEFormFields,patient.PatNum,listNotImported));
@@ -315,6 +357,7 @@ namespace OpenPmsDentalBusiness {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesProblems));
 				listChangesAll.AddRange(listChangesProblems);
 			}
+			listNotImported.AddRange(listNamesToCheck);
 			EFormField eFormFieldReferral=listEFormFields.Find(x => x.DbLink=="referredFrom");
 			if(eFormFieldReferral!=null && !isRouted) {
 				string changeReferral=ImportReferredFrom(patient.PatNum,eFormFieldReferral.ValueString);

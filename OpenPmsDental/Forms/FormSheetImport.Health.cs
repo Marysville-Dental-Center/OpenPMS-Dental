@@ -8,6 +8,59 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormSheetImport {
+		#region Names that look alike
+		///<summary>By kind (Allergy, Disease, MedicationPat): what the patient has now, and what the practice's list offers. Read once.</summary>
+		private readonly Dictionary<Type,(List<string> listNamesPat,List<string> listNamesList)> _dictionaryNames=new Dictionary<Type,(List<string>,List<string>)>();
+		///<summary>The grid is filled again with every click.</summary>
+		private readonly Dictionary<(Type type,string name),string> _dictionaryHints=new Dictionary<(Type,string),string>();
+
+		private (List<string> listNamesPat,List<string> listNamesList) GetNames(Type type) {
+			if(_dictionaryNames.TryGetValue(type,out (List<string>,List<string>) names)) {
+				return names;
+			}
+			if(type==typeof(Allergy)) {
+				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
+				names=(NameLikeness.GetNames(Allergies.GetAll(_patient.PatNum,showInactive:false),listAllergyDefs),NameLikeness.GetListNames(listAllergyDefs));
+			}
+			else if(type==typeof(Disease)) {
+				names=(NameLikeness.GetNames(Diseases.Refresh(_patient.PatNum,showActiveOnly:true)),NameLikeness.GetListNamesProblems());
+			}
+			else {
+				names=(NameLikeness.GetNames(MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:false)),NameLikeness.GetListNamesMeds());
+			}
+			_dictionaryNames.Add(type,names);
+			return names;
+		}
+
+		///<summary>The name that this row adds to the patient's allergies, problems or medications; null when it adds none.</summary>
+		private string GetNameAdded(ImportRow importRow) {
+			if(!IsHealthRow(importRow) || importRow.OldValObj!=null) {
+				return null;
+			}
+			if(EFormCur!=null) {
+				return importRow.TypeObj==typeof(MedicationPat) ? importRow.MedName : importRow.NewValDisplay;
+			}
+			if(importRow.ImpValObj is long) {
+				return importRow.FieldDisplay??importRow.FieldName;//typed by the patient; staff pick the medication
+			}
+			return importRow.ImpValDisplay=="Y" ? importRow.FieldName : null;
+		}
+
+		///<summary>What the grid says beside a name that looks almost like another one (docs/specs/api-chart-clinical.md, 4.18). It is only shown: it is no part of what the row imports.</summary>
+		private string GetNameHint(ImportRow importRow) {
+			string name=GetNameAdded(importRow);
+			if(string.IsNullOrWhiteSpace(name)) {
+				return "";
+			}
+			if(!_dictionaryHints.TryGetValue((importRow.TypeObj,name),out string hint)) {
+				(List<string> listNamesPat,List<string> listNamesList)=GetNames(importRow.TypeObj);
+				hint=NameLikeness.GetHint(name,listNamesPat,listNamesList,isMedication:importRow.TypeObj==typeof(MedicationPat));
+				_dictionaryHints.Add((importRow.TypeObj,name),hint);
+			}
+			return hint;
+		}
+		#endregion Names that look alike
+
 		#region Medical history sheet
 		private static string GetSheetMedName(MedicationPat medicationPat) {
 			return medicationPat.MedicationNum==0 ? medicationPat.MedDescript : Medications.GetDescription(medicationPat.MedicationNum);//as SheetFiller puts it on the sheet

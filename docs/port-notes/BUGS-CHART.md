@@ -185,6 +185,12 @@ WHERE a.StatusIsActive=1 AND EXISTS(SELECT 1 FROM allergy b
 They cannot tell a stop by the import from one by hand with the same date, nor a problem that None stopped, and one that was set active again since is not among them. What was left out and went on is not counted: nothing in the
 data tells it from a medication that was added after the form. A person compares the form with the chart.
 
+## What the import of a form points out
+
+The owner's choices of 2026-12-27; the rules and what is left open: [4.18 of the design](../specs/api-chart-clinical.md#4-saves). `NameLikeness` says whether two names look almost alike; the import window shows it in the row's Import Value
+(`GetNameHint`), never in what is sent or stored. An eForm that is imported by itself adds a line for each such name to what it could not import (`EFormImport.GetNamesToCheck`), directly and through the API alike: it is worked out in the
+program, before the import, from the same request. Tests: `NameLikenessTests` (the rule, with real medicines that are mixed up), `FormImportHintsDbTests` (the window and the import by itself).
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.

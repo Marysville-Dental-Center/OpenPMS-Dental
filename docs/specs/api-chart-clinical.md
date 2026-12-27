@@ -526,7 +526,7 @@ So Ibuprofen and Ibuprofin, Xanax and Zanax get a hint, and so do different medi
 names mean the same. Clonidine and Klonopin get none, nor do bupropion and buspirone: too much of the word differs. Among 176 much used medicines three pairs get one, so a hint stays rare.
 
 *An eForm that is imported by itself* (4.16, `EFormAuto`) does what it did without the hint. It makes no alert and no task; what it tells staff is the message to the user who saved the form and the form's line in the Audit Trail
-(permission `EFormImport`), with what was not imported. The hint is a line in both: `Check the name of allergy "Penicilin": it looks almost like "Penicillin" in the list.`
+(permission `EFormImport`), with what was not imported. The hint is a line in both: `Check the name of allergy "Penicilin". Looks almost like "Penicillin" in the list.`
 
 *Stops without a tick, decided.* A medication that the form lacks is ticked to be marked inactive only when the form is known to have shown it to the patient:
 
@@ -995,6 +995,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
      and a warning says that no OID is set up and where to set one up. Nothing sets one by itself: HL7 messages use the same one. **Fixed.**
 121. **W** The same, `GenerateCcdSectionFunctionalStatus`: the readable table showed a functional or cognitive problem that has only an ICD code by its name alone; its coded part had the code, and the table of the problems shows it.
      Both tables now take the text from one method. **Fixed.**
+122. **W** `F/FormSheetImport.cs`: a medication typed on a medical history sheet, which staff then pick from the list, was added a second time when the patient had it already. The import of an eForm leaves it alone, and so does the
+     API (4.16). **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

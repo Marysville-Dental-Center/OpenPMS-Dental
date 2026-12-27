@@ -2056,7 +2056,8 @@ namespace OpenPmsDental {
 						gridCell.Bold=YN.Yes;
 					}
 					gridRow.Cells.Add(gridCell);
-					gridCell=new GridCell(_listImportRows[i].ImpValDisplay);
+					string nameHint=GetNameHint(_listImportRows[i]);
+					gridCell=new GridCell(_listImportRows[i].ImpValDisplay+(nameHint=="" ? "" : "\r\n"+nameHint));
 					if(_listImportRows[i].IsImportRed) {
 						gridCell.ColorText=Color.Firebrick;
 						gridCell.Bold=YN.Yes;
@@ -3184,6 +3185,9 @@ namespace OpenPmsDental {
 						//Find what medication user wants to import.
 						for(int j=0;j<listMedications.Count;j++) {
 							if(Medications.GetDescription(listMedications[j].MedicationNum)==sheetFieldMed.FieldValue) {
+								if(MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:false).Exists(x=>x.MedicationNum==listMedications[j].MedicationNum)) {
+									break;//the patient takes it already
+								}
 								MedicationPat medicationPat=new MedicationPat();
 								medicationPat.PatNum=_patient.PatNum;
 								medicationPat.MedicationNum=listMedications[j].MedicationNum;

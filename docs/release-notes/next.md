@@ -999,6 +999,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
   to be marked inactive and once to be added: look at both before you import.
 - Importing a medical history sheet: an old inactive allergy or problem no longer hides the active one, on the sheet and in the import, and the Yes and No boxes of the medications are read correctly wherever they stand on the
   sheet. Check your sheet if its Yes boxes are not each followed by the No box of the same medication: there, a Yes could stop a medication and a No could be missed.
+- **Importing a form points out names that look almost alike,** such as "Ibuprofin" when the patient has Ibuprofen, so that nothing is entered twice. The hint stands in the row, below what the row does; it changes nothing. Different
+  medicines can look alike too (hydroxyzine and hydralazine): read the names. When an eForm is imported by itself, the hint is in the message after you save the form, and in the Audit Trail.
+- Importing a medical history sheet: a medication the patient typed, and that you pick from the list, is no longer added a second time when the patient has it already.
 - eForms: an allergy or problem that the patient types beside its own empty check box, in another spelling, is no longer set inactive by the box.
 - Importing a form: an allergy or problem whose entry in the list was hidden and made anew under the same name is no longer added to the patient a second time, and a No to it stops the one the patient has.
 - Reconcile Medications, Allergies and Problems: one of several "Other" entries, or one of two entries of a medication, that you take off the list is stopped, and can be put back; it stayed active while another one was on the
