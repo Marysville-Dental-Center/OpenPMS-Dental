@@ -402,8 +402,8 @@ namespace OpenPmsDentalBusiness.Api {
 				WaitUntil(TimeSpan.FromSeconds(_arraySecondsAfterFailure[Math.Min(_countFailures,_arraySecondsAfterFailure.Length)-1]),_timestampReadEnded);
 			}
 			if(_countBehind>0) {
-				double milliseconds=WaitBehind.TotalMilliseconds*Math.Pow(2,Math.Min(_countBehind,20)-1);
-				WaitUntil(TimeSpan.FromMilliseconds(Math.Min(milliseconds,WaitBehindMax.TotalMilliseconds)),_timestampReadEnded);
+				double ticks=WaitBehind.Ticks*Math.Pow(2,Math.Min(_countBehind,20)-1);
+				WaitUntil(TimeSpan.FromTicks((long)Math.Min(ticks,WaitBehindMax.Ticks)),_timestampReadEnded);
 			}
 			if(_timestampReadBegun!=null && _asOfShown!=null && !_listNeeds.Any(x => x.IsUrgent)) {
 				WaitUntil(GapForEvents,_timestampReadBegun.Value);

@@ -332,7 +332,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Under _lock.</summary>
 		private void SetTimer(TimeSpan? timeSpan) {
 			//Rounded up to a millisecond, which is what a timer can do; else it would come a little early, again and again.
-			_timer.Change(timeSpan==null ? Timeout.InfiniteTimeSpan : TimeSpan.FromMilliseconds(Math.Max(1,Math.Ceiling(timeSpan.Value.TotalMilliseconds))),Timeout.InfiniteTimeSpan);
+			TimeSpan timeSpanDue=Timeout.InfiniteTimeSpan;
+			if(timeSpan!=null) {
+				long milliseconds=(timeSpan.Value.Ticks+TimeSpan.TicksPerMillisecond-1)/TimeSpan.TicksPerMillisecond;
+				timeSpanDue=TimeSpan.FromTicks(Math.Max(1,milliseconds)*TimeSpan.TicksPerMillisecond);
+			}
+			_timer.Change(timeSpanDue,Timeout.InfiniteTimeSpan);
 		}
 
 		///<summary>The window was closed, or shows another patient or day: nothing more is asked or drawn.</summary>

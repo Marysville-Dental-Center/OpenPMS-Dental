@@ -31,7 +31,7 @@ namespace BSHELLTests {
 		public void StartupDomainLogin_UsesTheSharedHelper() {
 			string source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs");
 			StringAssert.Contains(source,"else if(DomainLogin.IsEnabled()) {");
-			StringAssert.Contains(source,"string domainUser=DomainLogin.GetStartupDomainUser(domainUserFromCmd,Environment.UserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref);");
+			StringAssert.Contains(source,"DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName)");
 			Assert.IsFalse(source.Contains("(domainGuidPref+'\\\\'+Environment.UserName)"));
 		}
 
