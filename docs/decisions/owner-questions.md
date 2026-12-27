@@ -3965,4 +3965,5 @@ Asked as cards.
 - **The e-mail of a statement that covers part of an account** names the amount of that statement: "The statement's (Recommended)".
 - **Import of forms and Reconcile Problems,** all three: point out names that look almost alike; do not tick medications to be stopped when the form showed the patient an empty list; show the text of a problem entered as Other
   (a picture first).
+- **An allergy that the patient erases from the box of an eForm** is offered to be stopped and is not ticked, so a person decides: "Point it out (Recommended)".
 - **Bugs in windows a practice does not use** are fixed like all others.

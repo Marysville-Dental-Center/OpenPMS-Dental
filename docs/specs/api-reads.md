@@ -572,7 +572,7 @@ An expired password does not stop a badge, since no password is shown with it; W
 
 1. A domain, a Windows account for each person, and the computers in the domain.
 2. Domain login is turned on with the domain's path (Global Security Settings; it exists today).
-3. **Every user is linked.** Edit User does one at a time today. A window for all comes in an earlier release, since it helps at once: the shown users, each with its Windows account, a proposal where the names are the same, whether the account is active, and when they last signed in that way. Nothing is linked without a click. Users who are no person who signs in stay without.
+3. **Every user is linked.** Edit User does one at a time today, and that is enough for the change. A window for all is built with this release; it comes earlier only when another release comes before it: the shown users, each with its Windows account, a proposal where the names are the same, whether the account is active, and when they last signed in that way. Nothing is linked without a click. Users who are no person who signs in stay without.
 4. **Everybody has signed in once with Windows;** the window shows who has not. Two administrators at least.
 5. **The installation of the release checks it on the server and does not begin** while no shown administrator has a link to an active account. It lists the shown users without a link, and goes on only when somebody confirms the list.
 6. On the day, whoever was forgotten is linked by any administrator in Edit User. If no administrator gets in: the way back in, above.
