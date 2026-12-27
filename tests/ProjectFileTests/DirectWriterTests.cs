@@ -84,7 +84,8 @@ namespace ProjectFileTests {
 				string.Join("; ",dictWrites.Select(x => x.Key+" "+x.Value.Crud+"+"+x.Value.Sql)));
 		}
 
-		private static SortedDictionary<string,Writes> Scan(string root) {
+		///<summary>The table of each generated class, by the class's name.</summary>
+		internal static Dictionary<string,string> ReadCrudTables(string root) {
 			Dictionary<string,string> dictCrud=new Dictionary<string,string>(StringComparer.Ordinal);
 			foreach(string path in Directory.GetFiles(Path.Combine(root,"OpenPmsDentalBusiness","Crud"),"*.cs",SearchOption.AllDirectories)) {
 				string text=File.ReadAllText(path);
@@ -95,6 +96,11 @@ namespace ProjectFileTests {
 				}
 			}
 			Assert.IsTrue(dictCrud.Count>400,"The generated writers were not found: "+dictCrud.Count);
+			return dictCrud;
+		}
+
+		private static SortedDictionary<string,Writes> Scan(string root) {
+			Dictionary<string,string> dictCrud=ReadCrudTables(root);
 			HashSet<string> hashSetTables=new HashSet<string>(dictCrud.Values,StringComparer.Ordinal);
 			SortedDictionary<string,Writes> dictWrites=new SortedDictionary<string,Writes>(StringComparer.Ordinal);
 			foreach(string folder in _arrayFolders) {

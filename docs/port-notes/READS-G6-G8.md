@@ -29,3 +29,17 @@ The tables are found by a small reader of SQL words: joins, lists with commas, n
 ### A bug found on the way
 
 `DataConnection.GetList` closed its reader without looking whether there was one. When the connection was lost before the answer came, the error said "Object reference not set to an instance of an object", and the program neither waited for the connection nor tried again, as `GetTable` does. Lists of patients, procedures and claim procedures are read this way. Fixed, with a test.
+
+## G8: the lists that only get shorter
+
+Both are in `tests/ProjectFileTests/`, held by `DirectReaderTests`, and read the source only. A new entry or a higher number fails. So does a lower one, until the list is made shorter. `OPMS_WRITE_DIRECT_READERS=1` writes both anew.
+
+| List | A row | Now |
+|---|---|---|
+| `DirectReaders.tsv` | a table: calls of the generated readers, and SQL that reads it | 420 tables, 6,883 reads |
+| `UiThreadReads.tsv` | a class of the windows: how many different reading methods it calls and waits for | 809 classes, 3,521 in all |
+
+- **What counts as a read that waits:** the rules of `tools/read_inventory.py`, in C# (`SourceMethods.cs`), so that the test needs no Python. A list kept in memory does not count, nor what a save reads on its way, nor what stands inside `Task.Run` or a new thread.
+- **A read through `ApiRows` counts too.** Moving a read to the API does not make a window stop waiting, so it does not make the second list shorter. Loading in the background does.
+- **What it does not see:** calls through an object or a delegate. The program is not switched on by these lists; the guard proves that.
+- The script stays as it is: it makes the inventory of the design, with files, lines and operations.
