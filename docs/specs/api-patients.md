@@ -891,6 +891,9 @@ Found while routing (2026-12-22):
     `IsDOBMasked`, beside the two methods that make one): nothing is ticked, stored or logged, and Edit Patient and the import window refuse a typed one. A mask is two or more of `x X * #` or a bullet, with or without
     dashes, and at most four characters after them; or what the program makes of the stored number. With the API, the program leaves a masked value out of `importPatientForm`. In the API, where it reads forms or HL7
     messages itself: the same.
+46. `WPF/Bridges/PaperlessTechnology.cs`: a file's birth date in the form yyyyMMdd was not read, so the import erased the patient's; a mask or anything else that is no date did too. **Fixed** (`ReadBirthdate`): both forms are
+    read; a mask leaves the stored date, and so does what is no date, which is named in the commlog.
+47. The same: a file that says F made the patient male. **Fixed** (`ReadGender`).
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

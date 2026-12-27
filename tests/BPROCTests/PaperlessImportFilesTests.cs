@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental.Bridges;
+using OpenPmsDentalBusiness;
 
 namespace BPROCTests {
 	[TestClass]
@@ -34,6 +35,29 @@ namespace BPROCTests {
 
 		private string[] GetNames() {
 			return Directory.GetFiles(_folder).Select(x => Path.GetFileName(x)).OrderBy(x => x,StringComparer.Ordinal).ToArray();
+		}
+
+		///<summary>Bug 46: the bridge's own form of a date was not read, so that every import erased the birth date, and a mask did too.</summary>
+		[TestMethod]
+		[DataRow("19800210","1980-02-10",false)]
+		[DataRow("02/10/1980","1980-02-10",false)]
+		[DataRow("","1975-06-05",false)]
+		[DataRow("xx/xx/xxxx","1975-06-05",false)]
+		[DataRow("XX/XX/1980","1975-06-05",false)]
+		[DataRow("19801345","1975-06-05",true)]
+		[DataRow("spring","1975-06-05",true)]
+		public void ABirthdate_IsRead_OrLeavesTheStoredOne(string text,string expected,bool isUnreadableExpected) {
+			DateTime birthdate=PaperlessTechnology.ReadBirthdate(text,new DateTime(1975,6,5),out bool isUnreadable);
+			Assert.AreEqual(expected+" "+isUnreadableExpected,birthdate.ToString("yyyy-MM-dd")+" "+isUnreadable);
+		}
+
+		///<summary>Bug 47: a woman was made a man.</summary>
+		[TestMethod]
+		[DataRow("F",PatientGender.Female)]
+		[DataRow("M",PatientGender.Male)]
+		[DataRow("",PatientGender.Unknown)]
+		public void AGender_IsTheOneInTheFile(string text,PatientGender expected) {
+			Assert.AreEqual(expected,PaperlessTechnology.ReadGender(text,PatientGender.Unknown));
 		}
 
 		[TestMethod]

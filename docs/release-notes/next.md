@@ -268,6 +268,7 @@ If all your computers have the practice's time zone in Windows, nothing changes.
   a typed mask. An eForm imported by itself stored it as xxxxx1234. Numbers stored that way before stay as they are: enter them again.
 - Moving a guarantor to their own family no longer erases the family's notes.
 - Paperless Technology: what a patient filled in is no longer lost when it cannot be saved. The file is kept, and Open PMS says where.
+- Paperless Technology: an import no longer erases the birth date, and no longer makes a female patient male. **Check the birth date and gender of patients whose Paperless Technology forms came in before.**
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.
 - Provider setup, Reassign: of providers a patient saw equally often, their present one stays.
 - Notes: saving a financial, treatment or medical note no longer puts back an older copy of the patient's other notes, or frees or locks an orthodontic chart.

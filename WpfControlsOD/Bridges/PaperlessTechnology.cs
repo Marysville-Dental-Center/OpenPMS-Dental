@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -182,13 +183,7 @@ namespace OpenPmsDental.Bridges{
 			if(txt!=""){
 				pat.Email=txt;
 			}
-			txt=GetVal("PAT_SEX");//M or F
-			if(txt=="M"){
-				pat.Gender=PatientGender.Male;
-			}
-			if(txt=="F"){
-				pat.Gender=PatientGender.Male;
-			}
+			pat.Gender=ReadGender(GetVal("PAT_SEX"),pat.Gender);
 			txt=GetVal("PAT_STATUS");//our patStatus, Any text allowed
 			switch(txt){
 				case "Archived": pat.PatStatus=PatientStatus.Archived; break;
@@ -206,9 +201,10 @@ namespace OpenPmsDental.Bridges{
 				case "Single": pat.Position=PatientPosition.Single; break;
 				case "Widowed": pat.Position=PatientPosition.Widowed; break;
 			}
-			txt=GetVal("PAT_BIRTH");// yyyyMMdd
-			if(txt!=""){
-				pat.Birthdate=PIn.Date(txt);
+			txt=GetVal("PAT_BIRTH");
+			pat.Birthdate=ReadBirthdate(txt,pat.Birthdate,out bool isUnreadable);
+			if(isUnreadable){
+				note+="Birth date (not imported): "+txt+"\r\n";
 			}
 			txt=GetVal("PAT_SSN");// No punct
 			if(txt!=""){
@@ -369,6 +365,25 @@ namespace OpenPmsDental.Bridges{
 			CommlogL.TryRecord(comm,CommlogOrigin.Import,Lans.g("PaperlessTechnology","The import is done, but the commlog of what could not be imported was not made:"),isTyped:true);
 			MessageBox.Show("PT Dental import complete.");
 			return true;
+		}
+
+		///<summary>The patient's gender after a file with this PAT_SEX, M or F; anything else leaves the stored one.</summary>
+		public static PatientGender ReadGender(string txt,PatientGender genderStored) {
+			return txt=="M" ? PatientGender.Male : txt=="F" ? PatientGender.Female : genderStored;
+		}
+
+		///<summary>The patient's birth date after a file with this PAT_BIRTH, yyyyMMdd or a date as the export writes it. An empty one, a mask and what is no date (isUnreadable) leave the stored one.</summary>
+		public static DateTime ReadBirthdate(string txt,DateTime birthdateStored,out bool isUnreadable) {
+			isUnreadable=false;
+			if(txt=="" || Patients.IsDOBMasked(txt)) {
+				return birthdateStored;
+			}
+			if(DateTime.TryParseExact(txt,new[] { "yyyyMMdd","MM/dd/yyyy","M/d/yyyy" },CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime birthdate)) {
+				return birthdate;
+			}
+			birthdate=PIn.Date(txt);
+			isUnreadable=birthdate.Year<1880;
+			return isUnreadable ? birthdateStored : birthdate;
 		}
 
 		private static string GetVal(string fieldname){
