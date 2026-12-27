@@ -241,13 +241,15 @@ The service's session wants everything in an answer to be "from one moment". The
 A save today answers the row it wrote. The Account needs more: the new balance, aging, estimates, the other rows the save changed. **A save may name the screen it returns to,** one of the operations of 3.1: the service saves, reads that screen with the same code
 and the same permission check as its GET, and answers both.
 
-The service's session proposes instead that each save's answer gets fields for what else it changed. That is fine for a few keys and warnings, and those stay. For the screen this design does not follow it: the same figures would be put together in some fifty answers and once more by the program, which would have to fit each part into what it shows.
+The service's session first proposed that each save's answer gets fields for what else it changed, and agrees with this way instead. Fields stay for a few keys and warnings. For the screen they would put the same figures together in some fifty answers and once more in the program, which would have to fit each part into what it shows.
 Naming the screen has one source, one test, and a save that is new later needs nothing.
 
-- If the save is done and the screen cannot be read, the save's answer comes without it, and the program asks for the screen. A save is never reported as failed for it.
-- A repeated save (the same `Idempotency-Key`) answers the stored result of the save, and the screen as it is now.
+- The save is finished before the screen is read, the family's aging included where the save works it out.
+- If the screen then cannot be read, or takes longer than a set time, or the user may not see it, the save's answer comes without it and says so; the program asks for the screen where it may. A save is never reported as failed for it.
+- A repeated save (the same `Idempotency-Key`) answers the stored result of the save, and the screen as it is now. The screen is never stored with the key: it holds patient data and would be old.
 - Deletes answer 204 without a body today; with a screen named they answer 200.
-- Where one OK still is several saves, only the last names the screen.
+- Where one OK still is several saves, only the last names the screen. A save in a window over another window names the one below.
+- The size counts: a large account in each answer is measured, compressed, on Wi-Fi (1.1, 5.2).
 
 **Which saves need it.** Read in the specification `07fadf5` ("answers today" is the success answer's schema); the service's session names the same six areas from its code at `3f93582f`, where only `updateAccountAging` answers a family's new balance.
 
