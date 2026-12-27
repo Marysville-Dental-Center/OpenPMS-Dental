@@ -194,6 +194,35 @@ namespace OpenPmsApi.Tests {
 		public void MoreKeysThanOneCallTakes_AreAsFewCallsAsCanBe() {
 			List<long> listKeys=Enumerable.Range(1,1500).Select(x => Fake.Add(_tableAppointment,new JsonObject())).ToList();
 			CollectionAssert.AreEqual(listKeys,GetManyAppointments(listKeys).Select(x => x.AptNum).ToList());
+			Assert.AreEqual(3,TakeRequests().Count);
+		}
+
+		///<summary>As the program's keys are when they are drawn at random: 19 digits.</summary>
+		private static List<long> MakeLongKeys(int count) => Enumerable.Range(0,count).Select(x => 9000000000000000000L+x*7L).ToList();
+
+		///<summary>The name stands once in the address, with one value that has the commas as they are; a name for each value would be another form. The service's server takes 16 KB for the address and all headers.</summary>
+		[TestMethod]
+		public void ManyValues_GoOutAsOneValueWithCommas_500ACall() {
+			List<long> listPatNums=MakeLongKeys(1250);
+			List<long> listKeys=new[] { 0,499,500,1249 }.Select(x => Fake.Add(_tableAppointment,new JsonObject { ["PatNum"]=listPatNums[x] })).ToList();
+			Fake.Add(_tableAppointment,new JsonObject { ["PatNum"]=5 });
+			CollectionAssert.AreEqual(listKeys,ApiRows.List(new AppointmentFilter { PatNums=listPatNums }).Select(x => x.AptNum).ToList());
+			List<string[]> listValues=_server.GetRequests().Select(x => x.PathAndQuery.Split('?')[1].Split('&').Where(y => y.StartsWith("PatNums=",StringComparison.Ordinal)).ToArray())
+				.Select(x => x.Single().Substring("PatNums=".Length).Split(',')).ToList();
+			Assert.IsTrue(_server.GetRequests().All(x => x.PathAndQuery.Length<11*1024));
+			CollectionAssert.AreEqual(new[] { 500,500,250 },listValues.Select(x => x.Length).ToArray());
+			CollectionAssert.AreEqual(listPatNums.Select(x => x.ToString()).ToList(),listValues.SelectMany(x => x).ToList());
+		}
+
+		///<summary>A procedure planned on an appointment of the first portion and scheduled on one of the second.</summary>
+		[TestMethod]
+		public void ARowOfTwoPortions_ComesOnce() {
+			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(B.Procedure));
+			List<long> listAptNums=MakeLongKeys(501);
+			long procNum=Fake.Add(apiRowTable,new JsonObject { ["PlannedAptNum"]=listAptNums[0],["AptNum"]=listAptNums[500] });
+			long procNumNext=Fake.Add(apiRowTable,new JsonObject { ["AptNum"]=listAptNums[500] });
+			Fake.Add(apiRowTable,new JsonObject { ["AptNum"]=5 });
+			CollectionAssert.AreEqual(new[] { procNum,procNumNext },ApiRows.List(new ProcedureFilter { AptNums=listAptNums }).Select(x => x.ProcNum).ToList());
 			Assert.AreEqual(2,TakeRequests().Count);
 		}
 

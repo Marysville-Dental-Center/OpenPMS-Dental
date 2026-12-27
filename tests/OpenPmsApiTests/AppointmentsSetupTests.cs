@@ -73,7 +73,7 @@ namespace OpenPmsApi.Tests {
 			AssertJson("{'ScheduleNum':22,'StopTime':'16:00:00'}",body["Items"]![1]);
 			Assert.AreEqual("Late start",(string?)body["Items"]![2]!["Note"]);
 			Assert.AreEqual(3,body["Items"]!.AsArray().Count);
-			_kit.AssertRequests("GET /schedules/Day?SchedDate=2026-12-28&ClinicNum=0&ProvNums=3%2C4&EmployeeNums=11","POST /schedules/SaveDay");
+			_kit.AssertRequests("GET /schedules/Day?SchedDate=2026-12-28&ClinicNum=0&ProvNums=3,4&EmployeeNums=11","POST /schedules/SaveDay");
 		}
 
 		[TestMethod]

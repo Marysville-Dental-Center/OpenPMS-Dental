@@ -228,6 +228,15 @@ class RowTablesTests(unittest.TestCase):
                 ({"type": "boolean"}, says("Name", "Contains"), "does not fit"), (text, {"Column": "Name", "Compare": "Equals"}, "does not fit")):
             self.assert_stops("the filter Odd of ColorList: x-filter " + words, lambda: describe(with_filters({"Odd": (schema, declared)})))
 
+    def test_many_values_are_one_text_with_commas(self):
+        for form, stops in (({}, False), ({"explode": False, "style": "form"}, False), ({"explode": True}, True), ({"style": "pipeDelimited", "explode": False}, True)):
+            bundle = with_filters({"ColorListNums": (self.KEYS, says("ColorListNum", "In"))})
+            [x for x in bundle["paths"]["/colorlists"]["get"]["parameters"] if x["name"] == "ColorListNums"][0].update(form)
+            if stops:
+                self.assert_stops("in another form", lambda: describe(bundle))
+            else:
+                self.assertEqual([x[0] for x in describe(bundle).tables[0]["filters"]], ["ColorListNums"])
+
     def test_what_makes_a_screen_out_of_date(self):
         bundle = with_filters({})
         op = bundle["paths"]["/colorlists"]["get"]
@@ -307,6 +316,11 @@ class RowTablesTests(unittest.TestCase):
         self.assert_stops("nothing of a save", lambda: generator.describe("/colorlists/Search", {}, "put", op))
         op["parameters"] = [{"name": "Idempotency-Key", "in": "header"}]
         self.assert_stops("nothing of a save", lambda: generator.describe("/colorlists/Search", {}, "post", op))
+
+    def test_a_type_with_the_name_of_a_table_class_stops(self):
+        tables = gen.read_table_classes()
+        gen.check_names(["ApiTaskHist", "Recall", "TaskView"], tables)
+        self.assert_stops("CLASS_NAMES: SubstitutionLink, TaskHist", lambda: gen.check_names(["TaskHist", "Recall", "SubstitutionLink"], tables))
 
     def test_the_type_of_an_enum_is_read_from_the_class(self):
         self.assertEqual(gen.read_enum_type("Appointment", "AptStatus"), "ApptStatus")

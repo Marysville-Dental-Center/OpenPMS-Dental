@@ -65,8 +65,9 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 | Columns that the API can leave out | `Rows/ApiLeftOut.cs` |
 | Tests | `OpenPmsApiTests`: `ApiRowReadsTests`, `ApiRowTableTests`, `ApiLeftOutTests`; `tools/api-client/test_generate_api_client.py` |
 
-- **333 filters on 152 tables.** Not made, each named in its class: 149 that no index serves, 15 that the specification describes in words only (a line of `rows.txt` with its reason makes one of these), and 13 that take something personal (`x-personal`), which no line brings back.
-  `GetMany` reads `Appointment`, `Patient` and `PatientNote`, 1,000 keys a call; the other tables' lists take no list of their own keys yet, and it refuses them before a call.
+- **400 filters on 152 tables.** Not made, each named in its class: 149 that no index serves, 15 that the specification describes in words only (a line of `rows.txt` with its reason makes one of these), and 13 that take something personal (`x-personal`), which no line brings back.
+  `GetMany` reads 15 tables by their own keys, 500 keys a call; the other tables' lists take none, and it refuses them before a call.
+- **A filter with many values** goes out as one value with commas, and in portions when it has more than one call takes (500). A row that fits two portions comes once.
 - **What is read is what the database holds.** A save cleans texts and rounds numbers; a read does not. A test compares every column of every table with the program's own reader: full, NULL and empty.
 - **A reference that is never null** (`PaySplit.FSplitNum`) is a number, 0 when it points to nothing; every other one is a key, null then.
 - **Pages** overlap by one row, and the reading goes back when that row is no longer there. 60 made-up runs with rows added and deleted between the pages lost and doubled none. The service must keep each list in one order that ends with the key and that no change of a row moves
@@ -74,6 +75,7 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 - **All reads go through one place** (`ApiRowReader`), so a version and "unchanged" can come later without a change of who calls it.
 - **`ApiCovers.Read`** gives a screen the patients that its answer covers (`ApiScreenAnswer.PatNums`). The specification has `Covers` in two shapes, `{"PatNums":[...]}` and in `getFamilyModule` a bare list; both are read there and nowhere else, from the answer as JSON.
   Missing, or in any other shape, the answer cannot be used: read as nobody, the screen would no longer hear of the patients it shows. Tests: `ApiCoversTests`.
+- **Task screens** are also compared by their lists and by whose marks they show (`TaskListNum`, `UserNum` in `x-changed-by`): `ApiCovers.ReadList` reads `TaskListNums` and `UserNums` of the answer for `ApiScreenAnswer`; null is any.
 
 ## G9: each screen's budget as a test
 

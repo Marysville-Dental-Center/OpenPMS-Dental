@@ -253,6 +253,7 @@ namespace OpenPmsApi.Tests {
 			webApplicationBuilder.Logging.ClearProviders();
 			webApplicationBuilder.WebHost.ConfigureKestrel(kestrelServerOptions => {
 				kestrelServerOptions.AddServerHeader=false;
+				kestrelServerOptions.Limits.MaxRequestLineSize=64*1024;//1,000 keys of 19 digits in one GET
 				kestrelServerOptions.Listen(IPAddress.Loopback,0,listenOptions => {
 					listenOptions.Protocols=Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
 					listenOptions.UseHttps(new HttpsConnectionAdapterOptions {

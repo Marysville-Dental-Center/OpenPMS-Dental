@@ -1,4 +1,4 @@
-// API-READS (docs/specs/api-reads.md, section 4.3): the patients that an answer covers, by which a screen knows whether an event about a patient concerns it.
+// API-READS (docs/specs/api-reads.md, section 4.3): what an answer says of itself, by which a screen knows whether an event concerns it: the patients it covers, the task lists and the users it shows.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -21,14 +21,27 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!(jsonNode is JsonArray jsonArray)) {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,NAME);
 			}
-			HashSet<long> hashSetPatNums=new HashSet<long>();
-			foreach(JsonNode? jsonNodePatNum in jsonArray) {
-				if(!(jsonNodePatNum is JsonValue jsonValue) || !jsonValue.TryGetValue(out long patNum)) {
-					throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,NAME);
-				}
-				hashSetPatNums.Add(patNum);
+			return ReadNumbers(apiOperation,NAME,jsonArray);
+		}
+
+		///<summary>For ApiScreenAnswer.TaskListNums and UserNums: the member of that name. Null when the answer has it as null, which stands for any. Throws ApiException (invalid_answer) when it is
+		///missing or is no list of numbers.</summary>
+		public static IReadOnlyCollection<long>? ReadList(ApiOperation apiOperation,JsonObject jsonObjectAnswer,string name) {
+			if(!jsonObjectAnswer.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,name);
 			}
-			return hashSetPatNums;
+			return jsonNode==null ? null : ReadNumbers(apiOperation,name,jsonNode as JsonArray??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,name));
+		}
+
+		private static HashSet<long> ReadNumbers(ApiOperation apiOperation,string name,JsonArray jsonArray) {
+			HashSet<long> hashSetNumbers=new HashSet<long>();
+			foreach(JsonNode? jsonNode in jsonArray) {
+				if(!(jsonNode is JsonValue jsonValue) || !jsonValue.TryGetValue(out long number)) {
+					throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,name);
+				}
+				hashSetNumbers.Add(number);
+			}
+			return hashSetNumbers;
 		}
 	}
 }

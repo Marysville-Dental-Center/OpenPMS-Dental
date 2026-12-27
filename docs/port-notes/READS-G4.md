@@ -7,7 +7,7 @@ with an API that does not, it works as [API-EVENTS](API-EVENTS.md) describes it.
 
 | | |
 |---|---|
-| `ApiEvents.cs` | reads the line `position` ("up to N"), and `Types` and `Days` of an event. A line of a kind this program does not know is passed over |
+| `ApiEvents.cs` | reads the line `position` ("up to N"), and `Types`, `Days`, `TaskListNums` and `UserNum` of an event. A line of a kind this program does not know is passed over |
 | `ApiEventStream.cs` | one stream without a list of types. Goes on from the last "up to N"; notices a cut after three such lines missed, and a stream that stays behind a number the program knows of; opens again at once, then each second; tells the open screens (`IApiEventFollower`) what happened. `ComputerWoke` and `NoteInput` are for the main window (L5) |
 | `ApiEventHistory.cs` | the events above the lowest number an open screen shows, 1,000 at most |
 | `ApiChangedBy.cs` | `x-changed-by` of a screen's operation, and whether an event concerns an answer with these patients, days and clinics. It has no list of types: `system.screens_changed`, which stands for an event the user may not see, is an entry like any other |

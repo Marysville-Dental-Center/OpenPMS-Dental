@@ -303,6 +303,18 @@ namespace OpenPmsApi.Tests {
 					enumerableRows=enumerableRows.Where(x => hashSetKeys.Contains(x[apiRowTable.Key]!.ToJsonString()));
 					continue;
 				}
+				if(typeFilter.GetProperty(name)?.PropertyType==typeof(IReadOnlyCollection<long>)) {//PatNums: PatNum is one of them
+					HashSet<string> hashSetValues=value.Split(',').ToHashSet(StringComparer.Ordinal);
+					if(hashSetValues.Count>1000) {
+						throw new Refusal(400,"validation_failed","At most 1000.",name);
+					}
+					string[] arrayColumns=apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Procedure) && name=="AptNums" ? new[] { "AptNum","PlannedAptNum" } : new[] { name.Substring(0,name.Length-1) };
+					if(arrayColumns.Any(x => !apiRowTable.Columns.Any(y => y.Name==x))) {
+						throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);
+					}
+					enumerableRows=enumerableRows.Where(x => arrayColumns.Any(y => hashSetValues.Contains(x[y]?.ToJsonString()??"0")));
+					continue;
+				}
 				ApiRowColumn apiRowColumn=apiRowTable.Columns.FirstOrDefault(x => x.Name==name)??throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);
 				enumerableRows=enumerableRows.Where(x => apiRowColumn.Kind==ApiRowKind.DateTime
 					? x[name]!=null && DateTimeOffset.Parse(x[name]!.GetValue<string>(),CultureInfo.InvariantCulture)>=DateTimeOffset.Parse(value,CultureInfo.InvariantCulture)

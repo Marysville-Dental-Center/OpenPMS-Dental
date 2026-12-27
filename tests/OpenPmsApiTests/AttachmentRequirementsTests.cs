@@ -121,7 +121,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,dictWarnings.Count);
 			List<RecordedRequest> listCalls=rig.GetRequirementCalls();
 			Assert.AreEqual(2,listCalls.Count,"One call per payer and code set.");
-			StringAssert.Contains(listCalls[0].PathAndQuery,"/clearinghouse/payers/3/AttachmentRequirements?ProcCodes=D1110%2CD2740");
+			StringAssert.Contains(listCalls[0].PathAndQuery,"/clearinghouse/payers/3/AttachmentRequirements?ProcCodes=D1110,D2740");
 			StringAssert.Contains(listCalls[1].PathAndQuery,"/clearinghouse/payers/4/AttachmentRequirements?ProcCodes=D4341");
 		}
 

@@ -218,6 +218,9 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiTransport:IDisposable {
 		public static readonly TimeSpan DefaultTimeout=TimeSpan.FromSeconds(30);
 		public const int MaxAnswerBytes=16*1024*1024;
+		///<summary>The most values that one filter has in one address; more are asked in portions. The service allows 1,000, but its server takes 16 KB for the address and all headers together, and a key has up to
+		///19 digits.</summary>
+		public const int ValuesPerCall=500;
 		///<summary>503: the store of the practice's images and files does not answer the API. Try again later; never a sign that something is missing or was deleted.</summary>
 		public const string CodeStoreUnavailable="store_unavailable";
 		private const string MessageStoreUnavailable="The image store cannot be reached right now, so this was not finished. Nothing is lost: try again in a few minutes.";
@@ -524,7 +527,7 @@ namespace OpenPmsDentalBusiness.Api {
 			StringBuilder stringBuilder=new StringBuilder(apiCall.Operation.GetRelativePath(apiCall.PathValues,apiCall.PathTexts));
 			if(apiCall.Query!=null && apiCall.Query.Count>0) {
 				stringBuilder.Append('?');
-				stringBuilder.Append(string.Join("&",apiCall.Query.Select(x => Uri.EscapeDataString(x.Key)+"="+Uri.EscapeDataString(x.Value))));
+				stringBuilder.Append(string.Join("&",apiCall.Query.Select(x => Uri.EscapeDataString(x.Key)+"="+Uri.EscapeDataString(x.Value).Replace("%2C",","))));
 			}
 			Uri uri=new Uri(Address.BaseUri,stringBuilder.ToString());
 			if(!Address.IsOwnUri(uri)) {

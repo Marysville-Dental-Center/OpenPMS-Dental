@@ -66,6 +66,7 @@ Procedure
 Procedure.OldCode a code of long ago, which nothing writes
 Procedure+ProcCode the code by its name; the program sends CodeNum
 Procedure+Note the first note, a row of procnote
+Procedure?AptNums The procedures attached to one of these appointments, planned or not (AptNum or PlannedAptNum)
 ProcedureCode
 ProcCodeNote
 CodeGroup
@@ -193,6 +194,7 @@ PayPlan
 PayPlan.SecurityHash the program's own hash, which is no longer checked
 PayPlan+ProcNums the procedures the plan covers
 PayPlan+AdjNums the adjustments the plan covers
+PayPlan?ConcernsPatNums The plans of one of these patients, or guaranteed by one of them (PatNum or Guarantor)
 PayPlanCharge
 PayPlanLink
 Deposit

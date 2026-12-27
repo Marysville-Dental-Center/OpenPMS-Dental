@@ -191,7 +191,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(myTaskInfo.IsListBlocked && myTaskInfo.IsBlockedMakingSound && myTaskInfo.IsListArchived);
 			Assert.IsNull(TaskReads.GetInfo(new B.Task()),"read from the database");
 			B.Tasks.GetNewTasksThisUser(TasksKit.UserNumMe,0,new List<long> { 32,31,32 });
-			_kit.AssertRequests("GET /tasks/Mine?TaskNums=32%2C31");
+			_kit.AssertRequests("GET /tasks/Mine?TaskNums=32,31");
 			Assert.AreEqual(0,B.Tasks.GetNewTasksThisUser(TasksKit.UserNumMe,0,new List<long>()).Count);
 			_kit.AssertRequests();
 			TaskReads.GetMyTasks(0,Enumerable.Range(1,1001).Select(x => (long)x).ToList());

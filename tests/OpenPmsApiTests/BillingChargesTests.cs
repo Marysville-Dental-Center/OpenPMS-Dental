@@ -164,7 +164,7 @@ namespace OpenPmsApi.Tests {
 			List<WorkflowRecurringChargeDue> listDue=rig.Client.ListDueRecurringCharges(new List<long> { 2,1,2 },true);
 			CollectionAssert.AreEquivalent(new long[] { 1,2 },listDue.Select(x => x.CreditCardNum).ToList());
 			string call=rig.Fake.ListCalls.Single();
-			StringAssert.Contains(call,"ClinicNums=1%2C2");
+			StringAssert.Contains(call,"ClinicNums=1,2");
 			StringAssert.Contains(call,"IncludeInactive=true");
 			List<WorkflowRecurringChargeDue> listAll=rig.Client.ListDueRecurringCharges(null,false);
 			CollectionAssert.AreEquivalent(new long[] { 1,3 },listAll.Select(x => x.CreditCardNum).ToList(),"Without clinics: all the user may see.");
@@ -180,7 +180,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(Enumerable.Range(101,7).Select(x => (long)x).ToList(),listDue.Select(x => x.CreditCardNum).ToList(),
 				"Every page, in the API's order.");
 			Assert.AreEqual(4,rig.Fake.CountCalls("GET /api/v1/workflow/billingcharges/DueRecurringCharges"));
-			Assert.IsTrue(rig.Fake.ListCalls.Skip(1).All(x => x.Contains("ClinicNums=0%2C1") && x.Contains("Cursor=c")),
+			Assert.IsTrue(rig.Fake.ListCalls.Skip(1).All(x => x.Contains("ClinicNums=0,1") && x.Contains("Cursor=c")),
 				"The later pages are the Next links, the clinics kept.");
 		}
 

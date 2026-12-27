@@ -16,7 +16,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>With the days that were asked for.</summary>
 		Day,
 		///<summary>With the clinics that were asked for.</summary>
-		ClinicNum
+		ClinicNum,
+		///<summary>With the task lists that were asked for or that the answer shows, 0 for the main trunk.</summary>
+		TaskListNum,
+		///<summary>With the users whose marks the answer shows.</summary>
+		UserNum
 	}
 
 	///<summary>Some types of events, or families of them (patient.*), and what to compare.</summary>
@@ -33,22 +37,27 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
-	///<summary>What one answer is about: the patients it covers, the days and the clinics that were asked for. Null: not known, or all of them, so every event passes that comparison.</summary>
+	///<summary>What one answer is about: the patients it covers, the days and the clinics that were asked for, the task lists and the users it shows. Null: not known, or all of them, so every event passes that comparison.</summary>
 	public sealed class ApiScreenScope {
 		private readonly HashSet<long>? _hashSetPatNums;
 		private readonly HashSet<long>? _hashSetClinicNums;
+		private readonly HashSet<long>? _hashSetTaskListNums;
+		private readonly HashSet<long>? _hashSetUserNums;
 		private readonly DateTime? _dateFirst;
 		private readonly DateTime? _dateLast;
 
-		public ApiScreenScope(IEnumerable<long>? patNums=null,DateTime? dateFirst=null,DateTime? dateLast=null,IEnumerable<long>? clinicNums=null) {
+		public ApiScreenScope(IEnumerable<long>? patNums=null,DateTime? dateFirst=null,DateTime? dateLast=null,IEnumerable<long>? clinicNums=null,IEnumerable<long>? taskListNums=null) {
 			_hashSetPatNums=patNums?.ToHashSet();
 			_hashSetClinicNums=clinicNums?.ToHashSet();
+			_hashSetTaskListNums=taskListNums?.ToHashSet();
 			_dateFirst=dateFirst?.Date;
 			_dateLast=(dateLast??dateFirst)?.Date;
 		}
 
-		private ApiScreenScope(HashSet<long> hashSetPatNums,ApiScreenScope apiScreenScope) {
-			_hashSetPatNums=hashSetPatNums;
+		private ApiScreenScope(ApiScreenScope apiScreenScope,IEnumerable<long>? patNums,IEnumerable<long>? taskListNums,IEnumerable<long>? userNums) {
+			_hashSetPatNums=patNums?.ToHashSet()??apiScreenScope._hashSetPatNums;
+			_hashSetTaskListNums=taskListNums?.ToHashSet()??apiScreenScope._hashSetTaskListNums;
+			_hashSetUserNums=userNums?.ToHashSet()??apiScreenScope._hashSetUserNums;
 			_hashSetClinicNums=apiScreenScope._hashSetClinicNums;
 			_dateFirst=apiScreenScope._dateFirst;
 			_dateLast=apiScreenScope._dateLast;
@@ -56,7 +65,12 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The same days and clinics with the patients that an answer says it covers (Covers).</summary>
 		public ApiScreenScope WithPatients(IEnumerable<long> patNums) {
-			return new ApiScreenScope(patNums.ToHashSet(),this);
+			return WithAnswer(patNums,null,null);
+		}
+
+		///<summary>The same with what an answer says of itself: Covers, TaskListNums, UserNums. Null: the answer does not say, and what was asked for stays.</summary>
+		public ApiScreenScope WithAnswer(IEnumerable<long>? patNums,IEnumerable<long>? taskListNums,IEnumerable<long>? userNums) {
+			return new ApiScreenScope(this,patNums,taskListNums,userNums);
 		}
 
 		///<summary>An event without the member to compare concerns every screen.</summary>
@@ -68,6 +82,10 @@ namespace OpenPmsDentalBusiness.Api {
 					return _hashSetClinicNums==null || apiEvent.ClinicNum==null || _hashSetClinicNums.Contains(apiEvent.ClinicNum.Value);
 				case ApiChangedByMember.Day:
 					return _dateFirst==null || apiEvent.Days==null || apiEvent.Days.Any(x => x>=_dateFirst && x<=_dateLast);
+				case ApiChangedByMember.TaskListNum:
+					return _hashSetTaskListNums==null || apiEvent.TaskListNums==null || apiEvent.TaskListNums.Any(_hashSetTaskListNums.Contains);
+				case ApiChangedByMember.UserNum:
+					return _hashSetUserNums==null || apiEvent.UserNum==null || _hashSetUserNums.Contains(apiEvent.UserNum.Value);
 				default:
 					return true;
 			}

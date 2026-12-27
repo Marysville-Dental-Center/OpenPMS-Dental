@@ -31,6 +31,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyList<string>? Types { get; set; }
 		///<summary>With an event of an appointment or a schedule block: the days concerned, the old and the new one. Null: not known, so any day.</summary>
 		public IReadOnlyList<DateTime>? Days { get; set; }
+		///<summary>With an event of a task or a task list: the lists concerned, the old and the new one, each with those above it, 0 for the main trunk. Null: not known, so any list.</summary>
+		public IReadOnlyList<long>? TaskListNums { get; set; }
+		///<summary>With task.unread.updated: whose mark changed. Null: anybody's.</summary>
+		public long? UserNum { get; set; }
 	}
 
 	///<summary>"Up to N" (the specification's SystemPosition, the line "event: position"): every event up to EventNum that this user may see was sent on this stream before it.</summary>
@@ -175,7 +179,7 @@ namespace OpenPmsDentalBusiness.Api {
 			return new ApiEventPosition(series,jsonElement.GetProperty("EventNum").GetInt64(),jsonElement.GetProperty("ServerDateTime").GetDateTimeOffset());
 		}
 
-		///<summary>The SystemEvent: EventNum, Type and ServerDateTime required; Resource, Key, PatNum, ClinicNum, Types and Days optional. Throws for
+		///<summary>The SystemEvent: EventNum, Type and ServerDateTime required; Resource, Key, PatNum, ClinicNum, Types, Days, TaskListNums and UserNum optional. Throws for
 		///anything else.</summary>
 		private static ApiEvent Parse(string data) {
 			using JsonDocument jsonDocument=JsonDocument.Parse(data,new JsonDocumentOptions { MaxDepth=4 });
@@ -207,6 +211,8 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			apiEvent.Days=listDays.Count>0 && listDays.Count==listDaysText!.Count ? listDays : null;
+			apiEvent.TaskListNums=GetNumbers(jsonElement,"TaskListNums");
+			apiEvent.UserNum=GetLong(jsonElement,"UserNum");
 			return apiEvent;
 		}
 
@@ -223,6 +229,21 @@ namespace OpenPmsDentalBusiness.Api {
 				listTexts.Add(jsonItem.GetString()??"");
 			}
 			return listTexts;
+		}
+
+		///<summary>As GetTexts: whole, or null for not known. An empty list says nothing either.</summary>
+		private static List<long>? GetNumbers(JsonElement jsonElement,string name) {
+			if(!jsonElement.TryGetProperty(name,out JsonElement jsonValue) || jsonValue.ValueKind!=JsonValueKind.Array || jsonValue.GetArrayLength()==0 || jsonValue.GetArrayLength()>MaxItems) {
+				return null;
+			}
+			List<long> listNumbers=new List<long>();
+			foreach(JsonElement jsonItem in jsonValue.EnumerateArray()) {
+				if(jsonItem.ValueKind!=JsonValueKind.Number || !jsonItem.TryGetInt64(out long number)) {
+					return null;
+				}
+				listNumbers.Add(number);
+			}
+			return listNumbers;
 		}
 
 		private static long? GetLong(JsonElement jsonElement,string name) {

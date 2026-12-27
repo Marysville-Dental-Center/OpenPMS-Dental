@@ -154,8 +154,14 @@
 # API-READS, second round, to f416ca6 with the first whole screens (docs/specs/api-reads.md, section 5): the schedule's days and the waiting room (getAppointmentPeriod, getWaitingRoom), the
 # Family module complete (getFamilyModule), what a program link sends of a patient (getPatientForProgramLink), a patient field shown on demand (showPatientField), what makes them out of date
 # (x-changed-by), and the screens that a save can answer with (x-screens); a save that answers 204 does so as long as no screen is asked for.
+# API-READS, third round, to f01e07e with Edit Appointment, the Chart, the treatment plans, a procedure and the tasks as whole screens (getAppointmentEdit, getNewAppointmentEdit, getChartModule, getTreatPlanModule,
+# getProcedureEditData, getProcedureGroupNote, getPerioChart, getTaskView, getTaskListTree), a
+# discount plan's patients (listDiscountPlanPatients), and the reads by POST for what may not stand in an address (searchCommContacts, findCommPhoneNumber, checkCommTextRecipient,
+# checkCommOptOut, checkEmailTrust, searchEmailMessages, searchTasks); the saves of these screens can answer with them (x-screens).
+# 118 filters on 71 lists that an index serves, most of them with up to 1,000 keys in one call (GetMany reads those tables by their own keys); the program's status, the signed-in sessions of
+# a computer and the front desk's kiosks (getProgramStatus, listAuthSessions, closeWorkstationSessions, listFrontdeskKiosks and what belongs to them).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=f416ca6372c0ce3d83f28781b10b75b64ab58f1b
+commit=f01e07e230ae54444d3e2a543f47ba3c5f9c7577
 version=1.0.0-draft
-bundle-sha256=baa1c8140b130c422d92e0e7fbe0251353074d8c431b28d9fc9cc2db78e8c884
+bundle-sha256=8064203d0031a8f65e552009327bba2df923cd6b89ca97f52f39e72531d95223

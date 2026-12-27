@@ -107,7 +107,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(FakeClearinghouseApi.PdfExample,pdf);
 			RecordedRequest recordedRequest=rig.GetRequests("/clearinghouse/mailings/Print").Single();
 			Assert.AreEqual("GET",recordedRequest.Method);
-			StringAssert.Contains(recordedRequest.PathAndQuery,"MailingNums=3%2C5");
+			StringAssert.Contains(recordedRequest.PathAndQuery,"MailingNums=3,5");
 			StringAssert.Contains(recordedRequest.PathAndQuery,"Labels=Sheet");
 			CollectionAssert.AreEqual(new List<long> { 3,5 },rig.Fake.ListPrints.Single().listMailingNums);
 			Assert.AreEqual(0,rig.Fake.ListMailActions.Count,"Fetching the print marks nothing printed.");

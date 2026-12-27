@@ -49,7 +49,7 @@ COMPARISONS = {"Equals": "is this value", "In": "is one of these values", "From"
 
 # What can make a screen's answer out of date beside events (x-changed-by, Also), and what of an event says whether it concerns the screen (By).
 CHANGED_ALSO = ("Date", "Clock", "Rights", "Preferences")
-CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum")
+CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum", "TaskListNum", "UserNum")
 # The type of an event, or a family of them (patient.*): ApiEventParser.IsPattern.
 RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
 
@@ -71,7 +71,9 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "Employer": "ApiEmployer", "Guardian": "ApiGuardian", "InsPlan": "ApiInsPlan", "InsSub": "ApiInsSub",
                 "OrthoCase": "ApiOrthoCase", "OrthoPlanLink": "ApiOrthoPlanLink", "OrthoProcLink": "ApiOrthoProcLink",
                 "OrthoSchedule": "ApiOrthoSchedule", "PatField": "ApiPatField", "PatPlan": "ApiPatPlan",
-                "InsPending": "ApiInsPending", "PatRestriction": "ApiPatRestriction", "EhrNotPerformed": "ApiEhrNotPerformed", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
+                "InsPending": "ApiInsPending", "ProcButtonQuick": "ApiProcButtonQuick",
+                "SubstitutionLink": "ApiSubstitutionLink", "TaskHist": "ApiTaskHist",
+                "PatRestriction": "ApiPatRestriction", "EhrNotPerformed": "ApiEhrNotPerformed", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
                 "PatientLink": "ApiPatientLink", "PatientNote": "ApiPatientNote", "PatientRace": "ApiPatientRace",
                 "PayorType": "ApiPayorType", "Popup": "ApiPopup", "ProcCodeNote": "ApiProcCodeNote", "ProcMultiVisit": "ApiProcMultiVisit",
                 "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Provider": "ApiProvider", "Question": "ApiQuestionRow",
@@ -477,6 +479,23 @@ class Generator:
         return [found[x] for x in wanted]
 
 
+# The types that keep the name of a table class, from before the rule that a new one gets its own: their files tell the two apart by an alias.
+SAME_NAMES = set("""Claim ClaimAttach ClaimCondCodeLog ClaimPayment ClaimProc ClaimSnapshot ClaimTracking ClaimValCodeLog Dunning Ebill EhrLabClinicalInfo EhrLabNote
+EhrLabResultsCopyTo EhrLabSpecimenCondition EhrLabSpecimenRejectReason EmailAddress EmailAttach EmailAutograph EmailMessage EmailTemplate Etrans Etrans835 Etrans835Attach
+EtransMessageText MaintField MaintItem MaintRecord MaintRecordValue MaintStep MedLab PayPlan Recall RecallTrigger RecallType Statement StatementProd""".split())
+
+
+def check_names(names, table_classes):
+    """A generated type with the name of a table class would hide the table's in every file of the API's namespace: a new one gets a name in CLASS_NAMES."""
+    same = sorted((set(names) & set(table_classes)) - SAME_NAMES)
+    if same:
+        sys.exit("The program has a table class of the same name; give the type a name of its own in CLASS_NAMES: " + ", ".join(same) + ".")
+
+
+def read_table_classes():
+    return [name[:-3] for _, _, names in os.walk(TABLE_TYPES) for name in names if name.endswith(".cs")]
+
+
 def read_enum_type(class_name, column):
     """The C# type of a table class's field, for a filter by its enum."""
     for folder, _, names in os.walk(TABLE_TYPES):
@@ -721,6 +740,8 @@ class RowTables:
             asked.pop(name, None)
             args = []
             if node["type"] == "array":
+                if parameter.get("explode") or parameter.get("style", "form") != "form":  # ApiRowQuery sends one value with commas
+                    sys.exit(where + " takes its values in another form than one text with commas.")
                 cs_type, args = self.filter_value(node["items"], where)
                 cs_type = "IReadOnlyCollection<" + cs_type + ">"
                 if "maxItems" in node:
@@ -968,6 +989,7 @@ def main():
     generator.add_class("Problem", {"$ref": "#/components/schemas/Problem"})
     # API-SESSION-END (section 3.14): refreshAuthSession's 401 is a Problem with the ended session's EndedReason.
     generator.add_class("AuthRefreshRefused", {"$ref": "#/components/schemas/AuthRefreshRefused"})
+    check_names(generator.order, read_table_classes())
     row_tables = RowTables(generator, read_rows())
     is_different = False
     for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables)), (OUT_FILTERS, render_filters(pin, row_tables))):

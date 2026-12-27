@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return ReaderFor<T>().Get(key);
 		}
 
-		///<summary>The rows with these keys, in the order of their keys, each once; a key without a row is passed over. One call for as many keys as the filter takes (1000). Throws InvalidOperationException
+		///<summary>The rows with these keys, in the order of their keys, each once; a key without a row is passed over. One call for each ApiTransport.ValuesPerCall keys. Throws InvalidOperationException
 		///for a table of whose list the specification does not say (x-filter) that it can be asked by many of its own keys.</summary>
 		public static List<T> GetMany<T>(IEnumerable<long> keys) where T:TableBase {
 			return ReaderFor<T>().GetMany(keys);
@@ -106,6 +106,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		private void AddMany(string name,IEnumerable<string>? enumerableTexts,int maxItems,bool isRequired) {
+			maxItems=Math.Min(maxItems,ApiTransport.ValuesPerCall);
 			if(enumerableTexts==null) {
 				AddOne(name,null,isRequired);
 				return;
@@ -131,7 +132,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 		#endregion Many values
 
-		///<summary>The query of each list to read: one, or several when a filter has more values than one call takes. No row is in two of them.</summary>
+		///<summary>The query of each list to read: one, or several when a filter has more values than one call takes. A row can be in two of them, when the filter compares two columns or the row is changed meanwhile.</summary>
 		public IEnumerable<List<KeyValuePair<string,string>>> GetQueries() {
 			if(IsNothingAsked) {
 				yield break;
@@ -231,8 +232,17 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		private List<T> Read(ApiOperation apiOperation,ApiRowQuery apiRowQuery) {
 			List<T> listRows=new List<T>();
+			Dictionary<long,int> dictPlaces=new Dictionary<long,int>();
 			foreach(List<KeyValuePair<string,string>> listQuery in apiRowQuery.GetQueries()) {
-				listRows.AddRange(ReadPages(apiOperation,listQuery));
+				foreach(T row in ReadPages(apiOperation,listQuery)) {
+					long key=(long)_apiRowTable.FieldKey.GetValue(row)!;
+					if(dictPlaces.TryGetValue(key,out int place)) {//once, as it was read last
+						listRows[place]=row;
+						continue;
+					}
+					dictPlaces.Add(key,listRows.Count);
+					listRows.Add(row);
+				}
 			}
 			return listRows;
 		}

@@ -31,7 +31,6 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 	}
 
 	public static class TaskReads {
-		private const int _countTaskNumsMax=1000;
 		///<summary>The program's start waits for it.</summary>
 		private static readonly TimeSpan _timeout=TimeSpan.FromSeconds(10);
 		private static readonly ConditionalWeakTable<Task,MyTaskInfo> _conditionalWeakTable=new ConditionalWeakTable<Task,MyTaskInfo>();
@@ -47,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				return Read(clinicNum,"");
 			}
 			List<Task> listTasks=new List<Task>();
-			foreach(long[] arrayTaskNums in listTaskNums.Where(x => x>0).Distinct().Chunk(_countTaskNumsMax)) {
+			foreach(long[] arrayTaskNums in listTaskNums.Where(x => x>0).Distinct().Chunk(ApiTransport.ValuesPerCall)) {
 				listTasks.AddRange(Read(clinicNum,string.Join(",",arrayTaskNums.Select(ToText))));
 			}
 			return listTasks;

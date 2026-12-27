@@ -735,6 +735,8 @@ getOrthoCase
 getAppointment
 getAppointmentPeriod
 getWaitingRoom
+getAppointmentEdit
+getNewAppointmentEdit
 getAllCodeGroups
 getProcedureCode
 getProcCodeNote
@@ -1342,3 +1344,30 @@ setReplicationRanges
 runSecurityMaintenanceCheck
 # LEGACY-SEND: the batches the API took in (docs/specs/legacy-claims-sending.md)
 listClearinghouseBatches
+# API-READS (docs/specs/api-reads.md, section 5): the Chart, the treatment plans, a procedure and the tasks as whole screens, and the searches whose text is personal, as reads by POST.
+getChartModule
+getTreatPlanModule
+listDiscountPlanPatients
+getProcedureEditData
+getProcedureGroupNote
+getPerioChart
+getTaskView
+getTaskListTree
+searchCommContacts
+findCommPhoneNumber
+checkCommTextRecipient
+checkCommOptOut
+checkEmailTrust
+searchEmailMessages
+searchTasks
+# API-READS: whether the program may run (its version, the other computers), who is signed in where, and the front desk's kiosks.
+getProgramStatus
+listAuthSessions
+closeWorkstationSessions
+listFrontdeskKiosks
+getFrontdeskKiosk
+openFrontdeskKiosk
+loadFrontdeskKiosk
+clearFrontdeskKiosk
+closeFrontdeskKiosk
+checkFrontdeskKioskPassword

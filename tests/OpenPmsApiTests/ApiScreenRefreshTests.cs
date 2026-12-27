@@ -232,6 +232,34 @@ namespace OpenPmsApi.Tests {
 			rig.WaitForQuestions(2);
 		}
 
+		///<summary>The next answer shows no lists by name (null): then any list concerns it, and not those of the answer before.</summary>
+		[TestMethod]
+		public void TheListsAndUsersOfTheLastAnswerCount() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.TaskListNum,"task.updated"),new ApiChangedByEvents(ApiChangedByMember.UserNum,"task.unread.updated") });
+			using Rig rig=new Rig(_clock,apiChangedBy);
+			long[]? arrayTaskListNums=new long[] { 12 };
+			rig.FuncAnswer=x => new ApiScreenAnswer<string>(new ApiAsOf(rig.Series,rig.Num),"at "+rig.Num,rig.PatNums,arrayTaskListNums,new long[] { 5 });
+			rig.Open();
+			void Happens(long num,string type,long taskListNum,long userNum) {
+				ApiEvent apiEvent=new ApiEvent { EventNum=num,Type=type,TaskListNums=new[] { taskListNum },UserNum=userNum };
+				Assert.IsTrue(rig.Stream.History.Add(apiEvent,out _));
+				rig.Screen.Hear(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,rig.Series));
+			}
+			_clock.Advance(TimeSpan.FromSeconds(1));
+			Happens(101,"task.updated",3,5);
+			Happens(102,"task.unread.updated",12,6);
+			rig.WaitForQuestions(1);
+			arrayTaskListNums=null;
+			rig.Num=103;
+			Happens(103,"task.updated",12,6);
+			rig.WaitForQuestions(2);
+			WaitUntil(() => rig.Screen.Shows!.Value.Num==103,"103");
+			_clock.Advance(TimeSpan.FromSeconds(10));
+			rig.Num=104;
+			Happens(104,"task.updated",3,6);
+			rig.WaitForQuestions(3);
+		}
+
 		[TestMethod]
 		public void AnEventDuringTheReadIsNotLost() {
 			using Rig rig=new Rig(_clock).Open();

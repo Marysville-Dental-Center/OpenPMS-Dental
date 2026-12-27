@@ -90,6 +90,14 @@ namespace OpenPmsApi.Tests {
 			foreach(string more in new[] { "",",\"Types\":null",",\"Types\":[]",",\"Types\":[\"patient.*\",\"*\"]" }) {
 				Assert.IsNull(Get(more).Types,more);
 			}
+			CollectionAssert.AreEqual(new long[] { 0,12 },Get(",\"TaskListNums\":[0,12]").TaskListNums!.ToList());
+			foreach(string more in new[] { "",",\"TaskListNums\":null",",\"TaskListNums\":[]",",\"TaskListNums\":[12,\"13\"]",",\"TaskListNums\":[1.5]",",\"TaskListNums\":12",
+				",\"TaskListNums\":["+string.Join(",",Enumerable.Repeat("12",401))+"]" })
+			{
+				Assert.IsNull(Get(more).TaskListNums,more);
+			}
+			Assert.AreEqual(5L,Get(",\"UserNum\":5").UserNum);
+			Assert.IsNull(Get("").UserNum);
 		}
 		#endregion
 
@@ -130,6 +138,33 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(apiChangedBy.IsConcerned(new ApiEvent { Type="patient.updated",PatNum=9 },apiScreenScope.WithPatients(new long[] { 9 })));
 			Assert.IsFalse(apiChangedBy.IsConcerned(new ApiEvent { Type="appointment.updated",Days=new[] { new DateTime(2020,1,1) } },apiScreenScope.WithPatients(new long[] { 9 })));
 			Assert.IsFalse(apiChangedBy.IsConcerned(new ApiEvent { Type="operatory.updated",ClinicNum=9 },apiScreenScope.WithPatients(new long[] { 9 })));
+		}
+
+		[TestMethod]
+		public void AnEventOfATask_IsComparedWithTheListsAndTheUsersThatTheAnswerShows() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.TaskListNum,"task.updated"),new ApiChangedByEvents(ApiChangedByMember.UserNum,"task.unread.updated") });
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 },taskListNums:new long[] { 12 });
+			bool OfLists(ApiScreenScope apiScreenScopeOne,params long[] taskListNums) {
+				return apiChangedBy.IsConcerned(new ApiEvent { Type="task.updated",PatNum=9,TaskListNums=taskListNums.Length==0 ? null : taskListNums },apiScreenScopeOne);
+			}
+			bool OfUser(ApiScreenScope apiScreenScopeOne,long? userNum) {
+				return apiChangedBy.IsConcerned(new ApiEvent { Type="task.unread.updated",TaskListNums=new long[] { 99 },UserNum=userNum },apiScreenScopeOne);
+			}
+			Assert.IsTrue(OfLists(apiScreenScope,3,12),"The old list or the new one.");
+			Assert.IsFalse(OfLists(apiScreenScope,3,0));
+			Assert.IsTrue(OfLists(apiScreenScope),"Not known: any list.");
+			Assert.IsTrue(OfLists(_apiScreenScopeAll,3));
+			Assert.IsTrue(OfUser(apiScreenScope,5),"The screen does not say whose marks it shows.");
+			//What the answer says takes the place of what was asked for; what it does not say stays.
+			ApiScreenScope apiScreenScopeAnswer=apiScreenScope.WithAnswer(null,new long[] { 0,3 },new long[] { 5 });
+			Assert.IsTrue(OfLists(apiScreenScopeAnswer,0),"The main trunk.");
+			Assert.IsFalse(OfLists(apiScreenScopeAnswer,12));
+			Assert.IsTrue(OfUser(apiScreenScopeAnswer,5));
+			Assert.IsFalse(OfUser(apiScreenScopeAnswer,6));
+			Assert.IsTrue(OfUser(apiScreenScopeAnswer,null),"Anybody's.");
+			Assert.IsTrue(OfLists(apiScreenScope.WithAnswer(new long[] { 9 },null,null),12));
+			Assert.IsFalse(OfLists(apiScreenScope.WithAnswer(new long[] { 9 },null,null),3));
+			Assert.IsFalse(OfUser(apiScreenScope.WithAnswer(null,null,new long[0]),5),"Nobody's marks are shown.");
 		}
 
 		[TestMethod]

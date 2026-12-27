@@ -31,6 +31,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Read(ApiOperations.GetWaitingRoom,"{\"Covers\":{\"PatNums\":[]}}").Count);
 		}
 
+		[TestMethod]
+		public void TaskListsAndUsers_AreAList_OrAny() {
+			IReadOnlyCollection<long>? ReadLists(string json) => ApiCovers.ReadList(ApiOperations.GetTaskView,JsonNode.Parse(json)!.AsObject(),"TaskListNums");
+			CollectionAssert.AreEqual(new long[] { 0,7654321 },ReadLists("{\"TaskListNums\":[7654321,0]}")!.OrderBy(x => x).ToArray());
+			Assert.AreEqual(0,ReadLists("{\"TaskListNums\":[]}")!.Count);
+			Assert.IsNull(ReadLists("{\"TaskListNums\":null}"));
+			foreach(string json in new[] { "{}","{\"TaskListNums\":7654321}","{\"TaskListNums\":[null]}","{\"TaskListNums\":[\"7654321\"]}","{\"TaskListNums\":{}}" }) {
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(() => ReadLists(json),json);
+				StringAssert.Contains(apiException.Message,"TaskListNums");
+				Assert.IsFalse(apiException.Message.Contains("7654321",StringComparison.Ordinal),json);
+			}
+		}
+
 		///<summary>Never read as nobody. The error names the member, not what stood in it.</summary>
 		[TestMethod]
 		public void AnotherShape_IsRefused() {

@@ -39,11 +39,17 @@ namespace OpenPmsDentalBusiness.Api {
 		public TBody? Body { get; }
 		///<summary>The patients of Covers; null where the operation has none.</summary>
 		public IReadOnlyCollection<long>? PatNums { get; }
+		///<summary>The task lists that the answer shows (TaskListNums, 0 for the main trunk); null where the operation or the answer names none: any list.</summary>
+		public IReadOnlyCollection<long>? TaskListNums { get; }
+		///<summary>The users whose marks the answer shows (UserNums); null where the operation or the answer names none: any user.</summary>
+		public IReadOnlyCollection<long>? UserNums { get; }
 
-		public ApiScreenAnswer(ApiAsOf asOf,TBody? body,IReadOnlyCollection<long>? patNums=null) {
+		public ApiScreenAnswer(ApiAsOf asOf,TBody? body,IReadOnlyCollection<long>? patNums=null,IReadOnlyCollection<long>? taskListNums=null,IReadOnlyCollection<long>? userNums=null) {
 			AsOf=asOf;
 			Body=body;
 			PatNums=patNums;
+			TaskListNums=taskListNums;
+			UserNums=userNums;
 		}
 	}
 
@@ -267,10 +273,8 @@ namespace OpenPmsDentalBusiness.Api {
 				else {
 					Freshness.Take(call,apiScreenAnswer.AsOf,() => {
 						_actionDraw(apiScreenAnswer.Body);
-						if(apiScreenAnswer.PatNums!=null) {
-							lock(_lock) {
-								_apiScreenScope=_apiScreenDescription.Scope.WithPatients(apiScreenAnswer.PatNums);
-							}
+						lock(_lock) {
+							_apiScreenScope=_apiScreenDescription.Scope.WithAnswer(apiScreenAnswer.PatNums,apiScreenAnswer.TaskListNums,apiScreenAnswer.UserNums);
 						}
 					});
 				}
