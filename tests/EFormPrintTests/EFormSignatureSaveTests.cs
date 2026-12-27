@@ -141,6 +141,45 @@ namespace EFormPrintTests {
 			});
 		}
 
+		///<summary>Bug 124 of api-chart-clinical.md: a medication list stored as text closed the program when its form was opened. It opens, prints and saves as one entry, and what nobody changed
+		///stays as another program stored it, because the signature is over exactly that. A list that nobody filled in became an empty list, and the signature invalid.</summary>
+		[TestMethod]
+		[DataRow("Dorvexamin 10 mg,\r\nTamberlite")]
+		[DataRow("[ {\"StrengthFreq\":null, \"MedName\":\"Dorvexamin\"} ]")]
+		[DataRow("")]
+		public void AMedicationListOfAnotherProgram_StaysAsItIsStored_AndTheSignatureValid(string stored) {
+			StaRunner.Run(() => {
+				List<EFormField> listEFormFields=MakeFields("","");
+				listEFormFields[2]=Field(EnumEFormFieldType.MedicationList,"","",Newtonsoft.Json.JsonConvert.SerializeObject(new EFormMedListLayout()));
+				CtrlEFormFill ctrlEFormFill=MakeFill(listEFormFields);
+				//Signed elsewhere, over the text as it is stored.
+				listEFormFields[2].ValueString=stored;
+				Sign(listEFormFields[3]);
+				SignatureBoxWrapper signatureBoxWrapper=Box(listEFormFields[3]);
+				listEFormFields[3].ValueString=(signatureBoxWrapper.GetSigIsTopaz() ? "1" : "0")+signatureBoxWrapper.GetSignature(EForms.GetSignatureKeyData(listEFormFields));
+				Assert.IsTrue(IsValidWhenOpenedAgain(listEFormFields));
+				ctrlEFormFill=MakeFill(listEFormFields);//opened: the window reads the answers and lays them out once more
+				ctrlEFormFill.FillFieldsFromControls();
+				ctrlEFormFill.RefreshLayout();
+				Assert.IsTrue(Box(listEFormFields[3]).IsValid);
+				Save(ctrlEFormFill);
+				Assert.AreEqual(stored,listEFormFields[2].ValueString);
+				Assert.IsTrue(IsValidWhenOpenedAgain(listEFormFields));
+				if(stored=="") {
+					return true;
+				}
+				//Changed: it is stored as the program does, and the signature is cleared.
+				Grid gridMeds=Child<Grid>(listEFormFields[2]);
+				WpfControls.UI.TextBox textBox=gridMeds.Children.OfType<WpfControls.UI.TextBox>().First();
+				StringAssert.StartsWith(textBox.Text,"Dorvexamin");
+				textBox.Text="Tamberlite";
+				Save(ctrlEFormFill);
+				Assert.AreEqual("[{\"MedName\":\"Tamberlite\",\"StrengthFreq\":\"\"}]",listEFormFields[2].ValueString);
+				Assert.AreEqual("0",listEFormFields[3].ValueString);
+				return true;
+			});
+		}
+
 		///<summary>Bug 32: a save of a form whose signature shows as invalid erased the signature.</summary>
 		[TestMethod]
 		public void ASignatureThatShowsAsInvalid_IsNotErasedByASave() {

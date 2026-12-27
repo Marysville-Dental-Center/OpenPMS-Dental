@@ -110,8 +110,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>An import by itself never stops or adds a medication. When the list began empty, the staff learn which ones the patient did not name; blank when there are none.</summary>
 		private static string GetMedsNotOnFormText(EForm eForm,long patNum) {
 			EFormField eFormField=eForm.ListEFormFields.Find(x => x.FieldType==EnumEFormFieldType.MedicationList);
-			if(eFormField==null || eFormField.IsHiddenCondit || string.IsNullOrEmpty(eFormField.ValueString)) {
-				return "";//no list, or one that was never filled in: it says nothing
+			if(eFormField==null || eFormField.IsHiddenCondit || !EFormMedList.IsList(eFormField.ValueString)) {
+				return "";//no list, one that was never filled in, or text: it says nothing of what is not on it
 			}
 			EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormField.ValueLabel);
 			if(!eFormMedListLayout.ImportCol1) {
@@ -120,7 +120,7 @@ namespace OpenPmsDentalBusiness {
 			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:false);
 			List<string> listNames=NameLikeness.GetNames(listMedicationPats);
 			HealthImportMatch.MatchMeds(Enumerable.Range(0,listNames.Count).Select(x => (listNames[x],listMedicationPats[x].PatNote)).ToList(),
-				JsonConvert.DeserializeObject<List<EFormMed>>(eFormField.ValueString),out List<EFormMedMatch> listEFormMedMatches);
+				EFormMedList.Read(eFormField.ValueString),out List<EFormMedMatch> listEFormMedMatches);
 			List<string> listNamesLeft=Enumerable.Range(0,listNames.Count).Where(x => !listEFormMedMatches[x].IsOnForm && !string.IsNullOrWhiteSpace(listNames[x])
 				&& !HealthImportMatch.WasShown(eForm,eFormMedListLayout,listMedicationPats[x])).Select(x => listNames[x]).ToList();
 			return listNamesLeft.Count==0 ? "" : MEDS_NOT_ON_FORM+string.Join("; ",listNamesLeft);

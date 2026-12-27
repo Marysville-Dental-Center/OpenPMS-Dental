@@ -1019,6 +1019,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
   itself, the message after you save it, and the Audit Trail, name the allergies and problems that the patient erased; they stay active until you stop them.
 - Importing a medical history sheet: a medication the patient typed, and that you pick from the list, is no longer added a second time when the patient has it already.
 - After you import an eForm, the Audit Trail names each allergy, medication and problem that was added. It said only that something was.
+- **An eForm whose medication list is stored as plain text opens and can be imported.** Older copies of forms that were filled outside Open PMS can have one; opening or importing such a form closed the program. The text is
+  one entry to add, and nothing is set inactive by it: look at the text and correct the medications by hand where needed.
+- An eForm that was signed outside Open PMS no longer shows "Invalid Signature" because of its medication list.
 - eForms: an allergy or problem that the patient types beside its own empty check box, in another spelling, is no longer set inactive by the box.
 - Importing a form: an allergy or problem whose entry in the list was hidden and made anew under the same name is no longer added to the patient a second time, and a No to it stops the one the patient has.
 - Reconcile Problems shows the text of a problem that was entered as Other, "Other - Vertigo", so that several of them can be told apart.

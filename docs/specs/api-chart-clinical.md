@@ -1003,6 +1003,10 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
      API (4.16). **Fixed.**
 123. **W** The same, `SecurityLogHelper`: after staff imported an eForm, the Audit Trail said " changed from '' to '(add)'" for an allergy, medication or problem, without its name or its kind. **Fixed**
      (`GetImportLogLine`). Through the API the line is the API's.
+124. **W** `WPF/UI/Controls/UserControls/CtrlEFormFill.xaml.cs`, `F/FormSheetImport.cs`, `DI/EForms.cs`: a form whose medication list is stored as plain text instead of JSON, as old copies of forms that were filled outside the
+     program are, closed the program when it was opened or imported. Rule (`EFormMedList`): such text is one typed entry; it is offered to add, and nothing is stopped or marked by it, because it does not say what the patient
+     left out. Text longer than a medication's name (255 characters) stands whole in the medication's note. **Fixed.** Opening a form wrote the medication list anew in the program's own form, also when nobody changed it, so a
+     signature made elsewhere, which is over the stored text, showed as invalid. A list that nobody changed now stays as it is stored. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

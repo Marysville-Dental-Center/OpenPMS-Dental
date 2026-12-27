@@ -328,12 +328,7 @@ namespace OpenPmsDentalBusiness{
 				if(listEFormFields[i].FieldType==EnumEFormFieldType.MedicationList
 					&& listEFormFields[i].IsRequired)
 				{
-					List<EFormMed> listEFormMeds=null;
-					if(!string.IsNullOrEmpty(listEFormFields[i].ValueString)) {
-						listEFormMeds=JsonConvert.DeserializeObject<List<EFormMed>>(listEFormFields[i].ValueString);
-					}
-					listEFormMeds=listEFormMeds??new List<EFormMed>();
-					if(listEFormMeds.Count==0 && !isMedNoneChecked){
+					if(EFormMedList.Read(listEFormFields[i].ValueString).Count==0 && !isMedNoneChecked){
 						eFormValidation.ErrorMsg="Medication List is a required field";
 						eFormValidation.PageNum=pageNum;
 						return eFormValidation;

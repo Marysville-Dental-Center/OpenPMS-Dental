@@ -201,6 +201,9 @@ it was filled too; and an entry that came or changed after `DateTimeShown` was n
 
 **Two bugs found on the way** (122 and 123 of the design): a medication picked for a typed one was added twice, and the Audit Trail's line of an eForm that staff import did not name what was added. Tests: `FormImportHintsDbTests`.
 
+**A medication list stored as text** (124): every reader of the list goes through `EFormMedList` (the import window, the import by itself, the required fields, the fill window with its print), and the fill window keeps a list that
+nobody changed as it is stored. Tests: `FormImportTextListDbTests`, and `EFormSignatureSaveTests` for the window, its save and the signature.
+
 ## Fixed in the API, not in the program
 
 5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.

@@ -362,32 +362,11 @@ namespace OpenPmsDental {
 					Border borderBox=ListEFormFields[i].TagOD as Border;
 					StackPanel stackPanelVert=borderBox.Child as StackPanel;
 					Grid gridMeds=stackPanelVert.Children[1] as Grid;
-					List<EFormMed> listEFormMeds=new List<EFormMed>();
-					for(int m=1;m<gridMeds.RowDefinitions.Count;m++){//start at row 1 to skip header
-						EFormMed eFormMed=new EFormMed();
-						for(int c=0;c<gridMeds.Children.Count;c++){
-							if(!(gridMeds.Children[c] is WpfControls.UI.TextBox)){
-								continue;
-							}
-							WpfControls.UI.TextBox textBox=gridMeds.Children[c] as WpfControls.UI.TextBox;
-							if(Grid.GetRow(textBox)!=m){//wrong row
-								continue;
-							}
-							if(Grid.GetColumn(textBox)==0){
-								if(textBox.Text==""){
-									goto EndOfLoop;//A row with an empty med is equivalent to no row at all 
-								}
-								eFormMed.MedName=textBox.Text;
-							}
-							if(Grid.GetColumn(textBox)==1){
-								eFormMed.StrengthFreq=textBox.Text;
-							}
-						}
-						listEFormMeds.Add(eFormMed);
-						EndOfLoop:
-						continue;
+					string valueMeds=GetMedListValue(gridMeds);
+					if(valueMeds==(string)gridMeds.Tag && (!string.IsNullOrEmpty(ListEFormFields[i].ValueString) || IsEarlierSignatureKept())){
+						continue;//Nobody changed it, so it stays as it is stored, which another program may have done in another form: a signature is over exactly that.
 					}
-					ListEFormFields[i].ValueString=JsonConvert.SerializeObject(listEFormMeds);
+					ListEFormFields[i].ValueString=valueMeds;
 				}
 				if(ListEFormFields[i].FieldType==EnumEFormFieldType.RadioButtons){
 					Border borderBox=ListEFormFields[i].TagOD as Border;
@@ -449,6 +428,36 @@ namespace OpenPmsDental {
 				ListEFormFields[i].ValueString=OpenPmsDental.UI.SignatureBoxSaves.GetEFormSignatureValue(ListEFormFields[i].ValueString,
 					signatureBoxWrapper.signatureBoxWrapper,keyData);
 			}
+		}
+
+		///<summary>What a medication list's rows are stored as.</summary>
+		private static string GetMedListValue(Grid gridMeds){
+			List<EFormMed> listEFormMeds=new List<EFormMed>();
+			for(int m=1;m<gridMeds.RowDefinitions.Count;m++){//start at row 1 to skip header
+				EFormMed eFormMed=new EFormMed();
+				for(int c=0;c<gridMeds.Children.Count;c++){
+					if(!(gridMeds.Children[c] is WpfControls.UI.TextBox)){
+						continue;
+					}
+					WpfControls.UI.TextBox textBox=gridMeds.Children[c] as WpfControls.UI.TextBox;
+					if(Grid.GetRow(textBox)!=m){//wrong row
+						continue;
+					}
+					if(Grid.GetColumn(textBox)==0){
+						if(textBox.Text==""){
+							goto EndOfLoop;//A row with an empty med is equivalent to no row at all 
+						}
+						eFormMed.MedName=textBox.Text;
+					}
+					if(Grid.GetColumn(textBox)==1){
+						eFormMed.StrengthFreq=textBox.Text;
+					}
+				}
+				listEFormMeds.Add(eFormMed);
+				EndOfLoop:
+				continue;
+			}
+			return JsonConvert.SerializeObject(listEFormMeds);
 		}
 
 		///<summary>MA-ROUTE-FORMS: the program's box of each signature field, to be read for a save through the OpenPMS API.</summary>
@@ -2032,10 +2041,7 @@ namespace OpenPmsDental {
 			}
 			//stackPanelVert is always full widthAvail. But the grid columns resize.
 			stackPanelVert.Width=widthAvail;
-			List<EFormMed> listEFormMeds=new List<EFormMed>();
-			if(!String.IsNullOrEmpty(eFormField.ValueString)){
-				listEFormMeds=JsonConvert.DeserializeObject<List<EFormMed>>(eFormField.ValueString);
-			}
+			List<EFormMed> listEFormMeds=EFormMedList.Read(eFormField.ValueString);
 			if(IsSetupMode){
 				EFormMed eFormMed=new EFormMed();
 				eFormMed.MedName="Med 1";
@@ -2205,6 +2211,7 @@ namespace OpenPmsDental {
 				Grid.SetRow(buttonDelete,i+1);
 				Grid.SetColumn(buttonDelete,2);
 			}
+			gridMeds.Tag=GetMedListValue(gridMeds);//FillFieldsFromControls: what it is as long as nobody changes it
 			//Footer
 			StackPanel stackPanelFooter=new StackPanel();
 			stackPanelFooter.Orientation=Orientation.Horizontal;

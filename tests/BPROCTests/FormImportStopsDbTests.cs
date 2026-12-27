@@ -337,9 +337,11 @@ namespace BPROCTests {
 		}
 
 		///<summary>Several "Other" problems: the one that is no longer typed is stopped. One with a comma, or without a text, is never in the box, so nothing is known of it; it was stopped by every
-		///form.</summary>
+		///form. In a form that was filled elsewhere none of them is ticked: only the one left out has a row for staff to tick.</summary>
 		[TestMethod]
-		public void EForm_ProblemsTheTypedBoxCannotHold_AreNotStopped() {
+		[DataRow(false)]
+		[DataRow(true)]
+		public void EForm_ProblemsTheTypedBoxCannotHold_AreNotStopped(bool isFilledElsewhere) {
 			Disease diseaseTyped=NewProblem("Other","Gout ");
 			Disease diseaseLeftOut=NewProblem("Other","Vertigo");
 			Disease diseaseComma=NewProblem("Other","Hip, replaced");
@@ -350,9 +352,15 @@ namespace BPROCTests {
 			StringAssert.Contains(eForm.ListEFormFields[0].ValueString,"Vertigo");
 			Assert.IsFalse(eForm.ListEFormFields[0].ValueString.Contains("Hip"));
 			eForm.ListEFormFields[0].ValueString="gout, ";
-			List<string> listRequest=Import(eForm);
-			CollectionAssert.AreEqual(new[] { "Stop "+diseaseLeftOut.DiseaseNum },listRequest);
-			Assert.IsFalse(IsActive(diseaseLeftOut));
+			eForm.Status=isFilledElsewhere ? EnumEFormStatus.Filled : EnumEFormStatus.None;
+			List<string> listRequest=Import(eForm,action:(form,grid) => {
+				Assert.AreEqual("Other - Vertigo | "+(isFilledElsewhere ? "(not on the form) | (tick to mark inactive) | " : "(removed) | (mark inactive) | X"),GetRow(grid,"Other - Vertigo"));
+				foreach(string current in new[] { "Other - Hip, replaced","Other - ",DiseaseDefs.GetName(diseaseNameComma.DiseaseDefNum) }) {
+					Assert.AreEqual(current+" |  |  | ",GetRow(grid,current));
+				}
+			});
+			CollectionAssert.AreEqual(isFilledElsewhere ? Array.Empty<string>() : new[] { "Stop "+diseaseLeftOut.DiseaseNum },listRequest);
+			Assert.AreEqual(isFilledElsewhere,IsActive(diseaseLeftOut));
 			Assert.IsTrue(new[] { diseaseTyped,diseaseComma,diseaseNoText,diseaseNameComma }.All(IsActive));
 			Assert.AreEqual(5,Diseases.Refresh(_patNum,showActiveOnly:false).Count,"An empty entry adds nothing.");
 		}

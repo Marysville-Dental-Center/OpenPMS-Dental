@@ -1814,20 +1814,17 @@ namespace OpenPmsDental {
 					importRow.TypeObj=typeof(MedicationPat);
 					_listImportRows.Add(importRow);
 				}
-				List<EFormMed> listEFormMeds=new List<EFormMed>();
-				if(!String.IsNullOrEmpty(eFormFieldMedList.ValueString)){
-					listEFormMeds=JsonConvert.DeserializeObject<List<EFormMed>>(eFormFieldMedList.ValueString);
-				}
-				List<EFormMedMatch> listEFormMedMatchesAdd=HealthImportMatch.MatchMeds(listMedNames,listEFormMeds,out List<EFormMedMatch> listEFormMedMatches);
+				List<EFormMedMatch> listEFormMedMatchesAdd=HealthImportMatch.MatchMeds(listMedNames,EFormMedList.Read(eFormFieldMedList.ValueString),out List<EFormMedMatch> listEFormMedMatches);
 				//If the med is already present, import the freq & quant.
 				bool isCol2=eFormMedListLayout.ImportCol2AppendDate || eFormMedListLayout.ImportCol2OverwriteDate || eFormMedListLayout.ImportCol2Append || eFormMedListLayout.ImportCol2Overwrite;
 				bool isDated=!eFormMedListLayout.ImportCol2Overwrite && !eFormMedListLayout.ImportCol2Append;
+				bool isList=EFormMedList.IsList(eFormFieldMedList.ValueString);
 				bool isAppend=!eFormMedListLayout.ImportCol2Overwrite && !(isDated && eFormMedListLayout.ImportCol2OverwriteDate);
 				for(int a=0;a<listMedicationPats.Count;a++){
 					EFormMedMatch eFormMedMatch=listEFormMedMatches[a];
 					if(!eFormMedMatch.IsOnForm){
-						if(string.IsNullOrEmpty(eFormFieldMedList.ValueString) || string.IsNullOrWhiteSpace(listMedNames[a].name)){
-							continue;//The list was never filled in: it says nothing. One without any medication is "[]". And a medication without a name can't be on it.
+						if(!isList || string.IsNullOrWhiteSpace(listMedNames[a].name)){
+							continue;//The list was never filled in, or is text: it says nothing. One without any medication is "[]". And a medication without a name can't be on it.
 						}
 						//This patient med is not in the import list, so it needs to be removed. If only its name is there, for another one of the same name, then staff decide.
 						//The same if the patient was not shown it: then it isn't known that they left it out.
@@ -1870,6 +1867,11 @@ namespace OpenPmsDental {
 						importRow.DoAdd=true;//although this will be ignored if not importing.
 						if(isCol2){
 							importRow.MedStrengthFreq=listEFormMedMatchesAdd[m].GetNote();
+							importRow.MedDoImportCol2=true;
+						}
+						if(importRow.MedName.Length>HealthImportMatch.MED_NAME_MAX){//the chart keeps no longer name: all of it goes in the note
+							importRow.MedStrengthFreq=string.Join("\r\n",new[] { importRow.MedName,importRow.MedStrengthFreq }.Where(x => !string.IsNullOrEmpty(x)));
+							importRow.MedName=importRow.MedName.Substring(0,HealthImportMatch.MED_NAME_MAX-3)+"...";
 							importRow.MedDoImportCol2=true;
 						}
 					}

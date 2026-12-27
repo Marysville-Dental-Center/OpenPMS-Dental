@@ -10,6 +10,8 @@ namespace OpenPmsDentalBusiness {
 	public static class HealthImportMatch {
 		///<summary>The definition that several entries of a patient share; only their text tells them apart.</summary>
 		public const string OTHER="Other";
+		///<summary>What medicationpat.MedDescript holds.</summary>
+		public const int MED_NAME_MAX=255;
 
 		///<summary>Whether what was typed names what the patient has: a patient types "latex" for "Latex".</summary>
 		public static bool IsSameName(string? name,string? nameTyped) {
