@@ -390,7 +390,7 @@ namespace OpenPmsDental{
 						return;
 					}
 					try {
-						StatementCur.DocNum=OpenPmsDentalBusiness.Api.ApiStatements.DeleteDocument(StatementCur.StatementNum).DocNum;
+						StatementCur.DocNum=OpenPmsDentalBusiness.Api.ApiStatements.DeleteDocument(StatementCur.StatementNum,StatementCur.DocNum).DocNum;
 					}
 					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 						MessageBox.Show(this,ex.Message);

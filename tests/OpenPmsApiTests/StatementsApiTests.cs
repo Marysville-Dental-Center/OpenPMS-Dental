@@ -115,7 +115,14 @@ namespace OpenPmsApi.Tests {
 			Fake.DictDeleteRefusals[statementNum3]="The statement's document is in use.";
 			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(
 				() => B.Statements.DeleteStatements(new List<B.Statement> { new B.Statement { StatementNum=statementNum3 } }));
-			StringAssert.Contains(ex.Message,"The statement's document is in use.");
+			StringAssert.Contains(ex.Message,"It could not be deleted. (The statement's document is in use.)");
+			foreach((string reason,string text) in new[] { ("on_a_sheet","Its stored copy is referenced by sheets."),
+				("file_in_use","The file of its stored copy is open somewhere. Close it and try again."),("images_unavailable","The images folder cannot be reached. Try again later.") })
+			{
+				Fake.DictDeleteRefusals[statementNum3]=reason;
+				ex=Assert.ThrowsExactly<ApplicationException>(() => B.Statements.DeleteAll(new List<long> { statementNum3 }));
+				StringAssert.EndsWith(ex.Message,": "+text);
+			}
 		}
 
 		[TestMethod]
@@ -171,7 +178,13 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(ApiStatements.IsPdf(pdf));
 			StringAssert.Contains(Encoding.ASCII.GetString(pdf),"fresh=true");
 			StringAssert.Contains(Fake.ListRequests.Last(),"Fresh=true");
-			statement=ApiStatements.DeleteDocument(statementNum);
+			Fake.IsDocumentOnASheet=true;
+			long docNum=statement.DocNum;
+			ApiException exOnASheet=Assert.ThrowsExactly<ApiException>(() => ApiStatements.DeleteDocument(statementNum,docNum,
+				x => x.DocNum==docNum ? new List<DateTime> { new DateTime(2026,3,2) } : new List<DateTime>()));
+			Assert.AreEqual("Cannot delete image, it is referenced by sheets with the following dates:\r\n"+new DateTime(2026,3,2).ToShortDateString(),exOnASheet.Message);
+			Fake.IsDocumentOnASheet=false;
+			statement=ApiStatements.DeleteDocument(statementNum,docNum);
 			Assert.AreEqual(0L,statement.DocNum);
 			Fake.IsLayoutUnusable=true;
 			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiStatements.GetPdf(statementNum,false,false,false));

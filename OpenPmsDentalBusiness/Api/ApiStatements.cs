@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using DbDocument=OpenPmsDentalBusiness.Document;
 using DbDunning=OpenPmsDentalBusiness.Dunning;
 using DbEbill=OpenPmsDentalBusiness.Ebill;
 using DbStatement=OpenPmsDentalBusiness.Statement;
@@ -225,7 +226,21 @@ namespace OpenPmsDentalBusiness.Api {
 		///record-names-2.md, section 5.4), or "" when all were.</summary>
 		public static string GetNotDeletedText(StatementDeleteResult statementDeleteResult) {
 			return string.Join("\r\n",statementDeleteResult.NotDeleted.Select(x => RecordReferenceText.Of(RecordKind.Statement,x.StatementNum)+": "
-				+x.Reason));
+				+GetNotDeletedReason(x.Reason)));
+		}
+
+		///<summary>The API's three reasons in words. One that it gets later is shown as it comes, after a general sentence.</summary>
+		private static string GetNotDeletedReason(string reason) {
+			switch(reason) {
+				case "on_a_sheet":
+					return Lans.g("Statements","Its stored copy is referenced by sheets.");
+				case "file_in_use":
+					return Lans.g("Statements","The file of its stored copy is open somewhere. Close it and try again.");
+				case "images_unavailable":
+					return Lans.g("Statements","The images folder cannot be reached. Try again later.");
+				default:
+					return Lans.g("Statements","It could not be deleted.")+" ("+reason+")";
+			}
 		}
 
 		///<summary>detachStatementDocument, after a statement's document was deleted in Imaging: the statements that had it no longer do.</summary>
@@ -272,9 +287,16 @@ namespace OpenPmsDentalBusiness.Api {
 				Body=new CreateStatementDocumentRequest { IncludePatientLastName=isIncludePatientLastName,ExcludeTransfers=isExcludeTransfers } }).Value!);
 		}
 
-		///<summary>deleteStatementDocument: the statement's archived copy deleted (the Sent box unchecked to edit it). Returns the statement.</summary>
-		public static DbStatement DeleteDocument(long statementNum) {
-			return ToDb(Send<Statement>(new ApiCall(ApiOperations.DeleteStatementDocument) { PathValues=PathStatement(statementNum) }).Value!);
+		///<summary>deleteStatementDocument: the statement's archived copy deleted (the Sent box unchecked to edit it). Returns the statement. A copy that a sheet shows is
+		///refused, with the program's words and the dates of the sheets. funcGetSheetDates: as in DocumentSaves.Delete.</summary>
+		public static DbStatement DeleteDocument(long statementNum,long docNum,Func<DbDocument,List<DateTime>>? funcGetSheetDates=null) {
+			try {
+				return ToDb(Send<Statement>(new ApiCall(ApiOperations.DeleteStatementDocument) { PathValues=PathStatement(statementNum) }).Value!);
+			}
+			catch(ApiException ex) when(Images.ImagesCalls.IsOnASheet(ex)) {
+				DbDocument document=funcGetSheetDates==null ? Documents.GetByNum(docNum) : new DbDocument { DocNum=docNum };
+				throw Images.DocumentSaves.MakeOnASheet(ex,new[] { document },funcGetSheetDates)??ex;
+			}
 		}
 
 		///<summary>getStatementPdf: the statement's document, or with isFresh the statement drawn now from the practice's layout (nothing is filed).

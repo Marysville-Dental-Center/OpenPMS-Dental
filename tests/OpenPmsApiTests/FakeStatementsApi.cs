@@ -56,6 +56,8 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> HashSetForbidden { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>getStatementPdf answers 422 layout_unusable.</summary>
 		public bool IsLayoutUnusable { get; set; }
+		///<summary>deleteStatementDocument answers 409 on_a_sheet.</summary>
+		public bool IsDocumentOnASheet { get; set; }
 		///<summary>The merges asked (mergePatients' bodies), and the refusal the next one gets (422 or 409 with the code), if any.</summary>
 		public List<MergePatientsRequest> ListMerges { get; }=new List<MergePatientsRequest>();
 		public (int status,string code)? MergeRefusal { get; set; }
@@ -227,6 +229,9 @@ namespace OpenPmsApi.Tests {
 				case "deleteStatementDocument": {
 					if(!DictStatements.TryGetValue(GetNum(arrayParts,1),out Statement? statement)) {
 						return Problem(404,"not_found","No such statement.");
+					}
+					if(IsDocumentOnASheet) {
+						return Problem(409,"on_a_sheet","A sheet shows this document.");
 					}
 					statement.DocNum=0;
 					DictVersions[statement.StatementNum!.Value]++;
