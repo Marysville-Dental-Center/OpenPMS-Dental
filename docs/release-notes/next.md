@@ -1051,3 +1051,4 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **Windows that would not save because of a hidden value** save now: Edit Payment, Edit Adjustment, discount plans, Edit Clinic, claim custom tracking, Reactivation Setup, mounts, users with a hidden default clinic, fee
   schedule groups, procedure code notes, letter merge, automations, accounting auto pay and three kinds of sheet fields. They asked for another choice without saying why.
 - CareCredit's payment type can't be hidden, as those of the other card programs.
+- The layout of a mount: a slot that was added, then opened and saved in its own window, is there once, and Delete in that window deletes it.

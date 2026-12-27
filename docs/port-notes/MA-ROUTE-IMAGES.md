@@ -303,6 +303,7 @@ Each new test was also run with the old behaviour put back, and failed there:
 | Bug | Test | With the old behaviour |
 |---|---|---|
 | 86 | `MountsRouteTests.ASlotAddedToALayout_IsTheLastSlot`, `SetupLists2Tests.MountDef_NewPhotoMount_SlotsInTheirOrder_EveryPictureSlotAPhoto` | the new slot had no text at all, which the windows take for a text item |
+| 86 | `MountsRouteTests.ASlotAddedToALayout_IsOneSlot_AlsoAfterItsOwnWindow` | the slot was there twice after its own window |
 | 87 | `WaitingCapturesTests.Reassign_And_Discard_AreLoggedByTheApi` | the line did not name the patient of the capture |
 | 88 | `SheetsRouteTests.AnOldSheetWithoutFields_IsSaved` | refused: Fields takes a list of 1 to 5000 |
 | 89 | `SheetsRouteTests.AnOldSheetWithAClinicBelowZero_IsSaved` | not sent: a key is never negative |

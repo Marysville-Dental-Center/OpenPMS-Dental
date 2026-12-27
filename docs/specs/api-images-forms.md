@@ -899,8 +899,9 @@ Found in the tools that draw on an image (2026-12-26). The tests named are in `I
 Found by the API's trial (2026-12-26), only in the program's way through the API; the tests named fail without the fix:
 
 86. `Api/Images/MountSaves.cs` (`MountLayoutDraft`) and `Api/SetupLists/MountDefEdit.cs`: a slot added in a mount's layout, or in that of Setup, became the first slot, not the last. The layout is kept on the
-    computer until Save, where the new slot's empty text stayed unset, and the windows took it for a text item: no number, before the slots. **Fixed in the program**
-    (`MountsRouteTests.ASlotAddedToALayout_IsTheLastSlot`, `SetupLists2Tests.MountDef_NewPhotoMount_SlotsInTheirOrder_EveryPictureSlotAPhoto`).
+    computer until Save, where the new slot's empty text stayed unset, and the windows took it for a text item: no number, before the slots. A new slot whose own window was
+    saved was there twice, and that window's Delete did nothing. **Fixed in the program**
+    (`MountsRouteTests.ASlotAddedToALayout_IsTheLastSlot`, `ASlotAddedToALayout_IsOneSlot_AlsoAfterItsOwnWindow`, `SetupLists2Tests.MountDef_NewPhotoMount_SlotsInTheirOrder_EveryPictureSlotAPhoto`).
 87. `ImagingCapture/Recovery/CaptureRecoveryFiler.cs`: the line of a discarded unassigned capture did not say which patient the capture was bound to. **Fixed in the program**: the line is the one the program writes itself
     (`WaitingCapturesTests.Reassign_And_Discard_AreLoggedByTheApi`).
 88. `Api/Images/SheetSaves.cs`: an old sheet without any field could not be saved, because an empty list of fields is refused. **Fixed in the program**: then no list is sent

@@ -358,6 +358,47 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("63:0 61:1 62:2 new:3",string.Join(" ",body["Items"]!.AsArray().Select(x => (x!["MountItemNum"]?.ToString()??"new")+":"+x["ItemOrder"])));
 		}
 
+		///<summary>Add, the slot's own window, Up and Down, as staff do it: it is the one slot all the way, and the slot's window can delete it.</summary>
+		[TestMethod]
+		public void ASlotAddedToALayout_IsOneSlot_AlsoAfterItsOwnWindow() {
+			StoreMount();
+			ServeSave();
+			using(MountLayoutDraft mountLayoutDraft=new MountLayoutDraft(40)) {
+				BPROCTests.WindowRig.Run(() => {
+					OpenPmsDental.FrmMountLayoutEdit frmMountLayoutEdit=new OpenPmsDental.FrmMountLayoutEdit { MountCur=NewMount() };
+					System.Windows.Size size=new System.Windows.Size(1000,700);//without a size it has nowhere to draw the mount
+					frmMountLayoutEdit.Measure(size);
+					frmMountLayoutEdit.Arrange(new System.Windows.Rect(size));
+					frmMountLayoutEdit.UpdateLayout();
+					BPROCTests.WindowRig.Call(frmMountLayoutEdit,"FrmMountLayoutEdit_Load");
+					BPROCTests.WindowRig.Call(frmMountLayoutEdit,"butAdd_Click");
+					B.MountItem mountItemAdded=B.MountItems.GetItemsForMount(40).Last();
+					OpenPmsDental.FrmMountItemEdit frmMountItemEdit=new OpenPmsDental.FrmMountItemEdit { MountItemCur=mountItemAdded,IsLayout=true };
+					BPROCTests.WindowRig.Call(frmMountItemEdit,"FrmMountItemEdit_Load");
+					BPROCTests.WindowRig.Get<WpfControls.UI.TextVInt>(frmMountItemEdit,"textYpos").Text="5";
+					BPROCTests.WindowRig.Call(frmMountItemEdit,"butSave_Click");
+					Assert.IsTrue(frmMountItemEdit.IsDialogOK);
+					Assert.AreEqual("64:-1:0 63:0:0 61:1:0 62:2:0 -1:3:5",DescribeLayout());
+					BPROCTests.WindowRig.Call(frmMountLayoutEdit,"FillItems");
+					BPROCTests.WindowRig.Set(frmMountLayoutEdit,"_selectedIndex",4);
+					BPROCTests.WindowRig.Call(frmMountLayoutEdit,"butUp_Click");
+					Assert.AreEqual("64:-1:0 63:0:0 61:1:0 -1:2:5 62:3:0",DescribeLayout());
+					BPROCTests.WindowRig.Call(frmMountLayoutEdit,"butDown_Click");
+					Assert.AreEqual("64:-1:0 63:0:0 61:1:0 62:2:0 -1:3:5",DescribeLayout());
+				});
+				B.MountItem mountItem=B.MountItems.GetItemsForMount(40).Last();
+				Assert.IsFalse(mountItem.IsNew,"Delete in the slot's window would only close it.");
+				mountLayoutDraft.Delete(mountItem);
+				Assert.AreEqual("64:-1:0 63:0:0 61:1:0 62:2:0",DescribeLayout());
+				mountLayoutDraft.Save(400,200);
+			}
+			Assert.AreEqual(3,_kit.GetBody()["Items"]!.AsArray().Count);
+		}
+
+		private static string DescribeLayout() {
+			return string.Join(" ",B.MountItems.GetItemsForMount(40).Select(x => x.MountItemNum+":"+x.ItemOrder+":"+x.Ypos));
+		}
+
 		[TestMethod]
 		public void ALayout_ThatIsNotSaved_LeavesTheMountAsItWas() {
 			StoreMount();
