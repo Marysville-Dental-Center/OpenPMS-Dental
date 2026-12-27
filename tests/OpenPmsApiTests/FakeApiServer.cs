@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Security.Authentication;
@@ -38,6 +39,11 @@ namespace OpenPmsApi.Tests {
 		public string ClientThumbprint="";
 		///<summary>CH-API: headers the answer carries (Location, Retry-After, Openpms-Inquiry), set by the part that answers.</summary>
 		public Dictionary<string,string> DictHeadersAnswer=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+		///<summary>READS-G, G2: the status and the bytes of the answer's body, as they went out (compressed).</summary>
+		public int StatusAnswer;
+		public int CountBytesAnswered;
+		///<summary>The connection it came on.</summary>
+		public string ConnectionId="";
 
 		public string GetHeader(string name) {
 			return DictHeaders.TryGetValue(name,out string? value) ? value : "";
@@ -47,6 +53,16 @@ namespace OpenPmsApi.Tests {
 		public string GetAllText() {
 			return Method+" "+PathAndQuery+"\n"+string.Join("\n",DictHeaders.Select(x => x.Key+": "+x.Value))+"\n"+Body;
 		}
+	}
+
+	///<summary>READS-G, G2: an answer as a test wants it, whatever the rest of the stand-in would say.</summary>
+	public sealed class FakeRawAnswer {
+		public int Status=200;
+		public string ContentType="application/json";
+		public byte[] Body=Array.Empty<byte>();
+		public Dictionary<string,string> DictHeaders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+		///<summary>The server closes the connection a moment later, while nobody uses it, without having said so.</summary>
+		public bool IsConnectionClosedAfter;
 	}
 
 	///<summary>The fake API. Start it with a server certificate; its Address is "127.0.0.1:port".</summary>
@@ -113,6 +129,70 @@ namespace OpenPmsApi.Tests {
 		public FakeEmailApi? Email { get; set; }
 		///<summary>SREL-1: the scheduling releases part this server serves, or null (none).</summary>
 		public FakeSchedulingApi? Scheduling { get; set; }
+
+		#region What an answer says of itself (READS-G, G2)
+		///<summary>Openpms-As-Of of every answer to a signed-in caller; "" for an API that does not say it.</summary>
+		public string AsOf { get; set; }="";
+		///<summary>Server-Timing of every answer; "" for none.</summary>
+		public string ServerTiming { get; set; }="";
+		///<summary>JSON above 1 KB is compressed for whoever asks for it, but not under /auth.</summary>
+		public bool IsCompressing { get; set; }
+		///<summary>Every GET that answers with JSON has an ETag, and 304 to the same in If-None-Match.</summary>
+		public bool IsConditional { get; set; }
+		///<summary>Openpms-Screen of a save that succeeded: given the header, the request and the save's own answer, the JSON of the member Screen; null for an API that does not know the
+		///header.</summary>
+		public Func<string,RecordedRequest,string,string?>? FuncScreen { get; set; }
+		///<summary>Asked first: the whole answer to a request, null to go on as always.</summary>
+		public Func<RecordedRequest,FakeRawAnswer?>? FuncRaw { get; set; }
+
+		///<summary>The version of a body: as the API's, the same for the same body.</summary>
+		private static string MakeETag(string body) {
+			return "\""+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(body))).Substring(0,16)+"\"";
+		}
+
+		///<summary>The save's answer with the member Screen; a 204 becomes a 200 that has nothing else.</summary>
+		private void AddScreen(RecordedRequest recordedRequest,ref (int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer) {
+			string header=recordedRequest.GetHeader("Openpms-Screen");
+			if(FuncScreen==null || header=="" || answer.status<200 || answer.status>=300) {
+				return;
+			}
+			string? screen=FuncScreen(header,recordedRequest,answer.body);
+			if(screen==null) {
+				return;
+			}
+			System.Text.Json.Nodes.JsonObject jsonObject=answer.body=="" ? new System.Text.Json.Nodes.JsonObject() : System.Text.Json.Nodes.JsonNode.Parse(answer.body)!.AsObject();
+			jsonObject["Screen"]=System.Text.Json.Nodes.JsonNode.Parse(screen);
+			answer=(answer.status==204 ? 200 : answer.status,jsonObject.ToJsonString(),answer.eTag,"application/json",answer.isReplayed,false);
+		}
+
+		public static byte[] Compress(byte[] arrayBytes) {
+			using MemoryStream memoryStream=new MemoryStream();
+			using(GZipStream gZipStream=new GZipStream(memoryStream,CompressionLevel.Fastest,leaveOpen:true)) {
+				gZipStream.Write(arrayBytes,0,arrayBytes.Length);
+			}
+			return memoryStream.ToArray();
+		}
+
+		private static async Task AnswerRaw(HttpContext httpContext,RecordedRequest recordedRequest,FakeRawAnswer fakeRawAnswer) {
+			httpContext.Response.StatusCode=recordedRequest.StatusAnswer=fakeRawAnswer.Status;
+			foreach(KeyValuePair<string,string> keyValuePair in fakeRawAnswer.DictHeaders) {
+				httpContext.Response.Headers[keyValuePair.Key]=keyValuePair.Value;
+			}
+			if(fakeRawAnswer.IsConnectionClosedAfter) {
+				Microsoft.AspNetCore.Connections.Features.IConnectionLifetimeFeature connectionLifetimeFeature
+					=httpContext.Features.Get<Microsoft.AspNetCore.Connections.Features.IConnectionLifetimeFeature>()!;
+				httpContext.Response.OnCompleted(() => {
+					_=Task.Delay(50).ContinueWith(x => connectionLifetimeFeature.Abort(),TaskScheduler.Default);
+					return Task.CompletedTask;
+				});
+			}
+			if(fakeRawAnswer.Body.Length>0) {
+				httpContext.Response.ContentType=fakeRawAnswer.ContentType;
+				recordedRequest.CountBytesAnswered=fakeRawAnswer.Body.Length;
+				await httpContext.Response.Body.WriteAsync(fakeRawAnswer.Body);
+			}
+		}
+		#endregion What an answer says of itself (READS-G, G2)
 
 		///<summary>The UserNum the session's token belongs to (the createAuthSession request's), for the communication part's permission checks.
 		///</summary>
@@ -251,6 +331,7 @@ namespace OpenPmsApi.Tests {
 			recordedRequest.Body=Encoding.UTF8.GetString(recordedRequest.BodyBytes);
 			X509Certificate2? x509Certificate2Client=await httpContext.Connection.GetClientCertificateAsync();
 			recordedRequest.ClientThumbprint=x509Certificate2Client?.Thumbprint??"";
+			recordedRequest.ConnectionId=httpContext.Connection.Id;
 			lock(_lock) {
 				_listRequests.Add(recordedRequest);
 			}
@@ -262,12 +343,32 @@ namespace OpenPmsApi.Tests {
 				await fakeEventsApi.StreamAsync(httpContext,recordedRequest);
 				return;
 			}
+			FakeRawAnswer? fakeRawAnswer=FuncRaw?.Invoke(recordedRequest);
+			if(fakeRawAnswer!=null) {
+				await AnswerRaw(httpContext,recordedRequest,fakeRawAnswer);
+				return;
+			}
 			(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=Answer(recordedRequest);
 			if(answer.isAbort) {
 				httpContext.Abort();
 				return;
 			}
-			httpContext.Response.StatusCode=answer.status;
+			AddScreen(recordedRequest,ref answer);
+			bool isJson=answer.contentType.StartsWith("application/json",StringComparison.Ordinal);
+			if(IsConditional && answer.status==200 && recordedRequest.Method=="GET" && isJson) {
+				answer.eTag=answer.eTag=="" ? MakeETag(answer.body) : answer.eTag;
+				if(recordedRequest.GetHeader("If-None-Match")==answer.eTag) {
+					answer.status=304;
+					answer.body="";
+				}
+			}
+			httpContext.Response.StatusCode=recordedRequest.StatusAnswer=answer.status;
+			if(AsOf!="" && GetSessionOfToken(recordedRequest)!=0) {
+				httpContext.Response.Headers["Openpms-As-Of"]=AsOf;
+			}
+			if(ServerTiming!="") {
+				httpContext.Response.Headers["Server-Timing"]=ServerTiming;
+			}
 			if(answer.eTag!="") {
 				httpContext.Response.Headers["ETag"]=answer.eTag;
 			}
@@ -290,7 +391,15 @@ namespace OpenPmsApi.Tests {
 					await httpContext.Response.Body.WriteAsync(arrayBytes,0,arrayBytes.Length);
 				}
 				else {
-					await httpContext.Response.WriteAsync(answer.body);
+					byte[] arrayBody=Encoding.UTF8.GetBytes(answer.body);
+					if(IsCompressing && isJson && arrayBody.Length>1024 && recordedRequest.GetHeader("Accept-Encoding").Contains("gzip",StringComparison.Ordinal)
+						&& !recordedRequest.PathAndQuery.StartsWith("/api/v1/auth/",StringComparison.Ordinal))
+					{
+						httpContext.Response.Headers["Content-Encoding"]="gzip";
+						arrayBody=Compress(arrayBody);
+					}
+					recordedRequest.CountBytesAnswered=arrayBody.Length;
+					await httpContext.Response.Body.WriteAsync(arrayBody);
 				}
 			}
 		}
@@ -661,6 +770,9 @@ namespace OpenPmsApi.Tests {
 					if(method=="GET") {
 						return (200,JsonSerializer.Serialize(new TestItem { ItemNum=itemNum,Name="Example item" },ApiJson.Options),eTag,"application/json",false,false);
 					}
+					if(method=="DELETE") {
+						return (204,"","","",false,false);
+					}
 					if(method=="PUT") {
 						if(recordedRequest.GetHeader("If-Match")!=eTag) {
 							return ProblemWithInstance(412,"precondition_failed","The item changed since it was read.","req-412");
@@ -672,6 +784,19 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 			return Problem(404,"not_found","No such test path.");
+		}
+
+		public string GetItemETag(long itemNum) {
+			lock(_lock) {
+				return "\"v"+(_dictItemVersions.TryGetValue(itemNum,out int version) ? version : 1)+"\"";
+			}
+		}
+
+		///<summary>All items at their first version again.</summary>
+		public void ResetItems() {
+			lock(_lock) {
+				_dictItemVersions.Clear();
+			}
 		}
 
 		///<summary>Changes the item behind the program's back, as another computer would.</summary>

@@ -16,6 +16,8 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace DataConnectionBase {
 	///<summary>This computer's side of the API connection's TLS (3.4): the client certificate the database connection uses (owner, 2026-11-29: "All work
@@ -23,6 +25,16 @@ namespace DataConnectionBase {
 	///</summary>
 	public static class ApiTls {
 		public static readonly TimeSpan ConnectTimeout=TimeSpan.FromSeconds(10);
+		///<summary>READS-G, G2 (docs/specs/api-reads.md, 5.2): a connection is kept while the program is in use, so that the first click after a pause pays no new handshake (22 to 29 ms). Unused for
+		///this long, it is closed.</summary>
+		public static readonly TimeSpan ConnectionIdleTimeout=TimeSpan.FromHours(1);
+		///<summary>No connection is older than a session can be: a new one checks the server's certificate again.</summary>
+		public static readonly TimeSpan ConnectionLifetime=TimeSpan.FromHours(12);
+		///<summary>Windows asks an unused connection after this many seconds whether the server is still there, and again every KeepAliveIntervalSeconds, KeepAliveRetries times. So one that died while the
+		///network was away is gone after some 40 seconds, and a later click does not wait for its time limit on it.</summary>
+		public const int KeepAliveSeconds=30;
+		public const int KeepAliveIntervalSeconds=3;
+		public const int KeepAliveRetries=3;
 		///<summary>The largest office CA file read (PEM).</summary>
 		public const int MaxCaFileBytes=1024*1024;
 		///<summary>The problem code of a 403 that says the API has not registered this computer's certificate as a workstation client (3.3).</summary>
@@ -156,8 +168,8 @@ namespace DataConnectionBase {
 
 		#region HTTP
 		///<summary>The handler of 3.3: TLS 1.3 only, the client certificate presented, the server's certificate checked by apiServerCertificateCheck for
-		///host (whatever a request says: only the configured server is requested), no proxy, no redirects, no cookies, no decompression, ConnectTimeout
-		///to connect, connections reused. A refusal is passed to actionLog with its reason.</summary>
+		///host (whatever a request says: only the configured server is requested), no proxy, no redirects, no cookies, no decompression (ApiTransport
+		///unpacks what it asked for), ConnectTimeout to connect, connections kept while the program is in use (ConnectionIdleTimeout). A refusal is passed to actionLog with its reason.</summary>
 		public static SocketsHttpHandler CreateHandler(string host,X509Certificate2 x509Certificate2Client,ApiServerCertificateCheck apiServerCertificateCheck,
 			Action<string> actionLog)
 		{
@@ -167,8 +179,9 @@ namespace DataConnectionBase {
 			socketsHttpHandler.UseCookies=false;
 			socketsHttpHandler.AutomaticDecompression=DecompressionMethods.None;
 			socketsHttpHandler.ConnectTimeout=ConnectTimeout;
-			socketsHttpHandler.PooledConnectionLifetime=TimeSpan.FromMinutes(10);
-			socketsHttpHandler.PooledConnectionIdleTimeout=TimeSpan.FromMinutes(2);
+			socketsHttpHandler.PooledConnectionLifetime=ConnectionLifetime;
+			socketsHttpHandler.PooledConnectionIdleTimeout=ConnectionIdleTimeout;
+			socketsHttpHandler.ConnectCallback=ConnectAsync;
 			socketsHttpHandler.MaxResponseHeadersLength=64;//kilobytes
 			SslClientAuthenticationOptions sslClientAuthenticationOptions=new SslClientAuthenticationOptions();
 			sslClientAuthenticationOptions.EnabledSslProtocols=SslProtocols.Tls13;
@@ -183,6 +196,29 @@ namespace DataConnectionBase {
 			};
 			socketsHttpHandler.SslOptions=sslClientAuthenticationOptions;
 			return socketsHttpHandler;
+		}
+
+		///<summary>Connects as the handler itself does, and has Windows watch the connection while it is unused.</summary>
+		private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext socketsHttpConnectionContext,CancellationToken cancellationToken) {
+			Socket socket=new Socket(SocketType.Stream,ProtocolType.Tcp);
+			try {
+				socket.NoDelay=true;
+				WatchWhileUnused(socket);
+				await socket.ConnectAsync(socketsHttpConnectionContext.DnsEndPoint,cancellationToken).ConfigureAwait(false);
+				return new NetworkStream(socket,ownsSocket:true);
+			}
+			catch {
+				socket.Dispose();
+				throw;
+			}
+		}
+
+		///<summary>KeepAliveSeconds and what follows, for this connection.</summary>
+		public static void WatchWhileUnused(Socket socket) {
+			socket.SetSocketOption(SocketOptionLevel.Socket,SocketOptionName.KeepAlive,true);
+			socket.SetSocketOption(SocketOptionLevel.Tcp,SocketOptionName.TcpKeepAliveTime,KeepAliveSeconds);
+			socket.SetSocketOption(SocketOptionLevel.Tcp,SocketOptionName.TcpKeepAliveInterval,KeepAliveIntervalSeconds);
+			socket.SetSocketOption(SocketOptionLevel.Tcp,SocketOptionName.TcpKeepAliveRetryCount,KeepAliveRetries);
 		}
 
 		///<summary>An HttpClient on CreateHandler for baseUri (https://host:port/api/v1/, ApiConnectionConfig.GetBaseUri), its own timeout infinite (each

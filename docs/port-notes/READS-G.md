@@ -33,6 +33,30 @@ Measured with `ApiLatencyTests` and `MeasureTheWindow_AndOneAwaitedCall` (`OPMS_
 
 In one run, 0.22 to 0.25 with `Send` and 0.26 with `SendAsync`. While an answer is held back for 2 seconds, a window that awaits it answers everything else within 1.4 milliseconds.
 
+## G2: what an answer says of itself
+
+| Part | Where |
+|---|---|
+| How new an answer is, the server's time, the screen of a save | `ApiAnswerSays.cs`: `ApiAnswerSays`, `ApiServerTiming`, `ApiNamedScreen`, `ApiNamedScreenAnswer` |
+| Sent and read with every call | `ApiTransport.cs`: `ApiCall.IfNoneMatch`, `ApiCall.Screen`; `ApiResponse.AsOf`, `IsUnchanged`, `ServerTiming`, `Screen` |
+| What the specification says of an operation | `ApiOperation.cs`: `IsReadsOnly`, `IsAsOfAlways`, `IsAnswerSecret`, `Screens` |
+| Connections | `ApiTls.cs` |
+| Tests | `OpenPmsApiTests`: `ApiAnswerSaysTests`, each case with `Send` and with `SendAsync`; the stand-in `FakeApiServer` gives each form |
+
+- **How new (`Openpms-As-Of`).** Where the specification promises it, an answer without it, or with one that cannot be read, is a failed read and logged. Where it is not promised, the answer is used and its age is not known.
+- **"Has it changed?"** The caller gives the ETag of what it shows. A 304 is an answer without a value (`IsUnchanged`) that still says how new it is. A 304 that nobody asked for is a failure. For a person's Refresh the caller leaves the ETag out.
+- **Compression.** Only JSON is asked for with gzip, never a file, and never an answer with a token or another secret. An answer compressed in a way that was not asked for is refused as a whole. The limit of 16 MB counts what is unpacked.
+- **A save names its screen** with the operation and its parameters, `$Saved` for the record that it makes. Asking a save for a screen that it does not offer is a mistake of the program and throws before anything is sent. A name over 4,000 characters
+  is not sent: the program asks for the screen afterwards.
+- **What became of the screen:** there, left out, not allowed, failed, and one the specification does not have, `NotAnswered`: the API does not know the header, or that part of the answer is broken. **Nothing that is wrong with the screen fails the save,** which is
+  done. The log says what it was, without a value of the answer. No window names one yet: that is G12.
+- **A POST that only reads** (`x-reads-only`) has no key against repeating and is sent again like a GET when the connection fails before an answer. It does not count as a write of the program.
+- **Connections** stay for an hour without use (before: two minutes) and at most 12 hours (before: ten minutes). While one is unused, Windows asks every 30 seconds whether the server is still there, so one that died with the network is gone
+  after some 40 seconds and no later click waits for it. How long the server keeps an unused connection is the server's setting: when that is shorter, the connection is made anew, as before.
+
+Measured as G1, before and since in turns on the same busy computer, one read on an open connection: 0.37 to 0.79 ms before, 0.35 to 0.67 since, on average 0.49 and 0.46. A call did not get slower. With 0, 0.3, 3 and 10 ms added to a trip it is
+0.5 to 1.0, 0.8 to 1.1, 3.9 to 5.1 and 10.8 to 11.1 ms. Four megabytes of rows like those of the lists are under 0.5 MB on the network, and a 304 has no body: both are counted in a test.
+
 ## G5: plain rows and lists (ApiRows)
 
 | Part | Where |

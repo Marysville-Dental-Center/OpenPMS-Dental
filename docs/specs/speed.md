@@ -158,7 +158,7 @@ a network's trip added (`ApiLatencyTests`).
 
 (The computer was busy with other work; the differences below 5 ms are not exact. The real API's own work and its questions to the database are not in them.)
 
-What is good already: connections are kept open and used again (closed after two idle minutes, renewed every ten), one save is one operation, and a
+What is good already: connections are kept open and used again (for an hour without use since [READS-G](../port-notes/READS-G.md#g2-what-an-answer-says-of-itself), two minutes before), one save is one operation, and a
 call never costs more than its one trip.
 
 What could be better, by its worth:
@@ -171,8 +171,8 @@ What could be better, by its worth:
 3. **Not on the window's thread.** The saves of a window's OK wait on the window's own thread: over a slow line, or while the API does long work, the program stands
    still. The transport is ready for a background thread; a window would show that it is saving. This needs a design of its own, since staff must
    not go on typing in what is being saved.
-4. **Keep the connection longer than two idle minutes** (the event stream holds one of its own anyway): saves three trips and the TLS handshake, about 20 ms, on the first
-   save after a pause. Small.
+4. **Keep the connection longer than two idle minutes.** Done in the program ([READS-G](../port-notes/READS-G.md#g2-what-an-answer-says-of-itself)); the server must keep it as long. It saves three trips and
+   the TLS handshake, about 20 ms, on the first save after a pause. Small.
 5. **The reads** ([api-reads.md](api-reads.md)): one operation per screen, never one per question. The Chart's 48 questions sent as 48 calls
    would be slower than today: a call costs about 1 ms more than a question to the database, whatever the network.
 

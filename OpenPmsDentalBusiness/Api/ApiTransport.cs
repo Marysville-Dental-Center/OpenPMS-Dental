@@ -1,12 +1,13 @@
 // The one sender of requests to the OpenPMS API, waiting (Send) or awaited (SendAsync), with the token, Idempotency-Key, If-Match, JSON, the answer's
 // ETag and every failure as an ApiException. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.11); READS-G, piece G1
-// (docs/specs/api-reads.md, sections 5.3 and 15.1): both ways are one piece of code.
+// (docs/specs/api-reads.md, sections 5.3 and 15.1): both ways are one piece of code. Piece G2: what an answer says of itself (ApiAnswerSays.cs), "has it changed?" and compression.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -44,6 +45,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>API-1: the answer is a secret shown once (a new PIN, an enroll code): its bytes are cleared once read.</summary>
 		public bool IsAnswerSecret { get; set; }
 		public string? IfMatch { get; set; }
+		///<summary>"Has it changed?": the ETag of what the program shows, for a GET that answers with JSON. Unchanged is an answer without a value (ApiResponse.IsUnchanged). Left out when a person asked for
+		///a refresh.</summary>
+		public string? IfNoneMatch { get; set; }
+		///<summary>The screen that the save shall answer with, one of ApiOperation.Screens; what became of it is in ApiResponse.Screen.</summary>
+		public ApiNamedScreen? Screen { get; set; }
 		///<summary>CRM-3c: an operation that requires If-Match once its object exists, sent without it to create the object (updateCommSoftphone
 		///when the workstation has no softphone record yet; the API creates it). Only after a read answered 404.</summary>
 		public bool IsCreatingWithoutIfMatch { get; set; }
@@ -127,6 +133,15 @@ namespace OpenPmsDentalBusiness.Api {
 		public DateTimeOffset ReceivedAt { get; }
 		///<summary>The refresh signals (signalod) the save wrote, of an answer without a body to say them in (Openpms-Signal-Nums).</summary>
 		public IReadOnlyList<long> ListSignalNums { get; internal set; }=Array.Empty<long>();
+		///<summary>A read: how new the answer is. A save: what its screens must have from now on. Null when the answer does not say, which is no failure unless the operation promises it
+		///(ApiOperation.IsAsOfAlways).</summary>
+		public ApiAsOf? AsOf { get; internal set; }
+		///<summary>304: what the program has under ApiCall.IfNoneMatch is still so. There is no Value.</summary>
+		public bool IsUnchanged => Status==304;
+		///<summary>Where the server's time went, or null. For measuring only.</summary>
+		public ApiServerTiming? ServerTiming { get; internal set; }
+		///<summary>What became of the screen that the save named (ApiCall.Screen); null when it named none.</summary>
+		public ApiNamedScreenAnswer? Screen { get; internal set; }
 
 		public ApiResponse(int status,T? value,string eTag,bool isReplayed,string idempotencyKey,DateTimeOffset? date,DateTimeOffset receivedAt) {
 			Status=status;
@@ -196,7 +211,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>Sends calls to one API server over one HttpClient (ApiHttp). One piece of code sends both ways: with isAsync false it takes HttpClient.Send
 	///and a synchronous read of the answer and never awaits anything that is not done, so its task is complete when it returns (TakeCompleted) and no
-	///thread waits for a task (CLAUDE.md, "C#"); with isAsync true it awaits the same steps. Only this server's base URI is ever requested. Retries once, at once, only a GET or a call with an
+	///thread waits for a task (CLAUDE.md, "C#"); with isAsync true it awaits the same steps. Only this server's base URI is ever requested. Retries once, at once, only a GET, a POST that only reads, or a call with an
 	///Idempotency-Key (a POST, and since API-ROWS a PUT that takes one) whose connection failed before an answer; never an answer, never any other PUT
 	///or a DELETE, and it never sleeps. Accepts JSON and problem
 	///details answers of at most MaxAnswerBytes only.</summary>
@@ -208,6 +223,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private const string MessageStoreUnavailable="The image store cannot be reached right now, so this was not finished. Nothing is lost: try again in a few minutes.";
 		private const string MediaJson="application/json";
 		private const string MediaProblem="application/problem+json";
+		private const string EncodingGzip="gzip";
 		///<summary>API-EVENTS: the event stream's answer (streamEvents).</summary>
 		private const string MediaEventStream="text/event-stream";
 		///<summary>A request the API serves without counting it as the session's activity (the specification's session rules).</summary>
@@ -412,11 +428,12 @@ namespace OpenPmsDentalBusiness.Api {
 		private async ValueTask<TResult> SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,ValueTask<TResult>> funcSendOnce) {
 			ApiOperation apiOperation=apiCall.Operation;
 			Uri uri=BuildUri(apiCall);
+			CheckScreenAndVersion(apiCall);
 			string idempotencyKey="";
 			if(apiOperation.TakesIdempotencyKey) {
 				idempotencyKey=string.IsNullOrEmpty(apiCall.IdempotencyKey) ? Guid.NewGuid().ToString("N") : apiCall.IdempotencyKey!;
 			}
-			bool isRetrySafe=apiCall.IsRetryAllowed && (apiOperation.Method=="GET" || idempotencyKey!="");
+			bool isRetrySafe=apiCall.IsRetryAllowed && (apiOperation.Method=="GET" || apiOperation.IsReadsOnly || idempotencyKey!="");
 			int countAttempts=isRetrySafe ? 2 : 1;
 			TimeSpan timeout=apiCall.Timeout??DefaultTimeout;
 			bool mayHaveReachedApi=false;//by any try: the first one's answer may be lost and the second one refused
@@ -439,6 +456,17 @@ namespace OpenPmsDentalBusiness.Api {
 					_apiFailFast?.NoteFailure();
 					throw apiUnavailableException;
 				}
+			}
+		}
+
+		///<summary>For every way of sending: a file, X12 and the like take neither.</summary>
+		private static void CheckScreenAndVersion(ApiCall apiCall) {
+			ApiOperation apiOperation=apiCall.Operation;
+			if(!string.IsNullOrEmpty(apiCall.IfNoneMatch) && (apiOperation.Method!="GET" || apiOperation.TypeResponse==null || !ApiAnswerSays.IsETag(apiCall.IfNoneMatch))) {
+				throw new ArgumentException(apiOperation.OperationId+": If-None-Match is the ETag of a GET's earlier answer.",nameof(apiCall));
+			}
+			if(apiCall.Screen!=null && !apiOperation.Screens.Contains(apiCall.Screen.Operation.OperationId)) {
+				throw new ArgumentException(apiOperation.OperationId+" cannot answer with "+apiCall.Screen.Operation.OperationId+".",nameof(apiCall));
 			}
 		}
 
@@ -509,7 +537,7 @@ namespace OpenPmsDentalBusiness.Api {
 			Func<HttpResponseMessage,byte[],TResult> funcRead,IReadOnlyCollection<string>? mediaTypesAccepted=null)
 		{
 			ApiOperation apiOperation=apiCall.Operation;
-			if(apiOperation.Method!="GET") {
+			if(apiOperation.Method!="GET" && !apiOperation.IsReadsOnly) {
 				DataConnectionBase.ProgramWrites.Note();//SPEED step 2, also when the answer does not come
 			}
 			using HttpRequestMessage httpRequestMessage=new HttpRequestMessage(new HttpMethod(apiOperation.Method),uri);
@@ -521,8 +549,19 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaJson));
 			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaProblem));
+			//Only JSON is asked for compressed, and never an answer with a token or another secret: its length could tell something of it.
+			bool isGzipAsked=mediaTypesAccepted==null && !apiOperation.IsAnswerSecret && !apiCall.IsAnswerSecret;
+			if(isGzipAsked) {
+				httpRequestMessage.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue(EncodingGzip));
+			}
 			if(apiOperation.NeedsToken) {
 				httpRequestMessage.Headers.Authorization=new AuthenticationHeaderValue("Bearer",apiCall.AccessToken);
+			}
+			if(!string.IsNullOrEmpty(apiCall.IfNoneMatch)) {
+				httpRequestMessage.Headers.TryAddWithoutValidation("If-None-Match",apiCall.IfNoneMatch);
+			}
+			if(apiCall.Screen!=null && !apiCall.Screen.IsTooLong) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(ApiAnswerSays.HEADER_SCREEN,apiCall.Screen.Text);
 			}
 			if(apiCall.TokenSigner!=null) {
 				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderSigner,"Bearer "+apiCall.TokenSigner
@@ -591,18 +630,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			_apiFailFast?.NoteSuccess();//an answer, whatever its status
 			using(httpResponseMessage) {
+				bool isGzip=IsGzip(apiOperation,httpResponseMessage,isGzipAsked);
 				byte[] arrayAnswer;
 				try {
 					//A stalled answer ends with the call's time limit: disposing the answer unblocks the read.
 					using CancellationTokenRegistration cancellationTokenRegistration=cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose());
-					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret).ConfigureAwait(false);
+					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret,isGzip).ConfigureAwait(false);
 				}
 				catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is IOException || ex is ObjectDisposedException
-					|| ex is OperationCanceledException || ex is HttpRequestException))
+					|| ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException))
 				{
 					throw new OperationCanceledException(apiOperation.OperationId+": cancelled by the caller.",ex,apiCall.CancellationToken);
 				}
-				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
+				catch(InvalidDataException ex) when(!cancellationTokenSource.IsCancellationRequested) {//not gzip, or damaged (of one that is cut short, .NET may hand out the part before the cut: its JSON has no end, and is refused below)
+					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,(int)httpResponseMessage.StatusCode,"The OpenPMS API's answer to "+apiOperation.OperationId
+						+" could not be unpacked.",ex));
+				}
+				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException) {
 					throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" stopped while answering.","",false,ex);
 				}
 				try {
@@ -644,15 +688,30 @@ namespace OpenPmsDentalBusiness.Api {
 			return new ApiConnectionFailedException(message,reason,isRetryable,ex);
 		}
 
-		///<summary>The answer's body, at most MaxAnswerBytes; refused as a whole when it is larger. isSecret: the read buffers are cleared after the
+		///<summary>Whether the answer is compressed with gzip. Any other encoding, and one that was not asked for (above all of an answer with a secret), is refused as a whole.</summary>
+		private bool IsGzip(ApiOperation apiOperation,HttpResponseMessage httpResponseMessage,bool isGzipAsked) {
+			string[] arrayEncodings=httpResponseMessage.Content.Headers.ContentEncoding.Where(x => !string.Equals(x,"identity",StringComparison.OrdinalIgnoreCase)).ToArray();
+			if(arrayEncodings.Length==0) {
+				return false;
+			}
+			if(isGzipAsked && arrayEncodings.Length==1 && string.Equals(arrayEncodings[0],EncodingGzip,StringComparison.OrdinalIgnoreCase)) {
+				return true;
+			}
+			throw Fail(ApiException.MakeUnread(apiOperation.OperationId,(int)httpResponseMessage.StatusCode,"The OpenPMS API's answer to "+apiOperation.OperationId
+				+" is compressed in a way that was not asked for."));
+		}
+
+		///<summary>The answer's body, at most MaxAnswerBytes, counted unpacked; refused as a whole when it is larger. isSecret: the read buffers are cleared after the
 		///copy (the answer is a secret shown once).</summary>
-		private static async ValueTask<byte[]> ReadBounded(bool isAsync,HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret) {
+		private static async ValueTask<byte[]> ReadBounded(bool isAsync,HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret,bool isGzip=false) {
 			long? lengthDeclared=httpResponseMessage.Content.Headers.ContentLength;
 			if(lengthDeclared>MaxAnswerBytes) {
 				throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
 			}
-			using Stream stream=isAsync ? await httpResponseMessage.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false)
+			using Stream streamReceived=isAsync ? await httpResponseMessage.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false)
 				: httpResponseMessage.Content.ReadAsStream(cancellationToken);
+			using GZipStream? gZipStream=isGzip ? new GZipStream(streamReceived,CompressionMode.Decompress,leaveOpen:true) : null;
+			Stream stream=gZipStream??streamReceived;
 			using MemoryStream memoryStream=new MemoryStream();
 			byte[] arrayBuffer=new byte[81920];
 			try {
@@ -695,13 +754,28 @@ namespace OpenPmsDentalBusiness.Api {
 			DateTimeOffset? dateAnswer=httpResponseMessage.Headers.Date;
 			bool isAnswer=(status>=200 && status<300) || (apiCall.StatusesAsAnswer!=null && apiCall.StatusesAsAnswer.Contains(status));
 			string mediaType=httpResponseMessage.Content.Headers.ContentType?.MediaType??"";
+			bool isUnchanged=status==304 && !string.IsNullOrEmpty(apiCall.IfNoneMatch);
+			ApiAsOf? asOf=null;
+			if(isAnswer || isUnchanged) {
+				asOf=ApiAnswerSays.GetAsOf(httpResponseMessage.Headers,out bool isAsOfThere);
+				if(asOf==null && apiOperation.IsAsOfAlways && (status==200 || isUnchanged)) {
+					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,status,"The OpenPMS API's answer to "+apiOperation.OperationId+" does not say how new it is."));
+				}
+				if(asOf==null && isAsOfThere) {
+					_actionLog(apiOperation.OperationId+": "+ApiAnswerSays.HEADER_AS_OF+" could not be read; the answer's age is not known.");
+				}
+			}
+			if(isUnchanged) {//the version is the one that was asked about
+				return new ApiResponse<T>(status,null,apiCall.IfNoneMatch!,false,idempotencyKey,dateAnswer,dateTimeReceived) { AsOf=asOf,
+					ServerTiming=ApiAnswerSays.GetServerTiming(httpResponseMessage.Headers) };
+			}
 			if(isAnswer) {
 				string eTag=httpResponseMessage.Headers.ETag?.ToString()??"";
 				bool isReplayed=httpResponseMessage.Headers.TryGetValues("Idempotent-Replayed",out IEnumerable<string>? enumerableReplayed)
 					&& enumerableReplayed.Any(x => string.Equals(x.Trim(),"true",StringComparison.OrdinalIgnoreCase));
 				List<long> listSignalNums=GetSignalNums(httpResponseMessage);
 				if(typeof(T)==typeof(ApiEmpty)) {
-					return new ApiResponse<T>(status,null,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums };
+					return Complete(null);
 				}
 				if(!string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase) || arrayAnswer.Length==0) {
 					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,status,"The OpenPMS API's answer to "+apiOperation.OperationId+" is not JSON."));
@@ -716,7 +790,17 @@ namespace OpenPmsDentalBusiness.Api {
 				if(value==null) {
 					throw Fail(ApiException.MakeUnread(apiOperation.OperationId,status,"The OpenPMS API's answer to "+apiOperation.OperationId+" is empty."));
 				}
-				return new ApiResponse<T>(status,value,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums };
+				return Complete(value);
+				ApiResponse<T> Complete(T? valueAnswer) {
+					ApiNamedScreenAnswer? apiNamedScreenAnswer=null;
+					if(apiCall.Screen!=null) {
+						bool isJson=string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase);//a 204 has none
+						apiNamedScreenAnswer=ReadScreen(apiOperation,apiCall.Screen,isJson ? arrayAnswer : Array.Empty<byte>());
+						(valueAnswer as JsonObject)?.Remove(ApiAnswerSays.MEMBER_SCREEN);//the rest is the save's own answer
+					}
+					return new ApiResponse<T>(status,valueAnswer,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums,AsOf=asOf,
+						ServerTiming=ApiAnswerSays.GetServerTiming(httpResponseMessage.Headers),Screen=apiNamedScreenAnswer };
+				}
 			}
 			Problem? problem=null;
 			if(arrayAnswer.Length>0 && (string.Equals(mediaType,MediaProblem,StringComparison.OrdinalIgnoreCase)
@@ -791,6 +875,18 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}
 			throw Fail(apiException);
+		}
+
+		///<summary>The screen in a save's answer. The save is done, so nothing that is wrong with the screen fails it: the log says it, and the program asks for the screen.</summary>
+		private ApiNamedScreenAnswer ReadScreen(ApiOperation apiOperation,ApiNamedScreen apiNamedScreen,byte[] arrayAnswer) {
+			if(apiNamedScreen.IsTooLong || arrayAnswer.Length==0) {
+				return ApiNamedScreenAnswer.MakeNotAnswered(apiNamedScreen);
+			}
+			ApiNamedScreenAnswer apiNamedScreenAnswer=ApiNamedScreenAnswer.Read(arrayAnswer,apiNamedScreen,out string problem);
+			if(problem!="") {
+				_actionLog(apiOperation.OperationId+": the screen "+apiNamedScreen.Operation.OperationId+" in its answer cannot be used: "+problem+".");
+			}
+			return apiNamedScreenAnswer;
 		}
 
 		///<summary>Whether a 412's detail is written for staff: the program's own sentence (ApiPreconditionFailedException.GetUserMessage) for what changed, and then why the save was refused. The detail
