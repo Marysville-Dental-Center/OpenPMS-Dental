@@ -387,7 +387,12 @@ A **hash** is what is stored in place of a password; today `SHA3_512$salt$hash`,
 
 **What the service stores** for a user: the kind, today's salt, a second salt, the number of rounds, and a check value. From the typed password the workstation works out today's hash, from that by many rounds (PBKDF2, in .NET and in Rust; about a tenth of a second) a key, and from the key the proof for this one attempt. The service turns the proof back into that key, makes the check value from it, and compares.
 
-**Nobody has to set a new password.** The new value is worked out from today's stored hash, so the service converts all users in one step, and today's hashes are then removed. A stored MD5 password converts the same way and is renewed at its first use, as now. The new form goes into `userod.Password` with a kind of its own, or into a table of the fork, which its package decides:
+**Nobody has to set a new password.** The new value is worked out from today's stored hash, so the service converts all users in one step, and today's hashes are then removed. A stored MD5 password converts the same way.
+
+**The converted value is only for the way over.** It is made from today's hash, so whoever has that hash from a backup older than the conversion could still make a proof. So at a person's first sign-in after the conversion the workstation, which has the typed password at that moment, makes a value from the password itself, with a new salt, and sends it with the proof;
+the service stores it in place of the converted one, and the old hash is worth nothing from then on. The kind says which of the two a user has. A user who has not signed in by a date the practice sets (a setting; proposed: 30 days) gets a new password from an administrator; the program lists them. Until a user's value is renewed, "a stolen backup signs nobody in" holds for new backups only.
+
+The new form goes into `userod.Password` with a kind of its own, or into a table of the fork, which its package decides:
 a program of an older release must read it as a password it cannot check, never as a blank one (`Authentication.CheckPassword` makes that difference).
 
 **One attempt:**
@@ -403,7 +408,7 @@ a program of an older release must read it as a password it cannot check, never 
 | **A new password by an administrator, a random start password, "must be changed at the next log on"** | as now, with the new form |
 | **Domain account** | as now: the program asks the directory, reports the attempt (`recordAuthDirectoryAttempt`) and opens the session |
 | **Badge** | as now ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#badges)): the service compares the number; the password, where it is asked too, by the proof |
-| **eClinicalWorks** | that program hands over a hash; the proof is made from it in the same way |
+| **eClinicalWorks** | that program hands over a hash, never the password, so their value cannot be renewed from the password. What they get is settled with this package |
 | **No administrator has a password** (a new database) | set on the server, by its own tool, before the first workstation signs in |
 | **The names on the Log On window** | names only, and only while the practice shows them |
 | **The database's own users** (Central Manager) | its users are copied with the stored value, which works at each practice |
@@ -482,7 +487,7 @@ The direct code goes one release later, with the Middle Tier's lines and the SQL
    once on the server. New ones are written and tried there, in a small tool that can only read. Nothing you use is lost; typing a new query at a front desk computer ends.
 2. **When the API is not running.** **Recommended:** each computer keeps a locked copy, for reading only, of today's and the next working day's schedule, with phone numbers and medical alerts. X-rays are not kept, but new ones can still be taken. The other choice is to keep nothing: less to lose if a computer is stolen, but the front desk has no list of patients until the API is back.
 3. **What moves to the server or ends on the workstations.** Making or choosing a database, repairing tables and the setup of database copies are done on the server, by an administrator. Backups run there by themselves, and the program shows whether they worked. Add-on programs by others that read the database themselves must be changed to use the API. **Recommended:** yes to all.
-4. **Passwords.** The program can no longer look into the database to see whether a password is right. **Recommended:** the computer proves to the API that the right password was typed, without sending the password. Everybody keeps the password they have, and a stolen copy of the database lets nobody sign in. Windows (domain) accounts work as today.
+4. **Passwords.** The program can no longer look into the database to see whether a password is right. **Recommended:** the computer proves to the API that the right password was typed, without sending the password. Everybody keeps the password they have. Once each person has signed in one time, a stolen copy of the database, old or new, lets nobody sign in with that person's name unless the password itself is guessed. Windows (domain) accounts work as today.
    The other choice is Windows accounts only: then no passwords are kept in Open PMS at all, but everybody needs a Windows account of the practice.
 
 ## 13. What the specification and the service add
