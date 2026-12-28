@@ -1,0 +1,237 @@
+// READS-RD6 (docs/specs/api-reads.md, section 15; docs/port-notes/READS-RD6.md, part 1): the Account from getAccountModule, everything the module shows in one answer. The answer has facts; the words,
+// colours and names are made here, with the same words as AccountModules.GetAccount has for what it reads from the database, so that the module fills the same grids either way.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CodeBase;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.AccountArea {
+	///<summary>What an answer has beside the account itself. The names are the specification's.</summary>
+	[Flags]
+	public enum AccountModuleParts {
+		None=0,
+		CommLog=1,
+		Insurance=2,
+		HiddenSplits=4,
+		Ortho=8,
+		SuperFamily=16,
+		PatFields=32,
+		Breakdown=64,
+		Signatures=128,
+		ServiceDateView=256,
+		PopUps=512,
+	}
+
+	///<summary>One question for the account of a patient or a family. Two are equal when they ask the same.</summary>
+	public sealed class AccountModuleQuestion:IEquatable<AccountModuleQuestion> {
+		private const string NAME_PARTS="Parts";
+		public long PatNum { get; }
+		///<summary>The entries and payment plans of the whole family. Notes, insurance, custom fields and repeating charges stay those of PatNum.</summary>
+		public bool IsFamily { get; }
+		///<summary>Year 1 for no limit. What lies before it is the balance forward.</summary>
+		public DateTime DateFrom { get; }
+		///<summary>Year 1 for no limit.</summary>
+		public DateTime DateTo { get; }
+		///<summary>False for the service date view, which stands in place of the entries.</summary>
+		public bool HasEntries { get; set; }=true;
+		public AccountModuleParts Parts { get; set; }
+		///<summary>For the older entries alone: the days before this one. Year 1 for the first question.</summary>
+		public DateTime EntriesBefore { get; private set; }
+		///<summary>For the older rows of the communication log alone. Year 1 for the first question.</summary>
+		public DateTime CommLogBefore { get; private set; }
+
+		public AccountModuleQuestion(long patNum,bool isFamily=false,DateTime dateFrom=default,DateTime dateTo=default) {
+			PatNum=patNum;
+			IsFamily=isFamily;
+			DateFrom=dateFrom.Year<1880 ? DateTime.MinValue : dateFrom.Date;
+			DateTo=dateTo.Year<1880 || dateTo.Date==DateTime.MaxValue.Date ? DateTime.MinValue : dateTo.Date;
+		}
+
+		///<summary>What came before is left out, as it is of the first answer.</summary>
+		public bool IsForOlder => EntriesBefore.Year>1880 || CommLogBefore.Year>1880;
+
+		///<summary>The question for what is older than an answer to this one. Year 1: nothing older is wanted.</summary>
+		public AccountModuleQuestion MakeForOlder(DateTime entriesBefore,DateTime commLogBefore) {
+			return new AccountModuleQuestion(PatNum,IsFamily,DateFrom,DateTo) { HasEntries=HasEntries,Parts=Parts,EntriesBefore=entriesBefore,CommLogBefore=commLogBefore };
+		}
+
+		public bool Has(AccountModuleParts accountModuleParts) {
+			return (Parts & accountModuleParts)==accountModuleParts;
+		}
+
+		///<summary>By the names of the specification, without the patient, who is in the path.</summary>
+		public KeyValuePair<string,string>[] ToParameters() {
+			List<KeyValuePair<string,string>> listParameters=new List<KeyValuePair<string,string>>();
+			void AddDate(string name,DateTime date) {
+				if(date.Year>1880) {
+					listParameters.Add(KeyValuePair.Create(name,AppointmentCalls.ToDate(date)));
+				}
+			}
+			if(IsFamily) {
+				listParameters.Add(KeyValuePair.Create("IsFamily","true"));
+			}
+			AddDate("DateFrom",DateFrom);
+			AddDate("DateTo",DateTo);
+			AddDate("EntriesBefore",EntriesBefore);
+			AddDate("CommLogBefore",CommLogBefore);
+			if(!HasEntries) {
+				listParameters.Add(KeyValuePair.Create("Entries","false"));
+			}
+			if(Parts!=AccountModuleParts.None) {
+				listParameters.Add(KeyValuePair.Create(NAME_PARTS,string.Join(",",Enum.GetValues<AccountModuleParts>().Where(x => x!=AccountModuleParts.None && Has(x)))));
+			}
+			return listParameters.ToArray();
+		}
+
+		public ApiCall MakeCall() {
+			return new ApiCall(ApiOperations.GetAccountModule) { PathValues=new Dictionary<string,long> { ["PatNum"]=PatNum },Query=ToParameters() };
+		}
+
+		private string GetText() {
+			return PatNum+"?"+string.Join("&",ToParameters().Select(x => x.Key+"="+x.Value));
+		}
+
+		public bool Equals(AccountModuleQuestion? other) {
+			return other!=null && (ReferenceEquals(this,other) || GetText()==other.GetText());
+		}
+
+		public override bool Equals(object? obj) {
+			return Equals(obj as AccountModuleQuestion);
+		}
+
+		public override int GetHashCode() {
+			return StringComparer.Ordinal.GetHashCode(GetText());
+		}
+	}
+
+	///<summary>An answer, made into what the module fills its grids from. It is made off the window's thread; afterwards only one thread uses it.</summary>
+	public sealed class AccountModuleData {
+		private readonly AccountPatientNames _accountPatientNames;
+		private readonly decimal? _balanceForward;
+		private readonly long _guarantor;
+		private List<AccountEntry> _listEntries;
+
+		public AccountModuleQuestion Question { get; }
+		///<summary>As AccountModules.GetAll gives it, as far as the answer goes: the tables, the family, the notes and the repeating charges. The figures of the guarantor and the members' balances are the
+		///answer's, not those stored last.</summary>
+		public AccountModules.LoadData LoadData { get; }
+		public AccountModuleAging Aging { get; }
+		///<summary>What makes the aging's insurance estimate and write-offs, by claim procedure.</summary>
+		public IReadOnlyList<AccountModuleInsEstimatesItem> InsEstimates { get; }
+		///<summary>The family's unearned money by patient and type, without the hidden types.</summary>
+		public IReadOnlyList<AccountModuleUnearnedItem> Unearned { get; }
+		///<summary>With what was charged too much, and the kind of each. In the order of the table "payplan".</summary>
+		public IReadOnlyList<AccountPayPlan> PayPlans { get; }
+		///<summary>The procedures that are not complete though they are on a claim of the entries.</summary>
+		public IReadOnlyList<AccountModuleProblemProcsItem> ProblemProcs { get; }
+		public IReadOnlyList<PatientMemberFacts> MemberFacts { get; }
+		///<summary>Older entries are left: those before this day. Year 1 when all are here.</summary>
+		public DateTime DateEntriesNext { get; private set; }
+
+		///<summary>Throws ApiException when something that was asked for is missing or cannot be read.</summary>
+		public AccountModuleData(AccountModuleQuestion accountModuleQuestion,JsonObject jsonObject) {
+			AccountModule accountModule=ReadParts(jsonObject);
+			Question=accountModuleQuestion;
+			AccountModuleFamily accountModuleFamily=Check(accountModule.Family,"Family");
+			MemberFacts=Check(accountModule.MemberFacts,"MemberFacts");
+			Aging=Check(accountModule.Aging,"Aging");
+			InsEstimates=Check(accountModule.InsEstimates,"InsEstimates");
+			Unearned=Check(accountModule.Unearned,"Unearned");
+			PayPlans=Check(accountModule.PayPlans,"PayPlans");
+			ProblemProcs=Check(accountModule.ProblemProcs,"ProblemProcs");
+			Check(accountModule.PatientNote,"PatientNote");
+			Check(accountModule.RepeatCharges,"RepeatCharges");
+			List<AccountModuleBalancesItem> listBalances=Check(accountModule.Balances,"Balances");
+			_listEntries=accountModuleQuestion.HasEntries ? Check(accountModule.Entries,"Entries") : new List<AccountEntry>();
+			_balanceForward=accountModule.BalanceForward;
+			_guarantor=accountModuleFamily.Guarantor;
+			DateEntriesNext=ApiMaintenance.FromDate(accountModule.EntriesNext);
+			string operationId=ApiOperations.GetAccountModule.OperationId;
+			Dictionary<long,double> dictBalances=listBalances.ToDictionary(x => x.PatNum,x => (double)x.Balance);
+			List<Patient> listPatients=AppointmentPeriodTables.ReadRows<Patient>(jsonObject["Family"]!["Members"],operationId);
+			if(listPatients.All(x => x.PatNum!=accountModuleQuestion.PatNum)) {
+				throw ApiRowValues.MakeInvalidAnswer(operationId,"the patient");
+			}
+			foreach(Patient patient in listPatients) {
+				patient.Age=Patients.DateToAge(patient.Birthdate);
+				patient.EstBalance=dictBalances.GetValueOrDefault(patient.PatNum);
+				if(patient.PatNum==_guarantor) {
+					patient.Bal_0_30=(double)Aging.Bal0To30;
+					patient.Bal_31_60=(double)Aging.Bal31To60;
+					patient.Bal_61_90=(double)Aging.Bal61To90;
+					patient.BalOver90=(double)Aging.BalOver90;
+					patient.BalTotal=(double)Aging.BalTotal;
+					patient.InsEst=(double)(Aging.InsEst+Aging.InsWriteOffEst);
+				}
+			}
+			_accountPatientNames=new AccountPatientNames(listPatients,Check(accountModule.OtherPatients,"OtherPatients"));
+			LoadData=new AccountModules.LoadData {
+				DataSetMain=new DataSet(),
+				Fam=new Family(listPatients),
+				PatNote=(PatientNote)ApiRowValues.FromRead(ApiRowTables.Get<PatientNote>(),jsonObject["PatientNote"]!.AsObject(),operationId),
+				ArrRepeatCharges=AppointmentPeriodTables.ReadRows<RepeatCharge>(jsonObject["RepeatCharges"],operationId).OrderBy(x => x.DateStart).ToArray(),
+				//The program knows a merged patient by the links; the answer says it.
+				ListMergeLinks=MemberFacts.Where(x => x.IsMerged).Select(x => new PatientLink { PatNumFrom=x.PatNum,LinkType=PatientLinkType.Merge }).ToList(),
+			};
+			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeEntries(_listEntries,_accountPatientNames,Question.Has(AccountModuleParts.Breakdown)));
+			SetBalanceForward();
+			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeBalances(LoadData.Fam,listBalances));
+			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakePayPlans(PayPlans,_accountPatientNames));
+			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeMisc(LoadData.PatNote.FamFinancial,_balanceForward??0,InsEstimates.Where(x => x.PatNum==accountModuleQuestion.PatNum).Sum(x => x.InsPayEst+x.WriteOff),Aging.Unearned));
+		}
+
+		private static AccountModule ReadParts(JsonObject jsonObject) {
+			try {
+				return jsonObject.Deserialize<AccountModule>(ApiJson.Options)!;
+			}
+			catch(JsonException) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"a part");//the reason could quote a value
+			}
+		}
+
+		private static T Check<T>(T? value,string name) where T:class {
+			return value??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,name);//missing is not empty
+		}
+
+		///<summary>The older entries, which are put before the others. The caller has seen to it that both answers are of the same state.</summary>
+		public void AddOlder(JsonObject jsonObject) {
+			AccountModule accountModule=ReadParts(jsonObject);
+			List<AccountEntry> listEntries=Check(accountModule.Entries,"Entries");
+			DateTime dateNext=ApiMaintenance.FromDate(accountModule.EntriesNext);
+			if(dateNext.Year>1880 && dateNext>=DateEntriesNext) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"EntriesNext");//it would be asked for without end
+			}
+			_listEntries=listEntries.Concat(_listEntries).ToList();
+			DateEntriesNext=dateNext;
+			DataTable tableOld=LoadData.DataSetMain.Tables["account"]!;
+			LoadData.DataSetMain.Tables.Remove(tableOld);
+			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeEntries(_listEntries,_accountPatientNames,Question.Has(AccountModuleParts.Breakdown)));
+			SetBalanceForward();
+		}
+
+		///<summary>The first row is the balance forward, once nothing older is left to come. As in the program there is none when it would be the only row and is 0.</summary>
+		private void SetBalanceForward() {
+			DataTable table=LoadData.DataSetMain.Tables["account"]!;
+			if(_balanceForward==null || DateEntriesNext.Year>1880 || !Question.HasEntries || (table.Rows.Count==0 && CompareDecimal.IsZero(_balanceForward.Value))) {
+				return;
+			}
+			DataRow dataRow=table.NewRow();
+			AccountModules.SetBalForwardRow(dataRow,_balanceForward.Value,_guarantor);
+			table.Rows.InsertAt(dataRow,0);
+		}
+	}
+
+	public static class AccountModuleReads {
+		///<summary>On the caller's thread, for what has no other way. Throws ApiException.</summary>
+		public static AccountModuleData Read(AccountModuleQuestion accountModuleQuestion) {
+			return new AccountModuleData(accountModuleQuestion,AppointmentCalls.Send<JsonObject>(accountModuleQuestion.MakeCall()).Value!);
+		}
+	}
+}

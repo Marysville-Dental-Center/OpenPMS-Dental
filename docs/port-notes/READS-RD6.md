@@ -123,7 +123,7 @@ No question for the owner came up in this part.
 
 ## 3. What the program does
 
-- `AccountReads` turns the answer into the raw tables that `AccountModules` makes its rows of, so the words and the grid stay one piece of code for the screen and for receipts that are printed here. The parts of `AccountModules` that sum and sort stay as the other side of the comparison until the release, and for statements until those come from the service only.
+- `AccountModuleReads` turns the answer into the tables that `AccountModules.GetAll` gives, so the module fills the same grids either way (section 14). The words of a row are one piece of code for both, `AccountEntryWords`, which takes the API's facts; `AccountModules` fills these facts from its rows. The parts of `AccountModules` that sum and sort stay as the other side of the comparison until the release, and for statements until those come from the service only.
 - Choosing "Entire Family", a date range or the breakdown is a new question with the same screen; Refresh too. A click on a row, the filter of the commlog, closed payment plans and the selection for New Claim ask nothing.
 - **New Claim, Limited Statement and the like** take the numbers of the selected entries (`CreateClaimItem`) from the answer. With nothing selected they mean all rows: the program waits for the older pages first, or it would leave out old procedures without a word.
 - Windows that are opened from the Account read for themselves, as in S3.
@@ -264,6 +264,20 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 - Edit Claim: the whole family's plans, and all procedures and claim procedures of the patient, to show a few rows; the procedures once more after the window is shown; the claim's list row with four reads to find the clearinghouse; the claim itself up to three times (opener, delivery, seat hold).
 - Insurance Claims: waits for the clearinghouses' reports; reads its list again after every preview, and all of it for one claim.
 - An insurance payment: all outstanding claims again after every claim that is opened, although only one can have changed; the numbers of rows saved one by one, two calls for each step up or down; one patient by itself for each line of the message about secondary claims.
+
+## 14. Built: the Account
+
+Switched off: `ApiRouting.IsReadInThisBuild(ApiArea.Ledger)` is false in the program, and nothing below is used by it yet.
+
+| Piece | What | Tests |
+|---|---|---|
+| 1. Question, answer, rows | `Api/Account/`: `AccountModuleQuestion`, `AccountModuleData` (the tables "account", "patient", "payplan" and "misc", the family with the figures of now, notes, repeating charges, older pages), `AccountEntryWords`, `AccountModuleTables` | `AccountModuleCompareTests`: an account with every kind of row, both ways, column by column; also run against `AccountModules` as it was before the words were taken out |
+
+Where the two ways differ on purpose:
+
+- The guarantor's ages, total and estimate, and each member's balance are the answer's, not those stored last.
+- `MobileAppDeviceNum` of a payment plan is not in the answer; nothing shows it.
+- The columns that only sort (`dateTimeSort`) are not filled: the answer is sorted.
 
 ## Not read
 

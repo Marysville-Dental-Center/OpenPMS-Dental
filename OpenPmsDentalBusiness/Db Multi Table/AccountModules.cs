@@ -11,12 +11,11 @@ using System.Threading;
 using System.Xml.Serialization;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.AccountArea;
 
 namespace OpenPmsDentalBusiness {
 	public class AccountModules {
 		///<summary>Before the description of a lab fee: it belongs to the procedure above it.</summary>
-		private const string LAB_FEE_MARK="^ ^ ";
-
 		///<summary>Data that is needed to load the Account module.</summary>
 		public class LoadData {
 			[XmlIgnore]
@@ -690,6 +689,13 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Adds columns to the datatable needed for the account module Dataset. Column changes made should consider SheetUtil.GetTable_StatementMain(...).</summary>
+		///<summary>The table "account" without rows.</summary>
+		internal static DataTable MakeAccountTable() {
+			DataTable table=new DataTable("account");
+			SetTableColumns(table);
+			return table;
+		}
+
 		private static void SetTableColumns(DataTable table){
 			Meth.NoCheckMiddleTierRole();
 			//columns that start with lowercase are altered for display rather than being raw data.
@@ -1023,36 +1029,12 @@ namespace OpenPmsDentalBusiness {
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rawClaimPayRow["SecDateTEdit"].ToString());//MAX SecDateTEdit will be used for sorting if RandomKeys is enabled
 				procdate=PIn.DateT(rawClaimPayRow["ProcDate"].ToString());
-				if(PIn.Bool(rawClaimPayRow["IsOverpay"].ToString())) {
-					double insEstTotalOverride=PIn.Double(rawClaimPayRow["InsEstTotalOverride_"].ToString());
-					if(insEstTotalOverride<0) {
-						dataRow["description"]=Lans.g("AccountModule","Insurance Overpayment")+": "+insEstTotalOverride.ToStringNetFx("f");
-					}
-					else {
-						dataRow["description"]=Lans.g("AccountModule","Insurance Underpayment")+": "+insEstTotalOverride.ToStringNetFx("f");
-					}
-				}
-				else {
-					dataRow["description"]=Lans.g("AccountModule","Insurance Payment for Claim")+" "+procdate.ToShortDateString();
-					if(rawClaimPayRow["PayPlanNum"].ToString()!="0") {
-						dataRow["description"]+="\r\n("+Lans.g("AccountModule","Payments Tracked in Payment Plan")+")";
-					}
-					if(rawClaimPayRow["PayPlanNum"].ToString()!="0" || writeoff!=0) {
-						dataRow["description"]+="\r\n"+Lans.g("AccountModule","Payment")+": "+amt.ToString("c");
-					}
-					if(writeoff!=0) {
-						string writeoffDescript=PrefC.GetString(PrefName.InsWriteoffDescript);
-						if(writeoffDescript=="") {
-							writeoffDescript=Lans.g("AccountModule","Writeoff");
-						}
-						dataRow["description"]+="\r\n"+writeoffDescript+": "+writeoff.ToString("c");
-					}
-				}
-				if(!isForStatementPrinting && amt!=0 && rawClaimPayRow["ClaimPaymentNum"].ToString()=="0") {
+				dataRow["description"]=AccountEntryWords.GetInsPayment(new Api.AccountEntryInsPayment {
+					ProcDate=Api.ApiMaintenance.ToDate(procdate),InsPayAmt=amt,WriteOff=writeoff,PayPlanNum=PIn.Long(rawClaimPayRow["PayPlanNum"].ToString()),
+					Overpaid=PIn.Bool(rawClaimPayRow["IsOverpay"].ToString()) ? PIn.Decimal(rawClaimPayRow["InsEstTotalOverride_"].ToString()) : (decimal?)null,
 					//Not all claim payments have been finalized and are not yet attached to claim payments (checks).
-					//Indicate to the user that they need to finalize this payment before reports will be accurate.
-					dataRow["description"]+="\r\n"+Lans.g("AccountModule","PAYMENT NEEDS TO BE FINALIZED");
-				}
+					IsNotFinalized=!isForStatementPrinting && amt!=0 && rawClaimPayRow["ClaimPaymentNum"].ToString()=="0",
+				});
 				dataRow["IsTransfer"]=PIn.Bool(rawClaimPayRow["IsTransfer"].ToString());
 				long patNumCur=PIn.Long(rawClaimPayRow["PatNum"].ToString());
 				dataRow["patient"]=GetPatName(patNumCur,family,doIncludePatLName);
@@ -1146,7 +1128,6 @@ namespace OpenPmsDentalBusiness {
 			decimal patPay;
 			bool isNoBill;
 			decimal adjAmt;
-			string extraDetail;
 			List<DataRow> labRows=new List<DataRow>();//Canadian lab procs, which must be added in a loop at the very end.
 			//LINGUAL-V: the family's lingual Class V procedures, read once, shown as L5.
 			HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForProcs(rawProc.Select().Select(x => PIn.Long(x["ProcNum"].ToString())).ToList());
@@ -1169,15 +1150,7 @@ namespace OpenPmsDentalBusiness {
 				dataRow["clinic"]=Clinics.GetDesc(clinicNumCur);
 				dataRow["ClinicNum"]=clinicNumCur;
 				string procCode=rawProcRow["ProcCode"].ToString();
-				if(procCode=="D9986") {//Broken appointment procedure
-					dataRow["colorText"]=Defs.GetDefByExactName(DefCat.AccountColors,"Broken Appointment Procedure").ItemColor.ToArgb().ToString();
-				}
-				else if(procCode=="D9987") {//Canceled appointment procedure
-					dataRow["colorText"]=Defs.GetDefByExactName(DefCat.AccountColors,"Canceled Appointment Procedure").ItemColor.ToArgb().ToString();
-				}
-				else {//Not a broken appointment procedure.
-					dataRow["colorText"]=Defs.GetDefByExactName(DefCat.AccountColors,"Default").ItemColor.ToArgb().ToString();
-				}
+				dataRow["colorText"]=AccountEntryWords.GetColorTextProcedure(procCode);
 				dataRow["creditsDouble"]=0;
 				dataRow["credits"]="";
 				dateT=PIn.DateT(rawProcRow["procDate_"].ToString());
@@ -1185,20 +1158,9 @@ namespace OpenPmsDentalBusiness {
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rawProcRow["DateTStamp"].ToString());//DateTStamp will be used for sorting if RandomKeys is enabled
 				long codeNum=PIn.Long(rawProcRow["CodeNum"].ToString());
-				string surf=Tooth.SurfMarkLingualClassV(rawProcRow["Surf"].ToString(),hashSetLingualClassV.Contains(PIn.Long(rawProcRow["ProcNum"].ToString())));
 				string toothNum=rawProcRow["ToothNum"].ToString();
-				dataRow["description"]=Procedures.ConvertProcToString(codeNum,surf,toothNum,true)+" ";
-				if(rawProcRow["MedicalCode"].ToString()!=""){
-					dataRow["description"]+=Lans.g("ContrAccount","(medical)")+" ";
-				}
 				string toothRange=rawProcRow["ToothRange"].ToString();
-				if(toothRange!=""){
-					dataRow["description"]+=" #"+Tooth.DisplayRange(toothRange);
-				}
 				isNoBill=(rawProcRow["noBillIns_"].ToString()!="" && rawProcRow["noBillIns_"].ToString()!="0");
-				if(isNoBill){
-					dataRow["description"]+=" "+Lans.g("ContrAccount","(No Bill Ins)");
-				}
 				bool isShowUnsent=(!isNoBill && rawProcRow["unsent_"].ToString()=="0");//no claim attached and marked to bill insurance
 				string strProcNumLab=rawProcRow["ProcNumLab"].ToString();
 				if(!isNoBill && CultureInfo.CurrentCulture.Name.EndsWith("CA") && strProcNumLab!="0") {//Canadian. en-CA or fr-CA, lab fee.
@@ -1206,63 +1168,20 @@ namespace OpenPmsDentalBusiness {
 					isShowUnsent=rawProc.Select().Any(x => x["ProcNum"].ToString()==strProcNumLab && x["unsent_"].ToString()=="0");
 				}
 				long procNum=PIn.Long(rawProcRow["ProcNum"].ToString());
-				if(ProcMultiVisits.IsProcInProcess(procNum)) {
-					dataRow["description"]+=" "+Lans.g("ContrAccount","(In Process)");
-				}
-				else if(isShowUnsent) {
-					dataRow["description"]+=" "+Lans.g("ContrAccount","(unsent)");
-				}
 				insPayAmt=PIn.Decimal(rawProcRow["insPayAmt_"].ToString());
 				insPayEst=PIn.Decimal(rawProcRow["insPayEst_"].ToString());
 				writeOff=PIn.Decimal(rawProcRow["writeOff_"].ToString());
 				patPort=amt-insPayAmt-insPayEst-writeOff;
 				patPay=PIn.Decimal(rawProcRow["patPay_"].ToString());
 				adjAmt=PIn.Decimal(rawProcRow["adj_"].ToString());
-				extraDetail="";
-				if(patPay>0){
-					extraDetail+=Lans.g("AccountModule","Pat Paid: ")+patPay.ToString("c");
-				}
-				if(adjAmt!=0){
-					patPort+=adjAmt;//adjAmt can be negative or positive
-					if(extraDetail!=""){
-						extraDetail+=", ";
-					}
-					extraDetail+=Lans.g("AccountModule","Adj: ")+adjAmt.ToString("c");
-				}
-				if(insPayAmt>0 || writeOff>0){
-					if(extraDetail!=""){
-						extraDetail+=", ";
-					}
-					extraDetail+=Lans.g("AccountModule","Ins Paid: ")+insPayAmt.ToString("c");
-					if(writeOff>0) {
-						string writeoffDescript=PrefC.GetString(PrefName.InsWriteoffDescript);
-						if(writeoffDescript=="") {
-							writeoffDescript=Lans.g("AccountModule","Writeoff");
-						}
-						extraDetail+=", "+writeoffDescript+": "+writeOff.ToString("c");
-					}
-				}
-				if(insPayEst>0) {
-					if(extraDetail!="") {
-						extraDetail+=", ";
-					}
-					extraDetail+=Lans.g("AccountModule","Ins Est: ")+insPayEst.ToString("c");
-				}
-				if(patPort>0 && writeOffCap==0){//if there is a cap writeoff, showing a patient portion would calculate wrong.
-					if(extraDetail!="") {
-						extraDetail+=", ";
-					}
-					extraDetail+=Lans.g("AccountModule","Pat Port: ")+patPort.ToString("c");
-				}
-				if(showProcBreakdown) {
-					if(extraDetail!="") {
-						dataRow["description"]+="\r\n"+extraDetail;
-					}
-				}
-				string billingNote=PIn.String(rawProcRow["BillingNote"].ToString());
-				if(billingNote!="") {
-					dataRow["description"]+="\r\n"+billingNote;
-				}
+				patPort+=adjAmt;//adjAmt can be negative or positive
+				dataRow["description"]=AccountEntryWords.GetProcedure(new Api.AccountEntryProcedure {
+					CodeNum=codeNum,Surf=rawProcRow["Surf"].ToString(),IsLingualClassV=hashSetLingualClassV.Contains(procNum),ToothNum=toothNum,ToothRange=toothRange,
+					IsMedical=rawProcRow["MedicalCode"].ToString()!="",NoBillIns=isNoBill,IsInProcess=ProcMultiVisits.IsProcInProcess(procNum),IsUnsent=isShowUnsent,
+					BillingNote=PIn.String(rawProcRow["BillingNote"].ToString()),
+					Breakdown=!showProcBreakdown ? null : new Api.AccountEntryProcedureBreakdown { PatPaid=patPay,Adjustments=adjAmt,InsPaid=insPayAmt,WriteOff=writeOff,InsEst=insPayEst,PatPortion=patPort,
+						IsCapitation=writeOffCap!=0 },
+				});
 				long patNumCur=PIn.Long(rawProcRow["PatNum"].ToString());
 				//for printing statements. Don't show zeros, just blanks.
 				dataRow["InvoiceNum"]=rawProcRow["StatementNum"].ToString()=="0" ? "" : rawProcRow["StatementNum"].ToString(); 
@@ -1286,7 +1205,7 @@ namespace OpenPmsDentalBusiness {
 					listDataRows.Add(dataRow);
 				}
 				else {
-					dataRow["description"]=LAB_FEE_MARK+dataRow["description"].ToString();
+					dataRow["description"]=AccountEntryWords.LAB_FEE_MARK+dataRow["description"].ToString();
 					labRows.Add(dataRow);//these will be added in the loop at the end
 				}
 			}
@@ -1352,21 +1271,11 @@ namespace OpenPmsDentalBusiness {
 				dataRow["DateTime"]=dateT;
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rawAdj.Rows[i]["SecDateTEdit"].ToString());//SecDateTEdit will be used for sorting if RandomKeys is enabled
-				dataRow["description"]=Defs.GetName(DefCat.AdjTypes,PIn.Long(rawAdj.Rows[i]["AdjType"].ToString()));
-				decimal sumAmt=PIn.Decimal(rawAdj.Rows[i]["SumAmt"].ToString());
 				long procNum=PIn.Long(rawAdj.Rows[i]["ProcNum"].ToString());
-				bool isShowingProc=PrefC.GetBool(PrefName.StatementShowProcBreakdown);
-				if(sumAmt!=0 && procNum==0) {
-					if(isStatement && isShowingProc) {//Is a statement, use global pref.
-						dataRow["description"]+="\r\n"+Lans.g("AccountModule","Pat Paid: ")+sumAmt.ToString("c");
-					}
-					else if(!isStatement && showProcBreakdown) {//Not a statement, use user pref.
-						dataRow["description"]+="\r\n"+Lans.g("AccountModule","Pat Paid: ")+sumAmt.ToString("c");
-					}
-				}
-				if(rawAdj.Rows[i]["AdjNote"].ToString() !="" && showAdjNotes) {
-					dataRow["description"]+="\r\n"+rawAdj.Rows[i]["AdjNote"].ToString();
-				}
+				//What was paid on it is shown by the practice's setting on a statement, and by the user's in the account.
+				bool isShowingPatPaid=procNum==0 && (isStatement ? PrefC.GetBool(PrefName.StatementShowProcBreakdown) : showProcBreakdown);
+				dataRow["description"]=AccountEntryWords.GetAdjustment(new Api.AccountEntryAdjustment { AdjType=PIn.Long(rawAdj.Rows[i]["AdjType"].ToString()),
+					AdjNote=rawAdj.Rows[i]["AdjNote"].ToString(),PatPaid=PIn.Decimal(rawAdj.Rows[i]["SumAmt"].ToString()) },isShowingPatPaid,showAdjNotes);
 				long patNumCur=PIn.Long(rawAdj.Rows[i]["PatNum"].ToString());
 				dataRow["patient"]=GetPatName(patNumCur,family,(isReseller || doIncludePatLName));
 				dataRow["PatNum"]=patNumCur;
@@ -1522,14 +1431,10 @@ namespace OpenPmsDentalBusiness {
 					//family.  Remove these duplicate rows here.
 					continue;
 				}
-				string strDescript="";
-				if(rawPay.Rows[i]["PayPlanNum"].ToString()!="0" && !isOutOfFamily){
-					if(payPlanVersionCur==PayPlanVersions.DoNotAge || payPlanVersionCur==PayPlanVersions.AgeCreditsOnly) {
-						continue;//in v1&3, do not add rows that are attached to payment plans
-					}
-					else {
-						strDescript=" "+Lans.g("ContrAccount","(Attached to payment plan)"); //in v2, add the rows and show that they are attached to a payplan.
-					}
+				if(rawPay.Rows[i]["PayPlanNum"].ToString()!="0" && !isOutOfFamily
+					&& (payPlanVersionCur==PayPlanVersions.DoNotAge || payPlanVersionCur==PayPlanVersions.AgeCreditsOnly))
+				{
+					continue;//in v1&3, do not add rows that are attached to payment plans; in v2, they say that they are
 				}
 				if(doExcludeTxfrs && rawPay.Rows[i]["PayType"].ToString()=="0") {
 					continue;
@@ -1557,45 +1462,19 @@ namespace OpenPmsDentalBusiness {
 				dataRow["DateTime"]=dateT;
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rawPay.Rows[i]["SecDateTEdit"].ToString());//MAX SecDateTEdit will be used for sorting if RandomKeys is enabled
-				dataRow["description"]=Defs.GetName(DefCat.PaymentTypes,PIn.Long(rawPay.Rows[i]["PayType"].ToString()));
-				if(rawPay.Rows[i]["CheckNum"].ToString()!=""){
-					dataRow["description"]+=" #"+rawPay.Rows[i]["CheckNum"].ToString();
-				}
 				payamt=PIn.Decimal(rawPay.Rows[i]["PayAmt"].ToString());
-				dataRow["description"]+=" "+payamt.ToString("c");
-				if(rawPay.Rows[i]["PatNum"].ToString() != rawPay.Rows[i]["patNumPayment_"].ToString()){
-					dataRow["description"]+=" ("+Lans.g("ContrAccount","Paid by ")
-						+family.GetNameInFamFirstOrPreferredOrLast(PIn.Long(rawPay.Rows[i]["patNumPayment_"].ToString()))+")";
-				}
-				if(payamt!=amt) {
-					//Both Payment query 1 andPayment query 3 have the same 'where' statements.
-					//payNum is pulled from Payment query 1 UNION Payment query 2.
-					//So if payNum does not exist in listPaysplits then it must be coming from Payment query 2.
-					//Payment query 2 rows represent payments that were split to another family.
-					if(listPaySplits.Select(x => x.PayNum).Contains(payNum)) {
-						dataRow["description"]+=" "+Lans.g("ContrAccount","(split)");
-					}
-					else {//That is not in the list of paysplits to this family.
-						dataRow["description"]+=" "+Lans.g("ContrAccount","(split to another family)");
-					}
-				}
-				if(rawPay.Rows[i]["UnearnedType"].ToString()!="0") {
-					dataRow["description"]+=" - "+Defs.GetName(DefCat.PaySplitUnearnedType,PIn.Long(rawPay.Rows[i]["UnearnedType"].ToString()));
-				}
-				if(rawPay.Rows[i]["PayType"].ToString()=="0") {//if a txfr, clear the description
-					dataRow["description"]="";
+				string namePayer=null;
+				if(rawPay.Rows[i]["PatNum"].ToString()!=rawPay.Rows[i]["patNumPayment_"].ToString()) {
+					namePayer=family.GetNameInFamFirstOrPreferredOrLast(PIn.Long(rawPay.Rows[i]["patNumPayment_"].ToString()));
 				}
 				//we might use DatePay here to add to description
-				if(rawPay.Rows[i]["PayNote"].ToString() !="" && showPayNotes) {
-					if(rawPay.Rows[i]["PayType"].ToString()!="0") {//if not a txfr
-						dataRow["description"]+="\r\n";
-					}
-					dataRow["description"]+=rawPay.Rows[i]["PayNote"].ToString();
-				}
-				if(PrefC.GetBool(PrefName.AccountShowPaymentNums)) {
-					dataRow["description"]+="\r\n"+Lans.g("AccountModule","Payment Number: ")+rawPay.Rows[i]["PayNum"].ToString();
-				}
-				dataRow["description"]+=strDescript;
+				dataRow["description"]=AccountEntryWords.GetPayment(new Api.AccountEntryPayment {
+					PayNum=payNum,PayType=PIn.Long(rawPay.Rows[i]["PayType"].ToString()),CheckNum=rawPay.Rows[i]["CheckNum"].ToString(),PayAmt=payamt,PayNote=rawPay.Rows[i]["PayNote"].ToString(),
+					UnearnedType=PIn.Long(rawPay.Rows[i]["UnearnedType"].ToString()),PayPlanNum=PIn.Long(rawPay.Rows[i]["PayPlanNum"].ToString()),
+					//Both Payment query 1 and Payment query 3 have the same 'where' statements, and payNum is pulled from Payment query 1 UNION Payment query 2.
+					//So a payNum that does not exist in listPaySplits comes from Payment query 2, whose rows are payments that were split to another family.
+					IsToOtherFamily=isOutOfFamily,
+				},amt,namePayer,showPayNotes);
 				long patNumCur=PIn.Long(rawPay.Rows[i]["PatNum"].ToString());
 				//The following code is very old and would never do anything, commenting out per Allen and Nathan
 				//who decided we will wait for someone to complain about this before deciding it is a bug.
@@ -1725,54 +1604,10 @@ namespace OpenPmsDentalBusiness {
 				dataRow["DateTime"]=dateT;
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rawClaim.Rows[i]["SecDateTEdit"].ToString());//MAX SecDateTEdit will be used for sorting if RandomKeys is enabled
-				if(rawClaim.Rows[i]["ClaimType"].ToString()=="P"){
-					dataRow["description"]=Lans.g("ContrAccount","Pri")+" ";
-				}
-				else if(rawClaim.Rows[i]["ClaimType"].ToString()=="S"){
-					dataRow["description"]=Lans.g("ContrAccount","Sec")+" ";
-				}
-				//else if(rawClaim.Rows[i]["ClaimType"].ToString()=="PreAuth"){
-				//	row["description"]=Lans.g("ContrAccount","PreAuth")+" ";
-				//}
-				else if(rawClaim.Rows[i]["ClaimType"].ToString()=="Other"){
-					dataRow["description"]="";
-				}
-				else if(rawClaim.Rows[i]["ClaimType"].ToString()=="Cap"){
-					dataRow["description"]=Lans.g("ContrAccount","Cap")+" ";
-				}
-				amt=PIn.Decimal(rawClaim.Rows[i]["ClaimFee"].ToString());
-				dataRow["description"]+=Lans.g("ContrAccount","Claim")+" "+amt.ToString("c")+" "
-					+rawClaim.Rows[i]["CarrierName"].ToString();
 				daterec=PIn.DateT(rawClaim.Rows[i]["DateReceived"].ToString());
 				claimStatus=rawClaim.Rows[i]["ClaimStatus"].ToString();
-				if(claimStatus=="R"){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Received")+" ";
-					if(daterec.Year<1880){
-						dataRow["description"]+=Lans.g("ContrAccount","(no date)");//although I don't think UI allows this
-					}
-					else{
-						dataRow["description"]+=daterec.ToShortDateString();
-					}
-					dataRow["colorText"] = listDefs[8].ItemColor.ToArgb().ToString();
-				} 
-				else if(claimStatus=="U"){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Unsent");
-				} 
-				else if(claimStatus=="H"){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount",ClaimReceiveRelated.HOLD_UNTIL_PRIOR_RECEIVED);//26.1 text (M2-CLAIMRCV)
-				} 
-				else if(claimStatus=="W"){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Waiting to Send");
-				} 
-				else if(claimStatus=="S"){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Sent");
-				}
-				else if(claimStatus=="I"){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Hold for In Process");
-				}
-				if(PrefC.GetBool(PrefName.AccountShowPaymentNums)) {
-					//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-19): the claim's number under it, as a payment's, with the same setting
-					dataRow["description"]+="\r\n"+Lans.g("AccountModule","Claim Number: ")+rawClaim.Rows[i]["ClaimNum"].ToString();
+				if(claimStatus=="R") {
+					dataRow["colorText"]=listDefs[8].ItemColor.ToArgb().ToString();
 				}
 				decimal claimLabFeeTotalAmt=0;
 				//For Canada, add lab fee amounts into total claim amount.
@@ -1791,57 +1626,18 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 				}
-				if(claimLabFeeTotalAmt>0) {
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Lab Fees")+" "+claimLabFeeTotalAmt.ToString("c");
-				}
 				procAmt=PIn.Decimal(rawClaim.Rows[i]["procAmt_"].ToString());
 				adjAmt=PIn.Decimal(rawClaim.Rows[i]["adjAmt_"].ToString());
 				insest=PIn.Decimal(rawClaim.Rows[i]["InsPayEst"].ToString());
 				amtpaid=PIn.Decimal(rawClaim.Rows[i]["InsPayAmt"].ToString());
 				writeoff=PIn.Decimal(rawClaim.Rows[i]["WriteOff"].ToString());
 				deductible=PIn.Decimal(rawClaim.Rows[i]["DedApplied"].ToString());
-				if(!PrefC.GetBool(PrefName.BalancesDontSubtractIns) 
-					&& (claimStatus=="W" || claimStatus=="S")
-					&& rawClaim.Rows[i]["ClaimType"].ToString()!="Cap")
-				{
-					if (amtpaid != 0 && ((insest - amtpaid) >= 0)) {//show additional info on resubmits
-						dataRow["description"] += "\r\n" + Lans.g("ContrAccount", "Remaining Est. Payment Pending:") + " " + (insest - amtpaid).ToString("c");
-					}
-					else {
-						dataRow["description"] += "\r\n" + Lans.g("ContrAccount", "Estimated Payment Pending:") + " " + insest.ToString("c");
-					}
-				}
-				if(rawClaim.Rows[i]["ClaimType"].ToString()!="Cap"){
-					if(amtpaid != 0){
-						dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Payment:")+" "+amtpaid.ToString("c");
-					} 
-					else if(amtpaid==0 && (claimStatus=="R")){
-						dataRow["description"]+="\r\n"+Lans.g("ContrAccount", "NO PAYMENT");
-					}
-				}
-				if(writeoff!=0) {
-					string writeoffDesctipt=PrefC.GetString(PrefName.InsWriteoffDescript);
-					if(writeoffDesctipt=="") {
-						writeoffDesctipt=Lans.g("ContrAccount","Writeoff");
-					}
-					dataRow["description"]+="\r\n"+writeoffDesctipt+": "+writeoff.ToString("c");
-				}
-				if(deductible!=0){
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Deductible Applied:")+" "+deductible.ToString("c");
-				}
-				if(!PrefC.GetBool(PrefName.BalancesDontSubtractIns) 
-					&&	(claimStatus=="W" || claimStatus=="S")
-					&& rawClaim.Rows[i]["ClaimType"].ToString()!="Cap")
-				{
-					patport=procAmt-insest-writeoff+adjAmt; //Add amtAdj
-					if(patport<0){
-						patport=0;
-					}
-					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Est. Patient Portion:")+" "+patport.ToString("c");
-				}
-				if(rawClaim.Rows[i]["ReasonUnderPaid"].ToString()!=""){
-					dataRow["description"]+="\r\n"+rawClaim.Rows[i]["ReasonUnderPaid"].ToString();
-				}
+				patport=Math.Max(0,procAmt-insest-writeoff+adjAmt);
+				dataRow["description"]=AccountEntryWords.GetClaim(new Api.AccountEntryClaim {
+					ClaimNum=PIn.Long(rawClaim.Rows[i]["ClaimNum"].ToString()),ClaimType=rawClaim.Rows[i]["ClaimType"].ToString(),ClaimStatus=claimStatus,DateReceived=Api.ApiMaintenance.ToDate(daterec),
+					ClaimFee=PIn.Decimal(rawClaim.Rows[i]["ClaimFee"].ToString()),LabFees=claimLabFeeTotalAmt,InsPayEst=insest,InsPayAmt=amtpaid,WriteOff=writeoff,DedApplied=deductible,PatPortion=patport,
+					ReasonUnderPaid=rawClaim.Rows[i]["ReasonUnderPaid"].ToString(),
+				},rawClaim.Rows[i]["CarrierName"].ToString());
 				//row["extraDetail"]="";
 				long patNumCur=PIn.Long(rawClaim.Rows[i]["PatNum"].ToString());
 				dataRow["patient"]=GetPatName(patNumCur,family,false);
@@ -1908,17 +1704,10 @@ namespace OpenPmsDentalBusiness {
 				dataRow["DateTime"]=dateT;
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rowCur["DateTStamp"].ToString());//DateTStamp will be used for sorting if RandomKeys is enabled
-				if(rowCur["IsInvoice"].ToString()=="0") {//not an invoice
-					dataRow["description"]+=Lans.g("ContrAccount","Statement");
-				}
-				else {//Must be invoice
-					dataRow["description"]+=Lans.g("ContrAccount","Invoice")+" #"+rowCur["StatementNum"].ToString();
-				}
 				_mode=(StatementMode)PIn.Long(rowCur["Mode_"].ToString());
-				dataRow["description"]+="-"+Lans.g("enumStatementMode",_mode.ToString());
-				if(rowCur["IsSent"].ToString()=="0"){
-					dataRow["description"]+=" "+Lans.g("ContrAccount","(unsent)");
-				}
+				dataRow["description"]=AccountEntryWords.GetStatement(new Api.AccountEntryStatement {
+					StatementNum=PIn.Long(rowCur["StatementNum"].ToString()),IsInvoice=rowCur["IsInvoice"].ToString()!="0",IsSent=rowCur["IsSent"].ToString()!="0",Mode=_mode.ToString(),
+				});
 				dataRow["patient"]=GetPatName(patNumCur,family,isReseller);
 				dataRow["PatNum"]=patNumCur;
 				dataRow["PayNum"]=0;
@@ -1996,13 +1785,7 @@ namespace OpenPmsDentalBusiness {
 					dataRow["DateTime"]=dateT;
 					dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 					dataRow["dateTimeSort"]=PIn.DateT(rawPayPlan.Rows[i]["SecDateTEntry"].ToString());//MAX SecDateTEntry will be used for sorting if RandomKeys is enabled
-					if(rawPayPlan.Rows[i]["PlanNum"].ToString()=="0"){
-						dataRow["description"]=Lans.g("ContrAccount","Payment Plan");
-					}
-					else{
-						dataRow["description"]=Lans.g("ContrAccount","Expected payments from ")
-							+rawPayPlan.Rows[i]["CarrierName"].ToString();
-					}
+					dataRow["description"]=AccountEntryWords.GetPayPlan(rawPayPlan.Rows[i]["PlanNum"].ToString()=="0" ? null : rawPayPlan.Rows[i]["CarrierName"].ToString());
 					//row["extraDetail"]="";
 					long patNumCur=PIn.Long(rawPayPlan.Rows[i]["PatNum"].ToString());
 					dataRow["patient"]=GetPatName(patNumCur,family,isReseller);
@@ -2111,13 +1894,8 @@ namespace OpenPmsDentalBusiness {
 					dataRow["DateTime"]=dateT;
 					dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 					dataRow["dateTimeSort"]=PIn.DateT(rawPayPlan2.Rows[i]["SecDateTEntry"].ToString());//SecDateTEntry will be used for sorting if RandomKeys is enabled
-					if(rawPayPlan2.Rows[i]["PlanNum"].ToString()=="0") { //not an insurance payplan
-						dataRow["description"]=rawPayPlan2.Rows[i]["Note"].ToString();
-					}
-					else {//an insurance payplan
-						dataRow["description"]=Lans.g("ContrAccount","Expected payments from ")
-							+rawPayPlan2.Rows[i]["CarrierName"].ToString();
-					}
+					dataRow["description"]=AccountEntryWords.GetPayPlanCharge(rawPayPlan2.Rows[i]["Note"].ToString(),
+						rawPayPlan2.Rows[i]["PlanNum"].ToString()=="0" ? null : rawPayPlan2.Rows[i]["CarrierName"].ToString());//a carrier for an insurance payplan
 					//row["extraDetail"]="";
 					long patNumCur=PIn.Long(rawPayPlan2.Rows[i]["PatNum"].ToString());
 					dataRow["patient"]=GetPatName(patNumCur,family,(isReseller || doIncludePatLName));
@@ -2132,7 +1910,7 @@ namespace OpenPmsDentalBusiness {
 					dataRow["PayNum"]=0;
 					dataRow["PayPlanNum"]=PIn.Long(rawPayPlan2.Rows[i]["PayPlanNum"].ToString());
 					dataRow["PayPlanChargeNum"]=rawPayPlan2.Rows[i]["PayPlanChargeNum"].ToString();
-					dataRow["ProcCode"]=Lans.g("AccountModule","PayPln:")+" "+chargetype.GetDescription();
+					dataRow["ProcCode"]=AccountEntryWords.GetPayPlanChargeKind(chargetype);
 					dataRow["ProcNum"]="0";
 					dataRow["ProcNumLab"]="";
 					dataRow["procsOnObj"]=rawPayPlan2.Rows[i]["ProcNum"].ToString();
@@ -2186,13 +1964,8 @@ namespace OpenPmsDentalBusiness {
 					dataRow["DateTime"]=dateT;
 					dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 					dataRow["dateTimeSort"]=PIn.DateT(rawPayPlan3.Rows[i]["SecDateTEntry"].ToString());//SecDateTEntry will be used for sorting if RandomKeys is enabled
-					if(rawPayPlan3.Rows[i]["PlanNum"].ToString()=="0") { //not an insurance payplan
-						dataRow["description"]=rawPayPlan3.Rows[i]["Note"].ToString();
-					}
-					else {//an insurance payplan
-						dataRow["description"]=Lans.g("ContrAccount","Expected payments from ")
-							+rawPayPlan3.Rows[i]["CarrierName"].ToString();
-					}
+					dataRow["description"]=AccountEntryWords.GetPayPlanCharge(rawPayPlan3.Rows[i]["Note"].ToString(),
+						rawPayPlan3.Rows[i]["PlanNum"].ToString()=="0" ? null : rawPayPlan3.Rows[i]["CarrierName"].ToString());//a carrier for an insurance payplan
 					//row["extraDetail"]="";
 					long patNumCur=PIn.Long(rawPayPlan3.Rows[i]["PatNum"].ToString());
 					dataRow["patient"]=GetPatName(patNumCur,family,(isReseller || doIncludePatLName));
@@ -2207,7 +1980,7 @@ namespace OpenPmsDentalBusiness {
 					dataRow["PayNum"]=0;
 					dataRow["PayPlanNum"]=PIn.Long(rawPayPlan3.Rows[i]["PayPlanNum"].ToString());
 					dataRow["PayPlanChargeNum"]=rawPayPlan3.Rows[i]["PayPlanChargeNum"].ToString();
-					dataRow["ProcCode"]=Lans.g("AccountModule","PayPln:")+" "+PIn.Enum<PayPlanChargeType>(rawPayPlan3.Rows[i]["ChargeType"].ToString()).GetDescription();
+					dataRow["ProcCode"]=AccountEntryWords.GetPayPlanChargeKind(PIn.Enum<PayPlanChargeType>(rawPayPlan3.Rows[i]["ChargeType"].ToString()));
 					dataRow["ProcNum"]="0";
 					dataRow["ProcNumLab"]="";
 					dataRow["procsOnObj"]=rawPayPlan3.Rows[i]["ProcNum"].ToString();
@@ -2287,7 +2060,7 @@ namespace OpenPmsDentalBusiness {
 					dataRow["PayNum"]=0;
 					dataRow["PayPlanNum"]=PIn.Long(tablePayPlanLinks.Rows[i]["PayPlanNum"].ToString());
 					dataRow["PayPlanChargeNum"]=0;//may need to make a new functional column here?
-					dataRow["ProcCode"]=Lans.g("AccountModule","PayPln:")+" "+PayPlanChargeType.Credit.GetDescription();
+					dataRow["ProcCode"]=AccountEntryWords.GetPayPlanChargeKind(PayPlanChargeType.Credit);
 					dataRow["ProcNum"]="0";
 					dataRow["ProcNumLab"]="";
 					dataRow["procsOnObj"]=procNum;
@@ -2322,7 +2095,7 @@ namespace OpenPmsDentalBusiness {
 			//A lab fee whose procedure is not in the list (deleted, or not completed any more) is a line of its own, at its date: it is owed, and the aging counts it.
 			HashSet<string> hashSetProcNums=listDataRows.Select(x => x["ProcNum"].ToString()).ToHashSet();
 			foreach(DataRow labRow in labRows.FindAll(x => !hashSetProcNums.Contains(x["ProcNumLab"].ToString()))) {
-				labRow["description"]=labRow["description"].ToString().Substring(LAB_FEE_MARK.Length);
+				labRow["description"]=labRow["description"].ToString().Substring(AccountEntryWords.LAB_FEE_MARK.Length);
 				listDataRows.Add(labRow);
 				labRows.Remove(labRow);
 			}
@@ -2537,7 +2310,7 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		private static void SetBalForwardRow(DataRow row,decimal amt,long patNum){
+		internal static void SetBalForwardRow(DataRow row,decimal amt,long patNum){
 			Meth.NoCheckMiddleTierRole();
 			row["AdjNum"]=0;
 			row["balance"]=amt.ToString("n");
@@ -2568,15 +2341,9 @@ namespace OpenPmsDentalBusiness {
 			row["tth"]="";
 		}
 
-		///<summary>Gets payment plans for the family.  This defines what will show in the PayPlans grid in the account module.
-		///RawPay will include any paysplits for anyone in the family plus any paysplits for payment plans being paid by someone outside the family. </summary>
-		private static DataTable GetPayPlans(DataTable rawPayPlan,DataTable rawPay,DataTable rawInstall,DataTable rawClaimPay,Family fam,Patient pat
-			,bool isSingle) 
-		{
-			Meth.NoCheckMiddleTierRole();
-			DataConnection dcon=new DataConnection();
+		///<summary>The table "payplan" of the account module, without rows.</summary>
+		internal static DataTable MakePayPlanTable() {
 			DataTable table=new DataTable("payplan");
-			DataRow row;
 			table.Columns.Add("accumDue");
 			table.Columns.Add("balance");
 			table.Columns.Add("date");
@@ -2597,6 +2364,18 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add("totalCost");
 			table.Columns.Add("type");
 			table.Columns.Add("MobileAppDeviceNum");
+			return table;
+		}
+
+		///<summary>Gets payment plans for the family.  This defines what will show in the PayPlans grid in the account module.
+		///RawPay will include any paysplits for anyone in the family plus any paysplits for payment plans being paid by someone outside the family. </summary>
+		private static DataTable GetPayPlans(DataTable rawPayPlan,DataTable rawPay,DataTable rawInstall,DataTable rawClaimPay,Family fam,Patient pat
+			,bool isSingle) 
+		{
+			Meth.NoCheckMiddleTierRole();
+			DataConnection dcon=new DataConnection();
+			DataTable table=MakePayPlanTable();
+			DataRow row;
 			List<DataRow> rows=new List<DataRow>();
 			DateTime dateT;
 			decimal paid;
@@ -2888,18 +2667,24 @@ namespace OpenPmsDentalBusiness {
 			return table;
 		}
 
+		///<summary>The table "patient" without rows.</summary>
+		internal static DataTable MakePatientTable() {
+			DataTable table=new DataTable("patient");
+			table.Columns.Add("balance");
+			table.Columns.Add("balanceDouble",typeof(decimal));
+			table.Columns.Add("name");
+			table.Columns.Add("PatNum");
+			return table;
+		}
+
 		///<summary>All rows for the entire family are getting passed in here.  (Except Invoices)  The rows have already been sorted.  Balances have not been computed, and we will do that here, separately for each patient (except invoices).</summary>
 		private static DataTable GetPatientTable(Family fam,List<DataRow> rows,bool isInvoice,StmtType statementType){
 			Meth.NoCheckMiddleTierRole();
 			//Create a helper dictionary in order to save on trying to find all corresponding rows for a specific patient when we loop through the family.
 			Dictionary<long,List<DataRow>> dictPatientRows=rows.GroupBy(x => PIn.Long(x["PatNum"].ToString()))
 				.ToDictionary(x => x.Key,x => x.ToList());
-			DataTable table=new DataTable("patient");
+			DataTable table=MakePatientTable();
 			DataRow row;
-			table.Columns.Add("balance");
-			table.Columns.Add("balanceDouble",typeof(decimal));
-			table.Columns.Add("name");
-			table.Columns.Add("PatNum");
 			List<DataRow> rowspat=new List<DataRow>();
 			decimal bal;
 			decimal balfam=0;
