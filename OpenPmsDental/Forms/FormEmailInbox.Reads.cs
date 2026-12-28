@@ -193,7 +193,8 @@ namespace OpenPmsDental {
 				if(!canShowMore) {
 					return;
 				}
-				_butShowMore=new UI.Button { Name="butShowMore",Text=Lan.g(this,"Show More"),Anchor=AnchorStyles.Bottom|AnchorStyles.Left };
+				_butShowMore=new UI.Button { Name="butShowMore",Text=Lan.g(this,"Show More"),Anchor=AnchorStyles.Bottom|AnchorStyles.Left,
+					Font=butDelete.Font };//LayoutManager.Add takes a font that is scaled already
 				_butShowMore.Bounds=new System.Drawing.Rectangle(butDelete.Right+LayoutManager.Scale(8),butDelete.Top,LayoutManager.Scale(92),butDelete.Height);
 				_butShowMore.Click+=(sender,e) => {
 					_countMailbox=Math.Min(_countMailbox+MailboxQuestion.CountPage,MailboxQuestion.CountMax);

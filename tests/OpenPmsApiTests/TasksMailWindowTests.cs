@@ -224,18 +224,16 @@ namespace OpenPmsApi.Tests {
 			ApiRouting.FuncIsReadRoutedOverride=x => isApi && x==ApiArea.TasksCommlog;
 			InWindow(percent,() => {
 				float scale=percent/100f;
-				using Form form=new Form { StartPosition=FormStartPosition.Manual,Location=new Point(-9000,0),ShowInTaskbar=false,ClientSize=new Size((int)(900*scale),(int)(640*scale)) };
-				UserControlTasks userControlTasks=new UserControlTasks { Dock=DockStyle.Fill };
-				userControlTasks.LayoutManager.ZoomTest=percent==100 ? 0 : percent;
-				userControlTasks.Font=new Font(LayoutManagerForms.FontInitial.FontFamily,LayoutManagerForms.FontInitial.Size*scale);
-				form.Controls.Add(userControlTasks);
-				form.Show();
-				userControlTasks.InitializeOnStartup();
+				using FormTasks formTasks=new FormTasks { StartPosition=FormStartPosition.Manual,Location=new Point(-9000,0),ShowInTaskbar=false };//the area in a window of its own
+				formTasks.Show();
+				formTasks.Size=new Size((int)(900*scale),(int)(680*scale));
+				UserControlTasks userControlTasks=WindowRig.Get<UserControlTasks>(formTasks,"userControlTasks1");
 				userControlTasks.TaskTab=UserControlTasksTab.Main;
 				GridOD gridOD=WindowRig.Get<GridOD>(userControlTasks,"gridMain");
 				WaitUntil(() => gridOD.ListGridRows.Count>=_listTaskLists.Count+_listTasks.Count,"the tasks");
 				Pump(200);
 				action(userControlTasks,gridOD);
+				formTasks.Close();
 			});
 		}
 
@@ -268,6 +266,7 @@ namespace OpenPmsApi.Tests {
 				foreach(Control control in butShowMore.Parent.Controls.Cast<Control>().Where(x => x!=butShowMore && x.Visible)) {
 					Assert.IsFalse(control.Bounds.IntersectsWith(butShowMore.Bounds),control.Name+" "+control.Bounds+" and Show More "+butShowMore.Bounds);
 				}
+				Assert.AreEqual(WindowRig.Get<Control>(formEmailInbox,"butDelete").Font.Size,butShowMore.Font.Size,"as large as the button beside it");
 				Assert.IsTrue(TextRenderer.MeasureText(butShowMore.Text,butShowMore.Font).Width<=butShowMore.Width,"The words fit.");
 				((OpenPmsDental.UI.Button)butShowMore).PerformClick();
 				WaitUntil(() => GetGrid(formEmailInbox).ListGridRows.Count==MESSAGES,"the others");
