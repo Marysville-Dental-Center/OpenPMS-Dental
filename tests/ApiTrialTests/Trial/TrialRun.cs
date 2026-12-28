@@ -668,8 +668,8 @@ namespace ApiTrialTests {
 			Comparer comparer=new Comparer(_columnRules,new KeyPairs(_keyPairs));
 			List<Difference> listDifferences=comparer.Compare(sideResultCopyA,sideResultCopyB);
 			_listNotesOfRace=_listNotesOfRace.Union(comparer.Notes).ToList();
-			//Two at once may write their lines in turns.
-			return _allowedList.GetNotAllowed(trialRace.Name,listDifferences.Where(x => x.Kind!=DifferenceKind.Order));
+			//Two at once may write their lines in turns. A process makes the workstation's own row the first time it needs it, and each run has the rows of the start again, but not a new process.
+			return _allowedList.GetNotAllowed(trialRace.Name,listDifferences.Where(x => x.Kind!=DifferenceKind.Order && x.Table!="computer" && x.Table!="computerpref"));
 		}
 
 		private static SideResult WithTablesOf(SideResult sideResult,SideResult sideResultOther,DatabaseWatcher databaseWatcher) {

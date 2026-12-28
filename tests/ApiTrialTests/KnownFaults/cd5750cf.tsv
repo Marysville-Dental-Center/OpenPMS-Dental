@@ -7,3 +7,4 @@ SetupLists	A category of quick paste notes is deleted	setQuickPasteNotes	2*?	int
 SetupLists	A chart view is changed	saveChartView	2*?	intended: columns that stay as they are keep their rows (row 37)	Added displayfield (row # direct, none routed): * ;; Deleted displayfield (row # direct, none routed): *
 SetupLists	A column of a chart view is taken away	saveChartView	2*?	intended: columns that stay as they are keep their rows (row 37)	Added displayfield (row # direct, none routed): * ;; Deleted displayfield (row # direct, none routed): *
 *	*	recordComputerHeartbeat	500	a session was closed by its number: for about ten minutes the heartbeat fails	
+Email	The mailboxes that the inbox offers	searchEmailMessages	500	a patient without a name to go along ends the search	

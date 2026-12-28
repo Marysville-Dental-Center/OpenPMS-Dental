@@ -198,7 +198,10 @@ namespace ApiTrialTests.Actions {
 		}.Select(WithChangeBack).ToArray();
 
 		public static readonly TrialRace[] Races=new[] {
-			new TrialRace("A claim's note is saved while its payment is entered from an ERA",ArrangeEra,x => Edit(x,form => Type(form,"textNote","First")),x => {
+			new TrialRace("A claim's note is saved while its payment is entered from an ERA",x => {
+				ArrangeEra(x);
+				DataCore.NonQ("UPDATE etrans SET DateTimeTrans=CURDATE() WHERE EtransNum="+POut.Long(x.Keys["era"]));//the window's log line prints it
+			},x => Edit(x,form => Type(form,"textNote","First")),x => {
 				On(x,nameof(FormEtrans835ClaimPay),form => { });
 				Open(x,form => DoubleClick(form,"gridClaimDetails"));
 			},x => {
