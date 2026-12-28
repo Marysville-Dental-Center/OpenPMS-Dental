@@ -171,6 +171,56 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "GET /programs/10/Whole" },TakeRequests());
 		}
 
+		///<summary>The credentials as the API's list gives them, without their values.</summary>
+		private List<ProgramProperty> TellNoCredentials() {
+			List<ProgramProperty> listProperties=_listProperties.Select(x => x.IsMasked ? UntoldSettings.Make(x.ProgramPropertyNum,x.ProgramNum,x.PropertyDesc,x.ClinicNum) : x).ToList();
+			UntoldSettings.FillCache(listProperties);
+			return ProgramProperties.GetForProgram(NUM_PAYCONNECT);
+		}
+
+		///<summary>Saving anything else of the link sends nothing of a credential that was not told: an empty value would empty the one that is stored.</summary>
+		[TestMethod]
+		public void ACredentialThatWasNotTold_IsNeverSentAsEmpty_AlsoWhenTheWholeLinkIsSaved() {
+			List<ProgramProperty> listProperties=TellNoCredentials();
+			listProperties.Find(x => x.PropertyDesc=="IsOnlinePaymentsEnabled").PropertyValue="1";
+			ProgramProperties.Sync(listProperties,NUM_PAYCONNECT);
+			Assert.AreEqual("{\"Properties\":[{\"PropertyDesc\":\"IsOnlinePaymentsEnabled\",\"ClinicNum\":0,\"Value\":\"1\"}],\"ProgramNum\":10}",GetBodySent().ToJsonString());
+			TakeRequests();
+			ProgramProperties.Update(ProgramProperties.GetWhere(x => x.ProgramPropertyNum==2)[0]);
+			Assert.IsFalse(TakeRequests().Any(x => !x.StartsWith("GET ",StringComparison.Ordinal)));
+			//Its security level can't be saved without the value: refused here, and nothing is sent.
+			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramPropertyNum==2)[0];
+			programProperty.IsHighSecurity=false;
+			Assert.ThrowsExactly<ColumnNotKnownException>(() => ProgramProperties.Update(programProperty));
+			Assert.IsFalse(TakeRequests().Any(x => !x.StartsWith("GET ",StringComparison.Ordinal)));
+		}
+
+		[TestMethod]
+		public void ACredentialThatWasNotTold_IsReplacedByOneThatIsTyped_AndEmptiedOnlyOnPurpose() {
+			TellNoCredentials();
+			ProgramLinkSave.Run(GetProgram(NUM_PAYCONNECT),() => {
+				Assert.IsTrue(VendorCredentials.WriteSecret(NUM_PAYCONNECT,"API Secret",0,"delta"));
+				Assert.IsTrue(VendorCredentials.WriteSecret(NUM_PAYCONNECT,"API Secret",5,""));
+			});
+			Assert.AreEqual("[{\"PropertyDesc\":\"API Secret\",\"ClinicNum\":0,\"Value\":\"delta\"},{\"PropertyDesc\":\"API Secret\",\"ClinicNum\":5,\"Value\":\"\"}]",
+				GetBodySent()["Secrets"]!.ToJsonString());
+		}
+
+		///<summary>After a refusal the window's row does not know the value again, and the next Save sends what is typed again.</summary>
+		[TestMethod]
+		public void Refused_ACredentialThatWasNotTold_IsNotKnownAgain() {
+			ProgramProperty programProperty=TellNoCredentials().Find(x => x.ProgramPropertyNum==2);
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			Action actionWrites=() => {
+				ProgramProperties.UpdateProgramPropertyWithValue(programProperty,Protect("delta"));
+			};
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(403,"forbidden","Not allowed.");
+			Assert.IsFalse(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.IsFalse(programProperty.IsValueTold());
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.AreEqual("delta",(string)GetBodySent()["Secrets"]![0]!["Value"]!);
+		}
+
 		[TestMethod]
 		public void AClinicWithoutRows_FollowsThePractice_AndPartOfAClinicIsRefused() {
 			List<ProgramProperty> listProperties=ProgramProperties.GetForProgram(NUM_PAYCONNECT);

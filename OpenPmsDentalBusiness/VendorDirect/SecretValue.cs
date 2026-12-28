@@ -24,20 +24,50 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		Unreadable,
 		///<summary>A value without the prefix. Usable only under LegacyPolicy.AcceptPlaintext (PlainText is then set).</summary>
 		Legacy,
+		///<summary>The OpenPMS API did not tell the value: whether one is entered is not known here. PlainText is an error then, never "".</summary>
+		NotTold,
 	}
 
 	///<summary>A secret read from the database.</summary>
 	public sealed class SecretReadResult {
+		private readonly string _plainText;
+		///<summary>NotTold only: the row that has no value.</summary>
+		private readonly ProgramProperty _programProperty;
+
 		public SecretReadStatus Status { get; }
-		///<summary>The plain value when Status is Ok, or Legacy under AcceptPlaintext. "" otherwise.</summary>
-		public string PlainText { get; }
+
+		///<summary>The plain value when Status is Ok, or Legacy under AcceptPlaintext. "" otherwise. Throws ColumnNotKnownException, with the setting's name, when Status is NotTold.</summary>
+		public string PlainText {
+			get {
+				return Status==SecretReadStatus.NotTold ? _programProperty.PropertyValue : _plainText;
+			}
+		}
 
 		public SecretReadResult(SecretReadStatus status,string plainText) {
 			Status=status;
-			PlainText=plainText??"";
+			_plainText=plainText??"";
 		}
 
-		///<summary>True if PlainText can be sent to the vendor.</summary>
+		internal SecretReadResult(ProgramProperty programPropertyNotTold) {
+			Status=SecretReadStatus.NotTold;
+			_programProperty=programPropertyNotTold;
+			_plainText="";
+		}
+
+		///<summary>A value that was typed, or nothing.</summary>
+		public static SecretReadResult FromPlainText(string plainText) {
+			return new SecretReadResult(string.IsNullOrEmpty(plainText) ? SecretReadStatus.Blank : SecretReadStatus.Ok,plainText);
+		}
+
+		///<summary>For whoever asks only whether a secret is entered (to show a button, or to say what is missing): true also for one that was not told. Whoever makes the call has it, and says if there is none.
+		///HasValue is for the call itself.</summary>
+		public bool IsEnteredOrNotTold {
+			get {
+				return Status==SecretReadStatus.NotTold || !string.IsNullOrWhiteSpace(_plainText);
+			}
+		}
+
+		///<summary>True if PlainText can be sent to the vendor. As PlainText, an error when the value was not told.</summary>
 		public bool HasValue {
 			get {
 				return PlainText!="";
@@ -99,6 +129,15 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				return new SecretReadResult(SecretReadStatus.Legacy,stored);
 			}
 			return new SecretReadResult(SecretReadStatus.Legacy,"");
+		}
+
+		///<summary>As Read, of a program link's setting: none (null) is blank, and one that the OpenPMS API did not tell is NotTold.</summary>
+		public static SecretReadResult ReadProperty(ProgramProperty programProperty,LegacyPolicy legacyPolicy) {
+			Meth.NoCheckMiddleTierRole();
+			if(programProperty!=null && !programProperty.IsValueTold()) {
+				return new SecretReadResult(programProperty);
+			}
+			return Read(programProperty?.PropertyValue,legacyPolicy);
 		}
 
 		///<summary>The plain value if Read gives one, otherwise "". For readers that only need "the key, or nothing".</summary>

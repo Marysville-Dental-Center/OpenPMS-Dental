@@ -28,6 +28,12 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				nameof(Userod.DateTLastLogin) },
 		};
 
+		///<summary>Of the classes whose rows say themselves whether a value was not told: the columns of which one is true then. Any other row without the value makes the answer unusable. A row that has its
+		///value is read as it is, whatever they say: they are stored columns too.</summary>
+		private static readonly Dictionary<Type,string[]> _dictColumnsSayingSo=new Dictionary<Type,string[]> {
+			[typeof(ProgramProperty)]=new[] { nameof(ProgramProperty.IsMasked),nameof(ProgramProperty.IsHighSecurity) },
+		};
+
 		///<summary>Tests only: other columns than those named.</summary>
 		public static Func<Type,string[]>? FuncColumnsOverride { get; set; }
 
@@ -43,7 +49,12 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>Whether the answer is without this column, and may be.</summary>
 		public static bool IsLeftOut(ApiRowField apiRowField,JsonObject jsonObjectAnswer) {
 			//A text that is null: only a value that is not given is; an empty one is "".
-			return (!jsonObjectAnswer.TryGetPropertyValue(apiRowField.Column.Name,out JsonNode? jsonNode) || (jsonNode==null && apiRowField.Column.Kind==ApiRowKind.Text)) && GetColumns(apiRowField.FieldInfo.DeclaringType!).Contains(apiRowField.Column.Name,StringComparer.Ordinal);
+			return (!jsonObjectAnswer.TryGetPropertyValue(apiRowField.Column.Name,out JsonNode? jsonNode) || (jsonNode==null && apiRowField.Column.Kind==ApiRowKind.Text)) && GetColumns(apiRowField.FieldInfo.DeclaringType!).Contains(apiRowField.Column.Name,StringComparer.Ordinal)
+				&& (!_dictColumnsSayingSo.TryGetValue(apiRowField.FieldInfo.DeclaringType!,out string[]? arraySayingSo) || arraySayingSo.Any(x => IsTrue(jsonObjectAnswer[x])));
+		}
+
+		private static bool IsTrue(JsonNode? jsonNode) {
+			return jsonNode is JsonValue jsonValue && jsonValue.TryGetValue(out bool isTrue) && isTrue;
 		}
 
 		///<summary>Whether the row came without this column, and nobody typed one since.</summary>

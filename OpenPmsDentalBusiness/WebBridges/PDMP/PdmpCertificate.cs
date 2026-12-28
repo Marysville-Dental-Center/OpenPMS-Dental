@@ -147,7 +147,7 @@ namespace OpenPmsDentalBusiness {
 			if(!string.IsNullOrWhiteSpace(pdmpProperty.ClientCertThumbprint)) {
 				return PdmpCertificateSource.Store;
 			}
-			if(!string.IsNullOrEmpty(pdmpProperty.BambooClientKey)) {
+			if(pdmpProperty.HasBambooClientKey) {
 				return PdmpCertificateSource.Database;
 			}
 			return PdmpCertificateSource.None;
@@ -289,11 +289,11 @@ namespace OpenPmsDentalBusiness {
 		private static void ClearImported(long programNum,long clinicNum) {
 			foreach(string desc in new[] { PdmpProperty.BambooAuthToken,PdmpProperty.BambooAuthPassword }) {
 				ProgramProperty programProperty=VendorCredentials.EnsureSecret(programNum,desc,clinicNum);
-				if(programProperty.PropertyValue=="") {
+				if(programProperty.IsValueTold() && programProperty.PropertyValue=="") {
 					continue;
 				}
 				ProgramProperty programPropertyOld=programProperty.Copy();
-				programProperty.PropertyValue="";
+				programProperty.SetValueTyped("");
 				ProgramProperties.Update(programProperty,programPropertyOld);
 			}
 		}

@@ -111,16 +111,22 @@ namespace OpenPmsDentalBusiness {
 				}
 				return HasCredentials(clinicNum);
 			}
+			catch(ColumnNotKnownException) {//a setting that the OpenPMS API did not tell: it is there, and whoever makes the call has it
+				return true;
+			}
 			catch(Exception ex) {
 				ex.DoNothing();
 				return false;
 			}
 		}
 
-		///<summary>True if both the API key and the clinic's Secret are set. Doesn't check that they work. Never throws.</summary>
+		///<summary>True if both the API key and the clinic's Secret are set, or not told here. Doesn't check that they work. Never throws.</summary>
 		public static bool HasCredentials(long clinicNum) {
 			try {
 				GetCredentials(clinicNum);
+				return true;
+			}
+			catch(ColumnNotKnownException) {//a setting that the OpenPMS API did not tell: it is there, and whoever makes the call has it
 				return true;
 			}
 			catch(Exception ex) {
@@ -235,8 +241,8 @@ namespace OpenPmsDentalBusiness {
 				listProgramProperties.Add(MakeProperty(programNum,PayConnect.ProgramProperties.ApiSecret,clinicNum,"",isSecret:true));
 				countAdded++;
 			}
-			List<ProgramProperty> listSecrets=listProgramProperties.FindAll(x => x.PropertyDesc==PayConnect.ProgramProperties.ApiKey
-				|| x.PropertyDesc==PayConnect.ProgramProperties.ApiSecret);
+			List<ProgramProperty> listSecrets=listProgramProperties.FindAll(x => (x.PropertyDesc==PayConnect.ProgramProperties.ApiKey
+				|| x.PropertyDesc==PayConnect.ProgramProperties.ApiSecret) && x.IsValueTold());//a mark can't be saved without its value
 			for(int i=0;i<listSecrets.Count;i++) {
 				listSecrets[i].IsMasked=true;
 				listSecrets[i].IsHighSecurity=true;

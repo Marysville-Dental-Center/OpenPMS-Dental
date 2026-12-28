@@ -193,8 +193,11 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 		public static string GetDashboardUrl(long programNum,long clinicNum,long patNum,out string error) {
 			Meth.NoCheckMiddleTierRole();
 			string dashboardAddress=ProgramProperties.GetValOrDefault(programNum,PropDashboardAddress,0);
+			if(!ContainsTag(dashboardAddress,TagClientKey)) {
+				return BuildDashboardUrl(dashboardAddress,"",patNum,out error);//the key is not asked for
+			}
 			SecretReadResult secretReadResult=ReadClientKey(programNum,clinicNum);
-			if(secretReadResult.NeedsReentry && ContainsTag(dashboardAddress,TagClientKey)) {
+			if(secretReadResult.NeedsReentry) {
 				error="The saved Client Key can't be read. Enter it again in Setup, Program Links, Clerri.";
 				return null;
 			}
@@ -215,23 +218,22 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 		///<summary>The Client Key saved for exactly this clinic (ClinicNum 0 is the default), without falling back. Blank if there is no row.</summary>
 		public static SecretReadResult ReadClientKeyExact(long programNum,long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
-			string stored="";
+			ProgramProperty programProperty=null;
 			try {
-				ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc==PropClientKey
+				programProperty=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc==PropClientKey
 					&& x.ClinicNum==clinicNum).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
-				stored=programProperty?.PropertyValue??"";
 			}
 			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ex.DoNothing();
 			}
-			return SecretValue.Read(stored,LegacyPolicy.AcceptPlaintext);
+			return SecretValue.ReadProperty(programProperty,LegacyPolicy.AcceptPlaintext);
 		}
 
-		///<summary>True if a readable Client Key is saved for any clinic or the default. Reads the cache.</summary>
+		///<summary>True if a readable Client Key is saved for any clinic or the default, or one that is not told here. Reads the cache.</summary>
 		public static bool HasAnyClientKey(long programNum) {
 			Meth.NoCheckMiddleTierRole();
 			List<ProgramProperty> listProgramProperties=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc==PropClientKey);
-			return listProgramProperties.Any(x => SecretValue.Read(x.PropertyValue,LegacyPolicy.AcceptPlaintext).HasValue);
+			return listProgramProperties.Any(x => SecretValue.ReadProperty(x,LegacyPolicy.AcceptPlaintext).IsEnteredOrNotTold);
 		}
 
 		///<summary>True if text holds the tag, in any case.</summary>

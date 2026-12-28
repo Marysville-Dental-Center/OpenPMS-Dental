@@ -47,12 +47,27 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Optional. The facility's DEA number, sent as Location/DEANumber. Blank sends the provider's DEA number.</summary>
 		public const string BambooFacilityDea="Bamboo Facility DEA";
 		///<summary>The decrypted base64 PKCS#12 file, or "" when not set (or when the row holds a value Open Dental wrote).</summary>
-		public string BambooClientKey;
+		public string BambooClientKey {
+			get { return _bambooClientKey.PlainText; }
+			set { _bambooClientKey=SecretReadResult.FromPlainText(value); }
+		}
 		///<summary>The decrypted PKCS#12 password, or "".</summary>
-		public string BambooClientPassword;
+		public string BambooClientPassword {
+			get { return _bambooClientPassword.PlainText; }
+			set { _bambooClientPassword=SecretReadResult.FromPlainText(value); }
+		}
 		#endregion
 		public string FacilityId;
-		public string Password;
+		public string Password {
+			get { return _password.PlainText; }
+			set { _password=SecretReadResult.FromPlainText(value); }
+		}
+		//Reading one that the OpenPMS API did not tell is an error (SecretReadResult.PlainText); these say whether one is entered, also one that was not told.
+		private SecretReadResult _password=SecretReadResult.FromPlainText("");
+		private SecretReadResult _bambooClientKey=SecretReadResult.FromPlainText("");
+		private SecretReadResult _bambooClientPassword=SecretReadResult.FromPlainText("");
+		public bool HasPassword => _password.IsEnteredOrNotTold;
+		public bool HasBambooClientKey => _bambooClientKey.IsEnteredOrNotTold;
 		public string Username;
 		public string ProvLicenseType;
 		public string ProvLicenseNum;
@@ -193,14 +208,14 @@ namespace OpenPmsDentalBusiness {
 		public static bool HasLegacyValues(long programNum) {
 			Meth.NoCheckMiddleTierRole();
 			return ProgramProperties.GetWhere(x => x.ProgramNum==programNum && IsSecretDesc(x.PropertyDesc))
-				.Any(x => SecretValue.Read(x.PropertyValue,LegacyPolicy.RejectPlaintext).NeedsReentry);
+				.Any(x => SecretValue.ReadProperty(x,LegacyPolicy.RejectPlaintext).NeedsReentry);
 		}
 
 		///<summary>Reads a secret for the clinic (else the practice row). Values without osd1$ read as blank; needsReentry is then true.</summary>
-		private static string ReadSecret(long programNum,string desc,long clinicNum,out bool needsReentry) {
+		private static SecretReadResult ReadSecret(long programNum,string desc,long clinicNum,out bool needsReentry) {
 			SecretReadResult secretReadResult=VendorCredentials.ReadSecret(programNum,desc,clinicNum,LegacyPolicy.RejectPlaintext);
 			needsReentry=secretReadResult.NeedsReentry;
-			return secretReadResult.PlainText;
+			return secretReadResult;
 		}
 
 		private static string GetVal(long programNum,string desc,long clinicNum) {
@@ -405,7 +420,7 @@ namespace OpenPmsDentalBusiness {
 			if(prop.IsPasswordReentryNeeded) {
 				error=Lans.g("PDMP","The saved password can't be used by this program. Re-enter the password.")+" "+prop.GetSetupHint();
 			}
-			else if(string.IsNullOrWhiteSpace(prop.Username) || string.IsNullOrEmpty(prop.Password)) {
+			else if(string.IsNullOrWhiteSpace(prop.Username) || !prop.HasPassword) {
 				error=Lans.g("PDMP","Username and password are required.")+" "+prop.GetSetupHint();
 			}
 			return string.IsNullOrWhiteSpace(error);
@@ -436,7 +451,7 @@ namespace OpenPmsDentalBusiness {
 			string stateFull=GetStateFull();
 			FacilityId=GetVal(progNum,GetPropDesc(stateFull,PdmpFacilityID),clinicNum);
 			Username=GetVal(progNum,GetPropDesc(stateFull,PdmpUserName),clinicNum);
-			Password=ReadSecret(progNum,GetPropDesc(stateFull,PdmpPassword),clinicNum,out IsPasswordReentryNeeded);
+			_password=ReadSecret(progNum,GetPropDesc(stateFull,PdmpPassword),clinicNum,out IsPasswordReentryNeeded);
 			Url=GetVal(progNum,GetPropDesc(stateFull,PdmpUrl),clinicNum);
 			SenderDeveloperOverride=GetVal(progNum,PdmpSenderDeveloper,clinicNum);
 			SenderProductOverride=GetVal(progNum,PdmpSenderProduct,clinicNum);
@@ -471,10 +486,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Loads properties for Bamboo PDMP for the clinic, falling back to the practice rows.</summary>
 		private void LoadBambooProps(long progNum,long clinicNum) {
 			Username=GetVal(progNum,BambooUserName,clinicNum);
-			Password=ReadSecret(progNum,BambooPassword,clinicNum,out IsPasswordReentryNeeded);
+			_password=ReadSecret(progNum,BambooPassword,clinicNum,out IsPasswordReentryNeeded);
 			Url=GetVal(progNum,BambooUrl,clinicNum);
-			BambooClientKey=ReadSecret(progNum,BambooAuthToken,clinicNum,out bool isKeyLegacy);
-			BambooClientPassword=ReadSecret(progNum,BambooAuthPassword,clinicNum,out bool isKeyPasswordLegacy);
+			_bambooClientKey=ReadSecret(progNum,BambooAuthToken,clinicNum,out bool isKeyLegacy);
+			_bambooClientPassword=ReadSecret(progNum,BambooAuthPassword,clinicNum,out bool isKeyPasswordLegacy);
 			IsClientCertLegacy=isKeyLegacy || isKeyPasswordLegacy;
 			if(IsClientCertLegacy) {
 				//Open Dental's integrator certificate (or a damaged value). Never used, not even half of it.
@@ -576,6 +591,9 @@ namespace OpenPmsDentalBusiness {
 						return PdmpCertificate.MessageNotSet;
 				}
 			}
+			catch(ColumnNotKnownException) {
+				return Lans.g("PDMP","A client certificate is saved. Its details are not shown here.");
+			}
 			catch(Exception ex) {
 				ex.DoNothing();
 				return Lans.g("PDMP","The client certificate in Setup could not be opened. Import it again.");
@@ -607,7 +625,7 @@ namespace OpenPmsDentalBusiness {
 					PdmpProperty pdmpProperty=new PdmpProperty() { ProgName=program.ProgName,ClinicNum=clinicNum,StateAbbr=state.Key };
 					pdmpProperty.LoadPDMPProps(program.ProgramNum,clinicNum);
 					if(string.IsNullOrWhiteSpace(pdmpProperty.Url) && string.IsNullOrWhiteSpace(pdmpProperty.Username)
-						&& string.IsNullOrEmpty(pdmpProperty.Password) && !pdmpProperty.IsPasswordReentryNeeded)
+						&& !pdmpProperty.HasPassword && !pdmpProperty.IsPasswordReentryNeeded)
 					{
 						continue;//This state isn't used.
 					}
@@ -635,7 +653,7 @@ namespace OpenPmsDentalBusiness {
 			if(pdmpProperty.IsPasswordReentryNeeded) {
 				listItems.Add(new PdmpSetupCheckItem(PdmpSetupCheckLevel.Error,prefix+Lans.g("PDMP","The saved password can't be used by this program. Re-enter the password.")));
 			}
-			else if(string.IsNullOrWhiteSpace(pdmpProperty.Username) || string.IsNullOrEmpty(pdmpProperty.Password)) {
+			else if(string.IsNullOrWhiteSpace(pdmpProperty.Username) || !pdmpProperty.HasPassword) {
 				listItems.Add(new PdmpSetupCheckItem(PdmpSetupCheckLevel.Error,prefix+Lans.g("PDMP","Username and password are required.")));
 			}
 			else {

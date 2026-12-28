@@ -93,7 +93,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				accountEdit.ApiKey=account.ApiKey;
-				accountEdit.HasStoredSecret=account.ApiSecret!="";
+				accountEdit.HasStoredSecret=account.HasSecret;
 				accountEdit.IsStoredSecretUnreadable=account.IsSecretUnreadable;
 				accountEdit.Environment=account.Environment;
 				accountEdit.ChildRefNbr=account.ChildRefNbr;

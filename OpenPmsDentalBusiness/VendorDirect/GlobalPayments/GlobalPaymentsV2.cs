@@ -19,7 +19,12 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		///<summary>Whose credentials these are: ClinicNum when that clinic has its own App ID, else 0 (Headquarters).</summary>
 		public long ClinicNumCredentials;
 		public string AppId="";
-		public string AppKey="";
+		private SecretReadResult _appKey=SecretReadResult.FromPlainText("");
+		///<summary>An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
+		public string AppKey {
+			get { return _appKey.PlainText.Trim(); }
+			set { _appKey=SecretReadResult.FromPlainText(value); }
+		}
 		///<summary>The Global Payments account name used for charges on saved cards (Transactions API account_name). Blank uses the first account the
 		///access token lists with charge permission.</summary>
 		public string AccountName="";
@@ -32,11 +37,15 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		///</summary>
 		public string Fingerprint="";
 
-		///<summary>True when the App ID and App Key are both set.</summary>
+		///<summary>True when the App ID and App Key are both set. A key that was not told counts as set: the call that needs it says so.</summary>
 		public bool IsComplete {
 			get {
-				return !string.IsNullOrWhiteSpace(AppId) && !string.IsNullOrEmpty(AppKey);
+				return !string.IsNullOrWhiteSpace(AppId) && _appKey.IsEnteredOrNotTold;
 			}
+		}
+
+		internal void SetAppKey(SecretReadResult secretReadResult) {
+			_appKey=secretReadResult;
 		}
 	}
 
@@ -169,7 +178,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 				config.AppId=GetOwnValue(programNum,PropAppId,config.ClinicNumCredentials).Trim();
 				//The App Key was never stored under Open Dental (its V2 settings aren't public), so a plain-text value can only have been typed into the
 				//generic property editor. Accept it; the setup window encrypts it on the next save.
-				config.AppKey=SecretValue.Read(GetOwnValue(programNum,PropAppKey,config.ClinicNumCredentials),LegacyPolicy.AcceptPlaintext).PlainText.Trim();
+				config.SetAppKey(SecretValue.ReadProperty(GetOwnRow(programNum,PropAppKey,config.ClinicNumCredentials),LegacyPolicy.AcceptPlaintext));
 				config.AccountName=GetOwnValue(programNum,PropAccountName,config.ClinicNumCredentials).Trim();
 				config.PaymentTypeDefNum=PIn.Long(ProgramProperties.GetValOrDefault(programNum,PropPaymentType,clinicNum),false);
 				config.PrintReceipt=PIn.Bool(ProgramProperties.GetValOrDefault(programNum,PropPrintReceipt,clinicNum));
@@ -179,7 +188,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 				config.Fingerprint=VendorCredentials.GetFingerprint(programNum,config.ClinicNumCredentials,PropAppId,PropAppKey,PropAccountName)
 					+(config.UseSandbox ? "|sandbox" : "|production");
 			}
-			catch(Exception ex) {
+			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ex.DoNothing();
 			}
 			return config;
@@ -196,9 +205,12 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 
 		///<summary>The value of the clinic's own row from the cache (no fallback to Headquarters), or "".</summary>
 		private static string GetOwnValue(long programNum,string desc,long clinicNum) {
-			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc==desc && x.ClinicNum==clinicNum)
+			return GetOwnRow(programNum,desc,clinicNum)?.PropertyValue??"";
+		}
+
+		private static ProgramProperty GetOwnRow(long programNum,string desc,long clinicNum) {
+			return ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc==desc && x.ClinicNum==clinicNum)
 				.OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
-			return programProperty?.PropertyValue??"";
 		}
 
 		///<summary>True if the program link is enabled and clinicNum (or Headquarters) has an App ID and a readable App Key. Reads the cache; never calls
@@ -207,6 +219,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 			Meth.NoCheckMiddleTierRole();
 			try {
 				return IsEnabled() && GetConfig(clinicNum).IsComplete;
+			}
+			catch(ColumnNotKnownException) {//a setting that the OpenPMS API did not tell: it is there, and whoever makes the call has it
+				return true;
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
@@ -227,6 +242,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 				}
 				long defNum=GetConfig(clinicNum).PaymentTypeDefNum;
 				return listDefsPaymentType.Any(x => x.DefNum==defNum);
+			}
+			catch(ColumnNotKnownException) {//a setting that the OpenPMS API did not tell: it is there, and whoever makes the call has it
+				return true;
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

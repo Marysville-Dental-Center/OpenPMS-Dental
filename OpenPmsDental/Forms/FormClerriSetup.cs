@@ -121,7 +121,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			SecretReadResult secretReadResult=ClerriProgram.ReadClientKeyExact(_program.ProgramNum,_clinicNumShown);
-			if(secretReadResult.HasValue) {
+			if(secretReadResult.IsEnteredOrNotTold) {
 				labelKeyStatus.Text=Lan.g(this,"A key is saved. Leave blank to keep it.");
 			}
 			else if(secretReadResult.NeedsReentry) {
@@ -150,7 +150,7 @@ namespace OpenPmsDental {
 			List<ProgramProperty> listProgramProperties=ProgramProperties.GetWhere(x => x.ProgramNum==_program.ProgramNum
 				&& x.PropertyDesc==ClerriProgram.PropClientKey);
 			return listProgramProperties.Any(x => !_hashSetKeysCleared.Contains(x.ClinicNum)
-				&& SecretValue.Read(x.PropertyValue,LegacyPolicy.AcceptPlaintext).HasValue);
+				&& SecretValue.ReadProperty(x,LegacyPolicy.AcceptPlaintext).IsEnteredOrNotTold);
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -181,7 +181,7 @@ namespace OpenPmsDental {
 				List<ProgramProperty> listProgramPropertiesKey=ProgramProperties.GetWhere(x => x.ProgramNum==_program.ProgramNum
 					&& x.PropertyDesc==ClerriProgram.PropClientKey);
 				for(int i=0;i<listProgramPropertiesKey.Count;i++) {
-					SecretReadResult secretReadResult=SecretValue.Read(listProgramPropertiesKey[i].PropertyValue,LegacyPolicy.AcceptPlaintext);
+					SecretReadResult secretReadResult=SecretValue.ReadProperty(listProgramPropertiesKey[i],LegacyPolicy.AcceptPlaintext);
 					if(secretReadResult.NeedsReEncrypt && !dictKeysToWrite.ContainsKey(listProgramPropertiesKey[i].ClinicNum)) {
 						dictKeysToWrite[listProgramPropertiesKey[i].ClinicNum]=secretReadResult.PlainText;
 					}

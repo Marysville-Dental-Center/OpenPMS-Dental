@@ -16,16 +16,25 @@ namespace OpenPmsDentalBusiness {
 	///<summary>The settings one address check needs, read from the program link. The secret is plain text in memory only.</summary>
 	public sealed class UspsConfig {
 		public string ConsumerKey="";
-		public string ConsumerSecret="";
+		private SecretReadResult _consumerSecret=SecretReadResult.FromPlainText("");
+		///<summary>An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
+		public string ConsumerSecret {
+			get { return _consumerSecret.PlainText.Trim(); }
+			set { _consumerSecret=SecretReadResult.FromPlainText(value); }
+		}
 		public UspsEnvironment Environment=UspsEnvironment.Production;
 		///<summary>A SHA-256 fingerprint of the stored settings (the encrypted secret, never the plain one). A changed setting gives a new access token.</summary>
 		public string Fingerprint="";
 
-		///<summary>True if the key and secret are both present.</summary>
+		///<summary>True if the key and secret are both present. A secret that was not told counts as present: the call that needs it says so.</summary>
 		public bool IsComplete {
 			get {
-				return !string.IsNullOrWhiteSpace(ConsumerKey) && !string.IsNullOrEmpty(ConsumerSecret);
+				return !string.IsNullOrWhiteSpace(ConsumerKey) && _consumerSecret.IsEnteredOrNotTold;
 			}
+		}
+
+		internal void SetConsumerSecret(SecretReadResult secretReadResult) {
+			_consumerSecret=secretReadResult;
 		}
 	}
 
@@ -86,7 +95,7 @@ namespace OpenPmsDentalBusiness {
 			uspsConfig.ConsumerKey=ProgramProperties.GetValOrDefault(programNum,PropConsumerKey,0).Trim();
 			//USPS was never configured locally under Open Dental, so a plain-text value can only have been typed into the generic property editor.
 			//Accept it, and encrypt it on the next save from the setup window.
-			uspsConfig.ConsumerSecret=VendorCredentials.ReadSecret(programNum,PropConsumerSecret,0,LegacyPolicy.AcceptPlaintext).PlainText.Trim();
+			uspsConfig.SetConsumerSecret(VendorCredentials.ReadSecret(programNum,PropConsumerSecret,0,LegacyPolicy.AcceptPlaintext));
 			uspsConfig.Environment=ParseEnvironment(ProgramProperties.GetValOrDefault(programNum,PropEnvironment,0));
 			uspsConfig.Fingerprint=VendorCredentials.GetFingerprint(programNum,0,PropConsumerKey,PropConsumerSecret,PropEnvironment);
 			return uspsConfig;

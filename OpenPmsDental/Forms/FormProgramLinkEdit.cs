@@ -156,7 +156,10 @@ namespace OpenPmsDental{
 					continue;
 				}
 				row.Cells.Add(listProgramProperties[i].PropertyDesc);
-				if(listProgramProperties[i].IsMasked) {
+				if(!listProgramProperties[i].IsValueTold()) {
+					row.Cells.Add(new string('*',8));
+				}
+				else if(listProgramProperties[i].IsMasked) {
 					string password;
 					bool isXVWebPassword=ProgramCur.ProgName==ProgramName.XVWeb.ToString() && listProgramProperties[i].PropertyDesc==XVWeb.ProgramProps.Password;
 					if(isXVWebPassword) {
@@ -200,17 +203,17 @@ namespace OpenPmsDental{
 				desc+=" ("+Lan.g(this,"Default")+")";
 			}
 			row.Cells.Add(desc);
-			string value=programProperty.PropertyValue??"";
-			if(PdmpProperty.IsSecretDesc(programProperty.PropertyDesc) || programProperty.IsMasked) {
-				SecretReadResult secretReadResult=SecretValue.Read(value,LegacyPolicy.RejectPlaintext);
+			if(PdmpProperty.IsSecretDesc(programProperty.PropertyDesc) || programProperty.IsMasked || !programProperty.IsValueTold()) {
+				SecretReadResult secretReadResult=SecretValue.ReadProperty(programProperty,LegacyPolicy.RejectPlaintext);
 				if(secretReadResult.NeedsReentry) {
 					row.Cells.Add(Lan.g(this,"Re-enter the password"));
 				}
 				else {
-					row.Cells.Add(secretReadResult.HasValue ? new string('*',8) : "");
+					row.Cells.Add(secretReadResult.IsEnteredOrNotTold ? new string('*',8) : "");
 				}
 				return;
 			}
+			string value=programProperty.PropertyValue??"";
 			if(hasLegacyValues && value!="" && programProperty.PropertyDesc.EndsWith("Url")) {
 				value+=" ("+Lan.g(this,"carried over, confirm with your vendor")+")";
 			}
@@ -224,8 +227,7 @@ namespace OpenPmsDental{
 			if(!_isPdmp || clinicNumPdmp==0 || programProperty.ClinicNum==clinicNumPdmp) {
 				return programProperty;
 			}
-			ProgramProperty programPropertyClinic=ProgramProperties.InsertIfMissing(ProgramCur.ProgramNum,programProperty.PropertyDesc,clinicNumPdmp,
-				programProperty.PropertyValue,programProperty.IsMasked,programProperty.IsHighSecurity);
+			ProgramProperty programPropertyClinic=ProgramProperties.InsertCopyForClinic(programProperty,clinicNumPdmp);
 			ProgramProperties.RefreshCache();
 			return programPropertyClinic;
 		}
@@ -389,7 +391,7 @@ namespace OpenPmsDental{
 			}
 			bool propIsPassword=ProgramProperties.IsStoredEncrypted(programProperty);
 			ProgramProperty programPropertyOld=programProperty.Copy();
-			if(_isPdmp && propIsPassword && SecretValue.Read(programProperty.PropertyValue,LegacyPolicy.RejectPlaintext).NeedsReentry) {
+			if(_isPdmp && propIsPassword && SecretValue.ReadProperty(programProperty,LegacyPolicy.RejectPlaintext).NeedsReentry) {
 				programProperty.PropertyValue="";//A value another program saved can't be shown or reused. The user types the password again.
 			}
 			using FormProgramProperty formProgramProperty=new FormProgramProperty(propIsPassword);

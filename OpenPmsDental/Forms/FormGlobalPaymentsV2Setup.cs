@@ -98,7 +98,7 @@ namespace OpenPmsDental {
 			clinicSettings=new ClinicSettings();
 			long programNum=_program.ProgramNum;
 			clinicSettings.AppId=GetOwnValue(GlobalPaymentsV2.PropAppId,clinicNum);
-			clinicSettings.AppKeySaved=SecretValue.Read(GetOwnValue(GlobalPaymentsV2.PropAppKey,clinicNum),LegacyPolicy.AcceptPlaintext);
+			clinicSettings.AppKeySaved=SecretValue.ReadProperty(GetOwnRow(GlobalPaymentsV2.PropAppKey,clinicNum),LegacyPolicy.AcceptPlaintext);
 			clinicSettings.AccountName=GetOwnValue(GlobalPaymentsV2.PropAccountName,clinicNum);
 			clinicSettings.PaymentTypeDefNum=PIn.Long(ProgramProperties.GetValOrDefault(programNum,GlobalPaymentsV2.PropPaymentType,clinicNum),false);
 			clinicSettings.PrintReceipt=PIn.Bool(ProgramProperties.GetValOrDefault(programNum,GlobalPaymentsV2.PropPrintReceipt,clinicNum));
@@ -110,9 +110,12 @@ namespace OpenPmsDental {
 
 		///<summary>The clinic's own row value from the cache (no fallback), or "".</summary>
 		private string GetOwnValue(string desc,long clinicNum) {
-			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramNum==_program.ProgramNum && x.PropertyDesc==desc && x.ClinicNum==clinicNum)
+			return GetOwnRow(desc,clinicNum)?.PropertyValue??"";
+		}
+
+		private ProgramProperty GetOwnRow(string desc,long clinicNum) {
+			return ProgramProperties.GetWhere(x => x.ProgramNum==_program.ProgramNum && x.PropertyDesc==desc && x.ClinicNum==clinicNum)
 				.OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
-			return programProperty?.PropertyValue??"";
 		}
 
 		private bool HasOwnRow(string desc,long clinicNum) {
@@ -141,7 +144,7 @@ namespace OpenPmsDental {
 			if(!_canEditSecret) {
 				labelKeyStatus.Text=Lan.g(this,"You need the permission to manage high security program properties to change the App Key.");
 			}
-			else if(clinicSettings.AppKeySaved.HasValue) {
+			else if(clinicSettings.AppKeySaved.IsEnteredOrNotTold) {
 				labelKeyStatus.Text=Lan.g(this,"A key is saved. Leave blank to keep it.");
 			}
 			else if(clinicSettings.AppKeySaved.NeedsReentry) {
@@ -325,7 +328,7 @@ namespace OpenPmsDental {
 			foreach(KeyValuePair<long,ClinicSettings> pair in _dictClinicSettings) {
 				ClinicSettings clinicSettings=pair.Value;
 				string clinicText=(pair.Key==0) ? Lan.g(this,"Headquarters") : Clinics.GetAbbr(pair.Key);
-				bool hasKey=clinicSettings.AppKeyEntered!="" || clinicSettings.AppKeySaved.HasValue;
+				bool hasKey=clinicSettings.AppKeyEntered!="" || clinicSettings.AppKeySaved.IsEnteredOrNotTold;
 				if(clinicSettings.AppId!="" && !hasKey) {
 					MessageBox.Show(this,Lan.g(this,"Enter the App Key for")+" "+clinicText+".");
 					return false;
@@ -352,7 +355,7 @@ namespace OpenPmsDental {
 		///<summary>True if Headquarters or any clinic shown has an App ID and an App Key, or saved rows already do.</summary>
 		private bool HasAnyCredentials() {
 			foreach(KeyValuePair<long,ClinicSettings> pair in _dictClinicSettings) {
-				if(pair.Value.AppId!="" && (pair.Value.AppKeyEntered!="" || pair.Value.AppKeySaved.HasValue)) {
+				if(pair.Value.AppId!="" && (pair.Value.AppKeyEntered!="" || pair.Value.AppKeySaved.IsEnteredOrNotTold)) {
 					return true;
 				}
 			}

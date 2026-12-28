@@ -32,7 +32,12 @@ namespace OpenPmsDental{
 		private void FormProgramProperty_Load(object sender, System.EventArgs e) {
 			textValue.Select();
 			textProperty.Text=ProgramPopertyCur.PropertyDesc;
-			if(_isPassword) {
+			if(!ProgramPopertyCur.IsValueTold()) {//the OpenPMS API did not tell it: what is typed in place of the asterisks replaces it
+				textValue.Text=new string('*',8);
+				textValue.SelectAll();
+				checkIsHighSecurity.Visible=_isPassword;
+			}
+			else if(_isPassword) {
 				if(ProgramPopertyCur.PropertyValue!="") {
 					string decryptedText;
 					Secrets.Decrypt(ProgramPopertyCur.PropertyValue,out decryptedText);
@@ -52,6 +57,18 @@ namespace OpenPmsDental{
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
+			if(!ProgramPopertyCur.IsValueTold() && ProgramPopertyCur.TagOD.ToString()==textValue.Text) {
+				if(ProgramPopertyCur.IsHighSecurity!=checkIsHighSecurity.Checked) {
+					MsgBox.Show(this,"Type the value again to change its security level.");
+					return;
+				}
+				DialogResult=DialogResult.Cancel;//nothing was changed
+				return;
+			}
+			if(!ProgramPopertyCur.IsValueTold() && textValue.Text.Contains(ProgramPopertyCur.TagOD.ToString())) {//typed beside the asterisks
+				MsgBox.Show(this,"Delete the asterisks and type the whole value.");
+				return;
+			}
 			string progName=Programs.GetProgram(ProgramPopertyCur.ProgramNum).ProgName;
 			ProgramProperty programPropertyOld=ProgramPopertyCur.Copy();
 			if(_isPassword) {
@@ -60,10 +77,10 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"The value could not be encrypted, so nothing was saved. Try again.");
 					return;
 				}
-				ProgramPopertyCur.PropertyValue=encryptedText;
+				ProgramPopertyCur.SetValueTyped(encryptedText);
 			}
 			else {
-				ProgramPopertyCur.PropertyValue=textValue.Text;
+				ProgramPopertyCur.SetValueTyped(textValue.Text);
 			}
 			if(ProgramPopertyCur.IsHighSecurity!=checkIsHighSecurity.Checked && !SetupListsApi.IsOn()) {//else the OpenPMS API writes both lines
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,$"Security level for {progName}'s {ProgramPopertyCur.PropertyDesc} was altered.",ProgramPopertyCur.ProgramNum,DateTime.Now);

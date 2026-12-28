@@ -38,7 +38,7 @@ namespace OpenPmsDentalBusiness.Qbo {
 			if(settings.ClientId=="") {
 				throw new QboAuthException("Enter the Client ID of your Intuit app.",needsReconnect:false);
 			}
-			if(settings.ClientSecret=="") {
+			if(!settings.HasClientSecret) {
 				throw new QboAuthException("Enter the Client Secret of your Intuit app.",needsReconnect:false);
 			}
 			string error=QboRedirectRules.Validate(settings.Environment,settings.RedirectUri);
@@ -78,7 +78,8 @@ namespace OpenPmsDentalBusiness.Qbo {
 				ex.DoNothing();//Display only. The connection works without it.
 			}
 			pending.IsDifferentCompany=(settings.RealmIdStatus==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.Ok
-				|| settings.RealmIdStatus==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.Legacy)
+				|| settings.RealmIdStatus==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.Legacy
+				|| settings.RealmIdStatus==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.NotTold)//stops at RealmId: whether it is another company can't be said without it
 				&& settings.RealmId!="" && settings.RealmId!=result.RealmId;
 			return pending;
 		}
@@ -167,7 +168,7 @@ namespace OpenPmsDentalBusiness.Qbo {
 				return;
 			}
 			string refreshToken=new QboProgramPropertyStore(settings.ProgramNum).ReadCurrent();
-			if(refreshToken!="" && settings.ClientId!="" && settings.ClientSecret!="") {
+			if(refreshToken!="" && settings.ClientId!="" && settings.HasClientSecret) {
 				TryRevoke(settings,refreshToken);
 			}
 			//One unit (lead fix at S3a-1c's merge): a cancel never leaves the connection half cleared (the token gone but the company name

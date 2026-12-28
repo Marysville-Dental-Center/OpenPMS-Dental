@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramNum==GetProgramNum() && x.PropertyDesc==PropSubscriptionKey
 				&& x.ClinicNum==0).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
-			return SecretValue.Read(programProperty?.PropertyValue,LegacyPolicy.AcceptPlaintext);
+			return SecretValue.ReadProperty(programProperty,LegacyPolicy.AcceptPlaintext);
 		}
 
 		///<summary>Reads a stored clinic key (osd1$, or Open Dental's plain text). An undecryptable osd1$ value reads as blank: not configured.</summary>
@@ -103,24 +103,30 @@ namespace OpenPmsDentalBusiness {
 			return SecretValue.Read(stored,ClinicKeyLegacyPolicy);
 		}
 
+		///<summary>As ReadClinicKey, of the clinic's row (null for none): one that the OpenPMS API did not tell is NotTold.</summary>
+		public static SecretReadResult ReadClinicKey(ProgramProperty programProperty) {
+			return SecretValue.ReadProperty(programProperty,ClinicKeyLegacyPolicy);
+		}
+
 		///<summary>What is missing for DoseSpot at this clinic, in words the office can act on; empty when the clinic is ready. Never contacts
-		///DoseSpot. The user ID is checked separately (DoseSpot.GetUserID), because it belongs to the user, not the clinic.</summary>
+		///DoseSpot. A value that is not told here is not missing. The user ID is checked separately (DoseSpot.GetUserID), because it belongs to the user, not the clinic.</summary>
 		public static List<string> GetMissingClinicItems(long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
 			List<string> listMissing=new List<string>();
 			long programNum=GetProgramNum();
-			if(!ReadSubscriptionKey().HasValue) {
+			if(!ReadSubscriptionKey().IsEnteredOrNotTold) {
 				listMissing.Add(Lans.g("DoseSpot","the DoseSpot subscription key (Setup > Program Links > eRx)"));
 			}
-			string clinicId=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.ClinicNum==clinicNum && x.PropertyDesc==Erx.PropertyDescs.ClinicID)
-				.Select(x => x.PropertyValue).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
-			string clinicKeyStored=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.ClinicNum==clinicNum
-				&& x.PropertyDesc==Erx.PropertyDescs.ClinicKey).Select(x => x.PropertyValue).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+			Predicate<ProgramProperty> isEnteredOrNotTold=x => !x.IsValueTold() || !string.IsNullOrWhiteSpace(x.PropertyValue);
+			bool hasClinicId=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.ClinicNum==clinicNum && x.PropertyDesc==Erx.PropertyDescs.ClinicID)
+				.Exists(isEnteredOrNotTold);
+			ProgramProperty programPropertyClinicKey=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.ClinicNum==clinicNum
+				&& x.PropertyDesc==Erx.PropertyDescs.ClinicKey).Find(isEnteredOrNotTold);
 			string clinicName=GetClinicName(clinicNum);
-			if(clinicId.Trim()=="") {
+			if(!hasClinicId) {
 				listMissing.Add(Lans.g("DoseSpot","the DoseSpot clinic ID for")+" "+clinicName+" "+Lans.g("DoseSpot","(Setup > Program Links > eRx)"));
 			}
-			if(!ReadClinicKey(clinicKeyStored).HasValue) {
+			if(!ReadClinicKey(programPropertyClinicKey).IsEnteredOrNotTold) {
 				listMissing.Add(Lans.g("DoseSpot","the DoseSpot clinic key for")+" "+clinicName+" "+Lans.g("DoseSpot","(Setup > Program Links > eRx)"));
 			}
 			return listMissing;

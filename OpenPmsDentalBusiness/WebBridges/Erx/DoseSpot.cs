@@ -570,7 +570,7 @@ namespace OpenPmsDentalBusiness {
 			ProgramProperty programPropertyClinicID=listProgramProperties.FirstOrDefault(x => x.ClinicNum==clinicNum && x.PropertyDesc==Erx.PropertyDescs.ClinicID);
 			ProgramProperty programPropertyClinicKey=listProgramProperties.FirstOrDefault(x => x.ClinicNum==clinicNum && x.PropertyDesc==Erx.PropertyDescs.ClinicKey);
 			string clinicIdStored=programPropertyClinicID?.PropertyValue??"";
-			SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(programPropertyClinicKey?.PropertyValue);
+			SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(programPropertyClinicKey);
 			if(string.IsNullOrWhiteSpace(clinicIdStored) || !secretReadResult.HasValue) {
 				string message=DoseSpotConfig.GetClinicName(clinicNum)+" "+Lans.g("DoseSpot","has no DoseSpot clinic ID and key.");
 				if(secretReadResult.Status==SecretReadStatus.Unreadable) {

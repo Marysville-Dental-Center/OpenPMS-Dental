@@ -22,10 +22,10 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return ProgramProperties.InsertIfMissing(programNum,desc,clinicNum,"",true,true);
 		}
 
-		///<summary>Reads a secret from the cache: the clinic row, else the ClinicNum 0 row. Never throws.</summary>
+		///<summary>Reads a secret from the cache: the clinic row, else the ClinicNum 0 row. Never throws; one that the OpenPMS API did not tell is NotTold.</summary>
 		public static SecretReadResult ReadSecret(long programNum,string desc,long clinicNum,LegacyPolicy legacyPolicy) {
 			Meth.NoCheckMiddleTierRole();
-			return SecretValue.Read(ProgramProperties.GetValOrDefault(programNum,desc,clinicNum),legacyPolicy);
+			return SecretValue.ReadProperty(ProgramProperties.GetRowOrDefault(programNum,desc,clinicNum),legacyPolicy);
 		}
 
 		///<summary>Encrypts plainText and stores it in the row for programNum, desc and clinicNum, inserting the row if needed (masked, high security).
@@ -41,11 +41,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				return true;
 			}
 			ProgramProperty programProperty=EnsureSecret(programNum,desc,clinicNum);
-			if(programProperty.PropertyValue==stored) {
+			if(programProperty.IsValueTold() && programProperty.PropertyValue==stored) {
 				return true;
 			}
 			ProgramProperty programPropertyOld=programProperty.Copy();
-			programProperty.PropertyValue=stored;
+			programProperty.SetValueTyped(stored);
 			ProgramProperties.Update(programProperty,programPropertyOld);
 			return true;
 		}
@@ -58,23 +58,24 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				return;
 			}
 			ProgramProperty programProperty=EnsureSetting(programNum,desc,clinicNum);
-			if(programProperty.PropertyValue==(value??"")) {
+			if(programProperty.IsValueTold() && programProperty.PropertyValue==(value??"")) {
 				return;
 			}
 			ProgramProperty programPropertyOld=programProperty.Copy();
-			programProperty.PropertyValue=value??"";
+			programProperty.SetValueTyped(value??"");
 			ProgramProperties.Update(programProperty,programPropertyOld);
 		}
 
 		///<summary>A configuration fingerprint for TokenCache: the program, clinic and the stored (encrypted) values of the given rows, read from the
-		///cache. A changed setting gives a new fingerprint, so a stale access token is never reused.</summary>
+		///cache. A changed setting gives a new fingerprint, so a stale access token is never reused. One that was not told stands in it as such: no token can be asked for without it.</summary>
 		public static string GetFingerprint(long programNum,long clinicNum,params string[] arrayDescs) {
 			Meth.NoCheckMiddleTierRole();
 			string[] arrayParts=new string[arrayDescs.Length+2];
 			arrayParts[0]=POut.Long(programNum);
 			arrayParts[1]=POut.Long(clinicNum);
 			for(int i=0;i<arrayDescs.Length;i++) {
-				arrayParts[i+2]=ProgramProperties.GetValOrDefault(programNum,arrayDescs[i],clinicNum);
+				ProgramProperty programProperty=ProgramProperties.GetRowOrDefault(programNum,arrayDescs[i],clinicNum);
+				arrayParts[i+2]=programProperty==null ? "" : programProperty.IsValueTold() ? programProperty.PropertyValue??"" : "\nnot told";
 			}
 			return TokenCache.Fingerprint(arrayParts);
 		}

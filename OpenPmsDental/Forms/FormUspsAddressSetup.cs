@@ -55,7 +55,7 @@ namespace OpenPmsDental {
 			if(!_canEditSecret) {
 				labelSecretStatus.Text=Lan.g(this,"You need the permission to manage high security program properties to change the secret.");
 			}
-			else if(_secretReadResult.HasValue) {
+			else if(_secretReadResult.IsEnteredOrNotTold) {
 				labelSecretStatus.Text=Lan.g(this,"A secret is saved. Leave blank to keep it.");
 			}
 			else if(_secretReadResult.NeedsReentry) {
@@ -127,7 +127,7 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			string consumerKey=textConsumerKey.Text.Trim();
 			string secretEntered=textConsumerSecret.Text.Trim();
-			bool hasSecret=(secretEntered!="" || _secretReadResult.HasValue);
+			bool hasSecret=(secretEntered!="" || _secretReadResult.IsEnteredOrNotTold);
 			if(checkEnabled.Checked && (consumerKey=="" || !hasSecret)) {
 				MsgBox.Show(this,"Enter the Consumer Key and Consumer Secret before enabling.");
 				return;

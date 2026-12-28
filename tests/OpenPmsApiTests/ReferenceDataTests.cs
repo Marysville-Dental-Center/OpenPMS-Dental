@@ -472,6 +472,7 @@ namespace OpenPmsApi.Tests {
 			ApiReferenceList apiReferenceList=ApiReferenceLists.Get("ProgramProperties");
 			Fake.DictRows["ProgramProperties"]=ToJson(apiReferenceList,MakeRows(apiReferenceList));
 			Fake.DictRows["ProgramProperties"][1]!.AsObject().Remove("PropertyValue");
+			Fake.DictRows["ProgramProperties"][1]!["IsMasked"]=true;
 			Fill(Read(apiReferenceList.Name));
 			List<B.ProgramProperty> listProgramProperties=GetRows(apiReferenceList)!.Cast<B.ProgramProperty>().ToList();
 			Assert.AreNotEqual("",listProgramProperties[0].PropertyValue);

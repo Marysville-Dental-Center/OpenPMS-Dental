@@ -89,6 +89,9 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				ProgramProperties.GetXWebCreds(NormalizeClinicNum(clinicNum),out WebTypes.Shared.XWeb.WebPaymentProperties webPaymentProperties);
 				return webPaymentProperties!=null && !webPaymentProperties.IsXWeb;
 			}
+			catch(ColumnNotKnownException) {//a setting that the OpenPMS API did not tell: it is there, and whoever makes the call has it
+				return true;
+			}
 			catch(Exception ex) {
 				ex.DoNothing();
 				return false;

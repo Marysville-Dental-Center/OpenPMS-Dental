@@ -52,19 +52,29 @@ namespace OpenPmsDentalBusiness.Qbo {
 		public bool IsEnabled;
 		public QboEnvironment Environment=QboEnvironment.Production;
 		public string ClientId="";
-		///<summary>The plain client secret, in memory only. "" when blank or unreadable.</summary>
-		public string ClientSecret="";
+		private SecretReadResult _clientSecret=SecretReadResult.FromPlainText("");
+		private SecretReadResult _realmId=SecretReadResult.FromPlainText("");
+		///<summary>The plain client secret, in memory only. "" when blank or unreadable. An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
+		public string ClientSecret {
+			get { return _clientSecret.PlainText; }
+			set { _clientSecret=SecretReadResult.FromPlainText(value); }
+		}
+		///<summary>Whether a client secret is saved, also one that was not told here.</summary>
+		public bool HasClientSecret => _clientSecret.IsEnteredOrNotTold;
 		///<summary>How the stored client secret read.</summary>
 		public SecretReadStatus ClientSecretStatus=SecretReadStatus.Blank;
 		public string RedirectUri="";
 		///<summary>0 when not set.</summary>
 		public int RelayPort;
-		///<summary>The plain realm ID (company ID), or "".</summary>
-		public string RealmId="";
+		///<summary>The plain realm ID (company ID), or "". An error when it was not told.</summary>
+		public string RealmId {
+			get { return _realmId.PlainText.Trim(); }
+			set { _realmId=SecretReadResult.FromPlainText(value); }
+		}
 		public SecretReadStatus RealmIdStatus=SecretReadStatus.Blank;
 		///<summary>How the stored refresh token read. The value itself is not kept.</summary>
 		public SecretReadStatus RefreshTokenStatus=SecretReadStatus.Blank;
-		///<summary>True if a refresh token this installation can use is stored.</summary>
+		///<summary>True if a refresh token this installation can use is stored, or one that was not told here.</summary>
 		public bool HasRefreshToken;
 		public DateTime? RefreshTokenExpiresUtc;
 		public string CompanyName="";
@@ -79,7 +89,7 @@ namespace OpenPmsDentalBusiness.Qbo {
 		///still accepts them.</summary>
 		public bool IsConnected {
 			get {
-				return ClientId!="" && ClientSecret!="" && HasRefreshToken && RealmId!="";
+				return ClientId!="" && HasClientSecret && HasRefreshToken && _realmId.IsEnteredOrNotTold;
 			}
 		}
 
@@ -121,34 +131,38 @@ namespace OpenPmsDentalBusiness.Qbo {
 				return new QboSettings();
 			}
 			long programNum=program.ProgramNum;
-			QboSettings settings=FromValues(desc => ProgramProperties.GetValOrDefault(programNum,desc,0));
+			QboSettings settings=FromRows(desc => ProgramProperties.GetRowOrDefault(programNum,desc,0));
 			settings.ProgramNum=programNum;
 			settings.IsEnabled=program.Enabled;
 			return settings;
 		}
 
-		///<summary>Builds settings from stored values (desc to stored PropertyValue; null or "" when the row is missing). Used by Load and by tests.</summary>
+		///<summary>Builds settings from stored values (desc to stored PropertyValue; null or "" when the row is missing). Used by tests.</summary>
 		public static QboSettings FromValues(Func<string,string> funcGetStored) {
 			Meth.NoCheckMiddleTierRole();
-			Func<string,string> funcGet=desc => (funcGetStored(desc)??"");
+			return FromRows(desc => new ProgramProperty { PropertyDesc=desc,PropertyValue=funcGetStored(desc) });
+		}
+
+		///<summary>Builds settings from the program link's rows (null when one is missing). A credential that the OpenPMS API did not tell stops only whoever asks for it.</summary>
+		private static QboSettings FromRows(Func<string,ProgramProperty> funcGetRow) {
+			Func<string,string> funcGet=desc => (funcGetRow(desc)?.PropertyValue??"");
+			Func<string,string> funcGetForFingerprint=desc => (funcGetRow(desc)?.IsValueTold()??true) ? funcGet(desc) : "\nnot told";
 			QboSettings settings=new QboSettings();
 			settings.Environment=ParseEnvironment(funcGet(PropEnvironment));
 			settings.ClientId=funcGet(PropClientId).Trim();
-			settings._storedClientSecret=funcGet(PropClientSecret);
-			SecretReadResult resultSecret=SecretValue.Read(settings._storedClientSecret,LegacyPolicy.AcceptPlaintext);
-			settings.ClientSecretStatus=resultSecret.Status;
-			settings.ClientSecret=resultSecret.PlainText;
+			settings._storedClientSecret=funcGetForFingerprint(PropClientSecret);
+			settings._clientSecret=SecretValue.ReadProperty(funcGetRow(PropClientSecret),LegacyPolicy.AcceptPlaintext);
+			settings.ClientSecretStatus=settings._clientSecret.Status;
 			settings.RedirectUri=funcGet(PropRedirectUri).Trim();
 			settings.RelayPort=ParsePort(funcGet(PropRelayPort));
 			//The realm ID is a company ID, not a secret: a plain value is accepted. Open Dental's ciphertexts are not readable here.
-			settings._storedRealmId=funcGet(PropRealmId);
-			SecretReadResult resultRealm=SecretValue.Read(settings._storedRealmId,LegacyPolicy.AcceptPlaintext);
-			settings.RealmIdStatus=resultRealm.Status;
-			settings.RealmId=resultRealm.PlainText.Trim();
+			settings._storedRealmId=funcGetForFingerprint(PropRealmId);
+			settings._realmId=SecretValue.ReadProperty(funcGetRow(PropRealmId),LegacyPolicy.AcceptPlaintext);
+			settings.RealmIdStatus=settings._realmId.Status;
 			//Refresh tokens issued under Open Dental's app are never sent, whatever their form.
-			SecretReadResult resultRefresh=SecretValue.Read(funcGet(PropRefreshToken),LegacyPolicy.RejectPlaintext);
+			SecretReadResult resultRefresh=SecretValue.ReadProperty(funcGetRow(PropRefreshToken),LegacyPolicy.RejectPlaintext);
 			settings.RefreshTokenStatus=resultRefresh.Status;
-			settings.HasRefreshToken=resultRefresh.HasValue;
+			settings.HasRefreshToken=resultRefresh.IsEnteredOrNotTold;
 			settings.RefreshTokenExpiresUtc=ParseUtc(funcGet(PropRefreshTokenExpires));
 			settings.CompanyName=funcGet(PropCompanyName);
 			settings.DepositAccounts=funcGet(PropDepositAccounts);

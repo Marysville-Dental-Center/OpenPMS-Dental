@@ -32,6 +32,8 @@ The API leaves credentials, some fields about staff, and fields that only a few 
 
 - A preference that the list leaves out (`WithoutRows`) is in memory without its value. Reading it says "not known here"; `PrefC.ContainsKey` is true. Only a name that no list has is "an invalid pref name".
 - `Prefs.IsValueKnown` asks without an error. Code that goes through all preferences skips those not known; a save compares and sends none of them, and what a user types is sent without an old value.
+- A program link's setting is without its value only where its row says `IsMasked` or `IsHighSecurity` ([api-rows.md](../specs/api-rows.md), section 3). The bridges tell "entered or not told" from "empty", so no button vanishes and no setup is called incomplete because of it; the link's general
+  setup window shows asterisks, and Save without typing leaves the value as it is.
 - Nothing at the start needs one of them.
 
 ## Who reads a left-out column today
@@ -61,7 +63,7 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `HL7Def.SftpPassword` | Edit HL7 Definition, the service that moves the files | own operation |
 | `ChartView.OrionStatusFlags`, `PatFieldDef.PickList` | the log line of a changed chart view; the old pick lists | not needed: no longer used |
 | `WikiPage`: all but the title and the content of the master page | the wiki | the wiki's own operations |
-| `ProgramProperty.PropertyValue` of a credential | the bridges and their setup windows | the operation that starts the bridge or makes its call; the setup window shows that one is stored |
+| `ProgramProperty.PropertyValue` of a credential | the bridges and their setup windows | the operation that starts the bridge or makes its call; the setup window shows that one is stored. The general window of a link, QuickBooks Online, Postcards, USPS, Clerri and Global Payments V2 show it already; their tests of the connection need the operation. X-Charge, EdgeExpress, PayConnect, PaySimple and eRx fill their boxes with the credential, and stop with the setting's name until they have it |
 | `ArchivePassHash`, `ArchiveKey` | Backup and the archive | the API's archive job |
 | `ReadOnlyServerMySqlPassHash`, `ReportingServerMySqlPassHash` | Server Connections, Report Setup, the connection itself | gone with the program's access to the database |
 | `TerminalClosePassword` | closing the kiosk (Patient Terminal) | an operation that compares; the value never comes |

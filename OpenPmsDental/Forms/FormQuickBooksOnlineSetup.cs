@@ -75,7 +75,7 @@ namespace OpenPmsDental {
 			textClientId.Text=_qboSettings.ClientId;
 			_isClientSecretChanged=false;
 			textClientSecret.ReadOnly=true;
-			textClientSecret.Text=(_qboSettings.ClientSecret=="") ? "" : new string('*',12);
+			textClientSecret.Text=_qboSettings.HasClientSecret ? new string('*',12) : "";
 			textRedirectUri.Text=_qboSettings.RedirectUri;
 			textRelayPort.Text=(_qboSettings.RelayPort>0) ? _qboSettings.RelayPort.ToString() : "";
 			FillStatus();
@@ -295,7 +295,7 @@ namespace OpenPmsDental {
 		///<summary>Checks the connection fields. Returns false after telling the user what is wrong. isForConnect also requires the keys.</summary>
 		private bool ValidateConnectionFields(bool isForConnect) {
 			QboEnvironment environment=comboEnvironment.GetSelected<QboEnvironment>();
-			bool hasSecret=_isClientSecretChanged ? textClientSecret.Text.Trim()!="" : _qboSettings.ClientSecret!="";
+			bool hasSecret=_isClientSecretChanged ? textClientSecret.Text.Trim()!="" : _qboSettings.HasClientSecret;
 			if(isForConnect) {
 				if(textClientId.Text.Trim()=="") {
 					MsgBox.Show(this,"Enter the Client ID of your Intuit app.");

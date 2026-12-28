@@ -41,14 +41,14 @@ namespace OpenPmsDentalBusiness {
 			if(prop is null) {
 				return prop;
 			}
-			prop.PropertyValue=GetHqPropertyValue(Programs.GetProgram(prop.ProgramNum),prop);
+			TakeHqPropertyValue(prop);
 			return prop;
 		}
 
 		public static List<ProgramProperty> GetWhere(Predicate<ProgramProperty> match,bool isShort=false) {
 			List<ProgramProperty> listProps=_programPropertyCache.GetWhere(match,isShort);
 			foreach(ProgramProperty prop in listProps) {
-				prop.PropertyValue=GetHqPropertyValue(Programs.GetProgram(prop.ProgramNum),prop);
+				TakeHqPropertyValue(prop);
 			}
 			return listProps;
 		}		
@@ -59,18 +59,16 @@ namespace OpenPmsDentalBusiness {
 				|| !HqProgram.GetAll().Any(x => x.ProgramNameAsString==prog.ProgName && x.ListProperties.Any(y => y.PropertyDesc==property.PropertyDesc));
 		}
 
-		///<summary>Returns an in memory propery value override if HQ has sent one.  Uses db/cache property values if no connection to HQ or HQ has not sent an override.</summary>
-		private static string GetHqPropertyValue(Program prog,ProgramProperty property) {
-			string retVal="";
+		///<summary>Sets an in memory propery value override if HQ has sent one.  Keeps the db/cache property value if no connection to HQ or HQ has not sent an override; it is not read then, so that a
+		///credential the OpenPMS API did not tell keeps nobody from the link's other settings.</summary>
+		private static void TakeHqPropertyValue(ProgramProperty property) {
+			Program prog=Programs.GetProgram(property.ProgramNum);
 			if(DoUseCacheValues(prog,property)) {
-				retVal=property.PropertyValue;
+				return;
 			}
-			else {
-				HqProgram hqProg=HqProgram.GetAll().Where(x=>x.ProgramNameAsString==prog.ProgName).FirstOrDefault();
-				HqProgramProperty hqProp=hqProg.ListProperties.FirstOrDefault(x=>x.PropertyDesc==property.PropertyDesc);
-				retVal=hqProp.PropertyValue;
-			}
-			return retVal;
+			HqProgram hqProg=HqProgram.GetAll().Where(x=>x.ProgramNameAsString==prog.ProgName).FirstOrDefault();
+			HqProgramProperty hqProp=hqProg.ListProperties.FirstOrDefault(x=>x.PropertyDesc==property.PropertyDesc);
+			property.PropertyValue=hqProp.PropertyValue;
 		}
 
 		///<summary>Used to filter any properties users don't need to see out of FormProgramLinkEdit (i.e. Url values we keep over at Hq)</summary>
@@ -133,10 +131,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns true if the program property was updated.  False if no change needed.  Callers need to invalidate cache as needed.</summary>
 		public static bool UpdateProgramPropertyWithValue(ProgramProperty programProp,string newValue) {
 			Meth.NoCheckMiddleTierRole();
-			if(programProp.PropertyValue==newValue) {
+			if(programProp.IsValueTold() && programProp.PropertyValue==newValue) {
 				return false;
 			}
-			programProp.PropertyValue=newValue;
+			programProp.SetValueTyped(newValue);
 			ProgramProperties.Update(programProp);
 			return true;
 		}
@@ -275,17 +273,35 @@ namespace OpenPmsDentalBusiness {
 		///fails just because nobody has opened the integration's setup window yet; but for a value that the API left out, which must not look like an empty one. Every new vendor-direct reader uses this.</summary>
 		public static string GetValOrDefault(long programNum,string desc,long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
+			return GetRowOrDefault(programNum,desc,clinicNum)?.PropertyValue??"";
+		}
+
+		///<summary>The row that GetValOrDefault reads: the clinic's, else the ClinicNum 0 row, else null. Never throws. For who asks whether the value was told (IsValueTold).</summary>
+		public static ProgramProperty GetRowOrDefault(long programNum,string desc,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
 			try {
 				List<ProgramProperty> listProgramProperties=GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc==desc
 					&& (x.ClinicNum==clinicNum || x.ClinicNum==0));
-				ProgramProperty programProperty=listProgramProperties.Where(x => x.ClinicNum==clinicNum).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault()
+				return listProgramProperties.Where(x => x.ClinicNum==clinicNum).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault()
 					??listProgramProperties.Where(x => x.ClinicNum==0).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
-				return programProperty?.PropertyValue??"";
 			}
 			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ex.DoNothing();
-				return "";
+				return null;
 			}
+		}
+
+		///<summary>A clinic's own row, made from the practice's row that it follows, for the window that edits it. A value that was not told is not told in the clinic's row either: it is stored there
+		///only when somebody types one.</summary>
+		public static ProgramProperty InsertCopyForClinic(ProgramProperty programProperty,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			bool isCopied=programProperty.IsValueTold() || !Api.SetupLists.SetupListsApi.IsOn();//without the OpenPMS API the row is stored at once, and an empty value must not be
+			ProgramProperty programPropertyClinic=InsertIfMissing(programProperty.ProgramNum,programProperty.PropertyDesc,clinicNum,isCopied ? programProperty.PropertyValue : "",
+				programProperty.IsMasked,programProperty.IsHighSecurity);
+			if(!isCopied && programPropertyClinic.ProgramPropertyNum==0) {
+				programPropertyClinic.TakeValue(programProperty);
+			}
+			return programPropertyClinic;
 		}
 
 		///<summary>Returns the row for programNum, desc and clinicNum straight from the database (not the cache), the one with the lowest key if there
@@ -509,7 +525,7 @@ namespace OpenPmsDentalBusiness {
 		///whose stored value is encrypted (a masked key or token), which would otherwise be shown as stored and saved back as plain text.</summary>
 		public static bool IsStoredEncrypted(ProgramProperty programProperty) {
 			Meth.NoCheckMiddleTierRole();
-			return programProperty.PropertyDesc.Contains("Password") || Secrets.IsEncrypted(programProperty.PropertyValue);
+			return programProperty.PropertyDesc.Contains("Password") || (programProperty.IsValueTold() ? Secrets.IsEncrypted(programProperty.PropertyValue) : programProperty.IsMasked);
 		}
 
 		///<summary>X-Charge setup: puts the plain Auth Key of every clinic in the list the window works on. A plain one Open Dental stored is kept as it
@@ -517,7 +533,7 @@ namespace OpenPmsDentalBusiness {
 		public static void DecryptXChargeAuthKeys(List<ProgramProperty> listProgramProperties) {
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listProgramProperties.Count;i++) {
-				if(listProgramProperties[i].PropertyDesc!=XCHARGE_AUTH_KEY) {
+				if(listProgramProperties[i].PropertyDesc!=XCHARGE_AUTH_KEY || !listProgramProperties[i].IsValueTold()) {
 					continue;
 				}
 				VendorDirect.SecretReadResult secretReadResult=VendorDirect.SecretValue.Read(listProgramProperties[i].PropertyValue,
@@ -533,7 +549,7 @@ namespace OpenPmsDentalBusiness {
 		public static bool TryEncryptXChargeAuthKeys(List<ProgramProperty> listProgramProperties) {
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listProgramProperties.Count;i++) {
-				if(listProgramProperties[i].PropertyDesc!=XCHARGE_AUTH_KEY) {
+				if(listProgramProperties[i].PropertyDesc!=XCHARGE_AUTH_KEY || !listProgramProperties[i].IsValueTold()) {//not told and not typed: nothing of it is saved
 					continue;
 				}
 				listProgramProperties[i].IsMasked=true;
@@ -619,11 +635,12 @@ namespace OpenPmsDentalBusiness {
 			xwebProperties=new WebTypes.Shared.XWeb.WebPaymentProperties();
 			Meth.NoCheckMiddleTierRole();
 			//Secure arguments are held in the db.
+			ProgramProperty programPropertyAuthKey;
 			Program prog=Programs.GetCur(ProgramName.EdgeExpress);
 			if(prog!=null && prog.Enabled) {
 				List<ProgramProperty> listEdgeExpressProperties=GetListForProgramAndClinic(prog.ProgramNum,clinicNum);
 				xWebID=GetPropValFromList(listEdgeExpressProperties,PropertyDescs.EdgeExpress.XWebID,clinicNum);
-				authKey=GetPropValFromList(listEdgeExpressProperties,PropertyDescs.EdgeExpress.AuthKey,clinicNum);
+				programPropertyAuthKey=listEdgeExpressProperties.FirstOrDefault(x => x.ClinicNum==clinicNum && x.PropertyDesc==PropertyDescs.EdgeExpress.AuthKey);
 				terminalID=GetPropValFromList(listEdgeExpressProperties,PropertyDescs.EdgeExpress.TerminalID,clinicNum);
 				paymentTypeDefString=GetPropValFromList(listEdgeExpressProperties,PropertyDescs.EdgeExpress.PaymentType,clinicNum);
 				isPaymentsAllowed=PIn.Bool(GetPropValFromList(listEdgeExpressProperties,PropertyDescs.EdgeExpress.IsOnlinePaymentsEnabled,clinicNum));
@@ -639,7 +656,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				List<ProgramProperty> listXchargeProperties=GetListForProgramAndClinic(prog.ProgramNum,clinicNum);
 				xWebID=GetPropValFromList(listXchargeProperties,"XWebID",clinicNum);
-				authKey=GetPropValFromList(listXchargeProperties,"AuthKey",clinicNum);
+				programPropertyAuthKey=listXchargeProperties.FirstOrDefault(x => x.ClinicNum==clinicNum && x.PropertyDesc=="AuthKey");
 				terminalID=GetPropValFromList(listXchargeProperties,"TerminalID",clinicNum);
 				paymentTypeDefString=GetPropValFromList(listXchargeProperties,"PaymentType",clinicNum);
 				isPaymentsAllowed=PIn.Bool(GetPropValFromList(listXchargeProperties,"IsOnlinePaymentsEnabled",clinicNum));
@@ -647,17 +664,17 @@ namespace OpenPmsDentalBusiness {
 			}
 			//The Auth Key is stored as osd1$ once the setup window saves it; Open Dental stored it as plain text, which is still accepted.
 			//An unreadable value counts as missing.
-			authKey=VendorDirect.SecretValue.ReadOrBlank(authKey,VendorDirect.LegacyPolicy.AcceptPlaintext);
+			VendorDirect.SecretReadResult secretReadResult=VendorDirect.SecretValue.ReadProperty(programPropertyAuthKey,VendorDirect.LegacyPolicy.AcceptPlaintext);
 			//Validate ALL XWebID, AuthKey, and TerminalID.  Each is required for X-Web to work.
-			if(string.IsNullOrEmpty(xWebID) || string.IsNullOrEmpty(authKey) || string.IsNullOrEmpty(terminalID) ||
+			if(string.IsNullOrEmpty(xWebID) || !secretReadResult.IsEnteredOrNotTold || string.IsNullOrEmpty(terminalID) ||
 				!long.TryParse(paymentTypeDefString,out paymentTypeDefNum))
 			{
 				throw new ODException("X-Web program properties not found.",ODException.ErrorCodes.XWebProgramProperties);
 			}
 			//XWeb ID must be 12 digits, Auth Key 32 alphanumeric characters, and Terminal ID 8 digits.
 			if(!Regex.IsMatch(xWebID,"^[0-9]{12}$")
-				||!Regex.IsMatch(authKey,"^[A-Za-z0-9]{32}$")
-				||!Regex.IsMatch(terminalID,"^[0-9]{8}$"))
+				||!Regex.IsMatch(terminalID,"^[0-9]{8}$")
+				||!Regex.IsMatch(authKey=secretReadResult.PlainText,"^[A-Za-z0-9]{32}$"))//last: one that was not told stops here (ColumnNotKnownException), with everything else in order
 			{
 				throw new ODException("X-Web program properties not valid.",ODException.ErrorCodes.XWebProgramProperties);
 			}

@@ -49,8 +49,12 @@ namespace OpenPmsDentalBusiness {
 		public NewCropEnvironment Environment=NewCropEnvironment.Production;
 		public string PartnerName="";
 		public string AccountName="";
-		///<summary>The plain password, in memory only. Blank when none is stored or the stored value doesn't decrypt.</summary>
-		public string Password="";
+		private SecretReadResult _password=SecretReadResult.FromPlainText("");
+		///<summary>The plain password, in memory only. Blank when none is stored or the stored value doesn't decrypt. An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
+		public string Password {
+			get { return _password.PlainText; }
+			set { _password=SecretReadResult.FromPlainText(value); }
+		}
 		///<summary>How the stored password read. Unreadable means "re-enter it".</summary>
 		public SecretReadStatus PasswordStatus=SecretReadStatus.Blank;
 		public string AccountId="";
@@ -121,9 +125,8 @@ namespace OpenPmsDentalBusiness {
 			newCropConfig.Environment=ParseEnvironment(ProgramProperties.GetValOrDefault(programNum,PropEnvironment,0));
 			newCropConfig.PartnerName=ProgramProperties.GetValOrDefault(programNum,PropPartnerName,0).Trim();
 			newCropConfig.AccountName=ProgramProperties.GetValOrDefault(programNum,PropAccountName,0).Trim();
-			SecretReadResult secretReadResult=SecretValue.Read(ProgramProperties.GetValOrDefault(programNum,PropPassword,0),PasswordLegacyPolicy);
-			newCropConfig.Password=secretReadResult.PlainText;
-			newCropConfig.PasswordStatus=secretReadResult.Status;
+			newCropConfig._password=SecretValue.ReadProperty(ProgramProperties.GetRowOrDefault(programNum,PropPassword,0),PasswordLegacyPolicy);
+			newCropConfig.PasswordStatus=newCropConfig._password.Status;
 			newCropConfig.AccountId=ProgramProperties.GetValOrDefault(programNum,PropAccountId,0).Trim();
 			string siteId=ProgramProperties.GetValOrDefault(programNum,PropSiteId,0).Trim();
 			newCropConfig.SiteId=(siteId=="") ? DefaultSiteId : siteId;
@@ -140,7 +143,7 @@ namespace OpenPmsDentalBusiness {
 			return NewCropEnvironment.Production;
 		}
 
-		///<summary>True when every value NewCrop needs is present and the password decrypted. Until then nothing is sent to NewCrop.</summary>
+		///<summary>True when every value NewCrop needs is present and the password decrypted (or was not told here: the call that needs it says so). Until then nothing is sent to NewCrop.</summary>
 		public bool IsConfigured() {
 			return GetMissingItems().Count==0;
 		}
@@ -154,7 +157,7 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(AccountName)) {
 				listMissing.Add(Lans.g("NewCrop","account name"));
 			}
-			if(string.IsNullOrEmpty(Password)) {
+			if(!_password.IsEnteredOrNotTold) {
 				listMissing.Add(PasswordStatus==SecretReadStatus.Unreadable
 					? Lans.g("NewCrop","password (the stored one can't be read; enter it again)")
 					: Lans.g("NewCrop","password"));

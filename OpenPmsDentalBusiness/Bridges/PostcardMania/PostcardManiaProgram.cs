@@ -15,8 +15,14 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 		///<summary>The clinic whose rows supplied the credentials: ClinicNum itself, or 0 when the clinic uses the default.</summary>
 		public long ClinicNumSource;
 		public string ApiKey="";
-		///<summary>Decrypted. "" if missing or unreadable.</summary>
-		public string ApiSecret="";
+		private SecretReadResult _apiSecret=SecretReadResult.FromPlainText("");
+		///<summary>Decrypted. "" if missing or unreadable. An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
+		public string ApiSecret {
+			get { return _apiSecret.PlainText; }
+			set { _apiSecret=SecretReadResult.FromPlainText(value); }
+		}
+		///<summary>Whether a secret is entered, also one that was not told here.</summary>
+		public bool HasSecret => _apiSecret.IsEnteredOrNotTold;
 		///<summary>Sandbox or Production. Must match the key; it only drives the "nothing will be mailed" warning.</summary>
 		public string Environment=PostcardManiaProgram.EnvironmentSandbox;
 		///<summary>Optional childRefNbr, at most 50 characters.</summary>
@@ -27,8 +33,12 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 		///<summary>True when both the key and the secret are present.</summary>
 		public bool IsConfigured {
 			get {
-				return !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrEmpty(ApiSecret);
+				return !string.IsNullOrWhiteSpace(ApiKey) && HasSecret;
 			}
+		}
+
+		internal void SetApiSecret(SecretReadResult secretReadResult) {
+			_apiSecret=secretReadResult;
 		}
 
 		public bool IsSandbox {
@@ -158,8 +168,8 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 			long clinicNumSource=HasOwnAccount(clinicNum) ? clinicNum : 0;
 			account.ClinicNumSource=clinicNumSource;
 			account.ApiKey=GetExactValue(programNum,PropertyDescs.ApiKey,clinicNumSource).Trim();
-			SecretReadResult secretReadResult=SecretValue.Read(GetExactValue(programNum,PropertyDescs.ApiSecret,clinicNumSource),LegacyPolicy.RejectPlaintext);
-			account.ApiSecret=secretReadResult.PlainText;
+			SecretReadResult secretReadResult=SecretValue.ReadProperty(GetExactRow(programNum,PropertyDescs.ApiSecret,clinicNumSource),LegacyPolicy.RejectPlaintext);
+			account.SetApiSecret(secretReadResult);
 			account.IsSecretUnreadable=secretReadResult.NeedsReentry;
 			string environment=GetExactValue(programNum,PropertyDescs.Environment,clinicNumSource);
 			account.Environment=(environment==EnvironmentProduction) ? EnvironmentProduction : EnvironmentSandbox;
@@ -281,11 +291,14 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 
 		///<summary>The value of exactly this clinic's row from the cache (no fallback), or "".</summary>
 		private static string GetExactValue(long programNum,string desc,long clinicNum) {
-			ProgramProperty programProperty=ProgramProperties.GetListForProgramAndClinic(programNum,clinicNum)
+			return GetExactRow(programNum,desc,clinicNum)?.PropertyValue??"";
+		}
+
+		private static ProgramProperty GetExactRow(long programNum,string desc,long clinicNum) {
+			return ProgramProperties.GetListForProgramAndClinic(programNum,clinicNum)
 				.Where(x => x.PropertyDesc==desc)
 				.OrderBy(x => x.ProgramPropertyNum)
 				.FirstOrDefault();
-			return programProperty?.PropertyValue??"";
 		}
 	}
 }

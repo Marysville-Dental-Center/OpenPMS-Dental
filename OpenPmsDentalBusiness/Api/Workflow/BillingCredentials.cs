@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>The program's copy of the credentials, read from the program link's properties: (clinic, name) to the plain value, "" when blank.
-		///A value that does not decrypt is left out (it is not known, so it is never sent).</summary>
+		///A value that does not decrypt, or that the OpenPMS API did not tell, is left out (it is not known, so it is never sent).</summary>
 		public static Dictionary<(long clinicNum,string name),string> Read(ProgramName programName,IEnumerable<ProgramProperty> enumerableProperties) {
 			Dictionary<(long clinicNum,string name),string> dictValues=new Dictionary<(long clinicNum,string name),string>();
 			List<BillingCredential> listCredentials=GetCredentials(programName);
@@ -90,8 +90,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				if(billingCredential==null || (billingCredential.IsPracticeOnly && programProperty.ClinicNum!=0)) {
 					continue;
 				}
-				SecretReadResult secretReadResult=SecretValue.Read(programProperty.PropertyValue,LegacyPolicy.AcceptPlaintext);
-				if(secretReadResult.Status==SecretReadStatus.Unreadable) {
+				SecretReadResult secretReadResult=SecretValue.ReadProperty(programProperty,LegacyPolicy.AcceptPlaintext);
+				if(secretReadResult.Status==SecretReadStatus.Unreadable || secretReadResult.Status==SecretReadStatus.NotTold) {
 					continue;
 				}
 				dictValues[(programProperty.ClinicNum,billingCredential.Name)]=secretReadResult.PlainText.Trim();

@@ -30,6 +30,24 @@ namespace OpenPmsDentalBusiness{
 		public bool IsMasked;
 		///<summary>Is true if the program property is a high security property. False by default.</summary>
 		public bool IsHighSecurity;
+		///<summary>False for a value that the OpenPMS API did not tell (a credential, or a high security setting for a user who may not see it) and that nobody typed since. Reading it is an error then
+		///(ColumnNotKnownException): it is not an empty one, and whether anything is entered is not known here.</summary>
+		public bool IsValueTold() {
+			return !Api.Rows.ApiLeftOut.IsNotKnown(this,nameof(PropertyValue));
+		}
+
+		///<summary>The value to store, also when it is empty: then it is known, and empties what is stored.</summary>
+		public void SetValueTyped(string value) {
+			_propertyValue=value;
+			SetColumnsNotKnown(Array.Empty<string>());
+		}
+
+		///<summary>The other row's value, or that it was not told.</summary>
+		internal void TakeValue(ProgramProperty programProperty) {
+			_propertyValue=programProperty._propertyValue;
+			TakeColumnsNotKnown(programProperty);
+		}
+
 		///<summary>Returns a copy of this program property.</summary>
 		public ProgramProperty Copy() {
 			return (ProgramProperty)MemberwiseClone();

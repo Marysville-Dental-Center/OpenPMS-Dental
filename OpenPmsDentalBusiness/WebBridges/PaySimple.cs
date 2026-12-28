@@ -63,24 +63,29 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>One clinic's PaySimple merchant credentials, with the key already decrypted. Never log or display ApiKey.</summary>
 		public class PaySimpleCredentials {
+			private readonly SecretReadResult _apiKey=SecretReadResult.FromPlainText("");
 			public string ApiUserName="";
-			public string ApiKey="";
+			///<summary>An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
+			public string ApiKey => _apiKey.PlainText.Trim();
 			///<summary>Environments.Production or Environments.Sandbox.</summary>
 			public string Environment=Environments.Production;
 
 			public PaySimpleCredentials() {
 			}
 
-			public PaySimpleCredentials(string apiUserName,string apiKey,string environment) {
+			public PaySimpleCredentials(string apiUserName,string apiKey,string environment) : this(apiUserName,SecretReadResult.FromPlainText((apiKey??"").Trim()),environment) {
+			}
+
+			public PaySimpleCredentials(string apiUserName,SecretReadResult secretReadResultKey,string environment) {
 				ApiUserName=(apiUserName??"").Trim();
-				ApiKey=(apiKey??"").Trim();
+				_apiKey=secretReadResultKey;
 				Environment=NormalizeEnvironment(environment);
 			}
 
-			///<summary>True if both the user name and the key are present.</summary>
+			///<summary>True if both the user name and the key are present. A key that was not told counts as present: the call that needs it says so.</summary>
 			public bool IsComplete {
 				get {
-					return !string.IsNullOrWhiteSpace(ApiUserName) && !string.IsNullOrWhiteSpace(ApiKey);
+					return !string.IsNullOrWhiteSpace(ApiUserName) && _apiKey.IsEnteredOrNotTold;
 				}
 			}
 
@@ -111,8 +116,7 @@ namespace OpenPmsDentalBusiness {
 				return new PaySimpleCredentials();
 			}
 			string apiUserName=ProgramProperties.GetValOrDefault(program.ProgramNum,PropertyDescs.PaySimpleApiUserName,clinicNum);
-			string apiKey=SecretValue.ReadOrBlank(ProgramProperties.GetValOrDefault(program.ProgramNum,PropertyDescs.PaySimpleApiKey,clinicNum),
-				LegacyPolicy.AcceptPlaintext);
+			SecretReadResult apiKey=VendorCredentials.ReadSecret(program.ProgramNum,PropertyDescs.PaySimpleApiKey,clinicNum,LegacyPolicy.AcceptPlaintext);
 			string environment=ProgramProperties.GetValOrDefault(program.ProgramNum,PropertyDescs.PaySimpleEnvironment,clinicNum);
 			return new PaySimpleCredentials(apiUserName,apiKey,environment);
 		}

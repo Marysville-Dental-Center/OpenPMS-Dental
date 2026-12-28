@@ -82,8 +82,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			catch(ApiException) {
 				foreach(ProgramProperty programProperty in programLinkSave._listRowsOfWindow) {
-					programProperty.PropertyValue=ProgramProperties.GetFirstOrDefault(x => x.ProgramPropertyNum==programProperty.ProgramPropertyNum)?.PropertyValue
-						??programProperty.PropertyValue;
+					ProgramProperty? programPropertyCached=ProgramProperties.GetFirstOrDefault(x => x.ProgramPropertyNum==programProperty.ProgramPropertyNum);
+					if(programPropertyCached!=null) {
+						programProperty.TakeValue(programPropertyCached);//also that it was not told
+					}
 				}
 				throw;
 			}
@@ -179,7 +181,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			Write(programNum,x => {
 				foreach(ProgramProperty programProperty in x._listPropertiesOld.FindAll(y => y.PropertyDesc==desc)) {
 					ProgramProperty programPropertyNew=programProperty.Copy();
-					programPropertyNew.PropertyValue=value;
+					programPropertyNew.SetValueTyped(value);
 					x.Take(programPropertyNew);
 					count++;
 				}
@@ -361,8 +363,12 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		private void AddProperty(ProgramProperty programProperty,JsonObject? jsonObjectServed,JsonArray jsonArrayProperties,JsonArray jsonArraySecrets) {
 			ProgramProperty? programPropertyOld=_listPropertiesOld.Find(x => x.PropertyDesc==programProperty.PropertyDesc && x.ClinicNum==programProperty.ClinicNum);
 			bool isFlagChanged=programPropertyOld!=null && programPropertyOld.IsHighSecurity!=programProperty.IsHighSecurity;
+			bool isOldTold=programPropertyOld==null || programPropertyOld.IsValueTold();
+			if(!isFlagChanged && !isOldTold && !programProperty.IsValueTold()) {
+				return;//The API did not tell it, and nobody typed one: nothing of it is sent.
+			}
 			string value=GetPlain(programProperty.PropertyDesc,programProperty.PropertyValue);
-			bool isValueChanged=programPropertyOld==null || GetPlain(programProperty.PropertyDesc,programPropertyOld.PropertyValue)!=value;
+			bool isValueChanged=programPropertyOld==null || !isOldTold || GetPlain(programProperty.PropertyDesc,programPropertyOld.PropertyValue)!=value;
 			if(!isFlagChanged && !isValueChanged) {
 				return;
 			}
@@ -390,7 +396,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			if(isValueChanged && !isFlagChanged && valueServed==value) {
 				return;//Saved already.
 			}
-			if(jsonObjectServed!=null && (valueServed??"")!=(programPropertyOld?.PropertyValue??"") && valueServed!=value) {
+			if(jsonObjectServed!=null && isOldTold && (valueServed??"")!=(programPropertyOld?.PropertyValue??"") && valueServed!=value) {
 				throw MakeChangedElsewhere();
 			}
 			if(isFlagChanged) {
