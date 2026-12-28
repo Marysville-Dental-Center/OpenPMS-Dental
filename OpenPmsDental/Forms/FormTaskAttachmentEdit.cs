@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
@@ -23,6 +24,8 @@ namespace OpenPmsDental {
 		public TaskAttachment TaskAttachmentCur;
 		///<summary>MA-ROUTE-TASKS: a new task that is not stored yet keeps its attachments; null for a stored one.</summary>
 		public TaskPending Pending;
+		///<summary>READS-TASKS B4: the task as it is read through the OpenPMS API; null when the database is read, or the task is new.</summary>
+		public TaskEditScreen TaskEditScreenCur;
 		/// <summary>If set true, editing the attachment will be disabled. </summary>
 		public bool IsReadOnly=false;
 
@@ -153,8 +156,12 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private bool IsTaskDeleted() {
+			return Pending==null && (TaskEditScreenCur==null ? Tasks.IsTaskDeleted(_task.TaskNum) : TaskEditScreenCur.IsGone);
+		}
+
 		private bool CanEditAttachments() {
-			if(Pending==null && Tasks.IsTaskDeleted(_task.TaskNum)) {
+			if(IsTaskDeleted()) {
 				return false;
 			}
 			if(!_task.IsNew && !TaskAttachmentCur.IsNew) {
@@ -177,7 +184,7 @@ namespace OpenPmsDental {
 		///<summary>26.1: this window is non-modal, so the task can be deleted (by anyone) while it is open. Tells the user and discards the window.
 		///Returns true if the task was deleted.</summary>
 		private bool IsTaskDeletedDiscard() {
-			if(Pending!=null || !Tasks.IsTaskDeleted(_task.TaskNum)) {
+			if(!IsTaskDeleted()) {
 				return false;
 			}
 			MsgBox.Show(this,"The task for this attachment was deleted.");
@@ -211,6 +218,7 @@ namespace OpenPmsDental {
 				Pending.ListTaskAttachments.Remove(TaskAttachmentCur);
 			}
 			else if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				using ApiSaveScope apiSaveScope=TaskEditScreenCur?.BeginSave();//READS-TASKS B4
 				if(!SetupListsL.TrySave(() => TaskSaves.DeleteAttachment(TaskAttachmentCur.TaskAttachmentNum))) {
 					return;
 				}
@@ -265,6 +273,7 @@ namespace OpenPmsDental {
 			taskAttachment.Description=textDescription.Text;
 			taskAttachment.TextValue=textValue.Text;
 			taskAttachment.TaskNum=_task.TaskNum;
+			using ApiSaveScope apiSaveScope=TaskEditScreenCur?.BeginSave();//READS-TASKS B4
 			if(Pending==null && !SetupListsL.TrySave(() => {
 				if(TaskAttachmentCur.IsNew) {
 					TaskSaves.AddAttachment(TaskAttachmentCur,taskAttachment);

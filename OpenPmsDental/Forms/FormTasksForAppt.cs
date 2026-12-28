@@ -63,9 +63,8 @@ namespace OpenPmsDental {
 
 		private void gridTasks_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			long taskNum=PIn.Long(gridMain.ListGridRows[e.Row].Tag.ToString());
-			Task task=Tasks.GetOne(taskNum);
-			if(task!=null) {
-				using FormTaskEdit formTaskEdit=new FormTaskEdit(task);
+			using FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(taskNum);
+			if(formTaskEdit!=null) {
 				formTaskEdit.ShowDialog();
 				if(formTaskEdit.DialogResult==DialogResult.OK){
 					FillGrid();

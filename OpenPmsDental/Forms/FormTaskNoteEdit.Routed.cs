@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
@@ -15,8 +16,16 @@ namespace OpenPmsDental {
 
 		///<summary>Started by Send to Me and Go To, which the security log says.</summary>
 		public bool IsReturnedCall { get; set; }
+		///<summary>The task behind this window as it is read through the OpenPMS API; null when the database is read, or the task is new.</summary>
+		public TaskEditScreen? TaskEditScreenCur { get; set; }
 		///<summary>What the API answered; null for a note that waits with its new task.</summary>
 		public TaskAnswer? AnswerSaved { get; private set; }
+
+		///<summary>The names of the records that the note names: the answer's, else read.</summary>
+		private StoredTextNamer CreateNamer() {
+			bool isShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+			return TaskEditScreenCur?.Answer?.CreateNamer(isShowingPaymentNums)??new StoredTextNamer { IsShowingPaymentNums=isShowingPaymentNums };
+		}
 
 		private void Routed_Close(DialogResult dialogResult) {
 			DialogResult=dialogResult;
@@ -41,6 +50,7 @@ namespace OpenPmsDental {
 				Routed_Close(DialogResult.OK);
 				return;
 			}
+			using ApiSaveScope? apiSaveScope=TaskEditScreenCur?.BeginSave();//READS-TASKS B4
 			if(!SetupListsL.TrySave(() => AnswerSaved=TaskNoteCur.IsNew ? TaskSaves.AddNote(TaskNoteCur,IsReturnedCall,isKeptDone:true)
 				: TaskSaves.UpdateNote(TaskNoteCur,taskNoteOld,isKeptDone:true),TaskNoteCur,taskNoteOld))//the task's window is open behind this one
 			{
@@ -50,6 +60,7 @@ namespace OpenPmsDental {
 		}
 
 		private void Routed_Delete() {
+			using ApiSaveScope? apiSaveScope=TaskEditScreenCur?.BeginSave();//READS-TASKS B4
 			if(ListTaskNotesPending!=null) {
 				ListTaskNotesPending.Remove(TaskNoteCur);
 			}

@@ -2286,12 +2286,11 @@ namespace OpenPmsDental {
 					}
 					break;
 				case ProgNotesRowType.Task:
-					Task task=Tasks.GetOne(rowPk);
-					if(task==null) {
+					FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(rowPk);
+					if(formTaskEdit==null) {
 						MsgBox.Show(this,"This task has been deleted by another user.");
 					}
 					else {
-						FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 						formTaskEdit.Show();//non-modal
 					}
 					break;

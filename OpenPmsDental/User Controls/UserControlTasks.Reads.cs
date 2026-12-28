@@ -191,6 +191,11 @@ namespace OpenPmsDental {
 			return ApiSaveScope.For(_tasksScreen?.Refresh);
 		}
 
+		///<summary>For a save of a window that closes with it (Edit Task): the Tasks area that is open answers with it. Null when none is.</summary>
+		public static ApiSaveScope? BeginSaveOfOpen() {
+			return _listUserControlTaskss.FirstOrDefault(x => !x.IsDisposed && x.Visible && x._tasksScreen!=null)?.Reads_BeginSave();
+		}
+
 		///<summary>After a save here or in a task's window: every open tab or list is drawn from its answer again. The save's own answer, or its event, brings what it changed.</summary>
 		private static void Reads_RedrawAll() {
 			foreach(UserControlTasks control in _listUserControlTaskss.Where(x => !x.IsDisposed && x.Visible).ToList()) {

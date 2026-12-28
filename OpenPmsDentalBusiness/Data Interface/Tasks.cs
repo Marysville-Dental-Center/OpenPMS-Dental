@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		/// <summary>Returns true if either the current user created this task, or if they have permission to edit read only tasks, otherwise false.</summary>
-		public static bool IsAuthorizedOrOwner(Task task) {
+		public static bool IsAuthorizedOrOwner(Task task,Func<List<TaskNote>> funcGetTaskNotes=null) {
 			//If the task is new then there is no point in checking permissions or for other task notes (even if other people added them somehow).
 			if(task.IsNew) {
 				return true;
@@ -41,7 +41,7 @@ namespace OpenPmsDentalBusiness{
 				return false;
 			}
 			//Check to see if other users have added notes.
-			List<TaskNote> listTaskNotes = TaskNotes.GetForTask(task.TaskNum);
+			List<TaskNote> listTaskNotes = funcGetTaskNotes==null ? TaskNotes.GetForTask(task.TaskNum) : funcGetTaskNotes();
 			for(int i = 0;i<listTaskNotes.Count;i++) {
 				if(Security.CurUser.UserNum!=listTaskNotes[i].UserNum) {
 					return false;

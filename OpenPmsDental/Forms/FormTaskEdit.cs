@@ -24,7 +24,7 @@ namespace OpenPmsDental {
 		///<summary>NAMES-2 (record-names-2.md, section 5.5, choice A): the description box shows the records it names by name and saves their references.</summary>
 		private StoredTextBoxBinding _storedTextBoxBindingDescript;
 		///<summary>NAMES-2: the names of the records the description and the notes name, kept while the window is open.</summary>
-		private readonly StoredTextNamer _storedTextNamer=new StoredTextNamer();
+		private StoredTextNamer _storedTextNamer=new StoredTextNamer();
 		///<summary></summary>
 		public bool IsNew;
 		///<summary>After closing, if this is not zero, then it will jump to the object specified in GotoKeyNum.</summary>
@@ -96,17 +96,21 @@ namespace OpenPmsDental {
 			else {
 				_taskOld=taskOld;
 			}
-			_taskList=TaskLists.GetOne(task.TaskListNum);
 			Lan.F(this);
 			FormClosed+=(sender,e) => {
+				Reads_Close();//READS-TASKS B4
 				TaskAttachmentWindows.CloseForTask(TaskCur.TaskNum);//26.1: the attachment windows are non-modal
 				TaskAttachmentWindows.CloseForTask(_taskPending.NumOfWindows);//MA-ROUTE-TASKS
 			};
 		}
 
 		private void FormTaskListEdit_Load(object sender,System.EventArgs e) {
-			LoadTask();
-			gridMain.ScrollToEnd();
+			SetTaskStartingLocation();
+			if(!Reads_Open()) {//READS-TASKS B4
+				_taskList=GetTaskList();
+				LoadTask();
+				gridMain.ScrollToEnd();
+			}
 			splitContainer.SplitterDistance=LayoutManager.Scale(splitContainer.SplitterDistance);
 		}
 
@@ -133,7 +137,7 @@ namespace OpenPmsDental {
 					isTaskForCurUser=false;
 				}
 				if(isTaskForCurUser) {//this just allows getting the NoteList less often
-					_listTaskNotes=TaskNotes.GetForTask(TaskCur.TaskNum);//so we can check so see if other users have added notes
+					_listTaskNotes=GetTaskNotes();//so we can check so see if other users have added notes
 					for(int i=0;i<_listTaskNotes.Count;i++) {
 						if(Security.CurUser.UserNum!=_listTaskNotes[i].UserNum) {
 							isTaskForCurUser=false;
@@ -237,7 +241,7 @@ namespace OpenPmsDental {
 			}
 			long userNumMailbox=0;
 			if(PrefC.GetBool(PrefName.TasksNewTrackedByUser) && TaskCur.TaskListNum !=0) {
-				userNumMailbox=TaskLists.GetMailboxUserNum(TaskCur.TaskListNum);
+				userNumMailbox=GetInboxUserNum();
 				if(userNumMailbox != 0 && userNumMailbox != Security.CurUser.UserNum) {
 					_startedInOthersInbox=true;
 					checkNew.Checked=false;
@@ -256,10 +260,10 @@ namespace OpenPmsDental {
 				}
 				else if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
 					if(_startedInOthersInbox) {
-						TaskCur.IsUnread=TaskUnreads.IsUnread(userNumMailbox,TaskCur);
+						TaskCur.IsUnread=GetIsUnread(userNumMailbox);
 					}
 					else {
-						TaskCur.IsUnread=TaskUnreads.IsUnread(Security.CurUser.UserNum,TaskCur);
+						TaskCur.IsUnread=GetIsUnread(Security.CurUser.UserNum);
 						if(TaskCur.IsUnread) {
 							checkNew.Checked=false;
 							_hasStatusChanged=true;
@@ -322,6 +326,7 @@ namespace OpenPmsDental {
 					comboDateType.Enabled=false;
 				}
 			}
+			comboDateType.Items.Clear();//Refresh fills it again
 			for(int i=0;i<Enum.GetNames(typeof(TaskDateType)).Length;i++) {
 				comboDateType.Items.Add(Lan.g("enumTaskDateType",Enum.GetNames(typeof(TaskDateType))[i]));
 				if((int)TaskCur.DateType==i) {
@@ -382,7 +387,6 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.TaskEdit,true)){
 				butAudit.Visible=false;
 			}
-			SetTaskStartingLocation();
 			_userNumFrom=_taskOld.UserNum;
 			_patNum=0;
 			if(_taskOld.ObjectType==TaskObjectType.Patient && _taskOld.KeyNum>0) {//Patient is attached.
@@ -390,14 +394,14 @@ namespace OpenPmsDental {
 			}
 			checkIsReadOnly.Checked=TaskCur.IsReadOnly;
 			//User is only allowed to set tasks as read only if they have permission or created the task.
-			checkIsReadOnly.Enabled=Tasks.IsAuthorizedOrOwner(TaskCur);
+			checkIsReadOnly.Enabled=Tasks.IsAuthorizedOrOwner(TaskCur,GetTaskNotes);
 			checkIsReadOnly.Visible=false;
 			if(!TaskCur.IsReadOnly) {
 				return;
 			}
 			//If the task is read only, initially disable all of the fields.
 			SetFormReadOnly(true);
-			butSend.Enabled=Tasks.IsAuthorizedOrOwner(TaskCur);
+			butSend.Enabled=Tasks.IsAuthorizedOrOwner(TaskCur,GetTaskNotes);
 		}
 
 		///<summary>Sets the starting location of this form. Should only be called on load.
@@ -499,6 +503,10 @@ namespace OpenPmsDental {
 		/// <summary>Adds a new note to the task, and opens it for editing by the user.  Will not open if the task is not visible, is deleted, 
 		/// or if a child form is already open.</summary>
 		public bool AddNoteToTaskAndEdit(string initialText="",bool isReturnedCall=false) {
+			if(IsReadsWaiting) {//READS-TASKS B4: once the task is there
+				_actionWhenShown=() => AddNoteToTaskAndEdit(initialText,isReturnedCall);
+				return true;
+			}
 			//We only want to show the note edit window if the task is visible, it's not deleted, and another window from this task isn't open.
 			if(!this.Visible || _isTaskDeleted){ 
 				return false;
@@ -592,7 +600,10 @@ namespace OpenPmsDental {
 			if(TaskCur.ObjectType==TaskObjectType.Patient) {
 				panelObject.Visible=true;
 				labelObjectDesc.Text=Lan.g(this,"Patient Name");
-				if(TaskCur.KeyNum>0) {
+				if(Reads_GetObjectText()!=null) {//READS-TASKS B4
+					textObjectDesc.Text=Reads_GetObjectText();
+				}
+				else if(TaskCur.KeyNum>0) {
 					TaskCur.PatientName=Patients.GetPat(TaskCur.KeyNum)?.GetNameLF()??Lan.g(this,"(patient deleted)");
 					textObjectDesc.Text=TaskCur.PatientName+" - "+TaskCur.KeyNum;
 				}
@@ -608,6 +619,10 @@ namespace OpenPmsDental {
 			labelObjectDesc.Text=Lan.g(this,"Appointment Desc");
 			if(TaskCur.KeyNum<=0) {
 				textObjectDesc.Text="";
+				return;
+			}
+			if(Reads_GetObjectText()!=null) {//READS-TASKS B4
+				textObjectDesc.Text=Reads_GetObjectText();
 				return;
 			}
 			Appointment appointment=Appointments.GetOneApt(TaskCur.KeyNum);
@@ -782,7 +797,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAudit_Click(object sender,EventArgs e) {
-			if(Tasks.IsTaskDeleted(TaskCur.TaskNum)){
+			if(_taskEditScreen==null ? Tasks.IsTaskDeleted(TaskCur.TaskNum) : _taskEditScreen.IsGone){
 				SetFormToDeletedMode();
 				MsgBox.Show(this,"Task has been deleted, no history can be retrieved.");
 				return;
@@ -896,7 +911,7 @@ namespace OpenPmsDental {
 			TaskCur.IsNew=IsNew;
 			//26.1: non-modal and owned by this window; one per task (a second click brings it to the front). If the user does not heave edit read
 			//only permission, and the task it read only, set attachment form to read only.
-			TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged,IsPending ? _taskPending : null);
+			TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged,IsPending ? _taskPending : null,_taskEditScreen);
 		}
 
 		///<summary>An attachment was added, changed or deleted in the open Task Attachments window.</summary>
@@ -926,6 +941,9 @@ namespace OpenPmsDental {
 			//In the future we might think about enhancing this window to keep track of which signals it inserted.
 			if(IsNew) {
 				return;//If this task is new then no one else can edit it
+			}
+			if(_taskEditScreen!=null) {
+				return;//READS-TASKS B4: the events tell it
 			}
 			Logger.LogToPath("",LogPath.Signals,LogPhase.Start,"TaskNum: "+TaskCur.TaskNum.ToString());
 			Task taskDb=Tasks.GetOne(TaskCur.TaskNum);
@@ -1188,6 +1206,15 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			if(_taskEditScreen!=null) {//READS-TASKS B4: the newest answer is here
+				if(IsReadsWaiting) {
+					_taskEditScreen.Refresh();
+				}
+				else {
+					Reads_Fill();
+				}
+				return;
+			}
 			TaskCur=Tasks.GetOne(TaskCur.TaskNum);
 			if(TaskCur==null) {
 				MsgBox.Show(this,"This task has been deleted and must be closed.");
@@ -1211,7 +1238,7 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 					return;
 				}
-				if(Tasks.GetOne(TaskCur.TaskNum)==null) {
+				if(_taskEditScreen==null && Tasks.GetOne(TaskCur.TaskNum)==null) {
 					MsgBox.Show(this,"Task already deleted.");//if task has remained open and has become stale on a workstation.
 					butDelete.Enabled=false;
 					butSave.Enabled=false;
@@ -1485,7 +1512,7 @@ namespace OpenPmsDental {
 			}
 			checkDone.Enabled=!TaskCur.IsRepeating && (!doSetReadOnly || Tasks.IsFinishAllowed(TaskCur));
 			//If this task is in the current users task list, or they created it, or they have permission, nothing more is off.
-			if((TaskCur.TaskListNum==taskListNum && taskListNum!=0) || Tasks.IsAuthorizedOrOwner(TaskCur)) {
+			if((TaskCur.TaskListNum==taskListNum && taskListNum!=0) || Tasks.IsAuthorizedOrOwner(TaskCur,GetTaskNotes)) {
 				return;
 			}
 			//Otherwise we know it's not in their list, and that they didn't create it, so check their permission.
@@ -1557,7 +1584,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTaskEdit_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_isAbort) {
+			if(_isAbort || IsReadsWaiting) {
 				return;
 			}
 			if(DialogResult!=DialogResult.OK && _listDefsTaskPriorities.Count>=1) {//X click. There's two DialogResult.Cancels in LoadTask() caused by _listDefsTaskPriorities.Count<1 already addressed.

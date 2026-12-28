@@ -4,6 +4,8 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
+using System.Linq;
 
 namespace OpenPmsDental {
 	public partial class FormTaskAttachments:FormODBase {
@@ -11,6 +13,8 @@ namespace OpenPmsDental {
 		private Task _task;
 		///<summary>MA-ROUTE-TASKS: a new task that is not stored yet keeps its attachments; null for a stored one.</summary>
 		public TaskPending Pending;
+		///<summary>READS-TASKS B4: the task as it is read through the OpenPMS API; null when the database is read, or the task is new.</summary>
+		public TaskEditScreen TaskEditScreenCur;
 		///<summary>Contains all the attachments for the passed in task</summary>
 		private List<TaskAttachment> _listTaskAttachments;
 		///<summary>Records whether a signal to refresh is required or not. Set to true if user adds or edits an attachment./summary>
@@ -35,7 +39,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid(bool doRefreshCache=false) {
-			_listTaskAttachments=Pending==null ? TaskAttachments.GetManyByTaskNum(_task.TaskNum) : new List<TaskAttachment>(Pending.ListTaskAttachments);
+			if(TaskEditScreenCur!=null) {
+				_listTaskAttachments=TaskEditScreenCur.Answer.Attachments.Select(x => x.TaskAttachment).ToList();
+			}
+			else {
+				_listTaskAttachments=Pending==null ? TaskAttachments.GetManyByTaskNum(_task.TaskNum) : new List<TaskAttachment>(Pending.ListTaskAttachments);
+			}
 	    gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableTaskAttachments","Doc"),50,HorizontalAlignment.Center);
@@ -66,7 +75,7 @@ namespace OpenPmsDental {
 			TaskAttachment taskAttachment=new TaskAttachment();
 			taskAttachment.IsNew=true;
 			//26.1: non-modal, so the user can look for the document in other windows meanwhile.
-			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,isReadOnly:false,actionSaved:OnAttachmentSaved,Pending);
+			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,isReadOnly:false,actionSaved:OnAttachmentSaved,Pending,TaskEditScreenCur);
 		}
 
 		///<summary>An attachment edit window opened from here saved or deleted its attachment.</summary>
@@ -89,8 +98,13 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		///<summary>READS-TASKS B4: a new answer came.</summary>
+		public void Refill() {
+			FillGrid();
+		}
+
 		private bool CanAddAttachment() {
-			if(Pending==null && Tasks.IsTaskDeleted(_task.TaskNum)) {
+			if(Pending==null && (TaskEditScreenCur==null ? Tasks.IsTaskDeleted(_task.TaskNum) : TaskEditScreenCur.IsGone)) {
 				MsgBox.Show(this,"The task for this attachment was deleted.");
 				return false;
 			}
@@ -100,7 +114,7 @@ namespace OpenPmsDental {
 					"Set the Image Category folder for attachments in Setup>Manage>Tasks.");
 			}
 			if(_task.ObjectType==TaskObjectType.Patient) {
-				if(Patients.GetPat(_task.KeyNum)==null) {//none, or the patient is gone
+				if(TaskEditScreenCur==null ? Patients.GetPat(_task.KeyNum)==null : TaskEditScreenCur.Answer.PatNum==0) {//none, or the patient is gone
 					stringBuilder.AppendLine("A patient must be attached to task to add new attachments or edit existing attachments.");
 				}
 			}
@@ -122,7 +136,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//26.1: non-modal. Opening an attachment that already has an edit window open brings that window to the front.
-			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,IsReadOnly,OnAttachmentSaved,Pending);
+			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,IsReadOnly,OnAttachmentSaved,Pending,TaskEditScreenCur);
 		}
 
 		private void FormTaskAttachments_FormClosing(object sender,FormClosingEventArgs e) {

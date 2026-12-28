@@ -592,12 +592,11 @@ namespace OpenPmsDental {
 		///<summary>CH-AUTO-2: the task an alert names (OpenTask: ActionKeys.TaskNum, the follow-up task, not the alert's own), as Task Search opens it.
 		///</summary>
 		private void OpenWorkflowAlertTask(long taskNum) {
-			OpenPmsDentalBusiness.Task? task=Tasks.GetOne(taskNum);
-			if(task==null) {
+			FormTaskEdit? formTaskEdit=FormTaskEdit.CreateFor(taskNum);
+			if(formTaskEdit==null) {
 				MsgBox.Show(this,"The task no longer exists.");
 				return;
 			}
-			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 			formTaskEdit.Show();
 		}
 

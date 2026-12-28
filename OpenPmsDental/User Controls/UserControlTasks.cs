@@ -2667,11 +2667,10 @@ namespace OpenPmsDental {
 			Task task=gridMain.SelectedTag<Task>();
 			if(task!=null) {//is task
 				//It's important to grab the task directly from the db because the status in this list is fake, being the "unread" status instead.
-				task=Tasks.GetOne(task.TaskNum);
-				if(task==null) {//Task was deleted or moved.
+				FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(task.TaskNum);
+				if(formTaskEdit==null) {//Task was deleted or moved.
 					return;
 				}
-				FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 				formTaskEdit.Show();//non-modal
 			}
 		}

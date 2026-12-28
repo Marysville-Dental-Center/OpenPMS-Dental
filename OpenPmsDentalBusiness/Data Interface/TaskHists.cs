@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness{
 			return Crud.TaskHistCrud.SelectOne(taskHistNum);
 		}
 
-		public static string GetChangesDescription(TaskHist taskHist,TaskHist taskHistNext) {
+		public static string GetChangesDescription(TaskHist taskHist,TaskHist taskHistNext,Func<long,string> funcGetListName=null) {
 			if(taskHist.Descript.StartsWith("This task was cut from task list ") || taskHist.Descript.StartsWith("This task was copied from task ")) {
 				return taskHist.Descript;
 			}
@@ -25,16 +25,9 @@ namespace OpenPmsDentalBusiness{
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append("");
 			if(taskHistNext.TaskListNum!=taskHist.TaskListNum){
-				string descOne=Lans.g("TaskHists","(DELETED)");
-				string descTwo=Lans.g("TaskHists","(DELETED)");
-				TaskList taskList=TaskLists.GetOne(taskHist.TaskListNum);
-				if(taskList!=null) {
-					descOne=taskList.Descript;
-				}
-				taskList=TaskLists.GetOne(taskHistNext.TaskListNum);
-				if(taskList!=null) {
-					descTwo=taskList.Descript;
-				}
+				funcGetListName??=x => TaskLists.GetOne(x)?.Descript;
+				string descOne=funcGetListName(taskHist.TaskListNum)??Lans.g("TaskHists","(DELETED)");
+				string descTwo=funcGetListName(taskHistNext.TaskListNum)??Lans.g("TaskHists","(DELETED)");
 				stringBuilder.Append(Lans.g("TaskHists","Task list changed from")+" "+descOne+" "+Lans.g("TaskHists","to")+" "+descTwo+".\r\n");
 			}
 			if(taskHistNext.ObjectType!=taskHist.ObjectType){

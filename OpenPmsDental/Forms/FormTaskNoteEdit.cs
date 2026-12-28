@@ -25,9 +25,7 @@ namespace OpenPmsDental {
 			textUser.Text=Userods.GetName(TaskNoteCur.UserNum);
 			//NAMES-2 (record-names-2.md, section 5.5, choice A): the note shows the records it names by name and saves their references.
 			_storedTextBoxBindingNote??=new StoredTextBoxBinding(textNote);
-			StoredTextNamer storedTextNamer=new StoredTextNamer();
-			storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
-			_storedTextBoxBindingNote.SetStored(TaskNoteCur.Note,storedTextNamer);
+			_storedTextBoxBindingNote.SetStored(TaskNoteCur.Note,CreateNamer());
 			textNote.Select(textNote.TextLength,0);
 			this.Top+=150;
 			if(TaskNoteCur.IsNew) {
@@ -65,9 +63,7 @@ namespace OpenPmsDental {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK){
-				StoredTextNamer storedTextNamer=new StoredTextNamer();
-				storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
-				_storedTextBoxBindingNote.SetStored(GetNoteStored()+frmAutoNoteCompose.StrCompletedNote,storedTextNamer);
+				_storedTextBoxBindingNote.SetStored(GetNoteStored()+frmAutoNoteCompose.StrCompletedNote,CreateNamer());
 			}
 		}
 
@@ -82,7 +78,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a note, or delete this entry.");
 				return;
 			}
-			if(ListTaskNotesPending==null && Tasks.IsTaskDeleted(TaskNoteCur.TaskNum)) { //If this is for a new task we do have a valid TaskNum because of pre-insert
+			if(ListTaskNotesPending==null && (TaskEditScreenCur==null ? Tasks.IsTaskDeleted(TaskNoteCur.TaskNum) : TaskEditScreenCur.IsGone)) { //If this is for a new task we do have a valid TaskNum because of pre-insert
 				MsgBox.Show(this,"The task for this note was deleted.");
 				return;//Don't allow user to create orphaned notes, or try to edit a tasknote that was probably deleted too.
 			}

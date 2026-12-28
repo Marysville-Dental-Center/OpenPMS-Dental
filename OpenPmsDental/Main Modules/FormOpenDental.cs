@@ -6428,12 +6428,11 @@ namespace OpenPmsDental{
 		}
 
 		public static void S_TaskNumLoad(long taskNum) {
-			Task task=Tasks.GetOne(taskNum);
-			if(task==null) {
+			FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(taskNum);
+			if(formTaskEdit==null) {
 				MsgBox.Show("FormOpenDental","Task does not exist.");
 				return;
 			}
-			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 			formTaskEdit.Show();
 		}
 

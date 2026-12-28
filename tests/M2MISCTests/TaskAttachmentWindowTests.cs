@@ -82,7 +82,7 @@ namespace M2MISCTests {
 			string code=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormTaskEdit.cs");
 			string method=GetMethod(code,"private void butAttachmnents_Click(");
 			StringAssert.Contains(method,"TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged,"
-				+"IsPending ? _taskPending : null);");//MA-ROUTE-TASKS: those of a new task without a row
+				+"IsPending ? _taskPending : null,_taskEditScreen);");//MA-ROUTE-TASKS: those of a new task without a row. READS-TASKS B4: with the open task, as the OpenPMS API has it
 			Assert.IsFalse(method.Contains("ShowDialog"),"The Task Attachments window is shown modally again.");
 			string closed=code.Substring(code.IndexOf("FormClosed+=(sender,e) => {",StringComparison.Ordinal),300);
 			StringAssert.Contains(closed,"TaskAttachmentWindows.CloseForTask(TaskCur.TaskNum);");

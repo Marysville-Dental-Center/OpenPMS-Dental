@@ -336,5 +336,6 @@ All of it is switched off (`TaskReads.IsOn`): a practice reads as before.
 
 - **B1** and **B2** as planned. When the API is away while somebody signs in, that session follows no tasks by events: the figure and the pop-ups come as before then.
 - **B3** as planned. These still ask the database, and need their own answer before the area is switched on: the questions before a list is deleted, pasted or moved (what is in it), a task's attachments when more than their names are needed, the patient chosen in the filter, and the task kept for Paste.
+- **B4** as planned. These still ask the database: a patient or an appointment chosen in the window, the list and the patient of a new task, and the documents of attachments. The history takes the name of a list that the task was in before from the answer's `References`, and shows its number when it is not among them.
 
 **While building,** each piece runs `OpenPmsApiTests` for its own classes and `BTASKTests`, which hold the code of today; `ProjectFileTests` for the two lists. The window's look does not change, but for "and 35 more" and the notice that nothing came: these two get pictures.

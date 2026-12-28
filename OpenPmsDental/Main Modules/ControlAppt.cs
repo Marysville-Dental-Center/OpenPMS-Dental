@@ -2043,16 +2043,15 @@ namespace OpenPmsDental {
 			}
 			GridRow row=gridReminders.ListGridRows[e.Row];
 			Task taskReminder=((Task)row.Tag);
-			//It's important to grab the task directly from the db because the status in this list is fake, being the "unread" status instead.
-			Task task=Tasks.GetOne(taskReminder.TaskNum);
-			if(task==null) {
+			//It's important to read the task itself because the status in this list is fake, being the "unread" status instead.
+			FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(taskReminder.TaskNum);
+			if(formTaskEdit==null) {
 				MsgBox.Show(this,"Task already deleted.");
 				gridReminders.BeginUpdate();
 				gridReminders.ListGridRows.Remove(row);
 				gridReminders.EndUpdate();
 				return;
 			}
-			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 			formTaskEdit.Show();//non-modal
 		}
 

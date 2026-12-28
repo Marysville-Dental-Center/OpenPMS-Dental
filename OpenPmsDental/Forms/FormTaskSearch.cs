@@ -245,9 +245,8 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.OK;
 				return;
 			}
-			Task task=Tasks.GetOne(taskNum);
-			if(task!=null) {
-				FormTaskEdit formTaskEdit=new FormTaskEdit(task);
+			FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(taskNum);
+			if(formTaskEdit!=null) {
 				formTaskEdit.Show();
 			}
 			else {

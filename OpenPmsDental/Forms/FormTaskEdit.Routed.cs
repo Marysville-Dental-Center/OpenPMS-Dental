@@ -26,7 +26,7 @@ namespace OpenPmsDental {
 		private bool IsPending => IsNew && TaskCalls.IsOn();
 
 		private List<TaskNote> GetTaskNotes() {
-			return IsPending ? _taskPending.ListTaskNotes : TaskNotes.GetForTask(TaskCur.TaskNum);
+			return IsPending ? _taskPending.ListTaskNotes : _taskEditScreen?.Answer?.Notes.ToList()??TaskNotes.GetForTask(TaskCur.TaskNum);
 		}
 
 		///<summary>An attachment goes on the task as it is stored: while another patient or kind was picked and not saved, it could not be added. A new task keeps its attachments until Save.</summary>
@@ -48,12 +48,13 @@ namespace OpenPmsDental {
 		}
 
 		private List<TaskAttachment> GetTaskAttachments() {
-			return IsPending ? _taskPending.ListTaskAttachments : TaskAttachments.GetManyByTaskNum(TaskCur.TaskNum);
+			return IsPending ? _taskPending.ListTaskAttachments
+				: _taskEditScreen?.Answer?.Attachments.Select(x => x.TaskAttachment).ToList()??TaskAttachments.GetManyByTaskNum(TaskCur.TaskNum);
 		}
 
 		private void PrepareNoteWindow() {
 			_formTaskNoteEdit.ListTaskNotesPending=IsPending ? _taskPending.ListTaskNotes : null;
-
+			_formTaskNoteEdit.TaskEditScreenCur=_taskEditScreen;
 		}
 
 		#region Save
@@ -64,6 +65,7 @@ namespace OpenPmsDental {
 			List<long> listTaskListNumsCopyTo=_listTaskListNumsSentTo.Concat(IsNew ? ListTaskListNumsCopyTo : new List<long>()).ToList();
 			TaskAnswer? taskAnswer=null;
 			Cursor=Cursors.WaitCursor;
+			using ApiSaveScope? apiSaveScope=UserControlTasks.BeginSaveOfOpen();//READS-TASKS B4: this window closes, the list behind it stays
 			try {
 				if(IsNew) {
 					taskAnswer=TaskSaves.Create(this,TaskCur,_taskPending.ListTaskNotes,_taskPending.ListTaskAttachments,listTaskListNumsCopyTo,
@@ -98,13 +100,12 @@ namespace OpenPmsDental {
 
 		///<summary>A task sent to more lists, one of them the user's own inbox: that copy opens at once, as it pops up for nobody.</summary>
 		private void OpenOwnCopy(long taskNum) {
-			Task? task=taskNum==0 ? null : Tasks.GetOne(taskNum);
-			if(task==null) {
+			FormTaskEdit? formTaskEdit=taskNum==0 ? null : CreateFor(taskNum);
+			if(formTaskEdit==null) {
 				return;
 			}
-			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 			formTaskEdit.Show();//Non-modal.
-			UserControlTasks.RefillLocalTaskGrids(task,_listTaskNotes,null);
+			UserControlTasks.RefillLocalTaskGrids(formTaskEdit.TaskCur,_listTaskNotes,null);
 		}
 
 		///<summary>This program's own lists show what was saved; the API tells the other computers.</summary>
@@ -131,6 +132,7 @@ namespace OpenPmsDental {
 		///<summary>Returns false when the task was not deleted.</summary>
 		private bool Routed_Delete(out int countDocuments) {
 			countDocuments=GetTaskAttachments().Count(x => x.DocNum>0);
+			using ApiSaveScope? apiSaveScope=UserControlTasks.BeginSaveOfOpen();//READS-TASKS B4
 			return IsPending || SetupListsL.TrySave(() => TaskSaves.Delete(TaskCur.TaskNum,isNotesChanged:DidNotesChange));
 		}
 
