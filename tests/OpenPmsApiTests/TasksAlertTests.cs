@@ -230,11 +230,11 @@ namespace OpenPmsApi.Tests {
 		#endregion Staff messages, maintenance
 
 		#region The whole area
-		///<summary>Every operation a save of the area can call, so that a server without one is not used.</summary>
+		///<summary>Every operation a save of the area can call, so that a server without one is not used. What the screens read stands in ApiRouting.GetReadOperationIds once they are switched on.</summary>
 		[TestMethod]
 		public void TheServerMustListEveryOperationTheAreaCalls() {
 			string folder=System.IO.Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness","Api","Tasks");
-			List<string> listNames=System.IO.Directory.GetFiles(folder,"*.cs").Where(x => !x.EndsWith("TaskOperations.cs",StringComparison.Ordinal))
+			List<string> listNames=System.IO.Directory.GetFiles(folder,"*.cs").Where(x => !x.EndsWith("TaskOperations.cs",StringComparison.Ordinal) && !x.EndsWith("Reads.cs",StringComparison.Ordinal))
 				.SelectMany(x => Regex.Matches(System.IO.File.ReadAllText(x),@"ApiOperations\.(\w+)").Select(y => y.Groups[1].Value)).Distinct().ToList();
 			Assert.IsTrue(listNames.Count>30);
 			foreach(string name in listNames) {
