@@ -71,8 +71,9 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void FillDispSupply() {
-			DataTable table=DispSupplies.RefreshDispensary(PIn.Long(textProvNum.Text));
+		///<summary>What was dispensed to this student.</summary>
+		private void FillDispSupply(long provNum) {
+			DataTable table=DispSupplies.RefreshDispensary(provNum);
 			gridDispSupply.BeginUpdate();
 			gridDispSupply.Columns.Clear();
 			GridColumn col;
@@ -98,7 +99,8 @@ namespace OpenPmsDental {
 		}
 
 		private void gridStudents_CellClick(object sender,ODGridClickEventArgs e) {
-			FillDispSupply();
+			//The student who was clicked: textProvNum is a filter of the list, and is empty or a part of a number.
+			FillDispSupply(PIn.Long(gridStudents.ListGridRows[e.Row].Tag.ToString()));
 		}
 
 		private void menuItemClose_Click(object sender,EventArgs e) {

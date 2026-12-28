@@ -59,4 +59,5 @@ Every change is told by an event, a new row in Awaiting Materials too (`supplypr
 
 ## 6. The program's own bug
 
-`FormDispensary` fills the grid of what was dispensed by the number typed in the box, not by the student who was clicked. The move replaces this code; it is fixed there, with its test.
+Fixed: `FormDispensary` listed what was dispensed to the number typed in the box, not to the student who was clicked (`LedgerTests.Dispensary_ListsTheSuppliesOfTheStudentClicked`).
+Its boxes for class, name and number do nothing yet: the list of students is filled only when the window opens. That belongs to opening the window again.

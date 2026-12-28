@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDentalBusiness;
 
 namespace InventoryTests {
@@ -139,6 +140,36 @@ namespace InventoryTests {
 			Assert.AreEqual(SupplyLedgerType.Dispense,supplyLedger.LedgerType);
 			Assert.AreEqual(dispSupply.DispSupplyNum,supplyLedger.DispSupplyNum);
 			Assert.AreEqual(17,InvData.OnHand(supply.SupplyNum));
+		}
+
+		///<summary>The Dispensary window (built in memory, never shown) lists what was dispensed to the student who is clicked, whatever stands in
+		///the box ProvNum. It went by the box: nothing for an empty one, and another student's supplies for the number of another.</summary>
+		[TestMethod]
+		public void Dispensary_ListsTheSuppliesOfTheStudentClicked() {
+			long schoolClassNum=DataCore.NonQ("INSERT INTO schoolclass (GradYear,Descript) VALUES (2030,'Synthetic class')",true,"SchoolClassNum","schoolclass");
+			List<long> listProvNums=new List<long>();
+			List<Supply> listSupplies=new List<Supply>();
+			for(int i=0;i<2;i++) {
+				listProvNums.Add(DataCore.NonQ("INSERT INTO provider (Abbr,LName,FName,SchoolClassNum) VALUES ('S"+InvData.Next()+"','Student','Synthetic"+i+"',"
+					+POut.Long(schoolClassNum)+")",true,"ProvNum","provider"));
+				listSupplies.Add(InvData.Supply(onHand:20));
+				DispSupplies.Insert(new DispSupply { SupplyNum=listSupplies[i].SupplyNum,ProvNum=listProvNums[i],DateDispensed=DateTime.Today,DispQuantity=i+1,Note="" });
+			}
+			List<string> ListAfterClick(FormDispensary form,long provNum) {
+				OpenPmsDental.UI.GridOD gridStudents=WindowTests.GetPrivate<OpenPmsDental.UI.GridOD>(form,"gridStudents");
+				int idx=gridStudents.ListGridRows.ToList().FindIndex(x => x.Tag.ToString()==provNum.ToString());
+				Assert.IsTrue(idx>=0,"The student is in the list.");
+				WindowTests.InvokePrivate(form,"gridStudents_CellClick",gridStudents,new OpenPmsDental.UI.ODGridClickEventArgs(0,idx,System.Windows.Forms.MouseButtons.Left));
+				return WindowTests.GetPrivate<OpenPmsDental.UI.GridOD>(form,"gridDispSupply").ListGridRows.Select(x => x.Cells[1].Text+" x"+x.Cells[2].Text).ToList();
+			}
+			WindowTests.RunSta(() => {
+				using FormDispensary form=new FormDispensary();
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowTests.InvokePrivate(form,"FormDispensary_Load",form,EventArgs.Empty);
+				CollectionAssert.AreEqual(new List<string> { listSupplies[0].Descript+" x1" },ListAfterClick(form,listProvNums[0]),"The box is empty.");
+				WindowTests.GetPrivate<System.Windows.Forms.TextBox>(form,"textProvNum").Text=listProvNums[0].ToString();
+				CollectionAssert.AreEqual(new List<string> { listSupplies[1].Descript+" x2" },ListAfterClick(form,listProvNums[1]),"The box has another student's number.");
+			});
 		}
 	}
 }
