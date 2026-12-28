@@ -40,6 +40,10 @@ namespace OpenPmsDental {
 		private List<string> _listHistoricContacts=new List<string>();
 		///<summary>True if the thread has finished filling _listHistoricContacts.</summary>
 		private bool _hasSetHistoricContacts;
+		private ScreenLoader<OpenPmsDentalBusiness.Api.Email.MailContacts> _screenLoaderContacts;
+		///<summary>The API has more addresses than it gave at first.</summary>
+		private bool _hasMoreContacts;
+		private string _textContactsAsked="";
 		///<summary>List of all HideInFlags, except None.</summary>
 		private List<HideInFlags> _listHideInFlags=new List<HideInFlags>();
 		///<summary>True when the control is being used to preview an email.</summary>
@@ -389,6 +393,10 @@ namespace OpenPmsDental {
 				//Only null when failed to match from address. If we do not know the from address then we can't load anything useful.
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.Email.MessageReads.IsOn()) {
+				ReadContacts("");
+				return;//READS-TASKS B8
+			}
 			EmailAddress emailAddressPreview=EmailAddressPreview.Clone();
 			ODThread thread=new ODThread(o => {
 				List<string> listHistoricContacts;
@@ -406,6 +414,44 @@ namespace OpenPmsDental {
 			thread.Name="SetHistoricContacts";
 			thread.AddExceptionHandler((e) => e.DoNothing());
 			thread.Start();
+		}
+
+		///<summary>READS-TASKS B8: those used most, and when there are more than one answer has, also what contains the text that is typed. text: "" for the first. actionAdded: after others came.</summary>
+		private void ReadContacts(string text,Action actionAdded=null) {
+			if(EmailAddressPreview.EmailAddressNum==0) {//an address that is not saved yet has no messages
+				lock(_lockHistoricContacts) {
+					_hasSetHistoricContacts=true;
+				}
+				return;
+			}
+			if(_screenLoaderContacts==null) {
+				_screenLoaderContacts=new ScreenLoader<OpenPmsDentalBusiness.Api.Email.MailContacts>(System.Threading.SynchronizationContext.Current,isOneAtATime:true);
+				Disposed+=(sender,e) => _screenLoaderContacts.Dispose();
+			}
+			long emailAddressNum=EmailAddressPreview.EmailAddressNum;
+			_screenLoaderContacts.Start(x => OpenPmsDentalBusiness.Api.Email.MessageReads.ReadContactsAsync(emailAddressNum,text,x),
+				mailContacts => {
+					int count;
+					lock(_lockHistoricContacts) {
+						count=_listHistoricContacts.Count;
+						_listHistoricContacts=_listHistoricContacts.Union(mailContacts.Addresses,StringComparer.OrdinalIgnoreCase).ToList();
+						count=_listHistoricContacts.Count-count;
+						_hasSetHistoricContacts=true;
+					}
+					if(text=="") {
+						_hasMoreContacts=mailContacts.HasMore;
+					}
+					if(count>0) {
+						actionAdded?.Invoke();
+					}
+				},
+				exception => {//Nobody is stopped from typing an address.
+					OpenPmsDentalBusiness.Api.ApiLog.Write("Email addresses to choose from: no answer: "
+						+(exception is OpenPmsDentalBusiness.Api.ApiException apiException ? apiException.ToLogLine() : exception.GetType().Name));
+					lock(_lockHistoricContacts) {
+						_hasSetHistoricContacts=true;
+					}
+				});
 		}
 
 		#region HideInFlags
@@ -922,6 +968,14 @@ namespace OpenPmsDental {
 					break;
 				default:
 					#region Filter recommendations
+					if(_hasMoreContacts && emailFilter!=_textContactsAsked) {
+						_textContactsAsked=emailFilter;
+						ReadContacts(emailFilter.Trim(),() => {
+							if(textBox.Focused && textBox.Text.ToLower().Split(',').Last()==emailFilter) {
+								RecommendedEmailHelper(textBox,Keys.None);
+							}
+						});
+					}
 					List<string> listFilteredContacts;
 					lock(_lockHistoricContacts) {
 						if(_hasSetHistoricContacts) {

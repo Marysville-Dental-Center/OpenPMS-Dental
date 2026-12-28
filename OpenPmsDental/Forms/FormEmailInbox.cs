@@ -784,6 +784,10 @@ namespace OpenPmsDental {
 				splitContainerActive.Panel2Collapsed=true;
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.Email.MessageReads.IsOn()) {
+				Reads_ShowPreview(emailMessage,isSigClicked:e.Col==4);
+				return;//READS-TASKS B8
+			}
 			Cursor=Cursors.WaitCursor;
 			if(GetActiveMailbox()==MailboxType.Inbox) {
 				using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
@@ -804,6 +808,10 @@ namespace OpenPmsDental {
 			if(e.Col!=4) {
 				return;//Not the Sig column.
 			}
+			ShowSignature(emailMessage);
+		}
+
+		private void ShowSignature(EmailMessage emailMessage) {
 			for(int i=0;i<emailMessage.Attachments.Count;i++) {
 				if(emailMessage.Attachments[i].DisplayedFileName.ToLower()!="smime.p7s") {
 					continue;
@@ -844,8 +852,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			EmailMessage emailMessage=(EmailMessage)GetActiveGrid().ListGridRows[e.Row].Tag;
+			if(OpenPmsDentalBusiness.Api.Email.MessageReads.IsOn()) {
+				Reads_Open(emailMessage,OpenMessage);
+				return;//READS-TASKS B8
+			}
 			//When an email is read from the database for display in the inbox, the BodyText is limited to 50 characters and the RawEmailIn is blank.
 			emailMessage=EmailMessages.GetOne(emailMessage.EmailMessageNum);//Refresh the email from the database to include the full BodyText and RawEmailIn.
+			OpenMessage(emailMessage);
+		}
+
+		///<summary>emailMessage: the whole one.</summary>
+		private void OpenMessage(EmailMessage emailMessage) {
 			EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage)); //mark read
 			FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,GetSelectedAddress(),false);
 			formEmailMessageEdit.FormClosed+=FormEmailMessage_Closed; //takes care of updating email message grid (Inbox/Sent) when edit window closes
@@ -1104,8 +1121,15 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You must select an email before replying.");
 				return;
 			}
-			EmailMessage emailMessageSelected=EmailMessages.GetOne(((EmailMessage)gridInbox
-			  .ListGridRows[gridInbox.GetSelectedIndex()].Tag).EmailMessageNum);//Refresh from the database to get the full body text.
+			EmailMessage emailMessageRow=(EmailMessage)gridInbox.ListGridRows[gridInbox.GetSelectedIndex()].Tag;
+			if(OpenPmsDentalBusiness.Api.Email.MessageReads.IsOn()) {
+				Reads_Open(emailMessageRow,x => OpenReply(x,isReplyAll));
+				return;//READS-TASKS B8
+			}
+			OpenReply(EmailMessages.GetOne(emailMessageRow.EmailMessageNum),isReplyAll);//Refresh from the database to get the full body text.
+		}
+
+		private void OpenReply(EmailMessage emailMessageSelected,bool isReplyAll) {
 			bool isSecureEmail=EmailMessages.IsSecureEmail(emailMessageSelected.SentOrReceived);
 			isReplyAll|=isSecureEmail;//Secure Email is ALWAYS 'Reply All'
 			FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(EmailMessages.CreateReply(emailMessageSelected,GetSelectedAddress(),isReplyAll)
@@ -1123,8 +1147,15 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You must select an email to forward.");
 				return;
 			}
-			EmailMessage emailMessageSelected=EmailMessages.GetOne(((EmailMessage)gridInbox
-						.ListGridRows[gridInbox.GetSelectedIndex()].Tag).EmailMessageNum);//Refresh from the database to get the full body text.
+			EmailMessage emailMessageRow=(EmailMessage)gridInbox.ListGridRows[gridInbox.GetSelectedIndex()].Tag;
+			if(OpenPmsDentalBusiness.Api.Email.MessageReads.IsOn()) {
+				Reads_Open(emailMessageRow,OpenForward);
+				return;//READS-TASKS B8
+			}
+			OpenForward(EmailMessages.GetOne(emailMessageRow.EmailMessageNum));//Refresh from the database to get the full body text.
+		}
+
+		private void OpenForward(EmailMessage emailMessageSelected) {
 			FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(EmailMessages.CreateForward(emailMessageSelected,GetSelectedAddress()),GetSelectedAddress(),true
 				,null,_listEmailMessagesInbox,_listEmailMessagesSent);
 			formEmailMessageEdit.IsNew=true;

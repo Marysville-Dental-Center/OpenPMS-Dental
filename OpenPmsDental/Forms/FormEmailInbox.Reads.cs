@@ -128,6 +128,8 @@ namespace OpenPmsDental {
 		}
 
 		private void Reads_Close() {
+			_screenLoaderPreview?.Dispose();
+			_screenLoaderOpen?.Dispose();
 			_mailboxScreen?.Refresh?.Dispose();
 			_mailboxScreen=null;
 		}
@@ -202,6 +204,64 @@ namespace OpenPmsDental {
 			_butShowMore.Visible=canShowMore;
 		}
 		#endregion What came
+
+		#region One message
+		private ScreenLoader<EmailMessage?>? _screenLoaderPreview;
+		private ScreenLoader<EmailMessage?>? _screenLoaderOpen;
+
+		///<summary>Marked as read after it is shown.</summary>
+		private void Reads_ShowPreview(EmailMessage emailMessageRow,bool isSigClicked) {
+			bool isInbox=GetActiveMailbox()==MailboxType.Inbox;
+			_screenLoaderPreview??=new ScreenLoader<EmailMessage?>(System.Threading.SynchronizationContext.Current!);
+			_screenLoaderPreview.Start(x => MessageReads.ReadAsync(emailMessageRow,x),
+				emailMessage => {
+					if(emailMessage==null) {
+						Reads_TellDeleted();
+						return;
+					}
+					int index=GetActiveGrid().GetSelectedIndex();
+					if(isInbox!=(GetActiveMailbox()==MailboxType.Inbox) || GetActiveGrid().SelectedIndices.Length!=1 || ((EmailMessage)GetActiveGrid().ListGridRows[index].Tag).EmailMessageNum!=emailMessage.EmailMessageNum) {
+						return;//another one was chosen meanwhile
+					}
+					(isInbox ? splitContainerInbox : splitContainerSent).Panel2Collapsed=false;
+					EmailPreviewControl emailPreviewControl=isInbox ? emailPreviewControlInbox : emailPreviewControlSent;
+					emailPreviewControl.EmailAddressPreview=GetSelectedAddress();
+					emailPreviewControl.LoadEmailMessage(emailMessage);
+					if(isInbox) {
+						using ApiSaveScope? apiSaveScope=Reads_BeginSave();
+						EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage));
+					}
+					if(isSigClicked) {
+						ShowSignature(emailMessage);
+					}
+				},
+				Reads_TellNotRead);
+		}
+
+		///<summary>For a window of its own: Edit Email Message, a reply, a forward.</summary>
+		private void Reads_Open(EmailMessage emailMessageRow,Action<EmailMessage> actionOpen) {
+			_screenLoaderOpen??=new ScreenLoader<EmailMessage?>(System.Threading.SynchronizationContext.Current!);
+			_screenLoaderOpen.Start(x => MessageReads.ReadAsync(emailMessageRow,x),
+				emailMessage => {
+					if(emailMessage==null) {
+						Reads_TellDeleted();
+						return;
+					}
+					actionOpen(emailMessage);
+				},
+				Reads_TellNotRead);
+		}
+
+		private void Reads_TellDeleted() {
+			MsgBox.Show(this,"Email has been deleted.");
+			Reads_AskAnew();
+		}
+
+		private void Reads_TellNotRead(Exception exception) {
+			ApiLog.Write("Email Inbox: a message could not be read: "+(exception is ApiException apiException ? apiException.ToLogLine() : exception.GetType().Name));
+			MsgBox.Show(this,"This could not be read. Please try again.");
+		}
+		#endregion One message
 
 		#region New mail
 		///<summary>After the box is shown, without waiting; what came is told by the events. A failure is told once for each address, as ReceiveNewMail does.</summary>
