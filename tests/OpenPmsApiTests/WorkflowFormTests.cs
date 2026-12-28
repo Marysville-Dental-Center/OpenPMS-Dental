@@ -316,7 +316,7 @@ namespace OpenPmsApi.Tests {
 			workflowHarness.Server.Stop();
 			WorkflowAlertStatus workflowAlertStatus=workflowAlertMonitor.Poll();
 			Assert.AreEqual(WorkflowAlertMonitorState.Failed,workflowAlertStatus.State);
-			StringAssert.Contains(AlertList.GetMenuText(0,workflowAlertStatus).WindowLine,"is not answering");
+			StringAssert.Contains(AlertList.GetMenuText(0,workflowAlertStatus).WindowLine,"is not available right now");
 		}
 	}
 }

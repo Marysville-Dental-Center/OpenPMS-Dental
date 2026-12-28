@@ -178,7 +178,7 @@ namespace OpenPmsApi.Tests {
 			byte[] arrayHuge=FakeApiServer.Compress(Enumerable.Repeat((byte)' ',ApiTransport.MaxAnswerBytes+1).ToArray());
 			Assert.IsTrue(arrayHuge.Length<200000);
 			foreach((string what,byte[] arrayBody,string encoding,string textExpected) in new[] {
-				("too large",arrayHuge,"gzip","stopped while answering"),
+				("too large",arrayHuge,"gzip","not available right now"),
 				("not gzip",Encoding.UTF8.GetBytes(ITEM),"gzip","could not be unpacked"),
 				("cut short",arrayGood.Take(30).ToArray(),"gzip","could not be "),//unpacked, or read: .NET hands out what came before the cut, and JSON without its end is refused
 				("another encoding",arrayGood,"br","not asked for"),

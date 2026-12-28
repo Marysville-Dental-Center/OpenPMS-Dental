@@ -173,6 +173,12 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   after a lost answer cannot create twice; so does a `PUT` whose operation takes one, as a list saved whole does). Never for any other `PUT` or for `DELETE`. API-0 retries once, at once, only when the
   connection failed or broke before an answer, never after a time-out (that would double the wait) and never the sign-out at log off; an
   answer (`503` and `429` included) is never retried by the transport, which never sleeps.
+- **A record that someone else is saving** (`409` `record_busy`: the API waited for the other save, and wrote nothing) is treated like a `503`, in one place (`ApiException.IsRecordBusy`, `ApiKeptSaves`), also when
+  staff's window or a job knows nothing of the code. The window stays as it is and shows `Someone else is saving this right now. Nothing was saved. Please try again.` Save pressed again sends the same request with the same
+  `Idempotency-Key`; one that was changed meanwhile gets a new key, since nothing was written with the old one. What the program sends again by itself after a `503` (a punch, an image, a commlog kept on the computer) it
+  sends again after this too, in the background as before. A `412` is not touched by it. Some have rules or words of their own: a claim batch and the other calls of Legacy Open Dental claims, where an earlier try may have
+  been taken ([legacy-claims-sending.md](legacy-claims-sending.md)); a split of a claim that a procedure has left, and fees that a fee tool is changing (`HasOwnBusyText`); and an answer about many patients, which lists it
+  for one of them.
 - **Failing fast** ([performance-fixes.md](performance-fixes.md), 2.1): the transport notes every call that ends without an answer (no
   connection, a time-out, the answer stopped) in the connection's `ApiFailFast`, and every answer, an error status included, as success.
   While the API is marked failing, a routed area's calls fail at once with the message below instead of each waiting for its time-out, and
@@ -199,6 +205,9 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   **`409 save_in_doubt` is no refusal:** the API can't say whether it saved. The message is the program's, by the kind of operation, and says where to look first ("The e-mail may have been sent. Look at
   the patient's sent e-mails before you send it again."; `ApiException.GetInDoubtText`). No window says "not saved" then (`IsMaybeSaved`, as for an answer that can't be read), and nothing is sent again
   by itself.
+- **What staff read when the API has no words of its own** (`ApiException.GetStatusText`, `GetNotAvailableText`): for no answer and for `502`, `503` and `504` `The OpenPMS API is not available right now. Please try
+  again in a minute.`; for any other server error `The OpenPMS API had an error. Please try again; if it stays, tell your administrator:` and one last line with the operation, the status and the request's number. A
+  problem's `title` is shown as it is, and so is what has to be set right on this computer or the server (its name is not found, a certificate is refused). The log keeps how it failed.
 - **The API down:** a routed area is unavailable, with "The OpenPMS API at <address> is not answering; <area> cannot be used until it is
   back." Nothing falls back to writing the database (that would make a second writer); the rest of the program keeps working (owner,
   2026-11-29: "Unavailable until back").

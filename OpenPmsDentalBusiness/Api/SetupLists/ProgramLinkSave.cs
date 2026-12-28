@@ -466,7 +466,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 						RefreshTokenExpires=expiresUtc==null ? (DateTimeOffset?)null : new DateTimeOffset(DateTime.SpecifyKind(expiresUtc.Value,DateTimeKind.Utc)) } });
 				return true;
 			}
-			catch(ApiException ex) when(ex.Status==409) {
+			catch(ApiException ex) when(ex.Status==409 && !ex.IsRecordBusy) {
 				return false;
 			}
 		}

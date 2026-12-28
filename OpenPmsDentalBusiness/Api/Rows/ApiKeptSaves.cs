@@ -2,14 +2,15 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 namespace OpenPmsDentalBusiness.Api.Rows {
 	///<summary>A save as it was sent: its Idempotency-Key, what the program was saving (Signature), and the request with the answers to the API's questions
-	///(Confirm, the reasons with commas), for a save that must be repeated word for word. Immutable.</summary>
+	///(Confirm, the reasons with commas), for a save that must be repeated word for word. Immutable, but for a key that says nothing (RenewKey).</summary>
 	public sealed class ApiKeptSave {
-		public string IdempotencyKey { get; }
+		public string IdempotencyKey { get; private set; }
 		public string Signature { get; }
 		public string ETag { get; }
 		public JsonObject Body { get; }
@@ -22,6 +23,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			ETag=eTag;
 			Body=ApiTexts.Clean(body);
 			Confirm=confirm;
+		}
+
+		///<summary>For a save that was changed after the API had written nothing of it: the API takes one key for one request.</summary>
+		internal void RenewKey() {
+			IdempotencyKey=Guid.NewGuid().ToString("N");
 		}
 	}
 
@@ -36,6 +42,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>The session's last save, when its answer never came or could not be read; null after any other save.</summary>
 		private ApiKeptSave? _apiKeptSaveLast;
 		private DateTimeOffset _dateTimeLast;
+		///<summary>The keys of saves that the API surely wrote nothing of, for the record was busy at every try (ApiException.IsRecordBusy): the key, and a hash of what was sent with it.</summary>
+		private readonly Dictionary<string,string> _dictBusy=new Dictionary<string,string>(StringComparer.Ordinal);
 
 		public ApiKeptSaves(TimeProvider? timeProvider=null) {
 			_timeProvider=timeProvider??TimeProvider.System;
@@ -65,6 +73,39 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return _conditionalWeakTable.TryGetValue(saved,out ApiKeptSave? apiKeptSave) ? apiKeptSave : null;
 		}
 
+		///<summary>Whether a save of this object may have been done: no answer came, or it stopped part-way. Not when its record was only busy.</summary>
+		public bool IsMaybeDone(object saved) {
+			ApiKeptSave? apiKeptSave=Get(saved);
+			lock(_lock) {
+				return apiKeptSave!=null && !_dictBusy.ContainsKey(apiKeptSave.IdempotencyKey);
+			}
+		}
+
+		///<summary>Before a save is sent. Returns whether an earlier try with its key may have been done. After tries that surely wrote nothing, the same request goes with the same key, and one that was
+		///changed since with a new one: the old key would be refused for it.</summary>
+		private bool Begin(object saved,ApiKeptSave apiKeptSave,string content) {
+			lock(_lock) {
+				if(_dictBusy.Remove(apiKeptSave.IdempotencyKey,out string? contentBefore)) {
+					if(contentBefore!=content) {
+						apiKeptSave.RenewKey();
+					}
+					return false;
+				}
+				return Get(saved)?.IdempotencyKey==apiKeptSave.IdempotencyKey || _apiKeptSaveLast?.IdempotencyKey==apiKeptSave.IdempotencyKey;
+			}
+		}
+
+		private void NoteBusy(ApiKeptSave apiKeptSave,string content) {
+			lock(_lock) {
+				_dictBusy[apiKeptSave.IdempotencyKey]=content;
+			}
+		}
+
+		private static string GetContent(ApiCall apiCall) {
+			byte[] arrayBody=apiCall.Body==null ? Array.Empty<byte>() : ApiTransport.SerializeBody(apiCall);
+			return apiCall.IfMatch+" "+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(arrayBody));
+		}
+
 		public void Keep(object saved,ApiKeptSave apiKeptSave) {
 			_conditionalWeakTable.AddOrUpdate(saved,apiKeptSave);
 		}
@@ -74,8 +115,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		///<summary>Sends a save with its key (when the operation takes one), kept under saved until the caller has read the answer (Forget). A refusal did
-		///nothing, so its key is forgotten; no answer, a server error, the first request still running, or a refusal before the API looked at the save keeps it.</summary>
+		///nothing, so its key is forgotten; no answer, a server error, the first request still running, a record that another save holds, or a refusal before the API looked at the save keeps it.</summary>
 		public static ApiResponse<T> Send<T>(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) where T:class {
+			string content=GetContent(apiCall);
+			bool isMaybeDone=apiCall.Operation.TakesIdempotencyKey && apiSession.KeptSaves.Begin(saved,apiKeptSave,content);
 			if(!apiCall.IsBackground) {
 				apiSession.KeptSaves.SetLast(null);
 			}
@@ -87,7 +130,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			try {
 				return apiSession.Send<T>(apiCall);
 			}
-			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=408 && ex.Status!=429 && ex.Code!="idempotency_in_progress") {
+			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=408 && ex.Status!=429 && ex.Code!="idempotency_in_progress"
+				&& !ex.IsRecordBusy)
+			{
 				apiSession.KeptSaves.Forget(saved);
 				if(ex.Code=="idempotency_mismatch") {
 					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,"This was saved before, but the OpenPMS API's answer did not arrive, and it was "
@@ -96,6 +141,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				throw;
 			}
 			catch(ApiException ex) {
+				if(ex.IsRecordBusy && !isMaybeDone && !ex.IsEarlierTryLost) {
+					apiSession.KeptSaves.NoteBusy(apiKeptSave,content);
+				}
 				if(!apiCall.IsBackground && ex.Status!=401 && ex.Status!=429) {//those two are refusals as well: nothing was begun
 					apiSession.KeptSaves.SetLast(apiKeptSave);
 				}

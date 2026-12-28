@@ -521,7 +521,7 @@ namespace OpenPmsDental {
 				try {
 					speechClient.RetryJob(myDictationRow.JobNum);
 				}
-				catch(ApiException ex) when(ex.Status==409) {
+				catch(ApiException ex) when(ex.Status==409 && !ex.IsRecordBusy) {
 					_parts.ActionLog("Speech job "+myDictationRow.JobNum.ToString(CultureInfo.InvariantCulture)+" was already retried: "+ex.ToLogLine());
 				}
 			},"The dictation could not be sent again",x => {

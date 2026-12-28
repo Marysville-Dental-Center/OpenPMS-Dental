@@ -425,12 +425,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				MarkAnswering();
 				return true;
 			}
-			catch(ApiException ex) when(ex.Status==409) {
+			catch(ApiException ex) when(ex.Status==409 && !ex.IsRecordBusy) {
 				_actionLog("Softphone: report: "+placedCallReport.ToLogText()+" was already ended by the API: "+ex.ToLogLine());
 				placedCallReport.State=PlacedCallReportState.Ended;
 				return true;//final: nothing to send again
 			}
-			catch(ApiException ex) when(ex is ApiUnavailableException || ex.Status>=500 || ex.Status==429) {
+			catch(ApiException ex) when(ex is ApiUnavailableException || ex.Status>=500 || ex.Status==429 || ex.IsRecordBusy) {
 				LogFailure("an update of "+placedCallReport.ToLogText()+" is kept to be sent again",ex);
 				Keep(placedCallPendingUpdate??new PlacedCallPendingUpdate(placedCallReport,commPlacedCallUpdate,_timeProvider.GetTimestamp(),isEnd));
 				return false;

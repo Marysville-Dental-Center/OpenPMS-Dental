@@ -336,7 +336,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ServerGoneAway_IsApiUnavailable_WithTheAddress() {
+		public void ServerGoneAway_IsApiUnavailable_AndTheLogSaysHow() {
 			FakeApiServer fakeApiServer=ApiTestKit.StartServer();
 			string address=fakeApiServer.Address;
 			fakeApiServer.Dispose();
@@ -344,8 +344,9 @@ namespace OpenPmsApi.Tests {
 			using ApiTransport apiTransport=ApiTestKit.CreateTransport(address,listLog);
 			ApiUnavailableException apiUnavailableException=Assert.ThrowsExactly<ApiUnavailableException>(
 				() => apiTransport.Send<SystemHealth>(new ApiCall(ApiOperations.GetHealth)));
-			Assert.AreEqual("The OpenPMS API at "+address+" is not answering.",apiUnavailableException.Message);
+			Assert.AreEqual("The OpenPMS API is not available right now. Please try again in a minute.",apiUnavailableException.Message);
 			Assert.AreEqual(1,listLog.Count(x => x.Contains("trying once more")),"A GET is retried once after a failed connection.");
+			Assert.IsTrue(listLog.Last().EndsWith("(ApiUnavailableException) is not answering. ConnectionError",StringComparison.Ordinal),listLog.Last());
 		}
 
 		[TestMethod]

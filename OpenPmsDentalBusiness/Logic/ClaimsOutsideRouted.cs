@@ -62,9 +62,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>CLAIMS-MOVE-12 (F3): whether asking again can get another answer: the API did not answer, or answered 5xx, 408 or 429, or that it can't
-		///say whether it saved (409 save_in_doubt: a merge's part is safe to repeat). Every other answer (400, 403, 404, 409, 412, 422) is a refusal a retry repeats.</summary>
+		///say whether it saved (409 save_in_doubt: a merge's part is safe to repeat), or that someone else is saving the same (409 record_busy). Every other answer (400, 403, 404, 409, 412, 422) is a refusal a retry repeats.</summary>
 		public static bool IsRetryable(ApiException apiException) {
-			return apiException.Status==0 || apiException.Status>=500 || apiException.Status==408 || apiException.Status==429 || apiException.IsSaveInDoubt;
+			return apiException.Status==0 || apiException.Status>=500 || apiException.Status==408 || apiException.Status==429 || apiException.IsSaveInDoubt || apiException.IsRecordBusy;
 		}
 
 		private static string Num(long num) {
@@ -199,7 +199,7 @@ namespace OpenPmsDentalBusiness {
 					"SubscriberDeleted "+Num(insSubNum),isThrowOnCancel:true,funcAsk:funcAsk);
 			}
 			catch(ApiException ex) {
-				string prefix=(ex.Status==409 && !ex.IsSaveInDoubt) || ex.Status==422 ? prefixNotAllowed : "";
+				string prefix=(ex.Status==409 && !ex.IsSaveInDoubt && !ex.IsRecordBusy) || ex.Status==422 ? prefixNotAllowed : "";
 				throw Refused("reassignClaimReferences","subscriber "+Num(insSubNum)+" deleted",ex,prefix);
 			}
 		}

@@ -64,6 +64,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The API said that it saved (2xx), and its answer cannot be read or used: it must not be done again as if nothing had happened. A message that says "not saved" is wrong then.</summary>
 		public bool IsSavedUnread => Status>=200 && Status<300 && Code=="invalid_answer" && _hashSetSaves.Contains(OperationId);
 
+		public const string CodeRecordBusy="record_busy";
+		///<summary>Another save held the record for as long as the API waits: nothing was written, and the same request may be sent again. Not a refusal of what was sent: what is kept to be sent again after a
+		///503 is kept after this too. Only a claim batch says nothing of an earlier try with it (OpenPmsApiClearinghouse).</summary>
+		public bool IsRecordBusy => Status==409 && Code==CodeRecordBusy;
+
+		///<summary>What staff read for it.</summary>
+		public static string GetBusyText() {
+			return Lans.g("ApiException","Someone else is saving this right now. Nothing was saved. Please try again.");
+		}
+
 		private const string CodeSaveInDoubt="save_in_doubt";
 		///<summary>The API can't say whether it saved: it may have. Not a refusal, though it is a 409: nothing is sent again by itself, and no key of an earlier try helps. The message says where to look first
 		///(GetInDoubtText).</summary>
@@ -83,6 +93,22 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>For a window with words of its own for an API that does not answer: those, but the plain reason when the user is locked.</summary>
 		public string GetNoAnswerText(string textNotAnswering) {
 			return this is ApiUserLockedException ? Message : textNotAnswering;
+		}
+
+		///<summary>What staff read when no answer came, or only one that says that there is none now (502, 503, 504).</summary>
+		public static string GetNotAvailableText() {
+			return Lans.g("ApiException","The OpenPMS API is not available right now. Please try again in a minute.");
+		}
+
+		///<summary>What staff read for a status that comes without words of the API's own.</summary>
+		public static string GetStatusText(string operationId,int status,string requestId) {
+			if(status==502 || status==503 || status==504) {
+				return GetNotAvailableText();
+			}
+			if(status>=500) {
+				return Lans.g("ApiException","The OpenPMS API had an error. Please try again; if it stays, tell your administrator:")+"\r\n"+operationId+", "+status+(requestId=="" ? "" : ", "+requestId);
+			}
+			return "The OpenPMS API answered "+operationId+" with status "+status+".";
 		}
 
 		///<summary>What staff read for save_in_doubt: what may have been done, and where to look before it is done again.</summary>
@@ -195,6 +221,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>LEGACY-SEND: the request, or an earlier try of it, went out before the connection failed, so the API may have done what it asked. False
 		///when no try ever reached the API.</summary>
 		public bool MayHaveReachedApi { get; internal set; }
+		///<summary>The call's own time limit ended it before an answer began.</summary>
+		public bool IsTimeUp { get; internal set; }
 
 		public ApiUnavailableException(string operationId,string message,Exception? inner=null)
 			:base(operationId,0,"","",message,null,inner)

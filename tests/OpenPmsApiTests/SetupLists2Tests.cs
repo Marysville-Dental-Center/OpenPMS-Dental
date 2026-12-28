@@ -198,7 +198,7 @@ namespace OpenPmsApi.Tests {
 			Fake.ETagDeviceSettings="\"other\"";
 			Assert.AreEqual(B.ImagingDeviceSettings.TEXT_CHANGED,Assert.ThrowsExactly<ApplicationException>(() => ImagingDeviceSettingsSave.Save(12,signature,listNew,"x")).Message);
 			Fake.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"record_busy","Busy.");
-			Assert.AreEqual(B.ImagingDeviceSettings.TEXT_LOCKED,Assert.ThrowsExactly<ApplicationException>(() => ImagingDeviceSettingsSave.Save(12,signature,listNew,"x")).Message);
+			Assert.AreEqual(ApiException.GetBusyText(),Assert.ThrowsExactly<ApplicationException>(() => ImagingDeviceSettingsSave.Save(12,signature,listNew,"x")).Message);
 		}
 
 		[TestMethod]

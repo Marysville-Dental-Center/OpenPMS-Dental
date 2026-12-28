@@ -212,7 +212,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Another batch under the same numbers is being taken in: the same one again, or another computer's. Asked again, the API can say which.</summary>
-		private const string CODE_BUSY="record_busy";
+		private const string CODE_BUSY=ApiException.CodeRecordBusy;
 		///<summary>Another batch with these numbers was taken in within the last 14 days. Nothing of this one was kept or sent.</summary>
 		private const string CODE_NUMBER_IN_USE="batch_number_in_use";
 		///<summary>The same batch, asked for before, is still being taken in.</summary>

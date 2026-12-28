@@ -124,7 +124,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 			if(ex is ApiAreaUnavailableException) {
 				return ex.Code==ApiAreaUnavailableException.CODE_NOT_ANSWERING;
 			}
-			return !(ex is ApiConfigurationException) && (ex.Status==0 && ex.Code!="signed_out" || ex.Status==408 || ex.Status==429 || ex.Status>=500);
+			return !(ex is ApiConfigurationException) && (ex.Status==0 && ex.Code!="signed_out" || ex.Status==408 || ex.Status==429 || ex.Status>=500 || ex.IsRecordBusy);
 		}
 
 		private static string GetRefusal(ApiException ex,long employeeNum) {

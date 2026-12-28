@@ -23,6 +23,7 @@ namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class ApiSendAsyncTests {
 		private const string PROBLEM="application/problem+json";
+		private const string TEXT_NOT_AVAILABLE="The OpenPMS API is not available right now. Please try again in a minute.";
 		private const string ITEM="{\"ItemNum\":5,\"Name\":\"Example item\"}";
 		private static readonly Dictionary<string,long> _dictPath=new Dictionary<string,long> { { "ItemNum",5 } };
 
@@ -39,13 +40,13 @@ namespace OpenPmsApi.Tests {
 				("JSON null",new ScriptedAnswer(200,"null")),
 				("nothing",new ScriptedAnswer(200,"")),
 				("not changed",new ScriptedAnswer(304,"")),
-				("bad request",MakeProblem(400,"validation_failed",",\"Errors\":[{\"Field\":\"Name\",\"Message\":\"Too long.\",\"Code\":\"too_long\"}]")),
+				("bad request",MakeProblem(400,"validation_failed",",\"errors\":[{\"field\":\"Name\",\"message\":\"Too long.\",\"code\":\"too_long\"}]")),
 				("unauthorized",MakeProblem(401,"unauthorized")),
 				("forbidden",MakeProblem(403,"not_granted",",\"Permissions\":[\"Setup\"],\"DateLimit\":\"2026-12-01\"")),
 				("not found",MakeProblem(404,"not_found")),
-				("in use",MakeProblem(409,"in_use",",\"References\":[{\"Kind\":\"Appointment\",\"Num\":7,\"Name\":\"Example\"}],\"Count\":3")),
+				("in use",MakeProblem(409,"in_use",",\"references\":[{\"kind\":\"Appointment\",\"num\":7,\"text\":\"an appointment\",\"name\":\"Example\"}],\"count\":3")),
 				("in doubt",MakeProblem(409,"save_in_doubt")),
-				("a question",MakeProblem(409,"question",",\"Question\":{\"Code\":\"auto_code\",\"Text\":\"Change?\",\"Choices\":[{\"Label\":\"Yes\",\"Value\":\"Yes\"}]}")),
+				("a question",MakeProblem(409,"question",",\"question\":{\"code\":\"auto_code\",\"text\":\"Change?\",\"choices\":[{\"label\":\"Yes\",\"value\":\"Yes\"}]}")),
 				("changed elsewhere",MakeProblem(412,"precondition_failed")),
 				("refused",MakeProblem(422,"plan_changed")),
 				("too many",new ScriptedAnswer(429,"") { Headers={ ["Retry-After"]="7" } }),
@@ -54,7 +55,27 @@ namespace OpenPmsApi.Tests {
 			}) {
 				string outcome=AssertSameBothWays(what,TestOperations.CreateItem,() => new[] { answer });
 				StringAssert.Contains(outcome,"requests=1;",what+": an answer, whatever its status, is never asked for again. "+outcome);
+				if(answer.MediaType==PROBLEM) {//else both ways would only be the same in reading nothing of it
+					StringAssert.Contains(outcome,"RequestId=\"req-",what+": the problem was read. "+outcome);
+				}
 			}
+		}
+
+		///<summary>What staff read when the API has no words of its own: for a server that is not there now what to do, and for an error what the administrator needs, in one last line.</summary>
+		[TestMethod]
+		public void AStatusWithoutWords_IsSaidPlainly_AndOnesOwnWordsStay() {
+			foreach(int status in new[] { 502,503,504 }) {
+				string outcome=AssertSameBothWays("status "+status,TestOperations.GetItem,() => new[] { new ScriptedAnswer(status,"") });
+				StringAssert.StartsWith(outcome,"ApiException "+TEXT_NOT_AVAILABLE+" ");
+				StringAssert.Contains(outcome,"\nlog: getTestItem: status="+status+" ");
+			}
+			foreach(string requestId in new[] { "","request-7" }) {
+				ScriptedAnswer scriptedAnswer=requestId=="" ? new ScriptedAnswer(500,"<html>") : new ScriptedAnswer(500,"{\"type\":\"about:blank\",\"title\":\"\",\"status\":500,\"code\":\"internal_error\",\"instance\":\""+requestId+"\",\"detail\":\"\"}") { MediaType=PROBLEM };
+				StringAssert.StartsWith(AssertSameBothWays("an error "+requestId,TestOperations.GetItem,() => new[] { scriptedAnswer }),
+					"ApiException The OpenPMS API had an error. Please try again; if it stays, tell your administrator:\r\ngetTestItem, 500"+(requestId=="" ? "" : ", "+requestId)+" ");
+			}
+			StringAssert.StartsWith(AssertSameBothWays("its own words",TestOperations.GetItem,() => new[] { MakeProblem(503,"example_down") }),
+				"ApiException The title. ");
 		}
 
 		[TestMethod]
@@ -68,7 +89,8 @@ namespace OpenPmsApi.Tests {
 			outcome=AssertSameBothWays("fails once, then refused",TestOperations.CreateItem,() => new[] { ScriptedAnswer.Fail(),MakeProblem(422,"idempotency_mismatch") });
 			StringAssert.Contains(outcome,"earlierTryLost=True");
 			outcome=AssertSameBothWays("fails twice",TestOperations.GetItem,() => new[] { ScriptedAnswer.Fail(),ScriptedAnswer.Fail() });
-			StringAssert.Contains(outcome,"is not answering.");
+			StringAssert.Contains(outcome,"is not answering.");//in the log
+			StringAssert.StartsWith(outcome,"ApiUnavailableException "+TEXT_NOT_AVAILABLE+" ");
 			StringAssert.Contains(outcome,"failing=True");
 			outcome=AssertSameBothWays("a change without a key",TestOperations.UpdateItem,() => new[] { ScriptedAnswer.Fail(),answerItem });
 			StringAssert.Contains(outcome,"requests=1;","It may have been done: never sent again by itself.");
@@ -87,7 +109,9 @@ namespace OpenPmsApi.Tests {
 		public void TheTimeLimit_IsTheSame_BothWays_ForTheAnswerAndInItsMiddle() {
 			TimeSpan timeSpan=TimeSpan.FromMilliseconds(200);
 			string outcome=AssertSameBothWays("no answer",TestOperations.GetItem,() => new[] { ScriptedAnswer.Hang() },x => x.Timeout=timeSpan);
-			StringAssert.Contains(outcome,"did not answer within 0 seconds.");
+			StringAssert.Contains(outcome,"did not answer within 0 seconds.");//in the log
+			StringAssert.StartsWith(outcome,"ApiUnavailableException "+TEXT_NOT_AVAILABLE+" ");
+			StringAssert.Contains(outcome,"IsTimeUp=true");
 			StringAssert.Contains(outcome,"requests=1;","The time is used up: not tried again.");
 			StringAssert.Contains(outcome,"failing=True");
 			outcome=AssertSameBothWays("it stalls",TestOperations.GetItem,() => new[] { new ScriptedAnswer(200,ITEM) { End=BodyEnd.Stalled } },x => x.Timeout=timeSpan);
@@ -196,7 +220,7 @@ namespace OpenPmsApi.Tests {
 			}
 			FakeApiServer fakeApiServerGone=ApiTestKit.StartServer();
 			fakeApiServerGone.Dispose();
-			AssertSameUnavailable(fakeApiServerGone.Address,"is not answering.");
+			AssertSameUnavailable(fakeApiServerGone.Address,TEXT_NOT_AVAILABLE);
 			void AssertSameUnavailable(string address,string expected) {
 				List<string> listMessages=new List<string>();
 				foreach(bool isAsync in new[] { false,true }) {
@@ -424,8 +448,8 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static ScriptedAnswer MakeProblem(int status,string code,string more="") {
-			return new ScriptedAnswer(status,"{\"Type\":\"https://api.example.com/problems/"+code+"\",\"Title\":\"The title.\",\"Status\":"+status+",\"Code\":\""+code+"\",\"Instance\":\"req-"+status
-				+"\",\"Detail\":\"Synthetic detail.\""+more+"}") { MediaType=PROBLEM };
+			return new ScriptedAnswer(status,"{\"type\":\"https://api.example.com/problems/"+code+"\",\"title\":\"The title.\",\"status\":"+status+",\"code\":\""+code+"\",\"instance\":\"req-"+status
+				+"\",\"detail\":\"Synthetic detail.\""+more+"}") { MediaType=PROBLEM };
 		}
 
 		private static ApiTransport MakeTransport(ScriptedHandler scriptedHandler,List<string> listLog,ApiFailFast? apiFailFast,Action<string>? actionLog=null) {

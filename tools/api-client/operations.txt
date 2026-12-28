@@ -218,6 +218,7 @@ listEmailOAuthClients
 setEmailOAuthClientSecret
 allocateEmailAttach
 getEmailAttach
+listEmailAttaches
 createEmailAttach
 deleteEmailAttach
 getEmailAutograph

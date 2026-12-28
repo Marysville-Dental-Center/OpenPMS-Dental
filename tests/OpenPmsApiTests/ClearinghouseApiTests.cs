@@ -122,6 +122,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(Send(out ack,out error),"Not for ever.");
 			Assert.AreEqual(TimeSpan.FromSeconds(130),TimeSpan.FromSeconds(listWaits.Sum(x => x.TotalSeconds)),"Until the first try's key is free.");
 			Assert.AreEqual((OpenPmsApiClearinghouse.MessageNoAnswer,1),(error,countLost),"A try of the same batch may still run: nobody knows.");
+			Assert.IsFalse(error.Contains("Nothing was saved"),"Not said of a batch.");
 			rig.Fake.CountBatchBusy=0;
 			rig.Fake.IsBatchNumberInUse=true;
 			Assert.IsFalse(Send(out ack,out error));

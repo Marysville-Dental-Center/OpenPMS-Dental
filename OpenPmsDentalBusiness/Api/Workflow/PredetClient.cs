@@ -215,7 +215,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(ex.IsMaybeSaved) {
 				return ex.Message;
 			}
-			if(ex.Status==409) {
+			if(ex.Status==409 && !ex.IsRecordBusy) {
 				return "The decision was not saved: a predetermination already sent is not changed here. Right-click it and choose Withdraw to have it "
 					+"withdrawn with the payer.";
 			}
@@ -322,7 +322,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return ReportNotSent(new PredetNotSent { PatNum=predetNotSent.PatNum,PlanNum=predetNotSent.PlanNum,ProcNums=predetNotSent.ProcNums,Reason=PredetReasons.SEND_FAILED,
 					ClaimNum=predetNotSent.ClaimNum,ClearinghouseNum=predetNotSent.ClearinghouseNum },idempotencyKey+"-sf");
 			}
-			catch(ApiException ex) when(ex.Status==403 || ex.Status==404 || ex.Status==409 || ex.Status==422) {
+			catch(ApiException ex) when(ex.Status==403 || ex.Status==404 || (ex.Status==409 && !ex.IsRecordBusy) || ex.Status==422) {
 				ApiLog.Write("PREDET: not sent ("+logText+"); the API refused the report: "+ex.ToLogLine());
 				return PredetReportOutcome.Refused;
 			}

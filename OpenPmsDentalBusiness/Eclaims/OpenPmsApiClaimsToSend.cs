@@ -174,7 +174,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				ApiLog.Write("HELD-CLAIMS: delivery "+deliveryNum.ToString(CultureInfo.InvariantCulture)+" sent ("+(channel??ClearinghouseApiClient.ChannelElectronic)+").");
 				return true;
 			}
-			catch(ApiException ex) when(ex.Status==409) {
+			catch(ApiException ex) when(ex.Status==409 && !ex.IsRecordBusy) {
 				message=MessageAlreadySent;
 			}
 			catch(ApiException ex) {

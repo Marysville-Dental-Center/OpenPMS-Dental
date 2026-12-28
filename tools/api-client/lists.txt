@@ -10,14 +10,14 @@
 AutoCodeItem
 AutoCodeItem.OldCode no longer used, CodeNum has the code
 ChartView
-ChartView.OrionStatusFlags of a customer's own version of Open Dental
+ChartView.OrionStatusFlags of one customer's own version of the program
 Clearinghouse
 Clearinghouse.Password a credential: the windows that need it ask an operation of its own
 Clearinghouse+CommBridge which connection sends, and which clearinghouses the program shows
-Clearinghouse.ClientProgram the program that Legacy Open Dental claims starts after it wrote a file
+Clearinghouse.ClientProgram the program that is started after a file is written, by the program's own sending of claims alone
 Clearinghouse.ModemPort for a connection by modem
 Clearinghouse.LoginID a sign-in: the windows that need it ask an operation of its own
-Clearinghouse.EnableXConnect a choice of Legacy Open Dental claims
+Clearinghouse.EnableXConnect a choice of the program's own sending of claims
 Ebill
 Ebill.ElectUserName a sign-in: the windows that need it ask an operation of its own
 Ebill.ElectPassword a credential
@@ -39,14 +39,14 @@ PatFieldDef.PickList no longer used, the items are patfieldpickitem
 ProcButtonItem
 ProcButtonItem.OldCode no longer used, CodeNum has the code
 Program
-Program.IsDisabledByHq from Open Dental's servers, which the program does not ask
-Program.CustErr from Open Dental's servers, which the program does not ask
+Program.IsDisabledByHq from the vendor's servers, which the program does not ask
+Program.CustErr from the vendor's servers, which the program does not ask
 ProviderErx
-ProviderErx.PatNum of Open Dental's own office
-ProviderErx.IsSentToHq of Open Dental's own office
+ProviderErx.PatNum of the vendor's own office
+ProviderErx.IsSentToHq of the vendor's own office
 ProviderErx.UserId of the prescribing service: its windows ask an operation of their own
 ProviderErx.AccountId of the prescribing service: its windows ask an operation of their own
-ProviderErx.RegistrationKeyNum of Open Dental's own office
+ProviderErx.RegistrationKeyNum of the vendor's own office
 UserGroup
 UserGroup.UserGroupNumCEMT the number in the central manager's own database: only that program uses it
 UserGroup+IsFromCentralManager whether there is such a number

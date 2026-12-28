@@ -56,7 +56,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				SetupListsApi.GetSession().Send<ProgramSettingsChanged>(new ApiCall(ApiOperations.UpdateUserProgramSetting) { Body=jsonObject });
 				return true;
 			}
-			catch(ApiException ex) when(ex.Status==409 || ex.Status==412) {
+			catch(ApiException ex) when((ex.Status==409 && !ex.IsRecordBusy) || ex.Status==412) {
 				return false;
 			}
 		}

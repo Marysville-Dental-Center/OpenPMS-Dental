@@ -16,7 +16,6 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private const string LAN="Ledger";
 		public const string Yes="Yes";
 		public const string CodeSaveStopped="save_stopped";
-		public const string CodeRecordBusy="record_busy";
 		///<summary>The save stopped before its payment, adjustment or saved card was there, and the same user then entered one for the same patient: a person says whether it is the same one.</summary>
 		public const string CodeEnteredSince="entered_since";
 		///<summary>Only the request has what is still to be written: it is sent again.</summary>
@@ -179,6 +178,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiSession apiSession=GetSession();
 			string signature=GetSignature(apiOperation,pathValues);
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			bool isAgain=apiKeptSave?.Signature==signature;
 			try {
 				if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 					apiKeptSave=new ApiKeptSave(signature,funcReadETag(),new JsonObject());
@@ -198,7 +198,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			catch(ApiException ex) when(ex.Status==404) {
 				apiSession.KeptSaves.Forget(saved);
 			}
-			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {
+			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && !(ex.IsRecordBusy && (isAgain || ex.IsEarlierTryLost))) {//busy: an earlier try may still have stopped part-way
 				apiSession.KeptSaves.Forget(saved);
 				throw;
 			}
@@ -206,7 +206,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Whether a save of this object got no answer, or stopped part-way: it may have been done, or done in part. Asked when a window closes without saving.</summary>
 		public static bool IsUnfinished(object saved) {
-			return IsOn() && (ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)().KeptSaves.Get(saved)!=null;
+			return IsOn() && (ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)().KeptSaves.IsMaybeDone(saved);
 		}
 
 		public static Dictionary<string,long> Path(string name,long key) {
@@ -309,8 +309,6 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				case CodeEnteredSince:
 					return Lans.g(LAN,"This was not saved: another one was entered for this patient since the first try, and it may be the same one. Look at the account. If it is there, close this window "
 						+"without saving.");
-				case CodeRecordBusy:
-					return Lans.g(LAN,"This family's account is being saved by someone else at the moment. Nothing was saved. Try again.");
 			}
 			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
 				return apiException.Message+"\r\n\r\n"+Lans.g(LAN,"It may have been saved all the same, or in part. Press the same button again: nothing is saved twice. If you close "

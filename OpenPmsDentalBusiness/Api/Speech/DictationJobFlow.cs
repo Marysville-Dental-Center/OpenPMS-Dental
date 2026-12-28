@@ -676,7 +676,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				try {
 					return _options.Client.RetryJob(jobNum);
 				}
-				catch(ApiException ex) when(ex.Status==409) {
+				catch(ApiException ex) when(ex.Status==409 && !ex.IsRecordBusy) {
 					return _options.Client.GetJob(jobNum);//no longer Failed: another computer retried it
 				}
 			},StartWaiting,"The dictation could not be sent again");

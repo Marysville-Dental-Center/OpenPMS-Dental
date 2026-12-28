@@ -294,7 +294,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>The API said no, to what was sent: it is there, and another request can be taken.</summary>
 		private static bool IsRefusal(ApiException apiException) {
 			return !(apiException is SetupLists.ApiConfirmDeclinedException) && apiException.Status>=400 && apiException.Status<500 && apiException.Status!=401
-				&& apiException.Status!=429 && !apiException.IsSaveInDoubt;
+				&& apiException.Status!=429 && !apiException.IsSaveInDoubt && !apiException.IsRecordBusy;//busy: the patient's others would wait as long, one after the other
 		}
 
 		///<summary>Stores the new procedure of an open Edit Procedure window before its Save, for what needs its number (a referral, an estimate, an adjustment): as a planned
@@ -440,7 +440,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				}
 				catch(ApiException ex) {
 					proceduresEntered.Refused.Add((procedure,ex));
-					if(ex.Status==0 || ex.Status>=500 || ex.Status==401) {//away: neither can the others be entered
+					if(ex.Status==0 || ex.Status>=500 || ex.Status==401 || ex.IsRecordBusy) {//away, or the patient is being saved by someone else: neither can the others be entered
 						proceduresEntered.Refused.AddRange(listLeft.Skip(i+1).Select(x => (x,ex)));
 						break;
 					}

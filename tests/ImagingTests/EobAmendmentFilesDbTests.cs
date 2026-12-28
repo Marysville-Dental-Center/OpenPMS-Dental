@@ -946,7 +946,7 @@ namespace ImagingTests {
 		}
 
 		///<summary>S0-6 step 2: the old 2020 Images module is gone with its start-up choice and its Setup check box. Only the convert scripts, which
-		///add and reset the preference row, and Pref.cs, which keeps the PrefName because they name it, may still name it. The row stays in the
+		///add and reset the preference row, Pref.cs, which keeps the PrefName because they name it, and the list of all preferences' names made from the API's specification may still name it. The row stays in the
 		///database and nothing reads it, so a database with the option on simply gets the current Images module.</summary>
 		[TestMethod]
 		public void OldImagesModule_Removed_OnlyTheConvertScriptsAndPrefCsNameIt() {
@@ -968,7 +968,9 @@ namespace ImagingTests {
 				string fileName=Path.GetFileName(path);
 				bool isConvertScript=Regex.IsMatch(fileName,@"^ConvertDatabases\d*\.cs$",RegexOptions.IgnoreCase);
 				bool isPrefCs=SamePath(path,Path.Combine(root,"OpenPmsDentalBusiness","TableTypes","Pref.cs"));
-				if(isConvertScript || isPrefCs) {
+				//The names and numbers of the preferences, generated from the specification: a row that a database holds must have a name there. Nothing reads the option.
+				bool isNamesOfApi=SamePath(path,Path.Combine(root,"OpenPmsDentalBusiness","Api","Generated","ApiRowTables.g.cs"));
+				if(isConvertScript || isPrefCs || isNamesOfApi) {
 					continue;
 				}
 				if(regexNames.IsMatch(File.ReadAllText(path))) {

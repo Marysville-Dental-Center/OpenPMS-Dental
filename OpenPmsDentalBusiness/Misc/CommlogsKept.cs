@@ -173,7 +173,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				catch(ApiException ex) {
 					ApiLog.Write("MA-ROUTE-TASKS: a commlog kept at closing was not saved: "+ex.ToLogLine());
-					if(ex.Status>=400 && ex.Status<500) {//refused: the user sees it
+					if(ex.Status>=400 && ex.Status<500 && !ex.IsRecordBusy) {//refused: the user sees it
 						listLeft.Add(commlogKept);
 					}
 				}

@@ -454,7 +454,7 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				catch(ApiConnectionFailedException ex) {
 					ApiUnavailableException apiUnavailableException=new ApiUnavailableException(apiOperation.OperationId,ex.Message,ex.InnerException) {
-						MayHaveReachedApi=mayHaveReachedApi || !Eclaims.ClaimHandOver.IsNotReached(ex) };
+						MayHaveReachedApi=mayHaveReachedApi || !Eclaims.ClaimHandOver.IsNotReached(ex),IsTimeUp=ex.IsTimeUp };
 					_actionLog(apiUnavailableException.ToLogLine()+(ex.Reason=="" ? "" : " "+ex.Reason));
 					_apiFailFast?.NoteFailure();
 					throw apiUnavailableException;
@@ -628,8 +628,7 @@ namespace OpenPmsDentalBusiness.Api {
 				throw ConnectionFailed(apiOperation,ex);
 			}
 			catch(OperationCanceledException ex) when(cancellationTokenSource.IsCancellationRequested) {
-				throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" did not answer within "+(int)timeout.TotalSeconds+" seconds.","",
-					false,ex);
+				throw new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"did not answer within "+(int)timeout.TotalSeconds+" seconds.",false,ex) { IsTimeUp=true };
 			}
 			_apiFailFast?.NoteSuccess();//an answer, whatever its status
 			using(httpResponseMessage) {
@@ -650,7 +649,7 @@ namespace OpenPmsDentalBusiness.Api {
 						+" could not be unpacked.",ex));
 				}
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException) {
-					throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" stopped while answering.","",false,ex);
+					throw new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"stopped while answering.",false,ex);
 				}
 				try {
 					return funcRead(httpResponseMessage,arrayAnswer);
@@ -683,11 +682,14 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			return new ApiMedia(status,mediaType.ToLowerInvariant(),arrayAnswer);
 		}
-		///<summary>API-0b: the texts are ApiTls.DescribeConnectionFailure's (DataConnectionBase), which the connection settings tool's Test uses too.
-		///</summary>
+		///<summary>API-0b: the texts are ApiTls.DescribeConnectionFailure's (DataConnectionBase), which the connection settings tool's Test uses too. Of a server that is only not there now, staff read
+		///what they read for every missing answer; what has to be set right (the name, a certificate) is said as it is.</summary>
 		private ApiConnectionFailedException ConnectionFailed(ApiOperation apiOperation,HttpRequestException ex) {
 			string message=ApiTls.DescribeConnectionFailure(ex,Address.ToString(),_apiServerCertificateValidator?.CertificateCheck,out string reason,
 				out bool isRetryable);
+			if(isRetryable) {
+				return new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"is not answering. "+ex.HttpRequestError,true,ex);
+			}
 			return new ApiConnectionFailedException(message,reason,isRetryable,ex);
 		}
 
@@ -843,7 +845,10 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status==409 && code=="save_in_doubt") {//no refusal: the message, which every window shows, says so and where to look
 				throw Fail(new ApiException(apiOperation.OperationId,status,code,requestId,ApiException.GetInDoubtText(apiOperation.OperationId),retryAfterSeconds));
 			}
-			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
+			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : ApiException.GetStatusText(apiOperation.OperationId,status,requestId);
+			if(status==409 && code==ApiException.CodeRecordBusy && !HasOwnBusyText(apiOperation)) {
+				message=ApiException.GetBusyText();
+			}
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
 				string detailInUse=GetUserDetail(apiOperation,status,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
 				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count) {
@@ -915,6 +920,13 @@ namespace OpenPmsDentalBusiness.Api {
 		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,
 			ApiOperations.RetryClaim.OperationId };
 
+		///<summary>Operations whose record_busy means more than the common one, so the API says it: a claim batch, of which an earlier try may have been taken, with the other calls of the program's own sends; a claim from
+		///which a procedure was taken away meanwhile; fees that a fee tool is changing.</summary>
+		private static bool HasOwnBusyText(ApiOperation apiOperation) {
+			return apiOperation==ApiOperations.SubmitClearinghouseBatch || apiOperation==ApiOperations.SplitClaim || apiOperation==ApiOperations.SplitEraClaim
+				|| apiOperation==ApiOperations.SaveFees || ApiClaims.OperationIdsLegacySending.Contains(apiOperation.OperationId);
+		}
+
 		///<summary>What a refused send says only in its detail: what the claim's earlier send is at (already_sent, specification 4e7c43a), which claims were received or held meanwhile, for which procedures the provider has to complete the
 		///attachments, how a claim that waits for its seat goes, and the program's own refusals ("This carrier is marked to not receive e-claims."), whose title is "The claim cannot be sent" for all
 		///of them. Not when the problem lists each claim's missing data: those lines are shown (ClaimsSendRouted.GetRefusalText).</summary>
@@ -929,6 +941,9 @@ namespace OpenPmsDentalBusiness.Api {
 		private static string GetUserDetail(ApiOperation apiOperation,int status,string code,Problem? problem) {
 			if(CodesWithUserDetail.Contains(code)) {
 				return CleanLines(problem?.Detail,1000);
+			}
+			if(status==409 && code==ApiException.CodeRecordBusy && !HasOwnBusyText(apiOperation)) {
+				return "";//the same words for every save (ApiException.GetBusyText)
 			}
 			if(status>=500 || code=="") {
 				return "";
@@ -1296,12 +1311,12 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(HttpRequestException ex) {
 				ApiConnectionFailedException apiConnectionFailedException=ConnectionFailed(apiOperation,ex);
 				_apiFailFast?.NoteFailure();
-				throw Fail(new ApiUnavailableException(apiOperation.OperationId,apiConnectionFailedException.Message,ex));
+				throw Fail(new ApiUnavailableException(apiOperation.OperationId,apiConnectionFailedException.Message,ex),apiConnectionFailedException.Reason);
 			}
 			catch(OperationCanceledException ex) when(!cancellationToken.IsCancellationRequested) {
 				_apiFailFast?.NoteFailure();
-				throw Fail(new ApiUnavailableException(apiOperation.OperationId,"The OpenPMS API at "+Address+" did not answer within "
-					+(int)DefaultTimeout.TotalSeconds+" seconds.",ex));
+				throw Fail(new ApiUnavailableException(apiOperation.OperationId,ApiException.GetNotAvailableText(),ex) { IsTimeUp=true },
+					"did not answer within "+(int)DefaultTimeout.TotalSeconds+" seconds.");
 			}
 			_apiFailFast?.NoteSuccess();//an answer, whatever its status
 			int status=(int)httpResponseMessage.StatusCode;
@@ -1325,7 +1340,7 @@ namespace OpenPmsDentalBusiness.Api {
 					if(!cancellationToken.IsCancellationRequested) {
 						_apiFailFast?.NoteFailure();
 					}
-					throw Fail(new ApiUnavailableException(apiOperation.OperationId,"The OpenPMS API at "+Address+" stopped while answering.",ex));
+					throw Fail(new ApiUnavailableException(apiOperation.OperationId,ApiException.GetNotAvailableText(),ex),"stopped while answering.");
 				}
 				//A failure status: problem details to an ApiException, as for every other call.
 				ReadAnswer<ApiEmpty>(apiCall,httpResponseMessage,arrayAnswer,"");
@@ -1334,8 +1349,8 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
-		private ApiException Fail(ApiException apiException) {
-			_actionLog(apiException.ToLogLine());
+		private ApiException Fail(ApiException apiException,string reason="") {
+			_actionLog(apiException.ToLogLine()+(reason=="" ? "" : " "+reason));
 			return apiException;
 		}
 
@@ -1365,6 +1380,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private sealed class ApiConnectionFailedException:Exception {
 			public bool IsRetryable { get; }
 			public string Reason { get; }
+			public bool IsTimeUp { get; set; }
 
 			public ApiConnectionFailedException(string message,string reason,bool isRetryable,Exception inner):base(message,inner) {
 				Reason=reason;

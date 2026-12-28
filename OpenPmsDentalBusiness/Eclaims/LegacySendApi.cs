@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private const int REASON_MAX=255;
 		public const string CodeIdempotencyMismatch="idempotency_mismatch";
 		///<summary>409, after about 10 seconds: another request holds what this one needs. Nothing was written.</summary>
-		public const string CodeBusy=Api.Ledger.LedgerCalls.CodeRecordBusy;
+		public const string CodeBusy=ApiException.CodeRecordBusy;
 		///<summary>How often a busy API is asked at once; it waits by itself each time.</summary>
 		public const int BusyTries=4;
 

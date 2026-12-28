@@ -215,9 +215,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return body;
 		}
 
-		///<summary>The API, or the folder of the images, could not be reached: nobody has to decide anything, and the image is sent again by itself.</summary>
+		///<summary>The API, or the folder of the images, could not be reached, or someone else is saving the same: nobody has to decide anything, and the image is sent again by itself.</summary>
 		public static bool IsToWait(ApiException apiException) {
-			return apiException.Status==0 || apiException.Status==502 || apiException.Status==503 || apiException.Status==504;
+			return apiException.Status==0 || apiException.Status==502 || apiException.Status==503 || apiException.Status==504 || apiException.IsRecordBusy;
 		}
 
 		#region Retake, the slot's rotation, the log

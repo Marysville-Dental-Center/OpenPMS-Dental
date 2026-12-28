@@ -169,8 +169,9 @@
 # To 815552e with the amounts of an ERA that can't be read, by their names (UnknownAmounts), and the parts of a message that can't (Unreadable).
 # To e32c7c6 with the audit trail (getAuditTrail, getRecordAuditTrail) and the prescribing service through the API (refreshErx, openErxPage, shareErxMedicationHistory, testErxClinic, registerErxClinic),
 # or its keys for a workstation that asks it itself (showErxCredentials).
+# To c985b66 with what a save is answered that waits for another save of the same record (409 record_busy).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=e32c7c67930b8a067ed50bb0aa23e9292c523b0d
+commit=c985b66762daa0b5935f0d66715f4fafe72eb456
 version=1.0.0-draft
-bundle-sha256=5732010d1ae90fecb54f362c918192a089194adb51e4feaa85bd9ee1a5fa2083
+bundle-sha256=da5ab70d06dde926a84331b5f4166b5fd51215a4fb40bc7745a08659c2501de6

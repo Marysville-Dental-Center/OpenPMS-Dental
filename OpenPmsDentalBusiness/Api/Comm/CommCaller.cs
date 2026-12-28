@@ -309,7 +309,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				if(ex.Status==403) {
 					return CallerView.NotAllowed;
 				}
-				return ex is ApiUnavailableException && ex.Message.Contains("did not answer within") ? CallerView.TimedOut : CallerView.Unavailable;
+				return (ex as ApiUnavailableException)?.IsTimeUp==true ? CallerView.TimedOut : CallerView.Unavailable;
 			}
 		}
 	}

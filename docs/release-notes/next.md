@@ -279,6 +279,15 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   accounts and when each was sent: Yes sends all that are selected, No leaves these out and sends the others, Cancel sends none.
 - An adjustment of the stock, a copied schedule or another save without a window of its own that got no answer is not made twice when the same is pressed again within ten minutes, before anything else is saved.
 
+### When the OpenPMS API can't be reached
+
+- Open PMS says plainly that the OpenPMS API is not available right now and to try again in a minute. If the API has an error of its own, the message ends with one short line for your administrator.
+
+### Two people saving the same record
+
+- When another computer is saving the same record for longer than the OpenPMS API waits, Open PMS says `Someone else is saving this right now. Nothing was saved. Please try again.` What you typed stays in the window,
+  and pressing the button again saves it once.
+
 ### Computers in another time zone than the practice
 
 ([port note](../port-notes/API-CLOCK.md))

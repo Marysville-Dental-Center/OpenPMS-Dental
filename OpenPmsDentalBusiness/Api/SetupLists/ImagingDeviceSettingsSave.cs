@@ -10,10 +10,8 @@ using DbImagingDeviceSettings=OpenPmsDentalBusiness.ImagingDeviceSettings;
 namespace OpenPmsDentalBusiness.Api.SetupLists {
 	///<summary>ImagingDeviceSettings.Save, once routed.</summary>
 	public static class ImagingDeviceSettingsSave {
-		private const string CODE_BUSY="record_busy";
-
 		///<summary>Replaces the device's settings. signatureLoaded, the signature of the rows the window loaded, is the API's ETag. Throws an
-		///ApplicationException with the words Capture settings knows (TEXT_CHANGED, TEXT_LOCKED), and with the API's own for any other refusal, as that
+		///ApplicationException with the words Capture settings knows (TEXT_CHANGED), and with the API's own for any other refusal, as that
 		///window shows an ApplicationException and stays open.</summary>
 		public static void Save(long imagingDeviceNum,string signatureLoaded,List<ImagingDeviceSetting> listSettings,string logText) {
 			SaveImagingDeviceSettingsRequest saveImagingDeviceSettingsRequest=new SaveImagingDeviceSettingsRequest {
@@ -29,9 +27,6 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			catch(ApiPreconditionFailedException) {
 				throw new ApplicationException(Lans.g("ImagingDeviceSettings",DbImagingDeviceSettings.TEXT_CHANGED));
-			}
-			catch(ApiException ex) when(ex.Code==CODE_BUSY) {
-				throw new ApplicationException(Lans.g("ImagingDeviceSettings",DbImagingDeviceSettings.TEXT_LOCKED));
 			}
 			catch(ApiException ex) {
 				throw new ApplicationException(ex.Message,ex);
