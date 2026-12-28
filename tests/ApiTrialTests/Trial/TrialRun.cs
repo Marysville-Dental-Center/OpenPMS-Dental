@@ -747,7 +747,8 @@ namespace ApiTrialTests {
 			}
 			sideResult.End=DateTime.Now;
 			sideResult.Said=new List<string> { JoinSaid(listSaid.Where(x => !trialRace.IsSaidAfterOnly || x.Contains(SideHost.FAILED,StringComparison.Ordinal)
-				|| x.StartsWith("Refused with",StringComparison.Ordinal) || x.StartsWith("Closed with",StringComparison.Ordinal)).Concat(listSaidAfter)) };
+				|| x.StartsWith("Refused with",StringComparison.Ordinal) || x.StartsWith("Closed with",StringComparison.Ordinal)
+				|| x.Contains("changed on another computer",StringComparison.Ordinal)).Concat(listSaidAfter)) };
 			List<string> listChanged=databaseWatcher.FindChanged();
 			_hashSetChangedSinceReset.UnionWith(listChanged);
 			databaseWatcher.AddChanges(sideResult,listChanged);

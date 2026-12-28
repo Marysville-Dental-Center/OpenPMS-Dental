@@ -87,3 +87,9 @@ A new chart is merged into an old one	Value	patient	Bal*	0	70	SERVED 23
 A new chart is merged into an old one whose guarantor is 0	Deleted	famaging				SERVED 3
 An old chart is merged into a new one	Value	patient	EstBalance	70	0	SERVED 26
 A claim is saved while its patient's chart is merged	Value	claim	IsProsthesis	I	N	SERVED 29
+A patient is saved while their chart is merged	Value	patient	City	Springfield	Salem	SERVED 30
+A patient is saved while their chart is merged	Added	securitylog		PermType=108,*LogText=Patient city changed from 'Salem' to 'Springfield'*		SERVED 30
+A patient is saved while their chart is merged	Said	said	1	*The merged chart: Archived, city Springfield*	*Refused with ApiPreconditionFailedException: This patient was changed on another computer. Close it and open it again to see the change.*The merged chart: Archived, city Salem*	SERVED 30
+A claim is saved while its patient's chart is merged	Value	claim	ClaimNote	First		SERVED 30
+A claim is saved while its patient's chart is merged	Added	securitylog		PermType=150,*LogText=Claim saved for patient*		SERVED 30
+A claim is saved while its patient's chart is merged	Said	said	1	Closed with: OK*The claim's note: First*	Closed with: Cancel*This item was changed on another computer. Close it and open it again to see the change.*The claim's note: ;*	SERVED 30
