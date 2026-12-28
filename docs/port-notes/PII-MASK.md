@@ -5,9 +5,9 @@ Design: [private-fields-on-screens.md](../specs/private-fields-on-screens.md) (t
 
 ## Condition of the release
 
-**The OpenPMS API the release is pinned to must accept the 13 new places** in the `Place` of `logPatientFieldView` and `showPatientField`: `AppointmentEdit`, `InsVerificationList`, `FormImport`, `OutstandingInsClaims`, `AdvertisingPatientList`, `MedLabEdit`,
+**The OpenPMS API the release is pinned to must accept the 12 new places** in the `Place` of `logPatientFieldView` and `showPatientField`: `AppointmentEdit`, `InsVerificationList`, `FormImport`, `AdvertisingPatientList`, `MedLabEdit`,
 `Infobutton`, `ScreeningEdit`, `CloneAdd`, `ReferralEdit`, `PatientEmailShared`, `PatientStatusTool`, `EhrPatientList`. With an API that does not, View on those screens is refused wherever patients are saved through the API, and the value stays masked. It is
-deployed before the program, as always.
+deployed before the program, as always. A 13th, `OutstandingInsClaims`, isn't sent any more (below); the API may keep it.
 
 ## Differences from Open Dental
 
@@ -19,6 +19,8 @@ deployed before the program, as always.
 - A message or a report as its text is masked by the right alone and never withheld: X12, HL7 and a collection agency's message by their fields, everything else by pattern, because whoever sends claims must be able to read why one was refused
   ([section 2a](../specs/private-fields-on-screens.md#2a-the-text-of-a-message-or-a-report)).
 - The reports whose fields staff choose (Patients - Raw, Referrals - Raw, those of the Recall and Confirmation lists) offer no column and no condition on a field the user may not see, and refuse to run one that comes about otherwise.
+- Outstanding Insurance Claims shows both birth dates whole on the screen as well, for whoever may run the report, as in Open Dental: no mask, no View and no line in the Audit Trail (owner, 2026-12-28: "Yes, on the screen too (Recommended)").
+  A date that is missing is blank there, no longer 1/1/0001.
 - Central Manager has no View: a look would be written to the Audit Trail of the wrong database.
 
 ## Tests

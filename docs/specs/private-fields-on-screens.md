@@ -48,7 +48,7 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 | Appointments, the boxes of the schedule | birth date | no: Edit Appointment has it |
 | Insurance Verification List | the subscriber's birth date and number, the patient's birth date | in the box |
 | Import Form | the patient's own value; what the patient wrote is shown | right-click |
-| Outstanding Insurance Claims | both birth dates, in the list and below it | right-click, in the box |
+| Outstanding Insurance Claims | nothing: both birth dates are whole for whoever may run the report, in the list and below it (owner, 2026-12-28) | - |
 | Advertising patient list, Patients Sharing an E-mail Address, Patient Status Setter, the EHR's patient lists | birth date | right-click |
 | MedLab Edit, Infobutton, Edit Screening, Add Clone | birth date | in the box |
 | Edit Referral of a patient | number | button beside the box |
@@ -61,7 +61,7 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 | A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
 | Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
 
-**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b), a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
+**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
 Query, the texts on a mount of images; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
 
 ## 3a. Fields that staff choose
@@ -74,7 +74,8 @@ is what the first two are for. Select Patient finds a patient by a birth date or
 
 ## 3b. Capitation Utilization
 
-The one report page that shows a Social Security number, the subscriber's (owner, 2026-12-28). For a user without the right it is masked in the form in which it is stored (`xxxxx1234`, `xxx-xx-1234`; one of fewer than five characters whole), on the page, on paper and in the exported file, as all three are one table; by the right alone, since a report has no View. Birth dates in reports stay.
+The one report page that shows a Social Security number, the subscriber's (owner, 2026-12-28). For a user without the right it is masked in the form in which it is stored (`xxxxx1234`, `xxx-xx-1234`; one of fewer than five characters whole), on the page, on paper and in the exported file, as all three are one table; by the right alone, since a report has no View. Birth dates in fixed reports stay for whoever may run them:
+Birthdays, Appointments, Outstanding Insurance Claims (also on the screen), Capitation Utilization, Patient Notes, Raw Population Data and Raw Screening Data (owner, 2026-12-28).
 
 ## 4. A new screen
 
@@ -83,8 +84,8 @@ It shows the values through `PatientFieldShown`, or `Patients.GetBirthdateShown`
 ## 5. With the OpenPMS API
 
 Showing a value writes its line through `logPatientFieldView` once patients are saved through the API. Its `Place` names the window, so the API takes each place of `PatientImports.FieldViewPlace` before the program sends it: `AppointmentEdit`, `InsVerificationList`,
-`FormImport`, `OutstandingInsClaims`, `AdvertisingPatientList`, `MedLabEdit`, `Infobutton`, `ScreeningEdit`, `CloneAdd`, `ReferralEdit`, `PatientEmailShared`, `PatientStatusTool`, `EhrPatientList`, beside the four it has. A place it does not know is refused, and the
-value stays masked. When a screen is read through the API, its answer carries the masked value and View asks `showPatientField` (the same `Place`). A referral and a screening keep a value of their own, which can differ from the patient's: there View sends `ReferralNum` or
+`FormImport`, `AdvertisingPatientList`, `MedLabEdit`, `Infobutton`, `ScreeningEdit`, `CloneAdd`, `ReferralEdit`, `PatientEmailShared`, `PatientStatusTool`, `EhrPatientList`, beside the four it has. A place it does not know is refused, and the
+value stays masked. (`OutstandingInsClaims` was planned as one; that window masks nothing, so the program never sends it, and the API may keep it.) When a screen is read through the API, its answer carries the masked value and View asks `showPatientField` (the same `Place`). A referral and a screening keep a value of their own, which can differ from the patient's: there View sends `ReferralNum` or
 `ScreenNum`, and the answer is that row's value.
 
 ## 6. Tests

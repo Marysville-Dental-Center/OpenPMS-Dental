@@ -59,7 +59,6 @@ namespace OpenPmsDentalBusiness {
 				PatientImports.FieldViewPlace.AppointmentEdit => "Edit Appointment",
 				PatientImports.FieldViewPlace.InsVerificationList => "Insurance Verification List",
 				PatientImports.FieldViewPlace.FormImport => "Import Form",
-				PatientImports.FieldViewPlace.OutstandingInsClaims => "Outstanding Insurance Claims",
 				PatientImports.FieldViewPlace.AdvertisingPatientList => "Advertising Patient List",
 				PatientImports.FieldViewPlace.MedLabEdit => "MedLab Edit",
 				PatientImports.FieldViewPlace.Infobutton => "Infobutton",

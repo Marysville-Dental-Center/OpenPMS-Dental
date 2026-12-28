@@ -64,33 +64,16 @@ namespace BPROCTests {
 							WindowRig.Set(formInsVerificationList,"_insVerifyGridObjectRowSelected",insVerifyGridObject);
 							typeof(FormInsVerificationList).GetMethod("FillDisplayInfo",FLAGS)!.Invoke(formInsVerificationList,new object[] { insVerifyGridObject });
 						});
-						using FormRpOutstandingIns formRpOutstandingIns=new FormRpOutstandingIns();
-						Draw(formRpOutstandingIns,Name("2-outstanding-insurance-claims"),percent,() => {
-							RpOutstandingIns.OutstandingInsClaim outstandingInsClaim=new RpOutstandingIns.OutstandingInsClaim { CarrierName="Sample Dental Plan",CarrierPhone="(555)555-0140",
-								PatLName="Sample",PatFName="Jane",PatMiddleI="",PatNum=patient.PatNum,PatDOB=patient.Birthdate,SubDOB=patient.Birthdate,SubName="Sample, Jane",SubID="000-1",GroupName="Sample group",
-								GroupNum="100",ClaimType="P",DateService=new DateTime(2026,10,1),DateSent=new DateTime(2026,10,2),ClaimFee=120 };
-							outstandingInsClaim.GetType().GetField("SubPatNum")?.SetValue(outstandingInsClaim,patient.PatNum);
-							GridOD gridOD=WindowRig.Get<GridOD>(formRpOutstandingIns,"gridMain");
-							gridOD.BeginUpdate();
-							GridRow gridRow=new GridRow { Tag=outstandingInsClaim };
-							for(int i=0;i<gridOD.Columns.Count;i++) {
-								gridRow.Cells.Add(i==0 ? "Sample Dental Plan" : "");
-							}
-							gridOD.ListGridRows.Add(gridRow);
-							gridOD.EndUpdate();
-							gridOD.SetSelected(gridOD.ListGridRows.Count-1);
-							WindowRig.Call(formRpOutstandingIns,"RefreshSelectedInfo");
-						});
 						using FormMedLabEdit formMedLabEdit=new FormMedLabEdit { PatCur=patient,ListMedLabs=new List<MedLab> { medLab } };
-						Draw(formMedLabEdit,Name("3-medlab"),percent);
+						Draw(formMedLabEdit,Name("2-medlab"),percent);
 						using FormInfobutton formInfobutton=new FormInfobutton { PatientCur=patient.Copy() };
-						Draw(formInfobutton,Name("4-infobutton"),percent);
+						Draw(formInfobutton,Name("3-infobutton"),percent);
 						using FormScreenEdit formScreenEdit=new FormScreenEdit { ScreenGroupCur=new ScreenGroup { Description="Sample school" },ScreenPatCur=new ScreenPat { PatNum=patient.PatNum },
 							ScreenCur=new OpenPmsDentalBusiness.Screen { Birthdate=patient.Birthdate,Age=42,Comments="" } };
-						Draw(formScreenEdit,Name("5-edit-screening"),percent);
+						Draw(formScreenEdit,Name("4-edit-screening"),percent);
 						using FormCloneAdd formCloneAdd=new FormCloneAdd(patient);
-						Draw(formCloneAdd,Name("6-add-clone"),percent);
-						DrawReferral(patient.PatNum,Name("7-edit-referral"),percent);
+						Draw(formCloneAdd,Name("5-add-clone"),percent);
+						DrawReferral(patient.PatNum,Name("6-edit-referral"),percent);
 					});
 				}
 			}
@@ -99,7 +82,7 @@ namespace BPROCTests {
 				Prefs.UpdateBool(PrefName.PatientSSNMasked,isSsnMasked);
 				Prefs.RefreshCache();
 			}
-			Assert.AreEqual(14,Directory.GetFiles(folder,"*.png").Length);
+			Assert.AreEqual(12,Directory.GetFiles(folder,"*.png").Length);
 		}
 
 		private static void Draw(FormODBase form,string path,int percent,Action? actionShown=null) {

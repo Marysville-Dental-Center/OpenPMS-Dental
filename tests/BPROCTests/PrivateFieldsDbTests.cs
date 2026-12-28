@@ -1,10 +1,13 @@
 ﻿// PII-MASK (docs/specs/private-fields-on-screens.md): birth dates and Social Security numbers are masked on every screen for a user without the right; View shows one and writes its line;
-// a window that opened with a mask saves the whole value; paper, files and what is stored are never masked, but for the number in Capitation Utilization. Synthetic data only.
+// a window that opened with a mask saves the whole value; paper, files and what is stored are never masked, but for the number in Capitation Utilization. Outstanding Insurance Claims is the exception
+// on the screen. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Drawing;
+using System.Drawing.Printing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -746,6 +749,71 @@ namespace BPROCTests {
 		}
 		#endregion Raw reports
 
+		#region Outstanding Insurance Claims
+		///<summary>The one window that shows birth dates whole to a user without the right (owner, 2026-12-28): in its list, in the boxes below it, on paper and in the file, with no View and no line in the Audit Trail.</summary>
+		[TestMethod]
+		public void OutstandingInsuranceClaims_ShowsBothBirthDatesWhole_WithoutTheRight() {
+			string carrierName="Example Mutual "+Guid.NewGuid().ToString("N").Substring(0,8);
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(carrierName).CarrierNum);
+			Patient patientSubscriber=PatientT.CreatePatient(lName:"Sample",fName:"Pat",birthDate:new DateTime(1951,2,3));
+			InsSub insSub=InsSubT.CreateInsSub(patientSubscriber.PatNum,insPlan.PlanNum);
+			DateTime dateSent=DateTime.Today.AddDays(-60);
+			Claims.Insert(new Claim { PatNum=_patient.PatNum,PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum,ClaimStatus="S",ClaimType="P",DateService=dateSent,DateSent=dateSent,DateSentOrig=dateSent,ClaimFee=100 });
+			SignInWithoutTheRights();
+			SetPrefs(true,true);
+			(string shown,string file,string page) readWithout=ReadOutstanding(carrierName);
+			Assert.AreEqual(DOB+" 2/3/1951|"+DOB+" 2/3/1951",readWithout.shown,"The list and the boxes.");
+			StringAssert.Contains(readWithout.file,DOB+"\t2/3/1951");
+			_testUser!.Grant(EnumPermType.PatientDOBView);
+			SetPrefs(false,false);
+			Assert.AreEqual(readWithout,ReadOutstanding(carrierName),"The same for a user with the right, on paper too.");
+			Assert.AreEqual(0,GetViewLines().Count);
+		}
+
+		private static (string shown,string file,string page) ReadOutstanding(string carrierName) {
+			(string shown,string file,string page) read=("","","");
+			try {
+				foreach(string internalName in new[] { "PatDOB","SubDOB" }) {
+					DisplayFields.Insert(new DisplayField { InternalName=internalName,Description="",ColumnWidth=80,ItemOrder=internalName=="PatDOB" ? 0 : 1,Category=DisplayFieldCategory.OutstandingInsReport });
+				}
+				DisplayFields.RefreshCache();
+				WindowRig.Run(() => {
+					using FormRpOutstandingIns formRpOutstandingIns=new FormRpOutstandingIns();
+					void Invoke(string method,params object?[] arrayArgs) => typeof(FormRpOutstandingIns).GetMethod(method,FLAGS)!.Invoke(formRpOutstandingIns,arrayArgs);
+					WindowRig.Call(formRpOutstandingIns,"FormRpOutIns_Load");
+					WindowRig.Get<Control>(formRpOutstandingIns,"textCarrier").Text=carrierName;
+					GridOD gridOD=WindowRig.Get<GridOD>(formRpOutstandingIns,"gridMain");
+					Invoke("dateRangePicker_CalendarSelectionChanged",null,EventArgs.Empty);//it reads the claims again
+					Assert.AreEqual(1,gridOD.ListGridRows.Count);
+					Assert.IsFalse(gridOD.ListGridRows[0].Cells.Any(x => x is GridCellPatientField),"There is nothing to view.");
+					gridOD.SetSelected(0,true);
+					WindowRig.Call(formRpOutstandingIns,"RefreshSelectedInfo");
+					TextBox textPatDOB=WindowRig.Get<TextBox>(formRpOutstandingIns,"textPatDOB");
+					TextBox textSubscriberDOB=WindowRig.Get<TextBox>(formRpOutstandingIns,"textSubscriberDOB");
+					Assert.AreEqual(0,textPatDOB.Controls.Count+textSubscriberDOB.Controls.Count,"No View in the boxes.");
+					read.shown=GetTexts(gridOD)+"|"+textPatDOB.Text+" "+textSubscriberDOB.Text;
+					using StringWriter stringWriter=new StringWriter();
+					Invoke("WriteExport",stringWriter);
+					read.file=stringWriter.ToString();
+					gridOD.SetAll(false);
+					using Bitmap bitmap=new Bitmap(1100,850);
+					Graphics graphics=Graphics.FromImage(bitmap);//the window disposes it
+					graphics.Clear(Color.White);
+					Invoke("pd_PrintPage",formRpOutstandingIns,
+						new PrintPageEventArgs(graphics,new Rectangle(25,50,1050,750),new Rectangle(0,0,1100,850),new PageSettings(new PrinterSettings())));
+					using MemoryStream memoryStream=new MemoryStream();
+					bitmap.Save(memoryStream,System.Drawing.Imaging.ImageFormat.Bmp);
+					read.page=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(memoryStream.ToArray()));
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM displayfield WHERE Category="+POut.Int((int)DisplayFieldCategory.OutstandingInsReport));
+				DisplayFields.RefreshCache();
+			}
+			return read;
+		}
+		#endregion Outstanding Insurance Claims
+
 		#region Every other screen
 		private static readonly string[] _arrayWhole=new[] {
 			//paper and files
@@ -753,7 +821,9 @@ namespace BPROCTests {
 			//a choice of the right patient or of the patient's own answers: the capture banner, merging, an insurance company's member, a new family
 			"ControlCameraSession.cs","FormPatientMerge.cs","FormEtrans834Preview.cs","FrmPatientAddAll.xaml.cs",
 			//not a patient's, or whole only for the program: a provider's, an anonymous screening's, what the import compares, the title with the right
-			"FormProvEdit.cs","FormScreenEdit.cs","FormSheetImport.cs","PatientL.cs" };
+			"FormProvEdit.cs","FormScreenEdit.cs","FormSheetImport.cs","PatientL.cs",
+			//a report in a window of its own: whole for whoever may run it, as every fixed report (owner, 2026-12-28)
+			"FormRpOutstandingIns.cs" };
 
 		///<summary>A screen shows a birth date through PatientFieldShown or Patients.GetBirthdateShown. One that writes the date itself is on the list above, with the reason.</summary>
 		[TestMethod]

@@ -158,7 +158,6 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			AppointmentEdit,
 			InsVerificationList,
 			FormImport,
-			OutstandingInsClaims,
 			AdvertisingPatientList,
 			MedLabEdit,
 			Infobutton,

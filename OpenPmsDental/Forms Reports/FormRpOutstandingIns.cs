@@ -19,8 +19,6 @@ namespace OpenPmsDental {
 		#region Private Variables
 		private ContextMenuStrip rightClickMenu=new ContextMenuStrip();
 		private RpOutstandingIns.PreauthOptions _preauthOption;
-		private readonly PatientFieldBox _patientFieldBoxPatDOB;
-		private readonly PatientFieldBox _patientFieldBoxSubscriberDOB;
 		private bool headingPrinted;
 		private int pagesPrinted;
 		private int headingPrintH;
@@ -43,9 +41,6 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the selected claim's carrier phone field; the grid's Phone column is marked.
 			ClickToCall.AddToField(textCarrierPhone,CallKind.Carrier);
-			_patientFieldBoxPatDOB=new PatientFieldBox(textPatDOB);
-			_patientFieldBoxSubscriberDOB=new PatientFieldBox(textSubscriberDOB);
-			PatientFieldView.AddToGrid(gridMain);
 			gridMain.ContextMenuStrip=rightClickMenu;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;
 			gridMain.FuncGetCellToolTip=GetDeliveryToolTip;//CH-DELIVERY: why a delivery is Unknown
@@ -351,13 +346,13 @@ namespace OpenPmsDental {
 							row.Cells.Add(claimCur.SubName);
 							break;
 						case "SubDOB":
-							row.Cells.Add(new GridCellPatientField(GetSubscriberBirthdate(claimCur)));
+							row.Cells.Add(GetBirthdateText(claimCur.SubDOB));
 							break;
 						case "SubID":
 							row.Cells.Add(claimCur.SubID);
 							break;
 						case "PatDOB":
-							row.Cells.Add(new GridCellPatientField(GetPatBirthdate(claimCur)));
+							row.Cells.Add(GetBirthdateText(claimCur.PatDOB));
 							break;
 						case OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.FieldDelivery://CH-DELIVERY: Held, Failed, To mail, Unknown; blank otherwise
 							row.Cells.Add(_dictDeliveryCells.TryGetValue(claimCur.ClaimNum,out OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell deliveryCell)
@@ -653,12 +648,9 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
-		private static PatientFieldShown GetSubscriberBirthdate(RpOutstandingIns.OutstandingInsClaim outstandingInsClaim) {
-			return PatientFieldShown.Birthdate(outstandingInsClaim.SubPatNum,outstandingInsClaim.SubDOB,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.OutstandingInsClaims);
-		}
-
-		private static PatientFieldShown GetPatBirthdate(RpOutstandingIns.OutstandingInsClaim outstandingInsClaim) {
-			return PatientFieldShown.Birthdate(outstandingInsClaim.PatNum,outstandingInsClaim.PatDOB,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.OutstandingInsClaims);
+		///<summary>Whole on the screen too, for whoever may run the report: the exception to PII-MASK (docs/specs/private-fields-on-screens.md, section 3). Blank when there is none.</summary>
+		private static string GetBirthdateText(DateTime birthdate) {
+			return Patients.DOBFormatHelper(birthdate,doMask:false);
 		}
 
 		private void RefreshSelectedInfo() {
@@ -666,10 +658,10 @@ namespace OpenPmsDental {
 				.OfType<RpOutstandingIns.OutstandingInsClaim>().ToList();
 			if(listSelected.Count == 0) {
 				//clear textboxes
-				_patientFieldBoxPatDOB.Set(null);
+				textPatDOB.Text="";
 				textSubscriberID.Text="";
 				textSubscriberName.Text="";
-				_patientFieldBoxSubscriberDOB.Set(null);
+				textSubscriberDOB.Text="";
 				textCarrierName.Text="";
 				textCarrierPhone.Text="";
 				textGroupName.Text="";
@@ -678,10 +670,10 @@ namespace OpenPmsDental {
 			else if(listSelected.Count == 1) {
 				RpOutstandingIns.OutstandingInsClaim insClaim = listSelected.First();
 				//fill textboxes
-				_patientFieldBoxPatDOB.Set(GetPatBirthdate(insClaim));
+				textPatDOB.Text=GetBirthdateText(insClaim.PatDOB);
 				textSubscriberID.Text=insClaim.SubID;
 				textSubscriberName.Text=insClaim.SubName;
-				_patientFieldBoxSubscriberDOB.Set(GetSubscriberBirthdate(insClaim));
+				textSubscriberDOB.Text=GetBirthdateText(insClaim.SubDOB);
 				textCarrierName.Text=insClaim.CarrierName;
 				textCarrierPhone.Text=insClaim.CarrierPhone;
 				textGroupName.Text=insClaim.GroupName;
@@ -690,11 +682,9 @@ namespace OpenPmsDental {
 			else if(listSelected.Count > 1) {
 				//fill textboxes
 				string multiSelectedStr = "<"+Lans.g(this,"Multiple Selected")+">";
-				_patientFieldBoxPatDOB.Set(null);
 				textPatDOB.Text=multiSelectedStr;
 				textSubscriberID.Text=multiSelectedStr;
 				textSubscriberName.Text=multiSelectedStr;
-				_patientFieldBoxSubscriberDOB.Set(null);
 				textSubscriberDOB.Text=multiSelectedStr;
 				textCarrierName.Text=multiSelectedStr;
 				textCarrierPhone.Text=multiSelectedStr;
@@ -745,7 +735,7 @@ namespace OpenPmsDental {
 				headingPrintH=yPos;
 			}
 			#endregion
-			yPos=PatientFieldView.PrintPage(gridMain,() => gridMain.PrintPage(g,pagesPrinted,bounds,headingPrintH));
+			yPos=gridMain.PrintPage(g,pagesPrinted,bounds,headingPrintH);
 			pagesPrinted++;
 			if(yPos==-1) {
 				e.HasMorePages=true;
@@ -786,21 +776,7 @@ namespace OpenPmsDental {
 				using(StreamWriter sw=new StreamWriter(filePath,false))
 				//new FileStream(,FileMode.Create,FileAccess.Write,FileShare.Read)))
 				{
-					String line="";
-					for(int i=0;i<gridMain.Columns.Count;i++) {
-						line+=gridMain.Columns[i].Heading+"\t";
-					}
-					sw.WriteLine(line);
-					for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-						line="";
-						for(int j=0;j<gridMain.Columns.Count;j++) {
-							line+=gridMain.ListGridRows[i].Cells[j].TextFull;
-							if(j<gridMain.Columns.Count-1) {
-								line+="\t";
-							}
-						}
-						sw.WriteLine(line);
-					}
+					WriteExport(sw);
 				}
 			}
 			catch {
@@ -808,6 +784,25 @@ namespace OpenPmsDental {
 				return;
 			}
 			MessageBox.Show(Lan.g(this,"File created successfully"));
+		}
+
+		///<summary>What Export writes into the file.</summary>
+		private void WriteExport(TextWriter textWriter) {
+			string line="";
+			for(int i=0;i<gridMain.Columns.Count;i++) {
+				line+=gridMain.Columns[i].Heading+"\t";
+			}
+			textWriter.WriteLine(line);
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				line="";
+				for(int j=0;j<gridMain.Columns.Count;j++) {
+					line+=gridMain.ListGridRows[i].Cells[j].Text;
+					if(j<gridMain.Columns.Count-1) {
+						line+="\t";
+					}
+				}
+				textWriter.WriteLine(line);
+			}
 		}
 
 		private void butZeroClaims_Click(object sender,EventArgs e) {
