@@ -68,8 +68,8 @@ namespace OpenPmsApi.Tests {
 
 	///<summary>A screen that reads through the API, as its package builds it: how staff open it, both ways. Each package adds its screens to All.</summary>
 	internal sealed class ReadScreen {
-		///<summary>The screens built so far. None yet: the first are S1 to S3 (docs/specs/api-reads.md, section 15.4).</summary>
-		public static readonly IReadOnlyList<ReadScreen> All=new List<ReadScreen>();
+		///<summary>The screens built so far (docs/specs/api-reads.md, section 15.4).</summary>
+		public static readonly IReadOnlyList<ReadScreen> All=new List<ReadScreen>(ScheduleScreens.GetAll());
 
 		///<summary>Its row in ReadBudgets.tsv.</summary>
 		public string Screen { get; }
@@ -80,6 +80,10 @@ namespace OpenPmsApi.Tests {
 		///<summary>The same click with the reads of today, through ReadRig.Database.</summary>
 		public Action<ReadRig> ReadDirect { get; }
 		public Func<RecordedRequest,bool>? IsPicture { get; set; }
+		///<summary>The save itself, for a screen whose budget begins with one: the budget counts what comes beside it.</summary>
+		public Func<RecordedRequest,bool>? IsSave { get; set; }
+		///<summary>After Read, where calls are counted: long enough for a call that comes late.</summary>
+		public Action<ReadRig> Settle { get; set; }=_ => { };
 
 		public ReadScreen(string screen,Action<ReadRig> read,Action<ReadRig> readDirect) {
 			Screen=screen;
@@ -92,7 +96,12 @@ namespace OpenPmsApi.Tests {
 			Prepare(readRig);
 			readRig.Server.ClearRequests();
 			Read(readRig);
-			return readBudget.CheckCalls(readRig.Server.GetRequests(),IsPicture);
+			Settle(readRig);
+			List<RecordedRequest> listRequests=readRig.Server.GetRequests().ToList();
+			if(IsSave!=null && listRequests.RemoveAll(x => IsSave(x))!=1) {
+				return Screen+": it is to be one save.";
+			}
+			return readBudget.CheckCalls(listRequests,IsPicture);
 		}
 
 		///<summary>The middle of count times, both ways in turn, with this latency; the first of each, which compiles, is left out.</summary>
@@ -142,6 +151,9 @@ namespace OpenPmsApi.Tests {
 			Session=ApiSession.Open(_apiTransport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
 		}
 
+		///<summary>What a screen made for itself, taken back when the rig ends; the last first.</summary>
+		public List<Action> ListAtEnd { get; }=new List<Action>();
+
 		public void SetLatency(double ms) {
 			_latencyRelayApi.LatencyMs=ms;
 			if(_latencyRelayDatabase!=null) {
@@ -150,6 +162,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Dispose() {
+			foreach(Action action in Enumerable.Reverse(ListAtEnd)) {
+				action();
+			}
 			_apiTransport.Dispose();
 			_latencyRelayApi.Dispose();
 			if(_latencyRelayDatabase!=null) {

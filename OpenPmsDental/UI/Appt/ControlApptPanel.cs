@@ -845,6 +845,9 @@ namespace OpenPmsDental.UI{
 		#region Methods - Event Handlers Mouse
 		protected override void OnDoubleClick(EventArgs e) {
 			base.OnDoubleClick(e);
+			if(IsContentOld) {
+				return;
+			}
 			HideDraggableTempApptSingle();
 			//this logic is a little different than mouse down for now because on the first click of a 
 			//double click, an appointment control is created under the mouse.
@@ -853,7 +856,7 @@ namespace OpenPmsDental.UI{
 					return;
 				}
 				//on mousedown, we didn't check this
-				Appointment appt=Appointments.GetOneApt(SelectedAptNum);
+				Appointment appt=GetAppointment(SelectedAptNum);
 				if(appt==null) {
 					OnApptNullFound();
 					return;
@@ -889,6 +892,9 @@ namespace OpenPmsDental.UI{
 
 		protected override void OnMouseDown(MouseEventArgs e) {
 			base.OnMouseDown(e);
+			if(IsContentOld) {
+				return;
+			}
 			if(Plugins.HookMethod(this,"ContrApptPanel_OnMouseDown_start",e)) {
 				return;
 			}
@@ -1073,6 +1079,9 @@ namespace OpenPmsDental.UI{
 
 		protected override void OnMouseMove(MouseEventArgs e) {
 			base.OnMouseMove(e);
+			if(IsContentOld) {
+				return;
+			}
 			//if(!_isMouseDown) {
 			if(Control.MouseButtons==MouseButtons.None) { 
 				if(contrTempAppt.Visible) {//mouse was down when some other program stole focus, leaving orphaned appt.
@@ -1221,7 +1230,7 @@ namespace OpenPmsDental.UI{
 						}
 					}
 					//Check for any overlap with blockouts with the "No Schedule" flag and shorten the pattern
-					Appointment curApt=Appointments.GetOneApt(aptNumTemp);
+					Appointment curApt=GetAppointment(aptNumTemp);
 					if(curApt==null){
 						OnApptNullFound();
 						return;
@@ -1277,7 +1286,7 @@ namespace OpenPmsDental.UI{
 					return;
 				}
 				//We got this far so we are moving the appt to a new location.
-				Appointment appt=Appointments.GetOneApt(SelectedAptNum);
+				Appointment appt=GetAppointment(SelectedAptNum);
 				if(appt==null){
 					OnApptNullFound();
 					return;
@@ -1445,6 +1454,7 @@ namespace OpenPmsDental.UI{
 					graphics.DrawImage(_bitmapBubble,_rectangleBubble);
 				}
 			}
+			DrawNotice(graphics);//READS-S2
 		}
 
 		///<summary></summary>
@@ -1831,6 +1841,9 @@ namespace OpenPmsDental.UI{
 				if(dataRow["AptStatus"].ToString()==POut.Enum<ApptStatus>(ApptStatus.Planned)) {
 					continue;
 				}
+				if(!IsOnDays(dataRow,start,end)) {//on the pinboard, from another day
+					continue;
+				}
 				indexProv=-1;
 				bool isHygiene=PIn.Bool(dataRow["IsHygiene"].ToString());
 				long provNum=PIn.Long(dataRow["ProvNum"].ToString());
@@ -1906,6 +1919,10 @@ namespace OpenPmsDental.UI{
 			if(_updatingLevel>0){//tests whether isUpdating
 				return;
 			}
+			if(IsContentOld) {//everything is drawn once the days are here
+				return;
+			}
+			_isPictureWeekly=IsWeeklyView;
 			List<DayOfWeek> listDayOfWeeksOld=ListDayOfWeeks;
 			ListDayOfWeeks=GetAllDayOfWeeks();//Default 7 days
 			List<DayOfWeek> listDayOfWeeksScheduled;
@@ -1917,6 +1934,9 @@ namespace OpenPmsDental.UI{
 					.Distinct().ToList();
 				//From the current week's schedule, adds dayOfWeeks that have appointments scheduled.
 				for(int i=0;i<TableAppointments.Rows.Count;i++){
+					if(!IsOnDays(TableAppointments.Rows[i],DateStart,DateEnd)) {//on the pinboard, from another week
+						continue;
+					}
 					DayOfWeek dayOfWeek=PIn.Date(TableAppointments.Rows[i]["AptDateTime"].ToString()).DayOfWeek;
 					long operatoryNum=PIn.Long(TableAppointments.Rows[i]["Op"].ToString());
 					if(!listDayOfWeeksScheduled.Contains(dayOfWeek) && ListOpsVisible.Exists(x => x.OperatoryNum==operatoryNum)) {
@@ -3020,6 +3040,9 @@ namespace OpenPmsDental.UI{
 			{
 				_provBar=new int[ListProvsVisible.Count,24*(int)(60/_minPerIncr)];//_rowsPerHr
 				foreach(DataRow dataRow in TableAppointments.Rows) {
+					if(!IsOnDays(dataRow,DateStart,DateEnd)) {//on the pinboard, from another day
+						continue;
+					}
 					ProvBarShading(dataRow);
 				}
 			}
@@ -4903,11 +4926,13 @@ namespace OpenPmsDental.UI{
 						s=dataRow["insurance"].ToString();
 						if(s!="") {
 							string[] insuranceArray=s.Split(new string[] { "\r\n" },StringSplitOptions.None);
-							foreach(string str in insuranceArray) {
+							for(int idxLine=0;idxLine<insuranceArray.Length;idxLine++) {
+								string str=insuranceArray[idxLine];
 								h=g.MeasureString(str,font,widthBubble-(int)x).Height;
-								Carrier carrier=Carriers.GetCarrierByName(str.Replace("Ins1: ","").Replace("Ins2: ",""));
-								if(carrier!=null && carrier.ApptTextBackColor!=Color.Black && carrier.ApptTextBackColor!=Color.FromArgb(255,Color.Black)) {
-									g.FillRectangle(new SolidBrush(carrier.ApptTextBackColor),x-2,y+1,widthBubble-(int)x+2,h); 
+								Color colorInsurance=GetInsuranceColor(dataRow,insuranceArray.Length,idxLine);//of the plan's own carrier: several carriers may have the same name
+								if(!colorInsurance.IsEmpty) {
+									using SolidBrush solidBrushInsurance=new SolidBrush(colorInsurance);
+									g.FillRectangle(solidBrushInsurance,x-2,y+1,widthBubble-(int)x+2,h); 
 								}
 								g.DrawString(str,font,brush,new RectangleF(x,y,widthBubble-(int)x,h));
 								y+=h;

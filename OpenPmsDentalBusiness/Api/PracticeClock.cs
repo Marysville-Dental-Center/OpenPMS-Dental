@@ -39,7 +39,12 @@ namespace OpenPmsDentalBusiness.Api {
 			if(dateTime.Year<YEAR_MIN) {
 				return null;
 			}
-			return ToMoment(dateTime,GetPracticeTime(isOpening:false)?.TimeZone??TimeZoneInfo.Local);
+			return ToMoment(dateTime,GetTimeZone());
+		}
+
+		///<summary>The practice's zone; this computer's when it is not known.</summary>
+		public static TimeZoneInfo GetTimeZone() {
+			return GetPracticeTime(isOpening:false)?.TimeZone??TimeZoneInfo.Local;
 		}
 
 		///<summary>The moment of a wall clock's time, by the zone's rule for that day, not for today. In the hour that comes twice when the clocks go back it is the first of the two; in the hour that is

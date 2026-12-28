@@ -112,6 +112,10 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>READS-S2: the version of the appointment that a screen's answer brought with it (ETag): a save sends it and needs no read before. "" when it was read otherwise. Goes with Copy.</summary>
+		[XmlIgnore,JsonIgnore]
+		public string ETagShown { get; set; }="";
+
 		///<summary>Length of the appointment in minutes.</summary>
 		[XmlIgnore,JsonIgnore]
 		public int Length {

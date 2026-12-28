@@ -115,6 +115,9 @@ namespace OpenPmsDental {
 					controlCrm.RefreshShown();
 				}
 				RefreshCurrentModule(hasForceRefresh:true);//of the modules, the one that is shown
+				if(controlAppt.Visible) {
+					controlAppt.RefreshPeriodAnew();
+				}
 			};
 			LayoutManager.Add(_noticeLine,this);
 			_timerNoticeLine=new Timer { Interval=250 };

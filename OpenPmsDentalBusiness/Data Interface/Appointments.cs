@@ -624,18 +624,13 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetDS(MethodBase.GetCurrentMethod(),aptNum,isPlanned,listOpNums,listProvNums);
 			} 
 			DataSet dataSet=new DataSet();
-			dataSet.Tables.Add(GetPeriodApptsTable(DateTime.MinValue,DateTime.MinValue,aptNum,isPlanned,listOpNums,listProvNums));
+			dataSet.Tables.Add(GetPeriodApptsTable(DateTime.MinValue,DateTime.MinValue,aptNum,isPlanned,listOpNums:listOpNums,listProvNums:listProvNums));
 			return dataSet;
 		}
 
-		///<summary>If aptnum is specified, then the dates are ignored in the Appointment table queries; they are still used in the Adjustment table queries.  If getting data for one planned appt, then pass isPlanned=1.  The times of the dateStart and dateEnd are ignored.  This changes which procedures are retrieved.  Any ApptNums within listPinApptNums will get forcefully added to the DataTable.  Since dateStart and dateEnd are used to calcualte adjustment totals, when in 'Day' view mode, dateStart should be set to the beginning of the day and dateEnd set to the end of the day.  Set "allowRunQueryOnNoOps" to false if an empty DataTable should be returned when listOpNums is null or empty.</summary>
-		public static DataTable GetPeriodApptsTable(DateTime dateTStart,DateTime dateTEnd,long aptNum,bool isPlanned,List<long> listAptNumsPin=null,
-			List<long> listOpNums=null,List<long> listProvNums=null,bool allowRunQueryOnNoOps=true,bool includeVerifyIns=false) 
-		{
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateTStart,dateTEnd,aptNum,isPlanned,listAptNumsPin,listOpNums,listProvNums,allowRunQueryOnNoOps,includeVerifyIns);
-			} 
-			DataConnection dcon=new DataConnection();
+		///<summary>The columns of GetPeriodApptsTable, which the answer of the OpenPMS API is made into as well (Api/Appointments/AppointmentPeriodTables.cs).</summary>
+		internal static DataTable MakePeriodApptsTable() {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=new DataTable("Appointments");
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("adjustmentTotal");
@@ -725,6 +720,21 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("wkPhone");
 			table.Columns.Add("wirelessPhone");
 			table.Columns.Add("writeoffPPO");
+			return table;
+		}
+
+		///<summary>If aptnum is specified, then the dates are ignored in the Appointment table queries; they are still used in the Adjustment table queries.  If getting data for one planned appt, then pass isPlanned=1.  The times of the dateStart and dateEnd are ignored.  This changes which procedures are retrieved.  Any ApptNums within listPinApptNums will get forcefully added to the DataTable.  Since dateStart and dateEnd are used to calcualte adjustment totals, when in 'Day' view mode, dateStart should be set to the beginning of the day and dateEnd set to the end of the day.  Set "allowRunQueryOnNoOps" to false if an empty DataTable should be returned when listOpNums is null or empty.</summary>
+		public static DataTable GetPeriodApptsTable(DateTime dateTStart,DateTime dateTEnd,long aptNum,bool isPlanned,List<long> listAptNumsPin=null,
+			List<long> listOpNums=null,List<long> listProvNums=null,bool allowRunQueryOnNoOps=true,bool includeVerifyIns=false) 
+		{
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateTStart,dateTEnd,aptNum,isPlanned,listAptNumsPin,listOpNums,listProvNums,allowRunQueryOnNoOps,includeVerifyIns);
+			} 
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetPeriodApptsTable(dateTStart,dateTEnd,aptNum,listAptNumsPin,listOpNums,listProvNums,allowRunQueryOnNoOps,includeVerifyIns);
+			}
+			DataConnection dcon=new DataConnection();
+			DataTable table=MakePeriodApptsTable();
 			if(!allowRunQueryOnNoOps && (listOpNums==null || listOpNums.Count==0)) {
 				//If no operatories are defined in an appointment view, the query below will select all appointments in the date range, regardless of clinic,
 				//operatory, etc.  This is particularly problematic for large organizations that may have thousands of appointments each day.  Since no ops
@@ -893,27 +903,11 @@ namespace OpenPmsDentalBusiness{
 			//This will be set to all rows out of convenience. It will only be accessed from row-0.
 			decimal adjustmentAmt=listAdjustments.Sum(x => (decimal)x.AdjAmt);
 			//QUERY 12: tableInsVerify: insverify, patplan, insplan, inssub=====================================================================================
-			DataTable tableInsVerify=null;
+			List<VerifiedInsurance> listVerifiedInsurance=null;
+			VerifyInsuranceRule verifyInsuranceRule=null;
 			if(includeVerifyIns){
-				string insPlanNums=string.Join(",",listPlanNums);
-				string patNums=string.Join(",",listPatNums);//always valid
-				command="SELECT FKey,MAX(DateLastVerified) AS DateLastVerified,VerifyType,patplan.PatNum,NULL HideFromVerifyList,inssub.PlanNum "
-					+"FROM insverify "
-					+"LEFT JOIN patplan ON patplan.PatPlanNum=insverify.FKey AND insverify.VerifyType="+POut.Enum<VerifyTypes>(VerifyTypes.PatientEnrollment)+" "
-					+"LEFT JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
-					+"WHERE patplan.PatNum IN("+patNums+") "
-					+"AND insverify.VerifyType="+POut.Enum<VerifyTypes>(VerifyTypes.PatientEnrollment)+" "
-					+"GROUP BY patplan.PatPlanNum "//Grouping to ensure we get latest DateLastVerified if there are multiple rows for one patnum (JobNum:50382)
-					+"UNION ALL "
-					+"SELECT FKey,MAX(DateLastVerified) AS DateLastVerified,VerifyType,NULL PatNum,insplan.HideFromVerifyList,NULL PlanNum "
-					+"FROM insverify "
-					+"LEFT JOIN insplan ON insplan.PlanNum=insverify.FKey AND insverify.VerifyType="+POut.Enum<VerifyTypes>(VerifyTypes.InsuranceBenefit)+" "
-					+"WHERE insverify.FKey IN("+insPlanNums+") "
-					+"AND insverify.VerifyType="+POut.Enum<VerifyTypes>(VerifyTypes.InsuranceBenefit)+" "
-					+"GROUP BY insverify.FKey";//Grouping here as well per JobNum:50382
-				if(insPlanNums!="") {//if no insPlans, then there can't be any patPlans.
-					tableInsVerify=dcon.GetTable(command);
-				}
+				listVerifiedInsurance=GetVerifiedInsurance(listPlanNums,listPatNums,listInsPlans);
+				verifyInsuranceRule=VerifyInsuranceRule.FromPreferences(DateTime.Today);
 			}
 			//Query 13: labcases associated to appointments================================================================================================
 			List<LabCase> listLabCases=new List<LabCase>();
@@ -1297,86 +1291,8 @@ namespace OpenPmsDentalBusiness{
 				if(timeAskedToArrive.Year>1880) {
 					dataRow["timeAskedToArrive"]=timeAskedToArrive.ToString("H:mm");
 				}
-				if(includeVerifyIns){
-					DateTime dateTimeLastPlanBenefitsStandard=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.InsVerifyBenefitEligibilityDays));
-					DateTime dateTimeLastPatEligibilityStandard=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.InsVerifyPatientEnrollmentDays));
-					DateTime dateTimeLastPlanBenefitsMedicaid=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.InsVerifyBenefitEligibilityDaysMedicaid));
-					DateTime dateTimeLastPatEligibilityMedicaid=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.InsVerifyPatientEnrollmentDaysMedicaid));
-					bool excludePatVerify=PrefC.GetBool(PrefName.InsVerifyExcludePatVerify);
-					List<string> listInsVerifyMedicaidFilingCodes=PrefC.GetString(PrefName.InsVerifyMedicaidFilingCodes).Split(",",StringSplitOptions.RemoveEmptyEntries).ToList();
-					//Convert InsVerifyMedicaidFilingCodes pref into a list of longs
-					List<long> listInsVerifyMedicaidFilingCodeNums=listInsVerifyMedicaidFilingCodes.Select(x => PIn.Long(x,hasExceptions:false)).ToList();
-					if(tableInsVerify!=null && tableInsVerify.Rows.Count!=0) {
-						for(int v=0; v<tableInsVerify.Rows.Count; v++) {
-							//Here we're dealing with InsPlans, so the PlanNum is the FKey.
-							long insVerifyRowPlanNum=PIn.Long(tableInsVerify.Rows[v]["FKey"].ToString());
-							InsPlan insPlan=listInsPlans.Find(x=>x.PlanNum==insVerifyRowPlanNum);
-							if(PIn.Long(tableRaw.Rows[d]["InsPlan1"].ToString())==insVerifyRowPlanNum) {
-								if(VerifyTypes.InsuranceBenefit!=PIn.Enum<VerifyTypes>(tableInsVerify.Rows[v]["VerifyType"].ToString())) {
-									continue;
-								}
-								if(PIn.Bool(tableInsVerify.Rows[v]["HideFromVerifyList"].ToString())) {
-									continue;//Specifically marked as don't verify, so skip it
-								}
-								DateTime dateLastPlanBenefits=dateTimeLastPlanBenefitsStandard;
-								if(insPlan!=null && listInsVerifyMedicaidFilingCodeNums.Contains(insPlan.FilingCode)){ //If this filing code is for Medicaid, use Medicaid timing.
-									dateLastPlanBenefits=dateTimeLastPlanBenefitsMedicaid;
-								}
-								if(PIn.Date(tableInsVerify.Rows[v]["DateLastVerified"].ToString())<dateLastPlanBenefits) {
-									dataRow["verifyIns[V]"]="V";
-									break;
-								}
-							}
-							if(PIn.Long(tableRaw.Rows[d]["InsPlan2"].ToString())==insVerifyRowPlanNum) {
-								if(VerifyTypes.InsuranceBenefit!=PIn.Enum<VerifyTypes>(tableInsVerify.Rows[v]["VerifyType"].ToString())) {
-									continue;
-								}
-								if(PIn.Bool(tableInsVerify.Rows[v]["HideFromVerifyList"].ToString())) {
-									continue;
-								}
-								DateTime dateLastPlanBenefits=dateTimeLastPlanBenefitsStandard;
-								if(insPlan!=null && listInsVerifyMedicaidFilingCodeNums.Contains(insPlan.FilingCode)){ //If this filing code is for Medicaid, use Medicaid timing.
-									dateLastPlanBenefits=dateTimeLastPlanBenefitsMedicaid;
-								}
-								if(PIn.Date(tableInsVerify.Rows[v]["DateLastVerified"].ToString())<dateLastPlanBenefits) {
-									dataRow["verifyIns[V]"]="V";
-									break;
-								}
-							}
-							if(VerifyTypes.PatientEnrollment!=PIn.Enum<VerifyTypes>(tableInsVerify.Rows[v]["VerifyType"].ToString())) {
-								continue;
-							}
-							if(apptPatNum!=PIn.Long(tableInsVerify.Rows[v]["PatNum"].ToString())) {
-								continue;
-							}
-							if(excludePatVerify) {
-								bool isExcluded=false;
-								//On a PatPlan row, we do not have any info about the plan except the PlanNum.
-								//That info is guaranteed to be on another row. If this assumption is wrong, the loop is harmless.
-								for(int i=0; i<tableInsVerify.Rows.Count;i++) {
-									if(PIn.Long(tableInsVerify.Rows[i]["FKey"].ToString())==PIn.Long(tableInsVerify.Rows[v]["PlanNum"].ToString())) {
-										if(PIn.Bool(tableInsVerify.Rows[i]["HideFromVerifyList"].ToString())) {
-											isExcluded=true;
-											break;
-										}
-									}
-								}
-								if(isExcluded) {
-									continue; //Skip any patplan that is a part of an insplan that is marked as "Don't Verify"
-								}
-							}
-							//At this point, we're dealing with a PatPlan, so the FKey is the PatPlanNum. We need the PlanNum instead.
-							insPlan=listInsPlans.Find(x=>x.PlanNum==PIn.Long(tableInsVerify.Rows[v]["PlanNum"].ToString()));
-							DateTime dateLastPatEligibility=dateTimeLastPatEligibilityStandard;
-							if(insPlan!=null && listInsVerifyMedicaidFilingCodeNums.Contains(insPlan.FilingCode)){ //If this filing code is for Medicaid, use Medicaid timing.
-								dateLastPatEligibility=dateTimeLastPatEligibilityMedicaid;
-							}
-							if(PIn.Date(tableInsVerify.Rows[v]["DateLastVerified"].ToString())<dateLastPatEligibility) {
-								dataRow["verifyIns[V]"]="V";
-								break;
-							}
-						}
-					}
+				if(includeVerifyIns && verifyInsuranceRule.IsToVerify(apptPatNum,planNum1,planNum2,listVerifiedInsurance)) {
+					dataRow["verifyIns[V]"]="V";
 				}
 				dataRow["wirelessPhone"]=Lans.g("Appointments","Cell: ")+tableRaw.Rows[d]["patWirelessPhone"].ToString();
 				dataRow["wkPhone"]=Lans.g("Appointments","Wk: ")+tableRaw.Rows[d]["patWkPhone"].ToString();
@@ -1425,6 +1341,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),listAptNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetApptFields(listAptNums);
+			}
 			string command="SELECT AptNum,FieldName,FieldValue "
 				+"FROM apptfield "
 				+"WHERE AptNum IN (";
@@ -1449,6 +1368,9 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable GetPatFields(List<long> listPatNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),listPatNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetPatFields(listPatNums);
 			}
 			if(listPatNums.Count==0) {
 				listPatNums.Add(0);
@@ -1486,16 +1408,10 @@ namespace OpenPmsDentalBusiness{
 			return table;
 		}
 
-		///<summary>Used to get the waiting room data table. Pass in the client date time to get the correct waiting time. The date time is also passed into middle tier so that it uses the correct client time.</summary>
-		public static DataTable GetPeriodWaitingRoomTable(DateTime dateTime) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateTime);
-			}
-			//DateTime dateStart=PIn.PDate(strDateStart);
-			//DateTime dateEnd=PIn.PDate(strDateEnd);
-			DataConnection dcon=new DataConnection();
+		///<summary>The columns of GetPeriodWaitingRoomTable.</summary>
+		internal static DataTable MakeWaitingRoomTable() {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=new DataTable("WaitingRoom");
-			DataRow dataRow;
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("patName");
 			table.Columns.Add("FName");
@@ -1504,6 +1420,22 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("OpNum");
 			table.Columns.Add("AptNum");//25.2 Waiting Room window: double-click jumps to the appointment.
 			table.Columns.Add("PatNum");
+			return table;
+		}
+
+		///<summary>Used to get the waiting room data table. Pass in the client date time to get the correct waiting time. The date time is also passed into middle tier so that it uses the correct client time.</summary>
+		public static DataTable GetPeriodWaitingRoomTable(DateTime dateTime) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateTime);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetWaitingRoom();
+			}
+			//DateTime dateStart=PIn.PDate(strDateStart);
+			//DateTime dateEnd=PIn.PDate(strDateEnd);
+			DataConnection dcon=new DataConnection();
+			DataTable table=MakeWaitingRoomTable();
+			DataRow dataRow;
 			string strDateTime=POut.DateT(dateTime);
 			string command="SELECT DateTimeArrived,DateTimeSeated,LName,FName,Preferred,"+strDateTime+" dateTimeNow,Op,appointment.AptNum,appointment.PatNum "
 				+"FROM appointment "

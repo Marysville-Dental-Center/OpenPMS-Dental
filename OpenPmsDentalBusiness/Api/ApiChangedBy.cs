@@ -60,6 +60,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private long? _key;
 		private long? _userNumCaller;
 		private HashSet<long>? _hashSetEmailAddressNums;
+		private Func<DateTime>? _funcGetDayMore;
 
 		public ApiScreenScope(IEnumerable<long>? patNums=null,DateTime? dateFirst=null,DateTime? dateLast=null,IEnumerable<long>? clinicNums=null,IEnumerable<long>? taskListNums=null) {
 			_hashSetPatNums=patNums?.ToHashSet();
@@ -78,6 +79,13 @@ namespace OpenPmsDentalBusiness.Api {
 			apiScreenScope._key=key;
 			apiScreenScope._userNumCaller=userNumCaller;
 			apiScreenScope._hashSetEmailAddressNums=emailAddressNums?.ToHashSet();
+			return apiScreenScope;
+		}
+
+		///<summary>The same with one more day, as it is when an event comes: today, for a part of the answer that is today's whatever days were asked for.</summary>
+		public ApiScreenScope WithDay(Func<DateTime> funcGetDay) {
+			ApiScreenScope apiScreenScope=(ApiScreenScope)MemberwiseClone();
+			apiScreenScope._funcGetDayMore=funcGetDay;
 			return apiScreenScope;
 		}
 
@@ -118,7 +126,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiChangedByMember.ClinicNum:
 					return _hashSetClinicNums==null || apiEvent.ClinicNum==null || _hashSetClinicNums.Contains(apiEvent.ClinicNum.Value);
 				case ApiChangedByMember.Day:
-					return _dateFirst==null || apiEvent.Days==null || apiEvent.Days.Any(x => x>=_dateFirst && x<=_dateLast);
+					return _dateFirst==null || apiEvent.Days==null || apiEvent.Days.Any(x => x>=_dateFirst && x<=_dateLast) || (_funcGetDayMore!=null && apiEvent.Days.Contains(_funcGetDayMore().Date));
 				case ApiChangedByMember.TaskListNum:
 					return _hashSetTaskListNums==null || apiEvent.TaskListNums==null || apiEvent.TaskListNums.Any(_hashSetTaskListNums.Contains);
 				case ApiChangedByMember.Key:

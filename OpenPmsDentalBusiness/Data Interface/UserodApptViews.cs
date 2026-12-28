@@ -8,6 +8,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<UserodApptView>(MethodBase.GetCurrentMethod(),userNum,clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetUserView(userNum,clinicNum);
+			}
 			string command="SELECT * FROM userodapptview "
 				+"WHERE UserNum = "+POut.Long(userNum)+" "
 				+"AND ClinicNum = "+POut.Long(clinicNum)+" ";//If clinicNum of 0 passed in, we MUST filter by 0 because that is a valid entry in the db.

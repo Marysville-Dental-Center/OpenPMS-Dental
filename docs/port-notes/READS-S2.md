@@ -1,6 +1,6 @@
 # READS-S2: the day of the schedule, compared field by field
 
-Screen S2 of [reading through the OpenPMS API](../specs/api-reads.md), before any code. Compared: the operations `getAppointmentPeriod` and `getWaitingRoom` of the
+Screen S2 of [reading through the OpenPMS API](../specs/api-reads.md). A to E were written before any code; what is built, switched off, is in [F](#f-built). Compared: the operations `getAppointmentPeriod` and `getWaitingRoom` of the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) (commit `07eb179`, 2026-12-27) with what the schedule reads today:
 `Appointments.GetPeriodApptsTable` and its fields, the schedule tables, the waiting room, the pinboard, production and goal, provider bars, notes, lab cases, confirmation colours, clinic limits,
 every element of an appointment view, and where else the same tables are used. By reading only, nothing was run.
@@ -64,7 +64,8 @@ lab cases, custom fields saved as a row); one request afterwards is enough there
 - Production, goal, verification and hours are asked for only when the view shows them.
 - Pinned appointments: ask with PinnedAptNums, also when the view has no operatories; draw only those of the days shown. Planned ones no longer need a second read (CA 4860).
 - Waiting time from DateTimeArrived and the server's clock; an arrival entered for later today as E says.
-- The user's last view (`userodapptview`) is in none of the lists: one call at the start and after a change of clinic.
+- The user's last view (`userodapptview`) is in none of the lists: one call (`listUserodApptViews`) at the start and after a change of clinic. Without an answer the schedule opens with this
+  computer's view.
 - Printing the schedule uses the rows already there; the routing slips and the search for an opening have reads of their own. The kiosk, ASAP, planned, unscheduled and confirmation lists and the reports don't use these
   tables. Payer history and predetermination states stay calls of their own.
 - **The three saves that matter for speed.** Confirming needs no If-Match, so the read before it (CA 1360) can go: 1 call. Moving: 1 call with A5 and B2. Edit Appointment's OK: 1 call; its window has a read of its own,
@@ -107,3 +108,63 @@ And at `fc134d6` (2026-12-27):
 **An arrival entered for later today** is in the answer at once, so that the answer does not change with the clock. The program shows it in the waiting room only from its `DateTimeArrived` on, by the server's clock.
 Today `GetPeriodWaitingRoomTable` leaves it out until then (`DateTimeArrived < NOW()`), so staff see no difference, and nothing has to be asked again when the time comes. S2 has a test for it when it is built: not
 shown before that time, shown from it on, also when the computer's clock is wrong.
+
+## F. Built
+
+Switched off, as all reading through the API is (`ApiRouting.IsReadRouted`): until it is on, the schedule reads the database as before.
+
+| Part | Where |
+|---|---|
+| The question, the answer, and the tables the schedule draws | `OpenPmsDentalBusiness/Api/Appointments/AppointmentPeriodReads.cs`, `AppointmentPeriodTables.cs` |
+| A line in each of today's methods, for whoever else calls them | `Appointments.cs`, `Schedules.cs` |
+| The open schedule without its window: which days, when it asks, what waits until they are shown | `AppointmentPeriodScreen.cs` |
+| The module: asks, draws, saves for its screen | `ControlAppt.Reads.cs`, and branches in `ControlAppt.cs` |
+| The text that stands in place of the days while they are on their way | `ControlApptPanel.Reads.cs`, `ScreenLoadNotice` |
+
+How it behaves:
+
+- **A day is one call,** with every part that the view shows. The window goes on at once. The day before stays for a moment and takes no click; after a second "Loading..." stands in its place. Another day chosen meanwhile gives up the
+  one before.
+- **What others change comes by itself** ([READS-G4](READS-G4.md)). While another module is shown, the schedule hears it and asks when it is shown again. The refresh of every minute only moves the red line.
+- **A save from the schedule brings it along** ([READS-G, G12](READS-G.md#g12-a-save-names-its-screen)): moving, resizing, breaking, blockouts, the pinboard's provider, and the OK of Edit Appointment. No call follows. The version that the schedule shows goes with the save, so none comes
+  before it either; when it is no longer the stored one, B2 applies.
+- **The pinboard:** what is sent there comes with the days (`PinnedAptNums`), at most 100. What a save makes for it comes with that save (`$Saved`). What the handler wants to do next waits for it (`WhenHere`, `WhenShown`), without holding
+  the window.
+- **No answer:** the text says why, and the days come by themselves as soon as there is an answer. Days that are shown stay. The copy of the schedule on the computer, for a longer time without the API, is a piece of its own;
+  `PeriodStateChanged` in `ControlAppt.Reads.cs` is its place.
+- **Another user** never sees what was asked for the one before.
+
+Not part of it, and still read as before: the patient at the side when another one is clicked, the payer history, the lists named in C, and lab cases'
+own window. `GetPeriodWaitingRoomTable` and the others stay for the database until the whole program reads through the API.
+
+The faults of D: 1 and 3 are gone from both ways, because the drawing is the same; 2 from both ways too (`Appointments.VerifyIns.cs`); 4 passes its parameters right.
+
+Tests: `FB2Tests/AppointmentPeriodCompareTests` (every column of every table, the database against the answer, and D2), `OpenPmsApiTests/AppointmentPeriodScreenTests` (calls, days given up, changes elsewhere, saves, the pinboard, no
+answer, another user), `AppointmentsSetupTests` (the user's last view), `AppointmentsModuleTests` (the module itself: the same picture both ways), `ScheduleRulesTests` (D1, D3), and the schedule's four rows of `ReadBudgets.tsv` in `ScheduleScreens`.
+
+## G. The measure
+
+What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks to be written down for the first screens.
+
+**Times,** taken with `ReadBudgetTests.MeasureScreens` (`OPMS_PERF`): 40 appointments a day, both ways in the same run, on one computer, with the network's delay added to every trip. The stand-in answers at once, so **the time
+the service itself needs is not in them**; what is left of the budget is for the service, and the trial with it decides whether the budget is held. Drawing is the same both ways and is not in them either.
+
+| Screen | Budget, cable / Wi-Fi | Through the API, 0.3 / 3 / 10 ms delay | From the database, 0.3 / 3 / 10 ms delay |
+|---|---|---|---|
+| A day | 120 / 150 ms, 1 call | 6 / 8 / 15 ms, 1 call | 19 / 59 / 165 ms |
+| A week | 1 call | 33 / 34 / 39 ms, 1 call | 37 / 72 / 164 ms |
+| Edit Appointment, closed without saving | 0 calls | 0 calls | 0 |
+| Edit Appointment, OK, until the schedule is right | 100 / 100 ms, 0 calls beside the save | 6 / 9 / 16 ms, 0 calls | 20 / 66 / 187 ms |
+
+**Methods and fields.** 8 methods have a line for the API (`GetPeriodApptsTable`, `GetApptFieldsByApptNums`, `GetPatFields`, `GetPeriodWaitingRoomTable`, `GetPeriodSchedule`, the hours of employees and of providers,
+`UserodApptViews.GetOneForUserAndClinic`). `AppointmentPeriodCompareTests` compares every column of their tables, the 83 of the appointments among them, except two that nothing uses (`adjustmentTotal` and `writeoffPPO`, C).
+
+**Differences found so far,** by reading the code and by comparing with the stand-in:
+
+| Kind | How many |
+|---|---|
+| The API's: a fact that was missing or not described (A) | 8, all in its specification since |
+| Decisions (B) | 3 |
+| The program's own faults (D) | 4 |
+
+**Not known yet,** because it needs the trial with the service: the differences on the same data in both, and how many rounds it takes until there is none. The time spent on each side was not recorded.

@@ -27,6 +27,11 @@ namespace OpenPmsDental.UI {
 		private Point _pointMouseOrigin;
 		#endregion Fields - Private
 
+		///<summary>READS-S2: around what the pinboard saves by itself (another provider): the module's ApiSaveScope, so the answer brings the schedule. Null: none.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Func<IDisposable> FuncBeginSaves { get; set; }
+
 		#region Constructor and Dispose
 		public PinBoard() {
 			InitializeComponent();
@@ -344,6 +349,7 @@ namespace OpenPmsDental.UI {
 				}
 			}
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its procedures and the question about their fees
+				using IDisposable savesOfPeriod=FuncBeginSaves?.Invoke();//READS-S2
 				if(!AppointmentL.TrySave(this,() => {
 					AppointmentCalls.IsRouted();//throws when the API cannot be used
 					AppointmentSaves.ChangeProvider(apt,oldApt,AppointmentL.Ask);
@@ -413,8 +419,8 @@ namespace OpenPmsDental.UI {
 		#endregion Properties
 
 		#region Methods - Public
-		///<Summary>If adding a family, this will be called repeatedly.</Summary>
-		public void AddAppointment(Bitmap bitmap,long aptNum,DataRow dataRow) {
+		///<Summary>If adding a family, this will be called repeatedly. tableApptFields, tablePatFields: of this appointment and its patient; null and they are read.</Summary>
+		public void AddAppointment(Bitmap bitmap,long aptNum,DataRow dataRow,DataTable tableApptFields=null,DataTable tablePatFields=null) {
 			for(int i=0;i<ListPinBoardItems.Count;i++){
 				if(ListPinBoardItems[i].AptNum==aptNum){
 					//The appointment being passed in is already on the pinboard.
@@ -430,9 +436,9 @@ namespace OpenPmsDental.UI {
 			pinBoardItem.BitmapAppt=new Bitmap(bitmap);//so that we can dispose of the one that was passed in
 			pinBoardItem.DataRowAppt=dataRow;
 			List<long> listAptNums=new List<long>(){aptNum};
-			pinBoardItem.TableApptFields=Appointments.GetApptFieldsByApptNums(listAptNums);
+			pinBoardItem.TableApptFields=tableApptFields??Appointments.GetApptFieldsByApptNums(listAptNums);
 			List<long> listPatNums=new List<long>(){PIn.Long(dataRow["PatNum"].ToString())};
-			pinBoardItem.TablePatFields=Appointments.GetPatFields(listPatNums);
+			pinBoardItem.TablePatFields=tablePatFields??Appointments.GetPatFields(listPatNums);
 			ListPinBoardItems.Add(pinBoardItem);
 			_selectedIndex=ListPinBoardItems.Count-1;
 			Invalidate();

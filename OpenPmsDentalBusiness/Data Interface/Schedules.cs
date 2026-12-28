@@ -2152,6 +2152,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetHours(dateStart,dateEnd,clinicNum,isProviders:false);
+			}
 			DataTable table=new DataTable("EmpSched");
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("EmployeeNum");//only used to compare rows when there are multiple rows for one employee
@@ -2211,6 +2214,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetHours(dateStart,dateEnd,clinicNum,isProviders:true);
+			}
 			DataTable table=new DataTable("ProvSched");
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("ProvAbbr");
@@ -2249,13 +2255,9 @@ namespace OpenPmsDentalBusiness{
 			return table;
 		}
 
-		/// <summary></summary>
-		/// <param name="doRunQueryOnNoOps">Set to false if an empty DataTable should be returned when listOpNums is null or empty.</param>
-		/// <returns></returns>
-		public static DataTable GetPeriodSchedule(DateTime dateStart,DateTime dateEnd,List<long> listOpNums=null,bool doRunQueryOnNoOps=true) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listOpNums,doRunQueryOnNoOps);
-			}
+		///<summary>The columns of GetPeriodSchedule.</summary>
+		internal static DataTable MakePeriodScheduleTable() {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=new DataTable("Schedule");
 			table.Columns.Add("ScheduleNum");
 			table.Columns.Add("SchedDate");
@@ -2270,6 +2272,20 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("EmployeeNum");
 			table.Columns.Add("DateTStamp");
 			table.Columns.Add("ClinicNum");
+			return table;
+		}
+
+		/// <summary></summary>
+		/// <param name="doRunQueryOnNoOps">Set to false if an empty DataTable should be returned when listOpNums is null or empty.</param>
+		/// <returns></returns>
+		public static DataTable GetPeriodSchedule(DateTime dateStart,DateTime dateEnd,List<long> listOpNums=null,bool doRunQueryOnNoOps=true) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listOpNums,doRunQueryOnNoOps);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				return Api.AppointmentsArea.AppointmentPeriodReads.GetPeriodSchedule(dateStart,dateEnd,listOpNums,doRunQueryOnNoOps);
+			}
+			DataTable table=MakePeriodScheduleTable();
 			if(!doRunQueryOnNoOps && (listOpNums==null || listOpNums.Count==0)) {
 				//If no operatories are defined in an appointment view, the query below will select all schedules in the date range, regardless of clinic,
 				//operatory, etc.  This is particularly problematic for large organizations that may have thousands of schedules each day.  Since no ops

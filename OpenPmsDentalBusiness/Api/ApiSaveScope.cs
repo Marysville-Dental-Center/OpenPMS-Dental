@@ -10,15 +10,16 @@ using System.Threading;
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>An open screen that hears of the saves made for it: ApiScreenRefresh. Each may be called from any thread, and none waits for the thread that draws.</summary>
 	public interface IApiSavedScreen {
-		///<summary>As a save's header names it; null when no header can.</summary>
-		ApiNamedScreen? Named { get; }
+		///<summary>As the header of a save by this operation names it; null when no header can.</summary>
+		ApiNamedScreen? GetNamed(ApiOperation apiOperationSave);
 		///<summary>Before a save is sent. isScreenNamed: its answer, or that of a later save of the same OK, is to bring the screen.</summary>
 		ApiFreshnessCall BeginSave(bool isScreenNamed);
 		///<summary>The save was answered, and a later one of the same OK brings the screen. It ends with SaveAnswered.</summary>
 		void SaveDone(ApiFreshnessCall call,ApiAsOf? asOf);
 		///<summary>The save was answered. apiNamedScreenAnswer: what became of the screen; null when this save did not name it.</summary>
 		void SaveAnswered(ApiFreshnessCall call,ApiAsOf? asOf,ApiNamedScreenAnswer? apiNamedScreenAnswer);
-		///<summary>The save was refused, or nobody knows whether it was done.</summary>
+		///<summary>The save was refused. isOutcomeUnknown: what is stored may not be what the screen shows, because nobody knows whether the save was done, or because it was refused for somebody
+		///else's change.</summary>
 		void SaveFailed(ApiFreshnessCall call,bool isOutcomeUnknown);
 	}
 
@@ -147,7 +148,7 @@ namespace OpenPmsDentalBusiness.Api {
 				_apiSaveScopeSeveral=apiSaveScopeSeveral;
 				if(apiSaveScopeSeveral==null && apiCall.Screen==null) {
 					foreach(IApiSavedScreen apiSavedScreen in listScreens) {
-						ApiNamedScreen? apiNamedScreen=apiSavedScreen.Named;
+						ApiNamedScreen? apiNamedScreen=apiSavedScreen.GetNamed(apiCall.Operation);
 						if(apiNamedScreen!=null && !apiNamedScreen.IsTooLong && apiCall.Operation.Screens.Contains(apiNamedScreen.Operation.OperationId)) {
 							_apiSavedScreenNamed=apiSavedScreen;
 							apiCall.Screen=apiNamedScreen;
@@ -178,7 +179,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 			internal void Failed(Exception exception) {
 				TakeNameBack();
-				bool isOutcomeUnknown=exception is OperationCanceledException || (exception is ApiException apiException && (apiException.IsMaybeDone || apiException.Code=="idempotency_in_progress"));
+				bool isOutcomeUnknown=exception is OperationCanceledException || exception is ApiPreconditionFailedException || (exception is ApiException apiException && (apiException.IsMaybeDone || apiException.Code=="idempotency_in_progress"));
 				foreach((IApiSavedScreen screen,ApiFreshnessCall call) in _listCalls) {
 					Tell(() => screen.SaveFailed(call,isOutcomeUnknown));
 				}

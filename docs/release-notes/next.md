@@ -359,6 +359,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
   time keeps the appointment's.
 - An appointment of the Unscheduled List that is put on the schedule with Make Appointment no longer keeps the "asked to arrive" time of its old day.
 - The week view shows another computer's change on any of its days at once, not only one on the day selected.
+- The production of the day and the bars of the providers' time no longer count an appointment of another day that is on the pinboard. In the week view such an appointment no longer adds a weekday
+  ([port note](../port-notes/READS-S2.md)).
+- The mark [V], insurance to verify: the enrollment is checked also when no appointment shown has an insurance plan, and is no longer passed over because its number happens to be that of a plan. Medicaid's own number of days is
+  used also when its plan is on none of the appointments shown.
+- The appointment bubble colors the insurance by the plan's own carrier: with two carriers of one name, or in another language, it could be the wrong color or none.
 - Edit Appointment closed with Cancel after its procedures were changed: the schedule, here and on the other computers, shows the procedures the appointment has now.
 - Of two notes of a procedure saved in the same second, Edit Appointment shows the later one, as Edit Procedure does.
 

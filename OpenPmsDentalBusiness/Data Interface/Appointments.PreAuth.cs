@@ -26,6 +26,20 @@ namespace OpenPmsDentalBusiness {
 		///(Setup > Predeterminations) has a preauthorization list. isPlanned: the rows are planned appointments, so procedures are found by PlannedAptNum.</summary>
 		private static void FillPreAuthFlags(DataTable table,bool isPlanned) {
 			Meth.NoCheckMiddleTierRole();
+			SetPreAuthFlags(table,isPlanned,() => {
+				if(!CarrierPreAuths.IsInUse() && string.IsNullOrWhiteSpace(PredetSettings.GetCandidateCodes())) {
+					return new List<PreAuthNeed>();
+				}
+				List<long> listAptNums=table.Rows.Cast<DataRow>().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
+				//F4 (docs/specs/predetermination-decision.md, section 7): the candidates include the practice's list; the flag, codes and color columns
+				//are Open Dental's needs (PredetLogic.GetNeeds without the states), the procedures column every candidate for the decisions.
+				return CarrierPreAuths.GetNeedsForAppointments(listAptNums,isPlanned,isPracticeListCounted:true);
+			});
+		}
+
+		///<summary>funcGetCandidates: the procedures that may need a preauthorization, asked for only when the table has rows; the OpenPMS API's answer has them already.</summary>
+		internal static void SetPreAuthFlags(DataTable table,bool isPlanned,Func<List<PreAuthNeed>> funcGetCandidates) {
+			Meth.NoCheckMiddleTierRole();
 			foreach(string columnName in new[] { PreAuthFlagColumn,PreAuthCodesColumn,PreAuthColorColumn,PreAuthProcsColumn }) {
 				if(!table.Columns.Contains(columnName)) {
 					table.Columns.Add(columnName);
@@ -37,15 +51,10 @@ namespace OpenPmsDentalBusiness {
 				table.Rows[i][PreAuthColorColumn]="";
 				table.Rows[i][PreAuthProcsColumn]="";
 			}
-			if(table.Rows.Count==0 || !table.Columns.Contains("AptNum")
-				|| (!CarrierPreAuths.IsInUse() && string.IsNullOrWhiteSpace(PredetSettings.GetCandidateCodes())))
-			{
+			if(table.Rows.Count==0 || !table.Columns.Contains("AptNum")) {
 				return;
 			}
-			List<long> listAptNums=table.Rows.Cast<DataRow>().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
-			//F4 (docs/specs/predetermination-decision.md, section 7): the candidates include the practice's list; the flag, codes and color columns
-			//are Open Dental's needs (PredetLogic.GetNeeds without the states), the procedures column every candidate for the decisions.
-			List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeedsForAppointments(listAptNums,isPlanned,isPracticeListCounted:true);
+			List<PreAuthNeed> listCandidates=funcGetCandidates();
 			if(listCandidates.Count==0) {
 				return;
 			}

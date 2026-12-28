@@ -26,6 +26,7 @@ namespace OpenPmsDental {
 		}
 
 		private void contrApptPanel_BlockoutDropped(object? sender,BlockoutDroppedEventArgs e) {
+			using IDisposable? savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			BlockoutMovePlan plan=BlockoutMove.Plan(e.ScheduleDrawn,e.OpNumGrabbed,e.DateNew,e.TimeNew,e.OpNumNew,e.Kind,contrApptPanel.MinPerIncr,
 				x => Operatories.GetOperatory(x)?.ClinicNum??0);
 			if(plan.IsUnchanged) {

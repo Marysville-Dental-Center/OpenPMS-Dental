@@ -106,7 +106,7 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 - **A search by letters** (`isOneAtATime`): a call begins only when the one before has ended, and only for the last letter.
 - **A closed window** is called no more. An event that still comes for it does nothing.
 
-It is used by no window yet. Tested by `ImagingTests/ScreenLoaderTests`, beside `PictureLoaderTests`: without a window, with answers that come when the test lets them, and once with a real one.
+It is used by no window yet; the schedule keeps itself up to date and uses `ScreenLoadNotice`, what a window shows while its answer is on the way ([READS-S2](READS-S2.md#f-built)). Tested by `ImagingTests/ScreenLoaderTests`, beside `PictureLoaderTests`: without a window, with answers that come when the test lets them, and once with a real one.
 
 ## G12: a save names its screen
 
@@ -118,7 +118,7 @@ It is used by no window yet. Tested by `ImagingTests/ScreenLoaderTests`, beside 
 | A read by POST as a screen | `ApiAnswerSays.cs`: `ApiNamedScreen.Of`; `ApiOperation.Personal` |
 | Tests | `OpenPmsApiTests`: `ApiSaveScopeTests`; the saves drawn later and those of one OK in `ApiFreshnessOrdersTests`; `ApiAnswerSaysTests` |
 
-**Nobody uses it yet:** no area is read through the API, so no window has an open screen, and without one no save sends the header.
+**The schedule uses it** ([READS-S2](READS-S2.md#f-built)), switched off as all reading is: without an open screen no save sends the header.
 
 **For whoever builds a screen:** give `ApiScreenRefresh` an `ApiScreenInSaves`: the question as a header says it (`ApiNamedScreen.Of` of the same call) and the function that reads the answer. Then say whose the saves are:
 
@@ -137,7 +137,9 @@ What it does:
 - **A save repeated with the same `Idempotency-Key`** may name another screen than the first time, or one where the first named none; it stays the same save. What it brings is the screen as it is now.
 - **The version for "has it changed?"** is kept with what is drawn (`ApiScreenAnswer.ETag`, `ApiScreenQuestion.ETag`), whichever answer it came with. One kept by the function that reads would be that of an answer that was never drawn, or that a save's screen has replaced, and an "unchanged" for it would be believed.
 - **A read by POST,** as the mailbox, is named by the members of its body. When something personal is asked for, as the text that is searched for, no header says it, and the screen is asked for after the save. Which members are personal is written by the generator (`ApiOperation.Personal`); until it is, no POST is named.
-- **Not built:** `$Saved`, the record that the save makes, in the screen's question. The first screen that needs it (the pinboard of the schedule) adds it.
+- **`$Saved`,** the record that the save makes, in the screen's question: `ApiScreenInSaves` takes a function that is given the save's operation, so that only a save that makes a record asks for it (the pinboard of the schedule).
+- **A save refused because of somebody else's change** (412) says that the screen is old: it is asked for once.
+- **A hidden screen** (`IsPaused`) hears everything and asks nothing; a window that shows nothing yet hears why no answer came (`actionFailed`).
 
 Counted against the stand-in, for a save with a value and a deletion, with the save's event before the answer, after it and never: 0 calls after a save that brought its screen, 1 after one that left it out, failed at it or did not know the header, 0 after three saves of one OK.
 

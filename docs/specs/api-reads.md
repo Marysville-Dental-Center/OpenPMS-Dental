@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11 and L2 to L4 of the groundwork (section 15); switched off, and no screen uses them yet. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-27): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), and the first screen, S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -874,7 +874,7 @@ Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9
 | Screen | What moves | Files | Waits for | Budget (1.1) |
 |---|---|---|---|---|
 | **S1** Select Patient | `Patients.GetPtDataTable`, also used by three other windows | new reads class, one line in `Patients.cs`, `FrmPatientSelect.xaml.cs` | G1, G5, G11; item 6 | opens in 220 / 260 ms; a letter typed 60 / 80; 1 call |
-| **S2** A day of the schedule | `Appointments.GetPeriodApptsTable`, its fields, the three schedule tables, the waiting room | new reads class, a line in each method, `ControlAppt.cs` | G1 to G6, G9 to G12, L2; items 1 to 4, 6 | 120 / 150 ms; after Edit Appointment 0 calls and 100 / 100; 1 call |
+| **S2** A day of the schedule. [Built](../port-notes/READS-S2.md#f-built) | `Appointments.GetPeriodApptsTable`, its fields, the three schedule tables, the waiting room | new reads class, a line in each method, `ControlAppt.cs` | G1 to G6, G9 to G12, L2; items 1 to 4, 6 | 120 / 150 ms; after Edit Appointment 0 calls and 100 / 100; 1 call |
 | **S3** Family. [Compared](../port-notes/READS-S3.md) | `FamilyModules.GetLoadData` | new reads class, `ControlFamily.cs` | as S2; items 5, 10 | 50 / 100 ms; 1 call |
 
 **S2 gives the measure, S3 checks it.** Family is the smallest screen of one patient, and adds what a day does not have: whether this user may open this patient, masked numbers, and the audit line of opening. For each of the three is written down:

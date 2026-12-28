@@ -9,6 +9,7 @@ namespace OpenPmsDental.UI {
 		///<summary>appointment: as it is stored. dataRowShown: as the schedule drew it. Refused, or changed elsewhere since it was drawn, the schedule is read again, so
 		///it shows the length the appointment has.</summary>
 		private void Routed_Resize(Appointment appointment,DataRow dataRowShown,string pattern) {
+			using System.IDisposable savesOfPeriod=FuncBeginSaves?.Invoke();//READS-S2
 			if(AppointmentL.IsWhereShown(this,appointment,dataRowShown)) {
 				AppointmentL.TrySave(this,() => Appointments.SetPattern(appointment,pattern));
 			}

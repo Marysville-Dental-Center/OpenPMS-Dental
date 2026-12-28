@@ -143,7 +143,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			ApiOperation apiOperation=ApiOperations.MoveAppointment;
 			return SavePlaced(saved??appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
-				() => ReadETag(appointmentOld,ColumnsOfPlace.Append(nameof(Appointment.Confirmed)),apiOperation),appointment);
+				() => ReadETag(appointmentOld,ColumnsOfPlace.Append(nameof(Appointment.Confirmed)),apiOperation),appointment,eTagShown:appointmentOld.ETagShown);
 		}
 
 		///<summary>Puts an appointment of the Unscheduled List where the schedule was double clicked, whatever is there: it is made shorter to fit, or goes back to the list when its
@@ -207,7 +207,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			ApiOperation apiOperation=ApiOperations.BreakAppointment;
 			return SavePlaced(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
-				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment);
+				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment,eTagShown:appointment.ETagShown);
 		}
 
 		///<summary>Sends the appointment to the Unscheduled List. The API may delete it instead, when it is a recall's and the user says so.</summary>
@@ -218,7 +218,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			ApiOperation apiOperation=ApiOperations.UnscheduleAppointment;
 			return SavePlaced(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
-				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment);
+				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment,eTagShown:appointment.ETagShown);
 		}
 
 		///<summary>Deletes appointments: their procedures and lab cases are detached. All are checked before the first goes. One already gone is passed over.</summary>
@@ -268,7 +268,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public static void Resize(Appointment appointment,string pattern) {
 			ApiOperation apiOperation=ApiOperations.ResizeAppointment;
 			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,new JsonObject { ["Pattern"]=pattern },null,
-				AppointmentCalls.Path("AptNum",appointment.AptNum),() => ReadETag(appointment,ColumnsOfPlace,apiOperation)).Value!;
+				AppointmentCalls.Path("AptNum",appointment.AptNum),() => ReadETag(appointment,ColumnsOfPlace,apiOperation),eTagShown:appointment.ETagShown).Value!;
 			TakeStored(appointment,jsonObject,apiOperation.OperationId);
 		}
 
@@ -280,7 +280,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				body["Pattern"]=appointment.Pattern;
 			}
 			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
-				() => ReadETag(appointmentOld,ColumnsOfPlace,apiOperation)).Value!;
+				() => ReadETag(appointmentOld,ColumnsOfPlace,apiOperation),eTagShown:appointmentOld.ETagShown).Value!;
 			TakeStored(appointment,jsonObject,apiOperation.OperationId);
 		}
 
@@ -347,10 +347,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#region The answer
 		///<summary>A save answered with AppointmentPlaced; appointment, when given, gets the columns as stored.</summary>
 		internal static AppointmentPlacedResult SavePlaced(object saved,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
-			IReadOnlyDictionary<string,long>? pathValues,Func<string>? funcReadETag,Appointment? appointment,bool isCreating=false)
+			IReadOnlyDictionary<string,long>? pathValues,Func<string>? funcReadETag,Appointment? appointment,bool isCreating=false,string eTagShown="")
 		{
 			string operationId=apiOperation.OperationId;
-			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,pathValues,funcReadETag,isCreating).Value!;
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,pathValues,funcReadETag,isCreating,eTagShown:eTagShown).Value!;
 			AppointmentPlacedResult appointmentPlacedResult=new AppointmentPlacedResult {
 				Placement=jsonObject["Placement"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? placement) && !string.IsNullOrEmpty(placement) ? placement
 					: throw ApiRowValues.MakeInvalidAnswer(operationId,"Placement"),
@@ -389,6 +389,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			foreach(FieldInfo fieldInfo in _arrayFields) {
 				fieldInfo.SetValue(appointment,fieldInfo.GetValue(appointmentFrom));
 			}
+			appointment.ETagShown=appointmentFrom.ETagShown;
 		}
 		#endregion The answer
 	}

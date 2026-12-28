@@ -20,11 +20,13 @@ namespace OpenPmsDental {
 		#region Edit Appointment
 		///<summary>Before Edit Appointment opens on an appointment of the schedule: its save fits it into its place, as this module did after it, whatever its status there. One whose
 		///start another appointment covers was there before, and stays with its length, which the user is told.</summary>
-		private void Routed_PrepareEdit(FormApptEdit formApptEdit) {
+		private void Routed_PrepareEdit(FormApptEdit formApptEdit,long aptNum) {
 			if(!AppointmentCalls.IsOn()) {
 				return;
 			}
 			_textPlacement="";
+			formApptEdit.FuncGetSavedScreen=() => _appointmentPeriodScreen?.Saved;//READS-S2
+			formApptEdit.SetETagShown(GetETagShown(aptNum));
 			formApptEdit.FuncIsPlaceFitted=x => true;
 			formApptEdit.FormClosed+=(sender,e) => _textPlacement=formApptEdit.TextPlacement;
 		}

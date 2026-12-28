@@ -61,13 +61,18 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>How a save's answer brings a screen (Openpms-Screen).</summary>
 	public sealed class ApiScreenInSaves<TBody> where TBody:class {
-		///<summary>The question that the screen asks by itself; null when no header can say it (ApiNamedScreen.Of).</summary>
-		public ApiNamedScreen? Named { get; }
+		///<summary>The question that the screen asks by itself, as a save by this operation names it: one that makes a record can ask for it too (ApiNamedScreen.KEY_SAVED). Null when no header can say it
+		///(ApiNamedScreen.Of).</summary>
+		public Func<ApiOperation,ApiNamedScreen?> FuncGetNamed { get; }
 		///<summary>Reads what the save brought as the screen's own answer. Null or an exception: not to be used, and the screen is asked for.</summary>
 		public Func<ApiNamedScreenAnswer,ApiScreenAnswer<TBody>?> FuncRead { get; }
 
-		public ApiScreenInSaves(ApiNamedScreen? apiNamedScreen,Func<ApiNamedScreenAnswer,ApiScreenAnswer<TBody>?> funcRead) {
-			Named=apiNamedScreen;
+		public ApiScreenInSaves(ApiNamedScreen? apiNamedScreen,Func<ApiNamedScreenAnswer,ApiScreenAnswer<TBody>?> funcRead):this(x => apiNamedScreen,funcRead) {
+		}
+
+		///<param name="funcGetNamed">Called on the thread that saves.</param>
+		public ApiScreenInSaves(Func<ApiOperation,ApiNamedScreen?> funcGetNamed,Func<ApiNamedScreenAnswer,ApiScreenAnswer<TBody>?> funcRead) {
+			FuncGetNamed=funcGetNamed;
 			FuncRead=funcRead;
 		}
 	}
@@ -105,6 +110,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
 		private readonly ApiScreenInSaves<TBody>? _apiScreenInSaves;
+		private readonly Action<Exception?>? _actionFailed;
 		private readonly CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
 		private readonly CancellationToken _cancellationToken;
 		private readonly ITimer _timer;
@@ -117,13 +123,15 @@ namespace OpenPmsDentalBusiness.Api {
 		private string _seriesTold="";
 		///<summary>Of the answer that is shown.</summary>
 		private string _eTagShown="";
+		private bool _isPaused;
 		private bool _isDisposed;
 
 		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke). apiScreenInSaves: null when no
-		///save's answer brings the screen.</summary>
+		///save's answer brings the screen. actionFailed: hears, through actionInvoke, of each answer that did not come, and why; the screen asks again by itself. It is for a window that has nothing to show
+		///yet: what is shown stays.</summary>
 		public ApiScreenRefresh(ApiScreenDescription apiScreenDescription,Func<ApiScreenQuestion,CancellationToken,System.Threading.Tasks.Task<ApiScreenAnswer<TBody>?>> funcRead,
 			Action<TBody> actionDraw,Action<Action> actionInvoke,ApiEventStream apiEventStream,TimeProvider timeProvider,Action<string>? actionLog=null,
-			ApiScreenInSaves<TBody>? apiScreenInSaves=null)
+			ApiScreenInSaves<TBody>? apiScreenInSaves=null,Action<Exception?>? actionFailed=null)
 		{
 			_apiScreenDescription=apiScreenDescription;
 			_apiScreenScope=apiScreenDescription.Scope;
@@ -134,6 +142,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_timeProvider=timeProvider;
 			_actionLog=actionLog??ApiLog.Write;
 			_apiScreenInSaves=apiScreenInSaves;
+			_actionFailed=actionFailed;
 			_cancellationToken=_cancellationTokenSource.Token;
 			Freshness=new ApiFreshness(timeProvider);
 			_dateAsked=GetToday();
@@ -147,6 +156,24 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiAsOf? Shows => Freshness.Shows;
 
 		public ApiAsOf? MustHave => Freshness.MustHave;
+
+		///<summary>Nobody sees the screen now (its module is hidden): it hears everything and asks nothing. Afterwards it asks at once if something was missed.</summary>
+		public bool IsPaused {
+			get {
+				lock(_lock) {
+					return _isPaused;
+				}
+			}
+			set {
+				lock(_lock) {
+					if(_isPaused==value) {
+						return;
+					}
+					_isPaused=value;
+				}
+				Check();
+			}
+		}
 
 		///<summary>Follows the stream and asks for the first answer.</summary>
 		public void Start() {
@@ -224,6 +251,10 @@ namespace OpenPmsDentalBusiness.Api {
 				if(_isDisposed) {
 					return;
 				}
+				if(_isPaused) {
+					SetTimer(null);
+					return;
+				}
 				if(!_apiEventStream.IsUserActive) {
 					SetTimer(_timeSpanInactiveCheck);
 					return;
@@ -258,16 +289,19 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private async Task ReadAsync(ApiFreshnessCall call,ApiScreenQuestion apiScreenQuestion) {
 			ApiScreenAnswer<TBody>? apiScreenAnswer=null;
+			Exception? exception=null;
 			try {
 				apiScreenAnswer=await _funcRead(apiScreenQuestion,_cancellationToken).ConfigureAwait(false);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				exception=ex;
 				if(!_cancellationToken.IsCancellationRequested) {
 					_actionLog("Events: "+_apiScreenDescription.Name+" could not read again: "+ex.GetType().Name);
 				}
 			}
 			if(apiScreenAnswer==null) {
 				NoteFailed(call,apiScreenQuestion);
+				TellFailed(exception);
 				return;
 			}
 			try {
@@ -287,6 +321,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			Freshness.ReadFailed(call);
 			Check();
+		}
+
+		private void TellFailed(Exception? exception) {
+			if(_actionFailed==null || _cancellationToken.IsCancellationRequested) {
+				return;
+			}
+			try {
+				_actionInvoke(() => {
+					if(!_cancellationToken.IsCancellationRequested) {
+						_actionFailed(exception);
+					}
+				});
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
+				_actionLog("Events: "+_apiScreenDescription.Name+" was closed before it heard that there is no answer.");
+				Dispose();
+			}
 		}
 
 		///<summary>On the thread that draws.</summary>
@@ -319,7 +370,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		#region Its saves (ApiSaveScope)
-		ApiNamedScreen? IApiSavedScreen.Named => _apiScreenInSaves?.Named;
+		ApiNamedScreen? IApiSavedScreen.GetNamed(ApiOperation apiOperationSave) {
+			return _apiScreenInSaves?.FuncGetNamed(apiOperationSave);
+		}
 
 		ApiFreshnessCall IApiSavedScreen.BeginSave(bool isScreenNamed) {
 			return Freshness.BeginSave(isScreenNamed);

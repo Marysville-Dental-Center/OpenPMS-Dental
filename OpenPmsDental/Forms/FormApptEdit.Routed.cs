@@ -31,8 +31,20 @@ namespace OpenPmsDental {
 		///</summary>
 		public Func<Appointment,bool>? FuncIsPlaceFitted;
 
+		///<summary>READS-S2: set by the schedule: its open screen, which the answer of this window's save brings along. It matters while the window is beside the program; a window over the schedule
+		///is in the schedule's own scope too.</summary>
+		public Func<IApiSavedScreen?>? FuncGetSavedScreen;
+
 		///<summary>What the save did with the appointment's place, for the user; "" when it was kept, or nothing was saved.</summary>
 		public string TextPlacement { get; private set; }="";
+
+		///<summary>READS-S2: as the window opens over the schedule: the version of the appointment that the schedule shows. The window read the appointment after it: is the version still the stored one at
+		///the save, nothing was changed in between, and the save needs no read before it.</summary>
+		public void SetETagShown(string eTagShown) {
+			if(_appointmentStored!=null) {
+				_appointmentStored.ETagShown=eTagShown;
+			}
+		}
 
 		private void Routed_KeepStored() {
 			_appointmentStored=_appointment.AptNum==0 ? null : _appointment.Copy();
@@ -52,6 +64,7 @@ namespace OpenPmsDental {
 		private Appointments.ApptSaveHelperResult? Routed_Save(Appointment appointmentBefore,bool isClosing,bool doCreateSecLog,bool doInsertHL7,bool removeCompletedProcs,
 			bool isProviderTold)
 		{
+			using ApiSaveScope? savesOfScreen=ApiSaveScope.For(FuncGetSavedScreen?.Invoke());
 			bool isNewlyBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken;
 			bool isBrokenFirst=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && _appointment.AptStatus==ApptStatus.UnschedList
 				&& _appointmentOld.AptStatus==ApptStatus.Scheduled;
@@ -137,6 +150,7 @@ namespace OpenPmsDental {
 		#region Delete and Cancel
 		///<summary>The window's Delete, with its questions. A new appointment that is not saved yet goes with the closing of the window.</summary>
 		private void Routed_Delete(bool isSkipDeletePrompt) {
+			using ApiSaveScope? savesOfScreen=ApiSaveScope.For(FuncGetSavedScreen?.Invoke());
 			bool isNote=_appointment.AptStatus.In(ApptStatus.PtNote,ApptStatus.PtNoteCompleted);
 			if(!isSkipDeletePrompt && MessageBox.Show(Lan.g(this,isNote ? "Delete Patient Note?" : "Delete appointment?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;

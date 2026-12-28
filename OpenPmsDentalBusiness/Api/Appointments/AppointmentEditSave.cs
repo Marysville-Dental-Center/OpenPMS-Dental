@@ -100,7 +100,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 					.Concat(new[] { nameof(Appointment.AptStatus),nameof(Appointment.AptDateTime),nameof(Appointment.Op) }).ToList();
 				funcReadETag=() => AppointmentSaves.ReadETag(appointmentStored,listColumns,apiOperation,appointment);
 			}
-			return AppointmentSaves.SavePlaced(appointment,apiOperation,body,funcAsk,null,funcReadETag,appointment,isCreating:appointmentStored==null);
+			return AppointmentSaves.SavePlaced(appointment,apiOperation,body,funcAsk,null,funcReadETag,appointment,isCreating:appointmentStored==null,eTagShown:appointmentStored?.ETagShown??"");
 		}
 
 		///<summary>Stores a new appointment as its window opens, as the program does, so that its time is taken from then on: a draft, without an entry in the Audit Trail. Cancel

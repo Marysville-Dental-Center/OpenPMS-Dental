@@ -110,6 +110,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers ContrApptPanel
 		private void contrApptPanel_ApptDoubleClicked(object sender,UI.ApptEventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//security handled inside the form
 			long patnum=e.Appt.PatNum;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the schedule and the pinboard refresh when it closes
@@ -119,13 +120,13 @@ namespace OpenPmsDental {
 				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNumBeside,isSaved => AfterApptEditBeside(aptNumBeside,isSaved,countWritesBeside,formApptEditBeside),
 					x => {
 						formApptEditBeside=x;
-						Routed_PrepareEdit(x);
+						Routed_PrepareEdit(x,aptNumBeside);
 					});
 				return;
 			}
 			long countWrites=ProgramWrites.Count;
 			using FormApptEdit formApptEdit=new FormApptEdit(contrApptPanel.SelectedAptNum);
-			Routed_PrepareEdit(formApptEdit);
+			Routed_PrepareEdit(formApptEdit,contrApptPanel.SelectedAptNum);
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult==DialogResult.OK && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
 				Routed_ShowPlacement(contrApptPanel.SelectedAptNum);
@@ -244,6 +245,7 @@ namespace OpenPmsDental {
 		#endregion FB-2d-3 - Windows beside the program
 
 		private void contrApptPanel_ApptMainAreaDoubleClicked(object sender,UI.ApptMainClickEventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(Operatories.GetOperatory(e.OpNum) is null) {//Prevents user from making an appointment by clicking into the rectangles along the operatory header and the bottom scroll bar
 				return;
 			}
@@ -514,6 +516,7 @@ namespace OpenPmsDental {
 		}
 
 		private void contrApptPanel_ApptMoved(object sender,UI.ApptMovedEventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			Appointment appointment=e.Appt;
 			Appointment appointmentOld=e.ApptOld;
 			if(AppointmentCalls.IsOn()) {
@@ -553,6 +556,7 @@ namespace OpenPmsDental {
 		}
 
 		private void contrApptPanel_ApptMovedToPinboard(object sender,UI.ApptDataRowEventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			SendToPinboardDataRow(e.DataRowAppt);//sets selectedAptNum=-1. do before refresh prev
 			//If pref BrokenApptRequiredOnMove is on, refresh pinboard right away to show broken appt.
 			if(PrefC.GetBool(PrefName.BrokenApptRequiredOnMove)) {
@@ -650,7 +654,7 @@ namespace OpenPmsDental {
 						break;
 					}
 				}
-				Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+				Appointment appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 				//Staff at California locations may not submit applications for patients, so neither action is offered there.
 				if(appointment!=null && OpenPmsDentalBusiness.Bridges.CareCredit.IsStaffApplicationRestricted(appointment.ClinicNum)) {
 					careCreditStatus="";
@@ -725,8 +729,7 @@ namespace OpenPmsDental {
 		}		
 
 		private void FormIVL_FormClosed(object sender,FormClosedEventArgs e) {
-			RefreshModuleDataPeriod();
-			RefreshModuleScreenPeriod();
+			RefreshPeriod();
 		}
 
 		private void ListASAP_Click() {
@@ -1009,6 +1012,7 @@ namespace OpenPmsDental {
 		#region Methods - Event Handlers PanelCalendar Buttons
 		//Left Buttons------------------------------------------------------------------------------------------------
 		private void butBreak_Click() {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(PrefC.GetBool(PrefName.BrokenApptAdjustment) 
 				&& PrefC.GetLong(PrefName.BrokenAppointmentAdjustmentType)==0) 
 			{
@@ -1020,7 +1024,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an appointment first.");
 				return;
 			}
-			Appointment appointment = Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment = GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(ApptIsNull(appointment)) {
 				return;
 			}
@@ -1082,6 +1086,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butComplete_Click() {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(!Security.IsAuthorized(EnumPermType.AppointmentEdit)) {
 				return;
 			}
@@ -1089,7 +1094,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an appointment first.");
 				return;
 			}
-			Appointment appointment = Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment = GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(ApptIsNull(appointment)) {
 				return;
 			}
@@ -1187,11 +1192,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(bool showPrompt) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(contrApptPanel.SelectedAptNum==-1){
 				MsgBox.Show(this,"Please select an appointment first.");
 				return;
 			}
-			Appointment appointment = Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment = GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(ApptIsNull(appointment)) { return; }
 			if((appointment.AptStatus!=ApptStatus.Complete && !Security.IsAuthorized(EnumPermType.AppointmentDelete))
 				|| (appointment.AptStatus==ApptStatus.Complete && !Security.IsAuthorized(EnumPermType.AppointmentCompleteDelete))) 
@@ -1310,11 +1316,12 @@ namespace OpenPmsDental {
 
 		///<summary>Sends current appointment to unscheduled list.</summary>
 		private void butUnsched_Click() {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(contrApptPanel.SelectedAptNum==-1) {
 				MsgBox.Show(this,"Please select an appointment first.");
 				return;
 			}
-			Appointment appointment = Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment = GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(ApptIsNull(appointment)) {
 				return;
 			}
@@ -1349,13 +1356,14 @@ namespace OpenPmsDental {
 
 		//Confirmation list------------------------------------------------------------------------------------------
 		private void ListConfirmed_MouseDown(object sender, MouseEventArgs e){
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(listConfirmed.IndexFromPoint(e.X,e.Y)==-1) {
 				return;
 			}
 			if(contrApptPanel.SelectedAptNum==-1) {
 				return;
 			}
-			Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(appointment==null) {
 				MsgBox.Show(this,"Patient appointment was removed.");
 				contrApptPanel.SelectedAptNum=-1;
@@ -1379,6 +1387,7 @@ namespace OpenPmsDental {
 
 		//Right Make Buttons----------------------------------------------------------------------------------------
 		private void butFamRecall_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				MsgBox.Show(this,"Please select a patient first.");
 				return;
@@ -1402,13 +1411,16 @@ namespace OpenPmsDental {
 				return;
 			}
 			dateSearch.Text=formApptsOther.StringDateJumpTo;
-			if(!groupSearch.Visible) {//if search not already visible
-				ShowSearch();
-			}
-			DoSearch();
+			WhenPeriodShown(() => {//for what is on the pinboard then
+				if(!groupSearch.Visible) {//if search not already visible
+					ShowSearch();
+				}
+				DoSearch();
+			});
 		}
 
 		private void butMakeAppt_Click(object sender,System.EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				MsgBox.Show(this,"Please select a patient first.");
 				return;
@@ -1442,6 +1454,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butMakeRecall_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				MsgBox.Show(this,"Please select a patient first.");
 				return;
@@ -1481,10 +1494,12 @@ namespace OpenPmsDental {
 			if(!PrefC.GetBool(PrefName.AppointmentMakeRecallSearchesOpenings)) {//26.1: the appointment is only pinned.
 				return;
 			}
-			if(!groupSearch.Visible) {//if search not already visible
-				ShowSearch();
-			}
-			DoSearch(isForMakeRecall:true);
+			WhenPeriodShown(() => {//for what is on the pinboard then
+				if(!groupSearch.Visible) {//if search not already visible
+					ShowSearch();
+				}
+				DoSearch(isForMakeRecall:true);
+			});
 		}
 
 		private void butViewAppts_Click(object sender,EventArgs e) {
@@ -1494,6 +1509,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers PinBoard
 		private void butClearPin_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(pinBoard.ListPinBoardItems.Count==0) {
 				MsgBox.Show(this,"There are no appointments on the pinboard to clear.");
 				return;
@@ -1517,7 +1533,7 @@ namespace OpenPmsDental {
 			ApptStatus aptStatus=(ApptStatus)PIn.Int(dataRow["AptStatus"].ToString());
 			if(aptStatus==ApptStatus.UnschedList) {//unscheduled status
 				if(dateTime.Year<1880) {//Indicates that this was a brand new appt
-					Appointment appointment=Appointments.GetOneApt(aptNum);
+					Appointment appointment=GetAppointmentShown(aptNum);
 					if(appointment==null || appointment.AptDateTime.Year>1880){//If appointment is already deleted or if date is now present
 						//don't do anything to db.  Appt removed from pinboard above, and Refresh will happen below.
 					}
@@ -1556,9 +1572,10 @@ namespace OpenPmsDental {
 		}
 
 		private void pinBoard_ApptMovedFromPinboard(object sender,UI.ApptFromPinboardEventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//Any return from this point forward will cause HideDraggableTempApptSingle();
 			//Make sure there are operatories for the appointment to be scheduled and make sure the user dragged the appointment to a valid location.
-			if(contrApptPanel.ListOpsVisible.Count==0) {
+			if(contrApptPanel.ListOpsVisible.Count==0 || contrApptPanel.IsContentOld) {
 				pinBoard_ApptMovedFromPinboard_Cleanup();
 				return;
 			}
@@ -1577,7 +1594,7 @@ namespace OpenPmsDental {
 			//security prevents moving an appointment by preventing placing it on the pinboard, not here
 			//We do not ask user, "Move Appointment?" because that's just slow.
 			//convert loc to new time
-			Appointment appointment=Appointments.GetOneApt(PIn.Long(e.DataRowAppt["AptNum"].ToString()));
+			Appointment appointment=GetAppointmentShown(PIn.Long(e.DataRowAppt["AptNum"].ToString()));
 			if(appointment==null) {
 				MsgBox.Show(this,"This appointment has been deleted since it was moved to the pinboard. It will now be cleared from the pinboard.");
 				pinBoard.ClearAt(pinBoard.SelectedIndex);
@@ -1996,6 +2013,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers LR Tabs
 		private void GridEmpOrProv_DoubleClick(object sender, EventArgs e){
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(contrApptPanel.IsWeeklyView) {
 				MsgBox.Show(this,"Not available in weekly view");
 				return;
@@ -2152,9 +2170,10 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers Menu Popup
 		private Appointment BreakApptHelper(object sender,bool suppressModuleSelected=false,ApptBreakSelection apptBreakSelection=ApptBreakSelection.None) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			ToolStripMenuItem menuItem=(ToolStripMenuItem)sender;
 			ToolStripItem menuItemParent=menuItem.OwnerItem;
-			Appointment appointment=Appointments.GetOneApt((long)menuItemParent.Tag);//Refresh since they could of waited to interact with menu.
+			Appointment appointment=GetAppointmentShown((long)menuItemParent.Tag);//Refresh since they could of waited to interact with menu.
 			if(appointment==null) {//This can happen if another user deleted the appt just after the current user right clicked on the appt.
 				MsgBox.Show(this,"Appointment not found.");
 				return null;
@@ -2197,7 +2216,7 @@ namespace OpenPmsDental {
 			toolStripMenuItem.Tag=contrApptPanel.SelectedAptNum;//Refresh later, just in case.
 			ToolStripItem item=null;
 			bool dontAllowUnscheduled=PrefC.GetBool(PrefName.UnscheduledListNoRecalls) 
-				&& Appointments.IsRecallAppointment(Appointments.GetOneApt(contrApptPanel.SelectedAptNum));
+				&& Appointments.IsRecallAppointment(GetAppointmentShown(contrApptPanel.SelectedAptNum));
 			BrokenApptProcedure brokenApptProcs=(BrokenApptProcedure)PrefC.GetInt(PrefName.BrokenApptProcedure);
 			if(brokenApptProcs.In(BrokenApptProcedure.Missed,BrokenApptProcedure.Both)) {
 				if(dontAllowUnscheduled) {
@@ -2246,6 +2265,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBreakToPin_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			Appointment appointment=BreakApptHelper(sender,apptBreakSelection:ApptBreakSelection.Pinboard);
 			if(appointment!=null && AppointmentL.ValidateApptToPinboard(appointment)) {
 				AppointmentL.CopyAptToPinboardHelper(appointment);
@@ -2253,6 +2273,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBreakToUnsched_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			Appointment appointment=BreakApptHelper(sender,true,ApptBreakSelection.Unsched);
 			if(AppointmentCalls.IsOn()) {//it is there already, with the break
 				if(appointment!=null) {
@@ -2270,6 +2291,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers Menu Apt Click
 		private void menuApt_Click(object sender,System.EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			Appointment appointment;
 			switch(((ToolStripMenuItem)sender).Name) {
 				case MenuItemNames.CopyToPinboard: //Menu: Copy to Pinboard
@@ -2280,7 +2302,7 @@ namespace OpenPmsDental {
 					}
 					break;
 				case MenuItemNames.CopyAppointmentStructure: //Menu: Copy Appointment Structure
-					CopyApptStructure(Appointments.GetOneApt(contrApptPanel.SelectedAptNum));
+					CopyApptStructure(GetAppointmentShown(contrApptPanel.SelectedAptNum));
 					break;
 				//1: divider
 				case MenuItemNames.SendToUnscheduledList: //Menu: Send to Unscheduled List
@@ -2315,7 +2337,7 @@ namespace OpenPmsDental {
 					break;
 				case MenuItemNames.RoutingSlip: // Menu: Routing Slip
 					//for now, this only allows one type of routing slip.  But it could be easily changed.
-					appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
 					using(FormRpRouting formRpRouting=new FormRpRouting()) {
 						formRpRouting.AptNum=contrApptPanel.SelectedAptNum;
@@ -2349,7 +2371,7 @@ namespace OpenPmsDental {
 					}
 					break;
 				case MenuItemNames.SendText:
-					appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
 					if(!Security.IsAuthorized(EnumPermType.TextMessageSend)) {
 						return;
@@ -2357,7 +2379,7 @@ namespace OpenPmsDental {
 					GlobalFormOpenDental.SendTextMessage(appointment.PatNum,"");
 					break;
 				case MenuItemNames.SendConfirmationText:
-					appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
 					Appointment aptOld=appointment.Copy();
 					Patient patient=Patients.GetPat(appointment.PatNum);
@@ -2376,13 +2398,13 @@ namespace OpenPmsDental {
 					}
 					break;
 				case MenuItemNames.CareCreditAcceptDeclineOffer:
-					appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
 					decimal total=Appointments.GetEstPatientPortion(appointment);
 					CareCreditL.LaunchQuickScreenIndividualPage(Patients.GetPat(appointment.PatNum),appointment.ProvNum,appointment.ClinicNum,(double)total);
 					break;
 				case MenuItemNames.CareCreditApplicationNeeded:
-					appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
 					total=Appointments.GetEstPatientPortion(appointment);
 					CareCreditL.LaunchCreditApplicationPage(Patients.GetPat(appointment.PatNum),appointment.ProvNum,appointment.ClinicNum,(double)total,(double)total);
@@ -2399,6 +2421,7 @@ namespace OpenPmsDental {
 		#region Methods - Event Handlers Menu Blockout Click
 		/// <summary>Deletes selected web schedule ASAP blockout.</summary>
 		private void DeleteWebSchedAsapBlockout_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(!Security.IsAuthorized(EnumPermType.BlockoutDelete)) {//25.4
 				return;
 			}
@@ -2470,6 +2493,7 @@ namespace OpenPmsDental {
 		#endregion Blockout permission helpers (25.1)
 
 		private void menuBlockAdd_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//Pre-calculate the list of Blockout Types to show in FormScheduleBlockEdit
 			//25.1: only the types this user may create (25.4: Blockout Add for unflagged types).
 			List<Def> listDefsBlockoutTypes=GetBlockoutTypesForUser(BlockoutAction.Create);
@@ -2499,6 +2523,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockClearClinic_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(!PrefC.HasClinicsEnabled) {
 				return;//Can happen if clinics was just disabled and the context menu item is still there.
 			}
@@ -2520,6 +2545,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockClearDay_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(PrefC.HasClinicsEnabled) {
 				return;//Can happen if clinics was just enabled and the context menu item is still there.
 			}
@@ -2538,6 +2564,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockClearOp_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(!GetBlockoutClearPerms(out bool hasPermBlockouts,out bool hasPermBlockoutsFlagged)) {
 				return;
 			}
@@ -2577,6 +2604,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockCut_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//not even enabled if not right click on a blockout
 			Schedule schedule=GetClickedBlockout();
 			if(schedule==null) {
@@ -2598,6 +2626,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockCutCopyPaste_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//25.1: it then acts only on the kinds of blockouts the user may manage. 25.4: Blockout Add, Blockout Delete or BlockoutsFlagged opens it.
 			if(!BlockoutPerms.ForCurrentUser().CanOpenCutCopyPasteTool()) {
 				Security.IsAuthorized(EnumPermType.BlockoutAdd);//Shows the "not authorized" message.
@@ -2617,6 +2646,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockDelete_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//If the user doesn't have permission to delete, the menu option will not be enabled.
 			Schedule schedule=GetClickedBlockout();
 			if(schedule==null) {
@@ -2634,6 +2664,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockEdit_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			//25.1: the list holds only the types this user may manage (25.4: Blockout Edit for unflagged types).
 			List<Def> listDefsUserBlockout=GetBlockoutTypesForUser(BlockoutAction.Edit);
 			//not even enabled if not right click on a blockout
@@ -2651,6 +2682,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBlockPaste_Click(object sender,EventArgs e) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_scheduleBlockoutClipboard==null) {
 				return;
 			}
@@ -3044,9 +3076,36 @@ namespace OpenPmsDental {
 		public void ModuleSelected(long patNum,List<long> listPinApptNums=null,List<long> listOpNums=null,List<long> listProvNums=null){
 			LayoutControls();
 			if(IsHqNoneView()) {
+				_appointmentPeriodScreen?.Pause();
 				return;
 			}
-			contrApptPanel.BeginUpdate();
+			if(IsPeriodReadThroughApi) {//READS-S2
+				if(contrApptPanel.IsWeeklyView) {
+					SetWeeklyView(true,skipModuleSelection:true);//in case they changed the pref for start day of week
+				}
+				RefreshModuleDataPatientChecked(patNum);
+				PeriodAsk(listPinApptNums);
+				RefreshModuleScreenButtonsRight();
+			}
+			else {
+				contrApptPanel.BeginUpdate();
+				SetDrawingPrefs();
+				SetWeeklyView(contrApptPanel.IsWeeklyView,skipModuleSelection:true);//in case they changed the pref for start day of week
+				RefreshModuleDataPatientChecked(patNum);
+				RefreshModuleDataPeriod(listPinApptNums,listOpNums,listProvNums,forceRefreshSchedules:true);
+				RefreshModuleScreenButtonsRight();
+				RefreshModuleScreenPeriod();
+				SetInitialStartTime();//only runs once
+				contrApptPanel.EndUpdate();
+			}
+			//There is no "LoadData" in this Module, so at least pass _patCur.
+			ODEvent.Fire(ODEventType.ModuleSelected,_patient);
+			Plugins.HookAddCode(this,"ContrAppt.ModuleSelected_end",patNum);
+			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
+		}
+
+		///<summary>What the setup says of the drawing.</summary>
+		private void SetDrawingPrefs() {
 			//Setting these properties is low overhead, and is necessary if user changed them.
 			contrApptPanel.MinPerIncr=PrefC.GetInt(PrefName.AppointmentTimeIncrement);
 			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.AppointmentColors,true);
@@ -3058,7 +3117,10 @@ namespace OpenPmsDental {
 			contrApptPanel.SetColors(colorOpen,colorClosed,colorHoliday,colorBlockText,colorTimeLine);
 			contrApptPanel.SizeFont=(float)PrefC.GetDouble(PrefName.ApptFontSize);
 			contrApptPanel.WidthProvOnAppt=float.Parse(PrefC.GetString(PrefName.ApptProvbarWidth));
-			SetWeeklyView(contrApptPanel.IsWeeklyView,skipModuleSelection:true);//in case they changed the pref for start day of week
+		}
+
+		///<summary>RefreshModuleDataPatient, and no patient at all when this one was deleted or archived meanwhile.</summary>
+		private void RefreshModuleDataPatientChecked(long patNum) {
 			RefreshModuleDataPatient(patNum);
 			if(_patient!=null && _patient.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
@@ -3070,26 +3132,20 @@ namespace OpenPmsDental {
 				GlobalFormOpenDental.PatientSelected(new Patient(),false);
 				RefreshModuleDataPatient(0);
 			}
-			RefreshModuleDataPeriod(listPinApptNums,listOpNums,listProvNums,forceRefreshSchedules:true);
-			RefreshModuleScreenButtonsRight();
-			RefreshModuleScreenPeriod();
-			SetInitialStartTime();//only runs once
-			contrApptPanel.EndUpdate();
-			//There is no "LoadData" in this Module, so at least pass _patCur.
-			ODEvent.Fire(ODEventType.ModuleSelected,_patient);
-			Plugins.HookAddCode(this,"ContrAppt.ModuleSelected_end",patNum);
-			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
 		}
 
 		///<summary>Jumping here from another module and selecting an appointment. Refreshes the module for the patient associated with the appointment.</summary>
 		public void ModuleSelectedGoToAppt(long aptNum,DateTime dateSelected){
 			ModuleSelected(dateSelected);
-			DataRow dataRow=contrApptPanel.TableAppointments.Select().FirstOrDefault(x => PIn.Long(x["AptNum"].ToString())==aptNum);
-			if(dataRow!=null) {
-				long patNum=PIn.Long(dataRow["PatNum"].ToString());
-				RefreshModuleDataPatient(patNum);
-			}
-			contrApptPanel.SelectedAptNum=aptNum;
+			WhenPeriodShown(() => {
+				DataRow dataRow=contrApptPanel.TableAppointments.Select().FirstOrDefault(x => PIn.Long(x["AptNum"].ToString())==aptNum);
+				if(dataRow!=null) {
+					long patNum=PIn.Long(dataRow["PatNum"].ToString());
+					RefreshModuleDataPatient(patNum);
+				}
+				contrApptPanel.SelectedAptNum=aptNum;
+				UpdateToolbarButtons();
+			});
 		}
 
 		///<summary>Jumping here from another module and placing appointments on the pinboard.</summary>
@@ -3099,11 +3155,13 @@ namespace OpenPmsDental {
 			ModuleSelected(patNum,listPinApptNums);
 			SendToPinBoardAptNums(listPinApptNums);
 			if(showSearch) {
-				dateSearch.Text=dateSelected.ToShortDateString();
-				if(!groupSearch.Visible) { //if search not already visible
-					ShowSearch();
-				}
-				DoSearch();
+				WhenPeriodShown(() => {//for what is on the pinboard then
+					dateSearch.Text=dateSelected.ToShortDateString();
+					if(!groupSearch.Visible) { //if search not already visible
+						ShowSearch();
+					}
+					DoSearch();
+				});
 			}
 			contrApptPanel.EndUpdate();
 		}
@@ -3111,6 +3169,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public void ModuleUnselected(){
 			//We could get rid of our main bitmaps to free up a little memory, I suppose			
+			_appointmentPeriodScreen?.Pause();
 			Plugins.HookAddCode(this,"ContrAppt.ModuleUnselected_end");
 		}
 
@@ -3119,6 +3178,11 @@ namespace OpenPmsDental {
 			bool isRefreshSchedules=false,List<long> listPinApptNums=null)
 			{
 			if(IsHqNoneView()) {
+				_appointmentPeriodScreen?.Pause();
+				return;
+			}
+			if(IsPeriodReadThroughApi) {//READS-S2: all parts of the days in one question
+				PeriodAsk(listPinApptNums);
 				return;
 			}
 			contrApptPanel.BeginUpdate();
@@ -3135,7 +3199,12 @@ namespace OpenPmsDental {
 			//DateStart to DateEnd: in the week view, a change on any of its days
 			bool isRefreshAppts=Signalods.IsApptRefreshNeeded(contrApptPanel.DateStart,contrApptPanel.DateEnd,listSignalods,listOpNumsVisible,listProvNumsVisible);
 			bool isRefreshScheds=Signalods.IsSchedRefreshNeeded(contrApptPanel.DateStart,contrApptPanel.DateEnd,listSignalods,listOpNumsVisible,listProvNumsVisible);
-			if(isRefreshAppts || isRefreshScheds) {
+			if(IsPeriodReadThroughApi) {//READS-S2: the schedule itself hears of every change (ApiScreenRefresh); whoever else listens to this event does not
+				if(isRefreshAppts || isRefreshScheds) {
+					ODEvent.Fire(ODEventType.AppointmentEdited,listSignalods);
+				}
+			}
+			else if(isRefreshAppts || isRefreshScheds) {
 				Logger.LogToPath("RefreshPeriod",LogPath.Signals,LogPhase.Start);
 				try {
 					RefreshPeriod(isRefreshAppointments:isRefreshAppts,isRefreshSchedules:isRefreshScheds);
@@ -3176,6 +3245,7 @@ namespace OpenPmsDental {
 		///<summary>Displays the Other Appointments for the current patient, then refreshes screen as needed.  initialClick specifies whether the user 
 		///doubleclicked on a blank time to get to this dialog.</summary>
 		public void DisplayOtherDlg(bool didInitialClick,DateTime dateTime,long opNum) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				return;
 			}
@@ -3192,6 +3262,7 @@ namespace OpenPmsDental {
 
 		///<summary>Displays the Other Appointments for the current patient, then refreshes screen as needed.  initialClick specifies whether the user doubleclicked on a blank time to get to this dialog.</summary>
 		public void DisplayOtherDlg(bool didInitialClick) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				MsgBox.Show(this,"Please select a patient first.");
 				return;
@@ -3463,17 +3534,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Fills the lab summary for the day.</summary>
-		private void FillLab(List<LabCase> labCaseList) {
-			int countNotRec=0;
-			for(int i=0;i<labCaseList.Count;i++) {
-				if(labCaseList[i].DateTimeChecked.Year>1880) {
-					continue;
-				}
-				if(labCaseList[i].DateTimeRecd.Year>1880) {
-					continue;
-				}
-				countNotRec++;
-			}
+		private void FillLab(int countNotRec) {
 			if(countNotRec==0) {
 				textLab.Font=new Font(UiTheme.FontBody.FontFamily,LayoutManager.Scale(UiTheme.FontBody.SizeInPoints),FontStyle.Regular);//The body token (UI-2a-5).
 				textLab.ForeColor=Color.Black;
@@ -3508,6 +3569,10 @@ namespace OpenPmsDental {
 		private void FillProductionGoal(DateTime start,DateTime end) {
 			if(!contrApptPanel.ListApptViewItemRowElements.Exists(x => x.ElementDesc.In("Production","NetProduction"))) {
 				textProdGoal.Text="";
+				return;
+			}
+			if(_appointmentPeriodScreen?.Shown!=null) {//READS-S2: it came with the days
+				textProdGoal.Text=(_appointmentPeriodScreen.Shown.ProductionGoal??0).ToString("c0");
 				return;
 			}
 			long apptViewNum=GetApptViewNumForUser();
@@ -3586,6 +3651,7 @@ namespace OpenPmsDental {
 			if(contrApptPanel.TableWaitingRoom==null){
 				return;
 			}
+			RefreshWaitingRoomShown();//READS-S2
 			TimeSpan timeSpanDeltaSinceRefresh=DateTime.Now-_dateTimeWaitingRmRefreshed;
 			DataTable table=contrApptPanel.TableWaitingRoom;
 			List<Operatory> listOperatoriesForClinic=new List<Operatory>();
@@ -3682,19 +3748,18 @@ namespace OpenPmsDental {
 			UpdateToolbarButtons();
 		}
 
-		///<summary>Redraws screen based on data already gathered.  RefreshModuleDataPeriod will have already retrieved the data from the db.</summary>
-		public void RefreshModuleScreenPeriod() {
+		private void SetPeriodDateLabels() {
 			monthCalendarOD.SetDateSelected(contrApptPanel.DateSelected);
 			//LayoutPanels();
 			labelDate.Text=contrApptPanel.DateStart.ToString("ddd");
 			labelDate2.Text=contrApptPanel.DateStart.ToString("-  MMM d");
+		}
+
+		///<summary>Redraws screen based on data already gathered.  RefreshModuleDataPeriod will have already retrieved the data from the db.</summary>
+		public void RefreshModuleScreenPeriod() {
+			SetPeriodDateLabels();
 			RefreshPinboardImages();
-			List<long> listOperatoryNums = null;
-			if(PrefC.HasClinicsEnabled && Clinics.ClinicNum>0) {
-				listOperatoryNums = Operatories.GetOpsForClinic(Clinics.ClinicNum).Select(x => x.OperatoryNum).ToList();
-			}
-			List<LabCase> listLabCases=LabCases.GetForPeriod(contrApptPanel.DateStart,contrApptPanel.DateEnd,listOperatoryNums);
-			FillLab(listLabCases);
+			FillLab(CountLabCasesOut());
 			FillProduction(contrApptPanel.DateStart,contrApptPanel.DateEnd);
 			FillProductionGoal(contrApptPanel.DateStart,contrApptPanel.DateEnd);
 			bool hasNotes=true;
@@ -3733,6 +3798,10 @@ namespace OpenPmsDental {
 		///<summary>Happens once per minute.  It used to just move the red timebar down without querying the database.  If pref.ApptModuleRefreshesEveryMinute is on (it is by default), then this instead queries the database for appt signals so that the waiting room list shows accurately.  The update to the waiting room grid is on a different timer.</summary>
 		public void TickRefresh(){
 			//dates already set
+			if(IsPeriodReadThroughApi) {//READS-S2: what changes comes by itself
+				contrApptPanel.RedrawAsNeeded();//just for the red time line
+				return;
+			}
 			if(PrefC.GetBool(PrefName.ApptModuleRefreshesEveryMinute)) {
 				if(PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {//Signal processing is disabled.
 					RefreshPeriod();
@@ -3759,7 +3828,8 @@ namespace OpenPmsDental {
 
 		///<summary>Enables toolbar buttons if a patient is selected, otherwise disables them.</summary>
 		private void UpdateToolbarButtons() {
-			DataRow dataRow=contrApptPanel.GetDataRowForSelected();
+			DataRow dataRow=contrApptPanel.IsContentOld ? null : contrApptPanel.GetDataRowForSelected();//nothing is done with what is no longer shown
+			toolBarMain.Buttons["Print"].Enabled=!contrApptPanel.IsContentOld;
 			if(dataRow!=null) {
 				toolBarMain.Buttons["Unsched"].Enabled=true;
 				toolBarMain.Buttons["Break"].Enabled=true;
@@ -3949,10 +4019,11 @@ namespace OpenPmsDental {
 		}
 
 		private void ASAP_Click() {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(!Security.IsAuthorized(EnumPermType.AppointmentEdit)) {
 				return;
 			}
-			Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(ApptIsNull(appointment)) {
 				return;
 			}		
@@ -3994,6 +4065,10 @@ namespace OpenPmsDental {
 			}
 			Appointment appointmentNew=Appointments.CopyStructure(appointment);
 			Appointments.Insert(appointmentNew);
+			if(IsPeriodReadThroughApi) {
+				SendToPinBoardAptNums(new List<long> { appointmentNew.AptNum });
+				return;
+			}
 			DataTable dataTable=Appointments.GetPeriodApptsTable(contrApptPanel.DateStart,contrApptPanel.DateStart,appointmentNew.AptNum,false);
 			if(dataTable.Rows.Count==0){
 				return;//silently fail
@@ -4008,7 +4083,7 @@ namespace OpenPmsDental {
 			}
 			//cannot allow moving completed procedure because it could cause completed procs to change date.  Security must block this.
 			//ContrApptSingle3[thisIndex].DataRoww;
-			Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(appointment==null) {
 				MsgBox.Show(this,"Appointment not found.");
 				return;
@@ -4727,13 +4802,14 @@ namespace OpenPmsDental {
 		}
 
 		private void PrintApptLabel() {
-			Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
+			Appointment appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 			if(ApptIsNull(appointment)) { return; }
 			LabelSingle.PrintAppointment(contrApptPanel.SelectedAptNum);
 		}
 
 		///<summary>Processes the OtherResult from a call to FormApptsOther.</summary>
 		private void ProcessOtherDlg(OtherResult otherResult,long patNum,string strDateJumpTo,long[] aptNumArray,List<long> listApptViewNums=null,string textPlacement="") {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(otherResult==OtherResult.Cancel) {
 				return;
 			}
@@ -4762,10 +4838,12 @@ namespace OpenPmsDental {
 						RefreshPeriod(listPinApptNums:listSelectedAptNums);
 						break;
 					}
-					if(!groupSearch.Visible) {//if search not already visible
-						ShowSearch();
-					}
-					DoSearch(isForMakeRecall:true);
+					WhenPeriodShown(() => {//for what is on the pinboard then
+						if(!groupSearch.Visible) {//if search not already visible
+							ShowSearch();
+						}
+						DoSearch(isForMakeRecall:true);
+					});
 					RefreshPeriod(listPinApptNums:listSelectedAptNums);
 					break;
 				case OtherResult.CreateNew:
@@ -4853,6 +4931,15 @@ namespace OpenPmsDental {
 			if(aptNums.Count==0) {
 				return;
 			}
+			if(IsPeriodReadThroughApi && _appointmentPeriodScreen!=null) {//READS-S2: they come with the days, whatever their own
+				_appointmentPeriodScreen.WhenHere(aptNums,() => SendToPinBoardAptNumsHere(aptNums));
+				return;
+			}
+			SendToPinBoardAptNumsHere(aptNums);
+		}
+
+		///<summary>The last part of SendToPinBoardAptNums.</summary>
+		private void SendToPinBoardAptNumsHere(List<long> aptNums) {
 			long patNum=0;
 			for(int i=0;i<aptNums.Count;i++){
 				//sometimes, before this method was called, module was refreshed, and these appts were included.
@@ -4865,6 +4952,9 @@ namespace OpenPmsDental {
 					}
 					indexOfAppt=r;
 					dataRow=contrApptPanel.TableAppointments.Rows[r];
+				}
+				if(dataRow==null && IsPeriodReadThroughApi) {
+					continue;//it does not exist any more; fail silently, as below
 				}
 				if(dataRow==null){
 					bool includeVerifyIns=false;
@@ -4880,7 +4970,7 @@ namespace OpenPmsDental {
 					}
 					dataRow=dataTable.Rows[0];
 				}
-				if(dataRow["AptStatus"].ToString()==((int)ApptStatus.Planned).ToString()) {
+				if(dataRow["AptStatus"].ToString()==((int)ApptStatus.Planned).ToString() && !IsPeriodReadThroughApi) {//the API's row says already what is attached to a planned one
 					//Planned appointment is on the pinboard, so we have to retrieve the table again for slightly different info.
 					//This won't happen very frequently, and it's faster to do it again than to intelligently figure out how to do it once.
 					DataTable table=Appointments.RefreshOneApt(aptNums[i],true).Tables["Appointments"];
@@ -4902,7 +4992,7 @@ namespace OpenPmsDental {
 					contrApptPanel.GetBitmapForPinboard(g,dataRow,patternShowing,bitmap.Width,bitmap.Height);
 				}
 				long aptNum=PIn.Long(dataRow["AptNum"].ToString());
-				pinBoard.AddAppointment(bitmap,aptNum,dataRow);
+				pinBoard.AddAppointment(bitmap,aptNum,dataRow,GetFieldsShown(isPatFields:false,dataRow),GetFieldsShown(isPatFields:true,dataRow));
 				bitmap.Dispose();//?
 				if(i==aptNums.Count-1) { //Set the pt to the last appt on the pinboard.
 					patNum=PIn.Long(dataRow["PatNum"].ToString());
@@ -4919,12 +5009,13 @@ namespace OpenPmsDental {
 
 		///<summary>Used when dragging an appt to the pinboard.  Another way to do it would be SendToPinBoardAptNums.</summary>
 		private void SendToPinboardDataRow(DataRow dataRow) {
+			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(IsHqNoneView()) {
 				MsgBox.Show(this,"Appointments can't be sent to the pinboard when an appointment view or clinic hasn't been selected.");
 				return;
 			}
 			long aptNum=PIn.Long(dataRow["AptNum"].ToString());
-			if(!DoApptBreakRequired(Appointments.GetOneApt(aptNum))) {
+			if(!DoApptBreakRequired(GetAppointmentShown(aptNum))) {
 				return;
 			}
 			string pattern=PIn.String(dataRow["Pattern"].ToString());
@@ -4934,7 +5025,7 @@ namespace OpenPmsDental {
 			using(Graphics g = Graphics.FromImage(bitmap)){
 				contrApptPanel.GetBitmapForPinboard(g,dataRow,patternShowing,bitmap.Width,bitmap.Height);
 			}
-			pinBoard.AddAppointment(bitmap,aptNum,dataRow);
+			pinBoard.AddAppointment(bitmap,aptNum,dataRow,GetFieldsShown(isPatFields:false,dataRow),GetFieldsShown(isPatFields:true,dataRow));
 			bitmap.Dispose();//?
 			long patNum=PIn.Long(dataRow["PatNum"].ToString());
 			RefreshModuleDataPatient(patNum); 

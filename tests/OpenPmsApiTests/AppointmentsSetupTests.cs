@@ -239,6 +239,31 @@ namespace OpenPmsApi.Tests {
 			B.UserodApptViews.InsertOrUpdate(7,0,0);
 			AppointmentSetupSaves.WaitForUserView(TimeSpan.FromSeconds(30));
 		}
+
+		///<summary>READS-S2: the view a user opened last for a clinic. Without an answer the module opens as for a user who has none.</summary>
+		[TestMethod]
+		public void GetUserView_IsTheUsersOwnForTheClinic() {
+			void Store(string items) {
+				_kit.Api.Documents["/userodapptviews"]=new JsonObject { ["Items"]=JsonNode.Parse(items),["Next"]=null,["ServerDateTime"]="2026-12-28T09:00:00Z" };
+			}
+			Func<ApiArea,bool>? funcBefore=ApiRouting.FuncIsReadRoutedOverride;
+			try {
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+				Store("[{\"UserodApptViewNum\":3,\"UserNum\":7,\"ClinicNum\":null,\"ApptViewNum\":9}]");
+				B.UserodApptView userodApptView=B.UserodApptViews.GetOneForUserAndClinic(7,0);
+				Assert.AreEqual((3L,7L,0L,9L),(userodApptView.UserodApptViewNum,userodApptView.UserNum,userodApptView.ClinicNum,userodApptView.ApptViewNum));
+				Assert.AreEqual("/api/v1/userodapptviews?ClinicNum=0&UserNum=7",_kit.Server.GetRequests().Last().PathAndQuery);
+				Store("[{\"UserodApptViewNum\":3,\"UserNum\":7,\"ClinicNum\":null,\"ApptViewNum\":null}]");
+				Assert.AreEqual(0,B.UserodApptViews.GetOneForUserAndClinic(7,0).ApptViewNum,"The view \"none\" is a choice too.");
+				Store("[]");
+				Assert.IsNull(B.UserodApptViews.GetOneForUserAndClinic(7,0));
+				_kit.Api.RefusalNextRead=ProceduresApiKit.Refused(503,"unavailable","Away");
+				Assert.IsNull(B.UserodApptViews.GetOneForUserAndClinic(7,0));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=funcBefore;
+			}
+		}
 		#endregion Views
 
 		#region Lists
