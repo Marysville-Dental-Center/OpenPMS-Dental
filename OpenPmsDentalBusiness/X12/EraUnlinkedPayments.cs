@@ -19,14 +19,15 @@ namespace OpenPmsDentalBusiness {
 			List<Hx835_Claim> listClpLoops=hx835_Claim.GetLoopsEnteredTogether();
 			List<Hx835_Proc> listProcs=listClpLoops.SelectMany(x => x.ListProcs).ToList();
 			decimal paidEra=Math.Round(listClpLoops.Sum(x => x.InsPaid),2);
-			if(paidEra==0) {
-				return false;
-			}
 			List<Hx835_ShortClaimProc> listClaimProcsForEraClaim=Hx835_Claim.GetClaimProcsForLoops(listClpLoops,
 				EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcsAll,listEtrans835Attaches),listEtrans835Attaches);
 			List<long> listAttachNumsThis=EraClaimProcLinks.GetAttachNumsForEraClaim(hx835_Claim,listEtrans835Attaches);
 			if(listClaimProcsForEraClaim.Any(x => listAttachNumsThis.Contains(x.Etrans835AttachNum))) {
 				return false;//Entered from this ERA.
+			}
+			bool isForClaimOrSplitOff=IsForClaimOrSplitOff(listClpLoops,listProcs,listClaimProcsAll,listClaimProcsForEraClaim);
+			if(paidEra==0) {
+				return isForClaimOrSplitOff;
 			}
 			//None when only rows that wait for a payment match, on a claim that was split off: the ERA's payment is nowhere then.
 			List<Hx835_ShortClaimProc> listRows=listClaimProcsForEraClaim.FindAll(x => x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental);
@@ -42,7 +43,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//The payer's amounts on the claim itself are in the claim's payment, and staff may have left them out.
 			decimal paidEraProcs=Math.Round(listProcs.Sum(x => x.InsPaid),2);
-			if(listRowsOfAmount.Any(x => IsAmountInRows(paidEra,listProcs,x) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcs,x)))) {
+			if(!isForClaimOrSplitOff && listRowsOfAmount.Any(x => IsAmountInRows(paidEra,listProcs,x) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcs,x)))) {
 				return false;
 			}
 			if(eraPaymentLookups.IsCheckNumOfAnyRow(hx835_Claim.Era.TransRefNum,listRows,listClaimProcsAll)) {
@@ -50,6 +51,42 @@ namespace OpenPmsDentalBusiness {
 			}
 			//The same payment received twice stays as it was.
 			return !(hasEarlierEra && eraPaymentLookups.IsSamePaymentInOtherEra(hx835_Claim,listEtrans835Attaches));
+		}
+
+		///<summary>True when a line of the ERA, without our procedure number, fits a procedure of the claim that still waits and also one that was split off, by the code and the fee. A row on the claim
+		///that was split off says nothing then about whose the line is: an open claim does not count as entered by it, whatever its amount.</summary>
+		private static bool IsForClaimOrSplitOff(List<Hx835_Claim> listClpLoops,List<Hx835_Proc> listProcs,List<Hx835_ShortClaimProc> listClaimProcsAll,
+			List<Hx835_ShortClaimProc> listClaimProcsForEraClaim)
+		{
+			List<long> listClaimNums=listClpLoops.Select(x => x.ClaimNum).ToList();
+			List<Hx835_ShortClaimProc> listRowsSplitOff=listClaimProcsForEraClaim.FindAll(x => x.ProcNum!=0 && !listClaimNums.Contains(x.ClaimNum));
+			if(listRowsSplitOff.Count==0) {
+				return false;
+			}
+			List<Hx835_ShortClaimProc> listRowsClaim=listClaimProcsAll.FindAll(x => x.ProcNum!=0 && listClaimNums.Contains(x.ClaimNum));
+			return listProcs.Any(x => !listRowsSplitOff.Concat(listRowsClaim).Any(y => y.ProcNum==x.ProcNum)
+				&& listRowsSplitOff.Any(y => IsCodeAndFee(y,x))
+				&& listRowsClaim.Any(y => IsCodeAndFee(y,x) && y.Status==ClaimProcStatus.NotReceived)
+				&& !listRowsClaim.Any(y => IsCodeAndFee(y,x) && y.Status==ClaimProcStatus.Received));
+		}
+
+		private static bool IsCodeAndFee(Hx835_ShortClaimProc claimProc,Hx835_Proc hx835_Proc) {
+			return claimProc.CodeSent==hx835_Proc.ProcCodeBilled && (decimal)claimProc.FeeBilled==hx835_Proc.ProcFee;
+		}
+
+		///<summary>True when a claim that was split off from this one, in the payment window of this ERA or of another, has a payment that was not entered from an ERA. It may be this ERA's,
+		///whatever its amount, so automatic processing does not post this one. For a reversal, only an amount that was taken back already counts.</summary>
+		public static bool HasPaymentOnClaimSplitOff(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
+			if(hx835_Claim.ClaimNum==0 || hx835_Claim.IsPreauth) {
+				return false;
+			}
+			List<Hx835_Claim> listClpLoops=hx835_Claim.GetLoopsEnteredTogether();
+			List<long> listClaimNums=listClpLoops.Select(x => x.ClaimNum).ToList();
+			bool IsPayment(Hx835_ShortClaimProc x) => !listClaimNums.Contains(x.ClaimNum) && x.Etrans835AttachNum==0
+				&& (x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental)
+				&& EraClaimProcLinks.IsAmountEntered(hx835_Claim,x);
+			return Hx835_Claim.GetClaimProcsForLoops(listClpLoops,listClaimProcsAll,listEtrans835Attaches).Any(IsPayment)
+				|| hx835_Claim.Era.PaymentLookups.GetClaimProcsSplitOffInOtherEras(hx835_Claim.Era,listClaimNums,listEtrans835Attaches).Any(IsPayment);
 		}
 
 		///<summary>The tool tip of an empty Recd cell when Hx835_Claim.MayBeProcessed: how staff settle a payment that was typed by hand and is this one.</summary>
@@ -96,6 +133,8 @@ namespace OpenPmsDentalBusiness {
 		private readonly Dictionary<long,Etrans835> _dictEtrans835s=new Dictionary<long,Etrans835>();
 		private readonly HashSet<long> _hashSetEtransNumsRead=new HashSet<long>();
 		private List<Etrans835Attach>? _listAttachesOfSplitClaims;
+		private List<Etrans835Attach>? _listAttachesOfOtherEras;
+		private List<Hx835_ShortClaimProc>? _listClaimProcsSplitOffInOtherEras;
 
 		///<summary>How many times the database was asked.</summary>
 		public int CountReads { get; private set; }
@@ -114,6 +153,33 @@ namespace OpenPmsDentalBusiness {
 				_listAttachesOfSplitClaims=Etrans835Attaches.GetForEtransNumOrClaimNums(false,new List<long>(),arrayClaimNums);
 			}
 			return listEtrans835Attaches.Concat(_listAttachesOfSplitClaims).ToList();
+		}
+
+		///<summary>The rows on the claims that were split off from the given ones in the payment window of another ERA. The first claim that is attached to an ERA claim is the one that it pays, those
+		///after it were split off.</summary>
+		public List<Hx835_ShortClaimProc> GetClaimProcsSplitOffInOtherEras(X835 x835,List<long> listClaimNums,List<Etrans835Attach> listEtrans835Attaches) {
+			if(_listAttachesOfOtherEras==null) {
+				List<long> listClaimNumsPaid=x835.ListClaimsPaid.Select(x => x.ClaimNum).Where(x => x!=0).ToList();
+				List<long> listEtransNums=listEtrans835Attaches.Where(x => x.EtransNum!=x835.EtransSource.EtransNum && listClaimNumsPaid.Contains(x.ClaimNum)).Select(x => x.EtransNum).Distinct().ToList();
+				_listAttachesOfOtherEras=new List<Etrans835Attach>();
+				if(listEtransNums.Count>0) {
+					CountReads++;
+					_listAttachesOfOtherEras=Etrans835Attaches.GetForEtransNumOrClaimNums(false,listEtransNums);
+				}
+				List<long> listClaimNumsSplitOff=GetClaimNumsSplitOff(listClaimNumsPaid,_listAttachesOfOtherEras);
+				_listClaimProcsSplitOffInOtherEras=new List<Hx835_ShortClaimProc>();
+				if(listClaimNumsSplitOff.Count>0) {
+					CountReads++;
+					_listClaimProcsSplitOffInOtherEras=Hx835_ShortClaimProc.RefreshForClaims(listClaimNumsSplitOff);
+				}
+			}
+			List<long> listClaimNumsSplitOffFromThese=GetClaimNumsSplitOff(listClaimNums,_listAttachesOfOtherEras);
+			return _listClaimProcsSplitOffInOtherEras!.FindAll(x => listClaimNumsSplitOffFromThese.Contains(x.ClaimNum));
+		}
+
+		private static List<long> GetClaimNumsSplitOff(List<long> listClaimNums,List<Etrans835Attach> listEtrans835Attaches) {
+			return listEtrans835Attaches.GroupBy(x => (x.EtransNum,x.ClpSegmentIndex)).Where(x => listClaimNums.Contains(x.First().ClaimNum))
+				.SelectMany(x => x.Skip(1)).Select(x => x.ClaimNum).Where(x => x!=0 && !listClaimNums.Contains(x)).Distinct().ToList();
 		}
 
 		///<summary>True when one of the rows is in an insurance payment with this check or EFT number.</summary>

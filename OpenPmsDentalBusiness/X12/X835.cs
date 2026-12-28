@@ -4435,7 +4435,12 @@ namespace OpenPmsDentalBusiness {
 			//Also the first payment: a payment in the claim, or in one that was split off from it, that may be this one (EraUnlinkedPayments).
 			bool mayPaymentBeThere=!is835ClaimProcessed && (claimPaid.MayBeProcessed(listClaimProcsAll,listAttaches)
 				|| (is835ClaimSupplemental && EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches)));
-			if(mayPaymentBeThere) {
+			if(!is835ClaimProcessed && EraUnlinkedPayments.HasPaymentOnClaimSplitOff(claimPaid,listClaimProcsAll,listAttaches)) {
+				mayPaymentBeThere=true;
+				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on a claim that was split off from this one was not entered from an ERA, and may already include this one. "
+					+"Check both claims."));
+			}
+			else if(mayPaymentBeThere) {
 				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on the claim was not entered from an ERA, and may already include this one. "
 					+"Check the claim. If this payment is missing there, enter it from the ERA by hand."));
 			}

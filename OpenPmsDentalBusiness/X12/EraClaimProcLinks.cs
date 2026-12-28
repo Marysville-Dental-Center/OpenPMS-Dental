@@ -85,7 +85,12 @@ namespace OpenPmsDentalBusiness {
 			return RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcs,listEtrans835Attaches).Any(x => x.ClaimNum==hx835_Claim.ClaimNum
 				&& !listAttachNumsThis.Contains(x.Etrans835AttachNum)
 				&& (x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental)
-				&& (hx835_Claim.IsReversal ? (x.InsPayAmt<0 || x.DedApplied<0) : (x.InsPayAmt!=0 || x.WriteOff!=0 || x.DedApplied!=0)));
+				&& IsAmountEntered(hx835_Claim,x));
+		}
+
+		///<summary>Whether a received row holds a payment that may be that of the ERA claim.</summary>
+		internal static bool IsAmountEntered(Hx835_Claim hx835_Claim,Hx835_ShortClaimProc x) {
+			return hx835_Claim.IsReversal ? (x.InsPayAmt<0 || x.DedApplied<0) : (x.InsPayAmt!=0 || x.WriteOff!=0 || x.DedApplied!=0);
 		}
 
 		///<summary>The claimprocs of the claim that were entered from this ERA claim and are still received. Used to warn before the same ERA claim is

@@ -655,12 +655,8 @@ namespace BERATests {
 							twoEras=CreateTyped(hasProcNums,48,way=="another payment" ? 3 : 20);
 						}
 						bool isOnlyOne=way.StartsWith("the only",StringComparison.Ordinal);
-						if(isOnlyOne) {//the ERA has the first procedure alone
-							string file=GetFile(twoEras);
-							int indexSvcSecond=file.LastIndexOf("SVC*",StringComparison.Ordinal);
-							file=file.Substring(0,indexSvcSecond)+file.Substring(file.IndexOf("SE*",indexSvcSecond,StringComparison.Ordinal));
-							file=System.Text.RegularExpressions.Regex.Replace(file,@"(CLP\*[^*]*\*[^*]*\*)[^*]*\*[^*]*",x => x.Groups[1].Value+"60*48");
-							SetFile(twoEras,"'"+POut.String(file)+"'");
+						if(isOnlyOne) {
+							CutToFirstLine(twoEras,48);
 						}
 						if(isOnlyOne || way=="a procedure that waits") {
 							Claim claimSplit=SplitOff(twoEras,0);
@@ -683,7 +679,7 @@ namespace BERATests {
 						Assert.AreEqual(0,result.CountClaimsProcessed,text);
 						Assert.IsFalse(result.IsPaymentFinalized,text);
 						Assert.AreEqual(before,GetRows(twoEras),text);
-						StringAssert.Contains(result.ListClaimErrors.Single(),"A payment on the claim was not entered from an ERA",text);
+						StringAssert.Contains(result.ListClaimErrors.Single(),way.StartsWith("the only procedure has",StringComparison.Ordinal) ? _reasonSplitOff : "A payment on the claim was not entered from an ERA",text);
 						Assert.IsFalse(result.ListClaimErrors.Single().Contains("already marked received",StringComparison.Ordinal),text);
 						Assert.AreEqual(X835Status.Unprocessed,twoEras.Load(1,out _).GetStatus(),text);
 					}
@@ -692,6 +688,117 @@ namespace BERATests {
 			finally {
 				DataCore.NonQ("DELETE FROM updatehistory WHERE ProgramVersion='0.6'");
 			}
+		}
+
+		private const string _reasonSplitOff="A payment on a claim that was split off from this one was not entered from an ERA, and may already include this one. Check both claims.";
+
+		///<summary>The second ERA has the line of the first procedure alone.</summary>
+		private static void CutToFirstLine(TwoEras twoEras,int paid) {
+			string file=GetFile(twoEras);
+			int indexSvcSecond=file.LastIndexOf("SVC*",StringComparison.Ordinal);
+			file=file.Substring(0,indexSvcSecond)+file.Substring(file.IndexOf("SE*",indexSvcSecond,StringComparison.Ordinal));
+			file=System.Text.RegularExpressions.Regex.Replace(file,@"(CLP\*[^*]*\*[^*]*\*)[^*]*\*[^*]*",x => x.Groups[1].Value+"60*"+paid);
+			SetFile(twoEras,"'"+POut.String(file)+"'");
+		}
+
+		///<summary>Both procedures have the same code and the same fee, and the second one was split off, in the payment window of the second ERA or of the first one. The second ERA has one line of
+		///this code and fee, without a procedure number, so it fits the procedure that is left on the claim too. When it is a supplemental payment, that procedure was paid by the first ERA.</summary>
+		private static TwoEras CreateSameCodeSplitOff(int paid,bool isSupplemental,bool isSplitInThisEra,out Claim claimSplit) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,false,paid,20);
+			CutToFirstLine(twoEras,paid);
+			DataCore.NonQ("UPDATE claimproc SET CodeSent='Z0120',FeeBilled=60 WHERE ProcNum="+POut.Long(twoEras.ListProcs[1].ProcNum));
+			claimSplit=SplitOff(twoEras,1);
+			if(isSplitInThisEra) {
+				Attach(twoEras,claimSplit.ClaimNum,0);
+			}
+			else {
+				AttachEarlierEra(twoEras,claimSplit.ClaimNum);
+			}
+			if(isSupplemental) {
+				Receive(twoEras.Claim.ClaimNum,48,12);
+				DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=(SELECT Etrans835AttachNum FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0])
+					+" AND ClaimNum="+POut.Long(twoEras.Claim.ClaimNum)+") WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+				DataCore.NonQ("UPDATE claim SET ClaimStatus='R',InsPayAmt=48,WriteOff=12 WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			}
+			else {
+				DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			}
+			return twoEras;
+		}
+
+		private static void ReceiveClaim(Claim claim,double paid) {
+			Receive(claim.ClaimNum,paid,0);
+			DataCore.NonQ("UPDATE claim SET ClaimStatus='R',InsPayAmt="+POut.Double(paid)+" WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+		}
+
+		private static EraAutomationResult AutoProcess(TwoEras twoEras,bool isFullyAutomatic) {
+			X835 x835=twoEras.Load(1,out List<Etrans835Attach> listAttaches);
+			return Etranss.TryAutoProcessEraEob(x835,listAttaches,isFullyAutomatic);
+		}
+
+		///<summary>The payment was typed on the claim that was split off, with the ERA's amount or with another one. The ERA was posted once more, to the procedure that is left on the claim.</summary>
+		[TestMethod]
+		[DataRow(false,true,48,false)]
+		[DataRow(false,true,48,true)]
+		[DataRow(false,true,40,false)]
+		[DataRow(false,true,40,true)]
+		[DataRow(true,true,48,false)]
+		[DataRow(true,true,48,true)]
+		[DataRow(true,true,40,false)]
+		[DataRow(true,true,40,true)]
+		[DataRow(true,false,48,false)]
+		[DataRow(true,false,48,true)]
+		[DataRow(true,false,40,false)]
+		[DataRow(true,false,40,true)]
+		public void PaymentTypedOnTheClaimSplitOff_IsNotPostedAgain(bool isSupplemental,bool isSplitInThisEra,int typed,bool isFullyAutomatic) {
+			Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)EraAutomationMode.FullyAutomatic);
+			TwoEras twoEras=CreateSameCodeSplitOff(48,isSupplemental,isSplitInThisEra,out Claim claimSplit);
+			ReceiveClaim(claimSplit,typed);
+			string before=GetRows(twoEras);
+			EraAutomationResult result=AutoProcess(twoEras,isFullyAutomatic);
+			Assert.AreEqual(before,GetRows(twoEras));
+			Assert.AreEqual(0,result.CountClaimsProcessed);
+			Assert.AreEqual(0,result.CountClaimsAlreadyProcessed);
+			Assert.IsFalse(result.IsPaymentFinalized);
+			StringAssert.Contains(result.ListClaimErrors.Single(),_reasonSplitOff);
+			Assert.AreEqual(1,result.ListClaimErrors.Single().Split("may already include").Length-1,"One reason is enough.");
+			Assert.AreEqual(X835Status.Unprocessed,twoEras.Load(1,out _).GetStatus());
+		}
+
+		///<summary>What was entered from an ERA on the claim that was split off is known, and holds nothing back.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void PaymentOfAnotherEraOnTheClaimSplitOff_HoldsNothingBack(bool isFullyAutomatic) {
+			Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)EraAutomationMode.FullyAutomatic);
+			TwoEras twoEras=CreateSameCodeSplitOff(5,true,false,out Claim claimSplit);
+			ReceiveClaim(claimSplit,48);
+			DataCore.NonQ("UPDATE claimproc INNER JOIN etrans835attach ON etrans835attach.ClaimNum=claimproc.ClaimNum SET claimproc.Etrans835AttachNum=etrans835attach.Etrans835AttachNum "
+				+"WHERE claimproc.ClaimNum="+POut.Long(claimSplit.ClaimNum));
+			EraAutomationResult result=AutoProcess(twoEras,isFullyAutomatic);
+			Assert.AreEqual(1,result.CountClaimsProcessed,string.Join("\r\n",result.ListClaimErrors));
+			Assert.AreEqual(53,Claims.GetClaim(twoEras.Claim.ClaimNum).InsPayAmt,0.001);
+			Assert.AreEqual(48,Claims.GetClaim(claimSplit.ClaimNum).InsPayAmt,0.001);
+		}
+
+		///<summary>A row on the claim that was split off does not make an open claim count as entered when the ERA's line fits the claim's own procedure as well, whether it waits or has the ERA's
+		///amount, also when the ERA pays nothing. With the claim received, the amounts decide.</summary>
+		[TestMethod]
+		[DataRow(48)]
+		[DataRow(0)]
+		public void OpenClaim_IsNotEnteredByARowOnTheClaimSplitOff(int paid) {
+			Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)EraAutomationMode.FullyAutomatic);
+			TwoEras twoEras=CreateSameCodeSplitOff(paid,false,true,out Claim claimSplit);
+			Assert.AreEqual("missing",SayLoops(twoEras),"The row waits.");
+			string before=GetRows(twoEras);
+			EraAutomationResult result=AutoProcess(twoEras,true);
+			Assert.AreEqual(before,GetRows(twoEras));
+			Assert.AreEqual("0, 0, 1",result.CountClaimsProcessed+", "+result.CountClaimsAlreadyProcessed+", "+result.ListClaimErrors.Count);
+			ReceiveClaim(claimSplit,paid);
+			Assert.AreEqual("missing",SayLoops(twoEras));
+			ReceiveClaim(twoEras.Claim,20);
+			Assert.AreEqual("entered",SayLoops(twoEras));
+			Assert.AreEqual(X835Status.NotFinalized,twoEras.Load(1,out _).GetStatus());
 		}
 
 		///<summary>The claims of the patient, their rows and insurance payments.</summary>
