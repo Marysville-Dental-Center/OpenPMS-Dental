@@ -2,6 +2,7 @@
 # Held by DirectReaderTests: it only gets shorter. A table whose reads all go through the OpenPMS API leaves it.
 # Added on purpose since: securitylog, one SQL read (SIGNIN-1, SecurityLogs.GetLastWindowsSignIns): when each user was last signed in by their Windows account; the API has no operation for it yet.
 # Added on purpose since: adjustment, claimproc, claimsnapshot, payplanlink, procedurecode and procedurelog, eight SQL reads (BUGS-REPORTS-3): subqueries in reports that read the database already, for the first snapshot of a claim line, the codes of a claim that is not sent, and the first procedure or adjustment of a payment plan. They go with their reports.
+# Added on purpose since: appointment, benefit, inssub, patient, patplan, procedurelog and task, ten reads (BUGS-REPORTS and READS-TASKS): corrections in lists and reports that read the database already, as the family and the benefits in Treatment Finder and what a user may see in a search for tasks. They go with their windows.
 (name at run time)	0	66
 account	1	15
 accountingautopay	1	1
@@ -31,7 +32,7 @@ automationcondition	4	3
 autonote	2	3
 autonotecontrol	2	1
 autonoteproccode	0	1
-benefit	12	24
+benefit	14	24
 canadiannetwork	1	8
 carecreditwebresponse	10	14
 carrier	7	82
@@ -54,7 +55,7 @@ claimform	1	2
 claimformitem	1	1
 claimpayment	8	51
 claimproc	31	256
-claimsnapshot	2	29
+claimsnapshot	2	27
 claimtracking	8	13
 claimvalcodelog	1	2
 clearinghouse	3	7
@@ -73,8 +74,8 @@ connectiongroup	1	1
 conngroupattach	2	4
 contact	1	2
 county	2	7
-covcat	1	4
-covspan	3	5
+covcat	1	2
+covspan	3	4
 cpt	5	7
 creditcard	13	20
 custrefentry	3	3
@@ -201,7 +202,7 @@ insfilingcodesubtype	2	1
 inspending	4	3
 insplan	17	139
 insplanpreference	4	5
-inssub	11	108
+inssub	11	109
 installmentplan	3	4
 insverify	8	17
 insverifyhist	3	2
@@ -263,7 +264,7 @@ patient	32	539
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9
-patplan	10	76
+patplan	10	78
 patrestriction	5	6
 payconnectresponseweb	4	6
 payment	15	63
@@ -293,8 +294,8 @@ procbuttonitem	1	5
 procbuttonitemvisit	0	2
 procbuttonquick	4	2
 proccodenote	2	2
-procedurecode	9	166
-procedurelog	44	338
+procedurecode	9	165
+procedurelog	44	339
 procgroupitem	5	6
 proclingualclassv	0	2
 procmultivisit	3	5
@@ -380,7 +381,7 @@ task	7	47
 taskancestor	0	13
 taskattachment	6	11
 taskhist	2	1
-tasklist	4	37
+tasklist	4	36
 tasknote	5	10
 tasksubscription	1	8
 taskunread	0	15
