@@ -79,9 +79,11 @@ Rules for every session in this repository. They override defaults. Owner decisi
   (with parallel tracks, once for the batch, below).
 - **One gate run per worktree at a time.** Parallel work goes in separate worktrees, with its own scratch-database prefix.
 - **Parallel tracks run as subagents, and their builds never meet** (owner, 2026-12-07). The lead session manages the tracks and gives
-  each one to a subagent in its own worktree. Each track builds only in its own tree, with `-nodeReuse:false`. Every gate and every
-  `run-tests.ps1` run (they share MariaDB) holds one machine-wide lock, so only one runs at a time. The generated API client
-  (`tools/api-client/`, `ApiModels.g.cs`) is changed by one track at a time; the next one rebases first.
+  each one to a subagent in its own worktree. Each track builds only in its own tree, with `-nodeReuse:false`. Tests on
+  MariaDB: up to three runs at once (owner, 2026-12-28), never the same test project twice, each extra one only while memory, processor and
+  disk have room; a gate or `run-tests.ps1` run has the database to itself; a test that fails beside others is repeated alone
+  before it counts. Builds stay one at a time. The generated API client (`tools/api-client/`, `ApiModels.g.cs`) is changed
+  by one track at a time; the next one rebases first.
 - **A parallel track tests only what it touches; one full run for the batch** (owner, 2026-12-12): each track's gate is its build and
   the suites its change affects (`-Mode Targeted`), never `-Mode Full`; the lead runs one `-Mode Full` over `main` after all the
   batch's tracks have landed, and fixes what it finds before the release.

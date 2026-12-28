@@ -51,6 +51,9 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 - **Every change is checked in full before it merges.** Each change is a small package: its own tests, an independent review, and then
   a full build and run of the 19 main suites on `main` before it is pushed. Work split into parallel tracks is checked differently:
   each track runs its build and the suites its change affects, and one `Full` run covers `main` once all the tracks have landed.
+- **Several runs at once.** Up to three test runs share the local MariaDB while memory, processor and disk have room, never two of the same test
+  project. A run of `tools/run-tests.ps1` runs three projects at once itself, so it has the database to itself. A test that fails beside others is
+  repeated alone before it counts.
 
 Run them with `tools/run-tests.ps1` (MariaDB 10.11 on `127.0.0.1:3306`, user `root`, blank password; see the [README](../../README.md)):
 
