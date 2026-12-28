@@ -975,7 +975,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - **Write-offs, by claim date:** a patient has one row for each day, provider and clinic, and an estimate made exactly at midnight counts in one period only. A change of the write-off stands on the day of its payment.
 - **Write-offs and PPO Write-offs, by claim date:** where one line of a claim has two snapshots, only the first counts. The write-off was counted twice.
-- **Reports name everything a row stands for:** the carriers in Write-offs, the providers in PPO Write-offs and Payment Plans, and in Claims Not Sent the code of each procedure, once. They showed any one of them, or a code twice. Unfinalized
+- **Reports name everything a row stands for:** the carriers in Write-offs, the providers in PPO Write-offs and Payment Plans, and in Claims Not Sent the code of each procedure, once. Several names can be cut where their column ends; turn on "Wrap Text" in the report's window to see all of them. They showed any one of them, or a code twice. Unfinalized
   Insurance Payments says "(one of 3 patients)" where a payment is for several.
 - **PPO Write-offs** has claims without a provider in the list of claims too, as by carrier. Its date is the claim's first one in the period.
 - **Payment Plans:** a clinic's total of the family balance is the sum of its rows. The insurance estimates were taken off the rows only. The clinic shown is that of the plan's first charge.
@@ -986,6 +986,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **New Patients** lists a patient once who has two "referred from" entries of the same order.
 - **Birthdays and birthday labels:** a patient born on February 29 is listed on February 28 in a year without that day. They were in no list.
 - **Adjustments** has no comma before the middle initial.
+- **Patients - Raw and Referrals - Raw, several values with "<>":** the report leaves out all of them. It left out none. One of several values can be deleted from the list of conditions, also when it is not the last.
+- **Patients - Raw:** several conditions on the first or last visit all count, not only the last one added, and a deleted one no longer does. A recall's status together with a condition on a visit gives a row for each recall, as without that condition; the same for referrals.
+- **Patients - Raw:** a patient without a birth date meets no condition on the birth date or birthday. "Month of January" listed all of them. A procedure without a date is not a first or last visit.
+- **The Recall List's report** shows an interval of one year as 12 months, not 256, and works in other languages than English.
 
 ### Supplies
 

@@ -19,10 +19,6 @@ namespace OpenPmsDental {
 		private string SQLwhereRelation;
 		private string SQLgroup;
 		private string sItem;//just used in local loops
-		private string ProcLogLastDate;
-		private string ProcLogFirstDate;
-		private string _procLogLCompleteDate;
-		private string _procLogFCompleteDate;
 		private List<string> _listPatFilter;
 		private List<bool> UsingInsPlans;//this is outdated.
 		private List<bool> UsingProcLogFirst;
@@ -355,9 +351,8 @@ namespace OpenPmsDental {
 						SQLselect+=",";
 					}
 					if (field.Contains("st Complete Proc")) { // check for both firST and laST versions
-					string strMinOrMax=field.StartsWith("F")? "MIN" : "MAX";
-						SQLselect+=$"(SELECT {strMinOrMax}(ProcDate) FROM procedurelog WHERE procedurelog.PatNum = patient.PatNum AND procedurelog.ProcStatus = 2) AS ";
-						SQLselect+=strMinOrMax=="MIN"?"'First Complete Proc Date'":"'Last Complete Proc Date'";
+						bool isFirst=field.StartsWith("F");
+						SQLselect+=RawReportConditions.GetSqlCompleted(isFirst)+" AS "+(isFirst ? "'First Complete Proc Date'" : "'Last Complete Proc Date'");
 					}
 					else if(field=="RecallStatus") {
 						SQLselect+=$"recall.{field}";
@@ -421,6 +416,7 @@ namespace OpenPmsDental {
 			if(NeedProcLogFirst || NeedProcLogLast) {
 				listWhereClauses.Add("procedurelog.patnum=patient.patnum");
 				listWhereClauses.Add("procedurelog.procstatus!="+POut.Enum<ProcStat>(ProcStat.D));
+				listWhereClauses.Add(RawReportConditions.SQL_HAS_PROCDATE);
 			}
 			if(NeedRecall) {
 				listWhereClauses.Add("recall.PatNum=patient.PatNum");
@@ -434,53 +430,25 @@ namespace OpenPmsDental {
 		}
 
 		private void CreateSQLwhereComparison() {
-			int count=0;
-			if(!IsWhereRelation && !RefToSel && !RefFromSel && listPrerequisites.Items.Count>0) {
-				SQLwhereComparison="WHERE ";
-			}
-			else {
-				//HAVING statements will be in ListPrerequisites so that users can delete them if necessary.
-				//If a HAVING statement is the first in the list, it must be skipped so that there is no leading AND. 
-				//The AND for HAVING statements will be taken care of in CreateSQLgroup().
-				if(SQLwhereRelation!="" && listPrerequisites.Items.Count>0 && ((string)listPrerequisites.Items.GetObjectAt(0)).Substring(0,1)!="*") {
-					SQLwhereComparison="AND ";
-				}
-				else {
-					SQLwhereComparison="";
-				}
-			}
-			string field;
-			for(int i = 0;i<listPrerequisites.Items.Count;i++) {
-				field=(string)listPrerequisites.Items.GetObjectAt(i);
-				if(field.Substring(0,1)=="*") {
-					continue;//Skip HAVING statements which will have a leading asterisk. They will be taken care of in CreateSQLgroup().
-				}
-				if(count==0 && !IsWhereRelation) {
-					SQLwhereComparison+=field;
-				}
-				else if(field.Substring(0,2)=="OR") {
-					SQLwhereComparison+=" "+field;
-				}
-				else {
-					SQLwhereComparison+=((i==0) ? " " : " AND ")+field;
-				}
-				count++;
-			}
+			//The conditions on the first and last visit are in the list too, so that users can delete them. They are for CreateSQLgroup().
+			string where=RawReportConditions.GetWhere(listPrerequisites.Items.GetAll<string>());
+			SQLwhereComparison=where=="" ? "" : (SQLwhereRelation=="" ? "WHERE " : "AND ")+where;
 		}
 
 		private void CreateSQLgroup() {
-			if(NeedProcLogLast && !NeedProcLogFirst) {
-				SQLgroup=" GROUP BY procedurelog.patnum HAVING "+ProcLogLastDate;
-			}
-			else if(NeedProcLogLast && NeedProcLogFirst) {
-				SQLgroup=" GROUP BY procedurelog.patnum HAVING "+ProcLogLastDate+" AND "+ProcLogFirstDate;
-			}
-			else if(NeedProcLogFirst && !NeedProcLogLast) {
-				SQLgroup=" GROUP BY procedurelog.patnum HAVING "+ProcLogFirstDate;
-			}
-			else {
+			if(!NeedProcLogLast && !NeedProcLogFirst) {
 				SQLgroup="";
+				return;
 			}
+			//The procedures only tell the first and last visit. A row for each patient, recall and referral stays, as without these conditions.
+			SQLgroup=" GROUP BY procedurelog.patnum";
+			if(NeedRecall) {
+				SQLgroup+=",recall.RecallNum";
+			}
+			if(RefToSel || RefFromSel || NeedRefPat || NeedRefDent) {
+				SQLgroup+=",refattach.RefAttachNum";
+			}
+			SQLgroup+=" HAVING "+RawReportConditions.GetHaving(listPrerequisites.Items.GetAll<string>());
 		}
 
 		#endregion
@@ -827,321 +795,59 @@ namespace OpenPmsDental {
 			#endregion Age
 			#region IsDate
 			else if(IsDate) {
-				if(DropListFilter.SelectedItem.ToString()=="First Visit Date") {
-					if(listConditions.SelectedIndex==0) {
-						//Add the HAVING statement to ListPrerequisites with a leading asterisk so that it shows up in the UI so that users can delete it.
-						//It is added with a leading asterisk so that it gets skipped in CreateSQLwhereComparison().
-						listPrerequisites.Items.Add("*HAVING MIN(procdate) LIKE '%"+POut.Date(DateTime.Parse(TextDate.Text),false)+"%'");
-						//Set the class wide variable without the *HAVING portion. If ProcLogFirstDate has a value, it will be used in CreateSQLgroup().
-						ProcLogFirstDate="MIN(procdate) LIKE '%"+POut.Date(DateTime.Parse(TextDate.Text),false)+"%'";
-					}
-					else {
-						listPrerequisites.Items.Add("*HAVING MIN(procdate) "+listConditions.SelectedItem.ToString()
-							+" "+POut.Date(DateTime.Parse(TextDate.Text)));
-						ProcLogFirstDate="MIN(procdate) "+listConditions.SelectedItem.ToString()
-							+" "+POut.Date(DateTime.Parse(TextDate.Text));
-					}
-					UsingProcLogFirst[UsingInsPlans.Count-1]=true;
+				string field=DropListFilter.SelectedItem.ToString();
+				string comparison=listConditions.SelectedItem.ToString();
+				DateTime date=DateTime.Parse(TextDate.Text);
+				bool isFirst=field.StartsWith("First");
+				if(field=="First Visit Date" || field=="Last Visit Date") {
+					listPrerequisites.Items.Add(RawReportConditions.GetRowVisit(isFirst,comparison,date));
+					(isFirst ? UsingProcLogFirst : UsingProcLogLast)[UsingInsPlans.Count-1]=true;
 				}
-				else if(DropListFilter.SelectedItem.ToString()=="Last Visit Date") {
-					if(listConditions.SelectedIndex==0) {
-						//See comment above where ProcLogFirstDate is handled regarding the reasoning for leading the having statement with an asterisk.
-						listPrerequisites.Items.Add("*HAVING MAX(procdate) LIKE '%"+POut.Date(DateTime.Parse(TextDate.Text),false)+"%'");
-						ProcLogLastDate="MAX(procdate) LIKE '%"+POut.Date(DateTime.Parse(TextDate.Text),false)+"%'";
-					}
-					else {
-						listPrerequisites.Items.Add("*HAVING MAX(procdate) "+listConditions.SelectedItem.ToString()
-							+" "+POut.Date(DateTime.Parse(TextDate.Text)));
-						ProcLogLastDate="MAX(procdate) "+listConditions.SelectedItem.ToString()
-							+" "+POut.Date(DateTime.Parse(TextDate.Text));
-					}
-					UsingProcLogLast[UsingInsPlans.Count-1]=true;
+				else if(field=="First Complete Proc" || field=="Last Complete Proc") {
+					listPrerequisites.Items.Add(RawReportConditions.GetRowCompleted(isFirst,comparison,date));
+					(isFirst ? _usingProcFComplete : _usingProcLComplete)[UsingInsPlans.Count-1]=true;
 				}
-				else if(DropListFilter.SelectedItem.ToString()=="Birthday") {
-					if(listConditions.SelectedIndex==0) {
-						listPrerequisites.Items.Add("MONTH(Birthdate) "
-							+"= '"
-							+DateTime.Parse(TextDate.Text).Month.ToString()+"'");
-					}
-					else {
-						listPrerequisites.Items.Add("SUBSTRING(Birthdate,6,5) "
-							+listConditions.SelectedItem.ToString()+" '"
-							+DateTime.Parse(TextDate.Text).ToString("MM")+"-"
-							+DateTime.Parse(TextDate.Text).ToString("dd")+"'");
-					}
+				else if(field=="Birthday") {
+					listPrerequisites.Items.Add(RawReportConditions.GetRowBirthday(comparison,date));
 				}
-				else if(DropListFilter.SelectedItem.ToString().Contains("st Complete Proc")) { // Matches FirST or LaST Complete Proc
-					bool isMin=DropListFilter.SelectedItem.ToString().StartsWith("F");
-					string body=$"(SELECT {(isMin?"MIN":"MAX")}(ProcDate) FROM procedurelog WHERE procedurelog.PatNum = patient.PatNum AND procedurelog.ProcStatus = 2)";
-					string operation = listConditions.SelectedItem.ToString().Trim().ToUpper();
-					string date=POut.Date(DateTime.Parse(TextDate.Text),false);
-					date=(operation=="LIKE")?$"'%{date}%'":$"'{date}'";
-					listPrerequisites.Items.Add($"{body} {operation} {date}");
-					if (isMin) {
-						_procLogFCompleteDate=$"{body} {operation} {date}";
-						_usingProcFComplete[_usingProcFComplete.Count-1]=true;
-					}
-					else {
-						_procLogLCompleteDate=$"{body} {operation} {date}";
-						_usingProcLComplete[_usingProcFComplete.Count-1]=true;
-					}
-				}
-				else {
-					if(listConditions.SelectedIndex==0) {
-						listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()
-							+" Like '%"+POut.Date(DateTime.Parse(TextDate.Text),false)+"%'");
-					}
-					else {
-						listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" "
-							+listConditions.SelectedItem.ToString()+" "+POut.Date(DateTime.Parse(TextDate.Text)));
-					}
+				else {//Birthdate
+					listPrerequisites.Items.Add(RawReportConditions.GetRowBirthdate(comparison,date));
 				}
 			}
 			#endregion IsDate
 			#region IsDropDown
 			else if(IsDropDown) {
-				if(DropListFilter.SelectedItem.ToString()=="FeeSched") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.FeeSched "+listConditions.SelectedItem.ToString()+" '"
-							+_listFeeScheds[listBoxColumns.SelectedIndices[i]].FeeSchedNum.ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}//end if
-				else if(DropListFilter.SelectedItem.ToString()=="BillingType") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.BillingType "+listConditions.SelectedItem.ToString()+" '"
-							+_listBillingTypeDefs[listBoxColumns.SelectedIndices[i]].DefNum.ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
+				string field=DropListFilter.SelectedItem.ToString();
+				List<string> listValues;
+				switch(field) {
+					case "FeeSched":
+						listValues=listBoxColumns.SelectedIndices.Select(x => _listFeeScheds[x].FeeSchedNum.ToString()).ToList();
+						break;
+					case "BillingType":
+						listValues=listBoxColumns.SelectedIndices.Select(x => _listBillingTypeDefs[x].DefNum.ToString()).ToList();
+						break;
+					case "RecallStatus":
+						listValues=listBoxColumns.SelectedIndices.Select(x => _listRecallUnschedStatusDefs[x].DefNum.ToString()).ToList();
+						break;
+					case "PriProv":
+					case "SecProv":
+						listValues=listBoxColumns.SelectedIndices.Select(x => _listProviders[x].ProvNum.ToString()).ToList();
+						break;
+					default://PatStatus, Gender, Position
+						listValues=listBoxColumns.SelectedIndices.Select(x => x.ToString()).ToList();
+						break;
 				}
-				else if(DropListFilter.SelectedItem.ToString()=="RecallStatus") {
-					sItem="";
-					UsingRecall[UsingRecall.Count-1]=true;
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(true);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="recall.RecallStatus "+listConditions.SelectedItem.ToString()+" '"
-							+_listRecallUnschedStatusDefs[listBoxColumns.SelectedIndices[i]]
-							.DefNum.ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}
-				else if(DropListFilter.SelectedItem.ToString()=="PriProv") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.PriProv "+listConditions.SelectedItem.ToString()+" '"
-							+_listProviders[listBoxColumns.SelectedIndices[i]].ProvNum.ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}
-				else if(DropListFilter.SelectedItem.ToString()=="SecProv") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.SecProv "+listConditions.SelectedItem.ToString()+" '"
-							+_listProviders[listBoxColumns.SelectedIndices[i]].ProvNum.ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}
-				else if(DropListFilter.SelectedItem.ToString()=="PatStatus") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.PatStatus "+listConditions.SelectedItem.ToString()+" '"
-							+listBoxColumns.SelectedIndices[i].ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}
-				else if(DropListFilter.SelectedItem.ToString()=="Gender") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.Gender "+listConditions.SelectedItem.ToString()+" '"
-							+listBoxColumns.SelectedIndices[i].ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}
-				else if(DropListFilter.SelectedItem.ToString()=="Position") {
-					sItem="";
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(i==0) {
-							sItem="(";
-						}
-						else {
-							sItem="OR ";
-						}
-						sItem+="patient.Position "+listConditions.SelectedItem.ToString()+" '"
-							+listBoxColumns.SelectedIndices[i].ToString()+"'";
-						if(i==listBoxColumns.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
-				}
-				else {
-					//PriRelationship
-					//SecRelationship
-					for(int i = 0;i<listBoxColumns.SelectedIndices.Count;i++) {
-						if(i>0) {
-							UsingInsPlans.Add(false);
-							UsingRefDent.Add(false);
-							UsingRefPat.Add(false);
-							UsingProcLogFirst.Add(false);
-							UsingProcLogLast.Add(false);
-							UsingRecall.Add(false);
-							_usingProcFComplete.Add(false);
-							_usingProcLComplete.Add(false);
-						}
-						if(listConditions.SelectedIndex==0) {
-							listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" LIKE '%"
-								+listBoxColumns.SelectedIndices[i].ToString()+"%'");
-						}
-						else {
-							listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" "
-								+listConditions.SelectedItem.ToString()+" '"
-								+listBoxColumns.SelectedIndices[i].ToString()+"'");
-						}
-					}//end for
+				listPrerequisites.Items.AddStrings(RawReportConditions.GetRows((field=="RecallStatus" ? "recall." : "patient.")+field,listConditions.SelectedItem.ToString(),listValues));
+				UsingRecall[UsingRecall.Count-1]=field=="RecallStatus";
+				for(int i=1;i<listValues.Count;i++) {//each value is a row
+					UsingInsPlans.Add(false);
+					UsingRefDent.Add(false);
+					UsingRefPat.Add(false);
+					UsingProcLogFirst.Add(false);
+					UsingProcLogLast.Add(false);
+					UsingRecall.Add(field=="RecallStatus");
+					_usingProcFComplete.Add(false);
+					_usingProcLComplete.Add(false);
 				}
 				listBoxColumns.SelectedIndex=-1;
 				butAddFilter.Enabled=false;
@@ -1155,18 +861,20 @@ namespace OpenPmsDental {
 		}
 
 		private void butDeleteFilter_Click(object sender,System.EventArgs e) {
-			int selectedIndex;
-			while(listPrerequisites.SelectedIndices.Count>0) {
-				selectedIndex=listPrerequisites.SelectedIndices[listPrerequisites.SelectedIndices.Count-1];//must start from the end and work backwards
-				UsingInsPlans.RemoveAt(selectedIndex);
-				UsingRefDent.RemoveAt(selectedIndex);
-				UsingRefPat.RemoveAt(selectedIndex);
-				UsingProcLogFirst.RemoveAt(selectedIndex);
-				UsingProcLogLast.RemoveAt(selectedIndex);
-				_usingProcFComplete.RemoveAt(selectedIndex);
-				_usingProcLComplete.RemoveAt(selectedIndex);
-				RemoveListPrerequisitesItem(selectedIndex);
+			List<int> listPlaces=listPrerequisites.SelectedIndices.OrderByDescending(x => x).ToList();
+			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPlaces);
+			for(int i=0;i<listPlaces.Count;i++) {
+				UsingInsPlans.RemoveAt(listPlaces[i]);
+				UsingRefDent.RemoveAt(listPlaces[i]);
+				UsingRefPat.RemoveAt(listPlaces[i]);
+				UsingProcLogFirst.RemoveAt(listPlaces[i]);
+				UsingProcLogLast.RemoveAt(listPlaces[i]);
+				UsingRecall.RemoveAt(listPlaces[i]);
+				_usingProcFComplete.RemoveAt(listPlaces[i]);
+				_usingProcLComplete.RemoveAt(listPlaces[i]);
 			}
+			listPrerequisites.Items.Clear();
+			listPrerequisites.Items.AddStrings(listRows);
 			CreateSQL();
 		}
 
@@ -1181,38 +889,5 @@ namespace OpenPmsDental {
 		}
 
 		#endregion
-		private void RemoveListPrerequisitesItem(int index) {
-			string item=(string)listPrerequisites.Items.GetObjectAt(index);
-			if(item.Contains("(") && item.Contains(")")) {
-				listPrerequisites.Items.RemoveAt(index);
-				listPrerequisites.SelectedIndices.RemoveAt(listPrerequisites.SelectedIndices.Count-1);
-			}
-			//Check if item being removed has a ) to move to previous item.
-			else if(item.Contains(")")) {
-				string temp=((string)listPrerequisites.Items.GetObjectAt(index-1))+")";
-				listPrerequisites.Items.SetValue(index-1,temp);
-				listPrerequisites.Items.RemoveAt(index);
-				listPrerequisites.SelectedIndices.RemoveAt(listPrerequisites.SelectedIndices.Count-1);
-			}
-			//Check if item being removed has a ( to move to next item.
-			else if(item.Contains("(")) {
-				string temp="";
-				//check to see if need to remove the OR or AND from the next item.
-				if(((string)listPrerequisites.Items.GetObjectAt(index+1)).Substring(0,2)=="OR") {
-					temp="("+((string)listPrerequisites.Items.GetObjectAt(index+1)).Substring(3);
-				}
-				else if(((string)listPrerequisites.Items.GetObjectAt(index+1)).Substring(0,3)=="AND") {
-					temp="("+((string)listPrerequisites.Items.GetObjectAt(index+1)).Substring(4);
-				}
-				listPrerequisites.Items.SetValue(index+1,temp);
-				listPrerequisites.Items.RemoveAt(index);
-				listPrerequisites.SelectedIndices.RemoveAt(listPrerequisites.SelectedIndices.Count-1);
-			}
-			else {
-				listPrerequisites.Items.RemoveAt(index);
-				listPrerequisites.SelectedIndices.RemoveAt(listPrerequisites.SelectedIndices.Count-1);
-			}
-		}
-
 	}
 }

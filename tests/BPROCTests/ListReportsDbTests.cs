@@ -79,6 +79,62 @@ namespace BPROCTests {
 		}
 		#endregion
 
+		#region The report of the Recall List
+		private static string GetRecallQuery(long recallNum) {
+			string query="";
+			WindowRig.Run(() => {
+				using FormRpRecall formRpRecall=new FormRpRecall(new List<long> { recallNum });
+				WindowRig.Get<OpenPmsDental.UI.ListBox>(formRpRecall,"listPatientSelect2").SetAll(true);
+				WindowRig.Call(formRpRecall,"CreateSQL");
+				query=WindowRig.Get<string>(formRpRecall,"SQLstatement");
+			});
+			return query;
+		}
+
+		[TestMethod]
+		public void RecallReport_AnIntervalOfOneYearIsTwelveMonths() {
+			Patient patient=PatientT.CreatePatient();
+			foreach((Interval interval,int months) in new[] { (new Interval(0,0,1,0),1),(new Interval(0,0,6,0),6),(new Interval(0,0,0,1),12),(new Interval(1,0,3,2),27) }) {
+				Recall recall=RecallT.CreateRecall(patient.PatNum,0,DATE,interval);
+				Assert.AreEqual(months,PIn.Int(Reports.GetTable(GetRecallQuery(recall.RecallNum)).Rows[0]["MonthInterval"].ToString()),interval.ToString());
+			}
+		}
+
+		[TestMethod]
+		public void RecallReport_WithTranslatedNames_AsksForTheSameColumns() {
+			Recall recall=RecallT.CreateRecall(PatientT.CreatePatient().PatNum,0,DATE,new Interval(0,0,6,0));
+			string query=GetRecallQuery(recall.RecallNum);
+			CultureInfo cultureInfo=CultureInfo.CurrentCulture;
+			string queryTranslated="";
+			string name="";
+			try {
+				CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
+				LanguageForeigns.Insert(new LanguageForeign { ClassType="FormRpRecall",English="LName",Culture="es-MX",Translation="Apellido del paciente",Comments="" });
+				Lans.g("FormRpRecall","LName");//the first time only records the phrase
+				LanguageForeigns.RefreshCache();
+				WindowRig.Run(() => {
+					CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
+					using FormRpRecall formRpRecall=new FormRpRecall(new List<long> { recall.RecallNum });
+					OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(formRpRecall,"listPatientSelect");
+					name=listBox.Items.GetTextShowingAt(0);
+					WindowRig.Get<OpenPmsDental.UI.ListBox>(formRpRecall,"listPatientSelect2").SetAll(true);
+					WindowRig.Call(formRpRecall,"CreateSQL");
+					queryTranslated=WindowRig.Get<string>(formRpRecall,"SQLstatement");
+				});
+			}
+			finally {
+				CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
+				DataCore.NonQ("DELETE FROM languageforeign WHERE ClassType='FormRpRecall'");
+				LanguageForeigns.RefreshCache();
+				CultureInfo.CurrentCulture=cultureInfo;
+				LanguageForeigns.RefreshCache();
+			}
+			Assert.AreEqual("Apellido del paciente",name);
+			Assert.AreEqual(query,queryTranslated);
+			Assert.AreEqual(1,Reports.GetTable(queryTranslated).Rows.Count);
+		}
+		#endregion
+
 		#region Accounting
 		private static Account AddAccount(AccountType accountType,string description,bool isRetainedEarnings=false) {
 			Account account=new Account { AcctType=accountType,Description=description,IsRetainedEarnings=isRetainedEarnings,BankNumber="" };

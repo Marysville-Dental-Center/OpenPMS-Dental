@@ -36,54 +36,54 @@ namespace OpenPmsDental {
 		} 
  
 		private void FillPatientSelectList(){ 
-			listPatientSelect.Items.Add(Lan.g(this,"LName"));
-			listPatientSelect.Items.Add(Lan.g(this,"FName"));
-			listPatientSelect.Items.Add(Lan.g(this,"MiddleI"));
-			listPatientSelect.Items.Add(Lan.g(this,"Preferred"));
-			listPatientSelect.Items.Add(Lan.g(this,"Salutation"));
-			listPatientSelect.Items.Add(Lan.g(this,"Address")); 
-			listPatientSelect.Items.Add(Lan.g(this,"Address2"));
-			listPatientSelect.Items.Add(Lan.g(this,"City")); 
-			listPatientSelect.Items.Add(Lan.g(this,"State"));
-			listPatientSelect.Items.Add(Lan.g(this,"Zip"));
-			listPatientSelect.Items.Add(Lan.g(this,"HmPhone"));
-			listPatientSelect.Items.Add(Lan.g(this,"WkPhone")); 
-			listPatientSelect.Items.Add(Lan.g(this,"WirelessPhone"));
+			listPatientSelect.Items.Add(Lan.g(this,"LName"),"LName");
+			listPatientSelect.Items.Add(Lan.g(this,"FName"),"FName");
+			listPatientSelect.Items.Add(Lan.g(this,"MiddleI"),"MiddleI");
+			listPatientSelect.Items.Add(Lan.g(this,"Preferred"),"Preferred");
+			listPatientSelect.Items.Add(Lan.g(this,"Salutation"),"Salutation");
+			listPatientSelect.Items.Add(Lan.g(this,"Address"),"Address"); 
+			listPatientSelect.Items.Add(Lan.g(this,"Address2"),"Address2");
+			listPatientSelect.Items.Add(Lan.g(this,"City"),"City"); 
+			listPatientSelect.Items.Add(Lan.g(this,"State"),"State");
+			listPatientSelect.Items.Add(Lan.g(this,"Zip"),"Zip");
+			listPatientSelect.Items.Add(Lan.g(this,"HmPhone"),"HmPhone");
+			listPatientSelect.Items.Add(Lan.g(this,"WkPhone"),"WkPhone"); 
+			listPatientSelect.Items.Add(Lan.g(this,"WirelessPhone"),"WirelessPhone");
 			if(RawReportFields.IsOffered("Birthdate")) {//PII-MASK
-				listPatientSelect.Items.Add(Lan.g(this,"Birthdate"));
+				listPatientSelect.Items.Add(Lan.g(this,"Birthdate"),"Birthdate");
 			}
-			listPatientSelect.Items.Add(Lan.g(this,"RecallStatus"));
-			listPatientSelect.Items.Add(Lan.g(this,"DateDue"));
+			listPatientSelect.Items.Add(Lan.g(this,"RecallStatus"),"RecallStatus");
+			listPatientSelect.Items.Add(Lan.g(this,"DateDue"),"DateDue");
 			listPatientSelect.SetAll(true);
-			listPatientSelect2.Items.Add(Lan.g(this,"BillingType"));
-			listPatientSelect2.Items.Add(Lan.g(this,"CreditType"));
+			listPatientSelect2.Items.Add(Lan.g(this,"BillingType"),"BillingType");
+			listPatientSelect2.Items.Add(Lan.g(this,"CreditType"),"CreditType");
 			if(RawReportFields.IsOffered("SSN")) {//PII-MASK
-				listPatientSelect2.Items.Add(Lan.g(this,"SSN"));
+				listPatientSelect2.Items.Add(Lan.g(this,"SSN"),"SSN");
 			}
-			listPatientSelect2.Items.Add(Lan.g(this,"ChartNumber"));
-			listPatientSelect2.Items.Add(Lan.g(this,"FeeSched"));
-			listPatientSelect2.Items.Add(Lan.g(this,"Position")); 
-			listPatientSelect2.Items.Add(Lan.g(this,"Gender"));
-			listPatientSelect2.Items.Add(Lan.g(this,"PatStatus"));
-			listPatientSelect2.Items.Add(Lan.g(this,"PatNum")); 
-			listPatientSelect2.Items.Add(Lan.g(this,"Email"));
-			listPatientSelect2.Items.Add(Lan.g(this,"EstBalance")); 
-			listPatientSelect2.Items.Add(Lan.g(this,"AddrNote"));
-			listPatientSelect2.Items.Add(Lan.g(this,"FamFinUrgNote"));
-			listPatientSelect2.Items.Add(Lan.g(this,"MedUrgNote"));
-			listPatientSelect2.Items.Add(Lan.g(this,"ApptModNote"));
+			listPatientSelect2.Items.Add(Lan.g(this,"ChartNumber"),"ChartNumber");
+			listPatientSelect2.Items.Add(Lan.g(this,"FeeSched"),"FeeSched");
+			listPatientSelect2.Items.Add(Lan.g(this,"Position"),"Position"); 
+			listPatientSelect2.Items.Add(Lan.g(this,"Gender"),"Gender");
+			listPatientSelect2.Items.Add(Lan.g(this,"PatStatus"),"PatStatus");
+			listPatientSelect2.Items.Add(Lan.g(this,"PatNum"),"PatNum"); 
+			listPatientSelect2.Items.Add(Lan.g(this,"Email"),"Email");
+			listPatientSelect2.Items.Add(Lan.g(this,"EstBalance"),"EstBalance"); 
+			listPatientSelect2.Items.Add(Lan.g(this,"AddrNote"),"AddrNote");
+			listPatientSelect2.Items.Add(Lan.g(this,"FamFinUrgNote"),"FamFinUrgNote");
+			listPatientSelect2.Items.Add(Lan.g(this,"MedUrgNote"),"MedUrgNote");
+			listPatientSelect2.Items.Add(Lan.g(this,"ApptModNote"),"ApptModNote");
 			//listPatientSelect2.Items.Add(Lan.g(this,"PriPlanNum"));//Primary Carrier?
 			//listPatientSelect2.Items.Add(Lan.g(this,"PriRelationship"));// ?
 			//listPatientSelect2.Items.Add(Lan.g(this,"SecPlanNum"));//Secondary Carrier? 
 			//listPatientSelect2.Items.Add(Lan.g(this,"SecRelationship"));// ?
-			listPatientSelect2.Items.Add(Lan.g(this,"RecallInterval"));
-			listPatientSelect2.Items.Add(Lan.g(this,"StudentStatus"));
-			listPatientSelect2.Items.Add(Lan.g(this,"SchoolName"));
-			listPatientSelect2.Items.Add(Lan.g(this,"PriProv"));
-			listPatientSelect2.Items.Add(Lan.g(this,"SecProv"));
+			listPatientSelect2.Items.Add(Lan.g(this,"RecallInterval"),"RecallInterval");
+			listPatientSelect2.Items.Add(Lan.g(this,"StudentStatus"),"StudentStatus");
+			listPatientSelect2.Items.Add(Lan.g(this,"SchoolName"),"SchoolName");
+			listPatientSelect2.Items.Add(Lan.g(this,"PriProv"),"PriProv");
+			listPatientSelect2.Items.Add(Lan.g(this,"SecProv"),"SecProv");
 			//listPatientSelect2.Items.Add(Lan.g(this,"NextAptNum"));
-			listPatientSelect2.Items.Add(Lan.g(this,"Guarantor"));
-			listPatientSelect2.Items.Add(Lan.g(this,"ImageFolder"));
+			listPatientSelect2.Items.Add(Lan.g(this,"Guarantor"),"Guarantor");
+			listPatientSelect2.Items.Add(Lan.g(this,"ImageFolder"),"ImageFolder");
 		}
 
 		private void FillSQLstatement(){
@@ -106,18 +106,18 @@ namespace OpenPmsDental {
 			SQLselect="SELECT ";
 			List<string> PatFieldsSelected=new List<string>();
 			for(int i=0;i<listPatientSelect.SelectedIndices.Count;i++) {
-				PatFieldsSelected.Add(listPatientSelect.Items.GetTextShowingAt(listPatientSelect.SelectedIndices[i]));
+				PatFieldsSelected.Add((string)listPatientSelect.Items.GetObjectAt(listPatientSelect.SelectedIndices[i]));
 			}
 			for(int i=0;i<listPatientSelect2.SelectedIndices.Count;i++) {
-				PatFieldsSelected.Add(listPatientSelect2.Items.GetTextShowingAt(listPatientSelect2.SelectedIndices[i]));
+				PatFieldsSelected.Add((string)listPatientSelect2.Items.GetObjectAt(listPatientSelect2.SelectedIndices[i]));
 			}
 			for(int i=0;i<PatFieldsSelected.Count;i++){
 				if(i>0){
 					SQLselect+=",";
 				}
 				if(PatFieldsSelected[i]=="RecallInterval"){
-					SQLselect+="ROUND(recall.RecallInterval/65536) AS MonthInterval";
-					//returns the months.  It will malfunction if a year is present
+					//Years, months, weeks and days are a byte each (Interval). Returns the years and the months, as months.
+					SQLselect+="((recall.RecallInterval DIV 16777216)*12+(recall.RecallInterval DIV 65536) MOD 256) AS MonthInterval";
 				}
 				else if(PatFieldsSelected[i]=="DateDue"
 					|| PatFieldsSelected[i]=="RecallStatus"){

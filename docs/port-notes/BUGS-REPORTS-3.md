@@ -17,8 +17,16 @@
 | 11 General Ledger: the opening balance had the date December 31 of the year before, though it counts everything up to the first day; two accounts of the same name were one group | The day before the first day; the second account of a name is "Checking (2)" | `Accounts.GetGeneralLedger` | `GeneralLedger_...` |
 | 12 New Patients: a patient with two "referred from" of the same order came twice | Once, with the one that was entered first | `RpNewPatients` | `NewPatients_...` |
 | 13 Birthdays and the birthday labels: whoever was born on February 29 was in no list in a year without that day | On February 28 then | `RpBirthday.GetSqlHasBirthday`, `FormRpLaserLabels` | `Birthdays_...` |
+| 14 The report of the Recall List: an interval of one year came as 256 months | Years and months, in months | `FormRpRecall` | `RecallReport_AnIntervalOfOneYear...` |
+| 15 The same report: in another language the translated names of the columns went into the query, which failed | The names of the columns | `FormRpRecall` | `RecallReport_WithTranslatedNames...` |
+| 16 Patients - Raw, Referrals - Raw: several values with "<>" were joined with OR, so every row met the condition | None of them. Referrals - Raw, Is Hidden, Not Person and Using TIN: "=" with both values finds both; they were joined with AND | `RawReportConditions` (new), `FormRpPatients`, `FormRpReferrals` | `Patients_SeveralValues_...`, `Referrals_SeveralValues_...` |
+| 17 The same windows, Delete: values selected from the last to the first took other rows along, a bracket in a name counted as one of the condition, and the recall stayed joined after its condition was gone | Each condition keeps its brackets | `RawReportConditions.Remove` | `Rows_Remove_...`, `Patients_ARecallsStatusAndAVisit_...` |
+| 18 Patients - Raw: of several conditions on the first or last visit only the last counted, also after it was deleted | All that are in the list | `FormRpPatients` | `Patients_SeveralConditionsOnAVisit_AllCount` |
+| 19 Patients - Raw: a recall's status or a referral together with a condition on a visit gave one row for each patient | One for each recall and referral, as without the visit | `FormRpPatients` | `Patients_ARecallsStatusAndAVisit_...`, `Patients_AReferralAndAVisit_...` |
+| 20 Patients - Raw: a patient without a birth date met conditions such as "birthday in January" or "birth date before" | None. The window takes no date before 1880, so nobody can ask for the empty one. The condition on an age was right | `RawReportConditions` | `Patients_WithoutABirthDate_...` |
+| 21 Patients - Raw: a procedure without a date was the first visit or first completed procedure | It is left out, in the conditions and in the two columns. Who has no other meets no condition on that day | `RawReportConditions` | `Patients_AProcedureWithoutADate_IsNoVisit` |
 
-The tests are in `tests/BPROCTests`, `MoneyReportsDbTests` and `ListReportsDbTests`.
+The tests are in `tests/BPROCTests`, `MoneyReportsDbTests`, `ListReportsDbTests` and `RawReportsDbTests`.
 
 **What can differ for an office:** Write-offs by claim date has fewer rows, and an estimate of midnight is in one period only. A clinic's family balance in Payment Plans goes down by the insurance estimates. Active Patients with "All" can get longer. A report
 that names several carriers or providers can cut them off where its column ends; with "Wrap Text" on in the report's window they are on several lines.

@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 
@@ -15,7 +16,6 @@ namespace OpenPmsDental{
 		private string SQLwhere;
 		private bool isText;
 		private bool isDropDown;
-		private string sItem;//just used in local loops
 		private ArrayList ALrefSelect;
 		private ArrayList ALrefFilter;
 
@@ -124,18 +124,7 @@ namespace OpenPmsDental{
 		}
 
 		private void createSQLwhere(){
-			SQLwhere="WHERE ";
-			for(int i=0;i<listPrerequisites.Items.Count;i++){
-				if(i==0) {
-					SQLwhere+=listPrerequisites.Items.GetTextShowingAt(i);
-				}
-				else if(listPrerequisites.Items.GetTextShowingAt(i).Substring(0,2)=="OR") {
-					SQLwhere+=" "+listPrerequisites.Items.GetTextShowingAt(i);
-				}
-				else {
-					SQLwhere+=" AND "+listPrerequisites.Items.GetTextShowingAt(i);
-				}
-			}
+			SQLwhere="WHERE "+RawReportConditions.GetWhere(listPrerequisites.Items.GetAll<string>());
 			fillSQLbox();
 			if(listSelect.SelectedIndices.Count>0) {
 				butOK.Enabled=true;
@@ -212,36 +201,12 @@ namespace OpenPmsDental{
 				}
   		}//end if(isText)
 			else if(isDropDown){
+				List<string> listValues=listOptions.SelectedIndices.Select(x => x.ToString()).ToList();//false and true
 				if(DropListFilter.SelectedItem.ToString()=="Specialty"){
-					sItem="";
-					Def[] specDefs=Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true).ToArray();
-					for(int i=0;i<listOptions.SelectedIndices.Count;i++){
-						if(i==0){ 
-              sItem="(";
-            }
-						else{ 
-              sItem="OR ";
-            }
-						sItem+="Specialty "+listConditions.SelectedItem.ToString()+" '"+
-							specDefs[listOptions.SelectedIndices[i]].DefNum.ToString()+"'"; 
-						if(i==listOptions.SelectedIndices.Count-1) {
-							sItem+=")";
-						}
-						listPrerequisites.Items.Add(sItem);
-					}
+					List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true);
+					listValues=listOptions.SelectedIndices.Select(x => listDefs[x].DefNum.ToString()).ToList();
 				}
-				else{
-					for(int i=0;i<listOptions.SelectedIndices.Count;i++){
-						if(listConditions.SelectedIndex==0){ 
-							listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" LIKE '%"+listOptions.SelectedIndices[i].ToString()+"%'");  
-						}
-						else{
-							listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" "
-								+listConditions.SelectedItem.ToString()+" '"
-								+listOptions.SelectedIndices[i].ToString()+"'");   
-						}
-					}
- 				}
+				listPrerequisites.Items.AddStrings(RawReportConditions.GetRows(DropListFilter.SelectedItem.ToString(),listConditions.SelectedItem.ToString(),listValues));
 				listOptions.SelectedIndex=-1;
 				butAddFilter.Enabled=false;
 			}//end else if(isDropDown)
@@ -251,9 +216,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butDeleteFilter_Click(object sender, System.EventArgs e) {
-			for(int i=listPrerequisites.SelectedIndices.Count;i>0;i--){
-				listPrerequisites.Items.RemoveAt(listPrerequisites.SelectedIndices[i-1]);
-			}
+			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPrerequisites.SelectedIndices);
+			listPrerequisites.Items.Clear();
+			listPrerequisites.Items.AddStrings(listRows);
 			if(listPrerequisites.Items.Count>0){
 				createSQLwhere();
 			}
