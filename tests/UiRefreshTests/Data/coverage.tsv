@@ -148,4 +148,5 @@ WpfControlsOD/UI/Dialogs/MessageBox	no-drawing	the class that hides Windows' Mes
 WpfControlsOD/UI/ToothChart/ToothChartRelay	no-drawing	the tooth chart's relay
 WpfControlsOD/UI/ToothChart/ToothChartDashboardWait	no-drawing	a wait helper
 WpfControlsOD/UI/Controls/TestContr	no-drawing	a test control
+OpenPmsDental/UI/NoticeLine	keeps	the line across the top of the main window that says what wasn't saved (L5 of api-reads); new, drawn with UiTheme tokens
 OpenPmsDental/UI/ModuleSideHost	no-drawing	holds the module on the right side of the main window (FB-2c); its colours are UiTheme tokens
