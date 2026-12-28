@@ -162,6 +162,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,B.Statements.DeleteAllUnsent(new List<long>()));
 		}
 
+		///<summary>deleteStatements and sendStatements write their line themselves: one of the window's would be a second one.</summary>
+		[TestMethod]
+		public void BillingList_WritesOnlyTheLinesThatTheApiDoesNot() {
+			Assert.AreEqual("",B.Statements.GetLogTextDeleteAllUnsent());
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			Assert.AreEqual("Billing: Unsent statements were deleted.",B.Statements.GetLogTextDeleteAllUnsent());
+			B.Statement statementMail=new B.Statement { Mode_=B.StatementMode.Mail };
+			B.Statement statementElectronic=new B.Statement { Mode_=B.StatementMode.Electronic,DateRangeFrom=new DateTime(2026,1,1) };
+			Assert.IsFalse(ApiStatements.IsAllDatesLogged(new[] { statementMail,statementElectronic }));
+			statementElectronic.DateRangeFrom=DateTime.MinValue;
+			Assert.IsTrue(ApiStatements.IsAllDatesLogged(new[] { statementMail,statementElectronic }));
+		}
+
 		[TestMethod]
 		public void DetachDocFromStatements_Routed_DetachStatementDocument() {
 			Statement statement=Fake.Add(5007);

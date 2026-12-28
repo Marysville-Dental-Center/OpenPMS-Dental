@@ -516,6 +516,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<WorkflowStatementRun>(new ApiCall(ApiOperations.CreateBillingStatements) { Body=workflowStatementBillingOptions }).Value!;
 		}
 
+		///<summary>Whether sendStatements itself writes to the Audit Trail that these go electronically for all dates: it does for one without a first date.</summary>
+		public static bool IsAllDatesLogged(IEnumerable<DbStatement> enumerableStatements) {
+			return enumerableStatements.Any(x => x.Mode_==StatementMode.Electronic && x.DateRangeFrom.Year<1880);
+		}
+
 		///<summary>sendStatements (Billing List, Send): a run that sends each statement by its mode. Answers at once.</summary>
 		public static WorkflowStatementRun SendStatements(IReadOnlyList<long> listStatementNums) {
 			if(listStatementNums.Count==0 || listStatementNums.Count>MaxStatementsPerSend) {

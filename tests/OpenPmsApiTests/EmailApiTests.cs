@@ -91,6 +91,16 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Areas and operations
 
+		#region The archive
+		[TestMethod]
+		public void DeleteBeforeDate_TheWindowWritesItsLineOnlyWithoutTheApi() {
+			DateTime date=new DateTime(2020,1,31);
+			Assert.AreEqual("",B.EmailMessages.GetLogTextDeleteBeforeDate(date),"deleteEmailMessagesBefore writes the line itself: the window's would be a second one.");
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			Assert.AreEqual($"EmailMessages on/before {date} deleted.",B.EmailMessages.GetLogTextDeleteBeforeDate(date));
+		}
+		#endregion The archive
+
 		#region Mapping
 		[TestMethod]
 		public void Mapping_NoneIsNull_HideInByName_UnknownNamesIgnored_FileNamesWithSlashes() {

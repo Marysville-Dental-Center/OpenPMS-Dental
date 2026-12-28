@@ -571,6 +571,12 @@ namespace OpenPmsDentalBusiness {
 			return listStatementNumsUnsent.Count;
 		}
 
+		///<summary>The Audit Trail's line that goes with DeleteAllUnsent, "" when the API writes it.</summary>
+		public static string GetLogTextDeleteAllUnsent() {
+			Meth.NoCheckMiddleTierRole();
+			return Api.ApiRouting.IsRouted(Api.ApiArea.Statements) ? "" : "Billing: Unsent statements were deleted.";
+		}
+
 		public static void DeleteAll(List<long> listStatementNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listStatementNums);

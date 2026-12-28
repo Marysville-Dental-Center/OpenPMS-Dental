@@ -511,6 +511,12 @@ namespace OpenPmsDentalBusiness {
 			return Db.NonQ(command);
 		}
 
+		///<summary>The Audit Trail's line that goes with DeleteBeforeDate, "" when the API has written it.</summary>
+		public static string GetLogTextDeleteBeforeDate(DateTime dateCutoff) {
+			//No need to check MiddleTierRole; no call to db.
+			return Api.ApiRouting.IsRouted(Api.ApiArea.Email) ? "" : $"EmailMessages on/before {dateCutoff} deleted.";
+		}
+
 		///<summary></summary>
 		public static void Delete(EmailMessage emailMessage){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

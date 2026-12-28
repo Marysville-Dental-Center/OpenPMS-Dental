@@ -1450,6 +1450,8 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **An e-mail contains only pictures from its own folder**, the one of the picture button; a web address stays an address. When a message, a template or an autograph names a picture somewhere else, the program says
   so before it sends, with the picture's name; in Billing that message is listed as not sent and the others go on. Bring the picture in once with the picture button, Import.
 - E-mail Inbox: its search shows only the messages of the chosen mailbox.
+- Backup, Remove Old Data: the deletion of old e-mail stands once in the Audit Trail, not twice (with the OpenPMS API).
+- Billing List: that unsent statements were deleted, and that statements went electronically for all dates, stands once in the Audit Trail, not twice (with the OpenPMS API).
 - E-mail: a picture in a folder of its own is the one that is sent. Before, a picture of the same file name directly in the e-mail pictures was sent in its place.
 - E-mail: Send names the pictures that are missing, and asks before it sends the message without them.
 - **The text of a received message is quoted as text** in a reply or a forward, also after Edit HTML or with an autograph in HTML. A quote with characters such as `<`, `[[` or `*` no longer comes out empty or changed.

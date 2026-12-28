@@ -549,7 +549,9 @@ namespace OpenPmsDental {
 				{
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.Billing,0,"User proceeded with electronic billing for all dates.");
+				if(!OpenPmsDentalBusiness.Api.ApiStatements.IsAllDatesLogged(listStatements)) {
+					SecurityLogs.MakeLogEntry(EnumPermType.Billing,0,"User proceeded with electronic billing for all dates.");
+				}
 			}
 			int countPrinted=0;
 			int countEmailed=0;
@@ -664,7 +666,10 @@ namespace OpenPmsDental {
 					runningTotal+=dictionaryClinicStatmentsToDelete[clinicNum].Count;
 				}
 				//This is not an accurate permission type.
-				SecurityLogs.MakeLogEntry(EnumPermType.Accounting,0,"Billing: Unsent statements were deleted.");
+				string logText=Statements.GetLogTextDeleteAllUnsent();
+				if(logText!="") {
+					SecurityLogs.MakeLogEntry(EnumPermType.Accounting,0,logText);
+				}
 			};
 			progressOD.StartingMessage="Deleting Statements...";
 			try{

@@ -737,7 +737,7 @@ namespace OpenPmsDental {
 				}
 				if(checkEmailMessage.Checked) {
 					RunDeleteStep(() => EmailMessages.DeleteBeforeDate(dateTimeArchive.Value),
-						" EmailMessage entries.\r\n",$"EmailMessages on/before {dateTimeArchive.Value} deleted.");
+						" EmailMessage entries.\r\n",EmailMessages.GetLogTextDeleteBeforeDate(dateTimeArchive.Value));
 				}
 				if(checkWikiListHist.Checked) {
 					RunDeleteStep(() => WikiListHists.DeleteBeforeDate(dateTimeArchive.Value),
