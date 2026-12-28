@@ -4,6 +4,7 @@ Before the windows of piece RD-2 of [reading through the OpenPMS API](../specs/a
 Nothing is switched on by this note, and no code of a window came with it.
 
 **Compared:** the program at `e5c67076f` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. The recalls on the ASAP list are in READS-APPT, part 2 (F3), and are not repeated here.
+The A/R Manager, the Patient Status Setter, the receivers of postcards and the export of patients were compared later: [part 7](#part-7-lists-of-accounts-and-patients).
 
 FRL is `Forms/FormRecallList.cs`, R `Data Interface/Recalls.cs`, RE `Data Interface/Reactivations.cs`, FB `Forms/FormBilling.cs`, FBO `Forms/FormBillingOptions.cs`, FSO `Forms/FormStatementOptions.cs`, S `Data Interface/Statements.cs`, FEI `Forms/FormEmailInbox.cs`, FEM `Forms/FormEmailMessageEdit.cs`, EM `Data Interface/EmailMessages.cs`.
 
@@ -254,4 +255,50 @@ All are in code that the move replaces. They are fixed with it, each with its te
 
 # Part 6. Not read
 
-The service's code; texts and calls (their windows read through the API); mass e-mail and its lists; the setup windows for recall types, e-mail addresses and certificates, whose lists are in memory; finance and late charges, which are runs of the service; `FormPatienteBill` and the old ways of sending statements, which end with the move; the reports.
+The service's code; texts and calls (their windows read through the API); mass e-mail and its lists; the setup windows for recall types, e-mail addresses and certificates, whose lists are in memory; finance and late charges, which are runs of the service (what their windows show before a run is in [12](#12-billing-finance-and-late-charges)); `FormPatienteBill` and the old ways of sending statements, which end with the move; the reports.
+
+# Part 7. Lists of accounts and patients
+
+Four windows that stand in no other of these papers, compared with the specification at `22ba9e5` (2026-12-27). Each fills with 1 call, more when there are over 1,000 rows; Select All waits for the last page.
+
+FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Forms/FormAdvertisingPatientList.cs`, FPX `Forms/FormEhrPatientExport.cs`.
+
+## 8. A/R Manager: `listReceivableAccounts`
+
+`GET /accountmodules/Receivables`, after `runAging` as today. Unsent, Sent and Excluded are told apart by `BillingType`, and all filters and sums of the three tabs can be made from the row. Every column has its field.
+
+| | Today | With the answer |
+|---|---|---|
+| Birth date and address | in the row, only to say whether they will do | `IsAdult` and `HasAddress`; the names of the missing parts are not shown today either |
+| Entries of the collection agency | all of an account's | the last one, the last that changed the status, the last suspension and the service of the last placement: all that the window uses |
+| Order | the database's | last name, first name, number |
+| "There are outstanding claims" before Send | every family and every claim is read, one question for each member (FAR, Send) | `HasInsPending`. It leaves out capitation claims, for which Send asks today |
+| Restricting appointments after Send | | `restrictFamilySchedules` takes the guarantors; the family is not read |
+| Another computer's change | not noticed until Refresh | the same: no event names the list |
+
+**A fault of the window:** the search for outstanding claims ends at the first family that has some. When staff then say that the patients with outstanding claims shall be restricted from scheduling, only this one family is (FAR, Send, `listFamiliesOutstanding`). Fixed with the move, with its test: every selected account that has them.
+
+## 9. Patient Status Setter: `listPatientsForStatus`
+
+`GET /patients/ForStatus`. The three options are `Without`, the day is `Since` with the same limits (a procedure from the day after, an appointment from that day on), merged patients are left out by the service. `setPatientStatuses` says who was refused; then the list is asked for again.
+
+**The birth date** is left out for a user without the right to see it and where the practice hides it from everybody. Today the window shows it to everybody who can open it.
+
+## 10. Receivers of postcards: `listPatientsForMailing`
+
+`GET /patients/ForMailing`. The filters are the window's: "hide patients seen since" is `NotSeenSince`, "hide patients not seen since" is `SeenSince`. "All" billing types is left out. The window goes on splitting `Email` into its addresses and leaving out addresses that will not do.
+
+| | Today | With the answer |
+|---|---|---|
+| Birth date | shown to everybody; "1/1/0001" for a patient without one | left out as in 9; empty for a patient without one |
+| Own query | chooses the receivers | goes with the user queries (owner) |
+| **One card for each household** | the card is addressed to the guarantor: `AdvertisingPostcards.GetGuarantorsByPatNum` reads the patients chosen, then their guarantors | **the row does not have the guarantor.** Needed: their number, first name, last name and preferred name. Without them it is two more calls of `listPatients` for each page of patients chosen, with whole patients, and another right than `Advertising` |
+| Addresses that the vendor calls wrong | the names are read | they are in the rows |
+
+## 11. Exporting patients: `listPatientsForExport`
+
+`POST /patients/ForExport`, which only reads: names are never in an address. The columns, filters and the order are the window's; provider, clinic and site come from the lists in memory. `HasMore` says whether to ask on, there is no `Count`. What the export of one patient reads is not part of this comparison.
+
+## 12. Billing, finance and late charges
+
+No window shows whom a run will concern. Billing/Finance Charges (`Forms/FormFinanceCharges.cs`) and Late Charges (`Forms/FormLateCharges.cs`) have filters and Run, and after it the number of charges made; no list and no number of accounts stands there before. Nothing has to be read for it. Those whose charges could not be deleted are named after Undo, from the run.

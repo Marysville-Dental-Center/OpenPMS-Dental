@@ -68,6 +68,17 @@ There is no question about clinics on this screen, in the program or in the serv
 - **What opening writes today:** the line in the audit trail (last; the service writes it first), the repair of a subscription without a plan, the name of the image folder and the folder itself, the file of the small picture. A discount plan is dropped when there is insurance, at the next refresh.
 - **One harmless difference:** of a clone's several specialties the service answers the first by name, the program the first row found.
 
+## The Popups window
+
+`listFamilyPopups`, `GET /popups/ByFamily`, compared with `Forms/FormPopupsForFam.cs` (the specification at `22ba9e5`). 1 call fills the window, for today's two questions and one for the name in each row. Edit Popup takes the row with its `ETag`, and `createPopup` and `updatePopup` bring the list back.
+
+| | In the window | From where |
+|---|---|---|
+| Rows, order, disabled, deleted | as the window works them out today | the answer (`WithArchived` is the box for deleted ones) |
+| Last viewed | the time the popup came up on this computer | memory, as today |
+| Popups of an automation | put into the list by the window, after those that count and before the disabled ones | memory. **The name of their patient and whether they belong to the family are not in the answer** when that patient has no popup of their own: the program keeps the name and the guarantor when the automation comes up. Today it asks for both, for each of them |
+| The date of the last change, the former texts | one question each, when a popup is opened or its history is asked for | `listPopups` with `PopupNumArchive` |
+
 ## D. The program's own bugs
 
 They are fixed with the move, each a deviation with its test, since one release has everything.

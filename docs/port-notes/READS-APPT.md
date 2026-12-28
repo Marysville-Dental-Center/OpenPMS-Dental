@@ -6,6 +6,8 @@ Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), 
 **In short, as compared** ([what is published since](#published-since)). **Edit Appointment had no operation.** `getAppointmentPeriod` with `PinnedAptNums` answered a part of it (the appointment, its lab cases, fields, codes, amounts and the patient's facts for the schedule), but not the procedures,
 the communications, the balances or the requirements. The service had to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
 
+Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule).
+
 FAE is `Forms/FormApptEdit.cs`, AE `Db Multi Table/ApptEdit.cs`, AP `Data Interface/Appointments.cs`.
 
 ## Published since
@@ -297,3 +299,37 @@ For the release notes of the release that switches these screens.
 7. An appointment with two entries "created" in the log stands once in the Confirmation List (G1).
 8. An appointment at exactly 0:00 on the first day chosen is in the Confirmation List; until now it was left out.
 9. The ASAP List leaves out recalls that are disabled, as the Recall List does (G4).
+
+# Part 3. Lab Cases and the calendar of Schedule
+
+Compared with the specification at `22ba9e5` (2026-12-27). FLC is `Forms/FormLabCases.cs`, FS `Forms/FormSchedule.cs`, LC and SCH `LabCases` and `Schedules` in the Data Interface. **Neither window lacks a field.** Each fills with 1 call.
+
+## I. Lab Cases: `listLabCasesShown`
+
+`GET /labcases/ByAppointment`. The boxes and dates of the window are its parameters; an empty first or last day is left out. `ClinicNums` is left out for "All", otherwise it is the clinics chosen.
+
+| | Today | With the answer |
+|---|---|---|
+| Status | words, worked out in the query (LC `Refresh`) | the program takes the last of `DateTimeChecked`, `DateTimeRecd`, `DateTimeSent` that is set, else "Not Sent" |
+| Double click | reads the lab case | `getLabCase`, as today; the four saves of a lab case name the list and bring it back |
+| Go To | reads the appointment for its status | `AptStatus` is in the row |
+| A planned appointment on the day after the last day chosen | is in the list: its time is midnight, and the query's end is midnight of that day (LC 46) | is not |
+| More than 1,000 cases | all | pages; Print waits for the last one |
+
+**The window's own faults, fixed with the move, each with its test:**
+
+1. A last day that is no date is not refused, since the check looks at the first day twice (FLC, `FillGrid` and `butRefresh_Click`). The list is then empty, without a word.
+2. After Edit Lab Case, the wrong row can be selected: the place in the query's table is used as the place in the grid, which has fewer rows when a clinic is chosen, and another order when staff sorted it (FLC `gridMain_CellDoubleClick`).
+
+## J. Schedule: `getScheduleMonth`
+
+`GET /schedules/Period` has the hours and notes; the program writes the lines and puts them into the weeks, as SCH `GetPeriod` does. Names, abbreviations and the clinic's name are in the lists in memory. The rows stand in the order in which the lines are written.
+
+| | Today | With the answer |
+|---|---|---|
+| Nobody and no notes chosen | an empty calendar without a question to the database | the same, without a call |
+| More than 1,100 days | asked for whatever its length | the program refuses the range before it asks, with a message |
+| Clear Week, Paste, Repeat | the calendar is read again | the same: the saves `clearSchedules` and `copySchedules` do not name the calendar, so it is a second call |
+| "Only in the clinic's operatories" | also for a block without operatories, by its provider's operatories | the same (`InClinicOnly`) |
+
+Copy, Paste and Clear send days and people, never rows: that the answer has no numbers of the blocks and no `ETag` is enough. A day that is opened has its own read.
