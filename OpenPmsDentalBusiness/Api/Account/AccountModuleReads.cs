@@ -112,7 +112,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 	}
 
 	///<summary>An answer, made into what the module fills its grids from. It is made off the window's thread; afterwards only one thread uses it.</summary>
-	public sealed class AccountModuleData {
+	public sealed partial class AccountModuleData {
 		private readonly AccountPatientNames _accountPatientNames;
 		private readonly decimal? _balanceForward;
 		private readonly long _guarantor;
@@ -160,7 +160,11 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 				throw ApiRowValues.MakeInvalidAnswer(operationId,"the patient");
 			}
 			foreach(Patient patient in listPatients) {
-				patient.Age=Patients.DateToAge(patient.Birthdate);
+				PatientMemberFacts patientMemberFacts=MemberFacts.FirstOrDefault(x => x.PatNum==patient.PatNum)??throw ApiRowValues.MakeInvalidAnswer(operationId,"MemberFacts");
+				if(patient.Birthdate.Year<1880) {//left out for a user who may not see it; the age is told all the same
+					patient.AgeTold=patientMemberFacts.AgeYears;
+				}
+				patient.Specialty=patientMemberFacts.Specialty==null ? "" : Defs.GetName(DefCat.ClinicSpecialty,patientMemberFacts.Specialty.Value);//else it is read when the title bar asks for it
 				patient.EstBalance=dictBalances.GetValueOrDefault(patient.PatNum);
 				if(patient.PatNum==_guarantor) {
 					patient.Bal_0_30=(double)Aging.Bal0To30;
@@ -185,6 +189,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeBalances(LoadData.Fam,listBalances));
 			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakePayPlans(PayPlans,_accountPatientNames));
 			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeMisc(LoadData.PatNote.FamFinancial,_balanceForward??0,InsEstimates.Where(x => x.PatNum==accountModuleQuestion.PatNum).Sum(x => x.InsPayEst+x.WriteOff),Aging.Unearned));
+			LoadParts(accountModule,jsonObject);
 		}
 
 		private static AccountModule ReadParts(JsonObject jsonObject) {
@@ -200,9 +205,26 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			return value??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,name);//missing is not empty
 		}
 
-		///<summary>The older entries, which are put before the others. The caller has seen to it that both answers are of the same state.</summary>
-		public void AddOlder(JsonObject jsonObject) {
+		///<summary>What is shown is the newest part of a long account. The figures are of all of it.</summary>
+		public bool IsOlderLeft => DateEntriesNext.Year>1880 || DateCommLogNext.Year>1880;
+
+		public AccountModuleQuestion MakeQuestionForOlder() {
+			return Question.MakeForOlder(DateEntriesNext,DateCommLogNext);
+		}
+
+		///<summary>What is older, which is put before the others: the entries, the communication log or both, as the question for it said (MakeForOlder). The caller has seen to it that both answers are
+		///of the same state.</summary>
+		public void AddOlder(AccountModuleQuestion accountModuleQuestionOlder,JsonObject jsonObject) {
 			AccountModule accountModule=ReadParts(jsonObject);
+			if(accountModuleQuestionOlder.EntriesBefore.Year>1880) {
+				AddOlderEntries(accountModule);
+			}
+			if(accountModuleQuestionOlder.CommLogBefore.Year>1880) {
+				AddOlderCommLog(accountModule);
+			}
+		}
+
+		private void AddOlderEntries(AccountModule accountModule) {
 			List<AccountEntry> listEntries=Check(accountModule.Entries,"Entries");
 			DateTime dateNext=ApiMaintenance.FromDate(accountModule.EntriesNext);
 			if(dateNext.Year>1880 && dateNext>=DateEntriesNext) {

@@ -50,7 +50,7 @@ namespace BACCTTests {
 			return DateOnly.FromDateTime(DateTime.Today.AddDays(-daysAgo));
 		}
 
-		private static Payment AddPayment(Patient patientPayer,long payType,double payAmt,int daysAgo,string checkNum,string payNote,params PaySplit[] arraySplits) {
+		internal static Payment AddPayment(Patient patientPayer,long payType,double payAmt,int daysAgo,string checkNum,string payNote,params PaySplit[] arraySplits) {
 			Payment payment=new Payment { PatNum=patientPayer.PatNum,PayType=payType,PayAmt=payAmt,PayDate=DateTime.Today.AddDays(-daysAgo),CheckNum=checkNum,PayNote=payNote };
 			payment.PayNum=OpenPmsDentalBusiness.Crud.PaymentCrud.Insert(payment);
 			foreach(PaySplit paySplit in arraySplits) {
@@ -63,7 +63,7 @@ namespace BACCTTests {
 			return payment;
 		}
 
-		private static ClaimProc AddClaimProc(InsPlan insPlan,InsSub insSub,Patient patient,Procedure? procedure,Claim? claim,ClaimProcStatus claimProcStatus,Action<ClaimProc> action) {
+		internal static ClaimProc AddClaimProc(InsPlan insPlan,InsSub insSub,Patient patient,Procedure? procedure,Claim? claim,ClaimProcStatus claimProcStatus,Action<ClaimProc> action) {
 			ClaimProc claimProc=new ClaimProc {
 				ClaimNum=claim?.ClaimNum??0,ProcNum=procedure?.ProcNum??0,PatNum=patient.PatNum,PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum,ProvNum=SalesTaxData.ProvNumDefault(),Status=claimProcStatus,
 				AllowedOverride=-1,CopayAmt=-1,PaidOtherIns=-1,InsEstTotalOverride=-1,ProcDate=procedure?.ProcDate??claim!.DateService,DateCP=procedure?.ProcDate??claim!.DateService,LineNumber=1,
@@ -73,7 +73,7 @@ namespace BACCTTests {
 			return claimProc;
 		}
 
-		private static Claim AddClaim(InsPlan insPlan,InsSub insSub,Patient patient,string claimType,string claimStatus,int daysAgo,Action<Claim> action) {
+		internal static Claim AddClaim(InsPlan insPlan,InsSub insSub,Patient patient,string claimType,string claimStatus,int daysAgo,Action<Claim> action) {
 			Claim claim=new Claim {
 				PatNum=patient.PatNum,PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum,PatRelat=Relat.Self,ClaimType=claimType,ClaimStatus=claimStatus,DateService=DateTime.Today.AddDays(-daysAgo),
 				DateSent=DateTime.Today.AddDays(-daysAgo),ProvTreat=SalesTaxData.ProvNumDefault(),ProvBill=SalesTaxData.ProvNumDefault(),ReasonUnderPaid="",
@@ -83,7 +83,7 @@ namespace BACCTTests {
 			return claim;
 		}
 
-		private static JsonNode? ToNode(object value) {
+		internal static JsonNode? ToNode(object value) {
 			return JsonSerializer.SerializeToNode(value,value.GetType(),_jsonSerializerOptions);
 		}
 
@@ -92,7 +92,7 @@ namespace BACCTTests {
 		}
 
 		///<summary>With the running balance, as the service works it out over all entries.</summary>
-		private static JsonObject ToAnswer(Family family,PatientNote patientNote,IEnumerable<ApiAccountEntry> entries,AccountModuleAging aging,Action<JsonObject>? action=null) {
+		internal static JsonObject ToAnswer(Family family,PatientNote patientNote,IEnumerable<ApiAccountEntry> entries,AccountModuleAging aging,Action<JsonObject>? action=null) {
 			decimal balance=0;
 			List<ApiAccountEntry> listEntries=entries.ToList();
 			foreach(ApiAccountEntry entry in listEntries) {
@@ -125,7 +125,12 @@ namespace BACCTTests {
 		}
 
 		///<summary>dateTimeSort is what the database's way sorts by; the answer is sorted.</summary>
-		private static void AssertSame(DataTable tableDatabase,DataTable tableApi,params string[] arrayLeftOut) {
+		internal static void AssertSame(DataTable tableDatabase,DataTable tableApi,params string[] arrayLeftOut) {
+			AssertSame(tableDatabase,tableApi,false,arrayLeftOut);
+		}
+
+		///<summary>isNullBlank: whoever shows the table takes both for blank.</summary>
+		internal static void AssertSame(DataTable tableDatabase,DataTable tableApi,bool isNullBlank,params string[] arrayLeftOut) {
 			CollectionAssert.AreEqual(tableDatabase.Columns.Cast<DataColumn>().Select(x => x.ColumnName).ToList(),tableApi.Columns.Cast<DataColumn>().Select(x => x.ColumnName).ToList());
 			string GetKinds(DataTable table) {
 				return string.Join("\r\n",table.Select().Select(x => table.Columns.Contains("description") ? x["date"]+" "+x["description"].ToString()!.Split('\r')[0] : x[0].ToString()));
@@ -134,8 +139,8 @@ namespace BACCTTests {
 			List<string> listProblems=new List<string>();
 			for(int i=0;i<tableDatabase.Rows.Count;i++) {
 				for(int c=0;c<tableDatabase.Columns.Count;c++) {
-					string textDatabase=ToText(tableDatabase.Rows[i][c]);
-					string textApi=ToText(tableApi.Rows[i][c]);
+					string textDatabase=ToText(isNullBlank && tableDatabase.Rows[i][c] is DBNull ? "" : tableDatabase.Rows[i][c]);
+					string textApi=ToText(isNullBlank && tableApi.Rows[i][c] is DBNull ? "" : tableApi.Rows[i][c]);
 					if(textDatabase!=textApi && tableDatabase.Columns[c].ColumnName!="dateTimeSort" && !arrayLeftOut.Contains(tableDatabase.Columns[c].ColumnName)) {
 						listProblems.Add("row "+i+", "+tableDatabase.Columns[c].ColumnName+": the database <"+textDatabase+">, the API <"+textApi+">");
 					}
@@ -379,14 +384,14 @@ namespace BACCTTests {
 			}
 			CollectionAssert.AreEqual(new[] { 4.ToString("n") },GetRows());
 			Assert.AreEqual(DateTime.Today.AddDays(-7),accountModuleData.DateEntriesNext);
-			accountModuleData.AddOlder(MakePage(1,Day(8)));
+			accountModuleData.AddOlder(accountModuleData.MakeQuestionForOlder(),MakePage(1,Day(8)));
 			CollectionAssert.AreEqual(new[] { 2.ToString("n"),4.ToString("n") },GetRows());
-			accountModuleData.AddOlder(MakePage(0,null));
+			accountModuleData.AddOlder(accountModuleData.MakeQuestionForOlder(),MakePage(0,null));
 			CollectionAssert.AreEqual(new[] { "Forward",1.ToString("n"),2.ToString("n"),4.ToString("n") },GetRows());
 			Assert.AreEqual(1,accountModuleData.DateEntriesNext.Year);
 			Assert.ThrowsExactly<ApiException>(() => {
 				AccountModuleData accountModuleDataLoop=new AccountModuleData(new AccountModuleQuestion(patient.PatNum),MakePage(2,Day(7)));
-				accountModuleDataLoop.AddOlder(MakePage(1,Day(7)));
+				accountModuleDataLoop.AddOlder(accountModuleDataLoop.MakeQuestionForOlder(),MakePage(1,Day(7)));
 			},"a page that does not go back");
 		}
 

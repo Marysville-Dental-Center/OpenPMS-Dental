@@ -485,13 +485,9 @@ namespace OpenPmsDentalBusiness {
 			return table;
 		}
 
-		public static DataTable GetCommLog(Patient pat,Family fam) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),pat,fam);
-			}
-			DataConnection dcon=new DataConnection();
+		///<summary>The table "Commlog" without rows.</summary>
+		internal static DataTable MakeCommLogTable() {
 			DataTable table=new DataTable("Commlog");
-			DataRow row;
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("CommDateTime",typeof(DateTime));
 			table.Columns.Add("commDate");
@@ -510,6 +506,16 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add("SheetNum");
 			table.Columns.Add("EmailMessageHideIn");
 			table.Columns.Add("WebChatSessionNum");
+			return table;
+		}
+
+		public static DataTable GetCommLog(Patient pat,Family fam) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),pat,fam);
+			}
+			DataConnection dcon=new DataConnection();
+			DataTable table=MakeCommLogTable();
+			DataRow row;
 			//but we won't actually fill this table with rows until the very end.  It's more useful to use a List<> for now.
 			List<DataRow> rows=new List<DataRow>();
 			string familyPatNums=POut.Long(pat.PatNum);//just in case, fam should never be null so this will be replaced by the patnums from fam.ListPats

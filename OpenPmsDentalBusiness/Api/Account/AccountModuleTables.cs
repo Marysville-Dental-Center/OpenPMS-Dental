@@ -5,7 +5,9 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Drawing;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.AccountArea {
 	///<summary>The names of everybody whom the rows of an answer name by number. Nothing is read for them: one who is gone has a blank name, as in the program.</summary>
@@ -274,6 +276,169 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 				table.Rows.Add(dataRow);
 			}
 			return table;
+		}
+
+		///<summary>The table "Commlog", the oldest first, as AccountModules.GetCommLog.</summary>
+		internal static DataTable MakeCommLog(IReadOnlyList<AccountCommRow> rows,Family family) {
+			DataTable table=AccountModules.MakeCommLogTable();
+			Dictionary<long,string> dictFNames=family.ListPats.ToDictionary(x => x.PatNum,x => x.FName);
+			List<Def> listDefsCommLogTypes=Defs.GetDefsForCategory(DefCat.CommLogTypes);
+			foreach(AccountCommRow accountCommRow in rows) {
+				DateTime dateTime=PracticeClock.FromApi(accountCommRow.DateTime);
+				DataRow dataRow=table.NewRow();
+				dataRow["CommDateTime"]=dateTime;
+				dataRow["commDate"]=accountCommRow.Type=="Commlog" ? dateTime.ToString(Lans.GetShortDateTimeFormat()) : dateTime.ToShortDateString();
+				dataRow["commTime"]=dateTime.TimeOfDay==TimeSpan.Zero ? "" : dateTime.ToString("h:mm")+dateTime.ToString("%t").ToLower();
+				foreach(string name in new[] { "CommlogNum","EmailMessageNum","FormPatNum","SheetNum","EmailMessageHideIn","WebChatSessionNum" }) {
+					dataRow[name]="0";
+				}
+				foreach(string name in new[] { "CommSource","commName","commType","colorText","mode" }) {
+					dataRow[name]="";
+				}
+				dataRow["Note"]=accountCommRow.Note??"";
+				dataRow["PatNum"]=accountCommRow.PatNum.ToString();
+				dataRow["patName"]=dictFNames.GetValueOrDefault(accountCommRow.PatNum,"");
+				string number=accountCommRow.Number.ToString();
+				switch(accountCommRow.Type) {
+					case "Commlog":
+						dataRow["CommlogNum"]=number;
+						dataRow["CommSource"]=((int)ParseEnum<CommItemSource>(accountCommRow.CommSource)).ToString();
+						CommItemMode commItemMode=ParseEnum<CommItemMode>(accountCommRow.Mode);
+						dataRow["mode"]=commItemMode==CommItemMode.None ? "" : Lans.g("enumCommItemMode",commItemMode.ToString());
+						Def? def=listDefsCommLogTypes.FirstOrDefault(x => x.DefNum==accountCommRow.CommType);
+						if(def!=null) {
+							dataRow["commName"]=def.ItemName;
+							dataRow["commType"]=def.ItemValue;
+							dataRow["colorText"]=def.ItemColor.ToArgb()==Color.Empty.ToArgb() ? "" : def.ItemColor.ToArgb().ToString();
+						}
+						break;
+					case "Email":
+						dataRow["EmailMessageNum"]=number;
+						dataRow["mode"]=Lans.g("enumCommItemMode",CommItemMode.Email.ToString());
+						dataRow["EmailMessageHideIn"]=(accountCommRow.HideIn??new List<string>()).Aggregate(0,(sum,x) => sum | (int)ParseEnum<HideInFlags>(x)).ToString();
+						if(accountCommRow.IsUnsent==true) {
+							dataRow["Note"]="("+Lans.g("AccountModule","Unsent")+") "+dataRow["Note"];
+						}
+						break;
+					case "Questionnaire":
+						dataRow["FormPatNum"]=number;
+						dataRow["commType"]=Lans.g("AccountModule","Questionnaire");
+						dataRow["patName"]="";
+						dataRow["PatNum"]="0";//as in the program, which shows it for every member of the family by its number
+						break;
+					case "Sheet":
+						dataRow["SheetNum"]=number;
+						dataRow["commType"]=Lans.g("AccountModule","Sheet");
+						break;
+					default:
+						throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"CommLog.Type");
+				}
+				table.Rows.Add(dataRow);
+			}
+			return table;
+		}
+
+		///<summary>The rows of the service date view, as RpServiceDateView.GetRows gives them: with the heading above what is attached to no procedure, which the answer has not. isDetailed: the estimate and the
+		///patient's part stand on each procedure too.</summary>
+		internal static List<ServiceDateViewRow> MakeServiceDateRows(IReadOnlyList<AccountModuleServiceDateViewItemsItem> items,AccountPatientNames accountPatientNames,bool isFamily,bool isDetailed) {
+			List<ServiceDateViewRow> listRows=new List<ServiceDateViewRow>();
+			bool isUnattachedBefore=false;
+			foreach(AccountModuleServiceDateViewItemsItem item in items) {
+				ServiceDateViewRow row=new ServiceDateViewRow { DateService=ApiMaintenance.FromDate(item.ServiceDate),Charge=item.Charge??0,Credit=item.Credit??0 };
+				bool isUnattached=item.RowType=="Unattached";
+				if(isUnattached && !isUnattachedBefore) {
+					listRows.Add(new ServiceDateViewRow { RowKind=ServiceDateViewRowKind.UnallocatedHeading,TranType=ServiceDateViews.TYPE_UNALLOCATED,DateService=row.DateService,
+						Reference=ServiceDateViews.REFERENCE_UNALLOCATED });
+				}
+				isUnattachedBefore=isUnattached;
+				bool isTransaction=false;
+				switch(item.RowType) {
+					case "Procedure":
+					case "Attached":
+					case "Unattached":
+						isTransaction=true;
+						row.RowKind=ServiceDateViewRowKind.Transaction;
+						row.TranType=GetTranType(item);
+						row.Reference=(item.RowType=="Attached" ? "  " : "")+(item.Description??"");
+						break;
+					case "DayTotal":
+						row.RowKind=ServiceDateViewRowKind.DayTotal;
+						row.TranType=ServiceDateViews.TYPE_DAY_TOTAL;
+						row.Reference=ServiceDateViews.REFERENCE_DAY_TOTAL;
+						break;
+					case "OverallTotal":
+						row.RowKind=ServiceDateViewRowKind.OverallTotal;
+						row.TranType=ServiceDateViews.TYPE_OVERALL_TOTAL;
+						row.Reference=isFamily ? ServiceDateViews.REFERENCE_FAMILY_TOTAL : ServiceDateViews.REFERENCE_PATIENT_TOTAL;
+						row.DateService=DateTime.MinValue;
+						break;
+					case "BalanceForward":
+						row.RowKind=ServiceDateViewRowKind.BalanceForward;
+						row.TranType=ServiceDateViews.TYPE_BALANCE_FORWARD;
+						row.Reference=ServiceDateViews.REFERENCE_BALANCE_FORWARD;
+						row.DateService=DateTime.MinValue;
+						break;
+					default:
+						throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"ServiceDateView.RowType");
+				}
+				if(isTransaction) {
+					row.TranNum=(item.Type=="WriteOff" ? "W" : "")+(item.PrimaryKey??0).ToString();
+					row.DateTrans=row.IsProcedure ? DateTime.MinValue : ApiMaintenance.FromDate(item.TransDate);
+					row.PatNum=item.PatNum??0;
+					row.PatientName=accountPatientNames.Get(row.PatNum).FName;
+					row.ProcNum=item.ProcNum??0;
+					row.ProvNum=item.ProvNum??0;
+					row.ProvAbbr=Providers.GetAbbr(row.ProvNum);
+					row.ClinicNum=item.ClinicNum??0;
+					row.ParentNum=item.ParentNum??0;
+					row.CodeNum=item.CodeNum??0;
+					row.ProcCode=ProcedureCodes.GetFirstOrDefault(x => x.CodeNum==row.CodeNum)?.ProcCode??"";
+					row.ToothNum=item.ToothNum??"";
+					row.ToothRange=item.ToothRange??"";
+					row.Surf=item.Surf??"";
+				}
+				if(!isTransaction || row.IsProcedure) {
+					row.InsBal=item.InsBal??0;
+					row.AcctBal=item.AcctBal??0;
+					row.Balance=row.InsBal+row.AcctBal;//before what insurance is expected to pay
+					row.ShowsBalance=true;
+					row.ShowsInsAndAcctBal=!isTransaction || isDetailed;
+				}
+				listRows.Add(row);
+			}
+			return listRows;
+		}
+
+		///<summary>By the texts of ServiceDateViewCoreRow.TranType. The credit of a dynamic payment plan is an ordinary one here: both are opened by their plan.</summary>
+		private static string GetTranType(AccountModuleServiceDateViewItemsItem item) {
+			if(item.RowType=="Procedure") {
+				return ServiceDateViews.TYPE_PROC;
+			}
+			bool isAttached=item.RowType=="Attached";
+			switch(item.Type) {
+				case "Adjustment":
+					return isAttached ? "Adj-Att." : "Adj";
+				case "PaySplit":
+					return (isAttached ? "PatPay Att." : "PatPay")+((item.PayPlanNum??0)==0 ? "" : " PayPlan");
+				case "InsPayment":
+					return isAttached ? "InsPay-Att." : "InsPay";
+				case "WriteOff":
+					return isAttached ? "WriteOff-Att." : "WriteOff";
+				case "PayPlanCharge":
+					return isAttached ? "PayPlan Charge Att." : "PayPlan Charge";
+				case "PayPlanCredit":
+					return "PayPlan Credit";
+				default:
+					throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"ServiceDateView.Type");
+			}
+		}
+
+		///<summary>A name that is not there is the first value. One that this program does not know is an invalid answer, not another value.</summary>
+		private static T ParseEnum<T>(string? name) where T:struct,Enum {
+			if(name==null) {
+				return default;
+			}
+			return Enum.TryParse(name,out T value) ? value : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,typeof(T).Name);
 		}
 
 		///<summary>The table "misc", as AccountModules.GetMisc names its rows. The amounts due of payment plans are for statements only.</summary>

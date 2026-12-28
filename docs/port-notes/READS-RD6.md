@@ -272,6 +272,7 @@ Switched off: `ApiRouting.IsReadInThisBuild(ApiArea.Ledger)` is false in the pro
 | Piece | What | Tests |
 |---|---|---|
 | 1. Question, answer, rows | `Api/Account/`: `AccountModuleQuestion`, `AccountModuleData` (the tables "account", "patient", "payplan" and "misc", the family with the figures of now, notes, repeating charges, older pages), `AccountEntryWords`, `AccountModuleTables` | `AccountModuleCompareTests`: an account with every kind of row, both ways, column by column; also run against `AccountModules` as it was before the words were taken out |
+| 2. The other parts | `AccountModuleData.Parts`: the communication log, the insurance rows, unearned money shown and hidden, orthodontics, super family, fields, pop-ups, the service date view; a part that was asked for and is missing refuses the answer; a member's age and specialty are the answer's | `AccountModulePartsTests`: the log with every kind of row, and the service date view both ways, against what the program reads from the database |
 
 Where the two ways differ on purpose:
 
