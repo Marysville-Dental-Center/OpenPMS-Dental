@@ -449,7 +449,7 @@ namespace OpenPmsDentalBusiness {
 			//For example, if AutoCommWebSchedRecall sends an automated email and sms and a user then mails a post card, this will count as 2 'recall reminders',
 			//the WebSchedRecalls are considered 1 reminder, and the user generated post card is 1 reminder.
 			Dictionary<long,List<DateTime>> dictCommlogs=Db.GetTable(command).Select()
-				.GroupBy(x => PIn.Long(x["PatNum"].ToString()),x => new { CommDate=PIn.Date(x["CommDateTime"].ToString()),CommSource=PIn.Enum<CommItemSource>(x["CommSource"].ToString()) })
+				.GroupBy(x => PIn.Long(x["PatNum"].ToString()),x => new { CommDate=PIn.Date(x["CommDateTime"].ToString()).Date,CommSource=PIn.Enum<CommItemSource>(x["CommSource"].ToString()) })
 				.ToDictionary(x => x.Key,x => x.Distinct().Select(y => y.CommDate).ToList());
 			logQuery("dictCommlogs",command,dictCommlogs.Values.Sum(x => x.Count()));
 			#endregion Run Queries and Create Dictionaries
@@ -486,7 +486,7 @@ namespace OpenPmsDentalBusiness {
 					datePrevious=PIn.Date(rowCur["DatePrevious"].ToString());
 					//get list of all reminder dates where the date is after datePrevious for this recall
 					List<DateTime> listDTReminders=listDatesRemindersSent.Where(x => x>datePrevious).ToList();
-					numberOfReminders=listDTReminders.Distinct().Count();//number of recall reminders that happened after datePrevious
+					numberOfReminders=listDTReminders.Count;//one for each day and source after datePrevious, as in GetAddrTableRaw
 					dateRemind=listDTReminders.DefaultIfEmpty(DateTime.MinValue).Max();
 					if(!DoIncludeRecall(numberOfReminders,dateRemind,showReminders,PIn.Double(rowCur["DisableUntilBalance"].ToString()),
 						PIn.Date(rowCur["DisableUntilDate"].ToString()),familyBalance,isAsap,doShowReminded,maxReminders,isForWebSched))
@@ -1050,7 +1050,7 @@ namespace OpenPmsDentalBusiness {
 					AND definition.Category={POut.Int((int)DefCat.BillingTypes)}
 				LEFT JOIN commlog ON commlog.PatNum=recall.PatNum
 					AND commlog.CommType={POut.Long(Commlogs.GetTypeAuto(CommItemTypeAuto.RECALL))}
-					AND commlog.CommDateTime > recall.DatePrevious
+					AND DATE(commlog.CommDateTime) > recall.DatePrevious
 				LEFT JOIN (
 					SELECT patient.Guarantor,MAX(recall.DateDue) maxDateDue
 					FROM patient

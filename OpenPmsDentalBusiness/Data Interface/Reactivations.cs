@@ -241,7 +241,7 @@ namespace OpenPmsDentalBusiness{
 				//if the contactmax pref is not -1 or 0, and the contactmax is smaller than the requested filter, replace the filter with the contactmax
 				cmd+=" AND comm.ContactedCount="+POut.Int((maxReminds>0&&maxReminds<filter)?maxReminds:filter)+" "; 
 			}
-			else if (showReactivations==RecallListShowNumberReminders.All) { //get all but filter on the contactmax
+			else if(maxReminds>-1) { //get all but filter on the contactmax; -1 is no limit
 				cmd+=" AND (comm.ContactedCount < "+POut.Int(maxReminds)+" OR comm.ContactedCount IS NULL) "; 
 			}
 			cmd+=$@" GROUP BY pat.PatNum 

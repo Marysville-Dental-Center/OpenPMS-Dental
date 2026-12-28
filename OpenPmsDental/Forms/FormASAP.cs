@@ -450,6 +450,9 @@ namespace OpenPmsDental {
 						case "BillingType":
 							row.Cells.Add(tableRecalls.Rows[i]["billingType"].ToString());
 							break;
+						case "Carrier Name":
+							row.Cells.Add(tableRecalls.Rows[i]["CarrierName"].ToString());
+							break;
 					}
 				}
 				row.Tag=listRecalls.FirstOrDefault(x => x.RecallNum==PIn.Long(tableRecalls.Rows[i]["RecallNum"].ToString()));

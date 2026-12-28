@@ -307,6 +307,9 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - **Recall, Confirmation and Reactivation lists: postcards, labels and e-mails (and the Confirmation list's texts) come in the order of the rows on screen,** in the Recall and Reactivation lists
   also after a click on a column header. The Recall list followed only its Sort box, the Confirmation list with families grouped the numbers of the guarantors, the Reactivation list the numbers of
   the patients. Grouped by family, a family stands where its first selected patient stands, its patients in the list's order; the Confirmation list shows a family's appointments by their time.
+- Reactivation list: with no limit for the number of contacts (Reactivation Setup), "All" shows patients who were contacted before too. Before, it showed only those never contacted.
+- **Recall list: the number of reminders and the choice of the first, second or third letter now agree.** Each day and way counts once: a text and a postcard on the same day are two reminders. Before, the list counted every entry, so one letter noted twice on a day counted twice, and both also counted an entry on the day of the last recall visit.
+- ASAP list, recalls: the column Carrier Name (Display Fields) shows the carriers. Before, it was empty, and the columns after it stood under the wrong headings.
 - Cancel in Edit Patient also undoes a changed or deleted relationship.
 - Marking a patient "OK to text" from the text button needs the Patient Edit permission.
 
