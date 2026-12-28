@@ -157,6 +157,63 @@ namespace BPROCTests {
 				RpProcCodes.GetData(feeSchedNum,0,0,true,true).Select().Select(x => x["Code"].ToString()).Where(x => x.StartsWith(code)).ToArray());
 		}
 
+		#region Production and Income
+		///<summary>Each amount three times on one day: with a provider, without one, and with one who is not in the database.</summary>
+		[TestMethod]
+		public void ProductionAndIncome_TheDayIsAsInTheMonth_AlsoWithoutAProvider() {
+			DateTime date=new DateTime(2003,3,4);//no other test has rows on it
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			long adjType=DefT.CreateDefinition(DefCat.AdjTypes,Unique("Adj "),"+").DefNum;
+			long claimPaymentNum=ClaimPaymentT.CreateClaimPayment(date,456,"1","","","Carrier",date,0,0,0).ClaimPaymentNum;
+			Provider provider=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
+			long[] arrayProvNums=new[] { provider.ProvNum,0,999999999 };
+			for(int i=0;i<arrayProvNums.Length;i++) {
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",new double[] { 1000,200,30 }[i],date,doInsert:false);
+				procedure.ProvNum=arrayProvNums[i];
+				Procedures.Insert(procedure);
+				AdjustmentT.MakeAdjustment(patient.PatNum,new double[] { 100,20,3 }[i],date,date,provNum:arrayProvNums[i],adjType:adjType);
+				ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,date,cps:ClaimProcStatus.Received,
+					insPayAmt:new double[] { 400,50,6 }[i]);
+				claimProc.ProvNum=arrayProvNums[i];
+				claimProc.DateCP=date;
+				claimProc.WriteOff=new double[] { 40,7,2 }[i];
+				claimProc.ClaimPaymentNum=claimPaymentNum;
+				ClaimProcs.Update(claimProc);
+				ClaimSnapshots.Insert(new ClaimSnapshot { ProcNum=procedure.ProcNum,ClaimProcNum=claimProc.ClaimProcNum,ClaimType="P",Writeoff=new double[] { 30,8,4 }[i] });
+			}
+			DataCore.NonQ("UPDATE claimsnapshot SET DateTEntry="+POut.Date(date)+" WHERE ProcNum IN (SELECT ProcNum FROM procedurelog WHERE PatNum="+POut.Long(patient.PatNum)+")");
+			List<Provider> listProviders=new List<Provider> { Providers.GetUnearnedProv(),provider };
+			AssertDayAsInMonth(date,listProviders,true,"1230 123 -49 456 -42 -7");
+			AssertDayAsInMonth(date,new List<Provider> { provider },false,"1000 100 -40 400 -30 -10");
+			AssertDayAsInMonth(date,new List<Provider> { Providers.GetUnearnedProv() },false,"200 20 -7 50 -8 1");//"No Provider" in the window's list
+			DataTable table=RpProdInc.GetProviderDataForClinics(date,date,listProviders,new List<Clinic>(),true,true,false,PPOWriteoffDateCalc.ProcDate).Tables["Total"];
+			Assert.AreEqual(1230d,table.Select().Sum(x => PIn.Double(x["Production"].ToString())));
+			Assert.AreEqual(123d,table.Select().Sum(x => PIn.Double(x["Adjustments"].ToString())));
+			Assert.AreEqual(456d,table.Select().Sum(x => PIn.Double(x["Ins Income"].ToString())));
+		}
+
+		///<summary>Expected: production, adjustments, write-offs, insurance income; write-off estimates and their adjustments.</summary>
+		private static void AssertDayAsInMonth(DateTime date,List<Provider> listProviders,bool hasAllProvs,string expected) {
+			DateTime dateFirst=new DateTime(date.Year,date.Month,1);
+			string[] arrayExpected=expected.Split(' ');
+			foreach(PPOWriteoffDateCalc writeoffType in new[] { PPOWriteoffDateCalc.InsPayDate,PPOWriteoffDateCalc.ProcDate,PPOWriteoffDateCalc.ClaimPayDate }) {
+				bool isBoth=writeoffType==PPOWriteoffDateCalc.ClaimPayDate;
+				DataTable tableDay=RpProdInc.GetDailyData(date,date,listProviders,new List<Clinic>(),hasAllProvs,true,false,false,false,writeoffType).Tables["DailyProd"];
+				DataTable tableMonth=RpProdInc.GetMonthlyData(dateFirst,dateFirst.AddMonths(1).AddDays(-1),listProviders,new List<Clinic>(),writeoffType==PPOWriteoffDateCalc.InsPayDate,
+					hasAllProvs,true,isBoth,false).Tables["Total"];
+				string Get(DataTable table,params string[] arrayColumns) {
+					return string.Join(" ",arrayColumns.Select(x => table.Select().Sum(y => PIn.Double(y[x].ToString())).ToString("0.##")));
+				}
+				string writeOffs=isBoth ? "Writeoff Est,Writeoff Adj" : "Writeoff";
+				string expectedNow=string.Join(" ",arrayExpected.Take(2).Concat(isBoth ? arrayExpected.Skip(4) : arrayExpected.Skip(2).Take(1)).Append(arrayExpected[3]));
+				Assert.AreEqual(expectedNow,Get(tableMonth,("Production,Adjustments,"+writeOffs+",Ins Income").Split(',')),"month, "+writeoffType);
+				Assert.AreEqual(expectedNow,Get(tableDay,("Production,Adjust,"+writeOffs+",Ins Income").Split(',')),"day, "+writeoffType);
+			}
+		}
+		#endregion
+
 		#region Presented treatment
 		[TestMethod]
 		public void TwoPlansOfOneDate_FirstIsTheOlderOne_AndLastTheNewerOne() {

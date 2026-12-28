@@ -15,8 +15,9 @@
 | 9 Procedure Codes, by category: sorted by the number of the category | In the order of the categories in Definitions, as in Production by Procedure | `RpProcCodes` | `ProcedureCodes_ByCategory_...` |
 | 10 Procedure Codes: the list of clinics had every clinic for a user who is limited to clinics | The clinics of the user, and "Default" for the fees of no clinic | `FormRpProcCodes` | `ClinicsOfAllTests.ProcedureCodesReport_...` |
 | 11 Presented Treatment Production and Treatment Presentation Statistics, a procedure on two treatment plans of the same date: the first had no rule, the second took the same plan for First and Last | First is the plan with the lowest number, Last the one with the highest, in both | `RpPresentedTreatmentProduction`, `RpTreatPlanPresentationStatistics` | `TwoPlansOfOneDate_...` |
+| 12 Production and Income, daily and by provider: an adjustment without a provider, and anything but a patient's payment whose provider is not in the database, was left out. The monthly and the annual report counted both | They count, with no name in the daily report and under "No Provider" in the one by provider; "No Provider" can be chosen alone, as in the monthly one | `RpProdInc.GetDailyProdIncDataSet` | `ProductionAndIncome_TheDayIsAsInTheMonth_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 
 What can differ for an office: the family amounts in Treatment Finder grow, so with "Amount remaining over" the list can get shorter; the totals of the two reports of presented treatment go up where there were capitation procedures, hidden
-users or plans without a user.
+users or plans without a user; the daily Production and Income and the one by provider go up or down by the adjustments without a provider, and are now as the month.

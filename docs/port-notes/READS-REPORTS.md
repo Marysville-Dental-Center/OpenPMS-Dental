@@ -297,7 +297,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 - In the first group rows are left out whose provider is hidden in reports, deleted or not in the database, and those without a provider. Only Hidden Payment Splits has "Unearned" in its list, and so the splits without one.
 - Incomplete Procedure Notes offers, with a clinic chosen, only the providers of that clinic. What another provider did there is left out then.
-- In the second group a provider who is not in the database is still left out by Procedures and, but for patients' payments, by the daily Production and Income, and there an adjustment without a provider too. The monthly and the annual one count both.
+- In the second group a provider who is not in the database is still left out by Procedures. Production and Income counts one, and a row without a provider, in all its reports; in the one by provider both are under "No Provider".
 
 **In what order.** First the form with three reports that have everything: Payments (three tables, groups, sums over tables), Aging of A/R (many rows, cut by family) and Outstanding Insurance Claims (a work list). When these hold, the others are entries in the catalogue. Then production and income, whose rules are the longest (RP `RpProdInc`, 2,700 lines) and by which practices close their months. The raw ones and the graphs last.
 

@@ -944,6 +944,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - **A search text with an apostrophe works** (can't, O'Test) in Patient Notes, Patients - Raw, Referrals - Raw, Insurance Aging, the laser labels for insurance companies and the EHR patient list. % and _ stand for any text and any
   character, as before.
+- **Production and Income, daily and by provider,** count an adjustment without a provider, and procedures, adjustments and insurance payments whose provider is no longer in the database, as the monthly and the annual report do.
+  They were left out, so a day could differ from the same day in the month.
 - **Laser labels for a range of insurance companies** include the last company. It was compared with the wrong text and could be left out.
 - **Treatment Finder:** the family's amounts used and pending count everybody of the family. Only the patients in the list were counted, so too much looked left, and "Amount remaining over" could list families that had no such amount.
 - **Treatment Finder and Procedures Not Billed:** an end date before the start date is said in the window. Treatment Finder left the end date out, and Procedures Not Billed showed an empty list.

@@ -785,9 +785,10 @@ namespace OpenPmsDentalBusiness {
 			List<long> listClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
 			List<long> listHiddenUnearnedDefNums=GetHiddenUnearnedDefNums(isCEMT);
 			#region Procedures
+			//The provider is joined with LEFT JOIN everywhere: a row without a provider, or whose provider is not in the database, counts here as in the monthly report.
 			string whereProv="";
 			if(!hasAllProvs && listProvNums.Count>0) {
-				whereProv="AND provider.ProvNum IN ("+String.Join(",",listProvNums)+") ";
+				whereProv="AND procedurelog.ProvNum IN ("+String.Join(",",listProvNums)+") ";
 			}
 			string whereClin="";
 			if(!hasAllClinics && listClinicNums.Count>0) {
@@ -807,9 +808,9 @@ namespace OpenPmsDentalBusiness {
 					+"AND procedurelog.ProcStatus='2' "
 					+"AND procedurelog.ProcDate >= "+POut.Date(dateFrom)+" "
 					+"AND procedurelog.ProcDate <= "+POut.Date(dateTo)+" "
-					+whereClin+" "
-				+"INNER JOIN provider ON procedurelog.ProvNum=provider.ProvNum "
 					+whereProv
+					+whereClin+" "
+				+"LEFT JOIN provider ON procedurelog.ProvNum=provider.ProvNum "
 				+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
 				+"LEFT JOIN claimproc ON procedurelog.ProcNum=claimproc.ProcNum "
 					+"AND claimproc.Status='7' "
@@ -825,6 +826,9 @@ namespace OpenPmsDentalBusiness {
 			tableProduction.TableName="tableProduction";
 			#endregion
 			#region Adjustments
+			if(!hasAllProvs && listProvNums.Count>0) {
+				whereProv="AND adjustment.ProvNum IN ("+String.Join(",",listProvNums)+") ";
+			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
 				whereClin="AND adjustment.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
 			}
@@ -840,10 +844,10 @@ namespace OpenPmsDentalBusiness {
 				+"FROM adjustment "
 				+"INNER JOIN patient ON adjustment.PatNum=patient.PatNum "
 				+"INNER JOIN definition ON adjustment.AdjType=definition.DefNum "
-				+"INNER JOIN provider ON adjustment.ProvNum=provider.ProvNum "
-					+whereProv
+				+"LEFT JOIN provider ON adjustment.ProvNum=provider.ProvNum "
 				+"WHERE adjustment.AdjDate >= "+POut.Date(dateFrom)+" "
 					+"AND adjustment.AdjDate <= "+POut.Date(dateTo)+" "
+					+whereProv
 					+whereClin+" "
 				+"ORDER BY Date,namelf";
 			DataTable tableAdj=new DataTable();
@@ -936,7 +940,7 @@ namespace OpenPmsDentalBusiness {
 					+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
 					+"INNER JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
 					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
-					+"INNER JOIN provider ON claimproc.ProvNum=provider.ProvNum "
+					+"LEFT JOIN provider ON claimproc.ProvNum=provider.ProvNum "
 					+"INNER JOIN patient ON patient.PatNum=procedurelog.PatNum "
 					+"LEFT JOIN insplan ON insplan.PlanNum = claimproc.PlanNum "
 					+"LEFT JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum "
@@ -1003,7 +1007,7 @@ namespace OpenPmsDentalBusiness {
 			#endregion
 			#region InsIncome
 			if(!hasAllProvs && listProvNums.Count>0) {
-				whereProv="AND provider.ProvNum IN ("+String.Join(",",listProvNums)+") ";
+				whereProv="AND claimproc.ProvNum IN ("+String.Join(",",listProvNums)+") ";
 			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
 				whereClin=" AND claimproc.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
@@ -1021,12 +1025,12 @@ namespace OpenPmsDentalBusiness {
 				+"INNER JOIN patient ON claimproc.PatNum=patient.PatNum "
 				+"INNER JOIN insplan ON claimproc.PlanNum=insplan.PlanNum "
 				+"INNER JOIN carrier ON insplan.CarrierNum=carrier.CarrierNum "
-				+"INNER JOIN provider ON claimproc.ProvNum=provider.ProvNum "
-					+whereProv+" "
+				+"LEFT JOIN provider ON claimproc.ProvNum=provider.ProvNum "
 				+"INNER JOIN claimpayment ON claimproc.ClaimPaymentNum=claimpayment.ClaimPaymentNum "
 				+"WHERE (claimproc.Status=1 OR claimproc.Status=4) "//received or supplemental
 					+"AND claimpayment.CheckDate >= "+POut.Date(dateFrom)+" "
 					+"AND claimpayment.CheckDate <= "+POut.Date(dateTo)+" "
+					+whereProv
 					+whereClin+" "
 				+"GROUP BY claimproc.PatNum,claimproc.ProvNum,claimproc.PlanNum,claimproc.ClinicNum,claimpayment.CheckDate "
 				+"ORDER BY Date,namelf";
