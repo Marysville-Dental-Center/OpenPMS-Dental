@@ -1,0 +1,71 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("ACCT 29").
+A provider is changed while somebody else changes another field	Value	provider	NationalProvID		1000000012	SECURITY 2
+A provider is changed while somebody else moves them in the list	Value	provider	ItemOrder	#	#	SECURITY 2
+A provider is changed while somebody else adds one before them	Value	provider	ItemOrder	#	#	SECURITY 2
+A user gets the badge number of another one	Added	securitylog		PermType=255, *		SECURITY 5
+A user gets the badge number of another one	Said	said	2		*Another user has this badge number*	SECURITY 5
+A user gets the badge number of another one	Value	userod	BadgeId	0004715		SECURITY 5
+Two give one badge to two users	Added	securitylog		PermType=255, *		SECURITY 5
+Two give one badge to two users	Said	said	1	Users with it: 2;*	*Another user has this badge number*Users with it: 1;*	SECURITY 5
+Two give one badge to two users	Value	userod	BadgeId	4714		SECURITY 5
+All students get another user group	Said	said	3	*Update all existing*	*Users who would get it in place of the user groups they have: #*	SECURITY 13
+New students get another user group	Said	said	3	*Update all existing*	*Users who would get it in place of the user groups they have: #*	SECURITY 13
+A clinic's address and phone are changed	Added	securitylog			PermType=233, *LogText=Clinics, *	SECURITY 20
+The fax of an old clinic is changed	Added	securitylog		PermType=233, *LogText=Clinics, *		SECURITY 20
+A provider gets a supplemental ID	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider moves up	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider is added at the end of the list	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider is added before another one	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider with a schedule is hidden	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider works in all clinics again	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider works in one clinic only	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider's box is emptied	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider's name and numbers are changed	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A provider's supplemental ID is deleted	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user gets a DoseSpot ID	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user gets the DoseSpot ID of another one	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user gets the badge number of another one	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user group with users cannot be deleted	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user is changed while somebody else moves them to another group	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user is saved unchanged	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user subscribes to an alert of all clinics	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user's alerts are taken away	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A user's time of automatic log-off is cleared	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+The name of an old user is changed	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+The suffix of an old provider is changed	Signal	signalod		FKeyType=Undefined, IType=19		SECURITY 31
+A locked user is unlocked	Signal	signalod			FKeyType=Undefined, IType=19	SECURITY 32
+Database Maintenance fixes ClinicNumMissingInvalid	Signal	signalod			FKeyType=Undefined, IType=22	SECURITY 32
+Database Maintenance fixes GroupPermissionInvalidNewerDays	Signal	signalod			FKeyType=Undefined, IType=19	SECURITY 32
+Database Maintenance fixes PreferenceInsBillingProv	Signal	signalod			FKeyType=Undefined, IType=5	SECURITY 32
+Database Maintenance fixes PreferencePracticeProv	Signal	signalod			FKeyType=Undefined, IType=5	SECURITY 32
+Database Maintenance fixes ProviderMissingFromDB	Signal	signalod			FKeyType=Undefined, IType=22	SECURITY 32
+Database Maintenance fixes ProviderWithInvalidFeeSched	Signal	signalod			FKeyType=Undefined, IType=22	SECURITY 32
+Database Maintenance fixes UserodInvalidClinicNum	Signal	signalod			FKeyType=Undefined, IType=19	SECURITY 32
+Database Maintenance fixes UserodInvalidRestrictedClinic	Signal	signalod			FKeyType=Undefined, IType=19	SECURITY 32
+The provider of an unknown prescriber	Signal	signalod			FKeyType=Undefined, IType=22	SECURITY 32
+The suffix of an old provider is changed	Value	provider	BlueCrossID		NULL	SECURITY 45
+A clinic's sheet for prescriptions is chosen	Added	securitylog			PermType=8, *LogText=Sheet Defaults: *	SECURITY 33
+A clinic's billing defaults are changed	Added	securitylog			PermType=62, *	SECURITY 33
+A student is added	Added	securitylog			PermType=158, *	SECURITY 33
+A user is made for a provider	Added	securitylog			PermType=158, *	SECURITY 33
+All students get another user group	Added	securitylog			PermType=24, *LogText=Dental School: Default User Group for Students *	SECURITY 33
+New students get another user group	Added	securitylog			PermType=24, *LogText=Dental School: Default User Group for Students *	SECURITY 33
+All permissions are given to a user group	Added	grouppermission		UserGroupNum=#		SECURITY 34
+A provider gets a supplemental ID	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider is changed while somebody else changes another field	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider is changed while somebody else moves them in the list	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider is changed while somebody else adds one before them	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider with a schedule is hidden	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider works in all clinics again	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider works in one clinic only	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider's box is emptied	Added	providerclinic		ProvNum=#		SECURITY 35
+A provider's supplemental ID is deleted	Added	providerclinic		ProvNum=#		SECURITY 35
+The suffix of an old provider is changed	Added	providerclinic		ProvNum=#		SECURITY 35
+A clinic is added	Value	clinic	ItemOrder	#	#	SECURITY 36
+A clinic is added	Value	programproperty	IsHighSecurity	0	1	SECURITY 44
+Database Maintenance fixes ClinicNumMissingInvalid	Value	clinic	ItemOrder	#	#	SECURITY 37
+Database Maintenance fixes ClinicNumMissingInvalid	Value	dbmlog	FKey	#	#	SECURITY 37
+Database Maintenance fixes ProviderMissingFromDB	Value	dbmlog	FKey	#	#	SECURITY 37
+Database Maintenance fixes ProviderMissingFromDB	Value	provider	ItemOrder	#	#	SECURITY 37
+Old entries of the Audit Trail are deleted	Value	securitylog	LogText	# Audit Trail entries up to * deleted.	Deletion of Audit Trail entries up to * started.	SECURITY 27
+Old entries of the Audit Trail are deleted	Added	securitylog			PermType=28, *LogText=# Audit Trail entries up to * deleted.*	SECURITY 27

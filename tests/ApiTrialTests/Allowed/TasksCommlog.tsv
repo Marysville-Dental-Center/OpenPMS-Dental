@@ -1,0 +1,65 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+A new task with a note is sent to two lists	Added	securitylog			PermType=84,*New task added*	TASKS 8
+A task list is opened, and closed without Save	Signal	signalod		FKey=#, FKeyType=Undefined, IType=90		TASKS 20
+The alert categories are looked at	Added	securitylog		PermType=24,*Alert Categories*		TASKS 21
+A referral source with commlogs is deleted	Signal	signalod			FKeyType=Undefined, IType=93	PAT 3
+An alert category with subscriptions is deleted	Signal	signalod			FKeyType=Undefined, IType=80	TASKS 11
+A commlog is written for three patients of the recall list	Added	securitylog			PermType=193,*	TASKS 12
+A text message sent by CallFire is noted	Added	securitylog		PermType=43,*Insert Text Message*		TASKS 14
+A text message sent by CallFire is noted	Added	securitylog			PermType=193,*	TASKS 14
+A new task is given up	Added	securitylog		PermType=228,*LogText=Task * deleted*		TASKS 18
+A new task is saved without a text	Added	securitylog		PermType=228,*LogText=Task * deleted*		TASKS 18
+A task about a patient is written, with a note and an attachment	Value	securitylog	PatNum	0	#	TASKS 18
+A task about a patient is written, with a note and an attachment	Added	taskunread		TaskNum=#		TASKS 18
+A task about a patient is written, with a note and an attachment	Order	securitylog		PermType=66,*Added task note*	PermType=84,*New task added*	TASKS 18
+A new task with a note is sent to two lists	Value	securitylog	PatNum	0	#	TASKS 18
+A new task with a note is sent to two lists	Added	taskunread		TaskNum=#		TASKS 18
+A new task with a note is sent to two lists	Order	securitylog		PermType=66,*Added task note*	PermType=84,*New task added*	TASKS 18
+A note somebody else changed meanwhile is saved	Added	securitylog		PermType=66,*Task note changed*		TASKS 1
+A note somebody else changed meanwhile is saved	Added	taskhist		*IsNoteChange=1*		TASKS 1
+A note somebody else changed meanwhile is saved	Added	taskunread		TaskNum=#, UserNum=#		TASKS 1
+A note somebody else changed meanwhile is saved	Value	tasknote	Note	No answer at noon, nor at four	No answer at one	TASKS 1
+A note somebody else changed meanwhile is saved	Signal	signalod		FKey=#, FKeyType=Task, IType=28		TASKS 1
+A note somebody else changed meanwhile is saved	Signal	signalod		FKey=#, FKeyType=Task, IType=3		TASKS 1
+A note somebody else changed meanwhile is saved	Signal	signalod		FKey=#, FKeyType=Undefined, IType=90		TASKS 1
+A note somebody else changed meanwhile is saved	Said	said	3	FormTaskNoteEdit closed with: OK	Message [OK]: This task note was changed on another computer.*	TASKS 1
+A note somebody else changed meanwhile is saved	Said	said	4	FormTaskEdit closed with: None	FormTaskNoteEdit closed with: None	TASKS 1
+A note somebody else changed meanwhile is saved	Said	said	5		FormTaskEdit closed with: None	TASKS 1
+A task list somebody else changed meanwhile is saved	Value	tasklist	Descript	Calls of today	Calls of tomorrow	TASKS 1
+A task list somebody else changed meanwhile is saved	Signal	signalod		FKey=#, FKeyType=Undefined, IType=90		TASKS 1
+A task list somebody else changed meanwhile is saved	Said	said	2	FormTaskListEdit closed with: OK	Message [OK]: This task list was changed on another computer.*	TASKS 1
+A task list somebody else changed meanwhile is saved	Said	said	3		FormTaskListEdit closed with: None	TASKS 1
+A commlog somebody else changed meanwhile is saved	Added	securitylog		PermType=43,*		TASKS 1
+A commlog somebody else changed meanwhile is saved	Value	commlog	DateTStamp	*	*	TASKS 1
+A commlog somebody else changed meanwhile is saved	Value	commlog	Note	Asked about the bill, paid it	Asked about the bill, and the crown	TASKS 1
+A commlog somebody else changed meanwhile is saved	Said	said	2	Saved: True	Message [OK]: This commlog entry was changed on another computer.*	TASKS 1
+A commlog somebody else changed meanwhile is saved	Said	said	3		Saved: False	TASKS 1
+A returned call is noted	Added	securitylog		PermType=66,*Added task note*		TASKS 13
+A task is copied, changed by somebody, and then pasted	Value	task	Descript	Call about the crown	Called, call again on Monday	TASKS 17
+A task is copied, changed by somebody, and then pasted	Added	securitylog			PermType=84,*New task added*	TASKS 8
+A task is copied to another list	Added	securitylog			PermType=84,*New task added*	TASKS 8
+A reminder is copied to another list	Added	securitylog			PermType=84,*New task added*	TASKS 8
+A task list is moved into one below itself	Added	taskancestor			TaskNum=#, TaskListNum=#	TASKS 5
+A task list is moved into one below itself	Deleted	taskancestor			TaskNum=#, TaskListNum=#	TASKS 5
+A task list is archived with the lists below it	Value	task	SecDateTEdit	*	*	TASKS 9
+A task list is archived with the lists below it	Value	task	ReminderType	1	0	TASKS 9
+A task list is archived with the lists below it	Deleted	tasksubscription			UserNum=#, TaskListNum=#	TASKS 9
+A task list is archived with the lists below it	Value	userod	TaskListInBox	#	0	TASKS 9
+A predetermination is to be withdrawn	Added	securitylog			PermType=84,*New task added*	TASKS 10
+A predetermination is to be withdrawn	Signal	signalod			FKey=#, FKeyType=Undefined, IType=92	TASKS 10
+A predetermination is to be withdrawn	Signal	signalod			FKey=#, FKeyType=Task, IType=28	TASKS 10
+A predetermination is to be withdrawn	Signal	signalod			FKey=#, FKeyType=Undefined, IType=90	TASKS 10
+A predetermination is to be withdrawn	Signal	signalod			FKey=#, FKeyType=Undefined, IType=91	TASKS 10
+An alert category with subscriptions is deleted	Deleted	alertsub			UserNum=#, ClinicNum=#, AlertCategoryNum=#	TASKS 11
+The alert subscriptions somebody else changed meanwhile are saved	Deleted	alertsub		UserNum=#, AlertCategoryNum=#		TASKS 23
+The alert subscriptions somebody else changed meanwhile are saved	Said	said	2	FormUserEdit closed with: OK	Message [OK]: Somebody else changed this user's alert subscriptions. Open the user again. -> OK	TASKS 23
+The alert subscriptions somebody else changed meanwhile are saved	Said	said	3		FormUserEdit closed with: OK	TASKS 23
+Database Maintenance fixes TaskListsWithCircularParentChild	Added	taskancestor			TaskNum=#, TaskListNum=#	TASKS 15
+Database Maintenance fixes TaskListsWithCircularParentChild	Deleted	taskancestor			TaskNum=#, TaskListNum=#	TASKS 15
+A task is done in its list	Signal	signalod			*FKeyType=Undefined, IType=90	TASKS 39
+A reminder is done in its list, and comes again	Signal	signalod			*FKeyType=Undefined, IType=90	TASKS 39
+A task gets another priority in its list	Signal	signalod			*FKeyType=Undefined, IType=90	TASKS 39
+A reminder is done in the Appointments module	Signal	signalod			*FKeyType=Undefined, IType=90	TASKS 39
+An old task is done	Signal	signalod			*FKeyType=Undefined, IType=90	TASKS 39
+Two are done with one reminder	Signal	signalod			*FKeyType=Undefined, IType=90	TASKS 39
+Two move two lists, each into the other	Signal	signalod			FKey=#, FKeyType=Undefined, IType=90	TASKS 40

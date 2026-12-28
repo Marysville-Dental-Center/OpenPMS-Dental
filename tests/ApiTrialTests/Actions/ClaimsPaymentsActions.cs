@@ -1,0 +1,249 @@
+// The claims area: what insurance paid on a claim, and the check for it.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+using static ApiTrialTests.Actions.ClaimsWindows;
+using static ApiTrialTests.WindowParts;
+
+namespace ApiTrialTests.Actions {
+	public static class ClaimsPaymentsActions {
+		public static readonly TrialAction[] Actions=new[] {
+			#region What was paid
+			new TrialAction("By Procedure: both procedures are paid",ArrangeSent,PayByProcedure) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("By Procedure: one procedure is paid and the other waits",ArrangeSent,x => {
+				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"100"));
+				x.Answers["Would you like to mark them all as received?"]=DialogResult.No;
+				Edit(x,form => {
+					SelectRows(form,x.Keys["filling"]);
+					Press(form,"butPayProc_Click");
+				});
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("By Procedure: one procedure is paid and all are marked received",ArrangeSent,x => {
+				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"100"));
+				Edit(x,form => {
+					SelectRows(form,x.Keys["filling"]);
+					Press(form,"butPayProc_Click");
+				});
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("By Procedure with a deductible, a write-off and a remark",ArrangeSent,x => {
+				On(x,nameof(FormClaimPayTotal),form => {
+					TypeCell(form,0,"Deduct","50");
+					TypeCell(form,0,"Allowed","180");
+					TypeCell(form,0,"Write-off","20");
+					TypeCell(form,0,"Remarks","Deductible");
+					TypePaid(form,0,"65");
+					TypePaid(form,1,"0");
+				});
+				Edit(x,form => {
+					SelectRows(form);
+					Press(form,"butPayProc_Click");
+				});
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("By Procedure: the first plan pays and the second claim may go",ArrangeClaimsOfTwoPlans,PayByProcedure) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("By Procedure is closed without Save",ArrangeSent,x => {
+				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"100"),"");
+				Edit(x,form => {
+					SelectRows(form);
+					Press(form,"butPayProc_Click");
+				},"");
+			}) { Permission=EnumPermType.InsPayCreate,ChangesNothing="both windows are closed without Save" },
+			new TrialAction("By Procedure pays more than the fee",ArrangeSent,x => {
+				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"250"));
+				Edit(x,form => {
+					SelectRows(form,x.Keys["filling"]);
+					Press(form,"butPayProc_Click");
+				});
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A supplemental payment for the crown",ArrangePaid,PaySupplemental) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A payment as a total",ArrangeSent,x => {
+				On(x,nameof(FormClaimProc),form => {
+					Type(form,"textInsPayAmt","600");
+					Press(form,"textInsPayAmt_Leave");
+				});
+				Edit(x,form => Press(form,"butPayTotal_Click"));
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A payment as a total that is spread over the procedures",x => {
+				ArrangeSent(x);
+				SetPrefs((PrefName.ClaimPayByTotalSplitsAuto,"1"));
+			},x => {
+				On(x,nameof(InputBox),form => Get<List<System.Windows.Controls.UserControl>>(form,"ListControls").OfType<WpfControls.UI.TextVDouble>().First().Text="600","butOK_Click");
+				On(x,nameof(FormClaimPayTotal),form => { });
+				Edit(x,form => Press(form,"butPayTotal_Click"));
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Insurance paid too much for the filling",ArrangePaid,x => EditOverpay(x,"Ins Overpaid","butInsuranceOverpaid_Click")) { Permission=EnumPermType.ClaimSentEdit,DaysAgo=5 },
+			new TrialAction("Insurance paid too little for the filling",ArrangePaid,x => EditOverpay(x,"Ins Underpaid","butInsuranceUnderpaid_Click")) { Permission=EnumPermType.ClaimSentEdit,DaysAgo=5 },
+			new TrialAction("What was paid too much is taken back",x => {
+				ArrangePaid(x);
+				ClaimProcs.InsertMany(new List<ClaimProc> { ClaimProcs.CreateOverpay(GetRows(x.Keys["claim"])[0],-15,null) });
+			},x => {
+				On(x,nameof(FormClaimOverpay),form => TypeCell(form,0,"Ins Overpaid",""));
+				Edit(x,form => Press(form,"butInsuranceOverpaid_Click"));
+			}) { Permission=EnumPermType.ClaimSentEdit,DaysAgo=5 },
+			#endregion What was paid
+
+			#region The check
+			new TrialAction("This Claim Only enters the check",ArrangePaid,x => Finalize(x,"butThisClaimOnly_Click")) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Batch enters the check for all that is paid",x => {
+				ArrangePaid(x);
+				//the paid rows of the start, which would come onto it too, have a check already: the database gives rows without a place in any order
+				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(NewCheck(1000,true))+" WHERE ClaimPaymentNum=0 AND InsPayAmt!=0 AND PatNum!="+POut.Long(x.Keys["patient"]));
+			},x => Finalize(x,"butBatch_Click")) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("This Claim Only is given up in the check's window",ArrangePaid,x => {
+				On(x,nameof(FormClaimPayEdit),form => x.Keys[GIVEN_UP]=Get<ClaimPayment>(form,"ClaimPaymentCur").ClaimPaymentNum,"");
+				Edit(x,form => Press(form,"butThisClaimOnly_Click"),"");
+			}) { Permission=EnumPermType.InsPayCreate,
+				ChangesNothing="the check is taken back" },
+			new TrialAction("This Claim Only for a claim that nobody paid",ArrangeSent,x => Edit(x,form => Press(form,"butThisClaimOnly_Click"),"")) { Permission=EnumPermType.InsPayCreate,
+				ChangesNothing="the window says that there is no payment" },
+			new TrialAction("A check is entered with an amount and its claim is attached",ArrangePaid,x => EnterCheck(x,"600",x.Keys["claim"])) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A check's number, bank and note are changed",ArrangeCheck,x => EditCheck(x,form => {
+				Type(form,"textCheckNum","2002");
+				Type(form,"textBankBranch","99-4321");
+				Type(form,"textNote","Example note");
+			})) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("A check's day is changed",ArrangeCheck,x => EditCheck(x,form => Type(form,"textDate",DateTime.Today.AddDays(-2).ToShortDateString()))) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("A claim is taken off a check",x => {
+				ArrangePaid(x);
+				x.Keys["check"]=NewCheck(600,true,x.Keys["claim"]);
+			},x => Batch(x,form => {
+				Get<GridOD>(form,"gridAttached").SetSelected(0,true);
+				Press(form,"butDetach_Click");
+			})) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("A check that has a claim is deleted",ArrangeCheck,x => Batch(x,form => Press(form,"butDelete_Click"))) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("A check that is on a deposit slip is not deleted",x => {
+				ArrangeCheck(x);
+				Deposit deposit=new Deposit { DateDeposit=DateTime.Today,Amount=600,BankAccountInfo="",Memo="" };
+				Deposits.Insert(deposit);
+				DataCore.NonQ("UPDATE claimpayment SET DepositNum="+POut.Long(deposit.DepositNum)+" WHERE ClaimPaymentNum="+POut.Long(x.Keys["check"]));
+			},x => Batch(x,form => Press(form,"butDelete_Click"))) { Permission=EnumPermType.InsPayEdit,ChangesNothing="the check is on a deposit slip" },
+			new TrialAction("The claims of a check change places",x => {
+				ArrangePaid(x);
+				x.Keys["first_claim"]=x.Keys["claim"];
+				Patient patient=Patients.GetPat(x.Keys["patient"]);
+				NewWork(patient,FILLING,"5",220);
+				Estimate(patient.PatNum);
+				x.Keys["claim"]=0;
+				List<long> listClaimNums=Claims.Refresh(patient.PatNum).Select(y => y.ClaimNum).ToList();
+				NewClaims(x);
+				x.Keys["claim"]=Claims.Refresh(patient.PatNum).Select(y => y.ClaimNum).Single(y => !listClaimNums.Contains(y));
+				SetPaid(x.Keys["claim"],110);
+				x.Keys["check"]=NewCheck(710,x.Keys["first_claim"],x.Keys["claim"]);
+			},x => Batch(x,form => {
+				Get<GridOD>(form,"gridAttached").SetSelected(1,true);
+				Press(form,"butUp_Click");
+			})) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The note of an old check is changed",x => { },x => {
+				ClaimPayment claimPayment=ClaimPayments.GetOne(x.Keys["claimpayment"]);
+				using FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(claimPayment);
+				Show(x,formClaimPayEdit,form => Type(form,"textNote","Note of the trial"));
+			}) { Permission=EnumPermType.InsPayEdit,KindsOf="claimpayment",User=TrialUser.Administrator },
+			new TrialAction("Fix of what insurance paid without a check",x => {
+				ArrangePaid(x);
+				//The window takes the claims by the patient's name. The trial's patients all have the same one, so which check gets which number would be chance: only this claim is left to be fixed.
+				DataCore.NonQ("UPDATE claimproc SET IsTransfer=1 WHERE ClaimPaymentNum=0 AND InsPayAmt<>0 AND ClaimNum<>"+POut.Long(x.Keys["claim"]));
+			},x => {
+				using FormInsPayFix formInsPayFix=new FormInsPayFix();
+				Show(x,formInsPayFix,form => { },"butRun_Click");
+				SayClaims(x);
+				CheckSumsUnasked(x);
+			}) { Permission=EnumPermType.Setup,User=TrialUser.Administrator },
+			#endregion The check
+		}.Select(WithChangeBack).ToArray();
+
+		public static readonly TrialRace[] Races=new[] {
+			new TrialRace("Two people pay the same claim",ArrangeSent,PayByProcedure,PayByProcedure,ClaimsActions.SayAfter) { Permission=EnumPermType.InsPayCreate },
+			new TrialRace("Two people enter the check of the same claim",ArrangePaid,x => Finalize(x,"butThisClaimOnly_Click"),x => Finalize(x,"butThisClaimOnly_Click"),x => {
+				ClaimsActions.SayAfter(x);
+				x.Say("Checks",DataCore.GetScalar("SELECT COUNT(DISTINCT ClaimPaymentNum) FROM claimproc WHERE ClaimPaymentNum>0 AND PatNum="+POut.Long(x.Keys["patient"])));
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialRace("Two people enter a supplemental payment",ArrangePaid,PaySupplemental,PaySupplemental,ClaimsActions.SayAfter) { Permission=EnumPermType.InsPayCreate },
+		};
+
+		#region What a click does
+		public static void TypePaid(Form form,int row,string text) {
+			TypeCell(form,row,"Ins Pay",text);
+			Press(form,"gridMain_CellTextChanged");
+		}
+
+		public static void PayByProcedure(TrialContext trialContext) {
+			On(trialContext,nameof(FormClaimPayTotal),form => {
+				TypePaid(form,0,"100");
+				TypePaid(form,1,"500");
+			});
+			Edit(trialContext,form => {
+				SelectRows(form);
+				Press(form,"butPayProc_Click");
+			});
+		}
+
+		private static void PaySupplemental(TrialContext trialContext) {
+			On(trialContext,nameof(FormClaimPayTotal),form => TypePaid(form,0,"25"));
+			Edit(trialContext,form => {
+				SelectRows(form,trialContext.Keys["crown"]);
+				Press(form,"butPaySupp_Click");
+			});
+		}
+
+		private static void EditOverpay(TrialContext trialContext,string column,string button) {
+			On(trialContext,nameof(FormClaimOverpay),form => TypeCell(form,0,column,"15"));
+			Edit(trialContext,form => Press(form,button));
+		}
+
+		private static void TypeCheck(Form form,string amount) {
+			Type(form,"textAmount",amount);
+			Type(form,"textCheckNum","1001");
+			Type(form,"textBankBranch","99-1234");
+			Type(form,"textCarrierName",CARRIER);
+		}
+
+		private static void Finalize(TrialContext trialContext,string button) {
+			On(trialContext,nameof(FormClaimPayEdit),form => Type(form,"textCheckNum","1001"));
+			On(trialContext,nameof(FormClaimPayBatch),form => { });
+			Edit(trialContext,form => Press(form,button),"");
+		}
+
+		///<summary>As Batch in Insurance Payments: the check, then the claims that it pays.</summary>
+		public static void EnterCheck(TrialContext trialContext,string amount,params long[] arrayClaimNums) {
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,IsPartial=true,ClinicNum=Rows.CLINIC };
+			using(FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(claimPayment) { IsNew=true }) {
+				Show(trialContext,formClaimPayEdit,form => TypeCheck(form,amount));
+			}
+			if(claimPayment.ClaimPaymentNum==0) {
+				return;
+			}
+			trialContext.Keys["check"]=claimPayment.ClaimPaymentNum;
+			Batch(trialContext,form => AttachClaims(trialContext,form,arrayClaimNums));
+		}
+
+		public static void AttachClaims(TrialContext trialContext,Form formClaimPayBatch,params long[] arrayClaimNums) {
+			GridOD gridOD=Get<GridOD>(formClaimPayBatch,"gridOut");
+			for(int i=0;i<gridOD.ListGridRows.Count;i++) {
+				gridOD.SetSelected(i,arrayClaimNums.Contains(((ClaimPaySplit)gridOD.ListGridRows[i].Tag).ClaimNum));
+			}
+			Press(formClaimPayBatch,"butAttach_Click");
+			trialContext.Say("The check's amount and its claims",Get<TextBox>(formClaimPayBatch,"textAmount").Text+", "+Get<TextBox>(formClaimPayBatch,"textTotal").Text);
+		}
+
+		///<summary>The check's own window, with its claims.</summary>
+		public static void Batch(TrialContext trialContext,Action<Form> action) {
+			using FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(ClaimPayments.GetOne(trialContext.Keys["check"]),isRefreshNeeded:true);
+			Show(trialContext,formClaimPayBatch,action,"");
+			SayClaims(trialContext);
+			CheckSums(trialContext);
+		}
+
+		public static void EditCheck(TrialContext trialContext,Action<Form> action) {
+			On(trialContext,nameof(FormClaimPayEdit),action);
+			Batch(trialContext,form => Press(form,"butClaimPayEdit_Click"));
+		}
+		#endregion What a click does
+	}
+}

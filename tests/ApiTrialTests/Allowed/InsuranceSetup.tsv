@@ -1,0 +1,99 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+The address of a plan's carrier is changed	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+A plan gets a new carrier by name	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+The carrier of a plan with a paid claim is changed	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+Insurance is added to a patient	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+A second insurance is added	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+The plan of a patient is changed for a blank one	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+Two add the same new carrier	Signal	signalod			FKeyType=Undefined, IType=8	INS 20
+A plan is updated by Trojan	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+A plan is updated by Trojan without its benefits	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+A new family is entered with its insurance	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+Database Maintenance fixes InsPlanInvalidCarrier	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+The fee schedules are sorted	Signal	signalod			FKeyType=Undefined, IType=33	INS 20
+Unused fee schedules are hidden	Signal	signalod			FKeyType=Undefined, IType=33	INS 37
+Database Maintenance fixes FeeScheduleHiddenWithPatient	Signal	signalod			FKeyType=Undefined, IType=33	INS 37
+A claim form is copied	Signal	signalod			FKeyType=Undefined, IType=23	INS 20
+The plans of a claim form get another form	Signal	signalod			FKeyType=Undefined, IType=23	INS 37
+An 834 file brings a new patient with a new employer	Signal	signalod			FKeyType=Undefined, IType=44	INS 37
+An old subscription is repaired where its patient is opened	Signal	signalod			FKeyType=Undefined, IType=68	INS 37
+Database Maintenance fixes DatesNoZeros	Signal	signalod			FKeyType=Undefined, IType=68	INS 37
+Two plans are merged	Value	inseditlog	OldValue	1	0	INS 35
+Two plans with substitution codes and billing overrides are merged	Value	inseditlog	OldValue	1	0	INS 35
+Two merge the same plans, each into the other	Value	inseditlog	OldValue	1	0	INS 35
+A plan is merged while a family member gets it	Value	inseditlog	OldValue	1	0	INS 35
+All percentage plans become PPO plans	Added	inseditlog			FKey=#, FieldName=PlanType, NewValue=p,*	INS 36
+A plan with substitution codes and a billing override is deleted	Deleted	substitutionlink			PlanNum=#,*	INS 18
+A plan with substitution codes and a billing override is deleted	Deleted	insplanpreference			PlanNum=#,*	INS 18
+Two plans with substitution codes and billing overrides are merged	Deleted	substitutionlink			PlanNum=#,*	INS 18
+A fee is entered in Procedure Codes	Value	securitylog	FKey	0	#	INS 21
+A new fee is left empty in the procedure code	Added	securitylog		PermType=64,*Fee: $0.00,*Manual edit in Edit Fee window.*		INS 32
+A new fee is left empty in the procedure code	Added	securitylog		PermType=#,*LogText=Fee Updated,*		INS 32
+The allowed amount is entered from an estimate	Value	securitylog	FKey	#	0	INS 32
+The fee schedule of the plans of a carrier is changed	Value	inseditlog	FieldName	FeeSchedNum	FeeSched	INS 17
+The co-pay schedule of the plans of a carrier is changed	Value	inseditlog	FieldName	FeeSchedNum	CopayFeeSched	INS 17
+A field is added to a claim form and the form is not saved	Added	claimformitem		ClaimFormNum=#,*		INS 25
+All plans get one rule for two insurances	Value	inseditlog	NewValue	1	Standard	INS 24
+An 834 file brings a new patient with a new employer	Value	inseditlog	FKey	0	#	PAT 6
+The group and employer of a plan are changed	Value	inseditlog	FKey	0	#	PAT 6
+An 834 file brings a new patient with a new employer	Value	inseditlog	NewValue	0	#	PAT 6
+The group and employer of a plan are changed	Value	inseditlog	NewValue	0	#	PAT 6
+*	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+*	Added	patientnote			PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#	PAT 23
+*	Added	custreference		PatNum=#		PAT 20
+A discount plan is added	Value	securitylog	LogText	New discount plan added:*perio frequency limit,isNew initialized*	New discount plan added:*perio frequency limit initialized*	INS 17
+The subscription of one of two subscribers is deleted	Value	securitylog	LogText	The subscriber Robin Example with the Subscriber ID *	The subscriber patient * with the Subscriber ID *	INS 29
+A payer is added	Signal	signalod			FKeyType=Undefined, IType=43	INS 20
+A payer is changed	Signal	signalod			FKeyType=Undefined, IType=43	INS 20
+The insurance categories are reset	Signal	signalod			FKeyType=Undefined, IType=11	INS 20
+Canadian carriers come in	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+A Canadian carrier of an unknown network comes in	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+The carrier of a plan's label is a new one	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+Database Maintenance fixes CanadaCarriersCdaMissingInfo	Signal	signalod			FKeyType=Undefined, IType=8	INS 37
+A Canadian carrier of an unknown network comes in	Value	carrier	CanadianNetworkNum	#	0	INS 38
+An old claim form is changed	Added	claimformitem		ClaimFormNum=#*		INS 39
+An old claim form is changed	Deleted	claimformitem		ClaimFormNum=#*		INS 39
+An old field of a claim form is changed	Added	claimformitem		ClaimFormNum=#*		INS 39
+An old field of a claim form is changed	Deleted	claimformitem		ClaimFormNum=#*		INS 39
+Two plans with a paid claim are merged	Value	inseditlog	OldValue	1	0	INS 35
+The fee of one provider is entered	Value	securitylog	FKey	0	#	INS 21
+A plan is updated by Trojan	Value	inseditlog	FKey	0	#	PAT 6
+A plan is updated by Trojan	Value	inseditlog	NewValue	0	#	PAT 6
+A plan is updated by Trojan without its benefits	Value	inseditlog	FKey	0	#	PAT 6
+A plan is updated by Trojan without its benefits	Value	inseditlog	NewValue	0	#	PAT 6
+All PPO plans become percentage plans	Added	inseditlog			FKey=#, FieldName=PlanType, OldValue=p,*	INS 36
+An old payer is changed	Signal	signalod			FKeyType=Undefined, IType=43	INS 20
+An old field of a claim form is changed	Value	claimformitem			ClaimFormNum=#*	INS 39
+Two save one plan, each another field	Said	said	1	*	*Message [OK]: This insurance plan was changed in another window or on another computer after this window opened, so it was not saved.*	INS 27
+Two change the benefits of one plan	Said	said	1	*	*Message [OK]: This insurance plan was changed in another window or on another computer after this window opened, so it was not saved.*	INS 27
+One insurance of two is dropped while the other is changed	Said	said	1	*	*Message [OK]: This insurance plan was changed in another window or on another computer after this window opened, so it was not saved.*	INS 27
+A plan is deleted while a family member gets it	Said	said	1	*	*Please select a plan first.*	INS 27
+A plan is deleted while a family member gets it	Added	inseditpatlog		FKey=#, FieldName=PatPlanNum, OldValue=NEW, *		INS 27
+A plan is deleted while a family member gets it	Said	said	1	*	*This plan was removed by another user and no longer exists.*	INS 27
+A plan is deleted while a family member gets it	Said	said	1	*	*The insurance plan or the coverage no longer exists.*	INS 27
+A plan is deleted while a family member gets it	Added	inseditpatlog		FKey=#, LogType=1, FieldName=InsSubNum, OldValue=NEW, *		INS 27
+Two change one fee	Said	said	1	*	*Fees were changed by someone else*	INS 27
+Two change one fee	Added	securitylog		PermType=64, *LogText=Procedure: D2740, Fee: $#.00, Fee Schedule: Example Schedule. Manual edit *		INS 27
+Two change one fee	Added	securitylog		PermType=154, *LogText=Fee changed, *		INS 27
+Two enter the same new fee	Said	said	1	*	*A fee with the same fee schedule, procedure code, clinic, provider and effective date already exists.*	INS 27
+Two enter the same new fee	Value	securitylog	FKey	0	#	INS 21
+Two fee tools run on one schedule	Said	said	1	*	*This is already running*	INS 26
+Two fee tools run on one schedule	Added	fee		Amount=*, CodeNum=143, *		INS 26
+Two fee tools run on one schedule	Added	securitylog		PermType=64, *using the Copy Code tool in the Fee Tools window.*		INS 26
+Two fee tools run on one schedule	Added	securitylog		PermType=154, *LogText=Fee Inserted, *		INS 26
+Two merge the same plans, each into the other	Said	said	1	*	*Somebody else has just combined or deleted one of these plans. Nothing was changed.*	INS 41
+Two combine the same carriers, each into the other	Said	said	1	*	*Somebody else has just combined or deleted one of these carriers. Nothing was changed.*	INS 41
+Insurance is added to a patient	Value	securitylog	LogText	 has split*New carrier *	New carrier *	INS 43
+Insurance is added to a patient	Value	securitylog	LogText	Carrier changes:*changed from '' to ''*	Carrier changes:*Carrier name changed from '' to '*'*	INS 43
+A second insurance is added	Value	securitylog	LogText	Carrier changes:*changed from '' to ''*	Carrier changes:*Carrier name changed from '' to '*'*	INS 43
+The plan of a patient is changed for a blank one	Value	securitylog	LogText	Carrier changes:*changed from '' to ''*	Carrier changes:*Carrier name changed from '' to '*'*	INS 43
+Two add the same new carrier	Value	securitylog	LogText	Carrier changes:*changed from '' to ''*	Carrier changes:*Carrier name changed from '' to '*'*	INS 43
+A second insurance is added	Value	securitylog	LogText	 has split*New carrier *	New carrier *	INS 43
+The plan of a patient is changed for a blank one	Value	securitylog	LogText	 has split*New carrier *	New carrier *	INS 43
+Two add the same new carrier	Value	securitylog	LogText	 has split*New carrier *	New carrier *	INS 43
+Two fee tools run on one schedule	Value	fee	Amount	990.6	900.55	INS 26
+Two fee tools run on one schedule	Value	fee	Amount	77.06	70.05	INS 26
+Two fee tools run on one schedule	Value	fee	SecDateTEdit	#-#-# #:#:#	#-#-# 00:00:00	INS 26
+Two fee tools run on one schedule	Value	securitylog	LogText	*New Fee: $990.60,*using the Copy Code tool in the Fee Tools window.	*New Fee: $900.55,*using the Copy Code tool in the Fee Tools window.	INS 26
+Two fee tools run on one schedule	Added	securitylog		PermType=64, *using the increase button in the Fee Tools window.*		INS 26
+Two fee tools run on one schedule	Added	securitylog		PermType=154, *LogText=Fee Updated, *		INS 26

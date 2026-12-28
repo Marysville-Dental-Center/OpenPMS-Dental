@@ -1,0 +1,720 @@
+// Stands between the program's API client and the network on the routed side. It checks the trial's mark on every answer, keeps the request IDs for the service's log, and
+// sends each save of an action again (docs/specs/api-trial.md, 4.7): with the same Idempotency-Key, and with an ETag that has gone old.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace ApiTrialTests {
+	public sealed class RequestRecorder:DelegatingHandler {
+		///<summary>On every answer of a service in trial, read from its database's mark; no other service has it.</summary>
+		public const string HEADER_MARK="openpms-trial";
+		///<summary>On every answer of a service in trial: how many other requests, and works that go on after an answer, have not ended.</summary>
+		public const string HEADER_WAITING="openpms-trial-waiting";
+		private const string HEADER_IDEMPOTENCY_KEY="Idempotency-Key";
+		private const string HEADER_IF_MATCH="If-Match";
+		private const string HEADER_ETAG="ETag";
+		private const string HEADER_AUTHORIZATION="Authorization";
+		private const string HEADER_REQUEST_ID="X-Request-Id";
+		private const string HEADER_REPLAYED="Idempotent-Replayed";
+		///<summary>Opens and closes the session of a person who signs: anybody may, and each is another one.</summary>
+		private const string OPERATION_SIGN_OUT="signOutAuthSession";
+		private static readonly string[] _arrayOperationsOfSessions=new[] { "createAuthSession",OPERATION_SIGN_OUT };
+		private readonly string _mark;
+		private readonly string _pathBase;
+		private readonly object _lock=new object();
+		private readonly List<Exchange> _listExchanges=new List<Exchange>();
+		///<summary>Of the requests that another person signed: they are sent again before that person's session is closed (SendSignedAgain).</summary>
+		private readonly List<string> _listProblemsSigned=new List<string>();
+		private string _refusal="";
+		private IEnumerable<string>? _authorizationLast;
+		///<summary>False between two actions: a sign-in's requests are no action's.</summary>
+		public bool IsRecording { get; set; }=true;
+		///<summary>What the program sends beside the save of an action, with the right it needs, which is not the action's: None for everybody. A chart that is opened gets the name of its
+		///image folder, who signs now is logged for whoever has the window open (the specification: any staff user may call it), the user's own choice of a view is remembered, and the Images module takes up the files it finds in the
+		///patient's folder when it opens. A patient field and an eForm's answers are saved for any staff user; to read them, and so to reach them, a module's permission is needed.
+		///This computer's own row is made and kept by whatever reads it first, and the specification asks no right for it.</summary>
+		private static readonly Dictionary<string,EnumPermType> _dictOperationsBeside=new Dictionary<string,EnumPermType>(StringComparer.Ordinal) {
+			["ensurePatientImageFolder"]=EnumPermType.None,
+			["logSignerChange"]=EnumPermType.None,
+			["setUserApptView"]=EnumPermType.None,
+			["updatePatField"]=EnumPermType.None,
+			["deletePatField"]=EnumPermType.None,
+			["importPatientForm"]=EnumPermType.None,
+			["adoptPatientFiles"]=EnumPermType.ImagingModule,
+			["createComputerPref"]=EnumPermType.None,
+			["updateComputerPref"]=EnumPermType.None,
+			["recordComputerHeartbeat"]=EnumPermType.None,
+			["markTaskRead"]=EnumPermType.None,
+			["createSigMessage"]=EnumPermType.None,
+			["ackSigMessages"]=EnumPermType.None,
+			["ensureProgramLinks"]=EnumPermType.None,
+		};
+		///<summary>What the specification says of an answer to a request that is sent again: this field then has a value of now.</summary>
+		private static readonly Dictionary<string,string> _dictFieldsOfNow=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["uploadDocumentFile"]="DocNum",//the document that has the file already, when the call is a repeated one
+			["fileCapture"]="IsRepeated",//the capture had been saved before
+			["addCaptureOriginal"]="IsRepeated",//the original had been added before
+		};
+		///<summary>Answered with the claim or payment as it is read then, and marked as answered before; the window's own later saves have changed it since. So the answer must
+		///be marked, and of the same ones (these fields).</summary>
+		private static readonly Dictionary<string,string[]> _dictReadAgain=new Dictionary<string,string[]>(StringComparer.Ordinal) {
+			["receiveClaimPayment"]=new[] { "ClaimNum" },
+			["splitClaim"]=new[] { "Claim.ClaimNum","NewClaim.ClaimNum" },
+			["splitEraClaim"]=new[] { "Claim.ClaimNum","NewClaim.ClaimNum" },
+			["createClaimPaymentBatch"]=new[] { "ClaimPaymentNum" },
+			["beginLegacyClaimSend"]=new[] { "LegacySendNum" },
+		};
+		///<summary>These keep the key themselves, with what they began, and the specification promises no mark.</summary>
+		private static readonly string[] _arrayReadAgainUnmarked=new[] { "beginLegacyClaimSend" };
+		///<summary>What makes one of the rows above, and what deletes it: sent again after the action itself has deleted the row, it finds none.</summary>
+		private static readonly Dictionary<string,string> _dictDeletedBy=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["createClaimPaymentBatch"]="deleteClaimPayment",
+		};
+
+		private sealed class Exchange {
+			public HttpMethod Method=HttpMethod.Get;
+			public Uri Uri=new Uri("https://localhost/");
+			public List<KeyValuePair<string,IEnumerable<string>>> ListHeaders=new List<KeyValuePair<string,IEnumerable<string>>>();
+			public List<KeyValuePair<string,IEnumerable<string>>> ListContentHeaders=new List<KeyValuePair<string,IEnumerable<string>>>();
+			public byte[]? ArrayBody;
+			public HttpStatusCode Status;
+			public string RequestId="";
+			public string OperationId="";
+			public string Answer="";
+			public string ETag="";
+			///<summary>The answer says that the request was sent before.</summary>
+			public bool IsReplayed;
+
+			public bool IsSuccess => (int)Status>=200 && (int)Status<300;
+
+			///<summary>Somebody else signs with it, whose own session it names.</summary>
+			public bool IsSigned => ListHeaders.Any(x => IsSigner(x.Key));
+
+			public bool Has(string header) {
+				return ListHeaders.Any(x => string.Equals(x.Key,header,StringComparison.OrdinalIgnoreCase));
+			}
+
+			public static bool IsSigner(string header) {
+				return string.Equals(header,ApiTransport.HeaderSigner,StringComparison.OrdinalIgnoreCase) || string.Equals(header,ApiTransport.HeaderSigner2,StringComparison.OrdinalIgnoreCase);
+			}
+		}
+
+		///<summary>mark: database B's, which is another one than A's. pathBase: the path of the API before an operation's own, "/api/v1".</summary>
+		public RequestRecorder(string mark,string pathBase,HttpMessageHandler httpMessageHandler):base(httpMessageHandler) {
+			_mark=mark;
+			_pathBase=pathBase;
+		}
+
+		#region What is sent
+		protected override HttpResponseMessage Send(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+			Exchange exchange=Read(httpRequestMessage);
+			SendRefused(exchange);
+			SendSignedAgain(exchange);
+			return Keep(exchange,SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
+		}
+
+		protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+			Exchange exchange=Read(httpRequestMessage);
+			SendRefused(exchange);
+			SendSignedAgain(exchange);
+			return Keep(exchange,SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
+		}
+
+		private Exchange Read(HttpRequestMessage httpRequestMessage) {
+			lock(_lock) {
+				if(_refusal!="") {
+					throw new TrialRefusedException(_refusal);//nothing more is sent to it
+				}
+			}
+			Exchange exchange=new Exchange { Method=httpRequestMessage.Method,Uri=httpRequestMessage.RequestUri!,ListHeaders=httpRequestMessage.Headers.ToList() };
+			if(exchange.Has(HEADER_AUTHORIZATION)) {
+				_authorizationLast=exchange.ListHeaders.First(x => string.Equals(x.Key,HEADER_AUTHORIZATION,StringComparison.OrdinalIgnoreCase)).Value;
+			}
+			if(httpRequestMessage.Content!=null) {
+				using MemoryStream memoryStream=new MemoryStream();
+				using HttpContent httpContent=httpRequestMessage.Content;//the copy takes its place, and a file it is read from would stay open
+				httpContent.CopyTo(memoryStream,null,CancellationToken.None);
+				exchange.ArrayBody=memoryStream.ToArray();
+				exchange.ListContentHeaders=httpContent.Headers.ToList();
+				httpRequestMessage.Content=MakeContent(exchange.ArrayBody,exchange.ListContentHeaders);//a file's stream can be read only once
+			}
+			return exchange;
+		}
+
+		private HttpResponseMessage Keep(Exchange exchange,HttpResponseMessage httpResponseMessage) {
+			CheckMark(exchange,httpResponseMessage);
+			exchange.OperationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath);
+			SetAnswer(exchange,httpResponseMessage);
+			lock(_lock) {
+				if(IsRecording) {
+					_listExchanges.Add(exchange);
+				}
+			}
+			return httpResponseMessage;
+		}
+
+		///<summary>A service without the mark is no trial's, and one with another mark is on another database: this and every later request ends here.</summary>
+		private void CheckMark(Exchange exchange,HttpResponseMessage httpResponseMessage) {
+			string mark=GetHeader(httpResponseMessage,HEADER_MARK);
+			if(mark==_mark) {
+				return;
+			}
+			httpResponseMessage.Dispose();
+			lock(_lock) {
+				_refusal="The service at "+exchange.Uri.Authority+(mark=="" ? " is not a trial's: its answer has no "+HEADER_MARK+"."
+					: " is on another database than the trial's: its mark is "+mark+", not "+_mark+".");
+				throw new TrialRefusedException(_refusal);
+			}
+		}
+
+		///<summary>The program may have caught the refusal as it catches any error; the trial ends all the same.</summary>
+		public void ThrowIfRefused() {
+			lock(_lock) {
+				if(_refusal!="") {
+					throw new TrialRefusedException(_refusal);
+				}
+			}
+		}
+
+		///<summary>What the service still does after its answers belongs to the action. Asks its health until nothing is left.</summary>
+		public void WaitUntilIdle(Uri uriBase) {
+			DateTime dateTimeLimit=DateTime.UtcNow.AddSeconds(30);
+			while(true) {
+				Exchange exchange=new Exchange { Uri=new Uri(uriBase,"health") };
+				using HttpRequestMessage httpRequestMessage=new HttpRequestMessage(HttpMethod.Get,exchange.Uri);
+				using HttpResponseMessage httpResponseMessage=base.Send(httpRequestMessage,CancellationToken.None);
+				CheckMark(exchange,httpResponseMessage);
+				string waiting=GetHeader(httpResponseMessage,HEADER_WAITING);
+				if(waiting=="0") {
+					return;
+				}
+				if(DateTime.UtcNow>dateTimeLimit) {
+					throw new TimeoutException("The service still works after half a minute: "+HEADER_WAITING+" is \""+waiting+"\".");
+				}
+				Thread.Sleep(50);
+			}
+		}
+
+		private static void SetAnswer(Exchange exchange,HttpResponseMessage httpResponseMessage) {
+			exchange.Status=httpResponseMessage.StatusCode;
+			exchange.RequestId=GetHeader(httpResponseMessage,HEADER_REQUEST_ID);
+			exchange.ETag=GetHeader(httpResponseMessage,HEADER_ETAG);
+			exchange.IsReplayed=GetHeader(httpResponseMessage,HEADER_REPLAYED)=="true";
+			if(httpResponseMessage.Content.Headers.ContentType?.MediaType=="text/event-stream") {
+				return;//it has no end
+			}
+			List<KeyValuePair<string,IEnumerable<string>>> listHeaders=httpResponseMessage.Content.Headers.ToList();
+			using MemoryStream memoryStream=new MemoryStream();
+			using(Stream stream=httpResponseMessage.Content.ReadAsStream()) {
+				stream.CopyTo(memoryStream);
+			}
+			httpResponseMessage.Content=MakeContent(memoryStream.ToArray(),listHeaders);
+			//A file's bytes are no text.
+			exchange.Answer=(httpResponseMessage.Content.Headers.ContentType?.MediaType??"").EndsWith("json",StringComparison.OrdinalIgnoreCase) ? Encoding.UTF8.GetString(memoryStream.ToArray())
+				: FileWatcher.Describe(memoryStream.ToArray());
+		}
+
+		private static string GetHeader(HttpResponseMessage httpResponseMessage,string header) {
+			return httpResponseMessage.Headers.TryGetValues(header,out IEnumerable<string>? values) ? string.Join(",",values) : "";
+		}
+
+		private static ByteArrayContent MakeContent(byte[] arrayBody,List<KeyValuePair<string,IEnumerable<string>>> listHeaders) {
+			ByteArrayContent byteArrayContent=new ByteArrayContent(arrayBody);
+			foreach(KeyValuePair<string,IEnumerable<string>> pair in listHeaders.Where(x => x.Key!="Content-Length")) {
+				byteArrayContent.Headers.TryAddWithoutValidation(pair.Key,pair.Value);
+			}
+			return byteArrayContent;
+		}
+		#endregion What is sent
+
+		#region What was sent
+		public void Clear() {
+			lock(_lock) {
+				_listProblemsSigned.Clear();
+				_listExchanges.Clear();
+			}
+		}
+
+		public List<string> GetRequests() {
+			lock(_lock) {
+				return _listExchanges.Select(x => Describe(x)).ToList();
+			}
+		}
+
+		public List<string> GetOperationIds() {
+			lock(_lock) {
+				return _listExchanges.Where(x => x.IsSuccess && x.OperationId!="").Select(x => x.OperationId).Distinct().ToList();
+			}
+		}
+
+		public bool HasSaved() {
+			return GetSaves().Count>0;
+		}
+
+		private static string Describe(Exchange exchange) {
+			return (exchange.OperationId=="" ? exchange.Method.Method+" "+exchange.Uri.AbsolutePath : exchange.OperationId)+" "+((int)exchange.Status)+" "+exchange.RequestId
+				+(exchange.IsSuccess || exchange.Answer=="" ? "" : ", "+(exchange.Answer.Length>500 ? exchange.Answer.Substring(0,500)+"..." : exchange.Answer).ReplaceLineEndings(" "));//the data is made up
+		}
+
+		internal static ApiOperation? FindOperation(string operationId) {
+			return _arrayOperations.FirstOrDefault(x => x.OperationId==operationId);
+		}
+
+		///<summary>With those of the tables whose rows are saved one by one, which ApiOperations does not list.</summary>
+		internal static readonly ApiOperation[] _arrayOperations=ApiOperations.All.Concat(ApiRowTables.All.SelectMany(x => new[] { x.Get,x.Create,x.Update,x.Delete,x.GetAll,x.ReplaceAll }).Where(x => x!=null)
+			.Select(x => x!)).ToArray();
+
+		private string FindOperationId(string method,string path) {
+			path=path.StartsWith(_pathBase,StringComparison.Ordinal) ? path.Substring(_pathBase.Length) : path;
+			//The template with the fewest placeholders: /patients/merge before /patients/{PatNum}
+			return _arrayOperations.Where(x => x.Method==method && IsOfTemplate(path,x.PathTemplate)).OrderBy(x => x.PathTemplate.Count(y => y=='{')).FirstOrDefault()?.OperationId??"";
+		}
+
+		private static bool IsOfTemplate(string path,string template) {
+			return Regex.IsMatch(path,"^"+Regex.Replace(Regex.Escape(template),@"\\\{[^}]+}","[^/]+")+"$",RegexOptions.CultureInvariant);
+		}
+		#endregion What was sent
+
+		#region Sent by somebody who may not do it
+		private readonly object _lockRefusals=new object();
+		private bool _isTrying;
+		///<summary>Set for a run of refusals only (RefusalRun): each save goes out as somebody else's first.</summary>
+		public RefusalTries? Refusals { get; set; }
+
+		///<summary>A new request with the body and the ETag of the one that is about to go out, in the session of the other user, who signs alone.</summary>
+		private void SendRefused(Exchange exchange) {
+			RefusalTries? refusalTries=Refusals;
+			if(refusalTries==null || !IsRecording || exchange.Method==HttpMethod.Get) {
+				return;
+			}
+			lock(_lockRefusals) {
+				string operationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath);
+				if(_isTrying || operationId=="refreshAuthSession" || _arrayOperationsOfSessions.Contains(operationId) || !refusalTries.IsToBeTried(operationId,exchange.ArrayBody)) {
+					return;
+				}
+				_isTrying=true;//a session that is refreshed for it sends too
+				try {
+					WaitUntilIdle(refusalTries.UriBase);
+					string permission=FindOperation(operationId)?.Permission??"";
+					RefusalTry TryWith(string rights) {
+						string authorization=refusalTries.Begin(rights);
+						Exchange exchangeRefused=SendAgain(exchange,Guid.NewGuid().ToString("N"),new[] { authorization });
+						WaitUntilIdle(refusalTries.UriBase);
+						RefusalTry refusalTry=RefusalTry.Make(operationId=="" ? exchange.Method.Method+" "+exchange.Uri.AbsolutePath : operationId,exchange.ArrayBody,(int)exchangeRefused.Status,exchangeRefused.RequestId,
+							exchangeRefused.Answer);
+						refusalTry.Rights=refusalTries.AreRightsSet ? rights : "";
+						refusalTries.Add(refusalTry);
+						return refusalTry;
+					}
+					RefusalTry refusalTryFirst=TryWith(RefusalRights.AllBut(permission));
+					if(refusalTries.AreRightsSet && permission=="" && !refusalTries.IsOver && refusalTryFirst.Status==403 && refusalTryFirst.Permissions.Count>0) {
+						TryWith(RefusalRights.AllBut(string.Join(",",refusalTryFirst.Permissions)));//what is in the body asks for these: whether another right lets them in
+					}
+				}
+				finally {
+					_isTrying=false;
+				}
+			}
+		}
+
+		///<summary>A request that no action sends, in the session of the one who may not do it. eTag and jsonBody: "" for none.</summary>
+		public void SendRefused(ApiOperation apiOperation,string path,string eTag,string jsonBody,string rights,bool mustBeDone=false) {
+			RefusalTries refusalTries=Refusals??throw new InvalidOperationException("Refusals is not set.");
+			Exchange exchange=new Exchange { Method=new HttpMethod(apiOperation.Method),Uri=new Uri(refusalTries.UriBase,_pathBase+path),OperationId=apiOperation.OperationId };
+			WaitUntilIdle(refusalTries.UriBase);
+			exchange.ListHeaders.Add(MakeHeader(HEADER_AUTHORIZATION,refusalTries.Begin(rights)));
+			if(apiOperation.TakesIdempotencyKey) {
+				exchange.ListHeaders.Add(MakeHeader(HEADER_IDEMPOTENCY_KEY,Guid.NewGuid().ToString("N")));
+			}
+			if(apiOperation.RequiresIfMatch) {
+				exchange.ListHeaders.Add(MakeHeader(HEADER_IF_MATCH,eTag=="" ? "\"none\"" : eTag));
+			}
+			if(jsonBody!="") {
+				exchange.ArrayBody=Encoding.UTF8.GetBytes(jsonBody);
+				exchange.ListContentHeaders.Add(MakeHeader("Content-Type","application/json"));
+			}
+			Exchange exchangeRefused=SendAgain(exchange,"");
+			WaitUntilIdle(refusalTries.UriBase);
+			RefusalTry refusalTry=RefusalTry.Make(apiOperation.OperationId,exchange.ArrayBody,(int)exchangeRefused.Status,exchangeRefused.RequestId,exchangeRefused.Answer);
+			refusalTry.Rights=refusalTries.AreRightsSet ? rights : "";
+			refusalTry.MustBeDone=mustBeDone;
+			refusalTries.Add(refusalTry);
+		}
+
+		///<summary>What has to be there before a request by hand; must be done.</summary>
+		public string SendFirst(ApiOperation apiOperation,string path,string jsonBody,string accessToken,Uri uriBase) {
+			Exchange exchange=new Exchange { Method=new HttpMethod(apiOperation.Method),Uri=new Uri(uriBase,_pathBase+path),OperationId=apiOperation.OperationId };
+			exchange.ListHeaders.Add(MakeHeader(HEADER_AUTHORIZATION,"Bearer "+accessToken));
+			if(apiOperation.TakesIdempotencyKey) {
+				exchange.ListHeaders.Add(MakeHeader(HEADER_IDEMPOTENCY_KEY,Guid.NewGuid().ToString("N")));
+			}
+			if(jsonBody!="") {
+				exchange.ArrayBody=Encoding.UTF8.GetBytes(jsonBody);
+				exchange.ListContentHeaders.Add(MakeHeader("Content-Type","application/json"));
+			}
+			Exchange exchangeAnswer=SendAgain(exchange,"");
+			return exchangeAnswer.IsSuccess ? exchangeAnswer.Answer : throw new InvalidOperationException("Before it, "+apiOperation.OperationId+" was answered with "+(int)exchangeAnswer.Status+" "+exchangeAnswer.RequestId+": "+exchangeAnswer.Answer);
+		}
+
+		///<summary>What somebody who may read it gets, with its ETag; two empty texts when it is not there.</summary>
+		public (string Answer,string ETag) ReadFor(string path,string accessToken,Uri uriBase) {
+			Exchange exchange=new Exchange { Uri=new Uri(uriBase,_pathBase+path) };
+			exchange.ListHeaders.Add(MakeHeader(HEADER_AUTHORIZATION,"Bearer "+accessToken));
+			Exchange exchangeAnswer=SendAgain(exchange,"");
+			return exchangeAnswer.IsSuccess ? (exchangeAnswer.Answer,exchangeAnswer.ETag) : ("","");
+		}
+
+		private static KeyValuePair<string,IEnumerable<string>> MakeHeader(string name,string value) {
+			return new KeyValuePair<string,IEnumerable<string>>(name,new[] { value });
+		}
+		#endregion Sent by somebody who may not do it
+
+		#region Sent several times at once
+		///<summary>So many people save the same record at the same moment.</summary>
+		private const int COUNT_TOGETHER=4;
+		private readonly object _lockTogether=new object();
+		///<summary>Set for a run of saves at once only (TogetherRun): each save that names an ETag goes out several times, and what is found is added here.</summary>
+		public List<TogetherTry>? Together { get; set; }
+
+		///<summary>The same request several times, each with a key of its own, as from as many computers that read the same row. The program gets the answer of the one that was taken, or the first. Null for
+		///a request that is sent as always.</summary>
+		private HttpResponseMessage? SendTogether(Exchange exchange) {
+			List<TogetherTry>? listTogether=Together;
+			if(listTogether==null || !IsRecording || exchange.Method==HttpMethod.Get || !exchange.Has(HEADER_IF_MATCH)) {
+				return null;
+			}
+			lock(_lockTogether) {
+				HttpResponseMessage[] arrayResponses=new HttpResponseMessage[COUNT_TOGETHER];
+				Exception? exception=null;
+				using(Barrier barrier=new Barrier(COUNT_TOGETHER)) {
+					Thread[] arrayThreads=Enumerable.Range(0,COUNT_TOGETHER).Select(i => new Thread(() => {
+						using HttpRequestMessage httpRequestMessage=MakeRequest(exchange,i==0 ? "" : Guid.NewGuid().ToString("N"));
+						barrier.SignalAndWait();
+						try {
+							arrayResponses[i]=base.Send(httpRequestMessage,CancellationToken.None);
+						}
+						catch(Exception ex) {//thrown below, on the program's own thread
+							exception=ex;
+						}
+					}) { IsBackground=true }).ToArray();
+					Array.ForEach(arrayThreads,x => x.Start());
+					Array.ForEach(arrayThreads,x => x.Join());
+				}
+				if(exception!=null) {
+					Array.ForEach(arrayResponses,x => x?.Dispose());
+					throw new HttpRequestException("One of the requests sent at once got no answer: "+exception.Message,exception);
+				}
+				TogetherTry togetherTry=new TogetherTry { OperationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath),ETagSent=GetETagSent(exchange) };
+				foreach(HttpResponseMessage httpResponseMessage in arrayResponses) {
+					Exchange exchangeOne=new Exchange { Method=exchange.Method,Uri=exchange.Uri };
+					CheckMark(exchangeOne,httpResponseMessage);
+					SetAnswer(exchangeOne,httpResponseMessage);
+					togetherTry.Statuses.Add((int)exchangeOne.Status);
+					togetherTry.RequestIds.Add(exchangeOne.RequestId);
+					if(exchangeOne.IsSuccess) {
+						togetherTry.ETagsBack.Add(exchangeOne.ETag);
+					}
+					else {
+						togetherTry.Codes.Add(RefusalTry.Make("",null,(int)exchangeOne.Status,"",exchangeOne.Answer).Code);
+					}
+				}
+				if(togetherTry.IsTakenBySeveral) {
+					using HttpRequestMessage httpRequestMessageLater=MakeRequest(exchange,Guid.NewGuid().ToString("N"));
+					using HttpResponseMessage httpResponseMessageLater=base.Send(httpRequestMessageLater,CancellationToken.None);
+					togetherTry.IsTakenLater=httpResponseMessageLater.IsSuccessStatusCode;
+				}
+				listTogether.Add(togetherTry);
+				HttpResponseMessage httpResponseMessageTaken=arrayResponses.FirstOrDefault(x => x.IsSuccessStatusCode)??arrayResponses[0];
+				foreach(HttpResponseMessage httpResponseMessage in arrayResponses.Where(x => x!=httpResponseMessageTaken)) {
+					httpResponseMessage.Dispose();
+				}
+				return httpResponseMessageTaken;
+			}
+		}
+		#endregion Sent several times at once
+
+		#region Sent again
+		///<summary>The operations whose description in the specification says that the same request sent again is not answered from its Idempotency-Key, with its words.</summary>
+		private static readonly Dictionary<string,string> _dictNotKept=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["showSupplierPassword"]="is not kept for its `Idempotency-Key` either: the same request sent again is another look, with its own entry",
+		};
+
+		///<summary>Every save again with the same Idempotency-Key: it must give the same answer. (That it changes no row, the trial sees in the database.)</summary>
+		public List<string> SendAgain() {
+			List<string> listProblems;
+			lock(_lock) {
+				listProblems=_listProblemsSigned.ToList();
+			}
+			listProblems.AddRange(SendAgain(GetSaves().Where(x => !x.IsSigned)));
+			return listProblems;
+		}
+
+		///<summary>A request that another person signed is taken only while that person's session is open, and the program closes it with the window. So it is sent again just before that.</summary>
+		private void SendSignedAgain(Exchange exchangeNext) {
+			if(!IsRecording || FindOperationId(exchangeNext.Method.Method,exchangeNext.Uri.AbsolutePath)!=OPERATION_SIGN_OUT) {
+				return;
+			}
+			List<string> listProblems=SendAgain(GetSaves().Where(x => x.IsSigned));
+			lock(_lock) {
+				_listProblemsSigned.AddRange(listProblems);
+			}
+		}
+
+		private List<string> SendAgain(IEnumerable<Exchange> exchanges) {
+			List<string> listProblems=new List<string>();
+			foreach(Exchange exchange in exchanges.Where(x => x.Has(HEADER_IDEMPOTENCY_KEY) && !_dictNotKept.ContainsKey(x.OperationId) && !IsDiscardedSince(x))) {
+				Exchange exchangeAgain=SendAgain(exchange,"");
+				if(exchangeAgain.Status==HttpStatusCode.NotFound && IsDeletedSince(exchange)) {
+					continue;
+				}
+				if(exchangeAgain.Status!=exchange.Status || GetAnswerToCompare(exchangeAgain)!=GetAnswerToCompare(exchange)
+					|| (exchange.IsSuccess && _dictReadAgain.ContainsKey(exchange.OperationId) && !_arrayReadAgainUnmarked.Contains(exchange.OperationId) && !exchangeAgain.IsReplayed))
+				{
+					listProblems.Add(Describe(exchange)+" sent again with the same key gave another answer: "+Describe(exchangeAgain));
+				}
+			}
+			return listProblems;
+		}
+
+		///<summary>The action took the file back that it had given: given again, it is a new one.</summary>
+		private bool IsDiscardedSince(Exchange exchange) {
+			if(exchange.OperationId!="uploadDocumentFile" || !exchange.IsSuccess) {
+				return false;
+			}
+			string fileKey=(string?)(JsonNode.Parse(exchange.Answer) as JsonObject)?["FileKey"]??"";
+			return fileKey!="" && GetSaves().Any(x => x.OperationId=="discardDocumentFile" && x.IsSuccess && x.ArrayBody!=null
+				&& Encoding.UTF8.GetString(x.ArrayBody).Contains(fileKey,StringComparison.OrdinalIgnoreCase));
+		}
+
+		///<summary>The action deleted what this request had made, and was answered that it is done.</summary>
+		private bool IsDeletedSince(Exchange exchange) {
+			if(!exchange.IsSuccess || !_dictDeletedBy.TryGetValue(exchange.OperationId,out string? operationDelete)) {
+				return false;
+			}
+			string? key=(JsonNode.Parse(exchange.Answer) as JsonObject)?[_dictReadAgain[exchange.OperationId][0]]?.ToJsonString();
+			return key!=null && GetSaves().Any(x => x.OperationId==operationDelete && x.IsSuccess && x.Uri.AbsolutePath.EndsWith("/"+key,StringComparison.Ordinal));
+		}
+
+		private static string GetAnswerToCompare(Exchange exchange) {
+			if(exchange.IsSuccess && _dictReadAgain.TryGetValue(exchange.OperationId,out string[]? arrayKeys)) {
+				JsonNode? jsonNode=JsonNode.Parse(exchange.Answer);
+				return string.Join(", ",arrayKeys.Select(x => x+" "+x.Split('.').Aggregate(jsonNode,(node,name) => (node as JsonObject)?[name])?.ToJsonString()));
+			}
+			if(!exchange.IsSuccess || !_dictFieldsOfNow.TryGetValue(exchange.OperationId,out string? field) || !(JsonNode.Parse(exchange.Answer) is JsonObject jsonObject)) {
+				return exchange.Answer;
+			}
+			jsonObject.Remove(field);
+			return jsonObject.ToJsonString();
+		}
+
+		///<summary>Every save again as a new one, but with the ETag from before the action. The row has changed since, so it must be refused: 412, or 409 where the save compares field by field, or
+		///404 when the action deleted the row. An account's own content sent once more is no change (IsAccountAsStored), and a file's save with its own FileKey may be answered as the first time. A delete of a row that is gone may also be refused for its right (403), which who made the row did not need while it was there. A delete without a key is the same request once more, which may be answered as the first one was; that it changes no row, the trial sees.</summary>
+		public List<string> SendStale() {
+			List<string> listProblems=new List<string>();
+			foreach(Exchange exchange in GetSaves().Where(x => x.Has(HEADER_IF_MATCH) && !IsUnchanged(x))) {
+				bool isAccountAsStored=IsAccountAsStored(exchange);
+				Exchange exchangeAgain=SendAgain(exchange,Guid.NewGuid().ToString("N"));
+				if(exchangeAgain.Status!=HttpStatusCode.PreconditionFailed && exchangeAgain.Status!=HttpStatusCode.Conflict && exchangeAgain.Status!=HttpStatusCode.NotFound
+					&& !(isAccountAsStored && exchangeAgain.Status==HttpStatusCode.OK) && !IsFileAnsweredAsBefore(exchange,exchangeAgain)
+					&& !(exchange.Method==HttpMethod.Delete && exchange.IsSuccess && exchangeAgain.Status==HttpStatusCode.Forbidden)
+					&& !(exchange.Method==HttpMethod.Delete && !exchange.Has(HEADER_IDEMPOTENCY_KEY) && exchangeAgain.Status==exchange.Status)) {
+					listProblems.Add(Describe(exchange)+" sent again with the ETag from before was not refused: "+Describe(exchangeAgain));
+				}
+			}
+			return listProblems;
+		}
+
+		///<summary>A save that changed nothing leaves the ETag as it was, and what was read before it may be saved again. Read again as the program read it.</summary>
+		private bool IsUnchanged(Exchange exchange) {
+			string eTagSent=GetETagSent(exchange);
+			Exchange? exchangeRead=FindRead(eTagSent);
+			return (exchangeRead==null ? exchange.ETag : SendAgain(exchangeRead,"").ETag)==eTagSent;
+		}
+
+		///<summary>A file's save has a key of its own that is kept for good, so that the same call finishes one that stopped: its answer is the first one's, whatever the ETag (that no row and no
+		///file changes, the trial sees). Another content under the same key must be refused.</summary>
+		private bool IsFileAnsweredAsBefore(Exchange exchange,Exchange exchangeAgain) {
+			if(exchangeAgain.Status!=exchange.Status || GetAnswerToCompare(exchangeAgain)!=GetAnswerToCompare(exchange) || exchange.ArrayBody==null) {
+				return false;
+			}
+			byte[]? arrayBodyOther=MakeBodyWithOtherFile(exchange.ArrayBody);
+			return arrayBodyOther!=null && (int)SendAgain(exchange,Guid.NewGuid().ToString("N"),arrayBody:arrayBodyOther).Status is int status && status>=400 && status<500;
+		}
+
+		///<summary>The parts of a file's save with the last byte of the file changed, and its Sha256 with it. null when it is no such body.</summary>
+		private static byte[]? MakeBodyWithOtherFile(byte[] arrayBody) {
+			string body=Encoding.Latin1.GetString(arrayBody);//a character for each byte
+			Match matchSha256=Regex.Match(body,"\"Sha256\":\\s*\"([0-9a-f]{64})\"",RegexOptions.CultureInvariant);
+			Match matchFile=Regex.Match(body,"\r\nContent-Disposition: form-data; name=\"?File\"?.*?\r\n\r\n",RegexOptions.CultureInvariant | RegexOptions.Singleline);
+			int indexEnd=body.LastIndexOf("\r\n--",StringComparison.Ordinal);
+			if(!body.Contains("\"FileKey\":",StringComparison.Ordinal) || !matchSha256.Success || !matchFile.Success || indexEnd<=matchFile.Index+matchFile.Length) {
+				return null;
+			}
+			int indexFile=matchFile.Index+matchFile.Length;
+			string GetSha256(byte[] array) => Convert.ToHexString(SHA256.HashData(array.AsSpan(indexFile,indexEnd-indexFile))).ToLowerInvariant();
+			if(GetSha256(arrayBody)!=matchSha256.Groups[1].Value) {
+				return null;
+			}
+			byte[] arrayBodyOther=(byte[])arrayBody.Clone();
+			arrayBodyOther[indexEnd-1]^=1;
+			Encoding.Latin1.GetBytes(GetSha256(arrayBodyOther)).CopyTo(arrayBodyOther,matchSha256.Groups[1].Index);
+			return arrayBodyOther;
+		}
+
+		///<summary>The one save of a record that an old ETag may repeat: an account's, with its Description among the fields and nothing in it that differs from what is stored. It finishes the texts of the
+		///transactions when the first one was cut short. Read before it is sent again, for afterwards what was sent is what is stored in any case.</summary>
+		private bool IsAccountAsStored(Exchange exchange) {
+			Exchange? exchangeRead=exchange.OperationId=="updateAccount" ? FindRead(GetETagSent(exchange)) : null;
+			if(exchangeRead==null || exchange.ArrayBody==null || !(JsonNode.Parse(exchange.ArrayBody) is JsonObject jsonObjectSent) || !jsonObjectSent.ContainsKey("Description")) {
+				return false;
+			}
+			Exchange exchangeNow=SendAgain(exchangeRead,"");
+			return exchangeNow.IsSuccess && JsonNode.Parse(exchangeNow.Answer) is JsonObject jsonObjectNow
+				&& jsonObjectSent.All(x => jsonObjectNow.ContainsKey(x.Key) && JsonNode.DeepEquals(x.Value,jsonObjectNow[x.Key]));
+		}
+
+		private static string GetETagSent(Exchange exchange) {
+			return string.Join(",",exchange.ListHeaders.First(x => string.Equals(x.Key,HEADER_IF_MATCH,StringComparison.OrdinalIgnoreCase)).Value);
+		}
+
+		private Exchange? FindRead(string eTag) {
+			lock(_lock) {
+				return _listExchanges.LastOrDefault(x => x.Method==HttpMethod.Get && x.ETag==eTag);
+			}
+		}
+
+		///<summary>"" when the action did not read it with a request of its own.</summary>
+		private string ReadETagNow(Exchange exchange,Func<string>? funcGetReader) {
+			Exchange? exchangeRead=exchange.Has(HEADER_IF_MATCH) ? FindRead(GetETagSent(exchange)) : null;
+			return exchangeRead==null ? "" : ReadETagNowOf(exchangeRead,funcGetReader);
+		}
+
+		///<summary>Read in the last session opened (the action's own has ended), or by the reader when that session may not even read it.</summary>
+		private string ReadETagNowOf(Exchange exchangeRead,Func<string>? funcGetReader) {
+			string eTagNow=SendAgain(exchangeRead,"",_authorizationLast).ETag;
+			return eTagNow!="" || funcGetReader==null ? eTagNow : SendAgain(exchangeRead,"",new[] { "Bearer "+funcGetReader() }).ETag;
+		}
+
+		///<summary>Every save again as a new one, in the session of somebody who may not do it (the last session opened). The window would not have let them begin, so the service must
+		///refuse it. funcGetReader: the access token of somebody who may read everything, for what this session may not read; asked for only then.
+		///funcIsAllowed: whether this user has a right. isRefusedByDateOnly: they have the action's right, but not for its date: a deletion without a key that is asked once more is then
+		///answered as the first one was, whoever asks, for the record is gone and nobody can say its date any more. The run of the area as this user tries it on a record that is there.</summary>
+		public List<string> SendWithoutPermission(Func<string>? funcGetReader=null,Func<EnumPermType,bool>? funcIsAllowed=null,IReadOnlyCollection<string>? collectionOpen=null
+			,bool isRefusedByDateOnly=false)
+		{
+			List<string> listProblems=new List<string>();
+			bool IsTheirs(string operationId) {
+				return (collectionOpen!=null && collectionOpen.Contains(operationId)) || _dictOperationsBeside.TryGetValue(operationId,out EnumPermType permType) && (permType==EnumPermType.None || (funcIsAllowed!=null && funcIsAllowed(permType)));
+			}
+			foreach(Exchange exchange in GetSaves().Where(x => !IsTheirs(x.OperationId))) {
+				Exchange exchangeAgain=SendAgain(exchange,exchange.Has(HEADER_IDEMPOTENCY_KEY) ? Guid.NewGuid().ToString("N") : "",_authorizationLast);
+				if(exchangeAgain.Status==HttpStatusCode.PreconditionFailed) {
+					//A right that ends with a date hangs on the row, so its ETag is looked at first. With the ETag of now, the right alone can refuse it.
+					string eTagNow=ReadETagNow(exchange,funcGetReader);
+					byte[]? arrayBodyNow=MakeBodyNow(exchange,funcGetReader);
+					if(eTagNow=="" && arrayBodyNow==null) {
+						listProblems.Add(Describe(exchange)+" could not be tried by a user without the permission, for want of the ETag of now: "+Describe(exchangeAgain));
+						continue;
+					}
+					exchangeAgain=SendAgain(exchange,exchange.Has(HEADER_IDEMPOTENCY_KEY) ? Guid.NewGuid().ToString("N") : "",_authorizationLast,eTagNow,arrayBodyNow);
+				}
+				if(isRefusedByDateOnly && exchange.Method==HttpMethod.Delete && !exchange.Has(HEADER_IDEMPOTENCY_KEY) && exchangeAgain.Status==exchange.Status) {
+					continue;//that it changes no row, the trial sees
+				}
+				if(isRefusedByDateOnly && exchange.Method==HttpMethod.Delete && exchangeAgain.Status==HttpStatusCode.NotFound) {
+					continue;//the row is gone, and its date with it
+				}
+				if(exchangeAgain.Status!=HttpStatusCode.Forbidden) {
+					listProblems.Add(Describe(exchange)+" sent by a user without the permission was not refused with 403: "+Describe(exchangeAgain));
+				}
+			}
+			return listProblems;
+		}
+
+		///<summary>A save of several rows names each row's ETag in its body: those of the rows that the action read, as they are now. Null when there is none.</summary>
+		private byte[]? MakeBodyNow(Exchange exchange,Func<string>? funcGetReader) {
+			if(exchange.ArrayBody==null) {
+				return null;
+			}
+			JsonNode? jsonNodeBody;
+			try {
+				jsonNodeBody=JsonNode.Parse(exchange.ArrayBody);
+			}
+			catch(JsonException) {
+				return null;//a file
+			}
+			List<Exchange> listReads;
+			lock(_lock) {
+				listReads=_listExchanges.Where(x => x.Method==HttpMethod.Get && x.IsSuccess && x.ETag!="").ToList();
+			}
+			bool isChanged=false;
+			void Replace(JsonNode? jsonNode) {
+				if(jsonNode is JsonObject || jsonNode is JsonArray) {
+					(jsonNode is JsonObject jsonObject ? jsonObject.Select(x => x.Value) : (JsonArray)jsonNode).ToList().ForEach(Replace);
+					return;
+				}
+				if(!(jsonNode is JsonValue) || jsonNode.GetValueKind()!=JsonValueKind.String) {
+					return;
+				}
+				string value=jsonNode.GetValue<string>();
+				Exchange? exchangeRead=value=="" ? null : listReads.FirstOrDefault(x => x.ETag==value);
+				string eTagNow=exchangeRead==null ? "" : ReadETagNowOf(exchangeRead,funcGetReader);
+				if(eTagNow!="" && eTagNow!=value) {
+					jsonNode.ReplaceWith(eTagNow);
+					isChanged=true;
+				}
+			}
+			Replace(jsonNodeBody);
+			return isChanged ? Encoding.UTF8.GetBytes(jsonNodeBody!.ToJsonString()) : null;
+		}
+
+		private List<Exchange> GetSaves() {
+			lock(_lock) {
+				return _listExchanges.Where(x => x.Method!=HttpMethod.Get && x.IsSuccess && !_arrayOperationsOfSessions.Contains(x.OperationId)).ToList();
+			}
+		}
+
+		///<summary>idempotencyKeyNew: "" keeps the first one's. authorization: another session's, who then signs alone, null for the first one's. eTag: "" sends the first one's. arrayBody: null sends the first one's. Not added to the action's requests.</summary>
+		private Exchange SendAgain(Exchange exchange,string idempotencyKeyNew,IEnumerable<string>? authorization=null,string eTag="",byte[]? arrayBody=null) {
+			using HttpRequestMessage httpRequestMessage=MakeRequest(exchange,idempotencyKeyNew,authorization,eTag,arrayBody);
+			Exchange exchangeAgain=new Exchange { Method=exchange.Method,Uri=exchange.Uri,OperationId=exchange.OperationId };
+			using HttpResponseMessage httpResponseMessage=base.Send(httpRequestMessage,CancellationToken.None);
+			CheckMark(exchangeAgain,httpResponseMessage);
+			SetAnswer(exchangeAgain,httpResponseMessage);
+			return exchangeAgain;
+		}
+
+		private static HttpRequestMessage MakeRequest(Exchange exchange,string idempotencyKeyNew,IEnumerable<string>? authorization=null,string eTag="",byte[]? arrayBody=null) {
+			HttpRequestMessage httpRequestMessage=new HttpRequestMessage(exchange.Method,exchange.Uri);
+			foreach(KeyValuePair<string,IEnumerable<string>> pair in exchange.ListHeaders) {
+				if(authorization!=null && Exchange.IsSigner(pair.Key)) {
+					continue;
+				}
+				bool isNewKey=idempotencyKeyNew!="" && string.Equals(pair.Key,HEADER_IDEMPOTENCY_KEY,StringComparison.OrdinalIgnoreCase);
+				bool isOtherSession=authorization!=null && string.Equals(pair.Key,HEADER_AUTHORIZATION,StringComparison.OrdinalIgnoreCase);
+				bool isOtherETag=eTag!="" && string.Equals(pair.Key,HEADER_IF_MATCH,StringComparison.OrdinalIgnoreCase);
+				httpRequestMessage.Headers.TryAddWithoutValidation(pair.Key,isOtherETag ? new[] { eTag } : isNewKey ? new[] { idempotencyKeyNew } : isOtherSession ? authorization! : pair.Value);
+			}
+			if(exchange.ArrayBody!=null) {
+				httpRequestMessage.Content=MakeContent(arrayBody??exchange.ArrayBody,exchange.ListContentHeaders);
+			}
+			return httpRequestMessage;
+		}
+		#endregion Sent again
+	}
+}

@@ -1,0 +1,34 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("SERVED 1").
+*	Value	document	ExternalSource	None		SERVED 8
+An old statement is opened and saved	Value	statement	StatementType	NotSet		SERVED 8
+Unsent statements are deleted in the Billing List	Added	securitylog			PermType=33,*LogText=Billing: Unsent statements were deleted.*	SERVED 7
+The aging of a family	Value	patient	EstBalance	0	140	SERVED 6
+The aging of two families	Value	patient	EstBalance	0	#	SERVED 6
+*	Added	securitylog		PermType=183,*LogText=Family aging table truncated*		SERVED 12
+*	Value	securitylog	LogText	Starting Aging - FormBillingOptions	Starting Aging - OpenPMS API	SERVED 12
+*	Value	securitylog	LogText	Aging complete - FormBillingOptions	Aging complete - OpenPMS API	SERVED 12
+*	Value	securitylog	CompName	TRIAL-COMPUTER, *	OpenPMS API	SERVED 12
+*	Value	securitylog	LogSource	0	23	SERVED 12
+Create List with the options as they open	Added	statement		PatNum=7000602, *		SERVED 17
+Create List with the options as they open	Added	statement		PatNum=7000608, *		SERVED 17
+Create List with the options as they open	Added	statement		PatNum=7000609, *		SERVED 17
+Create List with the options as they open	Said	said	4	Statements: #	Statements: #	SERVED 17
+Create List with the options as they open	Said	said	7	The alert: 	The alert: Open: Balances are not billed: a guarantor has another guarantor: *patient 7000602, patient 7000608, patient 7000609: others name them as guarantor*	SERVED 17
+Create List with the options as they open	Said	said	8		The run says of 7000602: Skipped, NotEligible: Patient 7000602 is the guarantor of others and has another guarantor.*	SERVED 17
+Create List with the options as they open	Said	said	9		The run says of 7000608: Skipped, NotEligible: Patient 7000608 is the guarantor of others and has another guarantor.*	SERVED 17
+Create List with the options as they open	Said	said	10		The run says of 7000609: Skipped, NotEligible: Patient 7000609 is the guarantor of others and has another guarantor.*	SERVED 17
+Create List with a dunning message for old balances	Added	statement		PatNum=7000602, *		SERVED 17
+Create List with a dunning message for old balances	Added	statement		PatNum=7000608, *		SERVED 17
+Create List with a dunning message for old balances	Added	statement		PatNum=7000609, *		SERVED 17
+Create List with a dunning message for old balances	Said	said	4	Statements: #	Statements: #	SERVED 17
+Create List for All clinics: a message of one clinic is on no statement of another	Added	statement		PatNum=7000602, *		SERVED 17
+Create List for All clinics: a message of one clinic is on no statement of another	Added	statement		PatNum=7000608, *		SERVED 17
+Create List for All clinics: a message of one clinic is on no statement of another	Added	statement		PatNum=7000609, *		SERVED 17
+Create List for All clinics: a message of one clinic is on no statement of another	Said	said	4	Statements: #	Statements: #	SERVED 17
+Create List for a family with a balance only by its payment plan	Added	statement		PatNum=7000602, *		SERVED 17
+Create List for a family with a balance only by its payment plan	Added	statement		PatNum=7000608, *		SERVED 17
+Create List for a family with a balance only by its payment plan	Added	statement		PatNum=7000609, *		SERVED 17
+Create List for a family with a balance only by its payment plan	Said	said	4	Statements: #	Statements: #	SERVED 17
+Create List for balances over 30 days, without those whose insurance is pending	Added	statement		PatNum=7000602, *		SERVED 17
+Create List for balances over 30 days, without those whose insurance is pending	Said	said	4	Statements: #	Statements: #	SERVED 17
+The notes on paper: a note over two pages	File	document	FileName	205, 21 things drawn, all else the same	204, 20 things drawn, all else the same	SERVED 28

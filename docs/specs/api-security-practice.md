@@ -41,7 +41,7 @@ Paths: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDentalBus
 | `terminalactive` | stays direct | the kiosk's rows; its signals (`Kiosk`, `EClipboard`) are the program's to the end |
 | `forkreleasepart`, `updatehistory` | stay direct | the program's own release channel, written at an update, before anyone signs in |
 | `databasemaintenance`, `dbmlog` | stay direct | the Database Maintenance window's list and its log. The API writes `dbmlog` for the checks it runs: both add rows, neither changes the other's |
-| `entrylog` | stays direct, then ends | a copy of each `AppointmentCreate` log line (`DI/SecurityLogs.cs:342`). Nothing reads it, and the API writes none; the program's row goes with the appointments area |
+| `entrylog` | moves with the appointments | a copy of each `AppointmentCreate` log line (`DI/SecurityLogs.cs:342`). Nothing in the program reads it. The API is to write it with the new appointment, as the program does; service `67266a27` does not yet |
 | `centralconnection`, `connectiongroup`, `conngroupattach` | the Central Manager's | rows of its own database, which has no API (3.10) |
 | `loginattempt`, `sessiontoken` | dead | nothing in the program writes them |
 
@@ -694,7 +694,7 @@ Answered on 2026-12-24, "Yes to all" ([the decisions](../decisions/owner-questio
 2. **A way back in for an administrator:** a command of the API's server (4.3, "The way back in").
 3. **Renewing an old stored password at sign-in** goes through the API too, as the salted hash only (4.2).
 
-Decided here, for the record: groups and grants keep the program's rules; `entrylog` is not carried over; the Central Manager gets an operation, because nothing is cut; it changes a
+Decided here, for the record: groups and grants keep the program's rules; `entrylog` is written by the API as by the program (this said until 2026-12-26 that it is not carried over); the Central Manager gets an operation, because nothing is cut; it changes a
 practice's users only after that practice's administrator has registered it (4.9); the grants of Dashboard Setup need `SecurityAdmin`, and `Setup` alone for a dashboard just made (5.3).
 
 ## 11. Tests to keep or add

@@ -1,0 +1,5 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("SERVED 1").
+*	Added	securitylog			PermType=108,*LogText=Communication opt-outs changed. Text: *. Email: *	SERVED 7
+The box is not changed for a patient with none	Added	commoptout		PatNum=#		PAT 22
+A patient who chose some kinds by themselves wants no texts at all	Value	commoptout	OptOutEmail	0	16	SERVED 5
+A patient who chose some kinds by themselves wants no texts at all	Said	said	3	Opted out: All 0	Opted out: All WebSchedRecall	SERVED 5

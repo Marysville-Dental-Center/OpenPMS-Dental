@@ -55,24 +55,25 @@ Four tables are the program's to write: `treatplan`, `proctp`, `treatplanattach`
 The owner wants the routed area to do what the program does, unless that is a bug of the program. Each difference is therefore one of three: a **bug** the move fixes (its number in section 9 of the
 [design](../specs/api-treatment-plans.md#9-bugs-found)), the **owner**'s decision, or to **close**, by the API (its number in the list below) or by the program, which has nothing left to close. The service was read again at `b716e25c` on 2026-12-25 (read, not run).
 
-| What | The program | Routed | Verdict |
-|---|---|---|---|
-| The patient signs at the desk | the plan is signed | the other open options are declined too, and the plan it was saved from becomes the active one; what of it failed is shown | OWNER ([2026-12-22](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)) |
-| Creating, changing, activating, deleting an active or inactive plan, its note, the default note on many plans | no log line | one under Treatment Plan Edit | OWNER (the same) |
-| Someone else changed the same text, a signature, or a row of the plan since the window opened | the last save wins, but for signatures | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
-| The API does not answer | (the database is there) | the plans show as stored, their list says "not up to date", a change is refused; a note not saved is shown in the message and stays in its box; the plan is not signed without it | OWNER ("Unavailable until back", the same day) |
-| Two computers open a patient without an active plan | two active plans can come of it | one | BUG 21 |
-| An inactive plan is deleted | its links to procedures stay | they go, and a procedure left on no plan goes to "Unassigned" | BUG 9 |
-| An inactive plan is deleted that was made active elsewhere | the active plan is deleted | "Cannot delete active treatment plan." | BUG 22 |
-| A Canadian lab fee without a plan | goes to its procedure's plan only on a computer set to Canada | always | BUG 24 |
-| The presenter is taken away | not logged | logged | BUG 18 |
-| Save TP after the note, the type or the responsible party was changed elsewhere | saves the old one the module had read | saves what is stored | BUG 5 |
-| The PDF cannot be made after signing | an error; the signature is stored, and "Sign TP" is not logged | signed and logged; the API files its own drawing of the plan | BUG 25 |
-| Database Maintenance: rows of plan number 0 | a new plan under another number at every run | left | BUG 26 |
-| An electronic signature, on a computer whose program is translated | its words in that language | English; the date and the time have the computer's form | CLOSE (API), 2 |
-| Images kept in the database or in cloud storage | the PDF is filed there | none is filed, and a message says so after each signature | CLOSE (API), 3 |
-| Save TP, a lingual Class V | `L5` | as the other lingual surfaces at `b716e25c` | CLOSE (API), 4: written since, to be read |
-| Save TP on a computer whose clock is more than a day off | saved with that date | refused, with the reason | BUG 27 |
+| # | What | The program | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | The patient signs at the desk | the plan is signed | the other open options are declined too, and the plan it was saved from becomes the active one; what of it failed is shown | OWNER ([2026-12-22](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)) |
+| 2 | Creating, changing, activating, deleting an active or inactive plan, its note, the default note on many plans | no log line | one under Treatment Plan Edit | OWNER (the same) |
+| 3 | Someone else changed the same text, a signature, or a row of the plan since the window opened | the last save wins, but for signatures | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| 4 | The API does not answer | (the database is there) | the plans show as stored, their list says "not up to date", a change is refused; a note not saved is shown in the message and stays in its box; the plan is not signed without it | OWNER ("Unavailable until back", the same day) |
+| 5 | Two computers open a patient without an active plan | two active plans can come of it | one | BUG 21 |
+| 6 | An inactive plan is deleted | its links to procedures stay | they go, and a procedure left on no plan goes to "Unassigned" | BUG 9 |
+| 7 | An inactive plan is deleted that was made active elsewhere | the active plan is deleted | "Cannot delete active treatment plan." | BUG 22 |
+| 9 | A Canadian lab fee without a plan | goes to its procedure's plan only on a computer set to Canada | always | BUG 24 |
+| 10 | The presenter is taken away | not logged | logged | BUG 18 |
+| 11 | Save TP after the note, the type or the responsible party was changed elsewhere | saves the old one the module had read | saves what is stored | BUG 5 |
+| 12 | The PDF cannot be made after signing | an error; the signature is stored, and "Sign TP" is not logged | signed and logged; the API files its own drawing of the plan | BUG 25 |
+| 13 | Database Maintenance: rows of plan number 0 | a new plan under another number at every run | left | BUG 26 |
+| 14 | An electronic signature, on a computer whose program is translated | its words in that language | English; the date and the time have the computer's form | CLOSE (API), 2 |
+| 15 | Images kept in the database or in cloud storage | the PDF is filed there | none is filed, and a message says so after each signature | CLOSE (API), 3 |
+| 17 | Save TP, a lingual Class V | `L5` | as the other lingual surfaces at `b716e25c` | CLOSE (API), 4: written since, to be read |
+| 18 | Save TP on a computer whose clock is more than a day off | saved with that date | refused, with the reason | BUG 27 |
+| 20 | An amount of a saved plan's row with more than two decimals, stored by an earlier version, when something else of the row is changed | becomes the two decimals that the window shows, though nobody typed one | stays as it is stored | BUG 30, found by the [trial](API-TRIAL.md) |
 
 Everything else was compared and is the same: rows, order, amounts and rounding of Save TP ([field by field](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23)), headings, dates of signatures, permissions
 and their date limits, the refusals' words, the log lines of saved plans, their rows and signing, and the audit's result. Four things are done another way for that:
@@ -92,6 +93,9 @@ and their date limits, the refusals' words, the log lines of saved plans, their 
 
 Closed by the program on 2026-12-25: a PDF over 11 MB is given to the service first (`uploadDocumentFile` with `Purpose` `TreatPlanCopy`), and the signature names it (`PdfFileKey`); and the time of an electronic signature is sent with the practice's offset
 ([API-CLOCK](API-CLOCK.md)), so that a computer in another time zone can sign. Bug 23 is fixed in the program too, so it is no difference any more.
+
+Closed with the service `1315ab14`, both found by the [trial](API-TRIAL.md) and gone in its run on that build (19 and 21 of the table above, whose numbers stay unused): "Sign TP" is logged after the copy is filed, as the program does; and
+`updateTreatPlan` writes only what was changed, so a note or a heading that is NULL stays NULL.
 
 Closed with the service `842ec40dd`: dates and money of the security log's lines have the computer's format, in every area (`LogCulture` and `LogFormat` of the session; without them that of `en-US`), and so have the date and the time of an electronic signature. The words
 of the lines stay English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)).

@@ -1,8 +1,8 @@
 # Testing
 
 Open PMS - Dental is tested far more than the code it started from. At the fork point (Open Dental 24.3.63) Open Dental's public source
-had about 2,000 test methods, nearly all in `UnitTests`. Today there are 135 more test projects under `tests/`,
-plus `NoHqTests`, about 339,000 lines and about 13,700 test methods in all (counted on 2026-12-20, the projects on 2026-12-21). Open Dental's own `UnitTests` are kept and run with them.
+had about 2,000 test methods, nearly all in `UnitTests`. Today there are 136 more test projects under `tests/`,
+plus `NoHqTests`, about 339,000 lines and about 13,700 test methods in all (counted on 2026-12-20, the projects on 2026-12-25). Open Dental's own `UnitTests` are kept and run with them.
 
 Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 2026-11-24; data-driven tests run more cases than that.
 
@@ -20,6 +20,7 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 | Independence from Open Dental Software, Inc. | `NoHqTests`: nothing calls Open Dental's servers, no registration keys, the brand texts | 140 |
 | Security | `DbConnectionSecurityTests`, `DbGrantsTests`, `CryptoTests`, `SshHostKeyTests`, `PrintGuardTests` | 380 |
 | The database | `ForkMigrationTests`, `InitSqlTests`, `P262SchemaTests`, `MaintenanceTests`, `InventoryTests` | 300 |
+| The program against the OpenPMS API | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself | 40 |
 | The look and the layout | `UiRefreshTests` (every window on the layout grid, fonts and colours from the theme, calendars), `WindowChecksTests` (the program started and its windows checked) | 500 |
 | Build, libraries and release | `ReleaseFlowTests`, `ProjectFileTests`, `LibraryUpdateTests`, `LibraryBindingTests`, `NativeFirstTests`, `AttributionTests` | 700 |
 

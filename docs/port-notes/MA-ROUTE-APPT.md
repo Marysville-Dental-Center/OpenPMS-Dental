@@ -102,17 +102,25 @@ service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes 
 | 10 | A blockout replaced by another | Its deletion is logged | BUG 29 |
 | 11 | A drag that resets the confirmation | The missing space in the line | BUG 30 |
 | 14 | Arrival, by any path | **The visit's group note is not made** (BI/Appointments.cs:3417) | CLOSE (API): **not specified**: no operation that sets the arrival says that it makes the visit's group note, and `autonoteproccode` is not among its tables (the service's `on_arrival`) |
-| 35 | Save of a new appointment that was stored as its window opened | Edit Appointment is asked beside Create Appointment | CLOSE (API): Create alone for the user's own draft (`appt_edit.rs`, `Input::read`) |
-| 36 | A new appointment dropped from the pinboard; one of the Unscheduled List put where the schedule was double clicked | Move Appointment is asked; the program asks Create Appointment | CLOSE (API) |
+| 43 | Save of a new appointment that was stored as its window opened | Edit Appointment is asked beside Create Appointment | CLOSE (API): Create alone for the user's own draft (`appt_edit.rs`, `Input::read`) |
+| 44 | A new appointment dropped from the pinboard; one of the Unscheduled List put where the schedule was double clicked | Move Appointment is asked; the program asks Create Appointment | CLOSE (API) |
 | 31 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Appointment` is served | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 | 33 | A provider hidden, an employee deleted | The other computers read the schedule again; the employee's certifications go too, and nobody reports to the employee any more | BUG 35 |
 | 34 | A resize that ends at the length there was (the lower edge clicked, or dragged back) | Nothing is written; the program writes a row of the appointment's history and the line "Appointment resized from the appointment module." (`ControlApptPanel.cs:1250`) | BUG 37 |
+| 35 | A laboratory, an appointment view or a blockout changed | Its turnaround times, items and operatories that are the same keep their rows; the program deletes them all and writes them again. Nothing refers to such a row | BUG, found by the [trial](API-TRIAL.md) |
+| 36 | Edit Appointment closed with Cancel | The billing list is not signalled: nothing was saved. The program signals it at every close (F/FormApptEdit.cs, `FormApptEdit_FormClosing`) | BUG, as 40 of [procedures](MA-ROUTE-PROC.md#parity) |
+| 37 | Combine Operatories | The other computers are told that the appointments moved; the program tells them of the operatories only (F/FormOperatories.cs) | BUG, found by the trial |
+| 38 | Database Maintenance corrects appointments, schedules, operatories or appointment views | The other computers are told with the correction. The program tells them when the window closes, and only of the lists they keep, so not of appointments and schedules (F/FormDatabaseMaintenance.cs, `FormDatabaseMaintenance_FormClosing`) | BUG, found by the trial |
+| 39 | Database Maintenance corrects the order of planned appointments | The maintenance log calls it an update; the program calls it an insert (BI/DatabaseMaintenances.cs, `AppointmentPlannedDuplicateItemOrderPlanned`) | BUG, found by the trial |
+| 40 | The schedule window (Setup, Schedules) is closed after something was pasted, repeated or cleared | Each change has its line in the Audit Trail. The program adds one without a text when the window closes (F/FormSchedule.cs, `FormSchedule_FormClosing`) | BUG, found by the trial |
+| 41 | The first row of a planned appointment's history | The times arrived, seated and dismissed are the appointment's day at midnight, as those of any new appointment; the program leaves them empty in that row (`AppointmentL.CreatePlannedAppt`). No window shows them | BUG, found by the trial |
+| 42 | A new appointment | The program writes a row of `entrylog` beside the Audit Trail's line (BI/SecurityLogs.cs, `MakeLogEntry`); the API writes none | CLOSE (API), found by the trial |
 
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityAppointmentsTests`): 27, the message about completed procedures of another provider is shown once; 28, a refused break offers the broken procedure's window again with what was
 typed (when someone else changed the appointment meanwhile, its notes are shown to copy); 29, Combine Operatories, Update Provs on Future Appts and the 15 fixes of Database Maintenance go through `mergeOperatories`,
 `updateOperatoryAppointmentProviders` and `runAppointmentsMaintenanceCheck`. Bug 34, an appointment that was there and starts under another one, is fixed in the program too.
 
-Closed by the program on 2026-12-25: 37, a time is sent with the practice's offset, not the computer's, in every area ([API-CLOCK](API-CLOCK.md)); 38, the names in the log of Database Maintenance's check for hidden providers on appointment views are the
+Closed by the program on 2026-12-25: a time is sent with the practice's offset, not the computer's, in every area ([API-CLOCK](API-CLOCK.md)); the names in the log of Database Maintenance's check for hidden providers on appointment views are the
 service's own, and the program no longer looks for numbers in it.
 
 Closed by the API's round three (service `842ec40dd`), read in its code and used by the program already (`AppointmentsRoundThreeTests`):

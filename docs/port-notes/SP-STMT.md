@@ -117,6 +117,19 @@ Named differences:
   pending rows move and a row whose patient is its subscriber becomes Self; the ortho placement date override is kept unless unset (owner,
   2026-12-05); inventory ledger and awaiting rows follow the procedures. The capture recovery tests now make the merged state themselves.
 
+## Read, not run, in the API trial
+
+The API trial ([api-trial.md](../specs/api-trial.md)) does an action of staff twice, by the program's direct way and through the API, and compares every row. These
+operations of the area are not among its actions. Their only check is that both sides' code was read and compared, so nobody may take them for tried:
+
+| Operations | Why they are not run |
+|---|---|
+| `sendStatements`, `getStatementRun`, `getStatementRunFile`, `cancelWorkflowRun` | They print, e-mail or send; a trial sends nothing to anybody. |
+| `listStatementMailings`, `getStatementMailing`, `getStatementMailingDocument`, `markStatementMailingPrinted`, `markStatementMailingMailed`, `cancelStatementMailing` | New with the API: the program never had print batches, so there is no direct way to compare with; and a batch exists only after a send. |
+| `getStatementPdf`, and the PDF that `createStatementDocument` files | The API draws the PDF itself. The rows are compared, the file's bytes are not. |
+| `setEbillCredentials` | The program wrote the sign-ins into the table, the API writes them into its key store, on purpose. |
+| `getAgingRunProgress` | Only a question to the API; the run itself (`runAging`) is an action. |
+
 ## Tests
 
 The balance on the row: `StatementTests/StatementBalanceTests` (direct: one family, a super family, limited statements, an invoice, the windows' order; the e-mail of a limited statement, an invoice and a single patient's statement) and

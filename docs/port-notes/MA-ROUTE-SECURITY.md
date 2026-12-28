@@ -108,7 +108,7 @@ routed already ([procedures](MA-ROUTE-PROC.md)).
 
 ## Parity
 
-Read save by save against the program and the specification (`fa5e3f7`; from number 17 on `07fadf5`); the service has none of it yet, so it is read again when it has. Each difference has the verdict the [plan](../specs/api-migration.md) asks for. With the area
+Read save by save against the program and the specification (`fa5e3f7`; from number 17 on `07fadf5`), and from number 31 on found by the [trial](../specs/api-trial.md) of the service (`67266a27`; number 45 `0647a301`), which does every save in the windows on both sides. Each difference has the verdict the [plan](../specs/api-migration.md) asks for. With the area
 off nothing differs.
 
 | # | Save | Difference, routed | Verdict |
@@ -129,19 +129,34 @@ off nothing differs.
 | 17 | Edit Provider, Student Edit, Edit Clinic | All or nothing. The program saves the provider, the user, the numbers and the clinics one after another, and a clinic before its specialties and preferences; a failure between leaves some | BUG |
 | 18 | Edit Provider, supplemental IDs; Edit Clinic, specialties | Saved with the window's Save. The program saves an ID at once, also when Edit Provider is then cancelled | BUG |
 | 19 | Provider Setup | One line in the Audit Trail for a save that changed something. The program writes "Provider: ... edited." also when nothing did | BUG |
-| 20 | Clinics, Replication Setup | One line for each save. The program writes one, "Clinics" or "Replication setup.", whenever the window closes, also when nothing was changed | BUG |
+| 20 | Clinics, Replication Setup | One line for each save. The program writes one, "Clinics" or "Replication setup.", whenever the window closes, also when nothing was changed. Putting the numbers of the clinics' order right is a save of its own | BUG |
 | 22 | Student Edit, a new one | The user name offered, the next number, stays as shown. The program puts the number the provider then got in its place when it is another one (somebody else added a provider meanwhile) | CLOSE (API) |
 | 23 | Edit Provider | One who is deleted (merged) meanwhile is not changed. The program writes over it | BUG |
 | 24 | Edit Provider | Hidden clinics that the user may use and that the provider keeps are named after the save; of clinics the user may not use nothing is said. The program keeps them all and says nothing | BUG |
 | 25 | Clinics, Up and Down | A clinic that somebody else added meanwhile stops it, and the list is read again. The program gives two clinics the same place | BUG |
 | 26 | Values of a clinic | Somebody else's change of the same value stops the save | OWNER: ["Refuse with a message"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
-| 27 | Remove Old Data | A line for each part that was deleted, before it goes. The program writes one when it is done or stopped | CLOSE (API) |
+| 27 | Remove Old Data | A line that the deletion was started, before anything goes, and one with the number for each part that was deleted, both with the user. The program writes one line with the number when it is done or stopped | Decision of the move's lead (2026-12-27), on the list of intended differences that the owner sees before the release |
 | 28 | SSH host keys | While the API is away an unknown server is refused | OWNER: ["Unavailable until back"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
 | 29 | `DatesNoZeros` | Names a date of zeros in the Audit Trail and the maintenance log, and leaves it. The program writes it over | OWNER: their entries never change |
 | 30 | `PreferenceDateDepositsStarted` | The fix asks for Deposit Slips, as the preference does (`savePreferences`), and says so when it is missing | CLOSE (API) |
 | 16 | Oryx User Settings | The password box is empty and says that a password is stored; an empty box changes nothing | OWNER: [2026-12-25](../decisions/owner-questions.md#passwords-a-badge-oryx-and-duplicates-in-the-audit-trail-2026-12-25) |
+| 31 | Edit User, the providers' windows, deleting a user group | The other computers are told that the users changed only when they did. The program tells them also when nothing changed, when only a provider did, and when the deletion is refused | BUG |
+| 32 | Unlock, supplemental IDs, the provider for an unknown prescriber, Database Maintenance | The other computers are told. The program told them nothing, and they kept the old list until they were started again (supplemental IDs and students' colours are [fixed](#fixed-in-the-program-with-it)) | BUG |
+| 33 | Users made for providers and students, Dental School Setup, Billing Defaults and Sheet Defaults of a clinic | A line in the Audit Trail: the new user, the new default group, the changed values. The program writes none | BUG |
+| 34 | Permission tree, Set All | Every permission there is. The program also stores a row of the permission "None", which stands for nothing | BUG |
+| 35 | Edit Provider | Numbers are stored when there are any. The program stores an empty row of them for a provider who had none | BUG |
+| 36 | Clinics, Add | The new one is the last of all. The program counts only the clinics shown, so with hidden ones it comes before some | BUG |
+| 37 | `ClinicNumMissingInvalid`, `ProviderMissingFromDB` | Several missing ones are made in the order of their numbers. The program makes them in the order the database happens to give | BUG |
+| 38 | Edit User, Dental School Setup, Student Edit | The lines of one save in the Audit Trail come in the program's order: out of the old user group, then into the new one; the password, then the provider | CLOSE (API) |
+| 39 | Student Edit, a new one | No empty row of numbers is stored, as in the program | CLOSE (API) |
+| 40 | A user's settings | The signal names the user whose settings changed, as the program's does, so only that user's computers read them again | CLOSE (API) |
+| 41 | A new user, however made | `userod.AnesthProvType` is 0, as in the program, not the column's own default of 3 | CLOSE (API) |
+| 42 | Copy User | The other computers read the users' clinics again, as after the program's copy | CLOSE (API) |
+| 43 | Permission tree, Set All | The program's permissions 10200 to 10206 are among them | CLOSE (API) |
+| 44 | Edit Clinic, a new one | X-Charge's Auth Key, copied to it, is marked as high security, also when the practice's own row is not yet. The program copies the mark as it is | OWNER: [2026-12-22](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22) |
+| 45 | Edit Provider, of an old provider | A Blue Cross ID that is missing (NULL) stays so: no window shows or changes that number, and the save does not have it. The program writes an empty text over it with any other change; both read the same | BUG |
 
-BUG 14, OWNER 9 (rows 1, 2, 6, 12, 13, 16, 26, 28, 29), CLOSE by the API 4 (rows 14, 22, 27, 30), by the program 0, none open; what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
+BUG 22, OWNER 10 (rows 1, 2, 6, 12, 13, 16, 26, 28, 29, 44), CLOSE by the API 10 (rows 14, 22, 27, 30, 38 to 43), by the program 0, none open; what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
 user's name, is [refused by the program too](ANS-ACCESS.md#new-passwords); what was row 21, that Up and Down in Provider Setup need Provider Add or Provider Edit, the program asks too
 ([owner, 2026-12-25](../decisions/owner-questions.md#quarterly-charges-money-given-back-signatures-and-the-order-of-providers-2026-12-25); `ProviderSetup_UpAndDown_NeedProviderAddOrProviderEdit`). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
 
@@ -173,6 +188,12 @@ in its window. The tests of the fixes, and those of the review's findings, faile
 Gate of 2026-12-25, after the review and on `main` with LEGACY-LS4: a full build with analyzers and 29 suites, 7,659 tests, 7,477 passed, 182 skipped (galleries, devices), none failed. Among them:
 `OpenPmsApiTests` 2,883, 24 skipped of 2,907; `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 507, 98 skipped of 605; `ODOPTSTests` 357, 5 skipped of 362; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is
 shorter by two); `MiddleTierMockTests` 152; `NoHqTests` 147; `M2MISCTests` 102; `WindowChecksTests` 31, 48 skipped of 79.
+
+The second half, and what the review found, have theirs in the same way: `SecurityProvidersTests`, `SecurityClinicsTests` and the others of `~Security` in `OpenPmsApiTests` (98 together), and `SecurityRoutedSetupTests`, `SecurityRoutedWindowTests` and the
+access tests in `ODOPTSTests` (205, 3 skipped of 208). Without the fixes that followed the review 22 of them fail.
+
+Gate of 2026-12-26, with the second half and the owner's rules of 2026-12-25 on `main`: a full build with analyzers and 35 suites, 9,731 tests, 9,543 passed, 188 skipped (galleries, devices), none failed. Among them: `OpenPmsApiTests` 2,989, 24 skipped of
+3,013; `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 511, 100 skipped of 611; `ODOPTSTests` 394, 7 skipped of 401; `ProjectFileTests` 177, 1 skipped of 178; `MiddleTierMockTests` 152; `NoHqTests` 147; `WindowChecksTests` 31, 48 skipped of 79.
 
 Not driven against the stand-in: the buttons of Report Setup, Dashboard Setup and Task Inboxes, whose saves are tested. The pictures: `SecurityRoutedGallery` (`OPMS_ROUTE_SECURITY_GALLERY`), G-ROUTE-SECURITY, Oryx User
 Settings, and G-BADGE-PASSWORD, the window for a new password after a badge, at 100% and 150%.

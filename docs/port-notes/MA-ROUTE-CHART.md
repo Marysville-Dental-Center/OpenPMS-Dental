@@ -95,58 +95,65 @@ or a reload there, as today between two computers.
 
 Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below). The service was read again at `b716e25c` on 2026-12-25 (read, not run); what is to close by the API is written since, to be read again.
 
-| What | The program | Routed | Verdict |
-|---|---|---|---|
-| Someone else changed the same row or list since the window opened | the last save wins | refused, with a message | decision ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
-| The API does not answer | (the database is there) | the save is refused; what was entered stays, but for an orthodontic chart another user takes at that moment: its user is told that the changes could not be saved | decision ("Unavailable until back", the same day) |
-| Deleting vital signs or orthodontic hardware | no log line | one line each | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
-| A reconciled list | no log line | the usual added and edited lines | decision (the same) |
-| Merging allergies or medications | reminder rules and the "none" setting stay on the deleted one | moved | bug 5 |
-| Copy Previous | the skipped teeth twice | once | bug 7 |
-| Reconcile, the time stamp | every medication | the active ones | bug 27 |
-| Orthodontic chart: a new value, a deleted row | no log line | logged | bug 28 |
-| Add in the problem list while a problem is picked | no log line | `<name> added.` | bug 40 |
-| The RxNorm column of the medication list | takes a code another medication has | refused, as in the medication's window | bug 41 |
-| Vital signs, Pregnant ticked and then cancelled | the default definition stays in the problem list | nothing is added before Save | bug 45 |
-| A second DoseSpot number for a patient | two rows | the new one replaces the old one | bug 49 |
-| A date added to the orthodontic chart, then Cancel | an empty row stays | nothing is stored | bug 50 |
-| A problem or hardware list with gaps in its order | numbered when the window opens | with its next save; the order shown is the same | bug 51 |
-| A problem definition made on the way (reconcile, import, Other) | gets place 0 of the list | the last place | bug 52 |
-| The default pregnancy definition, when the code is of a system the list has no column for | made, without a code | not made | bug 53 |
-| An orthodontic column taken off one tab and deleted while another tab shows it | gone from both | stays on the other | bug 55 |
-| Database Maintenance, educational resources without a problem | the first definition there is, also a hidden one | the first that is not hidden | bug 57 |
-| The import window's line in the Audit Trail for an eForm | only that `''` changed to `(add)` | names what was added, in a line of its own; a sheet's is the program's | bug 61 |
-| Deleting a lab order or a medical lab's report | no log line | one line | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
-| Deleting a lab order that has images | which images it had stays in the database | goes with it; the images stay with the patient | bug 20 |
-| A CPT file with a line that is no code after the first code | stored as a code without a number | skipped | bug 63 |
-| A code that is twice in a CPT file | stored twice; every later import fails | once, with the last text | bug 64 |
-| A CPT import that is stopped | part of the codes, and their year counts as imported | nothing is imported; once the codes are on their way to the API it is finished | bug 65 |
-| CPT codes updated, the number shown | also texts that were left alone | what changed | bug 66 |
-| A CPT code without a year | gets `,2026` | `2026` | bug 67 |
-| A medical lab with files moved to another patient or deleted, where the images are in Dropbox or on an SFTP server (F/FormMedLabEdit.cs:470) | the files are moved and deleted there | refused, before anything is written (409 `store_not_folder`) | to close, by the API (6) |
-| `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
-| Audit Trail, every line | the words in the computer's language | English; dates and money have the computer's format | decision ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
-
-| Deleting a vaccine or an amendment | no log line | one line, under `EhrMeasureEventEdit` | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
-| Deleting a counted event from a list of an EHR window | no log line; from its own window, one | one line | bug 83 |
-| The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
-| Giving a sent summary of care its referral | goes with the Chart, on purpose | asks for Edit EHR Event | to close, by the API (8) |
-| The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
-| Scan in a new amendment without words | the amendment is stored | the service refuses one without words | to close, by the API (10) |
-| A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (12) |
-| Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which does not know it yet | to close, by the API (13) |
-| The text of a provider's EHR key | stored as typed | the service does not know it yet | to close, by the API (13) |
-| Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | to close, by the API (14) |
-| Deleting an evaluation | its rows stay, and its grading scale can never be deleted | with its rows | bug 15 |
-| Import of an eForm: an allergy or problem typed in other capitals than the patient's entry under Other | the patient has it already | added a second time | to close, by the API (15) |
-| Import of an eForm: a problem typed in more than 255 characters | stored | the import is refused | to close, by the API (16) |
-| A perio exam set to a day before the user's limit | saved | refused | to close, by the API (17) |
-| NewCrop: whom eRx was opened for | found by the time | mostly not found, so the first provider with that NPI | to close, by the API (18) |
-| Orthodontic chart: a signed row that another person edits | also "Signature modified." | that line only when the signature changed | bug 89 |
-| Orthodontic chart: today's only value emptied, then Cancel | the row is deleted | nothing changes | bug 90 |
-| A student's requirement the course no longer has | cannot be deleted; one it has can | both can | bug 17 |
-| The requirements of an appointment, when another user attached one meanwhile | detached | stays | bug 81 |
-| Cancel in a grading scale or an evaluation form after its grades or rows were changed | those changes stay | nothing is stored | bug 82 |
+| # | What | The program | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | Someone else changed the same row or list since the window opened | the last save wins | refused, with a message | decision ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| 2 | The API does not answer | (the database is there) | the save is refused; what was entered stays, but for an orthodontic chart another user takes at that moment: its user is told that the changes could not be saved | decision ("Unavailable until back", the same day) |
+| 3 | Deleting vital signs or orthodontic hardware | no log line | one line each | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
+| 4 | A reconciled list | no log line | the usual added and edited lines | decision (the same) |
+| 5 | Merging allergies or medications | reminder rules and the "none" setting stay on the deleted one | moved | bug 5 |
+| 6 | Copy Previous | the skipped teeth twice | once | bug 7 |
+| 7 | Reconcile, the time stamp | every medication | the active ones | bug 27 |
+| 8 | Orthodontic chart: a new value, a deleted row | no log line | logged | bug 28 |
+| 9 | Add in the problem list while a problem is picked | no log line | `<name> added.` | bug 40 |
+| 10 | The RxNorm column of the medication list | takes a code another medication has | refused, as in the medication's window | bug 41 |
+| 11 | Vital signs, Pregnant ticked and then cancelled | the default definition stays in the problem list | nothing is added before Save | bug 45 |
+| 12 | A second DoseSpot number for a patient | two rows | the new one replaces the old one | bug 49 |
+| 13 | A date added to the orthodontic chart, then Cancel | an empty row stays | nothing is stored | bug 50 |
+| 14 | A problem or hardware list with gaps in its order | with its next save | the same | closed: bug 51, fixed in the program too |
+| 15 | A problem definition made on the way (reconcile, import, Other) | gets place 0 of the list | the last place | bug 52 |
+| 16 | The default pregnancy definition, when the code is of a system the list has no column for | made, without a code | not made; the window then asks for a pregnancy problem, and the vital signs are saved once it has one | bug 53 |
+| 17 | An orthodontic column taken off one tab and deleted while another tab shows it | gone from both | stays on the other | bug 55 |
+| 18 | Database Maintenance, educational resources without a problem | the first definition there is, also a hidden one | the first that is not hidden | bug 57 |
+| 19 | The import window's line in the Audit Trail | for an eForm, only that `''` changed to `(add)`; the import's own time as the time of the last change | names what was added, in a line of its own; a sheet's text is the program's; neither has a time of a last change | bug 61 |
+| 20 | Deleting a lab order or a medical lab's report | no log line | one line | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
+| 21 | Deleting a lab order that has images | which images it had stays in the database | goes with it; the images stay with the patient | bug 20 |
+| 22 | A CPT file with a line that is no code after the first code | stored as a code without a number | skipped | bug 63 |
+| 23 | A code that is twice in a CPT file | stored twice; every later import fails | once, with the last text | bug 64 |
+| 24 | A CPT import that is stopped | part of the codes, and their year counts as imported | nothing is imported; once the codes are on their way to the API it is finished | bug 65 |
+| 25 | CPT codes updated, the number shown | also texts that were left alone | what changed | bug 66 |
+| 26 | A CPT code without a year | gets `2026` | the same | closed: bug 67, fixed in the program too |
+| 27 | A medical lab with files moved to another patient or deleted, where the images are in Dropbox or on an SFTP server (F/FormMedLabEdit.cs:470) | the files are moved and deleted there | refused, before anything is written (409 `store_not_folder`) | to close, by the API (6) |
+| 28 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
+| 29 | Audit Trail, every line | the words in the computer's language | English; dates and money have the computer's format | decision ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
+| 30 | Deleting a vaccine or an amendment | no log line | one line, under `EhrMeasureEventEdit` | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
+| 31 | Deleting a counted event from a list of an EHR window | one line | the same | closed: bug 83, fixed in the program too |
+| 32 | The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
+| 33 | Giving a sent summary of care its referral | goes with the Chart, on purpose | asks for Edit EHR Event | to close, by the API (8) |
+| 34 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
+| 35 | Scan in a new amendment without words | the amendment is stored | the service refuses one without words | to close, by the API (10) |
+| 36 | A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (12) |
+| 37 | Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which does not know it yet | to close, by the API (13) |
+| 38 | The text of a provider's EHR key | stored as typed | the service does not know it yet | to close, by the API (13) |
+| 39 | Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | to close, by the API (14) |
+| 40 | Deleting an evaluation | its rows stay, and its grading scale can never be deleted | with its rows | bug 15 |
+| 44 | Import of an eForm: an allergy or problem typed in other capitals than the patient's entry under Other | the patient has it already | added a second time | to close, by the API (15) |
+| 45 | Import of an eForm: a problem typed in more than 255 characters | stored | the import is refused | to close, by the API (16) |
+| 46 | A perio exam set to a day before the user's limit | saved | refused | to close, by the API (17) |
+| 47 | NewCrop: whom eRx was opened for | found by the time | mostly not found, so the first provider with that NPI | to close, by the API (18) |
+| 48 | Orthodontic chart: a signed row that another person edits | also "Signature modified." | that line only when the signature changed | bug 89 |
+| 49 | Orthodontic chart: today's only value emptied, then Cancel | the row is deleted | nothing changes | bug 90 |
+| 41 | A student's requirement the course no longer has | cannot be deleted; one it has can | both can | bug 17 |
+| 42 | The requirements of an appointment, when another user attached one meanwhile | detached | stays | bug 81 |
+| 43 | Cancel in a grading scale or an evaluation form after its grades or rows were changed | those changes stay | nothing is stored | bug 82 |
+| 50 | Database Maintenance corrects allergies, problems, medications or the chart's rows | the other computers are told when the window closes, and only of the lists they keep, so not of rows of a patient (`FormDatabaseMaintenance_FormClosing`) | they are told with the correction | bug, found by the [trial](API-TRIAL.md) |
+| 51 | A medication that comes into the practice's list on the way (typed, found by its code, reconciled) | the other computers are not told; a new one that is given up again, they are | they are told of the first and not of the second | bug, found by the [trial](API-TRIAL.md) |
+| 52 | A given vaccine is saved: its observations | deleted and written again under new numbers with every save | those that did not change stay | bug, found by the [trial](API-TRIAL.md); the same is seen |
+| 53 | A medical lab without files gets another patient | both patients' image folders are named, also where there is nothing to put in | only when a file is moved | bug, found by the [trial](API-TRIAL.md); the folder is named with the first image |
+| 54 | A medical lab without an action code is saved | stays empty | the same | closed: bug 93, found by the [trial](API-TRIAL.md), fixed in the program too |
+| 55 | The medical labs without a patient read again from their messages, once | no log line | one line with the numbers | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)): the old orders are deleted, as in 20 |
+| 56 | A medical lab without a status gets another provider | stays empty | the same | closed: bug 93, found by the [trial](API-TRIAL.md), fixed in the program too |
+| 57 | A vaccine, a manufacturer or a unit of the practice's lists is added, changed or deleted | the other computers are told | the same | closed: bug 127, found by the [trial](API-TRIAL.md), fixed in the program too |
 
 Bugs 43, 44, 46, 47, 48, 56 and 68 to 73 put a wrong record into a patient's chart, left one out or lost one; they are fixed in the program's direct code too, so they are no difference any more.
 

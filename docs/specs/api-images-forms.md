@@ -888,6 +888,13 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     (`ImagesInDatabase`); the other files of an import go on, and one that was cut says so when it is opened, exported or sent (its length is the column's) (`ImagesInDatabaseDbTests`). **API**: refuse it the same way.
 76. `DI/Documents.cs` `InsertMissing`: a file in the patient's folder whose name differed from its document's only in capitals was taken for a new one, so the image was in the chart twice, and deleting one took the
     other's file. **Fixed in the program**: in a folder such names are one file; in a cloud store they stay two (`StoredFileNameDbTests.AFileWhoseNameDiffersOnlyInCapitals_IsNotANewImage`, which fails without the fix).
+77. `OpenPmsDental/User Controls/ControlImageDisplay.cs` (flip, turn, crop, Size, Adjust, teeth): the line in the Audit Trail names no document (`FKey` 0), so the image's own trail lacks it. **Fixed in the API**, not in
+    the program: `updateDocument` and `placeMountImages` write the number.
+78. `OpenPmsDentalBusiness/Imaging/ImageTransfer.cs` `CopyDocument` (paste): the line of the new image is written before its description and type are stored, so a radiograph is "Photo Created", without its description.
+    **Fixed in the API**, not in the program: `copyImages` writes the line of the image as it is stored.
+79. `WpfControlsOD/Frms/FrmDocInfo.xaml.cs` (Item Info of a signed image): "Signed image edited" has the description from before the change. **Fixed in the API**, not in the program: both lines have the new one.
+80. `WpfControlsOD/Frms/FrmMountLayoutEdit.xaml.cs`, and the layout in Setup: Add puts a new slot above the mount, and Save stores it there, where nobody sees it whole. **Fixed with the move**: such a layout is not
+    saved, and the message names the slot and asks to drag it into the mount.
 
 Found in the tools that draw on an image (2026-12-26). The tests named are in `ImageDrawPermissionDbTests` unless another class is said, and fail without the fix:
 
@@ -952,6 +959,18 @@ Through the API, a change of an AI finding (its points, colour or place) is sent
      on 14 for the one on 3), and the dates of the last exam, cleaning and X-rays were looked for among the chosen codes only. **Fixed in the program**: by the procedures themselves
      (`StaticTextData.GetForChosenProcs`; `SecondaryInsStaticTextDbTests.ChosenProcedures_OnlyThemselves_AndTheRestAsWithoutAChoice`).
 110. `FormExamSheets`, Add: several exam sheets could be chosen, but only the last one opened and the others were dropped without a word. **Fixed in the program**: one is chosen at a time.
+
+What the program does otherwise than the API, found by the API's trial (2026-12-26). **Fixed with the move**, not in the program:
+
+92. `B/Bridges/Pearl/Pearl.cs`: `DateTChecked` of a request is never written.
+93. A slot whose `ItemOrder` is 0 has the mark of a text item (made by an earlier version): the program numbers it nowhere.
+94. `F/FormSheetFillEdit.cs`: OK writes `DateTSheetEdited` when nothing was changed; another computer that has the sheet open is then asked whether to write over a change that nobody made.
+95. `DI/ScreenGroups.cs` `Delete`: the `screenpat` rows of the group stay.
+96. `F/FormPatientForms.cs` (Copy): `DateTimeSig` of the original's signature stays on the copy, whose box is empty.
+97. eForm layouts: a duplicate, an import and a delete send no signal for the translations or the layouts, nor does a dashboard that is made from one of the old kind. As 22.
+98. `DI/Sheets.cs` `ClearFromTerminal`: Done in the kiosk sends no signal, so the Kiosk Manager of another computer goes on listing the patient's sheets.
+99. `ImagingCapture/Save` (X-ray, photo, unassigned capture): the slot is looked at when the session begins or before the save, not in the save, so an image that another computer put there meanwhile shares it with the new
+    one; the mount shows one of the two.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

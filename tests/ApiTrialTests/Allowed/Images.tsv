@@ -1,0 +1,213 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+A picture is described that somebody else described meanwhile	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Edited: * with description Mine with category *, PatNum=#, CompName=*		IMAGES 3
+A picture is described that somebody else described meanwhile	Value	document	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	IMAGES 3
+A picture is described that somebody else described meanwhile	Value	document	Description	Mine	Theirs	IMAGES 3
+A picture is described that somebody else described meanwhile	Said	said	2	Saved: True	Message [OK]: This image was changed on another computer. Close it and open it again to see the change. -> OK	IMAGES 3
+A picture is described that somebody else described meanwhile	Said	said	3		Saved: False	IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Added	securitylog		PermType=264, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Signature added: *, PatNum=#, CompName=*		IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Value	document	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Value	document	Note	My note	Their note	IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Value	document	Signature	*		IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Said	said	2	Saved: True	Message [OK]: This image was changed on another computer. Close it and open it again to see the change. -> OK	IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Said	said	3	The note: My note	Saved: False	IMAGES 3
+A picture is signed whose note somebody else changed meanwhile	Said	said	4		The note: Their note	IMAGES 3
+A mount is described that somebody else described meanwhile	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: Mine with category *, PatNum=#, CompName=*		IMAGES 3
+A mount is described that somebody else described meanwhile	Value	mount	Description	Mine	Theirs	IMAGES 3
+A mount is described that somebody else described meanwhile	Said	said	2	Saved: True	Message [OK]: This mount was changed on another computer. Close it and open it again to see the change. -> OK	IMAGES 3
+A mount is described that somebody else described meanwhile	Said	said	3		Saved: False	IMAGES 3
+A picture is imported into a slot that somebody else filled meanwhile	Added	document		DateCreated=*, MountItemNum=#, *		IMAGES 3
+A picture is imported into a slot that somebody else filled meanwhile	Added	securitylog		PermType=202, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Radiograph Created: *, PatNum=#, CompName=*		IMAGES 3
+A picture is imported into a slot that somebody else filled meanwhile	Said	said	1	New: *	Refused with ApiException: The slot has an image	IMAGES 3
+A slot is added to the layout of a mount, which is then closed	Added	mountitem		MountNum=#, *		IMAGES 5
+A slot is added to the layout of a mount, which is then closed	Said	said	3	Slots: 3	Slots: 2	IMAGES 5
+A slot is added to the layout of a mount and moved into it	Added	securitylog			PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: Two views with category *, PatNum=#, CompName=*	IMAGES 5
+A slot is moved and made smaller, its findings go along	Added	securitylog			PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: Two views with category *, PatNum=#, CompName=*	IMAGES 5
+Two slots change their order	Added	securitylog			PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: Two views with category *, PatNum=#, CompName=*	IMAGES 5
+An empty slot is deleted, and the mount made larger	Added	securitylog			PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: Two views with category *, PatNum=#, CompName=*	IMAGES 5
+The text in a mount is changed	Added	securitylog			PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: Two views with category *, PatNum=#, CompName=*	IMAGES 5
+The teeth of a picture are picked	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is flipped	Value	securitylog	FKey	0	#	IMAGES 33
+A picture on its side is flipped	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is turned to the left	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is turned to the right	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is turned upside down	Value	securitylog	FKey	0	#	IMAGES 33
+A signed picture is turned to the right	Value	securitylog	FKey	0	#	IMAGES 33
+The size window turns a picture a little	Value	securitylog	FKey	0	#	IMAGES 33
+The size window puts everything back	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is cropped	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is adjusted in its slot	Value	securitylog	FKey	0	#	IMAGES 33
+An adjusted picture is dragged to an empty slot	Value	securitylog	FKey	0	#	IMAGES 33
+A picture in a mount is flipped	Value	securitylog	FKey	0	#	IMAGES 33
+A picture in a mount is turned to the right	Value	securitylog	FKey	0	#	IMAGES 33
+A mount is deleted with its pictures and drawings	Deleted	imagedraw			MountNum=#, *	IMAGES 34
+A picture is copied and pasted beside the first	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with description First with category *	IMAGES 35
+A picture is pasted without its drawings	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with description First with category *	IMAGES 35
+A pasted picture is given up	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with description First with category *	IMAGES 35
+A picture is pasted into another patient's images	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with description First with category *	IMAGES 35
+A picture is pasted into a slot	Value	securitylog	LogText	Photo Created: * with category *	Radiograph Created: * with description Single with category *	IMAGES 35
+A signed picture is described	Value	securitylog	LogText	Signed image edited (Item Info): * with description First with category *	Signed image edited (Item Info): * with description Signed one with category *	IMAGES 36
+A picture is described that somebody else deleted meanwhile	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Edited: * with description Mine with category *		IMAGES 3
+A picture is described that somebody else deleted meanwhile	Said	said	2	Saved: True	Message [OK]: *deleted on another computer* -> OK	IMAGES 3
+A picture is described that somebody else deleted meanwhile	Said	said	3		Saved: True	IMAGES 3
+A slot is added to the layout of a mount and left above it	Added	mountitem		MountNum=#, *		IMAGES 29
+A slot is added to the layout of a mount and left above it	Said	said	3		Message [OK]: Slot * is above or left of the mount. Please drag it into the mount, then save again. -> OK	IMAGES 29
+A pasted picture is given up	Value	securitylog	LogText	Document Deleted: * with description First with category *	Document Deleted: * with description First with category *	IMAGES 13
+A picture that an interface left in a note is opened	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with category *	IMAGES 42
+A picture that an interface left in a note is opened	Value	securitylog	FKey	#	#	IMAGES 42
+A picture that an interface left in a note is opened	Added	document		*, PatNum=#, FileName=*		IMAGES 42
+A picture that an interface left in a note is opened	Deleted	document		*, PatNum=#, FileName=*, Note=_rawBase64_*		IMAGES 42
+The size window fits a picture into its slot	Value	securitylog	FKey	0	#	IMAGES 33
+The teeth of a picture and of its slot are picked	Value	securitylog	FKey	0	#	IMAGES 33
+A picture is taken out of a slot that somebody else moved meanwhile	Added	mountitem		MountNum=#, *ItemOrder=-1, *		IMAGES 3
+A picture is taken out of a slot that somebody else moved meanwhile	Value	document	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	IMAGES 3
+A picture is taken out of a slot that somebody else moved meanwhile	Value	document	MountItemNum	#	#	IMAGES 3
+A picture is taken out of a slot that somebody else moved meanwhile	Said	said	1	Taken out: True	Refused with ApiPreconditionFailedException: This image was changed on another computer. Close it and open it again to see the change.	IMAGES 3
+A mount is copied and pasted	Value	securitylog	LogText	Photo Created: * with category *	Radiograph Created: * with category *	IMAGES 35
+A mount is copied and pasted	Order	securitylog		PermType=202, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Photo Created: * with category *, PatNum=#, CompName=*, FKey=#	PermType=202, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Photo Created: * with category *, PatNum=#, CompName=*, FKey=#	IMAGES 46
+A mount is copied to another patient without its drawings	Value	securitylog	LogText	Photo Created: * with category *	Radiograph Created: * with category *	IMAGES 35
+A mount is moved to another patient	Order	securitylog		PermType=202, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document moved from patient **: * with category *, PatNum=#, CompName=*, FKey=#, DateTPrevious=#-#-# #:#:#	PermType=44, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document moved to patient *: * with category *, PatNum=#, CompName=*, FKey=#, DateTPrevious=#-#-# #:#:#	IMAGES 46
+An X-ray is taken into a slot that somebody else filled meanwhile	Value	securitylog	LogText	* Created: * with category *	* Created: * with description Recovered: Slot # (teeth #) with category *	IMAGES 41
+An X-ray is taken into a slot that somebody else filled meanwhile	Value	document	Description		Recovered: Slot # (teeth #)	IMAGES 41
+An X-ray is taken into a slot that somebody else filled meanwhile	Value	document	MountItemNum	#	#	IMAGES 41
+An X-ray is taken into a slot that somebody else filled meanwhile	Added	mountitem			MountNum=#, ItemOrder=-1, *	IMAGES 41
+A 16-bit X-ray is taken into a slot, its original goes to the category for originals	Value	securitylog	LogText	Radiograph Created: * with category *	Radiograph Created: * with description 16-bit original: Slot # (teeth #) with category *	IMAGES 35
+A photo is taken into a slot that somebody else filled meanwhile	Value	securitylog	LogText	* Created: * with category *	* Created: * with description Recovered: Slot # (teeth #) with category *	IMAGES 41
+A photo is taken into a slot that somebody else filled meanwhile	Value	document	Description		Recovered: Slot # (teeth #)	IMAGES 41
+A photo is taken into a slot that somebody else filled meanwhile	Value	document	MountItemNum	#	#	IMAGES 41
+A photo is taken into a slot that somebody else filled meanwhile	Added	mountitem			MountNum=#, ItemOrder=-1, *	IMAGES 41
+A photo is taken into a slot that somebody else filled meanwhile	Said	said	1	In its place: True	In its place: False	IMAGES 41
+A photo is taken into a slot that somebody else filled meanwhile	Said	said	2	Not as planned because: 	Not as planned because: The photo was saved but not placed in its slot, which has an image already: it is unmounted.	IMAGES 41
+A video is recorded	Value	securitylog	LogText	Document Created: * with category *	Document Created: * with description Video #:# with category *	IMAGES 35
+An unassigned capture whose slot has an image by now	Value	securitylog	LogText	* Created: * with category *	* Created: * with description Recovered: Slot # (teeth #) with category *	IMAGES 41
+An unassigned capture is filed for another patient	Value	securitylog	LogText	Radiograph Created: * with category *	Radiograph Created: * with description Reassigned capture with category *	IMAGES 35
+The analysis answers with findings	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+The analysis answers for an X-ray in a mount	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+The analysis answers with findings, one of which has no points	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+The analysis finds nothing	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+The analysis refuses the image	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+The analysis cannot be asked for its answer	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+An image is sent to the analysis	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+An image is sent again after its upload failed	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+The upload to the analysis fails	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
+A new sheet of the program's own registration form is saved	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+A sheet is opened and saved unchanged	Value	sheet	DateTSheetEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 33
+A signed sheet is unlocked and changed: the signature goes	Value	securitylog	LogText	Consent from #/#/#	Consent from #/#/#, signatures cleared	FORMS 15
+A signed sheet is unlocked, changed and signed again	Value	securitylog	LogText	Consent from #/#/#	Consent from #/#/#, signatures cleared	FORMS 15
+An exam sheet is saved and stays open	Added	securitylog			PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Exam from #/#/#, PatNum=#, CompName=*	FORMS 7
+An exam sheet is saved, changed and saved again	Added	securitylog			PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Exam from #/#/#, PatNum=#, CompName=*	FORMS 7
+A sheet is copied	Value	sheetfield	DateTimeSig	#-#-# #:#:#	0001-01-01 00:00:00	FORMS 35
+A sheet is changed whose layout puts a copy into Imaging	Order	securitylog		PermType=202, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Created: * with description PatientForm* with category *, PatNum=#, CompName=*, FKey=#	PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Consent from #/#/#, PatNum=#, CompName=*	FORMS 38
+Two new sheets go to the kiosk	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+Two new sheets go to the kiosk	Added	securitylog			PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=* from #/#/#, PatNum=#, CompName=*	FORMS 11
+A sheet is signed on another computer while the patient fills it in	Added	securitylog		PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Consent from #/#/#, PatNum=#, CompName=*		FORMS 5
+A sheet is signed on another computer while the patient fills it in	Value	sheet	DateTSheetEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Value	sheetfield	FieldValue	Written after the signature	None that are known	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Value	sheetfield	DateTimeSig	0001-01-01 00:00:00	#-#-# #:#:#	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Value	sheetfield	FieldValue		*	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Signal	signalod		FKeyType=Undefined, IType=74		FORMS 5
+A sheet is signed on another computer while the patient fills it in	Said	said	2	Closed with: OK	Message [OK]: The sheet is signed -> OK	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Said	said	3	The signature of sig1: none	Closed with: None	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Said	said	4	The signature of sig2: none	The signature of sig1: valid	FORMS 5
+A sheet is signed on another computer while the patient fills it in	Said	said	5		The signature of sig2: none	FORMS 5
+The Treatment Finder keeps the letters it printed	Added	securitylog			PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Patient Letter from #/#/#, PatNum=#, CompName=*	FORMS 11
+A referral letter with the finished procedures is kept as a PDF	Added	sheetfield		SheetNum=#, FieldType=9, FieldName=sig1, *		FORMS 12
+A sheet is deleted	Value	sheet	DateTSheetEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 32
+A sheet that is in the kiosk is deleted	Value	sheet	DateTSheetEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 32
+A new eForm is filled in and saved	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+The answers of an eForm are changed	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+The answers of an eForm are changed	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm is signed	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm is signed	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm's description is changed	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm's description is changed	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm is opened and saved unchanged	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm is opened and saved unchanged	Added	securitylog		PermType=259, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=EForm: Health history from #/#/#, PatNum=#, CompName=*		FORMS 24
+An eForm is opened and saved unchanged	Value	eform	DateTEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 24
+An eForm is opened and saved unchanged	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm goes to another patient	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm goes to another patient	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm is saved and kept as an image	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm is saved and kept as an image	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm that somebody else changed is saved over	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm that somebody else changed is saved over	Deleted	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 6
+An eForm that somebody else deleted is saved	Added	eformfield		EFormNum=#, PatNum=#,*ValueLabel=*		FORMS 13
+An eForm that somebody else deleted is saved	Added	securitylog		PermType=259, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=EForm: Health history from #/#/#, PatNum=#, CompName=*		FORMS 13
+An eForm that somebody else deleted is saved	Said	said	1	Saved: True	Message [OK]: This eForm was deleted on another computer. -> OK	FORMS 13
+An eForm that somebody else deleted is saved	Said	said	2	The eForm: gone	Saved: False	FORMS 13
+An eForm that somebody else deleted is saved	Said	said	3		The eForm: gone	FORMS 13
+A sheet layout of the program is copied	Signal	signalod			FKeyType=Undefined, IType=31	FORMS 8
+The medical history of the program is copied, with its warning	Signal	signalod			FKeyType=Undefined, IType=31	FORMS 8
+A sheet layout is duplicated	Signal	signalod			FKeyType=Undefined, IType=31	FORMS 8
+A sheet layout that somebody else changed is saved	Value	sheetdef	Description	Mine	Theirs	FORMS 2
+A sheet layout that somebody else changed is saved	Value	sheetdef	RevID	0	1	FORMS 2
+A sheet layout that somebody else changed is saved	Value	sheetfielddef	TabOrderMobile	#	0	FORMS 2
+A sheet layout that somebody else changed is saved	Said	said	2	Closed with: OK	Message [OK]: This sheet layout was changed on another computer. Close it and open it again to see the change. -> OK	FORMS 2
+A sheet layout that somebody else changed is saved	Said	said	3		Closed with: Cancel	FORMS 2
+A dashboard of the old kind is opened	Signal	signalod			FKeyType=Undefined, IType=31	FORMS 36
+A field is added to an eForm layout, which is then given up	Added	eformfielddef		SpaceBelow=-1, SpaceToRight=-1		FORMS 10
+An eForm layout with translations is duplicated	Added	languagepat			Language=spa, Translation=*, EFormFieldDefNum=#	FORMS 9
+An eForm layout with translations is duplicated	Signal	signalod			FKeyType=Undefined, IType=41	FORMS 36
+An eForm layout is deleted	Signal	signalod			FKeyType=Undefined, IType=41	FORMS 36
+An eForm layout that somebody else changes meanwhile is saved	Value	eformdef	Description	Mine	Theirs	FORMS 2
+An eForm layout that somebody else changes meanwhile is saved	Value	eformdef	RevID	0	1	FORMS 2
+An eForm layout that somebody else changes meanwhile is saved	Signal	signalod		FKeyType=Undefined, IType=31		FORMS 2
+An eForm layout that somebody else changes meanwhile is saved	Said	said	3		Message [OK]: This eForm layout was changed on another computer. Close it and open it again to see the change. -> OK	FORMS 2
+Two eForm layouts are imported, and a file that is none	Signal	signalod			FKeyType=Undefined, IType=31	FORMS 36
+A screening group is deleted with its screenings	Deleted	screenpat			PatNum=#, ScreenGroupNum=#, PatScreenPerm=1	FORMS 34
+The description of a chart letter that somebody else changed is saved	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Chart Letter: Chart letter properties changed, Mine (*), PatNum=#, CompName=*, FKey=#		FORMS 2
+The description of a chart letter that somebody else changed is saved	Value	document	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	FORMS 2
+The description of a chart letter that somebody else changed is saved	Value	document	Description	Mine	Theirs	FORMS 2
+The description of a chart letter that somebody else changed is saved	Said	said	2		Message [OK]: This chart letter was changed on another computer. Close it and open it again to see the change. -> OK	FORMS 2
+The word processor saves a chart letter that is too old to change	Added	document		Description=Letter to the school, *ChartLetterStatus=1, *		FORMS 25
+The word processor saves a chart letter that is too old to change	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Chart Letter: Chart letter edited, new version *, PatNum=#, CompName=*, FKey=#		FORMS 25
+The word processor saves a chart letter that is too old to change	Value	document	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	FORMS 25
+The word processor saves a chart letter that is too old to change	Value	document	ChartLetterStatus	2	1	FORMS 25
+The word processor saves a chart letter that is too old to change	Said	said	1	Another version: *	Refused with ApplicationException: The user who opened this letter may not edit it any more: the permission, or its date limit.	FORMS 25
+The word processor saves a chart letter that is too old to change	Said	said	2	Signed: False		FORMS 25
+A chart letter is copied to Imaging	Value	securitylog	LogText	Document Created: * with category *	Document Created: * with description Chart Letter - Letter to the school with category *	IMAGES 35
+The EOB of a payment is deleted while another program reads it	File	eobattach	FileName	left	deleted	FORMS 14
+Database Maintenance fixes CreateDocumentsFromBase64Notes	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with category *	IMAGES 42
+Database Maintenance fixes CreateDocumentsFromBase64Notes	Value	securitylog	FKey	#	#	IMAGES 42
+Database Maintenance fixes CreateDocumentsFromBase64Notes	Added	document		*, PatNum=#, FileName=*		IMAGES 42
+Database Maintenance fixes CreateDocumentsFromBase64Notes	Deleted	document		*, PatNum=#, FileName=*, Note=_rawBase64_*		IMAGES 42
+An old picture is deleted	Added	securitylog			PermType=44, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Deleted: *, PatNum=#, CompName=*	IMAGES 43
+The teeth of an old slot are changed	Added	securitylog			PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Mount Edited: * with category *, PatNum=#, CompName=*	IMAGES 5
+The teeth of an old slot are changed	Value	mountitem	ItemOrder	#	#	IMAGES 45
+An old sheet is deleted	Value	sheet	DateTSheetEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 32
+The description of an old eForm is changed	Value	eform	Status	2	3	FORMS 39
+An old screening is opened and saved	Value	screen	Birthdate	0001-01-01	0000-00-00	FORMS 40
+Two people describe one picture	Value	document	Description	*	*	IMAGES 3
+Two people describe one picture	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Edited: *, PatNum=#, CompName=*		IMAGES 3
+Two people describe one picture	Said	said	1	*	*Message [OK]: This image was changed on another computer. Close it and open it again to see the change. -> OK*	IMAGES 3
+One describes a picture while another turns it	Value	document	DegreesRotated	90	0	IMAGES 3
+One describes a picture while another turns it	Value	document	Description	One	First	IMAGES 3
+One describes a picture while another turns it	Value	securitylog	FKey	0	#	IMAGES 33
+One describes a picture while another turns it	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Edited: *, PatNum=#, CompName=*		IMAGES 3
+One describes a picture while another turns it	Said	said	1	*	*Message [OK]: This image was changed on another computer. Close it and open it again to see the change. -> OK*	IMAGES 3
+One takes a picture out of its slot while another turns it	Value	securitylog	FKey	0	#	IMAGES 33
+One takes a picture out of its slot while another turns it	Value	document	DegreesRotated	90	0	IMAGES 3
+One takes a picture out of its slot while another turns it	Added	securitylog		PermType=89, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Document Edited: *, PatNum=#, CompName=*		IMAGES 3
+One takes a picture out of its slot while another turns it	Said	said	1	*	*Message [OK]: This image was changed on another computer. Close it and open it again to see the change. -> OK*	IMAGES 3
+Two X-rays are taken for one slot	Value	securitylog	LogText	* Created: * with category *	* Created: * with description Recovered: Slot # (teeth #) with category *	IMAGES 41
+Two X-rays are taken for one slot	Value	document	Description		Recovered: Slot # (teeth #)	IMAGES 41
+Two X-rays are taken for one slot	Value	document	MountItemNum	#	#	IMAGES 41
+Two X-rays are taken for one slot	Added	mountitem			MountNum=#, ItemOrder=-1, *	IMAGES 41
+Two save one sheet, each another answer	Added	securitylog		PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Consent from #/#/#, PatNum=#, CompName=*		FORMS 3
+Two save one sheet, each another answer	Said	said	1	*	*Message [OK]: This sheet was changed on another computer. Close it and open it again to see the change. -> OK*	FORMS 3
+Two save one sheet, each another answer	Said	said	1	*	*Message [OK, Cancel]: There have been changes to this sheet since it was loaded.*	FORMS 3
+Two save one eForm	Said	said	1	*	*Message [OK, Cancel]: There have been changes to this form since it was loaded.*	FORMS 3
+Two people save one screening group	Added	screenpat			PatNum=#, ScreenGroupNum=#, PatScreenPerm=1	FORMS 3
+Two people save one screening group	Said	said	1	*	*Message [OK]: This screening group was changed on another computer. Close it and open it again to see the change. -> OK*	FORMS 3
+Two save one eForm	Value	eformfield	ValueString			FORMS 23
+The kiosk is done with a patient's sheets	Signal	signalod			FKeyType=Undefined, IType=74	FORMS 37
+A sheet layout that is the default for prescriptions is deleted	Signal	signalod		FKeyType=Undefined, IType=31		FORMS 41
+One signs a sheet while the other deletes it	Value	sheetfield	FieldValue	*		FORMS 3
+One signs a sheet while the other deletes it	Value	sheetfield	DateTimeSig	*	0001-01-01 00:00:00	FORMS 3
+One signs a sheet while the other deletes it	Added	securitylog		PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Consent from #/#/#, PatNum=#, CompName=*		FORMS 3
+One signs a sheet while the other deletes it	Said	said	1	*	*Message [OK]: This sheet was changed on another computer. Close it and open it again to see the change. -> OK*	FORMS 3
+One signs a sheet while the other deletes it	Value	sheet	IsDeleted	1	0	FORMS 3
+One signs a sheet while the other deletes it	Added	securitylog		PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Consent deleted from #/#/#, PatNum=#, CompName=*		FORMS 3
+One deletes a picture while another moves it to another patient	Said	said	1	*	*Not moved because: An image was changed on another computer. The list has been refreshed; nothing was changed.*	IMAGES 3
+One deletes a picture while another moves it to another patient	Said	said	1	*	*This image was changed on another computer.*	IMAGES 3
+A video is trimmed at its start	Value	securitylog	LogText	Video trimmed: * plays #:# to #:#	Video trimmed: * plays #:# to the end	IMAGES 22
+The EOB of a payment is deleted while another program reads it	File	file		added, *: EOBs/*		FORMS 14

@@ -1,0 +1,28 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+A laboratory is deleted	Deleted	labturnaround			LaboratoryNum=#, Description=Crown, DaysPublished=#, DaysActual=#	APPT 9
+A new appointment is given up	Signal	signalod		FKeyType=Undefined, IType=111		APPT 36
+The schedule of a provider's day is cleared	Added	securitylog			PermType=12, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Schedule cleared for *	APPT 7
+The schedule of a day is pasted on the day after	Added	securitylog		PermType=12, UserNum=#, LogDateTime=#-#-# #:#:#, CompName=*		APPT 40
+A planned appointment is made	Value	histappointment	DateTimeArrived	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
+A planned appointment is made	Value	histappointment	DateTimeSeated	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
+A planned appointment is made	Value	histappointment	DateTimeDismissed	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
+A planned appointment is given up	Value	histappointment	DateTimeArrived	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
+A planned appointment is given up	Value	histappointment	DateTimeSeated	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
+A planned appointment is given up	Value	histappointment	DateTimeDismissed	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
+Two operatories are merged	Signal	signalod			FKeyType=Undefined, IType=68	APPT 37
+Database Maintenance fixes AppointmentsEndingOnDifferentDay	Signal	signalod			FKeyType=Undefined, IType=68	APPT 38
+Database Maintenance fixes AppointmentPlannedDuplicateItemOrderPlanned	Signal	signalod			FKeyType=Undefined, IType=68	APPT 38
+Database Maintenance fixes OperatoryInvalidReference	Signal	signalod			FKeyType=Undefined, IType=27	APPT 38
+Database Maintenance fixes ProviderHiddenOnAppointmentView	Signal	signalod			FKeyType=Undefined, IType=6	APPT 38
+Database Maintenance fixes ScheduleOpsInvalidScheduleNum	Signal	signalod			FKeyType=Undefined, IType=85	APPT 38
+Database Maintenance fixes SchedulesBlockoutStopBeforeStart	Signal	signalod			FKeyType=Undefined, IType=85	APPT 38
+Database Maintenance fixes SchedulesDeleteDuplicateBlockouts	Signal	signalod			FKeyType=Undefined, IType=85	APPT 38
+Database Maintenance fixes SchedulesDeleteHiddenProviders	Signal	signalod			FKeyType=Undefined, IType=85	APPT 38
+Database Maintenance fixes AppointmentPlannedDuplicateItemOrderPlanned	Value	dbmlog	ActionType	0	1	APPT 39
+Database Maintenance fixes SchedulesDeleteShort	Signal	signalod			FKeyType=Undefined, IType=85	APPT 38
+Database Maintenance fixes SchedulesDeleteProvClosed	Signal	signalod			FKeyType=Undefined, IType=85	APPT 38
+Database Maintenance fixes UnscheduledApptsWithInvalidOpNum	Signal	signalod			FKeyType=Undefined, IType=68	APPT 38
+A completed one is sent to the Unscheduled List	Added	securitylog		PermType=26, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*Sent to Unscheduled List*		APPT 3
+A completed one is sent to the Unscheduled List	Added	securitylog			PermType=96, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*Sent to Unscheduled List*	APPT 3
+A completed one is broken	Added	securitylog		PermType=27, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*		APPT 3
+A completed one is broken	Added	securitylog			PermType=96, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*	APPT 3

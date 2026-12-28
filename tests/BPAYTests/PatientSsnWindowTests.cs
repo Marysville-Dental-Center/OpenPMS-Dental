@@ -1,4 +1,4 @@
-// A Social Security number typed or pasted as a mask in Edit Patient Information (bug 45 of docs/specs/api-patients.md): the save says so and stores nothing. Synthetic data only.
+// A Social Security number typed or pasted as a mask in Edit Patient Information (bug 50 of docs/specs/api-patients.md): the save says so and stores nothing. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

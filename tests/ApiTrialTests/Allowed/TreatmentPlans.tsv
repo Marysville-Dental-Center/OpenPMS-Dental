@@ -1,0 +1,61 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("TP 2").
+A patient gets a discount plan and the plans follow	Added	securitylog			PermType=38,*	TP 2
+A new inactive plan is made with one procedure	Added	securitylog			PermType=38,*	TP 2
+A new plan is made and is the active one at once	Added	securitylog			PermType=38,*	TP 2
+The heading, the note and the type of the active plan are changed	Added	securitylog			PermType=38,*	TP 2
+A procedure is taken off the active plan	Added	securitylog			PermType=38,*	TP 2
+A scheduled procedure cannot be taken off the active plan	Added	securitylog			PermType=38,*	TP 2
+A procedure is put on an inactive plan beside the active one	Added	securitylog			PermType=38,*	TP 2
+An inactive plan is made the active one	Added	securitylog			PermType=38,*	TP 2
+The Unassigned procedures become the active plan	Added	securitylog			PermType=38,*	TP 2
+An inactive plan is made the active one while a visit of its treatment is complete	Added	securitylog			PermType=38,*	TP 2
+An inactive plan is deleted	Added	securitylog			PermType=38,*	TP 2
+The note of the active plan is written in the module	Added	securitylog			PermType=38,*	TP 2
+The usual note is changed, and on the plans that have it	Added	securitylog			PermType=38,*	TP 2
+The note of the active plan is changed at one desk and its heading at another	Added	securitylog			PermType=38,*	TP 2
+The heading of an old plan is changed	Added	securitylog			PermType=38,*Edit TP: Heading of *	TP 2
+The patient signs one of two saved plans	Added	treatplandecline			*	TP 1
+The patient signs one of two saved plans	Value	treatplan	TPStatus	1	2	TP 1
+The patient signs one of two saved plans	Value	treatplan	TPStatus	2	1	TP 1
+The patient signs one of two saved plans	Value	procedurelog	ProcStatus	*	*	TP 1
+The patient signs one of two saved plans	Value	treatplan	Heading	Active Treatment Plan	Inactive Treatment Plan	TP 1
+The patient signs one of two saved plans	Value	treatplan	Heading	Inactive Treatment Plan	Active Treatment Plan	TP 1
+The patient signs one of two saved plans	Value	treatplan	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	TP 1
+The patient signs one of two saved plans	Value	procedurelog	Priority	*	0	TP 1
+The patient signs one of two saved plans	Value	procedurelog	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	TP 1
+The note of the active plan is changed at two desks	Value	treatplan	Note	Written at this desk.	Written at the other desk	TP 3
+The note of the active plan is changed at two desks	Value	treatplan	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	TP 3
+The note of the active plan is changed at two desks	Said	said	1	Closed with: OK	Message [*	TP 3
+The note of the active plan is changed at two desks	Said	said	2		Closed with: None	TP 3
+The heading of a saved plan is changed at two desks	Value	treatplan	Heading	Option A	Option B	TP 3
+The heading of a saved plan is changed at two desks	Value	treatplan	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	TP 3
+The heading of a saved plan is changed at two desks	Added	securitylog		PermType=38,*		TP 3
+The heading of a saved plan is changed at two desks	Said	said	1	Closed with: OK	Message [*	TP 3
+The heading of a saved plan is changed at two desks	Said	said	2		Closed with: None	TP 3
+The amount of a row is changed at two desks	Value	proctp	PatAmt	500	450	TP 3
+The amount of a row is changed at two desks	Value	proctp	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	TP 3
+The amount of a row is changed at two desks	Added	securitylog		PermType=38,*		TP 3
+The amount of a row is changed at two desks	Said	said	1	Closed with: OK	Message [*	TP 3
+The amount of a row is changed at two desks	Said	said	2		Closed with: None	TP 3
+An inactive plan is deleted	Deleted	treatplanattach			*	TP 6
+An inactive plan is deleted that was made active at another desk	Deleted	treatplan		*		TP 7
+An inactive plan is deleted that was made active at another desk	Said	said	1	Closed with: OK	Message [*Cannot delete active treatment plan.*	TP 7
+An inactive plan is deleted that was made active at another desk	Said	said	2		Closed with: None	TP 7
+A lab fee is on no plan, its procedure on an inactive one	Added	treatplan		*		TP 9
+A lab fee is on no plan, its procedure on an inactive one	Value	treatplanattach	TreatPlanNum	#	#	TP 9
+A saved plan has no presenter any more	Added	securitylog			PermType=123,*	TP 10
+The active plan is saved after its note and type were changed elsewhere	Value	treatplan	Note	*	Changed at the other desk	TP 11
+The active plan is saved after its note and type were changed elsewhere	Value	treatplan	TPType	0	1	TP 11
+The patient signs and the copy cannot be made	Said	said	2	Save broke: The disk is full.	Plans in the list: #	TP 12
+The patient signs and the copy cannot be made	Said	said	3	Plans in the list: #	The patient's signature: valid	TP 12
+The patient signs and the copy cannot be made	Said	said	4	The patient's signature: valid	The practice's signature: none	TP 12
+The patient signs and the copy cannot be made	Said	said	5	The practice's signature: none		TP 12
+The patient signs and the copy cannot be made	Added	securitylog			PermType=38,*Sign TP*	TP 12
+The patient signs and the copy cannot be made	Added	securitylog			*Document Created*	TP 12
+The patient signs and the copy cannot be made	Added	document			*	TP 12
+The patient signs and the copy cannot be made	Value	treatplan	DocNum	0	*	TP 12
+The patient signs and the copy cannot be made	Value	patient	ImageFolder		*	TP 12
+The patient signs and the copy cannot be made	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	TP 12
+Database Maintenance fixes TreatPlanOrphanedProcTps	Added	treatplan		*		TP 13
+Database Maintenance fixes TreatPlanOrphanedProcTps	Said	said	1	The window's text: Treatment Plans with orphaned proctps fixed: 3*	The window's text: Treatment Plans with orphaned proctps fixed: 2*	TP 13
+The prognosis of an old row of a saved plan is changed	Value	proctp	Discount	0.01	0.005	TP 20

@@ -1,0 +1,35 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+An account is saved that somebody changed meanwhile	Value	account	Description	Example Rent and Water	Example Rent	ACCT 1
+An account is saved that somebody changed meanwhile	Said	said	2	Saved: True	Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK	ACCT 1
+An account is saved that somebody changed meanwhile	Said	said	3		Saved: False	ACCT 1
+A transaction's document is taken off, then Cancel	Value	transaction	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	ACCT 14
+A transaction's document is taken off, then Cancel	Value	transaction	TransactionInvoiceNum	0	#	ACCT 14
+A transaction's document is taken off, then Cancel	Deleted	transactioninvoice		FileName=example.txt, InvoiceData=AQID		ACCT 14
+A transaction's document is taken off, then Cancel	Added	transactioninvoice		FileName=example.txt, InvoiceData=AQID		ACCT 14
+A transaction's document is taken off, then Cancel	Value	transaction	TransactionInvoiceNum	#	#	ACCT 14
+A transaction is saved that somebody changed meanwhile	Added	securitylog		PermType=31, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=#/#/# Checking Account $52.50, CompName=*, FKey=#, DateTPrevious=#-#-# #:#:#		ACCT 1
+A transaction is saved that somebody changed meanwhile	Value	journalentry	DebitAmt	52.5	0	ACCT 1
+A transaction is saved that somebody changed meanwhile	Value	journalentry	CreditAmt	0	40	ACCT 1
+A transaction is saved that somebody changed meanwhile	Value	journalentry	Memo	Example note	From the other desk	ACCT 1
+A transaction is saved that somebody changed meanwhile	Value	journalentry	DebitAmt	0	40	ACCT 1
+A transaction is saved that somebody changed meanwhile	Value	journalentry	CreditAmt	52.5	0	ACCT 1
+A transaction is saved that somebody changed meanwhile	Said	said	2	Closed with: OK	Message [OK]: This transaction was changed on another computer. Close it and open it again to see the change. -> OK	ACCT 1
+A transaction is saved that somebody changed meanwhile	Said	said	3	Checking Account: -#.#	Closed with: Cancel	ACCT 1
+A transaction is saved that somebody changed meanwhile	Said	said	4	Debits and credits of the transaction: 52.50 and 52.50	Checking Account: -#.#	ACCT 1
+A transaction is saved that somebody changed meanwhile	Said	said	5		Debits and credits of the transaction: 40.00 and 40.00	ACCT 1
+A reconcile is locked, then Cancel	Value	journalentry	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	ACCT 15
+A reconcile is locked, then Cancel	Value	journalentry	ReconcileNum	0	#	ACCT 15
+An account of the deposits is taken off the setup	Signal	signalod		FKeyType=Undefined, IType=38		ACCT 43
+The lock date of accounting is saved without a change	Added	securitylog		PermType=24, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Accounting Lock Changed, CompName=*		ACCT 20
+A deposit makes its entries	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 49
+A transaction is deleted beside a reconcile that clears it	Added	journalentry			TransactionNum=#, AccountNum=#, DateDisplayed=#-#-#, CreditAmt=40, Memo=Example note, Splits=Example Rent, ReconcileNum=#, SecUserNumEntry=#, SecDateTEntry=#-#-# #:#:#, SecUserNumEdit=#, SecDateTEdit=#-#-# #:#:#	ACCT 1
+A transaction is deleted beside a reconcile that clears it	Added	journalentry			TransactionNum=#, AccountNum=#, DateDisplayed=#-#-#, DebitAmt=40, Memo=Example note, Splits=Checking Account, SecUserNumEntry=#, SecDateTEntry=#-#-# #:#:#, SecUserNumEdit=#, SecDateTEdit=#-#-# #:#:#	ACCT 1
+A transaction is deleted beside a reconcile that clears it	Added	securitylog		PermType=31, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Deleted: #/#/# Checking Account, Example Rent. $40.00, CompName=*		ACCT 1
+A transaction is deleted beside a reconcile that clears it	Added	transaction			DateTimeEntry=#-#-# #:#:#, UserNum=#, SecUserNumEdit=#, SecDateTEdit=#-#-# #:#:#	ACCT 1
+An entry is cleared that another reconcile cleared meanwhile	Value	journalentry	ReconcileNum	#	#	ACCT 16
+An entry is cleared that another reconcile cleared meanwhile	Value	reconcile	EndingBal	-55	-40	ACCT 16
+An entry is cleared that another reconcile cleared meanwhile	Said	said	2	Closed with: OK	Message [OK]: Another reconciliation has cleared one of these entries meanwhile. -> OK	ACCT 16
+An entry is cleared that another reconcile cleared meanwhile	Said	said	3		Closed with: Cancel	ACCT 16
+A transaction is deleted beside a reconcile that clears it	Said	said	1	Entries that a reconcile cleared of no transaction: 0	Entries that a reconcile cleared of no transaction: 0; Message [OK]: This transaction was changed on another computer. Close it and open it again to see the change. -> OK	ACCT 1
+A cash payment makes its entries	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+A cash payment makes its entries	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 25.00, PatNum=#, CompName=*	PermType=15, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment created for patient *# with payment type 'Cash', clinic 'HARBOR', amount '$25.00', PatNum=#, CompName=*	LEDGER 48

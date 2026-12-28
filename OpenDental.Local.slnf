@@ -32,6 +32,7 @@
       "ServiceManager\\ServiceManager.csproj",
       "SparksToothChart\\SparksToothChart.csproj",
       "tests\\AccountingTests\\AccountingTests.csproj",
+      "tests\\ApiTrialTests\\ApiTrialTests.csproj",
       "tests\\ApptTests\\ApptTests.csproj",
       "tests\\AttributionTests\\AttributionTests.csproj",
       "tests\\BACCTTests\\BACCTTests.csproj",

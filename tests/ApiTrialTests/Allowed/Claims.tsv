@@ -1,0 +1,87 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("CLAIMS 1").
+A claim is saved that somebody else changed meanwhile	Value	claim	ClaimNote		From the other desk	CLAIMS 1
+*	Value	claim	OrigRefNum		EXAMPLECONTROL	CLAIMS 2
+Insurance paid too much for the filling	Value	claimproc	DateEntry	0001-01-01	#-#-#	CLAIMS 3
+Insurance paid too little for the filling	Value	claimproc	DateEntry	0001-01-01	#-#-#	CLAIMS 3
+The note of an old claim is changed	Value	claimvalcodelog	ValAmount	100.01	100.005	CLAIMS 6
+Database Maintenance fixes TablesWithClinicNumNegative	Signal	signalod			FKeyType=Undefined, IType=68	CLAIMS 8
+What insurance paid too much goes to other procedures and to unearned	Value	claim	InsPayAmt	1600	1400	CLAIMS 10
+What insurance paid too much goes to other procedures and to unearned	Value	claim	SecDateTEdit	*	*	CLAIMS 10
+What insurance paid too much goes to other procedures and to unearned	Said	said	2	*paid 1600.00*	*paid 1400.00*	CLAIMS 10
+What insurance paid too much goes to other procedures and to unearned	Said	said	3	*1600.00, 1400.00	*1400.00, 1400.00	CLAIMS 10
+*	Added	securitylog			PermType=14,*LogText=Claim saved for patient*	CLAIMS 11
+*	Added	securitylog			PermType=150,*LogText=Claim saved for patient*	CLAIMS 11
+*	Order	securitylog		*	*LogText=Claim saved for patient*	CLAIMS 11
+*	Value	securitylog	DateTPrevious	#-#-# #:#:#	#-#-# #:#:#	CLAIMS 12
+A check that is on a deposit slip is not deleted	Said	said	3	*Not allowed to delete a payment attached to a deposit.*	*The insurance payment cannot be deleted*Not allowed to delete a payment attached to a deposit.*	CLAIMS 13
+*	Order	securitylog		*LogText=A claim was automatically received by the *	*LogText=Claim sent from Claims Send Window.*	CLAIMS 14
+The payer is asked for the benefits of a subscriber without an ID	Said	said	1	Refused: Please fix the following errors first:*SubscriberID*	Refused: The eligibility request cannot be made*Please fix the following errors first:*SubscriberID*	CLAIMS 13
+Two people split the same claim	Said	said		Neither order of the two gives*		CLAIMS 13
+Two people split the same claim	Said	said	1	*Message [OK]: Please highlight procedures first. -> OK*	*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*	CLAIMS 13
+Two people enter a supplemental payment	Said	said		Neither order of the two gives*		CLAIMS 13
+Two people enter a supplemental payment	Said	said	1	*Message [OK]: All selected procedures must be status received. -> OK*	*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*	CLAIMS 13
+One receives a claim, the other deletes it	Said	said		Neither order of the two gives*		CLAIMS 13
+One receives a claim, the other deletes it	Said	said	1	*Message [OK]: You cannot delete this claim while there are insurance payments.  Set all Insurance Paid amounts to zero first. -> OK*	*Message [OK]: You cannot delete this claim while status is Received.  You will have to change the status first. -> OK*	CLAIMS 13
+Two people pay the same claim	Said	said		Neither order of the two gives*		CLAIMS 13
+Two people pay the same claim	Said	said	1	*Message [OK]: Procedures that are already received cannot be included. -> OK*	*Message [OK]: The insurance payment was not entered*Procedures that are already received cannot be included. -> OK*	CLAIMS 13
+Two people enter the check of the same claim	Said	said		Neither order of the two gives*		CLAIMS 13
+Two people enter the check of the same claim	Said	said	1	*Message [OK]: There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference* -> OK*	*Message [OK]: No insurance payment was made*There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference* -> OK*	CLAIMS 13
+Two people split the same claim	Said	said	1	*Message [OK]: Please highlight procedures first. -> OK*	*Message [OK]: The claim cannot be split*A procedure given is not on this claim. -> OK*	CLAIMS 13
+One receives a claim, the other deletes it	Said	said	1	*Message [OK]: You cannot delete this claim while there are insurance payments.  Set all Insurance Paid amounts to zero first. -> OK*	*Message [OK]: This * was changed on another computer. Close it and open it again to see the change. -> OK*	CLAIMS 13
+One receives a claim, the other deletes it	Said	said	1	*Message [OK]: You cannot delete this claim while there are insurance payments.  Set all Insurance Paid amounts to zero first. -> OK*	*Closed with: Cancel; Closed with: OK*Message [OK]: The claim cannot be deleted*You cannot delete this claim while *. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	CLAIMS 13
+One receives a claim, the other deletes it	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 1
+Two people enter a supplemental payment	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 1
+Two people enter a supplemental payment	Added	securitylog		PermType=14,*LogText=Claim saved for patient*		CLAIMS 1
+Two people send the same claim	Said	said		Neither order of the two gives*		CLAIMS 16
+Two people send the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: This * was changed on another computer. Close it and open it again to see the change.*Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: The claim is being sent to the insurance*Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: The claim was already sent*To send it again on purpose, use Resend.*Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: These claims are not sent or printed now:*Being sent since *Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim	Added	etrans		*ClearingHouseNum=6000901, ClaimNum=#,*		CLAIMS 16
+Two people send the same claim	Added	etransmessagetext		MessageText=ISA*		CLAIMS 16
+Two people send the same claim	Added	securitylog		PermType=104,*LogText=Claim sent from Claim Edit Window.*		CLAIMS 16
+Two people send the same claim	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 16
+Two people send the same claim	Added	securitylog		PermType=14,*LogText=Claim saved for patient*		CLAIMS 16
+Two people send the same claim	Value	clearinghouse	LastBatchNumber	#	#	CLAIMS 16
+Send in Edit Claim when the clearinghouse's folder is gone	Value	clearinghouse	LastBatchNumber	#	#	CLAIMS 15
+A claim whose benefits the patient gets is sent twice	Added	etrans		*ClearingHouseNum=6000901, ClaimNum=#,*		CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Added	etransmessagetext		MessageText=ISA*		CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Added	securitylog		PermType=104,*LogText=Claim sent from Claim Edit Window.*		CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Order	securitylog		PermType=14,*LogText=patient *, Date of service: *	PermType=104,*LogText=Claim sent from Claim Edit Window.*	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Value	clearinghouse	LastBatchNumber	42	41	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	9	Closed with: OK	Message [OK]: The claim was already sent*To send it again on purpose, use Resend.*	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	10	Claim: *	Message [OK, Cancel]: Changes will be lost.  Continue anyway? -> OK	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	11	The family owes: *	Closed with: Cancel	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	12	File claims41.txt: *	Claim: *	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	13	File claims42.txt: *	The family owes: *	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	15	File claims42.txt: *	File claims41.txt: *	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Said	said	16	Sends after the second: 2	Sends after the second: 1	CLAIMS 16
+A claim whose benefits the patient gets is sent twice	Deleted	etrans		*ClearingHouseNum=6000901, ClaimNum=#,*		CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Said	said		Neither order of the two gives*		CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: This * was changed on another computer. Close it and open it again to see the change.*Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: The claim is being sent to the insurance*Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: The claim was already sent*To send it again on purpose, use Resend.*Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Said	said	1	*Closed with: OK; Closed with: OK*Sends: 2;*	*Closed with: Cancel; Closed with: OK*Message [OK]: These claims are not sent or printed now:*Being sent since *Sends: 1;*Written: lines *ClaimSend 1,*; signals 0*	CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Added	etrans		*ClearingHouseNum=6000901, ClaimNum=#,*		CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Added	etransmessagetext		MessageText=ISA*		CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Added	securitylog		PermType=104,*LogText=Claim sent from Claim Edit Window.*		CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 16
+Two people send the same claim, when the patient gets the benefits	Added	securitylog		PermType=14,*LogText=Claim saved for patient*		CLAIMS 16
+Two people pay the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Message [OK]: Procedures that are already received cannot be included. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	*Closed with: Cancel; Closed with: OK*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	CLAIMS 13
+Two people pay the same claim	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 1
+Two people pay the same claim	Added	securitylog		PermType=14,*LogText=Claim saved for patient*		CLAIMS 1
+Two people enter the check of the same claim	Said	said	1	*Message [OK]: There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference* -> OK*Written: lines ClaimSentEdit #, PatientEdit 1, ClaimEdit #; signals 0*	*Closed with: Cancel; Closed with: OK*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*Written: lines ClaimSentEdit #, PatientEdit 1, ClaimEdit #; signals 0*	CLAIMS 13
+Two people enter the check of the same claim	Said	said	1	*Message [OK]: There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference* -> OK*Written: lines ClaimSentEdit #, PatientEdit 1, ClaimEdit #; signals 0*	*Closed with: Cancel; Closed with: OK*Message [OK]: This claim was changed on another computer. Close it and open it again to see the change.*There are no insurance payments to attach. *Written: lines ClaimSentEdit #, PatientEdit 1, ClaimEdit #; signals 0*	CLAIMS 13
+Two people enter the check of the same claim	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 1
+Two people split the same claim	Said	said	1	*Message [OK]: Please highlight procedures first. -> OK*	*Message [OK]: This claim was changed on another computer. Close it and open it again to see the change.*A procedure given is not on this claim. -> OK*	CLAIMS 13
+Two people pay the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Message [OK]: Procedures that are already received cannot be included. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	*Closed with: OK; Closed with: OK*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	CLAIMS 13
+Two people pay the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Message [OK]: Procedures that are already received cannot be included. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	*Closed with: OK; Closed with: OK*Message [OK]: This claim was changed on another computer. Close it and open it again to see the change.*Procedures that are already received cannot be included. -> OK*Written: lines ClaimSentEdit #, InsPayCreate 2, PatientEdit 1, ClaimEdit #; signals 0*	CLAIMS 13
+Resend as the original, by somebody who may not change it any more	Added	securitylog		PermType=14, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Claim saved for patient *#, PatNum=#, CompName=*, FKey=#, DateTPrevious=#-#-# #:#:#		CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Added	securitylog		PermType=14, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Claim saved for patient *#, PatNum=#, CompName=*, FKey=#, DateTPrevious=#-#-# #:#:#		CLAIMS 19
+Resend as the original, when the patient gets the benefits, by somebody who may not change it any more	Added	securitylog		PermType=14, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Claim saved for patient *#, PatNum=#, CompName=*, FKey=#, DateTPrevious=#-#-# #:#:#		CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Value	claim	CorrectionType	0	1	CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Value	etrans	EtransMessageTextNum	#	#	CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Added	etransmessagetext		MessageText=ISA*		CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Added	etransmessagetext			MessageText=ISA*	CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Said	said	7	File claims41.txt: *:B:1*	File claims41.txt: *:B:7*~REF*F8*EXAMPLEORIGINAL~*	CLAIMS 19
+Resend as a replacement, by somebody who may not change it any more	Said	said	8	File claims41.txt: *:B:1*	File claims41.txt: *:B:7*~REF*F8*EXAMPLEORIGINAL~*	CLAIMS 19

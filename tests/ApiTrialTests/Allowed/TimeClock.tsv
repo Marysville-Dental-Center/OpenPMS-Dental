@@ -1,0 +1,21 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("ACCT 29").
+A new employee clocks in	Value	securitylog	FKey	0	#	ACCT 29
+An employee clocks in again the next day	Value	securitylog	FKey	0	#	ACCT 29
+An employee clocks out for the day	Value	securitylog	FKey	0	#	ACCT 29
+An employee clocks out for lunch	Value	securitylog	FKey	0	#	ACCT 29
+An employee clocks out for a break	Value	securitylog	FKey	0	#	ACCT 29
+An employee comes back from a break	Value	securitylog	FKey	0	#	ACCT 29
+Two computers clock one employee in	Value	securitylog	FKey	0	#	ACCT 29
+A pay period is deleted	Signal	signalod			FKeyType=Undefined, IType=12	ACCT 7
+Four weekly pay periods are generated	Signal	signalod			FKeyType=Undefined, IType=12	ACCT 7
+Delete All in the list of employees	Signal	signalod			FKeyType=Undefined, IType=12	ACCT 7
+A pay period is added	Signal	signalod		FKeyType=Undefined, IType=51		ACCT 30
+The paycheck date of a pay period is changed	Signal	signalod		FKeyType=Undefined, IType=51		ACCT 30
+A time card rule is made for two employees	Signal	signalod		FKeyType=Undefined, IType=12		ACCT 30
+A time card rule is changed	Signal	signalod		FKeyType=Undefined, IType=12		ACCT 30
+A pay period is deleted in its window	Signal	signalod		FKeyType=Undefined, IType=51		ACCT 30
+A time card rule is deleted in its window	Signal	signalod		FKeyType=Undefined, IType=12		ACCT 30
+Database Maintenance fixes ClockEventInFuture	Signal	signalod			FKeyType=Undefined, IType=12	ACCT 31
+Database Maintenance fixes EmployeeMissingSupervisor	Signal	signalod			FKeyType=Undefined, IType=12	ACCT 31
+Database Maintenance fixes TimeCardRuleEmployeeNumInvalid	Signal	signalod			FKeyType=Undefined, IType=51	ACCT 31
+The note of an old clock event is changed	Value	clockevent	TimeEntered2	#-#-# #:#:#	000#-0#-0# 00:00:00	ACCT 32

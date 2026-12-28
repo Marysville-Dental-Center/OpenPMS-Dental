@@ -1,0 +1,4 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("SERVED 1").
+The automatic switch between Prophy and Perio is turned on	Added	securitylog			PermType=8,*LogText=Practice settings changed: Automatically switch between the Prophy and Perio recall based on completed procedures*	SERVED 7
+The recalls of an old row's patient follow a change	Value	recall	DateScheduled	0001-01-01	0000-00-00	SERVED 16
+The recalls of an old row's patient follow a change	Value	recall	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 16

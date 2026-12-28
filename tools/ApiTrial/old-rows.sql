@@ -2736,6 +2736,7 @@ INSERT INTO openpms_trial_row (Kind,TableName,KeyNum) VALUES
   ('without-entries','transaction',7002802),
   ('transaction-gone','journalentry',7002803),
   ('account-gone','journalentry',7002804),
+  ('hidden','account',7002801),
   ('future-date','transaction',7002803),
   ('discount-plan-gone','discountplansub',7002901),
   ('discount-plan-gone','discountplan',7002901),

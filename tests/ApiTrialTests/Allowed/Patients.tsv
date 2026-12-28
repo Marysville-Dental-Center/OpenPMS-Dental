@@ -1,0 +1,30 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+*	Added	custreference		PatNum=#		PAT 20
+*	Added	ehrpatient		PatNum=#		PAT 21
+*	Added	commoptout		PatNum=#		PAT 22
+*	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+*	Added	patientnote			PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#	PAT 23
+The city of an old row is changed	Value	patient	City	City of a deleted chart	*	PAT 27
+The city of an old row is changed	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	PAT 27
+The city of an old row is changed	Said	said	1	Changed: True	Refused with ApiException: A deleted patient cannot be changed	PAT 27
+The city of an old row is changed	Added	securitylog		PermType=108,*City of a deleted chart*		PAT 27
+A referral source is changed	Signal	signalod			FKeyType=Undefined, IType=93	PAT 3
+Two referral sources are merged	Signal	signalod			FKeyType=Undefined, IType=93	PAT 3
+A deleted patient gets an appointment	Added	securitylog			PermType=108,*Patient status changed from Deleted to Archived because an appointment was made for the patient.*	PAT 5
+An employer is typed in an insurance plan	Value	inseditlog	FKey	0	#	PAT 6
+An employer is typed in an insurance plan	Value	inseditlog	NewValue	0	#	PAT 6
+The patients of a hygienist go to another one	Added	securitylog			PermType=129,*Secondary provider changed for 1 patients*	PAT 7
+Two patients get the provider they see most	Added	securitylog			PermType=129,*Patient Primary Provider changed*	PAT 7
+Two employers are combined	Value	inseditlog	OldValue		(503)555-0160	PAT 28
+A referral source is attached	Value	refattach	ItemOrder	0	1	PAT 29
+An employer is deleted	Value	inseditlog	OldValue		(503)555-0160	PAT 28
+A referral source is deleted	Signal	signalod			FKeyType=Undefined, IType=93	PAT 3
+The index of phone numbers is made anew	Added	phonenumber			PatNum=7000301, PhoneNumberVal=(206)555-0101, PhoneNumberDigits=2065550101, PhoneType=1	PAT 30
+The index of phone numbers is made anew	Added	phonenumber			PatNum=7000303, PhoneNumberVal=(206)555-0103, PhoneNumberDigits=2065550103, PhoneType=1	PAT 30
+An employer is added in the list of employers	Value	inseditlog	FKey	0	#	PAT 6
+An employer is added in the list of employers	Value	inseditlog	NewValue	0	#	PAT 6
+Database Maintenance fixes PatientBadGuarantor	Value	patient	Bal*	*	*	PAT 33
+Database Maintenance fixes PatientBadGuarantor	Value	patient	EstBalance	*	*	PAT 33
+Database Maintenance fixes PatientBadGuarantorWithAnotherGuarantor	Value	patient	Bal*	*	*	PAT 33
+Database Maintenance fixes PatientBadGuarantorWithAnotherGuarantor	Value	patient	EstBalance	*	*	PAT 33
+Database Maintenance fixes PatientBadGuarantorWithAnotherGuarantor	Value	patient	DateTStamp	*	*	PAT 33

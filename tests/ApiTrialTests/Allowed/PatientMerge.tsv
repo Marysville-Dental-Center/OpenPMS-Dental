@@ -1,0 +1,88 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("SERVED 1").
+*	Value	patientnote	Service	NULL		SERVED 8
+*	Value	patientnote	MedicalComp	NULL		SERVED 8
+*	Value	patientnote	Medical	NULL		SERVED 8
+*	Value	patientnote	Treatment	NULL		SERVED 8
+*	Value	patientnote	FamFinancial	NULL		SERVED 8
+*	Value	patientnote	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	SERVED 8
+An old chart is merged into a new one	Value	patfield	FieldValue		NULL	SERVED 8
+A new chart is merged into an old one	Value	patient	EstBalance	200	300	SERVED 1
+An old chart is merged into a new one	Value	patient	EstBalance	200	300	SERVED 1
+The merged chart has a clone, and was a referral source	Signal	signalod			FKeyType=Undefined, IType=93	SERVED 4
+An old chart is merged into a new one	Added	patientnote		PatNum=7000601, *		SERVED 9
+A new chart is merged into an old one	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 23
+An old chart whose guarantor is gone is merged into a new one	Said	said		The direct side broke: nothing is known about the action.		SERVED 2
+An old chart whose guarantor is gone is merged into a new one	Said	said	3	FAILED with NullReferenceException: *(in FormPatientMerge)*	Message [OK]: Patients merged successfully. -> OK	SERVED 2
+An old chart whose guarantor is 0 is merged into a new one	Said	said		The direct side broke: nothing is known about the action.		SERVED 2
+An old chart whose guarantor is 0 is merged into a new one	Said	said	3	FAILED with NullReferenceException: *(in FormPatientMerge)*	Message [OK]: Patients merged successfully. -> OK	SERVED 2
+An old chart whose guarantor is 0 is merged into a new one	Added	patientnote			OrthoMonthsTreatOverride=-1, *	SERVED 9
+A new chart is merged into an old one whose guarantor is 0	Added	patientnote			OrthoMonthsTreatOverride=-1, *	SERVED 9
+A new chart is merged into an old one whose guarantor is 0	Added	securitylog		PermType=183,*LogText=Family aging table truncated*		SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	BalTotal	*	*	SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	InsEst	*	*	SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	PayPlanDue	*	*	SERVED 3
+The chart to keep was deleted while the window was open	Said	said	3	Message [OK]: Patients merged successfully. -> OK	Message [OK]: A deleted patient cannot be merged -> OK	SERVED 14
+The chart to keep was deleted while the window was open	Added	patientlink		PatNumFrom=#, PatNumTo=#, LinkType=1, *		SERVED 14
+The chart to keep was deleted while the window was open	Added	patientnote		PatNum=#, *		SERVED 14
+The chart to keep was deleted while the window was open	Added	securitylog		PermType=94,*		SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	PatStatus	3	#	SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	Guarantor	#	#	SERVED 14
+The chart to keep was deleted while the window was open	Signal	signalod		FKey=#, FKeyType=Undefined, IType=92		SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	ImageFolder	ExampleRobin#		SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	ImageFolder	OldrowDeleted#		SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+The chart to merge was deleted while the window was open	Said	said	3	Message [OK]: Patients merged successfully. -> OK	Message [OK]: A deleted patient cannot be merged -> OK	SERVED 14
+The chart to merge was deleted while the window was open	Added	patientlink		PatNumFrom=#, PatNumTo=#, LinkType=1, *		SERVED 14
+The chart to merge was deleted while the window was open	Added	patientnote		PatNum=#, *		SERVED 14
+The chart to merge was deleted while the window was open	Added	securitylog		PermType=94,*		SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	PatStatus	3	#	SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	Guarantor	#	#	SERVED 14
+The chart to merge was deleted while the window was open	Signal	signalod		FKey=#, FKeyType=Undefined, IType=92		SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	ImageFolder	ExampleRobin#		SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	ImageFolder	OldrowDeleted#		SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+The chart to keep was merged and deleted before	Said	said	3	Message [OK]: Patients merged successfully. -> OK	Message [OK]: A deleted patient cannot be merged -> OK	SERVED 14
+The chart to keep was merged and deleted before	Added	patientlink		PatNumFrom=#, PatNumTo=#, LinkType=1, *		SERVED 14
+The chart to keep was merged and deleted before	Added	patientnote		PatNum=#, *		SERVED 14
+The chart to keep was merged and deleted before	Added	securitylog		PermType=94,*		SERVED 14
+The chart to keep was merged and deleted before	Value	patient	PatStatus	3	#	SERVED 14
+The chart to keep was merged and deleted before	Value	patient	Guarantor	#	#	SERVED 14
+The chart to keep was merged and deleted before	Signal	signalod		FKey=#, FKeyType=Undefined, IType=92		SERVED 14
+The chart to keep was merged and deleted before	Value	patient	ImageFolder	ExampleRobin#		SERVED 14
+The chart to keep was merged and deleted before	Value	patient	ImageFolder	OldrowMergedAndDeleted#		SERVED 14
+The chart to keep was merged and deleted before	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+The chart to merge was merged and deleted before	Said	said	3	Message [OK]: Patients merged successfully. -> OK	Message [OK]: A deleted patient cannot be merged -> OK	SERVED 14
+The chart to merge was merged and deleted before	Added	patientlink		PatNumFrom=#, PatNumTo=#, LinkType=1, *		SERVED 14
+The chart to merge was merged and deleted before	Added	patientnote		PatNum=#, *		SERVED 14
+The chart to merge was merged and deleted before	Added	securitylog		PermType=94,*		SERVED 14
+The chart to merge was merged and deleted before	Value	patient	PatStatus	3	#	SERVED 14
+The chart to merge was merged and deleted before	Value	patient	Guarantor	#	#	SERVED 14
+The chart to merge was merged and deleted before	Signal	signalod		FKey=#, FKeyType=Undefined, IType=92		SERVED 14
+The chart to merge was merged and deleted before	Value	patient	ImageFolder	ExampleRobin#		SERVED 14
+The chart to merge was merged and deleted before	Value	patient	ImageFolder	OldrowMergedAndDeleted#		SERVED 14
+The chart to merge was merged and deleted before	Value	patient	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+The chart to keep was deleted while the window was open	Added	ehrpatient		PatNum=#		SERVED 14
+The chart to keep was deleted while the window was open	Deleted	ehrpatient		PatNum=#		SERVED 14
+The chart to keep was merged and deleted before	Added	ehrpatient		PatNum=#		SERVED 14
+The chart to keep was merged and deleted before	Deleted	ehrpatient		PatNum=#		SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	EstBalance	100	0	SERVED 14
+The chart to keep was deleted while the window was open	Value	patient	Bal*	100	0	SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	EstBalance	100	0	SERVED 14
+The chart to merge was deleted while the window was open	Value	patient	Bal*	100	0	SERVED 14
+The chart to merge was deleted while the window was open	Said	said	4	Rows still on the merged chart: 0 0 0	Rows still on the merged chart: # # #	SERVED 14
+The chart to merge was deleted while the window was open	Value	appointment	PatNum	#	7000804	SERVED 14
+The chart to merge was deleted while the window was open	Value	appointment	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+The chart to merge was deleted while the window was open	Value	commlog	PatNum	#	7000804	SERVED 14
+The chart to merge was deleted while the window was open	Value	commlog	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+The chart to merge was deleted while the window was open	Value	procedurelog	PatNum	#	7000804	SERVED 14
+The chart to merge was deleted while the window was open	Value	procedurelog	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 14
+A new chart is merged into an old one	Value	recall	DateScheduled	0001-01-01	0000-00-00	SERVED 16
+A new chart is merged into an old one	Value	recall	DateTStamp	#-#-# #:#:#	#-#-# #:#:#	SERVED 16
+A new chart is merged into an old one whose guarantor is 0	Value	patient	Bal_0_30	*	*	SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	Bal_31_60	*	*	SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	Bal_61_90	*	*	SERVED 3
+A new chart is merged into an old one whose guarantor is 0	Value	patient	BalOver90	*	*	SERVED 3
+A new chart is merged into an old one	Value	patient	Bal*	0	70	SERVED 23
+A new chart is merged into an old one whose guarantor is 0	Deleted	famaging				SERVED 3
+An old chart is merged into a new one	Value	patient	EstBalance	70	0	SERVED 26

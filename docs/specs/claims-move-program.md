@@ -339,6 +339,19 @@ rows (`ClaimProcs.TransferClaimsAsTotalToProcedures`, the third layer) made the 
 `ClinicNum`. The API uses the claim's clinic, and the program's code now does too, with the switch true or false (CLAIMS-MOVE-13); the
 unearned split keeps the program's current clinic.
 
+**A bug fix the move makes (found by the [trial](api-trial.md), 2026-12-26):** Insurance Claims' Send of a claim that is received at once as no payment
+wrote the receipt into the Audit Trail before the send it follows from. The API writes "Claim sent from Claims Send Window" first. The program is left
+as it is: with the claims kept by the API it writes neither line. The same order of a print was corrected in the program, which writes that line itself.
+
+**Deviation: a claim whose clinic number is below 0 (2026-12-26, found by the [trial](api-trial.md)).** Such a number is a leftover of an
+earlier version and names no clinic. The program saved the claim and left the number as it was. The API refuses the save, and nothing of
+it is stored. Edit Claim then shows the API's reason ("Clinic number: a key, 0 or null"), and staff can leave the window without saving.
+It is corrected by Tools > Database Maintenance, the check `TablesWithClinicNumNegative`, with Fix: the claim gets no clinic, and can be saved.
+
+**A bug fix the API makes (found by the [trial](api-trial.md), 2026-12-26):** Insurance Overpayments in the Family Balancer (`PaymentEdit.InsertInsOverpayResult`, `transferInsuranceOverpayments`) adds
+rows to the claim and leaves the claim's own totals as they were, so `claim.InsPayAmt` no longer equals its rows. The API sets `claim.InsPayAmt` and `claim.WriteOff` to the sums of the claim's rows after the transfer; its test is
+there. The program's own code is not changed, since the API saves the claims.
+
 | # | Writer | Operation |
 |---|---|---|
 | C1 | Every If-Match operation (saveClaimEdit, deleteClaimWithProcedures, resendClaim, receiveClaimPayment, saveClaimProc, attach and detach on a claim payment) | **getClaim**, **getClaimProc**, **getClaimPayment** for the ETag |

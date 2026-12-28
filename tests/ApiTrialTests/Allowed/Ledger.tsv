@@ -1,0 +1,195 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+*	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+An adjustment is deleted that somebody put a payment on meanwhile	Added	securitylog		PermType=18, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Delete for patient *#, $50.00, PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#		LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Deleted	adjustment		AdjDate=#-#-#, AdjAmt=50, PatNum=#, AdjType=2, ProvNum=1, ProcDate=#-#-#, DateEntry=#-#-#, ClinicNum=6000001, SecUserNumEntry=#, SecDateTEdit=#-#-# #:#:#		LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Value	paysplit	AdjNum	0	#	LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Said	said	2	Closed with: OK	Message [OK]: Cannot delete adjustment while a payment split is attached. -> OK	LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Said	said	3	The family owes: 350.00 by the account, 350.00 by the aging	Closed with: Cancel	LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Said	said	4		The family owes: 400.00 by the account, 400.00 by the aging	LEDGER 23
+An adjustment is saved that somebody changed meanwhile	Added	securitylog		PermType=18, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=patient *#, $60.00, PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#		LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Value	adjustment	AdjAmt	60	50	LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Value	adjustment	AdjNote		From the other desk	LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Said	said	2	Closed with: OK	Message [OK]: This adjustment was changed on another computer. Close it and open it again to see the change. -> OK	LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Said	said	3	The family owes: 460.00 by the account, 460.00 by the aging	Closed with: Cancel	LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Said	said	4		The family owes: 450.00 by the account, 450.00 by the aging	LEDGER 1
+A payment is entered for the oldest procedure	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 150.00, PatNum=#, CompName=*	LEDGER 47
+A payment is entered and saved without a split	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 120.00, PatNum=#, CompName=*	LEDGER 47
+A payment is entered with a split typed by hand	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 35.00, PatNum=#, CompName=*	PermType=15, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment created for patient *# with payment type 'Check', clinic 'HARBOR', amount '$35.00', PatNum=#, CompName=*	LEDGER 48
+A prepayment is entered	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created without a provider, clinic HARBOR, amount 80.00, PatNum=#, CompName=*	LEDGER 47
+A prepayment is entered	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+Planned work is paid ahead	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 90.00, PatNum=#, CompName=*	LEDGER 47
+A payment's amount is changed	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 130.00, PatNum=#, CompName=*	LEDGER 47
+A payment's amount is changed	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit deleted for: patient *#, $100.00, with payment type 'Check', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment edited for patient *#*amount changed from '$100.00' to '$130.00', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	LEDGER 48
+A payment's split is changed, but the payment is not saved	Added	securitylog		PermType=16, *LogText=Paysplit edited*amount changed from '100.00' to '60.00'*		LEDGER 55
+A payment is saved that somebody changed meanwhile	Added	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment edited for patient *#, PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#		LEDGER 1
+A payment is saved that somebody changed meanwhile	Value	payment	CheckNum		2002	LEDGER 1
+A payment is saved that somebody changed meanwhile	Value	payment	PayNote	It was cash		LEDGER 1
+A payment is saved that somebody changed meanwhile	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 1
+A payment is saved that somebody changed meanwhile	Said	said	2	Closed with: OK	Message [OK]: This payment was changed on another computer. Close it and open it again to see the change. -> OK	LEDGER 1
+A payment is saved that somebody changed meanwhile	Said	said	3	The payment afterwards: 100.00 in 1 splits	Closed with: Cancel	LEDGER 1
+A payment is saved that somebody changed meanwhile	Said	said	4	The family owes: 300.00 by the account, 300.00 by the aging	The payment afterwards: 100.00 in 1 splits	LEDGER 1
+A payment is saved that somebody changed meanwhile	Said	said	5		The family owes: 300.00 by the account, 300.00 by the aging	LEDGER 1
+A payment of nothing becomes a transfer without splits	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created without a provider, clinic HARBOR, amount 0.00, PatNum=#, CompName=*	LEDGER 47
+A payment of nothing becomes a transfer without splits	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit deleted for: patient *#, ($50.00), with payment type 'Income Transfer', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit deleted for: patient *#, $50.00, with payment type 'Income Transfer', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	LEDGER 48
+A payment of nothing becomes a transfer without splits	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit deleted for: patient *#, $50.00, with payment type 'Income Transfer', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment edited for patient *#*payment type changed from 'Check' to 'Income Transfer', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	LEDGER 48
+A payment made ahead is deleted after the work was completed	Order	securitylog		PermType=15, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Automatic transfer: $90.00 taken off procedure *#, because the money paid ahead for it was given back (payment *# deleted)., PatNum=#, CompName=*	PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Delete for: patient *#, $90.00, with payment type 'Check', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	LEDGER 48
+A transfer is made in the payment window	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 120.00, PatNum=#, CompName=*	LEDGER 47
+A transfer is made in the payment window	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created without a provider, clinic HARBOR, amount -120.00, PatNum=#, CompName=*	LEDGER 47
+A transfer is typed by hand	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount -40.00, PatNum=#, CompName=*	PermType=15, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment created for patient *# with payment type 'Income Transfer', clinic 'HARBOR', amount '$0.00', PatNum=#, CompName=*	LEDGER 48
+A deposit slip is made of a payment and an insurance check	Added	securitylog			PermType=30, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=#/#/# New $140.00, CompName=*	LEDGER 22
+A deposit slip is deleted	Added	securitylog			PermType=30, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=#/#/# Deleted $100.00, 1 payment, CompName=*	LEDGER 22
+An insurance payment plan is made	Added	securitylog			PermType=248, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan *#, charge of #/#/#: added, principal 40.00, interest 0.00., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A payment plan gets another schedule	Added	securitylog			PermType=248, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan *#, charge of #/#/#: deleted, principal 50.00, interest 0.00., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A payment plan gets another schedule	Added	securitylog			PermType=248, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan *#, charge of #/#/#: added, principal 40.00, interest 0.00., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A payment plan is reduced, with a line in the account	Added	securitylog			PermType=248, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan *#, charge of #/#/#: added, principal -30.00, interest 0.00., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A payment plan is deleted	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+A payment plan is saved that somebody changed meanwhile	Added	securitylog		PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Patient Payment Plan note changed., PatNum=#, CompName=*, FKey=#		LEDGER 1
+A payment plan is saved that somebody changed meanwhile	Value	payplan	Note	Called on the phone	From the other desk	LEDGER 1
+A payment plan is saved that somebody changed meanwhile	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 1
+A payment plan is saved that somebody changed meanwhile	Said	said	2	Closed with: OK	Message [OK]: This payment plan was changed on another computer. Close it and open it again to see the change. -> OK	LEDGER 1
+A payment plan is saved that somebody changed meanwhile	Said	said	3	The payment plan afterwards: open, 4 charges of 200.00, credits of 200.00	Closed with: Cancel	LEDGER 1
+A payment plan is saved that somebody changed meanwhile	Said	said	4	The family owes: 400.00 by the account, 400.00 by the aging	The payment plan afterwards: open, 4 charges of 200.00, credits of 200.00	LEDGER 1
+A payment plan is saved that somebody changed meanwhile	Said	said	5		The family owes: 400.00 by the account, 400.00 by the aging	LEDGER 1
+A payment is entered for a payment plan	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 50.00, payment plan *#, PatNum=#, CompName=*	LEDGER 47
+A charge of a payment plan is changed in the account	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+A charge of a payment plan is deleted in the account	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+Payment plans that are paid are closed	Value	securitylog	FKey	0	#	LEDGER 47
+Payment plans that are paid are closed	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+A dynamic payment plan is given up	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 49
+A dynamic payment plan is locked	Added	securitylog			PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan locked., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A payment is entered for a dynamic payment plan	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 50.00, payment plan *#, PatNum=#, CompName=*	LEDGER 47
+Work on a payment plan that was charged too much is offset	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+A signed payment plan gets another schedule	Added	securitylog			PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Patient Payment Plan signature invalidated., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A signed payment plan gets another schedule	Added	securitylog			PermType=248, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan *#, charge of #/#/#: deleted, principal 50.00, interest 0.00., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A signed payment plan gets another schedule	Added	securitylog			PermType=248, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment plan *#, charge of #/#/#: added, principal 40.00, interest 0.00., PatNum=#, CompName=*, FKey=#	LEDGER 47
+A repeating charge is saved that somebody changed meanwhile	Added	securitylog		PermType=197, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=RepeatChargeNum '#'*ChargeAmt '$35.00' changed to '$45.00'*, PatNum=#, CompName=*		LEDGER 1
+A repeating charge is saved that somebody changed meanwhile	Value	repeatcharge	ChargeAmt	45	35	LEDGER 1
+A repeating charge is saved that somebody changed meanwhile	Value	repeatcharge	Note		From the other desk	LEDGER 1
+A repeating charge is saved that somebody changed meanwhile	Said	said	2	Closed with: OK	Message [OK]: This repeating charge was changed on another computer. Close it and open it again to see the change. -> OK	LEDGER 1
+A repeating charge is saved that somebody changed meanwhile	Said	said	3	The family owes: 400.00 by the account, 400.00 by the aging	Closed with: Cancel	LEDGER 1
+A repeating charge is saved that somebody changed meanwhile	Said	said	4		The family owes: 400.00 by the account, 400.00 by the aging	LEDGER 1
+A repeating charge is charged now and paid from a prepayment	Added	securitylog			PermType=15, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment created for patient *# with payment type 'Income Transfer', clinic 'HARBOR', amount '$0.00', from a repeating charge., PatNum=#, CompName=*	LEDGER 47
+Finance charges are run	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Finance charges are run	Value	securitylog	LogSource	0	23	LEDGER 51
+Finance charges are run	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Finance charges are run	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Finance charges are run	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Finance charges are run on charges too, with a least amount	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Finance charges are run on charges too, with a least amount	Value	securitylog	LogSource	0	23	LEDGER 51
+Finance charges are run on charges too, with a least amount	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Finance charges are run on charges too, with a least amount	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Finance charges are run on charges too, with a least amount	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Billing charges are run	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Billing charges are run	Value	securitylog	LogSource	0	23	LEDGER 51
+Billing charges are run	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Billing charges are run	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Billing charges are run	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Finance charges are taken back	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Finance charges are taken back	Value	securitylog	LogSource	0	23	LEDGER 51
+Finance charges are taken back	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Finance charges are taken back	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Finance charges are taken back	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Finance charges are taken back	Signal	signalod		FKeyType=Undefined, IType=5		LEDGER 52
+Finance charges are taken back	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+Billing charges are taken back, but not a paid one	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Billing charges are taken back, but not a paid one	Value	securitylog	LogSource	0	23	LEDGER 51
+Billing charges are taken back, but not a paid one	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Billing charges are taken back, but not a paid one	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Billing charges are taken back, but not a paid one	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Billing charges are taken back, but not a paid one	Signal	signalod		FKeyType=Undefined, IType=5		LEDGER 52
+Billing charges are taken back, but not a paid one	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+Late charges are run	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Late charges are run	Value	securitylog	LogSource	0	23	LEDGER 51
+Late charges are run	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Late charges are run	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Late charges are run	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Late charges are taken back	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+Late charges are taken back	Value	securitylog	LogSource	0	23	LEDGER 51
+Late charges are taken back	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Starting Aging - Finance Charges window, CompName=*		LEDGER 52
+Late charges are taken back	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Late charges are taken back	Added	securitylog		PermType=171, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Aging complete - Finance Charges window, CompName=*		LEDGER 52
+Late charges are taken back	Signal	signalod		FKeyType=Undefined, IType=5		LEDGER 52
+Late charges are taken back	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 49
+A card is saved that somebody changed meanwhile	Value	creditcard	Address		From the other desk	LEDGER 1
+Database Maintenance fixes InsPayPlanWithNonZeroGuarantor	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes InsPayPlanWithPatientPayments	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaymentDetachMissingDeposit	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaymentMissingPaySplit	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PayPlanChargeWithInvalidPayPlanNum	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitAttachedToDeletedProc	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitAttachedToItself	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitTransfersWithNoUnearnedType	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitUnearnedAttachedToCompletedProcedures	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitWithInvalidPayNum	Value	payment	DateEntry	#-#-#	#-#-#	LEDGER 56
+Database Maintenance fixes PaySplitWithInvalidPayNum	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitWithInvalidPayPlanChargeNum	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaySplitWithInvalidPayPlanNum	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance fixes PaymentIncomeTransferIssues	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance takes payments off plans of the wrong kind	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Database Maintenance takes payments off plans of the wrong kind	Added	securitylog			PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Patient payment of $25.00 on #/#/# detached from insurance payment plan *# by Detach Invalid Payment Plan Payments of Database Maintenance., PatNum=#, CompName=*, FKey=#	LEDGER 47
+Database Maintenance takes payments off plans of the wrong kind	Added	securitylog			PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Patient payment of $100.00 on #/#/# detached from insurance payment plan *# by Detach Invalid Payment Plan Payments of Database Maintenance., PatNum=#, CompName=*, FKey=#	LEDGER 47
+Database Maintenance takes payments off plans of the wrong kind	Added	securitylog			PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Insurance payment of $0.00 on #/#/# detached from patient payment plan *# by Detach Invalid Payment Plan Payments of Database Maintenance., PatNum=#, CompName=*, FKey=#	LEDGER 47
+Database Maintenance takes payments off plans of the wrong kind	Signal	signalod		FKeyType=Undefined, IType=5		LEDGER 50
+Database Maintenance takes payments off plans of the wrong kind	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+Database Maintenance moves income transfers to the day of the conversion	Signal	signalod			FKeyType=Undefined, IType=111	LEDGER 50
+All families are aged, one with a guarantor who has another guarantor	Value	securitylog	LogText	Starting Aging - Finance Charges window	Starting Aging - OpenPMS API	LEDGER 52
+All families are aged, one with a guarantor who has another guarantor	Value	securitylog	CompName	*	OpenPMS API	LEDGER 51
+All families are aged, one with a guarantor who has another guarantor	Value	securitylog	LogSource	0	23	LEDGER 51
+All families are aged, one with a guarantor who has another guarantor	Value	securitylog	LogText	Aging complete - Finance Charges window	Aging complete - OpenPMS API	LEDGER 52
+All families are aged, one with a guarantor who has another guarantor	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+Two families are aged, one with a guarantor who has another guarantor	Added	securitylog		PermType=183, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Family aging table truncated, CompName=*		LEDGER 52
+The note of an old adjustment is changed	Value	adjustment	AdjAmt	0	-0.004	LEDGER 54
+The note of an old payment is changed	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created without a provider, clinic OLDROWS, amount 60.00, PatNum=#, CompName=*	LEDGER 47
+The note of an old payment plan is changed	Value	payplancharge	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	LEDGER 53
+The note of an old payment plan is changed	Value	payplancharge	Interest	4.5625	4.56	LEDGER 53
+The note of an old payment plan is changed	Value	payplancharge	Interest	3.0625	3.06	LEDGER 53
+The note of an old payment plan is changed	Value	payplancharge	Interest	1.5625	1.56	LEDGER 53
+An adjustment is deleted that somebody put a payment on meanwhile	Value	patient	EstBalance	150	200	LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Value	patient	Bal_0_30	350	400	LEDGER 23
+An adjustment is deleted that somebody put a payment on meanwhile	Value	patient	BalTotal	350	400	LEDGER 23
+An adjustment is saved that somebody changed meanwhile	Value	patient	EstBalance	260	250	LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Value	patient	Bal_0_30	460	450	LEDGER 1
+An adjustment is saved that somebody changed meanwhile	Value	patient	BalTotal	460	450	LEDGER 1
+A payment is refunded	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount -100.00, PatNum=#, CompName=*	LEDGER 47
+A payment is refunded because the work was not performed	Value	adjustment	ProcDate	0001-01-01	#-#-#	LEDGER 63
+A payment is refunded because the work was not performed	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount -100.00, PatNum=#, CompName=*	LEDGER 47
+Money paid ahead is refunded after the work was completed	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount -90.00, PatNum=#, CompName=*	LEDGER 47
+Money paid ahead is refunded after the work was completed	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount -20.00, PatNum=#, CompName=*	LEDGER 47
+Unearned money is allocated to a procedure	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created without a provider, clinic HARBOR, amount -120.00, PatNum=#, CompName=*	LEDGER 47
+Unearned money is allocated to a procedure	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 120.00, PatNum=#, CompName=*	LEDGER 47
+A dynamic payment plan's payment is changed	Added	securitylog		PermType=149, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment Plan note changed., PatNum=#, CompName=*, FKey=#		LEDGER 62
+Database Maintenance takes payments off plans of the wrong kind	Said	said	1	The window's text: The following patient payments were detached from insurance payment plans.  It is recommended you verify these accounts are correct.*Patient *# had a payment amount for $100.00 on date #/#/# attached to insurance payment plan *#*Patient *# had a payment amount for $25.00 on date #/#/# attached to insurance payment plan *#*The following insurance payments were detached from patient payment plans.  It is recommended you verify these accounts are correct.*Patient *# had a payment amount for $0.00 on date #/#/# attached to patient payment plan *#	The window's text: The following patient payments were detached from insurance payment plans.  It is recommended you verify these accounts are correct.*Patient *# had a payment amount for $25.00 on date #/#/# attached to insurance payment plan *#*Patient *# had a payment amount for $100.00 on date #/#/# attached to insurance payment plan *#*The following insurance payments were detached from patient payment plans.  It is recommended you verify these accounts are correct.*Patient *# had a payment amount for $0.00 on date #/#/# attached to patient payment plan *#	LEDGER 57
+The account of a patient is shown whose guarantor has another guarantor	Value	patient	DateTStamp	*	*	LEDGER 46
+The account of a patient is shown whose guarantor has another guarantor	Value	patient	Bal_0_30	0	200	LEDGER 46
+The account of a patient is shown whose guarantor has another guarantor	Value	patient	BalTotal	0	200	LEDGER 46
+The account of a guarantor is shown who is the guarantor of another guarantor	Value	patient	DateTStamp	*	*	LEDGER 46
+The account of a guarantor is shown who is the guarantor of another guarantor	Value	patient	Bal_0_30	0	200	LEDGER 46
+The account of a guarantor is shown who is the guarantor of another guarantor	Value	patient	BalTotal	0	200	LEDGER 46
+Two families are aged, one with a guarantor who has another guarantor	Value	patient	DateTStamp	*	*	LEDGER 46
+Two families are aged, one with a guarantor who has another guarantor	Value	patient	Bal_0_30	0	200	LEDGER 46
+Two families are aged, one with a guarantor who has another guarantor	Value	patient	BalTotal	0	200	LEDGER 46
+Two families are aged, one with a guarantor who has another guarantor	Value	patient	EstBalance	0	200	LEDGER 46
+The note of an old adjustment is changed	Value	patient	EstBalance	-128.56	-128.57	LEDGER 54
+The note of an old adjustment is changed	Value	patient	BalTotal	-128.56	-128.57	LEDGER 54
+The note of an old adjustment is changed	Said	said	3	The family owes: -128.56 by the account, -128.56 by the aging	The family owes: -128.57 by the account, -128.57 by the aging	LEDGER 54
+The plan of an old charge is saved again	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 49
+The plan of an old piece of production is saved again	Signal	signalod		FKeyType=Undefined, IType=111		LEDGER 49
+Two payments of one family at once	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 150.00, PatNum=#, CompName=*	LEDGER 47
+Two payments of one family at once	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 50.00, PatNum=#, CompName=*	LEDGER 47
+Two payments of one family at once	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 10.00, PatNum=#, CompName=*	LEDGER 47
+A payment beside an insurance payment	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 100.00, PatNum=#, CompName=*	LEDGER 47
+A payment beside an insurance payment	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 50.00, PatNum=#, CompName=*	LEDGER 47
+An income transfer beside a payment	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 60.00, PatNum=#, CompName=*	LEDGER 47
+The amount of a payment's split is changed	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit edited*amount changed from '100.00' to '60.00', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment edited for patient *#*amount changed from '$100.00' to '$60.00', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	LEDGER 48
+A payment made ahead is lowered after the work was completed	Order	securitylog		PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit edited*amount changed from '90.00' to '30.00', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Payment edited for patient *#*amount changed from '$90.00' to '$30.00', PatNum=#, CompName=*, DateTPrevious=#-#-# #:#:#	LEDGER 48
+Two payments of one family at once	Value	patient	EstBalance	0	-10	LEDGER 65
+Two payments of one family at once	Value	patient	EstBalance	190	200	LEDGER 65
+Two payments of one family at once	Value	payment	IsSplit	1	0	LEDGER 65
+Two payments of one family at once	Value	paysplit	SplitAmt	50	60	LEDGER 65
+Two payments of one family at once	Added	paysplit		SplitAmt=10, PatNum=#, PayNum=#, ProvNum=1, DatePay=#-#-#, ProcNum=#, DateEntry=#-#-#, ClinicNum=6000001, SecUserNumEntry=6000002, SecDateTEdit=#-#-# #:#:#		LEDGER 65
+Two payments of one family at once	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 60.00, PatNum=#, CompName=*	LEDGER 47
+Two payments of one family at once	Said	said	1	Closed with: OK; Closed with: OK; Insurance: 0; Payments: 2 of 210; Splits: 3 of 210; *	Closed with: OK; Closed with: OK; Insurance: 0; Message [OK, Cancel]: Remaining amount is negative.  Continue? -> OK; Payments: 2 of 210; Splits: 2 of 210; *	LEDGER 65
+Two payments of one family at once	Value	paysplit	SplitAmt	140	150	LEDGER 65
+A payment beside an insurance payment	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 150.00, PatNum=#, CompName=*	LEDGER 47

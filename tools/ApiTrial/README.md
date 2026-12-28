@@ -17,6 +17,7 @@ It needs MariaDB 10.11 on `127.0.0.1:3306` (root; a password, if any, in `SYNTH_
 | `old-rows.sql` | the kinds of rows that an older database carries. Plain SQL that needs only a new database, so it can be run over another start too |
 | `column-rows.sql` | after `old-rows.sql`: a row with a zero date for each date column, and one with NULL for each text column that may hold it. Made by `New-ColumnRows.ps1` |
 | `New-ColumnRows.ps1`, `column-values.txt` | the script that writes `column-rows.sql` from the schema, and what the rows hold where the schema does not say it |
+| `Run-ApiTrial.ps1` | runs the trial against the service's kit ([how](../../tests/ApiTrialTests/README.md)) |
 | `outside-connections.sql` | names every outside connection that is not off; it only reads |
 
 `tests/InitSqlTests` (`ApiTrialSqlTests`) runs the SQL files on a new database, and `tools/SyntheticData/SyntheticData.Tests` (`FillTests`) the filling.

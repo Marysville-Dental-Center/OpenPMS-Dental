@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- API-TRIAL (docs/specs/api-trial.md; README.md beside this file): the same action by the program itself and through the OpenPMS API, each on a database of its own from
+       the same start, and the two databases compared row by row. Without the trial's service the harness runs by itself, direct against direct, on scratch databases of the
+       local MariaDB (127.0.0.1:3306, root, blank password; names start with apitrial_, dropped at the end); skipped when the server does not answer. Each side runs in a
+       process of its own (TestProbeHost). Synthetic data only. Every .cs file under this folder is compiled; the .tsv lists are read from the repository. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <!-- Its own [AssemblyInitialize] registers the code pages (tests\Shared\TestCodePages.cs). -->
+    <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The windows: many saves are decided in them, so an action presses the window's own button. Nothing is started but the window. -->
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+    <!-- An X-ray is filed as the capture session files it. -->
+    <ProjectReference Include="..\..\ImagingCapture\xImagingCapture.csproj" />
+    <ProjectReference Include="..\..\ImagingDeviceManager\xImagingDeviceManager.csproj" />
+    <!-- PatientT, ProcedureT ...: they arrange an action's rows. -->
+    <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+    <!-- The process of each side. -->
+    <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
+    <!-- PDFium's pdfium.dll (x64) beside the tests, for Compare\PdfText.cs (the program's reference does not bring it). -->
+    <PackageReference Include="bblanchon.PDFium.Win32" />
+  </ItemGroup>
+</Project>

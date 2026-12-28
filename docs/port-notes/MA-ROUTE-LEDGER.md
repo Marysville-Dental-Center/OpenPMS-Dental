@@ -87,57 +87,79 @@ in words. [The design](../specs/unfinished-ledger-saves.md) has also what a card
 
 ## Every difference from the program
 
-Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-ledger.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API or by the program (its number in the lists below).
+Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-ledger.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API or by the program (its number in the lists below). The first column numbers the rows for the trial's lists ([api-trial.md](../specs/api-trial.md)).
 
-| What | The program | Routed | Verdict |
-|---|---|---|---|
-| Someone else changed the same payment, split, plan, charge, deposit or card since the window opened | the last save wins | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
-| The API does not answer | (the database is there) | the save is refused; what was entered stays | OWNER ("Unavailable until back", the same day) |
-| Two people save payments of one family at the same moment | both | the second is asked to press Save again | OWNER (the first row's rule) |
-| A card run without an answer, or a program stopped in between | a line in the Audit Trail; nothing when the program stopped | the API knows of it from before it was sent: the list, an alert | BUG 4 |
-| A declined card | a line in the Audit Trail | in the list of card transactions, and a line | OWNER ("Only in the card list", [2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
-| The splits of a card approved for less than was asked | the window keeps the typed ones, and Save asks to correct them | the window shows them as they were stored, cut to the amount | BUG 1's rule: what is stored is shown |
-| Global Payments V1's web page approves less | the payment has the amount typed | the amount approved | BUG 73 |
-| A void typed as a new payment (the card was charged on another one) | recorded as a payment of its own | the same; X-Charge's asks first whether a refund is voided, because the payment's sign goes with the start | none, CLOSED 1 |
-| X-Charge's Adjustment | changes the payment's amount | the same (`Adjust`), from the payment that has the charge; on a deposit it is refused before X-Charge is started | none, CLOSED 2 |
-| The surcharge of a void | the opposite of the payment's | not sent; the API turns the payment round | none, CLOSED 3 |
-| A card whose charge was declined at Global Payments V1's terminal, but whose token came with it | saved | the same | none, CLOSED 4 |
-| Procedures of a card saved with a sale | the default ones; none for one from Global Payments V1's page | the same: the API knows where a card is from | none, CLOSED 5 |
-| No amount typed, for the terminals of X-Charge and Global Payments V1 and for PayConnect's payment form | the payer or the terminal gives it | the same: it comes with the result | none, CLOSED 6 |
-| PayConnect's payment form closed without its success message | nothing is said | PayConnect is asked by the order number: charged, the window stays open; not known, an alert | BUG 74 |
-| CareCredit: the payment before the purchase is made | stored, and deleted or kept by the window | none, until CareCredit has the purchase, days later too | BUG 5, OWNER (section 10, 2) |
-| A new repeating charge entered by a distributor | its columns are saved, and it may go to another customer | the same, where `DistributorKey` is on | none, CLOSED 7 |
-| Add Refund with another day, a check number, a bank or a surcharge | one save | one save | none, CLOSED 8 |
-| Add Refund to a card for work not performed, voided by Cancel after its approval | the adjustments are saved with Save, so there are none | they are written with the approval, and the void of the same day takes them off again | none, CLOSED 17 |
-| Finance or late charges stopped part-way by the network | everything again | the run goes on; whoever starts one that stands half done is asked to go on with it | BUG 21's rule: nobody is charged twice |
-| Receiving a claim that overpays, with automatic income transfers on | the transfer is made | the API makes it (`ClaimReceived`), after the claim's save | none, CLOSED 10 |
-| Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) | OWNER; dates and money as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
-| A deposit made or deleted | logged only with an accounting transaction; never | always | BUG 57, 58 |
-| Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
-| A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
-| A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again: the API doesn't write or read the table yet | CLOSE (API) 15 |
-| A dynamic plan that waits for treatment, with an item that is gone | each item by its own status | by its neighbour's | CLOSE (API) 19 |
-| An older plan is closed with a procedure of an inactive treatment plan on it | not owed | owed | CLOSE (API) 20 |
-| A new charge of an older plan whose guarantor is in the patient's family | stands with the patient | with the guarantor | CLOSE (API) 21 |
-| A new dynamic plan with a rate, a down payment and a first payment that is due already | interest without the down payment | with it | CLOSE (API) 22 |
-| A charge of a closed dynamic plan is changed, deleted or zeroed | done | refused until the plan is open | CLOSE (API) 23 |
-| A payment outside the plan on an adjustment since it was put on the plan, when the plan is saved or closed | not taken off its share | taken off | CLOSE (API) 24 |
-| Apply to Recurring Charge, checked on a stored payment | joined to the card that is chosen (number 90) | marked only: the card is charged again | CLOSE (API) 25 |
-| Unearned money with a provider, where prepayments have none by the preference: transferred, refunded or voided | stays unearned | loses its unearned type, or is refused | CLOSE (API) 26 |
-| Add Refund for work not performed, of a payment that covers another patient of the family | an adjustment for each patient | refused | CLOSE (API) 27 |
-| Audit Trail, a changed split | "amount changed from '50.00' to '60.00'" | "changed back to '50.00' from '60.00'" | CLOSE (API) 28 |
-| The Transfer button's own splits, with manual income transfers limited | not limited | limited like typed ones | CLOSE (API) 29 |
-| Add Refund for work not performed: its adjustments | the window's checks | the checks of an adjustment that somebody types: refused for older work, an adjustment's split, a hidden type | CLOSE (API) 30 |
-| A card run for a payment whose clinic is not one of the user's | run | refused | CLOSE (API) 31 |
-| A split without a provider and without an unearned type that the window made itself | saved | the same, but one that is on nothing is refused | none, CLOSED 32 |
-| An insurer's card approved for a user without the Account module | recorded | the same | none, CLOSED 33 |
-| A new dynamic plan whose first payment is dated in the past | charged from the first period on or after today | the same; periods that a server missed because it was down are still charged | OWNER ("Only from today on", 2026-12-25; [number 91](../specs/api-ledger.md#9-bugs-found), and the rule for [missed periods](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)) |
-| Money paid ahead is given back after the work was completed | the work is owed again (number 89) | the account says it is paid | CLOSE (API) 34 |
-| A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
-| An older plan whose charges have a clinic number below 0 (rows of earlier versions and imports), saved while no clinic is chosen | each charge keeps its number | the plan has one clinic for all its charges: 0, none | none, CLOSED: no effect, both show no clinic |
+| # | What | The program | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | Someone else changed the same payment, split, plan, charge, deposit or card since the window opened | the last save wins | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| 2 | The API does not answer | (the database is there) | the save is refused; what was entered stays | OWNER ("Unavailable until back", the same day) |
+| 3 | Two people save payments of one family at the same moment | both | the second is asked to press Save again | OWNER (the first row's rule) |
+| 4 | A card run without an answer, or a program stopped in between | a line in the Audit Trail; nothing when the program stopped | the API knows of it from before it was sent: the list, an alert | BUG 4 |
+| 5 | A declined card | a line in the Audit Trail | in the list of card transactions, and a line | OWNER ("Only in the card list", [2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
+| 6 | The splits of a card approved for less than was asked | the window keeps the typed ones, and Save asks to correct them | the window shows them as they were stored, cut to the amount | BUG 1's rule: what is stored is shown |
+| 7 | Global Payments V1's web page approves less | the payment has the amount typed | the amount approved | BUG 73 |
+| 8 | A void typed as a new payment (the card was charged on another one) | recorded as a payment of its own | the same; X-Charge's asks first whether a refund is voided, because the payment's sign goes with the start | none, CLOSED 1 |
+| 9 | X-Charge's Adjustment | changes the payment's amount | the same (`Adjust`), from the payment that has the charge; on a deposit it is refused before X-Charge is started | none, CLOSED 2 |
+| 10 | The surcharge of a void | the opposite of the payment's | not sent; the API turns the payment round | none, CLOSED 3 |
+| 11 | A card whose charge was declined at Global Payments V1's terminal, but whose token came with it | saved | the same | none, CLOSED 4 |
+| 12 | Procedures of a card saved with a sale | the default ones; none for one from Global Payments V1's page | the same: the API knows where a card is from | none, CLOSED 5 |
+| 13 | No amount typed, for the terminals of X-Charge and Global Payments V1 and for PayConnect's payment form | the payer or the terminal gives it | the same: it comes with the result | none, CLOSED 6 |
+| 14 | PayConnect's payment form closed without its success message | nothing is said | PayConnect is asked by the order number: charged, the window stays open; not known, an alert | BUG 74 |
+| 15 | CareCredit: the payment before the purchase is made | stored, and deleted or kept by the window | none, until CareCredit has the purchase, days later too | BUG 5, OWNER (section 10, 2) |
+| 16 | A new repeating charge entered by a distributor | its columns are saved, and it may go to another customer | the same, where `DistributorKey` is on | none, CLOSED 7 |
+| 17 | Add Refund with another day, a check number, a bank or a surcharge | one save | one save | none, CLOSED 8 |
+| 18 | Add Refund to a card for work not performed, voided by Cancel after its approval | the adjustments are saved with Save, so there are none | they are written with the approval, and the void of the same day takes them off again | none, CLOSED 17 |
+| 19 | Finance or late charges stopped part-way by the network | everything again | the run goes on; whoever starts one that stands half done is asked to go on with it | BUG 21's rule: nobody is charged twice |
+| 20 | Receiving a claim that overpays, with automatic income transfers on | the transfer is made | the API makes it (`ClaimReceived`), after the claim's save | none, CLOSED 10 |
+| 21 | Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) | OWNER; dates and money as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
+| 22 | A deposit made or deleted | logged only with an accounting transaction; never | always | BUG 57, 58 |
+| 23 | Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
+| 24 | A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
+| 25 | A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again: the API doesn't write or read the table yet | CLOSE (API) 15 |
+| 26 | A dynamic plan that waits for treatment, with an item that is gone | each item by its own status | by its neighbour's | CLOSE (API) 19 |
+| 27 | An older plan is closed with a procedure of an inactive treatment plan on it | not owed | owed | CLOSE (API) 20 |
+| 28 | A new charge of an older plan whose guarantor is in the patient's family | stands with the patient | with the guarantor | CLOSE (API) 21 |
+| 29 | A new dynamic plan with a rate, a down payment and a first payment that is due already | interest without the down payment | with it | CLOSE (API) 22 |
+| 30 | A charge of a closed dynamic plan is changed, deleted or zeroed | done | refused until the plan is open | CLOSE (API) 23 |
+| 31 | A payment outside the plan on an adjustment since it was put on the plan, when the plan is saved or closed | not taken off its share | taken off | CLOSE (API) 24 |
+| 32 | Apply to Recurring Charge, checked on a stored payment | joined to the card that is chosen (number 90) | marked only: the card is charged again | CLOSE (API) 25 |
+| 33 | Unearned money with a provider, where prepayments have none by the preference: transferred, refunded or voided | stays unearned | loses its unearned type, or is refused | CLOSE (API) 26 |
+| 34 | Add Refund for work not performed, of a payment that covers another patient of the family | an adjustment for each patient | refused | CLOSE (API) 27 |
+| 35 | Audit Trail, a changed split | "amount changed from '50.00' to '60.00'" | "changed back to '50.00' from '60.00'" | CLOSE (API) 28 |
+| 36 | The Transfer button's own splits, with manual income transfers limited | not limited | limited like typed ones | CLOSE (API) 29 |
+| 37 | Add Refund for work not performed: its adjustments | the window's checks | the checks of an adjustment that somebody types: refused for older work, an adjustment's split, a hidden type | CLOSE (API) 30 |
+| 38 | A card run for a payment whose clinic is not one of the user's | run | refused | CLOSE (API) 31 |
+| 39 | A split without a provider and without an unearned type that the window made itself | saved | the same, but one that is on nothing is refused | none, CLOSED 32 |
+| 40 | An insurer's card approved for a user without the Account module | recorded | the same | none, CLOSED 33 |
+| 41 | A new dynamic plan whose first payment is dated in the past | charged from the first period on or after today | the same; periods that a server missed because it was down are still charged | OWNER ("Only from today on", 2026-12-25; [number 91](../specs/api-ledger.md#9-bugs-found), and the rule for [missed periods](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)) |
+| 42 | Money paid ahead is given back after the work was completed | the work is owed again (number 89) | the account says it is paid | CLOSE (API) 34 |
+| 43 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
+| 44 | An older plan whose charges have a clinic number below 0 (rows of earlier versions and imports), saved while no clinic is chosen | each charge keeps its number | the plan has one clinic for all its charges: 0, none | none, CLOSED: no effect, both show no clinic |
+| 45 | A payment for a family with a payment plan whose procedure was deleted, while an adjustment on that procedure is left | the payment window broke off while it opened; corrected: only a procedure counts as the plan's work ([number 93](../specs/api-ledger.md#9-bugs-found)) | does not break off, but takes the adjustment for the procedure | CLOSE (API) 35 |
+| 46 | Aging, when a guarantor has another guarantor (old rows) | the run for all families stores what the guarantor's dependants owe, the account of one family and a list of families set it to 0 or leave it | stored in every way of aging | BUG 94, corrected in the API only |
+| 47 | Audit Trail: a split that the payment window made itself; each charge of an older plan's schedule that is made anew or reduced; a plan locked, or its signature made invalid by another schedule; the transfer that pays a repeating charge from unearned money; the payments that Detach Invalid Payment Plan Payments takes off | no line; the line of a plan that Close Payment Plans closed is without the plan's number | a line for each, with the plan's number | BUG, found by the trial |
+| 48 | Audit Trail, the order of one save's lines | as the window wrote them, a split's before the payment's | the payment's first, then its splits' | FOLLOWS FROM 47: the API writes all lines of a save together |
+| 49 | The other computers' billing list is told | at every close of a dynamic plan, also without a save, and when a deposit makes its entries in accounting; not after a prepayment, a plan or a charge deleted in the account, or a tool for plans | after each save that changes what somebody owes, and never without one | BUG, as row 36 of [appointments](MA-ROUTE-APPT.md) |
+| 50 | Database Maintenance corrects payments, splits or plans | the other computers are told when the window closes | with the correction | BUG, as row 38 of [appointments](MA-ROUTE-APPT.md) |
+| 51 | Finance, billing and late charges, run or taken back: who the Audit Trail names as the computer | the computer | the API, with the user who started it | FOLLOWS FROM 19: the run is a job of the API, so that it can go on |
+| 52 | Aging: its lines in the Audit Trail | "Starting Aging" and "Aging complete" with the window's name, also for the one after a run; "Family aging table truncated" | with "OpenPMS API" as the place; the run's own aging has none, and that help table is not used | FOLLOWS FROM 19, as 51: the API ages, and has done so since [SP-STMT](SP-STMT.md) |
+| 53 | An older plan whose charges have interest with fractions of a cent, saved again | the fractions stay | two decimals | BUG 25 |
+| 54 | An old adjustment of less than half a cent, saved with another note | becomes 0.00, though nobody typed an amount | keeps its amount | BUG, found by the trial |
+| 55 | A split's amount is changed in its window, and the payment is closed without a save | the Audit Trail says that the split was changed | no line | BUG, found by the trial |
+| 56 | Database Maintenance makes a payment for splits whose payment is gone | entered today, though the check means the splits' day of entry | the splits' day of entry | BUG, found by the trial |
+| 57 | Detach Invalid Payment Plan Payments: its list | in no order | by the patient's number, and "Patient # 12" with the space in both parts | BUG, found by the trial |
+| 58 | An adjustment whose type was hidden later is saved with another note | saved, the type stays | refused: "Please select a type first." | CLOSE (API) 36 |
+| 59 | Audit Trail, a procedure taken off a dynamic plan | "Tx Completed Amt changed from ... to ..." | no line | CLOSE (API) 37 |
+| 60 | A dynamic plan with a stored link without type and key, because its procedure is gone, is saved | saved | refused for that link | CLOSE (API) 38 |
+| 61 | A payment plan is signed | the drawing in the box of the plan's sheet | the same | none, CLOSED 39: the trial had drawn in a box of another size |
+| 62 | Audit Trail: a dynamic plan's terms are changed with Save Terms, then the plan is saved | "Payment Plan note changed." twice, for one change | once | BUG, found by the trial |
+| 63 | Add Refund for work not performed: the day of the work on its adjustments | empty (0001-01-01) | the procedure's | BUG, found by the trial |
+| 64 | An old payment whose clinic is below 0, which means none, is saved | keeps the number | has 0 | none, CLOSED: no effect, both show none |
+| 65 | Two payments of one family at once, each window opened before the other was saved, for the same work | both saved, and the work is overpaid without a word | the later one is asked: "Remaining amount is negative.  Continue?", as when somebody types such a split | BUG, found by the trial |
+| 66 | Where the medical history export is switched on: a repeating charge is saved with a new billing day; an 834 file changes a patient or brings a new one; an eForm brings a new patient (the subscriber of its insurance, a member of its list of patients); a patient is saved outside Edit Patient (`Patients.Update`), as with the smoking status | only the patient is written | the patient is put into the export's queue (`hiequeue`) too | CLOSE (API) |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
-closing charges are worked out by the API, by the same rule; an older plan's schedule that is made anew has a line in the Audit Trail for each charge, and so has each split that the payment window made itself; what a plan's overpayment becomes is a payment of the overpaying payment's
+closing charges are worked out by the API, by the same rule; what a plan's overpayment becomes is a payment of the overpaying payment's
 clinic, in the same amounts; Save after a card charge asks Payment Edit when another day than the charge's was typed, as specified; more than 100 overcharged items go in several requests, one after the other: when one is
 refused, those before it stay done, the window says how many, and Fix again goes on with the list as it is then. Everything else in the windows was kept: the order of the checks, the questions and their words, the permissions and their dates, the amounts to the cent, what is printed and when.
 
@@ -226,8 +248,12 @@ Every operation above waits for the service's commit: they are specified at `7e0
 34. Work that was paid ahead with a hidden unearned type is owed again when the money is given back after its completion ([number 89](../specs/api-ledger.md#9-bugs-found)): `recordCardTransactionResult`, `refundPayment`, `deletePayment` and
     `savePayment` write the transfer with their own rows. The program's windows say so before the save, with the area on too, so the area can't be switched on before this is closed.
 35. The work of a payment plan is looked for among all entries of the account that have the procedure's number. When the procedure is deleted, an adjustment on it is found instead and taken for the work. Only a procedure may be found, for both kinds of plans: [number 93](../specs/api-ledger.md#9-bugs-found).
+36. `updateAdjustment` keeps a type that was hidden after the adjustment was made: only a type that somebody chooses must be one of the list.
+37. `removePayPlanProduction` stores what the plan's completed work comes to now, and writes the line "Tx Completed Amt changed from ... to ..." for it: the save after it finds no change any more.
+38. `saveDynamicPayPlan` checks the links that are new or changed. A stored one without type and key is left as it is.
+39. Withdrawn: `signPayPlan` takes the size of the signature box on the plan's own sheet, which is right.
 
-The numbers up to 24 but 18 are the plans' and the charges', read in the service on 2026-12-25; 25 to 33 are the payments', read the same day (32 and 33 are closed). Found by that reading and closed by the program: the recurring charge and what becomes of a plan's
+The numbers up to 24 but 18 are the plans' and the charges', read in the service on 2026-12-25; 25 to 33 are the payments', read the same day (32 and 33 are closed). 36 to 39 were found by the [trial](../specs/api-trial.md). Found by that reading and closed by the program: the recurring charge and what becomes of a plan's
 overpayment go in a card's draft (`startCardTransaction`, `openCareCreditPage`); the OK to "Remaining amount is negative" goes with the save, for as much as it was given to, so the API doesn't ask it again without saying for which split;
 the transfer after a claim was received has the clinic that staff work in; more than 100 overcharged items.
 

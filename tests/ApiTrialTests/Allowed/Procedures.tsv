@@ -1,0 +1,22 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 4").
+A crown is typed without a tooth and its window is cancelled	Added	procedurelog		PatNum=#, ProcDate=#-#-#, ProcStatus=6, *		PROC 4
+A crown is typed without a tooth and its window is cancelled	Value	patient	DateFirstVisit	#-#-#	0001-01-01	PROC 45
+A crown is typed without a tooth and its window is cancelled	Signal	signalod		FKeyType=Undefined, IType=111		PROC 46
+Database Maintenance fixes ProcedurecodeInvalidPaintType	Signal	signalod			FKeyType=Undefined, IType=4	PROC 47
+Database Maintenance fixes ProcedurecodeInvalidProvNum	Signal	signalod			FKeyType=Undefined, IType=4	PROC 47
+Database Maintenance fixes ProcedurelogCodeNumInvalid	Signal	signalod			FKeyType=Undefined, IType=4	PROC 47
+A crown is typed without a tooth and gets it in its window	Added	treatplan			*	PROC 48
+A crown is typed without a tooth and gets it in its window	Added	treatplanattach			*	PROC 48
+An appointment is set complete in the Chart	Value	patient	EstBalance	0	#	PROC 3
+An appointment is set complete in the Chart	Value	patient	Bal_0_30	0	#	PROC 3
+An appointment is set complete in the Chart	Value	patient	BalTotal	0	#	PROC 3
+An appointment is set complete in the Chart	Signal	signalod			FKeyType=Undefined, IType=111	PROC 3
+Database Maintenance fixes ProcedurecodeFixDuplicateProcedureCodes	Signal	signalod			FKeyType=Undefined, IType=4	PROC 47
+A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=4	PROC 49
+A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=5	PROC 49
+A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=6	PROC 49
+A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=19	PROC 49
+A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=27	PROC 49
+A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=29	PROC 49
+The fee of an old row is changed	Value	procedurelog	ProcFee	33.33	33.333333333333336	PROC 50
+The second to sign a group note signs again with the E button	Added	securitylog			PermType=100, *Second signature by * cleared.*	PROC 62

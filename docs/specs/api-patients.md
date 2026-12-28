@@ -885,15 +885,25 @@ Found while routing (2026-12-22):
     provider was left out when its number was the treating provider's; now the two are compared by NPI (`ClaimReferring`).
 44. `WPF/Bridges/TrophyEnhanced.cs:128, 215`: two computers that open a patient without a Trophy folder at the same time each store one, and the last one stays: images made with the first are not found.
     **Fixed in the API** (`setPatientTrophyFolder` gives a folder only to a patient without one, and answers the one they have), not in the program.
-45. `EForms/EFormImport.cs:317`, `F/FormSheetImport.cs:447`: a form whose Social Security number or birth date is shown as a mask (`xxx-xx-1234`, `xx/xx/xxxx`) counted as an answer. An eForm imported by itself stored
+45. Merge Patients (found by the [trial](api-trial.md), as 46 to 48): the kept chart's own balance (`patient.EstBalance`) stayed what it was before the merge, until somebody opened the account. **Fixed in the API** (`mergePatients`): the sum of
+    its rows, stored with the aging. The merge is the API's in every version that has it, so the program's own code is gone.
+46. Merge Patients of a chart whose guarantor is 0 or a chart that is gone (old rows only): the window broke off with the merge half done. **Fixed in the API**: the charts are merged.
+47. Merge Patients into a chart whose guarantor is 0 (old rows only): "family 0" was taken for all families, and the whole practice was aged. **Fixed in the API**: the two families only.
+48. Merge Patients of a chart that is a referral source: the other computers were not told that the referral has another patient now. **Fixed in the API** (signal `Referral`; its test: `a_merge_moves_the_chart_into_the_kept_one_as_the_program_does`).
+49. Database Maintenance, Fix of `PatientBadGuarantor` and `PatientBadGuarantorWithAnotherGuarantor`: the patient got the right guarantor, and the balances of the accounts concerned (`patient.BalTotal`, the four ages, `EstBalance`) stayed as
+    they were until the next aging. **Fixed in the API** (`runPatientsMaintenanceCheck`), in the service's versions after build `519cb458`: the Fix works them out at once.
+50. `EForms/EFormImport.cs:317`, `F/FormSheetImport.cs:447`: a form whose Social Security number or birth date is shown as a mask (`xxx-xx-1234`, `xx/xx/xxxx`) counted as an answer. An eForm imported by itself stored
     `xxxxx1234` as the patient's number; the import window offered it with a tick, and held up the import for the birth date. The number of an HL7 message (`HL7/MessageParser.cs`, `HL7old/EcwSegmentPID.cs`) and of a
     Paperless Technology file was stored the same way, of an 834 file its last four digits, and Edit Patient took a typed mask after "Continue anyway?". **Fixed**: a mask is no answer (`Patients.IsSSNMasked` and
     `IsDOBMasked`, beside the two methods that make one): nothing is ticked, stored or logged, and Edit Patient and the import window refuse a typed one. A mask is two or more of `x X * #` or a bullet, with or without
     dashes, and at most four characters after them; or what the program makes of the stored number. With the API, the program leaves a masked value out of `importPatientForm`. In the API, where it reads forms or HL7
     messages itself: the same.
-46. `WPF/Bridges/PaperlessTechnology.cs`: a file's birth date in the form yyyyMMdd was not read, so the import erased the patient's; a mask or anything else that is no date did too. **Fixed** (`ReadBirthdate`): both forms are
+51. `WPF/Bridges/PaperlessTechnology.cs`: a file's birth date in the form yyyyMMdd was not read, so the import erased the patient's; a mask or anything else that is no date did too. **Fixed** (`ReadBirthdate`): both forms are
     read; a mask leaves the stored date, and so does what is no date, which is named in the commlog.
-47. The same: a file that says F made the patient male. **Fixed** (`ReadGender`).
+52. The same: a file that says F made the patient male. **Fixed** (`ReadGender`).
+
+**A named difference** of the merge: the API refuses a deleted chart, on either side ("A deleted patient cannot be merged"), where the program merged it. Select Patient never offers a deleted chart, and nothing else opens the merge, so this
+meets only somebody whose chart is deleted while the window is open.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

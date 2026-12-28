@@ -1,0 +1,295 @@
+# What the harness must know about a column that neither the database nor the table classes say (docs/specs/api-trial.md, 4.2 and 4.3). Tab-separated:
+# table, column, kind (Time, TimeBefore, Random, Reference, Text, TextRemoved, Hl7, X12, FileName, Signature), condition (Column=Value or empty), tables the keys are of (comma-separated), why.
+# Measured: the harness by itself shows each column that is missing here. The first row whose condition holds counts.
+signalod	FKey	Reference	FKeyType=PatNum	patient	the key named by its type
+signalod	FKey	Reference	FKeyType=Task	task	the key named by its type
+signalod	FKey	Reference	FKeyType=UserOd	userod	the key named by its type
+signalod	FKey	Reference	FKeyType=Operatory	operatory	the key named by its type
+signalod	FKey	Reference	FKeyType=Provider	provider	the key named by its type
+signalod	FKey	Reference	FKeyType=FeeSched	feesched	the key named by its type
+securitylog	LogText	TextRemoved	PermType=TaskDelete	task	a new task that is given up: its number stands only in the text
+securitylog	LogText	Text			names records by their numbers
+securitylog	FKey	Reference	PermType=ProcEdit	procedurelog	the key named by the permission
+securitylog	FKey	Reference	PermType=ProcTPEditFee	procedurelog	FormProcEdit.cs
+securitylog	FKey	Reference	PermType=AppointmentCompleteEdit	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=AppointmentCreate	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=AppointmentEdit	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=ApptConfirmStatusEdit	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=AppointmentMove	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=AppointmentDelete	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=AppointmentCompleteDelete	appointment	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimHistoryEdit	claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ImageCreate	document,mount	the key named by the permission
+securitylog	FKey	Reference	PermType=ImageDelete	document,mount	the key named by the permission
+securitylog	FKey	Reference	PermType=ImageEdit	document,mount	the key named by the permission
+securitylog	FKey	Reference	PermType=LogFeeEdit	fee	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPlanChangeCarrierName	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=LogSubscriberEdit	inssub	the key named by the permission
+securitylog	FKey	Reference	PermType=PatientPortal	patient	the key named by the permission
+securitylog	FKey	Reference	PermType=ProcFeeEdit	procedurecode	the key named by the permission
+securitylog	FKey	Reference	PermType=RxCreate	rxpat	the key named by the permission
+securitylog	FKey	Reference	PermType=RxEdit	rxpat	the key named by the permission
+securitylog	FKey	Reference	PermType=TaskNoteEdit	task	the key named by the permission
+inseditlog	FKey	Reference	LogType=0	insplan	InsEditLogType
+inseditlog	FKey	Reference	LogType=1	carrier	InsEditLogType
+inseditlog	FKey	Reference	LogType=2	benefit	InsEditLogType
+inseditlog	FKey	Reference	LogType=3	employer	InsEditLogType
+inseditpatlog	FKey	Reference	LogType=0	patplan	InsEditPatLogType
+inseditpatlog	FKey	Reference	LogType=1	inssub	InsEditPatLogType
+inseditpatlog	FKey	Reference	LogType=2	claimproc	InsEditPatLogType
+inseditpatlog	ParentKey	Reference	LogType=2	inssub	an adjustment's subscriber
+inseditlog	ParentKey	Reference	LogType=2	insplan	a benefit's plan
+inseditlog	OldValue	Text			the value of a column that is a key, and texts that name one
+inseditlog	NewValue	Text			the value of a column that is a key, and texts that name one
+inseditlog	Description	Text			the value of a column that is a key, and texts that name one
+inseditpatlog	OldValue	Text			the value of a column that is a key, and texts that name one
+inseditpatlog	NewValue	Text			the value of a column that is a key, and texts that name one
+inseditpatlog	Description	Text			the value of a column that is a key, and texts that name one
+insverify	FKey	Reference	VerifyType=2	patplan	VerifyTypes.PatientEnrollment
+insverify	FKey	Reference	VerifyType=1	insplan	VerifyTypes.InsuranceBenefit
+entrylog	FKey	Reference	FKeyType=0	appointment	EntryLogFKeyType.Appointment
+document	DateCreated	Time			now, where staff give no date of their own
+document	FileName	FileName			each side names its files itself; FileComparer compares the file
+eobattach	FileName	FileName			each side names its files itself; FileComparer compares the file
+ehramendment	FileName	FileName			each side names its files itself; FileComparer compares the file
+claimattach	ActualFileName	FileName			each side names its files itself; FileComparer compares the file
+emailattach	ActualFileName	FileName			each side names its files itself; FileComparer compares the file
+patient	ImageFolder	Text		patient	the folder's name ends with the patient's number
+orthoplanlink	FKey	Reference	LinkType=0	orthoschedule	OrthoPlanLinkType.OrthoSchedule
+orthoplanlink	FKey	Reference	LinkType=1	payplan	OrthoPlanLinkType.InsPayPlan
+orthoplanlink	FKey	Reference	LinkType=2	payplan	OrthoPlanLinkType.PatPayPlan
+dbmlog	LogText	Text			names records by their numbers
+dbmlog	FKey	Reference	FKeyType=1	appointment	DbmLogFKeyType.Appointment
+dbmlog	FKey	Reference	FKeyType=2	autocode	DbmLogFKeyType.AutoCode
+dbmlog	FKey	Reference	FKeyType=3	automation	DbmLogFKeyType.Automation
+dbmlog	FKey	Reference	FKeyType=4	benefit	DbmLogFKeyType.Benefit
+dbmlog	FKey	Reference	FKeyType=5	carrier	DbmLogFKeyType.Carrier
+dbmlog	FKey	Reference	FKeyType=6	claim	DbmLogFKeyType.Claim
+maintrecord	DateTCorrected	Time			the time a correction is written
+payment	PayNote	Text			the payment of an overpaid claim names the claim by its number
+dbmlog	FKey	Reference	FKeyType=7	claimpayment	DbmLogFKeyType.ClaimPayment
+dbmlog	FKey	Reference	FKeyType=8	claimproc	DbmLogFKeyType.ClaimProc
+dbmlog	FKey	Reference	FKeyType=9	clinic	DbmLogFKeyType.Clinic
+dbmlog	FKey	Reference	FKeyType=10	creditcard	DbmLogFKeyType.CreditCard
+dbmlog	FKey	Reference	FKeyType=11	discountplansub	DbmLogFKeyType.DiscountPlanSub
+dbmlog	FKey	Reference	FKeyType=12	etrans	DbmLogFKeyType.Etrans
+dbmlog	FKey	Reference	FKeyType=13	fee	DbmLogFKeyType.Fee
+dbmlog	FKey	Reference	FKeyType=14	feesched	DbmLogFKeyType.FeeSched
+dbmlog	FKey	Reference	FKeyType=15	insplan	DbmLogFKeyType.InsPlan
+dbmlog	FKey	Reference	FKeyType=16	inssub	DbmLogFKeyType.InsSub
+dbmlog	FKey	Reference	FKeyType=17	patplan	DbmLogFKeyType.PatPlan
+dbmlog	FKey	Reference	FKeyType=18	patient	DbmLogFKeyType.Patient
+dbmlog	FKey	Reference	FKeyType=19	payment	DbmLogFKeyType.Payment
+dbmlog	FKey	Reference	FKeyType=20	payplan	DbmLogFKeyType.PayPlan
+dbmlog	FKey	Reference	FKeyType=21	payplancharge	DbmLogFKeyType.PayPlanCharge
+dbmlog	FKey	Reference	FKeyType=22	paysplit	DbmLogFKeyType.PaySplit
+dbmlog	FKey	Reference	FKeyType=24	procedurelog	DbmLogFKeyType.Procedure
+dbmlog	FKey	Reference	FKeyType=25	securitylog	DbmLogFKeyType.Securitylog
+dbmlog	FKey	Reference	FKeyType=26	histappointment	DbmLogFKeyType.HistAppointment
+dbmlog	FKey	Reference	FKeyType=27	procedurecode	DbmLogFKeyType.ProcedureCode
+dbmlog	FKey	Reference	FKeyType=28	toothinitial	DbmLogFKeyType.ToothInitial
+dbmlog	FKey	Reference	FKeyType=29	provider	DbmLogFKeyType.Provider
+task	DateTimeEntry	Time			now, where staff give no time of their own
+task	DateTimeFinished	Time			now, where staff give no time of their own
+taskhist	DateTimeEntry	Time			now, where staff give no time of their own
+taskhist	DateTimeFinished	Time			now, where staff give no time of their own
+commlog	CommDateTime	Time			now, where staff give no time of their own
+commlog	DateTimeEnd	Time			now, where staff give no time of their own
+sigmessage	AckDateTime	Time			now, where staff give no time of their own
+ehrmeasureevent	DateTEvent	TimeBefore			now, or a minute ago (FormEhrElectronicCopy)
+task	ReminderGroupId	Random			made when a task becomes a reminder
+taskhist	ReminderGroupId	Random			made when a task becomes a reminder
+signalod	FKey	Reference	FKeyType=SigMessage	sigmessage	the key named by its type
+signalod	FKey	Reference	IType=90	tasklist	InvalidType.TaskList
+securitylog	FKey	Reference	PermType=TaskEdit	task	the key named by the permission
+securitylog	FKey	Reference	PermType=TaskDelete	task	the key named by the permission
+securitylog	FKey	Reference	PermType=TaskReminderPopup	task	the key named by the permission
+task	KeyNum	Reference	ObjectType=1	patient	TaskObjectType
+task	KeyNum	Reference	ObjectType=2	appointment	TaskObjectType
+taskhist	KeyNum	Reference	ObjectType=1	patient	TaskObjectType
+taskhist	KeyNum	Reference	ObjectType=2	appointment	TaskObjectType
+alertitem	FKey	Reference	Type=4	patient	AlertType.CallbackRequested
+taskhist	Descript	Text			the history of a copy names its task by number
+securitylog	FKey	Reference	PermType=TimecardsEditAll	clockevent	the key named by the permission
+securitylog	FKey	Reference	PermType=TimecardDeleteEntry	clockevent	the key named by the permission
+securitylog	FKey	Reference	PermType=TimeAdjustEdit	timeadjust	the key named by the permission
+securitylog	FKey	Reference	PermType=ProtectedLeaveAdjustmentEdit	timeadjust	the key named by the permission
+medicationpat	ErxGuid	Text			"Unsent" and a number of this program's own
+rxpat	ErxGuid	Text			"Unsent" and the number of the medication
+ehrmeasureevent	FKey	Reference	EventType=7	refattach	EhrMeasureEventType
+ehrmeasureevent	FKey	Reference	EventType=14	refattach	EhrMeasureEventType
+ehrmeasureevent	FKey	Reference	EventType=11	medicationpat	EhrMeasureEventType
+ehrmeasureevent	FKey	Reference	EventType=12	medicalorder,ehrlab	EhrMeasureEventType: a lab order of either kind
+ehrmeasureevent	FKey	Reference	EventType=13	medicalorder	EhrMeasureEventType
+reminderrule	CriterionFK	Reference	ReminderCriterion=0	diseasedef	EhrCriterion.Problem
+reminderrule	CriterionFK	Reference	ReminderCriterion=1	medication	EhrCriterion.Medication
+reminderrule	CriterionFK	Reference	ReminderCriterion=2	allergydef	EhrCriterion.Allergy
+preference	ValueString	Reference	PrefName=ProblemsIndicateNone	diseasedef	the key a preference holds
+preference	ValueString	Reference	PrefName=MedicationsIndicateNone	medication	the key a preference holds
+preference	ValueString	Reference	PrefName=AllergiesIndicateNone	allergydef	the key a preference holds
+ehrtrigger	ProblemDefNumList	Text			keys with spaces between them
+ehrtrigger	AllergyDefNumList	Text			keys with spaces between them
+ehrtrigger	MedicationNumList	Text			keys with spaces between them
+orthochartlog	DateTimeLog	Time			now
+orthochartlog	LogData	Text			names records by their numbers
+orthochartlog	OrthoChartRowNum	Reference		orthochartrow	the row the line is about
+ehramendment	DateTAppend	Time			now
+perioexam	DateTMeasureEdit	Time			now, at each save
+medlab	OrderingProvLocalID	Reference		provider	the provider's number as a text
+oidexternal	IDInternal	Reference	IDType=Problem	disease	the key named by its type, which is stored by its name
+oidexternal	IDExternal	Text			made of the record's number
+securitylog	FKey	Reference	PermType=EFormImport	eform	the key named by the permission
+forksetting	SettingValue	Random	SettingKey=EhrValueSetRelease		holds the time of the import
+securitylog	DateTPrevious	Time			of a row that the action itself wrote before
+databasemaintenance	DateLastRun	Time			now
+claim	ClaimIdentifier	Text			the patient's and the claim's number
+claim	AttachmentID	Text			OPMS and the claim's number
+securitylog	FKey	Reference	PermType=ClaimEdit	claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimView	claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimSend	claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimSentEdit	claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimDelete	claim	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPayCreate	claim,claimpayment,claimproc	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPayEdit	claim,claimpayment,claimproc	the key named by the permission
+securitylog	FKey	Reference	PermType=InsWriteOffEdit	claim,claimproc,procedurelog	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimProcReceivedEdit	claimproc,claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimProcClaimAttachedProvEdit	claimproc,claim	the key named by the permission
+securitylog	FKey	Reference	PermType=ClaimProcFieldsBilledToInsEdit	claimproc,claim	the key named by the permission
+signalod	FKey	Reference	IType=92	patient	InvalidType.TaskPatient
+mobiledatabyte	PatNum	Reference		patient	the table class does not say it
+securitylog	FKey	Reference	PermType=InsPlanEdit	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=FeeSchedEdit	feesched	the key named by the permission
+insverifyhist	FKey	Reference	VerifyType=2	patplan	VerifyTypes.PatientEnrollment
+insverifyhist	FKey	Reference	VerifyType=1	insplan	VerifyTypes.InsuranceBenefit
+hl7deffield	HL7DefSegmentNum	Reference		hl7defsegment	the table class names itself
+securitylog	FKey	Reference	PermType=Setup	chartview,imagingdevice,mountdef	the lines of a chart view, an imaging device and a mount layout; the others have no key
+fielddeflink	FieldDefNum	Reference	FieldDefType=0	apptfielddef	FieldDefTypes
+fielddeflink	FieldDefNum	Reference	FieldDefType=1	patfielddef	FieldDefTypes
+computer	LastHeartBeat	Time			the program is running
+imagingdevicesetting	DateTEdit	Time			the time of the save
+forksetting	DateTEdit	Time			the time of the save
+procnote	Note	Text			a line added to a locked note starts with its time, to the minute
+procnote	Signature	Signature			bound to the note, its signer and, of a group note, the keys of its links
+procnote	Signature2	Signature			bound to the note, its signer and, of a group note, the keys of its links
+document	Signature	Signature			bound to the note and to what is in the picture's file; an electronic one holds the time
+treatplan	Signature	Signature			bound to the plan and its rows; an electronic one holds the time
+treatplan	SignaturePractice	Signature			bound to the plan and its rows; an electronic one holds the time
+sheetfield	FieldValue	Signature	FieldType=9		bound to the other fields of the sheet; an electronic one holds the time
+sheetfield	FieldValue	Signature	FieldType=16		the same, the practice's
+eformfield	ValueString	Signature	FieldType=5		bound to the other fields of the form; an electronic one holds the time
+treatplan	DateTSigned	Time			now, when it is signed
+treatplan	DateTPracticeSigned	Time			now, when it is signed
+securitylog	FKey	Reference	PermType=MaintenanceSetup	maintitem	the key named by the permission
+securitylog	FKey	Reference	PermType=MaintenanceRecord	maintitem	the key named by the permission
+statementprod	FKey	Reference	ProdType=0	procedurelog	the key named by the type
+statementprod	FKey	Reference	ProdType=1	adjustment	the key named by the type
+statementprod	FKey	Reference	ProdType=2	payplancharge	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=0	procedurelog	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=1	paysplit	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=2	adjustment	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=3	claim	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=4	payplancharge	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=5	patient	the key named by the type
+stmtlink	FKey	Reference	StmtLinkType=6	msgtopaysent	the key named by the type
+ehrlab	PlacerOrderNum	Text		ehrlab	the next number: its own key, or a typed one
+insverify	DateLastAssigned	Time			the time of the assignment
+insverifyhist	DateLastAssigned	Time			copied from insverify
+securitylog	FKey	Reference	PermType=InsPlanCreate	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=PatPlanCreate	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPlanCreateSub	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPlanEditSub	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPlanAddPat	insplan	the key named by the permission
+securitylog	FKey	Reference	PermType=InsPlanDropPat	insplan	the key named by the permission
+alertitem	Description	Text			names a patient by number
+securitylog	FKey	Reference	PermType=GroupNoteEditSigned	procedurelog	the key named by the permission
+userod	Password	Random			a new salt for each new password
+userod	DateTFail	Time			a password that was not the right one
+sshhostkey	DateTStored	Time			set by the program, not by the database
+sshhostkey	DateTRefused	Time			set by the program, not by the database
+securitylog	FKey	Reference	PermType=ProviderEdit	provider	the key named by the permission
+securitylog	FKey	Reference	PermType=SshHostKeys	sshhostkey	the key named by the permission
+preference	ValueString	Reference	PrefName=SecurityGroupForStudents	usergroup	the key a preference holds
+preference	ValueString	Reference	PrefName=SecurityGroupForInstructors	usergroup	the key a preference holds
+preference	ValueString	Reference	PrefName=DefaultUserGroup	usergroup	the key a preference holds
+preference	ValueString	Reference	PrefName=ReplicationUserQueryServer	replicationserver	the key a preference holds
+autonoteproccode	AutoNoteNum	Reference		autonote	AutoNoteProcCodes.cs
+programproperty	PropertyValue	Reference	PropertyDesc=CareCreditPatField	patfielddef	the key a property holds
+programproperty	PropertyValue	Reference	PropertyDesc=CareCreditPatFieldPreApprovalAmt	patfielddef	the key a property holds
+programproperty	PropertyValue	Reference	PropertyDesc=CareCreditPatFieldAvailableCredit	patfielddef	the key a property holds
+clinicpref	ValueString	Reference	PrefName=SheetsDefaultRx	sheetdef	the key a preference holds
+clinicpref	ValueString	Reference	PrefName=SheetsDefaultChartModule	sheetdef	the key a preference holds
+clinicpref	ValueString	Reference	PrefName=SheetsDefaultTreatmentPlan	sheetdef	the key a preference holds
+grouppermission	FKey	Reference	PermType=DashboardWidget	sheetdef	the key named by the permission
+deflink	FKey	Reference	LinkType=0	clinic	DefLinkType.ClinicSpecialty
+payplancharge	FKey	Reference	LinkType=1	adjustment	the key named by its type
+payplancharge	FKey	Reference	LinkType=2	procedurelog	the key named by its type
+payplanlink	FKey	Reference	LinkType=1	adjustment	the key named by its type
+payplanlink	FKey	Reference	LinkType=2	procedurelog	the key named by its type
+payplanlink	FKey	Reference	LinkType=3	orthocase	the key named by its type
+securitylog	FKey	Reference	PermType=PayPlanEdit	payplan	the key named by the permission
+securitylog	FKey	Reference	PermType=PayPlanChargeDateEdit	payplan	the key named by the permission
+securitylog	FKey	Reference	PermType=CreditCardMove	creditcard	the key named by the permission
+securitylog	FKey	Reference	PermType=CreditCardEdit	creditcard	the key named by the permission
+securitylog	FKey	Reference	PermType=AccountingEdit	transaction	the key named by the permission
+securitylog	FKey	Reference	PermType=AccountingCreate	transaction	the key named by the permission
+ehrlabnote	EhrLabResultNum	Reference		ehrlabresult	a note of a result; 0 for a note of the order
+ehrlabspecimenrejectreason	EhrLabSpecimenNum	Reference		ehrlabspecimen	the specimen it is of
+preference	ValueString	Reference	PrefName=PracticeDefaultProv	provider	the key a preference holds
+preference	ValueString	Reference	PrefName=InsBillingProv	provider	the key a preference holds
+securitylog	FKey	Reference	PermType=ChartViewsEdit	chartview	the key named by the permission
+preference	ValueString	Reference	PrefName=SheetsDefaultChartModule	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultConsent	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultDepositSlip	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultExamSheet	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultInvoice	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultLabSlip	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultLabelAppointment	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultLabelCarrier	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultLabelPatient	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultLabelReferral	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultLimited	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultMedicalHistory	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultMedLabResults	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultPatientForm	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultPatientLetter	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultPaymentPlan	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultReceipt	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultReferralLetter	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultReferralSlip	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultRoutingSlip	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultRx	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultRxInstruction	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultRxMulti	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultScreening	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultStatement	sheetdef	the key a preference holds
+preference	ValueString	Reference	PrefName=SheetsDefaultTreatmentPlan	sheetdef	the key a preference holds
+document	Description	Text		document	the filed PDF of a signed plan is named TPArchive and its own number
+securitylog	FKey	Reference	PermType=SignedImageEdit	document	the key named by the permission
+securitylog	FKey	Reference	PermType=ImageSignatureCreate	document	the key named by the permission
+securitylog	FKey	Reference	PermType=ImageExport	document	the key named by the permission
+sheet	DateTimeSheet	Time			now, where staff give no time of their own
+sheet	DateTimeSubmitted	Time			now
+sheetfield	FieldValue	Text			a picture's number, a mount's (MountNum:#), the key that a parameter holds, or words
+sheetfield	DateTimeSig	Time			now, when it is signed
+sheetfielddef	FieldValue	Text			the layout that a dashboard holds, or words
+sheetdef	DateTCreated	Time			now
+eform	DateTimeShown	Time			now, where staff give no time of their own
+eform	DateTEdited	Time			the time of the save
+eformfield	DateTimeSig	Time			now, when it is signed
+eformdef	DateTCreated	Time			now
+eobattach	DateTCreated	Time			now
+userodpref	Fkey	Reference	FkeyType=16	sheetdef	UserOdFkeyType.Dashboard
+mount	DateCreated	Time			now, where staff give no date of their own
+documentpair	DateTCreated	Time			when the original was filed
+pearlrequest	DateTSent	Time			now
+pearlrequest	DateTChecked	Time			now
+securitylog	FKey	Reference	PermType=PayPlanChargeEdit	payplan	the key named by the permission
+securitylog	FKey	Reference	PermType=PayPlanUnlock	payplan	the key named by the permission
+securitylog	FKey	Reference	PermType=SheetEdit	sheet	the key named by the permission
+securitylog	FKey	Reference	PermType=PaymentEdit	payment	Conversion Payment Dates names the payment; the other lines have no key
+clockevent	TimeEntered2	Time			now, when an employee clocks out
+clockevent	TimeDisplayed2	Time			now, where staff give no time of their own
+supplycount	DateTimeClosed	Time			now, when a stock count is posted or discarded
+payplanperiodskipped	PayPlanNum	Reference		payplan	PayPlanPeriodsSkipped.cs
+payplanperiodskipped	SecDateTEntry	Time			PayPlanPeriodsSkipped.cs: the time of the insert
+etransmessagetext	MessageText	X12		patient,claim,procedurelog,insplan	a claim file names the claim (CLM01), the procedure and the plan (REF*6R), and has the time it was made

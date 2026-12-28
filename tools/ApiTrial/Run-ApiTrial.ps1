@@ -1,0 +1,150 @@
+# Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+<#
+.SYNOPSIS
+Runs the API trial against the service's kit on this computer, one area after the other.
+
+.DESCRIPTION
+A kit has a MariaDB of its own, so a run does not wait for the other tests. The script
+
+  1. waits for the kit: one run at a time for each kit, told apart by the port of ApiAddress in its settings (mutex Global\OpmsApiTrialKit-<port>, held until the end);
+  2. waits until fewer than two runs are going on this computer (mutexes Global\OpmsApiTrialRun-1 and -2), and checks the free memory;
+  3. runs from a copy of the built test folder, so that a build in the checkout meets no open file;
+  4. runs each area by itself, with a limit. An area that is still running after it is stopped (only the processes that this script started), and the kit is reset;
+  5. removes the copy and frees the kit, whatever happened.
+
+The result of each area is in the run's own folder, %TEMP%\opms-api-trial\<date-time-port>, as <area>-routed.txt, or <area>-routed-<user>.txt with -User; the logs are beside it. The script names the folder. See tests\ApiTrialTests\README.md. Build tests\ApiTrialTests first.
+
+.PARAMETER Settings
+The kit's settings file.
+
+.PARAMETER Reset
+The command line that puts the kit back to its start.
+
+.PARAMETER Service
+The commit of the service, for its list of known faults.
+
+.PARAMETER Areas
+The areas, comma-separated.
+
+.PARAMETER Action
+Only the actions with these words in their names; several are separated by ;;. Such a run never counts as a pass.
+
+.PARAMETER User
+A user of the start, trial.dayslimit for example, who does everything. Without it each action has its own user.
+
+.PARAMETER Refusals
+Instead of comparing: before each save of an action, the same request is sent as -User (trial.nopermission or trial.oneclinic; the first when none is given), and must be refused.
+The result, <area>-routed-refusals-<user>.txt, is for the developers of the service only: give -Results a folder that nobody else reads.
+
+.PARAMETER Together
+Instead of comparing: each save of an action that names an ETag is sent four times at the same moment, and only one may be taken. The result is <area>-routed-together.txt.
+
+.PARAMETER MinutesPerArea
+No action begins after this many minutes; 15 minutes later the area is stopped. Default: 60.
+
+.PARAMETER MinFreeGB
+Free memory to begin with. Default: 5.
+
+.PARAMETER WorkFolder
+Where the copy goes. Default: %TEMP%\opms-api-trial.
+
+.PARAMETER Results
+The folder of the results and logs, for one run only. Default: a new one in %TEMP%\opms-api-trial.
+#>
+[CmdletBinding()]
+param(
+	[Parameter(Mandatory = $true)][string]$Settings,
+	[Parameter(Mandatory = $true)][string]$Reset,
+	[Parameter(Mandatory = $true)][string]$Service,
+	[string]$Areas = 'Procedures,Patients,Appointments',
+	[string]$Action = '',
+	[string]$User = '',
+	[switch]$Refusals,
+	[switch]$Together,
+	[int]$MinutesPerArea = 60,
+	[double]$MinFreeGB = 5,
+	[string]$WorkFolder = (Join-Path $env:TEMP 'opms-api-trial'),
+	[string]$Results = ''
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
+$vstest = Get-BuildToolPath -Tool VsTest -Toolset 2026
+if (-not $vstest) { throw 'vstest.console.exe of Visual Studio 2026 was not found.' }
+$built = Join-Path $root 'tests\ApiTrialTests\bin\Debug'
+if (-not (Test-Path -LiteralPath (Join-Path $built 'ApiTrialTests.dll'))) { throw "Build tests\ApiTrialTests first: $built has no ApiTrialTests.dll." }
+
+# Only this line of the settings is read here: the file has secrets.
+$port = Get-Content -LiteralPath $Settings | Where-Object { $_ -match '^\s*ApiAddress\s*=.*:(\d+)\s*$' } | ForEach-Object { $Matches[1] } | Select-Object -First 1
+if (-not $port) { throw 'The settings file has no ApiAddress=server:port.' }
+$mutex = New-Object System.Threading.Mutex($false, "Global\OpmsApiTrialKit-$port")
+$places = @(1, 2 | ForEach-Object { New-Object System.Threading.Mutex($false, "Global\OpmsApiTrialRun-$_") })
+$place = -1
+$copy = Join-Path $WorkFolder ('run-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$isTaken = $false
+$isGood = $true
+try {
+	Write-Output 'Waiting for the kit...'
+	try { $isTaken = $mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] { $isTaken = $true }
+	try { $place = [System.Threading.WaitHandle]::WaitAny([System.Threading.WaitHandle[]]$places) }
+	catch [System.Threading.AbandonedMutexException] {
+		$exception = $_.Exception
+		while ($exception -isnot [System.Threading.AbandonedMutexException]) { $exception = $exception.InnerException }
+		$place = $exception.MutexIndex
+	}
+	$freeGB = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+	Write-Output ('Kit {0} taken {1:HH:mm:ss}, {2:0.0} GB free' -f $port, (Get-Date), $freeGB)
+	if ($freeGB -lt $MinFreeGB) { throw ('Not started: {0:0.0} GB of memory are free, {1} are needed.' -f $freeGB, $MinFreeGB) }
+	if (-not $Results) { $Results = Join-Path $env:TEMP ('opms-api-trial\{0:yyyyMMdd-HHmmss}-{1}' -f (Get-Date), $port) }
+	New-Item -ItemType Directory -Force $WorkFolder, $Results | Out-Null
+	Write-Output "Results: $Results"
+	Copy-Item -LiteralPath $built -Destination $copy -Recurse
+	$env:OPMS_API_TRIAL = $Settings
+	$env:OPMS_API_TRIAL_RESET = $Reset
+	$env:OPMS_API_TRIAL_SERVICE = $Service
+	$env:OPMS_API_TRIAL_ACTION = $Action
+	if ($Refusals -and -not $User) { $User = 'trial.allbutnamed' }
+	$env:OPMS_API_TRIAL_USER = $User
+	$env:OPMS_API_TRIAL_REFUSALS = if ($Refusals) { '1' } else { '' }
+	$env:OPMS_API_TRIAL_TOGETHER = if ($Together) { '1' } else { '' }
+	$ending = if ($Together) { 'routed-together' } elseif ($Refusals) { "routed-refusals-$User" } elseif ($User) { "routed-$User" } else { 'routed' }
+	$env:OPMS_API_TRIAL_MINUTES = "$MinutesPerArea"
+	$env:OPMS_API_TRIAL_RESULTS = $Results
+	$env:OPMS_API_TRIAL_ROOT = $root
+	$env:VSTEST_TELEMETRY_OPTEDIN = ''
+	$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
+	foreach ($area in ($Areas -split ',')) {
+		$env:OPMS_API_TRIAL_AREAS = $area
+		$log = Join-Path $Results "$area-$ending.log"
+		$result = Join-Path $Results "$area-$ending.txt"
+		if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result -Force -Confirm:$false }
+		$started = Get-Date
+		$process = Start-Process -FilePath $vstest -WorkingDirectory $copy -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
+			('"' + (Join-Path $copy 'ApiTrialTests.dll') + '"'), '/Platform:x64', '"/logger:console;verbosity=normal"', ('"/logger:trx;LogFileName=' + $area + '.trx"'), ('"/ResultsDirectory:' + $Results + '"'), '/TestCaseFilter:FullyQualifiedName~RoutedTests')
+		$null = $process.Handle   # keeps the exit code readable
+		if (-not $process.WaitForExit(($MinutesPerArea + 15) * 60000)) {
+			& taskkill.exe /PID $process.Id /T /F | Out-Null
+			Write-Output "$area STOPPED after $($MinutesPerArea + 15) minutes: see how far it came in $area-$ending.txt. The kit is reset."
+			& cmd.exe /d /s /c "`"$Reset`"" | Out-Null
+			$isGood = $false
+			continue
+		}
+		$minutes = ((Get-Date) - $started).TotalMinutes
+		# An area that was not run ends without a failure: only the result says GOOD.
+		$state = 'API trial, ' + $area + ': no result, see ' + $log
+		if (Test-Path -LiteralPath $result) { $state = Get-Content -LiteralPath $result -TotalCount 2 | Select-Object -Last 1 }
+		Write-Output ('{0} (exit {1}, {2:0.0} minutes)' -f $state, $process.ExitCode, $minutes)
+		if ($process.ExitCode -ne 0 -or $state -notmatch ': GOOD$') { $isGood = $false }
+	}
+}
+finally {
+	# A test host that has just ended may hold its folder for a moment.
+	for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $copy); $i++) {
+		Remove-Item -LiteralPath $copy -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue
+		if (Test-Path -LiteralPath $copy) { Start-Sleep -Milliseconds 500 }
+	}
+	if ($place -ge 0) { $places[$place].ReleaseMutex() }
+	if ($isTaken) { $mutex.ReleaseMutex() }
+	Write-Output "DONE ok=$isGood"
+}
+if (-not $isGood) { exit 1 }

@@ -634,11 +634,13 @@ bugs twice, but they do need to be fixed in the end").
     is chosen ([HIDDEN-VALUES](../port-notes/HIDDEN-VALUES.md)).
 29. **A saved plan whose presenter is gone does not open** (`FormTreatPlanEdit_Load`): the number of a user who is not in the table any more stopped the window with an error. **Fixed**: the presenter shows
    as "(unknown)", and Save keeps the stored number unless another presenter, or none, is picked. The other windows of treatment plans, tasks and claims that name a user were looked through: none has the fault.
+30. **An amount changes that nobody typed** (`FormProcTPEdit.butSave_Click`): an amount with more than two decimals, stored by an earlier version, is shown with two, and Save of anything else of the row stores what is
+    shown. **Fixed in the routed save**, not in the program: only a value that was changed is sent.
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
 
-9, 18, 21, 22 and 24 to 26 are the move's; the others are fixed in the program.
+9, 18, 21, 22, 24 to 27 and 30 are the move's; the others are fixed in the program.
 
 ## 10. Questions for the owner
 

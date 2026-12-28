@@ -309,7 +309,7 @@ EnableEmailAddressAutoComplete	communication	window	Setup	bool	0, 1	1				page En
 EnterpriseCommlogOmitDefaults	M-I	window	Setup	bool	0, 1	0				page Enterprise - General	Commlog fields blank by default	
 DatabaseGlobalVariablesDontSet	M-K	window	Setup	bool	0, 1	0				page Enterprise - General	Disable setting SQL global variables (Used for hosted databases)	
 AgingCalculateOnBatchClaimReceipt	statements	window	Setup	bool	0, 1	0				page Enterprise: Account	Aging calculated on receipt of batch claim payments	
-BillingShowTransSinceBalZero	statements	window	Setup	bool	0, 1	0			F/FormBillingDefaults.cs:267	window Billing > Defaults	Billing: Show all transactions since zero balance	
+BillingShowTransSinceBalZero	statements	window	Setup|Billing	bool	0, 1	0			F/FormBillingDefaults.cs:271	window Billing > Defaults; opens and saves with Billing	Billing: Show all transactions since zero balance	
 ClaimReportReceivedByService	claims	window	Setup	bool	0, 1	0			F/FormClearinghouses.cs:505	window Family / Insurance > Clearinghouses	Claim reports: Receive Reports by Service	
 ClaimReportReceiveTime	claims	window	Setup	time	needed with "Receive at a set time", else 0001-01-01				F/FormClearinghouses.cs:498, 502	window Family / Insurance > Clearinghouses; stored yyyy-MM-dd HH:mm:ss, only the time counts	Claim reports: Receive at a set time	
 ClaimReportReceiveInterval	claims	window	Setup	int	5 to 60 minutes with "Receive at an interval", else 0	30			F/FormClearinghouses.cs:494	window Family / Insurance > Clearinghouses	Claim reports: Receive at an interval (minutes)	

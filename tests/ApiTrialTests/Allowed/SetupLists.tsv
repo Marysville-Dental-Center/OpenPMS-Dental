@@ -1,0 +1,92 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+A letter is added	Signal	signalod			FKeyType=Undefined, IType=17	1 8
+A letter is changed	Signal	signalod			FKeyType=Undefined, IType=17	1 8
+A letter is deleted	Signal	signalod			FKeyType=Undefined, IType=17	1 8
+A pharmacy is deleted	Deleted	pharmclinic			PharmacyNum=#,*	1 9
+A colour of procedures is added	Signal	signalod			FKeyType=Undefined, IType=6	1 11
+A colour of procedures is changed	Signal	signalod			FKeyType=Undefined, IType=6	1 11
+A colour of procedures is deleted	Signal	signalod			FKeyType=Undefined, IType=6	1 11
+A definition is deleted	Added	securitylog			PermType=220,*LogText=Definition deleted: *	1 5
+A procedure button is changed	Signal	signalod			FKeyType=Undefined, IType=39	1 13
+An automation gets another condition	Signal	signalod			FKeyType=Undefined, IType=49	1 13
+An automation is deleted	Signal	signalod			FKeyType=Undefined, IType=49	1 13
+A chart view is added	Signal	signalod			FKeyType=Undefined, IType=36	1 13
+A chart view is changed	Signal	signalod			FKeyType=Undefined, IType=36	1 13
+A column of a chart view is taken away	Signal	signalod			FKeyType=Undefined, IType=36	1 13
+A chart view is deleted	Signal	signalod			FKeyType=Undefined, IType=36	1 13
+A letter merge is added	Signal	signalod			FKeyType=Undefined, IType=25	1 13
+A letter merge is changed	Signal	signalod			FKeyType=Undefined, IType=25	1 13
+A letter merge is deleted	Deleted	lettermergefield			LetterMergeNum=#,*	1 9
+A letter merge is deleted	Signal	signalod			FKeyType=Undefined, IType=25	1 13
+A patient field is deleted	Deleted	patfieldpickitem			PatFieldDefNum=#,*	1 10
+A program link is changed	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+A program link is changed	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+A provider may prescribe with NewCrop	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+A program link gets a path for this computer	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+A program link gets a path for this computer	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+A program link is deleted	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+A program link is deleted	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+A word gets a translation	Signal	signalod			FKeyType=Undefined, IType=41	1 8
+An element of the signals is changed	Signal	signalod			FKeyType=Undefined, IType=70	1 13
+An element of the signals is deleted	Signal	signalod			FKeyType=Undefined, IType=70	1 13
+Auto notes are imported	Signal	signalod			FKeyType=Undefined, IType=42	1 8
+A prompt of the auto notes is added	Signal	signalod			FKeyType=Undefined, IType=42	1 8
+The recall message gets a translation	Signal	signalod			FKeyType=Undefined, IType=41	1 8
+The button of a program link is hidden for a clinic	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+The button of a program link is hidden for a clinic	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+A setting of a program link is changed	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+A setting of a program link is changed	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+Database Maintenance fixes MessageButtonDuplicateButtonIndex	Signal	signalod			FKeyType=Undefined, IType=70	1 13
+Database Maintenance fixes QuickPasteNoteWithInvalidCatNum	Signal	signalod			FKeyType=Undefined, IType=18	1 13
+A chart view is moved up	Signal	signalod			FKeyType=Undefined, IType=36	1 13
+A required field gets a condition	Signal	signalod			FKeyType=Undefined, IType=65	1 13
+The condition of a required field is changed	Signal	signalod			FKeyType=Undefined, IType=65	1 13
+The condition of a required field is deleted	Signal	signalod			FKeyType=Undefined, IType=65	1 13
+How often the program looks for a new version is changed	Value	securitylog	LogText	Update Setup:: *	Update Setup: *	1 12
+A program link the program knows is added again	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+A new clinic gets the settings of the card programs	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+An old letter is changed	Signal	signalod			FKeyType=Undefined, IType=17	1 8
+An old auto code is changed	Deleted	autocode		IsHidden=1		1 3
+An old automation is changed	Signal	signalod			FKeyType=Undefined, IType=49	1 13
+An old translation is changed	Signal	signalod			FKeyType=Undefined, IType=41	1 8
+An old prompt of the auto notes is changed	Signal	signalod			FKeyType=Undefined, IType=42	1 8
+A definition is moved while another is deleted	Added	securitylog			PermType=220,*LogText=Definition deleted: *	1 5
+A question is moved up	Value	questiondef	ItemOrder	#	#	1 35
+A question that shares its place is moved up	Value	questiondef	ItemOrder	#	#	1 35
+An imaging device is moved up	Value	imagingdevice	ItemOrder	#	#	1 35
+A message of the signals is moved up	Value	sigelementdef	ItemOrder	#	#	1 35
+A new clinic gets the settings of the card programs	Value	programproperty	IsHighSecurity	0	1	1 38
+Database Maintenance fixes MessageButtonDuplicateButtonIndex	Value	sigbutdef	ButtonIndex	#	#	1 39
+An internal HL7 definition is copied	Signal	signalod		FKeyType=Undefined, IType=5		1 13
+An HL7 definition is changed	Signal	signalod		FKeyType=Undefined, IType=5		1 13
+An HL7 definition is deleted	Signal	signalod		FKeyType=Undefined, IType=5		1 13
+An auto code gets another code	Signal	signalod			FKeyType=Undefined, IType=7	1 13
+A prompt of the auto notes is deleted	Signal	signalod			FKeyType=Undefined, IType=42	1 8
+An imaging device is changed	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+An imaging device is deleted	Signal	signalod			FKeyType=Undefined, IType=21	1 13
+A translation is taken away	Signal	signalod			FKeyType=Undefined, IType=41	1 8
+Database Maintenance fixes DatesNoZeros	Signal	signalod			FKeyType=Undefined, IType=68	APPT 38
+Two change one contact	Said	said	1	*Contact: Calls back in the afternoon., (503)555-0119;*	*Contact: Calls back in the afternoon., ; Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*	1 2
+Two change one contact	Said	said	1	*Contact: Calls back in the afternoon., (503)555-0119;*	*Contact: , (503)555-0119; Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*	1 2
+Two change one contact	Value	contact	Fax	(503)555-0119		1 2
+Two change one contact	Value	contact	Notes	Calls back in the afternoon.		1 2
+Two add a code to one auto code	Said	said	1	*	*This auto code was changed on another computer*	1 2
+Two add a code to one auto code	Added	autocodeitem		*		1 2
+Two add a code to one auto code	Signal	signalod			FKeyType=Undefined, IType=7	1 13
+QuickBooks Online's token is renewed	Signal	signalod			FKeyType=Undefined, IType=20	1 13
+A group of the graphic reports is saved for the first time	Deleted	dashboardcell				1 42
+Spec Char takes a character out of a definition	Added	computer		CompName=*		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=10		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=17		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=18		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=24		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=25		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=29		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=30		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=41		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=42		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=49		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=54		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=64		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=65		1 43
+Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=83		1 43

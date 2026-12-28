@@ -1,0 +1,4 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("ACCT 29").
+The date of a lot is corrected	Value	securitylog	LogText	Lot edited: *, expires */*/*	Lot edited: *; before: *	ACCT 11
+A supply is hidden	Value	supply	ItemOrder	#	#	ACCT 37
+Database Maintenance fixes DatesNoZeros	Signal	signalod			FKeyType=Undefined, IType=68	APPT 38

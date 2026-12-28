@@ -1,0 +1,122 @@
+# ApiTrialTests: the program's own way against the OpenPMS API
+
+The design is [docs/specs/api-trial.md](../../docs/specs/api-trial.md). One action runs twice from the same start: direct on database A, and on database B through the API. Then every row that changed is compared.
+
+**Without the service** both sides run direct, on two scratch databases of the tests' MariaDB. That finds what is not the API's: the time of the write, a random value, a key,
+or an action that is not the same twice.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Targeted -Include ApiTrialTests -Platform x64
+$env:OPMS_API_TRIAL_DIRECT='Patients,Appointments'   # or all: these areas' actions too, direct against direct
+$env:OPMS_API_TRIAL_ACTION='Set Complete;;recall'     # only the actions with one of these words
+$env:OPMS_API_TRIAL_MINUTES='20'                      # for each area; the result names what was not reached
+```
+
+An ordinary run has the tests of the comparison and the harness's own few actions. The actions of the areas run only when `OPMS_API_TRIAL_DIRECT` names their areas: each takes about a second, and all of them hold the machine for
+long. The result of each area is in the test's output and in `%TEMP%\opms-api-trial\<area>.txt`: the actions, what staff saw, the tables compared and those that no action touched.
+
+**Through the API** the trial needs the service's kit on this computer: the service, its MariaDB with both databases, and one command that resets them all.
+
+```powershell
+.\tools\ApiTrial\Run-ApiTrial.ps1 -Settings C:\trial\trial-info.txt -Reset C:\trial\reset.cmd -Service 0123abcd -Areas Procedures,Patients
+```
+
+`-Settings` is the kit's settings file (addresses, marks, certificates; never print it, never commit it), `-Reset` any command line that resets the kit and ends with 0 when the service answers again, `-Service` the service's commit, for
+`KnownFaults/<commit>.tsv`. `-Action 'Set Complete'` runs only the actions with these words, to look at one again (one old row by its whole name, `'The city of an old row is changed [null-text 7000201'`); that never counts as a pass. Several are separated by `;;`. `-User trial.dayslimit` lets one user of
+the start do everything, into a result of its own: what the program does not let that user begin is refused on both sides, and all else must be the same. The script runs one area after the other from a copy of the built test folder, each area with a time limit. A computer can have more
+than one kit: one run at a time for each kit, and two at a time on the computer; the script waits for its turn. An ordinary test run leaves these tests out.
+
+Each area begins and ends with a reset, and each difference costs one. Before it writes anything the harness checks that everything is on this computer, that both databases are of one start and have the marks that the settings name, that nothing
+can reach the outside, and that the service answers with database B's mark; it checks the mark on every answer. After each action every save is sent again: with the same key, with the old ETag, and in the session of every user of
+the start whom the window would have stopped.
+An action that hangs is reported and the kit reset. A difference that is only a time or an answer that did not come is run once more by itself; the result shows both.
+
+**A run past the API is no pass.** When no operation of an area under test was called, both sides were the program itself, and no difference means nothing: the result then has "PROBLEM NOT ROUTED" under its title, and a run whose first ten changes asked
+nothing of the service is stopped. The area's own `ApiArea` has to be in its row of `ActionLists.cs` (`ListTests` checks it); `AreasTestedToo` names further areas that the list is for, `AreasWithoutOperations` one that calls none by design, with the reason.
+
+The result is `<area>-routed.txt` in a folder of the run's own, which the script names (`-Results` chooses it), with the operations of the area that no action has called yet, and beside a difference each request with its ID.
+
+**The kit's two image folders** must let the service and the Windows user of the trial write into what the other one made: the program makes a patient's folder as soon as it looks for pictures. When the service runs in
+Linux on this computer, a default ACL on both folders for the service's user does it.
+
+**Which users.** Each area runs once with the user each action names (the front desk, or the administrator for setup); the refusals of all other users are tried in that run. It runs once more with `-User trial.nopermission`. `-User trial.dayslimit`
+and `-User trial.oneclinic` are for the areas in which a limit of days or a clinic decides something, `-User trial.admin` for those of setup.
+
+**Refusals.** `-Refusals` compares nothing: before each save of an action the same request is sent by somebody with every right but those that the operation asks (`trial.allbutnamed`), or with `-User trial.nopermission` without any right, or with `-User trial.oneclinic` for rows of another clinic, and must be refused
+([the design](../../docs/specs/api-trial.md#411-refusals)). Give `-Results` a folder that only the developers of the service read, and put nothing of it into the repository.
+
+**Saves at once.** `-Together` compares nothing: each save of an action that names an ETag is sent four times at the same moment, and only one may be taken ([the design](../../docs/specs/api-trial.md#412-saves-at-once)).
+
+**The start** without the service is a new database with the trial's practice and its old rows ([tools/ApiTrial](../../tools/ApiTrial/README.md)), or the dump that `OPMS_API_TRIAL_START` names, which has made-up patients too.
+
+## Add an action
+
+Somebody who writes the actions of an area touches only `Actions/<Area>*.cs`, `Allowed/<Area>.tsv`, the area's row in `Actions/ActionLists.cs` and its parity table. What `Trial/` or `Compare/` lacks is for all areas: agree on it with who keeps the harness.
+
+1. Find the area's list, `Actions/<Area>Actions.cs` (a new area: a class like it, and a row in `Actions/ActionLists.cs` with its track of [DirectWriters.tsv](../ProjectFileTests/DirectWriters.tsv)).
+2. Write a `TrialAction` with a name in the words of the front desk, and:
+
+| Part | What goes in |
+|---|---|
+| `Arrange` | makes the rows, always direct, with `PatientT`, `ProcedureT` and the others of `UnitTestsCore`, and keeps their **keys**: `x.Keys["patient"]=...` |
+| `Act` | reads the rows by those keys, as the window does, and does **what the click does**. Look where the program decides between its own way and the API (`ProceduresArea.IsOn()` and its like): when that is in a business method, call the method; when it is in a window, open the window and press its button |
+| `x.Windows["FormX"]` | what to do in a window that opens: `Type(form,"textNote","...")`, `Press(form,"butSave_Click")`, `Get<T>`, `Set` (`WindowParts`). A WPF window goes by its own class, `x.Windows[nameof(FrmX)]`; a progress window is left alone. A window whose loading broke off is not worked in: it is put away without a save, and the action is a PROBLEM. A window that such a click opens gets its own action in the same way. Any other window is closed. Open it with `ShowDialog`, as the program does |
+| `x.Folder` | an empty folder of this action and side, for a file to import or export; gone after the action, and "(folder)" in what is said |
+| `x.Answers["words of the question"]` | the answer to a message box; Yes or OK to any other. Every message and window is kept in what staff see |
+| `KindsOf="procedurelog"` | instead of a row of its own: the action runs once for each old row of that table that the start has by name (a zero date, a NULL text, a provider who is gone), with its key in `x.Keys["procedurelog"]`. A save of one field must leave the others as they were |
+| `x.Say(...)`, `x.SayKey(...)` | what staff would see: the answer, a message, the new row's key |
+| `Permission` | what the window asks before, with `DaysAgo` when it asks for the date of an older row; `User`, if it is not the front desk (`TrialUser`): `Administrator` for what only setup may do. What the user cannot reach without the module needs the module's own permission: `TrialAction.In(EnumPermType.ChartModule)` over the list in `ActionLists.cs` gives it to each action that names none. `PermissionBefore` is what the window before asks besides. A `TrialRace` has a `Permission` too |
+| `ChangesNothing` | why no row changes on either side, when that is the point: Cancel is pressed, the window refuses. An action that changes nothing and does not say why is a PROBLEM, because two sides that do nothing are always the same. Of the old rows (`KindsOf`) a message or a box that is off is reason enough |
+| `Read` and `Between` | only when somebody else changes a row while the window is open: `Read` keeps what the window read in `x.Kept`, `Between` is the other person's change |
+
+3. Run the area. What differs is shown with a hint:
+
+| Shown | What to do |
+|---|---|
+| "both the time of the write" | a row in `Columns.tsv`, kind `Time`; `TimeBefore` for a time that the program reckons back from now |
+| "the same new row of ..." | the column holds a key: `Reference`, or `Text` for a number inside words. Many are known already from "FK to table.Column" in the table class |
+| two random values | `Random` |
+| "(what is in the signature)" | who signed, and when, as the program's own check opened it on each side; "invalid" is what staff would see as an invalid signature. A column of another table: kind `Signature`, and what the program signs there in `Compare/Signatures.cs` |
+| "only one side wrote the time" | a fault, however close the two times are: one side did not write the column. Each action begins more than a second after its rows were arranged, so a time written again is another one |
+| "written after the action was done and compared" | a job, or work after the answer: it is reported for the action before the one that was about to begin |
+| a name, a date | the action is not the same twice: `PatientT` makes up names unless it is given both `lName` and `fName`; count days from `DateTime.Today` |
+| "only keys of the same new rows differ" | a text that names records by number: `Text`; `TextRemoved` where the record may have been made and removed within the action and no key beside the text names it |
+| "a new row: ... is empty, the class starts with ..." | a new row of the API lacks the value the program's table class gives it ([api-class-defaults.tsv](../../docs/specs/api-class-defaults.tsv)): a fault of the API |
+| "UNEXPLAINED", "DIFFERENT, 2 of 5 unexplained" | nothing on the lists explains this difference: look at it, whatever else of the action is known. The top of the report counts these actions |
+| "DIFFERENT in a known way" | a known fault of this build explains every difference (`known: ... <- the fault`), or they are empty values that keep their old form (0000-00-00, NULL) on one side only, when `KnownFaults` has the class `empty` for the service: shown once for each table and counted |
+| "Not possible: ... is off" | the button or field was grey on that side. A click on it does nothing for staff either |
+| "Nothing was changed and nothing said" | the action does nothing. Often a row is missing in `Arrange` |
+| `File`, "no file", other bytes | the file that the row names (images, EOBs, amendments) is missing on one side or is another one. The hint says when it is the same picture, and of two PDFs the first line in which they say something else |
+| "(no row names it)" | a file under the image folder that only one side left; when both did, a note says so |
+| a refusal with its words | the first part of the service's answer stands behind the request's ID: which field, and why |
+| "note: the direct side wrote rows again as they were" | no difference: a list deleted and written again, whose rows nothing can point to |
+| "The direct side broke" | an exception that is no refusal; the lines say where |
+
+**One save for each action.** What is added and deleted in one action leaves nothing to compare, so "added", "changed" and "deleted" are three actions, and the second and third arrange what the first one makes. Take patients from
+`Rows.NewPatient`.
+
+Look at what staff saw (`said`) and at the tables, too: an action that is refused on both sides, or that changes less than it should, is the same on both and proves little.
+
+4. When the service is there, what still differs is a fault of the API or of the program, or it is allowed: a row in `Allowed/<Area>.tsv` with its row of the port note's parity table, whose verdict must be BUG or OWNER. Recalls, which only the API writes in every build, are written on the direct side by the rules the program had before (`Actions/ServedBefore.cs`).
+   In its values `*` is any text and `#` any digits.
+
+   A fault of the service's build that is known and corrected in the next one goes into `KnownFaults/<commit>.tsv`: with the differences it makes, as the report writes them: the action still fails, and the fault is named beside each of these differences. Any other difference of the action stays unexplained. An entry whose operation is called without the fault fails too, unless its
+   status ends with `?` (met only in the case that the entry names). A second list of the same form may be given from outside the repository, by its path in `OPMS_API_TRIAL_PRIVATE_FAULTS`: the result counts what it explains by itself.
+
+The names of patients are made up, phones are 555-01xx, and nothing in an action may reach the outside.
+
+## Two at once
+
+A `TrialRace` has two actions and what must be true afterwards (`SayAfter`, which may not say nothing): sums, statuses, how many rows; no keys, and nothing that names the order. It gets its rows by `x.Keys` only, because the two
+run in two processes.
+
+The direct side does them one after the other, in both orders, each on rows of its own. The routed side does them at once and must match one of the two orders in **all** rows, signals and lines of the Audit Trail (their order apart)
+and in what was said. Direct against direct both sides do them one after the other. A known fault counts here too, by the race's name and the operations that were called: the nearer order is the one that leaves less unexplained.
+
+## How it is built
+
+| Folder | What |
+|---|---|
+| `Compare/` | the comparison: `Comparer` pairs new rows and compares, `KeyPairs` keeps which new key is which, `FileComparer` does the same for the files that the rows name (`PdfText` reads a PDF), `Signatures` opens signatures, `ColumnRules` says what a column holds, `AllowedList` and `ParityTable` what may differ. No database; `ComparerTests` shows each rule |
+| `Trial/` | `TrialRun` runs an area; `SideHost` is the process of one side, `WindowThread` its windows; `DatabaseWatcher` and `FileWatcher` read what changed; `ScratchPair` makes the two scratch databases, `KitPair` has the two of the service's kit (`TrialSettings`), `RoutedConnection` the way to the service, `KeyNumbers` gives B's new rows numbers far from A's; `RequestRecorder` checks each answer's mark and sends saves again; `TrialGuard` refuses every database and address that is not a trial's |
+| `Actions/` | the actions |

@@ -1,0 +1,21 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("TP 2").
+*	Added	securitylog			PermType=8, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*) changed from '*' to '*'.*	PREFS 4
+The time cards show decimals, by one click	Added	securitylog			PermType=7, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*) changed from '*' to '*'.*	PREFS 4
+The global security settings are changed	Added	securitylog		PermType=24, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*) changed from '*' to '*'.*		PREFS 4
+The rules for allocations are changed	Added	securitylog		PermType=8, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Rigorous a* changed from * to *.*		PREFS 4
+The rules for allocations are changed	Added	securitylog		PermType=8, UserNum=#, LogDateTime=#-#-# #:#:#, LogText='Limit manual income transfers*' changed to on.*		PREFS 4
+The rules for allocations are changed	Added	securitylog		PermType=8, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Allocations Setup*		PREFS 4
+Every setting of the page Account, Claim Receive is changed	Value	securitylog	LogText	*(ClaimUpdateFeeForSecondary) changed from 'off' to 'on'.	*(ClaimUpdateFeeForSecondary) changed from 'blank' to 'on'.*	PREFS 4
+Strong passwords are no longer asked for, and the users' marks go	Value	securitylog	LogText	*(PasswordsMustBeStrong) changed from 'on' to 'off'.	*(PasswordsMustBeStrong) changed from 'on' to 'off'. The strong password flag of all users was reset.	PREFS 4
+Features are shown and hidden	Added	securitylog			PermType=230, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*) changed from '*' to '*'.*	PREFS 4
+The usual values of billing are changed	Added	securitylog			PermType=62, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*) changed from '*' to '*'.*	PREFS 4
+The setup of electronic billing is changed	Added	securitylog			PermType=62, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*) changed from '*' to '*'.*	PREFS 4
+The global security settings are changed	Value	securitylog	LogText	*(TimecardSecurityEnabled) changed from 'off' to 'on'.	*(TimecardSecurityEnabled) changed from 'off' to 'on'.*	PREFS 4
+The rules for allocations are changed	Value	securitylog	LogText	Rigorous accounting changed from * to *.	*(RigorousAccounting) changed from '*' to '*'. *(RigorousAdjustments) changed from '*' to '*'.*	PREFS 4
+Every setting of the page Main Window, Miscellaneous is changed	Signal	signalod		FKeyType=Undefined, IType=10		PREFS 8
+A later page refuses and the window is cancelled	Signal	signalod		FKeyType=Undefined, IType=5		PREFS 1
+A later page refuses and the window is cancelled	Value	preference	ValueString	Saved by the page before	Before	PREFS 1
+The days of the unscheduled list are changed on two computers	Value	preference	ValueString	90	77	PREFS 2
+The days of the unscheduled list are changed on two computers	Said	said	1	Closed with: OK	Message [*	PREFS 2
+The days of the unscheduled list are changed on two computers	Said	said	2		Closed with: OK	PREFS 2
+The other box of the unscheduled list is changed on another computer	Value	preference	ValueString	-1	77	PREFS 3

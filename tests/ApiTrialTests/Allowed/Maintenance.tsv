@@ -1,0 +1,7 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("SERVED 1").
+One item, its steps and its results are written by themselves	Added	securitylog			PermType=10000,*LogText=Maintenance item added: Autoclave check,*	SERVED 7
+One item, its steps and its results are written by themselves	Added	securitylog			PermType=10000,*LogText=Maintenance item edited: Autoclave check (*),*	SERVED 7
+A step is added, one is changed and one is taken away	Value	maintitem	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	SERVED 13
+The limits of a result are changed, and another result comes first	Value	maintitem	SecDateTEdit	#-#-# #:#:#	#-#-# #:#:#	SERVED 13
+The practice works on Saturdays too	Value	securitylog	LogText	Maintenance work days changed: Mon, Tue, Wed, Thu, Fri to Mon, Tue, Wed, Thu, Fri, Sat: MaintWorkWeekdays 62 to 126	Practice settings changed: Weekdays maintenance falls on past the schedule: Mon, Tue, Wed, Thu, Fri to Mon, Tue, Wed, Thu, Fri, Sat	SERVED 21
+The practice is closed on Fridays	Value	securitylog	LogText	Maintenance work days changed: Mon, Tue, Wed, Thu, Fri to Mon, Tue, Wed, Thu: MaintWorkWeekdays 62 to 30	Practice settings changed: Weekdays maintenance falls on past the schedule: Mon, Tue, Wed, Thu, Fri to Mon, Tue, Wed, Thu	SERVED 21

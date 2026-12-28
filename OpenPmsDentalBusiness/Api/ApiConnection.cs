@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///address is set or this computer has no certificate.</summary>
 		public static ApiTransport GetTransport() {
 			lock(_lock) {
-				return GetTransport(GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS));
+				return TransportOverride??GetTransport(GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS));
 			}
 		}
 

@@ -115,7 +115,7 @@ number in the list below), or **CLOSE (program)**.
 | 15 | Lists taken out of a ring by Database Maintenance | the lists above their tasks stay wrong | rebuilt | BUG 30 |
 | 16 | Marks and signals | the signal goes first | marks first | BUG 31 |
 | 17 | A task copied, changed by someone, then pasted | the text as it was when copied | as it is now | BUG 43 |
-| 18 | A new task while its window is open | an empty row, which stays for good when the program ends; Cancel deletes it with a line in the Audit Trail | no row and no line before Save | BUG 47 |
+| 18 | A new task while its window is open | an empty row, which stays for good when the program ends; Cancel, and Save without a text, delete it with a line in the Audit Trail; its line `New task added` comes before its patient is known and before its note's, and a mark for no user stays | no row and no line before Save; the line has the patient | BUG 47 |
 | 20 | Edit Task List closed with Cancel | tells the other computers of a change | tells nobody, as nothing changed | BUG 44 |
 | 21 | Setup > Alert Categories opened and closed | a line in the Audit Trail | a line for each save, none for looking | BUG 45 |
 | 22 | Some alert windows closed (e-mail addresses, CareCredit) | a signal for a service that is gone | none | BUG 46 |
@@ -129,8 +129,11 @@ number in the list below), or **CLOSE (program)**.
 | 35 | A repeating task sent to a list that does not repeat | stored there; it repeats nowhere and cannot be done in its window | refused | BUG 53 |
 | 36 | A new task with an empty Date/Time Entry | none stored; the window shows the time of opening | the time of saving | BUG 54 |
 | 37 | An attachment saved without a change | its description goes over a newer one of the document | the document stays | BUG 55 |
+| 38 | Database Maintenance corrects tasks, task lists, alerts or messages | the other computers are told when the window closes, and only of the lists they keep, so not of tasks and alerts (`FormDatabaseMaintenance_FormClosing`) | they are told with the correction | BUG, found by the [trial](API-TRIAL.md) |
+| 39 | A task done, or given another priority, in its list or from the reminders of the Appointments module | the other computers are told of the task only, so its list is still counted as before in the list above | its list too, as after a save in its window | BUG 57, found by the [trial](API-TRIAL.md) |
+| 40 | Two lists moved at the same moment, each below the other | both can end below each other, where nobody finds them (read, not run) | one after the other; both moves are answered with 200, the second leaves one list at the top, and only makes the computers read again | BUG, found by the [trial](API-TRIAL.md) |
 
-31 differences (19, 24, 28 and 30 to 32 are closed): 20 bugs of the program, 5 of the owner, 6 to close by the API (read again at `b716e25c` on 2026-12-25 (read, not run)). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
+33 differences (7, 19, 24, 28 and 30 to 32 are closed): 22 bugs of the program, 5 of the owner, 6 to close by the API (read again at `b716e25c` on 2026-12-25 (read, not run)). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
 the reminders' next ones, who gets a mark and a pop-up for each button, permissions and the date limit, the questions and refusals' words, what a paste does in each tab, the inbox rules.
 
 Closed by the program on 2026-12-25:

@@ -96,8 +96,21 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 12 | The Trophy folder, when two computers open the same patient at once | Both use the folder the first one stored; in the program the last one wins, and the images are in two folders | BUG 44 |
 | 17 | Provider Setup, Reassign | A patient whose provider was changed since the count keeps it | OWNER: as "Refuse with a message" (row 2) |
 | 18 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Patient` is served. Bugs 35 and 36 go with it | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
-| 20 | Edit Patient, Text OK from Yes to No, with the setting on | One text confirms it to the patient; staff are told when it did not go | OWNER: ["Settings made to work"](../specs/settings-made-to-work.md) |
-| 21 | Every save | **Refused** until the service lists `PatientsArea` on `/patients` | CLOSE (API), with the specification |
+| 19 | A new patient, a new family member, a clone | `BillingCycleDay` is 0; the program stores 1, as the class and the column say ([list](../specs/api-class-defaults.tsv)). With the billing cycle day in use, repeating charges have no such day | CLOSE (API), for every create that leaves a column at the type's empty value |
+| 20 | A new patient's empty `custreference` row | Not made; the program writes a row nobody needs. Its one reader is called by no code (BI/CustReferences.cs, `GetReferenceTable`); merging patients takes the rows there are | BUG, found by the [trial](API-TRIAL.md) |
+| 21 | The empty `ehrpatient` row that opening a patient makes | Made with the first value; the program writes it on reading. `EhrPatients.Refresh` gives an empty one without a row; the hospital dates of a claim, the Chart's Discharge Date and Select Patient take a missing one (F/FormClaimPrint.cs, M/ControlChart.cs, BI/Patients.cs); no report joins it | BUG, as 20 |
+| 22 | Edit Patient saved with nothing in Exclude from: `commoptout` | No row; the program writes one with nothing chosen. Both readers take none as nothing excluded (BI/CommOptOuts.cs, `Refresh`; BI/Patients.cs, `AppendCommOptOuts`). A row there is stays, and is changed in place | BUG, as 20 |
+| 23 | The empty `patientnote` row | Made with the patient or by the save that needs it; the program makes it on reading (`PatientNotes.Refresh`). The Account's family note takes none as empty (`AccountModules.GetMisc`); Auto Ortho Claims took none as 0 months, and Set as Guarantor lost the family's note: both fixed in the program (BI/PatPlans.cs, `GetOutstandingOrtho`; BI/Patients.cs, `ChangeGuarantorToCur`). | BUG, as 20 |
+| 24 | A new patient's two lines in the Audit Trail | "Created from ..." comes before the birth date's; in the program after it | CLOSE (API) |
+| 25 | `cancelNewPatient` sent again with its Idempotency-Key | Refused (409), since an answer without a body is not kept; nothing is written twice | CLOSE (API) |
+| 26 | Auto Ortho Claims, a patient without a `patientnote` row | 0 months of treatment; the program reads the practice's (23) | CLOSE (API) |
+| 27 | A change to a deleted patient's chart | Refused (409, [api-patients.md](../specs/api-patients.md) 4.1 step 1); the program saves over it. Staff meet it only when another computer deletes the chart while its window is open: every module leaves a deleted patient | BUG |
+| 28 | Two employers combined, or one deleted | The lines of the insurance log have the address and phone it had; the program logs them as empty, since the window of employers passes the one of its list, and the list has only names (BI/Employers.cs, `GetCacheFromDb`; F/FormEmployers.cs) | BUG, found by the [trial](API-TRIAL.md) |
+| 29 | A patient's first referral, `refattach.ItemOrder` | Always the highest there is and 1; the program's list of referrals gives the first one 0, Edit Patient gives it 1 (`WpfControlsOD/Frms/FrmReferralsPatient.xaml.cs`, F/FormPatientEdit.cs). Only the order counts, and it is the same: every read sorts by it or takes the lowest, none asks for a value | BUG, found by the trial |
+| 30 | The index of phone numbers, made anew | Has the phones of every patient. The program goes over the clinics that exist, and over no clinic, and then deletes all old rows (BI/PhoneNumbers.cs, `SyncAllPats`): a patient of a clinic that is gone, or with a number below 0, is left out, and a search by phone does not find them | BUG, found by the trial |
+| 31 | Edit Patient, Text OK from Yes to No, with the setting on | One text confirms it to the patient; staff are told when it did not go | OWNER: ["Settings made to work"](../specs/settings-made-to-work.md) |
+| 32 | Every save | **Refused** until the service lists `PatientsArea` on `/patients` | CLOSE (API), with the specification |
+| 33 | Database Maintenance's Fix of `PatientBadGuarantor` and `PatientBadGuarantorWithAnotherGuarantor`, in the service's versions after build `519cb458` | The balances of the accounts whose guarantor it changed are worked out at once; the program left them until the next aging | BUG: [bug 49](../specs/api-patients.md) |
 
 Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 
@@ -112,15 +125,21 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
 | Database Maintenance's checks and tools over every table do this area's tables through the API | `runPatientsMaintenanceCheck`, `cleanNotesWhiteSpace`, `cleanInvalidCharacters` (specification `fe8ef7e`; [MA-ROUTE-TASKS](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table)) | `TheChecksOverEveryTable_GoToEachRoutedArea`, `WideMaintenanceDbTests` |
 
-The dates and money of the log's lines have the computer's format since the service `842ec40dd` (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)). But for the feature (row 21), nothing is left to close by the API.
+The dates and money of the log's lines have the computer's format since the service `842ec40dd` (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)). But for the feature (row 32) and what the [trial](API-TRIAL.md) found, nothing is left to close by the API.
 
-Closed by the program on 2026-12-25 (19): the two tables of customer references (`custreference`, `custrefentry`) are the program's, so Database Maintenance fixes their dates itself, also with the area on (`WideMaintenanceTablesTests`).
+Closed by the program on 2026-12-25: the two tables of customer references (`custreference`, `custrefentry`) are the program's, so Database Maintenance fixes their dates itself, also with the area on (`WideMaintenanceTablesTests`).
 
 In an import whose rows the API does not take for its line (more than 200, a value over 4,000 characters), the program writes the line of those rows, as before. The rows of the line are in the API's order: the patient's first.
 
 The bugs of the design's [section 9](../specs/api-patients.md#9-bugs-found) that are fixed in the program too are no difference, nor are the owner's answers it has already (the family commands' permission and lines, the refused delete:
 [RULES-A](RULES-A.md)). Not differences either: relationships are saved with the patient, and Cancel leaves them as they were, as before; a popup keeps its entry date, as the program's own update never writes that column; the A/R Manager restricts a family without asking who is restricted already, with the same rows;
 Clinics is opened with Edit Clinic, which Move Patients asks too.
+
+## For the release notes
+
+Of the release that switches the area on:
+
+- After the index of phone numbers is made anew, a search by phone finds the patients of a clinic that is gone, too (30).
 
 ## Tests
 

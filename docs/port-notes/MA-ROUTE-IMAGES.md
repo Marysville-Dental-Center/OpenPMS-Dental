@@ -137,7 +137,7 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 |---|---|---|---|---|
 | 1 | The API does not answer: images | (the database is there) | refused, with the image as it is stored | OWNER ("Unavailable until back", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
 | 2 | The same: X-rays, photos, videos | each failed save pauses the X-ray session | the session goes on, the images are filed by themselves | OWNER (2026-12-22, question 2) |
-| 3 | An image or a mount that somebody changed meanwhile | the last save wins, except in Split, Group, Drop, Save as Single, Move | refused, with a message | OWNER ("Refuse with a message", 2026-11-29) |
+| 3 | An image or a mount that somebody changed or deleted meanwhile | the last save wins, except in Split, Group, Drop, Save as Single, Move; of a deleted one it says that it is saved, and logs it | refused, with a message | OWNER ("Refuse with a message", 2026-11-29) |
 | 4 | Lines of the Audit Trail | words in the computer's language | English | OWNER (2026-12-23) |
 | 5 | The layout of a mount | each key and each drag is stored at once; Cancel keeps it; no line in the Audit Trail | stored with Save, Cancel leaves the mount as it was, one line | BUG 46 |
 | 6 | A drag of a slot whose two images change places, stopped half-way | two images in one slot | all or nothing | BUG (closed by one save) |
@@ -156,27 +156,46 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 19 | An unmounted image whose delete is refused | the program's error window | the reason, and it stays | BUG 71 |
 | 20 | Item Info of an image in a hidden category | Save moved it to the first visible one | it stays | BUG 72 |
 | 21 | A file with the ending .dcm or .dicom that has no "DICM" at its byte 128 | stored as it is, as a radiograph; many of them open, because the reader takes files that start with the data | the same for an import; `fileCapture` refuses it (422 `not_dicom`), but gives only files that the program or a device made | no effect |
-| 22 | The log line of a trimmed video that plays to its end | names both times | "plays 0:05 to the end" | words only |
+| 22 | The log line of a trimmed video that plays to its end | names both times | "plays 0:05 to the end" | Decision of the move's lead (2026-12-27), on the list of intended differences that the owner sees before the release |
 | 23 | An image that the TigerView bridge files | no line in the Audit Trail | the line of a new image | words only |
 | 24 | An answer of the analysis with a finding that has no points | one without its list stopped the whole answer, an empty one kept the X-ray from being drawn | left out, by the program and by the API | BUG 74 |
 | 25 | An X-ray that was deleted from the chart, filed again from the copies on the computer | filed | was refused, because its key was used | closed by the program: a person's filing gets the next key made from the old one |
 | 26 | Hidden files in a patient's folder: the `~$` file of an open Word document, `desktop.ini` | left out | recorded as documents | CLOSE (API), 1 |
 | 27 | Flip of an image at 90 or 270 degrees whose crop is off its centre | flipped | refused: the crop has to be removed first | CLOSE (API), 2 |
 | 28 | An X-ray whose save was repeated after a lost answer, in a category for automatic analysis | sent | was not sent | closed by the program: it is sent then, once. Not yet a 16-bit one that `FileWaiting` finds in its slot: Send to Pearl sends it |
-| 29 | A slot added to a layout, of a mount or of Setup, and left above it, where Add puts it | stored there | the save was refused, without saying which slot | closed by the program: the message names the slot and asks to drag it into the mount |
+| 29 | A slot added to a layout, of a mount or of Setup, and left above it, where Add puts it | stored there, where nobody sees it whole | not stored: the message names the slot and asks to drag it into the mount | BUG 80 |
 | 30 | The answer of the analysis for an image whose size the API cannot read from the file | drawn | was not stored | closed by the program: the size is given then, as with a turn |
 | 31 | A redelivered image that nobody confirmed, reassigned to the patient that its old notes name | filed | was refused as a move to the same patient | closed by the program: it comes from no patient |
 | 32 | An X-ray taken without a provider into a mount that has one | the mount loses it | the mount keeps it | no effect |
+| 33 | The line of a flip, a turn, a crop, the size, Adjust and the teeth | names no document, so the Audit Trail of the image lacks it | names the document | BUG 77 |
+| 34 | A mount that is deleted | its own drawings and scale stay in the database | they go with it | BUG 4 |
+| 35 | The line of a new image that is pasted, copied with its mount or from a chart letter, a video, a 16-bit original or an unassigned capture | written before its description and its type are stored: "Photo Created", without a description, for a radiograph | says what is stored | BUG 78 |
+| 36 | The line of a signed image whose Item Info was changed | has the description from before, beside a line with the new one | both have the new one | BUG 79 |
+| 37 | `ExternalSource` of a new document | "None" | empty | CLOSE (API), 4 |
+| 38 | Item Info of a pasted image, closed without Save, by a user without Image Delete | the copy is taken back | refused, the copy stays | CLOSE (API), 5 |
+| 39 | `DateTPrevious` in the lines of an image dragged to a category, deleted, or changed or deleted while it is signed | when it was changed last | empty | CLOSE (API), 6 |
+| 40 | The lines of the Audit Trail about an image that is deleted, of its changes and of the delete | their key becomes 0 | they keep the number of the document that is gone | CLOSE (API), 7 |
+| 41 | An X-ray, a photo or an unassigned capture for a slot that another computer filled meanwhile | two images in one slot, of which the mount shows one | beside the mount, unmounted, with the description "Recovered: Slot ..." | BUG 99 |
+| 42 | A file that an interface left in a document's note, when it is opened and in Database Maintenance | a new document, and the old one deleted | the same document gets its file | BUG 3 |
+| 43 | An image whose file is gone, or that never had one, deleted | no line in the Audit Trail | the line of the delete | BUG 5 |
+| 44 | `pearlrequest.DateTChecked`, when the analysis was asked last | never written, though its column is made for it | written with each answer | BUG 92 |
+| 45 | A slot whose number is 0, which is the mark of a text, when the mount is saved | keeps it, so the program takes it for a text | gets its number in the order | BUG 93 |
+| 46 | A mount that is pasted or moved to another patient: the order of the Audit Trail's lines about its images | in the order of the images, all lines of one after another | the same lines, in another order | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
 | 47 | A text of a mount, changed after a double click by somebody without Image Edit for the mount's date | stored: only the way over Layout asked | refused, with the reason | OWNER (2026-12-27: "Yes, require it"): the program asks too, what Layout asks, before the window opens (bug 102) |
 | 48 | A document kept by somebody without the Imaging module: the letter, the sheet or the chart of a window that lets them keep it | kept | was refused: `getDocumentStore`, which the program asks for the largest file, needs the Imaging module | closed by the program: refused that, the file is sent, and the server says whether it is too large (bug 103) |
 
-34 rows: 8 bugs of the program, 8 of the owner, 10 without effect or none, 6 closed by the program, 2 to close by the API. Rows 47 and 48 were found by the trial against the real service and have its numbers; 33 to 46 are other
-findings of it.
+48 rows: 18 bugs of the program, 8 of the owner, 2 decisions of the move's lead, 9 without effect or none, 5 closed by the program, 6 to close by the API. Rows 33 to 48 were found by
+the trial against the real service.
 
 ## To close by the API
 
 1. **`adoptPatientFiles`: leave out names that begin with `~$`, and `desktop.ini`.** The program leaves out files with the attribute Hidden, which is not seen from another system.
 2. **`updateDocument` with `Flip`**: an image at 90 or 270 degrees is flipped as it is, also with a crop that is off its centre; only the three rotations ask for the crop to be removed.
+3. ~~`saveImageAdjustments`, the trim of a video: the line names both times, also when the video plays to its end.~~ It stays as it is (2026-12-27): row 22.
+4. **`createDocument`**: `ExternalSource` of a new row is "None", with which the program's class begins.
+5. **`copyImages`**: who made the copy is recorded, so that its maker may take it back within the hour (`deleteDocument` with `Reason: Cancelled`) and fill in its details, as with an import.
+6. **`updateDocument` with `Category`, `deleteDocument`, `deleteMount`, and each line of a signed image**: `DateTPrevious` is the document's `DateTStamp` from before.
+7. **`deleteDocument`, `deleteMount`**: the lines of `ImageEdit` and `ImageDelete` that name the document get the key 0 (`Documents.ClearFkey`).
 
 What each side did last:
 

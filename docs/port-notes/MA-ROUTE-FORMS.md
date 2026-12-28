@@ -96,7 +96,7 @@ number in the list below), or **CLOSE (program)**.
 | 20 | A file over 16 MB: a scanned EOB of many pages, a letter with pictures | saved | saved, up to what the server's store takes (1,024 MB unless it is set otherwise) | closed, 4 |
 | 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSE (API), 5 |
 | 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
-| 23 | An empty signature box of an eForm | stored as `0` | stored empty | no effect: both read as not signed |
+| 23 | An empty signature box of an eForm | stored as `0` | stored empty; both read as not signed | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
 | 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
 | 25 | A chart letter's version when who opened it may no longer edit it (hidden, locked out, the permission or its date limit gone since) | stored: the permission is asked at opening alone | refused, and the edit is kept | BUG 69 |
 | 26 | A screening group saved on one computer after another one added a patient to it, or removed one | the added patient stays, the removed one stops nothing | the added one was taken off the list, a removed one kept the group from being saved | closed by the program: what this window added, changed and removed is put on top of the list as it is stored |
@@ -105,10 +105,19 @@ number in the list below), or **CLOSE (program)**.
 | 29 | A layout from which every field was removed | saved | refused | no effect |
 | 30 | A Social Security number on an eForm outside of the United States | not checked | checked as one of the United States | CLOSE (API), 11 |
 | 31 | A new chart letter made again after a lost answer | (the database is there) | there were two letters | closed by the program: the same letter made again on that day is found. One that the word processor merges (`.doc`, `.dot`) is another file each time, and there are two |
+| 32 | A sheet that is deleted: `DateTSheetEdited` | stays, so who has it open is not told | the time of the delete | BUG 60 |
+| 33 | OK in a sheet that nobody changed | writes `DateTSheetEdited`, so who has it open is asked about a change that nobody made | nothing is written | BUG 94 |
+| 34 | A screening group that is deleted: its list of patients | stays in the database for good | goes with it | BUG 95 |
+| 35 | A copy of a signed sheet: the date of a signature box that the copy has empty | that of the original's signature | none | BUG 96 |
+| 36 | An eForm layout that is duplicated, imported or deleted, and a dashboard made from one of the old kind | other computers do not see it, or not its translations | they do | BUG 97 |
+| 37 | The kiosk is done with a patient's sheets | other computers are not told: the Kiosk Manager lists them until it reads its list again | they are | BUG 98 |
+| 38 | A sheet that puts its copy into Imaging: the order of the two lines in the Audit Trail | the copy, then the sheet | the sheet, then the copy | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
+| 39 | `eform.Status` of a form of an earlier version, when it is saved | written as 2 where it was 3 or 4; the program reads all three as filled in | stays | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
+| 40 | `screen.Birthdate` that was never entered, stored as 0000-00-00 | written as 0001-01-01, which the program also reads as none | stays | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
+| 41 | A sheet layout whose delete is refused, because it is in use | other computers read the layouts again, though nothing changed | they do not | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
 | 42 | To Kiosk in a sheet, or UnDelete of a deleted one, by somebody without Sheet Edit | nothing is saved and the kiosk gets nothing, but the Audit Trail got the line of a change | the same, without the line | BUG 101, fixed in the program |
 
-32 rows: 13 bugs of the program, 7 of the owner, 4 to close by the API, 3 without effect, 5 closed, two of them by the program. Row 42 was found by the trial against the real service and has its number; 32 to 41 are other
-findings of it.
+42 rows: 19 bugs of the program, 7 of the owner, 5 decisions of the move's lead, 4 to close by the API, 3 without effect, 4 closed, two of them by the program.
 
 The same, although it is done another way:
 

@@ -1,0 +1,6 @@
+# Known faults of the service's build 2b5807b5, corrected in the next one (docs/specs/api-trial.md, 4.5). They allow nothing. Tab-separated: area (or *), action (* for any text), operation (or *), status, what, differences (see 67266a27.tsv).
+# Two more need no row: the chart's area is not among the capabilities, so the harness reports it as not served; and the lists of user groups and of users' settings answer 500,
+# which the program does not call.
+*	*	setUserOdPrefs	400	refuses every setting of a user	
+*	*	saveProvider	4*	a provider's supplemental IDs cannot be saved: their kind is read as null	
+*	*	*	500	a read of an old row with a zero date or NULL may fail	

@@ -64,30 +64,37 @@ Written directly in the same save; each is said to the user when the other part 
 
 Each is a **bug** the move fixes (its number in [section 6](../specs/api-preferences.md#6-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below) or by the program.
 
-| What | The program | Routed | Verdict |
-|---|---|---|---|
-| A page of Preferences refuses, or another part of a save | what was written before it stays | nothing is saved | bug 9 |
-| Two computers change the same setting, in any window | the last save wins; a value this computer had not heard of is written over | the question of the Preferences window | bug 2 |
-| A box nobody touched, in a window other than Preferences, when another computer changed the setting meanwhile | written back to the old value | stays the other computer's | bug 2 |
-| The Audit Trail | a line of its own for some settings (`<words> changed from ... to ...`), "Preferences", "Allocations Setup", "Data Path", "Report settings have been changed." without the setting, and none for the most | one line for each permission, with every setting, its old and its new value | bugs 16, 20 |
-| The global lock's line | under the permission `SecurityGlobal`, also for "Lock includes administrators" in Preferences, Enterprise - General (until this package under `SecurityAdmin`) | under `SecurityGlobal` | the same |
-| The 3D tooth chart's line | under `GraphicsEdit` | under its permission, `GraphicsEdit` | the same; its words are the list's (bug 16) |
-| "Do not include 'None' Appointment View..." | signals `Views` | the program goes on doing it, after the save | the same |
-| Preferences, Main Window - Miscellaneous | writes this computer's own row (`computerpref`) again, unchanged | does not | the same: nothing of it changes |
-| The API does not answer | (the database is there) | the save is refused, the window stays open; the program works with the settings as they are | decision ("Unavailable until back", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
-| A number in a culture with a decimal comma | stored as typed ("5,50"), or with a point, which was then read as 0 | stored with a point and read as the number | bug 22 |
-| The day of the backup reminder | `2026-12-24 00:00:00` | `2026-12-24` | the same: read alike |
-| The domain's identifier, found by a domain sign-in while none is stored | in memory; stored when a user with SecurityAdmin signs in (until this package: at once, by nobody) | the same, in the background | the same |
-| The backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
-| A new recall type refused for its settings | (cannot happen) | the type stays, and Save sends the settings again | the same outcome once saved |
-| A record somebody hid or deleted while the window was open | saved | refused, in the API's words; one that is stored already stays | the same: no window offers a hidden one |
-| An amount typed with a comma ("1,000") in Billing Options or Finance Charges | stored as typed until bug 23 | refused as no number | Closed: it is sent as a plain number |
+| # | What | The program | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | A page of Preferences refuses, or another part of a save | what was written before it stays | nothing is saved | bug 9 |
+| 2 | Two computers change the same setting, in any window | the last save wins; a value this computer had not heard of is written over | the question of the Preferences window | bug 2 |
+| 3 | A box nobody touched, in a window other than Preferences, when another computer changed the setting meanwhile | written back to the old value | stays the other computer's | bug 2 |
+| 4 | The Audit Trail | a line of its own for some settings (`<words> changed from ... to ...`), "Preferences", "Allocations Setup", "Data Path", "Report settings have been changed." without the setting, and none for the most | one line for each permission, with every setting, its old and its new value | bugs 16, 20 |
+| 5 | The global lock's line | under the permission `SecurityGlobal`, also for "Lock includes administrators" in Preferences, Enterprise - General (until this package under `SecurityAdmin`) | under `SecurityGlobal` | the same |
+| 6 | The 3D tooth chart's line | under `GraphicsEdit` | under its permission, `GraphicsEdit` | the same; its words are the list's (bug 16) |
+| 7 | "Do not include 'None' Appointment View..." | signals `Views` | the program goes on doing it, after the save | the same |
+| 8 | Preferences, Main Window - Miscellaneous | tells every computer to read the list of computers again, and writes this computer's own row (`computerpref`) again, unchanged | does not | bug 24 |
+| 9 | The API does not answer | (the database is there) | the save is refused, the window stays open; the program works with the settings as they are | decision ("Unavailable until back", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| 10 | A number in a culture with a decimal comma | stored as typed ("5,50"), or with a point, which was then read as 0 | stored with a point and read as the number | bug 22 |
+| 11 | The day of the backup reminder | `2026-12-24 00:00:00` | `2026-12-24` | the same: read alike |
+| 12 | The domain's identifier, found by a domain sign-in while none is stored | in memory; stored when a user with SecurityAdmin signs in (until this package: at once, by nobody) | the same, in the background | the same |
+| 13 | The backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
+| 14 | A new recall type refused for its settings | (cannot happen) | the type stays, and Save sends the settings again | the same outcome once saved |
+| 15 | A record somebody hid or deleted while the window was open | saved | refused, in the API's words; one that is stored already stays | the same: no window offers a hidden one |
+| 16 | An amount typed with a comma ("1,000") in Billing Options or Finance Charges | stored as typed until bug 23 | refused as no number | Closed: it is sent as a plain number |
+| 17 | Strong passwords are no longer asked for, and every user's mark is taken off | the other computers hear of the setting alone, and keep the users' marks as they read them (`Userods.ResetStrongPasswordFlags`, `Data Interface/Userods.cs:1407`, called by `SecuritySettings.UpdateBool`, `Misc/SecuritySettings.cs:30`: neither signals) | they hear of the users too (signal `Security`) | bug 25 |
+| 19 | Billing Defaults saved by a user with Billing and without Setup | saved: the window opens from Billing Options and asks for no other permission | refused as a whole, 403: `BillingShowTransSinceBalZero` needs Setup | CLOSE (API): Setup or Billing |
+| 20 | The accounts of Electronic Billing saved by a user with Billing and without Setup | saved: the window opens from Billing and asks for no other permission | the settings are saved, then the accounts are refused, 403: `createEbill` and `updateEbill` need Setup | CLOSE (API): Setup or Billing |
 
-Six differences: five bugs of the program (2, 9, 16 with 20, 22 and 23) and one decision; none is left to close. The rows marked "the same" end as before.
+Ten differences: seven bugs of the program (2, 9, 16 with 20, 22 to 25), one decision, and two to close by the API (19, 20). The rows marked "the same" end as before. Rows 8, 17, 19 and 20 were found by the [trial](API-TRIAL.md).
 
 ## To close by the API
 
 1. The capabilities name no feature for the area (nor at `527b3abb`): the program expects `PreferencesArea` on `/preferences`.
+2. Row 19: `savePreferences` takes `BillingShowTransSinceBalZero` with Setup or with Billing. The list said Setup alone, from the page Enterprise - Account, and is corrected. The window's other ten settings were compared with the service's list
+   (`1315ab14`): all need Billing, as the window does. They are `BillingDefaultsLastDays`, `BillingDefaultsIntermingle`, `BillingDefaultsSinglePatient`, `BillingDefaultsNote`, `BillingDefaultsInvoiceNote`, `BillingEmailSubject`,
+   `BillingEmailBodyText`, `BillingEmailType`, `BillingEmailIncludeAutograph` and, in `forksetting`, `BillingStatementInserterBarcode`.
+3. Row 20: `createEbill` and `updateEbill` take Setup or Billing.
 
 Closed with the service `527b3abb`, read in its code:
 

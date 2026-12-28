@@ -390,7 +390,7 @@ namespace BPROCTests {
 		}
 		#endregion Removed from the typed box
 
-		///<summary>A Social Security number or birth date shown as a mask is not answered (bug 45 of docs/specs/api-patients.md): no tick, nothing red, and a tick by hand changes nothing either.</summary>
+		///<summary>A Social Security number or birth date shown as a mask is not answered (bug 50 of docs/specs/api-patients.md): no tick, nothing red, and a tick by hand changes nothing either.</summary>
 		[TestMethod]
 		[DataRow(true,false)]
 		[DataRow(true,true)]

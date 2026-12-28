@@ -1,0 +1,119 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("PROC 8").
+An allergy somebody else changed meanwhile is saved	Added	securitylog		PermType=73,*		CHART 1
+An allergy somebody else changed meanwhile is saved	Value	allergy	DateTStamp	*	*	CHART 1
+An allergy somebody else changed meanwhile is saved	Value	allergy	Reaction	Rash and fever	Swelling	CHART 1
+An allergy somebody else changed meanwhile is saved	Said	said	2	FormAllergyEdit closed with: OK	Message [OK]: This item was changed on another computer. Close it and open it again to see*	CHART 1
+An allergy somebody else changed meanwhile is saved	Said	said	3		FormAllergyEdit closed with: Cancel	CHART 1
+A problem somebody else changed meanwhile is saved	Added	securitylog		PermType=71,*		CHART 1
+A problem somebody else changed meanwhile is saved	Value	disease	DateTStamp	*	*	CHART 1
+A problem somebody else changed meanwhile is saved	Value	disease	PatNote	Seen by the physician	Better in summer	CHART 1
+A problem somebody else changed meanwhile is saved	Value	disease	SnomedProblemType	55607006		CHART 1
+A problem somebody else changed meanwhile is saved	Said	said	2	FrmDiseaseEdit closed with: True	Message [OK]: This item was changed on another computer. Close it and open it again to see*	CHART 1
+A problem somebody else changed meanwhile is saved	Said	said	3		FrmDiseaseEdit closed with: False	CHART 1
+The practice's list of problems somebody else changed meanwhile is saved	Added	securitylog		PermType=63,*		CHART 1
+The practice's list of problems somebody else changed meanwhile is saved	Value	diseasedef	DateTStamp	*	*	CHART 1
+The practice's list of problems somebody else changed meanwhile is saved	Value	diseasedef	DiseaseName	Trial asthma since childhood	Trial asthma of the winter	CHART 1
+The practice's list of problems somebody else changed meanwhile is saved	Signal	signalod		FKeyType=Undefined, IType=40		CHART 1
+The practice's list of problems somebody else changed meanwhile is saved	Said	said	3	FormDiseaseDefs closed with: None	Message [OK]: This list was changed on another computer. Close it and open it again to see*	CHART 1
+The practice's list of problems somebody else changed meanwhile is saved	Said	said	4		FormDiseaseDefs closed with: None	CHART 1
+A medication of a patient somebody else changed meanwhile is saved	Added	securitylog		PermType=72,*		CHART 1
+A medication of a patient somebody else changed meanwhile is saved	Value	medicationpat	DateTStamp	*	*	CHART 1
+A medication of a patient somebody else changed meanwhile is saved	Value	medicationpat	PatNote	Two each morning	With food	CHART 1
+A medication of a patient somebody else changed meanwhile is saved	Said	said	2	FormMedPat closed with: OK	Message [OK]: This item was changed on another computer. Close it and open it again to see*	CHART 1
+A medication of a patient somebody else changed meanwhile is saved	Said	said	3		FormMedPat closed with: Cancel	CHART 1
+A prescription somebody else changed meanwhile is saved	Value	rxpat	Disp	30	21	CHART 1
+A prescription somebody else changed meanwhile is saved	Said	said	2	FormRxEdit closed with: OK	Message [OK]: This item was changed on another computer. Close it and open it again to see*	CHART 1
+A prescription somebody else changed meanwhile is saved	Said	said	3		FormRxEdit closed with: Cancel	CHART 1
+A prescription somebody else changed meanwhile is saved	Added	securitylog		PermType=76,*		CHART 1
+Vital signs are deleted	Added	securitylog			PermType=#,*	CHART 3
+Vital signs with what was not measured are deleted	Added	securitylog			PermType=#,*	CHART 3
+Two brackets are deleted	Added	securitylog			PermType=#,*	CHART 3
+A bracket is deleted in its window	Added	securitylog			PermType=#,*	CHART 3
+The allergies are reconciled	Added	securitylog			PermType=#,*	CHART 4
+The allergies are reconciled to none	Added	securitylog			PermType=#,*	CHART 4
+The allergies are reconciled while somebody adds one	Added	securitylog			PermType=#,*	CHART 4
+The problems are reconciled	Added	securitylog			PermType=#,*	CHART 4
+The medications are reconciled	Added	securitylog			PermType=#,*	CHART 4
+The allergy that means none and has a reminder is merged with another	Value	preference	ValueString	*	*	CHART 5
+The medication that means none and has a reminder is merged with another	Value	reminderrule	CriterionFK	*	*	CHART 5
+The medication that means none and has a reminder is merged with another	Value	preference	ValueString	*	*	CHART 5
+The allergy that means none and has a reminder is merged with another	Signal	signalod			FKeyType=Undefined, IType=5	CHART 5
+The medication that means none and has a reminder is merged with another	Signal	signalod			FKeyType=Undefined, IType=5	CHART 5
+The medication that means none and has a reminder is merged with another	Value	securitylog	LogText	Medications merged:*	Medications merged:*	CHART 5
+A periodontal exam with skipped teeth is copied	Added	periomeasure		*		CHART 6
+The medications are reconciled	Value	medicationpat	DateTStamp	*	*	CHART 7
+Today's visit goes into the orthodontic chart	Added	securitylog			PermType=#,*	CHART 8
+A visit is deleted from the orthodontic chart	Added	securitylog			PermType=#,*	CHART 8
+A date is added to the orthodontic chart and filled in	Added	securitylog			PermType=#,*	CHART 8
+A problem is made on the way while one is picked	Added	securitylog			PermType=#,*added.*	CHART 9
+A medication gets a code in the list that another medication has	Value	medication	RxCui	6809	*	CHART 10
+A medication gets a code in the list that another medication has	Value	medication	DateTStamp	*	*	CHART 10
+A medication gets a code in the list that another medication has	Signal	signalod		FKeyType=Undefined, IType=59		CHART 10
+A medication gets a code in the list that another medication has	Said	said	3	FormMedications closed with: Cancel	Message [OK]: A medication in the medication list is already using the selected RxNorm.Ple*	CHART 10
+A medication gets a code in the list that another medication has	Said	said	4		FormMedications closed with: Cancel	CHART 10
+Pregnant is ticked and the vital signs are given up	Added	diseasedef		*		CHART 11
+Pregnant is ticked and the vital signs are given up	Added	securitylog		PermType=63,*		CHART 11
+Pregnant is ticked and the vital signs are given up	Signal	signalod		FKeyType=Undefined, IType=40		CHART 11
+Pregnant is ticked and the vital signs are given up	Said	said	4	Definitions: one	Definitions: none	CHART 11
+Old vital signs get another weight	Added	diseasedef		*		CHART 11
+Old vital signs get another weight	Added	securitylog		PermType=63,*		CHART 11
+Old vital signs get another weight	Signal	signalod		FKeyType=Undefined, IType=40		CHART 11
+A second number at DoseSpot is stored for a patient	Added	oidexternal		*		CHART 12
+A second number at DoseSpot is stored for a patient	Value	oidexternal	IDExternal	*	*	CHART 12
+A date is added to the orthodontic chart, which is then cancelled	Added	orthochartrow		*		CHART 13
+The problems are reconciled	Value	diseasedef	ItemOrder	0	#	CHART 15
+Vital signs of a pregnant patient, with a definition made for it	Value	diseasedef	ItemOrder	0	#	CHART 15
+Database Maintenance fixes DiseaseWithInvalidDiseaseDef	Value	diseasedef	ItemOrder	0	#	CHART 15
+Vital signs of a pregnant patient whose code the list has no column for	Added	diseasedef		*		CHART 16
+Vital signs of a pregnant patient whose code the list has no column for	Added	disease		*		CHART 16
+Vital signs of a pregnant patient whose code the list has no column for	Added	securitylog		PermType=63,*		CHART 16
+Vital signs of a pregnant patient whose code the list has no column for	Added	vitalsign		*		CHART 16
+Vital signs of a pregnant patient whose code the list has no column for	Signal	signalod		FKeyType=Undefined, IType=40		CHART 16
+Vital signs of a pregnant patient whose code the list has no column for	Said	said	3	FormVitalsignEdit2014 closed with: OK	Message [OK]: This exam must point to a valid pregnancy diagnosis. -> OK	CHART 16
+Vital signs of a pregnant patient whose code the list has no column for	Said	said	4		FormVitalsignEdit2014 closed with: Cancel	CHART 16
+A column is taken off one tab of the orthodontic chart while a hidden tab has it	Deleted	displayfield		*		CHART 17
+The answers of an eForm are taken over in the import window	Value	securitylog	DateTPrevious	*	*	CHART 19
+The answers of a sheet are taken over in the import window	Value	securitylog	DateTPrevious	*	0001-01-01*	CHART 19
+The answers of an eForm are taken over in the import window	Value	securitylog	LogText	*changed from '' to '(add)'*	*added: Trial*	CHART 19
+A lab order with images is deleted	Added	securitylog			PermType=#,*	CHART 20
+A medical lab is deleted	Added	securitylog			PermType=#,*	CHART 20
+A lab order in the chart is deleted	Added	securitylog			PermType=90,*	CHART 20
+A radiology order in the chart is deleted	Added	securitylog			PermType=90,*	CHART 20
+A lab order with images is deleted	Deleted	ehrlabimage			*	CHART 21
+CPT codes are imported from a file with a line that is no code	Added	cpt		*		CHART 22
+CPT codes are imported from a file with a line that is no code	Said	said	1	Imported: 3	Imported: 2	CHART 22
+CPT codes are imported from a file with one code twice	Added	cpt		*CptCode=0003A*		CHART 23
+CPT codes are imported from a file with one code twice	Said	said	1	Imported: 2	Imported: 1	CHART 23
+An import of CPT codes is stopped	Value	codesystem	VersionCur	2026	2025	CHART 24
+An import of CPT codes is stopped	Said	said	1	Imported: 0	Refused with ODException: The import was stopped. Nothing was imported.	CHART 24
+An import of CPT codes is stopped	Said	said	2	Updated: 0		CHART 24
+The orthodontic chart is changed while its trace is kept	Added	orthochartlog		*		CHART 28
+The orthodontic chart is changed while its trace is kept	Value	orthochartlog	ComputerName	*	*	CHART 28
+A given vaccine is deleted	Added	securitylog			PermType=#,*	CHART 30
+An amendment is deleted	Added	securitylog			PermType=#,*	CHART 30
+An amendment with a scanned page is deleted	Added	securitylog			PermType=#,*	CHART 30
+An evaluation is deleted	Deleted	evaluationcriterion			*	CHART 40
+A student's requirement that the course no longer has is deleted	Deleted	reqstudent			*	CHART 41
+A student's requirement that the course no longer has is deleted	Said	said	2	Message [OK]: Cannot delete requirement.  Delete the requirement needed instead. -> OK	FormReqStudentEdit closed with: OK	CHART 41
+A student's requirement that the course no longer has is deleted	Said	said	3	FormReqStudentEdit closed with: Cancel		CHART 41
+A requirement is taken off an appointment while somebody attaches another	Value	reqstudent	AptNum	*	*	CHART 42
+A grade is added to a grading scale, which is then cancelled	Added	gradingscaleitem		*		CHART 43
+A row is added to an evaluation form, which is then cancelled	Added	evaluationcriteriondef		*		CHART 43
+Database Maintenance fixes MedicationPatWithInvalidMedNum	Signal	signalod			FKeyType=Undefined, IType=59	CHART 50
+Database Maintenance fixes MedicationWithInvalidGenericNum	Signal	signalod			FKeyType=Undefined, IType=59	CHART 50
+Database Maintenance fixes DiseaseWithInvalidDiseaseDef	Signal	signalod			FKeyType=Undefined, IType=40	CHART 50
+A new generic medication is given up	Signal	signalod		FKeyType=Undefined, IType=59		CHART 51
+A medication is found by its code or made	Signal	signalod			FKeyType=Undefined, IType=59	CHART 51
+The medications are reconciled	Signal	signalod			FKeyType=Undefined, IType=59	CHART 51
+Two give a patient the same medication that the practice's list does not have	Signal	signalod			FKeyType=Undefined, IType=59	CHART 51
+An old given vaccine gets a note	Added	vaccineobs		*		CHART 52
+An old given vaccine gets a note	Deleted	vaccineobs		*		CHART 52
+A given vaccine gets another lot and a note	Added	vaccineobs		*		CHART 52
+A given vaccine gets another lot and a note	Deleted	vaccineobs		*		CHART 52
+A medical lab goes to another patient	Value	patient	DateTStamp	*	*	CHART 53
+A medical lab goes to another patient	Value	patient	ImageFolder	*		CHART 53
+A medical lab without a patient gets one	Value	patient	DateTStamp	*	*	CHART 53
+A medical lab without a patient gets one	Value	patient	ImageFolder	*		CHART 53
+The medical labs are looked at for the first time	Added	securitylog			PermType=90,*Medical labs without a patient read again:*	CHART 55
+An old problem gets a note	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
+Database Maintenance fixes EduResourceInvalidDiseaseDefNum	Value	eduresource	DiseaseDefNum	#	#	CHART 18
