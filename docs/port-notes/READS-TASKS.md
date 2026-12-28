@@ -335,5 +335,6 @@ The stand-in answers with what a test gives it: new `tests/OpenPmsApiTests/FakeT
 All of it is switched off (`TaskReads.IsOn`): a practice reads as before.
 
 - **B1** and **B2** as planned. When the API is away while somebody signs in, that session follows no tasks by events: the figure and the pop-ups come as before then.
+- **B3** as planned. These still ask the database, and need their own answer before the area is switched on: the questions before a list is deleted, pasted or moved (what is in it), a task's attachments when more than their names are needed, the patient chosen in the filter, and the task kept for Paste.
 
 **While building,** each piece runs `OpenPmsApiTests` for its own classes and `BTASKTests`, which hold the code of today; `ProjectFileTests` for the two lists. The window's look does not change, but for "and 35 more" and the notice that nothing came: these two get pictures.

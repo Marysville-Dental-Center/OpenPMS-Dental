@@ -1321,6 +1321,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A monthly reminder on the 29th, 30th or 31st goes back to that day after a short month, and a yearly one of February 29 comes back in leap years. A reminder without a frequency no longer freezes the program.
 - Finishing a reminder of an archived task list no longer leaves a new copy of it each time.
 - A task that is opened again loses its finished time, and gets a new one when it is finished again.
+- With a filter text in the Tasks area, another list is no longer selected after a refresh than the one you chose, and unfolded tasks are no longer counted once more with each refresh.
 - A refused Reply no longer sends the task to the other person at the next Save, and its note is told to the task's readers.
 - Delete in a new task's window no longer leaves copies in the other lists chosen for it.
 - A task reaches you once, also when you are subscribed to its list and to a list above it: one pop-up, and the right number on the Tasks button.

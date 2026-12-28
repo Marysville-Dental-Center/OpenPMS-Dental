@@ -146,6 +146,8 @@ namespace OpenPmsDental {
 			gridMain.ContextMenuStrip=menuEdit;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;//Copy Cell Text, Copy Rows and the links after the menu's items, as before
 			_listUserControlTaskss.Add(this);
+			VisibleChanged+=Reads_VisibleChanged;//READS-TASKS B3
+			Disposed+=(sender,e) => Reads_Close();
 		}
 
 		///<summary>Gives the tree its list of task icons at the 16 px slot of the current DPI (UI-9b-3). Called again when the scale may have
@@ -182,6 +184,9 @@ namespace OpenPmsDental {
 
 		///<summary>Calls RefreshTasks for all known instances of UserControlTasks for each instance which is visible and not disposed.</summary>
 		public static void RefreshTasksForAllInstances(List<Signalod> listSignalods,UserControlTasksTab userControlTasksTabRefresh=UserControlTasksTab.Invalid) {
+			if(listSignalods!=null && TaskReads.IsOn()) {
+				return;//READS-TASKS B3: what is open follows the events
+			}
 			foreach(UserControlTasks control in _listUserControlTaskss) {
 				if(!control.Visible || control.IsDisposed) {
 					continue;
@@ -362,6 +367,9 @@ namespace OpenPmsDental {
 			if(!tabControl.TabPages.Contains(tabOpenTickets)) {
 				return;
 			}
+			if(countSet==-1 && TaskReads.IsOn()) {
+				return;//READS-TASKS B3: it comes with the answer
+			}
 			if(countSet==-1) {
 				countSet=Tasks.GetCountOpenTickets(Security.CurUser.UserNum);
 			}
@@ -373,6 +381,9 @@ namespace OpenPmsDental {
 			if(!tabControl.TabPages.Contains(tabPatientTickets)) {
 				return;
 			}
+			if(countSet==-1 && FormOpenDental.PatNumCur!=0 && TaskReads.IsOn()) {
+				return;//READS-TASKS B3: it comes with the answer
+			}
 			if(countSet==-1 && FormOpenDental.PatNumCur!=0) {
 				countSet=Tasks.GetCountPatientTickets(FormOpenDental.PatNumCur);
 			}
@@ -380,6 +391,7 @@ namespace OpenPmsDental {
 		}
 
 		public void ClearLogOff() {
+			Reads_Close();//READS-TASKS B3
 			tabUser.Text="for";
 			tabNew.Text="New for";
 			_listTaskListTreeHistory=new List<TaskList>();
@@ -566,6 +578,7 @@ namespace OpenPmsDental {
 		///<summary>Sets the classwide filter variables to the current tasklist's default values.</summary>
 		private void SetFiltersToDefault(TaskList taskList=null) {
 			_enumTaskFilterTypeForList=EnumTaskFilterType.Default;
+			_isFilterChosen=false;
 			_patientFilter=null;
 			_enumTaskPatientFilterType=EnumTaskPatientFilterType.AllPatients;
 			_dateFilterStart=DateTime.MinValue;
@@ -638,6 +651,10 @@ namespace OpenPmsDental {
 		///To remove task from grid in all instances, pass in canKeepTask=true.</summary>
 		public static void RefillLocalTaskGrids(Task task,List<TaskNote> listTaskNotes,List<long> listSentSignalNums,bool canKeepTask=true) {
 			DataValid.SetInvalid(InvalidType.Task);//Fires plugin hook, refreshes Chart module if visible.
+			if(TaskReads.IsOn()) {
+				Reads_RedrawAll();
+				return;
+			}
 			UserControlTasks.AddSentSignalNums(listSentSignalNums);
 			foreach(UserControlTasks control in _listUserControlTaskss) {
 				if(!control.Visible && !control.IsDisposed) {//Verify control is visible and active
@@ -694,6 +711,10 @@ namespace OpenPmsDental {
 		///occurred locally.
 		///To remove taskList from grid in all instances, pass in canKeepTask=true.</summary>
 		public static void RefillLocalTaskGrids(TaskList taskList,List<long> listSentSignalNums,bool canKeepTaskList=true) {
+			if(TaskReads.IsOn()) {
+				Reads_RedrawAll();
+				return;
+			}
 			AddSentSignalNums(listSentSignalNums);
 			List <long> listTaskListNumsSubscribed=ListTaskListNumsSubscribed;//Get list copy above loop to avoid making unnecessary copies.
 			foreach(UserControlTasks control in _listUserControlTaskss) {
@@ -810,31 +831,39 @@ namespace OpenPmsDental {
 			return false;
 		}
 
+		///<summary>Null also when the grid's selected rows do not fit its rows, as after a refresh that a signal caused: it would throw.</summary>
+		private Task SelectedTask {
+			get {
+				try {
+					return gridMain.SelectedTag<Task>();
+				}
+				catch(Exception ex) {
+					ex.DoNothing();//the task may lose its selection
+					return null;
+				}
+			}
+		}
+
+		///<summary>As SelectedTask.</summary>
+		private TaskList SelectedTaskList {
+			get {
+				try {
+					return gridMain.SelectedTag<TaskList>();
+				}
+				catch(Exception ex) {
+					ex.DoNothing();
+					return null;
+				}
+			}
+		}
+
 		///<summary>If listSignals is NULL, a full refresh/query will be run for the grid.  If listSignals contains one signal of InvalidType.Task for 
 		///a task in _listTasks, the task is already refreshed in memory and only the one task is refreshed from the database.
 		///Otherwise, a full refresh will only be run when certain types of signals corresonding to the current selected tabs are found in listSignals.
 		///</summary>
 		private void FillGrid(List<Signalod> listSignalods=null,bool isManualRefresh=false,bool isFilterRefresh=false) {
-			// These two try-catches will preserve the selection when a signal comes in and triggers fillgrid()
-			Task taskSelected=null;
-			try {
-				taskSelected=gridMain.SelectedTag<Task>();
-			}
-			catch(Exception ex) {
-				//Grid can come desynced with its selected indices after a refresh, which was causing crashes. 
-				//Now we won't crash, but there's a non-zero chance of the task we just marked read
-				//losing its selected status.
-				ex.DoNothing();
-			}
-			TaskList taskListSelected=null;
-			try{
-				taskListSelected=gridMain.SelectedTag<TaskList>();
-			}
-			catch(Exception ex) {
-				//Same problem as above. Our task list might lose its selected status,
-				//but it's better than just crashing.
-				ex.DoNothing();
-			}
+			Task taskSelected=SelectedTask;
+			TaskList taskListSelected=SelectedTaskList;
 			if(Security.CurUser==null 
 				|| (RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT && !Security.IsUserLoggedIn)) 
 			{
@@ -842,6 +871,7 @@ namespace OpenPmsDental {
 				gridMain.SetAll(false);
 				gridMain.ListGridRows.Clear();
 				gridMain.EndUpdate();
+				Reads_Close();
 				return;
 			}
 			long taskListNum;
@@ -858,6 +888,19 @@ namespace OpenPmsDental {
 				dateTime=monthCalendar.SelectionStart;
 			}
 			LayoutManager.MoveHeight(gridMain,ClientSize.Height-gridMain.Top-LayoutManager.Scale(UiGrid.PAD));//UI-12 slice 14: to the bottom padding
+			if(TaskReads.IsOn()) {//READS-TASKS B3
+				if(listSignalods==null && !isFilterRefresh) {
+					Reads_Ask(isManualRefresh);
+				}
+			}
+			else {
+				ReadForGrid(listSignalods,taskListNum,dateTime,isManualRefresh,isFilterRefresh);
+			}
+			DrawGrid(taskSelected,taskListSelected,isFilterRefresh);
+		}
+
+		///<summary>Reads the database as FillGrid says. taskListNum: the open list, 0 for the main trunk; dateTime: the day of the dated tabs.</summary>
+		private void ReadForGrid(List<Signalod> listSignalods,long taskListNum,DateTime dateTime,bool isManualRefresh,bool isFilterRefresh) {
 			if(listSignalods==null) {//Full refresh.
 				if(!isFilterRefresh) {
 					RefreshMainLists(taskListNum,dateTime,isManualRefresh: isManualRefresh);
@@ -985,6 +1028,14 @@ namespace OpenPmsDental {
 				}
 			}//End of dated trunk automation--------------------------------------------------------------------------
 			#endregion dated trunk automation
+		}
+
+		///<summary>Draws what was read. taskSelected and taskListSelected: which row is to be selected again, null for none.</summary>
+		private void DrawGrid(Task taskSelected,TaskList taskListSelected,bool isFilterRefresh) {
+			bool isReadByApi=TaskReads.IsOn();
+			if(isReadByApi) {
+				Reads_Fill();
+			}
 			// Having GetFilteredTaskLists() out here prevents having to call DB every time we type in the filter.
 			List<TaskList> listTaskLists=GetFilteredTaskLists();
 			//bool isTaskSelectedVisible=gridMain.IsTagVisible(_clickedTask);
@@ -1067,15 +1118,15 @@ namespace OpenPmsDental {
 				gridRow.Tag=listTaskLists[i];
 				gridMain.ListGridRows.Add(gridRow);
 				// Check if this taskList was selected before FillGrid() was called.
-				if(taskListSelected!=null && _listTaskLists[i].TaskListNum==taskListSelected.TaskListNum ){
+				if(taskListSelected!=null && listTaskLists[i].TaskListNum==taskListSelected.TaskListNum) {
 					selectedIndex=gridMain.ListGridRows.Count-1;
 				}
 			}
 			List<long> listAptNums=_listTasks.Where(x => x.ObjectType==TaskObjectType.Appointment).Select(y => y.KeyNum).ToList();
-			SerializableDictionary<long,string> dictApptObjDescripts=Tasks.GetApptObjDescripts(listAptNums);
+			Dictionary<long,string> dictApptObjDescripts=isReadByApi ? Reads_GetAppointmentTexts() : Tasks.GetApptObjDescripts(listAptNums);
 			//NAMES-2 (record-names-2.md, section 5.1): the records the descriptions and notes name, read at once (nothing is read when none names one).
 			_storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
-			(Dictionary<long,string> dictDescriptsShown,Dictionary<long,string> dictNotesShown)=TaskTextNames.Name(_listTasks,_listTaskNotes,_storedTextNamer);
+			(Dictionary<long,string> dictDescriptsShown,Dictionary<long,string> dictNotesShown)=TaskTextNames.Name(_listTasks,_listTaskNotes,isReadByApi ? Reads_GetNamer() : _storedTextNamer);
 			for(int i=0;i<_listTasks.Count;i++) {
 				string descriptShown=TaskTextNames.Get(dictDescriptsShown,_listTasks[i].TaskNum,_listTasks[i].Descript);
 				dateStr="";
@@ -1130,6 +1181,7 @@ namespace OpenPmsDental {
 							+" - "+TaskTextNames.Get(dictNotesShown,taskNoteLast.TaskNoteNum,taskNoteLast.Note);
 				}
 				else { //Expanded
+					notes+=Reads_GetNotesMissing(_listTasks[i]);
 					foreach(TaskNote note in listTaskNotes) {
 						notes+="\r\n"//even on the first loop
 							+"=="+Userods.GetName(note.UserNum)+" - "
@@ -1237,12 +1289,18 @@ namespace OpenPmsDental {
 					selectedIndex=gridMain.ListGridRows.Count-1;
 				}
 			}
+			Reads_AddRowMore();
 			gridMain.EndUpdate();
 			// Reselect the Task / TaskList that was selected before FillGrid() was called
 			gridMain.SetSelected(selectedIndex,true);
 			//Without this 'scroll value reset', drilling down into a tasklist that contains tasks will sometimes result in an empty grid, until the user 
 			//interacts with the grid, example, scrolling will cause the grid to repaint and properly display the expected tasks.
 			gridMain.ScrollValue=gridMain.ScrollValue;//this forces scroll value to reset if it's > allowed max.
+			if(isReadByApi) {
+				Reads_ShowCounts();
+				SetControlTitleHelper();
+				return;
+			}
 			if(tabControl.SelectedTab==tabOpenTickets) {
 				SetOpenTicketTab(gridMain.ListGridRows.Count);
 			}
@@ -1492,34 +1550,27 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listTasks.Count;i++) {
 				taskNums.Add(_listTasks[i].TaskNum);
 			}
-			if(_hasListSwitched) {
-				if(_isCollapsedByDefault) {
-					_listTaskNumsExpanded.Clear();
-				}
-				else {
-					_listTaskNumsExpanded.AddRange(taskNums);
-				}
-				_hasListSwitched=false;
-			}
-			else {
-				if(_taskCollapsedState==1) {//Header was clicked, make all collapsed
-					_listTaskNumsExpanded.Clear();				
-				}
-				else if(_taskCollapsedState==0) {//Header was clicked, make all expanded
-					_listTaskNumsExpanded.AddRange(taskNums);
-				}
-				else { 
-					for(int i=_listTaskNumsExpanded.Count-1;i>=0;i--) {
-						if(!taskNums.Contains(_listTaskNumsExpanded[i])) {
-							_listTaskNumsExpanded.Remove(_listTaskNumsExpanded[i]);//The Task was removed from the visual list, don't keep it around in the expanded list.
-						}
-					}
-				}
-			}
+			SetTasksExpanded(taskNums);
 			_listTaskNotes=TaskNotes.RefreshForTasks(taskNums);
 			_tabNamePrevious="";
 			if(tabControl.SelectedTab!=null) {
 				_tabNamePrevious=tabControl.SelectedTab.Name;
+			}
+		}
+
+		///<summary>Which of the tasks that were read are shown with all their notes. Each stands in the list once, so that one click on "-" closes it.</summary>
+		private void SetTasksExpanded(List<long> listTaskNums) {
+			bool isAllCollapsed=_hasListSwitched ? _isCollapsedByDefault : _taskCollapsedState==1;
+			bool isAllExpanded=_hasListSwitched ? !_isCollapsedByDefault : _taskCollapsedState==0;//-1: some of each
+			_hasListSwitched=false;
+			if(isAllCollapsed) {
+				_listTaskNumsExpanded.Clear();
+			}
+			else if(isAllExpanded) {
+				_listTaskNumsExpanded=listTaskNums.Distinct().ToList();
+			}
+			else {
+				_listTaskNumsExpanded.RemoveAll(x => !listTaskNums.Contains(x));//no longer shown
 			}
 		}
 
@@ -1652,6 +1703,7 @@ namespace OpenPmsDental {
 			_listClinicNumsFilter=frmTaskFilter.ListClinicNumsSelected;
 			_listDefNumsRegionFilter=frmTaskFilter.ListDefNumsRegionsSelected;
 			_patientFilter=frmTaskFilter.PatientSelected;
+			_isFilterChosen=true;
 			if(frmTaskFilter.ClearAllClicked) {
 				if(_listTaskListTreeHistory==null) {
 					_listTaskListTreeHistory=new List<TaskList>();
@@ -1714,6 +1766,7 @@ namespace OpenPmsDental {
 			taskList.GlobalTaskFilterType=EnumTaskFilterType.Default;//Results in this taskList inheriting value from PrefName.TasksGlobalFilterType
 			using FormTaskListEdit formTaskListEdit=new FormTaskListEdit(taskList);
 			formTaskListEdit.IsNew=true;
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			if(formTaskListEdit.ShowDialog()==DialogResult.OK) {
 				RefillLocalTaskGrids(taskList,listSentSignalNums:SignalParent(taskList));//Signal for source parent tasklist.
 			}
@@ -1845,6 +1898,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<long> listSignalNums;
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			try {
 				listSignalNums=Tasks.MarkDoneAndSignal(task);//Only needs to send signal for the one task.
 			}
@@ -1860,6 +1914,7 @@ namespace OpenPmsDental {
 			Task task = gridMain.SelectedTag<Task>();
 			if(taskList!=null) {//is list
 				using FormTaskListEdit formTaskListEdit=new FormTaskListEdit(taskList);
+				using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 				formTaskListEdit.ShowDialog();
 				RefillLocalTaskGrids(taskList,SignalParent(taskList));//Signal for source parent tasklist. No db call.
 			}
@@ -1925,6 +1980,7 @@ namespace OpenPmsDental {
 
 		///<summary>When copying and pasting, Task hist will be lost because the pasted task has a new TaskNum.</summary>
 		private void Paste_Clicked() {
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			if(_taskListClip!=null) {//a taskList is on the clipboard
 				if(!_wasCut) {
 					return;//Tasklists are no longer allowed to be copied, only cut.  Code should never make it this far.
@@ -2184,6 +2240,7 @@ namespace OpenPmsDental {
 				return null;
 			}
 			Task taskOld=task.Copy();
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			task.TaskListNum=Security.CurUser.TaskListInBox;
 			Cursor=Cursors.WaitCursor;
 			List<long> listSignalNums=new List<long>();
@@ -2257,7 +2314,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a valid task.");
 				return;
 			}
-			taskMarked.IsUnread=TaskUnreads.IsUnread(Security.CurUser.UserNum,taskMarked);
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
+			if(!TaskReads.IsOn()) {//else it came with the task
+				taskMarked.IsUnread=TaskUnreads.IsUnread(Security.CurUser.UserNum,taskMarked);
+			}
 			List<long> listSignalNumsRead=new List<long>();
 			if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
 				if(tabControl.SelectedTab==tabNew){
@@ -2270,7 +2330,10 @@ namespace OpenPmsDental {
 				}
 				else{
 					long userNumInbox=0;
-					if(tabControl.SelectedTab.In(tabOpenTickets,tabPatientTickets)) {
+					if(TaskReads.IsOn()) {//READS-TASKS B3: of the open list by its path; for a task of another list the API says no
+						userNumInbox=Reads_GetInboxUserNum();
+					}
+					else if(tabControl.SelectedTab.In(tabOpenTickets,tabPatientTickets)) {
 						userNumInbox=TaskLists.GetMailboxUserNumByAncestor(taskMarked.TaskNum);
 					}
 					else {
@@ -2339,6 +2402,13 @@ namespace OpenPmsDental {
 			if(task==null) {
 				MsgBox.Show(this,"Please select a valid task.");
 				return;
+			}
+			if(TaskReads.IsOn()) {//READS-TASKS B3: the menu has only its description
+				taskAttachment=TaskAttachments.GetManyByTaskNum(task.TaskNum).Find(x => x.TaskAttachmentNum==taskAttachment.TaskAttachmentNum);
+				if(taskAttachment==null) {
+					MsgBox.Show(this,"Could not open attachment.");
+					return;
+				}
 			}
 			//26.1: non-modal; an attachment that already has an edit window open is brought to the front.
 			TaskAttachmentWindows.ShowAttachmentEdit(FindForm(),task,taskAttachment,isReadOnly:task.IsReadOnly,actionSaved:() => {
@@ -2451,6 +2521,7 @@ namespace OpenPmsDental {
 		}
 
 		private void Delete_Clicked() {
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			TaskList taskList = gridMain.SelectedTag<TaskList>();
 			Task task = gridMain.SelectedTag<Task>();
 			if(taskList!=null) {//is list
@@ -2606,7 +2677,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
-			if(e.Button!=MouseButtons.Left) {
+			if(e.Button!=MouseButtons.Left || Reads_IsMoreClicked(e.Row)) {
 				return;
 			}
 			TaskList taskList=gridMain.SelectedTag<TaskList>();
@@ -2621,6 +2692,7 @@ namespace OpenPmsDental {
 			if(tabControl.SelectedTab==tabNew && !PrefC.GetBool(PrefName.TasksNewTrackedByUser)){//There's an extra column
 				if(e.Col==1) {
 					if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+						using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 						SetupListsL.TrySave(() => TaskSaves.TakeOwnMark(taskSelected));
 					}
 					else {
@@ -2792,7 +2864,7 @@ namespace OpenPmsDental {
 					IgnoreTaskClick();
 					return;
 				}
-				List<TaskAttachment> listTaskAttachments=TaskAttachments.GetManyByTaskNum(task.TaskNum);
+				List<TaskAttachment> listTaskAttachments=TaskReads.IsOn() ? _listTaskAttachments.FindAll(x => x.TaskNum==task.TaskNum) : TaskAttachments.GetManyByTaskNum(task.TaskNum);
 				if(!listTaskAttachments.IsNullOrEmpty()) {
 					menuNavAttachment.DropDownItems.Clear();	//clear whatever items were in the menu before.
 					ToolStripMenuItem menuItemNew;
@@ -2860,14 +2932,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Won't even get to this point unless it is a list.  TaskListNum will never be 0.
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			bool isSubscribed=false;
 			if(!SetupListsL.TrySave(() => isSubscribed=TaskSubscriptions.TrySubscList(taskList.TaskListNum,Security.CurUser.UserNum))) {
 				return;
 			}
 			if(isSubscribed) {
-				lock(_listTaskListNumsSubscribed) {
-					_listTaskListNumsSubscribed=GetSubscribedTaskLists(Security.CurUser.UserNum).Select(x => x.TaskListNum).ToList();
-				}
+				ReadSubscribed();
 			}
 			else { //already subscribed.
 				MsgBox.Show(this,"User already subscribed.");
@@ -2883,13 +2954,22 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a valid task list");
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			if(!SetupListsL.TrySave(() => TaskSubscriptions.UnsubscList(taskList.TaskListNum,Security.CurUser.UserNum))) {
+				return;
+			}
+			ReadSubscribed();
+			RefillLocalTaskGrids(taskList,null);
+		}
+
+		///<summary>For the signals and the rows changed here; a tab read through the API needs neither.</summary>
+		private static void ReadSubscribed() {
+			if(TaskReads.IsOn()) {
 				return;
 			}
 			lock(_listTaskListNumsSubscribed) {
 				_listTaskListNumsSubscribed=GetSubscribedTaskLists(Security.CurUser.UserNum).Select(x => x.TaskListNum).ToList();
-			};
-			RefillLocalTaskGrids(taskList,null);
+			}
 		}
 
 		private void menuItemDone_Click(object sender,EventArgs e) {
@@ -2947,6 +3027,7 @@ namespace OpenPmsDental {
 		private void menuTaskPriority_Click(Task task,Def defPriority) {
 			Task taskNew=task.Copy();
 			taskNew.PriorityDefNum=defPriority.DefNum;
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			try {
 				List<long> listSignalNums=new List<long>();
 				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
@@ -2976,6 +3057,7 @@ namespace OpenPmsDental {
 				MsgBox.Show("Could not archive task list.");
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			if(!SetupListsL.TrySave(() => TaskLists.Archive(taskList))) {
 				return;
 			}
@@ -2993,6 +3075,7 @@ namespace OpenPmsDental {
 		private void menuUnarchive_Click(object sender,EventArgs e) {
 			TaskList taskList=gridMain.SelectedTag<TaskList>();
 			//Will not get here unless clicked index is an archived task list
+			using ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B3
 			if(!SetupListsL.TrySave(() => TaskLists.Unarchive(taskList))) {
 				return;
 			}

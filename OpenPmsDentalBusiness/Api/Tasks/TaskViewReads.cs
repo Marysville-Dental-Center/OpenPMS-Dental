@@ -221,6 +221,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///<summary>The tab Patient's figure, null when no patient was asked for.</summary>
 		public int? CountPatient { get; }
 		public IReadOnlyList<ApiRecordReference> References { get; }
+		///<summary>How new it is; pages belong together when they have the same. Default when Read was called without it.</summary>
+		public ApiAsOf AsOf { get; private set; }
 		///<summary>There are more tasks after these.</summary>
 		public bool HasMore { get; }
 		public IReadOnlyCollection<long> PatNums { get; }
@@ -251,6 +253,9 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///<summary>For ApiScreenRefresh, of its own read and of a save's answer. jsonObject null: unchanged.</summary>
 		public static ApiScreenAnswer<TaskViewAnswer> ToScreen(ApiAsOf asOf,JsonObject? jsonObject,string eTag) {
 			TaskViewAnswer? taskViewAnswer=jsonObject==null ? null : Read(jsonObject);
+			if(taskViewAnswer!=null) {
+				taskViewAnswer.AsOf=asOf;
+			}
 			return new ApiScreenAnswer<TaskViewAnswer>(asOf,taskViewAnswer,taskViewAnswer?.PatNums,taskViewAnswer?.TaskListNums,taskViewAnswer?.UserNums,eTag);
 		}
 

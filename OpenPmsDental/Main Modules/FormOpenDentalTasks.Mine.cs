@@ -67,7 +67,7 @@ namespace OpenPmsDental {
 				listDue=_taskReminderCatchUp.GetDue(_listTasksReminders,DateTime.Now,PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs),PrefC.GetBool(PrefName.TasksNewTrackedByUser));
 			}
 			if(listDue.Count>0) {
-				UserControlTasks.RefreshTasksForAllInstances(listDue.Select(x => new Signalod { IType=InvalidType.TaskList,FKey=x.TaskListNum,FKeyType=KeyType.Undefined }).ToList());
+				UserControlTasks.RefreshForReminders(listDue);
 				listDue.ForEach(PopupMyTask);
 			}
 			else {
