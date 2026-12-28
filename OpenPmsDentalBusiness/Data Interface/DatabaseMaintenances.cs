@@ -7747,7 +7747,8 @@ namespace OpenPmsDentalBusiness {
 			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
 				return Api.Ledger.LedgerMaintenance.Run(nameof(PayPlanLinkWithInvalidPayPlanNum),verbose);
 			}
-			string command="SELECT payplanlink.* FROM payplanlink LEFT JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum WHERE payplan.PayPlanNum IS NULL";
+			string command="SELECT payplanlink.* FROM payplanlink LEFT JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum WHERE payplan.PayPlanNum IS NULL "
+				+"AND payplanlink.LinkType IN ("+POut.Int((int)PayPlanLinkType.Adjustment)+","+POut.Int((int)PayPlanLinkType.Procedure)+")";//what the texts below name
 			List<PayPlanLink> listPayPlanLinks=Crud.PayPlanLinkCrud.SelectMany(command);
 			string log="";
 			switch(dbmMode) {

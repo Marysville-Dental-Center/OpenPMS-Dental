@@ -55,7 +55,7 @@ The rule of the check, for the program and for the maintenance operation of the 
 
 | | |
 |---|---|
-| Finds | every `payplanlink` row, of either `LinkType`, for whose `PayPlanNum` there is no `payplan` row (0 too) |
+| Finds | every `payplanlink` row of `LinkType` Adjustment or Procedure, for whose `PayPlanNum` there is no `payplan` row (0 too) |
 | Check | the number of them; nothing is changed |
 | Fix | deletes these rows. One `dbmlog` row for each: `FKeyType` PayPlan, `FKey` the number of the plan that is gone, `ActionType` Delete, `MethodName` the check's name, `LogText` "Deleted payplanlink 12 of Procedure 345: payment plan 67 no longer exists." (or "of Adjustment 345") |
 | Afterwards | no aging: no balance changes. A second Fix finds nothing |

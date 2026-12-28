@@ -158,12 +158,13 @@ namespace P262ToolsTests {
 			long Insert(long payPlanNum,PayPlanLinkType payPlanLinkType,long fKey) => Crud.PayPlanLinkCrud.Insert(new PayPlanLink { PayPlanNum=payPlanNum,LinkType=payPlanLinkType,FKey=fKey });
 			Insert(GONE,PayPlanLinkType.Procedure,procedure.ProcNum);
 			Insert(GONE,PayPlanLinkType.Adjustment,adjustment.AdjNum);
+			long payPlanLinkNumOrthoCase=Insert(GONE,PayPlanLinkType.OrthoCase,77);//no procedure or adjustment: not counted, and it stays
 			long payPlanLinkNumKept=Insert(payPlan.PayPlanNum,PayPlanLinkType.Procedure,procedureOnPlan.ProcNum);
 			Assert.ThrowsExactly<Exception>(() => Procedures.ValidateDelete(procedure.ProcNum));
 			StringAssert.EndsWith(DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum(false,DbmMode.Check),": 2\r\n");
-			Assert.AreEqual(2,PayPlanLinks.GetListForPayplan(GONE).Count,"Check changes nothing.");
+			Assert.AreEqual(3,PayPlanLinks.GetListForPayplan(GONE).Count,"Check changes nothing.");
 			StringAssert.EndsWith(DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum(false,DbmMode.Fix),": 2\r\n");
-			Assert.AreEqual(0,PayPlanLinks.GetListForPayplan(GONE).Count);
+			Assert.AreEqual(payPlanLinkNumOrthoCase,PayPlanLinks.GetListForPayplan(GONE).Single().PayPlanLinkNum);
 			Assert.AreEqual(payPlanLinkNumKept,PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum).Single().PayPlanLinkNum);
 			List<DbmLog> listDbmLogs=ToolsDb.GetDbmLogs(nameof(DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum),GONE);
 			Assert.AreEqual(2,listDbmLogs.Count);
