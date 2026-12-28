@@ -66,9 +66,10 @@ namespace OpenPmsDentalBusiness {
 			return "Problems not set inactive (No to \"Other\", and the patient has several)";
 		}
 
-		///<summary>The starts of the lines of what stays in the chart though the form lacks it: medications that the patient did not put on a list that began empty, and allergies and problems that they
-		///took off the typed box.</summary>
+		///<summary>The starts of the lines of what stays in the chart though the form lacks it: medications that the patient did not put on a list that began empty, and medications, allergies and
+		///problems that they took off a list or box that was filled from the chart.</summary>
 		private const string MEDS_NOT_ON_FORM="Medications left in the chart (the form did not show them to the patient, and they are not on it): ";
+		private const string MEDS_REMOVED="Medications left in the chart (the patient removed them from the form): ";
 		private const string ALLERGIES_REMOVED="Allergies left in the chart (the patient removed them from the form): ";
 		private const string PROBLEMS_REMOVED="Problems left in the chart (the patient removed them from the form): ";
 
@@ -77,7 +78,7 @@ namespace OpenPmsDentalBusiness {
 		private const string PROBLEMS_BOTH="Problems: the form says both None and a problem";
 
 		private static bool IsLeftInChart(string line) {
-			return new[] { MEDS_NOT_ON_FORM,ALLERGIES_REMOVED,PROBLEMS_REMOVED,ALLERGIES_BOTH,PROBLEMS_BOTH }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
+			return new[] { MEDS_NOT_ON_FORM,MEDS_REMOVED,ALLERGIES_REMOVED,PROBLEMS_REMOVED,ALLERGIES_BOTH,PROBLEMS_BOTH }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
 		}
 
 		///<summary>The typed box of allergies or problems, when it is imported by itself. An emptied one too, which GetAutoImportFields leaves out. Null when there is none.</summary>
@@ -130,23 +131,32 @@ namespace OpenPmsDentalBusiness {
 			return listLines;
 		}
 
-		///<summary>An import by itself never stops or adds a medication. When the list began empty, the staff learn which ones the patient did not name; blank when there are none.</summary>
-		private static string GetMedsNotOnFormText(EForm eForm,long patNum) {
+		///<summary>An import by itself never stops or adds a medication. The staff learn which ones the patient took off the list, and which ones the form had not shown and the patient did not
+		///name.</summary>
+		private static List<string> GetMedsLeftTexts(EForm eForm,long patNum) {
+			List<string> listLines=new List<string>();
 			EFormField eFormField=eForm.ListEFormFields.Find(x => x.FieldType==EnumEFormFieldType.MedicationList);
 			if(eFormField==null || eFormField.IsHiddenCondit || !EFormMedList.IsList(eFormField.ValueString)) {
-				return "";//no list, one that was never filled in, or text: it says nothing of what is not on it
+				return listLines;//no list, one that was never filled in, or text: it says nothing of what is not on it
 			}
 			EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormField.ValueLabel);
 			if(!eFormMedListLayout.ImportCol1) {
-				return "";
+				return listLines;
 			}
 			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:false);
 			List<string> listNames=NameLikeness.GetNames(listMedicationPats);
 			HealthImportMatch.MatchMeds(Enumerable.Range(0,listNames.Count).Select(x => (listNames[x],listMedicationPats[x].PatNote)).ToList(),
 				EFormMedList.Read(eFormField.ValueString),out List<EFormMedMatch> listEFormMedMatches);
-			List<string> listNamesLeft=Enumerable.Range(0,listNames.Count).Where(x => !listEFormMedMatches[x].IsOnForm && !string.IsNullOrWhiteSpace(listNames[x])
-				&& !HealthImportMatch.WasShown(eForm,eFormMedListLayout,listMedicationPats[x])).Select(x => listNames[x]).ToList();
-			return listNamesLeft.Count==0 ? "" : MEDS_NOT_ON_FORM+string.Join("; ",listNamesLeft);
+			void AddLine(string start,bool wasShown) {
+				List<string> listNamesLeft=Enumerable.Range(0,listNames.Count).Where(x => !listEFormMedMatches[x].IsOnForm && !string.IsNullOrWhiteSpace(listNames[x])
+					&& HealthImportMatch.WasShown(eForm,eFormMedListLayout,listMedicationPats[x])==wasShown).Select(x => listNames[x]).ToList();
+				if(listNamesLeft.Count>0) {
+					listLines.Add(start+string.Join("; ",listNamesLeft));
+				}
+			}
+			AddLine(MEDS_REMOVED,wasShown:true);
+			AddLine(MEDS_NOT_ON_FORM,wasShown:false);
+			return listLines;
 		}
 
 		///<summary>The start of the line of a name that looks almost like another one. It says nothing of whether the entry was imported: it may have been, or not.</summary>
@@ -163,14 +173,19 @@ namespace OpenPmsDentalBusiness {
 			List<Disease> listDiseases=Diseases.Refresh(patNum,showActiveOnly:true);
 			Api.ImportHealthHistoryRequest request=Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,eForm.ListEFormFields,listAllergies,listAllergyDefs,listDiseases,
 				DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther());
-			AddNamesToCheck(listLines,"allergy",request.Allergies.Select(x => x.Name),NameLikeness.GetNames(listAllergies,listAllergyDefs),NameLikeness.GetListNames(listAllergyDefs));
-			AddNamesToCheck(listLines,"problem",request.Problems.Select(x => x.Name),NameLikeness.GetNames(listDiseases),NameLikeness.GetListNamesProblems());
+			AddNamesToCheck(listLines,"allergy",request.Allergies.Select(x => x.Name),() => HealthNames.ForAllergies(patNum));
+			AddNamesToCheck(listLines,"problem",request.Problems.Select(x => x.Name),() => HealthNames.ForProblems(patNum));
 			return listLines;
 		}
 
-		private static void AddNamesToCheck(List<string> listLines,string kind,IEnumerable<string> listNames,List<string> listNamesPat,List<string> listNamesList) {
-			foreach(string name in listNames.Where(x => !string.IsNullOrEmpty(x))) {//what is stopped has no name
-				string hint=NameLikeness.GetHint(name,listNamesPat,listNamesList,isMedication:false);
+		private static void AddNamesToCheck(List<string> listLines,string kind,IEnumerable<string> names,Func<HealthNames> funcGetHealthNames) {
+			List<string> listNames=names.Where(x => !string.IsNullOrEmpty(x)).ToList();//what is stopped has no name
+			if(listNames.Count==0) {
+				return;
+			}
+			HealthNames healthNames=funcGetHealthNames();
+			foreach(string name in listNames) {
+				string hint=healthNames.GetHint(name);
 				if(hint!="") {
 					listLines.Add(CHECK_NAME+kind+" \""+name+"\". "+hint);
 				}
@@ -478,10 +493,7 @@ namespace OpenPmsDentalBusiness {
 		private static void AddLeftInChart(EForm eForm,long patNum,List<string> listNotImported) {
 			listNotImported.AddRange(GetBothTexts(eForm,patNum));
 			listNotImported.AddRange(GetRemovedTexts(eForm,patNum));
-			string medsNotOnForm=GetMedsNotOnFormText(eForm,patNum);
-			if(medsNotOnForm!="") {
-				listNotImported.Add(medsNotOnForm);
-			}
+			listNotImported.AddRange(GetMedsLeftTexts(eForm,patNum));
 		}
 
 		private static void LogAutoImport(long patNum,string strSource,List<string> listChangesAll,List<string> listNotImported) {

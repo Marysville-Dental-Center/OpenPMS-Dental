@@ -13,6 +13,7 @@ namespace OpenPmsDental {
 		private List<AllergyDef> _listAllergyDefs;
 		private List<Allergy> _listAllergies;
 		private Patient _patient;
+		private HealthNames _healthNames;
 
 		///<summary>Patient must be valid.  Do not pass null.</summary>
 		public FormReconcileAllergy(Patient patient) {
@@ -28,6 +29,7 @@ namespace OpenPmsDental {
 			}
 			FillExistingGrid();//Done first so that _listAllergyCur and _listAllergyDefCur are populated.
 			_listAllergiesReconcile=new List<Allergy>(_listAllergies);
+			_healthNames=HealthNames.ForAllergies(_patient.PatNum);
 			#region Delete after testing
 			//-------------------------------Delete after testing
 			//ListAllergyNew=new List<Allergy>();
@@ -200,7 +202,14 @@ namespace OpenPmsDental {
 		private string GetDescription(AllergyDef allergyDefNew,List<AllergyDef> listAllergyDefsBefore) {
 			string description=allergyDefNew.Description??"";
 			AllergyDef allergyDef=AllergyDefs.GetOtherNameByUnii(allergyDefNew,_listAllergyDefs,listAllergyDefsBefore);
-			return allergyDef==null ? description : description+"\r\n"+Lan.g(this,"In your list of allergies:")+" "+allergyDef.Description;
+			if(allergyDef!=null) {
+				description+="\r\n"+Lan.g(this,"In your list of allergies:")+" "+allergyDef.Description;
+			}
+			if(_listAllergyDefs.Exists(x => AllergyDefs.IsSameAllergy(x,allergyDefNew))) {
+				return description;//the patient has it: it is not added
+			}
+			string hint=_healthNames.GetHint(allergyDefNew.Description,isListToo:allergyDef==null && AllergyDefs.GetAllergyDefFromMedication(allergyDefNew.MedicationNum)==null);
+			return description+(hint=="" ? "" : "\r\n"+hint);
 		}
 
 		private void FillImportGrid() {

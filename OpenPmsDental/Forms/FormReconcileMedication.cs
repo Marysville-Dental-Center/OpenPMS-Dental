@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 		private List<MedicationPat> _listMedicationPats;
 		private List<Medication> _listMedications;
 		private Patient _patient;
+		private HealthNames _healthNames;
 
 		///<summary>Patient must be valid.  Do not pass null.</summary>
 		public FormReconcileMedication(Patient patient) {
@@ -30,6 +31,7 @@ namespace OpenPmsDental {
 			}
 			FillExistingGrid();
 			_listMedicationPatsReconcile=new List<MedicationPat>(_listMedicationPats);
+			_healthNames=HealthNames.ForMedications(_patient.PatNum);
 			#region Delete after testing
 			//ListMedicationPatNew=new List<MedicationPat>();
 			//MedicationPat medP=new MedicationPat();
@@ -137,6 +139,16 @@ namespace OpenPmsDental {
 			return ListMedicationPatsCompleted.Contains(medicationPat) ? Lan.g(this,"The sender marks this one as completed, without an end date.") : "";
 		}
 
+		///<summary>An incoming medication, with what its name looks almost like. Nothing of one that the patient has already: it is not added.</summary>
+		private string GetNameNew(MedicationPat medicationPatNew) {
+			string hint="";
+			if(!_listMedicationPats.Exists(x => IsSameMedication(x,medicationPatNew))) {
+				bool isInList=medicationPatNew.RxCui!=0 && Medications.GetWhere(x => x.RxCui==medicationPatNew.RxCui).Count>0;
+				hint=_healthNames.GetHint(medicationPatNew.MedDescript,isListToo:!isInList);
+			}
+			return (medicationPatNew.MedDescript??"")+(hint=="" ? "" : "\r\n"+hint);
+		}
+
 		private void FillImportGrid() {
 			gridMedImport.BeginUpdate();
 			gridMedImport.Columns.Clear();
@@ -165,7 +177,7 @@ namespace OpenPmsDental {
 				else {
 					row.Cells.Add(ListMedicationPatsNew[i].DateStop.ToShortDateString());
 				}
-				row.Cells.Add(string.Join("\r\n",new[] { ListMedicationPatsNew[i].MedDescript,GetMark(ListMedicationPatsNew[i]) }.Where(x => !string.IsNullOrEmpty(x))));
+				row.Cells.Add(string.Join("\r\n",new[] { GetNameNew(ListMedicationPatsNew[i]),GetMark(ListMedicationPatsNew[i]) }.Where(x => !string.IsNullOrEmpty(x))));
 				gridMedImport.ListGridRows.Add(row);
 			}
 			gridMedImport.EndUpdate();
@@ -253,12 +265,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(_listMedicationPatsReconcile[i].DateStop.ToShortDateString());
 				}
 				if(_listMedicationPatsReconcile[i].IsNew) {
-					if(_listMedicationPatsReconcile[i].MedDescript==null) {
-						row.Cells.Add("");
-					}
-					else {
-						row.Cells.Add(_listMedicationPatsReconcile[i].MedDescript);
-					}
+					row.Cells.Add(GetNameNew(_listMedicationPatsReconcile[i]));
 				}
 				else {
 					Medication medication=Medications.GetMedication(_listMedicationPatsReconcile[i].MedicationNum);

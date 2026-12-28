@@ -58,11 +58,29 @@ namespace BPROCTests {
 		[DataRow("Hepatitis B","Hepatitis C")]
 		[DataRow("High blood pressure","Low blood pressure")]
 		[DataRow("Metoprolol tartrate","Metoprolol succinate")]
-		[DataRow("Penicillin","Penicillin V Potassium")]
+		[DataRow("Iron","Environmental dust")]//only whole words
+		[DataRow("Sodium Citrate","Sodium Hydrogen Citrate")]//not side by side
+		[DataRow("Other","Other nuts")]
+		[DataRow("D","Vitamin D")]
+		[DataRow("12","Vitamin B 12")]
 		[DataRow("Ibuprofen","")]
 		[DataRow("200 mg","400 mg")]
 		public void OtherNames_AreNotPointedOut(string name1,string name2) {
 			Assert.IsFalse(IsAlmostSame(name1,name2));
+		}
+
+		///<summary>Owner, 2026-12-27: also when one name contains the other.</summary>
+		[TestMethod]
+		[DataRow("Penicillin","Penicillin V Potassium")]
+		[DataRow("Lisinopril","Lisinopril 10 MG Oral Tablet")]
+		[DataRow("lisinopril 20 mg","Lisinopril 10 MG Oral Tablet")]
+		[DataRow("V Potassium","Penicillin V Potassium")]
+		[DataRow("Latex","Allergy to latex")]
+		[DataRow("Diabetes","Type 2 diabetes")]
+		[DataRow("Flu","Flu, seasonal")]
+		public void ANameThatContainsTheOther_IsPointedOut(string name1,string name2) {
+			Assert.IsTrue(IsAlmostSame(name1,name2));
+			Assert.IsTrue(IsAlmostSame(name1,name2,isMedication:false));
 		}
 
 		///<summary>A strength is no spelling: with another strength it is still the same word, or the misspelled one.</summary>
@@ -91,10 +109,17 @@ namespace BPROCTests {
 		public void TheHint_NamesThePatientsOwn_AndTheLists() {
 			List<string> listPat=new List<string> { "Hydralazine","Aspirin","" };
 			List<string> listList=new List<string> { "hydralazine","Hydroxyzine","Aspirin" };
-			Assert.AreEqual("Looks almost like \"Hydralazine\", which the patient has. Looks almost like \"Hydroxyzine\" in the list.",NameLikeness.GetHint("Hydroxizine",listPat,listList,true));
-			Assert.AreEqual("Looks almost like \"Hydralazine\", which the patient has.",NameLikeness.GetHint("hydroxyzine",listPat,listList,true));
-			Assert.AreEqual("",NameLikeness.GetHint("Aspirin",listPat,listList,true));
-			Assert.AreEqual("",NameLikeness.GetHint(null,listPat,listList,true));
+			List<string> listNone=new List<string>();
+			Assert.AreEqual("Looks almost like \"Hydralazine\", which the patient has. Looks almost like \"Hydroxyzine\" in the list.",NameLikeness.GetHint("Hydroxizine",listPat,listNone,listList,true));
+			Assert.AreEqual("Looks almost like \"Hydralazine\", which the patient has.",NameLikeness.GetHint("hydroxyzine",listPat,listNone,listList,true));
+			Assert.AreEqual("",NameLikeness.GetHint("Aspirin",listPat,listNone,listList,true));
+			Assert.AreEqual("",NameLikeness.GetHint(null,listPat,listNone,listList,true));
+			//What was stopped is named as such, unless the patient has it as well; then neither is said of the list.
+			Assert.AreEqual("Looks almost like \"Hydroxyzine\", which the patient has as inactive.",NameLikeness.GetHint("Hydroxizine",listNone,new List<string> { "Hydroxyzine" },listList,true)
+				.Replace(" Looks almost like \"hydralazine\" in the list.",""));
+			Assert.AreEqual("Looks almost like \"Aspirin\", which the patient has.",NameLikeness.GetHint("Asprin",listPat,new List<string> { "ASPIRIN" },listList,true));
+			Assert.AreEqual("The patient has it as inactive.",NameLikeness.GetHint("aspirin",new List<string> { "Hydralazine" },new List<string> { "Aspirin " },listList,true));
+			Assert.AreEqual("",NameLikeness.GetHint(" ",listNone,new List<string> { "" },listNone,true));
 			CollectionAssert.AreEqual(new[] { "Ibuprofen","Ibuprofan","Ibuprofeno" },
 				NameLikeness.Find("Ibuprofe",new[] { "Ibuprofeno","Iprofe","Ibuprofan","Ibuprofen","IBUPROFEN","Aspirin" },true).ToArray());
 		}

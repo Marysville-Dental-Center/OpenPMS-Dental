@@ -497,7 +497,10 @@ existing blockout(s). Continue?" and the delete permissions (3.7). The times are
 the log. An edit keeps the operatories its window does not list (another clinic's, hidden ones): the program sends them along.
 
 **Paste one, Copy, Cut, Delete** (CAppt:2464, 2383, 2397, 2432): `createBlockout` with `Source` `Paste` ("This Blockout would go past midnight."; the overlap rule above), **logBlockoutCopied** (Copy only
-logs), **deleteBlockout** with `Source` `Cut` or `Delete`. A `DC` type can be neither cut nor copied. "Blockout not found."
+logs), **deleteBlockout** with `Source` `Cut` or `Delete`. A `DC` type can be neither cut nor copied. "Blockout not found." The program asks first when the blockout is also in operatories that its view does not show (owner, 2026-12-27; it
+alone knows the view): "This blockout is also in operatories that this view does not show: <names>." with "Delete takes it out of those too. Continue?" or "Cut takes it out of those too, and Paste puts it in one operatory only.
+Continue?". The question before a blockout is replaced by a drag names them first: "A blockout in the way is also in operatories that this view does not show: <names>. It is deleted there too." A paste of one does not replace such a blockout: "A blockout in the
+way is also in operatories that this view does not show: <names>. Nothing was pasted."
 
 **Drag and resize** (BlockoutMove.cs, ControlAppt.Blockouts.cs): **moveBlockout** with `If-Match`. In order: unchanged, nothing; `Blockouts` or `BlockoutsFlagged`; "The blockout already covers that
 operatory.", "That operatory belongs to another clinic.", past midnight; changed since it was drawn (stamp, type, place), "This blockout was changed on another computer."; the overlap rule with "Moving
@@ -508,8 +511,9 @@ be left outside it: <times>." + "\r\nMove the blockout anyway?". Writes: replace
 block deleted when that was its last. Answers `Count` and `CountSkipped`: "n blockout(s) were not cleared because you do not have permission for their blockout type." One entry per kind.
 
 **Copy a day or week of a view** (`CopyBlockouts` Scheds:166; the window's Paste and Repeat): **copyBlockouts**. The operatories of the appointment view; never a `DC` type; only kinds the user may; a week
-starts Monday and ends 4 or 6 days on. "You must check 'Include Weekends' if you would like to paste into weekends."; the same date once is refused as for hours. Replace clears the target range first and
-needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap in any operatory of a copied blockout, also one outside the view, stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>. Nothing was
+starts Monday and ends 4 or 6 days on. "You must check 'Include Weekends' if you would like to paste into weekends."; the same date once is refused as for hours. Replace clears the target range first, in the
+view's operatories, and needs `BlockoutDelete` (or `BlockoutsFlagged`). Replacing, a blockout in the way in an operatory outside the view stops it before anything is deleted (owner, 2026-12-27), with the text for one outside the view (next) and
+". Replace only deletes blockouts in the operatories of this view.". Not replacing, the first overlap in any operatory of a copied blockout, also one outside the view, stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>. Nothing was
 pasted." and none is inserted; outside the view with " It is in an operatory that this view does not show: <names>". A copied blockout keeps all of its operatories. Log, one entry per kind pasted: "Blockouts for operatories A, B copied from <date> [through <date>] and pasted to
 <date>" (repeated: "and pasted from <date> until <date>"); replacing also `BlockoutDelete` with the same text + " (existing blockouts replaced)".
 
@@ -819,7 +823,7 @@ Found by the API's builder and by the parity audit (2026-12-23):
     another computer." `GetPeriodSchedule` read only the view's operatories of it, and the save compared them with all that are stored. Without the API, Cut and Delete left the others out of the Audit Trail and did not
     tell the computers that show them. **Fixed**: the schedule holds a blockout with all of its operatories; hours, which nobody changes there, keep those of the view. Copying a day or a week (`CopyBlockouts`) kept
     all of its operatories, but looked for a blockout in the way only in those of the view, so two lay on each other in one that is not shown. **Fixed**: refused as any other overlap, and the message names the
-    operatory. With Replace, one that lies in the way outside the view stays, as before: only the view's operatories are cleared.
+    operatory. With Replace too (owner, 2026-12-27): only the view's operatories are cleared, so one in the way outside the view stops the paste, and nothing is deleted.
 
 ## 10. Questions for the owner
 

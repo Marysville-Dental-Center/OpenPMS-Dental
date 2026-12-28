@@ -8,6 +8,25 @@ Nothing is switched on by this note, and no code came with it.
 
 **Verdicts:** *BUG* the program is wrong today; *CLOSE (API)* the service adds something; *CLOSE (program)* the program does.
 
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `c786065`, 2026-12-27); where the two differ, this section holds.
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| Maintenance | `getMaintBoard`: the items with their last completion, the latest day done and covered, the equipment they name, the days for the due dates | works out due dates, status and order as today |
+| Edit Maintenance Item | `getMaintItemWhole`: the item with its `ETag`, steps, fields, and when it was done as on the board. `Records` is always empty | the equipment to choose from is every piece that is not sold: `listEquipments`, kept while the board is open, because a new item has no answer of its own. The history is `listMaintRecords` by days, in pages |
+| Edit Procedure Code | `getProcedureCodeWhole`: the code, the notes, the fees in effect today, those of the user's clinics and of providers too | one call for the window and its More |
+| Edit Referral | `getReferralWhole`: the referral, its clinics, its commlog entries; the patients by `listRecordUses` | shows "to" and "from" as today, and leaves out the third way of use, `Custom` |
+| How many patients (4) | `countPatientsBy`, `By=PriProv,SecProv,Clinic`, a line for each `PatStatus`; needs one of the rights that open Providers or Clinics. A discount plan has `PatCount` in `listDiscountPlans` | adds up the statuses that its window means |
+| Who uses it (5) | `listRecordUses`, `GET /patients/RecordUses`, for the kinds of section 5 but the discount plan, which has `listDiscountPlanPatients`. Each patient once with `Times`; every status, for a fee schedule all but deleted ones | a plan without a subscriber is in no count, so a delete can be refused where every count is 0: the program shows the refusal |
+| Medications, "InUse" | `listMedicationsInUse`: the numbers alone | sets the mark in the list it has |
+| Code groups, code systems | `getCodeGroupsReset`; `countCodeSystemCodes`, without the headings of ICD-10 | asks when the window opens and after an import |
+| The server's facts (9) | `getServerInfo` for every signed-in user; `DatabaseBytes` is 0 without `Setup`, and counts the tables that the service uses | About, Computers, Database Maintenance; the line with the name of the database's service goes |
+| Before a delete (6) | `deleteEmployer` refuses with 409 `in_use` and names the first 100 | |
+
+**Still missing:** the wiki's lists (one list with its rows and column widths in one answer). Edit Maintenance Item and the rest of these windows need nothing more.
+
 ## 1. In short
 
 - **About half of these windows read only lists in memory.** They need nothing.
@@ -52,14 +71,14 @@ Two conditions:
 | Edit Procedure Code, its More | `getProcedureCodeWhole` | the code, its fees **in effect today** (`EffectiveOn`) with those of clinics and providers, its notes |
 | Edit Referral | `getReferralWhole` | the referral, its clinics, its commlog entries, and the patients (section 5) |
 | Wiki lists | `listWikiLists` (planned) and one list with its rows and column widths in **one** answer | today two trips after every change, three at opening |
-| EHR code systems | `listCodeSystems` with `Stored`, how many codes of each are in the database | today 11 counts, some over hundreds of thousands of rows; a count of a whole table without a condition cannot be fast, so the service keeps it and counts again after an import |
+| EHR code systems | `countCodeSystemCodes`, how many codes of each are in the database | today 11 counts, some over hundreds of thousands of rows; a count of a whole table without a condition cannot be fast, so the program asks when the window is opened and after an import, nowhere else |
 | Edit Patient Field, Edit Recall Type | nothing: their `Whole` or the lists; the uses by section 5 | |
 
 Edit Procedure Code's fees and `listFees` must follow the same rule as the program's `GetRowsInEffect`: of several rows for one schedule, clinic and provider only the newest one that is in effect on the day.
 
 ## 4. How many patients has each: `countPatientsBy` (CLOSE, API)
 
-One operation for four windows, planned already for clinics and counties. Proposed: `GET /patients/Counts?By=PriProv|SecProv|Clinic|DiscountPlan`, and the answer has a line for each number **and each `PatStatus`**: `{Num, PatStatus, Count}`.
+One operation for four windows, planned already for clinics and counties. `GET /patients/Counts?By=PriProv|SecProv|Clinic` (the patients of a discount plan are `PatCount` of `listDiscountPlans`), and the answer has a line for each number **and each `PatStatus`**: `{Num, PatStatus, Count}`.
 
 Why by status: the same words mean three things today, and the program adds up what its window means:
 
@@ -78,7 +97,7 @@ Why by status: the same words mean three things today, and the program adds up w
 
 ## 5. Who uses this one: `listRecordUses` (CLOSE, API)
 
-`listInsPlansUsing`, `listDiscountPlanPatients`, `listReferralPatients` and the names of `listMedicationsShown` are one question. Proposed: `GET /recorduses?Kind=…&Num=…`: for each way of use a `Count` and `Names`, the first 200, with `Next` for the rest. A window shows a number and a box to look
+`listInsPlansUsing`, `listDiscountPlanPatients`, `listReferralPatients` and the names of `listMedicationsShown` are nearly one question: `GET /patients/RecordUses?Kind=…&Num=…` has for each way of use a `Count` and the first 200 names, with `Offset` for the rest; the patients of a discount plan keep `listDiscountPlanPatients`. A window shows a number and a box to look
 through, and one common medication can have thousands of patients.
 
 | `Kind` | Ways of use | Today |
@@ -86,7 +105,6 @@ through, and one common medication can have thousands of patients.
 | `Medication` | patients who have it; patients with the allergy that is linked to it | Edit Medication, two trips |
 | `Carrier` | subscribers of its plans | Edit Carrier |
 | `Employer` | patients; subscribers with their carrier | Employers, before deleting |
-| `DiscountPlan` | patients, not Deleted or Deceased | Edit Discount Plan |
 | `Referral` | patients referred to; patients referred from, each with how many times | Edit Referral |
 | `RecallType` | recalls, a number only | Edit Recall Type |
 | `FeeSched` | insurance plans by the place they name it in (7.1), a number; patients who are not Deleted | hiding a fee schedule |
@@ -104,7 +122,7 @@ The program asks first and then deletes; between the two another computer can ad
 `GradingScales.IsInUseByEvaluation`, `ReqStudents.InUseBy`, `Counties.UsedBy`, `Employers.Dependent…`, `CodeGroups.GetCountPlansUsing`, `EFormDefs.GetInUseText` (it has no row in the service's list; `deleteEFormDef` refuses), `Operatories.HasFutureApts` and `MergeApptCheck` (`updateOperatory` and `mergeOperatories` refuse).
 `MergeApptCheck` reads every appointment of the operatories of all time.
 
-**One to look at (CLOSE, API):** the specification says nothing about `deleteEmployer` while a patient or a plan names the employer. The program refuses and names both. The text should say 409 `in_use`, and a test of the service should show it.
+`deleteEmployer` says so too: 409 `in_use` while a patient or a plan names the employer, with the first 100 names.
 
 ## 7. Faults found while reading
 
@@ -125,7 +143,7 @@ The program asks first and then deletes; between the two another computer can ad
 
 ## 9. The server's own facts, and what ends
 
-- **Computers** shows the database server's name, version and comment; Database Maintenance its size and the running computers. Proposed: one `getServerInfo` with the service's own version beside, for whoever may open the windows. The name of the service of the database ("socket") can go: nobody can act on it from here.
+- **Computers** shows the database server's name, version and comment; Database Maintenance its size and the running computers. About shows name, version, comment and database to every user. One `getServerInfo` serves them; the service's own version is in `getCapabilities`. Its four texts are for everybody, as today; the size is for whoever may open Database Maintenance. The name of the service of the database ("socket") can go: nobody can act on it from here.
 - **Who has the program open** (Shutdown) and the **update history** (three windows): `listActiveInstances` and `listUpdateHistories`, as planned. The history also decides whether a signature or a report is of an older version, so it belongs to `getReferenceData`: few rows, seldom changed.
 - **Replication, report server, making a backup before Fee Schedules' clean-up, the maintenance checks and the update itself** follow section 9 of the design. No setup read is needed for them.
 
@@ -135,8 +153,8 @@ The program asks first and then deletes; between the two another computer can ad
 |---|---|
 | `listUsersOfClinic`, `listHL7Defs` (its definitions; the messages have `listHL7Msgs`) | not needed |
 | `listProvidersShown` | becomes `countPatientsBy` |
-| `listInsPlansUsing` (without the plan's logs), `listDiscountPlanPatients`, `listReferralPatients`, `countRecalls` (without the undo's) | one `listRecordUses` |
+| `listInsPlansUsing` (without the plan's logs), `listReferralPatients`, `countRecalls` (without the undo's) | one `listRecordUses` |
 | `listMedicationsShown` | the numbers in use; the names go to `listRecordUses` |
 | `listCanadianOutstanding` | also the term date check, without the country |
-| new | `getMaintBoard`, `getMaintItemWhole`, `getProcedureCodeWhole`, `getReferralWhole`, `getServerInfo`, `Stored` in `listCodeSystems` |
+| new | `getMaintBoard`, `getMaintItemWhole`, `getProcedureCodeWhole`, `getReferralWhole`, `getServerInfo`, `countCodeSystemCodes` |
 | `EFormDefs.GetInUseText` | add to "the delete refuses" |

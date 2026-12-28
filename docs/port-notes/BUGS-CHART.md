@@ -187,15 +187,18 @@ data tells it from a medication that was added after the form. A person compares
 
 ## What the import of a form points out
 
-The owner's choices of 2026-12-27; the rules and what is left open: [4.18 of the design](../specs/api-chart-clinical.md#4-saves). `NameLikeness` says whether two names look almost alike; the import window shows it in the row's Import Value
+The owner's choices of 2026-12-27; the rules: [4.18 of the design](../specs/api-chart-clinical.md#4-saves). `NameLikeness` says whether two names look almost alike; the import window shows it in the row's Import Value
 (`GetNameHint`), never in what is sent or stored. An eForm that is imported by itself adds a line for each such name to what it could not import (`EFormImport.GetNamesToCheck`), directly and through the API alike: it is worked out in the
 program, before the import, from the same request. Tests: `NameLikenessTests` (the rule, with real medicines that are mixed up), `FormImportHintsDbTests` (the window and the import by itself).
 
-**Stops without a tick** (`HealthImportMatch.WasShown`): `eform.Status` None says that the form was filled in the program, so that `EFormFiller` put the patient's own entries in it; the layout stored with the medication list says whether
-it was filled too; and an entry that came or changed after `DateTimeShown` was not on it. What is not known to have been shown is offered without a tick. An eForm that is imported by itself names those medications to staff
-(`EFormImport.GetMedsNotOnFormText`).
+`HealthNames` reads what a name is compared with, once for a window or an import: what the patient has, what was stopped, and the practice's list. The Reconcile windows ask it for each incoming entry that the patient does not have
+(`GetNameNew`, `FormReconcileAllergy.GetDescription`). Test: `Reconcile_NamesAlmostLikeThePatients_HaveAHint`. Pictures: `FormImportGallery.HintsOnPartsAndStoppedEntries` (opt-in).
 
-**An allergy that was erased** from the typed box is offered without a tick (`HealthImportMatch.IsNotTyped` with `WasShown`); an eForm that is imported by itself names erased allergies and problems (`EFormImport.GetRemovedTexts`).
+**Stops without a tick** (`HealthImportMatch.WasShown`): `eform.Status` None says that the form was filled in the program, so that `EFormFiller` put the patient's own entries in it; the layout stored with the medication list says whether
+it was filled too; and an entry that came or changed after `DateTimeShown` was not on it. What is not known to have been shown is offered without a tick. An eForm that is imported by itself names to staff those medications, and the
+ones that the patient took off a list that was filled (`EFormImport.GetMedsLeftTexts`).
+
+**An allergy or problem that was erased** from the typed box is offered without a tick (`HealthImportMatch.IsNotTyped` with `WasShown`); an eForm that is imported by itself names erased allergies and problems (`EFormImport.GetRemovedTexts`).
 
 **Text of Other:** Reconcile Problems shows it in the list of the patient's problems (`FormReconcileProblem.GetProblemName`), as the import window does. Pictures: `FormImportGallery` (opt-in).
 

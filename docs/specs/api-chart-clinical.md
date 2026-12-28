@@ -521,9 +521,17 @@ sets no tick, takes none away and is never sent or stored as an answer. "Almost"
    each three letters of the shorter word, at most three; only one when the first letter is another.
 3. Names with a different number of words are compared as if they were written without spaces.
 4. A name that is the same (any case, spaces around it) is not "almost": it is the entry the patient has (bugs 106 to 115). A name that differs by its strength alone is pointed out.
+5. A name that contains the other one is pointed out too (owner, 2026-12-27): all words of the shorter name stand side by side in the longer one, each written the same (Penicillin and Penicillin V Potassium; Lisinopril and
+   Lisinopril 10 MG Oral Tablet). The shorter name has three letters or more, and is not "Other".
+
+*Stopped entries, decided* (owner, 2026-12-27). What the patient has as inactive (an allergy or problem that is not active, a discontinued medication) is compared as well, and the hint says so:
+`Looks almost like "Codeine", which the patient has as inactive.` For the same name: `The patient has it as inactive.` A name that the patient has both active and inactive counts as active.
+
+*The Reconcile windows, decided* (owner, 2026-12-27). Reconcile Medications, Allergies and Problems show the same hint below the name of an incoming entry, in the list of what came in and in the list that is saved. An entry that the
+patient has already, by its code or its name, gets none: it is not added. One that the practice's list has under another name, found by its code, is not compared with that list.
 
 So Ibuprofen and Ibuprofin, Xanax and Zanax get a hint, and so do different medicines that look alike: hydroxyzine and hydralazine, prednisone and prednisolone, quinine and quinidine. A hint therefore never says that two
-names mean the same. Clonidine and Klonopin get none, nor do bupropion and buspirone: too much of the word differs. Among 176 much used medicines three pairs get one, so a hint stays rare.
+names mean the same. Clonidine and Klonopin get none, nor do bupropion and buspirone: too much of the word differs. Among 176 much used medicines three pairs look almost alike, so that hint stays rare.
 
 *An eForm that is imported by itself* (4.16, `EFormAuto`) does what it did without the hint. It makes no alert and no task; what it tells staff is the message to the user who saved the form and the form's line in the Audit Trail
 (permission `EFormImport`), with what was not imported. The hint is a line in both: `Check the name of allergy "Penicilin". Looks almost like "Penicillin" in the list.` An import by staff leaves it out of its line: they saw it in the window.
@@ -537,7 +545,8 @@ names mean the same. Clonidine and Klonopin get none, nor do bupropion and buspi
 Everything else counts as an empty list, also a form filled on another device or by another program (`Status` Filled): the stored form does not say what it showed. The row is listed as `(not on the form)`, `(tick to mark inactive)`. The program stores an
 empty list the same way whether the patient ticked None or left it alone, so None on such a list is offered without a tick too.
 
-*An eForm that is imported by itself* never touches medications, so it stops none. When its medication list was not known to be filled and lacks medications that the patient has, the message and the Audit Trail name them.
+*An eForm that is imported by itself* never touches medications, so it stops none. When its list lacks medications that the patient has, the message and the Audit Trail name them, in a line of their own: those that the form had
+shown, `Medications left in the chart (the patient removed them from the form): Lisinopril` (owner, 2026-12-27: "Yes, tell staff"), and those that it is not known to have shown.
 
 *Allergies and problems:* the same can happen, but only with a form filled elsewhere, or with an entry that came into the chart or was changed after the form. In the program their boxes are always filled from the chart, with no setting
 against it, and an eForm that is imported by itself is always one of these, imported at once. In the other cases an empty check box and a problem that is not in the typed box are listed without a tick; None and a No that the patient chose are answers and are ticked as before (None beside an entry: below). A sheet stops by a No only, which is an answer.
@@ -547,14 +556,11 @@ patient. The entry counts and is imported as if None were not ticked; None stops
 form does not name is listed with `None`, `(tick to mark inactive)`, without a tick. An import by itself, direct or through the API, names it in the message and the Audit Trail:
 `Allergies: the form says both None and an allergy. Left in the chart: Pollen`. There, a field that was hidden from the patient is no entry. Problems the same.
 
-*An allergy that the patient erased* from the typed box (owner, 2026-12-27: "Point it out"). It stayed active and nobody was told. The import window lists it as `(removed)`, `(tick to mark inactive)`, without a tick, only when the form had
-shown it (as above) and the box can hold it. Problems were treated otherwise and still are: the window ticks a problem that was erased. In an eForm that is imported by itself both have the gap: nothing is stopped, and the message and the
-Audit Trail now name them, `Allergies left in the chart (the patient removed them from the form): Penicillin`, also when the emptied box is all that the form has to import.
+*An allergy or problem that the patient erased* from the typed box (owner, 2026-12-27: "Point it out", and for problems "Yes, same as allergies"). An allergy stayed active and nobody was told; a problem was ticked to be stopped. The import window lists it as `(removed)`, `(tick to mark inactive)`, without a tick, only when the form had
+shown it (as above) and the box can hold it. A problem that the form is not known to have shown is listed as `(not on the form)`, without a tick too. In an eForm that is imported by itself nothing is stopped, and the message and the
+Audit Trail name them, `Allergies left in the chart (the patient removed them from the form): Penicillin`, also when the emptied box is all that the form has to import.
 
 *Text of Other, decided.* Reconcile Problems shows a problem of the patient that was entered as Other with its text, "Other - Vertigo", as the import window does. The list below it has the text in its Notes.
-
-*Not decided:* whether a name that contains the other one ("Penicillin" and "Penicillin V Potassium", "Lisinopril" and "Lisinopril 10 MG Oral Tablet") is pointed out too (now it is not, unless only a strength is left over); whether what the patient no
-longer has is compared (now it is not); whether the Reconcile windows, which take a received summary and not a form, point out similar names (now they do not).
 
 ## 5. Operations
 

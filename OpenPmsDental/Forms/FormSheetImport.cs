@@ -1963,6 +1963,9 @@ namespace OpenPmsDental {
 					}//for
 					//Second loop to consider which ones to remove (this was not done for allergies)
 					for(int a=0;a<listDiseasesPat.Count;a++){
+						if(isCheckedProblemsNone==true) {
+							break;//None has stopped them all already
+						}
 						DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseDefNum==listDiseasesPat[a].DiseaseDefNum);
 						if(listStrProblemChecks.Exists(x=>HealthImportMatch.IsSameName(x,diseaseDef.DiseaseName))) {
 							//If there is a checkbox for a problem then we only pay attention to the checkbox.
@@ -1978,9 +1981,9 @@ namespace OpenPmsDental {
 							//This is common because of prefill.
 							continue;
 						}
-						//This pt disease is not in typed in the box, so we remove it, if the patient was shown it there.
+						//This pt disease is not typed in the box. As with allergies, staff decide: it is listed without a tick.
 						bool wasShown=HealthImportMatch.WasShown(EFormCur,listDiseasesPat[a].DateTStamp);
-						SetRemove(listDiseasesPat[a],wasShown ? "(removed)" : "(not on the form)",isTicked:wasShown);
+						SetRemove(listDiseasesPat[a],wasShown ? "(removed)" : "(not on the form)",isTicked:false);
 					}
 				}//if problemsOther
 				List<EFormField> listEFormFieldsProblemCheck=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:"));

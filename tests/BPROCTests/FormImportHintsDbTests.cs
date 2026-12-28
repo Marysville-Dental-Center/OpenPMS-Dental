@@ -142,6 +142,64 @@ namespace BPROCTests {
 			StringAssert.EndsWith(logText,": 2 change(s).\r\n"+string.Join("\r\n",listNotImported));
 		}
 
+		///<summary>Owner, 2026-12-27: what was stopped is compared too, and a name that contains the other one is pointed out.</summary>
+		[TestMethod]
+		public void EForm_NamesOfWhatWasStopped_AndNamesThatContainTheOther_HaveAHint() {
+			NewAllergy("Quellimycin V Sodium");
+			NewAllergy("Fenwickine",isActive:false);
+			NewProblem("Lorribundosis",isActive:false);
+			MedicationPat medicationPat=NewMed("Dorvexamine");
+			DataCore.NonQ("UPDATE medicationpat SET DateStop='2020-01-02' WHERE MedicationPatNum="+medicationPat.MedicationPatNum);
+			EForm eForm=NewMedForm(null,("Dorvexamin",""),("dorvexamine",""));
+			eForm.ListEFormFields.AddRange(new[] { Typed("allergiesOther","Quellimycin, Fenwikine, Quellimycin V Sodium"),Typed("problemsOther","Lorribundosis") });
+			const string INACTIVE=", which the patient has as inactive.";
+			Import(eForm,action:(form,grid) => {
+				Assert.AreEqual("Dorvexamin | (add)\r\nLooks almost like \"Dorvexamine\""+INACTIVE+" | X",GetRowAdded(grid,"Dorvexamin"));
+				Assert.AreEqual("dorvexamine | (add)\r\nThe patient has it as inactive. | X",GetRowAdded(grid,"dorvexamine"));
+				Assert.AreEqual("Quellimycin | (add)"+HintPat("Quellimycin V Sodium")+" | X",GetRowAdded(grid,"Quellimycin"));
+				Assert.AreEqual("Fenwikine | (add)\r\nLooks almost like \"Fenwickine\""+INACTIVE+" | X",GetRowAdded(grid,"Fenwikine"));
+				Assert.AreEqual("Lorribundosis | (add)\r\nThe patient has it as inactive. | X",GetRowAdded(grid,"Lorribundosis"));
+			},isImported:false);
+			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
+			EFormImport.ImportAutoFields(eForm,out List<string> listNotImported);
+			CollectionAssert.AreEqual(new[] { "Check the name of allergy \"Quellimycin\"."+HintPat("Quellimycin V Sodium").Replace("\r\n"," "),
+				"Check the name of allergy \"Fenwikine\". Looks almost like \"Fenwickine\""+INACTIVE,"Check the name of problem \"Lorribundosis\". The patient has it as inactive." },listNotImported);
+		}
+
+		///<summary>Owner, 2026-12-27: the Reconcile windows point out what looks almost like an incoming entry, in the list of what came in and in the one that is saved. Not for one that the patient has:
+		///it is not added.</summary>
+		[TestMethod]
+		public void Reconcile_NamesAlmostLikeThePatients_HaveAHint() {
+			NewMed("Dorvexamine");
+			Medication medicationListed=MedicationT.CreateMedication("Ostravimab","777210");
+			Medications.RefreshCache();
+			NewAllergy("Fenwickine",isActive:false);
+			NewAllergy("Kestrilene");
+			NewProblem("Other","Vastigoria");
+			void AssertNames(System.Windows.Forms.Form form,string gridImport,string gridReconcile,int column,params string[] arrayNames) {
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowRig.Call(form,form.GetType().Name+"_Load");
+				CollectionAssert.AreEqual(arrayNames,WindowRig.Get<GridOD>(form,gridImport).ListGridRows.Select(x => x.Cells[column].Text).ToList());
+				CollectionAssert.IsSubsetOf(arrayNames.Take(arrayNames.Length-1).ToList(),
+					WindowRig.Get<GridOD>(form,gridReconcile).ListGridRows.SelectMany(x => x.Cells.Select(y => y.Text)).ToList());
+			}
+			WindowRig.Run(() => {
+				Patient patient=Patients.GetPat(_patNum);
+				using OpenPmsDental.FormReconcileMedication formReconcileMedication=new OpenPmsDental.FormReconcileMedication(patient) { ListMedicationPatsNew=new List<MedicationPat> {
+					new MedicationPat { IsNew=true,MedDescript="Dorvexamine 10 MG Oral Tablet" },new MedicationPat { IsNew=true,MedDescript="Ostravimab Oral Tablet",RxCui=777210 },
+					new MedicationPat { IsNew=true,MedDescript="DORVEXAMINE" } } };
+				AssertNames(formReconcileMedication,"gridMedImport","gridMedReconcile",3,"Dorvexamine 10 MG Oral Tablet"+HintPat("Dorvexamine"),"Ostravimab Oral Tablet","DORVEXAMINE");
+				using OpenPmsDental.FormReconcileAllergy formReconcileAllergy=new OpenPmsDental.FormReconcileAllergy(patient) {
+					ListAllergiesNew=Enumerable.Range(0,3).Select(x => new Allergy { IsNew=true,StatusIsActive=true,Reaction="" }).ToList(),
+					ListAllergyDefsNew=new[] { "Fenwickine","Kestriline","KESTRILENE" }.Select(x => new AllergyDef { IsNew=true,Description=x,UniiCode="" }).ToList() };
+				AssertNames(formReconcileAllergy,"gridAllergyImport","gridAllergyReconcile",1,"Fenwickine\r\nThe patient has it as inactive.","Kestriline"+HintPat("Kestrilene"),"KESTRILENE");
+				using OpenPmsDental.FormReconcileProblem formReconcileProblem=new OpenPmsDental.FormReconcileProblem(patient) {
+					ListDiseasesNew=Enumerable.Range(0,2).Select(x => new Disease { IsNew=true,PatNote="" }).ToList(),
+					ListDiseaseDefsNew=new[] { "Vastigora","Other" }.Select(x => new DiseaseDef { IsNew=true,DiseaseName=x,SnomedCode="" }).ToList() };
+				AssertNames(formReconcileProblem,"gridProbImport","gridProbReconcile",2,"Vastigora"+HintPat("Vastigoria"),"Other");
+			});
+		}
+
 		#region Not known to have been shown
 		///<summary>The list began empty: what the patient did not type is offered, and stopped only when staff tick it. What was typed is added as before.</summary>
 		[TestMethod]
@@ -217,7 +275,8 @@ namespace BPROCTests {
 			Assert.IsFalse(IsActive(allergyBox) || IsActive(diseaseBox) || IsActive(diseaseTyped));
 		}
 
-		///<summary>An eForm that is imported by itself stops no medication; of a list that began empty, staff are told which ones the patient did not name.</summary>
+		///<summary>An eForm that is imported by itself stops no medication; of a list that began empty, staff are told which ones the patient did not name, and of one that was filled from the chart,
+		///which ones the patient took off it (owner, 2026-12-27).</summary>
 		[TestMethod]
 		public void EForm_ByItself_AListThatBeganEmpty_StopsNothing_AndTellsStaff() {
 			MedicationPat medicationPatA=NewMed(Unique("Text A"));
@@ -237,8 +296,15 @@ namespace BPROCTests {
 			Assert.IsTrue(new[] { medicationPatA,medicationPatB,medicationPatC }.All(IsTaken));
 			Assert.AreEqual(line+"\r\nAsk the patient, then use Import on the form to stop the ones that no longer apply.",EFormImport.GetNotImportedMessage(listNotImported));
 			StringAssert.EndsWith(DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString(),"\r\n"+line);
-			//Nothing to tell: the list was filled from the chart, says nothing, or is set not to be imported.
-			foreach(EForm eForm in new[] { NewForm(new EFormMedListLayout(),null!),NewForm(new EFormMedListLayout { PrefillCol1=false },""),
+			//Filled from the chart, but B came into it after the form.
+			DataCore.NonQ("UPDATE medicationpat SET DateTStamp='"+DateTime.Now.AddHours(1).ToString("yyyy-MM-dd HH:mm:ss")+"' WHERE MedicationPatNum="+medicationPatB.MedicationPatNum);
+			EFormImport.ImportAutoFields(NewForm(new EFormMedListLayout(),null!),out listNotImported);
+			string lineRemoved="Medications left in the chart (the patient removed them from the form): "+medicationPatC.MedDescript;
+			CollectionAssert.AreEqual(new[] { lineRemoved,line.Replace("; "+medicationPatC.MedDescript,"") },listNotImported);
+			Assert.IsTrue(new[] { medicationPatA,medicationPatB,medicationPatC }.All(IsTaken));
+			Assert.AreEqual(string.Join("\r\n",listNotImported)+"\r\nAsk the patient, then use Import on the form to stop the ones that no longer apply.",EFormImport.GetNotImportedMessage(listNotImported));
+			//Nothing to tell: the list says nothing, or is set not to be imported.
+			foreach(EForm eForm in new[] { NewForm(new EFormMedListLayout { PrefillCol1=false },""),NewForm(new EFormMedListLayout { ImportCol1=false },null!),
 				NewForm(new EFormMedListLayout { PrefillCol1=false,ImportCol1=false },null!) })
 			{
 				EFormImport.ImportAutoFields(eForm,out listNotImported);

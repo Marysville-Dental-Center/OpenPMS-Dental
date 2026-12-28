@@ -350,6 +350,52 @@ namespace M2APPTTests {
 			AddBlockout(_defNumNoSched,_opNumA,9,dateTaken);
 			StringAssert.EndsWith(Schedules.CopyBlockouts(apptViewNum,false,true,false,_date,_date,dateTaken,dateTaken,1),"Nothing was pasted.","the user sees this one");
 		}
+
+		///<summary>With Replace too: only the view's operatories are cleared, so one in the way outside of it stops the paste, before anything is deleted.</summary>
+		[TestMethod]
+		public void ADayPastedWithReplace_IsRefusedForABlockoutInTheWayOutsideTheView() {
+			long apptViewNum=AddApptView("M2Appt only A",new ApptViewItem { OpNum=_opNumA });
+			AddBlockoutInOps(9,_date,_opNumA,_opNumB);
+			DateTime dateTaken=_date.AddDays(1);
+			AddBlockout(_defNumNoSched,_opNumB,9,dateTaken);
+			AddBlockout(_defNumNoSched,_opNumA,14,dateTaken);
+			DataCore.NonQ("DELETE FROM securitylog");
+			string error=Schedules.CopyBlockouts(apptViewNum,false,true,true,_date,_date,dateTaken,dateTaken,1);
+			StringAssert.StartsWith(error,"A blockout overlaps with an existing blockout. Could not paste the blockout on "+dateTaken.ToShortDateString());
+			StringAssert.EndsWith(error,"Nothing was pasted. It is in an operatory that this view does not show: M2Appt B. Replace only deletes blockouts in the operatories of this view.");
+			Assert.AreEqual("NS@A,NS@B",Remaining(dateTaken),"nothing was deleted");
+			Assert.AreEqual(0,LoggedPermTypes().Count);
+			//One that is in both: the part outside the view stays, and is in the way.
+			DateTime dateBoth=_date.AddDays(2);
+			AddBlockoutInOps(9,dateBoth,_opNumA,_opNumB);
+			StringAssert.Contains(Schedules.CopyBlockouts(apptViewNum,false,true,true,_date,_date,dateBoth,dateBoth,1),"does not show: M2Appt B.");
+			Assert.AreEqual("Lunch@A,Lunch@B",Remaining(dateBoth));
+			//At another time, or only in the view: replaced as before.
+			DateTime dateFree=_date.AddDays(3);
+			AddBlockout(_defNumNoSched,_opNumB,14,dateFree);
+			AddBlockout(_defNumNoSched,_opNumA,9,dateFree);
+			Assert.AreEqual("",Schedules.CopyBlockouts(apptViewNum,false,true,true,_date,_date,dateFree,dateFree,1));
+			Assert.AreEqual("Lunch@A,Lunch@B,NS@B",Remaining(dateFree));
+		}
+
+		///<summary>Owner, 2026-12-27: Delete and Cut name the operatories outside the view, in the order of the schedule, and ask first.</summary>
+		[TestMethod]
+		public void TheOperatoriesOutsideTheView_AreNamed() {
+			Schedule schedule=AddBlockoutInOps(9,_date,_opNumB,_opNumA);
+			CollectionAssert.AreEqual(new[] { "M2Appt B" },BlockoutsOutsideView.GetOpNames(new[] { schedule },new List<long> { _opNumA }));
+			CollectionAssert.AreEqual(new[] { "M2Appt A","M2Appt B" },BlockoutsOutsideView.GetOpNames(new[] { schedule,schedule },new List<long>()));
+			Assert.AreEqual(0,BlockoutsOutsideView.GetOpNames(new[] { schedule },new List<long> { _opNumA,_opNumB }).Count);
+			Assert.IsNull(BlockoutsOutsideView.GetDeleteQuestion(new List<string>(),false,x => x),"nothing to ask");
+			Assert.AreEqual("This blockout is also in operatories that this view does not show: M2Appt A, M2Appt B.\r\nDelete takes it out of those too. Continue?",
+				BlockoutsOutsideView.GetDeleteQuestion(new List<string> { "M2Appt A","M2Appt B" },false,x => x));
+			StringAssert.EndsWith(BlockoutsOutsideView.GetDeleteQuestion(new List<string> { "M2Appt B" },true,x => x),"Cut takes it out of those too, and Paste puts it in one operatory only. Continue?");
+			Assert.IsNull(BlockoutsOutsideView.GetPasteOneRefusal(new List<string>(),x => x));
+			Assert.AreEqual("A blockout in the way is also in operatories that this view does not show: M2Appt B. Nothing was pasted.",
+				BlockoutsOutsideView.GetPasteOneRefusal(new List<string> { "M2Appt B" },x => x));
+			Assert.AreEqual("Replace?",BlockoutsOutsideView.GetReplaceQuestion("Replace?",new List<string>(),x => x));
+			Assert.AreEqual("A blockout in the way is also in operatories that this view does not show: M2Appt B. It is deleted there too.\r\n\r\nReplace?",
+				BlockoutsOutsideView.GetReplaceQuestion("Replace?",new List<string> { "M2Appt B" },x => x));
+		}
 		#endregion 39: a blockout that is also in operatories the view does not show
 
 		#region 3, 7, 16: planned appointments

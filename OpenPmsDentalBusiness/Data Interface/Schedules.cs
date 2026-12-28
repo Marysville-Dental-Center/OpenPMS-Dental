@@ -204,16 +204,16 @@ namespace OpenPmsDentalBusiness{
 					dateEnd=DateTools.AddWeekDays(dateSelectedEnd,numRepeat-1);
 				}
 			}
-			List<Schedule> listSchedulesPossibleOverlap=null;
+			//Pull all schedules in the entire date range so we do not need to access the database every time.
+			//A blockout is copied to all of its operatories, also to those that the view does not show. Replacing only clears those of the view, so there one in the way outside of it stops the paste.
+			List<long> listOpNumsToCheck=listOpNums.Union(listSchedulesToCopy.SelectMany(x => x.Ops)).ToList();
 			if(doReplace) {
-				//If replacing all, do one bulk ClearBlockouts.
-				ClearBlockouts(dateSelectedStart,dateEnd,listOpNums,includeWeekend,includeUnflagged,includeFlagged);
+				listOpNumsToCheck.RemoveAll(x => listOpNums.Contains(x));
 			}
-			else {
-				//If we are not replacing, pull all schedules in the entire date range so we do not need to access the database every time.
-				//A blockout is copied to all of its operatories, also to those that the view does not show.
-				listSchedulesPossibleOverlap=GetAllForDateRangeAndType(dateSelectedStart,dateEnd,ScheduleType.Blockout,
-					listOpNums:listOpNums.Union(listSchedulesToCopy.SelectMany(x => x.Ops)).ToList());
+			List<Schedule> listSchedulesPossibleOverlap=new List<Schedule>();
+			if(listOpNumsToCheck.Count>0) {
+				listSchedulesPossibleOverlap=GetAllForDateRangeAndType(dateSelectedStart,dateEnd,ScheduleType.Blockout,listOpNums:listOpNumsToCheck);
+				listSchedulesPossibleOverlap.ForEach(x => x.Ops.RemoveAll(y => !listOpNumsToCheck.Contains(y)));
 			}
 			//Stores all of the blockouts to be inserted.
 			List<Schedule> listSchedulesNew=new List<Schedule>();
@@ -230,16 +230,13 @@ namespace OpenPmsDentalBusiness{
 						schedule.SchedDate=dateSelectedStart.AddDays(dayDelta);
 					}
 					List<Schedule> listSchedulesOverlap=new List<Schedule>();
-					if(!doReplace && Overlaps(schedule,out listSchedulesOverlap,listSchedulesPossibleOverlap)) {
+					if(Overlaps(schedule,out listSchedulesOverlap,listSchedulesPossibleOverlap)) {
 						//Nothing is pasted, so the day is not left with some of the blockouts.
-						string error=Lans.g("Schedule","A blockout overlaps with an existing blockout. Could not paste the blockout on")
-							+" "+schedule.SchedDate.ToShortDateString()+" "+schedule.StartTime.ToShortTimeString()+". "+Lans.g("Schedule","Nothing was pasted.");
 						List<long> listOpNumsOverlap=schedule.Ops.FindAll(x => listSchedulesOverlap.Exists(y => y.Ops.Contains(x)));
-						if(!listOpNumsOverlap.Exists(x => listOpNums.Contains(x))) {//else the user sees it on the schedule
-							error+=" "+Lans.g("Schedule","It is in an operatory that this view does not show:")+" "
-								+string.Join(", ",listOpNumsOverlap.Select(x => Operatories.GetOpName(x)));
+						if(listOpNumsOverlap.Exists(x => listOpNums.Contains(x))) {//the user sees it on the schedule
+							listOpNumsOverlap.Clear();
 						}
-						return error;
+						return BlockoutsOutsideView.GetPasteRefusal(schedule,listOpNumsOverlap.ConvertAll(x => Operatories.GetOpName(x)),doReplace);
 					}
 					listSchedulesNew.Add(schedule);
 				}
@@ -251,6 +248,10 @@ namespace OpenPmsDentalBusiness{
 				else {
 					dayDelta++;
 				}
+			}
+			if(doReplace) {
+				//One bulk ClearBlockouts, once it is known that nothing stops the paste.
+				ClearBlockouts(dateSelectedStart,dateEnd,listOpNums,includeWeekend,includeUnflagged,includeFlagged);
 			}
 			Insert(validate:false,hasSignal:true,listSchedules:listSchedulesNew);
 			string logText=Lans.g("Schedule","Blockouts for operatories")+" ";

@@ -101,6 +101,19 @@ namespace M2APPTTests {
 			AssertInOrder(Method("Forms","FormProvEdit.cs","butSave_Click"),"Providers.Update(ProviderCur);","Providers.RemoveProvFromFutureSchedule(");
 		}
 
+		///<summary>Owner, 2026-12-27: a blockout that is also in operatories outside the view is deleted, cut or replaced by a drag only after a question that names them; no paste replaces it.</summary>
+		[TestMethod]
+		public void ABlockoutAlsoOutsideTheView_IsAskedAboutFirst() {
+			AssertInOrder(ControlAppt("menuBlockDelete_Click"),"IsAuthorizedForBlockoutType(BlockoutAction.Delete","if(!IsOkToDeleteOutsideView(schedule,isCut:false)) {","Schedules.DeleteBlockout(");
+			AssertInOrder(ControlAppt("menuBlockCut_Click"),"IsAuthorizedForBlockoutType(BlockoutAction.Cut","if(!IsOkToDeleteOutsideView(schedule,isCut:true)) {","_scheduleBlockoutClipboard=schedule.Copy();",
+				"Schedules.DeleteBlockout(");
+			AssertInOrder(ControlAppt("IsOkToDeleteOutsideView"),"GetOpNamesOutsideView(schedule)","question==null || MsgBox.Show(MsgBoxButtons.OKCancel,question)");
+			AssertInOrder(ControlAppt("menuBlockPaste_Click"),"BlockoutsOutsideView.GetPasteOneRefusal(GetOpNamesOutsideView(listSchedulesOverlap.ToArray())","if(refusal!=null) {",
+				"Creating this blockout will cause blockouts to overlap.","Schedules.SaveBlockout(");
+			AssertInOrder(Method("Main Modules","ControlAppt.Blockouts.cs","contrApptPanel_BlockoutDropped"),"BlockoutsOutsideView.GetReplaceQuestion(","GetOpNamesOutsideView(listSchedulesOverlap.ToArray())",
+				"Schedules.DeleteMany(");
+		}
+
 		///<summary>MA-ROUTE-APPT and MA-ROUTE-PROC, round three: what the API is specified to do is no longer done beside it.</summary>
 		[TestMethod]
 		public void RoundThree_NothingIsDoneBesideTheApi() {

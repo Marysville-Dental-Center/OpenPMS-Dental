@@ -47,7 +47,7 @@ namespace BPROCTests {
 		public void EForm_ByItself_AMedicationListOfText_SaysNothingOfTheOthers() {
 			MedicationPat medicationPat=NewMed(Unique("Chart"));
 			EFormMedListLayout eFormMedListLayout=new EFormMedListLayout { PrefillCol1=false };
-			string GetText(EForm eForm) => (string)typeof(EFormImport).GetMethod("GetMedsNotOnFormText",MEMBER)!.Invoke(null,new object[] { eForm,_patNum })!;
+			string GetText(EForm eForm) => string.Join("\r\n",(System.Collections.Generic.List<string>)typeof(EFormImport).GetMethod("GetMedsLeftTexts",MEMBER)!.Invoke(null,new object[] { eForm,_patNum })!);
 			Assert.AreEqual("",GetText(NewTextForm(Unique("Typed"),eFormMedListLayout)));
 			StringAssert.EndsWith(GetText(NewTextForm("[]",eFormMedListLayout)),": "+medicationPat.MedDescript);
 		}

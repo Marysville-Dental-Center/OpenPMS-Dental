@@ -336,8 +336,8 @@ namespace BPROCTests {
 			Assert.IsFalse(IsActive(allergy));
 		}
 
-		///<summary>Several "Other" problems: the one that is no longer typed is stopped. One with a comma, or without a text, is never in the box, so nothing is known of it; it was stopped by every
-		///form. In a form that was filled elsewhere none of them is ticked: only the one left out has a row for staff to tick.</summary>
+		///<summary>Several "Other" problems: the one that is no longer typed is listed without a tick, as an allergy is, for staff to stop. One with a comma, or without a text, is never in the box, so
+		///nothing is known of it; it was stopped by every form. A form that was filled elsewhere does not say that the patient removed it.</summary>
 		[TestMethod]
 		[DataRow(false)]
 		[DataRow(true)]
@@ -354,13 +354,15 @@ namespace BPROCTests {
 			eForm.ListEFormFields[0].ValueString="gout, ";
 			eForm.Status=isFilledElsewhere ? EnumEFormStatus.Filled : EnumEFormStatus.None;
 			List<string> listRequest=Import(eForm,action:(form,grid) => {
-				Assert.AreEqual("Other - Vertigo | "+(isFilledElsewhere ? "(not on the form) | (tick to mark inactive) | " : "(removed) | (mark inactive) | X"),GetRow(grid,"Other - Vertigo"));
+				Assert.AreEqual("Other - Vertigo | "+(isFilledElsewhere ? "(not on the form)" : "(removed)")+" | (tick to mark inactive) | ",GetRow(grid,"Other - Vertigo"));
 				foreach(string current in new[] { "Other - Hip, replaced","Other - ",DiseaseDefs.GetName(diseaseNameComma.DiseaseDefNum) }) {
 					Assert.AreEqual(current+" |  |  | ",GetRow(grid,current));
 				}
 			});
-			CollectionAssert.AreEqual(isFilledElsewhere ? Array.Empty<string>() : new[] { "Stop "+diseaseLeftOut.DiseaseNum },listRequest);
-			Assert.AreEqual(isFilledElsewhere,IsActive(diseaseLeftOut));
+			Assert.AreEqual(0,listRequest.Count);
+			Assert.IsTrue(IsActive(diseaseLeftOut));
+			CollectionAssert.AreEqual(new[] { "Stop "+diseaseLeftOut.DiseaseNum },Import(eForm,action:(form,grid) => Click(form,grid,x => x.Cells[1].Text=="Other - Vertigo")));
+			Assert.IsFalse(IsActive(diseaseLeftOut),"Staff ticked it.");
 			Assert.IsTrue(new[] { diseaseTyped,diseaseComma,diseaseNoText,diseaseNameComma }.All(IsActive));
 			Assert.AreEqual(5,Diseases.Refresh(_patNum,showActiveOnly:false).Count,"An empty entry adds nothing.");
 		}

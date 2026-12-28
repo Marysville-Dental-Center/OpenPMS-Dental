@@ -9,27 +9,15 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	public partial class FormSheetImport {
 		#region Names that look alike
-		///<summary>By kind (Allergy, Disease, MedicationPat): what the patient has now, and what the practice's list offers. Read once.</summary>
-		private readonly Dictionary<Type,(List<string> listNamesPat,List<string> listNamesList)> _dictionaryNames=new Dictionary<Type,(List<string>,List<string>)>();
-		///<summary>The grid is filled again with every click.</summary>
-		private readonly Dictionary<(Type type,string name),string> _dictionaryHints=new Dictionary<(Type,string),string>();
+		///<summary>By kind (Allergy, Disease, MedicationPat). Read once.</summary>
+		private readonly Dictionary<Type,HealthNames> _dictionaryNames=new Dictionary<Type,HealthNames>();
 
-		private (List<string> listNamesPat,List<string> listNamesList) GetNames(Type type) {
-			if(_dictionaryNames.TryGetValue(type,out (List<string>,List<string>) names)) {
-				return names;
+		private HealthNames GetNames(Type type) {
+			if(!_dictionaryNames.TryGetValue(type,out HealthNames healthNames)) {
+				healthNames=type==typeof(Allergy) ? HealthNames.ForAllergies(_patient.PatNum) : type==typeof(Disease) ? HealthNames.ForProblems(_patient.PatNum) : HealthNames.ForMedications(_patient.PatNum);
+				_dictionaryNames.Add(type,healthNames);
 			}
-			if(type==typeof(Allergy)) {
-				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-				names=(NameLikeness.GetNames(Allergies.GetAll(_patient.PatNum,showInactive:false),listAllergyDefs),NameLikeness.GetListNames(listAllergyDefs));
-			}
-			else if(type==typeof(Disease)) {
-				names=(NameLikeness.GetNames(Diseases.Refresh(_patient.PatNum,showActiveOnly:true)),NameLikeness.GetListNamesProblems());
-			}
-			else {
-				names=(NameLikeness.GetNames(MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:false)),NameLikeness.GetListNamesMeds());
-			}
-			_dictionaryNames.Add(type,names);
-			return names;
+			return healthNames;
 		}
 
 		///<summary>The name that this row adds to the patient's allergies, problems or medications; null when it adds none.</summary>
@@ -50,14 +38,9 @@ namespace OpenPmsDental {
 		private string GetNameHint(ImportRow importRow) {
 			string name=GetNameAdded(importRow);
 			if(string.IsNullOrWhiteSpace(name)) {
-				return "";
+				return "";//nothing is read for it
 			}
-			if(!_dictionaryHints.TryGetValue((importRow.TypeObj,name),out string hint)) {
-				(List<string> listNamesPat,List<string> listNamesList)=GetNames(importRow.TypeObj);
-				hint=NameLikeness.GetHint(name,listNamesPat,listNamesList,isMedication:importRow.TypeObj==typeof(MedicationPat));
-				_dictionaryHints.Add((importRow.TypeObj,name),hint);
-			}
-			return hint;
+			return GetNames(importRow.TypeObj).GetHint(name);
 		}
 
 		///<summary>The row's line in the Audit Trail: what is imported, without the hint. A row of an eForm's allergies, medications or problems has no field name, and what it adds stands under New Value (bug 123).</summary>

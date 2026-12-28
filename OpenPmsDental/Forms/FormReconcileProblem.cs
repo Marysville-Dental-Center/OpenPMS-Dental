@@ -13,6 +13,7 @@ namespace OpenPmsDental {
 		private List<DiseaseDef> _listDiseaseDefs;
 		private List<Disease> _listDiseases;
 		private Patient _patient;
+		private HealthNames _healthNames;
 
 		///<summary>Patient must be valid.  Do not pass null.</summary>
 		public FormReconcileProblem(Patient patient) {
@@ -28,6 +29,7 @@ namespace OpenPmsDental {
 			}
 			FillExistingGrid();//Done first so that _listReconcileCur and _listReconcileDefCur are populated.
 			_listDiseasesReconcile=new List<Disease>(_listDiseases);
+			_healthNames=HealthNames.ForProblems(_patient.PatNum);
 			#region Delete After Testing
 			//-------------------------------Delete after testing
 			//ListProblemNew=new List<Disease>();
@@ -202,6 +204,16 @@ namespace OpenPmsDental {
 			return name;
 		}
 
+		///<summary>An incoming problem, with what its name looks almost like. Nothing of one that the patient has already: it is not added.</summary>
+		private string GetNameNew(DiseaseDef diseaseDefNew) {
+			string hint="";
+			if(!_listDiseaseDefs.Exists(x => IsSameProblem(x,diseaseDefNew))) {
+				bool isInList=!string.IsNullOrEmpty(diseaseDefNew.SnomedCode) && DiseaseDefs.GetNumFromCode(diseaseDefNew.SnomedCode)!=0;
+				hint=_healthNames.GetHint(diseaseDefNew.DiseaseName,isListToo:!isInList);
+			}
+			return (diseaseDefNew.DiseaseName??"")+(hint=="" ? "" : "\r\n"+hint);
+		}
+
 		private void FillImportGrid() {
 			gridProbImport.BeginUpdate();
 			gridProbImport.Columns.Clear();
@@ -224,12 +236,7 @@ namespace OpenPmsDental {
 				else {
 				row.Cells.Add(ListDiseasesNew[i].DateStart.ToShortDateString());
 					}
-				if(ListDiseaseDefsNew[i].DiseaseName==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(ListDiseaseDefsNew[i].DiseaseName);
-				}
+				row.Cells.Add(GetNameNew(ListDiseaseDefsNew[i]));
 				if(ListDiseasesNew[i].ProbStatus==ProblemStatus.Active) {
 					row.Cells.Add("Active");
 				}
@@ -330,12 +337,7 @@ namespace OpenPmsDental {
 				else {
 					row.Cells.Add(_listDiseasesReconcile[i].DateStart.ToShortDateString());
 				}
-				if(diseaseDef.DiseaseName==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(diseaseDef.DiseaseName);
-				}
+				row.Cells.Add(_listDiseasesReconcile[i].IsNew ? GetNameNew(diseaseDef) : diseaseDef.DiseaseName??"");
 				if(_listDiseasesReconcile[i]==null) {
 					row.Cells.Add("");
 				}

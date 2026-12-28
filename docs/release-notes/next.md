@@ -326,7 +326,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Remove Procedures in Edit Appointment deletes only the planned appointments left with no procedure.
 - Blockouts: a paste that meets an overlap pastes none; an edit with wrong times no longer deletes the blockouts it overlaps; an edit keeps the blockout in other clinics' operatories.
 - A blockout that is also in operatories your view does not show can be dragged and resized; it was refused as "changed on another computer". Cut and Delete name all of its operatories in the Audit Trail. Pasting a copied
-  day or week tells you when a blockout is in the way in an operatory that your view does not show; it put one on top of the other.
+  day or week tells you when a blockout is in the way in an operatory that your view does not show; it put one on top of the other. **With Replace it does too, and nothing is pasted or deleted:** Replace only
+  deletes blockouts in the operatories of your view.
+- **Delete Blockout and Cut Blockout ask first when the blockout is also in operatories that your view does not show,** and name them. It is taken out of those too. The question before a blockout is replaced by dragging
+  names them as well. Paste Blockout does not replace such a blockout: it says where else the blockout is, and nothing is pasted.
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.
 - The automation Set Appointment Type no longer adds procedures the appointment already has.
@@ -1044,13 +1047,16 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Importing a medical history sheet: an old inactive allergy or problem no longer hides the active one, on the sheet and in the import, and the Yes and No boxes of the medications are read correctly wherever they stand on the
   sheet. Check your sheet if its Yes boxes are not each followed by the No box of the same medication: there, a Yes could stop a medication and a No could be missed.
 - **Importing a form points out names that look almost alike,** such as "Ibuprofin" when the patient has Ibuprofen, so that nothing is entered twice. The hint stands in the row, below what the row does; it changes nothing. Different
-  medicines can look alike too (hydroxyzine and hydralazine): read the names. When an eForm is imported by itself, the hint is in the message after you save the form, and in the Audit Trail.
+  medicines can look alike too (hydroxyzine and hydralazine): read the names. A name that contains the other one is pointed out too (Penicillin and Penicillin V Potassium), and so is what the patient has as inactive: the hint then
+  says so. The Reconcile windows for medications, allergies and problems show the same hints for what comes in with a summary of care. When an eForm is imported by itself, the hint is in the message after you save the form, and in the Audit Trail.
 - **Importing an eForm stops by itself only what the form had shown the patient.** When the medication list began empty ("Pre-fill Col 1" of the list is off), the patient's medications that are not on the form are
   listed without a tick: tick the ones that the patient no longer takes. The same goes for a medication, allergy or problem that came into the chart, or was changed there, after the form was filled, and for forms that were not filled
   in the program: what they had shown is not known. A No and a None of the patient are ticked as before. When such an eForm is imported by itself, the message after you save it, and the Audit Trail, name the medications that
   are not on it; it never stopped medications, and still does not.
 - **An allergy that the patient erases on an eForm is pointed out.** It stayed active and nothing said so. The import window lists it as "(removed)", without a tick: tick it if the patient no longer has it. When an eForm is imported by
   itself, the message after you save it, and the Audit Trail, name the allergies and problems that the patient erased; they stay active until you stop them.
+- **A problem that the patient erases on an eForm is no longer ticked to be marked inactive.** As with allergies, it is listed as "(removed)" and you decide.
+- **When an eForm is imported by itself, you are told which medications the patient took off the list.** The message after you save it, and the Audit Trail, name them; they stay active until you stop them.
 - Importing a medical history sheet: a medication the patient typed, and that you pick from the list, is no longer added a second time when the patient has it already.
 - After you import an eForm, the Audit Trail names each allergy, medication and problem that was added. It said only that something was.
 - **An eForm whose medication list is stored as plain text opens and can be imported.** Older copies of forms that were filled outside Open PMS can have one; opening or importing such a form closed the program. The text is

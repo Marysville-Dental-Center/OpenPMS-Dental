@@ -15,6 +15,8 @@ namespace OpenPmsDentalBusiness {
 		private const int LETTERS_MIN=5;
 		private const int LETTERS_PER_DIFFERENCE=3;
 		private const int DIFFERENCES_MAX=3;
+		///<summary>A shorter name is not looked for in longer ones.</summary>
+		private const int LETTERS_MIN_PART=3;
 		///<summary>More names than this at one row help nobody.</summary>
 		private const int NAMES_MAX=3;
 		private const string NUMBER=@"(?<![\p{L}\d])\d+(?:[.,/-]\d+)*";
@@ -22,7 +24,7 @@ namespace OpenPmsDentalBusiness {
 		private static readonly Regex _regexStrength=new Regex(NUMBER+UNIT,RegexOptions.CultureInvariant);
 		private static readonly Regex _regexStrengthOrNumber=new Regex(NUMBER+"(?:"+UNIT+@"|(?![\p{L}\d]))",RegexOptions.CultureInvariant);
 
-		///<summary>Whether the names are written almost alike. False for the same name in any case (HealthImportMatch.IsSameName): that one is known. isMedication: a bare number is a strength
+		///<summary>Whether the names are written almost alike, or one is a part of the other ("Penicillin" and "Penicillin V Potassium"). False for the same name in any case (HealthImportMatch.IsSameName): that one is known. isMedication: a bare number is a strength
 		///too ("Ibuprofen 200"); of a problem it is part of the name ("Type 2 diabetes").</summary>
 		public static bool IsAlmostSame(string? name1,string? name2,bool isMedication) {
 			if(string.IsNullOrWhiteSpace(name1) || string.IsNullOrWhiteSpace(name2) || HealthImportMatch.IsSameName(name1,name2)) {
@@ -38,7 +40,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(listWords1.Count!=listWords2.Count) {
-				return IsAlmostSameWord(string.Concat(listWords1),string.Concat(listWords2));
+				return IsAlmostSameWord(string.Concat(listWords1),string.Concat(listWords2)) || IsPart(listWords1,listWords2) || IsPart(listWords2,listWords1);
 			}
 			return Enumerable.Range(0,listWords1.Count).All(x => IsAlmostSameWord(listWords1[x],listWords2[x]));
 		}
@@ -49,17 +51,25 @@ namespace OpenPmsDentalBusiness {
 				.OrderBy(x => CountDifferences(Fold(name!),Fold(x))).ThenBy(x => x,StringComparer.OrdinalIgnoreCase).Take(NAMES_MAX).ToList();
 		}
 
-		///<summary>What to say of a name that a form adds: which of the patient's own entries (listNamesPat) and which of the practice's list (listNamesList) look almost like it. The list is only
-		///looked at when it does not have the name itself. Blank when there is nothing to point out.</summary>
-		public static string GetHint(string? name,List<string> listNamesPat,List<string> listNamesList,bool isMedication) {
+		///<summary>What to say of a name that is added: which of the patient's own entries (listNamesPat), of those that were stopped (listNamesInactive) and of the practice's list (listNamesList)
+		///look almost like it. The list is only looked at when it does not have the name itself. Blank when there is nothing to point out.</summary>
+		public static string GetHint(string? name,List<string> listNamesPat,List<string> listNamesInactive,List<string> listNamesList,bool isMedication) {
+			bool IsIn(List<string> listNames,string? nameFind) => listNames.Exists(x => HealthImportMatch.IsSameName(x,nameFind));
 			List<string> listSame=Find(name,listNamesPat,isMedication);
+			List<string> listSameInactive=Find(name,listNamesInactive.Where(x => !IsIn(listNamesPat,x)),isMedication);
 			List<string> listSameInList=new List<string>();
-			if(!listNamesList.Exists(x => HealthImportMatch.IsSameName(x,name))) {
-				listSameInList=Find(name,listNamesList.Where(x => !listNamesPat.Exists(y => HealthImportMatch.IsSameName(x,y))),isMedication);
+			if(!IsIn(listNamesList,name)) {
+				listSameInList=Find(name,listNamesList.Where(x => !IsIn(listNamesPat,x) && !IsIn(listNamesInactive,x)),isMedication);
 			}
 			List<string> listTexts=new List<string>();
+			if(!string.IsNullOrWhiteSpace(name) && IsIn(listNamesInactive,name) && !IsIn(listNamesPat,name)) {
+				listTexts.Add(Lans.g("EFormImport","The patient has it as inactive."));
+			}
 			if(listSame.Count>0) {
 				listTexts.Add(string.Format(Lans.g("EFormImport","Looks almost like {0}, which the patient has."),GetQuoted(listSame)));
+			}
+			if(listSameInactive.Count>0) {
+				listTexts.Add(string.Format(Lans.g("EFormImport","Looks almost like {0}, which the patient has as inactive."),GetQuoted(listSameInactive)));
 			}
 			if(listSameInList.Count>0) {
 				listTexts.Add(string.Format(Lans.g("EFormImport","Looks almost like {0} in the list."),GetQuoted(listSameInList)));
@@ -116,6 +126,15 @@ namespace OpenPmsDentalBusiness {
 
 		private static List<string> GetWords(string name) {
 			return new string(Fold(name).Select(x => char.IsLetterOrDigit(x) ? x : ' ').ToArray()).Split(new[] { ' ' },StringSplitOptions.RemoveEmptyEntries).ToList();
+		}
+
+		///<summary>Whether the words of the shorter name stand together in the longer one. "Other" is no name.</summary>
+		private static bool IsPart(List<string> listWordsPart,List<string> listWords) {
+			string letters=string.Concat(listWordsPart);
+			if(listWordsPart.Count>=listWords.Count || letters.Length<LETTERS_MIN_PART || !letters.Any(char.IsLetter) || HealthImportMatch.IsSameName(letters,HealthImportMatch.OTHER)) {
+				return false;
+			}
+			return Enumerable.Range(0,listWords.Count-listWordsPart.Count+1).Any(x => listWords.Skip(x).Take(listWordsPart.Count).SequenceEqual(listWordsPart));
 		}
 
 		private static bool IsAlmostSameWord(string word1,string word2) {

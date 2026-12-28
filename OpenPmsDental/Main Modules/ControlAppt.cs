@@ -2429,6 +2429,16 @@ namespace OpenPmsDental {
 			return BlockoutPerms.GetPermTypesToDelete(listSchedulesOverlap).All(x => Security.IsAuthorized(x));
 		}
 
+		///<summary>Asks before a blockout is deleted or cut that is also in operatories that are not shown. True when there are none.</summary>
+		private bool IsOkToDeleteOutsideView(Schedule schedule,bool isCut) {
+			string question=BlockoutsOutsideView.GetDeleteQuestion(GetOpNamesOutsideView(schedule),isCut,x => Lan.g(this,x));
+			return question==null || MsgBox.Show(MsgBoxButtons.OKCancel,question);
+		}
+
+		private List<string> GetOpNamesOutsideView(params Schedule[] schedules) {
+			return BlockoutsOutsideView.GetOpNames(schedules,contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList());
+		}
+
 		///<summary>For the Clear menu items. False, after showing the message, when the user has neither blockout permission. 25.4: for unflagged
 		///blockouts, hasPermBlockouts is Blockout Delete.</summary>
 		private bool GetBlockoutClearPerms(out bool hasPermBlockouts,out bool hasPermBlockoutsFlagged) {
@@ -2576,6 +2586,9 @@ namespace OpenPmsDental {
 			if(!IsAuthorizedForBlockoutType(BlockoutAction.Cut,schedule.BlockoutType)) {//25.1; 25.4: Blockout Delete for an unflagged type.
 				return;
 			}
+			if(!IsOkToDeleteOutsideView(schedule,isCut:true)) {
+				return;
+			}
 			Schedule scheduleBlockoutClipboard=_scheduleBlockoutClipboard;
 			_scheduleBlockoutClipboard=schedule.Copy();
 			if(!AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(schedule,BlockoutAction.Cut))) {
@@ -2611,6 +2624,9 @@ namespace OpenPmsDental {
 				return;//should never happen
 			}
 			if(!IsAuthorizedForBlockoutType(BlockoutAction.Delete,schedule.BlockoutType)) {//25.1; 25.4: Blockout Delete for an unflagged type.
+				return;
+			}
+			if(!IsOkToDeleteOutsideView(schedule,isCut:false)) {
 				return;
 			}
 			AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(schedule,BlockoutAction.Delete));
@@ -2660,6 +2676,11 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(!IsAuthorizedToReplaceBlockouts(listSchedulesOverlap)) {//25.4
+					return;
+				}
+				string refusal=BlockoutsOutsideView.GetPasteOneRefusal(GetOpNamesOutsideView(listSchedulesOverlap.ToArray()),x => Lan.g(this,x));
+				if(refusal!=null) {
+					MsgBox.Show(refusal);
 					return;
 				}
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Creating this blockout will cause blockouts to overlap. Continuing will delete the existing blockout(s). Continue?")) {

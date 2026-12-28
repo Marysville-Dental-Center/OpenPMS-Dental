@@ -55,7 +55,9 @@ namespace OpenPmsDental {
 				if(!IsAuthorizedToReplaceBlockouts(listSchedulesOverlap)) {
 					return;
 				}
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Moving this blockout will cause blockouts to overlap. Continuing will delete the existing blockout(s). Continue?")) {
+				if(!MsgBox.Show(MsgBoxButtons.OKCancel,BlockoutsOutsideView.GetReplaceQuestion(
+					"Moving this blockout will cause blockouts to overlap. Continuing will delete the existing blockout(s). Continue?",GetOpNamesOutsideView(listSchedulesOverlap.ToArray()),x => Lan.g(this,x))))
+				{
 					return;
 				}
 			}
