@@ -126,9 +126,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)) {
-				return;
-			}
+			//Whoever may open this list may open a payment (READS-RD6, A21). What may be changed there depends on the payment and the user.
 			FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(_listClaimPayments[gridMain.GetSelectedIndex()]);
 			formClaimPayBatch.Show();
 			formClaimPayBatch.FormClosed+=FormCPBEdit_FormClosed;

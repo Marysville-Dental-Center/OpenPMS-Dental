@@ -119,9 +119,11 @@ namespace OpenPmsDentalBusiness {
 				}
 			});//GetAccount
 			//Actions that are leaves
+			//The super family's too: its list leaves out who was merged into another patient.
 			Action getMergeLinks=new Action(() => {
 				Logger.LogAction("PatientLinks.GetLinks",LogPath.AccountModule,() => 
-					retVal.ListMergeLinks=PatientLinks.GetLinks(fam.GetPatNums(),PatientLinkType.Merge));
+					retVal.ListMergeLinks=PatientLinks.GetLinks(fam.GetPatNums()
+						.Union((retVal.SuperFamilyMembers??new List<Patient>()).Select(x => x.PatNum)).ToList(),PatientLinkType.Merge));
 			});
 			Action getPrePayForFam=new Action(() => {
 				Logger.LogAction("PaySplits.GetPrepayForFam",LogPath.AccountModule,() => 
@@ -199,7 +201,6 @@ namespace OpenPmsDentalBusiness {
 				refreshPatFields();
 				refreshClaims();
 				getPrePayForFam();
-				getMergeLinks();
 				getDiscountPlan();
 				getDiscountPlanSub();
 				if(PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
@@ -207,6 +208,7 @@ namespace OpenPmsDentalBusiness {
 					actGetSuperFamGuarantors();
 					actGetListPatFieldsSuperFam();
 				}
+				getMergeLinks();//after the super family's members
 				if(doMakeSecLog) {
 					SecurityLogs.MakeLogEntry(EnumPermType.AccountModule,patNum,"");
 				}
@@ -215,6 +217,21 @@ namespace OpenPmsDentalBusiness {
 			//Allow to run until all thread complete; no timeout.
 			ODThread.RunParallel(new List<Action> { actionSetFamily,refreshOrGetFirstOrthoProcDate,actionSetClaims,actionSetMisc},Timeout.Infinite,4);
 			return retVal;
+		}
+
+		///<summary>The procedures on the claims of the account's rows (its table "account") that are not complete, for the warning when the account opens. No query when each has a row of its
+		///own, which only complete ones have. A complete one can be without a row too: with a date range, when it was done outside of it.</summary>
+		public static List<Procedure> GetProceduresNotComplete(DataTable tableAccount) {
+			Meth.NoCheckMiddleTierRole();
+			List<DataRow> listDataRows=tableAccount.Select().ToList();
+			HashSet<long> hashSetProcNumsShown=new HashSet<long>(listDataRows.Select(x => PIn.Long(x["ProcNum"].ToString())));
+			List<long> listProcNums=listDataRows.FindAll(x => x["ClaimNum"].ToString()!="0")
+				.SelectMany(x => x["procsOnObj"].ToString().Split(',',StringSplitOptions.RemoveEmptyEntries))
+				.Select(x => PIn.Long(x)).Distinct().Where(x => !hashSetProcNumsShown.Contains(x)).ToList();
+			if(listProcNums.Count==0) {
+				return new List<Procedure>();
+			}
+			return Procedures.GetManyProc(listProcNums,includeNote:false).FindAll(x => x.ProcStatus!=ProcStat.C);
 		}
 
 		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 4): each claim's adjustment total as the account shows it (adjAmt_): the sum of the

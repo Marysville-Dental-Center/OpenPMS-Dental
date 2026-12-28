@@ -2621,24 +2621,10 @@ namespace OpenPmsDental {
 				RefreshModuleData(0,isSelectingFamily);
 			}
 			if(_patient!=null) {//Only when a patient is selected
-				//This section could be improved to use objects once we switch from DataSet to lists.
-				DataTable dataTable=_loadData.DataSetMain.Tables["account"];
-				List<DataRow> listDataRowsClaims=dataTable.Select().ToList().FindAll(x => x["ClaimNum"].ToString()!="0");
-				//Get a list of procnums of procedures that do not have a status of complete. Since the logic that fills the account
-				//table only selects completed procedures, any procnums not in the account table must have a different procstatus.
-				List<long> listProcNumsAll=dataTable.Select().Select(x => PIn.Long(x["ProcNum"].ToString())).ToList();
-				List<long> listProcNumsIncompleteClaims=string.Join(",",listDataRowsClaims.Select(x => x["procsOnObj"]))//All procNums on the all claims in account
-					.Split(",",StringSplitOptions.RemoveEmptyEntries)
-					.Distinct()
-					.Select(x => PIn.Long(x))
-					.ToList()
-					//get procNums that are on claim but not in account
-					.FindAll(y => !y.In(listProcNumsAll.ToArray()));
+				List<Procedure> listProcedures=AccountModules.GetProceduresNotComplete(_loadData.DataSetMain.Tables["account"]);
 				//Warn the user if they have any incomplete procs attached to claims.
-				if(!listProcNumsIncompleteClaims.IsNullOrEmpty()) {
+				if(listProcedures.Count>0) {
 					StringBuilder stringBuilder=new StringBuilder(Lans.g(this,"The following procedure(s) are incomplete and attached to claim(s). It is recommended that all procedures attached to claims be completed")+":\r\n");
-					//These extra queries should not be executed very often, and they will only return a small dataset in most cases
-					List<Procedure> listProcedures=Procedures.GetManyProc(listProcNumsIncompleteClaims,includeNote:false);
 					for(int i=0;i<listProcedures.Count;i++) {
 						stringBuilder.AppendLine(listProcedures[i].ProcDate.ToShortDateString()+"\t"+Procedures.GetDescription(listProcedures[i],forAccount:true));
 					}

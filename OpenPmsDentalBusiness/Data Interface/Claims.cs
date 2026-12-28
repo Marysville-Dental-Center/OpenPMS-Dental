@@ -139,7 +139,7 @@ namespace OpenPmsDentalBusiness{
 			if(PrefC.HasClinicsEnabled && Clinics.GetCount() > 0) {
 				command+="LEFT JOIN clinic ON clinic.ClinicNum = outstanding.ClinicNum ";
 			}
-			return ClaimPaySplitTableToList(Db.GetTable(command)).OrderByDescending(x => x.Carrier.StartsWith(carrierName)).ThenBy(x => x.Carrier)
+			return ClaimPaySplitTableToList(Db.GetTable(command)).OrderByDescending(x => x.Carrier.StartsWith(carrierName,StringComparison.CurrentCultureIgnoreCase)).ThenBy(x => x.Carrier)
 				.ThenBy(x => x.PatName).ToList();
 		}
 
@@ -455,7 +455,7 @@ namespace OpenPmsDentalBusiness{
 				LEFT JOIN insplan ON claim.PlanNum=insplan.PlanNum
 				LEFT JOIN carrier ON insplan.CarrierNum=carrier.CarrierNum
 				WHERE {string.Join("AND ",listWhereAnds)}
-				ORDER BY claim.DateService,patient.LName,patient.FName";
+				ORDER BY claim.DateService,patient.LName,patient.FName,claim.ClaimNum";
 			Dictionary<long,DataRow> dictionaryClaimRows=Db.GetTable(command).Select().GroupBy(x => PIn.Long(x["ClaimNum"].ToString())).ToDictionary(x => x.Key,x => x.First());
 			List<ClaimProcs.ClaimProcQueued> listClaimProcQueueds=ClaimProcs.GetClaimProcQueuedsForClaims(dictionaryClaimRows.Keys.ToList());
 			List<Procedures.ProcQueued> listProcQueueds=Procedures.GetProcQueuedsFromClaimProcQueueds(listClaimProcQueueds);

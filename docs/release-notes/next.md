@@ -481,6 +481,12 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Attachments (DentalXChange, EDS, a medical EOB on the dental claim):** adding, clearing or commenting on them changes only the claim's attachments, attachment ID and narrative. Before, the window saved the whole claim as
   it had read it, so what somebody else had changed meanwhile was lost: that the claim was sent, a note, another attachment. When they cannot be saved after the clearinghouse took them, Open PMS says so with the
   attachment ID and offers to try again. For EDS the claim is saved first: when that fails, Open PMS says that nothing was sent.
+- **Insurance Claims: Print reads the selected claims again first.** A claim that somebody printed or sent on another computer after your list was read is not printed a second time ([port note](../port-notes/READS-RD6.md)).
+- **Insurance Claims says when a selected claim is not waiting any more,** because somebody sent, received or held it on another computer meanwhile. On Send E-Claims it disappeared without a word.
+- Insurance Claims: after a preview the same claim stays selected. When it was printed and left the list, the next claim in the list was selected in its place. Claims of one patient and one day keep their order each time the list is read.
+- Edit Claim: the qualifiers of the date of illness and of the other date are listed once each, also after a split or a resend. They were added again each time.
+- Finalize Payment: carriers whose names begin with what you type come first also when you type small letters.
+- Insurance Payments: whoever may open the list can open a payment in it. With the right to edit insurance payments but not to create them, the list opened and none of its payments did.
 
 ### Sending claims with Legacy Open Dental claims on
 
@@ -774,6 +780,13 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
 - **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
 - **Aging of A/R and Insurance Aging:** for a user who is limited to several clinics, "All" now has all of these clinics. Before, it had only the one they were working in, so the totals were too low.
+
+### The Account
+
+([port note](../port-notes/READS-RD6.md))
+
+- With a date range, the message about incomplete procedures on claims also named completed ones, when the claim is in the range and its procedure is not. It names only those that are not complete.
+- The super family's list no longer shows the patients of other families who were merged into somebody else.
 
 ### Statements
 

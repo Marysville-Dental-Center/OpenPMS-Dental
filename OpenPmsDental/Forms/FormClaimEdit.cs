@@ -916,6 +916,7 @@ namespace OpenPmsDental{
 				FillValCode(_listClaimValCodeLogs,11,textVC41dCode,textVC41dAmt);
 			}
 			textDateIllness.Text=_claim.DateIllnessInjuryPreg.Year<1880?"":_claim.DateIllnessInjuryPreg.ToShortDateString();
+			comboDateIllnessQualifier.Items.Clear();//the form can be filled again
 			comboDateIllnessQualifier.Items.AddEnums<DateIllnessInjuryPregQualifier>();
 			//this enum has non-standard number values, so we can't just cast to int
 			comboDateIllnessQualifier.SelectedIndex=Array.IndexOf(Enum.GetValues(typeof(DateIllnessInjuryPregQualifier)),_claim.DateIllnessInjuryPregQualifier);
@@ -923,6 +924,7 @@ namespace OpenPmsDental{
 				comboDateIllnessQualifier.SelectedIndex=0;
 			}
 			textDateOther.Text=_claim.DateOther.Year<1880?"":_claim.DateOther.ToShortDateString();
+			comboDateOtherQualifier.Items.Clear();
 			comboDateOtherQualifier.Items.AddEnums<DateOtherQualifier>();
 			//this enum has non-standard number values, so we can't just cast to int
 			comboDateOtherQualifier.SelectedIndex=Array.IndexOf(Enum.GetValues(typeof(DateOtherQualifier)),_claim.DateOtherQualifier);

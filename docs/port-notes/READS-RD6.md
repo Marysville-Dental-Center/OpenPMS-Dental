@@ -30,10 +30,10 @@ A deleted or merged patient is answered; the program says so and clears the scre
 
 | | What | Today, and who works it out from now on |
 |---|---|---|
-| Family | the members with their ages and whether they were merged, the guarantor's notes, `OtherPatients` (payers and plan guarantors outside the family, subscribers) | `Patients.GetFamily`, read twice. The schemas of `FamilyModule` fit |
+| Family | the members with their ages and whether they were merged, each one's specialty when the practice shows it (`TitleBarShowSpecialty`), the guarantor's notes, `OtherPatients` (payers and plan guarantors outside the family, subscribers) | `Patients.GetFamily`, read twice. The schemas of `FamilyModule` fit |
 | Aging | the four ages, the total, insurance and write-off estimate, balance after insurance of the family and of this patient, unearned, payment plans' amount due | From the guarantor's stored columns, worked out anew after the screen is shown. **The service answers the figures of now** (`getAccountAging` does). The window's own sums end: total less estimate, and the patient's stored `EstBalance` less their estimates (CA `FillAging`) |
 | Estimates in parts | expected payments and write-offs of claims that are not received, by claim, and how much of them is on claims not yet sent | `ClaimProcs.GetClaimProcEstimatesForPatients`, a read of its own at each fill, though the total comes from another place. **One source, so that the parts always add up to the total** |
-| Unearned in parts | by unearned type, hidden types left out; of the family and of everybody in its super family | `PaySplits.GetUnearnedForAccount`, summed in the window |
+| Unearned in parts | by unearned type, hidden types left out; of the family (the program reads its super family's too and shows none of it) | `PaySplits.GetUnearnedForAccount`, summed in the window |
 | Balances | for each member, and for the family | the table "patient" (AM `GetPatientTable`), the sums of the rows. They must be the sums of the rows of this answer |
 | Entries | the rows of the main grid, 1.3 | AM `GetAccount` |
 | Balance forward | the balance before `DateFrom` | AM, a row of its own |
@@ -54,7 +54,7 @@ Every entry: `Kind`, its keys, `PatNum`, `Date`, `ProvNum`, `ClinicNum`, `Charge
 | Adjustment | one each | type, note, procedure, what was paid on it, invoice, whether it is sales tax |
 | Payment | one row for each date, payment plan, payment, patient and clinic. A payment whose money went to other families only has a row of 0.00. Hidden unearned types are left out; splits of payment plans by the version of payment plans | who paid, type, check number, the payment's own total, split or not, unearned type, transfer or not, note, its procedures and adjustments, whether it is attached to a payment plan |
 | Claim | every claim but preauthorizations; its amounts are not in the balance | type, status, carrier, date sent and received, fee, estimate, paid, write-off, deductible, patient's portion, reason for underpayment, its procedures, claim identifier |
-| Statement, invoice | the family's; with super family billing also those of the super family | kind, sent or not, mode, note, amount due of an invoice, document |
+| Statement, invoice | the family's; with super family billing also those of the super family | kind, sent or not, mode, note, document. No amount: the grid shows none, of an invoice neither |
 | Payment plan, installment plan | by the version of payment plans: 1 a credit of the completed amount, 2 the charges and credits that are due, 3 credits only, 4 none | plan, charge, kind, principal and interest, note |
 
 **Order:** by date; within a date the kinds as in the table: procedures, adjustments, payments, claims, claim payments, payment plans, statements; within a kind by key, or by the time of entry when the practice uses random keys (`AccountLineComparer`); sales tax last in its date. A client cannot make this order from what it gets, so the service's order counts and has to be written down.
@@ -127,7 +127,7 @@ No question for the owner came up in this part.
 - Choosing "Entire Family", a date range or the breakdown is a new question with the same screen; Refresh too. A click on a row, the filter of the commlog, closed payment plans and the selection for New Claim ask nothing.
 - **New Claim, Limited Statement and the like** take the numbers of the selected entries (`CreateClaimItem`) from the answer. With nothing selected they mean all rows: the program waits for the older pages first, or it would leave out old procedures without a word.
 - Windows that are opened from the Account read for themselves, as in S3.
-- The title bar's specialty and the check of the terminal (`TerminalActives`) are no part of the Account.
+- The specialty in the title bar and the check of the terminal (`TerminalActives`) are no part of the Account.
 - Loading runs in one call, so the four threads of AM `GetAll` end, and D3 with them.
 
 ## 4. The program's own bugs
@@ -139,6 +139,7 @@ No question for the owner came up in this part.
 | D3 | Two of the parallel threads add their tables to the same `DataSet`, which is not made for that | AM `GetAll`, lines 118, 135 and 159 | with the move: there is one call |
 | D4 | The patient's portion on a claim's row takes the fee times units without "at least 1", which the procedure's own row has. A procedure with 0 units counts as 0 there | AM 1643 | with the move (A2) |
 | D5 | The family's estimate comes from the aging and its parts from the claim procedures, read at another moment: after a colleague's save they can differ until the next refresh | CA `FillInsEstBreakdown` | with the move (A4) |
+| D6 | With "Entire Family" the notes, insurance figures, discount plan, custom fields, repeating charges and orthodontics are read of the guarantor and shown as the chosen patient's | AM `GetAll` | with the move: they stay the chosen patient's |
 
 ## 5. Slow today, or read twice
 
@@ -173,7 +174,7 @@ CE is `Forms/FormClaimEdit.cs` with its parts, CS `FormClaimsSend.cs` (Insurance
 | Status history | entries with their user, newest first | `ClaimTrackings.RefreshForClaim` |
 | Sending | the clearinghouse the claim would go to with the clinic's overrides that concern the window (attachments allowed, kind of connection; **never its passwords**), whether it goes electronically, warnings of a send of which nobody knows; the last delivery and mailing; an ERA there or not | `Claims.GetQueueList` for one claim, in fact asked for the clearinghouse only; `Clearinghouses.OverrideFields` with the whole row; `ReadStateFromDb`, `LegacyOpenSends` and `getClaim` once more, after the window is shown |
 
-**Order of the rows,** to be stated: by line number, then the rows by total; a transfer directly behind the row of its procedure, or first when it has none; a lab behind its procedure, with the same status (and for supplemental payments the same date).
+**Order of the rows,** to be stated: by line number, so the rows without one (0, as those by total) come first; a transfer directly behind the row of its procedure, or first when it has none; a lab behind its procedure, with the same status (and for supplemental payments the same date).
 
 **Parts, only when asked for:** `PaymentEntry` (6.3), `Narrative`, `OrthoBanding` (the claim that Ortho Payment goes to). Images to attach, perio exams and the claim form come with their own windows.
 
@@ -230,12 +231,12 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 | A14 | **ETag:** the claim's own (for the save) and the answer's (for "nothing changed") are two values and have to be told apart. A new status entry or a delivery must not make the save fail | CLOSE (API) |
 | A15 | **`PaymentEntry`,** and `previewClaimEstimates` for a claim procedure that is not saved, with all that `FormClaimProc` reads | CLOSE (API) |
 | A16 | **`getClaimsToSend`** and **`getClaimHistory`** as in 7. `sendClaims`, `markClaimsPrinted`, `undoClaimSends`, `beginLegacyClaimSend`, `finishLegacyClaimSend`, `settleLegacyClaimSend` and `deleteClaimWithProcedures` name them | CLOSE (API) |
-| A17 | **A claim that was received meanwhile** must be refused too. `sendClaims` refuses one that was sent (`already_sent`), but says of a received one that it keeps its status, so it would go again; `beginLegacyClaimSend` names only sent ones as well. E1 shows how such a claim gets into a batch | CLOSE (API) |
+| A17 | **A claim that was received or printed meanwhile** must be refused too. `sendClaims` refuses one that was sent (`already_sent`), but says of a received one that it keeps its status, so it would go again; `beginLegacyClaimSend` names only sent ones as well. The window reads the claims again just before a send (E1), so only a change within those seconds gets there. Settled: from Insurance Claims (`Context` `SendClaims`) both answer `409`: `claim_received` for a received one, `already_sent` for one that was sent or printed, `claim_not_waiting` for one that was held or set to unsent; they name the claims and send nothing of the batch; from Edit Claim all stays. The program says which window sends, names the claims, and keeps the others selected | CLOSE (API); the program's part: done, with tests |
 | A18 | **`getClaimPaymentEdit`, `listOutstandingClaims`, `listInsurancePayments`** and the list for Insurance Payment Fix, as in 8 | CLOSE (API) |
 | A19 | **Events:** `claimpayment` with the numbers of its claims and patients; `eobattach` with payment or preauthorization; `etrans` with its claim; `claimcondcodelog`, `claimvalcodelog` and `claimtracking` with the claim | CLOSE (API) |
 | A20 | **Row numbers of a payment** are kept without a gap by the saves, and an answer numbers them without writing | CLOSE (API) |
-| A21 | **Who may open a payment from the list** (PL): the list opens with `InsPayCreate` or `InsPayEdit`, but a double click asks for `InsPayCreate` only, also to look. Somebody who has only `InsPayEdit` sees the list and can open nothing. Recommendation: whoever may open the list may open a payment; what they may change stays as decided for finished and unfinished ones | OWNER |
-| A22 | **Clinics:** Insurance Payments with "All", the outstanding claims and the history show rows of clinics that are hidden from the user; Insurance Claims does not. Recommendation: the lists show the user's clinics only, but a payment that is opened shows all its claims, or its sum would be wrong | OWNER |
+| A21 | **Who may open a payment from the list** (PL): the list opens with `InsPayCreate` or `InsPayEdit`, but a double click asks for `InsPayCreate` only, also to look. Somebody who has only `InsPayEdit` sees the list and can open nothing. The owner: whoever may open the list may open a payment ([owner-questions.md](../decisions/owner-questions.md), 2026-12-27). What they may change stays as decided for finished and unfinished ones. `getClaimPaymentEdit` asks for either permission already | DECIDED |
+| A22 | **Clinics:** Insurance Payments with "All", the outstanding claims, the history and Insurance Payment Fix show rows of clinics that the user may not use; Insurance Claims does not. The owner: "All" means the user's clinics and rows without a clinic, in every list ([owner-questions.md](../decisions/owner-questions.md), 2026-12-27). The program takes one function for all its lists. A payment that is opened shows all its claims, or its sum would be wrong. Insurance Payment Fix makes payments, and names the claims it left, for the claims of its list only | DECIDED |
 
 ## 10. What the program does
 
@@ -249,13 +250,14 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 
 | | Bug | Place | Fixed |
 |---|---|---|---|
-| E1 | **A claim that a colleague has sent or received meanwhile was sent again.** Send E-Claims and Validate read the selected claims once more before they go, but looked at the status in the old list. So the claim stayed selected. While the program sends by itself, the claim went to the payer a second time; while the API has the claims, it refuses the whole batch for a sent one, and sends a received one | CS `RefreshAndValidateSelections` | now, with a test |
+| E1 | A claim that a colleague sent or received meanwhile disappeared from the selection without a word on Send E-Claims: the claims are read again, but were judged by the old list, and only the list that is read after the check dropped it. It was not sent a second time. After Validate a paper claim stayed in the list | CS `RefreshAndValidateSelections` | now, with a test: a message says it |
 | E2 | The list keeps a claim's old row at every refresh, to keep the missing information: another carrier, clinic, date or tracking entered meanwhile is not shown until the claim is validated or the window opened again. The missing information stays too when it was corrected | CS `FillGrid` | with the move |
 | E3 | Looking at an insurance payment writes: the rows' numbers are saved when there is a gap, by opening it, without Save | PB `FillGrids` | with the move (A20) |
-| E4 | The lists of qualifiers for the date of illness and the other date have each entry twice after Split, Resend, or a seat date's change, and once more each time | CE `FillForm` | with the move |
-| E5 | Outstanding claims: a carrier typed in small letters is found, but does not come first | `Claims.GetOutstandingClaims` | with the move |
+| E4 | The lists of qualifiers for the date of illness and the other date have each entry twice after Split, Resend, or a seat date's change, and once more each time | CE `FillForm` | now, with a test |
+| E5 | Outstanding claims: a carrier typed in small letters is found, but does not come first | `Claims.GetOutstandingClaims` | now, with a test |
 | E6 | After a preview in Insurance Claims the row at the same place is selected, not the same claim: when the claim was printed and left the list, it is the next one | CS `gridMain_CellDoubleClick` | now, with a test |
 | E7 | Claims of one day and one name, as a patient's two for two plans, stood in no fixed order, in the list and in the file that is sent | `Claims.GetQueueList` | now, with a test |
+| E8 | **A claim that a colleague printed or sent meanwhile is printed again** by Print in Insurance Claims: nothing is read again before it. While the API has the claims it refuses to record it, but the paper is out | CS `toolBarButPrint_Click` | now, with a test: the claims are read again first |
 
 ## 12. Slow today, or read twice
 

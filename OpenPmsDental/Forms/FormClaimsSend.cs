@@ -516,8 +516,7 @@ namespace OpenPmsDental{
 			if(formClaimPrint.WasSent && Claims.ReceiveAsNoPaymentIfNeeded(formClaimPrint.ClaimNum)) {
 				ClaimL.PromptForPrimaryOrSecondaryClaim(ClaimProcs.RefreshForClaim(formClaimPrint.ClaimNum));
 			}
-			FillGrid();
-			gridMain.SetSelected(selected,true);
+			FillGrid(rememberSelection:true);//the same claim: when it left the list, none
 			FillHistory();
 		}
 
@@ -643,6 +642,9 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			if(RefreshSelections().Count==0) {//a claim that a colleague printed meanwhile is not printed again
+				return;
+			}
 			List<long> listClaimNumsSelected=gridMain.SelectedTags<ClaimSendQueueItem>().Select(x => x.ClaimNum).ToList();
 			if(!ClaimL.ConfirmMayBeWithPayer(listClaimNumsSelected,out List<long> listClaimNumsWarned,isOthersStay:true)) {
 				if(listClaimNumsWarned.Count>0) {
@@ -727,38 +729,36 @@ namespace OpenPmsDental{
 			FillGrid(true);
 		}
 
-		///<summary>Fills grid with updated information, unless all of the selected claims are marked NoBillIns and none of them were deleted.</summary>
-		private void RefreshAndValidateSelections() {
-			List<ClaimSendQueueItem> listClaimSendQueueItems=new List<ClaimSendQueueItem>();//List of claims needing to be validated.
-			//List of claimNums to fetch new ClaimSendQuiteItems
+		///<summary>The selected claims, read again. Those that are not waiting to be sent any more, for example because a colleague sent or printed them since the list was read, leave the
+		///list and the selection, with a message.</summary>
+		private List<ClaimSendQueueItem> RefreshSelections() {
 			List<long> listQueueClaimNums=gridMain.SelectedTags<ClaimSendQueueItem>().Select(x => x.ClaimNum).ToList();
-			ClaimSendQueueItem[] claimSendQueueItemArrayRefreshItems=Claims.GetQueueList(listQueueClaimNums,0,0);
-			int claimAlreadySentCount=0;
-			for(int j=0;j<claimSendQueueItemArrayRefreshItems.Length;j++) {//Loop through all the refreshed ClaimSendQueueItems
-				for(int k=0;k<_claimSendQueueItemArrayQueueAll.Length;k++) {//Loop through all the ClaimSendQueueItems in the grid's main list
-					if(claimSendQueueItemArrayRefreshItems[j].ClaimNum==_claimSendQueueItemArrayQueueAll[k].ClaimNum) {//If you found the matching ClaimSendQueueItem
-						if(_claimSendQueueItemArrayQueueAll[k].ClaimStatus=="S" ||  _claimSendQueueItemArrayQueueAll[k].ClaimStatus=="R") {
-							claimAlreadySentCount++;
-						}
-						else {
-							_claimSendQueueItemArrayQueueAll[k]=claimSendQueueItemArrayRefreshItems[j];//Refresh the claim in the list
-							listClaimSendQueueItems.Add(_claimSendQueueItemArrayQueueAll[k]);//Add to list to be validated again
-						}
-						break;
-					}
-				}
+			if(listQueueClaimNums.Count==0) {
+				return new List<ClaimSendQueueItem>();//without numbers GetQueueList gets all
 			}
-			if(claimAlreadySentCount>0) {
-				MsgBox.Show(this,"WARNING: Some of the selected claims have already been sent or received.  They will be removed from the grid.");
+			List<ClaimSendQueueItem> listClaimSendQueueItems=Claims.GetQueueList(listQueueClaimNums,0,0).ToList();
+			bool isAnyDeleted=listClaimSendQueueItems.Count!=listQueueClaimNums.Count;
+			int countNotWaiting=listClaimSendQueueItems.RemoveAll(x => !x.ClaimStatus.In("W","P"));
+			if(countNotWaiting>0) {
+				MsgBox.Show(this,"WARNING: Some of the selected claims are not waiting to be sent any more.  They were sent, received or held meanwhile, and will be removed from the grid.");
 			}
-			if(claimSendQueueItemArrayRefreshItems.Length!=gridMain.SelectedTags<ClaimSendQueueItem>().Count) {
+			if(isAnyDeleted) {
 				MsgBox.Show(this,"WARNING: One or more claims were deleted from outside this window.  They will be removed from the grid.");
 			}
-			if(listClaimSendQueueItems.Count>0) {//At least one claim still exists
-				ValidateClaims(listClaimSendQueueItems);//Validate refeshed claims, also fills grid
+			if(countNotWaiting>0 || isAnyDeleted) {
+				FillGrid(true);
 			}
-			else {
-				FillGrid(true);//Refresh the grid so that the deleted claims disapear.
+			return listClaimSendQueueItems;
+		}
+
+		///<summary>Fills grid with updated information, unless only paper claims are selected and all of them still wait.</summary>
+		private void RefreshAndValidateSelections() {
+			List<ClaimSendQueueItem> listClaimSendQueueItems=RefreshSelections();
+			for(int i=0;i<_claimSendQueueItemArrayQueueAll.Length;i++) {
+				_claimSendQueueItemArrayQueueAll[i]=listClaimSendQueueItems.Find(x => x.ClaimNum==_claimSendQueueItemArrayQueueAll[i].ClaimNum)??_claimSendQueueItemArrayQueueAll[i];
+			}
+			if(listClaimSendQueueItems.Count>0) {//At least one claim still waits
+				ValidateClaims(listClaimSendQueueItems);//Validate refeshed claims, also fills grid
 			}
 		}
 
@@ -879,7 +879,7 @@ namespace OpenPmsDental{
 			List<ClaimSendQueueItem> listClaimSendQueueItemsSelected=gridMain.SelectedTags<ClaimSendQueueItem>();
 			Cursor=Cursors.WaitCursor;
 			bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
-			List<long> listClaimNumsNotConfirmed=new List<long>();//they may be with the payer, and staff do not send them now
+			List<long> listClaimNumsNotConfirmed=new List<long>();//they may be with the payer, and staff do not send them now; or they were received or sent meanwhile
 			List<ClaimSendQueueItem> listClaimSendQueueItems=ClaimL.SendClaimSendQueueItems(listClaimSendQueueItemsSelected,hqClearinghouseNum,listClaimNumsNotConfirmed);
 			List<long> listClaimNums=new List<long>();
 			for(int i=0;i<listClaimSendQueueItems.Count;i++) {
