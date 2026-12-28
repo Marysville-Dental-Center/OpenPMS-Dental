@@ -1,7 +1,7 @@
 # READS-S3: the Family module compared with `getFamilyModule`
 
 Before piece S3 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the Family module shows today, field by field, against the operation of the specification that will answer it, what was decided about the differences, and what the program has to do.
-Nothing is switched on by this note, and no code came with it.
+Part E says what is built, part F what it cost and what it proved. It is switched off, as all reading through the API is.
 
 **Compared:** the program's `FamilyModules.GetLoadData`, `ControlFamily.cs`, `ControlFamily.Routed.cs` and the data methods they call, at `7f9ef45dc`; `getFamilyModule` of OpenPMS-Dental-API at `733de8a`, with its schemas, the list of events, and the 52 saves that name this screen (`x-screens`). The service's side is what the specification says; its code was not read and nothing was run.
 
@@ -86,10 +86,71 @@ They are fixed with the move, each a deviation with its test, since one release 
 | | Bug | Place |
 |---|---|---|
 | D1 | The social security number is masked by the practice's setting only: a user without `PatientSSNView` sees it. The birth date asks both. **A changed right** | `ControlFamily.FillPatientData`, `FrmPatientSelect` |
-| D2 | A discount plan that insurance replaced is dropped by the data from before the read: the message comes when staff leave or refresh the patient, and until then the screen shows both | `ControlFamily.RefreshModuleData` |
-| D3 | The guardians begin with a comma when the first row is no guardian | `ControlFamily.FillPatientData` |
+| D2 (fixed) | A discount plan that insurance replaced is dropped by the data from before the read: the message comes when staff leave or refresh the patient, and until then the screen shows both | `ControlFamily.RefreshModuleData` |
+| D3 (fixed) | The guardians begin with a comma when the first row is no guardian | `ControlFamily.FillPatientData` |
 | D4 | The menu items View SS# and View DOB, and their handlers, are added again at every refresh. **Fixed ahead of the move** with the Chart's ([READS-CHART](READS-CHART.md), D9) | `ControlFamily.FillPatientData` |
-| D5 | A patient field in the super family's list whose definition is gone would stop the screen: no check for null. Read in the code, not tried | `ControlFamily.GetCellTextSuperFamPatField` |
+| D5 (fixed) | A patient field in the super family's list whose definition is gone would stop the screen: no check for null. The same for the row Super Head when the head's chart is gone | `ControlFamily.GetCellTextSuperFamPatField` |
+
+## E. Built
+
+Switched off (`ApiRouting.IsReadRouted`): until it is on, the module reads the database as before.
+
+| Part | Where |
+|---|---|
+| Any screen that is one question: the session, when it asks, what an event and a save do, what comes with no answer | `OpenPmsDentalBusiness/Api/ApiScreen.cs`, `ApiScreenSession.cs`. The schedule uses the second too |
+| What lies over the content while the answer is on the way | `OpenPmsDental/UI/ScreenNoticePanel.cs`, `ScreenLoadNotice` |
+| The question, and the answer made into the module's rows | `OpenPmsDentalBusiness/Api/Patients/FamilyModuleReads.cs`; what the rows did not have, in `FamilyModules.LoadData` |
+| A line for whoever else calls it | `FamilyModules.GetLoadData` |
+| The module: asks, draws, saves for its screen | `ControlFamily.Reads.cs`, and branches in `ControlFamily.cs` |
+| Viewing a masked number | `Patients.ViewSsn`, `ViewBirthdate` |
+| The pop-ups of the patient come with the module that is on the screen | `FormOpenDental.FillPatientButton`, `ControlFamily.WhenPopupsHere` |
+
+How it behaves:
+
+- **A patient is one call,** with the parts that the practice's display fields and preferences show. The window goes on at once, and no command has the patient before any more. What was drawn stays for 0.15 seconds and takes no click;
+  then the toolbar is off and "Loading..." stands in place of the content. The module asks the database nothing.
+- **Shown again without a change** costs no call. Coming back from another module is an opening, with its line in the audit trail; reading once more (Refresh, an event) is none.
+- **Somebody chosen in one of its lists** is loaded first, and the main window is told then: a row of the super family or of the clones is no whole patient.
+- **A save from the module brings it along:** everything that is saved while a command of the toolbar or a double click runs. No call follows.
+- **What follows the drawing** comes once for each choice of patient, not for each drawing: the dashboard, the workflow history, the repair of a subscription without a plan, a discount plan that ends with insurance.
+- **No answer:** the text says why, and the patient comes as soon as there is an answer. A patient that is shown stays. A deleted patient, and an archived one that this user may not open, leave nobody selected, as before.
+- **The picture** is read from its folder in the background, and not again while it is the same one.
+- **Windows opened from here** that show, change or compare the patient read the patient for themselves (part C). They still read the database: they move with their own areas.
+
+**Before it is switched on:** program links have to use `getPatientForProgramLink` (B2). Until then the toolbar's links read the patient from the database.
+
+**One difference on purpose:** a hidden birth date is xx/xx/xxxx for everybody; made from the date itself, it tells by its length that day and month have one digit.
+
+Tests: `OpenPmsApiTests/FamilyModuleTests` (the module itself: the same lists, colors, toolbar and picture both ways, to the pixel; every row column by column; no question to the database; what works while a patient is on the way; D2, D3,
+D5), `FamilyScreenTests` (calls, openings, events, saves, no answer, another user, masks, a part that is missing), and "Family, change of patient" of `ReadBudgets.tsv` in `FamilyScreens`.
+
+## F. The measure
+
+What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for, as [for the day of the schedule](READS-S2.md#g-the-measure) and with the same limits: the stand-in answers at once, and drawing is not in the times.
+
+**Times,** taken as for the schedule (`ReadBudgetTests.MeasureScreens`), one patient after another in a family with insurance:
+
+| Screen | Budget, cable / Wi-Fi | Through the API, 0.3 / 3 / 10 ms delay | From the database, 0.3 / 3 / 10 ms delay |
+|---|---|---|---|
+| Family, change of patient | 50 / 100 ms, 1 call | 3 / 5 / 12 ms, 1 call | 28 / 134 / 406 ms |
+
+**Methods and values.** 33 reading methods answer the module today: 23 in `FamilyModules.GetLoadData` and 10 that `ControlFamily` calls for itself (discharge date, pending insurance, history of procedures and claim procedures with its dates, the super family's head, clones, employer, carrier, pop-ups). One operation replaces them.
+`EveryRow_IsTheSame_ColumnByColumn` compares more than 800 values of three patients in every column that is served, and the module itself is compared both ways to the pixel.
+
+**Differences found so far,** by reading the code and by comparing with the stand-in:
+
+| Kind | How many |
+|---|---|
+| The API's: a fact that was missing or not described (A) | 9, all in its specification since |
+| Decisions (B) | 4 |
+| The program's own faults (D) | 5; three are fixed here |
+
+**What building it changed in the first screen:** the two share the session, the way an answer is asked for, and the text in place of the content. That text was 1.5 times too large on a monitor at 150%, in both.
+
+**Time spent on the program's side,** by the AI assistant that built it, from the first reading to the last picture: 0.5 hours of work and 2.2 hours of waiting for 5 builds and 11 runs of tests, most of it for the one place where tests run one at a time.
+The comparison (A to D), the specification and the service came before, or elsewhere, and are not in it.
+
+**Not known yet,** because it needs the trial with the service: the differences on the same data in both, and how many rounds it takes until there is none.
 
 ## Slow today, or read twice
 

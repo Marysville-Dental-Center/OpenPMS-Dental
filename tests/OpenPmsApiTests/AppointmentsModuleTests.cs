@@ -118,7 +118,7 @@ namespace OpenPmsApi.Tests {
 					Practice=new PeriodPractice(Kit.Server,Kit.Api);
 					ApiEventStream apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
 					apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
-					AppointmentPeriodSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(apiEventStream);
+					ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(apiEventStream);
 					PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
 					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
 					foreach(Appointment appointment in _dictAppointments.Values) {
@@ -186,7 +186,7 @@ namespace OpenPmsApi.Tests {
 
 			public void Dispose() {
 				_form.Dispose();
-				AppointmentPeriodSurroundings.FuncGetStreamOverride=null;
+				ApiScreenSurroundings.FuncGetStreamOverride=null;
 				PracticeClock.FuncGetPracticeTimeOverride=null;
 				ApiRouting.FuncIsReadRoutedOverride=null;
 				Kit?.Dispose();

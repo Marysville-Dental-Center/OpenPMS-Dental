@@ -13,6 +13,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<LoadData>(MethodBase.GetCurrentMethod(),patNum,doCreateSecLog);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-S3
+				return Api.PatientsArea.FamilyModuleReads.GetLoadData(patNum,doCreateSecLog);
+			}
 			LoadData data=new LoadData();
 			data.Fam=Patients.GetFamily(patNum);
 			data.Pat=data.Fam.GetPatient(patNum);
@@ -106,6 +109,76 @@ namespace OpenPmsDentalBusiness {
 			public Patient ResponsibleParty;
 			public List<PatientLink> ListMergeLinks;
 			public DiscountPlanSub DiscountPlanSub;
+			#region Only from the OpenPMS API (READS-S3); null when the module reads it itself
+			///<summary>By ordinal.</summary>
+			public List<InsPending> ListInsPendings;
+			///<summary>The dates of the Insurance History rows that have any.</summary>
+			public List<InsHistDatesRow> ListInsHistDates;
+			///<summary>MinValue: none.</summary>
+			public DateTime? DischargeDate;
+			///<summary>Names only: those outside the family whom the screen names, as a subscriber, a guardian, the responsible party or the head of the super family.</summary>
+			public List<Patient> ListPatientsOther;
+			///<summary>One for each member of the family. A birth date can be hidden from the user, who sees the age all the same.</summary>
+			public List<MemberAge> ListAges;
+			///<summary>Of the plans in ListInsPlans.</summary>
+			public List<Carrier> ListCarriers;
+			public List<Employer> ListEmployers;
+			#endregion
+
+			///<summary>Somebody whom the screen names: of the family, else of the others in the answer, else from the database. Never null: without a name when the patient is gone.</summary>
+			public Patient GetPatientNamed(long patNum) {
+				Patient patient=Fam.GetPatient(patNum);
+				if(patient!=null) {
+					return patient;
+				}
+				return ListPatientsOther==null ? Family.GetLim(patNum) : ListPatientsOther.Find(x => x.PatNum==patNum)??new Patient();
+			}
+
+			///<summary>As PatientLogic.DateToAgeString says it.</summary>
+			public string GetAgeText(Patient patient) {
+				if(ListAges==null) {
+					return PatientLogic.DateToAgeString(patient.Birthdate,patient.DateTimeDeceased);
+				}
+				MemberAge memberAge=ListAges.Find(x => x.PatNum==patient.PatNum);
+				return memberAge==null || memberAge.Years<0 ? "" : PatientLogic.GetAgeText(memberAge.Years,memberAge.Months);
+			}
+
+			///<summary>There is a birth date, and the answer is without it.</summary>
+			public bool IsBirthdateLeftOut(Patient patient) {
+				return patient.Birthdate.Year<1880 && ListAges!=null && ListAges.Exists(x => x.PatNum==patient.PatNum && x.Years>=0);
+			}
+
+			///<summary>As InsHistDates.GetDatesText; "" for a row without a date.</summary>
+			public string GetInsHistText(long patPlanNum,string key) {
+				InsHistDatesRow insHistDatesRow=ListInsHistDates.Find(x => x.PatPlanNum==patPlanNum && x.Key==key);
+				return insHistDatesRow==null ? "" : string.Join(", ",insHistDatesRow.ListDates.Select(x => x.ToShortDateString()));
+			}
+
+			public string GetEmployerName(long employerNum) {
+				return ListEmployers==null ? Employers.GetName(employerNum) : ListEmployers.Find(x => x.EmployerNum==employerNum)?.EmpName??"";
+			}
+
+			public string GetCarrierName(InsPlan insPlan) {
+				return ListCarriers==null ? Carriers.GetCarrier(insPlan.CarrierNum).CarrierName : ListCarriers.Find(x => x.CarrierNum==insPlan.CarrierNum)?.CarrierName??"";
+			}
+		}
+
+		[Serializable]
+		public class MemberAge {
+			public long PatNum;
+			///<summary>-1: none.</summary>
+			public int Years;
+			public int Months;
+		}
+
+		///<summary>One row of Insurance History for one coverage.</summary>
+		[Serializable]
+		public class InsHistDatesRow {
+			public long PatPlanNum;
+			///<summary>InsHistCategory.Key</summary>
+			public string Key;
+			///<summary>The last and the one before it.</summary>
+			public List<DateTime> ListDates;
 		}
 	}
 }

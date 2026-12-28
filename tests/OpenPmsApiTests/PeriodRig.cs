@@ -21,81 +21,25 @@ using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
 	///<summary>getAppointmentPeriod, over the appointments that a FakeSetupListsApi stores as documents; also inside the answer of a save that names it.</summary>
-	internal sealed class PeriodPractice {
+	internal sealed class PeriodPractice:ScreenPractice {
 		private const string PATH="/api/v1/appointments/Period";
-		private static readonly JsonSerializerOptions _jsonSerializerOptions=new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=JsonIgnoreCondition.Never };
 		private readonly FakeSetupListsApi _fakeSetupListsApi;
-		private readonly FakeApiServer _fakeApiServer;
-		private long _num=100;
-		private int _countReading;
-		///<summary>While set, the answers for the schedule wait for it.</summary>
-		public volatile ManualResetEventSlim? HoldReads;
-		public volatile bool IsDown;
 		///<summary>The parts of the answer beside the appointments and their patients, by name.</summary>
 		public Dictionary<string,JsonNode> DictParts { get; }=new Dictionary<string,JsonNode> { ["Schedules"]=new JsonArray() };
 		///<summary>The facts of an appointment beside its columns.</summary>
 		public Func<long,AppointmentInPeriod> FuncGetFacts=_ => new AppointmentInPeriod();
 		public Func<long,AppointmentPeriodPatient> FuncGetPatient=patNum => new AppointmentPeriodPatient { PatNum=patNum,LName="Sampleton",FName="Sam" };
 
-		public PeriodPractice(FakeApiServer fakeApiServer,FakeSetupListsApi fakeSetupListsApi) {
-			_fakeApiServer=fakeApiServer;
+		public PeriodPractice(FakeApiServer fakeApiServer,FakeSetupListsApi fakeSetupListsApi):base(fakeApiServer) {
 			_fakeSetupListsApi=fakeSetupListsApi;
-			fakeApiServer.AsOf="s1.100";
-			fakeApiServer.FuncRaw=Answer;
-			fakeApiServer.FuncScreen=MakeScreen;
 		}
 
-		public long Num => Interlocked.Read(ref _num);
-		public bool IsReading => Volatile.Read(ref _countReading)>0;
-
-		///<summary>Something was changed; its number.</summary>
-		public long Change() {
-			long num=Interlocked.Increment(ref _num);
-			_fakeApiServer.AsOf="s1."+num.ToString(CultureInfo.InvariantCulture);
-			return num;
+		protected override bool IsOfScreen(string path) {
+			return path==PATH;
 		}
 
-		private FakeRawAnswer? Answer(RecordedRequest recordedRequest) {
-			string[] arrayParts=recordedRequest.PathAndQuery.Split('?');
-			if(recordedRequest.Method!="GET" || arrayParts[0]!=PATH) {
-				return null;
-			}
-			Interlocked.Increment(ref _countReading);
-			try {
-				HoldReads?.Wait(TimeSpan.FromSeconds(20));
-				if(IsDown) {
-					return new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now.\",\"status\":503}") };
-				}
-				string asOf="s1."+Num.ToString(CultureInfo.InvariantCulture);
-				JsonObject days=MakeDays(arrayParts[1],0);
-				string eTag=FakeSetupListsApi.ETagOf(days);
-				bool isUnchanged=recordedRequest.GetHeader("If-None-Match")==eTag;
-				return new FakeRawAnswer { Status=isUnchanged ? 304 : 200,Body=isUnchanged ? new byte[0] : Encoding.UTF8.GetBytes(days.ToJsonString()),
-					DictHeaders=new Dictionary<string,string> { ["Openpms-As-Of"]=asOf,["ETag"]=eTag } };
-			}
-			finally {
-				Interlocked.Decrement(ref _countReading);
-			}
-		}
-
-		private string? MakeScreen(string header,RecordedRequest recordedRequest,string bodySaved) {
-			long aptNumSaved=bodySaved=="" ? 0 : (long?)(JsonNode.Parse(bodySaved)!["Appointment"]?["AptNum"])??0;
-			JsonObject days=MakeDays(header.Split('?')[1],aptNumSaved);
-			return new JsonObject { ["Operation"]=header.Split('?')[0],["Result"]="There",["AsOf"]="s1."+Num.ToString(CultureInfo.InvariantCulture),["ETag"]=FakeSetupListsApi.ETagOf(days),["Body"]=days }
-				.ToJsonString();
-		}
-
-		///<summary>With its members that are null, as the API sends them.</summary>
-		public static JsonObject ToNode(object value) {
-			return JsonSerializer.SerializeToNode(value,value.GetType(),_jsonSerializerOptions)!.AsObject();
-		}
-
-		public static Dictionary<string,string> ReadQuery(string query) {
-			return query.Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0],x => Uri.UnescapeDataString(x[1]));
-		}
-
-		private JsonObject MakeDays(string query,long aptNumSaved) {
-			Dictionary<string,string> dictQuery=ReadQuery(query);
+		protected override JsonObject Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
+			long aptNumSaved=(long?)jsonObjectSaved?["Appointment"]?["AptNum"]??0;
 			HashSet<string> hashSetPinned=dictQuery.GetValueOrDefault("PinnedAptNums","").Split(',').Select(x => x==ApiNamedScreen.KEY_SAVED ? aptNumSaved.ToString(CultureInfo.InvariantCulture) : x).ToHashSet();
 			JsonArray jsonArrayAppointments=new JsonArray();
 			HashSet<long> hashSetPatNums=new HashSet<long>();
@@ -151,7 +95,7 @@ namespace OpenPmsApi.Tests {
 			Practice=new PeriodPractice(Kit.Server,Kit.Api);
 			Stream=new ApiEventStream((x,y) => throw new InvalidOperationException(),Clock,isPosition:true,_ => { });
 			Stream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.UnixEpoch),out _);
-			Screen=new AppointmentPeriodScreen(new AppointmentPeriodSurroundings {
+			Screen=new AppointmentPeriodScreen(new ApiScreenSurroundings {
 				FuncGetStream=async cancellationToken => {
 					await System.Threading.Tasks.Task.Yield();
 					Interlocked.Increment(ref CountOpened);

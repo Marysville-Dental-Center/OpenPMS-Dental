@@ -11,35 +11,10 @@ using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
-	///<summary>What the schedule needs of the program around it; a test gives its own.</summary>
-	public sealed class AppointmentPeriodSurroundings {
-		///<summary>The sign-in's event stream; opens the session first when it is not open. Off the window's thread. Throws ApiException.</summary>
-		public Func<CancellationToken,Task<ApiEventStream>> FuncGetStream { get; set; }=GetStreamAsync;
-		///<summary>Which sign-in it is: what was shown to one user is not kept for the next.</summary>
-		public Func<long> FuncGetSignIn { get; set; }=ApiConnection.GetGenerationSignIn;
-		///<summary>The practice's; known once the session is open.</summary>
-		public Func<TimeZoneInfo> FuncGetTimeZone { get; set; }=PracticeClock.GetTimeZone;
-		public TimeProvider TimeProvider_ { get; set; }=TimeProvider.System;
-		///<summary>Control.BeginInvoke. What it is given runs later on the window's thread, never at once.</summary>
-		public Action<Action> ActionInvoke { get; set; }=x => x();
-
-		///<summary>Tests only: in place of the program's own session and stream.</summary>
-		public static Func<CancellationToken,Task<ApiEventStream>>? FuncGetStreamOverride { get; set; }
-
-		private static async Task<ApiEventStream> GetStreamAsync(CancellationToken cancellationToken) {
-			if(FuncGetStreamOverride!=null) {
-				return await FuncGetStreamOverride(cancellationToken).ConfigureAwait(false);
-			}
-			await ApiConnection.GetSessionAsync(cancellationToken).ConfigureAwait(false);
-			return ApiConnection.GetEvents()??throw ApiRowValues.MakeInvalidAnswer(ApiEventStream.OperationId,"the event stream");
-		}
-	}
-
 	///<summary>All methods are called on the window's thread, and it calls the window there.</summary>
 	public sealed class AppointmentPeriodScreen:IDisposable {
-		///<summary>With nothing to show and no session: how long until it is tried again.</summary>
-		private static readonly TimeSpan _timeSpanOpenAgain=TimeSpan.FromSeconds(5);
-		private readonly AppointmentPeriodSurroundings _surroundings;
+		private readonly ApiScreenSurroundings _surroundings;
+		private readonly ApiScreenSession _apiScreenSession;
 		private readonly Action<AppointmentPeriodData> _actionDraw;
 		private readonly Action<ScreenLoadState,Exception?> _actionState;
 		///<summary>In their order: one that waits for an appointment keeps those after it waiting.</summary>
@@ -48,11 +23,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		private volatile AppointmentPeriodQuestion? _question;
 		///<summary>The question whose answer is shown. The version of an answer is sent only with the same question.</summary>
 		private volatile AppointmentPeriodQuestion? _questionShown;
-		private ApiEventStream? _apiEventStream;
 		private ApiScreenRefresh<AppointmentPeriodData>? _apiScreenRefresh;
-		private CancellationTokenSource? _cancellationTokenSourceOpen;
-		private ITimer? _timerOpen;
-		private long _signIn;
 		private bool _isPaused;
 		private bool _isDisposed;
 
@@ -71,11 +42,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		///<param name="actionDraw">Draws an answer. It must not save or wait for a thread: what comes after the drawing goes through WhenShown.</param>
 		///<param name="actionState">Gets each new state after the drawing, and for Failed why. Failed only when nothing of these days is shown; what is shown stays.</param>
-		public AppointmentPeriodScreen(AppointmentPeriodSurroundings appointmentPeriodSurroundings,Action<AppointmentPeriodData> actionDraw,Action<ScreenLoadState,Exception?> actionState) {
-			_surroundings=appointmentPeriodSurroundings;
+		public AppointmentPeriodScreen(ApiScreenSurroundings apiScreenSurroundings,Action<AppointmentPeriodData> actionDraw,Action<ScreenLoadState,Exception?> actionState) {
+			_surroundings=apiScreenSurroundings;
 			_actionDraw=actionDraw;
 			_actionState=actionState;
-			_signIn=appointmentPeriodSurroundings.FuncGetSignIn();
+			_apiScreenSession=new ApiScreenSession(apiScreenSurroundings,"The schedule",BeginRefresh,x => SetState(ScreenLoadState.Failed,x),() => !_isPaused && _apiScreenRefresh==null);
 		}
 
 		public ScreenLoadState State { get; private set; }
@@ -89,7 +60,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public IApiSavedScreen? Saved => _apiScreenRefresh;
 
 		///<summary>Somebody else signed in since: what the window still shows is not for them.</summary>
-		public bool IsOfAnotherSignIn => _signIn!=_surroundings.FuncGetSignIn();
+		public bool IsOfAnotherSignIn => _apiScreenSession.IsOfAnotherSignIn;
 
 		///<summary>Shows what the question asks. The same question as before costs no call unless something changed meanwhile; isAnew (Refresh) asks in any case. Other days give up what was asked for the
 		///days before. Other appointments on the pinboard leave the day as it is while they are asked for, and cost nothing when their rows are here already. What waits for an appointment (WhenHere)
@@ -112,7 +83,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				EndRefresh();
 				_question=WithAwaited(appointmentPeriodQuestion,x => true);
 				SetState(ScreenLoadState.Loading,null);
-				Begin();
+				_apiScreenSession.Open();
 				return;
 			}
 			HashSet<long> hashSetPinnedHere=questionBefore.PinnedAptNums.ToHashSet();
@@ -124,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(_apiScreenRefresh==null) {//the session is being opened, or could not be
 				if(isAnew && State==ScreenLoadState.Failed) {
 					SetState(ScreenLoadState.Loading,null);
-					Begin();
+					_apiScreenSession.Open();
 				}
 				return;
 			}
@@ -185,67 +156,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return question.WithPinned(Array.Empty<long>()).Equals(questionOther.WithPinned(Array.Empty<long>()));
 		}
 
-		#region The session
-		private void Begin() {
-			if(_apiEventStream!=null) {
-				BeginRefresh();
-				return;
-			}
-			if(_cancellationTokenSourceOpen!=null) {
-				return;//on its way; it then asks for the days chosen last
-			}
-			StopTimer();
-			CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
-			_cancellationTokenSourceOpen=cancellationTokenSource;
-			CancellationToken cancellationToken=cancellationTokenSource.Token;
-			System.Threading.Tasks.Task.Run(async () => {
-				ApiEventStream? apiEventStream=null;
-				Exception? exception=null;
-				try {
-					apiEventStream=await _surroundings.FuncGetStream(cancellationToken).ConfigureAwait(false);
-				}
-				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the window is told
-					exception=ex;
-				}
-				Invoke(() => Opened(cancellationTokenSource,apiEventStream,exception));
-			});
-		}
-
-		private void Opened(CancellationTokenSource cancellationTokenSource,ApiEventStream? apiEventStream,Exception? exception) {
-			if(_cancellationTokenSourceOpen!=cancellationTokenSource) {//given up
-				return;
-			}
-			_cancellationTokenSourceOpen=null;
-			cancellationTokenSource.Dispose();
-			if(apiEventStream!=null) {
-				_apiEventStream=apiEventStream;
-				BeginRefresh();
-				return;
-			}
-			ApiLog.Write("The schedule: no session: "+(exception is ApiException apiException ? apiException.ToLogLine() : exception?.GetType().Name));
-			SetState(ScreenLoadState.Failed,exception);
-			_timerOpen=_surroundings.TimeProvider_.CreateTimer(x => Invoke(OpenAgain),null,_timeSpanOpenAgain,Timeout.InfiniteTimeSpan);
-		}
-
-		private void OpenAgain() {
-			if(_timerOpen==null || _isDisposed) {
-				return;
-			}
-			StopTimer();
-			if(!_isPaused && _apiScreenRefresh==null) {
-				Begin();//the reason stays in the window until there is an answer
-			}
-		}
-
-		private void StopTimer() {
-			_timerOpen?.Dispose();
-			_timerOpen=null;
-		}
-		#endregion The session
-
 		private void BeginRefresh() {
 			AppointmentPeriodQuestion question=_question!;
-			ApiEventStream apiEventStream=_apiEventStream!;
+			ApiEventStream apiEventStream=_apiScreenSession.Stream!;
 			TimeZoneInfo timeZoneInfo=_surroundings.FuncGetTimeZone();
 			ApiScreenRefresh<AppointmentPeriodData>? apiScreenRefresh=null;
 			apiScreenRefresh=new ApiScreenRefresh<AppointmentPeriodData>(
@@ -281,7 +194,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			_questionShown=null;//should the drawing fail
 			Shown=appointmentPeriodData;
-			_actionDraw(appointmentPeriodData);
+			try {
+				_actionDraw(appointmentPeriodData);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//half a drawing is not left without a word
+				SetState(ScreenLoadState.Failed,ex);
+				throw;//for the log
+			}
 			_questionShown=appointmentPeriodData.Question;
 			SetState(ScreenLoadState.Shown,null);
 			if(_listFollowers.Count>0) {
@@ -321,20 +240,6 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			_actionState(screenLoadState,exception);
 		}
 
-		///<summary>From any thread.</summary>
-		private void Invoke(Action action) {
-			try {
-				_surroundings.ActionInvoke(() => {
-					if(!_isDisposed) {
-						action();
-					}
-				});
-			}
-			catch(Exception ex) when(ex is InvalidOperationException) {//ObjectDisposedException too
-				ApiLog.Write("The schedule was closed before its session was open.");
-			}
-		}
-
 		private void EndRefresh() {
 			_apiScreenRefresh?.Dispose();
 			_apiScreenRefresh=null;
@@ -344,17 +249,14 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>The sign-in is over, and its stream with it.</summary>
 		private void End() {
 			EndRefresh();
-			StopTimer();
-			_cancellationTokenSourceOpen?.Cancel();
-			_cancellationTokenSourceOpen=null;
-			_apiEventStream=null;
+			_apiScreenSession.End();
 			Shown=null;
-			_signIn=_surroundings.FuncGetSignIn();
 		}
 
 		public void Dispose() {
 			_isDisposed=true;
 			End();
+			_apiScreenSession.Dispose();
 			_listFollowers.Clear();
 		}
 	}

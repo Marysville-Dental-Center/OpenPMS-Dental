@@ -29,6 +29,27 @@ namespace OpenPmsDentalBusiness {
 			SecurityLogs.MakeLogEntry(EnumPermType.PatientDOBView,patNum,"Date of birth unmasked in "+GetPlaceWords(fieldViewPlace));
 		}
 
+		///<summary>READS-S3: writes the line and answers the number as it is stored. ssn: what this computer has, which is all while the patients are read from the database; through the OpenPMS API it
+		///has a mask, and the API answers the number with the line. Throws as LogSsnView.</summary>
+		public static string ViewSsn(long patNum,string ssn,PatientImports.FieldViewPlace fieldViewPlace) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {
+				return PatientImports.ShowField(patNum,isSsn:true,fieldViewPlace).SSN??"";
+			}
+			LogSsnView(patNum,fieldViewPlace);
+			return ssn;
+		}
+
+		///<summary>The same for a birth date.</summary>
+		public static DateTime ViewBirthdate(long patNum,DateTime birthdate,PatientImports.FieldViewPlace fieldViewPlace) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {
+				return PatientImports.ShowField(patNum,isSsn:false,fieldViewPlace).Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue;
+			}
+			LogBirthdateView(patNum,fieldViewPlace);
+			return birthdate;
+		}
+
 		private static string GetPlaceWords(PatientImports.FieldViewPlace fieldViewPlace) {
 			return fieldViewPlace switch {
 				PatientImports.FieldViewPlace.PatientEdit => "Patient Edit",

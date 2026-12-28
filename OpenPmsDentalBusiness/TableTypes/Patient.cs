@@ -258,10 +258,14 @@ namespace OpenPmsDentalBusiness{
 			return (Patient)this.MemberwiseClone();
 		}
 
+		///<summary>READS-S3: the age that the OpenPMS API tells of somebody whose birth date the user may not see, so that the row is without it. Null: none was told.</summary>
+		[XmlIgnore, JsonIgnore]
+		public int? AgeTold { get; set; }
+
 		///<summary>Calculated from birthdate.</summary>
 		public int Age {
 			get {
-				_age=Patients.DateToAge(Birthdate);
+				_age=Birthdate.Year<1880 && AgeTold!=null ? AgeTold.Value : Patients.DateToAge(Birthdate);
 				return _age;
 			}
 			set {//for backwards cvompatibility

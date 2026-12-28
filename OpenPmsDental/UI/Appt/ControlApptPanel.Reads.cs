@@ -65,14 +65,7 @@ namespace OpenPmsDental.UI {
 			if(!IsContentOld || (_screenLoadNoticeKind==ScreenLoadNoticeKind.Waiting && _isPictureWeekly==IsWeeklyView)) {
 				return;
 			}
-			g.Clear(UiTheme.Surface);//a rectangle would be smoothed at its edges, and the picture would show through there
-			if(_textNotice=="") {
-				return;
-			}
-			using Font font=new Font(UiTheme.FontBody.FontFamily,LayoutManager.Scale(UiTheme.FontBody.SizeInPoints));
-			int pad=LayoutManager.Scale(24);
-			Rectangle rectangle=new Rectangle(pad,pad,Math.Max(1,Width-2*pad),Math.Max(1,Height-2*pad));
-			TextRenderer.DrawText(g,_textNotice,font,rectangle,UiTheme.Text,TextFormatFlags.HorizontalCenter|TextFormatFlags.Top|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);
+			ScreenNoticePanel.Draw(g,Size,_textNotice,LayoutManager);
 		}
 
 		///<summary>Whether a row of TableAppointments is of these days. The appointments on the pinboard are in the table too, whatever their day: they are no part of a day's production, of the

@@ -4867,7 +4867,8 @@ namespace OpenPmsDentalBusiness {
 				stringSSN=stringSSN.Substring(stringSSN.Length-4,4).PadLeft(stringSSN.Length,'x');
 			}
 			//Apply the US SSN format of xxx-xx-xxxx when the culture is US, and only containted digits before masking.
-			if(CultureInfo.CurrentCulture.Name.EndsWith("US") && stringSSN.Length==9 && patSSN.All(char.IsDigit)) {
+			//READS-S3: a number that the OpenPMS API masked (xxxxx1234) is one of nine digits too.
+			if(CultureInfo.CurrentCulture.Name.EndsWith("US") && stringSSN.Length==9 && (patSSN.All(char.IsDigit) || (patSSN.StartsWith("xxxxx",StringComparison.Ordinal) && patSSN.Skip(5).All(char.IsDigit)))) {
 				stringSSN=stringSSN.Substring(0,3)+"-"+stringSSN.Substring(3,2)+"-"+stringSSN.Substring(5,4);
 			}
 			return stringSSN;
@@ -4906,6 +4907,12 @@ namespace OpenPmsDentalBusiness {
 		public static string GetSSNToStore(string ssn,string ssnStored) {
 			Meth.NoCheckMiddleTierRole();
 			return IsSSNMasked(ssn,ssnStored) ? ssnStored : ssn;
+		}
+
+		///<summary>READS-S3: how a hidden birth date is drawn that nobody told this computer (xx/xx/xxxx).</summary>
+		public static string GetBirthdateMask() {
+			Meth.NoCheckMiddleTierRole();
+			return DOBFormatHelper(new DateTime(2000,10,10),true);
 		}
 
 		///<summary>Whether this is a birth date hidden as DOBFormatHelper hides it (xx/xx/xxxx), all of it or a part (xx/xx/1980).</summary>

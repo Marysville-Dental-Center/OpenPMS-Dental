@@ -1,0 +1,587 @@
+// READS-S3 (docs/specs/api-reads.md, section 15; docs/port-notes/READS-S3.md): the Family module itself, with a scratch database and the stand-in of the API: a patient looks the same, cell by cell, read from
+// either; no question goes to the database; while a patient is on the way nothing can be done with the one before; what follows a choice comes after the drawing. And the module's own faults (part D), on
+// both ways. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Forms;
+using BPROCTests;
+using CodeBase;
+using DataConnectionBase;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using DiscountPlan=OpenPmsDentalBusiness.DiscountPlan;
+using DiscountPlanSub=OpenPmsDentalBusiness.DiscountPlanSub;
+using Interval=OpenPmsDentalBusiness.Interval;
+using Patient=OpenPmsDentalBusiness.Patient;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class FamilyModuleTests {
+		private static readonly string[] _arrayGrids=new[] { "gridPat","gridFamily","gridRecall","gridIns","gridSuperFam","gridPatientClones" };
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static string? _skipReason;
+		private static string _folderTemp="";
+		private static FamilyDb _familyDb=null!;
+
+		#region The practice
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!Prefs.DictIsNull()) {
+				Prefs.ClearCache();//the tests without a database may have filled it with a few values
+			}
+			_folderTemp=Directory.CreateTempSubdirectory("OpmsFamily").FullName;
+			LocalWindowSizes.PathOverride=Path.Combine(_folderTemp,"WindowSizes.txt");//not this computer's own
+			ScratchDb.Create(_dbName);
+			Cache.Refresh(InvalidType.AllLocal);
+			_familyDb=FamilyDb.Fill();
+			AddPicture();
+		}
+
+		///<summary>In an image folder of the test's own.</summary>
+		private static void AddPicture() {
+			string folder=Path.Combine(_folderTemp,"Images");
+			foreach(char letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+				Directory.CreateDirectory(Path.Combine(folder,letter.ToString()));
+			}
+			string folderPatient=Path.Combine(folder,"S",_familyDb.Anna.ImageFolder);
+			Directory.CreateDirectory(folderPatient);
+			Prefs.UpdateString(PrefName.DocPath,folder);
+			using(Bitmap bitmap=new Bitmap(60,40)) {
+				using Graphics g=Graphics.FromImage(bitmap);
+				g.Clear(Color.SeaGreen);
+				bitmap.Save(Path.Combine(folderPatient,"picture.png"));
+			}
+			Def def=Defs.GetDefsForCategory(DefCat.ImageCats,true).FirstOrDefault(x => x.ItemValue.Contains("P"))!;
+			OpenPmsDentalBusiness.Crud.DocumentCrud.Insert(new Document { PatNum=_familyDb.Anna.PatNum,DocCategory=def.DefNum,FileName="picture.png",Description="Sample",DateCreated=new DateTime(2026,1,2),
+				ImgType=ImageType.Photo });
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+				LocalWindowSizes.PathOverride=null;
+				Directory.Delete(_folderTemp,recursive:true);
+			}
+			Prefs.ClearCache();//the other tests of this assembly have no database
+			Security.CurUser=null;
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+		}
+		#endregion The practice
+
+		#region The rig
+		///<summary>The module in a window far off the screen, with both ways to read.</summary>
+		private sealed class ModuleRig:IDisposable {
+			private readonly Form _form=new Form { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false,ClientSize=new Size(1500,900) };
+			private readonly bool _isApi;
+			private readonly Dictionary<long,FamilyFacts> _dictFacts=new Dictionary<long,FamilyFacts>();
+			public readonly ControlFamily Module=new ControlFamily { Dock=DockStyle.Fill };
+			public readonly PatientsKit? Kit;
+			public readonly FamilyPractice? Practice;
+			///<summary>What the module told the main window, in order.</summary>
+			public readonly List<string> ListTold=new List<string>();
+
+			public ModuleRig(bool isApi) {
+				_isApi=isApi;
+				ScratchDb.Connect(_dbName);
+				if(isApi) {
+					foreach(Patient patient in new[] { _familyDb.Anna,_familyDb.Ben,_familyDb.Dora,_familyDb.Clone,_familyDb.Olga }) {
+						_dictFacts[patient.PatNum]=_familyDb.GetFacts(patient.PatNum);//while the program still reads the database
+					}
+					Document document=Documents.GetPatPictFromDb(_familyDb.Anna.PatNum);
+					_dictFacts[_familyDb.Anna.PatNum].Picture=new ApiDocument { DocNum=document.DocNum,PatNum=document.PatNum,DocCategory=document.DocCategory,FileName=document.FileName,ImgType=document.ImgType.ToString() };
+					Kit=new PatientsKit();
+					ApiRouting.FuncIsRoutedOverride=x => false;
+					Practice=new FamilyPractice(Kit.Server) { FuncGetFacts=x => _dictFacts.GetValueOrDefault(x) };
+					ApiEventStream apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
+					apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
+					ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(apiEventStream);
+					PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients;
+				}
+				Security.CurUser=null;//the kit's is not in the database
+				Cache.Refresh(InvalidType.Security);
+				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
+				GlobalFormOpenDental.EventPatientSelected+=PatientSelected;
+				Module.ModuleRefreshed+=(sender,patNum) => ListTold.Add("refreshed "+GetName(patNum));
+				_form.Controls.Add(Module);
+				_form.Show();
+				Module.InitializeOnStartup();
+			}
+
+			private static string GetName(long patNum) {
+				return patNum==0 ? "nobody" : new[] { _familyDb.Anna,_familyDb.Ben,_familyDb.Dora,_familyDb.Clone,_familyDb.Olga,_familyDb.Merged }.First(x => x.PatNum==patNum).FName;
+			}
+
+			private void PatientSelected(object? sender,PatientSelectedEventArgs e) {
+				ListTold.Add("selected "+GetName(e.Patient_.PatNum));
+			}
+
+			public FamilyFacts FactsOf(Patient patient) => _dictFacts[patient.PatNum];
+
+			private object? GetField(string field) => typeof(ControlFamily).GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(Module);
+
+			public Patient? Shown => (Patient?)GetField("_patient");
+			public ScreenNoticePanel? Notice => (ScreenNoticePanel?)GetField("_screenNoticePanel");
+			public GridOD Grid(string name) => (GridOD)GetField(name)!;
+
+			public void WaitUntil(Func<bool> func,string what) {
+				DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
+				while(!func()) {
+					Assert.IsTrue(DateTime.Now<dateTimeEnd,"Did not happen: "+what);
+					Application.DoEvents();
+					Thread.Sleep(5);
+				}
+			}
+
+			public void Pump(int ms) {
+				DateTime dateTimeEnd=DateTime.Now.AddMilliseconds(ms);
+				while(DateTime.Now<dateTimeEnd) {
+					Application.DoEvents();
+					Thread.Sleep(5);
+				}
+			}
+
+			public void WaitShown() {
+				if(_isApi) {
+					WaitUntil(() => (((ApiScreen<FamilyModuleQuestion,FamilyModuleData>?)GetField("_apiScreenFamily"))?.State??ScreenLoadState.Loading)==ScreenLoadState.Shown && !(bool)GetField("_isAfterAsked")!,"the patient");
+				}
+				Pump(150);//the picture comes in the background
+			}
+
+			public void Show(Patient patient) {
+				Module.ModuleSelected(patient.PatNum);
+				WaitShown();
+			}
+
+			///<summary>Everything the module shows, line by line.</summary>
+			public string GetText() {
+				List<string> listLines=new List<string>();
+				foreach(string grid in _arrayGrids) {
+					GridOD gridOD=Grid(grid);
+					listLines.Add("== "+grid+": "+string.Join(" | ",gridOD.Columns.Select(x => x.Heading)));
+					listLines.AddRange(gridOD.ListGridRows.Select(x => string.Join(" | ",x.Cells.Select(y => y.Text+(y.Bold==YN.Yes ? " (bold)" : "")+(y.ColorText.IsEmpty ? "" : " ("+y.ColorText.Name+")")))));
+					listLines.Add("selected: "+string.Join(",",gridOD.SelectedIndices));
+				}
+				listLines.Add("== toolbar: "+string.Join(" | ",((ToolBarOD)GetField("toolBarMain")!).Buttons.Cast<ODToolBarButton>().Select(x => x.Text+(x.Enabled ? "" : " (off)"))));
+				return string.Join("\n",listLines);
+			}
+
+			public string RowOf(string label) {
+				return Grid("gridPat").ListGridRows.Single(x => x.Cells[0].Text==label).Cells[1].Text;
+			}
+
+			public Bitmap Draw() {
+				Bitmap bitmap=new Bitmap(Module.Width,Module.Height);
+				Module.DrawToBitmap(bitmap,new Rectangle(Point.Empty,Module.Size));
+				return bitmap;
+			}
+
+			public List<string> TakeCalls() {
+				List<string> listCalls=Kit!.Server.GetRequests().Select(x => x.Method+" "+x.PathAndQuery.Split('?')[0].Substring("/api/v1".Length)).ToList();
+				Kit.Server.ClearRequests();
+				return listCalls;
+			}
+
+			public void Click(string grid,int row) {
+				typeof(ControlFamily).GetMethod(grid+"_CellClick",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(Module,new object[] { Module,new ODGridClickEventArgs(0,row,MouseButtons.Left) });
+			}
+
+			public void Dispose() {
+				GlobalFormOpenDental.EventPatientSelected-=PatientSelected;
+				_form.Dispose();
+				ApiScreenSurroundings.FuncGetStreamOverride=null;
+				PracticeClock.FuncGetPracticeTimeOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				Kit?.Dispose();
+			}
+		}
+		#endregion The rig
+
+		#region Both ways
+		///<summary>All six lists with their colors, the toolbar and the picture: a patient with everything, a child, the head of another family, a clone.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APatient_LooksTheSame_FromTheDatabase_AndFromTheApi() {
+			WindowRig.Run(() => {
+				Patient[] arrayPatients=new[] { _familyDb.Anna,_familyDb.Ben,_familyDb.Dora,_familyDb.Clone };
+				List<string>[] arrayTexts=new[] { new List<string>(),new List<string>() };
+				List<Bitmap>[] arrayBitmaps=new[] { new List<Bitmap>(),new List<Bitmap>() };
+				foreach(bool isApi in new[] { false,true }) {
+					using ModuleRig moduleRig=new ModuleRig(isApi);
+					moduleRig.Show(_familyDb.Olga);
+					moduleRig.Draw().Dispose();//the first picture of a process can differ from its own second one
+					moduleRig.Show(arrayPatients[0]);
+					if(isApi) {
+						ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.InsuranceSetup;//as when it is switched on: what is saved is told by the API
+						moduleRig.TakeCalls();
+					}
+					foreach(Patient patient in arrayPatients) {
+						moduleRig.Show(patient);
+						arrayTexts[isApi ? 1 : 0].Add(moduleRig.GetText());
+						arrayBitmaps[isApi ? 1 : 0].Add(moduleRig.Draw());
+					}
+					if(isApi) {
+						CollectionAssert.AreEqual(arrayPatients.Skip(1).Select(x => "GET /familymodules/"+x.PatNum).ToList(),moduleRig.TakeCalls(),"The first is shown already.");
+					}
+				}
+				for(int i=0;i<arrayPatients.Length;i++) {
+					Assert.AreEqual(arrayTexts[0][i],arrayTexts[1][i],arrayPatients[i].FName);
+					Assert.AreEqual("",Compare(arrayBitmaps[0][i],arrayBitmaps[1][i]),arrayPatients[i].FName);
+				}
+				//That it is no comparison of nothing
+				foreach(string text in new[] { "Fictional Dental","Example Works","Sample Mutual","Pending Dental","Ollie","3/14/2025","Sample recall note","Sample school","Referrer","4/5/2026","Sample old value","Ortho" }) {
+					StringAssert.Contains(arrayTexts[1][0],text);
+				}
+				arrayBitmaps.SelectMany(x => x).ToList().ForEach(x => x.Dispose());
+			});
+		}
+
+		private static string Compare(Bitmap bitmapA,Bitmap bitmapB) {
+			int count=0;
+			Rectangle rectangle=Rectangle.Empty;
+			for(int y=0;y<bitmapA.Height;y++) {
+				for(int x=0;x<bitmapA.Width;x++) {
+					if(bitmapA.GetPixel(x,y)!=bitmapB.GetPixel(x,y)) {
+						count++;
+						rectangle=count==1 ? new Rectangle(x,y,1,1) : Rectangle.Union(rectangle,new Rectangle(x,y,1,1));
+					}
+				}
+			}
+			return count==0 ? "" : count+" pixels differ, within "+rectangle;
+		}
+
+		///<summary>Also the columns that the module itself does not show: the windows it opens and the dashboard get these rows. By every public field of the program's row, but those that the API has no
+		///column for.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void EveryRow_IsTheSame_ColumnByColumn() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				List<FamilyModules.LoadData> listLoadDatas=new List<FamilyModules.LoadData>();
+				Patient[] arrayPatients=new[] { _familyDb.Anna,_familyDb.Ben,_familyDb.Dora };
+				foreach(Patient patient in arrayPatients) {
+					FamilyModules.GetLoadData(patient.PatNum,doCreateSecLog:false);//A patient's first reading makes the row of notes, and gives it as made, not as read
+				}
+				listLoadDatas.AddRange(arrayPatients.Select(x => FamilyModules.GetLoadData(x.PatNum,doCreateSecLog:false)));
+				int count=0;
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				for(int i=0;i<arrayPatients.Length;i++) {
+					FamilyModules.LoadData loadData=listLoadDatas[i];
+					FamilyModules.LoadData loadDataApi=FamilyModules.GetLoadData(arrayPatients[i].PatNum,doCreateSecLog:true);
+					void Check<T>(IEnumerable<T> rows,IEnumerable<T> rowsApi,params string[] arrayFields) where T:TableBase {
+						T[] array=rows.Where(x => x!=null).ToArray();
+						T[] arrayApi=rowsApi.Where(x => x!=null).ToArray();
+						Assert.AreEqual(array.Length,arrayApi.Length,typeof(T).Name);
+						FieldInfo[] arrayInfos=typeof(T).GetFields(BindingFlags.Instance|BindingFlags.Public).Where(x => arrayFields.Length==0 ? !OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<T>().NotServed.ContainsKey(x.Name)
+							: arrayFields.Contains(x.Name)).ToArray();
+						for(int j=0;j<array.Length;j++) {
+							foreach(FieldInfo fieldInfo in arrayInfos) {
+								object? value=fieldInfo.GetValue(array[j]);
+								object? valueApi=fieldInfo.GetValue(arrayApi[j]);
+								Assert.AreEqual(value is Interval interval ? interval.ToString() : value,valueApi is Interval intervalApi ? intervalApi.ToString() : valueApi,arrayPatients[i].FName+", "+typeof(T).Name+"."+fieldInfo.Name);
+								count++;
+							}
+						}
+					}
+					Check(loadData.Fam.ListPats,loadDataApi.Fam.ListPats);
+					Check(new[] { loadData.Pat },new[] { loadDataApi.Pat });
+					Check(new[] { loadData.PatNote },new[] { loadDataApi.PatNote });
+					Check(loadData.ListPatPlans,loadDataApi.ListPatPlans);
+					//Of the patient's own coverage; the database's reading has the whole family's
+					Check(loadData.ListPatPlans.Select(x => loadData.ListInsSubs.Find(y => y.InsSubNum==x.InsSubNum)!),loadDataApi.ListInsSubs);
+					Check(loadDataApi.ListInsPlans.Select(x => loadData.ListInsPlans.Find(y => y.PlanNum==x.PlanNum)!),loadDataApi.ListInsPlans);
+					Check(loadData.ListBenefits,loadDataApi.ListBenefits);
+					Check(loadData.ListRecalls,loadDataApi.ListRecalls,typeof(OpenPmsDentalBusiness.Recall).GetFields().Select(x => x.Name).ToArray());
+					Check(loadData.ArrPatFields,loadDataApi.ArrPatFields);
+					Check(loadData.ListRefAttaches,loadDataApi.ListRefAttaches);
+					Check(loadData.ListGuardians,loadDataApi.ListGuardians);
+					Check(loadData.ListPatRestricts,loadDataApi.ListPatRestricts);
+					Check(loadData.SuperFamilyMembers,loadDataApi.SuperFamilyMembers,"PatNum","Guarantor","SuperFamily","LName","FName","MiddleI","Preferred","PatStatus","HasSuperBilling");
+					Check(loadData.SuperFamilyGuarantors,loadDataApi.SuperFamilyGuarantors,"PatNum","Guarantor");
+					Check(loadData.ListPatientsClones,loadDataApi.ListPatientsClones,"PatNum","LName","FName","MiddleI","Preferred","PatStatus","ClinicNum");
+					Check(loadData.ListDefLinksSpecialty,loadDataApi.ListDefLinksSpecialty,"FKey","DefNum","LinkType");
+					Assert.AreEqual(loadData.PayorTypeDesc,loadDataApi.PayorTypeDesc);
+					Assert.AreEqual(loadData.HasPatPict,loadDataApi.HasPatPict);
+					Assert.AreEqual(loadData.ResponsibleParty?.PatNum??0,loadDataApi.ResponsibleParty?.PatNum??0);
+					foreach(Patient patient in loadData.Fam.ListPats) {
+						Assert.AreEqual(PatientLinks.WasPatientMerged(patient.PatNum,loadData.ListMergeLinks),PatientLinks.WasPatientMerged(patient.PatNum,loadDataApi.ListMergeLinks));
+					}
+				}
+				Console.WriteLine("Values compared: "+count);
+				Assert.IsTrue(count>800,"Values compared: "+count);
+			});
+		}
+
+		///<summary>The point of the whole piece: one call, and the window asks the database nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThroughTheApi_ThePatientCostsNoQuestionToTheDatabase() {
+			WindowRig.Run(() => {
+				Assert.IsTrue(GetCommands(isApi:false).Count>20,"The monitor sees today's questions.");
+				List<string> listCommands=GetCommands(isApi:true);
+				Assert.AreEqual(0,listCommands.Count,string.Join("\n",listCommands));
+			});
+		}
+
+		///<summary>What the window's thread asks the database for one patient.</summary>
+		private static List<string> GetCommands(bool isApi) {
+			using ModuleRig moduleRig=new ModuleRig(isApi);
+			moduleRig.Show(_familyDb.Ben);//what is read once per start is read
+			moduleRig.Show(_familyDb.Dora);
+			List<string> listCommands=new List<string>();
+			QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
+			queryMonitor.Fired+=e => {
+				if(e.Tag is DbQueryObj dbQueryObj) {
+					lock(listCommands) {
+						listCommands.Add(dbQueryObj.Command);
+					}
+				}
+			};
+			QueryMonitor.Monitor=queryMonitor;
+			try {
+				moduleRig.Show(_familyDb.Anna);
+			}
+			finally {
+				QueryMonitor.Monitor=null;//this thread's own
+			}
+			return listCommands;
+		}
+		#endregion Both ways
+
+		#region Asking and showing
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhileAPatientIsOnTheWay_NothingWorksOnTheOneBefore_AndTheWindowDoesNotWait() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_familyDb.Anna);
+				moduleRig.ListTold.Clear();
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				moduleRig.Practice!.HoldReads=holdReads;
+				System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+				moduleRig.Module.ModuleSelected(_familyDb.Ben.PatNum);
+				Assert.IsTrue(stopwatch.ElapsedMilliseconds<5000,"It does not wait for the answer: "+stopwatch.ElapsedMilliseconds);
+				Assert.IsNull(moduleRig.Shown,"No command has the patient before any more.");
+				Assert.AreEqual(ScreenLoadNoticeKind.Waiting,moduleRig.Notice!.Kind);
+				Assert.IsTrue(moduleRig.Notice.Visible);
+				Assert.AreEqual(moduleRig.Module.ClientRectangle,moduleRig.Notice.Bounds,"Every click ends on it.");
+				Assert.IsTrue(moduleRig.Grid("gridPat").ListGridRows.Count>0,"The old content stays for the moment.");
+				moduleRig.Pump(700);
+				Assert.AreEqual(ScreenLoadNoticeKind.Loading,moduleRig.Notice.Kind);
+				Assert.AreEqual("Loading...",moduleRig.Notice.Text);
+				Assert.AreEqual(0,moduleRig.Grid("gridPat").ListGridRows.Count);
+				Assert.IsFalse(moduleRig.GetText().Contains("Sampleton",StringComparison.Ordinal));
+				Assert.AreEqual(0,moduleRig.ListTold.Count,string.Join(", ",moduleRig.ListTold));
+				holdReads.Set();
+				moduleRig.WaitShown();
+				Assert.IsFalse(moduleRig.Notice.Visible);
+				Assert.AreEqual(_familyDb.Ben.PatNum,moduleRig.Shown!.PatNum);
+				CollectionAssert.AreEqual(new[] { "refreshed Ben" },moduleRig.ListTold);
+				//No answer at all
+				moduleRig.Practice.HoldReads=null;
+				moduleRig.Practice.IsDown=true;
+				moduleRig.Module.ModuleSelected(_familyDb.Anna.PatNum);
+				moduleRig.WaitUntil(() => moduleRig.Notice.Text.StartsWith("The patient cannot be shown now.",StringComparison.Ordinal),"the reason");
+				Assert.AreEqual(0,moduleRig.Grid("gridPat").ListGridRows.Count);
+				moduleRig.Practice.IsDown=false;
+				moduleRig.WaitShown();
+				Assert.AreEqual(_familyDb.Anna.PatNum,moduleRig.Shown!.PatNum);
+			});
+		}
+
+		///<summary>A row of the super family or of the clones is no whole patient: the main window gets the loaded one, once.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SomebodyChosenInTheModule_IsLoadedFirst_AndThenToldToTheMainWindow() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_familyDb.Anna);
+				moduleRig.TakeCalls();
+				moduleRig.ListTold.Clear();
+				GridOD gridOD=moduleRig.Grid("gridSuperFam");
+				moduleRig.Click("gridSuperFam",gridOD.ListGridRows.FindIndex(x => ((Patient)x.Tag).PatNum==_familyDb.Dora.PatNum));
+				Assert.AreEqual(0,moduleRig.ListTold.Count);
+				moduleRig.WaitShown();
+				CollectionAssert.AreEqual(new[] { "selected Dora","refreshed Dora" },moduleRig.ListTold);
+				CollectionAssert.AreEqual(new[] { "GET /familymodules/"+_familyDb.Dora.PatNum },moduleRig.TakeCalls());
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void RefreshingWhatIsShown_CostsNoCall_AndLeavingAndComingBackIsAnOpening() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.InsuranceSetup;//as when it is switched on: what is saved is told by the API
+				moduleRig.Show(_familyDb.Dora);
+				moduleRig.TakeCalls();
+				moduleRig.Show(_familyDb.Dora);
+				Assert.AreEqual(0,moduleRig.TakeCalls().Count);
+				moduleRig.Module.ModuleUnselected();
+				Assert.IsNull(moduleRig.Shown);
+				Assert.AreEqual(0,moduleRig.Grid("gridPat").ListGridRows.Count);
+				moduleRig.Show(_familyDb.Dora);
+				Assert.AreEqual("",moduleRig.Kit!.Server.GetRequests().Single().GetHeader("Openpms-Background"));
+				moduleRig.Module.ModuleSelected(0);
+				moduleRig.Pump(300);
+				Assert.IsNull(moduleRig.Shown);
+				Assert.IsFalse(moduleRig.Notice!.Visible);
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADeletedPatient_IsSaidAndNotShown_AndAnArchivedOneThatIsRefused_LeavesNobody() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_familyDb.Anna);
+				moduleRig.ListTold.Clear();
+				FamilyFacts familyFacts=moduleRig.FactsOf(_familyDb.Ben);
+				familyFacts.Members.First(x => x.PatNum==_familyDb.Ben.PatNum).PatStatus=PatientStatus.Deleted;
+				moduleRig.Module.ModuleSelected(_familyDb.Ben.PatNum);
+				moduleRig.WaitUntil(() => moduleRig.ListTold.Contains("refreshed nobody"),"nobody");
+				CollectionAssert.AreEqual(new[] { "selected nobody","refreshed nobody" },moduleRig.ListTold);
+				Assert.IsNull(moduleRig.Shown);
+				Assert.IsFalse(moduleRig.Notice!.Visible);
+				moduleRig.ListTold.Clear();
+				moduleRig.Practice!.CodeRefusal="patient_archived";
+				moduleRig.Module.ModuleSelected(_familyDb.Dora.PatNum);
+				moduleRig.WaitUntil(() => moduleRig.ListTold.Contains("refreshed nobody"),"nobody");
+				CollectionAssert.AreEqual(new[] { "selected nobody","refreshed nobody" },moduleRig.ListTold);
+				Assert.IsFalse(moduleRig.Notice.Visible);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"has been deleted by another workstation");
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePopUps_ComeWithThePatient() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Module.ModuleSelected(_familyDb.Ben.PatNum);
+				Assert.IsTrue(moduleRig.Module.IsBringingPopups(_familyDb.Ben.PatNum));
+				Assert.IsFalse(moduleRig.Module.IsBringingPopups(_familyDb.Anna.PatNum));
+				List<string> listShown=new List<string>();
+				moduleRig.Module.WhenPopupsHere(x => listShown.AddRange(x.Select(y => y.Description)));
+				Assert.AreEqual(0,listShown.Count);
+				moduleRig.WaitShown();
+				CollectionAssert.AreEqual(new[] { "Sample pop-up" },listShown);
+			});
+		}
+
+		///<summary>What the API masked is not on this computer: View asks for it, and the API writes the line of the audit trail.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMaskedNumberAndBirthDate_AreShownByTheApi_WhenSomebodyViewsThem() {
+			WindowRig.Run(() => {
+				Prefs.UpdateBool(PrefName.PatientSSNMasked,true);
+				Prefs.UpdateBool(PrefName.PatientDOBMasked,true);
+				try {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.FactsOf(_familyDb.Anna).IsSsnMasked=true;
+					moduleRig.FactsOf(_familyDb.Anna).IsBirthdateMasked=true;
+					moduleRig.Kit!.Lists.Serve(ApiOperations.ShowPatientField,call => (string?)call.Body["Field"]=="SSN" ? new JsonObject { ["SSN"]="123456789" } : new JsonObject { ["Birthdate"]="1984-10-12" });
+					moduleRig.Show(_familyDb.Anna);
+					Assert.AreEqual("xxx-xx-6789",moduleRig.RowOf("SS#"));
+					Assert.AreEqual("xx/xx/xxxx",moduleRig.RowOf("Birthdate"));
+					Assert.AreEqual(DateTime.Today.Year-1984-(DateTime.Today<new DateTime(DateTime.Today.Year,10,12) ? 1 : 0),int.Parse(moduleRig.RowOf("Age")));
+					ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients;
+					foreach((string label,string handler,string shown) in new[] { ("SS#","MenuItemUnmaskSSN_Click","123-45-6789"),("Birthdate","MenuItemUnmaskDOB_Click","10/12/1984") }) {
+						GridOD gridOD=moduleRig.Grid("gridPat");
+						int row=gridOD.ListGridRows.FindIndex(x => x.Cells[0].Text==label);
+						int y=Enumerable.Range(0,5000).First(z => gridOD.PointToRow(z)==row);
+						typeof(ControlFamily).GetField("_pointLastClicked",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(moduleRig.Module,new Point(5,y));
+						typeof(ControlFamily).GetMethod(handler,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(moduleRig.Module,new object?[] { null,EventArgs.Empty });
+						Assert.AreEqual(shown,moduleRig.RowOf(label));
+						Assert.AreEqual("FamilyModule",(string?)moduleRig.Kit.GetBody()["Place"]);
+					}
+				}
+				finally {
+					ScratchDb.Connect(_dbName);
+					Prefs.UpdateBool(PrefName.PatientSSNMasked,false);
+					Prefs.UpdateBool(PrefName.PatientDOBMasked,false);
+				}
+			});
+		}
+		#endregion Asking and showing
+
+		#region The module's own faults (port note, part D), with the database
+		///<summary>D2: it was dropped by what was read for the patient before, so the message came when staff left the patient, and until then both were shown.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADiscountPlanBesideInsurance_IsDropped_BeforeThePatientIsShown() {
+			DiscountPlan discountPlan=new DiscountPlan { Description="Synthetic Discount",DefNum=Defs.GetDefsForCategory(DefCat.AdjTypes,true)[0].DefNum,PlanNote="" };
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				DiscountPlans.Insert(discountPlan);
+				DiscountPlanSubs.Insert(new DiscountPlanSub { DiscountPlanNum=discountPlan.DiscountPlanNum,PatNum=_familyDb.Anna.PatNum });
+				moduleRig.Show(_familyDb.Anna);
+				Assert.IsNull(DiscountPlanSubs.GetSubForPat(_familyDb.Anna.PatNum));
+				StringAssert.Contains(moduleRig.GetText(),"Fictional Dental");
+				Assert.IsFalse(moduleRig.GetText().Contains("Synthetic Discount",StringComparison.Ordinal));
+				moduleRig.Show(_familyDb.Ben);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>D3: the first row is no guardian.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheGuardians_DoNotBeginWithAComma() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_familyDb.Ben);
+				string guardians=moduleRig.RowOf("Guardians");
+				Assert.IsTrue(guardians.StartsWith("Olga",StringComparison.Ordinal),guardians);
+			});
+		}
+
+		///<summary>D5, and a head whose chart is gone: the screen comes all the same.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AFieldWithoutItsDefinition_AndASuperFamilyWithoutItsHead_DoNotStopTheScreen() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_familyDb.Anna);
+				StringAssert.Contains(moduleRig.GetText(),"Sample old value");
+				Patient patient=Patients.GetPat(_familyDb.Dora.PatNum);
+				Patient patientOld=patient.Copy();
+				patient.SuperFamily=987654321;
+				Patients.Update(patient,patientOld);
+				try {
+					moduleRig.Show(patient);
+					Assert.AreEqual("",moduleRig.RowOf("Super Head"));
+				}
+				finally {
+					Patients.Update(patientOld,patient);
+				}
+			});
+		}
+		#endregion The module's own faults (port note, part D), with the database
+	}
+}

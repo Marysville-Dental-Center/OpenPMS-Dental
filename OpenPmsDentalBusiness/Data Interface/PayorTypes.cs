@@ -21,7 +21,12 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),patNum);
 			}
-			PayorType payorType=GetCurrentType(patNum);
+			return GetDescription(GetCurrentType(patNum));
+		}
+
+		///<summary>"SopCode - Description"; "" for null.</summary>
+		public static string GetDescription(PayorType payorType) {
+			Meth.NoCheckMiddleTierRole();
 			if(payorType==null) {
 				return "";
 			}

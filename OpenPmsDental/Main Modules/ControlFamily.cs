@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Softphone;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental{
 
@@ -100,6 +101,7 @@ namespace OpenPmsDental{
 			if(Plugins.HookMethod(this,"ContrFamily.gridPat_CellDoubleClick",_patient)) {
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			if(TerminalActives.PatIsInUse(_patient.PatNum)) {
 				MsgBox.Show(this,"Patient is currently entering info at a reception terminal.  Please try again later.");
 				return;
@@ -242,12 +244,13 @@ namespace OpenPmsDental{
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
-			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(_patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
+			DateTime birthdate=DateTime.MinValue;
+			if(!SetupListsL.TrySave(() => birthdate=Patients.ViewBirthdate(_patient.PatNum,_patient.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			gridPat.BeginUpdate();
 			GridRow row=gridPat.ListGridRows[rowClick];
-			row.Cells[row.Cells.Count-1].Text=Patients.DOBFormatHelper(_patient.Birthdate,false);
+			row.Cells[row.Cells.Count-1].Text=Patients.DOBFormatHelper(birthdate,false);
 			gridPat.EndUpdate();
 		}
 
@@ -255,20 +258,20 @@ namespace OpenPmsDental{
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
-			if(!SetupListsL.TrySave(() => Patients.LogSsnView(_patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
+			string ssn="";
+			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(_patient.PatNum,_patient.SSN,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			gridPat.BeginUpdate();
 			GridRow row=gridPat.ListGridRows[rowClick];
-			row.Cells[row.Cells.Count-1].Text=Patients.SSNFormatHelper(_patient.SSN,false);
+			row.Cells[row.Cells.Count-1].Text=Patients.SSNFormatHelper(ssn,false);
 			gridPat.EndUpdate();
 		}
 		#endregion Methods - Event Handlers - GridPatient 
 
 		#region Methods - Event Handlers - GridFamily
 		private void gridFamily_CellClick(object sender,ODGridClickEventArgs e) {
-			GlobalFormOpenDental.PatientSelected(gridFamily.SelectedTag<Patient>(),false);
-			ModuleSelected(gridFamily.SelectedTag<Patient>().PatNum);
+			SelectPatientHere(gridFamily.SelectedTag<Patient>());
 		}
 
 		private void gridFamily_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -288,6 +291,7 @@ namespace OpenPmsDental{
 			if(_patient==null) {
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			using FormRecallsPat formRecallsPat=new FormRecallsPat();
 			formRecallsPat.PatNum=_patient.PatNum;
 			formRecallsPat.ShowDialog();
@@ -297,8 +301,7 @@ namespace OpenPmsDental{
 
 		#region Methods - Event Handlers - GridSuperFam
 		private void gridSuperFam_CellClick(object sender,ODGridClickEventArgs e) {
-			GlobalFormOpenDental.PatientSelected(_listPatientsSuperFamilyGuarantors[e.Row],false);
-			ModuleSelected(_listPatientsSuperFamilyGuarantors[e.Row].PatNum);
+			SelectPatientHere(_listPatientsSuperFamilyGuarantors[e.Row]);
 		}
 
 		private void gridSuperFam_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -310,6 +313,7 @@ namespace OpenPmsDental{
 
 		#region Methods - Event Handlers - GridIns
 		private void gridIns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			if(e.Col>=1 && e.Col<=_listInsPendings.Count) {//pending insurance columns come first
 				OpenInsPending(_listInsPendings[e.Col-1]);
 				return;
@@ -428,6 +432,7 @@ namespace OpenPmsDental{
 				FillInsData();
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
 				DropDiscountRouted();
 				return;
@@ -454,6 +459,7 @@ namespace OpenPmsDental{
 		}
 
 		private void menuPlansForFam_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			using FormPlansForFamily formPlansForFamily=new FormPlansForFamily();
 			formPlansForFamily.FamilyCur=_family;
 			formPlansForFamily.ShowDialog();
@@ -467,13 +473,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			Patient patient=(Patient)gridPatientClones.ListGridRows[e.Row].Tag;
-			GlobalFormOpenDental.PatientSelected(patient,false);
-			ModuleSelected(patient.PatNum);
+			SelectPatientHere(patient);
 		}
 		#endregion Methods - Event Handlers - Patient Clones
 
 		#region Methods - Event Handlers - Other
 		private void ToolBarMain_ButtonClick(object sender,ODToolBarButtonClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			if(e.Button.Tag.GetType()==typeof(string)) {
 				//standard predefined button
 				switch(e.Button.Tag.ToString()) {
@@ -525,7 +531,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(e.Button.Tag.GetType()==typeof(Program)) {
-				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,_patient);
+				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,_patient==null ? null : GetPatientWhole());
 			}
 		}
 
@@ -572,7 +578,7 @@ namespace OpenPmsDental{
 
 		///<summary>PERF-FIX (2.4): raised on the recall queue's worker after a patient's sync ran; the recalls are read again on the UI thread.</summary>
 		private void RecallSyncs_PatientSynched(long patNum) {
-			if(IsDisposed || !IsHandleCreated) {
+			if(IsDisposed || !IsHandleCreated || IsReadThroughApi) {//READS-S3: the recalls come by themselves
 				return;
 			}
 			try {
@@ -672,6 +678,10 @@ namespace OpenPmsDental{
 
 		///<summary></summary>
 		public void ModuleSelected(long patNum) {
+			if(IsReadThroughApi) {
+				FamilyAsk(patNum);
+				return;
+			}
 			RefreshModuleData(patNum);
 			if(_patient!=null && _patient.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
@@ -683,7 +693,15 @@ namespace OpenPmsDental{
 				GlobalFormOpenDental.PatientSelected(new Patient(),false);
 				RefreshModuleData(0);
 			}
+			if(HasDiscountPlanBesideInsurance() && DropDiscountForInsurance()) {
+				RefreshModuleData(_patient.PatNum);
+			}
 			RefreshModuleScreen();
+			ModuleSelectedEnd(patNum);
+		}
+
+		///<summary>What follows the drawing of a patient that was asked for.</summary>
+		private void ModuleSelectedEnd(long patNum) {
 			ODEvent.Fire(ODEventType.ModuleSelected,_loadData);
 			Plugins.HookAddCode(this,"ContrFamily.ModuleSelected_end",patNum);
 			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
@@ -691,6 +709,9 @@ namespace OpenPmsDental{
 
 		///<summary></summary>
 		public void ModuleUnselected() {
+			if(IsReadThroughApi && _apiScreenFamily!=null) {//READS-S3: the next time is an opening again, of whomever, and nothing of this patient shows until then
+				FamilyClear();
+			}
 			_family=null;
 			_listInsPlans=null;
 			_patNumLast=0;//Clear out the last pat num so that a security log gets entered that the module was "visited" or "refreshed".
@@ -771,9 +792,9 @@ namespace OpenPmsDental{
 			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.PatientInformation);
 			DisplayField displayField;
 			List<Def> listDefsMiscColor=Defs.GetDefsForCategory(DefCat.MiscColors,true);
-			EhrPatient ehrPatient=null;
+			DateTime dateDischarge=DateTime.MinValue;
 			if(listDisplayFields.Exists(x=>x.InternalName=="DischargeDate")) {
-				ehrPatient=EhrPatients.Refresh(_patient.PatNum);
+				dateDischarge=_loadData.DischargeDate??EhrPatients.Refresh(_patient.PatNum).DischargeDate;
 			}
 			//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-20: "patinet number needs to be more obvious, should be the first one, then patient
 			//last name and so on"): the patient number is always the first row, in bold, whatever the practice's display fields
@@ -877,7 +898,7 @@ namespace OpenPmsDental{
 					#endregion AdmitDate
 					#region Age
 					case "Age":
-						row.Cells.Add(PatientLogic.DateToAgeString(_patient.Birthdate,_patient.DateTimeDeceased));
+						row.Cells.Add(_loadData.GetAgeText(_patient));
 						break;
 					#endregion Age
 					#region Arrive Early
@@ -901,7 +922,7 @@ namespace OpenPmsDental{
 					#region Birthdate
 					case "Birthdate":
 						if(PrefC.GetBool(PrefName.PatientDOBMasked) || !Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
-							row.Cells.Add(Patients.DOBFormatHelper(_patient.Birthdate,true));
+							row.Cells.Add(_loadData.IsBirthdateLeftOut(_patient) ? Patients.GetBirthdateMask() : Patients.DOBFormatHelper(_patient.Birthdate,true));
 							row.Tag="DOB";//Used later to tell if we're right clicking on the DOB row
 							break;
 						}
@@ -938,11 +959,11 @@ namespace OpenPmsDental{
 					#endregion Country
 					#region DischargeDate
 					case "DischargeDate":
-						if(ehrPatient.DischargeDate.Year<1880) {
+						if(dateDischarge.Year<1880) {
 							row.Cells.Add("");
 							break;
 						}
-						row.Cells.Add(ehrPatient.DischargeDate.ToShortDateString());
+						row.Cells.Add(dateDischarge.ToShortDateString());
 						break;
 					#endregion DischargeDate
 					#region E-mail
@@ -971,10 +992,10 @@ namespace OpenPmsDental{
 							if(!listGuardians[g].IsGuardian) {
 								continue;
 							}
-							if(g>0) {
+							if(str!="") {
 								str+=",";
 							}
-							str+=_family.GetNameInFamFirst(listGuardians[g].PatNumGuardian)+Guardians.GetGuardianRelationshipStr(listGuardians[g].Relationship);
+							str+=_loadData.GetPatientNamed(listGuardians[g].PatNumGuardian).GetNameFirst()+Guardians.GetGuardianRelationshipStr(listGuardians[g].Relationship);
 						}
 						row.Cells.Add(str);
 						break;
@@ -1204,8 +1225,10 @@ namespace OpenPmsDental{
 					case "Super Head":
 						string fieldVal="";
 						if(_patient.SuperFamily!=0) {
-							Patient supHead=_loadData.SuperFamilyGuarantors.FirstOrDefault(x => x.PatNum==_patient.SuperFamily)??Patients.GetPat(_patient.SuperFamily);
-							fieldVal=supHead.GetNameLF()+" ("+supHead.PatNum+")";
+							Patient supHead=_loadData.SuperFamilyGuarantors.FirstOrDefault(x => x.PatNum==_patient.SuperFamily)??_loadData.GetPatientNamed(_patient.SuperFamily);
+							if(supHead.PatNum!=0) {//else the head's chart is gone
+								fieldVal=supHead.GetNameLF()+" ("+supHead.PatNum+")";
+							}
 						}
 						row.Cells.Add(fieldVal);
 						break;
@@ -1307,7 +1330,7 @@ namespace OpenPmsDental{
 				row.Cells.Add(Lan.g("enumPatientPosition",_family.ListPats[i].Position.ToString()));
 				row.Cells.Add(Lan.g("enumPatientGender",_family.ListPats[i].Gender.ToString()));
 				row.Cells.Add(Lan.g("enumPatientStatus",_family.ListPats[i].PatStatus.ToString()));
-				row.Cells.Add(PatientLogic.DateToAgeString(_family.ListPats[i].Birthdate,_family.ListPats[i].DateTimeDeceased));
+				row.Cells.Add(_loadData.GetAgeText(_family.ListPats[i]));
 				dateRecall=DateTime.MinValue;
 				for(int j=0;j<_listRecalls.Count;j++) {
 					if(_listRecalls[j].PatNum!=_family.ListPats[i].PatNum) {
@@ -1368,7 +1391,7 @@ namespace OpenPmsDental{
 			_family.ListPats=listPatientsTemp.ToArray();
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
 			formPatientEdit.Patient=patientTemp;
-			formPatientEdit.Family=_family;
+			formPatientEdit.Family=GetFamilyWhole();
 			formPatientEdit.IsNew=true;
 			formPatientEdit.ShowDialog();
 			if(formPatientEdit.DialogResult==DialogResult.OK) {
@@ -1420,8 +1443,7 @@ namespace OpenPmsDental{
 				ModuleSelected(0);
 			}
 			else {
-				ModuleSelected(patientOld.Guarantor);//Sets PatCur to PatOld guarantor.
-				GlobalFormOpenDental.PatientSelected(_patient,false);//PatCur is now the Guarantor.
+				SelectPatientHere(patientOld.Guarantor);
 			}
 			PatientL.RemoveFromMenu(patientOld.PatNum);//Always remove deleted patients from the dropdown menu.
 		}
@@ -1541,6 +1563,7 @@ namespace OpenPmsDental{
 			if(IsHandleCreated && gridIns!=null) {
 				LayoutSuperClones(splitContainerSuperClones.Visible);
 			}
+			FamilyNoticeLayout();//READS-S3
 		}
 		#endregion Methods - Private - Layout
 
@@ -1846,7 +1869,7 @@ namespace OpenPmsDental{
 				return celltext;
 			}
 			PatFieldDef patFieldDef=PatFieldDefs.GetFieldDefByFieldName(patField.FieldName);
-			switch(patFieldDef.FieldType) {
+			switch(patFieldDef?.FieldType) {//null: its definition is gone, and the value shows as it is
 				case PatFieldType.Checkbox:
 					celltext=patField.FieldValue=="1" ? "X" : "";
 					break;
@@ -2012,7 +2035,7 @@ namespace OpenPmsDental{
 		private void FillInsData() {
 			_listInsPendings=new List<InsPending>();
 			if(_patient!=null && !PrefC.GetBool(PrefName.EasyHideInsurance)) {
-				_listInsPendings=InsPendings.GetForPat(_patient.PatNum);
+				_listInsPendings=_loadData.ListInsPendings??InsPendings.GetForPat(_patient.PatNum);
 			}
 			if(_patient!=null && _discountPlanSub!=null) {
 				gridIns.BeginUpdate();
@@ -2175,7 +2198,7 @@ namespace OpenPmsDental{
 			//subscriber
 			row.Cells.Add(Lan.g("TableCoverage","Subscriber"));
 			for(int i=0;i<_listPatPlans.Count;i++) {
-				row.Cells.Add(_family.GetNameInFamFL(listInsSubs[i].Subscriber));
+				row.Cells.Add(_loadData.GetPatientNamed(listInsSubs[i].Subscriber).GetNameFL());
 			}
 			row.ColorBackG=listDefs[(int)DefCatMiscColors.FamilyModuleCoverage].ItemColor;
 			gridIns.ListGridRows.Add(row);
@@ -2220,14 +2243,14 @@ namespace OpenPmsDental{
 			row=new GridRow();
 			row.Cells.Add(Lan.g("TableCoverage","Employer"));
 			for(int i=0;i<_listPatPlans.Count;i++) {
-				row.Cells.Add(Employers.GetName(listInsPlans[i].EmployerNum));
+				row.Cells.Add(_loadData.GetEmployerName(listInsPlans[i].EmployerNum));
 			}
 			gridIns.ListGridRows.Add(row);
 			//carrier
 			row=new GridRow();
 			row.Cells.Add(Lan.g("TableCoverage","Carrier"));
 			for(int i=0;i<_listPatPlans.Count;i++) {
-				row.Cells.Add(InsPlans.GetCarrierName(listInsPlans[i].PlanNum,listInsPlans));
+				row.Cells.Add(_loadData.GetCarrierName(listInsPlans[i]));
 			}
 			gridIns.ListGridRows.Add(row);
 			//group name
@@ -2486,9 +2509,10 @@ namespace OpenPmsDental{
 			row.ColorLborder=Color.Black;
 			gridIns.ListGridRows.Add(row);
 			//InsHist
-			List<Procedure> listProceduresEoAndC=Procedures.GetProcsByStatusForPat(_patient.PatNum,new [] { ProcStat.EO,ProcStat.C }); //all for the patient, all plans
+			bool isHistInAnswer=_loadData.ListInsHistDates!=null;//READS-S3
+			List<Procedure> listProceduresEoAndC=isHistInAnswer ? new List<Procedure>() : Procedures.GetProcsByStatusForPat(_patient.PatNum,new [] { ProcStat.EO,ProcStat.C }); //all for the patient, all plans
 			List<long> listProcNums=listProceduresEoAndC.Select(x=>x.ProcNum).ToList();
-			List<ClaimProc> listClaimProcsForEoAndCProcs=ClaimProcs.GetForProcs(listProcNums);//all for the patient, all plans
+			List<ClaimProc> listClaimProcsForEoAndCProcs=isHistInAnswer ? new List<ClaimProc>() : ClaimProcs.GetForProcs(listProcNums);//all for the patient, all plans
 			//Open Dental 26.1: one row per code group marked Show In History, four for a Perio Four Quadrants group (InsHistCategories).
 			List<InsHistCategory> listInsHistCategories=InsHistCategories.GetAll();
 			for(int i=0;i<listInsHistCategories.Count;i++) {
@@ -2497,7 +2521,8 @@ namespace OpenPmsDental{
 				for(int j=0;j<_listPatPlans.Count();j++) {
 					List<ClaimProc> listClaimProcsForPlan=listClaimProcsForEoAndCProcs.FindAll(x=>x.InsSubNum==_listPatPlans[j].InsSubNum && x.Status.In(ClaimProcStatus.InsHist,ClaimProcStatus.Received));
 					List<Procedure> listProceduresForPlan=listProceduresEoAndC.FindAll(x=>listClaimProcsForPlan.Any(y=>y.ProcNum==x.ProcNum));
-					string datesText=InsHistDates.GetDatesText(listProceduresForPlan,listInsHistCategories[i]);//Both dates (25.1)
+					string datesText=isHistInAnswer ? _loadData.GetInsHistText(_listPatPlans[j].PatPlanNum,listInsHistCategories[i].Key)
+						: InsHistDates.GetDatesText(listProceduresForPlan,listInsHistCategories[i]);//Both dates (25.1)
 					if(datesText=="") {
 						row.Cells.Add(new GridCell(Lan.g("TableCoverage","No History")));
 						continue;
@@ -2558,7 +2583,7 @@ namespace OpenPmsDental{
 					InsPending insPending=_listInsPendings[i];
 					string text="";
 					if(label==listLabels[0]) {
-						text=_family.GetNameInFamFL(insPending.PatNumSubscriber);
+						text=_loadData.GetPatientNamed(insPending.PatNumSubscriber).GetNameFL();
 					}
 					else if(label==listLabels[1]) {
 						text=insPending.SubscriberID;
@@ -2833,7 +2858,7 @@ namespace OpenPmsDental{
 				formCloneAdd=new FormCloneAdd(patientMaster);
 			}
 			else {//The currently selected patient is the original or master patient.
-				formCloneAdd=new FormCloneAdd(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits);
+				formCloneAdd=IsReadThroughApi ? new FormCloneAdd(GetPatientWhole()) : new FormCloneAdd(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits);
 			}
 			formCloneAdd.ShowDialog();
 			//At this point we know that we have all information regarding the original or master patient.
@@ -2884,7 +2909,7 @@ namespace OpenPmsDental{
 			}
 			string strDataUpdated;
 			try {
-				Patients.SynchronizeClones(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans,out strDataUpdated);
+				Patients.SynchronizeClones(GetPatientWhole(),GetFamilyWhole(),_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans,out strDataUpdated);
 			}
 			catch(ODException ex) {//UNIQUE-EMAIL: a clone's own e-mail address is on another patient's chart, and the copied status brings the clone under the rule
 				ModuleSelected(_patient.PatNum);
@@ -2907,6 +2932,10 @@ namespace OpenPmsDental{
 		#region Methods - Private - Other
 		private void FillPatientPicture() {
 			if(Plugins.HookMethod(this,"ContrFamily.FillPatientPicture",_patient,pictureBoxPat)){
+				return;
+			}
+			if(IsReadThroughApi) {
+				FamilyLoadPicture();
 				return;
 			}
 			pictureBoxPat.Image?.Dispose();
@@ -2982,20 +3011,31 @@ namespace OpenPmsDental{
 				_listPatPlans=new List<PatPlan>();
 				return;
 			}
-			if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0 && InsuranceCalls.IsOn()) {
-				DropDiscountForInsuranceRouted();
-			}
-			else if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0) {
-				DiscountPlanSubs.DropForInsurance(_discountPlanSub);
-				TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));//else the insurance columns stay hidden in the Treatment Plan module
-				MsgBox.Show(TEXT_DISCOUNT_REMOVED);
-			}
 			bool createSecLog=false;
 			if(_patNumLast!=patNum) {
 				createSecLog=true;
 				_patNumLast=patNum;//Stops module from making too many logs
 			}
-			_loadData=FamilyModules.GetLoadData(patNum,createSecLog);
+			TakeLoadData(FamilyModules.GetLoadData(patNum,createSecLog));
+		}
+
+		private bool HasDiscountPlanBesideInsurance() {
+			return _patient!=null && _discountPlanSub!=null && _listPatPlans.Count>0;
+		}
+
+		///<summary>A discount plan ends with insurance. False when it could not be dropped: it is tried again the next time.</summary>
+		private bool DropDiscountForInsurance() {
+			if(InsuranceCalls.IsOn()) {
+				return DropDiscountForInsuranceRouted();
+			}
+			DiscountPlanSubs.DropForInsurance(_discountPlanSub);
+			TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));//else the insurance columns stay hidden in the Treatment Plan module
+			MsgBox.Show(TEXT_DISCOUNT_REMOVED);
+			return true;
+		}
+
+		private void TakeLoadData(FamilyModules.LoadData loadData) {
+			_loadData=loadData;
 			_family=_loadData.Fam;
 			_patient=_loadData.Pat;
 			_discountPlanSub=_loadData.DiscountPlanSub;
@@ -3077,7 +3117,6 @@ namespace OpenPmsDental{
 					toolBarMain.Buttons["AddClone"].Enabled=true;
 				}
 				if(_loadData.ListPatientsClones!=null && _loadData.ListPatientsClones.Count>1
-					&& Patients.IsPatientACloneOrOriginal(_patient.PatNum)
 					&& toolBarMain.Buttons["SynchClone"]!=null
 					&& toolBarMain.Buttons["BreakClone"]!=null)
 				{
@@ -3198,18 +3237,18 @@ namespace OpenPmsDental{
 		private void ShowPatientEditBeside() {
 			if(PatientWindowsOpen==null) {
 				using FormPatientEdit formPatientEdit=new FormPatientEdit();
-				formPatientEdit.Patient=_patient;
-				formPatientEdit.Family=_family;
+				formPatientEdit.Patient=GetPatientWhole();
+				formPatientEdit.Family=GetFamilyWhole();
 				formPatientEdit.IsNew=false;
 				formPatientEdit.ShowDialog();
 				if(formPatientEdit.DialogResult==DialogResult.OK) {
-					GlobalFormOpenDental.PatientSelected(_patient,false);
+					GlobalFormOpenDental.PatientSelected(formPatientEdit.Patient,false);
 				}
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
 			long patNumShown=_patient.PatNum;
-			BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),_patient,_family,isSaved => {
+			BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(),GetFamilyWhole(),isSaved => {
 				BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown));
 			});
 		}

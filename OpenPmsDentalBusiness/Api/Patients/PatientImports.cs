@@ -175,6 +175,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public static void LogFieldView(long patNum,bool isSsn,FieldViewPlace fieldViewPlace) {
 			PatientCalls.PostPat<ApiEmpty>(ApiOperations.LogPatientFieldView,patNum,new LogPatientFieldViewRequest { Field=isSsn ? "SSN" : "Birthdate",Place=fieldViewPlace.ToString() });
 		}
+
+		///<summary>READS-S3: the same where this computer does not have the value: the API writes the line and then answers it. Only the member asked for is there.</summary>
+		public static PatientFieldShown ShowField(long patNum,bool isSsn,FieldViewPlace fieldViewPlace) {
+			return PatientCalls.PostPat<PatientFieldShown>(ApiOperations.ShowPatientField,patNum,new ShowPatientFieldRequest { Field=isSsn ? "SSN" : "Birthdate",Place=fieldViewPlace.ToString() });
+		}
 		#endregion A masked number shown
 
 		#region Database maintenance

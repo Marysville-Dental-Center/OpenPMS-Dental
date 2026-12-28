@@ -123,7 +123,7 @@ Switched off, as all reading through the API is (`ApiRouting.IsReadRouted`): unt
 
 How it behaves:
 
-- **A day is one call,** with every part that the view shows. The window goes on at once. The day before stays for a moment and takes no click; after a second "Loading..." stands in its place. Another day chosen meanwhile gives up the
+- **A day is one call,** with every part that the view shows. The window goes on at once. The day before stays for a moment and takes no click; after 0.15 seconds "Loading..." stands in its place. Another day chosen meanwhile gives up the
   one before.
 - **What others change comes by itself** ([READS-G4](READS-G4.md)). While another module is shown, the schedule hears it and asks when it is shown again. The refresh of every minute only moves the red line.
 - **A save from the schedule brings it along** ([READS-G, G12](READS-G.md#g12-a-save-names-its-screen)): moving, resizing, breaking, blockouts, the pinboard's provider, and the OK of Edit Appointment. No call follows. The version that the schedule shows goes with the save, so none comes

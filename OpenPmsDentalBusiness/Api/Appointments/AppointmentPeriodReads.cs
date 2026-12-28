@@ -237,31 +237,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>For a screen, off the window's thread. An answer without a body: what is shown is still right (304). Throws ApiException.</summary>
 		public static async Task<ApiScreenAnswer<AppointmentPeriodData>> ReadAsync(AppointmentPeriodQuestion appointmentPeriodQuestion,ApiScreenQuestion apiScreenQuestion,CancellationToken cancellationToken) {
 			ApiCall apiCall=appointmentPeriodQuestion.MakeCall();
-			apiCall.CancellationToken=cancellationToken;
 			apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
-			if(apiScreenQuestion.ETag!="") {
-				apiCall.IfNoneMatch=apiScreenQuestion.ETag;
-			}
-			ApiSession apiSession=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride() : await ApiConnection.GetSessionAsync().ConfigureAwait(false);
-			ApiResponse<JsonObject> apiResponse=await apiSession.SendAsync<JsonObject>(apiCall).ConfigureAwait(false);
-			if(apiResponse.AsOf==null) {
-				throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,"its number (Openpms-As-Of)");
-			}
-			if(apiResponse.IsUnchanged) {
-				return new ApiScreenAnswer<AppointmentPeriodData>(apiResponse.AsOf.Value,null);
-			}
-			return MakeAnswer(appointmentPeriodQuestion,apiResponse.Value!,apiResponse.AsOf.Value,apiResponse.ETag);
+			return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => new AppointmentPeriodData(appointmentPeriodQuestion,x),cancellationToken).ConfigureAwait(false);
 		}
 
 		///<summary>What a save brought. Null: not to be used. The appointment that a save made is on the pinboard of the question, by its number now.</summary>
 		public static ApiScreenAnswer<AppointmentPeriodData>? ReadSaved(AppointmentPeriodQuestion appointmentPeriodQuestion,ApiNamedScreenAnswer apiNamedScreenAnswer) {
-			return apiNamedScreenAnswer.AsOf==null ? null
-				: MakeAnswer(appointmentPeriodQuestion,apiNamedScreenAnswer.GetValue<JsonObject>(),apiNamedScreenAnswer.AsOf.Value,apiNamedScreenAnswer.ETag);
-		}
-
-		private static ApiScreenAnswer<AppointmentPeriodData> MakeAnswer(AppointmentPeriodQuestion appointmentPeriodQuestion,JsonObject jsonObject,ApiAsOf apiAsOf,string eTag) {
-			return new ApiScreenAnswer<AppointmentPeriodData>(apiAsOf,new AppointmentPeriodData(appointmentPeriodQuestion,jsonObject),
-				ApiCovers.Read(ApiOperations.GetAppointmentPeriod,jsonObject),eTag:eTag);
+			return ApiScreenReads.ReadSaved(apiNamedScreenAnswer,x => new AppointmentPeriodData(appointmentPeriodQuestion,x));
 		}
 
 		///<summary>The practice's time by the API's clock, which counts the minutes that somebody waits; by this computer's before the event stream has said it.</summary>

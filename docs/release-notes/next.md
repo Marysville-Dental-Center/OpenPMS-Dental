@@ -324,6 +324,9 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - **Recall list: the number of reminders and the choice of the first, second or third letter now agree.** Each day and way counts once: a text and a postcard on the same day are two reminders. Before, the list counted every entry, so one letter noted twice on a day counted twice, and both also counted an entry on the day of the last recall visit.
 - ASAP list, recalls: the column Carrier Name (Display Fields) shows the carriers. Before, it was empty, and the columns after it stood under the wrong headings.
 - Cancel in Edit Patient also undoes a changed or deleted relationship.
+- Family: a discount plan ends as soon as the patient is opened with insurance, with its message; it stayed on the screen beside the insurance until the patient was left or refreshed ([port note](../port-notes/READS-S3.md)).
+- Family: the row Guardians no longer begins with a comma when the first relationship is no guardian.
+- Family: the screen also opens when a patient field in the super family's list has no definition any more, or when the chart of the super family's head is gone.
 - Marking a patient "OK to text" from the text button needs the Patient Edit permission.
 
 ### Old rows without a date

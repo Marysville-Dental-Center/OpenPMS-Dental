@@ -25,10 +25,12 @@ namespace OpenPmsDental {
 
 		///<summary>The patient has a discount plan and insurance. The API drops the discount plan itself when it adds insurance, so this finds one from before that. It is
 		///tried while the module is read: with the API away the patient is shown all the same, and it is tried again the next time.</summary>
-		private void DropDiscountForInsuranceRouted() {
-			if(OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.TrySave(() => DiscountPlanSubs.DropForInsurance(_discountPlanSub),out _)) {
-				MsgBox.Show(TEXT_DISCOUNT_REMOVED);
+		private bool DropDiscountForInsuranceRouted() {
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.TrySave(() => DiscountPlanSubs.DropForInsurance(_discountPlanSub),out _)) {
+				return false;
 			}
+			MsgBox.Show(TEXT_DISCOUNT_REMOVED);
+			return true;
 		}
 
 		///<summary>Covers the module's patient and opens Edit Insurance Plan on it. insSubNum: the subscription picked, 0 for a new plan. A cancelled window takes the

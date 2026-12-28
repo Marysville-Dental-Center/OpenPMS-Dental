@@ -1,5 +1,5 @@
 // READS-S2 (docs/port-notes/READS-S2.md, part F): pictures of the Appointments module on DocScreenshots' fictional practice while its day is on the way from the OpenPMS API, and when no answer comes, beside
-// the day as it is (before), at 100% and 150%. Opt-in: OPMS_SCHEDULE_NOTICE_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
+// the day as it is (before), and of the Family module in the same states (READS-S3), at 100% and 150%. Opt-in: OPMS_SCHEDULE_NOTICE_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,6 +21,7 @@ namespace UiRefreshTests {
 	public class ScheduleNoticeGallery {
 		public const string VARIABLE_FOLDER="OPMS_SCHEDULE_NOTICE_GALLERY";
 		private const string TEXT_FAILED="The schedule cannot be shown now.\r\nThe OpenPMS API does not answer.\r\n\r\nOpen PMS keeps trying. The schedule shows here by itself as soon as it is there.";
+		private const string TEXT_FAILED_FAMILY="The patient cannot be shown now.\r\nThe OpenPMS API does not answer.\r\n\r\nOpen PMS keeps trying. The patient shows here as soon as there is an answer.";
 
 		[TestMethod]
 		public void ScheduleNoticeGallery_At100And150() {
@@ -51,6 +52,8 @@ namespace UiRefreshTests {
 								("no-answer",ScreenLoadNoticeKind.Failed,TEXT_FAILED) })
 							{
 								DocScreenshots.Save(folder,"schedule-"+state+"-"+(int)Math.Round(scale*100),listSaved,listFailed,() => Draw(docSampleData,screenLoadNoticeKind,text,scale));
+								string textFamily=screenLoadNoticeKind==ScreenLoadNoticeKind.Failed ? TEXT_FAILED_FAMILY : text;
+								DocScreenshots.Save(folder,"family-"+state+"-"+(int)Math.Round(scale*100),listSaved,listFailed,() => DrawFamily(docSampleData,screenLoadNoticeKind,textFamily,scale));
 							}
 						}
 					}
@@ -83,6 +86,22 @@ namespace UiRefreshTests {
 				if(screenLoadNoticeKind!=ScreenLoadNoticeKind.None) {
 					typeof(ControlAppt).GetMethod("PeriodNoticeShow",FLAGS)!.Invoke(control,new object[] { screenLoadNoticeKind,text });
 				}
+				DocScreenshots.Settle();
+			});
+		}
+
+		private static Bitmap DrawFamily(DocSampleData docSampleData,ScreenLoadNoticeKind screenLoadNoticeKind,string text,float scale) {
+			return DocScreenshots.DrawModule(EnumModuleType.Family,new ControlFamily(),control => {
+				((ControlFamily)control).InitializeOnStartup();
+				((ControlFamily)control).ModuleSelected(docSampleData.PatNumSelected);
+			},scale,control => {
+				if(screenLoadNoticeKind==ScreenLoadNoticeKind.None) {
+					return;
+				}
+				const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic;
+				((ControlFamily)control).ModuleSelected(0);//nothing of the patient before, as when another is asked for
+				typeof(ControlFamily).GetMethod("GetFamilyScreen",FLAGS)!.Invoke(control,null);
+				typeof(ControlFamily).GetMethod("FamilyNoticeShow",FLAGS)!.Invoke(control,new object[] { screenLoadNoticeKind,text });
 				DocScreenshots.Settle();
 			});
 		}

@@ -118,6 +118,9 @@ namespace OpenPmsDental {
 				if(controlAppt.Visible) {
 					controlAppt.RefreshPeriodAnew();
 				}
+				if(controlFamily.Visible) {
+					controlFamily.RefreshFamilyAnew();
+				}
 			};
 			LayoutManager.Add(_noticeLine,this);
 			_timerNoticeLine=new Timer { Interval=250 };

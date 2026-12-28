@@ -120,7 +120,7 @@ namespace OpenPmsApi.Tests {
 				}
 				ApiEventStream apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
 				apiEventStream.History.NotePosition(new ApiEventPosition("s1",periodPractice.Num,DateTimeOffset.Now),out _);
-				_appointmentPeriodScreen=new AppointmentPeriodScreen(new AppointmentPeriodSurroundings { FuncGetStream=_ => System.Threading.Tasks.Task.FromResult(apiEventStream),FuncGetSignIn=() => 1,
+				_appointmentPeriodScreen=new AppointmentPeriodScreen(new ApiScreenSurroundings { FuncGetStream=_ => System.Threading.Tasks.Task.FromResult(apiEventStream),FuncGetSignIn=() => 1,
 					FuncGetTimeZone=() => TimeZoneInfo.Local,ActionInvoke=_blockingCollection.Add },_ => { },(x,ex) => { });
 				readRig.ListAtEnd.Add(() => {
 					_appointmentPeriodScreen.Dispose();

@@ -77,7 +77,7 @@ namespace OpenPmsDental {
 			if(_appointmentPeriodScreen==null) {
 				_=Handle;//BeginInvoke needs it
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,PeriodInvoke,PeriodNoticeShow,Lan.g(this,"Loading..."));
-				_appointmentPeriodScreen=new AppointmentPeriodScreen(new AppointmentPeriodSurroundings { ActionInvoke=PeriodInvoke },PeriodDraw,PeriodStateChanged);
+				_appointmentPeriodScreen=new AppointmentPeriodScreen(new ApiScreenSurroundings { ActionInvoke=PeriodInvoke },PeriodDraw,PeriodStateChanged);
 				contrApptPanel.FuncGetAppointment=GetAppointmentShown;
 				contrApptPanel.FuncBeginSaves=SavesOfPeriod;
 				pinBoard.FuncBeginSaves=SavesOfPeriod;

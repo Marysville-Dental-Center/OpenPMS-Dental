@@ -75,13 +75,15 @@ namespace OpenPmsDentalBusiness{
 					months=12-(dateBirth.Month-date.Month)-1;
 				}
 			}
+			return GetAgeText(years,months);
+		}
+
+		///<summary>The months only for a child.</summary>
+		public static string GetAgeText(int years,int months) {
 			if(years<18) {
 				return years.ToString()+"y "+months.ToString()+"m";
 			}
-			else {
-				return years.ToString();
-			}
-			//return AgeToString(DateToAge(date));
+			return years.ToString();
 		}
 	}
 }

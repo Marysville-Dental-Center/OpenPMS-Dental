@@ -2264,8 +2264,15 @@ namespace OpenPmsDental{
 					_listPopupEvents.RemoveAt(i);
 				}
 			}
+			if(controlFamily.IsBringingPopups(patient.PatNum)) {//READS-S3
+				controlFamily.WhenPopupsHere(ShowPopups);
+				return;
+			}
+			ShowPopups(Popups.GetForPatient(patient));//get all possible 
+		}
+
+		private void ShowPopups(List<Popup> listPopups) {
 			//Now, loop through all popups for the patient.
-			List<Popup> listPopups=Popups.GetForPatient(patient);//get all possible 
 			for(int i=0;i<listPopups.Count;i++) {
 				//skip any popups that are disabled because they are on the event list
 				bool popupIsDisabled=false;
