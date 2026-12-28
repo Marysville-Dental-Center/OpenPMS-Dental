@@ -389,10 +389,7 @@ namespace OpenPmsDental {
 				else if((hx835_Claim.IsAttachedToClaim && hx835_Claim.ClaimNum==0) || !hx835_Claim.IsAttachedToClaim) {
 					claimStatus=Lan.g("TableETrans835Claims","No Claim Attached");
 				}
-				string stringDateService=hx835_Claim.DateServiceStart.ToShortDateString();
-				if(hx835_Claim.DateServiceEnd>hx835_Claim.DateServiceStart) {
-					stringDateService+=" to "+hx835_Claim.DateServiceEnd.ToShortDateString();
-				}
+				string stringDateService=EraShown.DatesService(hx835_Claim);
 				string stringClaimType="";
 				string stringClinic="";
 				string stringInsEst="";
@@ -444,7 +441,7 @@ namespace OpenPmsDental {
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(stringClinic);
 				}
-				row.Cells.Add(hx835_Claim.InsPaid.ToString("f"));
+				row.Cells.Add(EraShown.Amount(hx835_Claim,EnumEraAmount.InsPaid));
 				row.Cells.Add(stringInsEst);
 				row.Cells.Add(stringInsPaid);
 				row.Cells.Add(stringInsEstVar);
@@ -460,8 +457,8 @@ namespace OpenPmsDental {
 				}
 				row.Cells.Add(stringCarcHold);
 				row.Tag=new ClaimRowData(hx835_Claim,isClaimPaidProcessed || hx835_Claim.MayBeProcessed(listShortClaimProcs,listEtrans835Attaches),shortClaim,listHx835_ShortClaimProcsForUnsentClaims);
-				decimal amountMissing=isClaimPaidProcessed ? 0 : EraAmountMissing.Get(hx835_Claim,listShortClaimProcs,listEtrans835Attaches);
-				((ClaimRowData)row.Tag).ToolTipNotEntered=amountMissing>0 ? EraAmountMissing.GetText(amountMissing) : EraUnlinkedPayments.GetToolTipNotEntered();
+				EraMissing eraMissing=isClaimPaidProcessed ? new EraMissing() : EraAmountMissing.Get(hx835_Claim,listShortClaimProcs,listEtrans835Attaches);
+				((ClaimRowData)row.Tag).ToolTipNotEntered=eraMissing.IsOpen ? EraAmountMissing.GetText(eraMissing) : EraUnlinkedPayments.GetToolTipNotEntered(hx835_Claim);
 				gridClaims.ListGridRows.Add(row);
 			}
 			#endregion Fill rows
@@ -631,7 +628,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(hx835_Proc.ProcCodeBilled);
 					row.Cells.Add(hx835_Adj.AdjustRemarks);
 					row.Cells.Add(hx835_Adj.ReasonDescript);
-					row.Cells.Add(hx835_Adj.AdjAmt.ToString("f"));
+					row.Cells.Add(hx835_Adj.GetAmountShown());
 					gridClaimProcedureAdjustments.ListGridRows.Add(row);
 				}
 				procCount++;

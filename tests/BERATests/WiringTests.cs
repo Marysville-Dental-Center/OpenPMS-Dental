@@ -34,11 +34,12 @@ namespace BERATests {
 			string report=Read("OpenPmsDental","Forms","FormRpEraAutoProcessed.cs");
 			StringAssert.Contains(report,"idxCol==0 && gridRow.Cells[0].Text==\"\" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? ((ClaimRowData)gridRow.Tag).ToolTipNotEntered");
 			foreach(string source in new[] { window,report }) {
-				StringAssert.Contains(source,"amountMissing>0 ? EraAmountMissing.GetText(amountMissing) : EraUnlinkedPayments.GetToolTipNotEntered();");
+				StringAssert.Contains(source,"eraMissing.IsOpen ? EraAmountMissing.GetText(eraMissing) : EraUnlinkedPayments.GetToolTipNotEntered(");
 			}
 			int indexColumns=report.IndexOf("gridClaims.Columns.Clear();",System.StringComparison.Ordinal);
 			StringAssert.StartsWith(report.Substring(report.IndexOf("gridClaims.Columns.Add(",indexColumns,System.StringComparison.Ordinal)),"gridClaims.Columns.Add(new GridColumn(Lan.g(\"TableEtrans835Claims\",\"Recd\")","The tool tip is the first column's.");
-			StringAssert.Contains(EraUnlinkedPayments.GetToolTipNotEntered(),"enter the ERA's check number in the insurance payment");
+			StringAssert.Contains(EraUnlinkedPayments.GetToolTipNotEntered(new Hx835_Claim()),"If it is this one, enter the ERA's check number in the insurance payment");
+			StringAssert.EndsWith(EraUnlinkedPayments.GetToolTipNotEntered(new Hx835_Claim { InsPaidNotRead="7O" }),"enter the ERA's check number in the insurance payment. If not, enter it from this ERA, also when it is 0.");
 		}
 
 		///<summary>The batch window attaches claims after the payment has its number.</summary>

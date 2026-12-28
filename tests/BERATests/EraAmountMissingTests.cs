@@ -12,15 +12,15 @@ using OpenPmsDentalBusiness;
 namespace BERATests {
 	[TestClass]
 	public class EraAmountMissingTests {
-		//Procedures A and E are on the claim, B and X on the claim that was split off. G on the claim and H on the other one are alike: the line U has no number, and their code and fee.
+		//N fits nothing. Procedures A and E are on the claim, B and X on the claim that was split off. G on the claim and H on the other one are alike: the line U has no number, and their code and fee.
 		private static readonly Dictionary<string,(long ProcNum,string Code)> _dictProcs=new Dictionary<string,(long,string)> {
-			{ "A",(1,"Z0001") },{ "E",(2,"Z0002") },{ "G",(3,"Z0009") },{ "B",(4,"Z0004") },{ "X",(5,"Z0005") },{ "H",(6,"Z0009") },{ "U",(0,"Z0009") },{ "F",(7,"Z0004") },{ "total",(0,"") } };
+			{ "A",(1,"Z0001") },{ "E",(2,"Z0002") },{ "G",(3,"Z0009") },{ "B",(4,"Z0004") },{ "X",(5,"Z0005") },{ "H",(6,"Z0009") },{ "U",(0,"Z0009") },{ "F",(7,"Z0004") },{ "N",(0,"Z0099") },{ "total",(0,"") } };
 		private const long LINK_THIS=10;
 		private const long LINK_OTHER=20;
 
 		///<summary>lines: what the ERA says, in the loops that are entered together; "claim -10" is an amount of the payer on the claim itself. rows: on the claim, on the one that was split off, or on
 		///another claim of the patient but in an insurance payment with the ERA's number. linked: entered from this ERA claim. other: entered from another ERA, or from another loop of this one (the
-		///reversal before a correction). typed: without a link.</summary>
+		///reversal before a correction). typed: without a link. A line's ? is a paid amount that cannot be read; "clp" is the claim's, else the sum of what is there. missing ?: open, nobody knows how much.</summary>
 		[TestMethod]
 		//The usual course.
 		[DataRow("entered in the window: the line for the split-off procedure has no row","A 40, B 48","claim A linked 40, split B waits","48")]
@@ -71,6 +71,35 @@ namespace BERATests {
 		[DataRow("8 entered there from another ERA","A 40, B 48","claim A linked 40, split B other 48","48")]
 		[DataRow("8 only a deductible is open","A 40, B 0","claim A linked 40, split B waits","0")]
 		[DataRow("8 nothing was entered from the ERA: the rule for typed payments decides","A 40, B 48","claim A typed 40, split B waits","0")]
+		//9. A paid amount of a line cannot be read, the claim's can: it is worth what the other lines leave of that.
+		[DataRow("9 not entered","A 40, B ?, clp 88","claim A linked 40, split B waits","48")]
+		[DataRow("9 entered","A 40, B ?, clp 88","claim A linked 40, split B typed 48","0")]
+		[DataRow("9 another line lowered, all entered","A 40, B ?, clp 88","claim A linked 35, split B typed 48","0")]
+		[DataRow("9 another line lowered, not entered","A 40, B ?, clp 88","claim A linked 35, split B waits","48")]
+		[DataRow("9 on the claim itself, entered with another amount","A 40, E ?, clp 88","claim A linked 40, claim E linked 45","0")]
+		[DataRow("9 one on the claim and one split off","A 40, E ?, B ?, clp 100","claim A linked 40, claim E linked 20, split B waits","40")]
+		[DataRow("9 worth 0","A 40, B ?, clp 40","claim A linked 40, split B waits","0")]
+		[DataRow("9 the claim has less than the other lines","A 40, B ?, clp 30","claim A linked 30, split B waits","0")]
+		//10. The claim's cannot be read either: open until staff entered something for each such line, 0 too.
+		[DataRow("10 not entered","A 40, B ?, clp ?","claim A linked 40, split B waits","?")]
+		[DataRow("10 entered with 0","A 40, B ?, clp ?","claim A linked 40, split B typed 0","0")]
+		[DataRow("10 entered from the ERA","A 40, B ?, clp ?","claim A linked 40, split B linked 48","0")]
+		[DataRow("10 entered there from another ERA","A 40, B ?, clp ?","claim A linked 40, split B other 48","?")]
+		[DataRow("10 a total row on the claim","A 40, B ?, clp ?","claim A linked 40, claim total linked 0, split B waits","0")]
+		[DataRow("10 a total row on the split-off claim","A 40, B ?, clp ?","claim A linked 40, split B waits, split total typed 48","0")]
+		[DataRow("10 the procedure on the claim waits","A 40, E ?, clp ?","claim A linked 40, claim E waits","?")]
+		[DataRow("10 the procedure on the claim, entered with 0","A 40, E ?, clp ?","claim A linked 40, claim E linked 0","0")]
+		[DataRow("10 what its row has is not for another line","A 40, E ?, B 20, clp ?","claim A linked 40, claim E linked 70, split B waits","20")]
+		[DataRow("10 also beside a total row","A 40, E ?, B 20, clp ?","claim A linked 40, claim E linked 70, claim total linked 0, split B waits","20")]
+		[DataRow("10 a total row is for the others too","A 40, E ?, B 20, clp ?","claim A linked 40, claim E waits, claim total linked 20, split B waits","0")]
+		[DataRow("10 two alike without numbers, one entered","A 40, U ?, U ?, clp ?","claim A linked 40, claim G typed 10, split H waits","?")]
+		[DataRow("10 two alike without numbers, both entered","A 40, U ?, U ?, clp ?","claim A linked 40, claim G typed 10, split H typed 0","0")]
+		[DataRow("10 two alike, the one that can be read has the row","U 48, U ?, clp ?","claim G linked 48, split H waits","?")]
+		[DataRow("10 it fits no procedure","A 40, N ?, clp ?","claim A linked 40","?")]
+		[DataRow("10 it fits no procedure, entered on one that no other line is for","A 40, N ?, clp ?","claim A linked 40, claim E linked 5","0")]
+		[DataRow("10 it fits no procedure, a total row","A 40, N ?, clp ?","claim A linked 40, claim total linked 5","0")]
+		[DataRow("10 a claim without lines, entered","clp ?","claim A linked 0","0")]
+		[DataRow("10 only the claim's cannot be read","A 40, B 48, clp ?","claim A linked 40, split B waits","48")]
 		public void AmountMissing(string name,string lines,string rows,string missing) {
 			long claimProcNum=100;
 			EraRowsSplitOff eraRowsSplitOff=new EraRowsSplitOff();
@@ -92,13 +121,23 @@ namespace BERATests {
 				if(!line.Contains(" ")) {
 					continue;
 				}
-				decimal paid=decimal.Parse(line.Split(' ')[1],CultureInfo.InvariantCulture);
+				string amount=line.Split(' ')[1];
+				string notRead=amount=="?" ? "4O.00" : "";
+				decimal paid=notRead=="" ? decimal.Parse(amount,CultureInfo.InvariantCulture) : 0;
+				if(line.StartsWith("clp",StringComparison.Ordinal)) {
+					hx835_Claim.InsPaid=paid;
+					hx835_Claim.InsPaidNotRead=notRead;
+					continue;
+				}
 				hx835_Claim.InsPaid+=paid;
 				if(_dictProcs.TryGetValue(line.Split(' ')[0],out (long ProcNum,string Code) proc)) {
 					hx835_Claim.ListProcs.Add(EraObjects.EraProc(proc.Code,60,paid,proc.ProcNum));
+					hx835_Claim.ListProcs.Last().InsPaidNotRead=notRead;
 				}
 			}
-			Assert.AreEqual(decimal.Parse(missing,CultureInfo.InvariantCulture),EraAmountMissing.Get(new List<Hx835_Claim> { hx835_Claim },eraAmountRows),name);
+			EraMissing eraMissing=EraAmountMissing.Get(new List<Hx835_Claim> { hx835_Claim },eraAmountRows);
+			Assert.AreEqual(missing,eraMissing.IsNotRead ? "?" : eraMissing.Amount.ToString("0.##",CultureInfo.InvariantCulture),name);
+			Assert.AreEqual(missing!="0",eraMissing.IsOpen,name);
 		}
 
 		///<summary>The payer split the claim over two loops, which are entered together and have the link of either.</summary>
@@ -109,7 +148,7 @@ namespace BERATests {
 			EraAmountRows eraAmountRows=new EraAmountRows { ListAttachNumsThis={ LINK_THIS,LINK_THIS+1 },
 				ListClaim={ new Hx835_ShortClaimProc { ClaimProcNum=1,ProcNum=1,Status=ClaimProcStatus.Received,InsPayAmt=40,Etrans835AttachNum=LINK_THIS+1 } },
 				FuncGetRowsSplitOff=() => new EraRowsSplitOff { ListNamed={ new Hx835_ShortClaimProc { ClaimProcNum=2,ProcNum=4,CodeSent="Z0004",Status=ClaimProcStatus.NotReceived } } } };
-			Assert.AreEqual(48m,EraAmountMissing.Get(arrayLoops.ToList(),eraAmountRows));
+			Assert.AreEqual(48m,EraAmountMissing.Get(arrayLoops.ToList(),eraAmountRows).Amount);
 		}
 
 		///<summary>What costs a read is asked only when the claim's own rows do not have the payment.</summary>
@@ -119,7 +158,7 @@ namespace BERATests {
 			EraAmountRows eraAmountRows=new EraAmountRows { ListAttachNumsThis={ LINK_THIS },FuncGetRowsSplitOff=() => throw new InvalidOperationException(),
 				FuncGetRowsOfCheckNum=() => throw new InvalidOperationException(),
 				ListClaim={ new Hx835_ShortClaimProc { ClaimProcNum=1,ProcNum=1,Status=ClaimProcStatus.Received,InsPayAmt=40,Etrans835AttachNum=LINK_THIS } } };
-			Assert.AreEqual(0m,EraAmountMissing.Get(new List<Hx835_Claim> { hx835_Claim },eraAmountRows));
+			Assert.AreEqual(0m,EraAmountMissing.Get(new List<Hx835_Claim> { hx835_Claim },eraAmountRows).Amount);
 		}
 	}
 }

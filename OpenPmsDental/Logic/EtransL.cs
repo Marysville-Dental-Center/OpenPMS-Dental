@@ -269,7 +269,9 @@ namespace OpenPmsDental {
 			}
 			List<ClaimProc> listClaimProcsForClaimModified=listClaimProcsForClaim.Select(x => x.Copy()).ToList();
 			List<EraLineWithoutRow> listEraLinesWithoutRow=new List<EraLineWithoutRow>();
-			Etranss.TryImportEraClaimData(x835,hx835_ClaimPaid,claim,patient,isAutomatic:false,listClaimProcsForClaimModified,insPayPlanNum,listEraLinesWithoutRow:listEraLinesWithoutRow);
+			EraRowsNotRead eraRowsNotRead=new EraRowsNotRead();
+			Etranss.TryImportEraClaimData(x835,hx835_ClaimPaid,claim,patient,isAutomatic:false,listClaimProcsForClaimModified,insPayPlanNum,listEraLinesWithoutRow:listEraLinesWithoutRow,
+				eraRowsNotRead:eraRowsNotRead);
 			Family family=Patients.GetFamily(claim.PatNum);
 			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
 			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
@@ -277,6 +279,7 @@ namespace OpenPmsDental {
 			using FormEtrans835ClaimPay formEtrans835ClaimPay=new FormEtrans835ClaimPay(x835,hx835_ClaimPaid,claim,patient,family,listInsPlans,listPatPlans,listInsSubs,isSupplementalPay);
 			formEtrans835ClaimPay.ListClaimProcs=listClaimProcsForClaimModified;
 			formEtrans835ClaimPay.ListEraLinesWithoutRow=listEraLinesWithoutRow;
+			formEtrans835ClaimPay.EraRowsNotRead=eraRowsNotRead;
 			if(formEtrans835ClaimPay.ShowDialog()!=DialogResult.OK) {//Modal because this window can edit information
 				//Supplemental Claimprocs are pre-inserted in TryImportEraClaimData, so we must delete any new claim procs if cancel was clicked.
 				List<long> listClaimProcNumsForClaim=listClaimProcsForClaim.Select(x => x.ClaimProcNum).ToList();
@@ -306,7 +309,8 @@ namespace OpenPmsDental {
 				listInsSubs,eraClaimPayRouted.IsSupplemental);
 			formEtrans835ClaimPay.ListClaimProcs=eraClaimPayRouted.ListClaimProcs;
 			formEtrans835ClaimPay.EraClaimPayRouted=eraClaimPayRouted;
-			formEtrans835ClaimPay.ListEraLinesWithoutRow=eraClaimPayRouted.ListEraLinesWithoutRow;
+			formEtrans835ClaimPay.ListEraLinesWithoutRow=eraClaimPayRouted.GetLinesWithoutRow(hx835_ClaimPaid);
+			formEtrans835ClaimPay.EraRowsNotRead=eraClaimPayRouted.EraRowsNotRead;
 			formEtrans835ClaimPay.ShowDialog();//Modal; nothing was inserted before it, so a Cancel deletes nothing.
 		}
 

@@ -18,15 +18,20 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<Hx835_Claim> listClpLoops=hx835_Claim.GetLoopsEnteredTogether();
 			List<Hx835_Proc> listProcs=listClpLoops.SelectMany(x => x.ListProcs).ToList();
-			decimal paidEra=Math.Round(listClpLoops.Sum(x => x.InsPaid),2);
+			//Of lines whose paid amount cannot be read: what they are worth by the claim's payment, or else whether staff entered them.
+			bool isPaidUnknown=EraPaidNotRead.IsUnknown(listClpLoops);
+			decimal paidNotRead=EraPaidNotRead.GetWorth(listClpLoops);
+			decimal paidEraProcs=Math.Round(listProcs.Sum(x => x.InsPaid)+paidNotRead,2);
+			bool isClaimNotRead=listClpLoops.Any(x => x.InsPaidNotRead!="");
+			decimal paidEra=isClaimNotRead ? paidEraProcs : Math.Round(listClpLoops.Sum(x => x.InsPaid),2);
 			List<Hx835_ShortClaimProc> listClaimProcsForEraClaim=Hx835_Claim.GetClaimProcsForLoops(listClpLoops,
 				EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcsAll,listEtrans835Attaches),listEtrans835Attaches);
 			List<long> listAttachNumsThis=EraClaimProcLinks.GetAttachNumsForEraClaim(hx835_Claim,listEtrans835Attaches);
 			if(listClaimProcsForEraClaim.Any(x => listAttachNumsThis.Contains(x.Etrans835AttachNum))) {
-				return EraAmountMissing.Get(hx835_Claim,listClaimProcsAll,listEtrans835Attaches)>0;//Entered from this ERA.
+				return EraAmountMissing.Get(hx835_Claim,listClaimProcsAll,listEtrans835Attaches).IsOpen;//Entered from this ERA.
 			}
 			bool isForClaimOrSplitOff=IsForClaimOrSplitOff(listClpLoops,listProcs,listClaimProcsAll,listClaimProcsForEraClaim);
-			if(paidEra==0) {
+			if(paidEra==0 && !isClaimNotRead) {
 				return isForClaimOrSplitOff;
 			}
 			//None when only rows that wait for a payment match, on a claim that was split off: the ERA's payment is nowhere then.
@@ -42,12 +47,27 @@ namespace OpenPmsDentalBusiness {
 				listRowsOfAmount.Add(listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental));
 			}
 			//The payer's amounts on the claim itself are in the claim's payment, and staff may have left them out.
-			decimal paidEraProcs=Math.Round(listProcs.Sum(x => x.InsPaid),2);
-			if(!isForClaimOrSplitOff && listRowsOfAmount.Any(x => IsAmountInRows(paidEra,listProcs,x) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcs,x)))) {
+			List<Hx835_Proc> listProcsPaid=listProcs.FindAll(x => x.InsPaid!=0 || (x.InsPaidNotRead!="" && paidNotRead>0));
+			bool IsShown(List<Hx835_ShortClaimProc> listRowsShown) {
+				if(isClaimNotRead && Sum(listRowsShown)==0) {//Such as a claim that staff set to Received without this money. Nothing says that the payer paid 0.
+					return false;
+				}
+				if(isPaidUnknown) {
+					return AreUnknownInRows(hx835_Claim,listClpLoops,paidEraProcs,listRowsShown,listClaimProcsAll,listEtrans835Attaches);
+				}
+				return IsAmountInRows(paidEra,listProcsPaid,listRowsShown) || (paidEraProcs!=0 && IsAmountInRows(paidEraProcs,listProcsPaid,listRowsShown));
+			}
+			if(!isForClaimOrSplitOff && listRowsOfAmount.Any(IsShown)) {
 				return false;
 			}
 			if(eraPaymentLookups.IsCheckNumOfAnyRow(hx835_Claim.Era.TransRefNum,listRows,listClaimProcsAll)) {
 				return false;
+			}
+			//Of a claim whose own amount cannot be read: 0.00 typed by hand is not the payment of an earlier ERA either, so nothing was received twice.
+			List<Hx835_ShortClaimProc> listRowsAnyEra=Hx835_Claim.GetClaimProcsForLoops(listClpLoops,listClaimProcsAll,listEtrans835Attaches)
+				.FindAll(x => x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental);
+			if(isClaimNotRead && listRowsAnyEra.Count>0 && Sum(listRowsAnyEra)==0 && listRowsAnyEra.All(x => x.Etrans835AttachNum==0)) {
+				return true;
 			}
 			//The same payment received twice stays as it was.
 			return !(hasEarlierEra && eraPaymentLookups.IsSamePaymentInOtherEra(hx835_Claim,listEtrans835Attaches));
@@ -125,13 +145,16 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The tool tip of an empty Recd cell when Hx835_Claim.MayBeProcessed: how staff settle a payment that was typed by hand and is this one.</summary>
-		public static string GetToolTipNotEntered() {
+		public static string GetToolTipNotEntered(Hx835_Claim hx835_Claim) {
+			if(hx835_Claim.GetLoopsEnteredTogether().Any(x => x.InsPaidNotRead!="")) {
+				return Lans.g("X835","The amount of this payment can't be read. If the claim has this payment, enter the ERA's check number in the insurance payment. If not, enter it from this ERA, also when it is 0.");
+			}
 			return Lans.g("X835","The claim has a payment that was not entered from this ERA. If it is this one, enter the ERA's check number in the insurance payment.");
 		}
 
 		///<summary>True when the amount is that of all rows together, of the received or the supplemental ones, of those of one insurance payment, or of one row that can hold all of
 		///it: a By Total row, or the row of the only procedure that the ERA pays. Another single row does not count, since its amount may be the same by chance.</summary>
-		private static bool IsAmountInRows(decimal paid,List<Hx835_Proc> listProcs,List<Hx835_ShortClaimProc> listRows) {
+		private static bool IsAmountInRows(decimal paid,List<Hx835_Proc> listProcsPaid,List<Hx835_ShortClaimProc> listRows) {
 			if(listRows.Count==0) {
 				return false;
 			}
@@ -142,8 +165,18 @@ namespace OpenPmsDentalBusiness {
 			{
 				return true;
 			}
-			List<Hx835_Proc> listProcsPaid=listProcs.FindAll(x => x.InsPaid!=0);
 			return listProcsPaid.Count==1 && listRows.Any(x => IsRowOfProc(x,listProcsPaid[0],listRows) && Sum(new[] { x })==paid);
+		}
+
+		///<summary>True when the rows have an amount of staff for each one that cannot be read, and beside these at least what the lines that can be read paid.</summary>
+		private static bool AreUnknownInRows(Hx835_Claim hx835_Claim,List<Hx835_Claim> listClpLoops,decimal paidRead,List<Hx835_ShortClaimProc> listRows,List<Hx835_ShortClaimProc> listClaimProcsAll,
+			List<Etrans835Attach> listEtrans835Attaches)
+		{
+			List<Hx835_ShortClaimProc> GetRows(bool isWithPaidInOwnLoop) =>
+				GetRowsSplitOff(hx835_Claim,listClaimProcsAll,listEtrans835Attaches,isWithPaidInOwnLoop,hx835_Claim.Era.PaymentLookups);
+			return EraPaidNotRead.AreEntered(listClpLoops,listClaimProcsAll.FindAll(x => listClpLoops.Any(y => y.ClaimNum==x.ClaimNum)),
+					() => new EraRowsSplitOff { ListNamed=GetRows(true),ListAlike=GetRows(false) },x => listRows.Any(y => y.ClaimProcNum==x.ClaimProcNum),out List<Hx835_ShortClaimProc> listRowsTaken)
+				&& Sum(listRows.Where(x => !listRowsTaken.Any(y => y.ClaimProcNum==x.ClaimProcNum)))>=paidRead;
 		}
 
 		///<summary>By number when the ERA's number is one of the rows', else by the code.</summary>

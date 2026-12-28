@@ -16,6 +16,8 @@ namespace OpenPmsDentalBusiness {
 		Unclear,
 		///<summary>No procedure of the claim fits the line.</summary>
 		NoProcedure,
+		///<summary>A reason of a newer OpenPMS API.</summary>
+		Unknown,
 	}
 
 	///<summary>A line of the ERA that is in the row of no procedure in the payment window. The money of a NoProcedure is in the Total Payment row, that of the others in none.</summary>
@@ -24,7 +26,10 @@ namespace OpenPmsDentalBusiness {
 		public Hx835_Proc? Hx835_Proc { get; set; }
 		public string ProcCode { get; set; }="";
 		public decimal Fee { get; set; }
+		public bool IsFeeNotRead { get; set; }
 		public decimal InsPaid { get; set; }
+		///<summary>As it stands in the ERA when it cannot be read, else empty.</summary>
+		public string InsPaidNotRead { get; set; }="";
 		public EnumEraLineWithoutRow Why { get; set; }
 
 		public EraLineWithoutRow() {
@@ -34,8 +39,23 @@ namespace OpenPmsDentalBusiness {
 			Hx835_Proc=hx835_Proc;
 			ProcCode=hx835_Proc.ProcCodeAdjudicated;
 			Fee=hx835_Proc.ProcFee;
+			IsFeeNotRead=!EraShown.IsKnown(hx835_Proc,EnumEraAmount.Fee);
 			InsPaid=hx835_Proc.InsPaid;
+			InsPaidNotRead=hx835_Proc.InsPaidNotRead;
 			Why=why;
+		}
+
+		///<summary>From the OpenPMS API's answer. hx835_Claim: the claim in the program's reading of the same message, which has the line too.</summary>
+		public static List<EraLineWithoutRow> FromApi(IEnumerable<Api.EraLineWithoutRow> listLinesApi,Hx835_Claim hx835_Claim) {
+			List<Hx835_Claim> listLoops=hx835_Claim.GetLoopsEnteredTogether();
+			List<EraLineWithoutRow> listLines=new List<EraLineWithoutRow>();
+			foreach(Api.EraLineWithoutRow lineApi in listLinesApi) {
+				EnumEraLineWithoutRow why=Enum.TryParse(lineApi.Reason,out EnumEraLineWithoutRow reason) ? reason : EnumEraLineWithoutRow.Unknown;
+				Hx835_Proc? hx835_Proc=listLoops.Where(x => x.ClpSegmentIndex==lineApi.ClpSegmentIndex).SelectMany(x => x.ListProcs).FirstOrDefault(x => x.SvcSegmentIndex==lineApi.SegmentIndex);
+				listLines.Add(hx835_Proc!=null ? new EraLineWithoutRow(hx835_Proc,why) : new EraLineWithoutRow { ProcCode=lineApi.CodeBilled,Fee=lineApi.FeeIfKnown??0,IsFeeNotRead=lineApi.FeeIfKnown==null,
+					InsPaid=lineApi.PaidIfKnown??0,InsPaidNotRead=lineApi.PaidIfKnown==null ? "?" : "",Why=why });
+			}
+			return listLines;
 		}
 
 		public string GetText() {
@@ -43,10 +63,13 @@ namespace OpenPmsDentalBusiness {
 				EnumEraLineWithoutRow.Received => Lans.g("FormEtrans835ClaimPay","its procedure is received already"),
 				EnumEraLineWithoutRow.OnSplitOffClaim => Lans.g("FormEtrans835ClaimPay","its procedure is on a claim that was split off"),
 				EnumEraLineWithoutRow.Unclear => Lans.g("FormEtrans835ClaimPay","it fits a procedure of this claim and one on a claim that was split off"),
-				_ => Lans.g("FormEtrans835ClaimPay","no procedure of this claim fits it"),
+				EnumEraLineWithoutRow.NoProcedure => Lans.g("FormEtrans835ClaimPay","no procedure of this claim fits it"),
+				_ => "",
 			};
-			return Lans.g("FormEtrans835ClaimPay","Not in a procedure's row:")+" "+ProcCode+", "+Lans.g("FormEtrans835ClaimPay","fee")+" "+Fee.ToString("F")+", "
-				+Lans.g("FormEtrans835ClaimPay","paid")+" "+InsPaid.ToString("F")+". "+Lans.g("FormEtrans835ClaimPay","Reason:")+" "+why+".";
+			string paid=InsPaidNotRead=="" ? InsPaid.ToString("F") : "\""+InsPaidNotRead+"\"";
+			return Lans.g("FormEtrans835ClaimPay","Not in a procedure's row:")+" "+ProcCode+", "+(IsFeeNotRead ? "" : Lans.g("FormEtrans835ClaimPay","fee")+" "+Fee.ToString("F")+", ")
+				+Lans.g("FormEtrans835ClaimPay","paid")+" "+paid+"."
+				+(why=="" ? "" : " "+Lans.g("FormEtrans835ClaimPay","Reason:")+" "+why+".");
 		}
 	}
 
@@ -116,18 +139,22 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>What the window says above its rows, a line each; "" when every line of the ERA has its row. paidEra: what the ERA paid on the claim. paidProcedures, paidTotal: the payments in the rows
-		///of the procedures and in the Total Payment row, as they are now.</summary>
-		public static string GetText(List<EraLineWithoutRow> listLines,decimal paidEra,decimal paidProcedures,decimal paidTotal) {
-			if(listLines.Count==0) {
+		///of the procedures and in the Total Payment row, as they are now. paidEra: null when it cannot be read. textNotRead: what of the claim cannot be read (EraNotRead.GetTextClaims).</summary>
+		public static string GetText(string textNotRead,List<EraLineWithoutRow> listLines,decimal? paidEra,decimal paidProcedures,decimal paidTotal) {
+			if(listLines.Count==0 && textNotRead=="") {
 				return "";
 			}
 			List<string> listTexts=listLines.Take(MAX_NAMED).Select(x => x.GetText()).ToList();
+			if(textNotRead!="") {
+				listTexts.Insert(0,textNotRead);
+			}
 			if(listLines.Count>MAX_NAMED) {
 				listTexts.Add(string.Format(Lans.g("FormEtrans835ClaimPay","And {0} more, marked in the list of the ERA's procedures above."),listLines.Count-MAX_NAMED));
 			}
 			decimal entered=Math.Round(paidProcedures+paidTotal,2,MidpointRounding.AwayFromZero);
-			decimal missing=Math.Round(paidEra,2,MidpointRounding.AwayFromZero)-entered;
-			string text=string.Format(Lans.g("FormEtrans835ClaimPay","The ERA paid {0} on the claim. Entered below from this ERA: {1}"),paidEra.ToString("F"),entered.ToString("F"));
+			decimal missing=paidEra==null ? 0 : Math.Round(paidEra.Value,2,MidpointRounding.AwayFromZero)-entered;
+			string text=paidEra==null ? string.Format(Lans.g("FormEtrans835ClaimPay","Entered below from this ERA: {0}"),entered.ToString("F"))
+				: string.Format(Lans.g("FormEtrans835ClaimPay","The ERA paid {0} on the claim. Entered below from this ERA: {1}"),paidEra.Value.ToString("F"),entered.ToString("F"));
 			if(Math.Round(paidTotal,2,MidpointRounding.AwayFromZero)!=0) {
 				text+=", "+string.Format(Lans.g("FormEtrans835ClaimPay","of it {0} in the Total Payment row"),paidTotal.ToString("F"));
 			}

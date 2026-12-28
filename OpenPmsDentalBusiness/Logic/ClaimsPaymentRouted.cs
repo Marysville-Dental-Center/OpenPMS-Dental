@@ -8,7 +8,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -21,31 +20,24 @@ namespace OpenPmsDentalBusiness {
 		public bool IsSupplemental { get; set; }
 		public long InsPayPlanNum { get; set; }
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
-		///<summary>The lines of the ERA that are in the row of no procedure. Empty until previewEraClaim names them.</summary>
-		public List<EraLineWithoutRow> ListEraLinesWithoutRow { get; }=new List<EraLineWithoutRow>();
-		///<summary>What of this claim, or of the payment, can't be read in the ERA: the API's sentences for staff.</summary>
-		public List<string> ListTextsNotRead { get; }=new List<string>();
-		private readonly Dictionary<ClaimProc,List<string>> _dictUnknownAmounts=new Dictionary<ClaimProc,List<string>>();
+		private readonly List<Api.EraLineWithoutRow> _listLinesWithoutRow=new List<Api.EraLineWithoutRow>();
+		///<summary>What of this claim, or of the payment, can't be read in the ERA, with the API's sentences for staff.</summary>
+		public EraRowsNotRead EraRowsNotRead { get; }=new EraRowsNotRead();
 		private readonly Dictionary<(string code,string text),string> _dictAnswers=new Dictionary<(string code,string text),string>();
+
+		///<summary>The lines of the ERA that are in the row of no procedure.</summary>
+		public List<EraLineWithoutRow> GetLinesWithoutRow(Hx835_Claim hx835_Claim) {
+			return EraLineWithoutRow.FromApi(_listLinesWithoutRow,hx835_Claim);
+		}
+
+		internal void SetLinesWithoutRow(List<Api.EraLineWithoutRow>? listLinesWithoutRow) {
+			_listLinesWithoutRow.AddRange(listLinesWithoutRow??new List<Api.EraLineWithoutRow>());
+		}
 
 		///<summary>What staff answered before the window opened ("You are about to post supplemental payments to this claim"), the API asks again at the window's save and split, which
 		///are requests of their own: the same question in the same words is answered as it was then, and any other is asked.</summary>
 		public Func<ApiQuestion,string?> AskOnce(Func<ApiQuestion,string?> funcAsk) {
 			return apiQuestion => _dictAnswers.TryGetValue((apiQuestion.Code,apiQuestion.Text),out string? answer) ? answer : funcAsk(apiQuestion);
-		}
-
-		internal void SetUnknownAmounts(ClaimProc claimProc,List<string>? listNames) {
-			if(listNames!=null && listNames.Count>0) {
-				_dictUnknownAmounts[claimProc]=listNames;
-			}
-		}
-
-		///<summary>An amount of a row as its cell shows it: blank for one that can't be read in the ERA, until something is entered.</summary>
-		public static string GetAmountText(EraClaimPayRouted? eraClaimPayRouted,ClaimProc claimProc,string name,double value) {
-			if(value==0 && eraClaimPayRouted!=null && eraClaimPayRouted._dictUnknownAmounts.TryGetValue(claimProc,out List<string>? listNames) && listNames.Contains(name)) {
-				return "";
-			}
-			return value.ToStringNetFx("F");
 		}
 
 		internal void SetAnswers(Dictionary<(string code,string text),string> dictAnswers) {
@@ -213,12 +205,13 @@ namespace OpenPmsDentalBusiness {
 				InsPayPlanNum=eraClaimPreview.InsPayPlanNum??0,
 			};
 			eraClaimPayRouted.SetAnswers(dictAnswers);
+			eraClaimPayRouted.SetLinesWithoutRow(eraClaimPreview.WithoutRow);
 			foreach(EraClaimPreviewRowsItem eraClaimPreviewRowsItem in eraClaimPreview.Rows) {
 				ClaimProc claimProc=MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum);
 				eraClaimPayRouted.ListClaimProcs.Add(claimProc);
-				eraClaimPayRouted.SetUnknownAmounts(claimProc,eraClaimPreviewRowsItem.UnknownAmounts);
+				eraClaimPayRouted.EraRowsNotRead.SetAmounts(claimProc,eraClaimPreviewRowsItem.UnknownAmounts);
 			}
-			eraClaimPayRouted.ListTextsNotRead.AddRange((eraClaimPreview.Unreadable??new List<EraUnreadable>()).Where(x => x.Leaves!="Nothing").Select(x => x.Words).Distinct());
+			eraClaimPayRouted.EraRowsNotRead.SetTexts((eraClaimPreview.Unreadable??new List<EraUnreadable>()).Where(x => x.Leaves!="Nothing").Select(x => x.Words));
 			return eraClaimPayRouted;
 		}
 

@@ -2,10 +2,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
-using System.Windows.Forms;
-using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 
@@ -13,6 +10,8 @@ namespace OpenPmsDental {
 	public partial class FormEtrans835ClaimPay {
 		///<summary>Set before the window opens: from Etranss.TryImportEraClaimData, or with the rows of the API's preview.</summary>
 		public List<EraLineWithoutRow> ListEraLinesWithoutRow=new List<EraLineWithoutRow>();
+		///<summary>What can't be read in the ERA, set with it.</summary>
+		public EraRowsNotRead EraRowsNotRead=new EraRowsNotRead();
 		private System.Windows.Forms.Label? _labelLinesWithoutRow;
 
 		private bool IsWithoutRow(Hx835_Proc hx835_Proc) {
@@ -21,20 +20,7 @@ namespace OpenPmsDental {
 
 		///<summary>A strip above the payment rows, as wide as they are. They move down and are shortened by its height. Nothing changes when every line has its row and can be read.</summary>
 		private void ShowLinesWithoutRow() {
-			string text=GetTextLinesWithoutRow();
-			if(text=="") {
-				return;
-			}
-			int gap=LayoutManager.Scale(4);
-			//The Save button's font: the window's own does not grow with the zoom.
-			_labelLinesWithoutRow=new System.Windows.Forms.Label { Name="labelLinesWithoutRow",ForeColor=UiTheme.Text,BackColor=UiTheme.WarningSubtle,Font=butSave.Font,TextAlign=ContentAlignment.MiddleLeft,
-				Padding=new Padding(gap,0,gap,0),Text=text,Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right };
-			int height=TextRenderer.MeasureText(text,_labelLinesWithoutRow.Font).Height+2*gap;
-			Rectangle rectangle=gridPayments.Bounds;
-			LayoutManager.Move(gridPayments,new Rectangle(rectangle.X,rectangle.Y+height+gap,rectangle.Width,rectangle.Height-height-gap));
-			_labelLinesWithoutRow.Bounds=new Rectangle(rectangle.X,rectangle.Y,rectangle.Width,height);
-			LayoutManager.Add(_labelLinesWithoutRow,gridPayments.Parent);
-			_labelLinesWithoutRow.BringToFront();
+			_labelLinesWithoutRow=NoticeStrip.Show(LayoutManager,gridPayments,"labelLinesWithoutRow",GetTextLinesWithoutRow());
 		}
 
 		///<summary>The difference follows what is typed.</summary>
@@ -62,9 +48,8 @@ namespace OpenPmsDental {
 					paidProcedures+=paid;
 				}
 			}
-			List<string> listTexts=new List<string>(EraClaimPayRouted?.ListTextsNotRead??new List<string>());//What can't be read comes first: its cells are blank.
-			listTexts.Add(EraLinesWithoutRow.GetText(ListEraLinesWithoutRow,_listHx835_ClaimsAll.Sum(x => x.InsPaid),paidProcedures,paidTotal));
-			return string.Join("\r\n",listTexts.Where(x => x!=""));
+			decimal? paidEra=_listHx835_ClaimsAll.Any(x => x.InsPaidNotRead!="") ? (decimal?)null : _listHx835_ClaimsAll.Sum(x => x.InsPaid);
+			return EraLinesWithoutRow.GetText(EraRowsNotRead.GetTexts(),ListEraLinesWithoutRow,paidEra,paidProcedures,paidTotal);
 		}
 	}
 }

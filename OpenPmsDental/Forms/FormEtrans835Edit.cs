@@ -222,8 +222,8 @@ namespace OpenPmsDental {
 			if(idxCol!=GetIndexColRecd() || gridRow.Cells[idxCol].Text!="" || !((Hx835_Claim)gridRow.Tag).MayBeProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
 				return "";
 			}
-			decimal amountMissing=EraAmountMissing.Get((Hx835_Claim)gridRow.Tag,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
-			return amountMissing>0 ? EraAmountMissing.GetText(amountMissing) : EraUnlinkedPayments.GetToolTipNotEntered();
+			EraMissing eraMissing=EraAmountMissing.Get((Hx835_Claim)gridRow.Tag,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
+			return eraMissing.IsOpen ? EraAmountMissing.GetText(eraMissing) : EraUnlinkedPayments.GetToolTipNotEntered((Hx835_Claim)gridRow.Tag);
 		}
 
 		/// <summary>Runs aging for all families for patient's on claims attached to payment</summary>

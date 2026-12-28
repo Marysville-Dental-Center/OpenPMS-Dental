@@ -22,34 +22,56 @@ namespace OpenPmsDentalBusiness {
 		public Func<List<Hx835_ShortClaimProc>> FuncGetRowsOfCheckNum=() => new List<Hx835_ShortClaimProc>();
 	}
 
+	///<summary>What of an ERA claim's payment is in no row.</summary>
+	public sealed class EraMissing {
+		public decimal Amount { get; set; }
+		///<summary>A paid amount that cannot be read is not entered, so that nobody knows how much is missing.</summary>
+		public bool IsNotRead { get; set; }
+		public bool IsOpen => Amount>0 || IsNotRead;
+	}
+
 	public static class EraAmountMissing {
-		///<summary>For an ERA claim with a row that was entered from it: what of its payment is in no row, or 0. Only the money of lines that are for, or may be for, a procedure on a claim that was split off
+		///<summary>For an ERA claim with a row that was entered from it: what of its payment is in no row. Only the money of lines that are for, or may be for, a procedure on a claim that was split off
 		///is missed; a line that staff entered with another amount is theirs to decide. listLoops: the CLP loops that are entered together. Reversals and predeterminations are never held back.</summary>
-		public static decimal Get(List<Hx835_Claim> listLoops,EraAmountRows eraAmountRows) {
+		public static EraMissing Get(List<Hx835_Claim> listLoops,EraAmountRows eraAmountRows) {
 			if(listLoops.Any(x => x.IsReversal || x.IsPreauth) || !eraAmountRows.ListClaim.Any(x => IsLinked(x,eraAmountRows))) {
-				return 0;
+				return new EraMissing();
 			}
+			EraRowsSplitOff? eraRowsSplitOffRead=null;
+			EraRowsSplitOff GetRowsSplitOff() => eraRowsSplitOffRead??=eraAmountRows.FuncGetRowsSplitOff();
+			//Of lines whose paid amount cannot be read: what they are worth by the claim's payment, or else whether staff entered them.
+			List<Hx835_ShortClaimProc> listRowsTaken=new List<Hx835_ShortClaimProc>();
+			if(EraPaidNotRead.IsUnknown(listLoops)
+				&& !EraPaidNotRead.AreEntered(listLoops,eraAmountRows.ListClaim,GetRowsSplitOff,x => IsPaid(x) && (x.Etrans835AttachNum==0 || IsLinked(x,eraAmountRows)),out listRowsTaken))
+			{
+				return new EraMissing { IsNotRead=true };
+			}
+			decimal paidNotRead=EraPaidNotRead.GetWorth(listLoops);
 			List<Hx835_Proc> listProcs=listLoops.SelectMany(x => x.ListProcs).ToList();
 			//The payer's amounts on the claim itself are in the claim's payment, and staff may have left them out.
-			decimal paidEra=Math.Min(listLoops.Sum(x => x.InsPaid),listProcs.Sum(x => x.InsPaid));
-			decimal missing=paidEra-SumClaim(eraAmountRows);
-			if(missing<=0) {
-				return 0;
+			decimal paidEra=listProcs.Sum(x => x.InsPaid)+paidNotRead;
+			if(listLoops.All(x => x.InsPaidNotRead=="")) {
+				paidEra=Math.Min(listLoops.Sum(x => x.InsPaid),paidEra);
 			}
-			EraRowsSplitOff eraRowsSplitOff=eraAmountRows.FuncGetRowsSplitOff();
+			decimal missing=paidEra-SumClaim(eraAmountRows,listRowsTaken);
+			if(missing<=0) {
+				return new EraMissing();
+			}
+			EraRowsSplitOff eraRowsSplitOff=GetRowsSplitOff();
 			List<Hx835_Proc> listProcsOpen=EraLinesWithoutRow.Find(listLoops[0],listLoops,eraAmountRows.ListClaim,isSupplementalPay:true,() => eraRowsSplitOff)
-				.Where(x => x.InsPaid>0 && (x.Why==EnumEraLineWithoutRow.OnSplitOffClaim || x.Why==EnumEraLineWithoutRow.Unclear)).Select(x => x.Hx835_Proc!).ToList();
-			missing=Math.Min(missing,listProcsOpen.Sum(x => x.InsPaid));
+				.Where(x => (x.InsPaid>0 || (paidNotRead>0 && x.Hx835_Proc!.InsPaidNotRead!="")) && (x.Why==EnumEraLineWithoutRow.OnSplitOffClaim || x.Why==EnumEraLineWithoutRow.Unclear)).Select(x => x.Hx835_Proc!).ToList();
+			missing=Math.Min(missing,listProcsOpen.Sum(x => x.InsPaid)+(listProcsOpen.Any(x => x.InsPaidNotRead!="") ? paidNotRead : 0));
 			//On those claims only what the lines can be for: the rows of their procedures, and total payments.
 			List<Hx835_ShortClaimProc> listRowsSplitOff=eraRowsSplitOff.ListNamed.Concat(eraRowsSplitOff.ListAlike).GroupBy(x => x.ClaimProcNum).Select(x => x.First()).ToList();
 			HashSet<long> hashSetProcNums=new HashSet<long>(listRowsSplitOff.Where(x => listProcsOpen.Any(y => y.ProcNum==x.ProcNum || y.ProcCodeBilled==x.CodeSent)).Select(x => x.ProcNum));
-			List<Hx835_ShortClaimProc> listRowsElsewhere=listRowsSplitOff.FindAll(x => (x.ProcNum==0 || hashSetProcNums.Contains(x.ProcNum)) && (x.Etrans835AttachNum==0 || IsLinked(x,eraAmountRows)));
+			List<Hx835_ShortClaimProc> listRowsElsewhere=listRowsSplitOff.FindAll(x => (x.ProcNum==0 || hashSetProcNums.Contains(x.ProcNum)) && (x.Etrans835AttachNum==0 || IsLinked(x,eraAmountRows))
+				&& !listRowsTaken.Any(y => y.ClaimProcNum==x.ClaimProcNum));
 			if(missing-SumElsewhere(listRowsElsewhere,eraAmountRows)<=0) {
-				return 0;
+				return new EraMissing();
 			}
-			List<long> listClaimProcNums=eraAmountRows.ListClaim.Concat(listRowsElsewhere).Select(x => x.ClaimProcNum).ToList();
+			List<long> listClaimProcNums=eraAmountRows.ListClaim.Concat(listRowsElsewhere).Concat(listRowsTaken).Select(x => x.ClaimProcNum).ToList();
 			listRowsElsewhere.AddRange(eraAmountRows.FuncGetRowsOfCheckNum().Where(x => !listClaimProcNums.Contains(x.ClaimProcNum)));
-			return Math.Max(0,missing-SumElsewhere(listRowsElsewhere,eraAmountRows));
+			return new EraMissing { Amount=Math.Max(0,missing-SumElsewhere(listRowsElsewhere,eraAmountRows)) };
 		}
 
 		private static bool IsLinked(Hx835_ShortClaimProc claimProc,EraAmountRows eraAmountRows) {
@@ -69,9 +91,10 @@ namespace OpenPmsDentalBusiness {
 			return Sum(listRows.Where(x => IsPaid(x) && (x.InsPayAmt>0 || IsLinked(x,eraAmountRows))));
 		}
 
-		///<summary>As SumElsewhere. A typed payment that another ERA claim took back is not counted: before a correction the payer reverses the payment, and that can have been typed.</summary>
-		private static decimal SumClaim(EraAmountRows eraAmountRows) {
-			List<Hx835_ShortClaimProc> listRows=eraAmountRows.ListClaim.FindAll(IsPaid);
+		///<summary>As SumElsewhere. A typed payment that another ERA claim took back is not counted: before a correction the payer reverses the payment, and that can have been typed.
+		///listRowsTaken: those of lines whose amount cannot be read.</summary>
+		private static decimal SumClaim(EraAmountRows eraAmountRows,List<Hx835_ShortClaimProc> listRowsTaken) {
+			List<Hx835_ShortClaimProc> listRows=eraAmountRows.ListClaim.FindAll(x => IsPaid(x) && !listRowsTaken.Any(y => y.ClaimProcNum==x.ClaimProcNum));
 			decimal linked=Sum(listRows.Where(x => IsLinked(x,eraAmountRows)));
 			decimal other=Sum(listRows.Where(x => eraAmountRows.ListAttachNumsOther.Contains(x.Etrans835AttachNum)));
 			decimal typed=Sum(listRows.Where(x => x.InsPayAmt>0 && !IsLinked(x,eraAmountRows) && !eraAmountRows.ListAttachNumsOther.Contains(x.Etrans835AttachNum)));
@@ -79,9 +102,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>With the rows as they were read for the whole ERA. What else is needed is read once and kept with the ERA (EraPaymentLookups).</summary>
-		public static decimal Get(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
+		public static EraMissing Get(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
 			if(hx835_Claim.ClaimNum==0 || hx835_Claim.IsReversal || hx835_Claim.IsPreauth) {
-				return 0;
+				return new EraMissing();
 			}
 			List<Hx835_Claim> listLoops=hx835_Claim.GetLoopsEnteredTogether();
 			List<long> listClaimNums=listLoops.Select(x => x.ClaimNum).ToList();
@@ -99,15 +122,21 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Why automatic processing posts nothing.</summary>
-		public static string GetReasonNotPosted(decimal amountMissing) {
+		public static string GetReasonNotPosted(EraMissing eraMissing) {
+			if(eraMissing.IsNotRead) {
+				return Lans.g("X835","A part of this payment is entered, and an amount that can't be read is not. Check the claim, and enter the rest by hand.");
+			}
 			return string.Format(Lans.g("X835","A part of this payment is entered. {0} of it is not, and may be for a procedure on a claim that was split off from this one. Check both claims, "
-				+"and enter the rest by hand."),amountMissing.ToString("C"));
+				+"and enter the rest by hand."),eraMissing.Amount.ToString("C"));
 		}
 
 		///<summary>Why the ERA is not finished, and the ways out: the tool tip of the claim's empty Recd cell, and what a double click on the claim says.</summary>
-		public static string GetText(decimal amountMissing) {
+		public static string GetText(EraMissing eraMissing) {
+			if(eraMissing.IsNotRead) {
+				return Lans.g("X835","An amount of this payment can't be read and isn't entered yet. Enter it by hand on the claim that it is for, also when it is 0. Not entering it? Click Detach Claim.");
+			}
 			return string.Format(Lans.g("X835","{0} of this payment isn't entered yet, for a procedure on a claim that was split off. Enter it there. Entered on another claim already? "
-				+"Put this ERA's check number on that insurance payment. Not entering it? Click Detach Claim."),amountMissing.ToString("C"));
+				+"Put this ERA's check number on that insurance payment. Not entering it? Click Detach Claim."),eraMissing.Amount.ToString("C"));
 		}
 	}
 }

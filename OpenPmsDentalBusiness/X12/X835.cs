@@ -836,6 +836,7 @@ namespace OpenPmsDentalBusiness {
 			retVal.StatusCodeDescript=GetDescriptForClaimStatusCode(clp02);//CLP02 Claim Status Code Description
 			retVal.ClaimFee=EraNotRead.ReadAmount(segCLP,3,retVal.ListNotRead);//CLP03 Total Claim Charge Amount
 			retVal.InsPaid=EraNotRead.ReadAmount(segCLP,4,retVal.ListNotRead);//CLP04 Claim Payment Amount
+			retVal.InsPaidNotRead=retVal.ListNotRead.Find(x => x.Kind==EnumEraNotReadKind.Amount && x.Place=="CLP04")?.Text??"";
 			retVal.PatientRespAmt=EraNotRead.ReadAmount(segCLP,5,retVal.ListNotRead);//CLP05 Patient Responsibility Amount
 			retVal.DateReceived=DateReceived;
 			segNum++;
@@ -1371,6 +1372,8 @@ namespace OpenPmsDentalBusiness {
 			proc.ProcCodeAdjudicated=ReadProcCode(segSVC,1,listEraNotReads);//SVC1-2
 			proc.ProcFee=EraNotRead.ReadAmount(segSVC,2,listEraNotReads);//SVC2
 			proc.InsPaid=EraNotRead.ReadAmount(segSVC,3,listEraNotReads);//SVC3
+			proc.SvcSegmentIndex=segSVC.SegmentIndex;
+			proc.InsPaidNotRead=listEraNotReads.Find(x => x.Kind==EnumEraNotReadKind.Amount && x.Place=="SVC03")?.Text??"";
 			if(segSVC.Get(6)=="") {
 				proc.ProcCodeBilled=proc.ProcCodeAdjudicated;
 			}
@@ -3645,6 +3648,8 @@ namespace OpenPmsDentalBusiness {
 		public List<EraNotRead> ListNotRead=new List<EraNotRead>();
 		///<summary>The dates of service are not known: one of the claim's own cannot be read, or the claim has none and one of its lines' cannot. The dates are then what could be read.</summary>
 		public bool IsDateServiceNotRead;
+		///<summary>CLP04 as it stands in the ERA when it cannot be read, else empty. InsPaid is 0 then.</summary>
+		public string InsPaidNotRead="";
 		///<summary>When IsSplitClaim is true, this list contains all other Hx835_Claims that are associated to this split claim.</summary>
 		internal List<Hx835_Claim> ListOtherSplitClaims=new List<Hx835_Claim>();
 
@@ -3668,7 +3673,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(hasRowOfThisEra) {//Entered from the ERA, but the money of a line for a claim that was split off is in no row by that.
-				return EraAmountMissing.Get(this,listEraClaimProcs,listAttaches)==0;
+				return !EraAmountMissing.Get(this,listEraClaimProcs,listAttaches).IsOpen;
 			}
 			//A row of the procedure with any amount matches. Without an ERA's link in it, it may be another payment.
 			return !EraUnlinkedPayments.IsPaymentMissing(this,listEraClaimProcs,listAttaches);
@@ -3761,24 +3766,29 @@ namespace OpenPmsDentalBusiness {
 				//In this case, we cannot verify that procedure amounts on the ERA match what is in our database because the procedure lines have been altered.
 				//We just want to ensure that the totals made it from the ERA to the claim in our database.
 				//This strategy also works for ERAs with By Total payments as well as supplemental claims.
+				//An amount of the ERA that cannot be read is not compared.  What the lines without a readable paid amount paid is known from the claim's, or else they paid something and the rows have at
+				//least what the other lines paid.
+				bool isPaidUnknown=EraPaidNotRead.IsUnknown(listLoops);
+				decimal paidNotRead=EraPaidNotRead.GetWorth(listLoops);
+				bool HasNotRead(Func<Hx835_Adj,bool> funcIsPart) => listProcs.Any(x => x.ListProcAdjustments.Any(y => y.AmountNotRead!="" && funcIsPart(y)));
 				double deductibleOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.DedApplied),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				double deductibleOnERA=(double)Math.Round(listProcs.Sum(x => x.DeductibleAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				if(deductibleOnClaim!=deductibleOnERA) {
+				if(deductibleOnClaim!=deductibleOnERA && !HasNotRead(x => x.IsDeductible)) {
 					return false;
 				}
 				double paidOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.InsPayAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				double paidOnERA=(double)Math.Round(listProcs.Sum(x => x.InsPaid),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				if(paidOnClaim!=paidOnERA) {
+				double paidOnERA=(double)Math.Round(listProcs.Sum(x => x.InsPaid)+paidNotRead,2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				if(isPaidUnknown ? paidOnClaim<paidOnERA : paidOnClaim!=paidOnERA) {
 					return false;
 				}
 				double writeoffOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.WriteOff),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				double writeoffOnERA=(double)Math.Round(listProcs.Sum(x => x.WriteoffAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				if(writeoffOnClaim!=writeoffOnERA) {
+				if(writeoffOnClaim!=writeoffOnERA && !HasNotRead(x => x.AdjCode=="CO")) {
 					return false;
 				}
 				double allowedOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.AllowedOverride),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				double allowedOnERA=(double)Math.Round(listProcs.Sum(x => x.AllowedAmt),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
-				if(allowedOnClaim!=allowedOnERA) {
+				double allowedOnERA=(double)Math.Round(listProcs.Sum(x => x.AllowedAmt)+paidNotRead,2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				if(allowedOnClaim!=allowedOnERA && !isPaidUnknown && !HasNotRead(x => x.AdjCode=="PR" || (x.AdjCode=="OA" && x.ReasonCode=="101"))) {
 					return false;
 				}
 			}
@@ -3974,6 +3984,10 @@ namespace OpenPmsDentalBusiness {
 		public decimal ProcFee;
 		///<summary>SVC3. For regular claims, contains actual insurance paid amount.</summary>
 		public decimal InsPaid;
+		///<summary>The position of the line's SVC in the message, by which the OpenPMS API names the line too.</summary>
+		public int SvcSegmentIndex;
+		///<summary>SVC3 as it stands in the ERA when it cannot be read, else empty. InsPaid is 0 then.</summary>
+		public string InsPaidNotRead="";
 		///<summary>The sum of all adjustment amounts in ListProcAdjustments where CAS01=OA and CAS02=101.
 		///For preauths, is the estimated payment amount for the proc.</summary>
 		public decimal PreAuthInsEst;
@@ -4551,10 +4565,10 @@ namespace OpenPmsDentalBusiness {
 			//Also the first payment: a payment in the claim, or in one that was split off from it, that may be this one (EraUnlinkedPayments).
 			bool mayPaymentBeThere=!is835ClaimProcessed && (claimPaid.MayBeProcessed(listClaimProcsAll,listAttaches)
 				|| (is835ClaimSupplemental && EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches)));
-			decimal amountMissing=is835ClaimProcessed ? 0 : EraAmountMissing.Get(claimPaid,listClaimProcsAll,listAttaches);
-			if(amountMissing>0) {
+			EraMissing eraMissing=is835ClaimProcessed ? new EraMissing() : EraAmountMissing.Get(claimPaid,listClaimProcsAll,listAttaches);
+			if(eraMissing.IsOpen) {
 				mayPaymentBeThere=true;
-				stringBuilderErrorMessage.AppendLine(EraAmountMissing.GetReasonNotPosted(amountMissing));
+				stringBuilderErrorMessage.AppendLine(EraAmountMissing.GetReasonNotPosted(eraMissing));
 			}
 			else if(!is835ClaimProcessed && EraUnlinkedPayments.HasPaymentOnClaimSplitOff(claimPaid,listClaimProcsAll,listAttaches)) {
 				mayPaymentBeThere=true;

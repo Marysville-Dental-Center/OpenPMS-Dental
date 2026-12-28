@@ -90,21 +90,21 @@ namespace OpenPmsDental {
 			butWriteOff.Enabled=_isWriteOffEditable;//Open Dental 25.3: the Write-off button fills the same column, as in FormClaimPayTotal.
 			FillGridClaimAdjustments();
 			FillGridProcedureBreakdown();
-			decimal claimFee=_listHx835_ClaimsAll.Sum(x => x.ClaimFee);
+			string claimFee=EraShown.Amount(_listHx835_ClaimsAll,EnumEraAmount.Fee);
 			if(_isSupplementalPay) {
 				//Supplemental payments do not need to validate the claimFee matches the sum of feeBilleds.
 				//So we set both the claimFee and all feeBilled values to 0.
 				//This mimics how supplemental payments show in FormClaimEdit.
-				claimFee=0;
+				claimFee=0m.ToString("F");
 			}
-			textEobClaimFee.Text=claimFee.ToString("F");
-			textEobDedApplied.Text=_listHx835_ClaimsAll.Sum(x => x.PatientDeductAmt).ToString("F");
-			textEobInsPayAllowed.Text=_listHx835_ClaimsAll.Sum(x => x.AllowedAmt).ToString("F");
+			textEobClaimFee.Text=claimFee;
+			textEobDedApplied.Text=EraShown.Amount(_listHx835_ClaimsAll,EnumEraAmount.Deductible);
+			textEobInsPayAllowed.Text=EraShown.Amount(_listHx835_ClaimsAll,EnumEraAmount.Allowed);
 			if(_hx835_Claim.IsPreauth) {
-				textEobInsPayAmt.Text=_listHx835_ClaimsAll.Sum(x => x.PreAuthInsEst).ToString("F");
+				textEobInsPayAmt.Text=EraShown.Amount(_listHx835_ClaimsAll,EnumEraAmount.PreAuthInsEst);
 			}
 			else {
-				textEobInsPayAmt.Text=_listHx835_ClaimsAll.Sum(x => x.InsPaid).ToString("F");
+				textEobInsPayAmt.Text=EraShown.Amount(_listHx835_ClaimsAll,EnumEraAmount.InsPaid);
 			}
 			_insPlan=InsPlans.RefreshOne(_claim.PlanNum);
 			if(_insPlan!=null && _insPlan.PlanType.In("","f")) {
@@ -170,8 +170,8 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Tag=listHx835_Adjs[i];
 				row.Cells.Add(new GridCell(listHx835_Adjs[i].ReasonDescript));//Reason
-				row.Cells.Add(new GridCell((-listHx835_Adjs[i].AdjAmt).ToString("f2")));//Allowed
-				row.Cells.Add(new GridCell((-listHx835_Adjs[i].AdjAmt).ToString("f2")));//Ins Pay or Ins Est
+				row.Cells.Add(new GridCell(listHx835_Adjs[i].GetAmountShown(isNegative:true)));//Allowed
+				row.Cells.Add(new GridCell(listHx835_Adjs[i].GetAmountShown(isNegative:true)));//Ins Pay or Ins Est
 				row.Cells.Add(new GridCell(listHx835_Adjs[i].AdjustRemarks));//Remarks
 				gridClaimAdjustments.ListGridRows.Add(row);
 			}
@@ -209,7 +209,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<listHx835_Procs.Count;i++) {
 				GridRow row=new GridRow();
 				row.Tag=listHx835_Procs[i];
-				if(IsWithoutRow(listHx835_Procs[i])) {
+				if(IsWithoutRow(listHx835_Procs[i]) || listHx835_Procs[i].InsPaidNotRead!="") {
 					row.ColorBackG=UiTheme.WarningSubtle;//Said above the payment rows.
 				}
 				if(listHx835_Procs[i].ProcNum==0) {
@@ -227,20 +227,20 @@ namespace OpenPmsDental {
 					procDescript=procedureCode.AbbrDesc;
 				}
 				row.Cells.Add(new GridCell(procDescript));//Description
-				decimal procFee=listHx835_Procs[i].ProcFee;
+				string procFee=EraShown.Amount(listHx835_Procs[i],EnumEraAmount.Fee);
 				if(_isSupplementalPay) {
 					//Supplemental payments do not have a proc fee or fee billed.
 					//Supplemental payments do not need to validate the claimFee matches the sum of feeBilleds
-					procFee=0;
+					procFee=0m.ToString("f2");
 				}
-				row.Cells.Add(new GridCell(procFee.ToString("f2")));//Fee Billed
-				row.Cells.Add(new GridCell(listHx835_Procs[i].DeductibleAmt.ToString("f2")));//Deduct
-				row.Cells.Add(new GridCell(listHx835_Procs[i].AllowedAmt.ToString("f2")));//Allowed
+				row.Cells.Add(new GridCell(procFee));//Fee Billed
+				row.Cells.Add(new GridCell(EraShown.Amount(listHx835_Procs[i],EnumEraAmount.Deductible)));//Deduct
+				row.Cells.Add(new GridCell(EraShown.Amount(listHx835_Procs[i],EnumEraAmount.Allowed)));//Allowed
 				if(_hx835_Claim.IsPreauth) {
-					row.Cells.Add(new GridCell(listHx835_Procs[i].PreAuthInsEst.ToString("f2")));//InsPay or InsEst
+					row.Cells.Add(new GridCell(EraShown.Amount(listHx835_Procs[i],EnumEraAmount.PreAuthInsEst)));//InsPay or InsEst
 				}
 				else {
-					row.Cells.Add(new GridCell(listHx835_Procs[i].InsPaid.ToString("f2")));//InsPay or InsEst
+					row.Cells.Add(new GridCell(EraShown.Amount(listHx835_Procs[i],EnumEraAmount.InsPaid)));//InsPay or InsEst
 				}
 				row.Cells.Add(new GridCell(listHx835_Procs[i].GetRemarks()));//Remarks
 				gridProcedureBreakdown.ListGridRows.Add(row);
@@ -348,7 +348,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).Descript);
 				}
 				row.Cells.Add(claimProc.FeeBilled.ToStringNetFx("F"));
-				row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.DedApplied),claimProc.DedApplied));
+				row.Cells.Add(EraRowsNotRead.GetAmountText(claimProc,nameof(ClaimProc.DedApplied),claimProc.DedApplied));
 				if(claimProc.AllowedOverride==-1){
 					row.Cells.Add("");
 				}
@@ -356,13 +356,13 @@ namespace OpenPmsDental {
 					row.Cells.Add(claimProc.AllowedOverride.ToStringNetFx("F"));
 				}
 				if(claimProc.Status==ClaimProcStatus.Preauth) {
-					row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.InsPayEst),claimProc.InsPayEst));
+					row.Cells.Add(EraRowsNotRead.GetAmountText(claimProc,nameof(ClaimProc.InsPayEst),claimProc.InsPayEst));
 				}
 				else {
-					row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.InsPayAmt),claimProc.InsPayAmt));
+					row.Cells.Add(EraRowsNotRead.GetAmountText(claimProc,nameof(ClaimProc.InsPayAmt),claimProc.InsPayAmt));
 				}
 				if(isWOIncluded) {
-					row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.WriteOff),claimProc.WriteOff));
+					row.Cells.Add(EraRowsNotRead.GetAmountText(claimProc,nameof(ClaimProc.WriteOff),claimProc.WriteOff));
 				}
 				else{
 					row.Cells.Add(0d.ToStringNetFx("F"));
@@ -421,7 +421,7 @@ namespace OpenPmsDental {
 
 		private void gridClaimAdjustments_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Adj hx835_Adj=(Hx835_Adj)gridClaimAdjustments.ListGridRows[e.Row].Tag;
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Adj.AdjCode+" "+hx835_Adj.AdjustRemarks+"\r\r"+hx835_Adj.ReasonDescript+"\r\n"+hx835_Adj.AdjAmt.ToString("f2"));
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Adj.AdjCode+" "+hx835_Adj.AdjustRemarks+"\r\r"+hx835_Adj.ReasonDescript+"\r\n"+hx835_Adj.GetAmountShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 
@@ -853,6 +853,7 @@ namespace OpenPmsDental {
 				{
 					isPromptNeeded=true;
 				}
+				isPromptNeeded|=_listHx835_ClaimsAll.Any(x => x.ListNotRead.Any(y => y.Kind==EnumEraNotReadKind.Amount));//The totals of the ERA are not known then.
 				if(isPromptNeeded && !MsgBox.Show(this,MsgBoxButtons.YesNo,"Some of the EOB totals do not match the totals entered.  Continue?")) {
 					return;
 				}

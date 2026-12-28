@@ -1127,10 +1127,11 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Returns false if we are automatically processing an ERA but can't proceed. 
 		///Enter either by total and/or by procedure, depending on whether or not procedure detail was provided in the 835 for this claim.
 		///When isAutomatic is true, processing will not proceed if a by total payment would be made, or if we can't match all claimprocs to payments.
-		///This function creates the payment claimprocs. listEraLinesWithoutRow is filled with the lines that are in the claimproc of no procedure, for the window to say so.</summary>
+		///This function creates the payment claimprocs. listEraLinesWithoutRow is filled with the lines that are in the claimproc of no procedure, for the window to say so,
+		///and eraRowsNotRead with what can't be read.</summary>
 		public static bool TryImportEraClaimData(X835 x835,Hx835_Claim claimPaid,
 			Claim claim,Patient pat,bool isAutomatic,List<ClaimProc> listClaimProcsForClaim,long insPayPlanNum,EraAutomationResult automationResult=null,
-			List<EraLineWithoutRow> listEraLinesWithoutRow=null)
+			List<EraLineWithoutRow> listEraLinesWithoutRow=null,EraRowsNotRead eraRowsNotRead=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<ClaimProc>listClaimProcsOld=listClaimProcsForClaim.Select(x => x.Copy()).ToList();
@@ -1141,11 +1142,15 @@ namespace OpenPmsDentalBusiness{
 			if(claimPaid.IsSplitClaim) {
 				listNotDetachedPaidClaims.AddRange(claimPaid.GetOtherNotDetachedSplitClaims());
 			}
+			//What an amount that cannot be read leaves over is in no row, but for the payment: the total row begins with what the rows leave of a claim's payment that can be read.
+			decimal paidLinesOfClaimsNotRead=listNotDetachedPaidClaims.Where(x => x.InsPaidNotRead!="").Sum(x => x.ListProcs.Sum(y => y.InsPaid));
+			bool isAllowedKnown=listNotDetachedPaidClaims.All(x => EraShown.IsKnown(x,EnumEraAmount.Allowed) && x.ListProcs.All(y => EraShown.IsKnown(y,EnumEraAmount.Allowed)));
+			eraRowsNotRead?.SetTexts(x835,listNotDetachedPaidClaims);
 			ClaimProc cpByTotal=new ClaimProc();
 			cpByTotal.FeeBilled=0;//All attached claimprocs will show in the grid and be used for the total sum.
 			cpByTotal.DedApplied=(double)(listNotDetachedPaidClaims.Sum(x => x.PatientDeductAmt));
 			cpByTotal.AllowedOverride=(double)(listNotDetachedPaidClaims.Sum(x => x.AllowedAmt));
-			cpByTotal.InsPayAmt=(double)(listNotDetachedPaidClaims.Sum(x => x.InsPaid));
+			cpByTotal.InsPayAmt=(double)(listNotDetachedPaidClaims.Sum(x => x.InsPaid)+paidLinesOfClaimsNotRead);
 			cpByTotal.WriteOff=0;
 			bool isForPrimary=false;
 			if(PrefC.GetEnum<EnumEraAutoPostWriteOff>(PrefName.EraAutoPostWriteOff)==EnumEraAutoPostWriteOff.PriFromERA) {
@@ -1170,6 +1175,10 @@ namespace OpenPmsDentalBusiness{
 					cpByTotal.WriteOff-=(double)proc.WriteoffAmt;
 				}
 			}
+			//A person says where the money of these lines belongs, so what they leave of their part of the claim is in no row either.
+			cpByTotal.InsPayAmt-=(double)listNotDetachedPaidClaims
+				.Where(x => x.InsPaidNotRead=="" && x.ListProcs.Any(y => y.InsPaidNotRead!="" && listLinesWithoutRow.Any(z => z.Hx835_Proc==y)))
+				.Sum(x => Math.Max(0,x.InsPaid-x.ListProcs.Sum(y => y.InsPaid)));
 			List<ClaimProc> listClaimProcsToEdit=new List<ClaimProc>();
 			//Automatically set PayPlanNum if there is a payplan with matching PatNum, PlanNum, and InsSubNum that has not been paid in full.
 			if(isSupplementalPay) {
@@ -1359,6 +1368,14 @@ namespace OpenPmsDentalBusiness{
 					//throw the calculations off and make a By Total claimproc that we shouldn't.
 					claimProc.AllowedOverride=-1;//-1 represents a blank AllowedOverride.
 				}
+				List<string> listNamesNotRead=EraRowsNotRead.GetNames(claimProc,listProcsForClaimProcs[i]??new List<Hx835_Proc>());
+				if(listNamesNotRead.Contains(nameof(ClaimProc.AllowedOverride))) {
+					claimProc.AllowedOverride=-1;//Worked out from the other amounts, and saving would put a wrong one on the allowed fee schedule.
+				}
+				eraRowsNotRead?.SetAmounts(claimProc,listNamesNotRead);
+			}
+			if(!isAllowedKnown) {//Only of the lines that fit no procedure.
+				cpByTotal.AllowedOverride=(double)listProcsUnassigned.Where(x => EraShown.IsKnown(x,EnumEraAmount.Allowed)).Sum(x => claimPaid.IsReversal ? x.AllowedAmt-x.PatientPortionAmt : x.AllowedAmt);
 			}
 			//The writeoff may be negative if the user manually entered some payment amounts before loading this window, if UCR fee schedule incorrect, and is always negative for reversals.
 			if(!claimPaid.IsReversal && cpByTotal.WriteOff<0) {
@@ -1372,6 +1389,9 @@ namespace OpenPmsDentalBusiness{
 				&& Math.Round(cpByTotal.WriteOff,2,MidpointRounding.AwayFromZero)==0)
 			{
 				isByTotalIncluded=false;
+			}
+			if(!isAllowedKnown && cpByTotal.AllowedOverride==0) {
+				cpByTotal.AllowedOverride=-1;
 			}
 			if(claim.ClaimType=="PreAuth") {
 				//In the claim edit window we currently block users from entering PreAuth payments by total, presumably because total payments affect the patient balance.

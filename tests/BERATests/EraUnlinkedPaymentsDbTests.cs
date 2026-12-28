@@ -590,8 +590,8 @@ namespace BERATests {
 		[TestMethod]
 		public void TheWindowsText_NamesThreeLines() {
 			EraLineWithoutRow make(int fee) => new EraLineWithoutRow { ProcCode="Z0120",Fee=fee,InsPaid=10,Why=EnumEraLineWithoutRow.NoProcedure };
-			Assert.AreEqual("",EraLinesWithoutRow.GetText(new List<EraLineWithoutRow>(),10,0,0));
-			string[] arrayLines=EraLinesWithoutRow.GetText(Enumerable.Range(1,5).Select(make).ToList(),70,20,40).Split(new[] { "\r\n" },StringSplitOptions.None);
+			Assert.AreEqual("",EraLinesWithoutRow.GetText("",new List<EraLineWithoutRow>(),10,0,0));
+			string[] arrayLines=EraLinesWithoutRow.GetText("",Enumerable.Range(1,5).Select(make).ToList(),70,20,40).Split(new[] { "\r\n" },StringSplitOptions.None);
 			Assert.AreEqual(5,arrayLines.Length);
 			Assert.AreEqual("Not in a procedure's row: Z0120, fee 3.00, paid 10.00. Reason: no procedure of this claim fits it.",arrayLines[2]);
 			Assert.AreEqual("And 2 more, marked in the list of the ERA's procedures above.",arrayLines[3]);

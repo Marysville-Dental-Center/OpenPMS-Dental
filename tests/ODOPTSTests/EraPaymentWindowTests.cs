@@ -37,7 +37,7 @@ namespace ODOPTSTests {
 		}
 
 		///<summary>A claim of two examinations with the same fee, sent. An ERA pays 48.00 for the first one and 40.00 for the second. first: "waits", "received" (48.00 was typed in Edit Claim),
-		///"split off", or "unclear": split off, and the ERA's lines have no numbers.</summary>
+		///"split off", or "unclear": split off, and the ERA's lines have no numbers. With "not read" the first line's amount cannot be read, with "nor the claim's" the claim's 88.00 neither.</summary>
 		private void Create(string first) {
 			string unique=Guid.NewGuid().ToString("N").Substring(0,8);
 			_patient=PatientT.CreatePatient(suffix:unique,lName:"Sample",fName:"Jane");
@@ -54,6 +54,12 @@ namespace ODOPTSTests {
 				new Era835Line("D0120",60,48,GetNumber(0),("CO","45",12m)),
 				new Era835Line("D0120",60,40,GetNumber(1),("CO","45",20m)),
 			});
+			if(first.Contains("not read")) {
+				text=text.Replace("SVC*AD:D0120*60*48*","SVC*AD:D0120*60*48.0O*");
+			}
+			if(first.Contains("nor the claim's")) {
+				text=text.Replace("*1*120*88*","*1*120*88.0O*");
+			}
 			Etrans etrans=EtransT.Insert835Etrans(text,DateTime.Today);
 			_x835=EtransT.Construct835(etrans,text,new List<ODTuple<Patient,long>> { new ODTuple<Patient,long>(_patient,_claim.ClaimNum) },out List<Etrans835Attach> _);
 			_claim=Claims.GetClaim(_claim.ClaimNum);
@@ -97,6 +103,26 @@ namespace ODOPTSTests {
 			});
 		}
 
+		///<summary>The cell of the line is blank. Save always asks about the totals, also when they look alike.</summary>
+		[TestMethod]
+		[DataRow("not read","total 48.00; ; 40.00","An amount for D0120 can't be read: \"48.0O\". Check the claim by hand.\r\n"
+			+"The ERA paid 88.00 on the claim. Entered below from this ERA: 88.00, of it 48.00 in the Total Payment row.")]
+		[DataRow("not read, nor the claim's","; 40.00","An amount of this claim can't be read: \"88.0O\". Check the claim by hand.\r\n"
+			+"An amount for D0120 can't be read: \"48.0O\". Check the claim by hand.\r\nEntered below from this ERA: 40.00.")]
+		public void AnAmountThatCannotBeRead_IsNamed_AndSaveAsks(string first,string rows,string said) {
+			Create(first);
+			List<string> listMessages=InWindow(form => {
+				Assert.AreEqual(said,AccessRig.Get<Label>(form,"_labelLinesWithoutRow").Text);
+				Assert.AreEqual(rows,GetRows(AccessRig.Get<GridOD>(form,"gridPayments")));
+				//Empty and never 0.00, also the allowed amount, which is worked out from the paid one. The notice has the ERA's own text.
+				Assert.AreEqual("60.00, 0.00, , ",string.Join(", ",AccessRig.Get<GridOD>(form,"gridProcedureBreakdown").ListGridRows[0].Cells.Skip(4).Take(4).Select(x => x.Text)));
+				Assert.AreEqual(UiTheme.WarningSubtle,AccessRig.Get<GridOD>(form,"gridProcedureBreakdown").ListGridRows[0].ColorBackG);
+				Assert.AreEqual(first.Contains("nor") ? " " : "88.00 88.00",AccessRig.Get<Control>(form,"textEobInsPayAllowed").Text+" "+AccessRig.Get<Control>(form,"textEobInsPayAmt").Text);
+				AccessRig.Call(form,"butSave_Click");
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x==TOTALS_DIFFER),string.Join(" | ",listMessages));
+		}
+
 		///<summary>Save asks once about the totals, and stores what is in the rows.</summary>
 		[TestMethod]
 		public void Save_AsksOnce_AndStoresTheOtherLineOnly() {
@@ -134,7 +160,7 @@ namespace ODOPTSTests {
 				foreach(int percent in new[] { 100,150 }) {
 					ComputerPrefs.LocalComputer.Zoom=percent;
 					foreach((string first,string name) in new[] { ("received","1-procedure-received-already"),("split off","2-procedure-on-a-claim-split-off"),("unclear","3-unclear-which-of-two"),
-						("waits","4-every-line-has-its-row") })
+						("waits","4-every-line-has-its-row"),("not read","5-an-amount-not-read"),("not read, nor the claim's","6-nor-the-claims") })
 					{
 						Create(first);
 						InWindow(form => {

@@ -152,12 +152,12 @@ namespace OpenPmsApi.Tests {
 				new EraUnreadable { Kind="Amount",Place="Service",SegmentIndex=31,ClpSegmentIndex=7,SvcSegmentIndex=30,Text="7O.00",Leaves="Claim",Words="The allowed amount of D1110 can't be read." },
 				new EraUnreadable { Kind="Code",Place="Service",SegmentIndex=30,ClpSegmentIndex=7,SvcSegmentIndex=30,Text="D1110",Leaves="Nothing",Words="A code has no type." } } });
 			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
-			CollectionAssert.AreEqual(new[] { "The allowed amount of D1110 can't be read." },eraClaimPayRouted.ListTextsNotRead,"The window says what a person has to look up.");
+			Assert.AreEqual("The allowed amount of D1110 can't be read.",eraClaimPayRouted.EraRowsNotRead.GetTexts(),"The window says what a person has to look up.");
 			B.ClaimProc claimProc=eraClaimPayRouted.ListClaimProcs.Single();
-			Assert.AreEqual("",B.EraClaimPayRouted.GetAmountText(eraClaimPayRouted,claimProc,"FeeBilled",0));
-			Assert.AreEqual("12.50",B.EraClaimPayRouted.GetAmountText(eraClaimPayRouted,claimProc,"FeeBilled",12.5),"What was entered since.");
-			Assert.AreEqual("0.00",B.EraClaimPayRouted.GetAmountText(eraClaimPayRouted,claimProc,"DedApplied",0),"A 0 that the ERA has.");
-			Assert.AreEqual("0.00",B.EraClaimPayRouted.GetAmountText(null,claimProc,"FeeBilled",0));
+			Assert.AreEqual("",eraClaimPayRouted.EraRowsNotRead.GetAmountText(claimProc,"FeeBilled",0));
+			Assert.AreEqual("12.50",eraClaimPayRouted.EraRowsNotRead.GetAmountText(claimProc,"FeeBilled",12.5),"What was entered since.");
+			Assert.AreEqual("0.00",eraClaimPayRouted.EraRowsNotRead.GetAmountText(claimProc,"DedApplied",0),"A 0 that the ERA has.");
+			Assert.AreEqual("0.00",new B.EraRowsNotRead().GetAmountText(claimProc,"FeeBilled",0));
 			Assert.AreEqual(-1d,claimProc.AllowedOverride,"Blank, not 0.");
 			Assert.AreEqual(80d,claimProc.FeeBilled,"What the row has.");
 			Assert.AreEqual(40d,claimProc.InsPayAmt);
@@ -171,6 +171,25 @@ namespace OpenPmsApi.Tests {
 			JsonObject jsonObject=JsonSerializer.SerializeToNode(row,ApiJson.Options)!.AsObject();
 			Assert.AreEqual(40m,(decimal)jsonObject["InsPayAmt"]!);
 			Assert.IsFalse(jsonObject.Any(x => x.Key.EndsWith("IfKnown",StringComparison.Ordinal) || x.Key.EndsWith("AsAnswered",StringComparison.Ordinal)),"The JSON is the specification's.");
+		}
+
+		///<summary>The strip above the window's rows names them. The line is the one of the program's own reading, which the window marks in its list.</summary>
+		[TestMethod]
+		public void PreviewEraClaim_NamesTheLinesWithoutARow() {
+			Fake.AnswerJson("previewEraClaim",new EraClaimPreview { WithoutRow=new List<EraLineWithoutRow> {
+				new EraLineWithoutRow { ClpSegmentIndex=7,SegmentIndex=30,CodeBilled="Z0120",Fee=60,Paid=48,Reason="OnSplitOffClaim" },
+				new EraLineWithoutRow { ClpSegmentIndex=7,SegmentIndex=99,CodeBilled="Z0220",Fee=0,Paid=0,Reason="SomethingNewer",UnknownAmounts=new List<string> { "Fee","Paid" } } } });
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			B.Hx835_Proc MakeProc(int segmentIndex) => new B.Hx835_Proc { SvcSegmentIndex=segmentIndex,ProcCodeAdjudicated="Z0120",ProcCodeBilled="Z0120",ProcFee=60,InsPaid=48 };
+			B.Hx835_Claim hx835_Claim=new B.Hx835_Claim { ClpSegmentIndex=7,ListProcs=new List<B.Hx835_Proc> { MakeProc(20),MakeProc(30) } };
+			List<B.EraLineWithoutRow> listLines=eraClaimPayRouted.GetLinesWithoutRow(hx835_Claim);
+			Assert.AreSame(hx835_Claim.ListProcs[1],listLines[0].Hx835_Proc);
+			Assert.IsNull(listLines[1].Hx835_Proc);
+			Assert.AreEqual("Not in a procedure's row: Z0120, fee 60.00, paid 48.00. Reason: its procedure is on a claim that was split off.\r\n"
+				+"Not in a procedure's row: Z0220, paid \"?\".",string.Join("\r\n",listLines.Select(x => x.GetText())));
+			_server.Claims=new FakeClaimsApi();
+			Fake.AnswerJson("previewEraClaim",new EraClaimPreview());
+			Assert.AreEqual(0,B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!.GetLinesWithoutRow(hx835_Claim).Count);
 		}
 
 		[TestMethod]

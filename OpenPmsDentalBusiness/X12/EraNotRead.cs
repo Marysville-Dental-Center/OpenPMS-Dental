@@ -100,7 +100,7 @@ namespace OpenPmsDentalBusiness {
 			return GetFirst(listHx835_Claims.SelectMany(x => x.ListNotRead).Select(x => x.GetWords()).Distinct().ToList());
 		}
 
-		private static string GetFirst(List<string> listTexts) {
+		internal static string GetFirst(List<string> listTexts) {
 			if(listTexts.Count<=LINES_SHOWN) {
 				return string.Join("\r\n",listTexts);
 			}
