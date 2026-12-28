@@ -33,3 +33,10 @@ Tests: `BPROCTests.ReportsOfAllDbTests` opens each window as a user who is not l
 - **Providers:** without "Production and Income - View All Providers" the window offers the user's own provider and those of the same name, as Provider Payroll does. A user without a provider is told so in the Reports menu.
 
 Tests: `ReportBugsDbTests.NetProductionDetail_...`, `ReportsWithProviders_...`.
+
+## Two reports in Insurance Claims
+
+**Outstanding Claims** and **Procs Not Billed** ask for the permission of the same reports in the Reports menu (Outstanding Insurance Claims, Procedures Not Billed to Insurance; `FormReportsMore.IsAuthorizedForReport`). A report that the practice hides from the menu still opens
+here for who has its permission.
+
+Test: `ReportsMenuDbTests.InsuranceClaims_...`.

@@ -416,6 +416,17 @@ namespace OpenPmsDental {
 			return Security.IsAuthorized(permTypeAllProviders,true) || (Security.CurUser.ProvNum!=0 && Providers.GetFirstOrDefault(x => x.ProvNum==Security.CurUser.ProvNum)!=null);
 		}
 
+		///<summary>For a button of another window that opens a report: asks for the permission that the report asks for in the Reports menu, and says so when it is missing. A report that is
+		///hidden from the menu asks the same.</summary>
+		public static bool IsAuthorizedForReport(string internalName) {
+			DisplayReport displayReport=DisplayReports.GetByInternalName(internalName);
+			if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,displayReport==null ? -1 : displayReport.DisplayReportNum)) {
+				return true;
+			}
+			MsgBox.Show("FormReportsMore","You do not have permission to run this report.");
+			return false;
+		}
+
 		///<summary>Handles form and logic for most given displayReports.
 		///Returns ReportNonModalSelection.None if modal report is provided.
 		///If non-modal report is provided returns valid(not none) RpNonModalSelection to be handled later, See FormOpenDental.SpecialReportSelectionHelper(...)</summary>

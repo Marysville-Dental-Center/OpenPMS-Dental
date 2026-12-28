@@ -572,6 +572,9 @@ namespace OpenPmsDental{
 					toolBarButRefresh_Click();
 					break;
 				case "ProcsNotBilled":
+					if(!FormReportsMore.IsAuthorizedForReport(DisplayReports.ReportNames.ProcNotBilledIns)) {
+						break;
+					}
 					FormRpProcNotBilledIns formRpProcNotBilledIns=new FormRpProcNotBilledIns(this);
 					formRpProcNotBilledIns.OnPostClaimCreation+=() => RefreshClaimsGrid();//Refresh grid to show any newly created claims.
 					formRpProcNotBilledIns.FormClosed+=(s,ea) => { ODEvent.Fired-=formProcNotBilled_GoToChanged; };
@@ -1320,6 +1323,9 @@ namespace OpenPmsDental{
 					PrintItem_Click();
 					break;
 				case "OutstandingClaims":
+					if(!FormReportsMore.IsAuthorizedForReport(DisplayReports.ReportNames.OutstandingInsClaims)) {
+						break;
+					}
 					FormRpOutstandingIns formRpOutstandingIns=new FormRpOutstandingIns();
 					formRpOutstandingIns.Show();
 					formRpOutstandingIns.BringToFront();
