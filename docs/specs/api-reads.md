@@ -118,7 +118,7 @@ Counted at `aec905b68`, against the specification `07fadf5` and the operations f
 | One value (a count, a yes or no) | 202 | mostly part of a screen or of a save |
 | Several tables joined | 418 | part of a screen's operation (3.1) |
 | A module's or large window's data | 19 | a screen's operation |
-| Reports | 86 | one operation for each report (3.4) |
+| Reports | 86 | one operation for all of them (3.4) |
 | SQL a user or a report file wrote | 19 | ends (9.1); letter merge and the raw reports get operations |
 | Interfaces (HL7, claim formats, bridges) | 25 | with their area, or the service's |
 | Database Maintenance | 246 | the service's checks (section 9) |
@@ -175,7 +175,7 @@ Four ways were compared.
 | | (a) One typed operation for each screen | (b) One adapter for rows and lists | (c) The program's methods, called remotely | (d) A general query operation |
 |---|---|---|---|---|
 | What it is | one GET answers all that the Account shows | a table's own list and row, with declared filters, mapped as [API-ROWS](api-rows.md) maps saves | as the Middle Tier: each S method a remote call | the client names tables, columns and conditions |
-| Operations to add (estimates) | 70 to 100 screens, about 50 reports | none; 263 filters on 117 tables | about 1,357, one for each method | 1 |
+| Operations to add (estimates) | 70 to 100 screens, one for the reports | none; 263 filters on 117 tables | about 1,357, one for each method | 1 |
 | Program code | one mapping class for each screen; the S methods fill from it | one adapter, one line in each method | one line in each method: it is there already (`Meth.Get…`) | the SQL written again in another language |
 | Trips | 1 for a screen | 1 for each question: fine for a small window, 48 for the Chart | as (b) | as (b), or a language as large as SQL |
 | Where figures are worked out | the service | the program | the program's code, on a server | the program |
@@ -269,7 +269,7 @@ lists it needs first, the others load when they are first used. Measured before 
 
 ### 3.4 Reports
 
-Each built-in report gets an operation with its own parameters and the figures of today (`getAgingReport` is specified), about 50. It answers rows and totals; the program lays out, prints and exports as now. Where the API's analytics part has the figure already, the operation uses the same code.
+One operation, `runReport`, answers every built-in report with the figures of today, and a catalogue says what each takes and has ([compared](../port-notes/READS-REPORTS.md)); an operation for each, about 50, was planned first. It answers rows and totals; the program lays out, prints and exports as now. Where the API's analytics part has the figure already, the operation uses the same code.
 A report that runs long is a run that can be watched and cancelled. It has a connection of its own, a limit on its time, and comes in portions where it is large, for the reason in 5.4. Whether reports read the main server or a copy is the service's setting, no longer the workstation's (`ReportsComplex.RunFuncOnReportServer`, `RunFuncOnReadOnlyServer`).
 
 ## 4. Up to date after a save
@@ -699,7 +699,7 @@ The owner removes them deliberately (2026-12-27: "No saved queries", "Remove the
 
 | | |
 |---|---|
-| **All built-in reports** | each gets its operation (3.4) |
+| **All built-in reports** | one operation for all of them (3.4) |
 | **`FormQuery`, as the viewer of built-in reports** | with its grid, printing and export; without the box for the query, Add and Favorites (`FormQuery.cs:83,249,958`). It shows the rows of a report's operation. Used by the raw reports, the Report buttons of the Recall list and the Confirmation list, evaluations, the search in patients' notes, the credit card reconciliation, the public health reports |
 | **Patients - Raw and Referrals - Raw** | staff choose fields and conditions; today the window makes SQL of them (`FormRpPatients.cs:1166`). Then it sends their names, from fixed lists that the operation declares; the fields a user may not see aren't offered, and the operation refuses them with 403 ([section 3a](private-fields-on-screens.md#3a-fields-that-staff-choose)). The result shows in `FormQuery` |
 | **Letter merge** | whole. Staff type no SQL there; its fields come from fixed lists (`FormLetterMergeEdit.cs`, `LetterMergesQueries.cs`), and an operation takes their names |
@@ -732,9 +732,9 @@ A difference found is a bug of the program that the move fixes, a decision of th
 | **RD-3** Patients and schedule. Compared: [the day](../port-notes/READS-S2.md), [Family](../port-notes/READS-S3.md), [Edit Appointment and the lists](../port-notes/READS-APPT.md) | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
 | **RD-4** Tasks and alerts. [Compared](../port-notes/READS-TASKS.md), and [the plan for the build](../port-notes/READS-TASKS.md#part-6-the-plan-for-the-build), with the mailbox of RD-2 | tasks, commlog, alerts, the signals without a row | RD-0 |
 | **RD-5** Chart, Treatment Plan, Images. Compared: [the Chart](../port-notes/READS-CHART.md), [the Treatment Plan](../port-notes/READS-TP.md), [Images and forms](../port-notes/READS-IMAGES.md) | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
-| **RD-6** Account, claims, insurance. Compared: [the Account and the claim windows](../port-notes/READS-RD6.md), [deposits and ERAs](../port-notes/READS-DEPOSITS.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
+| **RD-6** Account, claims, insurance. Compared: [the Account and the claim windows](../port-notes/READS-RD6.md), [deposits and ERAs](../port-notes/READS-DEPOSITS.md), [payments, payment plans, adjustments, charges and cards](../port-notes/READS-PAYMENTS.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
 | **RD-7** Office. Compared: [setup windows](../port-notes/READS-SETUP.md), [accounting and supplies](../port-notes/READS-ACCT.md) | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
-| **RD-8** Reports | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
+| **RD-8** Reports. [Compared](../port-notes/READS-REPORTS.md) | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
 | **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, every user linked to a Windows account (8.5) |
 | **Later, by itself** InnoDB | the tables' engine (5.4) | RD-9, and the owner's own yes, which is not among the answers here |
 
@@ -787,7 +787,7 @@ A request to their own sessions; each is designed there. "In the specification" 
 | 2 | The events of 4.3: none without its change and no change without one, in every process, waking the streams at once; events for the signals without a row | 4.3 |
 | 3 | **In the specification** (`Openpms-Screen`, `x-screens`): a save may name a screen in a header and gets it with its answer, or the reason why not: the saves of 4.2, each with the screens allowed for it | 1.2 |
 | 4 | **In the specification** (`x-changed-by`, with `Covers` in the answer): each screen's event types, with the test of 4.3 | 4.3 |
-| 5 | 70 to 100 screens' operations, about 50 reports (estimates), each with today's figures; one source for the account's rows and for benefits left. **In the specification:** the modules (`getFamilyModule`, `getAccountModule`, `getTreatPlanModule`, `getChartModule`, `getImagesModule`), Edit Appointment with its lists, Edit Procedure, Group Note and Perio, the claim windows, deposits and ERAs, recalls, reactivations, billing, the mailbox, tasks, setup windows, accounting and supplies, and `fillSheet`, `fillSheets`, `fillEForm`. The papers in section 11 say of each what the program takes from it and what is still missing. **Not yet:** the reports | 3.1, 3.4 |
+| 5 | 70 to 100 screens' operations (an estimate) and one form for the reports, each with today's figures; one source for the account's rows and for benefits left. **In the specification:** the modules (`getFamilyModule`, `getAccountModule`, `getTreatPlanModule`, `getChartModule`, `getImagesModule`), Edit Appointment with its lists, Edit Procedure, Group Note and Perio, the claim windows, deposits and ERAs, recalls, reactivations, billing, the mailbox, tasks, setup windows, accounting and supplies, and `fillSheet`, `fillSheets`, `fillEForm`. The papers in section 11 say of each what the program takes from it and what is still missing. **Not yet:** the reports | 3.1, 3.4 |
 | 6 | **In the specification:** `getReferenceData` with versions, with the eleven lists that have no operation of their own; the day's schedule (`getAppointmentPeriod`, `getWaitingRoom`); the patient search (`searchPatients`) | 1.1, 3.3 |
 | 7 | **In the specification:** `x-filter` on every filter of a list (column, comparison, key); 118 filters on 71 lists, most with many keys in one call. Still to come: what a list leaves out by itself, and the rest of the 263 filters on 117 tables, each only on a column with an index or on a small table; a resource for the tables that have none and are still used (`terminalactive`, `activeinstance`, `forksetting`, `updatehistory` and others: `lacks` is "no resource" in the inventory). For the pages of a list: an order that is said in the specification, ends with the key, and does not change for a row (a list ordered by a name or a place can lose a row
 that is moved between two pages; a `Next` that names the last row in place of a number would end that); `Next` for `listOrthoHardwares` and `listReqStudents` too; `explode: false` for every filter with several values, since the service parts them at the comma | 3.2 |
