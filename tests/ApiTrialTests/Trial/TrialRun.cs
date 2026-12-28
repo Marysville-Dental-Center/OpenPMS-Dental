@@ -213,12 +213,15 @@ namespace ApiTrialTests {
 				}
 			}
 			Finish(isEverythingCompared:true);
+			int roundsOfStart=0;
 			foreach(TrialRace trialRace in actionList.Races.Where(x => IsAskedFor(x.Name) && !namesExcept.Contains(x.Name) && !IsOverLimit(x.Name))) {
 				for(_round=1;_round<=Rounds && !(_round>1 && DateTime.Now>Limit);_round++) {
-					if(_round>1 && _round%ROUNDS_OF_A_START==1) {
+					if(roundsOfStart==ROUNDS_OF_A_START) {
 						LookForLateRows();
 						Reset();
+						roundsOfStart=0;
 					}
+					roundsOfStart++;
 					Run(trialRace);
 					Result.Write();
 				}
@@ -610,7 +613,7 @@ namespace ApiTrialTests {
 		///<summary>How often each pair of two people runs (RoutedTests.VARIABLE_ROUNDS): one race is one chance. In every second round the first save of each of the two goes out at the same
 		///moment; in the others they start together, one of them a little later each time.</summary>
 		public int Rounds { get; set; }=1;
-		///<summary>After so many rounds both databases and all processes begin again: a window of the program that is opened a hundred times may use up what one process can have.</summary>
+		///<summary>After so many rounds, of one pair or of several, both databases and all processes begin again: a window of the program that is opened a hundred times may use up what one process can have.</summary>
 		private const int ROUNDS_OF_A_START=40;
 		private int _round=1;
 
