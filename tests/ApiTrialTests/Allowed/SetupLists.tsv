@@ -90,3 +90,8 @@ Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefi
 Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=64		1 43
 Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=65		1 43
 Spec Char takes a character out of a definition	Signal	signalod		FKeyType=Undefined, IType=83		1 43
+A definition is moved while another is deleted	Said	said		Neither order of the two gives*		1 2
+A definition is moved while another is deleted	Said	said	1	*Closed with: Cancel; Closed with: Cancel; Order: *	*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK; Order: *, 4 Zebra Supplies;*	1 2
+A definition is moved while another is deleted	Said	said	1	*Closed with: Cancel; Closed with: Cancel; Order: *	*Message [OK]: The list is no longer the one sent; read it again -> OK; Order: # Trial Disposables, # Trial Restorative, # Old Rows Supplies, # Example Supplies;*	1 2
+A definition is moved while another is deleted	Added	securitylog		PermType=220,*LogText=Definition edited: * with category: Supply Categories,*		1 2
+A definition is moved while another is deleted	Value	securitylog	LogText	Definition edited: Trial Disposables with category: Supply Categories	Definition deleted: Zebra Supplies with category: Supply Categories	1 2
