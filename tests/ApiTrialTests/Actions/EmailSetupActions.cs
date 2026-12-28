@@ -38,7 +38,9 @@ namespace ApiTrialTests.Actions {
 				emailAddress.UserNum=Security.CurUser.UserNum;
 				EmailAddresses.Update(emailAddress);
 			}),
-			new TrialAction("An e-mail address is deleted",ArrangeAddress,x => EmailAddresses.Delete(x.Keys["address"])),
+			new TrialAction("An e-mail address is deleted",ArrangeAddress,x => EmailAddresses.Delete(x.Keys["address"])) {
+				OpenToAnybody=new[] { "deleteEmailAddress" },//a person may delete their own; of one that is gone nobody can say whose it was
+			},
 			#endregion Addresses
 
 			#region Templates
@@ -87,7 +89,12 @@ namespace ApiTrialTests.Actions {
 				});
 				AddMessage(x,"new",EmailSentOrReceived.Sent);
 			},x => {
-				x.Say("Deleted",EmailMessages.DeleteBeforeDate(new DateTime(1995,12,31)));
+				DateTime date=new DateTime(1995,12,31);
+				x.Say("Deleted",EmailMessages.DeleteBeforeDate(date));
+				string logText=EmailMessages.GetLogTextDeleteBeforeDate(date);
+				if(logText!="") {//as Remove Old Data of the Backup window
+					SecurityLogs.MakeLogEntry(EnumPermType.Backup,0,logText);
+				}
 				SayStored(x,"old");
 				SayStored(x,"new");
 			}) { Permission=EnumPermType.Backup },
@@ -106,6 +113,7 @@ namespace ApiTrialTests.Actions {
 		}
 
 		private static void ArrangeAddress(TrialContext trialContext) {
+			DataCore.NonQ("DELETE FROM emailaddress WHERE EmailUsername='setup@example.com'");//of the action before: a user name may be there once
 			trialContext.Keys["address"]=EmailAddresses.Insert(NewAddress("setup@example.com"));
 		}
 
