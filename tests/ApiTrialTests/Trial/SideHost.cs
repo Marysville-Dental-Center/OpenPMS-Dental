@@ -414,7 +414,7 @@ namespace ApiTrialTests {
 		///action that kept some: how many there were before it, after it, and after a collection. What a collection does not free either is held by something that stays.</summary>
 		private static void WriteHandles(int gdi,int user) {
 			(int gdiAfter,int userAfter)=CountHandles();
-			if(gdiAfter-gdi<20 && userAfter-user<20) {
+			if(gdiAfter<=gdi && userAfter<=user) {
 				return;
 			}
 			GC.Collect();
