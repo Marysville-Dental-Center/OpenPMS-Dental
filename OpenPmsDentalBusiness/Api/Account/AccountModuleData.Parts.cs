@@ -140,8 +140,10 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 				foreach(AccountModuleOrthoOrthoCasesItemProceduresItem itemProcedure in item.Procedures) {
 					listOrthoProcLinks.Add(new OrthoProcLink { OrthoCaseNum=orthoCase.OrthoCaseNum,ProcNum=itemProcedure.ProcNum,
 						ProcLinkType=Enum.TryParse(itemProcedure.ProcLinkType,out OrthoProcType orthoProcType) ? orthoProcType : throw ApiRowValues.MakeInvalidAnswer(operationId,"ProcLinkType") });
-					listProcedures.Add(new Procedure { ProcNum=itemProcedure.ProcNum,AptNum=itemProcedure.AptNum??0,ProcDate=ApiMaintenance.FromDate(itemProcedure.ProcDate),
-						ProcStatus=Enum.TryParse(itemProcedure.ProcStatus,out ProcStat procStat) ? procStat : throw ApiRowValues.MakeInvalidAnswer(operationId,"ProcStatus") });
+					ApiRowTable apiRowTable=ApiRowTables.Get<Procedure>();
+					JsonObject jsonObject=ApiRowValues.ToJson(apiRowTable,new Procedure { ProcNum=itemProcedure.ProcNum,AptNum=itemProcedure.AptNum??0,ProcDate=ApiMaintenance.FromDate(itemProcedure.ProcDate) });
+					jsonObject["ProcStatus"]=itemProcedure.ProcStatus;//an old row can have none, which the row adapter knows
+					listProcedures.Add((Procedure)ApiRowValues.FromRead(apiRowTable,jsonObject,operationId));
 				}
 			}
 			return listOrthoCases;

@@ -177,7 +177,11 @@ namespace BACCTTests {
 			AccountModuleData accountModuleData=Read(patient,AccountModuleParts.Ortho|AccountModuleParts.SuperFamily|AccountModuleParts.PatFields|AccountModuleParts.PopUps,x => {
 				JsonObject ortho=AccountModuleCompareTests.ToNode(new AccountModuleOrtho { DateFirstProc=new DateOnly(2026,2,3),MonthsTotal=24,MonthsInTreatment=9,
 					LastClaims=new List<AccountModuleOrthoLastClaimsItem> { new AccountModuleOrthoLastClaimsItem { PatPlanNum=5,DateLastClaim=new DateOnly(2026,3,4) } } })!.AsObject();
-				ortho["OrthoCases"]=new JsonArray();
+				ortho["OrthoCases"]=ToArray(new AccountModuleOrthoOrthoCasesItem { OrthoCaseNum=21,PatNum=patient.PatNum,Fee=5000,BandingDate=new DateOnly(2026,2,3),IsActive=true,
+					Procedures=new List<AccountModuleOrthoOrthoCasesItemProceduresItem> {
+						new AccountModuleOrthoOrthoCasesItemProceduresItem { ProcNum=31,ProcLinkType="Banding",ProcStatus="C",ProcDate=new DateOnly(2026,2,3),AptNum=41 },
+						new AccountModuleOrthoOrthoCasesItemProceduresItem { ProcNum=32,ProcLinkType="Debond",ProcStatus="None",ProcDate=new DateOnly(2028,2,3) },//an old row without a status
+					} });
 				x["Ortho"]=ortho;
 				x["SuperFamilyMembers"]=ToArray(
 					new AccountModuleSuperFamilyMembersItem { PatNum=11,Guarantor=11,LName="Sample",FName="Head",PatStatus="Patient",BalTotal=100,InsEst=30,
@@ -190,6 +194,11 @@ namespace BACCTTests {
 			Assert.AreEqual(new DateTime(2026,2,3),loadData.FirstOrthoProcDate);
 			Assert.AreEqual(new DateTime(2026,3,4),loadData.DictDateLastOrthoClaims[5]);
 			Assert.AreEqual(9,accountModuleData.Ortho!.MonthsInTreatment);
+			OrthoCase orthoCase=accountModuleData.GetOrthoCases(out List<OrthoProcLink> listOrthoProcLinks,out List<Procedure> listProcedures).Single();
+			Assert.AreEqual("21 5000 2026-02-03 True",orthoCase.OrthoCaseNum+" "+orthoCase.Fee+" "+orthoCase.BandingDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+" "+orthoCase.IsActive);
+			Assert.AreEqual("21 31 Banding,21 32 Debond",string.Join(",",listOrthoProcLinks.Select(x => x.OrthoCaseNum+" "+x.ProcNum+" "+x.ProcLinkType)));
+			Assert.AreEqual("31 41 2 2026-02-03,32 0 0 2028-02-03",string.Join(",",listProcedures.Select(x => x.ProcNum+" "+x.AptNum+" "+(int)x.ProcStatus+" "
+				+x.ProcDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture))));
 			Assert.AreEqual(2,loadData.SuperFamilyMembers.Count);
 			Assert.AreEqual("Head 100 30",loadData.SuperFamilyGuarantors.Select(x => x.FName+" "+x.BalTotal+" "+x.InsEst).Single());
 			Assert.AreEqual(PatientStatus.NonPatient,loadData.SuperFamilyMembers[1].PatStatus);

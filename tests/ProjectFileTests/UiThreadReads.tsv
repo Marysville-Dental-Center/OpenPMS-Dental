@@ -2,6 +2,7 @@
 # Held by DirectReaderTests: it only gets shorter. Lists kept in memory do not count, nor what a save reads, nor what runs in the background.
 # Added on purpose since (READS-IMAGES, bug 109 of api-images-forms): ControlTreat asks for the chosen procedures of a consent form through StaticTextData.GetForChosenProcs, a new name for the read it did itself.
 # Added on purpose since (RD-6 of api-reads): ControlAccount asks for the procedures not complete through AccountModules.GetProceduresNotComplete, a new name for the read it did itself.
+# Added on purpose since (READS-RD6): with the Account read through the OpenPMS API, ControlAccount reads the family, the benefits and the insurance history when it opens a window that works with them, and no longer with every account; it goes with those windows.
 # Added on purpose since (SIGNIN-1): UserOdPrefs.Sync asks its rule about DoseSpot IDs before it saves (FormTaskListBlocks, FormUserEdit); FormWindowsAccounts asks whether the user has Security Admin, which is answered from the lists in memory; FormLogOn asks about a badge with UserLogOn.CheckBadgeAsync, which reads in the background itself.
 # Added on purpose since (schedule copy): UserControlApptGeneral shows the settings of the copy of the schedule, which are answered from the lists in memory.
 AboutBoxInfo	1
@@ -30,7 +31,7 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	65
+ControlAccount	68
 ControlAppt	46
 ControlApptPanel	10
 ControlCameraSession	5
