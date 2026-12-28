@@ -61,7 +61,7 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 | A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
 | Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
 
-**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages, a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
+**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b), a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
 Query, the texts on a mount of images; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
 
 ## 3a. Fields that staff choose
@@ -71,6 +71,10 @@ and Confirmation lists. `RawReportFields` has the list. The window also refuses 
 
 A list that sorts a masked column sorts what it shows. The other lists that take an age or a birthday to choose patients by (Birthday, Laser Labels, the advertising and the EHR's patient lists) stay as they were: an age is shown to everybody, and choosing by birthday
 is what the first two are for. Select Patient finds a patient by a birth date or a number that the caller gives.
+
+## 3b. Capitation Utilization
+
+The one report page that shows a Social Security number, the subscriber's (owner, 2026-12-28). For a user without the right it is masked in the form in which it is stored (`xxxxx1234`, `xxx-xx-1234`; one of fewer than five characters whole), on the page, on paper and in the exported file, as all three are one table; by the right alone, since a report has no View. Birth dates in reports stay.
 
 ## 4. A new screen
 

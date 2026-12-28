@@ -5,7 +5,8 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpCapitation {
-		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only procedures of these clinics. Empty means no limit.</summary>
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only procedures of these clinics. Empty means no limit. The subscriber's Social Security number is masked, on the page, on paper and
+		///in a file, for a user without the right to see it.</summary>
 		public static DataTable GetCapitationTable(DateTime dateStart,DateTime dateEnd,string textCarrier,bool isMedicalOrClinic,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,textCarrier,isMedicalOrClinic,listClinicNums);
@@ -36,8 +37,32 @@ namespace OpenPmsDentalBusiness {
 				+"AND insplan.PlanType = 'c' "
 				+"AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums)
 				+" ORDER BY procedurelog.ProcDate,procedurelog.ProcNum,claimproc.ClaimProcNum";
-			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(queryString));
+			DataTable table=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(queryString));
+			if(!Security.IsAuthorized(EnumPermType.PatientSSNView,true)) {
+				foreach(DataRow row in table.Rows) {
+					row["SSN"]=MaskSSN(row["SSN"].ToString());
+				}
+			}
+			return table;
 		}	
+
+		///<summary>The number in the form in which it is stored: every character is an x but for the last four digits and the dashes. One of fewer than five characters is masked whole.</summary>
+		private static string MaskSSN(string ssn) {
+			if(ssn.Length<5) {
+				return new string('x',ssn.Length);
+			}
+			char[] arrayChars=ssn.ToCharArray();
+			int countDigits=0;
+			for(int i=arrayChars.Length-1;i>=0;i--) {
+				if(char.IsDigit(arrayChars[i]) && countDigits<4) {
+					countDigits++;
+				}
+				else if(arrayChars[i]!='-') {
+					arrayChars[i]='x';
+				}
+			}
+			return new string(arrayChars);
+		}
 	}
 
 }

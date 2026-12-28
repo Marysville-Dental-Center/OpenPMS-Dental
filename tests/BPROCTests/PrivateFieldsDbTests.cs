@@ -1,9 +1,10 @@
 ﻿// PII-MASK (docs/specs/private-fields-on-screens.md): birth dates and Social Security numbers are masked on every screen for a user without the right; View shows one and writes its line;
-// a window that opened with a mask saves the whole value; paper, files and what is stored are never masked. Synthetic data only.
+// a window that opened with a mask saves the whole value; paper, files and what is stored are never masked, but for the number in Capitation Utilization. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -654,6 +655,34 @@ namespace BPROCTests {
 			_testUser.Grant(EnumPermType.PatientSSNView);
 			CollectionAssert.AreEqual(new[] { "Age","Birthdate","Birthday","LName","SSN" },Offered(() => new FormRpPatients()));
 			CollectionAssert.AreEqual(new[] { "LName","SSN" },Offered(() => new FormRpReferrals()));
+		}
+
+		///<summary>The page, the paper and the file of Capitation Utilization come from one table. The mask keeps the form in which the number is stored, and the birth date of the patient stays as in other reports.</summary>
+		[TestMethod]
+		public void CapitationUtilization_MasksTheSubscribersNumberWithoutTheRight_AndKeepsTheBirthdate() {
+			DateTime date=new DateTime(2002,4,9);
+			string carrierName="Capitation private";
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(carrierName).CarrierNum);
+			insPlan.PlanType="c";
+			InsPlans.Update(insPlan);
+			InsSub insSub=InsSubT.CreateInsSub(_patient.PatNum,insPlan.PlanNum);
+			Procedure procedure=ProcedureT.CreateProcedure(_patient,"Z7422",ProcStat.C,"",100,date);
+			ClaimProcT.CreateClaimProc(_patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,date,cps:ClaimProcStatus.CapComplete);
+			string Read(bool isMedical) {
+				DataRow row=RpCapitation.GetCapitationTable(date,date,carrierName,isMedical).Rows.Cast<DataRow>().Single();
+				return row["SSN"]+" "+PIn.Date(row["Birthdate"].ToString()).ToString("M/d/yyyy",System.Globalization.CultureInfo.InvariantCulture);
+			}
+			SignInWithoutTheRights();
+			SetPrefs(false,false);
+			foreach((string ssn,string masked) in new[] { ("000-45-1234","xxx-xx-1234"),("1234","xxxx"),("",""),(SSN,"xxxxx1234") }) {
+				DataCore.NonQ("UPDATE patient SET SSN='"+POut.String(ssn)+"' WHERE PatNum="+POut.Long(_patient.PatNum));
+				foreach(bool isMedical in new[] { true,false }) {
+					Assert.AreEqual(masked+" "+DOB,Read(isMedical));
+				}
+			}
+			_testUser!.Grant(EnumPermType.PatientSSNView);
+			SetPrefs(true,true);//what the preference masks has a View beside it; a report has none
+			Assert.AreEqual(SSN+" "+DOB,Read(false));
 		}
 
 		///<summary>However a condition or an order came about, it is refused; the same word in a value, such as a name, is none.</summary>
