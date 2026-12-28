@@ -16,8 +16,6 @@ namespace OpenPmsDental {
 		///<summary>Must be set before the form is shown.  The message text for EtransCur.</summary>
 		public string MessageText835;
 		private X835 _x835;
-		private decimal _sumClaimInsPaid;
-		private decimal _sumProvAdjAmt;
 		private static FormEtrans835Edit _formEtrans835Edit=null;
 		private ContextMenuStrip _contextMenuClaimDetails=new ContextMenuStrip();
 		///<summary>List of all claimProcs associated to the attached claims.</summary>
@@ -165,7 +163,6 @@ namespace OpenPmsDental {
 			//When the office's columns are wider than the grid, scroll sideways instead of squeezing the free-width columns.
 			gridClaimDetails.HScrollVisible=LayoutManager.Scale(widthSum)>gridClaimDetails.Width;
 			gridClaimDetails.ListGridRows.Clear();
-			_sumClaimInsPaid=0;
 			List<int> listMatchedRowIndices=new List<int>();
 			List<Hx835_Claim> listHx835_ClaimsPaid=_x835.ListClaimsPaid;
 			for(int i=0;i<listHx835_ClaimsPaid.Count;i++) {
@@ -176,7 +173,6 @@ namespace OpenPmsDental {
 				List<Hx835_Claim> listHx835_Claims=new List<Hx835_Claim>();
 				listHx835_Claims.Add(hx835_Claim);
 				SetClaimDetailRows(listRows, listHx835_Claims);
-				_sumClaimInsPaid+=hx835_Claim.InsPaid;
 				gridClaimDetails.ListGridRows.Add(row);
 				if(!_hasPrintPreviewOnLoad//Only show print prevew once.
 					&& hx835_Claim.ClaimNum!=0 && hx835_Claim.ClaimNum==_preLoadedPrintPreviewClaimNum)//Specific claim num provided for auto selecting and print preview.
@@ -268,7 +264,6 @@ namespace OpenPmsDental {
 			gridProviderAdjustments.EndUpdate();
 			gridProviderAdjustments.BeginUpdate();
 			gridProviderAdjustments.ListGridRows.Clear();
-			_sumProvAdjAmt=0;
 			for(int i=0;i<_x835.ListProvAdjustments.Count;i++) {
 				Hx835_ProvAdj hx835_ProvAdj=_x835.ListProvAdjustments[i];
 				GridRow row=new GridRow();
@@ -279,16 +274,15 @@ namespace OpenPmsDental {
 				row.Cells.Add(new GridCell(hx835_ProvAdj.ReasonCode));//ReasonCode
 				row.Cells.Add(new GridCell(hx835_ProvAdj.RefIdentification));//RefIdent
 				row.Cells.Add(new GridCell(hx835_ProvAdj.GetAmountShown()));//AdjAmt
-				_sumProvAdjAmt+=hx835_ProvAdj.AdjAmt;
 				gridProviderAdjustments.ListGridRows.Add(row);
 			}
 			gridProviderAdjustments.EndUpdate();
 		}
 
 		private void FillFooter() {
-			textClaimInsPaidSum.Text=_sumClaimInsPaid.ToString("f2");
-			textProjAdjAmtSum.Text=_sumProvAdjAmt.ToString("f2");
-			textPayAmountCalc.Text=(_sumClaimInsPaid-_sumProvAdjAmt).ToString("f2");
+			textClaimInsPaidSum.Text=EraShown.InsPaidSum(_x835);
+			textProjAdjAmtSum.Text=EraShown.ProvAdjustmentSum(_x835);
+			textPayAmountCalc.Text=EraShown.PaymentCalc(_x835);
 		}
 
 		private void butRawMessage_Click(object sender,EventArgs e) {

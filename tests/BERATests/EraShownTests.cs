@@ -57,6 +57,26 @@ namespace BERATests {
 			Assert.AreEqual(!emptyClaim.Contains("Fee"),EraClaimMismatch.IsClaimFeeMismatch(new Claim { ClaimFee=61 },claim),"A fee that can't be read is not compared.");
 		}
 
+		///<summary>A total is empty when a part of it can't be read, so no difference is shown that isn't real. In the order of the windows: the ERA's three, the claim's three, the line's two.</summary>
+		[DataTestMethod]
+		[DataRow(CLP,CLP,"50.00|0.00|50.00","0.00|10.00|50.00","10.00|50.00")]
+		[DataRow(CLP,"CLP*1001*1*60*5O*0*12*PCN1001*11","|0.00|","0.00|10.00|50.00","10.00|50.00")]
+		[DataRow(CLP,"CLP*1001*1*6O*50*0*12*PCN1001*11","50.00|0.00|50.00","0.00|10.00|","10.00|50.00")]
+		[DataRow(SVC,"SVC*AD:D1110*6O*50**1","50.00|0.00|50.00","0.00|10.00|50.00","10.00|")]
+		[DataRow(SVC,"SVC*AD:D1110*60*5O**1","50.00|0.00|50.00","0.00|10.00|50.00","10.00|50.00")]
+		[DataRow(CAS,"CAS*CO*45*1O","50.00|0.00|50.00","0.00||","|")]
+		[DataRow(NAME,NAME+"~CAS*CO*45*1O","50.00|0.00|50.00","|10.00|","10.00|50.00")]
+		[DataRow(CAS,CAS+"~PLB*1999999999*20261231*WO:SYNREF1*5","50.00|5.00|45.00","0.00|10.00|50.00","10.00|50.00")]
+		[DataRow(CAS,CAS+"~PLB*1999999999*20261231*WO:SYNREF1*5*L6:SYNREF2*1.O","50.00||","0.00|10.00|50.00","10.00|50.00")]
+		public void ATotalWithAPartThatCannotBeRead_IsEmpty(string segment,string segmentNew,string era,string ofClaim,string ofLine) {
+			X835 x835=EraNotReadTests.ReadWith((segment,segmentNew));
+			Hx835_Claim claim=x835.ListClaimsPaid.Single();
+			Hx835_Proc proc=claim.ListProcs.Single();
+			Assert.AreEqual(era,EraShown.InsPaidSum(x835)+"|"+EraShown.ProvAdjustmentSum(x835)+"|"+EraShown.PaymentCalc(x835));
+			Assert.AreEqual(ofClaim,EraShown.Sum(claim.ListClaimAdjustments)+"|"+EraShown.Sum(claim.ListProcs.SelectMany(x => x.ListProcAdjustments))+"|"+EraShown.InsPaidCalc(claim));
+			Assert.AreEqual(ofLine,EraShown.Sum(proc.ListProcAdjustments)+"|"+EraShown.InsPaidCalc(proc));
+		}
+
 		[TestMethod]
 		public void TheColumnsOfTheEraWindow_AreEmpty() {
 			foreach((string segment,string segmentNew,string columns) in new[] { (CLP,CLP,""),(CLP,"CLP*1001*1*6O*5O*O*12*PCN1001*11","ClaimFee InsPaid Allowed"),(CAS,"CAS*CO*45*1O","Writeoff"),(CAS,"CAS*PR*1*1O*1*2*1O","PatPort Deduct"),

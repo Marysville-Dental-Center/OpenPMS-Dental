@@ -16,8 +16,6 @@ namespace OpenPmsDental {
 
 		private X835 _x835;
 		private Hx835_Claim _hx835_Claim;
-		private decimal _sumClaimAdjAmt;
-		private decimal _sumProcAdjAmt;
 
 		public FormEtrans835ClaimEdit(X835 x835,Hx835_Claim hx835_Claim) {
 			InitializeComponent();
@@ -44,7 +42,7 @@ namespace OpenPmsDental {
 			FillProcedureBreakdown();
 			FillAdjudicationInfo();
 			FillSupplementalInfo();
-			FillHeader();//Must be last, so internal summations are complete before filling totals in textboxes.
+			FillHeader();
 		}
 
 		private void FillHeader() {
@@ -65,7 +63,7 @@ namespace OpenPmsDental {
 			textClaimFee.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.Fee);
 			textClaimFee2.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.Fee);
 			textInsPaid.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.InsPaid);
-			textInsPaidCalc.Text=(_hx835_Claim.ClaimFee-_sumClaimAdjAmt-_sumProcAdjAmt).ToString("f2");
+			textInsPaidCalc.Text=EraShown.InsPaidCalc(_hx835_Claim);
 			textPatResp.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.PatientResp);
 			if(_hx835_Claim.DatePayerReceived.Year>1880) {
 				textDatePayerReceived.Text=_hx835_Claim.DatePayerReceived.ToShortDateString();
@@ -88,7 +86,6 @@ namespace OpenPmsDental {
 			gridClaimAdjustments.Columns.Add(new UI.GridColumn("AdjAmt",colWidthAdjAmt,HorizontalAlignment.Right));
 			gridClaimAdjustments.Columns.Add(new UI.GridColumn("Remarks",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridClaimAdjustments.ListGridRows.Clear();
-			_sumClaimAdjAmt=0;
 			for(int i=0;i<_hx835_Claim.ListClaimAdjustments.Count;i++) {
 				Hx835_Adj hx835_Adj=_hx835_Claim.ListClaimAdjustments[i];
 				GridRow row=new GridRow();
@@ -96,11 +93,10 @@ namespace OpenPmsDental {
 				row.Cells.Add(new GridCell(hx835_Adj.ReasonDescript));//Reason
 				row.Cells.Add(new GridCell(hx835_Adj.GetAmountShown()));//AdjAmt
 				row.Cells.Add(new GridCell(hx835_Adj.AdjustRemarks));//Remarks
-				_sumClaimAdjAmt+=_hx835_Claim.ListClaimAdjustments[i].AdjAmt;
 				gridClaimAdjustments.ListGridRows.Add(row);
 			}
 			gridClaimAdjustments.EndUpdate();
-			textClaimAdjAmtSum.Text=_sumClaimAdjAmt.ToString("f2");
+			textClaimAdjAmtSum.Text=EraShown.Sum(_hx835_Claim.ListClaimAdjustments);
 		}
 
 		private void FillProcedureBreakdown() {
@@ -123,7 +119,6 @@ namespace OpenPmsDental {
 			gridProcedureBreakdown.Columns.Add(new GridColumn("Deduct",70,HorizontalAlignment.Right));
 			gridProcedureBreakdown.Columns.Add(new GridColumn("Writeoff",70,HorizontalAlignment.Right));
 			gridProcedureBreakdown.ListGridRows.Clear();
-			_sumProcAdjAmt=0;
 			//NAMES-2 (record-names-2.md, section 6.1): each procedure by what it is and its date, not its number.
 			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(_hx835_Claim.ListProcs.Select(x => x.ProcNum))??new Dictionary<long,string>();
 			for(int i=0;i<_hx835_Claim.ListProcs.Count;i++) {
@@ -151,10 +146,9 @@ namespace OpenPmsDental {
 				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.Deductible)));//Deduct
 				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.Writeoff)));//Writeoff
 				gridProcedureBreakdown.ListGridRows.Add(row);
-				_sumProcAdjAmt+=hx835_Proc.ListProcAdjustments.Sum(x => x.AdjAmt);
 			}
 			gridProcedureBreakdown.EndUpdate();
-			textProcAdjAmtSum.Text=_sumProcAdjAmt.ToString("f2");
+			textProcAdjAmtSum.Text=EraShown.Sum(_hx835_Claim.ListProcs.SelectMany(x => x.ListProcAdjustments));
 		}
 
 		private void FillAdjudicationInfo() {

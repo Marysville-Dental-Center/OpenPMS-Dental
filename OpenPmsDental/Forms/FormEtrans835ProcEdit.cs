@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
@@ -11,10 +12,6 @@ namespace OpenPmsDental {
 	public partial class FormEtrans835ProcEdit:FormODBase {
 
 		private Hx835_Proc _hx835_Proc;
-		private decimal _sumPatResponsibility;
-		private decimal _sumContractualObligation;
-		private decimal _sumPayorInitiatedReduction;
-		private decimal _sumOtherAdjustments;
 		#region Printing variables
 		private int _pageNumber;
 		private int _yPos;
@@ -40,7 +37,7 @@ namespace OpenPmsDental {
 
 		private void FillAll() {
 			FillProcedureAdjustments();
-			FillHeader();//Must be after FillProcedureAdjustments().
+			FillHeader();
 			FillRemarks();
 			FillSupplementalInfo();
 		}
@@ -68,7 +65,7 @@ namespace OpenPmsDental {
 				textProcNum.Text=GetProcedureText();
 			}
 			textProcFee.Text=EraShown.Amount(_hx835_Proc,EnumEraAmount.Fee);			
-			textInsPaidCalc.Text=(_hx835_Proc.ProcFee-_sumPatResponsibility-_sumContractualObligation-_sumPayorInitiatedReduction-_sumOtherAdjustments).ToString("f2");
+			textInsPaidCalc.Text=EraShown.InsPaidCalc(_hx835_Proc);
 		}
 
 		private void FillProcedureAdjustments() {
@@ -86,10 +83,6 @@ namespace OpenPmsDental {
 			gridProcedureAdjustments.Columns.Add(new UI.GridColumn("Reason",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridProcedureAdjustments.Columns.Add(new UI.GridColumn("AdjAmt",colWidthAdjAmt,HorizontalAlignment.Right));
 			gridProcedureAdjustments.ListGridRows.Clear();
-			_sumPatResponsibility=0;
-			_sumContractualObligation=0;
-			_sumPayorInitiatedReduction=0;
-			_sumOtherAdjustments=0;
 			for(int i=0;i<_hx835_Proc.ListProcAdjustments.Count;i++) {
 				Hx835_Adj hx835_Adj=_hx835_Proc.ListProcAdjustments[i];
 				GridRow row=new GridRow();
@@ -97,25 +90,13 @@ namespace OpenPmsDental {
 				row.Cells.Add(new GridCell(hx835_Adj.AdjustRemarks));//Remarks
 				row.Cells.Add(new GridCell(hx835_Adj.ReasonDescript));//Reason
 				row.Cells.Add(new GridCell(hx835_Adj.GetAmountShown()));//AdjAmt
-				if(hx835_Adj.AdjCode=="PR") {//Patient Responsibility
-					_sumPatResponsibility+=hx835_Adj.AdjAmt;
-				}
-				else if(hx835_Adj.AdjCode=="CO") {//Contractual Obligations
-					_sumContractualObligation+=hx835_Adj.AdjAmt;
-				}
-				else if(hx835_Adj.AdjCode=="PI") {//Payor Initiated Reductions
-					_sumPayorInitiatedReduction+=hx835_Adj.AdjAmt;
-				}
-				else {//Other Adjustments
-					_sumOtherAdjustments+=hx835_Adj.AdjAmt;
-				}
 				gridProcedureAdjustments.ListGridRows.Add(row);
 			}
 			gridProcedureAdjustments.EndUpdate();
-			textPatRespSum.Text=_sumPatResponsibility.ToString("f2");
-			textContractualObligSum.Text=_sumContractualObligation.ToString("f2");
-			textPayorReductionSum.Text=_sumPayorInitiatedReduction.ToString("f2");
-			textOtherAdjustmentSum.Text=_sumOtherAdjustments.ToString("f2");
+			textPatRespSum.Text=EraShown.Sum(_hx835_Proc.ListProcAdjustments.Where(x => x.AdjCode=="PR"));
+			textContractualObligSum.Text=EraShown.Sum(_hx835_Proc.ListProcAdjustments.Where(x => x.AdjCode=="CO"));
+			textPayorReductionSum.Text=EraShown.Sum(_hx835_Proc.ListProcAdjustments.Where(x => x.AdjCode=="PI"));
+			textOtherAdjustmentSum.Text=EraShown.Sum(_hx835_Proc.ListProcAdjustments.Where(x => !x.AdjCode.In("PR","CO","PI")));
 		}
 
 		private void FillRemarks() {

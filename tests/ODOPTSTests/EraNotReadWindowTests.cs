@@ -119,7 +119,7 @@ namespace ODOPTSTests {
 
 		///<summary>Empty, and never 0.00 or a date from elsewhere: the ERA window, the claim's, the line's, the one that picks a claim, and on paper.</summary>
 		[TestMethod]
-		public void WhatCannotBeRead_IsEmptyInEveryWindow_AndTheTotalsAreOfTheRest() {
+		public void WhatCannotBeRead_IsEmptyInEveryWindow_AndSoIsATotalWithIt() {
 			Create(isPaymentToo:true);
 			InEra(form => {
 				Assert.AreEqual("",AccessRig.Get<Control>(form,"textPaymentAmount").Text);
@@ -131,23 +131,37 @@ namespace ODOPTSTests {
 				GridOD gridOD=AccessRig.Get<GridOD>(form,"gridClaimDetails");
 				string GetCell(string heading) => gridOD.ListGridRows[0].Cells[Enumerable.Range(0,gridOD.Columns.Count).Single(x => gridOD.Columns[x].Heading==heading)].Text;
 				Assert.AreEqual("||40.00",GetCell("ClaimFee")+"|"+GetCell("InsPaid")+"|"+GetCell("Writeoff"));
+				Assert.AreEqual(" 0.00 ",GetTexts(form,"textClaimInsPaidSum","textProjAdjAmtSum","textPayAmountCalc"));
 			});
 			InClaim(form => {
 				Assert.AreEqual("  ",GetTexts(form,"textClaimFee","textClaimFee2","textInsPaid"));
+				Assert.AreEqual("0.00 40.00 ",GetTexts(form,"textClaimAdjAmtSum","textProcAdjAmtSum","textInsPaidCalc"));
 				GridOD gridOD=AccessRig.Get<GridOD>(form,"gridProcedureBreakdown");
 				Assert.AreEqual("60.00||0.00|0.00|20.00",string.Join("|",gridOD.ListGridRows[0].Cells.Skip(3).Select(x => x.Text)));
 				Assert.AreEqual("110.00|90.00|0.00|0.00|20.00",string.Join("|",gridOD.ListGridRows[1].Cells.Skip(3).Select(x => x.Text)));
 			});
+			string sums="";
 			string InLine(int index) {
 				string texts="";
 				AccessRig.Run(() => {
 					using FormEtrans835ProcEdit formEtrans835ProcEdit=new FormEtrans835ProcEdit(_x835!.ListClaimsPaid[0].ListProcs[index]);
 					formEtrans835ProcEdit.ShowDialog();
-				},null,form => texts=AccessRig.Get<Control>(form,"textProcFee").Text+"|"+AccessRig.Get<Control>(form,"textInsPaid").Text+"|"+AccessRig.Get<Control>(form,"textDateService").Text);
+				},null,form => {
+					texts=AccessRig.Get<Control>(form,"textProcFee").Text+"|"+AccessRig.Get<Control>(form,"textInsPaid").Text+"|"+AccessRig.Get<Control>(form,"textDateService").Text;
+					sums=GetTexts(form,"textPatRespSum","textContractualObligSum","textPayorReductionSum","textOtherAdjustmentSum","textInsPaidCalc");
+				});
 				return texts;
 			}
 			Assert.AreEqual("60.00||"+new DateTime(2026,9,1).ToShortDateString(),InLine(0));
+			Assert.AreEqual("0.00 20.00 0.00 0.00 40.00",sums);
 			Assert.AreEqual("110.00|90.00|",InLine(1));
+			Assert.AreEqual("0.00 20.00 0.00 0.00 90.00",sums);
+			_text=_text.Replace("CAS*CO*45*20","CAS*CO*45*2O");
+			_x835=new X835(_etrans,_text,_etrans.TranSetId835,Etrans835Attaches.GetForEtrans(_etrans.EtransNum));
+			InLine(1);
+			Assert.AreEqual("0.00  0.00 0.00 ",sums);
+			_text=_text.Replace("CAS*CO*45*2O","CAS*CO*45*20");
+			_x835=new X835(_etrans,_text,_etrans.TranSetId835,Etrans835Attaches.GetForEtrans(_etrans.EtransNum));
 			AccessRig.Run(() => {
 				using FormEtrans835ClaimSelect formEtrans835ClaimSelect=new FormEtrans835ClaimSelect(_patient.PatNum,_x835!.ListClaimsPaid[0]);
 				formEtrans835ClaimSelect.ShowDialog();

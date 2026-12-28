@@ -1,5 +1,5 @@
 ﻿// The values of an ERA as the windows and printouts show them (docs/port-notes/READS-DEPOSITS.md, part 4): one that the ERA has but that can't be read is empty, never 0, 1/1/0001 or a date that was
-// taken from elsewhere. EraNotRead says it in words; totals are the sums of what can be read.
+// taken from elsewhere. The same for what is worked out from it, so that no difference is shown that isn't real. EraNotRead says it in words.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -67,10 +67,43 @@ namespace OpenPmsDentalBusiness {
 			return listHx835_Claims.All(x => IsKnown(x,amount)) ? listHx835_Claims.Sum(x => Get(x,amount)).ToString(format) : "";
 		}
 
-		///<summary>The adjustments of one kind on one line, such as all with CAS01=PI.</summary>
+		///<summary>Of a claim, a line, or one kind on a line, such as all with CAS01=PI. Empty when one can't be read.</summary>
 		public static string Sum(IEnumerable<Hx835_Adj> enumerableHx835_Adjs,string format="f2") {
 			List<Hx835_Adj> listHx835_Adjs=enumerableHx835_Adjs.ToList();
 			return listHx835_Adjs.All(x => x.AmountNotRead=="") ? listHx835_Adjs.Sum(x => x.AdjAmt).ToString(format) : "";
+		}
+
+		///<summary>The payments of all claims of the ERA.</summary>
+		public static string InsPaidSum(X835 x835,string format="f2") {
+			return Amount(x835.ListClaimsPaid,EnumEraAmount.InsPaid,format);
+		}
+
+		///<summary>The provider adjustments (PLB) of the ERA.</summary>
+		public static string ProvAdjustmentSum(X835 x835,string format="f2") {
+			return x835.ListProvAdjustments.All(x => x.AmountNotRead=="") ? x835.ListProvAdjustments.Sum(x => x.AdjAmt).ToString(format) : "";
+		}
+
+		///<summary>What the ERA's payment should be: the payments of its claims without the provider adjustments.</summary>
+		public static string PaymentCalc(X835 x835,string format="f2") {
+			if(InsPaidSum(x835)=="" || ProvAdjustmentSum(x835)=="") {
+				return "";
+			}
+			return (x835.ListClaimsPaid.Sum(x => x.InsPaid)-x835.ListProvAdjustments.Sum(x => x.AdjAmt)).ToString(format);
+		}
+
+		///<summary>What the claim's payment should be: its fee without the adjustments of the claim and of its lines.</summary>
+		public static string InsPaidCalc(Hx835_Claim hx835_Claim,string format="f2") {
+			return InsPaidCalc(IsKnown(hx835_Claim,EnumEraAmount.Fee),hx835_Claim.ClaimFee,
+				hx835_Claim.ListClaimAdjustments.Concat(hx835_Claim.ListProcs.SelectMany(x => x.ListProcAdjustments)).ToList(),format);
+		}
+
+		///<summary>What the line's payment should be: its fee without its adjustments.</summary>
+		public static string InsPaidCalc(Hx835_Proc hx835_Proc,string format="f2") {
+			return InsPaidCalc(IsKnown(hx835_Proc,EnumEraAmount.Fee),hx835_Proc.ProcFee,hx835_Proc.ListProcAdjustments,format);
+		}
+
+		private static string InsPaidCalc(bool isFeeKnown,decimal fee,List<Hx835_Adj> listHx835_Adjs,string format) {
+			return isFeeKnown && Sum(listHx835_Adjs)!="" ? (fee-listHx835_Adjs.Sum(x => x.AdjAmt)).ToString(format) : "";
 		}
 
 		///<summary>What was paid with the ERA. Empty also when the ERA does not say it.</summary>
