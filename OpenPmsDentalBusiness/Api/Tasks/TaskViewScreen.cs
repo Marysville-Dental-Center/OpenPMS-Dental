@@ -60,7 +60,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			apiCall.Timeout=_timeout;
 			apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
 			apiCall.CancellationToken=cancellationToken;
-			if(apiScreenQuestion.ETag!="") {
+			if(apiScreenQuestion.ETag!="" && apiCall.Operation.Method=="GET") {//a search is asked for as a whole each time: only a GET takes the version of what is shown
 				apiCall.IfNoneMatch=apiScreenQuestion.ETag;
 			}
 			ApiResponse<JsonObject> apiResponse=await TaskCalls.GetSession().SendAsync<JsonObject>(apiCall).ConfigureAwait(false);

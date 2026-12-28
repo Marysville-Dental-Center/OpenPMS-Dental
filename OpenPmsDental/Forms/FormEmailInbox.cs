@@ -112,6 +112,9 @@ namespace OpenPmsDental {
 			listAutomatedMessageSource.Items.Clear();
 			listAutomatedMessageSource.Items.AddList(EmailMessage.GetMsgTypesForEmailClient(isAutomated:true),x => Lan.g("enum"+typeof(EmailMessageSource).Name,x.GetDescription()));
 			groupSentMessageSource.Enabled=GetActiveMailbox()==MailboxType.Sent;
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				Reads_TakeSearch();
+			}
 			Application.DoEvents();//Show the form contents before loading email into the grid.
 			try {
 				GetMessages();//If no new messages, then the user will know based on what shows in the inbox grid.
@@ -131,7 +134,7 @@ namespace OpenPmsDental {
 		///stays either way.</summary>
 		private void StartEvents() {
 			OpenPmsDentalBusiness.Api.ApiEventStream apiEventStream=OpenPmsDentalBusiness.Api.ApiConnection.GetEvents();
-			if(apiEventStream==null) {
+			if(apiEventStream==null || OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {//READS-TASKS B7: the box follows the events itself
 				return;
 			}
 			_apiEventSubscriptionReceived=apiEventStream.Subscribe(OpenPmsDentalBusiness.Api.Email.EmailApiClient.EventReceived,x => RefreshForEvent(),
@@ -245,6 +248,11 @@ namespace OpenPmsDental {
 		private void GetMessages() {
 			//Addresses that receive mail (Gmail and Microsoft 365 ones that download it, and POP3 ones) are checked here, on open and on Refresh,
 			//because nothing in this program polls them in the background. This runs before the POP3 check below.
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				FillGridInbox();
+				Reads_FetchNewMail(GetSelectedAddress());
+				return;//READS-TASKS B7
+			}
 			ReceiveNewMail(GetSelectedAddress());
 			_isRefreshInbox=true;
 			FillGridInbox();
@@ -298,6 +306,11 @@ namespace OpenPmsDental {
 			if(progressWin.IsCancelled) {
 				return;
 			}
+			TellDownloadFailed(emailAddress,exception);
+		}
+
+		///<summary>exception null: it worked, and a later failure is told again.</summary>
+		private void TellDownloadFailed(EmailAddress emailAddress,Exception exception) {
 			if(exception==null) {
 				_hashSetEmailAddressNumsWarned.Remove(emailAddress.EmailAddressNum);
 				return;
@@ -325,7 +338,11 @@ namespace OpenPmsDental {
 				sortByColIdx=2;
 				isSortAsc=false;
 			}
-			if(_listEmailMessagesInbox==null || _isRefreshInbox) {
+			bool isApiRead=OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn();//READS-TASKS B7
+			if(isApiRead) {
+				Reads_Ask(isSent:false);
+			}
+			else if(_listEmailMessagesInbox==null || _isRefreshInbox) {
 				RefreshInboxEmailList();
 			}
 			gridInbox.BeginUpdate();
@@ -351,10 +368,10 @@ namespace OpenPmsDental {
 			gridInbox.Columns[gridInbox.Columns.Count-1].SortingStrategy=UI.GridSortingStrategy.StringCompare;
 			string emailUsernameSelected=GetSelectedAddress().EmailUsername;
 			//if searching, use the search list. Should already be filled.
-			List<EmailMessage> listEmailMessagesFiltered=(_isSearching ? _listEmailMessagesInboxSearched : _listEmailMessagesInbox)
+			List<EmailMessage> listEmailMessagesFiltered=isApiRead ? _listEmailMessagesInbox : (_isSearching ? _listEmailMessagesInboxSearched : _listEmailMessagesInbox)
 				.FindAll(x => EmailMessages.IsRecipientMailbox(x.RecipientAddress,emailUsernameSelected));
 			//Refresh the local list of patient names with all of the patients in the filtered email list.
-			if(!listEmailMessagesFiltered.IsNullOrEmpty()) {
+			if(!isApiRead && !listEmailMessagesFiltered.IsNullOrEmpty()) {
 				List<long> listPatNums=listEmailMessagesFiltered.Select(x => x.PatNum).ToList();
 				listPatNums.AddRange(listEmailMessagesFiltered.Select(x => x.PatNumSubj).ToList());
 				RefreshPatientsList(listPatNums.Distinct().ToList());
@@ -375,8 +392,8 @@ namespace OpenPmsDental {
 				row.Cells.Add(new UI.GridCell(emailMessage.Subject));//1 Subject
 				row.Cells.Add(new UI.GridCell(emailMessage.MsgDateTime.ToString()));//2 ReceivedDate
 				row.Cells.Add(new UI.GridCell(EmailMessages.GetEmailSentOrReceivedDescript(emailMessage.SentOrReceived)));//3 MessageType
-				string sigTrust="";//Blank for no signature, N for untrusted signature, Y for trusted signature.
-				for(int j=0;j<emailMessage.Attachments.Count;j++) {
+				string sigTrust=isApiRead ? Reads_GetAnswer(isSent:false)?.GetSignature(emailMessage)??"" : "";//Blank for no signature, N for untrusted signature, Y for trusted signature.
+				for(int j=0;j<emailMessage.Attachments.Count && !isApiRead;j++) {
 					if(emailMessage.Attachments[j].DisplayedFileName.ToLower()!="smime.p7s") {
 						continue;//Not a digital signature.
 					}
@@ -391,7 +408,7 @@ namespace OpenPmsDental {
 				if(EmailMessages.IsSecureWebMail(emailMessage.SentOrReceived)) {
 					patNumRegardingPatient=emailMessage.PatNumSubj;
 				}
-				row.Cells.Add(GetPatientName(patNumRegardingPatient));//5 Patient
+				row.Cells.Add(isApiRead ? Reads_GetAnswer(isSent:false)?.GetPatientName(emailMessage)??"" : GetPatientName(patNumRegardingPatient));//5 Patient
 				gridInbox.ListGridRows.Add(row);
 			}
 			gridInbox.EndUpdate();
@@ -407,6 +424,9 @@ namespace OpenPmsDental {
 			//Do not show email preview panel until an email has been clicked on.
 			if(gridInbox.SelectedIndices.Length!=1) { //collapse the panel if they don't have exactly one email selected.
 				splitContainerInbox.Panel2Collapsed=true;
+			}
+			if(isApiRead) {
+				Reads_ShowState(isSent:false);
 			}
 			RefreshShowIn();
 		}
@@ -428,7 +448,11 @@ namespace OpenPmsDental {
 				sortByColIdx=3;
 				isSortAsc=false;
 			}
-			if(_listEmailMessagesSent==null || _isRefreshSent==true) {
+			bool isApiRead=OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn();//READS-TASKS B7
+			if(isApiRead) {
+				Reads_Ask(isSent:true);
+			}
+			else if(_listEmailMessagesSent==null || _isRefreshSent==true) {
 				RefreshSentEmailList();
 			}
 			//calculate column widths
@@ -481,14 +505,17 @@ namespace OpenPmsDental {
 			if(!string.IsNullOrEmpty(emailAddressSelected.SenderAddress)) {
 				arrayAddresses=arrayAddresses.Append(emailAddressSelected.SenderAddress.ToLower()).ToArray();
 			}
-			if(_isSearching) { //if searching, use the search list. Should be prefilled.
+			if(isApiRead) {
+				listEmailsFiltered=_listEmailMessagesSent;
+			}
+			else if(_isSearching) { //if searching, use the search list. Should be prefilled.
 				listEmailsFiltered=_listEmailMessagesSentSearched.FindAll(x => EmailMessages.GetAddressSimple(x.FromAddress).ToLower().In(arrayAddresses));
 			}
 			else {
 				listEmailsFiltered=_listEmailMessagesSent.FindAll(x => EmailMessages.GetAddressSimple(x.FromAddress).ToLower().In(arrayAddresses));
 			}
 			//Refresh the local list of patient names with all of the patients in the filtered email list.
-			if(!listEmailsFiltered.IsNullOrEmpty()) {
+			if(!isApiRead && !listEmailsFiltered.IsNullOrEmpty()) {
 				List<long> listPatNums=listEmailsFiltered.Select(x => x.PatNum).ToList();
 				listPatNums.AddRange(listEmailsFiltered.Select(x => x.PatNumSubj).ToList());
 				RefreshPatientsList(listPatNums.Distinct().ToList());
@@ -520,8 +547,8 @@ namespace OpenPmsDental {
 					strIsAutomated="X";
 				}
 				row.Cells.Add(strIsAutomated);
-				string sigTrust="";
-				for(int j=0;j<listEmailsFiltered[i].Attachments.Count;j++) {
+				string sigTrust=isApiRead ? Reads_GetAnswer(isSent:true)?.GetSignature(listEmailsFiltered[i])??"" : "";
+				for(int j=0;j<listEmailsFiltered[i].Attachments.Count && !isApiRead;j++) {
 					if(listEmailsFiltered[i].Attachments[j].DisplayedFileName.ToLower()!="smime.p7s") {
 						continue;//Not a digital signature.
 					}
@@ -537,7 +564,7 @@ namespace OpenPmsDental {
 				if(EmailMessages.IsSecureWebMail(listEmailsFiltered[i].SentOrReceived)) {
 					patNum=listEmailsFiltered[i].PatNumSubj;
 				}
-				row.Cells.Add(GetPatientName(patNum));//5 Patient
+				row.Cells.Add(isApiRead ? Reads_GetAnswer(isSent:true)?.GetPatientName(listEmailsFiltered[i])??"" : GetPatientName(patNum));//5 Patient
 				if(checkShowFailedSent.Checked) {
 					row.Cells.Add(listEmailsFiltered[i].FailReason);
 				}
@@ -563,6 +590,9 @@ namespace OpenPmsDental {
 			if(gridSent.SelectedIndices.Length!=1) { //collapse the panel if they don't have exactly one email selected.
 				splitContainerSent.Panel2Collapsed=true;
 				LayoutManager.LayoutControlBoundsAndFonts(splitContainerSent);
+			}
+			if(isApiRead) {
+				Reads_ShowState(isSent:true);
 			}
 			RefreshShowIn();
 		}
@@ -632,6 +662,10 @@ namespace OpenPmsDental {
 		///<summary>Fills the two classwide search lists and calls the FillGrid methods to filter them.
 		///By the time this is called, the _isSearching variable should already be set to true.</summary>
 		private void FillSearch() {
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				Reads_AskAnew();
+				return;//READS-TASKS B7: every search is the API's
+			}
 			string searchBody=textSearchBody.Text;
 			string searchEmail=textSearchEmail.Text;
 			DateTime dateSearchFrom=PIn.Date(textDateFrom.Text); //returns MinVal if empty or invalid.
@@ -752,6 +786,7 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			if(GetActiveMailbox()==MailboxType.Inbox) {
+				using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
 				EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage));//shown all the same
 			}
 			emailMessage=EmailMessages.GetOne(emailMessage.EmailMessageNum);//Refresh from the database to get the full body text.
@@ -819,6 +854,7 @@ namespace OpenPmsDental {
 
 		private void butMarkUnread_Click(object sender,EventArgs e) {
 			Cursor=Cursors.WaitCursor;
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
 			for(int i=0;i<gridInbox.SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)gridInbox.ListGridRows[gridInbox.SelectedIndices[i]].Tag;
 				if(!EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedUnread(emailMessage))) {
@@ -831,6 +867,7 @@ namespace OpenPmsDental {
 
 		private void butMarkRead_Click(object sender,EventArgs e) {
 			Cursor=Cursors.WaitCursor;
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
 			for(int i=0;i<gridInbox.SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)gridInbox.ListGridRows[gridInbox.SelectedIndices[i]].Tag;
 				if(!EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage))) {
@@ -852,6 +889,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
 			int countMsgsMoved=0;
 			for(int i=0;i<GetActiveGrid().SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)GetActiveGrid().ListGridRows[GetActiveGrid().SelectedIndices[i]].Tag;
@@ -874,6 +912,14 @@ namespace OpenPmsDental {
 
 		private void butRefresh_Click(object sender,EventArgs e) {
 			Cursor=Cursors.WaitCursor;
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				Reads_AskAnew();
+				if(GetActiveMailbox()==MailboxType.Inbox) {
+					Reads_FetchNewMail(GetSelectedAddress());
+				}
+				Cursor=Cursors.Default;
+				return;//READS-TASKS B7
+			}
 			if(GetActiveMailbox()==MailboxType.Inbox) {
 				try {
 					//Every address that receives mail downloads it here, POP3 ones too: Open PMS ships no background service that would
@@ -1022,6 +1068,9 @@ namespace OpenPmsDental {
 			gridSent.Title=Lan.g(this,"Sent Messages");
 			groupSearch.BackColor=Color.Empty;//UI-11: back to the parent's colour (the window background token), was SystemColors.Control
 			Cursor=Cursors.WaitCursor;
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				Reads_TakeSearch();//READS-TASKS B7
+			}
 			FillInboxOrSent(isRefreshNeeded:true);//without dates there is no limit
 			Cursor=Cursors.Default;
 		}
@@ -1101,7 +1150,12 @@ namespace OpenPmsDental {
 				Text="Email Client - The currently selected email address is not setup to receive email.";
 			}
 			Cursor=Cursors.WaitCursor;
-			RefreshLists();
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				Reads_TakeSearch();
+			}
+			else {
+				RefreshLists();
+			}
 			if(GetActiveMailbox()==MailboxType.Inbox) {
 				try {
 					GetMessages();
@@ -1125,6 +1179,11 @@ namespace OpenPmsDental {
 				Cursor=Cursors.WaitCursor;
 				//an address may have changed. refill the combobox
 				FillComboEmail();
+			}
+			if(OpenPmsDentalBusiness.Api.Email.MailboxReads.IsOn()) {
+				FillInboxOrSent();//another address, if the one that was chosen is gone
+				Cursor=Cursors.Default;
+				return;//READS-TASKS B7: messages follow the events
 			}
 			if(listSignalods.Exists(x => x.IType==InvalidType.EmailMessages && x.FKeyType==KeyType.EmailAddress && x.FKey==GetSelectedAddress().EmailAddressNum)) {
 				Text="Email Client for "+GetSelectedAddress().EmailUsername;
@@ -1215,6 +1274,7 @@ namespace OpenPmsDental {
 			bool isGridRefreshRequired=false;
 			EmailMessage emailMessage;
 			HideInFlags hideInFlags=GetHideInFlagsFromListBox();
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
 			for(int i=0;i<GetActiveGrid().SelectedGridRows.Count;i++) {
 				emailMessage=(EmailMessage)GetActiveGrid().SelectedGridRows[i].Tag;
 				if(emailMessage.HideIn==hideInFlags) {
@@ -1254,6 +1314,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=Reads_BeginSave();//READS-TASKS B7
 			for(int i=0;i<GetActiveGrid().SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)GetActiveGrid().ListGridRows[GetActiveGrid().SelectedIndices[i]].Tag;
 				//If attached to a patient, simply hide the email message instead of deleting it so that it still shows in other parts of the program.
@@ -1315,6 +1376,7 @@ namespace OpenPmsDental {
 
 		private void FormEmailInbox_FormClosing(object sender,FormClosingEventArgs e) {
 			_hasClosed=true;
+			Reads_Close();
 		}
 
 	}
