@@ -57,6 +57,13 @@ namespace ApiTrialTests.Reads {
 			_sideProcess.Dispose();
 		}
 
+		///<summary>As the administrator, in a process of its own: the lists in memory while the event stream runs.</summary>
+		public static FollowAnswer Follow(TrialDatabaseAddress trialDatabaseAddress) {
+			using SideProcess sideProcess=new SideProcess(trialDatabaseAddress,string.Join(",",Enum.GetNames(typeof(ApiArea))));
+			sideProcess.Call(SideHost.READS_SIGN_IN,TrialUser.Administrator);
+			return JsonSerializer.Deserialize<FollowAnswer>(sideProcess.Call(SideHost.READS_FOLLOW))!;
+		}
+
 		public bool IsGood => _listProblems.Count==0 && CountDifferences==0 && CountCompared>0;
 
 		public void Run() {

@@ -25,9 +25,12 @@ Tables, columns, types, rows, their order, and each value: every column of a `Da
 1. **Permission.** The permissions are those of the window, which are the operation's in the specification (a test holds the two together). The API must refuse a user without them, and nobody else. Both faults are found: somebody refused who may see it, and somebody answered who may not.
 2. **What the window hides.** The direct result is first brought to what the window shows this user: a masked birth date, the waiting room and hours of one's own clinics. The program's read gives everything and its screen filters; the API leaves it out ([READS-S2, B](READS-S2.md#b-decided-2026-12-27)). So a masked value is compared with what is shown, never with the stored one.
 3. **What the specification leaves out of a list,** a column or a preference: counted and named in the result. One that it does not name is a difference, and so is a value that should have been withheld.
-4. **Anything else** only by a row in `Allowed/Reads`, with the port note and its section that decide it. A row whose difference no longer happens is a problem.
+4. **What a row of a list says of itself.** A program's property that is masked or high-security comes without its value, and must say so. One that says neither is a difference.
+5. **Anything else** only by a row in `Allowed/Reads`, with the port note and its section that decide it. A row whose difference no longer happens is a problem.
 
-**A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault.
+**A known fault of one build of the service** is a row in `KnownFaults/Reads/(build).tsv`. The report names it as known, and the read still counts as different: it allows nothing.
+
+**A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault. Showing a masked number or birth date leaves one line each time (`IsLineEachTime`); a second line for the same showing is a fault.
 
 ## Times
 
@@ -43,12 +46,27 @@ The report also has the times with 0.3, 3 and 10 ms for each round trip. These a
 | The lists in memory ([READS-L1](READS-L1.md)) | each of them, and all at once |
 | Vaccines ([READS-G, G5](READS-G.md#g5-plain-rows-and-lists-apirows)) | a patient's vaccines, the observations of one. The program's methods have no line for the API yet, so the read itself says how the API is asked |
 
+| The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data |
+
 A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database.
+
+## The lists while the event stream runs
+
+A comparison of two results can't show this, so `ListsFollowed` runs the program's own classes (`ListsInMemory`, `ReferenceDataFollower`, `ApiEventStream`) with the service. A second session adds a definition and deletes it.
+
+| Step | A fault |
+|---|---|
+| The lists held are asked for again | rows sent although the version still holds; a list that changes |
+| Somebody else adds, then deletes | it does not reach the list within 15 seconds; lists are asked for that the event does not concern; the answer says that it is older than the event |
+| The stream is opened with another series | no `reset`; a second one; a list held that is not asked for again, or more than once |
+| In every answer | a list left out; an answer older than the one before. Neither may take rows away |
+
+Run it alone with `-Areas Reads -Action stream`.
 
 ## Tests
 
 - `ReadComparerTests`: each kind of difference by itself, the lines written, medians, and the reads' permissions against the specification. No database.
-- `ReadsTests`: every read and user, direct against direct and through the stand-in, on a scratch database; then one fault of each kind in the stand-in's answers, which must be found.
+- `ReadsTests`: every read and user, direct against direct and through the stand-in, on a scratch database; then one fault of each kind in the stand-in's answers, which must be found. The same for the lists while the event stream runs.
 - `ReadsRoutedTests`: the run against the service's kit. Not run without one.
 
 ## Open

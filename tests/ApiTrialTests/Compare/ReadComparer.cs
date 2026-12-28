@@ -23,6 +23,11 @@ namespace ApiTrialTests {
 		public string ColumnOfRowsLeftOut { get; set; }="";
 		///<summary>The tables whose question to the database asks for no order, so that it gives any. The read says why it does not matter.</summary>
 		public IReadOnlyCollection<string> TablesWithoutOrder { get; set; }=Array.Empty<string>();
+
+		///<summary>For the program's own way on both sides, which leaves nothing out.</summary>
+		public ReadRules WithoutLeftOut() {
+			return new ReadRules { Keys=Keys,NumberColumns=NumberColumns,TablesWithoutOrder=TablesWithoutOrder };
+		}
 	}
 
 	public sealed class ReadComparison {

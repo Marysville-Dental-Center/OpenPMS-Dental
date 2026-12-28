@@ -90,6 +90,8 @@ namespace ApiTrialTests.Reads {
 		///<summary>The lines of the Audit Trail that opening it writes, by design: one for each patient or report within 30 minutes (docs/specs/api-reads.md, section 4). Anything else that is written while
 		///it is read is a fault.</summary>
 		public EnumPermType[] Writes { get; set; }=Array.Empty<EnumPermType>();
+		///<summary>Each asking writes its line, also the same one again within the 30 minutes: a masked number that somebody asks to see.</summary>
+		public bool IsLineEachTime { get; set; }
 
 		public ReadTrial(string name) {
 			Name=name;
@@ -102,7 +104,7 @@ namespace ApiTrialTests.Reads {
 
 	///<summary>Every read of the trial.</summary>
 	public static class ReadLists {
-		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
 

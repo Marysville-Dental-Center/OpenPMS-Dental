@@ -75,15 +75,18 @@ namespace ApiTrialTests.Reads {
 		private static readonly TimeSpan _timeSpanOnce=TimeSpan.FromMinutes(30);
 		private const string TABLE="securitylog";
 		private readonly HashSet<string> _hashSetPermTypes;
+		private readonly bool _isLineEachTime;
 		private readonly List<(LineWritten line,DateTime dateTime)> _listLinesRouted=new List<(LineWritten line,DateTime dateTime)>();
 
 		///<param name="permTypes">As the database has them, by number.</param>
-		public ReadWrites(IEnumerable<string> permTypes) {
+		///<param name="isLineEachTime">ReadTrial.IsLineEachTime.</param>
+		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false) {
+			_isLineEachTime=isLineEachTime;
 			_hashSetPermTypes=new HashSet<string>(permTypes,StringComparer.Ordinal);
 		}
 
-		///<summary>A read without lines is asked once each way; one with lines once more through the API, right after the first time.</summary>
-		public bool HasLines => _hashSetPermTypes.Count>0;
+		///<summary>A read whose line comes once within 30 minutes is asked once more through the API, right after the first time; any other once each way.</summary>
+		public bool IsAskedAgain => _hashSetPermTypes.Count>0 && !_isLineEachTime;
 
 		///<summary>listRouted: what each call through the API wrote, in order, with its time. direct: what the program's own way wrote, which has a line each time.</summary>
 		public List<Difference> Judge(ReadWritten direct,IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
@@ -91,6 +94,9 @@ namespace ApiTrialTests.Reads {
 			listDifferences.AddRange(direct.Others.Select(x => new Difference(DifferenceKind.Wrote,x.Split(':')[0],"","","",x,"")));
 			listDifferences.AddRange(direct.Lines.Where(x => !_hashSetPermTypes.Contains(x.PermType)).Select(x => new Difference(DifferenceKind.Wrote,TABLE,"","","",x.ToString(),"","(not a line this read may write)")));
 			List<LineWritten> listLinesToFind=direct.Lines.Where(x => _hashSetPermTypes.Contains(x.PermType)).ToList();
+			if(_isLineEachTime) {
+				_listLinesRouted.Clear();//those of the case before say nothing about this one
+			}
 			foreach((ReadWritten written,DateTime dateTime) in listRouted) {
 				listDifferences.AddRange(written.Others.Select(x => new Difference(DifferenceKind.Wrote,x.Split(':')[0],"","","","",x)));
 				foreach(LineWritten lineWritten in written.Lines) {
@@ -99,7 +105,7 @@ namespace ApiTrialTests.Reads {
 						continue;
 					}
 					if(WasWritten(lineWritten,dateTime)) {
-						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),"(a second one within 30 minutes)"));
+						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),_isLineEachTime ? "(a second one for the same showing)" : "(a second one within 30 minutes)"));
 					}
 					else if(!listLinesToFind.Contains(lineWritten)) {
 						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),"(the program's own way writes no such line)"));

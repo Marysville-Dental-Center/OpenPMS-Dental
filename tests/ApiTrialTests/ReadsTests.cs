@@ -60,7 +60,7 @@ INSERT INTO patient (PatNum,LName,FName,Preferred,Gender,Birthdate,Address,City,
   (8000001,'Sampleton','Ada','',1,'1980-05-02','1 Example St','Sampleville','WA','98000','(206)555-0101',8000001,1,'Side door','Sample payment plan','Prefers mornings','Latex',6000001,'',0),
   (8000002,'Sampleton','Bea','Bee',1,'2019-11-20','1 Example St','Sampleville','WA','98000','(206)555-0101',8000001,1,'','','','',6000002,'',1),
   (8000003,'Example','Cy','',0,'0001-01-01','2 Example St','Sampleville','WA','98000','',8000003,1,'','','','',6000003,'',0);
-UPDATE patient SET BalTotal=25 WHERE PatNum=8000001;
+UPDATE patient SET BalTotal=25,SSN='000000001' WHERE PatNum=8000001;
 INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,ProvHyg,AptDateTime,ProcDescript,ClinicNum,ProcsColored,ProvBarText) VALUES
   (8000001,8000001,1,'//XXXX//',@confirmed,3,'Sample note',1,0,@day + INTERVAL 9 HOUR,'Crn',6000001,'',''),
   (8000002,8000002,1,'/XXXXXX/',@confirmed,1,'',1,2,@day + INTERVAL 10 HOUR,'Exam',6000002,'','PB'),
@@ -94,8 +94,8 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 
 		private static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
 
-		private ReadRun Run(bool isRouted,string words="",string user="",bool isMeasured=false) {
-			ReadRun readRun=new ReadRun(Address,isRouted,isRouted ? FolderAllowed : "") { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3 };
+		private ReadRun Run(bool isRouted,string words="",string user="",bool isMeasured=false,string pathKnown="") {
+			ReadRun readRun=new ReadRun(Address,isRouted,isRouted ? FolderAllowed : "",pathKnown) { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3 };
 			try {
 				readRun.Run();
 			}
@@ -116,10 +116,12 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		[TestMethod]
 		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
 			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
-			ReadRun readRun=Run(isRouted:true,isMeasured:true);
+			//The Family module's answer is tried by OpenPmsApiTests.FamilyModuleTests; here its read runs direct against direct
+			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Contains(ApiOperations.GetFamilyModule)).ToList();
+			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true);
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			Assert.IsTrue(readRun.IsGood,readRun.ToString());
-			Assert.AreEqual(ReadLists.All.Count,readRun.Times.Count);
+			Assert.AreEqual(listReadTrials.Count,readRun.Times.Count);
 			ReadTime readTime=readRun.Times[DAY];
 			Assert.AreEqual(1,readTime.RoutedCalls);
 			Assert.AreEqual(0,readTime.RoutedCommands,"the routed way still asks the database");
@@ -159,6 +161,24 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			AssertFound("Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Items"]!.AsArray().RemoveAt(1),"Missing.*8000012");
 		}
 
+		///<summary>A fault that is known for this build is named as such, and the read is not the same all the same.</summary>
+		[TestMethod]
+		public void AKnownFault_IsNamed_AndAllowsNothing() {
+			string path=Path.GetTempFileName();
+			try {
+				File.WriteAllText(path,"Appointments.GetPeriodWaitingRoomTable\tMissing\tresult\t\t*\t*\tcorrected in the next kit\r\n");
+				using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+				readsStandIn.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Items"]!.AsArray().RemoveAt(1);
+				ReadRun readRun=Run(isRouted:true,"Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,pathKnown:path);
+				Assert.IsFalse(readRun.IsGood);
+				Assert.AreEqual(1,readRun.CountKnown,readRun.ToString());
+				StringAssert.Contains(readRun.ToString(),"KNOWN (corrected in the next kit) ");
+			}
+			finally {
+				File.Delete(path);
+			}
+		}
+
 		[TestMethod]
 		public void AListInAnotherOrder_AndAPreferenceThatIsWithheld_AreFound() {
 			AssertFound("List Providers;;List Prefs",TrialUser.Administrator,x => x.ActionOnList=(name,jsonArray) => {
@@ -193,11 +213,80 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			},"Wrote.*securitylog","Wrote.*patient.*AskToArriveEarly");
 		}
 
+		///<summary>One line for each showing, no matter how soon after the one before; a second for the same one is a fault, and so is none.</summary>
+		[TestMethod]
+		public void AMaskedNumberShown_HasOneLineEachTime() {
+			void Write(MySqlConnection mySqlConnection,long userNum) {
+				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)EnumPermType.PatientDOBView+","+userNum+",NOW(),'Date of birth unmasked in Family Module',8000001),("
+					+(int)EnumPermType.PatientDOBView+","+userNum+",NOW(),'Date of birth unmasked in Family Module',8000001)",mySqlConnection);
+				mySqlCommand.ExecuteNonQuery();
+			}
+			AssertFound("Patients.ViewBirthdate",TrialUser.Administrator,x => x.ActionWrite=(operationId,userNum,mySqlConnection) => {
+				if(operationId==ApiOperations.ShowPatientField.OperationId) {
+					Write(mySqlConnection,userNum);
+				}
+			},"Wrote.*securitylog.*a second one for the same showing");
+		}
+
 		[TestMethod]
 		public void AnOperationThatTheServiceDoesNotList_IsSaid() {
 			AssertFound("VaccinePats.Refresh",TrialUser.Administrator,x => x.LeaveOut("listVaccinePats"),"NOT SERVED VaccinePats.Refresh: the service does not list listVaccinePats");
 		}
 		#endregion One fault of each kind
+
+		#region The lists while the event stream runs
+		private FollowAnswer Follow(Action<ReadsStandIn>? action=null) {
+			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			action?.Invoke(readsStandIn);
+			FollowAnswer followAnswer=ReadRun.Follow(Address);
+			TestContext.WriteLine(followAnswer.ToString());
+			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
+			return followAnswer;
+		}
+
+		[TestMethod]
+		public void TheLists_FollowTheEventStream() {
+			FollowAnswer followAnswer=Follow();
+			Assert.AreEqual(0,followAnswer.Problems.Count,followAnswer.ToString());
+			StringAssert.Contains(followAnswer.ToString(),"After a reset the 3 lists held were asked for again");
+		}
+
+		[TestMethod]
+		public void AChangeThatNoEventTells_IsFound() {
+			StringAssert.Matches(Follow(x => x.Events.IsSilent=true).ToString(),new Regex("somebody else added did not reach the list.*no event told of it"));
+		}
+
+		[TestMethod]
+		public void AResetAgainAndAgain_IsFound() {
+			StringAssert.Matches(Follow(x => x.Events.IsResetRepeated=true).ToString(),new Regex("One reset was due, and [0-9]+ came"));
+		}
+
+		[TestMethod]
+		public void AListLeftOutOfTheAnswer_FailsLoudly() {
+			string answer=Follow(x => x.ActionOnLists=jsonArray => {//only after the reset, when they are held already
+				if(x.Events.IsResetSent) {
+					jsonArray.Remove(jsonArray.FirstOrDefault(y => (string?)y!["Name"]=="Sites"));
+				}
+			}).ToString();
+			StringAssert.Matches(answer,new Regex("getReferenceData for .*Sites.* failed with .*Sites"));
+		}
+
+		///<summary>An answer from before the change comes after it, as from a server's other thread: it is found, and it takes nothing away.</summary>
+		[TestMethod]
+		public void AnAnswerOlderThanTheEvent_IsFound_AndTakesNothingAway() {
+			string answer=Follow(x => {
+				x.FuncAsOfLess=() => x.Events.IsResetSent ? 50 : 0;
+				x.ActionOnLists=jsonArray => {
+					if(x.Events.IsResetSent && jsonArray.FirstOrDefault(y => (string?)y!["Name"]=="Defs") is JsonObject jsonObject) {
+						jsonObject["Version"]="older";
+						jsonObject["Rows"]=new JsonArray();
+					}
+				};
+			}).ToString();
+			StringAssert.Contains(answer,"is older than the one before it");
+			Assert.IsFalse(answer.Contains("newer rows were taken away",StringComparison.Ordinal),answer);
+		}
+		#endregion The lists while the event stream runs
 
 		///<summary>Each row of Allowed/Reads names the port note and the section that decide it, and the note names the column.</summary>
 		[TestMethod]

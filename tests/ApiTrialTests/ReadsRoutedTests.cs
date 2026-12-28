@@ -14,11 +14,26 @@ namespace ApiTrialTests {
 		public const string VARIABLE_READS="OPMS_API_TRIAL_READS";
 		public TestContext TestContext { get; set; }=null!;
 
+		///<summary>The lists in memory while the event stream runs: with VARIABLE_READS "stream", or "all".</summary>
+		[TestMethod]
+		[TestCategory("ApiTrialRouted")]
+		public void TheLists_FollowTheEventStream() {
+			string words=Environment.GetEnvironmentVariable(VARIABLE_READS)??"";
+			if((words!="stream" && words!="all") || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
+				Assert.Inconclusive("API trial, Reads, the event stream: NOT RUN. It needs "+TrialSettings.VARIABLE_FILE+", and "+VARIABLE_READS+" with \"stream\" or \"all\".");
+			}
+			using KitPair kitPair=new KitPair(TrialSettings.ReadFromVariable()!);
+			FollowAnswer followAnswer=ReadRun.Follow(kitPair.AddressB);
+			TestContext.WriteLine(followAnswer.ToString());
+			TestContext.WriteLine("Written to "+followAnswer.Write(isAlone:words=="stream"));
+			Assert.AreEqual(0,followAnswer.Problems.Count,followAnswer.ToString());
+		}
+
 		[TestMethod]
 		[TestCategory("ApiTrialRouted")]
 		public void Reads_ThroughTheApi() {
 			string words=Environment.GetEnvironmentVariable(VARIABLE_READS)??"";
-			if(words=="" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
+			if(words=="" || words=="stream" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
 				Assert.Inconclusive("API trial, Reads: NOT RUN. "+TrialSettings.VARIABLE_FILE+" names the settings file of the service's kit, "+VARIABLE_READS+" the reads, or all.");
 			}
 			using KitPair kitPair=new KitPair(TrialSettings.ReadFromVariable()!);

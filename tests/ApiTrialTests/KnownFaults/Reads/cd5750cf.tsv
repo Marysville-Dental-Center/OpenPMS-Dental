@@ -1,0 +1,2 @@
+# Known faults of the service's build cd5750cf that a read meets, corrected in one of the next (README.md, "Reads"). They allow nothing: the read stays different, and its line says KNOWN. Tab-separated, as Allowed/Reads: read, kind, table, column, direct, routed, and when it is corrected.
+List ProgramProperties	Column	result	PropertyValue	there	not known, without IsMasked,IsHighSecurity	trial-11, corrected in the next kit

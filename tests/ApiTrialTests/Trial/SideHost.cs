@@ -58,6 +58,7 @@ namespace ApiTrialTests {
 		public const string READS_SIGN_IN="ReadsSignIn";
 		public const string READS_COMPARE="ReadsCompare";
 		public const string READS_MEASURE="ReadsMeasure";
+		public const string READS_FOLLOW="ReadsFollow";
 		///<summary>What begins the line of an action that did not refuse but broke.</summary>
 		public const string FAILED="FAILED with ";
 		///<summary>The name both sides give for this computer.</summary>
@@ -157,6 +158,8 @@ namespace ApiTrialTests {
 						AllowedList.ReadFolder(args[3]),AllowedList.ReadIfThere(args[4])));
 				case READS_MEASURE:
 					return JsonSerializer.Serialize(_readsHost!.Measure(Reads.ReadLists.Find(args[0]),int.Parse(args[1],CultureInfo.InvariantCulture),int.Parse(args[2],CultureInfo.InvariantCulture)));
+				case READS_FOLLOW:
+					return JsonSerializer.Serialize(_readsHost!.Follow());
 				default:
 					throw new ArgumentException("Unknown command "+command);
 			}

@@ -122,10 +122,13 @@ The result is `Reads-routed.txt`: each read and user, what differs with the ID o
 | "DIFFERENT" with `Value`, `Type`, `Order`, `Missing`, `Added`, `Column` | the two results are not the same: a fault of the API or of the program, or a row in `Allowed/Reads` with its section of a port note |
 | `Refused` | the API refused a user who may see it, or answered one who may not |
 | `Wrote` | something was written while it was read, beside the lines that the read names |
+| "KNOWN" | a fault of this build of the service that `KnownFaults/Reads/<build>.tsv` names, with when it is corrected. It allows nothing: the read is still different |
 | "NOT ROUTED" | the service was not asked: both ways were the program itself, and no difference means nothing |
 | "NOT SERVED" | the service does not list the operation: nothing was compared |
 | "NO ARGUMENTS" | the data have nothing to ask for |
 | "Without a row for any user" | only the columns were compared |
+
+**The lists while the event stream runs** are a test of their own, `-Action stream` (also part of a run without `-Action`): a change by another session, a reset, unchanged lists. It adds one definition and deletes it.
 
 ### Add a read
 

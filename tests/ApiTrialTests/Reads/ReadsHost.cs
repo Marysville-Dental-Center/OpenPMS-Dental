@@ -165,11 +165,12 @@ namespace ApiTrialTests.Reads {
 				return readAnswer;
 			}
 			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
-				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)));
+				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime);
 			}
+			_databaseWatcher.AddChanges(new SideResult(),_databaseWatcher.FindChanged());//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
 			UseRouted();
-			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,readWrites.HasLines ? 2 : 1)).ToList();
+			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,readWrites.IsAskedAgain ? 2 : 1)).ToList();
 			UseDirect();
 			List<Outcome> listDirect=!isAllowed && _requestRecorder!=null ? new List<Outcome>() : listReadCases.Select(x => Read(x.Direct,isRouted:false,1)).ToList();
 			for(int i=0;i<listReadCases.Count;i++) {
@@ -253,7 +254,7 @@ namespace ApiTrialTests.Reads {
 			if(_requestRecorder==null) {
 				readTrial.AsShown?.Invoke(new ReadShown(outcomeRouted.Result!,readCase,Security.CurUser));
 			}
-			ReadComparison readComparison=ReadComparer.Compare(outcomeDirect.Result!,outcomeRouted.Result!,readCase.Rules);
+			ReadComparison readComparison=ReadComparer.Compare(outcomeDirect.Result!,outcomeRouted.Result!,_requestRecorder==null ? readCase.Rules.WithoutLeftOut() : readCase.Rules);
 			readAnswer.LeftOut.UnionWith(readComparison.LeftOut);
 			return readComparison.Differences;
 		}
@@ -284,6 +285,22 @@ namespace ApiTrialTests.Reads {
 			readAnswer.Differences.AddRange(outcomeRouted.Requests.Take(5).Select(x => readCase.Name+":   asked "+x));
 		}
 		#endregion Comparing
+
+		///<summary>The lists in memory while the event stream runs, for the user signed in (ListsFollowed).</summary>
+		public FollowAnswer Follow() {
+			if(_requestRecorder==null) {
+				throw new InvalidOperationException("Without a service there is no event stream.");
+			}
+			UseDirect();
+			_requestRecorder.IsRecording=false;
+			try {
+				return new ListsFollowed().Run();
+			}
+			finally {
+				UseDirect();
+				_requestRecorder.ThrowIfRefused();
+			}
+		}
 
 		#region Times
 		///<summary>pairs: with the first, which is left out. The order changes each time, and each measured call comes after one of the same way that is not measured: the lists that it needs are then in memory,

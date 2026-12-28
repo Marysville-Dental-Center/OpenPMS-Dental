@@ -29,6 +29,11 @@ namespace ApiTrialTests.Reads {
 		private readonly string? _variableWas=Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE);
 		private long _userNum;
 		private bool _areListsFilled;
+		public EventsStandIn Events { get; }=new EventsStandIn(MARK);
+		///<summary>Changes the finished answer of getReferenceData.</summary>
+		public Action<JsonArray>? ActionOnLists { get; set; }
+		///<summary>How much older than it is an answer says that it is.</summary>
+		public Func<long>? FuncAsOfLess { get; set; }
 		///<summary>Changes an answer before it goes out, by the operation's name: the fault that a test looks for.</summary>
 		public Action<string,JsonObject>? ActionOnAnswer { get; set; }
 		///<summary>Changes the rows of a list before they go out, by the list's name.</summary>
@@ -44,12 +49,17 @@ namespace ApiTrialTests.Reads {
 		public ReadsStandIn(TrialDatabaseAddress trialDatabaseAddress) {
 			_trialDatabaseAddress=trialDatabaseAddress;
 			_fakeApiServer.TimeZone=TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id,out string? ianaId) ? ianaId : TimeZoneInfo.Local.Id;
-			_fakeApiServer.AsOf="1";
 			_fakeApiServer.ReferenceLists=_fakeReferenceDataApi;
 			SystemPart systemPart=new SystemPart { Name="reads",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/reads",Since="1.0",Operations=ReadLists.All.SelectMany(x => x.Operations).Select(x => x.OperationId).Distinct().ToList() });
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/events",Since="1.0",Operations=new List<string> { ApiOperations.StreamEvents.OperationId },Features=new List<string> { "Position" } });
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/definitions",Since="1.0",Operations=new List<string> { ApiOperations.CreateDefinition.OperationId,
+				ApiOperations.GetDefinition.OperationId,ApiOperations.DeleteDefinition.OperationId } });
 			_fakeApiServer.ListPartsExtra.Add(systemPart);
 			_fakeApiServer.FuncRaw=Answer;
+			_fakeApiServer.Events=Events.Api;
+			_fakeApiServer.AsOf=Events.GetAsOf();
+			_fakeReferenceDataApi.ActionOnItems=x => ActionOnLists?.Invoke(x);
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
 			WriteSettings();
 		}
@@ -62,6 +72,7 @@ namespace ApiTrialTests.Reads {
 		public void Dispose() {
 			Environment.SetEnvironmentVariable(TrialSettings.VARIABLE_FILE,_variableWas);
 			PracticeClock.FuncGetPracticeTimeOverride=null;
+			Events.Dispose();
 			_fakeApiServer.Dispose();
 			Directory.Delete(_folder,recursive:true);
 		}
@@ -94,12 +105,16 @@ namespace ApiTrialTests.Reads {
 						_areListsFilled=false;
 						return null;
 					}
-					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && x.PathTemplate==path);
+					_fakeApiServer.AsOf=Events.GetAsOf(FuncAsOfLess?.Invoke()??0);
+					if(path.StartsWith("/definitions",StringComparison.Ordinal)) {
+						return AnswerDefinition(recordedRequest,path);
+					}
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+x.PathTemplate.Replace("{PatNum}","[0-9]+")+"$"));
 					if(apiOperation==null) {
 						return null;
 					}
 					using MySqlConnection mySqlConnection=Open();
-					if(FuncIsRefused(apiOperation.OperationId)??!HasRight(mySqlConnection,apiOperation.Permission)) {
+					if(FuncIsRefused(apiOperation.OperationId)??!HasRight(mySqlConnection,apiOperation==ApiOperations.ShowPatientField ? GetRightToShow(recordedRequest) : apiOperation.Permission)) {
 						return MakeAnswer(403,new JsonObject { ["type"]="https://api.example.com/problems/forbidden",["title"]="Not allowed.",["status"]=403,["code"]="forbidden",["instance"]="req-reads-1" },
 							"application/problem+json");
 					}
@@ -115,6 +130,7 @@ namespace ApiTrialTests.Reads {
 						StringComparer.Ordinal);
 					JsonObject jsonObject=apiOperation==ApiOperations.GetAppointmentPeriod ? MakePeriod(mySqlConnection,dictQuery)
 						: apiOperation==ApiOperations.GetWaitingRoom ? new JsonObject { ["Covers"]=MakeCovers(),["Items"]=GetWaiting(mySqlConnection) }
+						: apiOperation==ApiOperations.ShowPatientField ? ShowField(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
 						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					ActionOnAnswer?.Invoke(apiOperation.OperationId,jsonObject);
@@ -127,11 +143,61 @@ namespace ApiTrialTests.Reads {
 			}
 		}
 
-		private static FakeRawAnswer MakeAnswer(int status,JsonObject jsonObject,string contentType) {
+		private static string GetRightToShow(RecordedRequest recordedRequest) {
+			return ((string?)JsonNode.Parse(recordedRequest.Body)!["Field"]=="SSN" ? EnumPermType.PatientSSNView : EnumPermType.PatientDOBView).ToString();
+		}
+
+		///<summary>The line first, then the value.</summary>
+		private JsonObject ShowField(MySqlConnection mySqlConnection,RecordedRequest recordedRequest,long patNum) {
+			bool isSsn=(string?)JsonNode.Parse(recordedRequest.Body)!["Field"]=="SSN";
+			using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)(isSsn ? EnumPermType.PatientSSNView : EnumPermType.PatientDOBView)
+				+","+_userNum+",NOW(),'"+(isSsn ? "Social Security Number" : "Date of birth")+" unmasked in Family Module',"+patNum+")",mySqlConnection);
+			mySqlCommand.ExecuteNonQuery();
+			DataRow dataRow=GetTable(mySqlConnection,"SELECT SSN,Birthdate FROM patient WHERE PatNum="+patNum).Rows[0];
+			return isSsn ? new JsonObject { ["SSN"]=(string)dataRow["SSN"] } : new JsonObject { ["Birthdate"]=ToDate((DateTime)dataRow["Birthdate"]) };
+		}
+
+		///<summary>Adds one, reads it or deletes it, and tells of it.</summary>
+		private FakeRawAnswer AnswerDefinition(RecordedRequest recordedRequest,string path) {
+			using MySqlConnection mySqlConnection=Open();
+			long defNum;
+			if(recordedRequest.Method=="POST") {
+				JsonNode jsonNode=JsonNode.Parse(recordedRequest.Body)!;
+				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO definition (Category,ItemOrder,ItemName,ItemValue,ItemColor,IsHidden,Supp) VALUES (@Category,999,@ItemName,'',0,0,'')",mySqlConnection);
+				mySqlCommand.Parameters.AddWithValue("@Category",(int)Enum.Parse<DefCat>((string)jsonNode["Category"]!));
+				mySqlCommand.Parameters.AddWithValue("@ItemName",(string)jsonNode["ItemName"]!);
+				mySqlCommand.ExecuteNonQuery();
+				defNum=mySqlCommand.LastInsertedId;
+				NoteChange("definition.created",defNum);
+			}
+			else {
+				defNum=long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture);
+				if(recordedRequest.Method=="DELETE") {
+					using MySqlCommand mySqlCommand=new MySqlCommand("DELETE FROM definition WHERE DefNum="+defNum,mySqlConnection);
+					mySqlCommand.ExecuteNonQuery();
+					NoteChange("definition.deleted",defNum);
+					FakeRawAnswer fakeRawAnswerDeleted=MakeAnswer(204,new JsonObject(),"application/json");
+					fakeRawAnswerDeleted.Body=Array.Empty<byte>();
+					return fakeRawAnswerDeleted;
+				}
+			}
+			FakeRawAnswer fakeRawAnswer=MakeAnswer(recordedRequest.Method=="POST" ? 201 : 200,new JsonObject { ["DefNum"]=defNum,["Category"]=DefCat.SupplyCats.ToString(),["ItemOrder"]=999,["ItemName"]="Trial",["ItemValue"]="",
+				["ItemColor"]=0,["IsHidden"]=false,["Supp"]="" },"application/json");
+			fakeRawAnswer.DictHeaders["ETag"]="\"1\"";
+			return fakeRawAnswer;
+		}
+
+		private void NoteChange(string type,long defNum) {
+			_areListsFilled=false;
+			Events.Change(type,"definition",defNum);
+			_fakeApiServer.AsOf=Events.GetAsOf();
+		}
+
+		private FakeRawAnswer MakeAnswer(int status,JsonObject jsonObject,string contentType) {
 			FakeRawAnswer fakeRawAnswer=new FakeRawAnswer { Status=status,ContentType=contentType,Body=Encoding.UTF8.GetBytes(jsonObject.ToJsonString()) };
 			fakeRawAnswer.DictHeaders["openpms-trial"]=MARK;
 			fakeRawAnswer.DictHeaders["openpms-trial-waiting"]="0";
-			fakeRawAnswer.DictHeaders["Openpms-As-Of"]="1";
+			fakeRawAnswer.DictHeaders["Openpms-As-Of"]=_fakeApiServer.AsOf;
 			return fakeRawAnswer;
 		}
 

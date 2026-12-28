@@ -23,6 +23,9 @@ namespace OpenPmsApi.Tests {
 		///<summary>When set, a new stream is refused with this status (403, 503) as problem details.</summary>
 		public int RefuseStatus { get; set; }
 
+		///<summary>READS-G10: on the answer of every stream.</summary>
+		public Dictionary<string,string> DictHeadersAnswer { get; }=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+
 		public sealed class FakeEventConnection {
 			public string Types="";
 			public string LastEventId="";
@@ -139,6 +142,9 @@ namespace OpenPmsApi.Tests {
 			httpContext.Response.StatusCode=200;
 			httpContext.Response.ContentType="text/event-stream";
 			httpContext.Response.Headers["Cache-Control"]="no-store";
+			foreach(KeyValuePair<string,string> keyValuePair in DictHeadersAnswer) {
+				httpContext.Response.Headers[keyValuePair.Key]=keyValuePair.Value;
+			}
 			await httpContext.Response.Body.FlushAsync();
 			lock(_lock) {
 				_listConnections.Add(fakeEventConnection);
