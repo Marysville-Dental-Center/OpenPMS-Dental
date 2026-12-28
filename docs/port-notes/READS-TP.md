@@ -258,7 +258,7 @@ Proposed as a part of its own, **`Signatures`**, which is refused without `Treat
 
 **0 calls:** the preference for the percentage, and `ProcDiscount` of the selected rows for the question whether to overwrite. `discountProcedures` says how many were left out for an ortho case.
 
-**Decided:** the percentage is taken from the fee that the plan shows, the fee times the units (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). `discountProcedures` does so. When this was compared the program took the fee of one unit.
+**Decided:** the percentage is taken from the fee that the plan shows, the fee times the units (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). `discountProcedures` does so, and so does the program (`Procedures.GetPercentDiscount`), which took the fee of one unit when this was compared. Both give the same cents: fee x units x percent / 100 to the cent, half a cent away from zero (33.35, 1 unit, 10 %: 3.34; 12.35, 3 units, 15 %: 5.56).
 
 ## 2.6 Add Procs (`FormTreatPlanAddProcs`)
 

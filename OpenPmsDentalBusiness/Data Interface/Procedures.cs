@@ -3473,6 +3473,13 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>The Treatment Plan module's Discount: percent of the fee that the plan shows, the fee times the units, to the cent, half a cent away
+		///from zero (owner, 2026-12-27). The OpenPMS API's discountProcedures gives the same.</summary>
+		public static double GetPercentDiscount(Procedure procedure,decimal percent) {
+			Meth.NoCheckMiddleTierRole();
+			return (double)Math.Round((decimal)procedure.ProcFee*(decimal)procedure.Quantity*percent/100,2,MidpointRounding.AwayFromZero);
+		}
+
 		///<summary>Sorts the given list based on the procedure's priority, tooth, date, and procnum.
 		///SortListByTreatPlanPriority() should be the only method of sorting procedures that need to emulate the treatment plan module.
 		///This is to prevent recurring bugs due to different sort methodology.</summary>

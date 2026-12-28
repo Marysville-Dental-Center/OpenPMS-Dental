@@ -31,11 +31,11 @@ namespace OpenPmsDental {
 
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W24): the discount of all of them through the OpenPMS API, in one call with its log; those of an ortho case
 		///are left, and the API says how many.</summary>
-		private void SaveRouted(float percent) {
+		private void SaveRouted(decimal percent) {
 			List<string> listWarnings;
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				(_,listWarnings)=ProcedureSaves.Discount(_listProcedures,(decimal)percent,
+				(_,listWarnings)=ProcedureSaves.Discount(_listProcedures,percent,
 					x => x.Code=="discount_exists" ? ProcedureCalls.Yes : null);//butSave_Click has asked
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
@@ -50,8 +50,7 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			int countProcsLinkedToOrthoCase=0;
-			float percent=0;//Placeholder
-			if(!float.TryParse(textPercentage.Text,out percent)) {
+			if(!decimal.TryParse(textPercentage.Text,out decimal percent)) {
 				MsgBox.Show(this,"Percent is invalid. Please enter a valid number to continue.");
 				return;
 			}
@@ -76,16 +75,13 @@ namespace OpenPmsDental {
 				if(listProcNumsLinkedToOrthoCases.Contains(_listProcedures[j].ProcNum)) {
 					countProcsLinkedToOrthoCase++;
 				}
-				else if(percent==0) {
-					_listProcedures[j].Discount=0;//Potentially clears out old discount.
-				}
 				else {
-					_listProcedures[j].Discount=_listProcedures[j].ProcFee*(percent/100);
+					_listProcedures[j].Discount=Procedures.GetPercentDiscount(_listProcedures[j],percent);//0 clears an old discount
 				}
 				if(_listProcedures[j].Discount!=_listProceduresOld[j].Discount) {//Discount was changed
 					string message=Lan.g(this,"Discount created or changed from Treat Plan module for procedure")
 						+": "+ProcedureCodes.GetProcCode(_listProcedures[j].CodeNum).ProcCode+"  "+Lan.g(this,"Dated")
-						+": "+_listProcedures[j].ProcDate.ToShortDateString()+"  "+Lan.g(this,"With a Fee of")+": "+_listProcedures[j].ProcFee.ToStringNetFx("c")+".  "+Lan.g(this,"Attributed a")+" "+percent.ToStringNetFx()
+						+": "+_listProcedures[j].ProcDate.ToShortDateString()+"  "+Lan.g(this,"With a Fee of")+": "+_listProcedures[j].ProcFeeTotal.ToStringNetFx("c")+".  "+Lan.g(this,"Attributed a")+" "+percent.ToString()
 					+" "+Lan.g(this,"percent discount, changing the discount value from")+" "+_listProceduresOld[j].Discount.ToStringNetFx("c")+" "+Lan.g(this,"to")+" "+_listProcedures[j].Discount.ToStringNetFx("c");
 					SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanDiscountEdit,_listProcedures[j].PatNum,message);
 				}
