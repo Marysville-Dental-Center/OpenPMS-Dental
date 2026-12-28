@@ -81,6 +81,16 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void IsReadInThisBuild_IsTheSwitchAlone() {
+			foreach(ApiArea apiArea in Enum.GetValues<ApiArea>()) {
+				Assert.AreEqual(ApiRouting.AreasReadInThisBuild.Contains(apiArea),ApiRouting.IsReadInThisBuild(apiArea),apiArea.ToString());
+			}
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+			Assert.IsTrue(ApiRouting.IsReadInThisBuild(ApiArea.Appointments));
+			Assert.IsFalse(ApiRouting.IsReadInThisBuild(ApiArea.Patients));
+		}
+
+		[TestMethod]
 		public void IsReadRouted_SwitchedOn_Served_True_ElseUnavailable_NeverTheDatabase() {
 			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
 			ApiArea[] arrayAreas=new[] { ApiArea.Maintenance };

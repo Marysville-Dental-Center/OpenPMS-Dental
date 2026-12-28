@@ -160,6 +160,12 @@ namespace OpenPmsDentalBusiness.Api {
 				ApiConnection.GetAddressText());
 		}
 
+		///<summary>READS-S2: whether this build reads the area's screens through the API, without asking whether the API can be used: nothing is sent and nothing thrown, so it is for the window's
+		///thread, to choose between loading in the background and today's way. The call itself then says when the API does not answer.</summary>
+		public static bool IsReadInThisBuild(ApiArea apiArea) {
+			return FuncIsReadRoutedOverride==null ? AreasReadInThisBuild.Contains(apiArea) : FuncIsReadRoutedOverride(apiArea);
+		}
+
 		///<summary>Tests and the trial only: decides IsReadRouted, by itself: an area can be saved through the API and read from the database, as before the release, or the other way
 		///round for a comparison. Null in the program.</summary>
 		public static Func<ApiArea,bool>? FuncIsReadRoutedOverride { get; set; }
