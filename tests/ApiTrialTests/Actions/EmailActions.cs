@@ -18,6 +18,10 @@ namespace ApiTrialTests.Actions {
 		private const string TEXT_LATER="Dear Robin,\r\nyour visit is on Tuesday at 10:00 instead.";
 		private static readonly (string Name,string To)[] _arrayOutcomes=new[] { ("is taken",TrialMail.TAKEN),("is refused",TrialMail.REFUSED),("breaks off, and may have arrived",TrialMail.IN_DOUBT) };
 
+		///<summary>Who may delete a message hangs on its mailbox, so of one that is gone everybody hears only that it is gone. That the right is asked for is tried in the run of refusals, with a message
+		///that is there.</summary>
+		private static readonly string[] _arrayDeleted=new[] { "deleteEmailMessage" };
+
 		public static readonly TrialAction[] Actions=GetActions().ToArray();
 
 		private static List<TrialAction> GetActions() {
@@ -187,7 +191,7 @@ namespace ApiTrialTests.Actions {
 				new TrialAction("A draft is deleted in its window",ArrangeDraft,x => {
 					InStored(x,"draft",form => Press(form,"butDelete_Click"));
 					SayStored(x,"draft");
-				}) { Permission=EnumPermType.EmailSend },
+				}) { Permission=EnumPermType.EmailSend,OpenToAnybody=_arrayDeleted },
 				new TrialAction("A draft that was sent on another computer meanwhile is saved",ArrangeDraft,x => InStored(x,"draft",form => {
 					TypeInMessage(form,"textBodyText",TEXT_LATER);
 					//Somebody else's Send, while this window is open.
@@ -223,7 +227,7 @@ namespace ApiTrialTests.Actions {
 				},x => {
 					InStored(x,"received",form => Press(form,"butDelete_Click"));
 					SayStored(x,"received");
-				}) { Permission=EnumPermType.EmailMessageDelete },
+				}) { Permission=EnumPermType.EmailMessageDelete,OpenToAnybody=_arrayDeleted },
 				new TrialAction("An old message is opened, and its place is changed",x => { },x => {
 					InStored(x,"emailmessage",form => {
 						HideIn(GetPreview(form),IN_APPOINTMENT);
