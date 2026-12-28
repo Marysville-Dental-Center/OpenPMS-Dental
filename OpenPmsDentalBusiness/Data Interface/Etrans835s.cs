@@ -188,7 +188,7 @@ namespace OpenPmsDentalBusiness {
 		#region M2-ERA: ERAs Automatically Processed report filters (Open Dental 25.4)
 		///<summary>Removes, at the same index from both lists, the ERAs that the ERAs Automatically Processed report hides: with doShowPreAuths false,
 		///ERAs whose claims are all predeterminations; with doShowZeroPayments false, ERAs whose total payment is zero. The lists must be 1:1 and in the
-		///same order (EtransL.GetEraDataFiltered). The ERA text is loaded only when PreAuths are hidden.</summary>
+		///same order (EtransL.GetEraDataFiltered). The ERA text is loaded only when it is asked.</summary>
 		public static void RemoveHiddenForAutoProcessedReport(List<Etrans> listEtrans,List<Etrans835> listEtrans835s,bool doShowPreAuths,
 			bool doShowZeroPayments)
 		{
@@ -197,8 +197,10 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			Dictionary<long,string> dictMessageTexts=new Dictionary<long,string>();
-			if(!doShowPreAuths) {
-				List<long> listEtransMessageTextNums=listEtrans.Where(x => x!=null).Select(x => x.EtransMessageTextNum).Distinct().ToList();
+			//Without PreAuths all of them; without $0 payments those of $0, whose amount may be one that could not be read.
+			List<long> listEtransMessageTextNums=listEtrans.Where((x,i) => x!=null && x.EtransMessageTextNum!=0 && (!doShowPreAuths || (i<listEtrans835s.Count && listEtrans835s[i]!=null && CompareDouble.IsZero(listEtrans835s[i].InsPaid))))
+				.Select(x => x.EtransMessageTextNum).Distinct().ToList();
+			if(listEtransMessageTextNums.Count>0) {
 				dictMessageTexts=EtransMessageTexts.GetMessageTexts(listEtransMessageTextNums);
 			}
 			for(int i=Math.Min(listEtrans.Count,listEtrans835s.Count)-1;i>=0;i--) {
@@ -207,7 +209,7 @@ namespace OpenPmsDentalBusiness {
 				if(etrans!=null && dictMessageTexts.ContainsKey(etrans.EtransMessageTextNum)) {
 					messageText835=dictMessageTexts[etrans.EtransMessageTextNum];
 				}
-				if(!IsHiddenForAutoProcessedReport(listEtrans835s[i],messageText835,etrans?.TranSetId835,doShowPreAuths,doShowZeroPayments)) {
+				if(!IsHiddenForAutoProcessedReport(listEtrans835s[i],messageText835,etrans?.TranSetId835,doShowPreAuths,doShowZeroPayments,etrans)) {
 					continue;
 				}
 				listEtrans.RemoveAt(i);
@@ -216,15 +218,16 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>True when the report hides this ERA: Show $0 Payments is off and the ERA's total payment (BPR02, etrans835.InsPaid) is zero, or Show
-		///PreAuths is off and every claim on the ERA is a predetermination (see IsPreauthOnly). Both on: never hidden.</summary>
+		///PreAuths is off and every claim on the ERA is a predetermination (see IsPreauthOnly). Both on: never hidden. An amount that could not be read is stored as
+		///zero, and is no $0 payment. etrans: the row, when it is there, for which payment of the file is meant.</summary>
 		public static bool IsHiddenForAutoProcessedReport(Etrans835 etrans835,string messageText835,string tranSetId835,bool doShowPreAuths,
-			bool doShowZeroPayments)
+			bool doShowZeroPayments,Etrans etrans=null)
 		{
 			Meth.NoCheckMiddleTierRole();
-			if(!doShowZeroPayments && etrans835!=null && CompareDouble.IsZero(etrans835.InsPaid)) {
+			if(!doShowZeroPayments && etrans835!=null && CompareDouble.IsZero(etrans835.InsPaid) && !IsPaymentAmountNotRead(messageText835,tranSetId835,etrans)) {
 				return true;
 			}
-			if(!doShowPreAuths && IsPreauthOnly(messageText835,tranSetId835)) {
+			if(!doShowPreAuths && IsPreauthOnly(messageText835,tranSetId835,etrans)) {
 				return true;
 			}
 			return false;
@@ -234,27 +237,33 @@ namespace OpenPmsDentalBusiness {
 		///Only - No Payment", the same test as Hx835_Claim.IsPreauth). Looks at the EOB (transaction set) the etrans stands for; an etrans from 14.2
 		///and older with a blank TranSetId835 stands for every EOB in the file. False for text that is not X12. Reads the segments only, no
 		///database.</summary>
-		public static bool IsPreauthOnly(string messageText835,string tranSetId835) {
+		public static bool IsPreauthOnly(string messageText835,string tranSetId835,Etrans etrans=null) {
 			Meth.NoCheckMiddleTierRole();
-			X12object x12object=X12object.ToX12object(messageText835);
-			if(x12object==null || x12object.FunctGroups==null || x12object.FunctGroups.Count==0 || x12object.FunctGroups[0].Transactions==null) {
-				return false;
-			}
-			List<X12Transaction> listX12Transactions=x12object.FunctGroups[0].Transactions.FindAll(x => x!=null);
-			if(listX12Transactions.Count==0) {
-				return false;
-			}
-			if(!string.IsNullOrEmpty(tranSetId835)) {
-				//Mimics X835.ProcessMessage(): the transaction with this ST02, or the first one.
-				X12Transaction x12Transaction=listX12Transactions.FirstOrDefault(x => x.Header!=null && x.Header.Get(2)==tranSetId835)??listX12Transactions[0];
-				listX12Transactions=new List<X12Transaction>() { x12Transaction };
-			}
+			List<X12Transaction> listX12Transactions=GetX12Transactions(messageText835,tranSetId835,etrans);
 			List<X12Segment> listSegmentsClp=listX12Transactions
 				.Where(x => x.Segments!=null)
 				.SelectMany(x => x.Segments)
 				.Where(x => x!=null && x.SegmentID=="CLP")
 				.ToList();
 			return listSegmentsClp.Count>0 && listSegmentsClp.All(x => x.Get(2)=="25");
+		}
+
+		///<summary>True when the ERA doesn't say how much was paid, or it can't be read (EraNotRead).</summary>
+		private static bool IsPaymentAmountNotRead(string messageText835,string tranSetId835,Etrans etrans) {
+			return GetX12Transactions(messageText835,tranSetId835,etrans).Any(x => {
+				string amount=x.Segments?.FirstOrDefault(y => y.SegmentID=="BPR")?.Get(2)??"";
+				return amount.Trim()=="" || !EraNotRead.TryReadAmount(amount,out decimal _);
+			});
+		}
+
+		///<summary>The payment that the etrans stands for, or all of the file for one from 14.2 and older with a blank TranSetId835. Empty for text that is not X12.</summary>
+		private static List<X12Transaction> GetX12Transactions(string messageText835,string tranSetId835,Etrans etrans) {
+			X12object x12object=X12object.ToX12object(messageText835);
+			List<X12Transaction> listX12Transactions=x12object==null ? new List<X12Transaction>() : EraTransactions.GetAll(x12object);
+			if(listX12Transactions.Count<2 || string.IsNullOrEmpty(tranSetId835)) {
+				return listX12Transactions;
+			}
+			return new List<X12Transaction>() { listX12Transactions[EraTransactions.GetIndex(listX12Transactions,etrans,tranSetId835,out int _)] };
 		}
 		#endregion M2-ERA: ERAs Automatically Processed report filters (Open Dental 25.4)
 	}

@@ -21,6 +21,11 @@ namespace OpenPmsDentalBusiness {
 		public EraPaymentLookups PaymentLookups { get; private set; }=new EraPaymentLookups();
 		///<summary>ST02 Empty string if this instance corresponds to the first transaction (EOB) within the 835.  Otherwise, a specific Transaction Set Identifer for a particular transaction (EOB) within the 835.</summary>
 		private string _tranSetId;
+		///<summary>The segments of a claim up to and with its lines (loop 2100), those of one line (loop 2110), and those that begin something else.</summary>
+		private static readonly string[] _arraySegmentsClaim=new[] { "CAS","NM1","MIA","MOA","REF","DTM","PER","AMT","QTY","SVC" };
+		private static readonly string[] _arraySegmentsNextClaim=new[] { "CLP","LX","TS3","TS2","PLB" };
+		private static readonly string[] _arraySegmentsLine=new[] { "DTM","CAS","REF","AMT","QTY","LQ" };
+		private static readonly string[] _arraySegmentsNextLine=new[] { "SVC","CLP","LX","TS3","TS2","PLB" };
 		///<summary>All segments within the 835 report.</summary>
     private List<X12Segment> _listSegments;
 		///<summary>The list of all provider level adjustments (one level above the claim level) within this 835.</summary>
@@ -113,6 +118,10 @@ namespace OpenPmsDentalBusiness {
 		public string PayeeId { get { return _payeeId; } }
 		///<summary>ST02 Transaction Set Control Number (page 68)</summary>
 		public string ControlId { get{ return _controlId; } }
+		///<summary>What of the payment itself could not be read (BPR, TRN, PLB), and segments that are not expected and belong to no claim. Automatic processing then leaves the whole ERA to staff.</summary>
+		public List<EraNotRead> ListNotRead { get; private set; }=new List<EraNotRead>();
+		///<summary>Not 0 when the file has this many payments with the number of the etrans row and it can't be told which of them the row stands for (EraTransactions).</summary>
+		public int CountSameNumber { get; private set; }
 
 		///<summary>If the 835 was paid electronically (EFT), then will return the effective date.  Otherwise, for physical checks, returns today's date.</summary>
 		public DateTime DateReceived {
@@ -140,20 +149,15 @@ namespace OpenPmsDentalBusiness {
 
 		#region Static Globals
 
+		///<summary>True when the file has a payment. Clearinghouses put several groups (GS), also of several interchanges (ISA), into one file.</summary>
 		public static bool Is835(X12object xobj) {
-			if(xobj.FunctGroups.Count!=1) {//Exactly 1 GS segment in each 835.
-				return false;
-			}
-			if(xobj.FunctGroups[0].Header.Get(1)=="HP") {//GS01 (pg. 279)
-				return true;
-			}
-			return false;
+			return EraTransactions.GetAll(xobj).Count>0;
 		}
 
 		///<summary>Returns true if the required Application Sender's Code within the GS - Functional Group Header is "DENTICAL".
 		///Returns false if there is no FunctGroups or the sender's code is not "DENTICAL".</summary>
 		public static bool IsDentical(X12object xobj) {
-			if(xobj.FunctGroups==null || xobj.FunctGroups.Count!=1) {//Exactly 1 GS segment in each 835.
+			if(xobj.FunctGroups==null || xobj.FunctGroups.Count==0) {
 				return false;
 			}
 			//Check the Application Sender's Code.  Code identifying party sending transmission; codes agreed to by trading partners.
@@ -335,106 +339,93 @@ namespace OpenPmsDentalBusiness {
 		private void ProcessMessage() {
 			//Table 1 - Header
 			//ST: Transaction Set Header.  Required.  Repeat 1.  Guide page 68.  The GS segment contains exactly one ST segment below it.
-			_controlId=FunctGroups[0].Transactions[0].Header.Get(2);//ST02 (page 68) - Should always exist
-			_listSegments=FunctGroups[0].Transactions[0].Segments;
-			for(int i=1;i<FunctGroups[0].Transactions.Count;i++) {
-				if(_tranSetId==FunctGroups[0].Transactions[i].Header.Get(2)) {
-					_controlId=_tranSetId;
-					_listSegments=FunctGroups[0].Transactions[i].Segments;
-					break;
-				}
-			}
-			ProcessBPR(0);
-			int segNum=1;
+			List<X12Transaction> listTransactions=EraTransactions.GetAll(this);
+			X12Transaction transaction=listTransactions[EraTransactions.GetIndex(listTransactions,EtransSource,_tranSetId,out int countSameNumber)];
+			CountSameNumber=countSameNumber;
+			_controlId=transaction.Header.Get(2);//ST02 (page 68) - Should always exist
+			_listSegments=transaction.Segments??new List<X12Segment>();
+			ListNotRead=new List<EraNotRead>();
 			_transRefNum="";
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="TRN") {
-				ProcessTRN(segNum);
-				segNum++;
-			}
-			//CUR: Foreign Currency Information.  Situational.  Repeat 1.  Guide page 79.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="CUR") {
-				segNum++;
-			}
-			//REF*EV: Receiver Identification.  Situational.  Repeat 1.  Guide page 82.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF" && _listSegments[segNum].Get(1)=="EV") {
-				segNum++;
-			}
-			//REF*F2: Version Identification.  Situational.  Repeat 1.  Guide page 84.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF" && _listSegments[segNum].Get(1)=="F2") {
-				segNum++;
-			}
-			//DTM: Production Date.  Situational.  Repeat 1.  Guide page 85.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM") {
-				segNum++;
-			}
-			//1000A, the payer.  Some payers leave out the address, which the guide requires.  Taken by place, the payee's or the first claim's segments were the payer's address,
-			//and what stood in their place was lost.
 			_payerName="";
 			_payerId="";
 			_payerAddress="";
 			_payerCity="";
 			_payerState="";
 			_payerZip="";
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N1" && _listSegments[segNum].Get(1)!="PE") {
-				ProcessN1_PR(segNum);
-				segNum++;
-				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N3") {
-					ProcessN3_PR(segNum);
-					segNum++;
+			//Up to the first LX or claim the segments are taken by their names, not by the order of the guide: some payers leave out the address, which the guide requires, and one that is not expected
+			//must not cost the check number and the payer behind it.
+			X12Segment segBPR=null;
+			X12Segment segTRN=null;
+			string party="";//of the last N1: N3, N4 and PER belong to it
+			HashSet<string> hashSetOnce=new HashSet<string>();//what can be there only once: a second one is not expected
+			int segNum=0;
+			for(;segNum<_listSegments.Count && !_listSegments[segNum].SegmentID.In("LX","TS3","TS2","CLP","PLB");segNum++) {
+				X12Segment segment=_listSegments[segNum];
+				string code=segment.Get(1);
+				if(segment.SegmentID=="BPR" && segBPR==null) {
+					segBPR=segment;
+					ProcessBPR(segment);
 				}
-				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N4") {
-					ProcessN4_PR(segNum);
-					segNum++;
+				else if(segment.SegmentID=="TRN" && segTRN==null) {
+					segTRN=segment;
+					ProcessTRN(segNum);
+				}
+				else if(segment.SegmentID=="N1" && hashSetOnce.Add(code=="PE" ? "N1*PE" : "N1*PR")) {
+					party=(code=="PE" ? "PE" : "PR");
+					if(party=="PE") {//1000B N1*PE: Payee Identification.  Required.  Repeat 1.  Guide page 102.
+						ProcessN1_PE(segNum);
+					}
+					else {//1000A, the payer.
+						ProcessN1_PR(segNum);
+					}
+				}
+				else if(segment.SegmentID=="N3" && party!="" && hashSetOnce.Add("N3"+party)) {
+					if(party=="PR") {//Not the payee's (guide page 104): the payee already knows their own address.
+						ProcessN3_PR(segNum);
+					}
+				}
+				else if(segment.SegmentID=="N4" && party!="" && hashSetOnce.Add("N4"+party)) {
+					if(party=="PR") {
+						ProcessN4_PR(segNum);
+					}
+				}
+				else if(segment.SegmentID=="PER" && party!="PE") {
+					//The order of each of these PER segments are as defined in the guide page 62.
+					//Some clearinghouses have sent them back in the wrong order.
+					//1000A PER*CX: Payer Business Contact Information.  Situational.  Repeat 1.  Guide page 94. We use this if present.
+					if(code=="CX") {
+						PayerContactInfoCX=ProcessPER(segNum);
+					}
+					//1000A PER*BL: Payer Technical Contact Information.  Required (but is not included in any of the examples, so we assume situational).  Repeat >1.  Guide page 97.  We only care about the first non-empty occurrence.
+					if(code=="BL") {
+						PayerContactInfoBL=ProcessPER(segNum);
+					}
+					//1000A PER*IC: Payer WEB Site.  Situational.  Repeat 1.  Guide page 100.  We do not use.
+					if(code=="IC") {
+						PayerContactInfoIC=ProcessPER(segNum);
+					}
+				}
+				else if(segment.SegmentID=="REF" || (segment.SegmentID.In("CUR","DTM","RDM") && hashSetOnce.Add(segment.SegmentID))) {
+					//Foreign Currency Information (guide page 79), Receiver and Version Identification (82, 84), Production Date (85), Additional Payer Identification (92),
+					//Payee Additional Identification (107), Remittance Delivery Method (109).  We do not use.
+				}
+				else {
+					ListNotRead.Add(EraNotRead.OfSegment(segment));
 				}
 			}
-			//1000A REF: Additional Payer Identification.  Situational.  Repeat 4.  Guide page 92.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF") {
-				segNum++;
+			if(segBPR==null) {
+				ProcessBPR(new X12Segment("BPR",Separators) { SegmentIndex=transaction.Header.SegmentIndex });
 			}
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="PER") {
-				//The order of each of these PER segments are as defined in the guide page 62.
-				//Some clearinghouses have sent them back in the wrong order.
-				//1000A PER*CX: Payer Business Contact Information.  Situational.  Repeat 1.  Guide page 94. We use this if present.
-				if(_listSegments[segNum].Get(1)=="CX") {
-					PayerContactInfoCX=ProcessPER(segNum);
-				}
-				//1000A PER*BL: Payer Technical Contact Information.  Required (but is not included in any of the examples, so we assume situational).  Repeat >1.  Guide page 97.  We only care about the first non-empty occurrence.				
-				if(_listSegments[segNum].Get(1)=="BL") {
-					PayerContactInfoBL=ProcessPER(segNum);
-				}
-				//1000A PER*IC: Payer WEB Site.  Situational.  Repeat 1.  Guide page 100.  We do not use.
-				if(_listSegments[segNum].Get(1)=="IC") {
-					PayerContactInfoIC=ProcessPER(segNum);
-				}
-				segNum++;
-			}
-			//1000B N1*PE: Payee Identification.  Required.  Repeat 1.  Guide page 102.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N1" && _listSegments[segNum].Get(1)=="PE") {
-				ProcessN1_PE(segNum);
-				segNum++;
-			}
-			//1000B N3: Payee Address.  Situational.  Repeat 1.  Guide page 104.  We do not use because the payee already knows their own address, and because it is not required.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N3") {
-				segNum++;
-			}
-			//1000B N4: Payee City, State, ZIP Code.  Situational.  Repeat 1.  Guide page 105.  We do not use because the payee already knows their own address, and because it is not required.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N4") {
-				segNum++;
-			}
-			//1000B REF: Payee Additional Identification.  Situational.  Repeat >1.  Guide page 107.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF") {
-				segNum++;
-			}
-			//1000B RDM: Remittance Delivery Method.  Situational.  Repeat 1.  Guide page 109.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="RDM") {
-				segNum++;
+			if(_transRefNum.Trim()=="") {
+				ListNotRead.Add(new EraNotRead { Kind=EnumEraNotReadKind.Missing,Place="TRN02",SegmentIndex=(segTRN??transaction.Header).SegmentIndex });
 			}
 			//Table 2 - Detail
 			//Loop 2000 Header Number.  Repeat >1.  We do not need the information in this loop, because claim payments include the unique claim identifiers that we need to match to the claims one-by-one.
 			_listClaimsPaid=new List<Hx835_Claim>();
+			_listProvAdjustments=new List<Hx835_ProvAdj>();
 			bool isLoop2000=true;
+			bool isBehindClaim=false;
 			string npi="";//of the loop's TS3, for all of its claims
-			bool isUnexpectedBeforeClaims=false;
 			while(isLoop2000) {
 				isLoop2000=false;
 				//2000 LX: Header Number.  Situational.  Repeat 1.  Guide page 111.  We do not use.
@@ -461,32 +452,32 @@ namespace OpenPmsDentalBusiness {
 					claimPaid.Era=this;
 					_listClaimsPaid.Add(claimPaid);
 					segNum+=claimPaid.SegmentCount;
+					isBehindClaim=true;
+				}
+				//Table 3 - Summary, PLB: Provider Adjustment.  Situational.  Repeat >1.  Guide page 217.  A claim behind it is read as well.
+				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="PLB") {
+					isLoop2000=true;
+					_listProvAdjustments.AddRange(ProcessPLB(segNum));
+					segNum++;
+					isBehindClaim=false;
 				}
 				//A segment that has no place here is stepped over, so that the claims and provider adjustments behind it are not lost.
-				if(!isLoop2000 && segNum<_listSegments.Count && _listSegments[segNum].SegmentID!="PLB") {
+				if(!isLoop2000 && segNum<_listSegments.Count) {
 					isLoop2000=true;
-					if(_listClaimsPaid.Count==0) {
-						isUnexpectedBeforeClaims=true;
+					EraNotRead eraNotRead=EraNotRead.OfSegment(_listSegments[segNum]);
+					if(!isBehindClaim) {//It may be about any of them, or about the provider adjustments, so it is the ERA's.
+						ListNotRead.Add(eraNotRead);
 					}
 					else {
-						_listClaimsPaid[_listClaimsPaid.Count-1].HasUnexpectedSegments=true;
+						eraNotRead.ClpSegmentIndex=_listClaimsPaid[_listClaimsPaid.Count-1].ClpSegmentIndex;
+						_listClaimsPaid[_listClaimsPaid.Count-1].ListNotRead.Add(eraNotRead);
 					}
 					segNum++;
 				}
 			}
-			if(isUnexpectedBeforeClaims) {//It may be about any of them.
-				_listClaimsPaid.ForEach(x => x.HasUnexpectedSegments=true);
-			}
-			//Table 3 - Summary
-			//PLB: Provider Admustment.  Situational.  Repeat >1.  Guide page 217.
-			_listProvAdjustments=new List<Hx835_ProvAdj>();
-			for(;segNum<_listSegments.Count;segNum++) {
-				if(_listSegments[segNum].SegmentID=="PLB") {
-					_listProvAdjustments.AddRange(ProcessPLB(segNum));
-				}
-			}
+			ListNotRead=ListNotRead.OrderBy(x => x.SegmentIndex).ToList();
 		}
-		
+
 		///<summary>Returns a dictionary such that Key => claimNum, Value => List of matched era claims.
 		///ERA claims that were manually detached will have a key of 0.
 		///ERA claims that can not be matched to given listClaim options will have key of -1.
@@ -714,21 +705,23 @@ namespace OpenPmsDentalBusiness {
 		#region Segment Processing
 
 		///<summary>AMT segments are found both at the claim and procedure levels.</summary>
-		private Hx835_Info ProcessAMT(int segNum) {
+		private Hx835_Info ProcessAMT(int segNum,List<EraNotRead> listEraNotReads) {
 			X12Segment segAMT=_listSegments[segNum];
 			Hx835_Info info=new Hx835_Info();
 			info.FieldName=GetDescriptForAmountQualifierCode(segAMT.Get(1));
-			info.FieldValue=PIn.Decimal(segAMT.Get(2)).ToString("f2");
+			info.FieldValue=EraNotRead.ReadAmountShown(segAMT,2,listEraNotReads);
 			return info;
 		}
 
 		///<summary>BPR: Financial Information.  Required.  Repeat 1.  Guide page 69.</summary>
-		private void ProcessBPR(int segNum) {
-			X12Segment segBPR=_listSegments[segNum];
+		private void ProcessBPR(X12Segment segBPR) {
 			//BPR01 Transaction Handling Code.  Required.
 			_transactionHandlingDescript=this.GetDescriptForTransactionHandlingCode(segBPR.Get(1));
 			//BPR02 Total Actual Provider Payment Amount.  Required.
-			_insPaid=PIn.Decimal(segBPR.Get(2));
+			_insPaid=EraNotRead.ReadAmount(segBPR,2,ListNotRead);
+			if(segBPR.Get(2).Trim()=="") {
+				ListNotRead.Add(EraNotRead.Of(EnumEraNotReadKind.Missing,segBPR,2));
+			}
 			//BPR03 Credit/Debit Flag Code.  Required.
 			_isCredit=false;
 			if(segBPR.Get(3)=="C") {
@@ -755,12 +748,12 @@ namespace OpenPmsDentalBusiness {
 				_accountNumReceiving=_accountNumReceiving.Substring(_accountNumReceiving.Length-4);
 			}
 			//BPR16 Date EFT Effective or Date Check Issued.  Situational.
-			_dateEffective=X12Parse.ToDate(segBPR.Get(16));
+			_dateEffective=EraNotRead.ReadDate(segBPR,16,ListNotRead);
 			//BPR17 through BPR21 at not used in the format.
 		}
 
 		///<summary>Converts a CAS segment into a list of up to 6 adjustments.</summary>
-		private List<Hx835_Adj> ProcessCAS(int segNum) {
+		private List<Hx835_Adj> ProcessCAS(int segNum,List<EraNotRead> listEraNotReads) {
 			X12Segment segCAS=_listSegments[segNum];
 			List<Hx835_Adj> listAdjustments=new List<Hx835_Adj>();
 			string adjCode=segCAS.Get(1);
@@ -775,8 +768,12 @@ namespace OpenPmsDentalBusiness {
 				if(strAdjReasonCode=="" && strAmt=="") {
 					continue;
 				}
-				adj.AdjAmt=PIn.Decimal(strAmt);
-				if(adj.AdjAmt==0) {
+				int countNotRead=listEraNotReads.Count;
+				adj.AdjAmt=EraNotRead.ReadAmount(segCAS,k+1,listEraNotReads);
+				if(listEraNotReads.Count>countNotRead) {//It is an adjustment all the same.
+					adj.AmountNotRead=strAmt;
+				}
+				else if(adj.AdjAmt==0) {
 					continue;
 				}
 				adj.ReasonDescript="";
@@ -813,6 +810,16 @@ namespace OpenPmsDentalBusiness {
 			return "Other Adjustments";//adjCode=="OA"
 		}
 
+		///<summary>True when there is one more segment of this part of the ERA: the next one, or behind some that are not expected here. Those are then the part's own.</summary>
+		private bool HasSegmentInPart(int segNum,string[] arraySegmentIds,string[] arraySegmentIdsNext) {
+			for(;segNum<_listSegments.Count && !arraySegmentIdsNext.Contains(_listSegments[segNum].SegmentID);segNum++) {
+				if(arraySegmentIds.Contains(_listSegments[segNum].SegmentID)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		///<summary>2100 CLP: Claim Payment Information.  Required.  Repeat 1.  Guide page 123.</summary>
 		private Hx835_Claim ProcessCLP(int segNum,string npi) {
 			int segNumCLP=segNum;
@@ -827,19 +834,13 @@ namespace OpenPmsDentalBusiness {
 			retVal.IsPreauth=(clp02=="25");
 			retVal.IsReversal=(clp02=="22");
 			retVal.StatusCodeDescript=GetDescriptForClaimStatusCode(clp02);//CLP02 Claim Status Code Description
-			retVal.ClaimFee=PIn.Decimal(segCLP.Get(3));//CLP03 Total Claim Charge Amount
-			retVal.InsPaid=PIn.Decimal(segCLP.Get(4));//CLP04 Claim Payment Amount
-			retVal.PatientRespAmt=PIn.Decimal(segCLP.Get(5));//CLP05 Patient Responsibility Amount
+			retVal.ClaimFee=EraNotRead.ReadAmount(segCLP,3,retVal.ListNotRead);//CLP03 Total Claim Charge Amount
+			retVal.InsPaid=EraNotRead.ReadAmount(segCLP,4,retVal.ListNotRead);//CLP04 Claim Payment Amount
+			retVal.PatientRespAmt=EraNotRead.ReadAmount(segCLP,5,retVal.ListNotRead);//CLP05 Patient Responsibility Amount
 			retVal.DateReceived=DateReceived;
 			segNum++;
 			retVal.ListClaimAdjustments=new List<Hx835_Adj>();
-			//2100 CAS: Claim Adjustment.  Situational.  Repeat 99.  Guide page 129.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="CAS") {
-				retVal.ListClaimAdjustments.AddRange(ProcessCAS(segNum));
-				segNum++;
-			}
 			retVal.ClaimAdjustmentTotal=0;
-			//2100 NM1: Patient Name.  Required.  Repeat 1.  Guide page 137.
 			retVal.PatientName=new Hx835_Name();//Unfortunately, ClaimConnect sometimes does not include the required patient name in the NM1*QC segment.
 			retVal.PatientName.Fname="UNKNOWN";
 			retVal.PatientName.Mname="";
@@ -847,119 +848,86 @@ namespace OpenPmsDentalBusiness {
 			retVal.PatientName.Suffix="";
 			retVal.PatientName.SubscriberId="";
 			retVal.PatientName.SubscriberIdTypeDesc="";
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="QC") {
-				retVal.PatientName=ProcessNM1_Person(segNum);
-				segNum++;
-			}
-			//2100 NM1: Insured Name.  Situational.  Required when different from the patient.  Repeat 1.  Guide page 140.
-			retVal.SubscriberName=retVal.PatientName;
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="IL") {
-				retVal.SubscriberName=ProcessNM1_Person(segNum);
-				segNum++;
-			}
-			//2100 NM1: Corrected Patient/Insured Name.  Situational.  Repeat 1.  Guide page 143.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="74") {
-				segNum++;
-			}
-			//2100 NM1: Service Provider Name.  Situational.  Repeat 1.  Guide page 146.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="82") {
-				segNum++;
-			}
-			//2100 NM1: Crossover Carrier Name.  Situational.  Repeat 1.  Guide page 150.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="TT") {
-				segNum++;
-			}
-			//2100 NM1: Corrected Priority Payer Name.  Situational.  Repeat 1.  Guide page 153.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="PR") {
-				segNum++;
-			}
-			//2100 NM1: Other Subscriber Name.  Situational.  Repeat 1.  Guide page 156.  We do not use.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="NM1" && _listSegments[segNum].Get(1)=="GB") {
-				segNum++;
-			}
-			//2100 MIA: Inpatient Adjudication Information.  Situational.  Repeat 1.  Guide page 159. 
+			retVal.SubscriberName=null;
 			retVal.ListAdjudicationInfo=new List<Hx835_Info>();
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="MIA") {
-				retVal.ListAdjudicationInfo.AddRange(ProcessMIA(segNum));
-				segNum++;
-			}
-			//2100 MOA: Outpatient Adjudication Information.  Situational.  Repeat 1.  Guide page 166.
-			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="MOA") {
-				retVal.ListAdjudicationInfo.AddRange(ProcessMOA(segNum));
-				segNum++;
-			}
-			retVal.IsSplitClaim=false;
-			for(int i=0;i<retVal.ListAdjudicationInfo.Count;i++) {
-				Hx835_Info info=retVal.ListAdjudicationInfo[i];
-				if(info.IsRemarkCode && info.FieldValueRaw=="MA15") {
-					retVal.IsSplitClaim=true;
-					break;
-				}
-			}
-			//2100 REF: Other Claim Releated Identification.  Situational.  Repeat 5.  Guide page 169.  We do not use.
-			//2100 REF: Rendering Provider Identification.  Situational.  Repeat 10.  Guide page 171.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF") {//We clump 2 segments into a single loop, because neither segment is used, and there are multiple REF01 choices for each.
-				segNum++;
-			}
-			//2100 DTM: Statement From or To Date.  Situational.  Required if at least one service line is missing a service date.  Service line dates override this date.  Repeat 2.  Guide page 173.
 			retVal.DateServiceStart=DateTime.MinValue;
 			retVal.DateServiceEnd=DateTime.MinValue;
 			retVal.DatePayerReceived=DateTime.MinValue;
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM" &&
-				(_listSegments[segNum].Get(1)=="050" || _listSegments[segNum].Get(1)=="232" || _listSegments[segNum].Get(1)=="233"))
-			{
-				if(_listSegments[segNum].Get(2)=="00000000") {
-					//Sometimes clearinghouses send us empty dates (bugs).  This is also common for preauths.
+			retVal.ListSupplementalInfo=new List<Hx835_Info>();
+			retVal.ListProcs=new List<Hx835_Proc>();
+			HashSet<string> hashSetOnce=new HashSet<string>();//what can be in a claim only once: a second one is not expected
+			//The segments are taken by their names, not by the order of the guide: one that stands elsewhere, or is not expected, must not cost those behind it.
+			while(HasSegmentInPart(segNum,_arraySegmentsClaim,_arraySegmentsNextClaim)) {
+				X12Segment segment=_listSegments[segNum];
+				string code=segment.Get(1);
+				if(segment.SegmentID=="SVC") {//2110 SVC Service Payment Information.  Situational.  Repeat 999.  Guide page 186.
+					Hx835_Proc proc=ProcessSVC(segNum,retVal.ListNotRead);
+					proc.ClaimPaid=retVal;
+					retVal.ListProcs.Add(proc);
+					segNum+=proc.SegmentCount;
+					continue;
 				}
-				else if(_listSegments[segNum].Get(1)=="232") {
-					retVal.DateServiceStart=X12Parse.ToDate(_listSegments[segNum].Get(2));
+				if((segment.SegmentID=="NM1" && !hashSetOnce.Add("NM1*"+code)) || (segment.SegmentID.In("MIA","MOA") && !hashSetOnce.Add(segment.SegmentID))) {
+					retVal.ListNotRead.Add(EraNotRead.OfSegment(segment));
 				}
-				else if(_listSegments[segNum].Get(1)=="233") {
-					retVal.DateServiceEnd=X12Parse.ToDate(_listSegments[segNum].Get(2));
+				else if(segment.SegmentID=="CAS") {//2100 CAS: Claim Adjustment.  Situational.  Repeat 99.  Guide page 129.
+					retVal.ListClaimAdjustments.AddRange(ProcessCAS(segNum,retVal.ListNotRead));
 				}
-				else {//050, the date of receipt (guide page 177).  Without a DTM*036 in between it stands with the dates of service, before or behind them.
-					retVal.DatePayerReceived=ToDatePayerReceived(_listSegments[segNum].Get(2));
+				else if(segment.SegmentID=="NM1" && code=="QC") {//2100 NM1: Patient Name.  Required.  Repeat 1.  Guide page 137.
+					retVal.PatientName=ProcessNM1_Person(segNum);
+				}
+				else if(segment.SegmentID=="NM1" && code=="IL") {//2100 NM1: Insured Name.  Situational.  Required when different from the patient.  Repeat 1.  Guide page 140.
+					retVal.SubscriberName=ProcessNM1_Person(segNum);
+				}
+				else if(segment.SegmentID=="NM1" && code.In("74","82","TT","PR","GB")) {
+					//Corrected Patient/Insured Name, Service Provider Name, Crossover Carrier Name, Corrected Priority Payer Name, Other Subscriber Name.  Guide pages 143-156.  We do not use.
+				}
+				else if(segment.SegmentID=="MIA") {//2100 MIA: Inpatient Adjudication Information.  Situational.  Repeat 1.  Guide page 159.
+					retVal.ListAdjudicationInfo.AddRange(ProcessMIA(segNum,retVal.ListNotRead));
+				}
+				else if(segment.SegmentID=="MOA") {//2100 MOA: Outpatient Adjudication Information.  Situational.  Repeat 1.  Guide page 166.
+					retVal.ListAdjudicationInfo.AddRange(ProcessMOA(segNum,retVal.ListNotRead));
+				}
+				else if(segment.SegmentID=="DTM" && code.In("050","232","233")) {
+					//232, 233: Statement From or To Date.  Situational.  Required if at least one service line is missing a service date.  Service line dates override this date.  Guide page 173.
+					//050: Claim Received Date.  Situational.  Guide page 177.
+					if(segment.Get(2)=="00000000") {
+						//Sometimes clearinghouses send us empty dates (bugs).  This is also common for preauths.
+					}
+					else if(code=="232") {
+						retVal.DateServiceStart=EraNotRead.ReadDate(segment,2,retVal.ListNotRead);
+					}
+					else if(code=="233") {
+						retVal.DateServiceEnd=EraNotRead.ReadDate(segment,2,retVal.ListNotRead);
+					}
+					else {
+						retVal.DatePayerReceived=EraNotRead.ReadDate(segment,2,retVal.ListNotRead);
+					}
+				}
+				else if(segment.SegmentID=="AMT") {//2100 AMT: Claim Supplemental Information.  Situational.  Repeat 13.  Guide page 182.
+					retVal.ListSupplementalInfo.Add(ProcessAMT(segNum,retVal.ListNotRead));
+				}
+				else if(segment.SegmentID.In("REF","PER","QTY") || (segment.SegmentID=="DTM" && code=="036")) {
+					//Other Claim Related Identification, Rendering Provider Identification (guide pages 169, 171), Claim Contact Information (179), Claim Supplemental Information Quantity (184),
+					//Coverage Expiration Date (175).  We do not use.
+				}
+				else {
+					retVal.ListNotRead.Add(EraNotRead.OfSegment(segment));
 				}
 				segNum++;
 			}
+			retVal.SubscriberName=retVal.SubscriberName??retVal.PatientName;
+			retVal.IsSplitClaim=retVal.ListAdjudicationInfo.Any(x => x.IsRemarkCode && x.FieldValueRaw=="MA15");
 			if(retVal.DateServiceStart!=DateTime.MinValue && retVal.DateServiceEnd==DateTime.MinValue) {//Start date was provided, but end date was not.
 				retVal.DateServiceEnd=retVal.DateServiceStart;//The end date is the same as the start date.
 			}
 			else if(retVal.DateServiceStart==DateTime.MinValue && retVal.DateServiceEnd!=DateTime.MinValue) {//Start date not provided, but end date was.  Should not happen.  Just in case.
 				retVal.DateServiceStart=retVal.DateServiceEnd;
 			}
-			//2100 DTM: Coverage Expiration Date.  Situational.  Repeat 1.  Guide page 175.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM" && _listSegments[segNum].Get(1)=="036") {
-				segNum++;
+			foreach(Hx835_Proc proc in retVal.ListProcs) {
+				SetDatesOfClaim(proc,retVal.DateServiceStart,retVal.DateServiceEnd);
 			}
-			//2100 DTM: Claim Received Date.  Situational.  Repeat 1.  Guide page 177.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM" && _listSegments[segNum].Get(1)=="050") {
-				retVal.DatePayerReceived=ToDatePayerReceived(_listSegments[segNum].Get(2));
-				segNum++;
-			}
-			//2100 PER: Claim Contact Information.  Situational.  Repeat 2.  Guide page 179.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="PER") {
-				segNum++;
-			}
-			//2100 AMT: Claim Supplemental Information.  Situational.  Repeat 13.  Guide page 182.
-			retVal.ListSupplementalInfo=new List<Hx835_Info>();
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="AMT") {
-				retVal.ListSupplementalInfo.Add(ProcessAMT(segNum));
-				segNum++;
-			}
-			//2100 QTY: Claim Supplemental Information Quantity.  Situational.  Repeat 14.  Guide page 184.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="QTY") {
-				segNum++;
-			}
-			//===============================  PROCEDURES  =============================
-			//2110 SVC Service Payment Information.  Situational.  Repeat 999.  Guide page 186.
-			retVal.ListProcs=new List<Hx835_Proc>();
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="SVC") {
-				Hx835_Proc proc=ProcessSVC(segNum,retVal.DateServiceStart,retVal.DateServiceEnd);
-				proc.ClaimPaid=retVal;
-				retVal.ListProcs.Add(proc);
-				segNum+=proc.SegmentCount;
-			}
+			retVal.ListNotRead.ForEach(x => x.ClpSegmentIndex=retVal.ClpSegmentIndex);
 			bool areIdentifiersValid=true;
 			for(int i=0;i<retVal.ListProcs.Count;i++) {
 				//If any proc has same procnum as any other proc AND a different ProcCodeBilled
@@ -1042,14 +1010,6 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
-		///<summary>This date is only shown: one that is none does not keep the ERA from opening.</summary>
-		private static DateTime ToDatePayerReceived(string element) {
-			if(element.Length>=8 && DateTime.TryParseExact(element.Substring(0,8),"yyyyMMdd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime date)) {
-				return date.Year<1880 ? DateTime.MinValue : date;
-			}
-			return DateTime.MinValue;
-		}
-
 		///<summary>The LQ segment contains remark codes that must be converted into human readable text for it to be usable.</summary>
 		private string ProcessLQ(int segNum) {
 			X12Segment segLQ=_listSegments[segNum];
@@ -1067,7 +1027,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The MIA segment is for Medicare inpatient adjudication information.</summary>
-		private List<Hx835_Info> ProcessMIA(int segNum) {
+		private List<Hx835_Info> ProcessMIA(int segNum,List<EraNotRead> listEraNotReads) {
 			X12Segment segMIA=_listSegments[segNum];
 			List<Hx835_Info> listAdjudicationInfo=new List<Hx835_Info>();
 			for(int i=1;i<=24;i++) {
@@ -1083,7 +1043,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==2) {
 					info.FieldName="PPS Operating Outlier Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(2)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,2,listEraNotReads);
 				}
 				else if(i==3) {
 					info.FieldName="Lifetime Psychiatric Days Count";
@@ -1091,7 +1051,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==4) {
 					info.FieldName="Claim Diagnosis Related Group Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(4)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,4,listEraNotReads);
 				}
 				else if(i==5) {
 					info.FieldName="Claim Payment Remark";
@@ -1100,39 +1060,39 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==6) {
 					info.FieldName="Disproportionate Share Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(6)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,6,listEraNotReads);
 				}
 				else if(i==7) {
 					info.FieldName="Medicare Secondary Payer (MSP) Pass-Through Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(7)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,7,listEraNotReads);
 				}
 				else if(i==8) {
 					info.FieldName="Prospective Payment System (PPS) Capital Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(8)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,8,listEraNotReads);
 				}
 				else if(i==9) {
 					info.FieldName="Prospectice Payment System (PPS) Capital, Federal Specific Portion, Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(9)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,9,listEraNotReads);
 				}
 				else if(i==10) {
 					info.FieldName="Prospective Payment System (PPS) Capital, Hospital Specific Portion, Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(10)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,10,listEraNotReads);
 				}
 				else if(i==11) {
 					info.FieldName="Prospective Payment System (PPS) Capital, Disproportionate Share, Hospital Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(11)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,11,listEraNotReads);
 				}
 				else if(i==12) {
 					info.FieldName="Old Capital Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(12)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,12,listEraNotReads);
 				}
 				else if(i==13) {
 					info.FieldName="Prospective Payment System (PPS) Capital Indirect Medical Education Claim Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(13)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,13,listEraNotReads);
 				}
 				else if(i==14) {
 					info.FieldName="Hospital Specific Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(14)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,14,listEraNotReads);
 				}
 				else if(i==15) {
 					info.FieldName="Cost Report Day Count";
@@ -1140,19 +1100,19 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==16) {
 					info.FieldName="Federal Specific Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(16)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,16,listEraNotReads);
 				}
 				else if(i==17) {
 					info.FieldName="Prospective Payment System (PPS) Capital Outlier Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(17)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,17,listEraNotReads);
 				}
 				else if(i==18) {
 					info.FieldName="Indirect Teaching Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(18)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,18,listEraNotReads);
 				}
 				else if(i==19) {
 					info.FieldName="Professional Component Amount Billed But Not Payable";
-					info.FieldValue=PIn.Decimal(segMIA.Get(19)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,19,listEraNotReads);
 				}
 				else if(i==20) {
 					info.FieldName="Claim Payment Remark";
@@ -1176,7 +1136,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==24) {
 					info.FieldName="Prospective Payment System (PPS) Capital Exception Amount";
-					info.FieldValue=PIn.Decimal(segMIA.Get(24)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,24,listEraNotReads);
 				}
 				listAdjudicationInfo.Add(info);
 			}
@@ -1184,7 +1144,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The MOA segment is for Medicare outpatient adjudication information.</summary>
-		private List<Hx835_Info> ProcessMOA(int segNum) {
+		private List<Hx835_Info> ProcessMOA(int segNum,List<EraNotRead> listEraNotReads) {
 			X12Segment segMOA=_listSegments[segNum];
 			List<Hx835_Info> listAdjudicationInfo=new List<Hx835_Info>();
 			for(int i=1;i<=9;i++) {
@@ -1196,11 +1156,17 @@ namespace OpenPmsDentalBusiness {
 				info.IsRemarkCode=false;
 				if(i==1) {
 					info.FieldName="Reimbursement Rate";
-					info.FieldValue=((PIn.Decimal(segMOA.Get(1))*100).ToString()+"%");
+					if(EraNotRead.TryReadAmount(segMOA.Get(1),out decimal rate)) {
+						info.FieldValue=(rate*100).ToString()+"%";
+					}
+					else {
+						info.FieldValue=segMOA.Get(1);
+						listEraNotReads.Add(EraNotRead.Of(EnumEraNotReadKind.Amount,segMOA,1));
+					}
 				}
 				else if(i==2) {
 					info.FieldName="Claim Health Care Financing Administration Common Procedural Coding System (HCPCS) Payable Amount";
-					info.FieldValue=PIn.Decimal(segMOA.Get(2)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMOA,2,listEraNotReads);
 				}
 				else if(i==3) {
 					info.FieldName="Claim Payment Remark";
@@ -1229,11 +1195,11 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==8) {
 					info.FieldName="End Stage Renal Disease (ESRD) Payment Amount";
-					info.FieldValue=PIn.Decimal(segMOA.Get(8)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMOA,8,listEraNotReads);
 				}
 				else if(i==9) {
 					info.FieldName="Professional Component Amount Billed But Not Payable";
-					info.FieldValue=PIn.Decimal(segMOA.Get(9)).ToString("f2");
+					info.FieldValue=EraNotRead.ReadAmountShown(segMOA,9,listEraNotReads);
 				}
 				listAdjudicationInfo.Add(info);
 			}
@@ -1343,17 +1309,8 @@ namespace OpenPmsDentalBusiness {
 			List<Hx835_ProvAdj> retVal=new List<Hx835_ProvAdj>();
 			X12Segment segPLB=_listSegments[segNum];
 			string npi=segPLB.Get(1);//PLB01 is required.
-			string dateFiscalPeriodStr=segPLB.Get(2);//PLB02 is required.
-			DateTime dateFiscalPeriod=DateTime.MinValue;
-			try {
-				int dateEffectiveYear=int.Parse(dateFiscalPeriodStr.Substring(0,4));
-				int dateEffectiveMonth=int.Parse(dateFiscalPeriodStr.Substring(4,2));
-				int dateEffectiveDay=int.Parse(dateFiscalPeriodStr.Substring(6,2));
-				dateFiscalPeriod=new DateTime(dateEffectiveYear,dateEffectiveMonth,dateEffectiveDay);
-			}
-			catch {
-				//Oh well, not very important infomration anyway.
-			}
+			//PLB02 is required.
+			DateTime dateFiscalPeriod=EraNotRead.ReadDate(segPLB,2,ListNotRead);
 			//After PLB02, the segments are in pairs, with a minimum of one pair, and a maximum of six pairs.  Starting with PLB03 and PLB04 (both are required), the remaining pairs are optional.
 			//Each pair represents a single provider adjustment and reason for adjustment.  The provider is identified in PLB01 by NPI.
 			//There can be more than one PLB segment, therefore it is possible to create more than six adjustments for a single provider by creating more than one PLB segment.
@@ -1371,57 +1328,83 @@ namespace OpenPmsDentalBusiness {
 					provAdj.RefIdentification=segPLB.Get(segNumAdjCode,2);
 				}
 				//For each adjustment reason code, an amount is required.
-				provAdj.AdjAmt=PIn.Decimal(segPLB.Get(segNumAdjCode+1));
+				provAdj.AdjAmt=EraNotRead.ReadAmount(segPLB,segNumAdjCode+1,ListNotRead);
 				retVal.Add(provAdj);
 				segNumAdjCode+=2;
 			}
 			return retVal;
 		}
 
-		private Hx835_Proc ProcessSVC(int segNum,DateTime dateClaimServiceStart,DateTime dateClaimServiceEnd) {
+		///<summary>The code of an element such as AD:D1110. Some payers leave out the qualifier: then all of it is taken for the code, and that is said.</summary>
+		private string ReadProcCode(X12Segment segment,int element,List<EraNotRead> listEraNotReads) {
+			string[] arrayParts=segment.GetSubelements(element);
+			if(arrayParts.Length>1) {
+				return arrayParts[1];
+			}
+			if(arrayParts[0]!="") {
+				listEraNotReads.Add(EraNotRead.Of(EnumEraNotReadKind.Code,segment,element));
+			}
+			return arrayParts[0];
+		}
+
+		private Hx835_Proc ProcessSVC(int segNum,List<EraNotRead> listEraNotReadsClaim) {
 			int segNumSVC=segNum;
 			X12Segment segSVC=_listSegments[segNum];
 			Hx835_Proc proc=new Hx835_Proc();
-			proc.ProcCodeAdjudicated=segSVC.Get(1).Split(new string[] { Separators.Subelement },StringSplitOptions.None)[1];//SVC1-2
-			proc.ProcFee=PIn.Decimal(segSVC.Get(2));//SVC2
-			proc.InsPaid=PIn.Decimal(segSVC.Get(3));//SVC3
+			List<EraNotRead> listEraNotReads=new List<EraNotRead>();
+			proc.ProcCodeAdjudicated=ReadProcCode(segSVC,1,listEraNotReads);//SVC1-2
+			proc.ProcFee=EraNotRead.ReadAmount(segSVC,2,listEraNotReads);//SVC2
+			proc.InsPaid=EraNotRead.ReadAmount(segSVC,3,listEraNotReads);//SVC3
 			if(segSVC.Get(6)=="") {
 				proc.ProcCodeBilled=proc.ProcCodeAdjudicated;
 			}
 			else {
-				proc.ProcCodeBilled=segSVC.Get(6).Split(new string[] { Separators.Subelement },StringSplitOptions.None)[1];//SVC6-2
+				proc.ProcCodeBilled=ReadProcCode(segSVC,6,listEraNotReads);//SVC6-2
 			}
 			segNum++;
-			//2110 DTM: Service Date.  Situational.  Repeat 2.  Guide page 194.
-			proc.DateServiceStart=dateClaimServiceStart;
-			proc.DateServiceEnd=dateClaimServiceEnd;
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM") {
-				string dateStr=_listSegments[segNum].Get(2);
-				//Denti-cal and EDS have sent us invalid dates in the past.  Translate invalid dates 0/0/0 to 1/1/1.
-				if(dateStr=="00000000") {
-					dateStr="00010101";//Date expressed as CCYYMMDD where CC represents the first two digits of the calendar year.
-				}
-				if(_listSegments[segNum].Get(1)=="151") {//Service period end.
-					proc.DateServiceEnd=X12Parse.ToDate(dateStr);
-				}
-				else {//_listSegments[segNum].Get(1)=="150" || _listSegments[segNum].Get(1)=="472"//Service period start
-					proc.DateServiceStart=X12Parse.ToDate(dateStr);
-					if(_listSegments[segNum].Get(1)=="472" && proc.DateServiceStart!=DateTime.MinValue) {//One day, whatever the dates of the claim are.
-						proc.DateServiceEnd=proc.DateServiceStart;
+			proc.ListProcAdjustments=new List<Hx835_Adj>();
+			proc.ListSupplementalInfo=new List<Hx835_Info>();
+			proc.ListRemarks=new List<Hx835_Remark>();
+			while(HasSegmentInPart(segNum,_arraySegmentsLine,_arraySegmentsNextLine)) {//By their names, as for the claim.
+				X12Segment segment=_listSegments[segNum];
+				if(segment.SegmentID=="DTM") {//2110 DTM: Service Date.  Situational.  Repeat 2.  Guide page 194.
+					//Denti-cal and EDS have sent us dates of zeros in the past, for none.
+					if(segment.Get(1)=="151") {//Service period end.
+						proc.DateServiceEnd=EraNotRead.ReadDate(segment,2,listEraNotReads);
+						proc.HasDateServiceEnd=true;
+					}
+					else {//150, service period start, or 472
+						int countNotRead=listEraNotReads.Count;
+						proc.DateServiceStart=EraNotRead.ReadDate(segment,2,listEraNotReads);
+						proc.HasDateServiceStart=true;
+						if(segment.Get(1)=="472" && (proc.DateServiceStart!=DateTime.MinValue || listEraNotReads.Count>countNotRead)) {//One day, whatever the dates of the claim are.
+							proc.DateServiceEnd=proc.DateServiceStart;
+							proc.HasDateServiceEnd=true;
+						}
 					}
 				}
-				segNum++;
-			}
-			if(proc.DateServiceStart!=DateTime.MinValue && proc.DateServiceEnd==DateTime.MinValue) {//Start date provided, but end date not provided.
-				proc.DateServiceEnd=proc.DateServiceStart;
-			}
-			else if(proc.DateServiceStart==DateTime.MinValue && proc.DateServiceEnd!=DateTime.MinValue) {//Start date not provided, but end date provided.  Should not happen.  Just in case.
-				proc.DateServiceStart=proc.DateServiceEnd;
-			}
-			proc.ListProcAdjustments=new List<Hx835_Adj>();
-			//2110 CAS: Service Adjustment.  Situational.  Repeat 99.  Guide page 196.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="CAS") {
-				proc.ListProcAdjustments.AddRange(ProcessCAS(segNum));
+				else if(segment.SegmentID=="CAS") {//2110 CAS: Service Adjustment.  Situational.  Repeat 99.  Guide page 196.
+					proc.ListProcAdjustments.AddRange(ProcessCAS(segNum,listEraNotReads));
+				}
+				else if(segment.SegmentID=="REF") {
+					//REF*6R: Line Item Control Number.  Situational.  Repeat 1.  Guide page 206.
+					//Service Identification, Rendering Provider Information, HealthCare Policy Identification.  Guide pages 204-209.  We do not use.
+					if(segment.Get(1)=="6R") {
+						ProcessREF_6R(segment,proc);
+					}
+				}
+				else if(segment.SegmentID=="AMT") {//2110 AMT: Service Supplemental Amount.  Situational.  Repeat 9.  Guide page 211.
+					proc.ListSupplementalInfo.Add(ProcessAMT(segNum,listEraNotReads));
+				}
+				else if(segment.SegmentID=="QTY") {
+					//2110 QTY: Service Supplemental Quantity.  Situational.  Repeat 6.  Guide page 213.  We do not use.
+				}
+				else if(segment.SegmentID=="LQ") {//2110 LQ: Health Care Remark Codes.  Repeat 99.  Guide page 215.
+					proc.ListRemarks.Add(new Hx835_Remark(segment.Get(2),ProcessLQ(segNum)));
+				}
+				else {
+					listEraNotReads.Add(EraNotRead.OfSegment(segment));
+				}
 				segNum++;
 			}
 			proc.PatRespTotal=0;
@@ -1454,65 +1437,59 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
-			//2110 REF: Service Identification.  Situational.  Repeat 8.  Guide page 204.  We do not use.
-			//2110 REF: Line Item Control Number.  Situational.  Repeat 1.  Guide page 206.
-			//2110 REF: Rendering Provider Information.  Situational.  Repeat 10.  Guide page 207.  We do not use.
-			//2110 REF: HealthCare Policy Identification.  Situational.  Repeat 5.  Guide page 209.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF") {//4 segment types clumped together, but we only care about REF*6R.
-				if(_listSegments[segNum].Get(1)=="6R") {
-					string strRef02=_listSegments[segNum].Get(2).ToLower();//Our outgoing values are always lowercase, but some clearinghouses change to uppercase.
-					if(strRef02.StartsWith("y")) {
-						string[] arrayIdFields=strRef02.Split('/');
-						if(arrayIdFields.Length==3) {
-							proc.ProcNum=PIn.Long(arrayIdFields[0].Substring(1));//Ignores leading 'y'
-							proc.PlanOrdinal=PIn.Long(arrayIdFields[1]);
-							proc.PartialPlanNum=PIn.Long(arrayIdFields[2]);
-						}
-						else {
-							//Can not trust format, all fields will default to 0.
-						}
-					}
-					if(strRef02.StartsWith("x")) {
-						string[] arrayIdFields=strRef02.Split('/');
-						if(arrayIdFields.Length==3) {
-							proc.ProcNum=PIn.Long(arrayIdFields[0].Substring(1));//Ignores leading 'x'
-							proc.PlanOrdinal=PIn.Long(arrayIdFields[1]);
-							proc.PlanNum=PIn.Long(arrayIdFields[2]);
-						}
-						else {
-							//Can not trust format, all fields will default to 0.
-						}
-					}
-					else if(strRef02.StartsWith("p")) {
-						//If the control number is prefixed with a "p", then it is a ProcNum.
-						//Otherwise, for older versions, it will be the Line Counter from LX01 in the 837, which is basically an index.  We will ignore these older index based values.
-						proc.ProcNum=PIn.Long(strRef02.Substring(1));//The entire value excluding the leading "p".
-					}	
-				}
-				segNum++;
+			foreach(EraNotRead eraNotRead in listEraNotReads) {
+				eraNotRead.SvcSegmentIndex=segSVC.SegmentIndex;
+				eraNotRead.ProcCode=proc.ProcCodeBilled;
 			}
-			proc.ListSupplementalInfo=new List<Hx835_Info>();
-			//2110 AMT: Service Supplemental Amount.  Situational.  Repeat 9.  Guide page 211.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="AMT") {
-				proc.ListSupplementalInfo.Add(ProcessAMT(segNum));
-				segNum++;
-			}
-			//2110 QTY: Service Supplemental Quantity.  Situational.  Repeat 6.  Guide page 213.  We do not use.
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="QTY") {
-				segNum++;
-			}
-			//2110 LQ: Health Care Remark Codes.  Repeat 99.  Guide page 215.
-			proc.ListRemarks=new List<Hx835_Remark>();
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="LQ") {
-				X12Segment segLQ=_listSegments[segNum];
-				string code=segLQ.Get(2);
-				string remark=ProcessLQ(segNum);
-				proc.ListRemarks.Add(new Hx835_Remark(code,remark));
-				segNum++;
-			}
+			listEraNotReadsClaim.AddRange(listEraNotReads);
 			proc.SegmentCount=segNum-segNumSVC;
 			proc.AllowedAmt=proc.InsPaid+proc.PreAuthInsEst+proc.PatRespTotal;
 			return proc;
+		}
+
+		///<summary>A line without a date of its own has the claim's.</summary>
+		private static void SetDatesOfClaim(Hx835_Proc proc,DateTime dateClaimServiceStart,DateTime dateClaimServiceEnd) {
+			if(!proc.HasDateServiceStart) {
+				proc.DateServiceStart=dateClaimServiceStart;
+			}
+			if(!proc.HasDateServiceEnd) {
+				proc.DateServiceEnd=dateClaimServiceEnd;
+			}
+			if(proc.DateServiceStart!=DateTime.MinValue && proc.DateServiceEnd==DateTime.MinValue) {//Start date provided, but end date not provided.
+				proc.DateServiceEnd=proc.DateServiceStart;
+			}
+			else if(proc.DateServiceStart==DateTime.MinValue && proc.DateServiceEnd!=DateTime.MinValue) {//Start date not provided, but end date provided.  Should not happen.  Just in case.
+				proc.DateServiceStart=proc.DateServiceEnd;
+			}
+		}
+
+		///<summary>The number that we sent with the line: our procedure and, of newer versions, the plan.</summary>
+		private static void ProcessREF_6R(X12Segment segment,Hx835_Proc proc) {
+			string strRef02=segment.Get(2).ToLower();//Our outgoing values are always lowercase, but some clearinghouses change to uppercase.
+			string[] arrayIdFields=strRef02.Split('/');
+			bool isWithPlan=(strRef02.StartsWith("y") || strRef02.StartsWith("x")) && arrayIdFields.Length==3;
+			if(!isWithPlan && !strRef02.StartsWith("p")) {
+				//If the control number is prefixed with a "p", then it is a ProcNum.
+				//Otherwise, for older versions, it will be the Line Counter from LX01 in the 837, which is basically an index.  We will ignore these older index based values.
+				//With another number of fields the format can't be trusted either.
+				return;
+			}
+			//Ignores the leading letter. A number that is none makes the others doubtful: all stay 0, and the procedure is found by its code, fee and date.
+			string[] arrayNumbers=isWithPlan ? new[] { arrayIdFields[0].Substring(1),arrayIdFields[1],arrayIdFields[2] } : new[] { strRef02.Substring(1) };
+			long[] arrayParsed=new long[3];
+			for(int i=0;i<arrayNumbers.Length;i++) {
+				if(arrayNumbers[i]!="" && !long.TryParse(arrayNumbers[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out arrayParsed[i])) {
+					return;
+				}
+			}
+			proc.ProcNum=arrayParsed[0];
+			proc.PlanOrdinal=arrayParsed[1];
+			if(strRef02.StartsWith("y")) {
+				proc.PartialPlanNum=arrayParsed[2];
+			}
+			else {
+				proc.PlanNum=arrayParsed[2];
+			}
 		}
 
 		///<summary>TRN: Reassociation Trace Number.  Required.  Repeat 1.  Guide page 77.</summary>
@@ -3632,9 +3609,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsPreauth=false;
 		///<summary>True for reversal claims only.  Reversal claims negate all monetary values (excluding patient portion) from original EOB.</summary>
 		public bool IsReversal=false;
-		///<summary>True when the ERA has a segment in this claim's part, or before the first claim, that is not expected there and was stepped over.
-		///Something about the payment may be missing here, so automatic processing leaves the claim to staff.</summary>
-		public bool HasUnexpectedSegments;
+		///<summary>What of this claim could not be read: amounts and dates that are none, and segments that are not expected. Automatic processing leaves such a claim to staff.</summary>
+		public List<EraNotRead> ListNotRead=new List<EraNotRead>();
 		///<summary>When IsSplitClaim is true, this list contains all other Hx835_Claims that are associated to this split claim.</summary>
 		internal List<Hx835_Claim> ListOtherSplitClaims=new List<Hx835_Claim>();
 
@@ -3973,6 +3949,9 @@ namespace OpenPmsDentalBusiness {
 		public DateTime DateServiceStart;
 		///<summary>DTM*151 of loop 2110.  Situational.  If not present, then the procedure service end date is the same as the claim service end date.</summary>
 		public DateTime DateServiceEnd;
+		///<summary>False when the line has no such date of its own, and has the claim's.</summary>
+		internal bool HasDateServiceStart;
+		internal bool HasDateServiceEnd;
 		///<summary>REF*6R from the 837.  Latest format starts with an 'x'.  Older format starts with a 'p'.  Zero for claims older than 2015.</summary>
 		public long ProcNum;
 		public List<Hx835_Adj> ListProcAdjustments;
@@ -4122,7 +4101,10 @@ namespace OpenPmsDentalBusiness {
 	public class Hx835_Adj {
 		public string AdjustRemarks;
 		public string ReasonDescript;
+		///<summary>0 when it cannot be read.</summary>
 		public decimal AdjAmt;
+		///<summary>As it stands in the ERA when it cannot be read, else empty.</summary>
+		public string AmountNotRead="";
 		///<summary>Will be one of these 4 values: CO=Contractual Obligations, PI=Payer Initiated Reduction, PR=Patient Responsibility, OA=Other Adjustment.</summary>
 		public string AdjCode;
 		///<summary>True when CAS01 = PR and (CAS02 or CAS05 or CAS08 or CAS11 or CAS14 or CAS17) is 1.</summary>
@@ -4130,6 +4112,11 @@ namespace OpenPmsDentalBusiness {
 		///See GetDescriptFrom139(). 
 		///The most useful values in code source 139 are: 1=Deductible Amount, 2=Coinsurance Amount, 3=Co-payment Amount.</summary>
 		public string ReasonCode;
+
+		///<summary>For the windows: never 0 for one that cannot be read.</summary>
+		public string GetAmountShown(bool isNegative=false) {
+			return AmountNotRead!="" ? AmountNotRead : (isNegative ? -AdjAmt : AdjAmt).ToString("f2");
+		}
 
 		public Hx835_Adj Copy() {
 			return (Hx835_Adj)this.MemberwiseClone();
@@ -4489,9 +4476,9 @@ namespace OpenPmsDentalBusiness {
 					stringBuilderErrorMessage.AppendLine(autoSplitSkipReason);
 				}
 			}
-			if(claimPaid.HasUnexpectedSegments || claimPaid.GetOtherNotDetachedSplitClaims().Any(x => x.HasUnexpectedSegments)) {
-				stringBuilderErrorMessage.AppendLine(Lans.g("X835","The ERA has information about this claim that Open PMS cannot read. "
-					+"Compare the payment with the insurance company's EOB, and enter it by hand."));
+			string reasonNotRead=EraNotRead.GetReasonNotProcessed(claimPaid);
+			if(reasonNotRead!="") {
+				stringBuilderErrorMessage.AppendLine(reasonNotRead);
 			}
 			//Check if user must choose an insurance payment plan to apply the payment to.
 			if(listPayPlans.Count>1) {

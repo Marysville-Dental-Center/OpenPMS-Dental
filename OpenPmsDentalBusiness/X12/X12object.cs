@@ -67,24 +67,26 @@ namespace OpenPmsDentalBusiness
 			if(messageText.Substring(0,3)!="ISA"){
 				throw new ApplicationException("ISA not found");
 			}
-			Separators=new X12Separators();
-			Separators.Element=messageText.Substring(3,1);
-			Separators.Subelement=messageText.Substring(104,1);
-			Separators.Segment=messageText.Substring(105,1);
-			//CH-270: ISA11 is the repetition separator from 4020 on (5010: usually ^); in 4010 it is the standards identifier, a letter (U).
-			string isa11=messageText.Substring(82,1);
-			if(!char.IsLetterOrDigit(isa11[0]) && isa11!=Separators.Element && isa11!=Separators.Subelement && isa11!=Separators.Segment) {
-				Separators.Repetition=isa11;
-			}
-			string[] arrayRawSegments=messageText.Split(new string[] {Separators.Segment},StringSplitOptions.None);
+			Separators=ReadSeparators(messageText,0);
+			X12Separators separators=Separators;//of the interchange that is being read
 			FunctGroups=new List<X12FunctionalGroup>();
 			Segments=new List<X12Segment>();
 			X12Segment segment;
-			for(int i=0;i<arrayRawSegments.Length;i++) {
-				segment=new X12Segment(arrayRawSegments[i],Separators);
+			int idxNext=0;
+			for(int i=0;idxNext<=messageText.Length;i++) {
+				if(i>0 && IsInterchangeHeader(messageText,idxNext)) {
+					separators=ReadSeparators(messageText,idxNext);
+				}
+				int idxEnd=messageText.IndexOf(separators.Segment,idxNext,StringComparison.Ordinal);
+				if(idxEnd<0) {
+					idxEnd=messageText.Length;
+				}
+				string rawSegment=messageText.Substring(idxNext,idxEnd-idxNext);
+				idxNext=idxEnd+1;
+				segment=new X12Segment(rawSegment,separators);
 				segment.SegmentIndex=i;
 				Segments.Add(segment);
-				if(arrayRawSegments[i]=="") {
+				if(rawSegment=="") {
 					//do nothing
 				}
 				else if(segment.SegmentID=="ISA") {//interchange control header begin
@@ -127,6 +129,25 @@ namespace OpenPmsDentalBusiness
 				}
 				//row=sr.ReadLine();
 			}
+		}
+
+		///<summary>True if an interchange begins at the place. ISA is always 106 characters long, with its separators at fixed places.</summary>
+		private static bool IsInterchangeHeader(string messageText,int idx) {
+			return messageText.Length>=idx+106 && string.CompareOrdinal(messageText,idx,"ISA",0,3)==0 && !char.IsLetterOrDigit(messageText[idx+3]) && messageText[idx+103]==messageText[idx+3];
+		}
+
+		///<summary>Each interchange (ISA) names its own separators.</summary>
+		private static X12Separators ReadSeparators(string messageText,int idx) {
+			X12Separators separators=new X12Separators();
+			separators.Element=messageText.Substring(idx+3,1);
+			separators.Subelement=messageText.Substring(idx+104,1);
+			separators.Segment=messageText.Substring(idx+105,1);
+			//CH-270: ISA11 is the repetition separator from 4020 on (5010: usually ^); in 4010 it is the standards identifier, a letter (U).
+			string isa11=messageText.Substring(idx+82,1);
+			if(!char.IsLetterOrDigit(isa11[0]) && isa11!=separators.Element && isa11!=separators.Subelement && isa11!=separators.Segment) {
+				separators.Repetition=isa11;
+			}
+			return separators;
 		}
 
 		///<summary>Example of values returned: 004010X097A1 (4010 dental), 005010X222A1 (5010 medical), 005010X223A2 (5010 institutional), 005010X224A2 (5010 dental)</summary>
@@ -214,14 +235,9 @@ namespace OpenPmsDentalBusiness
 			return (X12Transaction)LastGroup().Transactions[LastGroup().Transactions.Count-1];
 		}
 
-		///<summary>Returns the list of unique transaction set identifiers within the X12.</summary>
+		///<summary>What etrans.TranSetId835 holds for each payment of an 835, over all groups and interchanges of the file. Each is there once (EraTransactions).</summary>
 		public List<string> GetTranSetIds() {
-			List<string> retVal=new List<string>();
-			for(int i=0;i<FunctGroups[0].Transactions.Count;i++) {
-				string tranSetId=FunctGroups[0].Transactions[i].Header.Get(2);
-				retVal.Add(tranSetId);
-			}
-			return retVal;
+			return EraTransactions.GetIds(EraTransactions.GetAll(this));
 		}
 
 		///<summary>The startIndex is zero-based.  The segmentId is case sensitive.
@@ -445,6 +461,11 @@ namespace OpenPmsDentalBusiness
 				return "";
 			}
 			return subelements[subelementPosition-1];
+		}
+
+		///<summary>The parts of an element, by the separator of the segment's own interchange.</summary>
+		public string[] GetSubelements(int elementPosition) {
+			return Get(elementPosition).Split(new string[] { Separators.Subelement },StringSplitOptions.None);
 		}
 
 		///<summary>True if the segment matches the specified segmentId, and the first element of the segment is one of the specified values.</summary>

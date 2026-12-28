@@ -137,15 +137,17 @@ namespace BERATests {
 			X835 x835=Read(_arrayPayment,_arrayPayer,new[] { PAYEE,"LX*1" },Claim("1001"),new[] { "K3*SYNTHETIC NOTE" },Claim("1002"),new[] { "LX*2" },Claim("1003"),
 				new[] { "PLB*1999999999*20261231*WO:SYNREF1*5","K3*SYNTHETIC NOTE","PLB*1999999999*20261231*WO:SYNREF2*6" });
 			Assert.AreEqual("1001,1002,1003",ClaimsOf(x835));
-			CollectionAssert.AreEqual(new[] { true,false,false },x835.ListClaimsPaid.Select(x => x.HasUnexpectedSegments).ToArray());
+			CollectionAssert.AreEqual(new[] { 1,0,0 },x835.ListClaimsPaid.Select(x => x.ListNotRead.Count).ToArray());
+			Assert.AreEqual(1,x835.ListNotRead.Count,"The one between the provider adjustments.");
 			CollectionAssert.AreEqual(new[] { "SYNREF1","SYNREF2" },x835.ListProvAdjustments.Select(x => x.RefIdentification).ToArray());
 		}
 
 		[TestMethod]
-		public void UnexpectedSegment_BeforeTheFirstClaim_MarksAllClaims() {
+		public void UnexpectedSegment_BeforeTheFirstClaim_MarksTheEra() {
 			X835 x835=Read(_arrayPayment,_arrayPayer,new[] { PAYEE,"K3*SYNTHETIC NOTE","LX*1" },Claim("1001"),Claim("1002"));
 			Assert.AreEqual("1001,1002",ClaimsOf(x835));
-			Assert.IsTrue(x835.ListClaimsPaid.All(x => x.HasUnexpectedSegments));
+			Assert.AreEqual("K3",x835.ListNotRead.Single().Place);
+			Assert.IsTrue(x835.ListClaimsPaid.All(x => EraNotRead.GetReasonNotProcessed(x)!=""));
 		}
 	}
 }

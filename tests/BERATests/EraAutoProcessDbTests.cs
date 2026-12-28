@@ -158,10 +158,90 @@ namespace BERATests {
 			EraAutomationResult result=Etranss.TryAutoProcessEraEob(x835,eraCase.ListAttaches,isFullyAutomatic:false);
 			Assert.AreEqual(0,result.CountClaimsProcessed);
 			Assert.AreEqual(0,result.ListAutoSplitNotes.Count);
-			StringAssert.Contains(result.ListClaimErrors.Single(),"The ERA has information about this claim that Open PMS cannot read.");
+			StringAssert.Contains(result.ListClaimErrors.Single(),"This claim has a part that Open PMS doesn't know (K3). Check the claim by hand.");
 			Assert.IsFalse(result.IsPaymentFinalized);
 			Assert.AreEqual("S",Claims.GetClaim(eraCase.Claim.ClaimNum).ClaimStatus);
 			Assert.IsTrue(ClaimProcs.RefreshForClaim(eraCase.Claim.ClaimNum).All(x => x.Status==ClaimProcStatus.NotReceived && x.InsPayAmt==0));
+		}
+
+		[TestMethod]
+		public void AnAmountOrADateThatCannotBeRead_IsLeftToStaff() {
+			foreach((string from,string to,string words) in new[] { ("*48*","*4B*","An amount for Z0120 can't be read: \"4B\". Check the claim by hand."),
+				("DTM*472*20260901","DTM*472*20261340","A date for Z0120 can't be read: \"20261340\". Check the claim by hand."),
+				("BPR*I*48","BPR*I*4B","The amount of this payment can't be read: \"4B\". Check the ERA by hand; nothing of it is processed automatically.") })
+			{
+				EraCase eraCase=CreateOnePaidOneDenied();
+				int idx=eraCase.MessageText.IndexOf(from,eraCase.MessageText.IndexOf(from.StartsWith("BPR",StringComparison.Ordinal) ? "BPR" : "SVC",StringComparison.Ordinal),StringComparison.Ordinal);
+				string messageText=eraCase.MessageText.Substring(0,idx)+to+eraCase.MessageText.Substring(idx+from.Length);
+				X835 x835=new X835(eraCase.Etrans,messageText,eraCase.Etrans.TranSetId835,eraCase.ListAttaches);
+				EraAutomationResult result=Etranss.TryAutoProcessEraEob(x835,eraCase.ListAttaches,isFullyAutomatic:false);
+				Assert.AreEqual(0,result.CountClaimsProcessed,words);
+				Assert.AreEqual(0,result.ListAutoSplitNotes.Count,words);
+				StringAssert.Contains(result.ListClaimErrors.Single(),words);
+				Assert.IsFalse(result.IsPaymentFinalized);
+				Assert.IsTrue(ClaimProcs.RefreshForClaim(eraCase.Claim.ClaimNum).All(x => x.Status==ClaimProcStatus.NotReceived && x.InsPayAmt==0));
+			}
+		}
+
+		///<summary>The claims are in, entered by hand, but whether the payment is right cannot be told.</summary>
+		[TestMethod]
+		public void APaymentWithoutACheckNumber_IsNotFinalized_WhenItsClaimsAreIn() {
+			EraCase eraCase=CreateClaim(("Z0120",60));
+			AddEra(eraCase,new List<Era835Line> { new Era835Line("Z0120",60,48,ProcNum(eraCase,0),("CO","45",12m)) });
+			ClaimProc claimProc=ClaimProcs.RefreshForClaim(eraCase.Claim.ClaimNum).Single();
+			claimProc.Status=ClaimProcStatus.Received;
+			claimProc.InsPayAmt=48;
+			claimProc.Etrans835AttachNum=eraCase.ListAttaches.Single().Etrans835AttachNum;
+			ClaimProcs.Update(claimProc);
+			string messageText=eraCase.MessageText.Replace("TRN*1*SYNCHK"+eraCase.Claim.ClaimIdentifier+"*","TRN*1**");
+			Assert.AreNotEqual(eraCase.MessageText,messageText);
+			X835 x835=new X835(eraCase.Etrans,messageText,eraCase.Etrans.TranSetId835,eraCase.ListAttaches);
+			EraAutomationResult result=Etranss.TryAutoProcessEraEob(x835,eraCase.ListAttaches,isFullyAutomatic:false);
+			Assert.AreEqual(1,result.CountClaimsAlreadyProcessed);
+			Assert.IsFalse(result.IsPaymentFinalized);
+			StringAssert.StartsWith(result.PaymentFinalizationError,"This ERA has no check number.");
+			Assert.AreEqual(0L,ClaimProcs.RefreshForClaim(eraCase.Claim.ClaimNum).Single().ClaimPaymentNum);
+		}
+
+		private static (string,string[]) Payment(string number,string trace) {
+			return (number,new[] { "BPR*I*50*C*CHK************20261020","TRN*1*"+trace+"*1999999999","N1*PR*SYNTHETIC TEST PAYER*XV*SYN01","N1*PE*SYNTHETIC DENTAL OFFICE*XX*1999999999","LX*1",
+				"CLP*NOCLAIM"+trace+"*1*60*50*0*12*PCN1001*11","NM1*QC*1*TESTPERSON*NOBODY****MI*SYNSUB1","SVC*AD:Z0120*60*50**1","DTM*472*20261005" });
+		}
+
+		private static string GetTrace(Etrans etrans,out int countSameNumber) {
+			X835 x835=new X835(etrans,EtransMessageTexts.GetMessageText(etrans.EtransMessageTextNum),etrans.TranSetId835);
+			countSameNumber=x835.CountSameNumber;
+			return x835.TransRefNum;
+		}
+
+		[TestMethod]
+		public void Import_EachPaymentOfAFileHasItsRow_AlsoWithRepeatedNumbersAndSeveralGroups() {
+			string trace="T"+DateTime.Now.Ticks;
+			string message=EraNotReadTests.Interchange("HP",Payment("0001",trace+"A"),Payment("0001",trace+"B")).Replace("IEA*",EraNotReadTests.Group("HP",Payment("0001",trace+"C"))+"IEA*")
+				+EraNotReadTests.Interchange("FA",("0001",new[] { "AK1*HC*1" }));
+			long etransNumBefore=PIn.Long(DataCore.GetScalar("SELECT COALESCE(MAX(EtransNum),0) FROM etrans"));
+			Etranss.ProcessIncomingReport(DateTime.Now,0,message,0);
+			List<Etrans> listEtrans=OpenPmsDentalBusiness.Crud.EtransCrud.SelectMany("SELECT * FROM etrans WHERE EtransNum>"+etransNumBefore+" ORDER BY EtransNum");
+			List<Etrans> listEras=listEtrans.FindAll(x => x.Etype==EtransType.ERA_835);
+			CollectionAssert.AreEqual(new[] { "0001","0001 (2)","0001 (3)" },listEras.Select(x => x.TranSetId835).ToArray());
+			CollectionAssert.AreEqual(new[] { trace+"A 0",trace+"B 0",trace+"C 0" },listEras.Select(x => GetTrace(x,out int count)+" "+count).ToArray());
+			//what else is in the file is a report, as before; its payments are listed, so nothing is said about them
+			Etrans etransReport=listEtrans.Single(x => x.Etype==EtransType.TextReport);
+			Assert.IsFalse(Etranss.HasErasNotListed(etransReport,message));
+			//rows of before the count was stored
+			DataCore.NonQ("UPDATE etrans SET TranSetId835='0001' WHERE EtransMessageTextNum="+listEras[0].EtransMessageTextNum+" AND Etype="+(int)EtransType.ERA_835);
+			listEras.ForEach(x => x.TranSetId835="0001");
+			CollectionAssert.AreEqual(new[] { trace+"A 0",trace+"B 0",trace+"C 0" },listEras.Select(x => GetTrace(x,out int count)+" "+count).ToArray());
+			//with one of them deleted it can't be told, and that is said
+			Etranss.Delete(listEras[0].EtransNum);
+			Assert.AreEqual(trace+"A",GetTrace(listEras[1],out int countSame));
+			Assert.AreEqual(3,countSame);
+			X835 x835=new X835(listEras[1],message,"0001");
+			StringAssert.StartsWith(EraNotRead.GetReasonNotProcessed(x835.ListClaimsPaid.Single()),"This file has 3 payments with the same number");
+			//a file that was taken for a plain report before
+			Etranss.Delete(listEras[1].EtransNum);
+			Etranss.Delete(listEras[2].EtransNum);
+			Assert.IsTrue(Etranss.HasErasNotListed(etransReport,message));
 		}
 
 		[TestMethod]

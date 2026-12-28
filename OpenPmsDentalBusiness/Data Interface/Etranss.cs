@@ -483,6 +483,25 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>The rows of the payments of one 835 file, in the order of their keys.</summary>
+		public static List<Etrans> GetErasOfMessage(long etransMessageTextNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Etrans>>(MethodBase.GetCurrentMethod(),etransMessageTextNum);
+			}
+			string command="SELECT * FROM etrans WHERE EtransMessageTextNum="+POut.Long(etransMessageTextNum)+" AND Etype="+POut.Int((int)EtransType.ERA_835)+" ORDER BY EtransNum";
+			return Crud.EtransCrud.SelectMany(command);
+		}
+
+		///<summary>True for a report that holds payments of which none is among the ERAs: until they were read, a file with more than one group or interchange was taken for a plain report.</summary>
+		public static bool HasErasNotListed(Etrans etrans,string messageText) {
+			Meth.NoCheckMiddleTierRole();
+			if(etrans.Etype!=EtransType.TextReport) {
+				return false;
+			}
+			X12object x12object=X12object.ToX12object(messageText);
+			return x12object!=null && X835.Is835(x12object) && GetErasOfMessage(etrans.EtransMessageTextNum).Count==0;
+		}
+
 		public static void Delete835(Etrans etrans) {
 			EtransMessageTexts.Delete(etrans.EtransMessageTextNum,etrans.EtransNum);
 			Etranss.Delete(etrans.EtransNum);
@@ -697,6 +716,11 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 				else if(X835.Is835(Xobj)) {
+					if(Xobj.FunctGroups.Exists(x => !EraTransactions.IsGroup835(x))) {//What else is in the file is only listed, as a file without a payment is.
+						Etrans etransReport=etrans.Copy();
+						etransReport.Etype=EtransType.TextReport;
+						Etranss.Insert(etransReport);
+					}
 					etrans.Etype=EtransType.ERA_835;
 					List <string> listTranSetIds=Xobj.GetTranSetIds();
 					List <Etrans> listEtrans=new List<Etrans>();
@@ -1030,7 +1054,12 @@ namespace OpenPmsDentalBusiness{
 					Claims.CalculateAndUpdateSecondaries(listSecondaryClaims);
 				}
 			}
-			if(automationResult.AreAllClaimsReceived()) {//Only attempt to finalize the payment if automation has processed all of the claims.
+			string reasonNotRead=EraNotRead.GetReasonNotProcessed(x835);
+			if(reasonNotRead!="") {//About the payment itself. Its claims can all have been entered by hand.
+				automationResult.PaymentFinalizationError=reasonNotRead;
+				automationResult.IsPaymentFinalized=false;
+			}
+			else if(automationResult.AreAllClaimsReceived()) {//Only attempt to finalize the payment if automation has processed all of the claims.
 				List<Claim> listClaimsForFinalization;
 				try {
 					listClaimsForFinalization=x835.GetClaimsForFinalization(listMatchedClaims);

@@ -228,12 +228,17 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 # Part 4. The program's own bugs
 
-All are in code that the move replaces. They are fixed with it, each with its test. Fixed in the program already (`EraSegmentOrderTests`), and to be read the same way by the service:
+All are in code that the move replaces. They are fixed with it, each with its test. Fixed in the program already (`EraSegmentOrderTests`, `EraNotReadTests`, `EraAutoProcessDbTests`), and to be read the same way by the service:
 
 - the payer's name, address, contact and the trace number are taken by the names of their segments, not by their place, so nothing else is taken for one that is missing;
-- a segment that is not expected is stepped over, and the claims and provider adjustments behind it are read. The claim before it is marked, or all claims when it stands before the first one, and automatic processing leaves a marked claim to staff;
+- the segments of the payment's head, of a claim and of a line are taken by their names in whatever order they come. An address and a contact belong to the payer or payee (N1) before them, and a claim behind a provider adjustment is read too. So one out of the guide's order costs nothing that follows it. One that is not expected is stepped over and named (below);
+- **each payment of a file is found.** All groups (GS) with `HP` of all interchanges (ISA) are read, each interchange with its own separators. ST02 may repeat in a file: `etrans.TranSetId835` then has "0002", "0002 (2)", counted over the whole file (`EraTransactions`). Rows stored before that all have the plain number. They are taken in the order of their keys when there is one for each payment and keys are not random; otherwise the ERA says that it can't be told which payment it is, and nothing of it is processed automatically. A file that has other groups too is also kept as a report;
+- **what can't be read is never 0 or gone without a word** (`EraNotRead`): an amount, a date, an amount or number of the payment that is missing, a segment that is not expected. The rest is read. What is in a claim leaves that claim to staff; what is in the payment itself (BPR, TRN, PLB, or a segment outside the claims) leaves the whole ERA to staff. The sentences are the same in the service. A procedure code without its type is read as the code, and said, but holds nothing back;
+- an amount is digits with one sign, before or behind them, and one decimal point. Empty is 0. With a comma it can't be read, as that can be either mark. A date is CCYYMMDD; empty, zeros and the year 1 say that there is none, and any other before 1880 or in 9999 can't be read;
+- what can be in a claim once (a name of one kind, MIA, MOA) counts the first time; a second one is not expected;
+- our own number of a line (REF 6R) that is no number is left out, and the procedure is found by its code, fee and date;
 - each provider adjustment (PLB) has its own reference;
-- the date on which the payer received the claim (DTM 050) is read wherever it stands among the claim's dates; one that is no date stays empty;
+- the date on which the payer received the claim (DTM 050) is read wherever it stands among the claim's dates;
 - the provider of a group (TS3) goes to all of its claims, up to the next LX or TS3;
 - a service line with one day (DTM 472) ends on that day, whatever the claim's dates are;
 - in the payer's contact (PER) a number with the qualifier EX is the extension of the number before it.
