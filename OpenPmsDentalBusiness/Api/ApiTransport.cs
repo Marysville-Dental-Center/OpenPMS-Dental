@@ -857,6 +857,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
 				apiException.Clients=GetTextsMember(arrayAnswer,"Clients",20,200);
+				apiException.AccountsSentBefore=(problem?.Accounts??new List<ProblemAccountsItem>()).Where(x => x!=null && x.PatNum>0).Take(5000).ToList();//as many as one request takes
 			}
 			apiException.UserDetail=GetUserDetail(apiOperation,status,code,problem);
 			if(code==ImagesArea.ImagesCalls.CodeFileTooLarge) {

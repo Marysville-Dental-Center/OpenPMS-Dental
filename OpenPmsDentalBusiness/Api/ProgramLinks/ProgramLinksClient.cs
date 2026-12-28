@@ -263,12 +263,13 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		#endregion PaySimple
 
 		#region Transworld
-		///<summary>Places the guarantors' accounts with Transworld (a reinstatement for one suspended less than 50 days ago), one file per clinic.
-		///</summary>
-		public SystemTransworldSendResult SendTransworldPlacements(IReadOnlyCollection<long> listPatNums,string serviceType) {
+		///<summary>Places the guarantors' accounts with Transworld (a reinstatement for one suspended less than 50 days ago), one file per clinic. When some may have been placed already, nothing is
+		///sent and the refusal asks (ProgramLinkRules.GetSentBefore); isSentBeforeConfirmed: the user said yes to that, and all are sent.</summary>
+		public SystemTransworldSendResult SendTransworldPlacements(IReadOnlyCollection<long> listPatNums,string serviceType,bool isSentBeforeConfirmed=false) {
 			CheckServed(PartTransworld);
 			return Send<SystemTransworldSendResult>(new ApiCall(ApiOperations.SendTransworldPlacements) {
-				Body=new SystemTransworldPlacementRequest { PatNums=listPatNums.ToList(),ServiceType=serviceType } });
+				Body=new SystemTransworldPlacementRequest { PatNums=listPatNums.ToList(),ServiceType=serviceType,
+					Confirm=isSentBeforeConfirmed ? new List<string> { ProgramLinkRules.ReasonSentBefore } : null } });
 		}
 
 		///<summary>Suspends (SS) or cancels (CN) placed accounts. newBillingType: the families' billing type after (A/R Manager); source: ArManager or

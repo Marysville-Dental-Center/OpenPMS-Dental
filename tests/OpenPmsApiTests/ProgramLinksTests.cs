@@ -346,6 +346,40 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,new long[] { 4001 }).Message,"All sent: no message.");
 		}
 
+		///<summary>An account placed today, or in a file nobody knows the end of, isn't placed twice without a question; nothing of the request is sent before the answer.</summary>
+		[TestMethod]
+		public void Transworld_Placements_SentBefore_AsksWhoAndWhen_AndSendsAllOnlyAfterYes() {
+			DateTimeOffset dateTimeOffset=new DateTimeOffset(2026,12,27,17,14,0,TimeSpan.Zero);
+			using Rig rig=new Rig(x => {
+				x.ListSentBefore.Add(new ProblemAccountsItem { PatNum=4002,SentAt=dateTimeOffset });
+				x.ListSentBefore.Add(new ProblemAccountsItem { PatNum=4003,SentAt=dateTimeOffset,IsUnsettled=true });
+			});
+			List<long> listPatNums=new List<long> { 4001,4002,4003 };
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => rig.Client.SendTransworldPlacements(listPatNums,"Accelerator"));
+			Assert.IsFalse(ex.IsMaybeDone);
+			Assert.IsNull(rig.Fake.ListPlacements.Single().Confirm,"no yes before the question");
+			List<ProblemAccountsItem> listSentBefore=ProgramLinkRules.GetSentBefore(ex,listPatNums);
+			CollectionAssert.AreEqual(new long[] { 4002,4003 },listSentBefore.Select(x => x.PatNum).ToList());
+			string when=dateTimeOffset.ToLocalTime().ToString("g");
+			string text=ProgramLinkRules.GetSentBeforeText(listSentBefore,x => "Patient"+x,listPatNums.Count);
+			StringAssert.StartsWith(text,"These accounts may have been placed with Transworld already:\r\n\r\nPatient4002, sent "+when+"\r\nPatient4003, sent "+when+" (not known yet whether it arrived)\r\n");
+			StringAssert.Contains(text,"Press No to leave these out and send the others.");
+			Assert.IsFalse(ProgramLinkRules.GetSentBeforeText(listSentBefore,x => "Patient"+x,2).Contains("Press No"),"There are no others.");
+			Assert.IsTrue(rig.Client.SendTransworldPlacements(listPatNums,"Accelerator",isSentBeforeConfirmed:true).Items.All(x => x.Sent));
+			Assert.AreEqual("sent_before",rig.Fake.ListPlacements.Last().Confirm!.Single());
+			Assert.IsFalse(string.Join("\n",rig.ListLog).Contains("4002"),"The accounts are for the question alone.");
+			rig.Fake.Refusal=Tuple.Create(422,"collection_billing_type_missing","No billing type is marked for collections.");
+			Assert.AreEqual(0,ProgramLinkRules.GetSentBefore(Assert.ThrowsExactly<ApiException>(() => rig.Client.SendTransworldPlacements(listPatNums,"Accelerator")),listPatNums).Count);
+		}
+
+		[TestMethod]
+		public void Transworld_Note_SaysWhatFollows_AndThatTheAccountIsNotSentAgain() {
+			using Rig rig=new Rig(x => x.DictNotes[4001]="The billing type is set later.");
+			TransworldSendSummary transworldSendSummary=ProgramLinkRules.GetTransworldSendSummary(rig.Client.SendTransworldPlacements(new long[] { 4001,4002 },"Accelerator"),new long[] { 4001,4002 });
+			Assert.AreEqual(0,transworldSendSummary.PatNumsNotSent.Count);
+			Assert.AreEqual("1 account was sent to Transworld and must not be sent again. The billing type is set later.",transworldSendSummary.Message);
+		}
+
 		[TestMethod]
 		public void Transworld_StatusUpdates_FromTheArManagerAndTheAccountModule() {
 			using Rig rig=new Rig();

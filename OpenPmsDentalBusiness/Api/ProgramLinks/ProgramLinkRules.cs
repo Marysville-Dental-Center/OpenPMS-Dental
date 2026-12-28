@@ -241,8 +241,39 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			return stringBuilder.ToString();
 		}
 
+		public const string ReasonSentBefore="sent_before";
+		private const int SENT_BEFORE_MAX=20;
+
+		///<summary>Of the accounts asked, those that were sent to Transworld before, when the refusal is that question; empty for any other.</summary>
+		public static List<ProblemAccountsItem> GetSentBefore(ApiException apiException,IReadOnlyCollection<long> listPatNumsAsked) {
+			if(apiException.Code!=SetupLists.SetupListCalls.CodeConfirmRequired || apiException.ConfirmReason!=ReasonSentBefore) {
+				return new List<ProblemAccountsItem>();
+			}
+			return apiException.AccountsSentBefore.Where(x => listPatNumsAsked.Contains(x.PatNum)).GroupBy(x => x.PatNum).Select(x => x.First()).ToList();
+		}
+
+		///<summary>The question about them: who, and when each was sent. funcGetName: the guarantor as the list shows them.</summary>
+		public static string GetSentBeforeText(List<ProblemAccountsItem> listSentBefore,Func<long,string> funcGetName,int countAsked) {
+			StringBuilder stringBuilder=new StringBuilder(listSentBefore.Count==1 ? "This account may have been placed with Transworld already:\r\n" : "These accounts may have been placed with Transworld already:\r\n");
+			foreach(ProblemAccountsItem problemAccountsItem in listSentBefore.Take(SENT_BEFORE_MAX)) {
+				stringBuilder.Append("\r\n"+funcGetName(problemAccountsItem.PatNum)+", sent "+problemAccountsItem.SentAt.ToLocalTime().ToString("g")
+					+(problemAccountsItem.IsUnsettled ? " (not known yet whether it arrived)" : ""));
+			}
+			if(listSentBefore.Count>SENT_BEFORE_MAX) {
+				stringBuilder.Append("\r\nand "+(listSentBefore.Count-SENT_BEFORE_MAX).ToString(CultureInfo.InvariantCulture)+" more");
+			}
+			stringBuilder.Append("\r\n\r\nNothing has been sent now. ");
+			if(countAsked>listSentBefore.Count) {
+				stringBuilder.Append("Send them again?\r\n\r\nPress Yes to send all of the selected accounts, these too.\r\n\r\nPress No to leave these out and send the others.\r\n\r\nPress Cancel to send none.");
+			}
+			else {
+				stringBuilder.Append(listSentBefore.Count==1 ? "Send it again?" : "Send them again?");
+			}
+			return stringBuilder.ToString();
+		}
+
 		///<summary>Transworld's answer for the A/R Manager and the Account module: the guarantors not sent, and the message about them (each reason
-		///once, with how many it held back), or "" when every one was sent.</summary>
+		///once, with how many it held back) and about what still follows of a message that was sent; "" when every one was sent and nothing follows.</summary>
 		public static TransworldSendSummary GetTransworldSendSummary(SystemTransworldSendResult systemTransworldSendResult,
 			IReadOnlyCollection<long> listPatNumsAsked)
 		{
@@ -268,6 +299,10 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 					stringBuilder.Append("\r\n\r\n");
 				}
 				stringBuilder.Append(string.Join("\r\n",listClinicProblems));
+			}
+			foreach(IGrouping<string,SystemTransworldSendOutcome> grouping in systemTransworldSendResult.Items.Where(x => x.Sent && !string.IsNullOrWhiteSpace(x.Note)).GroupBy(x => x.Note!.Trim())) {
+				stringBuilder.Append((stringBuilder.Length>0 ? "\r\n\r\n" : "")+grouping.Count().ToString(CultureInfo.InvariantCulture)+(grouping.Count()==1 ? " account was" : " accounts were")
+					+" sent to Transworld and must not be sent again. "+grouping.Key);
 			}
 			return new TransworldSendSummary(listPatNumsNotSent,stringBuilder.ToString());
 		}

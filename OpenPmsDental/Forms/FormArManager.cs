@@ -1461,18 +1461,40 @@ namespace OpenPmsDental {
 			}
 			string messageSend="";
 			bool isMaybeSent=false;
-			if(listPatNumsToSend.Count>0) {
+			bool isSentBeforeConfirmed=false;
+			while(listPatNumsToSend.Count>0) {
 				Cursor=Cursors.Default;
+				List<ProblemAccountsItem> listSentBefore=new List<ProblemAccountsItem>();
 				if(ProgramLinksL.TryRun(Lan.g(this,"Sending the accounts to Transworld..."),"Sending the accounts to Transworld",
-					x => x.SendTransworldPlacements(listPatNumsToSend,ProgramLinkRules.GetTransworldServiceType(serviceType.ToString())),
-					out SystemTransworldSendResult systemTransworldSendResult,out _,actionFailed:ex => isMaybeSent=ex.IsMaybeDone))
+					x => x.SendTransworldPlacements(listPatNumsToSend,ProgramLinkRules.GetTransworldServiceType(serviceType.ToString()),isSentBeforeConfirmed),
+					out SystemTransworldSendResult systemTransworldSendResult,out string errorSend,isQuiet:true,actionFailed:ex => {
+						isMaybeSent=ex.IsMaybeDone;
+						listSentBefore=ProgramLinkRules.GetSentBefore(ex,listPatNumsToSend);
+					}))
 				{
 					TransworldSendSummary transworldSendSummary=ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,listPatNumsToSend);
 					listFailedPatNums.AddRange(transworldSendSummary.PatNumsNotSent);
 					messageSend=transworldSendSummary.Message;
+					break;
 				}
-				else {
+				if(isSentBeforeConfirmed || listSentBefore.Count==0) {
+					MsgBox.Show(errorSend);
 					listFailedPatNums.AddRange(listPatNumsToSend);
+					break;
+				}
+				DialogResult dialogResultAgain=MessageBox.Show(this,ProgramLinkRules.GetSentBeforeText(listSentBefore,x => listPatAging.Find(y => y.PatNum==x).PatName,listPatNumsToSend.Count),"",
+					listPatNumsToSend.Count>listSentBefore.Count ? MessageBoxButtons.YesNoCancel : MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2);
+				if(dialogResultAgain==DialogResult.Cancel) {
+					return;
+				}
+				if(dialogResultAgain==DialogResult.Yes) {
+					isSentBeforeConfirmed=true;
+					continue;
+				}
+				listPatNumsToReselect.AddRange(listSentBefore.Select(x => x.PatNum));
+				listPatNumsToSend.RemoveAll(x => listSentBefore.Any(y => y.PatNum==x));
+				if(listPatNumsToSend.Count==0) {
+					return;
 				}
 			}
 			#endregion Send through the OpenPMS API

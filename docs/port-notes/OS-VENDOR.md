@@ -42,7 +42,7 @@ package built.
   statuses now** starts `checkPaySimpleAchPayments` and shows the run's summary when it ends (up to 90 seconds; otherwise Workflow, Runs);
   the payment window's **Check ACH status** calls `checkPaySimpleAchPayment`; the webhook review lists and deletes through the API.
   `PaySimpleAchStatusSync` moved to the API with its tests.
-- **Transworld:** the A/R Manager's **Send** calls `sendTransworldPlacements` and **Update Status** `updateTransworldAccountStatus`
+- **Transworld:** the A/R Manager's **Send** calls `sendTransworldPlacements` (with the question about accounts that were placed before, `sent_before`) and **Update Status** `updateTransworldAccountStatus`
   (`ArManager`); a payment plan for a placed account in the Account module sends the suspend message with `updateTransworldAccountStatus`
   (`SS`, `AccountModule`). The connection checks (opening the A/R Manager, before a send) test each clinic through the API; a host key
   refusal still offers Setup, SSH Host Keys. A refusal is known by the test's `FailureCode` `host_key_refused` (specification `bb690c5`,

@@ -51,6 +51,10 @@ namespace OpenPmsApi.Tests {
 		public FakeWorkflowApi? Workflow { get; set; }
 		public string AchSummary { get; set; }="Checked 3 ACH payments: 1 settled, 1 returned, 1 unchanged.";
 		public List<SystemTransworldPlacementRequest> ListPlacements { get; }=new List<SystemTransworldPlacementRequest>();
+		///<summary>The accounts whose latest message is a placement of today or of a file nobody knows the end of: the send asks about them.</summary>
+		public List<ProblemAccountsItem> ListSentBefore { get; }=new List<ProblemAccountsItem>();
+		///<summary>What still follows of a message that was sent, by PatNum.</summary>
+		public Dictionary<long,string> DictNotes { get; }=new Dictionary<long,string>();
 		public List<SystemTransworldStatusRequest> ListStatusUpdates { get; }=new List<SystemTransworldStatusRequest>();
 		///<summary>The guarantors Transworld does not take, with the reason.</summary>
 		public Dictionary<long,string> DictPatNumsRefused { get; }=new Dictionary<long,string>();
@@ -221,6 +225,12 @@ namespace OpenPmsApi.Tests {
 					ApiJson.Options)!;
 				ListPlacements.Add(systemTransworldPlacementRequest);
 				listPatNums=systemTransworldPlacementRequest.PatNums;
+				List<ProblemAccountsItem> listSentBefore=ListSentBefore.Where(x => listPatNums.Contains(x.PatNum)).ToList();
+				if(listSentBefore.Count>0 && systemTransworldPlacementRequest.Confirm?.Contains("sent_before")!=true) {
+					Problem problem=new Problem { Type="https://api.example.com/problems/confirm_required",Title="Accounts were sent before.",Status=409,Code="confirm_required",Reason="sent_before",
+						Accounts=listSentBefore };
+					return (409,JsonSerializer.Serialize(problem,ApiJson.Options),"","application/problem+json",false,false);
+				}
 			}
 			else {
 				SystemTransworldStatusRequest systemTransworldStatusRequest=JsonSerializer.Deserialize<SystemTransworldStatusRequest>(recordedRequest.Body,ApiJson.Options)!;
@@ -230,7 +240,8 @@ namespace OpenPmsApi.Tests {
 			SystemTransworldSendResult systemTransworldSendResult=new SystemTransworldSendResult();
 			foreach(long patNum in listPatNums) {
 				bool isRefused=DictPatNumsRefused.TryGetValue(patNum,out string? reason);
-				systemTransworldSendResult.Items.Add(new SystemTransworldSendOutcome { PatNum=patNum,Sent=!isRefused,Reason=isRefused ? reason : null });
+				systemTransworldSendResult.Items.Add(new SystemTransworldSendOutcome { PatNum=patNum,Sent=!isRefused,Reason=isRefused ? reason : null,
+					Note=!isRefused && DictNotes.TryGetValue(patNum,out string? note) ? note : null });
 			}
 			return FakeApiServer.Json(200,systemTransworldSendResult);
 		}

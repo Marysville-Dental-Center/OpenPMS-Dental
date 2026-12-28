@@ -5008,18 +5008,21 @@ namespace OpenPmsDental {
 				//Source AccountModule).
 				long patNumGuar=_family.Guarantor.PatNum;
 				msg="";
+				bool isSent=false;
 				if(ProgramLinksL.TryRun(Lan.g(this,"Suspending the account with Transworld..."),"Suspending the account with Transworld",
 					x => x.UpdateTransworldAccountStatus(new List<long> { patNumGuar },"SS",null,"AccountModule"),
 					out OpenPmsDentalBusiness.Api.SystemTransworldSendResult systemTransworldSendResult,out string error,isQuiet:true))
 				{
-					msg=OpenPmsDentalBusiness.Api.ProgramLinks.ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,
-						new List<long> { patNumGuar }).Message;
+					OpenPmsDentalBusiness.Api.ProgramLinks.TransworldSendSummary transworldSendSummary=OpenPmsDentalBusiness.Api.ProgramLinks.ProgramLinkRules.GetTransworldSendSummary(
+						systemTransworldSendResult,new List<long> { patNumGuar });
+					msg=transworldSendSummary.Message;
+					isSent=transworldSendSummary.PatNumsNotSent.Count==0;
 				}
 				else {
 					msg=error;
 				}
 				if(!string.IsNullOrEmpty(msg)) {
-					MessageBox.Show(this,msg+"\r\n"+Lan.g(this,"The account will have to be suspended manually using the A/R Manager or the TSI web portal."));
+					MessageBox.Show(this,msg+(isSent ? "" : "\r\n"+Lan.g(this,"The account will have to be suspended manually using the A/R Manager or the TSI web portal.")));
 				}
 			}
 		}
