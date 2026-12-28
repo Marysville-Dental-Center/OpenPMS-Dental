@@ -6546,7 +6546,6 @@ era-pay-procedure-on-a-claim-split-off-after-100.png	974x696	3be5dc0b0b23436942b
 era-pay-unclear-which-of-two-after-100.png	974x696	44488f944c5c1df5b0c3f8c3a32afa40d755837bc48f62a645d9631f04afaa94	G-ERA-PAY	c8c3dd225	2026-12-27
 era-pay-every-line-has-its-row-after-100.png	974x696	b6abd3d4c261a6434d7e834e69a8c980c52aa259c07f5da24282c7fdbe4bf309	G-ERA-PAY	c8c3dd225	2026-12-27
 private-fields-insurance-verification-list-after-100.png	1026x778	67b877a171ecdc2c04f32e0407faffbbf778b864164acddc9827811888102d71	G-PII-MASK	4fd0d3831	2026-12-27
-private-fields-outstanding-insurance-claims-after-100.png	1251x828	4e85100e84a28e2ea5be2270e27c76a86529c41988d9accd82e3afef5f200f3c	G-PII-MASK	4fd0d3831	2026-12-27
 private-fields-medlab-after-100.png	974x790	5e63ab6015efede9e7877180469a6e1709eceea663dcc5d02745544945f57046	G-PII-MASK	4fd0d3831	2026-12-27
 private-fields-infobutton-after-100.png	670x687	f008b840adad18f9388f0be30a86d12257f20f62961485c31d597c4c319eabf0	G-PII-MASK	4fd0d3831	2026-12-27
 private-fields-edit-screening-after-100.png	311x563	9732cbecaec13c3c47cda89c0261b7139931df08532e663dbddf496a3576ae3d	G-PII-MASK	4fd0d3831	2026-12-27
@@ -6574,7 +6573,6 @@ era-pay-procedure-on-a-claim-split-off-after-150.png	1461x1044	b449f914966abffd9
 era-pay-unclear-which-of-two-after-150.png	1461x1044	cf712a4972be5bfc79a0286c253b204dddb3ef735b34e62991456d252e88bdc4	G-ERA-PAY	c8c3dd225	2026-12-27
 era-pay-every-line-has-its-row-after-150.png	1461x1044	bdf427c0c5c495951fc7ebdf192b00107beca149b81ac3c8444d1f434998abc0	G-ERA-PAY	c8c3dd225	2026-12-27
 private-fields-insurance-verification-list-after-150.png	1539x1167	c3623ed1bc2a6c05ec1c0f11f4bdac044ff586437313a89eed5f072494cdd052	G-PII-MASK	4fd0d3831	2026-12-27
-private-fields-outstanding-insurance-claims-after-150.png	1876x1242	0976e9dd16fafdccb237958a08d5f00d3e26e4c0b17004949a850a9370a6138d	G-PII-MASK	4fd0d3831	2026-12-27
 private-fields-medlab-after-150.png	1461x1185	4d1d97dfa8252964de34b60de18b4c61b2d77c31c75b57704b81e84c7b3c254e	G-PII-MASK	4fd0d3831	2026-12-27
 private-fields-infobutton-after-150.png	1005x1030	5f1464693986b34f9c5ea0ece1304cb33aea165f144112ea5954bffd523cce19	G-PII-MASK	4fd0d3831	2026-12-27
 private-fields-edit-screening-after-150.png	466x844	29429521aa210b9d37fab7a1474e9d313d2a017633bfccae6b5c2e86537fd5c6	G-PII-MASK	4fd0d3831	2026-12-27
