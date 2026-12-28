@@ -98,6 +98,11 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual(5L,Get(",\"UserNum\":5").UserNum);
 			Assert.IsNull(Get("").UserNum);
+			CollectionAssert.AreEqual(new long[] { 3,4 },Get(",\"EmailAddressNums\":[3,4]").EmailAddressNums!.ToList());
+			Assert.AreEqual(0,Get(",\"EmailAddressNums\":[]").EmailAddressNums!.Count,"None of this user's, which is not the same as not known.");
+			foreach(string more in new[] { "",",\"EmailAddressNums\":null",",\"EmailAddressNums\":[3,\"4\"]",",\"EmailAddressNums\":["+string.Join(",",Enumerable.Repeat("3",401))+"]" }) {
+				Assert.IsNull(Get(more).EmailAddressNums,more);
+			}
 		}
 		#endregion
 
@@ -221,6 +226,23 @@ namespace OpenPmsApi.Tests {
 			//Where the answer has UserNums, a null in it is any user and never the caller alone.
 			Assert.IsTrue(OfUser(false,apiScreenScope.WithAnswer(null,null,null),6));
 			Assert.IsFalse(OfUser(false,apiScreenScope.WithAnswer(null,null,new long[] { 5 }),6));
+		}
+
+		///<summary>By: EmailAddressNum. An empty list in the event is none of the user's mailboxes; null is any.</summary>
+		[TestMethod]
+		public void AnEventOfAnEmail_IsComparedWithTheMailboxesAskedFor() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.EmailAddressNum,"emailmessage.*") });
+			ApiScreenScope apiScreenScope=new ApiScreenScope().WithRequest(emailAddressNums:new long[] { 3 });
+			bool Is(ApiScreenScope apiScreenScopeOne,params long[]? emailAddressNums) {
+				return apiChangedBy.IsConcerned(new ApiEvent { Type="emailmessage.created",EmailAddressNums=emailAddressNums },apiScreenScopeOne);
+			}
+			Assert.IsTrue(Is(apiScreenScope,2,3));
+			Assert.IsFalse(Is(apiScreenScope,2));
+			Assert.IsFalse(Is(apiScreenScope,new long[0]));
+			Assert.IsTrue(Is(apiScreenScope,null));
+			Assert.IsTrue(Is(_apiScreenScopeAll,2));
+			Assert.IsFalse(Is(_apiScreenScopeAll,new long[0]));
+			Assert.IsFalse(Is(apiScreenScope.WithAnswer(new long[] { 7 },null,null),2));
 		}
 
 		///<summary>With: the events' keys are enough, unless another entry needs the whole.</summary>

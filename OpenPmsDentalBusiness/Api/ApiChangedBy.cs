@@ -23,6 +23,8 @@ namespace OpenPmsDentalBusiness.Api {
 		UserNum,
 		///<summary>With the one record that the operation is about, by its key.</summary>
 		Key,
+		///<summary>With the mailboxes that were asked for.</summary>
+		EmailAddressNum,
 		///<summary>The specification says something that this program does not know: every event of these types concerns the screen.</summary>
 		Unknown
 	}
@@ -57,6 +59,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private Func<string,bool>? _funcIsPreferenceOn;
 		private long? _key;
 		private long? _userNumCaller;
+		private HashSet<long>? _hashSetEmailAddressNums;
 
 		public ApiScreenScope(IEnumerable<long>? patNums=null,DateTime? dateFirst=null,DateTime? dateLast=null,IEnumerable<long>? clinicNums=null,IEnumerable<long>? taskListNums=null) {
 			_hashSetPatNums=patNums?.ToHashSet();
@@ -67,13 +70,14 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The same with what else was asked. parameters: the names of all query parameters that are sent; null: not known, so each counts as sent. funcIsPreferenceOn: whether a yes-or-no preference is
-		///on now; null or an exception: it counts as on. key: the one record that the operation is about. userNumCaller: the signed-in user.</summary>
-		public ApiScreenScope WithRequest(IEnumerable<string>? parameters=null,Func<string,bool>? funcIsPreferenceOn=null,long? key=null,long? userNumCaller=null) {
+		///on now; null or an exception: it counts as on. key: the one record that the operation is about. userNumCaller: the signed-in user. emailAddressNums: the mailboxes; null: any.</summary>
+		public ApiScreenScope WithRequest(IEnumerable<string>? parameters=null,Func<string,bool>? funcIsPreferenceOn=null,long? key=null,long? userNumCaller=null,IEnumerable<long>? emailAddressNums=null) {
 			ApiScreenScope apiScreenScope=(ApiScreenScope)MemberwiseClone();
 			apiScreenScope._hashSetParameters=parameters?.ToHashSet(StringComparer.Ordinal);
 			apiScreenScope._funcIsPreferenceOn=funcIsPreferenceOn;
 			apiScreenScope._key=key;
 			apiScreenScope._userNumCaller=userNumCaller;
+			apiScreenScope._hashSetEmailAddressNums=emailAddressNums?.ToHashSet();
 			return apiScreenScope;
 		}
 
@@ -119,6 +123,11 @@ namespace OpenPmsDentalBusiness.Api {
 					return _hashSetTaskListNums==null || apiEvent.TaskListNums==null || apiEvent.TaskListNums.Any(_hashSetTaskListNums.Contains);
 				case ApiChangedByMember.Key:
 					return _key==null || apiEvent.Key==null || apiEvent.Key==_key;
+				case ApiChangedByMember.EmailAddressNum:
+					if(apiEvent.EmailAddressNums!=null && apiEvent.EmailAddressNums.Count==0) {
+						return false;//none of this user's mailboxes, so also when the screen's are not known
+					}
+					return _hashSetEmailAddressNums==null || apiEvent.EmailAddressNums==null || apiEvent.EmailAddressNums.Any(_hashSetEmailAddressNums.Contains);
 				case ApiChangedByMember.UserNum when isUserOfCaller:
 					return _userNumCaller==null || apiEvent.UserNum==null || apiEvent.UserNum==_userNumCaller;
 				case ApiChangedByMember.UserNum:
