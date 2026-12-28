@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness {
 				listProcTPTreatPlans = listProcTPTreatPlans
 				.OrderBy(x => x.ProcTPCur.ProcNumOrig)
 				.ThenByDescending(x => x.TreatPlanCur.DateTP)
-				.ThenBy(x => x.TreatPlanCur.TreatPlanNum)
+				.ThenByDescending(x => x.TreatPlanCur.TreatPlanNum)
 				.GroupBy(x => x.ProcTPCur.ProcNumOrig)
 				.Select(x => x.First())
 				.ToList();

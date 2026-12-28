@@ -11,8 +11,12 @@
 | 5 Treatment Finder: the family's amounts counted only the patients in the list | Everybody with the subscriber's insurance | `RpTreatmentFinder.GetFamInfo` | `TreatmentFinder_TheFamilysAmounts_...` |
 | 6 Presented Treatment Production, "All" users: hidden users and plans without a user were left out | "All" is no limit, as in Treatment Presentation Statistics; plans without a user show as "None" | `RpPresentedTreatmentProduction`, its window | `PresentedTreatmentProduction_AllUsers_...` |
 | 7 An end date before the start date: Treatment Finder left the end out, Procedures Not Billed showed an empty list with the dates of year 1 and year 9999 | Both say "End date cannot be before start date." The list stays as it was. Procedures Not Billed asks for a date that is missing; Treatment Finder still takes a missing date as no limit | `FormRpTreatmentFinder`, `FormRpProcNotBilledIns` | `TreatmentFinder_AnEndBeforeTheStart_...`, `ProceduresNotBilled_...` |
+| 8 Prescriptions: one whose provider is not in the database was left out | It is shown, with no provider | `RpPrescriptions` | `Prescriptions_...` |
+| 9 Procedure Codes, by category: sorted by the number of the category | In the order of the categories in Definitions, as in Production by Procedure | `RpProcCodes` | `ProcedureCodes_ByCategory_...` |
+| 10 Procedure Codes: the list of clinics had every clinic for a user who is limited to clinics | The clinics of the user, and "Default" for the fees of no clinic | `FormRpProcCodes` | `ClinicsOfAllTests.ProcedureCodesReport_...` |
+| 11 Presented Treatment Production and Treatment Presentation Statistics, a procedure on two treatment plans of the same date: the first had no rule, the second took the same plan for First and Last | First is the plan with the lowest number, Last the one with the highest, in both | `RpPresentedTreatmentProduction`, `RpTreatPlanPresentationStatistics` | `TwoPlansOfOneDate_...` |
 
-The tests are in `tests/BPROCTests/ReportBugsDbTests`.
+The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 
 What can differ for an office: the family amounts in Treatment Finder grow, so with "Amount remaining over" the list can get shorter; the totals of the two reports of presented treatment go up where there were capitation procedures, hidden
 users or plans without a user.

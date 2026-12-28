@@ -104,10 +104,10 @@ namespace OpenPmsDentalBusiness {
 				double netProd = grossProd - writeOffs + adjustments;
 				TreatPlan treatPlanCur;
 				if(isFirstPresenter) {
-					treatPlanCur = listSavedTreatPlans.Where(x => x.ListProcTPs.Any(y => y.ProcNumOrig==procCur.ProcNum)).OrderBy(x => x.DateTP).First();
+					treatPlanCur = listSavedTreatPlans.Where(x => x.ListProcTPs.Any(y => y.ProcNumOrig==procCur.ProcNum)).OrderBy(x => x.DateTP).ThenBy(x => x.TreatPlanNum).First();
 				}
 				else { //radioLastPresented
-					treatPlanCur = listSavedTreatPlans.Where(x => x.ListProcTPs.Any(y => y.ProcNumOrig==procCur.ProcNum)).OrderByDescending(x => x.DateTP).First();
+					treatPlanCur = listSavedTreatPlans.Where(x => x.ListProcTPs.Any(y => y.ProcNumOrig==procCur.ProcNum)).OrderByDescending(x => x.DateTP).ThenByDescending(x => x.TreatPlanNum).First();
 				}
 				Userod userPresenter;
 				if(isPresenter) {

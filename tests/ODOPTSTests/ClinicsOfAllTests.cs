@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Reflection;
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -140,6 +141,30 @@ namespace ODOPTSTests {
 			Assert.AreEqual("own",Read(_userodLimited,true,x => x.ClinicNumSelected=_clinicOwn.ClinicNum,x => x.ListClinicNumsToShow));
 			Assert.AreEqual(Read(_userodWas,true,x => x.IsAllSelected=true,x => x.ListClinicNumsSelected),Read(_userodWas,true,x => x.IsAllSelected=true,x => x.ListClinicNumsToShow),
 				"The same as before for everybody else.");
+		}
+
+		[TestMethod]
+		public void ProcedureCodesReport_OffersTheUsersClinics_AndNoClinic() {
+			string Read(Userod userod) {
+				List<string> listTexts=new List<string>();
+				Security.CurUser=userod;
+				try {
+					SetupBugKit.RunSta(() => {
+						using FormRpProcCodes formRpProcCodes=new FormRpProcCodes();
+						BindingFlags bindingFlags=BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+						typeof(FormRpProcCodes).GetMethod("FormRpProcCodes_Load",bindingFlags)!.Invoke(formRpProcCodes,new object?[] { null,EventArgs.Empty });
+						OpenPmsDental.UI.ListBox listBoxClinics=(OpenPmsDental.UI.ListBox)typeof(FormRpProcCodes).GetField("listBoxClinics",bindingFlags)!.GetValue(formRpProcCodes)!;
+						listTexts.AddRange(Enumerable.Range(0,listBoxClinics.Items.Count).Select(x => listBoxClinics.Items.GetTextShowingAt(x)));
+					});
+				}
+				finally {
+					Security.CurUser=_userodWas;
+				}
+				Assert.AreEqual("Default",listTexts[0]);
+				return string.Join(" ",new[] { _clinicOwn,_clinicHidden,_clinicOther }.Where(x => listTexts.Contains(x.Abbr)).Select(x => x==_clinicOwn ? "own" : x==_clinicOther ? "other" : "hidden"));
+			}
+			Assert.AreEqual("own",Read(_userodLimited));
+			Assert.AreEqual("own other",Read(_userodWas));
 		}
 		#endregion What All stands for
 

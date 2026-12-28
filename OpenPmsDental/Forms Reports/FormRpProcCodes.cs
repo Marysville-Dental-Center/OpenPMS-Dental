@@ -24,7 +24,7 @@ namespace OpenPmsDental{
 			listBoxFeeSched.SelectedIndex=0;	
 			listBoxClinics.Items.Add(Lan.g(this,"Default"));
 			if(PrefC.HasClinicsEnabled) {
-				listBoxClinics.Items.AddList(Clinics.GetDeepCopy(true),x =>x.Abbr);
+				listBoxClinics.Items.AddList(Clinics.GetForUserod(Security.CurUser),x =>x.Abbr);
 			}
 			listBoxClinics.SelectedIndex=0;
 			listBoxProviders.Items.Add(Lan.g(this,"Default"));

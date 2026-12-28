@@ -12,9 +12,9 @@ So one operation, **`runReport`**, is enough, with a catalogue that says for eac
 
 ## Published since
 
-The parts below say what was needed when both were compared. This is what the specification says since (main at `72da178`, 2026-12-27), compared with them; where the two differ, this section holds.
+The parts below say what was needed when both were compared. This is what the specification says since (main at `fb55c417`, 2026-12-27), compared with them; where the two differ, this section holds.
 
-**The form is there:** `listReportDefinitions`, `runReport`, `getReportRun`, `listReportRunRows` and `cancelReportRun`, with three definitions: Payments, Aging of A/R and Outstanding Insurance Claims. Their choices, columns, orders and sums were held against the three windows and agree. The other reports of sections 8 to 12 come as entries, and each is compared when it is written.
+**The form is there:** `listReportDefinitions`, `runReport`, `getReportRun`, `listReportRunRows` and `cancelReportRun`, first with three definitions: Payments, Aging of A/R and Outstanding Insurance Claims. Their choices, columns, orders and sums were held against the three windows and agree. The other reports of sections 8 to 12 come as entries in batches, and each is compared when it is written.
 
 | | In the specification | What the program takes from it, or does |
 |---|---|---|
@@ -27,6 +27,24 @@ The parts below say what was needed when both were compared. This is what the sp
 | Section 5, one window with several entries | an entry's `Only` says what may be chosen with it alone | below |
 | Section 5, the Audit Trail | `IsLogged`: one line for each run, none with `PatNums` | writes no line itself for a report by the form |
 | Kinds, choices and cuts that are new | a client must accept what it does not know | leaves such an option out |
+
+**The first twelve reports as entries:** Incomplete Procedure Notes, Patient Portion Uncollected, Patient Notes, Prescriptions, Presented Treatment Production, Treatment Presentation Statistics, Procedures Overpaid, Procedure Codes, Procedures, Procedures Not Billed to Insurance, Production by Procedure and Treatment Finder.
+Held against the code of the windows; not run against the service. What was settled with them ([BUGS-REPORTS](BUGS-REPORTS.md) has the program's part):
+
+| Report | Rule |
+|---|---|
+| Patient Notes, Prescriptions, Procedures, Production by Procedure | % and _ in `Text` stand for any text and any character, as in the program |
+| Presented Treatment Production, Treatment Presentation Statistics | two plans of the same date: First is the lowest `TreatPlanNum`, Last the highest. The program does the same now |
+| Prescriptions | one whose provider is not in the database is shown, `ProvNum` null. The program shows it too now |
+| Procedure Codes, by category | in the order of Definitions (`CategoryOrder`), as Production by Procedure. The program too now |
+| Procedure Codes, `FeeClinicNum` | a clinic that is not the user's is 403 `clinic_restricted`; 0, the fees of no clinic, is open to all. The window offers just these |
+| Procedures Not Billed to Insurance | the program leaves out the Canadian lab codes when Windows is set to a Canadian region. Open: perhaps a choice that the program sends then |
+| Treatment Finder, "Amount remaining over" | the maximum less what is used; what is pending is not taken off. So Open Dental's manual describes it |
+
+For the build of the windows:
+
+- **Incomplete Procedure Notes and Patient Portion Uncollected** show the patient's name without the middle initial today; the service's name has it.
+- **Patient Notes, Patients - Raw and Referrals - Raw** open in the query window, with their SQL in it. Patient Notes needs a list of its own then, for the raw ones see section 10.
 
 **The entries of Production and Income,** as the window has them (FRM `OpenReportHelper`, FR `FormRpProdInc`). Five of them run at once and close; only More Options lets the user choose:
 

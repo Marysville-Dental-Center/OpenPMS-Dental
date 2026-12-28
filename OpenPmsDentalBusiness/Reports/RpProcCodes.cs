@@ -22,17 +22,17 @@ namespace OpenPmsDentalBusiness {
 			retVal.Columns.Add(new DataColumn("Desc"));
 			retVal.Columns.Add(new DataColumn("Abbr"));
 			retVal.Columns.Add(new DataColumn("Fee"));
+			List<Def> listDefs=Defs.GetDefsNoCache(DefCat.ProcCodeCats);
 			List<ProcedureCode> listProcCodes=new List<ProcedureCode>();
 			if(isCategories) {
 				Def[][] arrayDefs=ReportsComplex.RunFuncOnReportServer(() => Defs.GetArrayShortNoCache());
 				listProcCodes=ReportsComplex.RunFuncOnReportServer(() => ProcedureCodes.GetProcList(arrayDefs))
-					.OrderBy(x => x.ProcCat).ThenBy(x => x.ProcCode).ToList(); //Ordered by category
+					.OrderBy(x => listDefs.FirstOrDefault(y => y.DefNum==x.ProcCat)?.ItemOrder??0).ThenBy(x => x.ProcCat).ThenBy(x => x.ProcCode).ToList(); //In the order of the categories in Definitions
 			}
 			else {
 				listProcCodes=ReportsComplex.RunFuncOnReportServer(() => ProcedureCodes.GetAllCodes()); //Ordered by ProcCode, used for the non-category version of the report if they want blanks.
 			}
 			bool isFound;
-			List<Def> listDefs=Defs.GetDefsNoCache(DefCat.ProcCodeCats);
 			for(int i=0;i<listProcCodes.Count;i++){
 				isFound=false;
 				DataRow row=retVal.NewRow();

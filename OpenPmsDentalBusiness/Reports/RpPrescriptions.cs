@@ -12,8 +12,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			string query="SELECT CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),"+
 				"' '),patient.MiddleI),rxpat.rxdate,"
-				+"rxpat.drug,rxpat.sig,rxpat.disp,provider.abbr FROM patient,rxpat,provider "
-				+"WHERE patient.patnum=rxpat.patnum AND provider.provnum=rxpat.provnum ";
+				+"rxpat.drug,rxpat.sig,rxpat.disp,provider.abbr FROM rxpat "
+				+"INNER JOIN patient ON patient.patnum=rxpat.patnum "
+				+"LEFT JOIN provider ON provider.provnum=rxpat.provnum "//a prescription whose provider is not in the database is shown too
+				+"WHERE TRUE ";
 			if(isRadioPatient){
 				query+="AND patient.lname like '"+POut.String(inputText)+"%'"
 	        +" ORDER BY patient.lname,patient.fname,rxpat.rxdate";		

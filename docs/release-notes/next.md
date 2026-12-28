@@ -950,6 +950,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Treatment Presentation Statistics, net:** the write-off of a completed capitation procedure is taken off once, not twice.
 - **Presented Treatment Production, "All" users,** has hidden users and treatment plans without a user too, as Treatment Presentation Statistics does. The total was too low.
 - **Incomplete Procedure Notes:** with "Include procedures with no notes", a broken or cancelled appointment whose note has a prompt with a space in its name is listed.
+- **Prescriptions:** a prescription whose provider is no longer in the database is shown, with no provider. It was left out.
+- **Procedure Codes, by category,** follows the order of the categories in Definitions, as Production by Procedure does. For a user who is limited to clinics, the window offers their clinics.
+- **Presented Treatment Production and Treatment Presentation Statistics:** when a procedure is on two treatment plans of the same date, "First" is the plan that was made first and "Last" the one made last, in both reports.
 
 ### Time cards and accounting
 

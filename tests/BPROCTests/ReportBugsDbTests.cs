@@ -126,7 +126,57 @@ namespace BPROCTests {
 			}
 		}
 
+		[TestMethod]
+		public void Prescriptions_OneWhoseProviderIsNotThere_IsShown() {
+			string lName=Unique("Test");
+			Patient patient=PatientT.CreatePatient(lName:lName);
+			RxPats.Insert(new RxPat { PatNum=patient.PatNum,RxDate=DATE,Drug=lName+" drug",ProvNum=PrefC.GetLong(PrefName.PracticeDefaultProv) });
+			RxPats.Insert(new RxPat { PatNum=patient.PatNum,RxDate=DATE.AddDays(1),Drug=lName+" drug",ProvNum=999999999 });
+			foreach(DataTable table in new[] { RpPrescriptions.GetPrescriptionTable(true,lName),RpPrescriptions.GetPrescriptionTable(false,lName) }) {
+				Assert.AreEqual(2,table.Rows.Count);
+				Assert.AreNotEqual("",table.Rows[0]["abbr"].ToString());
+				Assert.AreEqual("",table.Rows[1]["abbr"].ToString());
+			}
+		}
+
+		[TestMethod]
+		public void ProcedureCodes_ByCategory_InTheOrderOfDefinitions() {
+			string code=Unique("Z").Substring(0,8);
+			Def defLast=DefT.CreateDefinition(DefCat.ProcCodeCats,Unique("Last "));
+			Def defFirst=DefT.CreateDefinition(DefCat.ProcCodeCats,Unique("First "));
+			defLast.ItemOrder=9001;
+			defFirst.ItemOrder=9000;
+			Defs.Update(defLast);
+			Defs.Update(defFirst);
+			Defs.RefreshCache();
+			ProcedureCodeT.CreateProcCode(code+"1",procCat:defLast.DefNum);
+			ProcedureCodeT.CreateProcCode(code+"3",procCat:defFirst.DefNum);
+			ProcedureCodeT.CreateProcCode(code+"2",procCat:defFirst.DefNum);
+			long feeSchedNum=FeeSchedT.CreateFeeSched(FeeScheduleType.Normal,code);
+			CollectionAssert.AreEqual(new[] { code+"2",code+"3",code+"1" },
+				RpProcCodes.GetData(feeSchedNum,0,0,true,true).Select().Select(x => x["Code"].ToString()).Where(x => x.StartsWith(code)).ToArray());
+		}
+
 		#region Presented treatment
+		[TestMethod]
+		public void TwoPlansOfOneDate_FirstIsTheOlderOne_AndLastTheNewerOne() {
+			Patient patient=PatientT.CreatePatient();
+			Userod userodFirst=UserodT.CreateUser();
+			Userod userodLast=UserodT.CreateUser();
+			Procedure procedure=CreatePresented(patient,userodFirst.UserNum,100);
+			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Saved",new List<Procedure> { procedure },TreatPlanStatus.Saved);
+			treatPlan.DateTP=DATE;
+			treatPlan.UserNumPresenter=userodLast.UserNum;
+			TreatPlans.Update(treatPlan);
+			foreach(bool isFirst in new[] { true,false }) {
+				string presenter=isFirst ? userodFirst.UserName : userodLast.UserName;
+				Assert.AreEqual(presenter,RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(DATE,DATE,new List<long>(),true,false,true,isFirst,true,
+					new List<long>(),true).Rows[0]["Presenter"],"production, first "+isFirst);
+				Assert.AreEqual(presenter,RpTreatPlanPresentationStatistics.GetTreatPlanPresentationStatistics(DATE,DATE,isFirst,true,false,true,true,true,new List<long>(),
+					new List<long>()).Rows[0]["Presenter"],"statistics, first "+isFirst);
+			}
+		}
+
 		///<summary>A completed procedure on a saved plan that the user presented, both on DATE.</summary>
 		private static Procedure CreatePresented(Patient patient,long userNum,double fee) {
 			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",fee,DATE);
