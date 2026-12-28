@@ -150,6 +150,12 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>The entries here are all of the transaction 1, which another class's test may get for its own.</summary>
+		[TestCleanup]
+		public void TestCleanup() {
+			ClearAccounts();
+		}
+
 		private static void ClearAccounts() {
 			DataCore.NonQ("DELETE FROM journalentry");
 			DataCore.NonQ("DELETE FROM account");
