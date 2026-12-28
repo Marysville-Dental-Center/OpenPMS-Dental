@@ -277,7 +277,7 @@ Ten sources, each a statement with sums by day, provider and clinic (completed p
 | Broken Appointments | by procedure | completed `D9986`, `D9987` or both; the fee of one unit, as in the report | `ProcDate` |
 | | by appointment | the status Broken; only the dentist's `ProvNum`, not the hygienist | `AptDateTime` |
 | | by adjustment | one additive type | `AdjDate` |
-| New Patients | the first completed procedure, but for `D9986` and `D9987` | 1, for that procedure's provider and clinic. For one provider it is the first procedure with that provider | `ProcDate` |
+| New Patients | the first completed procedure, but for `D9986` and `D9987` | 1, for that procedure's provider and clinic. For one provider: whose first procedure of all is with that provider, so the providers together are the practice | `ProcDate` |
 | A/R | aging | the balance of all families at the end of a month, the insurance estimate not taken off; no provider and no clinic | the month's last day |
 
 Three things stay as they are:

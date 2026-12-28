@@ -6,10 +6,7 @@ namespace OpenPmsDentalGraph.Cache {
 	public class DashboardCacheNewPatient:DashboardCacheWithQuery<NewPatient> {
 		protected override string GetCommand(DashboardFilter filter) {
 			string where="ProcStatus="+POut.Int((int)ProcStat.C);
-			if(filter.UseProvFilter) {
-				where+=" AND ProvNum="+POut.Long(filter.ProvNum);
-			}
-			//The clinic and the provider are those of the patient's first procedure.
+			//The clinic and the provider are those of the patient's first procedure in the practice.
 			string cmd=
 				"SELECT PatNum, MIN(ProcDate) FirstProc, "
 				+"SUBSTRING_INDEX(GROUP_CONCAT(ClinicNum ORDER BY ProcDate,ProcNum),',',1) ClinicNum, "
@@ -19,6 +16,9 @@ namespace OpenPmsDentalGraph.Cache {
 												+"AND procedurecode.ProcCode NOT IN ('D9986','D9987') "
 				+"WHERE "+where+" "
 				+"GROUP BY PatNum";
+			if(filter.UseProvFilter) {//Applied to the result: who saw another provider first is no new patient of this one.
+				cmd="SELECT * FROM ("+cmd+") firstproc WHERE firstproc.ProvNum="+POut.Long(filter.ProvNum);
+			}
 			return cmd;
 		}
 

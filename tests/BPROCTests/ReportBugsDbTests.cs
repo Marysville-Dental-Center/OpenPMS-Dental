@@ -976,6 +976,9 @@ namespace BPROCTests {
 				Assert.AreEqual(provNumFirst,PIn.Long(row["ProvNum"].ToString()),"provider");
 				Assert.AreEqual(clinicFirst.ClinicNum,PIn.Long(row["ClinicNum"].ToString()),"clinic");
 			}
+			//for one provider: who saw somebody else first is not new again, so the providers together are the practice
+			Assert.AreEqual(2,GetGraphRows(new DashboardCacheNewPatient(),new DashboardFilter { UseDateFilter=false,UseProvFilter=true,ProvNum=provNumFirst }).Length);
+			Assert.AreEqual(0,GetGraphRows(new DashboardCacheNewPatient(),new DashboardFilter { UseDateFilter=false,UseProvFilter=true,ProvNum=provNumLater }).Length);
 		}
 
 		[TestMethod]
