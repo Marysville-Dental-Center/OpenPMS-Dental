@@ -314,7 +314,9 @@ namespace ApiTrialTests {
 						listAnswers.Add(requestRecorder.SendFirst(apiOperation,path,body,ApiConnection.GetSession().GetAccessToken(),refusalTries.UriBase));
 						continue;
 					}
-					requestRecorder.SendRefused(apiOperation,path,"",body,refusalByHand.Rights??RefusalRights.AllBut(apiOperation.Permission),refusalByHand.MustBeDone);
+					//With the ETag of now, the right alone can refuse it.
+					string eTag=apiOperation.RequiresIfMatch ? requestRecorder.ReadFor(path,ApiConnection.GetSession().GetAccessToken(),refusalTries.UriBase).ETag : "";
+					requestRecorder.SendRefused(apiOperation,path,eTag,body,refusalByHand.Rights??RefusalRights.AllBut(apiOperation.Permission),refusalByHand.MustBeDone);
 				}
 				requestRecorder.ThrowIfRefused();
 			}
