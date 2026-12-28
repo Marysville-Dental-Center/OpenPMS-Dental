@@ -396,6 +396,14 @@ namespace OpenPmsDental {
 			ReadRecorded();
 		}
 
+		///<summary>A payment was written of an earlier approval (CardApprovalL.AskOpenRouted): when it is the one in this window, the window shows it as it is stored now.</summary>
+		private void TakeSaved(long payNum) {
+			if(payNum!=0 && payNum==_payment.PayNum) {
+				_payNumToRead=payNum;
+				ReadRecorded();
+			}
+		}
+
 		private bool ReadRecorded() {
 			if(_payNumToRead==0) {
 				return true;

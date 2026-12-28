@@ -211,6 +211,11 @@ namespace OpenPmsDental {
 			ShowRead(cardListRead,CardListNames.Read(cardListRead.ListRows),problem,key,CardResultsKept.GetKept().Exists(x => !x.IsRefused));
 		}
 
+		///<summary>The names for one transaction that is asked about elsewhere: CardApprovalL, before another card is run.</summary>
+		internal static CardListNames ReadNames(CardTransaction cardTransaction) {
+			return CardListNames.Read(new List<CardRow> { new CardRow(cardTransaction) });
+		}
+
 		///<summary>Shows what was read. isAnswerKept: this computer keeps an answer that the server doesn't have and hasn't refused.</summary>
 		private void ShowRead(CardListRead cardListRead,CardListNames cardListNames,string problem,(CardRowKind kind,long num)? key,bool isAnswerKept) {
 			_cardListRead=cardListRead;

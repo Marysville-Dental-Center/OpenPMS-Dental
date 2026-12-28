@@ -21,7 +21,7 @@ namespace OpenPmsDental {
 		///<summary>Tests only: a patient's name without a database.</summary>
 		public static Func<long,string>? FuncGetNameOverride;
 
-		private static DialogResult Show(IWin32Window? owner,string text,MessageBoxButtons messageBoxButtons=MessageBoxButtons.OK) {
+		internal static DialogResult Show(IWin32Window? owner,string text,MessageBoxButtons messageBoxButtons=MessageBoxButtons.OK) {
 			return FuncShowOverride!=null ? FuncShowOverride(text,messageBoxButtons) : MessageBox.Show(owner,text,"",messageBoxButtons);
 		}
 
@@ -74,7 +74,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private static string GetName(long patNum) {
+		internal static string GetName(long patNum) {
 			return patNum==0 ? "" : FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
 		}
 

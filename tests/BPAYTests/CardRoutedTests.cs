@@ -121,7 +121,7 @@ namespace BPAYTests {
 					},() => countWhenAsked=countWhenAsked<0 ? kit.Server.GetRequests().Count : countWhenAsked);
 					string messages=processor+"\n"+string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
 					if(processor!="X-Charge") {//a program of its own: it can't be asked
-						Assert.AreEqual(2,countWhenAsked,"Started and marked as sent before the processor is asked. "+messages);
+						Assert.AreEqual(3,countWhenAsked,"Earlier approvals asked about, started and marked as sent before the processor is asked. "+messages);
 					}
 					JsonObject bodyStart=GetBodies(kit,"/Start").Single();
 					Assert.AreEqual("Sale",(string?)bodyStart["Kind"],messages);
@@ -265,6 +265,28 @@ namespace BPAYTests {
 					Assert.IsTrue(listMessages.Any(x => x.Contains("A transaction of this amount is still open.") && x.Contains("The card was not run.")),messages);
 					Assert.AreEqual(0,countSent,messages);
 					Assert.IsFalse(System.IO.File.Exists(System.IO.Path.Combine(_folder,"ran.txt")),messages);
+					Assert.AreEqual(0,kit.GetPayments().Count,messages);
+				});
+			}
+		}
+
+		///<summary>An approval of a day before has no payment: it is asked about first, as without the API, and Cancel runs no card. Nothing asked before.</summary>
+		[TestMethod]
+		public void Routed_AnEarlierApprovalWithoutAPayment_IsAskedAbout_BeforeACardIsRun() {
+			foreach(string processor in new[] { "PayConnect","PaySimple","X-Charge","Global Payments V1" }) {
+				Patient patient=BPayDb.CreatePatient("Earlier");
+				Action<FormPayment> action=SetUpEveryProcessor(patient)[processor];
+				WithApi(kit => {
+					int countSent=0;
+					kit.Api.Documents["/cardtransactions/OpenApprovals"]=new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["CardTransactionNum"]=12,["Reference"]="OP12",["Kind"]="Sale",
+						["Source"]="PayConnect",["State"]="Approved",["AccountState"]="NeedsPerson",["PatNum"]=patient.PatNum,["ClinicNum"]=0,["Amount"]=50,["AmountApproved"]=50,["TransactionID"]="EARLIER-1",
+						["ComputerName"]="WORKSTATION-1",["UserNum"]=7,["PayNum"]=null,["DateTimeStarted"]="2026-12-20T12:00:00Z",["DateTimeResult"]="2026-12-20T12:01:00Z" }) };
+					List<string> listMessages=Sell(patient,action,x => { },() => countSent++,x => x.Contains("EARLIER-1") ? DialogResult.Cancel : (DialogResult?)null);
+					string messages=processor+"\n"+string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					Assert.AreEqual(1,listMessages.Count(x => x.Contains("EARLIER-1")),messages);
+					Assert.AreEqual(0,countSent,messages);
+					Assert.IsFalse(System.IO.File.Exists(System.IO.Path.Combine(_folder,"ran.txt")),messages);
+					Assert.AreEqual(0,GetBodies(kit,"/Start").Count,messages);
 					Assert.AreEqual(0,kit.GetPayments().Count,messages);
 				});
 			}

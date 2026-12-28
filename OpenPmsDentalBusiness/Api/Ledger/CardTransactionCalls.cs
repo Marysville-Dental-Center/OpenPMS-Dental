@@ -5,6 +5,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using CodeBase;
@@ -129,7 +130,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Another of the same amount waits for its answer, or nobody knows it: the refusal names it.</summary>
 		public const string CodeOpen="card_transaction_open";
 		public const string AccountStateNeedsPerson="NeedsPerson";
-		private const string CodeState="card_transaction_state";
+		///<summary>Approved, and being written; or that write stopped.</summary>
+		public const string AccountStateUnfinished="Unfinished";
+		///<summary>Settle: it does not take that answer (any more).</summary>
+		public const string CodeState="card_transaction_state";
 
 		///<summary>Asks whether the card may be run, and says that it is now being sent. Throws ApiException, ApiConfirmDeclinedException for a No: the card company was not asked then, and must not be.
 		///</summary>
@@ -379,11 +383,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				.GroupBy(x => (x.Source,string.IsNullOrEmpty(x.TransactionID) ? x.Reference : x.TransactionID)).Select(x => x.First()).ToList();
 		}
 
+		///<summary>The patient's approvals of the last 30 days (CardApproval.DAYS_OFFERED) that are on no payment, oldest first, whatever clinic they are of: what is asked about before another card is
+		///run. Throws ApiException when the API can't say, so that nobody takes no answer for none. A charge that was voided since is not one.</summary>
+		public static List<CardTransaction> GetOpenApprovals(long patNum) {
+			if(patNum==0) {
+				return new List<CardTransaction>();
+			}
+			return LedgerCalls.Read<OpenCardApprovals>(ApiOperations.ListOpenCardApprovals,null,("PatNum",patNum.ToString(CultureInfo.InvariantCulture))).Value!.Items
+				.Where(x => x.VoidedByTransactionNum==null || x.Kind==CardKinds.Void).OrderBy(x => x.DateTimeResult??x.DateTimeStarted).ThenBy(x => x.CardTransactionNum).ToList();
+		}
+
 		#region Settle
 		public const string SettleCharged="Charged";
 		public const string SettleNotCharged="NotCharged";
 		public const string SettleLink="Link";
 		public const string SettleWrite="Write";
+		///<summary>An approval that is taken care of in another way: nothing is written, and nobody is asked about it again.</summary>
+		public const string SettleNoPayment="NoPayment";
 		public const string SettleClose=LedgerCalls.SettleClose;
 
 		///<summary>What a person found at the card company about a transaction whose answer is not known, or decides about an approval that needs one. saved: the window's row. transactionID and

@@ -435,6 +435,12 @@ Staff read the same words either way (`CardRunL.GetNotRecordedText`): "The card 
 **The same amount twice in a day** (owner, 2026-12-24: "Yes, always ask"; [owner-questions.md](../decisions/owner-questions.md#card-charges-and-eobs-2026-12-24)). Before a sale by any card company, when the patient has a
 completed card payment of exactly that amount dated today, from any of them: "This patient already has a card payment of this amount today. Charge again?" (409 `question`, `same_amount_today`). One question,
 never a refusal; not for a refund, a void, an authorization, an insurer's card or a recurring charge, which has a rule of its own. The payment the sale is started from doesn't count.
+**Asked before a card is run** (`CardApprovalL.AskOpenRouted`): with the ledger's calls on, Edit Payment asks `listOpenCardApprovals` for the patient before a card is charged, refunded or voided, and shows what it finds in the words
+of the program's own list: save it now, or it is taken care of. The service answers with the approvals of the last 30 days (from midnight in the practice's time) that no payment has, of every clinic. Whoever gets one in the list may settle it. Yes has the payment written (`Write`), and with "taken care of"
+the approval is settled with `NoPayment`. When `PossiblePayNum` names a payment that may be it, also one typed by hand with the company's number and another amount, the question names that payment, and both amounts when they
+differ; Yes opens the settle window, where a person links it (`Link`) or has one written after all. After 409 `card_transaction_state` somebody has answered otherwise: that is said, and the list is read and asked about again. Without an answer of the API no card is run, as without the database today. Edit Payment's voids and the voids and refunds of the payment portal's payments ask too.
+Not offered: an authorization, a card that was only saved, an insurer's card, the charge of a payment that was deleted later, and a sale that has been voided since.
+
 **A late approval** (after `NotCharged`, or after the window gave up) always makes the attempt `Approved` and raises an alert. A payment of that patient and amount, dated from the attempt's day on, that belongs to
 no other card transaction: none is written, the alert names it, and a person links the charge to it or has it written. A payment that belongs to **another** attempt is no reason to write none: the card was
 charged twice, and both are written. No such payment: it is written. The alert stays until a person closes it.

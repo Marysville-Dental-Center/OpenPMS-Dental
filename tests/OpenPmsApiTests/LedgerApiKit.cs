@@ -302,6 +302,7 @@ namespace OpenPmsApi.Tests {
 		public void ServeCards(Action<JsonObject>? actionRecorded=null,Action? actionSend=null) {
 			Dictionary<long,JsonObject> dictDrafts=new Dictionary<long,JsonObject>();
 			Api.Documents["/cardtransactions"]=new JsonObject { ["Items"]=new JsonArray() };
+			Api.Documents["/cardtransactions/OpenApprovals"]=new JsonObject { ["Items"]=new JsonArray() };//asked before every card that is run
 			Api.Serve(ApiOperations.StartCardTransaction,call => {
 				long cardTransactionNum=Api.NextKey();
 				JsonObject jsonObject=new JsonObject { ["CardTransactionNum"]=cardTransactionNum,["Reference"]="OP"+cardTransactionNum.ToString(CultureInfo.InvariantCulture),["State"]="Prepared",

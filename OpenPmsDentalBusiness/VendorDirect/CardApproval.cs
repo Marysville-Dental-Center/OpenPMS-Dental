@@ -9,6 +9,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 
 namespace OpenPmsDentalBusiness.VendorDirect {
 	///<summary>One approved sale, refund or void. An authorization moves no money and is not one.</summary>
@@ -70,6 +72,14 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			IsInsurers=isInsurers;
 			_isWritten=isWritten;
 			Answer=MakeAnswer();
+		}
+
+		///<summary>One that the OpenPMS API keeps, to be asked about in the same words.</summary>
+		public static CardApproval FromCardTransaction(CardTransaction cardTransaction) {
+			CreditCardSource creditCardSource=Enum.TryParse(cardTransaction.Source,out CreditCardSource source) ? source : CreditCardSource.None;
+			string kind=cardTransaction.Kind==CardKinds.Void ? KindVoid : cardTransaction.Kind==CardKinds.Refund ? KindRefund : KindSale;
+			return new CardApproval(creditCardSource,kind,cardTransaction.AmountApproved??cardTransaction.Amount??0,cardTransaction.TransactionID,cardTransaction.PatNum??0,cardTransaction.PayNum??0,
+				isOfPayment:kind==KindVoid,isWritten:true) { DateTimeApproved=PracticeClock.FromApi(cardTransaction.DateTimeResult??cardTransaction.DateTimeStarted) };
 		}
 
 		public static string GetProcessor(CreditCardSource creditCardSource) {

@@ -71,7 +71,7 @@ namespace OpenPmsDental {
 					+Lan.g(owner,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 					owner.Cursor=Cursors.Default;
-					if(VoidXWebRouted(owner,patNum,responseNum,PIn.Long(dataRow["PaymentNum"].ToString()),payNote)) {
+					if(CardApprovalL.AskOpenGivenBack(owner,patNum) && VoidXWebRouted(owner,patNum,responseNum,PIn.Long(dataRow["PaymentNum"].ToString()),payNote)) {
 						MsgBox.Show(owner,"Void successful");
 						return true;
 					}
@@ -200,7 +200,7 @@ namespace OpenPmsDental {
 				formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment?.ClinicNum??0,x) { PatNum=patNum,OriginalPayNum=payment?.PayNum??0,
 					CreditCardNum=listCreditCards[0].CreditCardNum };
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer
-					if(formXWeb.ShowDialog()==DialogResult.OK) {
+					if(CardApprovalL.AskOpenGivenBack(owner,patNum) && formXWeb.ShowDialog()==DialogResult.OK) {
 						return true;
 					}
 					return false;

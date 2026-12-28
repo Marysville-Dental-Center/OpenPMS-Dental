@@ -38,6 +38,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperations.RunLedgerMaintenanceCheck,ApiOperations.DetachInvalidPayPlanPayments,ApiOperations.MoveConversionIncomeTransfers,
 			//saved cards and card transactions, X-Charge's report; the terminals are plain rows
 			ApiOperations.StartCardTransaction,ApiOperations.SendCardTransaction,ApiOperations.RecordCardTransactionResult,ApiOperations.SettleCardTransaction,ApiOperations.GetCardTransaction,
+			ApiOperations.ListOpenCardApprovals,
 			ApiOperations.ListCardTransactions,ApiOperations.GetCreditCard,ApiOperations.CreateCreditCard,ApiOperations.UpdateCreditCard,ApiOperations.DeleteCreditCard,ApiOperations.MoveCreditCard,
 			ApiOperations.SetCreditCardOrder,ApiOperations.SetDefaultCardProcedures,ApiOperations.ImportXChargeTransactions,ApiOperations.OpenCareCreditPage,
 		};

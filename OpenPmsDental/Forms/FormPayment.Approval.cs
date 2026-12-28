@@ -237,8 +237,11 @@ namespace OpenPmsDental {
 
 		///<summary>Before a card is run from this window. False: none may be run now.</summary>
 		private bool IsCardRunAllowed() {
-			if(LedgerCalls.IsOn() || IsInsurersCard()) {//through the API: StartCard, and the API's own question about a transaction that is still open
+			if(IsInsurersCard()) {
 				return true;
+			}
+			if(LedgerCalls.IsOn()) {//an approval of this window that the API does not have yet: StartCard
+				return CardApprovalL.AskOpenRouted(this,_payment.PatNum,TakeSaved);
 			}
 			if(_openApproval!=null) {
 				if(MessageBox.Show(this,CardApprovalL.GetText(_openApproval.Approval)+"\r\n\r\n"+Lan.g(this,"No card is run now. Save this one?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes) {

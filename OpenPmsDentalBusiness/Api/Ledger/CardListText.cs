@@ -494,6 +494,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private static readonly string[] _arrayReasons={ ReasonInDoubt,ReasonNeedsPerson,ReasonUnfinished,ReasonSecondCharge,ReasonLateApproval,ReasonResultDiffers,ReasonAccountingEntry,
 			ReasonDepositAmount,ReasonNotesMissing,ReasonRefundAdjustments };
 
+		///<summary>The payment on the account that may be this approval. One that was typed with the company's number can have another amount: both are named then, for a person to compare. The sign isn't
+		///compared, since a void and a refund are positive here.</summary>
+		public static string GetPossiblePayment(CardTransaction cardTransaction,CardListNames cardListNames) {
+			if(!cardListNames.DictPayments.TryGetValue(cardTransaction.PossiblePayNum??0,out (DateTime date,double amount) payment)) {
+				return G("A payment on the account may be this one already.");
+			}
+			string text=G("A payment on the account may be this one already:")+" "+GetPayment(payment);
+			decimal approved=Math.Abs(cardTransaction.AmountApproved??cardTransaction.Amount??0);
+			decimal onAccount=Math.Round(Math.Abs((decimal)payment.amount),2);
+			return approved==onAccount ? text : text+"\r\n"+G("The amounts differ. Approved:")+" "+approved.ToString("c")+". "+G("On the account:")+" "+onAccount.ToString("c")+".";
+		}
+
 		private static List<string> GetToDo(string reason,CardTransaction cardTransaction,CardListNames cardListNames) {
 			string approved=(cardTransaction.AmountApproved??cardTransaction.Amount??0).ToString("c");
 			switch(reason) {
@@ -501,8 +513,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					return new List<string> { GetNotKnown(cardTransaction.Kind) };
 				case ReasonNeedsPerson:
 					List<string> listTexts=new List<string> { GetApproved(cardTransaction.Kind)+" "+G("That is not on the account.") };
-					if(cardTransaction.PossiblePayNum>0 && cardListNames.DictPayments.TryGetValue(cardTransaction.PossiblePayNum.Value,out (DateTime date,double amount) payment)) {
-						listTexts.Add(G("A payment on the account may be this one already:")+" "+GetPayment(payment));
+					if(cardTransaction.PossiblePayNum>0 && cardListNames.DictPayments.ContainsKey(cardTransaction.PossiblePayNum.Value)) {
+						listTexts.Add(GetPossiblePayment(cardTransaction,cardListNames));
 					}
 					return listTexts;
 				case ReasonUnfinished:

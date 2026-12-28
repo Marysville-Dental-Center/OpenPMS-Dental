@@ -3795,7 +3795,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Only cards that were created from XWeb can process an XWeb return.");
 				return;
 			}
-			if(!LedgerCalls.IsOn() && !CardApprovalL.AskOpenGivenBack(this,_payment.PatNum)) {
+			if(!CardApprovalL.AskOpenGivenBack(this,_payment.PatNum)) {
 				return;
 			}
 			using FormXWeb formXWeb=new FormXWeb(_patient.PatNum,creditCard,XWebTransactionType.CreditReturnTransaction,createPayment:false,GetPaymentToVoid().PayAmt);
