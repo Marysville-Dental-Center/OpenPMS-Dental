@@ -81,7 +81,7 @@ namespace OpenPmsDental {
 			if(_apiScreenFamily==null) {
 				_=Handle;//BeginInvoke needs it
 				_screenNoticePanel=new ScreenNoticePanel(LayoutManager);
-				Controls.Add(_screenNoticePanel);
+				LayoutManager.Add(_screenNoticePanel,this);
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,FamilyInvoke,FamilyNoticeShow,Lan.g(this,"Loading..."));
 				_apiScreenFamily=new ApiScreen<FamilyModuleQuestion,FamilyModuleData>(new ApiScreenSurroundings { ActionInvoke=FamilyInvoke },"The Family module",(x,y) => new FamilyModuleData(x,y),
 					FamilyDraw,FamilyStateChanged);
@@ -239,7 +239,7 @@ namespace OpenPmsDental {
 		///<summary>The module's size changed.</summary>
 		private void FamilyNoticeLayout() {
 			if(_screenNoticePanel!=null && _screenNoticePanel.Visible) {
-				_screenNoticePanel.Bounds=GetNoticeBounds(_screenNoticePanel.Kind);
+				_screenNoticePanel.Place(GetNoticeBounds(_screenNoticePanel.Kind));
 			}
 		}
 

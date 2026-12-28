@@ -15,7 +15,6 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
-using OpenPmsDentalBusiness.Api.Rows;
 using UiRefreshTests.Scan;
 
 namespace UiRefreshTests {
@@ -45,6 +44,7 @@ namespace UiRefreshTests {
 					DocScreenshotDb.Create(dbName);
 					DocSampleData docSampleData=DocSampleData.Insert();
 					FormOpenDental.PatNumCur=docSampleData.PatNumSelected;
+					AddRows();
 					DesignSheetWindows.IsPrintingWithoutChildren=true;
 					try {
 						foreach(float scale in new[] { 1f,1.5f }) {
@@ -61,8 +61,8 @@ namespace UiRefreshTests {
 										DocScreenshots.Settle();
 									}));
 								}
-								DocScreenshots.Save(folder,Name("loading"),listSaved,listFailed,() => DrawFromApi(funcMake,scale,isAnswered:false));
-								DocScreenshots.Save(folder,Name("no-answer"),listSaved,listFailed,() => DrawFromApi(funcMake,scale,isAnswered:true));
+								DocScreenshots.Save(folder,Name("loading"),listSaved,listFailed,() => DrawFromApi(funcMake,scale,isWaiting:true));
+								DocScreenshots.Save(folder,Name("no-answer"),listSaved,listFailed,() => DrawFromApi(funcMake,scale,isWaiting:false));
 							}
 						}
 					}
@@ -80,12 +80,42 @@ namespace UiRefreshTests {
 			Assert.AreEqual(0,listFailed.Count,string.Join("; ",listFailed));
 		}
 
-		///<summary>The window itself asks, and gets no session: at once, or not before the picture is made.</summary>
-		private static Bitmap DrawFromApi(Func<FormODBase> funcMake,float scale,bool isAnswered) {
-			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim(isAnswered);
-			ApiRows.FuncGetSessionOverride=() => {
-				manualResetEventSlim.Wait(TimeSpan.FromMinutes(1));
-				throw new ApiException("",0,"","","The OpenPMS API does not answer.");
+		///<summary>Rows for each list, of the practice's own patients.</summary>
+		private static void AddRows() {
+			List<Appointment> listAppointments=OpenPmsDentalBusiness.Crud.AppointmentCrud.SelectMany("SELECT * FROM appointment WHERE ProcDescript!='' ORDER BY AptNum");
+			long defNumStatus=Defs.GetDefsForCategory(DefCat.RecallUnschedStatus,true)[0].DefNum;
+			int idx=0;
+			long Add(ApptStatus apptStatus,DateTime dateTime,string note,ApptPriority apptPriority=ApptPriority.Normal) {
+				Appointment appointment=listAppointments[idx++%listAppointments.Count];
+				appointment.AptStatus=apptStatus;
+				appointment.AptDateTime=dateTime;
+				appointment.Note=note;
+				appointment.Priority=apptPriority;
+				appointment.UnschedStatus=apptStatus.In(ApptStatus.UnschedList,ApptStatus.Planned) ? defNumStatus : 0;
+				return OpenPmsDentalBusiness.Crud.AppointmentCrud.Insert(appointment);
+			}
+			DateTime dateToday=DateTime.Today;
+			Add(ApptStatus.UnschedList,dateToday.AddDays(-20).AddHours(9),"Will call back after the holidays.");
+			Add(ApptStatus.UnschedList,dateToday.AddDays(-12).AddHours(14),"");
+			Add(ApptStatus.Planned,dateToday.AddDays(-8),"Ask for a morning.");
+			Add(ApptStatus.Planned,dateToday.AddDays(-5),"");
+			Add(ApptStatus.Scheduled,dateToday.AddDays(9).AddHours(10),"Any time before noon.",ApptPriority.ASAP);
+			Add(ApptStatus.Scheduled,dateToday.AddDays(11).AddHours(15),"",ApptPriority.ASAP);
+			long aptNumLab=Add(ApptStatus.Scheduled,dateToday.AddDays(1).AddHours(8),"");
+			Add(ApptStatus.Scheduled,dateToday.AddDays(1).AddHours(10),"Needs an interpreter.");
+			Add(ApptStatus.Scheduled,dateToday.AddDays(1).AddHours(13),"");
+			long laboratoryNum=OpenPmsDentalBusiness.Crud.LaboratoryCrud.Insert(new Laboratory { Description="Sample Lab",Phone="555-0150" });
+			OpenPmsDentalBusiness.Crud.LabCaseCrud.Insert(new LabCase { PatNum=OpenPmsDentalBusiness.Crud.AppointmentCrud.SelectOne(aptNumLab).PatNum,AptNum=aptNumLab,LaboratoryNum=laboratoryNum,
+				ProvNum=Providers.GetProv(1).ProvNum,DateTimeSent=dateToday.AddDays(-3).AddHours(16),Instructions="Shade A2",InvoiceNum="" });
+		}
+
+		///<summary>The window itself asks, and the API has not answered yet, or does not answer at all.</summary>
+		private static Bitmap DrawFromApi(Func<FormODBase> funcMake,float scale,bool isWaiting) {
+			ApiScreenSurroundings.FuncGetStreamOverride=async cancellationToken => {
+				if(isWaiting) {
+					await System.Threading.Tasks.Task.Delay(Timeout.Infinite,cancellationToken);
+				}
+				throw new ApiUnavailableException("","The OpenPMS API does not answer.");
 			};
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
 			try {
@@ -98,10 +128,8 @@ namespace UiRefreshTests {
 				});
 			}
 			finally {
-				manualResetEventSlim.Set();
-				Thread.Sleep(200);//the question ends before the next window
 				ApiRouting.FuncIsReadRoutedOverride=null;
-				ApiRows.FuncGetSessionOverride=null;
+				ApiScreenSurroundings.FuncGetStreamOverride=null;
 			}
 		}
 	}

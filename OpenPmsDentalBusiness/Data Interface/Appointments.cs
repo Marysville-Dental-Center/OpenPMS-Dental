@@ -1642,7 +1642,7 @@ namespace OpenPmsDentalBusiness{
 			if(tableRawProc.Rows.Count==0) {
 				return 0;
 			}
-			List<Adjustment> listAdjustments=Crud.AdjustmentCrud.SelectMany("SELECT * FROM adjustment WHERE ProcNum IN("+GetProcNums(tableRawProc,tableRawProcLab)+")");
+			List<Adjustment> listAdjustments=GetAdjustmentsOfProcs(tableRawProc,tableRawProcLab);
 			return GetAmounts(POut.Long(appointment.AptNum),isPlanned,tableRawProc,tableRawProcLab,listAdjustments,PIn.Long(table.Rows[0]["DiscountPlanNum"].ToString())>0)
 				.GetPatientPortion();
 		}
@@ -1661,7 +1661,7 @@ namespace OpenPmsDentalBusiness{
 			bool hasDiscountPlan=PIn.Long(dcon.GetCount(command))>0;
 			(DataTable tableRawProc,DataTable tableRawProcLab)=GetRawProcs(dcon,"procedurelog.ProcNum IN("+string.Join(",",listProcNums.Select(x => POut.Long(x)))+")");
 			List<Adjustment> listAdjustments=tableRawProc.Rows.Count==0 ? new List<Adjustment>()
-				: Crud.AdjustmentCrud.SelectMany("SELECT * FROM adjustment WHERE ProcNum IN("+GetProcNums(tableRawProc,tableRawProcLab)+")");
+				: GetAdjustmentsOfProcs(tableRawProc,tableRawProcLab);
 			List<ProcPortion> listProcPortions=new List<ProcPortion>();
 			foreach(DataRow dataRow in tableRawProc.Rows) {
 				ApptAmounts apptAmounts=new ApptAmounts();
@@ -1762,6 +1762,11 @@ namespace OpenPmsDentalBusiness{
 				enumerableRows=enumerableRows.Concat(tableRawProcLab.Rows.OfType<DataRow>());
 			}
 			return string.Join(",",enumerableRows.Select(x => x["ProcNum"].ToString()));
+		}
+
+		///<summary>Of the procedures and of their lab fees. At least one procedure.</summary>
+		private static List<Adjustment> GetAdjustmentsOfProcs(DataTable tableRawProc,DataTable tableRawProcLab) {
+			return Crud.AdjustmentCrud.SelectMany("SELECT * FROM adjustment WHERE ProcNum IN("+GetProcNums(tableRawProc,tableRawProcLab)+")");
 		}
 
 		///<summary>The amounts of one appointment, before they are made into text.</summary>

@@ -8,7 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 
 namespace OpenPmsDental.UI {
-	///<summary>Added to the module once, above everything else, and hidden while the content is right.</summary>
+	///<summary>Added to the module or window once (LayoutManager.Add), above everything else, and hidden while the content is right.</summary>
 	public sealed class ScreenNoticePanel:Control {
 		private const TextFormatFlags FLAGS=TextFormatFlags.HorizontalCenter|TextFormatFlags.Top|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
 		private readonly LayoutManagerForms _layoutManager;
@@ -33,12 +33,18 @@ namespace OpenPmsDental.UI {
 				Visible=false;
 				return;
 			}
-			Bounds=bounds;
+			Place(bounds);
 			if(!Visible) {
 				BringToFront();
 				Visible=true;
 			}
 			Invalidate();
+		}
+
+		///<summary>Through the layout manager, which would put it back where it was at the next change of size or monitor.</summary>
+		public void Place(Rectangle bounds) {
+			_layoutManager.Move(this,bounds);
+			Bounds=bounds;//of a module that has no layout manager yet
 		}
 
 		protected override void OnPaint(PaintEventArgs e) {

@@ -62,7 +62,7 @@ namespace OpenPmsDental.UI {
 			_timeProvider=timeProvider??TimeProvider.System;
 			_=grid.Handle;//BeginInvoke needs it
 			_screenNoticePanel=new ScreenNoticePanel(layoutManager);
-			grid.Parent!.Controls.Add(_screenNoticePanel);
+			layoutManager.Add(_screenNoticePanel,grid.Parent!);
 			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,Invoke,ShowNotice,Lans.g("ApiListWindow","Loading..."));
 			_apiScreen=new ApiScreen<ApiListQuestion,TData>(new ApiScreenSurroundings { ActionInvoke=Invoke },name,funcRead,Draw,StateChanged,Changed);
 			grid.LocationChanged+=(sender,e) => PlaceNotice();
@@ -199,7 +199,7 @@ namespace OpenPmsDental.UI {
 
 		private void PlaceNotice() {
 			if(_screenNoticePanel.Visible) {
-				_screenNoticePanel.Bounds=_grid.Bounds;
+				_screenNoticePanel.Place(_grid.Bounds);
 			}
 		}
 

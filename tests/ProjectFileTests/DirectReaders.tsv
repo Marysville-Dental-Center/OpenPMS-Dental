@@ -4,7 +4,7 @@
 # Added on purpose since: adjustment, claimproc, claimsnapshot, payplanlink, procedurecode and procedurelog, eight SQL reads (BUGS-REPORTS-3): subqueries in reports that read the database already, for the first snapshot of a claim line, the codes of a claim that is not sent, and the first procedure or adjustment of a payment plan. They go with their reports.
 # Added on purpose since: appointment, benefit, inssub, patient, patplan, procedurelog and task, ten reads (BUGS-REPORTS and READS-TASKS): corrections in lists and reports that read the database already, as the family and the benefits in Treatment Finder and what a user may see in a search for tasks. They go with their windows.
 # Added on purpose since: carrier, cdcrec, county, insplan, payment, payplan, payplanlink, paysplit, provider, providerclinic and site (BUGS-REPORTS-2): subqueries in reports that read the database already, for the NOAH payments and the effective date of the Eligibility File, the licence for the clinic of the visit, the race in words and one site and county for each name; and Database Maintenance's check of links to a payment plan that is gone. They go with their reports and with the maintenance operation.
-# Added on purpose since: claim and patient, one SQL read (READS-RECALLS, section 8): which of the accounts chosen in the A/R Manager have outstanding claims, in one question in place of one for each patient. It goes with the window.
+# Added on purpose since: apptfield, definition, discountplan, discountplansub and securitylog, five SQL reads (READS-APPT, parts 4 and 5): joins and one count in reads that ask the database already, for the first of two stored values of a field, the first entry of an appointment, the name of an unscheduled status and one question for the amounts of all procedures.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
@@ -22,7 +22,7 @@ apisubscription	5	5
 appointment	36	156
 appointmentrule	1	1
 appointmenttype	2	2
-apptfield	2	5
+apptfield	2	6
 apptfielddef	4	7
 apptview	2	5
 apptviewitem	2	7
@@ -49,7 +49,7 @@ childparent	4	0
 childparentlink	5	0
 childroom	4	0
 childroomlog	10	0
-claim	14	86
+claim	14	85
 claimattach	2	2
 claimattachkind	0	1
 claimcondcodelog	1	1
@@ -88,12 +88,12 @@ dashboardcell	2	1
 dashboardlayout	3	2
 databasemaintenance	1	1
 dbmlog	2	1
-definition	4	50
+definition	4	51
 deflink	7	9
 deposit	4	12
 dictcustom	3	2
-discountplan	5	9
-discountplansub	3	13
+discountplan	5	10
+discountplansub	3	14
 disease	9	21
 diseasedef	4	19
 displayfield	1	1
@@ -262,7 +262,7 @@ orthoschedule	3	2
 patfield	9	18
 patfielddef	3	3
 patfieldpickitem	2	1
-patient	32	543
+patient	32	542
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9
@@ -346,7 +346,7 @@ schoolcourse	1	6
 screen	2	3
 screengroup	2	3
 screenpat	3	3
-securitylog	6	14
+securitylog	6	15
 securityloghash	3	1
 sheet	14	27
 sheetdef	2	8

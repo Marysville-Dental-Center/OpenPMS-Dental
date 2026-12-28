@@ -46,8 +46,8 @@ namespace OpenPmsDental {
 			Control controlParent=butSave.Parent!;
 			_listControlsCovered=controlParent.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
 			_listControlsCovered.ForEach(x => x.Enabled=false);//or Tab and Enter would reach them under the cover
-			_screenNoticePanel=new ScreenNoticePanel(LayoutManager) { Dock=DockStyle.Fill };
-			controlParent.Controls.Add(_screenNoticePanel);
+			_screenNoticePanel=new ScreenNoticePanel(LayoutManager) { Bounds=controlParent.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
+			LayoutManager.Add(_screenNoticePanel,controlParent);
 			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"",controlParent.ClientRectangle);//an empty window, not one with empty boxes
 			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,Reads_Invoke,(screenLoadNoticeKind,text) => {
 				if(!_isFilled && screenLoadNoticeKind.In(ScreenLoadNoticeKind.Loading,ScreenLoadNoticeKind.Failed)) {

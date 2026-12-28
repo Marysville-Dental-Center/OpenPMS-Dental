@@ -4,6 +4,7 @@
 # Added on purpose since (RD-6 of api-reads): ControlAccount asks for the procedures not complete through AccountModules.GetProceduresNotComplete, a new name for the read it did itself.
 # Added on purpose since (READS-RD6): with the Account read through the OpenPMS API, ControlAccount reads the family, the benefits and the insurance history when it opens a window that works with them, and no longer with every account; it goes with those windows.
 # Added on purpose since (SIGNIN-1): UserOdPrefs.Sync asks its rule about DoseSpot IDs before it saves (FormTaskListBlocks, FormUserEdit); FormWindowsAccounts asks whether the user has Security Admin, which is answered from the lists in memory; FormLogOn asks about a badge with UserLogOn.CheckBadgeAsync, which reads in the background itself.
+# Added on purpose since (READS-APPT, part 4): FormASAP asks for the recalls that are chosen, whole, before Edit Recall opens or a save changes them; the list from the OpenPMS API has only their numbers.
 # Added on purpose since (schedule copy): UserControlApptGeneral shows the settings of the copy of the schedule, which are answered from the lists in memory.
 AboutBoxInfo	1
 AccountChargeRunL	2
@@ -72,7 +73,7 @@ EtransL	29
 FeeL	5
 FeeSchedSetup	1
 FileAtoZ	2
-FormASAP	13
+FormASAP	14
 FormAbout	2
 FormAccountPick	1
 FormAccounting	3
