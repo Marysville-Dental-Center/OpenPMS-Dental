@@ -845,6 +845,49 @@ namespace BPROCTests {
 				.Select(x => table.Select().Sum(y => PIn.Double(y[x].ToString())).ToString("0.##"))));
 		}
 
+		///<summary>The production of a day by provider: its write-off estimates by the snapshots of that day, at any time of it, and of two of one line the first.</summary>
+		[TestMethod]
+		public void DashboardProviders_ByClaimDate_OnlyTheFirstSnapshotOfALineCounts() {
+			RunWithTwoSnapshots(new DateTime(2007,11,30),(provider,date) => {
+				string Get(DateTime day) {
+					return DashboardQueries.GetProvList(day).Select("ProvNum="+POut.Long(provider.ProvNum)).Single()["production"].ToString();
+				}
+				Assert.AreEqual("70",Get(date),"the day of the estimate");
+				Assert.AreEqual("0",Get(date.AddDays(1)),"the day of the second snapshot");
+			});
+		}
+
+		///<summary>The production of a year by month: as the day by provider. The last day of the period counts whole.</summary>
+		[TestMethod]
+		public void DashboardProduction_ByClaimDate_OnlyTheFirstSnapshotOfALineCounts() {
+			RunWithTwoSnapshots(new DateTime(2008,10,31),(provider,date) => {
+				Assert.AreEqual("0 70 0",string.Join(" ",DashboardQueries.GetProdInc(new DateTime(2007,12,1),date)[0].Skip(9).Take(3)),"up to the day of the estimate");
+				Assert.AreEqual("0 70 0",string.Join(" ",DashboardQueries.GetProdInc(new DateTime(2007,12,1),new DateTime(2008,11,30))[0].Skip(9).Take(3)),"the whole year");
+			});
+		}
+
+		///<summary>A procedure of 100 with an estimate of 30 in the afternoon of the date, a second snapshot of the next day, and a line without an estimate. Write-offs go by the
+		///claim date. No other test has rows at these dates.</summary>
+		private static void RunWithTwoSnapshots(DateTime date,Action<Provider,DateTime> action) {
+			int writeOffDateWas=PrefC.GetInt(PrefName.ReportsPPOwriteoffDefaultToProcDate);
+			Provider provider=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100,date,provNum:provider.ProvNum);
+			ClaimProc claimProc=AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.Received,40,date.AddDays(1));
+			AddSnapshot(claimProc,30,date);
+			DataCore.NonQ("UPDATE claimsnapshot SET DateTEntry="+POut.DateT(date.AddHours(14))+" WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum));
+			DataCore.NonQ("INSERT INTO claimsnapshot (ProcNum,ClaimType,Writeoff,InsPayEst,Fee,DateTEntry,ClaimProcNum,SnapshotTrigger) VALUES("+POut.Long(procedure.ProcNum)
+				+",'P',35,0,100,"+POut.Date(date.AddDays(1))+","+POut.Long(claimProc.ClaimProcNum)+",0)");
+			AddSnapshot(AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.NotReceived,0,date),-1,date);//no estimate
+			try {
+				Prefs.UpdateInt(PrefName.ReportsPPOwriteoffDefaultToProcDate,(int)PPOWriteoffDateCalc.ClaimPayDate);
+				action(provider,date);
+			}
+			finally {
+				Prefs.UpdateInt(PrefName.ReportsPPOwriteoffDefaultToProcDate,writeOffDateWas);
+			}
+		}
+
 		[TestMethod]
 		public void ReportsWithProviders_WithoutAProviderOfOnesOwn_NobodyToChoose() {
 			Userod userodWas=Security.CurUser;

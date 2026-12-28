@@ -105,11 +105,11 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case PPOWriteoffDateCalc.ClaimPayDate:
 					command=@"UPDATE tempdash"+rndStr+@" 
-					SET production=production-(SELECT IFNULL(SUM(claimsnapshot.WriteOff),0) FROM claimproc cp
-					INNER JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum
+					SET production=production-(SELECT IFNULL(SUM(NULLIF(claimsnapshot.WriteOff,-1)),0) FROM claimproc 
+					INNER JOIN claimsnapshot ON claimproc.ClaimProcNum=claimsnapshot.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 					WHERE claimproc.ProvNum=tempdash"+rndStr+@".ProvNum
-					AND claimsnapshot.DateTEntry="+POut.Date(dt)+@" 
-					AND (claimproc.Status=1 OR claimproc.Status=4) )";//received or supplemental 
+					AND "+DbHelper.BetweenDates("claimsnapshot.DateTEntry",dt,dt)+@" 
+					AND (claimproc.Status=1 OR claimproc.Status=4 OR claimproc.Status=0) )";//received or supplemental or notreceived, as in Production and Income
 					break;
 			}
 			Db.NonQ(command);
@@ -420,14 +420,13 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case PPOWriteoffDateCalc.ClaimPayDate:	//Means preference is PPOWriteoffDateCalc.InsDate, or PPOWriteoffDateCalc.ClaimPayDate.
 					command="SELECT "
-						+"claimsnaptshot.DateTEntry," 
-						+"SUM(claimsnapshot.WriteOff) "
+						+"claimsnapshot.DateTEntry," 
+						+"SUM(NULLIF(claimsnapshot.WriteOff,-1)) "//-1 is no estimate
 						+"FROM claimproc "
-						+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
-						+"AND claimsnapshot.DateTEntry >= "+POut.Date(dateFrom)+" "
-						+"AND claimsnapshot.DateTEntry <= "+POut.Date(dateTo)+" "
-						+"WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+") "
-						+"GROUP BY MONTH(claimsnaptshot.DateTEntry)";
+						+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
+						+"WHERE "+DbHelper.BetweenDates("claimsnapshot.DateTEntry",dateFrom,dateTo)+" "
+						+"AND claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "
+						+"GROUP BY MONTH(claimsnapshot.DateTEntry)";
 					break;
 			}	
 			DataTable tableWriteoff=Db.GetTable(command);

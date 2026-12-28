@@ -50,6 +50,7 @@
 | 44 Capitation Utilization had no order | By day, then as entered | `RpCapitation` | |
 | 45 The Eligibility File (Arizona Primary Care) ended with an error for every patient: it read the effective date from the plan, which has none | It reads it from the subscriber's insurance | `FormRpArizonaPrimaryCareEligibility` | `ReportsOfAllDbTests.ClinicLimit_EligibilityFile_...` |
 | 46 Production by Procedure left out codes whose category is not in the database any more, and the Procedures report had them | They are listed, category "Unassigned" | `RpProcSheet.GetGroupedQuery` | `ReportsOfAllDbTests.ProductionByProcedure_...` |
+| 47 The queries of the former dashboard (production of a day by provider, of a year by month), with write-offs by claim date: they named a table wrongly and ended with an error; a line with two snapshots would have counted twice, and the last day only up to midnight | They run, only the first snapshot of a line counts, and a day counts whole. No window uses these two queries now | `DashboardQueries.GetProvList`, `GetProdInc` | `Dashboard..._ByClaimDate_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 
