@@ -655,9 +655,16 @@ namespace OpenPmsDentalBusiness {
 					AddPatNumToListIfNeeded(listPatNums,PIn.Long(tableInsIncomeNotFinalized.Rows[i]["PatNum"].ToString()));
 				}
 			}
+			List<Patient> listPatientsForReport=new List<Patient>();
+			if(isDetailed) {
+				listPatientsForReport=Patients.GetMultPats(listPatNums).ToList();
+				//An amount whose patient is not in the database counts in the summary, so it has its rows here too.
+				foreach(long patNum in listPatNums.Except(listPatientsForReport.Select(x => x.PatNum)).OrderBy(x => x).ToList()) {
+					listPatientsForReport.Add(new Patient { PatNum=patNum,LName=Lans.g("FormRpProviderPayroll","Patient not found") });
+				}
+			}
 			for(DateTime dayCur=dateFrom;dayCur<=dateTo;dayCur=dayCur.AddDays(1)) {
 				if(isDetailed) {
-					List<Patient> listPatientsForReport=Patients.GetMultPats(listPatNums).ToList();
 					foreach(Patient patCur in listPatientsForReport) {
 						DataRow rowCur=dt.NewRow();
 						production=0;
@@ -1325,6 +1332,11 @@ namespace OpenPmsDentalBusiness {
 			dataSet.Tables.Add(tableInsIncome);
 			dataSet.Tables.Add(tableInsIncomeNotFinalized);
 			return dataSet;
+		}
+
+		///<summary>True when today is one of several days. Net Production Detail has two ways for the write-offs of today; the one without snapshots is for today alone.</summary>
+		public static bool IsTodayAndOtherDays(DateTime dateFrom,DateTime dateTo,DateTime dateToday) {
+			return dateFrom.Date<=dateToday.Date && dateTo.Date>=dateToday.Date && dateFrom.Date!=dateTo.Date;
 		}
 
 		///<summary>Returns a dataset that contains 3 tables used to generate the provider payroll transaction detail report.  

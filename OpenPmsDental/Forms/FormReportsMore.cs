@@ -411,6 +411,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>True with the permission for all providers, and for a user who is a provider that is in the database.</summary>
+		private static bool HasProviders(EnumPermType permTypeAllProviders) {
+			return Security.IsAuthorized(permTypeAllProviders,true) || (Security.CurUser.ProvNum!=0 && Providers.GetFirstOrDefault(x => x.ProvNum==Security.CurUser.ProvNum)!=null);
+		}
+
 		///<summary>Handles form and logic for most given displayReports.
 		///Returns ReportNonModalSelection.None if modal report is provided.
 		///If non-modal report is provided returns valid(not none) RpNonModalSelection to be handled later, See FormOpenDental.SpecialReportSelectionHelper(...)</summary>
@@ -427,7 +432,7 @@ namespace OpenPmsDental {
 				}
 			}
 			//Here and not in the list's click: the reports in Reports > Standard Favorites come through here too.
-			if(displayReport.Category==DisplayReportCategory.ProdInc && Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportProdIncAllProviders,true)) {
+			if(displayReport.Category==DisplayReportCategory.ProdInc && !HasProviders(EnumPermType.ReportProdIncAllProviders)) {
 				MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for this report");
 				return ReportNonModalSelection.None;
 			}
@@ -502,7 +507,7 @@ namespace OpenPmsDental {
 					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Provider Payroll Detailed report run.");
 					break;
 				case "ODAdjustments"://Adjustments
-					if(Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportDailyAllProviders,true)) {
+					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
 						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for Daily reports");
 						break;
 					}
@@ -512,7 +517,7 @@ namespace OpenPmsDental {
 					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Adjustments report run.");
 					break;
 				case "ODPayments"://Payments
-					if(Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportDailyAllProviders,true)) {
+					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
 						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for Daily reports");
 						break;
 					}
@@ -523,7 +528,7 @@ namespace OpenPmsDental {
 					break;
 				case DisplayReports.ReportNames.Procedures://Daily Procedures before 24.4: its row is the itemized Procedures report now.
 				case DisplayReports.ReportNames.ProceduresIndividual://Procedures (itemized, non-modal)
-					if(Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportDailyAllProviders,true)) {
+					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
 						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for Daily reports");
 						break;
 					}
@@ -531,7 +536,7 @@ namespace OpenPmsDental {
 					ShowNonModalReport(new FormRpProcedures());
 					return ReportNonModalSelection.Shown;
 				case DisplayReports.ReportNames.ProductionByProcedure://Production by Procedure
-					if(Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportDailyAllProviders,true)) {
+					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
 						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for Daily reports");
 						break;
 					}
@@ -544,7 +549,7 @@ namespace OpenPmsDental {
 					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Procedures overpaid report run.");
 					return ReportNonModalSelection.ODProcsOverpaid;
 				case "ODWriteoffs"://Writeoffs
-					if(Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportDailyAllProviders,true)) {
+					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
 						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for Daily reports");
 						break;
 					}

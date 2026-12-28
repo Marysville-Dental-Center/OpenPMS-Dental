@@ -315,6 +315,10 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 - Insurance Overpaid, by day: the day's insurance payments of the patient count whole, also those by total and those of procedures that are not completed.
 - Unfinalized Insurance Payments: a claim is one row with one clinic, and the choice of clinics goes by that clinic.
 - Hidden Payment Splits: "All" clinics are those of the list and every hidden one that the user has.
+- Treatment Finder: annual maximum, used and pending are those of the Treatment Plan. The maximum is the limitation for a year on no category or on one that is General or has none of the standard kinds, for the individual or the family; of several the lowest without a category, else the lowest. A limitation for a code, a code group or another category, for a year or for life, takes its procedures out of "used" and "pending". A patient's own benefits count as the plan's do.
+- Monthly Production Goal: each hour that one of a provider's schedules covers counts once in a clinic. Two clinics conflict when they have a time in common, not when one ends as the other starts.
+- Net Production Detail: without snapshots for today, today is a report of its own; every longer period that has today in it is refused.
+- Provider Payroll in detail: the rows of a patient who is not in the database stay, so that both forms have the same total.
 - Discount Plans: a plan stays in the report when its fee schedule or adjustment type is gone.
 
 **In what order.** First the form with three reports that have everything: Payments (three tables, groups, sums over tables), Aging of A/R (many rows, cut by family) and Outstanding Insurance Claims (a work list). When these hold, the others are entries in the catalogue. Then production and income, whose rules are the longest (RP `RpProdInc`, 2,700 lines) and by which practices close their months. The raw ones and the graphs last.

@@ -499,9 +499,8 @@ namespace OpenPmsDentalBusiness{
 						continue;
 					}
 					//Their clinics don't match and are on the same day, let's see if they overlap.
-					if((timeSpanStart1<=timeSpanStart2 && timeSpanStop1>=timeSpanStart2)//conflict due to the start time being between start and stop.
-						|| (timeSpanStop1>=timeSpanStop2 && timeSpanStart1<=timeSpanStop2)) //conflict due to the end time being between start and stop
-					{
+					//One that ends when the other starts is no conflict.
+					if(timeSpanStart1<timeSpanStop2 && timeSpanStart2<timeSpanStop1) {
 						Schedule schedule=new Schedule();
 						schedule.ClinicNum=clinicNum1;
 						schedule.SchedDate=date1;

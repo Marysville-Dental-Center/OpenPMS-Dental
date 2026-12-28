@@ -295,7 +295,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(!checkAllClin.Checked && listClin.SelectedIndices.Count==0) {
+				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
 					MsgBox.Show(this,"At least one clinic must be selected.");
 					return;
 				}
@@ -306,7 +306,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"To date cannot be before From date.");
 				return;
 			}
-			if(dateFrom!=DateTime.Today && dateTo==DateTime.Today && !PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday)) {
+			if(RpProdInc.IsTodayAndOtherDays(dateFrom,dateTo,DateTime.Today) && !PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday)) {
 				MsgBox.Show(this,"Cannot run this report for a date range with today's date.  "
 					+"This is due to a preference in report setup for calculating writeoffs by snapshot.");
 				return;

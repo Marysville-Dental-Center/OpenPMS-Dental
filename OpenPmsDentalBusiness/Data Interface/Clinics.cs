@@ -748,6 +748,13 @@ namespace OpenPmsDentalBusiness{
 			return listClinics;
 		}
 
+		///<summary>True for a user who is limited to clinics and has none, not even a hidden one: "All" is no clinic for them. A list of clinics that is empty means no limit in most
+		///queries, so the caller asks here first.</summary>
+		public static bool HasNone(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			return PrefC.HasClinicsEnabled && userod!=null && userod.ClinicIsRestricted && GetAllForUserod(userod).Count==0;
+		}
+
 		///<summary>The clinics that "All" in a clinic box stands for (owner, 2026-12-27): for a user who is limited to clinics all of theirs, hidden ones too, and 0, as rows
 		///without a clinic are shown to everybody. Empty, which means no limit, for every other user and with clinics off.</summary>
 		public static List<long> GetClinicNumsOfAll(Userod userod) {

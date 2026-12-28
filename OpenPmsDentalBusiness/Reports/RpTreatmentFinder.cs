@@ -83,10 +83,10 @@ namespace OpenPmsDentalBusiness {
 				Console.WriteLine("Get dictFamInfo: "+sw.Elapsed.TotalSeconds.ToStringNetFx()+" sec, Rows: "+dictFamInfo.Count);
 				sw=Stopwatch.StartNew();
 			}
-			//dictionary with Key=PlanNum, Value=Tuple(AnnualMaxInd,AnnualMaxFam)
+			//dictionary with Key=PatPlanNum, Value=Tuple(AnnualMaxInd,AnnualMaxFam)
 			Dictionary<long,Tuple<double,double>> dictAnnualMax=new Dictionary<long,Tuple<double,double>>();
 			using(DataTable tableAnnualMax=GetAnnualMaxInfo(patNumStr)) {
-				dictAnnualMax=tableAnnualMax.Select().ToDictionary(x => PIn.Long(x["PlanNum"].ToString()),
+				dictAnnualMax=tableAnnualMax.Select().ToDictionary(x => PIn.Long(x["PatPlanNum"].ToString()),
 					x => Tuple.Create(PIn.Double(x["AnnualMaxInd"].ToString()),PIn.Double(x["AnnualMaxFam"].ToString())));
 			}
 			if(ODBuild.IsDebug()) {
@@ -105,7 +105,6 @@ namespace OpenPmsDentalBusiness {
 					row=table.NewRow();
 					long patNum=PIn.Long(rawRow["PatNum"].ToString());
 					long patPlanNum=PIn.Long(rawRow["PatPlanNum"].ToString());
-					long planNum=PIn.Long(rawRow["PlanNum"].ToString());
 					long insSubNum=PIn.Long(rawRow["InsSubNum"].ToString());
 					double amtPlanned=dictAmtPlanned.TryGetValue(patNum,out amtPlanned)?amtPlanned:0;
 					Tuple<double,double> tuplePatInfo=dictPatInfo.TryGetValue(patPlanNum,out tuplePatInfo)?tuplePatInfo:Tuple.Create(0d,0d);
@@ -114,11 +113,11 @@ namespace OpenPmsDentalBusiness {
 					Tuple<double,double> tupleFamInfo=dictFamInfo.TryGetValue(insSubNum,out tupleFamInfo)?tupleFamInfo:Tuple.Create(0d,0d);
 					double famAmtPending=tupleFamInfo.Item1;
 					double famAmtUsed=tupleFamInfo.Item2;
-					Tuple<double,double> tupleAnnualMax=dictAnnualMax.TryGetValue(planNum,out tupleAnnualMax)?tupleAnnualMax:Tuple.Create(0d,0d);
+					Tuple<double,double> tupleAnnualMax=dictAnnualMax.TryGetValue(patPlanNum,out tupleAnnualMax)?tupleAnnualMax:Tuple.Create(0d,0d);
 					double patAnnualMax=tupleAnnualMax.Item1;
 					double famAnnualMax=tupleAnnualMax.Item2;
 					if(aboveAmount>0) {
-						if(dictAnnualMax.ContainsKey(planNum)
+						if(dictAnnualMax.ContainsKey(patPlanNum)
 							&& ((patAnnualMax!=-1 && patAnnualMax-patAmtUsed<=aboveAmount) || (famAnnualMax!=-1 && famAnnualMax-famAmtUsed<=aboveAmount)))
 						{
 							continue;
@@ -216,18 +215,12 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetTable(command);
 		}
 
+		///<summary>What insurance paid, and what is pending, for each insurance plan of a patient. It is known that patNumStr is not empty.</summary>
 		public static DataTable GetPatInfo(bool isProcsGeneral,DateTime renewDate,string patNumStr) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isProcsGeneral,renewDate,patNumStr);
 			}
-			string commandIndInfo=$@"SELECT patplan.PatPlanNum,
-				{GetSelectCoverageStr()}
-				INNER JOIN patplan ON patplan.PatNum=claimproc.PatNum
-					AND patplan.InsSubNum=claimproc.InsSubNum
-				{GetWhereCoverageStr(isProcsGeneral,renewDate,$"claimproc.PatNum IN ({patNumStr})")}
-				GROUP BY patplan.PatPlanNum
-				ORDER BY NULL";//Removes filesort reference from query explain
-			return Db.GetTable(commandIndInfo);
+			return SumCoverage("PatPlanNum",isProcsGeneral,renewDate,$"claimproc.PatNum IN ({patNumStr})",patNumStr);
 		}
 
 		///<summary>What each subscriber's insurance paid, and what is pending, for the whole family: also for those of it who are not in patNumStr. It is known that patNumStr is
@@ -236,70 +229,132 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isProcsGeneral,renewDate,patNumStr);
 			}
-			string commandFamInfo=$@"SELECT claimproc.InsSubNum,
-				{GetSelectCoverageStr()}
-				{GetWhereCoverageStr(isProcsGeneral,renewDate,$"claimproc.InsSubNum IN (SELECT patplan.InsSubNum FROM patplan WHERE patplan.PatNum IN ({patNumStr}))")}
-				GROUP BY claimproc.InsSubNum
-				ORDER BY NULL";//Removes filesort reference from query explain
-			return Db.GetTable(commandFamInfo);
+			return SumCoverage("InsSubNum",isProcsGeneral,renewDate,$"claimproc.InsSubNum IN ({GetSubsStr(patNumStr)})",patNumStr);
 		}
 
-		private static string GetSelectCoverageStr() {
+		///<summary>The subscribers' insurance of the patients, for IN (...).</summary>
+		private static string GetSubsStr(string patNumStr) {
 			Meth.NoCheckMiddleTierRole();
-			return $@"SUM(CASE WHEN claimproc.Status={POut.Int((int)ClaimProcStatus.NotReceived)} AND claimproc.InsPayAmt=0 "
-					+$@"THEN claimproc.InsPayEst ELSE 0 END) AmtPending,
-				SUM(CASE WHEN claimproc.Status IN ({POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Adjustment)},"
-					+$@"{POut.Int((int)ClaimProcStatus.Supplemental)}) THEN claimproc.InsPayAmt ELSE 0 END) AmtUsed
-				FROM claimproc";
+			return $"SELECT patplan.InsSubNum FROM patplan WHERE patplan.PatNum IN ({patNumStr})";
 		}
 
-		///<summary>Returns the query string of the coverage section. condition: whose claimprocs.</summary>
-		private static string GetWhereCoverageStr(bool isProcsGeneral,DateTime renewDate,string condition) {
+		///<summary>Sums by columnKey, PatPlanNum or InsSubNum. What has a limit of its own is not taken from the annual maximum, by the rule of the Treatment Plan
+		///(Benefits.LimitationExistsNotGeneral); with isProcsGeneral everything is. condition: whose claimprocs.</summary>
+		private static DataTable SumCoverage(string columnKey,bool isProcsGeneral,DateTime renewDate,string condition,string patNumStr) {
 			Meth.NoCheckMiddleTierRole();
-			return (isProcsGeneral?"":$@"LEFT JOIN procedurelog pl ON pl.ProcNum=claimproc.ProcNum
-				LEFT JOIN procedurecode pc ON pc.CodeNum=pl.CodeNum
-				LEFT JOIN (
-					SELECT inssub.InsSubNum,COALESCE(cp.FromCode,pc.ProcCode) AS FromCode,COALESCE(cp.ToCode,pc.ProcCode) AS ToCode
-					FROM inssub
-					INNER JOIN benefit b ON b.PlanNum=inssub.PlanNum
-					LEFT JOIN covcat cc ON cc.CovCatNum=b.CovCatNum 
-					LEFT JOIN covspan cp ON cp.CovCatNum=cc.CovCatNum
-					LEFT JOIN procedurecode pc ON pc.CodeNum=b.CodeNum
-					WHERE b.BenefitType={(int)InsBenefitType.Limitations}
-					AND b.QuantityQualifier={(int)BenefitQuantity.None}
-					AND b.TimePeriod IN ({(int)BenefitTimePeriod.ServiceYear},{(int)BenefitTimePeriod.CalendarYear})
-					AND (cc.CovCatNum IS NOT NULL OR b.CodeNum!=0)
-				) procCheck ON procCheck.InsSubNum=claimproc.InsSubNum AND pc.ProcCode BETWEEN procCheck.FromCode AND procCheck.ToCode
-				")
-				+$@"WHERE claimproc.Status IN ({POut.Int((int)ClaimProcStatus.NotReceived)},{POut.Int((int)ClaimProcStatus.Received)},"
-					+$@"{POut.Int((int)ClaimProcStatus.Adjustment)},{POut.Int((int)ClaimProcStatus.Supplemental)})
+			//A row for each code, as the limits go by codes. Somebody of the family who has the plan no longer still counts for the family.
+			string command=$@"SELECT {(columnKey=="PatPlanNum" ? "patplan.PatPlanNum" : "COALESCE(MIN(patplan.PatPlanNum),0) PatPlanNum")},
+				claimproc.InsSubNum,COALESCE(inssub.PlanNum,0) PlanNum,COALESCE(procedurecode.ProcCode,'') ProcCode,
+				SUM(CASE WHEN claimproc.Status={POut.Enum(ClaimProcStatus.NotReceived)} AND claimproc.InsPayAmt=0 THEN claimproc.InsPayEst ELSE 0 END) AmtPending,
+				SUM(CASE WHEN claimproc.Status!={POut.Enum(ClaimProcStatus.NotReceived)} THEN claimproc.InsPayAmt ELSE 0 END) AmtUsed
+				FROM claimproc
+				{(columnKey=="PatPlanNum" ? "INNER JOIN patplan" : "LEFT JOIN (SELECT MIN(PatPlanNum) PatPlanNum,PatNum,InsSubNum FROM patplan GROUP BY PatNum,InsSubNum) patplan")}
+					ON patplan.PatNum=claimproc.PatNum AND patplan.InsSubNum=claimproc.InsSubNum
+				LEFT JOIN inssub ON inssub.InsSubNum=claimproc.InsSubNum
+				LEFT JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum
+				LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
+				WHERE claimproc.Status IN ({POut.Enum(ClaimProcStatus.NotReceived)},{POut.Enum(ClaimProcStatus.Received)},{POut.Enum(ClaimProcStatus.Adjustment)},{POut.Enum(ClaimProcStatus.Supplemental)})
 				AND claimproc.ProcDate BETWEEN {POut.Date(renewDate)} AND {POut.Date(renewDate.AddYears(1).AddDays(-1))}
-				AND {condition}{(isProcsGeneral?"":$@"
-				AND procCheck.InsSubNum IS NULL")}";
+				AND {condition}
+				GROUP BY {(columnKey=="PatPlanNum" ? "patplan.PatPlanNum" : "claimproc.InsSubNum,claimproc.PatNum")},ProcCode
+				ORDER BY NULL";//Removes filesort reference from query explain
+			PlanLimits planLimits=isProcsGeneral ? null : new PlanLimits(patNumStr);
+			Dictionary<long,(double Pending,double Used)> dictSums=new Dictionary<long,(double Pending,double Used)>();
+			using(DataTable tableByCode=Db.GetTable(command)) {
+				foreach(DataRow row in tableByCode.Rows) {
+					if(!isProcsGeneral
+						&& planLimits.HasLimitOfItsOwn(PIn.Long(row["PlanNum"].ToString()),PIn.Long(row["PatPlanNum"].ToString()),row["ProcCode"].ToString()))
+					{
+						continue;
+					}
+					long key=PIn.Long(row[columnKey].ToString());
+					dictSums.TryGetValue(key,out (double Pending,double Used) sums);
+					dictSums[key]=(sums.Pending+PIn.Double(row["AmtPending"].ToString()),sums.Used+PIn.Double(row["AmtUsed"].ToString()));
+				}
+			}
+			DataTable table=new DataTable();
+			table.Columns.Add(columnKey);
+			table.Columns.Add("AmtPending");
+			table.Columns.Add("AmtUsed");
+			foreach(KeyValuePair<long,(double Pending,double Used)> pair in dictSums) {
+				table.Rows.Add(POut.Long(pair.Key),POut.Double(pair.Value.Pending),POut.Double(pair.Value.Used));
+			}
+			return table;
 		}
-		
-		///<summary>It is known that patNumStr is not empty</summary>
+
+		///<summary>The annual maximums of each insurance plan of a patient, as the Treatment Plan shows them (Benefits.GetAnnualMaxDisplay); -1 for one that is not entered. A plan
+		///with neither has no row. It is known that patNumStr is not empty.</summary>
 		public static DataTable GetAnnualMaxInfo(string patNumStr) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNumStr);
 			}
-			string commandAnnualMax=$@"SELECT benefit.PlanNum,
-				MAX(CASE WHEN CoverageLevel!={POut.Int((int)BenefitCoverageLevel.Family)} THEN MonetaryAmt ELSE -1 END) AnnualMaxInd, 
-				MAX(CASE WHEN CoverageLevel={POut.Int((int)BenefitCoverageLevel.Family)} THEN MonetaryAmt ELSE -1 END) AnnualMaxFam
-				FROM benefit
-				INNER JOIN inssub ON inssub.PlanNum=benefit.PlanNum
-				INNER JOIN patplan ON patplan.InsSubNum=inssub.InsSubNum
-				LEFT JOIN covcat ON benefit.CovCatNum=covcat.CovCatNum
-				WHERE COALESCE(covcat.EbenefitCat,{POut.Int((int)EbenefitCategory.General)})={POut.Int((int)EbenefitCategory.General)}
-				AND benefit.BenefitType={POut.Int((int)InsBenefitType.Limitations)} 
-				AND benefit.MonetaryAmt>0
-				AND benefit.QuantityQualifier={POut.Int((int)BenefitQuantity.None)}
-				AND patplan.PatNum IN ({patNumStr})
-				GROUP BY benefit.PlanNum
-				ORDER BY NULL";//Removes filesort reference from query explain
-			return Db.GetTable(commandAnnualMax);
+			PlanLimits planLimits=new PlanLimits(patNumStr);
+			DataTable table=new DataTable();
+			table.Columns.Add("PatPlanNum");
+			table.Columns.Add("AnnualMaxInd");
+			table.Columns.Add("AnnualMaxFam");
+			string command=$@"SELECT patplan.PatPlanNum,inssub.PlanNum
+				FROM patplan
+				INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum
+				WHERE patplan.PatNum IN ({patNumStr})";
+			using(DataTable tablePatPlans=Db.GetTable(command)) {
+				foreach(DataRow row in tablePatPlans.Rows) {
+					long patPlanNum=PIn.Long(row["PatPlanNum"].ToString());
+					long planNum=PIn.Long(row["PlanNum"].ToString());
+					double annualMaxInd=planLimits.GetAnnualMax(planNum,patPlanNum,isFam:false);
+					double annualMaxFam=planLimits.GetAnnualMax(planNum,patPlanNum,isFam:true);
+					if(annualMaxInd!=-1 || annualMaxFam!=-1) {
+						table.Rows.Add(POut.Long(patPlanNum),POut.Double(annualMaxInd),POut.Double(annualMaxFam));
+					}
+				}
+			}
+			return table;
 		}
-		
+
+		///<summary>The limits in the benefits of the plans, and of single patients, read once for all of the list. What they mean is asked of Benefits, where the Treatment Plan and
+		///the Account ask it too, so that the three show the same.</summary>
+		private class PlanLimits {
+			private readonly Dictionary<long,List<Benefit>> _dictByPlan;
+			private readonly Dictionary<long,List<Benefit>> _dictByPatPlan;
+			private readonly Dictionary<(long PlanNum,long PatPlanNum,string ProcCode),bool> _dictAnswers=new Dictionary<(long PlanNum,long PatPlanNum,string ProcCode),bool>();
+
+			///<summary>For the patients of patNumStr and everybody else with the same subscribers' insurance.</summary>
+			public PlanLimits(string patNumStr) {
+				string whereLimit=$@"AND benefit.BenefitType={POut.Enum(InsBenefitType.Limitations)}
+					AND benefit.QuantityQualifier={POut.Enum(BenefitQuantity.None)}";
+				_dictByPlan=Crud.BenefitCrud.SelectMany($@"SELECT benefit.* FROM benefit
+					WHERE benefit.PlanNum!=0 AND benefit.PlanNum IN (SELECT inssub.PlanNum FROM inssub WHERE inssub.InsSubNum IN ({GetSubsStr(patNumStr)})) {whereLimit}")
+					.GroupBy(x => x.PlanNum).ToDictionary(x => x.Key,x => x.ToList());
+				_dictByPatPlan=Crud.BenefitCrud.SelectMany($@"SELECT benefit.* FROM benefit
+					WHERE benefit.PatPlanNum!=0 AND benefit.PatPlanNum IN (SELECT pp.PatPlanNum FROM patplan pp WHERE pp.InsSubNum IN ({GetSubsStr(patNumStr)})) {whereLimit}")
+					.GroupBy(x => x.PatPlanNum).ToDictionary(x => x.Key,x => x.ToList());
+			}
+
+			private List<Benefit> GetBenefits(long planNum,long patPlanNum) {
+				List<Benefit> listBenefits=new List<Benefit>();
+				if(_dictByPlan.TryGetValue(planNum,out List<Benefit> listOfPlan)) {
+					listBenefits.AddRange(listOfPlan);
+				}
+				if(_dictByPatPlan.TryGetValue(patPlanNum,out List<Benefit> listOfPatPlan)) {
+					listBenefits.AddRange(listOfPatPlan);
+				}
+				return listBenefits;
+			}
+
+			public double GetAnnualMax(long planNum,long patPlanNum,bool isFam) {
+				return Benefits.GetAnnualMaxDisplay(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,isFam);
+			}
+
+			public bool HasLimitOfItsOwn(long planNum,long patPlanNum,string procCode) {
+				long patPlanNumKey=_dictByPatPlan.ContainsKey(patPlanNum) ? patPlanNum : 0;//without benefits of their own the answer is the plan's
+				if(!_dictAnswers.TryGetValue((planNum,patPlanNumKey,procCode),out bool hasLimit)) {
+					hasLimit=Benefits.LimitationExistsNotGeneral(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,procCode);
+					_dictAnswers.Add((planNum,patPlanNumKey,procCode),hasLimit);
+				}
+				return hasLimit;
+			}
+		}
+
 		///<summary>It is known that patNumStr is not empty</summary>
 		public static DataTable GetTableRaw(bool noIns,int monthStart,string patNumStr) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

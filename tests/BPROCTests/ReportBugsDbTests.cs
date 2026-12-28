@@ -489,6 +489,63 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>The maximum of the plan may stand without a category or on the one that is General. A limit for a code, for a category or for life is one of its own.</summary>
+		[TestMethod]
+		public void TreatmentFinder_MaximumUsedAndPending_AreThoseOfTheTreatmentPlan() {
+			CovCat covCatGeneral=CovCats.GetForEbenCat(EbenefitCategory.General);
+			Assert.IsNotNull(covCatGeneral);
+			long codeNumOwn=ProcedureCodeT.CreateProcCode("Z7431").CodeNum;
+			long codeNumLife=ProcedureCodeT.CreateProcCode("Z7432").CodeNum;
+			foreach(bool isOnGeneral in new[] { true,false }) {
+				InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+				void AddLimit(double amount,BenefitTimePeriod benefitTimePeriod,long codeNum=0,long covCatNum=0,long patPlanNum=0) {
+					Benefits.Insert(new Benefit { PlanNum=patPlanNum==0 ? insPlan.PlanNum : 0,PatPlanNum=patPlanNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=BenefitCoverageLevel.Individual,
+						MonetaryAmt=amount,TimePeriod=benefitTimePeriod,CodeNum=codeNum,CovCatNum=covCatNum });
+				}
+				AddLimit(1500,BenefitTimePeriod.CalendarYear,covCatNum:isOnGeneral ? covCatGeneral.CovCatNum : 0);
+				AddLimit(5000,BenefitTimePeriod.Lifetime,covCatNum:covCatGeneral.CovCatNum);//no annual maximum
+				AddLimit(2000,BenefitTimePeriod.CalendarYear,codeNum:codeNumOwn);
+				AddLimit(3000,BenefitTimePeriod.Lifetime,codeNum:codeNumLife);
+				Patient patient=PatientT.CreatePatient();
+				InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+				PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+				ProcedureT.CreateProcedure(patient,"D2140",ProcStat.TP,"5",100);
+				void AddClaimProc(string procCode,double insPayAmt,double insPayEst) {
+					Procedure procedure=ProcedureT.CreateProcedure(patient,procCode,ProcStat.C,"",500,DateTime.Today);
+					ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,DateTime.Today,
+						cps:insPayAmt==0 ? ClaimProcStatus.NotReceived : ClaimProcStatus.Received,insPayAmt:insPayAmt,insPayEst:insPayEst);
+				}
+				AddClaimProc("D2140",200,0);
+				AddClaimProc("D0120",0,50);
+				AddClaimProc("Z7431",70,0);
+				AddClaimProc("Z7432",90,0);
+				void AssertAsInTreatmentPlan(string expected) {
+					List<InsPlan> listInsPlans=new List<InsPlan> { insPlan };
+					List<InsSub> listInsSubs=new List<InsSub> { insSub };
+					List<PatPlan> listPatPlans=new List<PatPlan> { patPlan };
+					List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
+					List<ClaimProcHist> listHist=ClaimProcs.GetHistList(patient.PatNum,listBenefits,listPatPlans,listInsPlans,DateTime.Today,listInsSubs);
+					string treatmentPlan=Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,false)
+						+" "+InsPlans.GetInsUsedDisplay(listHist,DateTime.Today,insPlan.PlanNum,patPlan.PatPlanNum,-1,listInsPlans,listBenefits,patient.PatNum,insSub.InsSubNum)
+						+" "+InsPlans.GetPendingDisplay(listHist,DateTime.Today,insPlan,patPlan.PatPlanNum,-1,patient.PatNum,insSub.InsSubNum,listBenefits);
+					Assert.AreEqual(expected,treatmentPlan,"Treatment Plan, on General "+isOnGeneral);
+					DataRow row=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),false,false)
+						.Select("PatNum='"+patient.PatNum+"'").Single();
+					Assert.AreEqual(expected,string.Join(" ",new[] { "annualMaxInd","amountUsedInd","amountPendingInd" }.Select(x => PIn.Double(row[x].ToString()).ToString("0.##"))),
+						"Treatment Finder, on General "+isOnGeneral);
+					Assert.AreEqual(PIn.Double(row["amountUsedInd"].ToString()),PIn.Double(row["amountUsedFam"].ToString()));
+				}
+				AssertAsInTreatmentPlan("1500 200 50");
+				DataRow rowAll=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),true,false)
+					.Select("PatNum='"+patient.PatNum+"'").Single();
+				Assert.AreEqual(360d,PIn.Double(rowAll["amountUsedInd"].ToString()),"all procedures general");
+				if(!isOnGeneral) {
+					AddLimit(900,BenefitTimePeriod.CalendarYear,patPlanNum:patPlan.PatPlanNum);//the patient's own
+					AssertAsInTreatmentPlan("900 200 50");
+				}
+			}
+		}
+
 		[TestMethod]
 		public void TreatmentFinder_AnEndBeforeTheStart_IsSaid() {
 			List<string> listTexts=WindowRig.Run(() => {
@@ -630,6 +687,156 @@ namespace BPROCTests {
 			DataRow row=RpDiscountPlan.GetTable(description).Rows.Cast<DataRow>().Single();
 			Assert.AreEqual(("",""),(row["FeeSched"].ToString(),row["AdjType"].ToString()));
 			StringAssert.StartsWith(row["PatientName"].ToString(),patient.LName+", "+patient.FName);
+		}
+		#endregion
+
+		#region Payroll, Net Production Detail, Monthly Production Goal: days, hours, patients; who has nobody or no clinic to choose
+		[TestMethod]
+		public void Payroll_InDetail_HasTheAmountsOfAPatientWhoIsNotInTheDatabase() {
+			DateTime date=new DateTime(2003,12,3);//no other test has rows on it
+			Provider provider=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Patient patientGone=PatientT.CreatePatient(lName:Unique("Gone"));
+			foreach(Patient patientCur in new[] { patient,patientGone }) {
+				Procedure procedure=ProcedureT.CreateProcedure(patientCur,"Z7411",ProcStat.C,"",patientCur==patient ? 100 : 40,date,provNum:provider.ProvNum);
+				DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(date)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			DataCore.NonQ("DELETE FROM patient WHERE PatNum="+POut.Long(patientGone.PatNum));
+			AssertPayroll(date,date,provider,"140 0 0 0 140");
+			DataTable table=RpProdInc.GetProviderPayrollDataForClinics(date,date,new List<Provider> { provider },new List<Clinic>(),true,true,true).Tables[0];
+			CollectionAssert.AreEqual(new[] { patient.GetNameLFnoPref()+" 100","Patient not found 40" },
+				table.Select().Select(x => x[1].ToString().Trim().TrimEnd(',')+" "+PIn.Double(x[2].ToString())).ToArray());
+		}
+
+		[TestMethod]
+		public void NetProductionDetail_TodayAmongOtherDays_IsNoticed() {
+			DateTime today=new DateTime(2003,5,6,14,0,0);
+			bool IsAsked(int daysFrom,int daysTo) {
+				return RpProdInc.IsTodayAndOtherDays(today.Date.AddDays(daysFrom),today.Date.AddDays(daysTo),today);
+			}
+			Assert.IsTrue(IsAsked(-7,0));
+			Assert.IsTrue(IsAsked(-7,7));
+			Assert.IsTrue(IsAsked(0,3));
+			Assert.IsFalse(IsAsked(0,0));
+			Assert.IsFalse(IsAsked(-7,-1));
+			Assert.IsFalse(IsAsked(1,7));
+		}
+
+		[TestMethod]
+		public void ProductionGoal_TheHoursOfOverlappingSchedules_CountOnce_InAnyOrder() {
+			(TimeSpan,TimeSpan) Range(double from,double to) {
+				return (TimeSpan.FromHours(from),TimeSpan.FromHours(to));
+			}
+			(TimeSpan,TimeSpan)[] arrayRanges={ Range(8,10),Range(9,12),Range(11,13),Range(14,15),Range(8.5,9),Range(15,16.5) };
+			int[][] arrayOrders={ new[] { 0,1,2,3,4,5 },new[] { 5,4,3,2,1,0 },new[] { 0,2,1,4,3,5 },new[] { 2,0,5,3,1,4 },new[] { 1,3,0,5,2,4 },new[] { 3,0,4,2,5,1 } };
+			foreach(int[] arrayOrder in arrayOrders) {
+				Assert.AreEqual(7.5,RpProdGoal.GetHours(arrayOrder.Select(x => arrayRanges[x])),0.0001,string.Join(",",arrayOrder));
+			}
+			Assert.AreEqual(0d,RpProdGoal.GetHours(new (TimeSpan,TimeSpan)[0]));
+		}
+
+		[TestMethod]
+		public void ProductionGoal_OneClinicInTheMorningAndOneInTheAfternoon_IsNoConflict() {
+			DateTime date=new DateTime(2003,12,4);
+			long provNum=ProviderT.CreateProvider(Unique("g"));
+			Clinic clinicA=ClinicT.CreateClinic(Unique("Goal A "));
+			Clinic clinicB=ClinicT.CreateClinic(Unique("Goal B "));
+			long opNumA=OperatoryT.CreateOperatory("A","A",clinicNum:clinicA.ClinicNum).OperatoryNum;
+			long opNumB=OperatoryT.CreateOperatory("B","B",clinicNum:clinicB.ClinicNum).OperatoryNum;
+			List<long> listScheduleNums=new List<long>();
+			void AddSchedule(double from,double to,long opNum) {
+				listScheduleNums.Add(ScheduleT.CreateSchedule(date,TimeSpan.FromHours(from),TimeSpan.FromHours(to),ScheduleType.Provider,provNum:provNum,listOpNums:new List<long> { opNum }).ScheduleNum);
+			}
+			string GetConflicts() {
+				return string.Join(" ",Schedules.GetClinicOverlapsForProv(date,date,provNum,new List<long> { clinicA.ClinicNum,clinicB.ClinicNum })
+					.Select(x => x.StartTime.TotalHours+"-"+x.StopTime.TotalHours).OrderBy(x => x,StringComparer.Ordinal));
+			}
+			try {
+				AddSchedule(8,12,opNumA);
+				AddSchedule(12,17,opNumB);
+				Assert.AreEqual("",GetConflicts());
+				AddSchedule(13,14,opNumA);//within the other
+				Assert.AreEqual("12-17 13-14",GetConflicts());
+			}
+			finally {
+				listScheduleNums.ForEach(x => ScheduleT.DeleteSchedule(x));
+			}
+		}
+
+		[TestMethod]
+		public void ProductionGoal_OnlyTheFirstSnapshotOfALineCounts() {
+			DateTime dateFirst=new DateTime(2003,12,5);
+			DateTime dateReceived=new DateTime(2003,12,8);
+			Provider provider=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100,dateFirst,provNum:provider.ProvNum);
+			ClaimProc claimProc=AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.Received,40,dateReceived);
+			AddSnapshot(claimProc,30,dateFirst);
+			DataCore.NonQ("INSERT INTO claimsnapshot (ProcNum,ClaimType,Writeoff,InsPayEst,Fee,DateTEntry,ClaimProcNum,SnapshotTrigger) VALUES("+POut.Long(procedure.ProcNum)
+				+",'P',35,0,100,"+POut.Date(dateReceived)+","+POut.Long(claimProc.ClaimProcNum)+",0)");
+			DataTable table=RpProdGoal.GetData(dateFirst,dateReceived,new List<Provider> { provider },new List<Clinic>(),false,true,PPOWriteoffDateCalc.ClaimPayDate).Tables["Total"];
+			Assert.AreEqual("100 -30 -10 60",string.Join(" ",new[] { "Production","Writeoff Est","Writeoff Adj","Tot Prod" }
+				.Select(x => table.Select().Sum(y => PIn.Double(y[x].ToString())).ToString("0.##"))));
+		}
+
+		[TestMethod]
+		public void ReportsWithProviders_WithoutAProviderOfOnesOwn_NobodyToChoose() {
+			Userod userodWas=Security.CurUser;
+			try {
+				Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { UserGroupT.CreateUserGroup(Unique("Reports ")) });
+				foreach(long provNum in new long[] { 0,long.MaxValue/2 }) {//no provider, and one who is not in the database
+					userod.ProvNum=provNum;
+					Security.CurUser=userod;
+					List<string> listCounts=new List<string>();
+					List<string> listTexts=WindowRig.Run(() => {
+						foreach((Form form,string load) in new (Form,string)[] { (new FormRpProviderPayroll(),"FormProduction_Load"),(new FormRpProdInc(),"FormProduction_Load"),
+							(new FormRpPaySheet(),"FormPaymentSheet_Load") })
+						{
+							using(form) {
+								WindowRig.Call(form,load);
+								listCounts.Add(form.GetType().Name+" "+WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listProv").Items.Count);
+								WindowRig.Call(form,"butOK_Click");
+							}
+						}
+					});
+					CollectionAssert.AreEqual(new[] { "FormRpProviderPayroll 0","FormRpProdInc 0","FormRpPaySheet 0" },listCounts);
+					Assert.AreEqual(3,listTexts.Count(x => x.Contains("At least one provider must be selected.")),string.Join(" | ",listTexts));
+				}
+			}
+			finally {
+				Security.CurUser=userodWas;
+			}
+		}
+
+		[TestMethod]
+		public void ProductionAndIncome_LimitedToClinicsWithoutHavingOne_AsksForAClinic() {
+			Userod userodWas=Security.CurUser;
+			bool isOnBefore=PrefC.HasClinicsEnabled;
+			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
+			try {
+				Clinic clinic=ClinicT.CreateClinic(Unique("Limited "));
+				long userGroupNum=UserGroupT.CreateUserGroup(Unique("Reports "));
+				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ReportProdIncAllProviders });
+				GroupPermissions.RefreshCache();
+				Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum },isClinicIsRestricted:true);
+				Security.CurUser=userod;
+				Assert.IsTrue(Clinics.HasNone(userod));
+				List<string> listTexts=WindowRig.Run(() => {
+					using FormRpProdInc form=new FormRpProdInc();
+					WindowRig.Call(form,"FormProduction_Load");
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllProv").Checked=true;
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllClin").Checked=true;
+					WindowRig.Call(form,"butOK_Click");
+				});
+				Assert.AreEqual("At least one clinic must be selected",string.Join(" | ",listTexts.Select(x => x.Trim().Split('.')[0])));
+				UserClinics.Insert(new UserClinic(clinic.ClinicNum,userod.UserNum));
+				UserClinics.RefreshCache();
+				Assert.IsFalse(Clinics.HasNone(userod));
+			}
+			finally {
+				Security.CurUser=userodWas;
+				Prefs.UpdateBool(PrefName.EasyNoClinics,!isOnBefore);
+			}
 		}
 		#endregion
 	}

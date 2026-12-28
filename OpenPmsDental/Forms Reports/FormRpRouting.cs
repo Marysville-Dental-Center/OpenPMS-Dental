@@ -170,7 +170,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You must select at least one provider.");
 				return;
 			}
-			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count==0 && !checkClinAll.Checked){
+			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count==0 && (!checkClinAll.Checked || Clinics.HasNone(Security.CurUser))){
 				MsgBox.Show(this,"You must select at least one clinic.");
 				return;
 			}

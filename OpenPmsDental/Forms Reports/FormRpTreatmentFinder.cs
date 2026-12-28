@@ -99,10 +99,14 @@ namespace OpenPmsDental{
 			}
 			gridMain.ListGridRows.Clear();
 			Cursor=Cursors.WaitCursor;
+			List<long> listClinicNums=comboClinics.ListClinicNumsSelected;
+			if(Clinics.HasNone(Security.CurUser)) {
+				listClinicNums=new List<long> { -1 };//no patients: an empty list would be no limit
+			}
 			using(DataTable table=RpTreatmentFinder.GetTreatmentFinderList(checkIncludeNoIns.Checked,checkIncludePatsWithApts.Checked,monthStart,dateFrom,dateTo,
 				aboveAmount,comboBoxMultiProv.GetSelectedProvNums(),
 				comboBoxMultiBilling.GetListSelected<Def>().Select(x => x.DefNum).ToList(),codeRangeFilter.StartRange,codeRangeFilter.EndRange,
-				comboClinics.ListClinicNumsSelected,checkBenefitAssumeGeneral.Checked,checkUseTreatingProvider.Checked))
+				listClinicNums,checkBenefitAssumeGeneral.Checked,checkUseTreatingProvider.Checked))
 			{
 				if(PrefC.HasClinicsEnabled) {
 					_listHeaders=table.Columns.AsEnumerable<DataColumn>().Select(x=>x.ColumnName).ToList();

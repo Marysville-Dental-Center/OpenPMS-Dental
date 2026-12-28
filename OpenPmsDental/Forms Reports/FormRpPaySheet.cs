@@ -33,7 +33,7 @@ namespace OpenPmsDental{
 			date2.SelectionStart=DateTime.Today;
 			if(!Security.IsAuthorized(EnumPermType.ReportDailyAllProviders,true)) {
 				//They either have permission or have a provider at this point.  If they don't have permission they must have a provider.
-				_listProviders=_listProviders.FindAll(x => x.ProvNum==Security.CurUser.ProvNum);
+				_listProviders=_listProviders.FindAll(x => x.ProvNum==Security.CurUser.ProvNum && x.ProvNum!=0);
 				Provider prov=_listProviders.FirstOrDefault();
 				if(prov!=null) {
 					_listProviders.AddRange(Providers.GetWhere(x => x.FName==prov.FName && x.LName==prov.LName && x.ProvNum!=prov.ProvNum));
@@ -173,7 +173,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"At least one provider must be selected.");
 				return;
 			}
-			if(PrefC.HasClinicsEnabled && !checkAllClin.Checked && listClin.SelectedIndices.Count==0) {
+			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
 				MsgBox.Show(this,"At least one clinic must be selected.");
 				return;
 			}

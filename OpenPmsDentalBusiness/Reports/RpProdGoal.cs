@@ -85,51 +85,9 @@ namespace OpenPmsDentalBusiness {
 				dictDates[Tuple.Create(date,provNum,clinicNum)].Add(tableProdGoal.Rows[j]);
 			}
 			List<ProvProdGoal> listProdGoal=new List<ProvProdGoal>();
-			//Add all spans to a list of spans if they don't overlap.  If they do overlap, extend the start/end of an existing span.
-			//Once all spans are added, compare spans in list to other spans and see if they overlap, expand as needed (removing the one merged).
-			//If there is no movement, we are done.
+			//An hour that is in several schedules of the day (because of several operatories) counts once.
 			foreach(KeyValuePair<Tuple<DateTime,long,long>,List<DataRow>> kvp in dictDates) {//For each day (there are no multi-clinic overlaps, can't run report if there are)
-				double hours=0;
-				List<SchedRange> listRangeForDay=new List<SchedRange>();
-				foreach(DataRow row in kvp.Value) {//Add all schedule ranges to the list
-					TimeSpan stopTime=PIn.Time(row["StopTime"].ToString());
-					TimeSpan startTime=PIn.Time(row["StartTime"].ToString());
-					SchedRange range=new SchedRange() {StartTime=startTime,EndTime=stopTime};
-					listRangeForDay.Add(range);
-				}
-				bool hasMovement=true;
-				while(listRangeForDay.Count>1 && hasMovement) {//As they're added, attempt to merge ranges until there's no more movement.
-					for(int i=listRangeForDay.Count-1;i>=0;i--) {
-						SchedRange range1=listRangeForDay[i];
-						for(int j=listRangeForDay.Count-1;j>=0;j--) {
-							hasMovement=false;
-							SchedRange range2=listRangeForDay[j];
-							if(range1.PriKey==range2.PriKey) {
-								continue;
-							}
-							if(range1.StartTime<=range2.StartTime && range1.EndTime>=range2.StartTime) {//range2 starts between range1's start and end.  Time to merge end time.
-								if(range2.EndTime>=range1.EndTime) {
-									range1.EndTime=range2.EndTime;
-								}
-								hasMovement=true;
-							}
-							if(range1.StartTime<=range2.EndTime && range1.EndTime>=range2.EndTime) {//range2 ends between range1's start and end.  Time to merge start time.
-								if(range2.StartTime<=range1.StartTime) {
-									range1.StartTime=range2.StartTime;
-								}
-								hasMovement=true;
-							}
-							if(hasMovement) {
-								listRangeForDay.RemoveAt(j);
-								--i;
-							}
-						}
-					}
-				}
-				foreach(SchedRange sched in listRangeForDay) {						
-					TimeSpan timeDiff=sched.EndTime.Subtract(sched.StartTime);
-					hours+=timeDiff.TotalHours;
-				}
+				double hours=GetHours(kvp.Value.Select(x => (PIn.Time(x["StartTime"].ToString()),PIn.Time(x["StopTime"].ToString()))));
 				listProdGoal.Add(new ProvProdGoal() {ClinicNum=kvp.Key.Item3,ProvNum=kvp.Key.Item2,Date=kvp.Key.Item1,Hours=hours,ProdGoal=PIn.Double(kvp.Value[0]["ProvProdGoal"].ToString())});
 			}			
 			//Get a list of clinics so that we have access to their descriptions for the report.
@@ -292,6 +250,20 @@ namespace OpenPmsDentalBusiness {
 			return ds;
 		}
 
+		///<summary>The hours that at least one of the schedules covers.</summary>
+		public static double GetHours(IEnumerable<(TimeSpan Start,TimeSpan Stop)> schedules) {
+			TimeSpan total=TimeSpan.Zero;
+			TimeSpan covered=TimeSpan.MinValue;//everything up to here is counted
+			foreach((TimeSpan Start,TimeSpan Stop) schedule in schedules.OrderBy(x => x.Start)) {
+				TimeSpan start=schedule.Start>covered ? schedule.Start : covered;
+				if(schedule.Stop>start) {
+					total+=schedule.Stop-start;
+					covered=schedule.Stop;
+				}
+			}
+			return total.TotalHours;
+		}
+
 		public static DataSet GetMonthlyGoalDataSet(DateTime dateFrom,DateTime dateTo,List<Provider> listProvs,List<Clinic> listClinics,bool hasAllProvs
 			,bool hasAllClinics,PPOWriteoffDateCalc writeoffPayType,bool isCEMT=false) 
 		{
@@ -420,7 +392,7 @@ namespace OpenPmsDentalBusiness {
 				+"claimproc.ClinicNum,"
 				+"SUM(CASE WHEN claimsnapshot.WriteOff=-1 THEN 0 ELSE claimsnapshot.WriteOff END) WriteOff "
 				+"FROM claimproc "
-				+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+				+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 				+"WHERE "+DbHelper.BetweenDates("claimsnapshot.DateTEntry",dateFrom,dateTo)+" "
 				+whereProv
 				+whereClin
@@ -529,7 +501,7 @@ namespace OpenPmsDentalBusiness {
 					SUM(claimproc.WriteOff) WriteOff,
 					claimproc.ClaimNum
 					FROM claimproc
-					LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum
+					LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND {ClaimSnapshots.GetSqlIsFirst()}
 					WHERE claimproc.DateCP BETWEEN {POut.Date(dateFrom)} AND {POut.Date(dateTo)}
 					AND claimproc.Status IN ({(int)ClaimProcStatus.Received},{(int)ClaimProcStatus.Supplemental})
 					{whereProv}
@@ -561,14 +533,6 @@ namespace OpenPmsDentalBusiness {
 		public DateTime Date;
 		public double ProdGoal;
 		public double Hours;
-	}
-
-	class SchedRange {
-		private static long AutoIncrementValue=1;
-		///<summary>PriKey will be unique and automatically assigned.</summary>
-		public long PriKey = (AutoIncrementValue++);
-		public TimeSpan StartTime;
-		public TimeSpan EndTime;
 	}
 
 }

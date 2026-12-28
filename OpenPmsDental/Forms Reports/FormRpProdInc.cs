@@ -46,9 +46,12 @@ namespace OpenPmsDental {
 			_listFilteredProviders=new List<Provider>();
 			textToday.Text=DateTime.Today.ToShortDateString();
 			if(!Security.IsAuthorized(EnumPermType.ReportProdIncAllProviders,true)) {
-				Provider prov=Providers.GetFirstOrDefault(x => x.ProvNum==Security.CurUser.ProvNum);
+				Provider prov=Providers.GetFirstOrDefault(x => x.ProvNum==Security.CurUser.ProvNum && x.ProvNum!=0);
 				if(prov!=null) {
 					_listProviders=_listProviders.FindAll(x => x.FName == prov.FName && x.LName == prov.LName);
+				}
+				else {
+					_listProviders.Clear();//no provider of their own: nobody to choose
 				}
 				checkAllProv.Checked=false;
 				checkAllProv.Enabled=false;
@@ -1173,7 +1176,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(!checkAllClin.Checked && listClin.SelectedIndices.Count==0) {
+				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
 					MsgBox.Show(this,"At least one clinic must be selected.");
 					return;
 				}

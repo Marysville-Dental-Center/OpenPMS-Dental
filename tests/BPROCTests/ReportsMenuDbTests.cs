@@ -51,6 +51,7 @@ namespace BPROCTests {
 		[TestMethod]
 		public void ProductionAndIncome_AsksTheSameAsInTheWindow() {
 			Assert.AreEqual("asks",OpenFromMenu(0,isAllProviders:false));
+			Assert.AreEqual("asks",OpenFromMenu(long.MaxValue/2,isAllProviders:false));//a provider who is not in the database
 			Assert.AreEqual("opened",OpenFromMenu(PrefC.GetLong(PrefName.PracticeDefaultProv),isAllProviders:false));
 			Assert.AreEqual("opened",OpenFromMenu(0,isAllProviders:true));
 		}

@@ -97,7 +97,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"At least one provider must be selected.");
 				return false;
 			}
-			if(PrefC.HasClinicsEnabled && !checkAllClinics.Checked && listBoxClinic.SelectedIndices.Count==0) {
+			if(PrefC.HasClinicsEnabled && listBoxClinic.SelectedIndices.Count==0 && (!checkAllClinics.Checked || Clinics.HasNone(Security.CurUser))) {
 				MsgBox.Show(this,"At least one clinic must be selected.");
 				return false;
 			}

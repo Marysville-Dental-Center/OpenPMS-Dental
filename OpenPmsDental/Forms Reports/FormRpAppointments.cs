@@ -87,7 +87,7 @@ namespace OpenPmsDental
 				return false;
 			}
 			if(_hasClinicsEnabled) {//Not no clinics.
-				if(!checkAllClinics.Checked && listClinics.SelectedIndices.Count==0) {
+				if(listClinics.SelectedIndices.Count==0 && (!checkAllClinics.Checked || Clinics.HasNone(Security.CurUser))) {
 					MsgBox.Show(this,"You must select at least one clinic.");
 					return false;
 				}
