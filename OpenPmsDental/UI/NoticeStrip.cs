@@ -7,7 +7,7 @@ using CodeBase;
 
 namespace OpenPmsDental.UI {
 	public static class NoticeStrip {
-		///<summary>Before the window opens. The control below moves down and is shortened by the strip. Without a text nothing changes, and null comes back.</summary>
+		///<summary>The control below moves down and is shortened by the strip. Without a text nothing changes, and null comes back.</summary>
 		public static System.Windows.Forms.Label? Show(LayoutManagerForms layoutManager,Control controlBelow,string name,string text) {
 			if(text=="" || controlBelow.Parent==null) {
 				return null;

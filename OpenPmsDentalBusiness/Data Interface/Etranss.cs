@@ -125,13 +125,10 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EtransCrud.SelectMany(command);
 		}
 
-		///<summary></summary>
+		///<summary>Null when it is gone.</summary>
 		public static Etrans GetEtrans(long etransNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<Etrans>(MethodBase.GetCurrentMethod(),etransNum);
-			}
-			string command="SELECT * FROM etrans WHERE EtransNum="+POut.Long(etransNum);
-			return Crud.EtransCrud.SelectOne(command);
+			Meth.NoCheckMiddleTierRole();
+			return GetMany(etransNum).FirstOrDefault();
 		}
 
 		///<summary></summary>

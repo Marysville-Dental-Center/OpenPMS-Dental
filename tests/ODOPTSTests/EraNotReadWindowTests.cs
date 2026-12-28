@@ -9,6 +9,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using BERATests;
 using CodeBase;
@@ -83,7 +84,13 @@ namespace ODOPTSTests {
 			AccessRig.Run(() => {
 				using FormEtransEdit formEtransEdit=new FormEtransEdit { EtransCur=_etrans };
 				formEtransEdit.ShowDialog();
-			},null,action);
+			},null,form => {
+				Assert.IsTrue(SpinWait.SpinUntil(() => {//it is read in the background
+					Application.DoEvents();
+					return form.Controls.Find("labelErasNotListed",true).Length>0;
+				},TimeSpan.FromSeconds(20)),"The strip never came.");
+				action(form);
+			});
 		}
 
 		private static void AssertStrip(Form form,string name,string below,string text) {

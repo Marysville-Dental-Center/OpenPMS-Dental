@@ -38,9 +38,7 @@ namespace OpenPmsDental{
 		private void FormEtransEdit_Load(object sender,EventArgs e) {
 			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 			textMessageText.Text=MessageTextShown.GetShown(_msgText,EtransCur);
-			if(Etranss.HasErasNotListed(EtransCur,_msgText)) {
-				UI.NoticeStrip.Show(LayoutManager,textMessageText,"labelErasNotListed",Lan.g(this,"This file holds insurance payments (ERAs) that were not listed."));
-			}
+			_=ShowErasNotListedAsync(EtransCur.Copy(),_msgText);
 			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
 			//NAMES-2 (record-names-2.md, section 6.1): the claim by its date of service and carrier, its number kept.
 			textClaimNum.Text=EtransCur.ClaimNum==0 ? "" : RecordNameReader.ReadClaimWhat(EtransCur.ClaimNum)??EtransCur.ClaimNum.ToString();
@@ -82,6 +80,19 @@ namespace OpenPmsDental{
 		///<summary>The message itself, for paper.</summary>
 		private string[] GetLinesPrint() {
 			return string.IsNullOrEmpty(_msgText) ? new string[0] : _msgText.Replace("\r\n","\n").Replace('\r','\n').Split('\n');
+		}
+
+		///<summary>The strip over the message, when it is a report with payments that are not among the ERAs. Read off the window's thread; without an answer the window is as it was.</summary>
+		private async System.Threading.Tasks.Task ShowErasNotListedAsync(Etrans etrans,string msgText) {
+			try {
+				bool hasErasNotListed=await System.Threading.Tasks.Task.Run(() => Etranss.HasErasNotListed(etrans,msgText));
+				if(hasErasNotListed && !IsDisposed) {
+					UI.NoticeStrip.Show(LayoutManager,textMessageText,"labelErasNotListed",Lan.g(this,"This file holds insurance payments (ERAs) that were not listed."));
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				Logger.WriteLine("Whether the report "+etrans.EtransNum+" holds payments could not be read: "+ex.GetType().Name,"FormEtransEdit");
+			}
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
