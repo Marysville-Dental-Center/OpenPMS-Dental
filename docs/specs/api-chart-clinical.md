@@ -1022,6 +1022,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
      that. The import then ticked every allergy or problem of the patient to be stopped, and an import by itself stopped them. Rule (4.18, "None beside an entry"): the entry counts, None stops nothing, and staff are told. **Fixed.**
 126. **W** `DI/EForms.cs`, `ValidateRequired`: a required box for other allergies or problems, or a required Yes/No, was asked for although the patient had ticked None of the same kind, and with both filled the form was refused
      too, so it could not be saved. None now answers them. A required None is answered by an entry, as before (`Validate`). **Fixed.**
+127. **W** `F/FormVaccineDefEdit.cs`, `W/FrmDrugManufacturerEdit.xaml.cs`, `W/FrmDrugUnitEdit.xaml.cs`: no window sent the signal Vaccines, on which every computer reads the lists of vaccines, manufacturers and units
+     again, so the others offered the old lists until they were started again. Rule: Save and Delete send it; through the API it is the API that does. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

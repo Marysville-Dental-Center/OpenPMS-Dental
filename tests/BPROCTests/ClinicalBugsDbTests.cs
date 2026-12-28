@@ -1965,5 +1965,69 @@ namespace BPROCTests {
 			}
 		}
 		#endregion Prescription alerts and the definitions made on the way (bugs 42, 59, 60, 62)
+
+		#region Lists of the setup (bug 127)
+		///<summary>Bug 127: no window told the other computers, which offered the old list until they were started again.</summary>
+		[TestMethod]
+		public void VaccinesManufacturersAndUnits_EverySaveAndDelete_TellsTheOtherComputers() {
+			List<InvalidType> listInvalidTypes=new List<InvalidType>();
+			void Handler(object? sender,ValidEventArgs validEventArgs) {
+				if(!validEventArgs.OnlyLocal && !validEventArgs.IsSignalSent) {
+					listInvalidTypes.AddRange(validEventArgs.ITypes);
+				}
+			}
+			void AssertTold(string what,Action action) {
+				listInvalidTypes.Clear();
+				WindowRig.Run(action,form => {//Delete? OK
+					form.BeginInvoke(new Action(() => ((System.Windows.Forms.Button)form.Controls.Find("butOK",true).Single()).PerformClick()));
+					return true;
+				});
+				CollectionAssert.AreEqual(new[] { InvalidType.Vaccines },listInvalidTypes,what);
+			}
+			DrugManufacturer drugManufacturer=new DrugManufacturer();
+			DrugUnit drugUnit=new DrugUnit();
+			VaccineDef vaccineDef=new VaccineDef();
+			void EditManufacturer(bool isNew,string method) {
+				FrmDrugManufacturerEdit frmDrugManufacturerEdit=new FrmDrugManufacturerEdit { IsNew=isNew,DrugManufacturerCur=drugManufacturer };
+				WindowRig.Get<WpfControls.UI.TextBox>(frmDrugManufacturerEdit,"textManufacturerName").Text=Unique("Example");
+				WindowRig.Get<WpfControls.UI.TextBox>(frmDrugManufacturerEdit,"textManufacturerCode").Text=Guid.NewGuid().ToString("N").Substring(0,8);
+				WindowRig.Call(frmDrugManufacturerEdit,method);
+			}
+			void EditUnit(bool isNew,string method) {
+				FrmDrugUnitEdit frmDrugUnitEdit=new FrmDrugUnitEdit { IsNew=isNew,DrugUnitCur=drugUnit };
+				WindowRig.Get<WpfControls.UI.TextBox>(frmDrugUnitEdit,"textUnitIdentifier").Text=Guid.NewGuid().ToString("N").Substring(0,8);
+				WindowRig.Get<WpfControls.UI.TextBox>(frmDrugUnitEdit,"textUnitText").Text=Unique("unit");
+				WindowRig.Call(frmDrugUnitEdit,method);
+			}
+			void EditVaccine(bool isNew,string method) {
+				DrugManufacturers.RefreshCache();
+				vaccineDef.DrugManufacturerNum=drugManufacturer.DrugManufacturerNum;
+				using FormVaccineDefEdit formVaccineDefEdit=new FormVaccineDefEdit { IsNew=isNew,VaccineDefCur=vaccineDef };
+				Load(formVaccineDefEdit,"FormVaccineDefEdit_Load");
+				WindowRig.Get<Control>(formVaccineDefEdit,"textCVXCode").Text="998";
+				WindowRig.Get<Control>(formVaccineDefEdit,"textVaccineName").Text=Unique("Example");
+				WindowRig.Call(formVaccineDefEdit,method);
+			}
+			DataValid.EventInvalid+=Handler;
+			try {
+				foreach((string what,bool isNew,string method) in new[] { ("added",true,"butSave_Click"),("changed",false,"butSave_Click") }) {
+					AssertTold("a manufacturer is "+what,() => EditManufacturer(isNew,method));
+					AssertTold("a unit is "+what,() => EditUnit(isNew,method));
+					AssertTold("a vaccine is "+what,() => EditVaccine(isNew,method));
+				}
+				AssertTold("a vaccine is deleted",() => EditVaccine(false,"butDelete_Click"));
+				AssertTold("a unit is deleted",() => EditUnit(false,"butDelete_Click"));
+				AssertTold("a manufacturer is deleted",() => EditManufacturer(false,"butDelete_Click"));
+			}
+			finally {
+				DataValid.EventInvalid-=Handler;
+				VaccineDefs.RefreshCache();
+				DrugManufacturers.RefreshCache();
+				DrugUnits.RefreshCache();
+			}
+			Assert.AreEqual("0",Scalar("SELECT (SELECT COUNT(*) FROM vaccinedef WHERE VaccineDefNum="+vaccineDef.VaccineDefNum+")+(SELECT COUNT(*) FROM drugunit WHERE DrugUnitNum="+drugUnit.DrugUnitNum
+				+")+(SELECT COUNT(*) FROM drugmanufacturer WHERE DrugManufacturerNum="+drugManufacturer.DrugManufacturerNum+")"));
+		}
+		#endregion Lists of the setup (bug 127)
 	}
 }

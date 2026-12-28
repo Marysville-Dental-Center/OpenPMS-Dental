@@ -48,6 +48,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return;
 			}
+			ClinicalL.SetInvalid(InvalidType.Vaccines);//the three lists of vaccines, on every computer
 			IsDialogOK=true;
 		}
 
@@ -85,6 +86,7 @@ namespace OpenPmsDental {
 			else {
 				DrugUnits.Update(DrugUnitCur);
 			}
+			ClinicalL.SetInvalid(InvalidType.Vaccines);//the three lists of vaccines, on every computer
 			IsDialogOK=true;
 		}
 
