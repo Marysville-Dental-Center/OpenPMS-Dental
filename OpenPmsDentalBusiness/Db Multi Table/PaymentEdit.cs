@@ -196,7 +196,23 @@ namespace OpenPmsDentalBusiness {
 				);
 				data.ListClaimProcsFiltered=data.ListClaimProcsFiltered.DistinctBy(x => x.ClaimProcNum).ToList(); // remove potenial duplicates
 			}
+			OrderPaySplits(data,listPatNums);
 			return data;
+		}
+
+		///<summary>Puts the payment splits in the order in which money that is on no charge pays the open charges, after the insurance payments by total: by patient and number, then those
+		///of other patients that came with a payment plan, by date, plan and number. The database gives rows without an order in any, and the order decides which charge is paid. The OpenPMS API has the same
+		///order. Splits that are not stored yet keep their place, before the stored ones.</summary>
+		private static void OrderPaySplits(ConstructChargesData data,List<long> listPatNums) {
+			bool IsOfOther(PaySplit paySplit) {
+				return paySplit.SplitNum>0 && !listPatNums.Contains(paySplit.PatNum);
+			}
+			data.ListPaySplits=data.ListPaySplits.OrderBy(x => IsOfOther(x))
+				.ThenBy(x => x.SplitNum>0 && !IsOfOther(x) ? x.PatNum : 0)
+				.ThenBy(x => IsOfOther(x) ? x.DatePay : DateTime.MinValue)
+				.ThenBy(x => IsOfOther(x) ? x.PayPlanNum : 0)
+				.ThenBy(x => x.SplitNum)
+				.ToList();
 		}
 
 		///<summary>Gets the charges and links credits for the patient. Includes family account entries if listPatNums left null.</summary>
@@ -258,6 +274,9 @@ namespace OpenPmsDentalBusiness {
 			//Get the lists of items we'll be using to calculate with.
 			if(constructChargesData==null) {
 				constructChargesData=GetConstructChargesData(listPatNums,patNum,listPaySplitsForPayment,payNum,isIncomeTxfr,doIncludeTreatmentPlanned);
+			}
+			else {
+				OrderPaySplits(constructChargesData,listPatNums);
 			}
 			ConstructResults constructResults=GetConstructResults(constructChargesData,patNum,listPatNums,payNum,isIncomeTxfr,clinicNum,payAmt,payDate,dateAsOf);
 			ExplicitAndImplicitLinkingForConstructResults(ref constructResults,isIncomeTxfr,listPaySplitsForPayment,constructChargesData,doIncludeExplicitCreditsOnly,isAllocateUnearned,

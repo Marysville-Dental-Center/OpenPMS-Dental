@@ -850,6 +850,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   that a recalculation adds is in whole cents.
 - **Payment plan printing:** printing before OK no longer adjusts the account twice, and printing an unsaved dynamic plan stores nothing. A new plan that is printed and then cancelled takes its
   adjustments with it.
+- **Money that is on no charge** pays the same open charges on every computer: insurance payments by total first, in the order they were entered, then payments by patient, in the order they were
+  entered. Before, the order was left to the database, so Auto Split and what is left on each charge could differ from one time to the next.
 - **Removing production from a dynamic plan** no longer deletes charges that are paid or belong to another plan, and is in the Audit Trail; a plan whose procedure was deleted no longer bills or holds back
   the other procedures by the wrong status.
 - **Saved cards:** a card X-Charge refuses to delete stays; two cards with the same last four digits and month but another year are two cards.

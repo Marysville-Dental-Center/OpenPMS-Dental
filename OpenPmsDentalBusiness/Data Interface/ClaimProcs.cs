@@ -105,6 +105,8 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			List<ClaimProc> listClaimProcsTotal=listClaimsAsTotalForPats??GetByTotForPats(listFamilyPatNums)
 				.FindAll(x => !x.Status.In(ClaimProcStatus.CapClaim,ClaimProcStatus.CapComplete,ClaimProcStatus.CapEstimate));
+			//The database gives them in any order, and the order of the groups, that of their first rows, decides which charge is paid. The OpenPMS API has the same.
+			listClaimProcsTotal=listClaimProcsTotal.OrderBy(x => x.ClaimProcNum).ToList();
 			//Loop through all As Total claimprocs and blindly sum ones together that are associated with the same claim.
 			//Remove all As Total claimprocs for claims that sum to zero or less.
 			List<long> listClaimNums=new List<long>();

@@ -366,3 +366,12 @@ In Aging of A/R and Insurance Aging, "All" for a user who is limited to clinics 
 **Fixed** (`RpAging.GetClinicNumsOfAll`): every clinic of theirs, hidden ones too, as "All" counts hidden clinics for everybody else, and the patients without a clinic (owner, 2026-12-27). For all others nothing changed: every clinic, and the patients without one.
 
 Tests: `tests/ODOPTSTests/AgingReportClinicsTests` (4), both windows with the clinics they ask for.
+
+## Afterwards: the order of money that is on no charge
+
+2026-12-27. No schema change, no layout change, no new text.
+
+What is attached to nothing, or is more than its charge, pays the open charges. The splits of payments and the insurance payments by total were read without an order, and which of them comes first decides which charge is paid: two computers could show another charge as open, and Auto Split could choose another one.
+**Fixed** (`PaymentEdit.OrderPaySplits`, `ClaimProcs.GetOutstandingClaimPayByTotal`), with the order of the OpenPMS API: insurance payments by total by the number of their first row; then splits by patient and number; last the splits of other patients that came with a payment plan, by date, plan and number. Splits that are not stored yet keep their place, before the stored ones. What is attached to a charge still counts on that charge first.
+
+Tests: `tests/BPAYTests/CreditOrderTests` (3), each with the same rows read in another order.
