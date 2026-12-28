@@ -10,7 +10,7 @@ namespace OpenPmsDentalGraph.Cache {
 		protected override string GetCommand(DashboardFilter filter) {
 			string where="WHERE ProcStatus="+(int)ProcStat.C+" ";
 			if(filter.UseDateFilter) {
-				where="AND DATE(ProcDate) BETWEEN "+POut.Date(filter.DateFrom)+" AND "+POut.Date(filter.DateTo)+" ";
+				where+="AND DATE(ProcDate) BETWEEN "+POut.Date(filter.DateFrom)+" AND "+POut.Date(filter.DateTo)+" ";
 			}
 			if(filter.UseProvFilter) {
 				where+="AND ProvNum="+POut.Long(filter.ProvNum)+" ";

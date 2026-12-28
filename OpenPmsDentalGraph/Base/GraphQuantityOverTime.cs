@@ -523,6 +523,11 @@ namespace OpenPmsDentalGraph {
 			return Color.FromArgb(r,g,b);
 		}
 		
+		///<summary>The Sunday after the week of the last day. The last day itself can be a Sunday: its week is shown too.</summary>
+		public static DateTime GetDateAfterLastWeek(DateTime dateLast) {
+			return dateLast.AddDays(7-(int)dateLast.DayOfWeek);
+		}
+
 		private void FilterData(object sender,EventArgs e) {
 			if(!_allowFilter) {
 				return;
@@ -590,7 +595,7 @@ namespace OpenPmsDentalGraph {
 					//Start at Sunday before lower bound date.
 					thisDate=thisDate.AddDays(-(int)thisDate.DayOfWeek);
 					//End at first Sunday following the upper bound date.						
-					toDate=toDate.AddDays((7-(int)toDate.DayOfWeek)%7);
+					toDate=GetDateAfterLastWeek(toDate);
 					break;
 				case IntervalType.Months:
 					//Start at 1st of lower bound month.

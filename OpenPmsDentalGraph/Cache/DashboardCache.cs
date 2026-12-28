@@ -210,6 +210,10 @@ namespace OpenPmsDentalGraph.Cache {
 				}
 				DateTime dateFromOut; DateTime dateToOut; bool useProvFilter; long provNum;
 				if(IsInvalid(filter,out dateFromOut,out dateToOut,out useProvFilter,out provNum)) { //The cache is invalid and should be filled using the new filter options.
+					_cacheS=null;//Read again the next time when this reading fails.
+					if(DashboardCacheLock<T>.FilterOptions.UseProvFilter!=useProvFilter || DashboardCacheLock<T>.FilterOptions.ProvNum!=provNum) {
+						_cache=new List<T>();//For other providers: not shown while the new ones are read.
+					}
 					DashboardCacheLock<T>.FilterOptions.DateFrom=dateFromOut;
 					DashboardCacheLock<T>.FilterOptions.DateTo=dateToOut;
 					DashboardCacheLock<T>.FilterOptions.UseProvFilter=useProvFilter;
@@ -242,15 +246,15 @@ namespace OpenPmsDentalGraph.Cache {
 					provNum=filterIn.ProvNum;
 					return true;
 				}
-				if(DashboardCacheLock<T>.FilterOptions.UseProvFilter!=filterIn.UseProvFilter) {
+				if(DashboardCacheLock<T>.FilterOptions.UseProvFilter!=filterIn.UseProvFilter
+					|| (filterIn.UseProvFilter && DashboardCacheLock<T>.FilterOptions.ProvNum!=filterIn.ProvNum))
+				{
+					//What is in memory was read for other providers.
+					dateFromOut=filterIn.DateFrom;
+					dateToOut=filterIn.DateTo;
 					useProvFilter=filterIn.UseProvFilter;
 					provNum=filterIn.ProvNum;
-					return false;
-				}
-				if(DashboardCacheLock<T>.FilterOptions.ProvNum!=filterIn.ProvNum) {
-					useProvFilter=filterIn.UseProvFilter;
-					provNum=filterIn.ProvNum;
-					return false;
+					return true;
 				}
 				if(!DashboardCacheLock<T>.FilterOptions.UseDateFilter) { 
 					//Date filter has previously been turned off, which means we have already gotten the untiltered cache at least once.

@@ -11,7 +11,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalGraph;
 using OpenPmsDentalGraph.Cache;
+using OpenPmsDentalGraph.Enumerations;
 using UnitTestsCore;
 
 namespace BPROCTests {
@@ -384,9 +386,7 @@ namespace BPROCTests {
 				ClaimProcs.Update(claimProc);
 			}
 			DashboardFilter dashboardFilter=new DashboardFilter { DateFrom=date,DateTo=date,UseDateFilter=true };
-			string command=(string)typeof(DashboardCacheClaimPayment).GetMethod("GetCommand",BindingFlags.Instance|BindingFlags.NonPublic)!
-				.Invoke(new DashboardCacheClaimPayment(),new object[] { dashboardFilter })!;
-			Assert.AreEqual(60d,Reports.GetTable(command).Select().Sum(x => PIn.Double(x["GrossIncome"].ToString())));
+			Assert.AreEqual(60d,GetGraphRows(new DashboardCacheClaimPayment(),dashboardFilter).Sum(x => PIn.Double(x["GrossIncome"].ToString())));
 		}
 		#endregion
 
@@ -862,6 +862,131 @@ namespace BPROCTests {
 				Security.CurUser=userodWas;
 				Prefs.UpdateBool(PrefName.EasyNoClinics,!isOnBefore);
 			}
+		}
+		#endregion
+
+		#region Graphic reports
+		private static DataRow[] GetGraphRows(object cache,DashboardFilter dashboardFilter) {
+			string command=(string)cache.GetType().GetMethod("GetCommand",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(cache,new object[] { dashboardFilter })!;
+			return Reports.GetTable(command).Select();
+		}
+
+		[TestMethod]
+		public void Graph_BrokenAppointmentsByProcedure_CountsOnlyCompletedOnes_AlsoWithAPeriod() {
+			long provNum=ProviderT.CreateProvider(Unique("Gr"));
+			Patient patient=PatientT.CreatePatient();
+			foreach(string code in new[] { "D9986","D9987" }) {
+				ProcedureT.CreateProcedure(patient,code,ProcStat.C,"",30,DATE,provNum:provNum);
+				ProcedureT.CreateProcedure(patient,code,ProcStat.TP,"",30,DATE,provNum:provNum);
+				ProcedureT.CreateProcedure(patient,code,ProcStat.D,"",30,DATE,provNum:provNum);
+			}
+			ProcedureT.CreateProcedure(patient,"D9986",ProcStat.C,"",30,DATE.AddDays(1),provNum:provNum);
+			DashboardFilter dashboardFilter=new DashboardFilter { DateFrom=DATE,DateTo=DATE,UseDateFilter=true,UseProvFilter=true,ProvNum=provNum };
+			DataRow[] rowArray=GetGraphRows(new DashboardCacheBrokenProcedure(),dashboardFilter);
+			Assert.AreEqual("D9986 1, D9987 1",string.Join(", ",rowArray.Select(x => x["ProcCode"]+" "+x["ProcCount"]).OrderBy(x => x,StringComparer.Ordinal)));
+			dashboardFilter.UseDateFilter=false;
+			Assert.AreEqual(3,GetGraphRows(new DashboardCacheBrokenProcedure(),dashboardFilter).Sum(x => PIn.Int(x["ProcCount"].ToString())));
+		}
+
+		[TestMethod]
+		public void Graph_ANewPatient_CountsForTheProviderAndTheClinicOfTheFirstProcedure() {
+			long provNumFirst=ProviderT.CreateProvider(Unique("Gr"));
+			long provNumLater=ProviderT.CreateProvider(Unique("Gr"));
+			Clinic clinicFirst=ClinicT.CreateClinic(Unique("First "));
+			Clinic clinicLater=ClinicT.CreateClinic(Unique("Later "));
+			Patient patient=PatientT.CreatePatient();
+			Patient patientOther=PatientT.CreatePatient();
+			//the first procedure is entered after the later one, and for the other patient before it
+			ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",50,DATE.AddDays(10),provNum:provNumLater,clinicNum:clinicLater.ClinicNum);
+			ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",50,DATE,provNum:provNumFirst,clinicNum:clinicFirst.ClinicNum);
+			ProcedureT.CreateProcedure(patientOther,"D0120",ProcStat.C,"",50,DATE,provNum:provNumFirst,clinicNum:clinicFirst.ClinicNum);
+			ProcedureT.CreateProcedure(patientOther,"D0120",ProcStat.C,"",50,DATE.AddDays(10),provNum:provNumLater,clinicNum:clinicLater.ClinicNum);
+			DataRow[] rowArray=GetGraphRows(new DashboardCacheNewPatient(),new DashboardFilter { UseDateFilter=false,UseProvFilter=false });
+			foreach(long patNum in new[] { patient.PatNum,patientOther.PatNum }) {
+				DataRow row=rowArray.Single(x => PIn.Long(x["PatNum"].ToString())==patNum);
+				Assert.AreEqual(DATE,PIn.Date(row["FirstProc"].ToString()));
+				Assert.AreEqual(provNumFirst,PIn.Long(row["ProvNum"].ToString()),"provider");
+				Assert.AreEqual(clinicFirst.ClinicNum,PIn.Long(row["ClinicNum"].ToString()),"clinic");
+			}
+		}
+
+		[TestMethod]
+		public void Graph_Income_LeavesOutPrepaymentsOfAHiddenType_AsProductionAndIncome() {
+			long provNum=ProviderT.CreateProvider(Unique("Gr"));
+			Patient patient=PatientT.CreatePatient();
+			Def defHidden=DefT.CreateDefinition(DefCat.PaySplitUnearnedType,Unique("Hidden "),"X");
+			Def defShown=DefT.CreateDefinition(DefCat.PaySplitUnearnedType,Unique("Shown "));
+			try {
+				PaySplitT.CreateOne(patient.PatNum,10,0,provNum,datePay:DATE);
+				PaySplitT.CreateOne(patient.PatNum,20,0,provNum,datePay:DATE,unearnedType:defShown.DefNum);
+				PaySplitT.CreateOne(patient.PatNum,40,0,provNum,datePay:DATE,unearnedType:defHidden.DefNum);
+				DashboardFilter dashboardFilter=new DashboardFilter { DateFrom=DATE,DateTo=DATE,UseDateFilter=true,UseProvFilter=true,ProvNum=provNum };
+				Assert.AreEqual(30d,GetGraphRows(new DashboardCachePaySplit(),dashboardFilter).Sum(x => PIn.Double(x["GrossSplit"].ToString())));
+			}
+			finally {
+				DefT.DeleteOne(defHidden.DefNum);
+				DefT.DeleteOne(defShown.DefNum);
+			}
+		}
+
+		private class GraphPoint {
+			public long ProvNum;
+		}
+
+		private class GraphPoints:DashboardCacheBase<GraphPoint> {
+			public int CountReadings;
+			public bool IsFailing;
+
+			protected override List<GraphPoint> GetCache(DashboardFilter dashboardFilter) {
+				CountReadings++;
+				if(IsFailing) {
+					throw new InvalidOperationException("No answer.");
+				}
+				return new List<GraphPoint> { new GraphPoint { ProvNum=dashboardFilter.UseProvFilter ? dashboardFilter.ProvNum : -1 } };
+			}
+		}
+
+		[TestMethod]
+		public void Graph_ForAnotherProvider_IsReadAgain_AndForTheSameOneItIsNot() {
+			GraphPoints graphPoints=new GraphPoints();
+			DashboardFilter GetFilter(long provNum) {
+				return new DashboardFilter { DateFrom=DATE,DateTo=DATE,UseDateFilter=true,UseProvFilter=provNum!=0,ProvNum=provNum };
+			}
+			graphPoints.Run(GetFilter(0),invalidateFirst:true);
+			graphPoints.Run(GetFilter(0),invalidateFirst:false);
+			Assert.AreEqual(1,graphPoints.CountReadings);
+			Assert.AreEqual(-1L,graphPoints.Cache.Single().ProvNum);
+			graphPoints.Run(GetFilter(5),invalidateFirst:false);
+			Assert.AreEqual(5L,graphPoints.Cache.Single().ProvNum);
+			graphPoints.Run(GetFilter(5),invalidateFirst:false);
+			Assert.AreEqual(2,graphPoints.CountReadings);
+			graphPoints.IsFailing=true;
+			Assert.ThrowsExactly<InvalidOperationException>(() => graphPoints.Run(GetFilter(6),invalidateFirst:false));
+			Assert.AreEqual(0,graphPoints.Cache.Count,"nothing of the provider before");
+			graphPoints.IsFailing=false;
+			graphPoints.Run(GetFilter(6),invalidateFirst:false);
+			Assert.AreEqual(6L,graphPoints.Cache.Single().ProvNum);
+			graphPoints.Run(GetFilter(0),invalidateFirst:false);
+			Assert.AreEqual(-1L,graphPoints.Cache.Single().ProvNum);
+		}
+
+		[TestMethod]
+		public void Graph_APeriodEndsOnItsLastDay_AndASundayIsInItsWeek() {
+			DateTime dateMonth=new DateTime(DateTime.Today.Year,DateTime.Today.Month,1);
+			DateTime dateWeek=DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek);
+			Dictionary<QuickRange,DateTime> dictionaryLastDays=new Dictionary<QuickRange,DateTime> {
+				{ QuickRange.previousWeek,dateWeek.AddDays(-1) },
+				{ QuickRange.thisWeek,dateWeek.AddDays(6) },
+				{ QuickRange.previousMonth,dateMonth.AddDays(-1) },
+				{ QuickRange.thisMonth,dateMonth.AddMonths(1).AddDays(-1) },
+				{ QuickRange.previousYear,new DateTime(dateMonth.Year-1,12,31) },
+				{ QuickRange.thisYear,new DateTime(dateMonth.Year,12,31) },
+			};
+			foreach(KeyValuePair<QuickRange,DateTime> keyValuePair in dictionaryLastDays) {
+				Assert.AreEqual(keyValuePair.Value,ODGraphSettingsBase.GetDatesFromQuickRange(keyValuePair.Key,DATE,DATE).DateTo,keyValuePair.Key.ToString());
+			}
+			Assert.AreEqual(new DateTime(2003,5,11),GraphQuantityOverTime.GetDateAfterLastWeek(new DateTime(2003,5,10)),"a Saturday");
+			Assert.AreEqual(new DateTime(2003,5,18),GraphQuantityOverTime.GetDateAfterLastWeek(new DateTime(2003,5,11)),"a Sunday");
 		}
 		#endregion
 	}

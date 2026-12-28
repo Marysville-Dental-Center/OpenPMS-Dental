@@ -9,11 +9,14 @@ namespace OpenPmsDentalGraph.Cache {
 			if(filter.UseProvFilter) {
 				where+=" AND ProvNum="+POut.Long(filter.ProvNum);
 			}
+			//The clinic and the provider are those of the patient's first procedure.
 			string cmd=
-				"SELECT PatNum, MIN(ProcDate) FirstProc, ClinicNum, ProvNum "
+				"SELECT PatNum, MIN(ProcDate) FirstProc, "
+				+"SUBSTRING_INDEX(GROUP_CONCAT(ClinicNum ORDER BY ProcDate,ProcNum),',',1) ClinicNum, "
+				+"SUBSTRING_INDEX(GROUP_CONCAT(ProvNum ORDER BY ProcDate,ProcNum),',',1) ProvNum "
 				+"FROM procedurelog USE INDEX(indexPNPSCN) "
 				+"INNER JOIN procedurecode ON procedurecode.CodeNum = procedurelog.CodeNum "
-												+"AND procedurecode.ProcCode NOT IN ('D9986','D9987')"
+												+"AND procedurecode.ProcCode NOT IN ('D9986','D9987') "
 				+"WHERE "+where+" "
 				+"GROUP BY PatNum";
 			return cmd;

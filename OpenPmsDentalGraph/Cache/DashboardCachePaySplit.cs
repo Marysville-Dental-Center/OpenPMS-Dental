@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OpenPmsDentalBusiness;
 using System.Data;
 
@@ -11,6 +12,10 @@ namespace OpenPmsDentalGraph.Cache {
 			}
 			if(filter.UseProvFilter) {
 				where+="ProvNum="+POut.Long(filter.ProvNum)+" AND ";
+			}
+			List<long> listHiddenUnearnedTypes=PaySplits.GetHiddenUnearnedDefNums();
+			if(listHiddenUnearnedTypes.Count>0) {//as in Production and Income
+				where+="UnearnedType NOT IN ("+string.Join(",",listHiddenUnearnedTypes)+") AND ";
 			}
 			return
 				"SELECT ProvNum,DatePay,SUM(SplitAmt) AS GrossSplit,ClinicNum "

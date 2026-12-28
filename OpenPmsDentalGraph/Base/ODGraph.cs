@@ -84,7 +84,7 @@ namespace OpenPmsDentalGraph {
 		}
 
 		///<summary>If quickRange==QuickRange.custom then return a filter containing customDateFrom and customDateTo. 
-		///In all other cases, the date range will be calculated given the quickRange.</summary>
+		///In all other cases, the date range will be calculated given the quickRange. DateTo is the last day of the range.</summary>
 		public static Cache.DashboardFilter GetDatesFromQuickRange(Enumerations.QuickRange quickRange,DateTime customDateFrom,DateTime customDateTo) {
 			Cache.DashboardFilter filter=new Cache.DashboardFilter();
 			switch(quickRange) {
@@ -110,27 +110,27 @@ namespace OpenPmsDentalGraph {
 					break;
 				case Enumerations.QuickRange.previousWeek:
 					filter.DateFrom=DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek).AddDays(-7);
-					filter.DateTo=filter.DateFrom.AddDays(7);
+					filter.DateTo=filter.DateFrom.AddDays(6);
 					break;
 				case Enumerations.QuickRange.previousMonth:
 					filter.DateFrom=new DateTime(DateTime.Today.Year,DateTime.Today.Month,1).AddMonths(-1);
-					filter.DateTo=filter.DateFrom.AddMonths(1);
+					filter.DateTo=filter.DateFrom.AddMonths(1).AddDays(-1);
 					break;
 				case Enumerations.QuickRange.previousYear:
 					filter.DateFrom=new DateTime(DateTime.Today.Year-1,1,1);
-					filter.DateTo=filter.DateFrom.AddYears(1);
+					filter.DateTo=filter.DateFrom.AddYears(1).AddDays(-1);
 					break;
 				case Enumerations.QuickRange.thisWeek:
 					filter.DateFrom=DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek);
-					filter.DateTo=filter.DateFrom.AddDays(7);
+					filter.DateTo=filter.DateFrom.AddDays(6);
 					break;
 				case Enumerations.QuickRange.thisMonth:
 					filter.DateFrom=new DateTime(DateTime.Today.Year,DateTime.Today.Month,1);
-					filter.DateTo=filter.DateFrom.AddMonths(1);
+					filter.DateTo=filter.DateFrom.AddMonths(1).AddDays(-1);
 					break;
 				case Enumerations.QuickRange.thisYear:
 					filter.DateFrom=new DateTime(DateTime.Today.Year,1,1);
-					filter.DateTo=filter.DateFrom.AddYears(1);
+					filter.DateTo=filter.DateFrom.AddYears(1).AddDays(-1);
 					break;
 				case Enumerations.QuickRange.weekToDate:
 					filter.DateFrom=DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek);

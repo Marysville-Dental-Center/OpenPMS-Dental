@@ -35,6 +35,11 @@
 | 29 Monthly Production Goal: a line with two snapshots counted its write-off twice | As row 18 | `RpProdGoal` | `ProductionGoal_OnlyTheFirstSnapshot...` |
 | 30 Treatment Finder: a maximum on the category General made every procedure one with a limit of its own. A lifetime limit, a limit for one code or one for a code group could be shown as the annual maximum; a lifetime limit or one for a code group did not take its procedures out of "used"; the benefits of a single patient were not read | Maximum, used and pending by the functions of the Treatment Plan (`Benefits.GetAnnualMaxDisplay`, `LimitationExistsNotGeneral`), which the Account uses too. The query sums by procedure code | `RpTreatmentFinder` | `TreatmentFinder_MaximumUsedAndPending_...` |
 | 31 Reports with a list of providers or clinics: what the lists have for a user without a provider or without a clinic | An empty list, and the window asks for a choice; the menu asks as well | `FormReportsMore`, `Clinics.HasNone`, the windows with a list of clinics | `ReportsWithProviders_...`, `ProductionAndIncome_LimitedToClinics...`, `ClinicBoxAllTests` |
+| 32 Graphic Reports, broken appointments by procedure: with a period, planned and deleted procedures counted too | Completed ones only | `DashboardCacheBrokenProcedure` | `Graph_BrokenAppointments...` |
+| 33 Graphic Reports, new patients by provider or clinic: those of any procedure of the patient | Those of the first completed procedure | `DashboardCacheNewPatient` | `Graph_ANewPatient_...` |
+| 34 Graphic Reports, income: prepayments of a type that is hidden from the account counted | Left out, as in Production and Income | `DashboardCachePaySplit` | `Graph_Income_...` |
+| 35 Graphic Reports: "This" and "Previous" week, month and year had one day more, so by month there was a second month; by week, the week of a period that ends on a Sunday was missing | The period's own days; every week of it | `ODGraphSettingsBase.GetDatesFromQuickRange`, `GraphQuantityOverTime.GetDateAfterLastWeek` | `Graph_APeriodEndsOnItsLastDay_...` |
+| 36 Graphic Reports: what is kept in memory was not read again for another provider, or after a reading that failed | Read again | `DashboardCacheBase.Run`, `IsInvalid` | `Graph_ForAnotherProvider_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 
