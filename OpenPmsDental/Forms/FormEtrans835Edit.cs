@@ -130,11 +130,9 @@ namespace OpenPmsDental {
 			//Payment information
 			textTransHandlingDesc.Text=_x835.TransactionHandlingDescript;
 			textPaymentMethod.Text=_x835.PayMethodDescript;
-			if(_x835.IsCredit) {
-				textPaymentAmount.Text=_x835.InsPaid.ToString("f2");
-			}
-			else {
-				textPaymentAmount.Text="-"+_x835.InsPaid.ToString("f2");
+			textPaymentAmount.Text=EraShown.Payment(_x835);
+			if(!_x835.IsCredit && textPaymentAmount.Text!="") {
+				textPaymentAmount.Text="-"+textPaymentAmount.Text;
 			}
 			textAcctNumEndingIn.Text=_x835.AccountNumReceiving;
 			if(_x835.DateEffective.Year>1880) {
@@ -151,18 +149,21 @@ namespace OpenPmsDental {
 			//B-ERA (25.3.78/25.4): the columns come from Setup, Display Fields, category ERA. The default list is the 24.3 set; Recd and Patient are
 			//always present. Cells are filled by internal name in SetClaimDetailRows.
 			_listDisplayFieldsClaimPaid=DisplayFields.GetForEraClaimPaidGrid();
+			int widthSum=0;
 			for(int i=0;i<_listDisplayFieldsClaimPaid.Count;i++) {
 				DisplayField displayField=_listDisplayFieldsClaimPaid[i];
 				string header=displayField.Description;
 				if(string.IsNullOrWhiteSpace(header)) {
 					header=Lan.g(this,DisplayFields.EraClaimPaid.GetDefaultHeader(displayField.InternalName));
 				}
-				GridColumn col=new GridColumn(header,displayField.ColumnWidth,DisplayFields.EraClaimPaid.GetAlignment(displayField.InternalName));
+				//Wide enough for each word of the heading. The office's stored width stays as it is.
+				GridColumn col=new GridColumn(header,Math.Max(displayField.ColumnWidth,gridClaimDetails.GetWidthHeading(header)),DisplayFields.EraClaimPaid.GetAlignment(displayField.InternalName));
 				col.IsWidthDynamic=DisplayFields.EraClaimPaid.IsWidthDynamic(displayField.InternalName);
 				gridClaimDetails.Columns.Add(col);
+				widthSum+=col.ColWidth;
 			}
 			//When the office's columns are wider than the grid, scroll sideways instead of squeezing the free-width columns.
-			gridClaimDetails.HScrollVisible=LayoutManager.Scale(_listDisplayFieldsClaimPaid.Sum(x => x.ColumnWidth))>gridClaimDetails.Width;
+			gridClaimDetails.HScrollVisible=LayoutManager.Scale(widthSum)>gridClaimDetails.Width;
 			gridClaimDetails.ListGridRows.Clear();
 			_sumClaimInsPaid=0;
 			List<int> listMatchedRowIndices=new List<int>();

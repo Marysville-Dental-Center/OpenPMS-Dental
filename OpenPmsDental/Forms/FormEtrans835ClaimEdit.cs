@@ -55,19 +55,18 @@ namespace OpenPmsDental {
 			Text+=" - Patient: "+_hx835_Claim.PatientName.GetShown();
 			textSubscriberName.Text=_hx835_Claim.SubscriberName.GetShown();
 			textPatientName.Text=_hx835_Claim.PatientName.GetShown();
-			textDateService.Text=_hx835_Claim.DateServiceStart.ToShortDateString();
+			textDateService.Text=EraShown.DatesService(_hx835_Claim);
 			if(_hx835_Claim.DateServiceEnd>_hx835_Claim.DateServiceStart) {
-				textDateService.Text+=" to "+_hx835_Claim.DateServiceEnd.ToShortDateString();
 				textDateService.Width=160;//Increase width to accout for extra text.
 			}
 			textClaimIdentifier.Text=_hx835_Claim.ClaimTrackingNumber;
 			textPayorControlNum.Text=_hx835_Claim.PayerControlNumber;
 			textStatus.Text=_hx835_Claim.StatusCodeDescript;
-			textClaimFee.Text=_hx835_Claim.ClaimFee.ToString("f2");
-			textClaimFee2.Text=_hx835_Claim.ClaimFee.ToString("f2");
-			textInsPaid.Text=_hx835_Claim.InsPaid.ToString("f2");
+			textClaimFee.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.Fee);
+			textClaimFee2.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.Fee);
+			textInsPaid.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.InsPaid);
 			textInsPaidCalc.Text=(_hx835_Claim.ClaimFee-_sumClaimAdjAmt-_sumProcAdjAmt).ToString("f2");
-			textPatResp.Text=_hx835_Claim.PatientRespAmt.ToString("f2");
+			textPatResp.Text=EraShown.Amount(_hx835_Claim,EnumEraAmount.PatientResp);
 			if(_hx835_Claim.DatePayerReceived.Year>1880) {
 				textDatePayerReceived.Text=_hx835_Claim.DatePayerReceived.ToShortDateString();
 			}
@@ -146,11 +145,11 @@ namespace OpenPmsDental {
 					procDescript=procedureCode.AbbrDesc;
 				}
 				row.Cells.Add(new GridCell(procDescript));//ProcDescript
-				row.Cells.Add(new GridCell(hx835_Proc.ProcFee.ToString("f2")));//FeeBilled
-				row.Cells.Add(new GridCell(hx835_Proc.InsPaid.ToString("f2")));//InsPaid
-				row.Cells.Add(new GridCell(hx835_Proc.PatientPortionAmt.ToString("f2")));//PatPort
-				row.Cells.Add(new GridCell(hx835_Proc.DeductibleAmt.ToString("f2")));//Deduct
-				row.Cells.Add(new GridCell(hx835_Proc.WriteoffAmt.ToString("f2")));//Writeoff
+				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.Fee)));//FeeBilled
+				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.InsPaid)));//InsPaid
+				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.PatientPortion)));//PatPort
+				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.Deductible)));//Deduct
+				row.Cells.Add(new GridCell(EraShown.Amount(hx835_Proc,EnumEraAmount.Writeoff)));//Writeoff
 				gridProcedureBreakdown.ListGridRows.Add(row);
 				_sumProcAdjAmt+=hx835_Proc.ListProcAdjustments.Sum(x => x.AdjAmt);
 			}
@@ -175,7 +174,7 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Tag=hx835_Info;
 				row.Cells.Add(new UI.GridCell(hx835_Info.FieldName));//Description
-				row.Cells.Add(new UI.GridCell(hx835_Info.FieldValue));//Value
+				row.Cells.Add(new UI.GridCell(hx835_Info.GetValueShown()));//Value
 				gridAdjudicationInfo.ListGridRows.Add(row);
 			}
 			gridAdjudicationInfo.EndUpdate();
@@ -199,7 +198,7 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Tag=hx835_info;
 				row.Cells.Add(hx835_info.FieldName);//Description
-				row.Cells.Add(hx835_info.FieldValue);//Amount
+				row.Cells.Add(hx835_info.GetValueShown());//Amount
 				gridSupplementalInfo.ListGridRows.Add(row);
 			}
 			gridSupplementalInfo.EndUpdate();
@@ -219,13 +218,13 @@ namespace OpenPmsDental {
 
 		private void gridAdjudicationInfo_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Info hx835_Info=(Hx835_Info)gridAdjudicationInfo.ListGridRows[e.Row].Tag;
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Info.FieldName+"\r\n"+hx835_Info.FieldValue);
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Info.FieldName+"\r\n"+hx835_Info.GetValueShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 
 		private void gridSupplementalInfo_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Info hx835_Info=(Hx835_Info)gridSupplementalInfo.ListGridRows[e.Row].Tag;
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Info.FieldName+"\r\n"+hx835_Info.FieldValue);
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Info.FieldName+"\r\n"+hx835_Info.GetValueShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 		

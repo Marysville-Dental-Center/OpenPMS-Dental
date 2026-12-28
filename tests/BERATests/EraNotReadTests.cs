@@ -38,7 +38,7 @@ namespace BERATests {
 		}
 
 		///<summary>The head and the claim, with segments replaced.</summary>
-		private static X835 ReadWith(params (string Old,string New)[] arrayChanges) {
+		internal static X835 ReadWith(params (string Old,string New)[] arrayChanges) {
 			return Read(_arrayHead.Concat(_arrayClaim).Select(x => arrayChanges.Where(y => y.Old==x).Select(y => y.New).DefaultIfEmpty(x).First()).Where(x => x!="").ToArray());
 		}
 
@@ -114,10 +114,13 @@ namespace BERATests {
 		}
 
 		[TestMethod]
-		public void AnAmountThatIsShownOnly_IsShownAsItStands() {
+		public void AnAmountThatIsShownOnly_IsReadAsItStands_AndShownEmpty() {
 			Hx835_Claim claim=ReadWith((_arrayClaim[1],_arrayClaim[1]+"~MOA*O.5*1O~AMT*AU*1OO")).ListClaimsPaid.Single();
 			CollectionAssert.AreEqual(new[] { "O.5","1O" },claim.ListAdjudicationInfo.Select(x => x.FieldValue).ToArray());
 			Assert.AreEqual("1OO",claim.ListSupplementalInfo.Single().FieldValue);
+			Assert.IsTrue(claim.ListAdjudicationInfo.Concat(claim.ListSupplementalInfo).All(x => x.GetValueShown()==""));
+			claim=ReadWith((_arrayClaim[1],_arrayClaim[1]+"~MOA*0.5*10~AMT*AU*100")).ListClaimsPaid.Single();
+			Assert.AreEqual("50.0%,10.00,100.00",string.Join(",",claim.ListAdjudicationInfo.Concat(claim.ListSupplementalInfo).Select(x => x.GetValueShown())));
 		}
 
 		[TestMethod]
@@ -258,7 +261,7 @@ namespace BERATests {
 		[TestMethod]
 		public void AnAdjustmentWithAnAmountThatIsNone_StaysInTheList() {
 			Hx835_Claim claim=ReadWith((_arrayClaim[4],"CAS*CO*45*1O**96*5*2*0**97*")).ListClaimsPaid.Single();
-			Assert.AreEqual("CO45 1O,CO96 5.00",string.Join(",",claim.ListProcs.Single().ListProcAdjustments.Select(x => x.AdjCode+x.ReasonCode+" "+x.GetAmountShown())));
+			Assert.AreEqual("CO45 ,CO96 5.00",string.Join(",",claim.ListProcs.Single().ListProcAdjustments.Select(x => x.AdjCode+x.ReasonCode+" "+x.GetAmountShown())));
 			Assert.AreEqual("-5.00",claim.ListProcs.Single().ListProcAdjustments[1].GetAmountShown(isNegative:true));
 			Assert.AreEqual(5m,claim.WriteoffAmt);
 		}
@@ -362,9 +365,9 @@ namespace BERATests {
 		#endregion Which payment of the file
 
 		[TestMethod]
-		public void AProviderAdjustment_IsShownAsItStands() {
+		public void AProviderAdjustment_IsShownWithoutWhatCannotBeRead() {
 			X835 x835=Read(_arrayHead.Concat(_arrayClaim).Concat(new[] { "PLB*1999999999*20261331*WO:SYNREF1*5*L6:SYNREF2*1.O","PLB*1999999999**WO:SYNREF3*7","PLB*1999999999*20261231*WO:SYNREF4*8" }).ToArray());
-			CollectionAssert.AreEqual(new[] { "20261331 5.00","20261331 1.O"," 7.00",new DateTime(2026,12,31).ToShortDateString()+" 8.00" },
+			CollectionAssert.AreEqual(new[] { " 5.00"," "," 7.00",new DateTime(2026,12,31).ToShortDateString()+" 8.00" },
 				x835.ListProvAdjustments.Select(x => x.GetFiscalPeriodShown()+" "+x.GetAmountShown()).ToArray());
 		}
 	}

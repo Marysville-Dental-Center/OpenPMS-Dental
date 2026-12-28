@@ -4930,10 +4930,10 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=era.TransRefNum;
 						break;
 					case "DateEffective":
-						field.FieldValue=era.DateEffective.ToShortDateString();
+						field.FieldValue=EraShown.Date(era.DateEffective);
 						break;
 					case "InsPaid":
-						field.FieldValue=era.InsPaid.ToString("C2");
+						field.FieldValue=EraShown.Payment(era,"C2");
 						break;
 				}
 			}
@@ -4959,16 +4959,16 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=eraClaimPaid.StatusCodeDescript.ToString();
 						break;
 					case "DateService":
-						field.FieldValue=eraClaimPaid.DateServiceStart.ToShortDateString();
+						field.FieldValue=eraClaimPaid.IsDateServiceNotRead ? "" : EraShown.Date(eraClaimPaid.DateServiceStart);
 						break;
 					case "ClaimFee":
-						field.FieldValue=eraClaimPaid.ClaimFee.ToString("C2");
+						field.FieldValue=EraShown.Amount(eraClaimPaid,EnumEraAmount.Fee,"C2");
 						break;
 					case "InsPaid":
-						field.FieldValue=eraClaimPaid.InsPaid.ToString("C2");
+						field.FieldValue=EraShown.Amount(eraClaimPaid,EnumEraAmount.InsPaid,"C2");
 						break;
 					case "PatientResponsibility":
-						field.FieldValue=eraClaimPaid.PatientRespAmt.ToString("C2");
+						field.FieldValue=EraShown.Amount(eraClaimPaid,EnumEraAmount.PatientResp,"C2");
 						break;
 					case "DatePayerReceived":
 						string value="";

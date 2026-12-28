@@ -17,6 +17,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.SheetFramework;
 using UnitTestsCore;
 using Claim=OpenPmsDentalBusiness.Claim;
 
@@ -116,6 +117,59 @@ namespace ODOPTSTests {
 			InClaim(form => AssertStrip(form,"labelNotRead","gridProcedureBreakdown",LINE+"\r\n"+DATE));
 		}
 
+		///<summary>Empty, and never 0.00 or a date from elsewhere: the ERA window, the claim's, the line's, the one that picks a claim, and on paper.</summary>
+		[TestMethod]
+		public void WhatCannotBeRead_IsEmptyInEveryWindow_AndTheTotalsAreOfTheRest() {
+			Create(isPaymentToo:true);
+			InEra(form => {
+				Assert.AreEqual("",AccessRig.Get<Control>(form,"textPaymentAmount").Text);
+				Assert.AreEqual("130.00 0.00 130.00",GetTexts(form,"textClaimInsPaidSum","textProjAdjAmtSum","textPayAmountCalc"));//the claim's own payment can be read
+			});
+			_text=_text.Replace("*170*130*","*17O*13O*");
+			_x835=new X835(_etrans,_text,_etrans.TranSetId835,Etrans835Attaches.GetForEtrans(_etrans.EtransNum));
+			InEra(form => {
+				GridOD gridOD=AccessRig.Get<GridOD>(form,"gridClaimDetails");
+				string GetCell(string heading) => gridOD.ListGridRows[0].Cells[Enumerable.Range(0,gridOD.Columns.Count).Single(x => gridOD.Columns[x].Heading==heading)].Text;
+				Assert.AreEqual("||40.00",GetCell("ClaimFee")+"|"+GetCell("InsPaid")+"|"+GetCell("Writeoff"));
+			});
+			InClaim(form => {
+				Assert.AreEqual("  ",GetTexts(form,"textClaimFee","textClaimFee2","textInsPaid"));
+				GridOD gridOD=AccessRig.Get<GridOD>(form,"gridProcedureBreakdown");
+				Assert.AreEqual("60.00||0.00|0.00|20.00",string.Join("|",gridOD.ListGridRows[0].Cells.Skip(3).Select(x => x.Text)));
+				Assert.AreEqual("110.00|90.00|0.00|0.00|20.00",string.Join("|",gridOD.ListGridRows[1].Cells.Skip(3).Select(x => x.Text)));
+			});
+			string InLine(int index) {
+				string texts="";
+				AccessRig.Run(() => {
+					using FormEtrans835ProcEdit formEtrans835ProcEdit=new FormEtrans835ProcEdit(_x835!.ListClaimsPaid[0].ListProcs[index]);
+					formEtrans835ProcEdit.ShowDialog();
+				},null,form => texts=AccessRig.Get<Control>(form,"textProcFee").Text+"|"+AccessRig.Get<Control>(form,"textInsPaid").Text+"|"+AccessRig.Get<Control>(form,"textDateService").Text);
+				return texts;
+			}
+			Assert.AreEqual("60.00||"+new DateTime(2026,9,1).ToShortDateString(),InLine(0));
+			Assert.AreEqual("110.00|90.00|",InLine(1));
+			AccessRig.Run(() => {
+				using FormEtrans835ClaimSelect formEtrans835ClaimSelect=new FormEtrans835ClaimSelect(_patient.PatNum,_x835!.ListClaimsPaid[0]);
+				formEtrans835ClaimSelect.ShowDialog();
+			},null,form => Assert.AreEqual("",AccessRig.Get<Control>(form,"textClaimFee").Text));
+			Sheet sheet=SheetUtil.CreateSheet(SheetsInternal.GetSheetDef(SheetInternalType.ERA));
+			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=_x835;
+			SheetFiller.FillFields(sheet);
+			Assert.AreEqual("",sheet.SheetFields.First(x => x.FieldName=="InsPaid").FieldValue);
+			System.Data.DataTable table=SheetDataTableUtil.GetDataTableForGridType(sheet,null,"EraClaimsPaid",null,null);
+			Assert.AreEqual("60.00|0.00|20.00|0.00|0.00| 110.00|0.00|20.00|0.00|0.00|90.00",string.Join(" ",table.Rows.Cast<System.Data.DataRow>().Select(x => string.Join("|",
+				new[] { "FeeBilled","PatResp","Contractual","PayorReduct","OtherAdjust","InsPaid" }.Select(y => x[y])))));
+			sheet=SheetUtil.CreateSheet(SheetsInternal.GetSheetDef(SheetInternalType.ERAGridHeader));
+			SheetParameter.GetParamByName(sheet.Parameters,"EraClaimPaid").ParamValue=_x835!.ListClaimsPaid[0];
+			SheetParameter.GetParamByName(sheet.Parameters,"ClaimIndexNum").ParamValue=1;
+			SheetFiller.FillFields(sheet);
+			Assert.AreEqual("",string.Concat(sheet.SheetFields.Where(x => x.FieldName=="ClaimFee" || x.FieldName=="InsPaid").Select(x => x.FieldValue)));
+		}
+
+		private static string GetTexts(Form form,params string[] arrayNames) {
+			return string.Join(" ",arrayNames.Select(x => AccessRig.Get<Control>(form,x).Text));
+		}
+
 		[TestMethod]
 		public void AReportWithPayments_SaysThatTheyWereNotListed() {
 			Create(isPaymentToo:false,isReadable:true);
@@ -149,7 +203,10 @@ namespace ODOPTSTests {
 			try {
 				ComputerPrefs.LocalComputer.Zoom=percent;
 				Create(isPaymentToo:false,isReadable:true);
-				InEra(form => AssertColumns(form,"gridProviderAdjustments"));
+				InEra(form => {
+					AssertColumns(form,"gridProviderAdjustments","gridClaimDetails");
+					AssertHeadings(AccessRig.Get<GridOD>(form,"gridClaimDetails"));
+				});
 				InClaim(form => AssertColumns(form,"gridClaimAdjustments","gridProcedureBreakdown","gridAdjudicationInfo","gridSupplementalInfo"));
 				AccessRig.Run(() => {
 					using FormEtrans835ProcEdit formEtrans835ProcEdit=new FormEtrans835ProcEdit(_x835!.ListClaimsPaid[0].ListProcs[0]);
@@ -167,6 +224,20 @@ namespace ODOPTSTests {
 				GridColumn gridColumnLast=gridOD.Columns[gridOD.Columns.Count-1];
 				Assert.IsTrue(gridColumnLast.State.Right<=gridOD.Width && Enumerable.Range(0,gridOD.Columns.Count).All(x => gridOD.Columns[x].State.Width>0),form.Name+"."+name+": "+gridColumnLast.State.Right+" of "+gridOD.Width);
 			}
+		}
+
+		///<summary>No word of a heading is broken ("Rec d", "Identifi"), and there is no scrollbar at the bottom. The stored widths stay.</summary>
+		private static void AssertHeadings(GridOD gridOD) {
+			Assert.IsFalse(gridOD.HScrollVisible);
+			using Graphics g=gridOD.CreateGraphics();
+			using Font font=new Font(UiTheme.FontGridBold.FontFamily,UiTheme.FontGridBold.Size*gridOD.Columns[2].State.Width/gridOD.Columns[2].ColWidth,FontStyle.Bold);
+			for(int i=0;i<gridOD.Columns.Count;i++) {
+				foreach(string word in gridOD.Columns[i].Heading.Split(new[] { ' ','\r','\n' },StringSplitOptions.RemoveEmptyEntries)) {
+					float width=g.MeasureString(word,font).Width;
+					Assert.IsTrue(width<=gridOD.Columns[i].State.Width+0.5f,word+": "+width+" of "+gridOD.Columns[i].State.Width);
+				}
+			}
+			Assert.AreEqual("32 70 80 50 56 70",string.Join(" ",DisplayFields.EraClaimPaid.ListDefaults.Take(6).Select(x => x.Width)));
 		}
 
 		[TestMethod]

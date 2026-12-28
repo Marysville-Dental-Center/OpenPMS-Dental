@@ -674,17 +674,17 @@ namespace OpenPmsDentalBusiness {
 		public string GetHumanReadable() {
 			StringBuilder retVal=new StringBuilder();
 			retVal.AppendLine("Claim Status Reponse From "+PayerName);
-			retVal.AppendLine("Effective Pay Date: "+DateEffective.ToShortDateString());
-			retVal.AppendLine("Amount: "+InsPaid);
+			retVal.AppendLine("Effective Pay Date: "+EraShown.Date(DateEffective));
+			retVal.AppendLine("Amount: "+EraShown.Payment(this,"G"));
 			retVal.AppendLine("Individual Claim Status List: ");
 			retVal.AppendLine("Status	ClaimFee	InsPaid	PatientResp		PayerControlNum");
 			List<Hx835_Claim> listClaimsPaid=_listClaimsPaid;
 			for(int i = 0;i<listClaimsPaid.Count;i++) {
 				Hx835_Claim claimPaid=listClaimsPaid[i];
 				retVal.Append(claimPaid.StatusCodeDescript+"\t");
-				retVal.Append(claimPaid.ClaimFee.ToString("f2")+"\t");
-				retVal.Append(claimPaid.InsPaid.ToString("f2")+"\t");
-				retVal.Append(claimPaid.PatientRespAmt.ToString("f2")+"\t");
+				retVal.Append(EraShown.Amount(claimPaid,EnumEraAmount.Fee)+"\t");
+				retVal.Append(EraShown.Amount(claimPaid,EnumEraAmount.InsPaid)+"\t");
+				retVal.Append(EraShown.Amount(claimPaid,EnumEraAmount.PatientResp)+"\t");
 				retVal.AppendLine(claimPaid.PayerControlNumber);
 			}
 			return retVal.ToString();
@@ -709,7 +709,7 @@ namespace OpenPmsDentalBusiness {
 			X12Segment segAMT=_listSegments[segNum];
 			Hx835_Info info=new Hx835_Info();
 			info.FieldName=GetDescriptForAmountQualifierCode(segAMT.Get(1));
-			info.FieldValue=EraNotRead.ReadAmountShown(segAMT,2,listEraNotReads);
+			EraNotRead.ReadAmount(info,segAMT,2,listEraNotReads);
 			return info;
 		}
 
@@ -896,9 +896,11 @@ namespace OpenPmsDentalBusiness {
 					}
 					else if(code=="232") {
 						retVal.DateServiceStart=EraNotRead.ReadDate(segment,2,retVal.ListNotRead);
+						retVal.IsDateServiceNotRead|=!EraNotRead.TryReadDate(segment.Get(2),out _);
 					}
 					else if(code=="233") {
 						retVal.DateServiceEnd=EraNotRead.ReadDate(segment,2,retVal.ListNotRead);
+						retVal.IsDateServiceNotRead|=!EraNotRead.TryReadDate(segment.Get(2),out _);
 					}
 					else {
 						retVal.DatePayerReceived=EraNotRead.ReadDate(segment,2,retVal.ListNotRead);
@@ -925,7 +927,13 @@ namespace OpenPmsDentalBusiness {
 				retVal.DateServiceStart=retVal.DateServiceEnd;
 			}
 			foreach(Hx835_Proc proc in retVal.ListProcs) {
+				if(!proc.HasDateServiceStart || !proc.HasDateServiceEnd) {
+					proc.IsDateServiceNotRead|=retVal.IsDateServiceNotRead;
+				}
 				SetDatesOfClaim(proc,retVal.DateServiceStart,retVal.DateServiceEnd);
+			}
+			if(retVal.DateServiceStart==DateTime.MinValue && retVal.ListProcs.Any(x => x.IsDateServiceNotRead)) {//The claim's dates are those of its lines then.
+				retVal.IsDateServiceNotRead=true;
 			}
 			retVal.ListNotRead.ForEach(x => x.ClpSegmentIndex=retVal.ClpSegmentIndex);
 			bool areIdentifiersValid=true;
@@ -1043,7 +1051,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==2) {
 					info.FieldName="PPS Operating Outlier Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,2,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,2,listEraNotReads);
 				}
 				else if(i==3) {
 					info.FieldName="Lifetime Psychiatric Days Count";
@@ -1051,7 +1059,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==4) {
 					info.FieldName="Claim Diagnosis Related Group Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,4,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,4,listEraNotReads);
 				}
 				else if(i==5) {
 					info.FieldName="Claim Payment Remark";
@@ -1060,39 +1068,39 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==6) {
 					info.FieldName="Disproportionate Share Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,6,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,6,listEraNotReads);
 				}
 				else if(i==7) {
 					info.FieldName="Medicare Secondary Payer (MSP) Pass-Through Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,7,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,7,listEraNotReads);
 				}
 				else if(i==8) {
 					info.FieldName="Prospective Payment System (PPS) Capital Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,8,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,8,listEraNotReads);
 				}
 				else if(i==9) {
 					info.FieldName="Prospectice Payment System (PPS) Capital, Federal Specific Portion, Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,9,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,9,listEraNotReads);
 				}
 				else if(i==10) {
 					info.FieldName="Prospective Payment System (PPS) Capital, Hospital Specific Portion, Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,10,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,10,listEraNotReads);
 				}
 				else if(i==11) {
 					info.FieldName="Prospective Payment System (PPS) Capital, Disproportionate Share, Hospital Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,11,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,11,listEraNotReads);
 				}
 				else if(i==12) {
 					info.FieldName="Old Capital Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,12,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,12,listEraNotReads);
 				}
 				else if(i==13) {
 					info.FieldName="Prospective Payment System (PPS) Capital Indirect Medical Education Claim Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,13,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,13,listEraNotReads);
 				}
 				else if(i==14) {
 					info.FieldName="Hospital Specific Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,14,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,14,listEraNotReads);
 				}
 				else if(i==15) {
 					info.FieldName="Cost Report Day Count";
@@ -1100,19 +1108,19 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==16) {
 					info.FieldName="Federal Specific Diagnosis Related Group (DRG) Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,16,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,16,listEraNotReads);
 				}
 				else if(i==17) {
 					info.FieldName="Prospective Payment System (PPS) Capital Outlier Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,17,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,17,listEraNotReads);
 				}
 				else if(i==18) {
 					info.FieldName="Indirect Teaching Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,18,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,18,listEraNotReads);
 				}
 				else if(i==19) {
 					info.FieldName="Professional Component Amount Billed But Not Payable";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,19,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,19,listEraNotReads);
 				}
 				else if(i==20) {
 					info.FieldName="Claim Payment Remark";
@@ -1136,7 +1144,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==24) {
 					info.FieldName="Prospective Payment System (PPS) Capital Exception Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMIA,24,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMIA,24,listEraNotReads);
 				}
 				listAdjudicationInfo.Add(info);
 			}
@@ -1161,12 +1169,13 @@ namespace OpenPmsDentalBusiness {
 					}
 					else {
 						info.FieldValue=segMOA.Get(1);
+						info.IsNotRead=true;
 						listEraNotReads.Add(EraNotRead.Of(EnumEraNotReadKind.Amount,segMOA,1));
 					}
 				}
 				else if(i==2) {
 					info.FieldName="Claim Health Care Financing Administration Common Procedural Coding System (HCPCS) Payable Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMOA,2,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMOA,2,listEraNotReads);
 				}
 				else if(i==3) {
 					info.FieldName="Claim Payment Remark";
@@ -1195,11 +1204,11 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(i==8) {
 					info.FieldName="End Stage Renal Disease (ESRD) Payment Amount";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMOA,8,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMOA,8,listEraNotReads);
 				}
 				else if(i==9) {
 					info.FieldName="Professional Component Amount Billed But Not Payable";
-					info.FieldValue=EraNotRead.ReadAmountShown(segMOA,9,listEraNotReads);
+					EraNotRead.ReadAmount(info,segMOA,9,listEraNotReads);
 				}
 				listAdjudicationInfo.Add(info);
 			}
@@ -1358,7 +1367,7 @@ namespace OpenPmsDentalBusiness {
 			int segNumSVC=segNum;
 			X12Segment segSVC=_listSegments[segNum];
 			Hx835_Proc proc=new Hx835_Proc();
-			List<EraNotRead> listEraNotReads=new List<EraNotRead>();
+			List<EraNotRead> listEraNotReads=proc.ListNotRead;
 			proc.ProcCodeAdjudicated=ReadProcCode(segSVC,1,listEraNotReads);//SVC1-2
 			proc.ProcFee=EraNotRead.ReadAmount(segSVC,2,listEraNotReads);//SVC2
 			proc.InsPaid=EraNotRead.ReadAmount(segSVC,3,listEraNotReads);//SVC3
@@ -1379,12 +1388,14 @@ namespace OpenPmsDentalBusiness {
 					if(segment.Get(1)=="151") {//Service period end.
 						proc.DateServiceEnd=EraNotRead.ReadDate(segment,2,listEraNotReads);
 						proc.HasDateServiceEnd=true;
+						proc.IsDateServiceNotRead|=!EraNotRead.TryReadDate(segment.Get(2),out _);
 					}
 					else {//150, service period start, or 472
-						int countNotRead=listEraNotReads.Count;
+						bool isNotRead=!EraNotRead.TryReadDate(segment.Get(2),out _);
 						proc.DateServiceStart=EraNotRead.ReadDate(segment,2,listEraNotReads);
 						proc.HasDateServiceStart=true;
-						if(segment.Get(1)=="472" && (proc.DateServiceStart!=DateTime.MinValue || listEraNotReads.Count>countNotRead)) {//One day, whatever the dates of the claim are.
+						proc.IsDateServiceNotRead|=isNotRead;
+						if(segment.Get(1)=="472" && (proc.DateServiceStart!=DateTime.MinValue || isNotRead)) {//One day, whatever the dates of the claim are.
 							proc.DateServiceEnd=proc.DateServiceStart;
 							proc.HasDateServiceEnd=true;
 						}
@@ -3537,14 +3548,14 @@ namespace OpenPmsDentalBusiness {
 		///<summary>As it stands in the ERA when it cannot be read, else empty.</summary>
 		public string FiscalPeriodNotRead="";
 
-		///<summary>For the windows: never 0 for one that cannot be read.</summary>
+		///<summary>For the windows: empty when it cannot be read, never 0.</summary>
 		public string GetAmountShown() {
-			return AmountNotRead!="" ? AmountNotRead : AdjAmt.ToString("f2");
+			return AmountNotRead!="" ? "" : AdjAmt.ToString("f2");
 		}
 
-		///<summary>For the windows. Empty when the ERA has none.</summary>
+		///<summary>For the windows. Empty when the ERA has none, or one that cannot be read.</summary>
 		public string GetFiscalPeriodShown() {
-			return FiscalPeriodNotRead!="" || DateFiscalPeriod==DateTime.MinValue ? FiscalPeriodNotRead : DateFiscalPeriod.ToShortDateString();
+			return EraShown.Date(DateFiscalPeriod);
 		}
 
 		public Hx835_ProvAdj Copy(){
@@ -3632,6 +3643,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsReversal=false;
 		///<summary>What of this claim could not be read: amounts and dates that are none, and segments that are not expected. Automatic processing leaves such a claim to staff.</summary>
 		public List<EraNotRead> ListNotRead=new List<EraNotRead>();
+		///<summary>The dates of service are not known: one of the claim's own cannot be read, or the claim has none and one of its lines' cannot. The dates are then what could be read.</summary>
+		public bool IsDateServiceNotRead;
 		///<summary>When IsSplitClaim is true, this list contains all other Hx835_Claims that are associated to this split claim.</summary>
 		internal List<Hx835_Claim> ListOtherSplitClaims=new List<Hx835_Claim>();
 
@@ -3973,6 +3986,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>False when the line has no such date of its own, and has the claim's.</summary>
 		internal bool HasDateServiceStart;
 		internal bool HasDateServiceEnd;
+		///<summary>One of the line's dates cannot be read, or it has none of its own and the claim's cannot. The dates are then what could be read.</summary>
+		public bool IsDateServiceNotRead;
+		///<summary>What of this line could not be read. It is in the claim's list too.</summary>
+		public List<EraNotRead> ListNotRead=new List<EraNotRead>();
 		///<summary>REF*6R from the 837.  Latest format starts with an 'x'.  Older format starts with a 'p'.  Zero for claims older than 2015.</summary>
 		public long ProcNum;
 		public List<Hx835_Adj> ListProcAdjustments;
@@ -4134,9 +4151,9 @@ namespace OpenPmsDentalBusiness {
 		///The most useful values in code source 139 are: 1=Deductible Amount, 2=Coinsurance Amount, 3=Co-payment Amount.</summary>
 		public string ReasonCode;
 
-		///<summary>For the windows: never 0 for one that cannot be read.</summary>
+		///<summary>For the windows: empty when it cannot be read, never 0.</summary>
 		public string GetAmountShown(bool isNegative=false) {
-			return AmountNotRead!="" ? AmountNotRead : (isNegative ? -AdjAmt : AdjAmt).ToString("f2");
+			return AmountNotRead!="" ? "" : (isNegative ? -AdjAmt : AdjAmt).ToString("f2");
 		}
 
 		public Hx835_Adj Copy() {
@@ -4147,12 +4164,19 @@ namespace OpenPmsDentalBusiness {
 	///<summary>The values loaded into this class come from multiple segments, including the MIA, MOA, and AMT segments.</summary>
 	public class Hx835_Info {
 		public string FieldName;
-		///<summary>The user display value of FieldValueRaw.</summary>
+		///<summary>The user display value of FieldValueRaw. An amount that cannot be read stands here as it is in the ERA (GetValueShown).</summary>
 		public string FieldValue;
+		///<summary>FieldValue is an amount that cannot be read.</summary>
+		public bool IsNotRead;
 		///<summary>For logic, not for display.</summary>
 		public string FieldValueRaw;
 		///<summary>True if is a claim payment remark code.</summary>
 		public bool IsRemarkCode;
+
+		///<summary>For the windows: empty when it cannot be read.</summary>
+		public string GetValueShown() {
+			return IsNotRead ? "" : FieldValue;
+		}
 
 		public Hx835_Info Copy() {
 			return (Hx835_Info)this.MemberwiseClone();
@@ -4643,7 +4667,7 @@ namespace OpenPmsDentalBusiness {
 					string of=Lans.g("X835","of");
 					stringBuilderAutomationMessage.AppendLine(carrierName+$" {x835Cur.PayerName}");
 					stringBuilderAutomationMessage.AppendLine(date+$" {x835Cur.EtransSource.DateTimeTrans}");
-					stringBuilderAutomationMessage.AppendLine(amount+$" {x835Cur.InsPaid}");
+					stringBuilderAutomationMessage.AppendLine(amount+" "+EraShown.Payment(x835Cur,"G"));
 					if(listAutomationResults[i].TransactionCount>1) {//Show the transaction number if Etrans has multiple transactions
 						stringBuilderAutomationMessage
 							.AppendLine(transaction+$" {listAutomationResults[i].TransactionNumber} "+of+$" {listAutomationResults[i].TransactionCount}");

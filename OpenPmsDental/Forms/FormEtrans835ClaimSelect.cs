@@ -52,9 +52,10 @@ namespace OpenPmsDental {
 				//Claim reversals have an exact negation of the original claimFee.
 				claimFee=Math.Abs(claimFee);
 			}
-			textClaimFee.Text=claimFee.ToString();
-			textDateFrom.Text=hx835_Claim.DateServiceStart.ToShortDateString();
-			textDateTo.Text=hx835_Claim.DateServiceEnd.ToShortDateString();
+			//Empty is not looked for: what the ERA doesn't say or what can't be read.
+			textClaimFee.Text=EraShown.IsKnown(hx835_Claim,EnumEraAmount.Fee) ? claimFee.ToString() : "";
+			textDateFrom.Text=hx835_Claim.IsDateServiceNotRead ? "" : EraShown.Date(hx835_Claim.DateServiceStart);
+			textDateTo.Text=hx835_Claim.IsDateServiceNotRead ? "" : EraShown.Date(hx835_Claim.DateServiceEnd);
 		}
 
 		private void FormEtrans835ClaimSelect_Load(object sender,EventArgs e) {
@@ -238,7 +239,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("");
 				row.Cells.Add("N");
 				row.Cells.Add(listHx835_ProcsUnmatched[i].ProcCodeBilled);
-				row.Cells.Add(POut.Decimal(listHx835_ProcsUnmatched[i].ProcFee));
+				row.Cells.Add(GetFeeShown(listHx835_ProcsUnmatched[i]));
 				row.ColorText=Color.Red;
 				row.Bold=true;
 				gridClaimDetails.ListGridRows.Add(row);
@@ -263,7 +264,7 @@ namespace OpenPmsDental {
 				#endregion
 				row.Cells.Add("Y");
 				row.Cells.Add(hx835_Proc.ProcCodeBilled);
-				row.Cells.Add(POut.Decimal(hx835_Proc.ProcFee));
+				row.Cells.Add(GetFeeShown(hx835_Proc));
 				row.ColorText=Color.Green;
 				row.Bold=true;
 				gridClaimDetails.ListGridRows.Add(row);
@@ -363,7 +364,11 @@ namespace OpenPmsDental {
 				}
 				splitClaimFee+=claimProcMatched.FeeBilled;
 			}
-			return ((decimal)splitClaimFee==_hx835_Claim.ClaimFee);
+			return !EraShown.IsKnown(_hx835_Claim,EnumEraAmount.Fee) || (decimal)splitClaimFee==_hx835_Claim.ClaimFee;
+		}
+
+		private static string GetFeeShown(Hx835_Proc hx835_Proc) {
+			return EraShown.IsKnown(hx835_Proc,EnumEraAmount.Fee) ? POut.Decimal(hx835_Proc.ProcFee) : "";
 		}
 
 		private void butOK_Click(object sender,EventArgs e) {

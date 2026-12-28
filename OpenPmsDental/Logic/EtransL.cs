@@ -389,8 +389,8 @@ namespace OpenPmsDental {
 						Hx835_Claim hx835_Claim=(Hx835_Claim)listClaims[i].TagOD;
 						msg+="".PadRight(patNumColumnLength)+"\t"//Blank PatNum because unknown.
 							+hx835_Claim.PatientName.GetShown().PadRight(maxColumnLength)+"\t"
-							+hx835_Claim.DateServiceStart.ToShortDateString()+"\t"
-							+POut.Decimal(hx835_Claim.ClaimFee)+"\r\n";
+							+(hx835_Claim.IsDateServiceNotRead ? "" : EraShown.Date(hx835_Claim.DateServiceStart)).PadRight(10)+"\t"
+							+(EraShown.IsKnown(hx835_Claim,EnumEraAmount.Fee) ? POut.Decimal(hx835_Claim.ClaimFee) : "")+"\r\n";
 						continue;
 					}
 					//Current claim was found in DB, so we will use Claim object

@@ -19,9 +19,9 @@ namespace OpenPmsDentalBusiness {
 			return fee;
 		}
 
-		///<summary>True when the claim's fee differs from the ERA claim's charge.</summary>
+		///<summary>True when the claim's fee differs from the ERA claim's charge. One that cannot be read is not compared.</summary>
 		public static bool IsClaimFeeMismatch(Claim claim,Hx835_Claim claimPaid) {
-			return !CompareDouble.IsEqual(claim.ClaimFee,GetEraClaimFee(claimPaid));
+			return EraShown.IsKnown(claimPaid,EnumEraAmount.Fee) && !CompareDouble.IsEqual(claim.ClaimFee,GetEraClaimFee(claimPaid));
 		}
 
 		///<summary>True when the claim's fee is the one in the window's Claim Fee box, to the cent.</summary>
@@ -30,8 +30,11 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>True when the claim's date of service is outside the ERA claim's service date range. A preauthorization whose ERA reports no
-		///date (some payers send 01/01/1900) never mismatches.</summary>
+		///date (some payers send 01/01/1900) never mismatches, and dates that cannot be read are not compared.</summary>
 		public static bool IsDateOfServiceMismatch(Claim claim,Hx835_Claim claimPaid) {
+			if(claimPaid.IsDateServiceNotRead) {
+				return false;
+			}
 			if(claim.ClaimType=="PreAuth" && claimPaid.DateServiceStart.Date.Year<=1900) {
 				return false;
 			}

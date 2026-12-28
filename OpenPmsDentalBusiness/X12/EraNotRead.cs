@@ -166,11 +166,12 @@ namespace OpenPmsDentalBusiness {
 			return amount;
 		}
 
-		///<summary>As it is shown: with two decimals, or as it stands in the ERA when it cannot be read.</summary>
-		public static string ReadAmountShown(X12Segment segment,int element,List<EraNotRead> listEraNotReads) {
+		///<summary>One that is shown only: with two decimals, or as it stands in the ERA when it cannot be read.</summary>
+		public static void ReadAmount(Hx835_Info hx835_Info,X12Segment segment,int element,List<EraNotRead> listEraNotReads) {
 			int count=listEraNotReads.Count;
 			decimal amount=ReadAmount(segment,element,listEraNotReads);
-			return listEraNotReads.Count>count ? segment.Get(element) : amount.ToString("f2");
+			hx835_Info.IsNotRead=listEraNotReads.Count>count;
+			hx835_Info.FieldValue=hx835_Info.IsNotRead ? segment.Get(element) : amount.ToString("f2");
 		}
 
 		///<summary>DateTime.MinValue when there is none or it cannot be read; in the second case it is in the list.</summary>

@@ -55,12 +55,11 @@ namespace OpenPmsDental {
 			if(ProcedureCodes.IsValidCode(_hx835_Proc.ProcCodeBilled)) {
 				textProcSubmitted.Text=_hx835_Proc.ProcCodeBilled+" - "+ProcedureCodes.GetProcCode(_hx835_Proc.ProcCodeBilled).AbbrDesc;
 			}
-			textDateService.Text=_hx835_Proc.DateServiceStart.ToShortDateString();
+			textDateService.Text=EraShown.DatesService(_hx835_Proc);
 			if(_hx835_Proc.DateServiceEnd>_hx835_Proc.DateServiceStart) {
-				textDateService.Text+=" to "+_hx835_Proc.DateServiceEnd.ToShortDateString();
 				LayoutManager.MoveWidth(textDateService,160);//Increase width to accout for extra text.
 			}
-			textInsPaid.Text=_hx835_Proc.InsPaid.ToString("f2");
+			textInsPaid.Text=EraShown.Amount(_hx835_Proc,EnumEraAmount.InsPaid);
 			if(_hx835_Proc.ProcNum==0) {
 				textProcNum.Text="";
 			}
@@ -68,7 +67,7 @@ namespace OpenPmsDental {
 				//NAMES-2 (record-names-2.md, section 6.1): the procedure by what it is and its date, not its number.
 				textProcNum.Text=GetProcedureText();
 			}
-			textProcFee.Text=_hx835_Proc.ProcFee.ToString("f2");			
+			textProcFee.Text=EraShown.Amount(_hx835_Proc,EnumEraAmount.Fee);			
 			textInsPaidCalc.Text=(_hx835_Proc.ProcFee-_sumPatResponsibility-_sumContractualObligation-_sumPayorInitiatedReduction-_sumOtherAdjustments).ToString("f2");
 		}
 
@@ -157,7 +156,7 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Tag=hx835_Info;
 				row.Cells.Add(hx835_Info.FieldName);//Description
-				row.Cells.Add(hx835_Info.FieldValue);//Amount
+				row.Cells.Add(hx835_Info.GetValueShown());//Amount
 				gridSupplementalInfo.ListGridRows.Add(row);
 			}
 			gridSupplementalInfo.EndUpdate();
@@ -177,7 +176,7 @@ namespace OpenPmsDental {
 
 		private void gridSupplementalInfo_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Info hx835_Info=(Hx835_Info)gridSupplementalInfo.ListGridRows[e.Row].Tag;
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Info.FieldName+"\r\n"+hx835_Info.FieldValue);
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Info.FieldName+"\r\n"+hx835_Info.GetValueShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 

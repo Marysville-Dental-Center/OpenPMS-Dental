@@ -1012,30 +1012,12 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 						procDescript=procCode.AbbrDesc;
 					}
 					row["ProcDescript"]=procDescript;
-					row["FeeBilled"]=proc.ProcFee.ToString("f2");
-					decimal patRespProc=0;
-					decimal contractualForProc=0;
-					decimal payorInitReductForProc=0;
-					decimal otherAdjustForProc=0;
-					foreach(Hx835_Adj adj in proc.ListProcAdjustments) {
-						if(adj.AdjCode=="PR") {//Patient Responsibility
-							patRespProc+=adj.AdjAmt;
-						}
-						else if(adj.AdjCode=="CO") {//Contractual Obligations
-							contractualForProc+=adj.AdjAmt;
-						}
-						else if(adj.AdjCode=="PI") {//Payor Initiated Reductions
-							payorInitReductForProc+=adj.AdjAmt;
-						}
-						else {//Other Adjustments
-							otherAdjustForProc+=adj.AdjAmt;
-						}
-					}
-					row["PatResp"]=patRespProc.ToString("f2");
-					row["Contractual"]=contractualForProc.ToString("f2");
-					row["PayorReduct"]=payorInitReductForProc.ToString("f2");
-					row["OtherAdjust"]=otherAdjustForProc.ToString("f2");
-					row["InsPaid"]=proc.InsPaid.ToString("f2");
+					row["FeeBilled"]=EraShown.Amount(proc,EnumEraAmount.Fee);
+					row["PatResp"]=EraShown.Amount(proc,EnumEraAmount.PatientResp);
+					row["Contractual"]=EraShown.Amount(proc,EnumEraAmount.Writeoff);
+					row["PayorReduct"]=EraShown.Sum(proc.ListProcAdjustments.Where(x => x.AdjCode=="PI"));
+					row["OtherAdjust"]=EraShown.Sum(proc.ListProcAdjustments.Where(x => !x.AdjCode.In("PR","CO","PI")));
+					row["InsPaid"]=EraShown.Amount(proc,EnumEraAmount.InsPaid);
 					row["AdjCodes"]=string.Join(",",proc.ListProcAdjustments.Select(x => x.ReasonCode).Distinct().ToList());
 					row["RemarkCodes"]=string.Join(",",proc.ListRemarks.Select(x => x.Code).Distinct().ToList());
 					retVal.Rows.Add(row);

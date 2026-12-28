@@ -88,11 +88,7 @@ namespace OpenPmsDentalBusiness {
 					case Patient:
 						return claimPaid.PatientName?.GetShown()??"";
 					case DateService:
-						string strDateService=claimPaid.DateServiceStart.ToShortDateString();
-						if(claimPaid.DateServiceEnd>claimPaid.DateServiceStart) {
-							strDateService+=" to "+claimPaid.DateServiceEnd.ToShortDateString();
-						}
-						return strDateService;
+						return EraShown.DatesService(claimPaid);
 					case ClaimIdentifier:
 						return claimPaid.ClaimTrackingNumber??"";
 					case PayorControlNum:
@@ -100,15 +96,15 @@ namespace OpenPmsDentalBusiness {
 					case Status:
 						return claimPaid.StatusCodeDescript??"";
 					case ClaimFee:
-						return claimPaid.ClaimFee.ToString("f2");
+						return EraShown.Amount(claimPaid,EnumEraAmount.Fee);
 					case InsPaid:
-						return claimPaid.InsPaid.ToString("f2");
+						return EraShown.Amount(claimPaid,EnumEraAmount.InsPaid);
 					case PatPort:
-						return claimPaid.PatientPortionAmt.ToString("f2");
+						return EraShown.Amount(claimPaid,EnumEraAmount.PatientPortion);
 					case Deduct:
-						return claimPaid.PatientDeductAmt.ToString("f2");
+						return EraShown.Amount(claimPaid,EnumEraAmount.Deductible);
 					case Writeoff:
-						return claimPaid.WriteoffAmt.ToString("f2");
+						return EraShown.Amount(claimPaid,EnumEraAmount.Writeoff);
 					case SubscriberId:
 						string subscriberId=claimPaid.SubscriberName?.GetIdShown()??"";
 						if(string.IsNullOrWhiteSpace(subscriberId)) {
@@ -116,7 +112,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						return subscriberId;
 					case Allowed:
-						return claimPaid.AllowedAmt.ToString("f2");
+						return EraShown.Amount(claimPaid,EnumEraAmount.Allowed);
 					case MatchedClaim:
 						if(claimPaid.ClaimNum!=0) {
 							return claimPaid.ClaimNum.ToString();

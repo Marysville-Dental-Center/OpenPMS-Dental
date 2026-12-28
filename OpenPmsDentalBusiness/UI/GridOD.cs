@@ -4464,6 +4464,13 @@ using OpenPmsDental.UI;
 		#endregion Methods - Private Static
 
 		#region Methods - Private
+		///<summary>The smallest ColWidth at which no word of this heading is broken.</summary>
+		public int GetWidthHeading(string heading) {
+			using Graphics g=CreateGraphics();
+			float width=heading.Split(new[] { ' ','\r','\n' },StringSplitOptions.RemoveEmptyEntries).Select(x => g.MeasureString(x,_fontHeader).Width).DefaultIfEmpty(0).Max();
+			return (int)Math.Ceiling((width+1)/ScaleF(1));//1: the column's width is rounded to whole pixels
+		}
+
 		///<summary>Computes the position of each column and the overall width.  Called from EndUpdate, when adding columns, when Size changes, or scale changes.</summary>
 		private void ComputeColumns() {
 			if(ComputeColumnWidthsSized()) {
