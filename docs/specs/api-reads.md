@@ -582,12 +582,15 @@ Both ways are tried with a test domain whose server is switched off, before the 
 
 ### 8.4 Badges
 
-**Decided** (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round), "Yes (Recommended)").
+**Decided** (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round), "Yes (Recommended)") **and [built](../port-notes/SIGNIN-1.md#badges).** Until the release (section 11) only a user who is linked, with domain login on, is asked about; a badge of anybody else works as before. It ends at the same moment as the passwords, by the same switch (`DomainLogin.IsWindowsAccountsOnly`), and only then does item 2 hold for everybody.
 
 1. The badge finds the user, by the whole number, as now.
 2. The user is linked to a Windows account. Without a link there is no sign-in.
 3. **At every swipe the program asks the directory whether that account is active:** not disabled, not locked, not expired. It reads that with the Windows account it runs under; reading it needs no special right in a domain that has not been changed there (to be tried with the test domain). Under a local account it cannot, and then no badge signs anybody in.
 4. Then the session is opened as now, with `Badge` as the way.
+5. **A badge belongs to one user.** A number that another shown user has is refused where it is entered.
+
+The window does not wait while the directory is asked: the person can sign in another way meanwhile. After ten seconds without an answer they are told to.
 
 **So switching off a Windows account switches off the badge,** at the next swipe and on every computer. No answer from the directory: no sign-in.
 

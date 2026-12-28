@@ -26,4 +26,6 @@ Each click saves at once and leaves a line in the Audit Trail.
 Start Open PMS on a computer where you are signed in to Windows with your own account. It opens without asking, and **Last Signed In with It** shows the time. Two administrators are recommended before a practice relies on Windows accounts alone: with one alone, nobody else can let people in.
 "Never yet" is no fault for the others: on a computer where everybody shares one Windows account, nobody can sign in that way.
 
+**Badges:** the badge of a user who is linked here works only while their Windows account is active. A badge without a link ends when the passwords of Open PMS end.
+
 More: [what the window shows and why](../specs/windows-accounts-window.md).

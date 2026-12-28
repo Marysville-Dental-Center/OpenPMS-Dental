@@ -369,7 +369,8 @@ namespace ODOPTSTests {
 			Assert.AreEqual("",Add(x => x.ProvNum=provNum,userGroupNumStudents));
 			StringAssert.StartsWith(Add(x => x.ProvNum=provNum),"Only a user with Security Admin or Add New User");
 			SignInWith(EnumPermType.SecurityAdmin);
-			Assert.AreEqual("",Add(x => (x.ProvNum,x.BadgeId)=(provNum,"4711"),userGroupNumStudents));
+			StringAssert.StartsWith(Add(x => (x.ProvNum,x.BadgeId)=(provNum,"4711"),userGroupNumStudents),"Another user has this badge number already:","4711 is somebody's, and an administrator can't give it twice either.");
+			Assert.AreEqual("",Add(x => (x.ProvNum,x.BadgeId)=(provNum,"471199"),userGroupNumStudents));
 		}
 
 		///<summary>A new user's DoseSpot IDs are stored after the user, so the rule is asked there again.</summary>

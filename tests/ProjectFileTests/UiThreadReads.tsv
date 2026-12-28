@@ -2,7 +2,7 @@
 # Held by DirectReaderTests: it only gets shorter. Lists kept in memory do not count, nor what a save reads, nor what runs in the background.
 # Added on purpose since (READS-IMAGES, bug 109 of api-images-forms): ControlTreat asks for the chosen procedures of a consent form through StaticTextData.GetForChosenProcs, a new name for the read it did itself.
 # Added on purpose since (RD-6 of api-reads): ControlAccount asks for the procedures not complete through AccountModules.GetProceduresNotComplete, a new name for the read it did itself.
-# Added on purpose since (SIGNIN-1): UserOdPrefs.Sync asks its rule about DoseSpot IDs before it saves (FormTaskListBlocks, FormUserEdit); FormWindowsAccounts asks whether the user has Security Admin, which is answered from the lists in memory.
+# Added on purpose since (SIGNIN-1): UserOdPrefs.Sync asks its rule about DoseSpot IDs before it saves (FormTaskListBlocks, FormUserEdit); FormWindowsAccounts asks whether the user has Security Admin, which is answered from the lists in memory; FormLogOn asks about a badge with UserLogOn.CheckBadgeAsync, which reads in the background itself.
 AboutBoxInfo	1
 AccountChargeRunL	2
 AiDental	1
@@ -345,7 +345,7 @@ FormLanguageAndRegion	2
 FormLateCharges	2
 FormLetterMerges	3
 FormLimitedStatementSelect	1
-FormLogOn	6
+FormLogOn	7
 FormLoincs	1
 FormMaintBoard	7
 FormMaintHistory	7

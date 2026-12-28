@@ -72,6 +72,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Replaced by tests. Null means the real Active Directory.</summary>
 		public static IDomainDirectory Directory=null;
 
+		///<summary>Whether people sign in with Windows accounts only, and no password of the program and no badge without a linked account signs anybody in (docs/specs/api-reads.md, section 8; owner,
+		///2026-12-27). The one switch for all of it, off in this build: the release that makes the change turns it on. Tests turn it on with FuncIsWindowsAccountsOnlyOverride.</summary>
+		public static bool IsWindowsAccountsOnly {
+			get { return FuncIsWindowsAccountsOnlyOverride?.Invoke()??false; }
+		}
+
+		///<summary>Tests only.</summary>
+		public static Func<bool> FuncIsWindowsAccountsOnlyOverride=null;
+
 		private static IDomainDirectory GetDirectory(IDomainDirectory directory) {
 			return directory??Directory??new ActiveDirectoryDomainDirectory();
 		}
@@ -146,6 +155,13 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Whether a userod.DomainUser is a link to a Windows account.</summary>
 		public static bool IsLinked(string domainUser) {
 			return GetAccountName(domainUser)!="";
+		}
+
+		///<summary>Whether a userod.DomainUser is a link to an account of the practice's own domain, by the identifier that is stored for it. While none is stored, any link is taken for one.</summary>
+		public static bool IsOfPracticeDomain(string domainUser) {
+			string domainObjectGuid=DomainLoginSettings.FromPrefs().DomainObjectGuid;
+			return IsLinked(domainUser)
+				&& (string.IsNullOrWhiteSpace(domainObjectGuid) || string.Equals(domainUser.Trim(),BuildDomainUser(domainObjectGuid,GetAccountName(domainUser)),StringComparison.OrdinalIgnoreCase));
 		}
 
 		///<summary>The userod.DomainUser value program start signs in without asking for a password, or "" for the log-on window: always the Windows user who

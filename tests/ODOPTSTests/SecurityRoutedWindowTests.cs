@@ -502,9 +502,15 @@ namespace ODOPTSTests {
 			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.BadgeId="77004721");
 			using PrefsFor prefsFor=new PrefsFor((PrefName.SecurityBadgesRequirePassword,"0"));
 			AccessRig.Run(() => {
+				using System.Windows.Forms.WindowsFormsSynchronizationContext windowsFormsSynchronizationContext=new System.Windows.Forms.WindowsFormsSynchronizationContext();
+				System.Threading.SynchronizationContext.SetSynchronizationContext(windowsFormsSynchronizationContext);
 				using FormLogOn formLogOn=new FormLogOn();
 				typeof(FormLogOn).GetField("_keyboardInput",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(formLogOn,"77004721");
 				AccessRig.Call(formLogOn,"_dispatcherTimer_Tick");
+				for(int i=0;i<1000 && formLogOn.DialogResult==DialogResult.None;i++) {
+					System.Windows.Forms.Application.DoEvents();
+					System.Threading.Thread.Sleep(5);
+				}
 				Assert.AreEqual(DialogResult.OK,formLogOn.DialogResult);
 				Assert.AreEqual(userod.UserNum,Security.CurUser.UserNum);
 				Assert.AreEqual(ApiAuthMethod.Badge,ApiConnection.GetAuthMethod(Security.CurUser));

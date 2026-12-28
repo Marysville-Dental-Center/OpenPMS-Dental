@@ -53,6 +53,8 @@ The count that matters is the one of the PDC emulator, since it decides on the l
 | 14 | A | 12 with the login path of a part of the domain in which `t-good` is not | Signed in: the whole domain is searched |
 | 15 | A | 12 in a domain where "Pre-Windows 2000 Compatible Access" has no members | Write down whether the state can still be read. If not, the log-on window comes, and the guide has to say so |
 | 16 | A | Security > Windows Accounts, with every account above linked to a user, and a domain of more than 1000 accounts | Each account's state is right (`t-off`, `t-gone` switched off; `t-lock` locked while the lock holds), nobody is missing, and no count goes up. Write down how many seconds it took |
+| 17 | A | Give `t-good` a badge and swipe it in the log-on window. Then disable the account, lock it, and let it expire, with a swipe after each | Signed in; then refused each time, with the reason. No count goes up |
+| 18 | A, B | A swipe with both controllers off the network; on B, and on A in a Windows session of a local account, a swipe with them on | "The Windows domain can't be reached" within about ten seconds, and the window can be used meanwhile. On B and with the local account: write down whether the state can be read; if not, the same text |
 
 ## When try 1 or 2 counts more than 1
 

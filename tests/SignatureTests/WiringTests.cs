@@ -15,7 +15,8 @@ namespace SignatureTests {
 		public void LogOn_SimpleSwitchOffersDomainLogin() {
 			string source=Form("FormLogOn");
 			//ODOPTS: a signature box's Change User also follows DomainLoginForSigBoxes (DomainLogin.IsOfferedInChangeUser).
-			StringAssert.Contains(source,"checkUseDomainLogin.Visible=_isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox)");
+			StringAssert.Contains(source,"checkUseDomainLogin.Visible=IsDomainLoginOffered();");
+			StringAssert.Contains(source,"return _isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox);");
 			StringAssert.Contains(source,"DomainLogin.AuthenticateForSwitch(");
 			StringAssert.Contains(source,"IsDomainAuthenticated=true");
 			StringAssert.Contains(TestPaths.ReadRepoFile("OpenPmsDental","Forms","FormLogOn.designer.cs"),"Use Windows (domain) login");

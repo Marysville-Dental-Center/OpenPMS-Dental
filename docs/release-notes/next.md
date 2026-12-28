@@ -704,6 +704,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Adding a user without Security Admin:** no provider, no DoseSpot User ID that another user has, and only clinics that whoever adds them can use.
 - A badge no longer signs in a user who has no password yet; an administrator gives the first one. With a Windows account and domain login on, or with eClinicalWorks in tight or full mode, the badge
   works as before.
+- **A badge stops with the person's Windows account.** For a user who is linked to a Windows account, with domain login on, Open PMS asks the practice's domain at every swipe whether that account is active. Whoever is switched off in
+  Windows can't use the badge any more, and when the domain doesn't answer, these badges don't work: log on with user name and password. Badges of users without a Windows account work as before.
+  **They end together with the passwords, in the release after which everybody signs in with a Windows account.** Link every user who has a badge before that release ([how to](../how-to/link-users-to-windows-accounts.md)).
+- **A badge number belongs to one user.** One that another user has is refused where it is entered.
 - Provider Setup: Up and Down need Provider Add or Provider Edit.
 - Edit User: the Badge ID box stays under the name when the window is enlarged.
 - Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.

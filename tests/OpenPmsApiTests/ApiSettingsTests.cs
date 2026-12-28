@@ -254,6 +254,7 @@ namespace OpenPmsApi.Tests {
 			}
 			StringAssert.Contains(GetForbidden(apiOperation,"client_not_trusted_for_users",PERMISSIONS),"SHA-256");
 			Assert.AreEqual("This user has no password yet and cannot log on with a badge. Ask your security admin for a password.",GetForbidden(apiOperation,"badge_needs_password","","Why."),"As the log-on window.");
+			StringAssert.StartsWith(OpenPmsDentalBusiness.UserLogOn.GetTextBadgeNeedsWindowsAccount(),"A badge works only for a user who is linked to a Windows account");
 		}
 	}
 

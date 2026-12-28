@@ -4,6 +4,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness {
 	public static class UserRules {
@@ -16,18 +17,24 @@ namespace OpenPmsDentalBusiness {
 			return Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
 		}
 
-		///<summary>Why the signed-in user may not change this user's badge, or give them this number; "" when they may. An administrator's badge is changed by administrators only, and an administrator's
-		///number is given to nobody else by others. badgeId: null while no number is chosen yet.</summary>
+		///<summary>Why the signed-in user may not change this user's badge, or give them this number; "" when they may. An administrator's badge is changed by administrators only, and nobody gets a
+		///number that another shown user has, since such a badge signs in neither. badgeId: null while no number is chosen yet.</summary>
 		public static string GetRefusalOfBadge(Userod userod,string? badgeId) {
 			Meth.NoCheckMiddleTierRole();
-			if(IsAdminSignedIn()) {
-				return "";
-			}
-			if(userod.UserNum!=0 && IsAdmin(userod)) {
+			bool isAdminSignedIn=IsAdminSignedIn();
+			if(!isAdminSignedIn && userod.UserNum!=0 && IsAdmin(userod)) {
 				return Lans.g("UserRules","This user has Security Admin. Only a user with Security Admin can change their badge.");
 			}
-			if(UserLogOn.GetBadgeCompared(badgeId)!="" && Userods.GetUsersByBadgeId(badgeId).Exists(x => x.UserNum!=userod.UserNum && IsAdmin(x))) {
+			if(isAdminSignedIn && SecurityCalls.IsOn()) {
+				return "";//MA-ROUTE-SECURITY: the OpenPMS API refuses a number that another shown user has (409 badge_in_use)
+			}
+			List<Userod> listUserodsOther=UserLogOn.GetBadgeCompared(badgeId)=="" ? new List<Userod>() : Userods.GetUsersByBadgeId(badgeId).FindAll(x => x.UserNum!=userod.UserNum);
+			if(!isAdminSignedIn && listUserodsOther.Exists(x => IsAdmin(x))) {
 				return Lans.g("UserRules","This badge belongs to a user with Security Admin. Only a user with Security Admin can give it to somebody else.");
+			}
+			if(listUserodsOther.Count>0) {
+				return Lans.g("UserRules","Another user has this badge number already:")+" "+string.Join(", ",listUserodsOther.Select(x => x.UserName))+"\r\n"
+					+Lans.g("UserRules","A badge belongs to one user only. Take the number away from the other user first, or enter another one.");
 			}
 			return "";
 		}
@@ -56,11 +63,11 @@ namespace OpenPmsDentalBusiness {
 		///dental school's students and instructors keep the provider they are made with, and eClinicalWorks brings its own users.</summary>
 		public static string GetRefusalAtInsert(Userod userod,List<long> listUserGroupNums) {
 			Meth.NoCheckMiddleTierRole();
-			if(Security.CurUser==null || IsAdminSignedIn()) {
+			if(Security.CurUser==null) {
 				return "";
 			}
 			string refusalBadge=GetRefusalOfBadge(userod,userod.BadgeId);
-			if(refusalBadge!="") {
+			if(refusalBadge!="" || IsAdminSignedIn()) {
 				return refusalBadge;
 			}
 			bool IsOnlyIn(long userGroupNum) => listUserGroupNums.Count==1 && listUserGroupNums[0]==userGroupNum;

@@ -121,6 +121,8 @@ What the program does is in [ANS-ACCESS](../port-notes/ANS-ACCESS.md) (start pas
 - **Domain users:** `DomainUser` is `<ObjectGuid of the domain>\<account>`: a link to the account in the practice's directory. The directory checks the password; no hash of it is made.
 - **Badges:** the whole number, compared without leading zeros and blanks; a number of zeros only is none. Whether a badge alone signs in is the practice's setting (`SecurityBadgesRequirePassword`).
   A user without a stored password gets no session after a badge alone (403 `badge_needs_password`), but for a user with a `DomainUser` while `DomainLoginEnabled` is on, and for everybody while eClinicalWorks is in tight or full mode.
+  With the release that ends the passwords ([api-reads.md, 8.4](api-reads.md#84-badges); owner, 2026-12-27) a badge alone gives a session only to a user who is linked to a Windows account, eClinicalWorks or not. The client asks the
+  directory at each swipe before. A badge number belongs to one shown user (409 `badge_in_use`), also when a hidden one is shown again.
 
 ### 3.3 Groups and grants
 

@@ -44,6 +44,24 @@ Security's menu, [the design](../specs/windows-accounts-window.md). `WindowsAcco
 (`IDomainDirectory.GetAccounts`), in the background (`ScreenLoader`). `SecurityLogs.GetLastWindowsSignIns` reads the last sign-in of each user from the Audit Trail's lines, which `AccessLog.WindowsSignIn` writes: one more direct read of
 `securitylog`, since the Audit Trail is still read from the database and the OpenPMS API has no operation for it. A link made or taken away leaves a line there (`AccessLog.WindowsAccountChanged`), from Edit User too.
 
+## Badges
+
+[The design](../specs/api-reads.md#84-badges) (owner, 2026-12-27). A swiped badge of somebody who is linked to a Windows account signs them in only while that account is active:
+
+- `UserLogOn.CheckBadge` finds the user in the database, as before. One who is linked to an account of the practice's domain (`DomainLogin.IsOfPracticeDomain`), with domain login on, needs no password, with eClinicalWorks neither.
+- **Anybody else's badge works as before,** until people sign in with Windows accounts only. `DomainLogin.IsWindowsAccountsOnly` is the one switch for that, off in this build: with it, a badge without a linked account ends at the same
+  moment as the passwords. `AccessBadgeTests` has both states.
+- `UserLogOn.CheckBadgeAsync` then asks the domain, at every swipe, whether the account is active. Off, expired, locked or gone: the badge does not work, with the reason. No answer, or none within ten seconds: nobody is signed in,
+  and the text says to sign in another way. Where Change User offers "Use Windows (domain) login", it is ticked.
+- **The log-on window goes on** while both are asked (`ScreenLoader`): "Checking your badge..." stands where "or swipe your badge" was. OK gives the badge up. The card's numbers are taken out of the password box at once, and put
+  back when no user has that badge.
+- None of it counts as a wrong attempt, and no message names the user.
+- **With "badges require a password"** (Global Security Settings) a badge only picks the name, as before. It signs nobody in, so the domain is not asked.
+- **One badge, one user:** `UserRules.GetRefusalOfBadge` refuses a number that another shown user has, with that user's name, in Edit User, Add User, Security Badges and where a user is stored; also when a hidden user is shown again
+  with a number that somebody else has got since. Where the users are saved through the OpenPMS API, the API refuses it (`badge_in_use`). Two users who share a number already are signed in neither, as before.
+
+Before that release every badge's user has to be linked ([Windows Accounts](../how-to/link-users-to-windows-accounts.md)).
+
 ## Not proven yet
 
 No real domain was asked for this, by a test or otherwise. What has to be tried on a test domain, first of all how often the domain counts one wrong password: [windows-sign-in-test.md](../develop/windows-sign-in-test.md).
@@ -54,6 +72,7 @@ No real domain was asked for this, by a test or otherwise. What has to be tried 
 - `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
 - `tests/SignatureTests/WindowsAccountListTests.cs`: what is said of each user, what is marked, what is proposed, the line at the top. `tests/ODOPTSTests/WindowsAccountsWindowTests.cs`: each click with its question, its save and its line; a change on
   another computer; the same through the OpenPMS API. `tests/UiRefreshTests/WindowsAccountsGallery.cs` draws the window.
+- `tests/ODOPTSTests/AccessBadgeTests.cs`: each answer of the domain, silence, a user without a link, another domain, the window while it asks, and a number that two users would share.
 - An identifier without a name: `AnIdentifierWithoutAName_IsNoLink`, and lines in `AccessAnswersRulesTests` (an administrator's way in, a new database) and `AccessUserRulesTests` (a badge).
 
 The tests give the program a directory of their own (`DomainLogin.Directory`). The program has no setting that would.

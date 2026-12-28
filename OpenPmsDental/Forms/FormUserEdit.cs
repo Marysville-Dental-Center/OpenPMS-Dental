@@ -633,7 +633,8 @@ namespace OpenPmsDental{
 			else {
 				UserodCur.ProvNum=_listProviders[listProv.SelectedIndex-1].ProvNum;
 			}
-			string refusalBadge=textBadgeId.Text==(_userodOld.BadgeId??"") ? "" : UserRules.GetRefusalOfBadge(UserodCur,textBadgeId.Text);
+			bool isShownAgain=_userodOld.IsHidden && !UserodCur.IsHidden;//somebody else can have got the number meanwhile
+			string refusalBadge=textBadgeId.Text==(_userodOld.BadgeId??"") && !isShownAgain ? "" : UserRules.GetRefusalOfBadge(UserodCur,textBadgeId.Text);
 			if(refusalBadge!="") {
 				MessageBox.Show(refusalBadge);
 				return;

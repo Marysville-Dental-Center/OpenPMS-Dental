@@ -4,11 +4,12 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	public enum BadgeLogOnStatus {
-		///<summary>One user has the badge and may sign in with it. See Userod.</summary>
+		///<summary>One user has the badge and may sign in with it, once the domain says that their Windows account is active (CheckBadgeAsync). See Userod.</summary>
 		Found,
 		///<summary>No shown user has the badge.</summary>
 		NotFound,
@@ -18,8 +19,14 @@ namespace OpenPmsDentalBusiness {
 		LockedOut,
 		///<summary>A shown user has only the end of the number: nobody is signed in until the whole number is entered.</summary>
 		NumberNotWhole,
-		///<summary>The user has no password yet: nobody is signed in until an administrator gives them one (owner, 2026-12-25). Not said of a user who signs in with Windows, nor while eClinicalWorks keeps the passwords.</summary>
+		///<summary>Where a badge only picks the name (SecurityBadgesRequirePassword): the user has no password yet. Not said of a user who signs in with Windows, nor while eClinicalWorks keeps the passwords.</summary>
 		NoPassword,
+		///<summary>Once people sign in with Windows accounts only (DomainLogin.IsWindowsAccountsOnly): the user is linked to none of the practice's domain (owner, 2026-12-27).</summary>
+		NoWindowsAccount,
+		///<summary>The user's Windows account is switched off, expired, locked or gone, and the badge with it.</summary>
+		WindowsAccountNotActive,
+		///<summary>The domain did not say whether the account is active: a badge is never let through unasked.</summary>
+		NoAnswer,
 	}
 
 	///<summary>What the log-on window gets back for a badge.</summary>
@@ -27,6 +34,8 @@ namespace OpenPmsDentalBusiness {
 		public BadgeLogOnStatus Status;
 		///<summary>Set when Status is Found.</summary>
 		public Userod? Userod;
+		///<summary>With Found: the user is linked to a Windows account of the practice's domain, and signs in only when the domain says that it is active.</summary>
+		public bool IsDomainAsked;
 		///<summary>Text for the user, or empty when there is nothing to say.</summary>
 		public string Message="";
 	}
@@ -56,6 +65,9 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class UserLogOn {
+		///<summary>How long a swiped badge waits for the domain. Somebody stands at the computer: after this they are told to sign in another way, however long Windows itself would go on trying.</summary>
+		public static readonly TimeSpan TimeForDirectory=TimeSpan.FromSeconds(10);
+
 		///<summary>Why a new password that was typed for this user name is refused, whatever else is asked of passwords; "" when it is not. The name itself is no password, compared without case and
 		///without white space around either. For new ones only: never at sign-in, and never for a start password (StartPasswords), which nobody typed.</summary>
 		public static string GetRefusalOfPassword(string password,string userName) {
@@ -123,9 +135,46 @@ namespace OpenPmsDentalBusiness {
 			return Lans.g("Userods","This user has no password yet and cannot log on with a badge. Ask your security admin for a password.");
 		}
 
-		///<summary>The user a badge signs in: one who is shown and not locked, has a password, a Windows account or eClinicalWorks (tight or full mode) that keeps the passwords, and is the only one with that number (GetBadgeCompared). badgeNumber is all the digits the
+		///<summary>The user a swiped badge signs in (SIGNIN-1; docs/specs/api-reads.md, 8.4): what CheckBadge says, and then, at every swipe, what the domain says of the Windows account they are linked to: only
+		///an active one signs in. Who is linked to none is not asked about, and signs in as before until people sign in with Windows accounts only. Runs in the background as a whole, so that no window waits. timeForDirectory: TimeForDirectory but in tests.</summary>
+		public static async Task<BadgeLogOnResult> CheckBadgeAsync(string badgeNumber,TimeSpan? timeForDirectory=null) {
+			Meth.NoCheckMiddleTierRole();
+			BadgeLogOnResult badgeLogOnResult=await System.Threading.Tasks.Task.Run(() => CheckBadge(badgeNumber)).ConfigureAwait(false);
+			if(badgeLogOnResult.Status!=BadgeLogOnStatus.Found || !badgeLogOnResult.IsDomainAsked) {
+				return badgeLogOnResult;
+			}
+			string accountName=DomainLogin.GetAccountName(badgeLogOnResult.Userod!.DomainUser);
+			Task<DirectoryAccountState> taskState=System.Threading.Tasks.Task.Run(() => WindowsAccountCheck.GetState(DomainLogin.GetDirectory(),DomainLoginSettings.FromPrefs().LdapPath,accountName));//never fails
+			bool isAnswered=await System.Threading.Tasks.Task.WhenAny(taskState,System.Threading.Tasks.Task.Delay(timeForDirectory??TimeForDirectory)).ConfigureAwait(false)==taskState;
+			switch(isAnswered ? await taskState.ConfigureAwait(false) : DirectoryAccountState.NoAnswer) {
+				case DirectoryAccountState.Active:
+					return badgeLogOnResult;
+				case DirectoryAccountState.Off:
+				case DirectoryAccountState.Missing:
+					return new BadgeLogOnResult { Status=BadgeLogOnStatus.WindowsAccountNotActive,
+						Message=Lans.g("FormLogOn","The Windows account of this badge's user is switched off, has expired or no longer exists, so the badge doesn't work. "
+							+"Whoever looks after the practice's Windows accounts can help.") };
+				case DirectoryAccountState.LockedOut:
+					return new BadgeLogOnResult { Status=BadgeLogOnStatus.WindowsAccountNotActive,
+						Message=Lans.g("FormLogOn","The Windows account of this badge's user is locked in Windows, so the badge doesn't work. "
+							+"Wait until Windows unlocks it, or ask whoever looks after the practice's Windows accounts.") };
+				default:
+					return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoAnswer,
+						Message=Lans.g("FormLogOn","The Windows domain can't be reached, so no badge can be checked now. Log on with your user name and password.") };
+			}
+		}
+
+		///<summary>What somebody is told whose badge needs a Windows account that signs in; the same when the OpenPMS API refuses their session for it.</summary>
+		public static string GetTextBadgeNeedsWindowsAccount() {
+			Meth.NoCheckMiddleTierRole();
+			return Lans.g("Userods","A badge works only for a user who is linked to a Windows account, while logging on with Windows accounts is turned on. Ask your security admin to check both.");
+		}
+
+		///<summary>What the database says of a badge: its user, who is shown and not locked, and is the only one with that number (GetBadgeCompared). One who is
+		///linked to no Windows account of the practice's domain needs a password, or eClinicalWorks (tight or full mode) that keeps the passwords, and has no badge any more once people sign in with Windows
+		///accounts only. isNameOnly: the badge only picks the name, and a password is typed (SecurityBadgesRequirePassword): nobody is signed in by it, and the domain is not asked. badgeNumber: the digits as the
 		///reader sent.</summary>
-		public static BadgeLogOnResult CheckBadge(string badgeNumber) {
+		public static BadgeLogOnResult CheckBadge(string badgeNumber,bool isNameOnly=false) {
 			Meth.NoCheckMiddleTierRole();
 			List<Userod> listUserods=Userods.GetUsersByBadgeId(badgeNumber);
 			if(listUserods.Count==0) {
@@ -144,6 +193,13 @@ namespace OpenPmsDentalBusiness {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.LockedOut,
 					Message=Lans.g("Userods","Account has been locked due to failed log in attempts."
 						+"\r\nCall your security admin to unlock your account or wait at least 5 minutes.") };
+			}
+			if(!isNameOnly && DomainLogin.IsEnabled() && DomainLogin.IsOfPracticeDomain(listUserods[0].DomainUser)) {
+				return new BadgeLogOnResult { Status=BadgeLogOnStatus.Found,Userod=listUserods[0],IsDomainAsked=true };
+			}
+			if(!isNameOnly && DomainLogin.IsWindowsAccountsOnly) {
+				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoWindowsAccount,
+					Message=GetTextBadgeNeedsWindowsAccount() };
 			}
 			if(Authentication.IsNoPassword(listUserods[0].Password) && !HasWindowsSignIn(listUserods[0]) && !Programs.UsingEcwTightOrFullMode()) {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoPassword,Message=GetTextBadgeNeedsPassword() };

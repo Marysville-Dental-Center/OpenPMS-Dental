@@ -2,6 +2,7 @@ using OpenPmsDentalBusiness;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using System.Windows.Threading;
@@ -36,6 +37,10 @@ namespace OpenPmsDental {
 		private DispatcherTimer _dispatcherTimer;
 		///<summary>Keeps track of keyboard inputs. Will be cleared if any input entered is not a number as it is looking for an employee badge Id. Will also be cleared if the key inputs come in too slow to prevent users from typing out an Id manually. The correct way to fill this string is by using a badge scanner.</summary>
 		private string _keyboardInput="";
+		///<summary>Null until a badge is swiped.</summary>
+		private ScreenLoader<BadgeLogOnResult> _screenLoaderBadge;
+		///<summary>What labelSwipeBadge says while no badge is being checked.</summary>
+		private string _textSwipeBadge;
 
 		///<summary>Set userNumSelected to automatically select the corresponding user in the list (if available).  Set isSimpleSwitch true if temporarily switching users for some reason.  This will leave Security.CurUser alone and will instead indicate which user was chosen / successfully logged in via CurUserSimpleSwitch.
 		///Set isSigBox true for the Change User of a signature box: its domain login option also follows Open Dental's DomainLoginForSigBoxes (ODOPTS).</summary>
@@ -74,19 +79,25 @@ namespace OpenPmsDental {
 				//Only show the show CEMT user check box if not manually typing user names and there are CEMT users present in the db.
 				checkShowCEMTUsers.Visible=Userods.HasUsersForCEMTNoCache();
 			}
+			_textSwipeBadge=labelSwipeBadge.Text;
+			FormClosed+=(senderClosed,eClosed) => _screenLoaderBadge?.Dispose();
 			if(PrefC.GetBool(PrefName.SecurityBadgesRequirePassword)) {
 				labelSwipeBadge.Visible=false;
 			}
 			FillListBox();
 			//Changing user (signatures, notes) may use domain credentials when domain login is set up. Program start has its own domain flow.
 			//A signature box's Change User also needs DomainLoginForSigBoxes (ODOPTS, on when Open Dental's row is missing).
-			checkUseDomainLogin.Visible=_isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox);
+			checkUseDomainLogin.Visible=IsDomainLoginOffered();
 			this.Focus();//Attempted fix, customers had issue with UI not defaulting focus to this form on startup.
 			textSelectOnLoad.Select();//Give focus to appropriate text box.
 			Plugins.HookAddCode(this,"FormLogOn.Load_end",_isSimpleSwitch);
 			if(_doClearCaches) {
 				Cache.ClearCaches();//Clear all caches, as requested by the calling method
 			}
+		}
+
+		private bool IsDomainLoginOffered() {
+			return _isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox);
 		}
 
 		private void listUser_MouseUp(object sender,MouseEventArgs e) {
@@ -179,8 +190,13 @@ namespace OpenPmsDental {
 				_keyboardInput="";
 				return;
 			}
-			BadgeLogOnResult badgeLogOnResult=UserLogOn.CheckBadge(_keyboardInput);//Find the user
+			string badgeNumber=_keyboardInput;
 			_keyboardInput="";
+			if(!PrefC.GetBool(PrefName.SecurityBadgesRequirePassword)) {
+				StartBadgeCheck(badgeNumber);
+				return;
+			}
+			BadgeLogOnResult badgeLogOnResult=UserLogOn.CheckBadge(badgeNumber,isNameOnly:true);//Find the user
 			if(badgeLogOnResult.Status!=BadgeLogOnStatus.Found) {//Kickout if no user was found, or not one who may log on with it
 				if(badgeLogOnResult.Message!="") {
 					textPassword.Text="";//because the numbers from the card ended up here
@@ -188,17 +204,49 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			Userod userod=badgeLogOnResult.Userod;
-			//At this point we found a user match
-			if(PrefC.GetBool(PrefName.SecurityBadgesRequirePassword)) {
-				textPassword.Text="";//because the numbers from the card ended up here
-				if(PrefC.GetBool(PrefName.UserNameManualEntry)) {
-					textUser.Text=userod.UserName;//Manual entry does not use a listbox
-					return;
-				}
-				textFilterName.Text=userod.UserName;//Use the filter to set the name
+			textPassword.Text="";//because the numbers from the card ended up here
+			if(PrefC.GetBool(PrefName.UserNameManualEntry)) {
+				textUser.Text=badgeLogOnResult.Userod.UserName;//Manual entry does not use a listbox
 				return;
 			}
+			textFilterName.Text=badgeLogOnResult.Userod.UserName;//Use the filter to set the name
+		}
+
+		///<summary>SIGNIN-1: asks the database whose badge it is, and the domain whether their Windows account is active, in the background. The window stays usable meanwhile: OK gives the badge up, and
+		///another swipe takes its place.</summary>
+		private void StartBadgeCheck(string badgeNumber) {
+			string textBefore=textPassword.Text;
+			if(textBefore.EndsWith(badgeNumber,StringComparison.Ordinal)) {
+				textPassword.Text=textBefore.Substring(0,textBefore.Length-badgeNumber.Length);//the numbers from the card ended up here, and no password is typed behind them
+			}
+			string textLeft=textPassword.Text;
+			_screenLoaderBadge=_screenLoaderBadge??new ScreenLoader<BadgeLogOnResult>(SynchronizationContext.Current,
+				x => labelSwipeBadge.Text=x==ScreenLoadState.Loading ? Lan.g(this,"Checking your badge...") : _textSwipeBadge);
+			_screenLoaderBadge.Start(_ => UserLogOn.CheckBadgeAsync(badgeNumber),
+				x => {
+					if(x.Status==BadgeLogOnStatus.NotFound && textPassword.Text==textLeft) {
+						textPassword.Text=textBefore;//no badge of ours: whatever sent the numbers may have meant them for this box
+						textPassword.SelectionStart=textBefore.Length;
+					}
+					FinishBadgeCheck(x);
+				},
+				x => {
+					Logger.LogToPath("Badge: not checked: "+x.GetType().Name,LogPath.Startup,LogPhase.Unspecified);
+					MessageBox.Show(this,Lan.g(this,"The badge could not be checked. Log on with your user name and password."));
+				});
+		}
+
+		private void FinishBadgeCheck(BadgeLogOnResult badgeLogOnResult) {
+			if(badgeLogOnResult.Status!=BadgeLogOnStatus.Found) {
+				if(badgeLogOnResult.Status==BadgeLogOnStatus.NoAnswer && IsDomainLoginOffered()) {
+					checkUseDomainLogin.Checked=true;//Windows may still check a password where the program can't ask about an account
+				}
+				if(badgeLogOnResult.Message!="") {
+					MessageBox.Show(this,badgeLogOnResult.Message);
+				}
+				return;
+			}
+			Userod userod=badgeLogOnResult.Userod;
 			if(_isSimpleSwitch) {
 				UserodSimpleSwitch=userod;
 			}
@@ -229,6 +277,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object sender,EventArgs e) {
+			_screenLoaderBadge?.Cancel();//they sign in another way
 			//Clear any caches that got filled from any prior failed login attempts, so there's no stale data sitting around.
 			//Since signals aren't being processed, any stale data would just sit around until the cache is explcitly refreshed or cleared
 			//No need to clear at the end, since a successful login means we *do* want to start caching stuff now, and the data is not stale
