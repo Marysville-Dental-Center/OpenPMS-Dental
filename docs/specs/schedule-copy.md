@@ -10,11 +10,11 @@ Two days: today, and the next day on which the practice is open. That is the fir
 | For each appointment | Not kept |
 |---|---|
 | time and length, operatory, provider and hygienist, status and confirmation | Social Security number, address, e-mail |
-| patient: name, number, birth date, phone numbers | insurance, amounts, balances |
+| patient: name, number, phone numbers; the birth date only when a view of the practice's schedule shows it, and for a user who may see birth dates | insurance, amounts, balances |
 | procedures, the appointment's note | the chart, X-rays, forms |
 | medical: active allergies with their reactions, active problems, the urgent medical note, premedication | patient notes beyond that |
 
-- **As the user may see it.** The copy is the API's answer for the user who is signed in: a birth date that is masked for them is masked in the copy.
+- **As the user may see it.** The copy is the API's answer for the user who is signed in. For a user from whom birth dates are masked (`PatientDOBView`, or the practice's setting "Mask patient date of birth") it has none: not in the window, not in the file, not on paper. When that changes while they are signed in, the copy is made new at once.
 - **Every operatory that they may see,** whatever view and clinic is on the screen. The question says so with the view "none" (`ApptViewNum` 0: every operatory that is not hidden); without a view or operatories the API would answer with no appointments. For a user who is limited to clinics it names the operatories of
   their clinics, those of no clinic and those in a view of either, 500 in a question at most, and nothing of another operatory is kept. Operatories that the answer names as not shown to the user (`OperatoriesNotShown`) stand in
   one line under the list: "Not shown to you: Room 3".
@@ -86,7 +86,7 @@ In Preferences > Appointments > General, group "Copy of the Schedule", there in 
 | Keep a copy on each computer, to read while the server is away | on | for the practice (`ScheduleCopyOn` in `forksetting`) |
 | Minutes between two copies (5 to 240) | 15 | for the practice (`ScheduleCopyMinutes`) |
 | Working days after today (1 to 5) | 1 | for the practice (`ScheduleCopyDaysAhead`) |
-| No copy on this computer, for the Windows account in use now | off | on the computer, for the Windows user |
+| Don't keep a copy on this computer for my Windows account | off | on the computer, for the Windows user |
 
 A setting of this computer that cannot be read counts as "no copy on this computer".
 

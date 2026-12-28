@@ -24,6 +24,6 @@ Opening and printing the copy is in the Audit Trail as soon as the server answer
 
 ## Settings
 
-Preferences > Appointments > General, **Copy of the Schedule**: on or off, how often it is made, how many working days, and **No copy on this computer** where several people share one Windows account.
+Preferences > Appointments > General, **Copy of the Schedule**: on or off, how often it is made, how many working days, and **Don't keep a copy on this computer for my Windows account** where several people share one Windows account.
 
 More: [what is kept and how it is protected](../specs/schedule-copy.md).

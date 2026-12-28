@@ -841,6 +841,8 @@ OpenPmsDental/Forms/FormLogOn.designer.cs	labelFilterName	8,8	80,23
 OpenPmsDental/Forms/FormLogOn.designer.cs	textFilterName	94,8	140,23	
 OpenPmsDental/Forms/FormLogOn.designer.cs	labelSwipeBadge	321,62	214,18	
 OpenPmsDental/Forms/FormLogOn.designer.cs	checkUseDomainLogin	321,106	179,20	
+OpenPmsDental/Forms/FormLogOn.designer.cs	labelScheduleCopy	251,138	273,50	
+OpenPmsDental/Forms/FormLogOn.designer.cs	butScheduleCopy	251,194	273,26	
 OpenPmsDental/Forms/FormLogOn.designer.cs	.			532,397
 OpenPmsDental/Forms/FormLoincs.Designer.cs	gridMain	8,35	990,612	
 OpenPmsDental/Forms/FormLoincs.Designer.cs	label1	8,8	116,23	
@@ -1018,6 +1020,18 @@ OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	butUp	364,168	75,24
 OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	butAdd	364,140	75,24	
 OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	butMerge	364,224	75,24	
 OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	.			447,444
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	panelWarning	8,8	1204,36	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelWarning	8,2	1036,32	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	butSchedule	1052,6	144,24	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelDay	8,52	40,23	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	comboDay	54,52	264,23	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelSort	334,52	64,23	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	comboSort	404,52	128,23	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	gridMain	8,83	1204,545	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelAlerts	8,632	1204,20	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	butPrint	8,660	80,24	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	butClose	1132,660	80,24	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	.			1220,692
 OpenPmsDental/Forms/FormWindowsAccounts.Designer.cs	labelSummary	8,12	848,32	
 OpenPmsDental/Forms/FormWindowsAccounts.Designer.cs	checkOnlyToLook	864,8	228,23	
 OpenPmsDental/Forms/FormWindowsAccounts.Designer.cs	gridMain	8,48	1084,560	

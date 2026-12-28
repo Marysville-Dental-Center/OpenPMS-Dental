@@ -66,7 +66,7 @@ namespace OpenPmsApi.Tests {
 			public readonly ScheduleCopyStore Store;
 			public readonly ScheduleCopyKeeper Keeper;
 			public DateTime Now=_day.AddHours(10).AddMinutes(42);
-			public ScheduleCopyUser? User=new ScheduleCopyUser { UserNum=7,GenerationSignIn=1,IsAllowed=true };
+			public ScheduleCopyUser? User=new ScheduleCopyUser { UserNum=7,GenerationSignIn=1,IsAllowed=true,IsBirthdateShown=true };
 			public ScheduleCopySettings Settings=new ScheduleCopySettings();
 			public bool IsForWindowsUser=true;
 
@@ -196,6 +196,27 @@ namespace OpenPmsApi.Tests {
 			rig.User=new ScheduleCopyUser { UserNum=7,GenerationSignIn=3,IsAllowed=true,OperatoryNums=new long[0] };
 			rig.StepAfter(TimeSpan.FromMinutes(1));
 			Assert.AreEqual("28:0",rig.GetDays());
+		}
+
+		///<summary>The API sends birth dates to everybody when a view of the schedule has them.</summary>
+		[TestMethod]
+		public void ForAUserWhoMayNotSeeBirthDates_TheCopyHasNone_AndOneThatHasThemIsMadeNewAtOnce() {
+			using KeeperRig rig=new KeeperRig(_folder);
+			rig.Period.Store(61);
+			rig.Step();
+			Func<string> funcGetFile=() => ScheduleCopyFiles.Read<JsonObject>(Directory.GetFiles(_folder,"*.dat").Single(),1024*1024).ToJsonString();
+			StringAssert.Contains(funcGetFile(),"1980");
+			rig.User=new ScheduleCopyUser { UserNum=7,GenerationSignIn=1,IsAllowed=true };//the right was taken away
+			string asked=rig.StepAfter(TimeSpan.FromSeconds(10));
+			Assert.AreNotEqual("",asked,"Not only when it is time.");
+			Assert.IsFalse(asked.Contains('='),"\"Unchanged\" would keep the birth dates: "+asked);
+			Assert.AreEqual("28:1",rig.GetDays());
+			Assert.IsNull(rig.Store.Read(rig.Now)!.Days[0].Entries[0].Birthdate);
+			Assert.IsFalse(funcGetFile().Contains("1980",StringComparison.Ordinal),"nor in the file");
+			//And given back
+			rig.User=new ScheduleCopyUser { UserNum=7,GenerationSignIn=1,IsAllowed=true,IsBirthdateShown=true };
+			rig.StepAfter(TimeSpan.FromSeconds(10));
+			Assert.AreEqual(new DateTime(1980,3,4),rig.Store.Read(rig.Now)!.Days[0].Entries[0].Birthdate);
 		}
 
 		[TestMethod]
@@ -420,7 +441,7 @@ namespace OpenPmsApi.Tests {
 				jsonObject["MedicalAlertsShown"]=shown;
 				jsonObject["MedicalAlerts"]=arrayPatients.Length==0 && shown.ToJsonString()=="false" ? null : new JsonArray(arrayPatients);
 			}
-			return ScheduleCopyDays.Get(new[] { new ScheduleCopyDays(jsonObject,x => true) },_day).Entries.Single();
+			return ScheduleCopyDays.Get(new[] { new ScheduleCopyDays(jsonObject,x => true,isBirthdateShown:true) },_day).Entries.Single();
 		}
 
 		private static JsonObject MakeAlerts(string stateAllergies,string allergies,string stateProblems,string problems,long patNum=5) {
@@ -436,7 +457,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Allergies: "+text+"\r\nProblems: "+text,ScheduleCopyTexts.GetAlerts(scheduleCopyEntry));
 				Assert.IsFalse(ScheduleCopyTexts.IsAlert(scheduleCopyEntry),"The schedule's \"+\" counts what is resolved.");
 			}
-			ScheduleCopyEntry scheduleCopyEntryListed=ReadAlerts(true,MakeAlerts("Listed","[{\"Description\":\"Penicillin\",\"Reaction\":\"hives\",\"IsUnknown\":false},{\"Description\":\"Latex\",\"Reaction\":\"\"},"
+			ScheduleCopyEntry scheduleCopyEntryListed=ReadAlerts(true,MakeAlerts("Listed","[{\"Description\":\"Penicillin\",\"Reaction\":\"hives\",\"IsUnknown\":false},{\"Description\":\"Latex\",\"Reaction\":\"\",\"IsUnknown\":false},"
 				+"{\"Description\":\"\",\"Reaction\":\"\",\"IsUnknown\":true}]","None","[{\"DiseaseName\":\"Asthma\",\"IsUnknown\":false}]"));
 			Assert.AreEqual("Allergies: Penicillin (hives), Latex, unknown entry, see the chart\r\nProblems: Asthma",ScheduleCopyTexts.GetAlerts(scheduleCopyEntryListed),"An active entry beside None is told.");
 			Assert.IsTrue(ScheduleCopyTexts.IsAlert(scheduleCopyEntryListed));
@@ -520,9 +541,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,Send(dateTime.AddHours(13),null),"But it stays, and is sent again.");
 			Assert.AreEqual(0,scheduleCopyUses.GetAll().Count);
 			Assert.AreEqual(1,listCalls.Select(x => x.IdempotencyKey).Distinct().Count());
-			JsonArray jsonArrayUses=((JsonObject)listCalls[2].Body!)["Uses"]!.AsArray();
-			CollectionAssert.AreEqual(new[] { 500,500,201 },jsonArrayUses.Select(x => x!["PatNums"]!.AsArray().Count).ToArray(),"No use has more patients than the API takes.");
-			Assert.IsFalse(jsonArrayUses[0]!.AsObject().ContainsKey("CopyUserNum"),"their own");
+			List<ScheduleCopyUse> listUses=((LogScheduleCopyUseRequest)listCalls[2].Body!).Uses;
+			CollectionAssert.AreEqual(new[] { 500,500,201 },listUses.Select(x => x.PatNums.Count).ToArray(),"No use has more patients than the API takes.");
+			Assert.IsNull(listUses[0].CopyUserNum,"their own");
 		}
 
 		[TestMethod]
@@ -532,7 +553,7 @@ namespace OpenPmsApi.Tests {
 			List<ApiCall> listCalls=new List<ApiCall>();
 			Assert.AreEqual(0,scheduleCopyUses.Send(8,_day.AddDays(7),listCalls.Add));
 			Assert.AreEqual(1,scheduleCopyUses.Send(8,_day.AddDays(7).AddHours(12),listCalls.Add));
-			Assert.AreEqual(7,(long)((JsonObject)listCalls.Single().Body!)["Uses"]![0]!["CopyUserNum"]!);
+			Assert.AreEqual(7L,((LogScheduleCopyUseRequest)listCalls.Single().Body!).Uses[0].CopyUserNum);
 		}
 
 		[TestMethod]
@@ -546,7 +567,7 @@ namespace OpenPmsApi.Tests {
 			RecordedRequest recordedRequest=rig.Period.Kit.Server.GetRequests().Single(x => x.Method=="POST");
 			Assert.AreEqual("/api/v1/appointments/LogScheduleCopyUse",recordedRequest.PathAndQuery);
 			StringAssert.Contains(recordedRequest.GetHeader("Idempotency-Key"),key);
-			Assert.AreEqual("{\"Uses\":[{\"Use\":\"Opened\",\"UsedAt\":\"2026-12-28T11:00:00\",\"CopiedAt\":\"2026-12-28T10:00:00\",\"Date\":\"2026-12-28\",\"PatNums\":[1],\"ComputerName\":\""+ODEnvironment.MachineName+"\"}]}",
+			Assert.AreEqual("{\"Uses\":[{\"ComputerName\":\""+ODEnvironment.MachineName+"\",\"CopiedAt\":\"2026-12-28T10:00:00\",\"Date\":\"2026-12-28\",\"PatNums\":[1],\"Use\":\"Opened\",\"UsedAt\":\"2026-12-28T11:00:00\"}]}",
 				AppointmentsApiKit.WithoutZones(JsonNode.Parse(recordedRequest.Body))!.ToJsonString());
 			Assert.IsTrue(recordedRequest.Body.Contains("T11:00:00\\u002B00:00",StringComparison.Ordinal) || recordedRequest.Body.Contains("T11:00:00+00:00",StringComparison.Ordinal),"with the practice's offset");
 		}

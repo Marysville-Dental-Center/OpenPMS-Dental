@@ -102,8 +102,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>Operatories asked for that the user may not see (AppointmentPeriodData.OperatoryNumsNotShown).</summary>
 		public IReadOnlyList<long> OperatoryNumsNotShown { get; }
 
-		///<summary>Throws ApiException for an answer that cannot be used. funcIsOpShown: whether the schedule shows this operatory to the user; an answer also has the appointments of the operatories' providers elsewhere.</summary>
-		public ScheduleCopyDays(JsonObject jsonObject,Func<long,bool> funcIsOpShown) {
+		///<summary>Throws ApiException for an answer that cannot be used. funcIsOpShown: whether the schedule shows this operatory to the user; an answer also has the appointments of the operatories' providers elsewhere.
+		///isBirthdateShown: whether the user may see birth dates; the API sends them to everybody when a view of the schedule has them.</summary>
+		public ScheduleCopyDays(JsonObject jsonObject,Func<long,bool> funcIsOpShown,bool isBirthdateShown) {
 			string operationId=ApiOperations.GetAppointmentPeriod.OperationId;
 			AppointmentPeriod appointmentPeriod=AppointmentPeriodData.ReadParts(jsonObject);
 			if(appointmentPeriod.Appointments==null || appointmentPeriod.Patients==null || appointmentPeriod.Schedules==null) {
@@ -113,11 +114,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				.Where(x => funcIsOpShown(x.Op)).ToList();
 			List<Schedule> listSchedules=AppointmentPeriodTables.ReadRows<Schedule>(jsonObject[nameof(AppointmentPeriod.Schedules)],operationId);
 			Dictionary<long,AppointmentPeriodPatient> dictPatients=appointmentPeriod.Patients.ToDictionary(x => x.PatNum);
-			Func<long,ScheduleCopyAlerts?> funcGetAlerts=ReadAlerts(jsonObject,operationId);
-			OperatoryNumsNotShown=AppointmentPeriodData.ReadOperatoriesNotShown(jsonObject);
+			Func<long,ScheduleCopyAlerts?> funcGetAlerts=ReadAlerts(appointmentPeriod,operationId);
+			OperatoryNumsNotShown=appointmentPeriod.OperatoriesNotShown??new List<long>();
 			_dictDays=listAppointments.GroupBy(x => x.AptDateTime.Date).ToDictionary(x => x.Key,x => new ScheduleCopyDay { Date=x.Key,
 				Entries=x.OrderBy(y => y.AptDateTime).ThenBy(y => y.AptNum).Select(y => MakeEntry(y,dictPatients.TryGetValue(y.PatNum,out AppointmentPeriodPatient? patient) ? patient : null,
-					funcGetAlerts(y.PatNum))).ToList() });
+					funcGetAlerts(y.PatNum),isBirthdateShown)).ToList() });
 			HashSet<DateTime> hashSetHolidays=listSchedules.Where(x => x.SchedType==ScheduleType.Practice && x.Status==SchedStatus.Holiday).Select(x => x.SchedDate.Date).ToHashSet();
 			_hashSetOpen=listAppointments.Where(x => x.AptStatus==ApptStatus.Scheduled || x.AptStatus==ApptStatus.Complete).Select(x => x.AptDateTime.Date)
 				.Concat(listSchedules.Where(x => x.SchedType==ScheduleType.Provider && x.StopTime>x.StartTime && !hashSetHolidays.Contains(x.SchedDate.Date)).Select(x => x.SchedDate.Date)).ToHashSet();
@@ -134,7 +135,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				.OrderBy(x => x.Time).ToList() };
 		}
 
-		private static ScheduleCopyEntry MakeEntry(Appointment appointment,AppointmentPeriodPatient? patient,ScheduleCopyAlerts? scheduleCopyAlerts) {
+		private static ScheduleCopyEntry MakeEntry(Appointment appointment,AppointmentPeriodPatient? patient,ScheduleCopyAlerts? scheduleCopyAlerts,bool isBirthdateShown) {
 			patient??=new AppointmentPeriodPatient { PatNum=appointment.PatNum };//one that is gone
 			Operatory? operatory=Operatories.GetOperatory(appointment.Op);
 			return new ScheduleCopyEntry {
@@ -143,35 +144,35 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				Provider=appointment.IsHygiene ? AppointmentPeriodTables.GetProviderText(appointment.ProvHyg,appointment.ProvNum) : AppointmentPeriodTables.GetProviderText(appointment.ProvNum,appointment.ProvHyg),
 				Status=ScheduleCopyTexts.GetStatus(appointment.AptStatus),Confirmation=Defs.GetName(DefCat.ApptConfirmed,appointment.Confirmed)??"",
 				PatNum=appointment.PatNum,PatientName=PatientLogic.GetNameLF(patient.LName,patient.FName,patient.Preferred,patient.MiddleI),
-				Birthdate=patient.Birthdate?.ToDateTime(TimeOnly.MinValue),HmPhone=patient.HmPhone,WirelessPhone=patient.WirelessPhone,WkPhone=patient.WkPhone,
+				Birthdate=isBirthdateShown ? patient.Birthdate?.ToDateTime(TimeOnly.MinValue) : null,HmPhone=patient.HmPhone,WirelessPhone=patient.WirelessPhone,WkPhone=patient.WkPhone,
 				Procedures=appointment.ProcDescript??"",Note=appointment.Note??"",MedUrgNote=patient.MedUrgNote,IsPremed=patient.Premed,HasMedicalAlert=patient.HasMedicalAlert,
 				Alerts=scheduleCopyAlerts,
 			};
 		}
 
-		///<summary>The part MedicalAlerts, by patient. Read here by the specification's names, as the generated client does not have it yet. Null for a patient of whom the answer says nothing, and for all when it
-		///has no such part: the copy then says of nobody that they have no allergies.</summary>
-		private static Func<long,ScheduleCopyAlerts?> ReadAlerts(JsonObject jsonObject,string operationId) {
-			try {
-				bool? isShown=(bool?)jsonObject["MedicalAlertsShown"];
-				if(isShown==null) {
-					return x => null;
-				}
-				if(isShown==false) {
-					return x => new ScheduleCopyAlerts { IsNotShown=true };
-				}
-				Dictionary<long,ScheduleCopyAlerts> dictAlerts=((JsonArray)jsonObject["MedicalAlerts"]!).ToDictionary(x => (long)x!["PatNum"]!,x => new ScheduleCopyAlerts {
-					Allergies=ReadAlertList(x!,"AllergiesState","Allergies","Description"),Problems=ReadAlertList(x!,"ProblemsState","Problems","DiseaseName") });
-				return x => dictAlerts.TryGetValue(x,out ScheduleCopyAlerts? scheduleCopyAlerts) ? scheduleCopyAlerts : null;
+		///<summary>The part MedicalAlerts, by patient. Null for a patient of whom the answer says nothing, and for all when it has no such part: the copy then says of nobody that they have no allergies.</summary>
+		private static Func<long,ScheduleCopyAlerts?> ReadAlerts(AppointmentPeriod appointmentPeriod,string operationId) {
+			if(appointmentPeriod.MedicalAlertsShown==null) {
+				return x => null;
 			}
-			catch(Exception ex) when(ex is InvalidOperationException || ex is InvalidCastException || ex is FormatException || ex is ArgumentException || ex is NullReferenceException) {
-				throw ApiRowValues.MakeInvalidAnswer(operationId,"MedicalAlerts");
+			if(appointmentPeriod.MedicalAlertsShown==false) {
+				return x => new ScheduleCopyAlerts { IsNotShown=true };
 			}
+			Dictionary<long,ScheduleCopyAlerts> dictAlerts=new Dictionary<long,ScheduleCopyAlerts>();
+			foreach(AppointmentPeriodMedicalAlerts appointmentPeriodMedicalAlerts in appointmentPeriod.MedicalAlerts??throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(AppointmentPeriod.MedicalAlerts))) {
+				ScheduleCopyAlerts scheduleCopyAlerts=new ScheduleCopyAlerts {
+					Allergies=MakeAlertList(appointmentPeriodMedicalAlerts.AllergiesState,appointmentPeriodMedicalAlerts.Allergies.Select(x => (x.IsUnknown,x.Description,x.Reaction))),
+					Problems=MakeAlertList(appointmentPeriodMedicalAlerts.ProblemsState,appointmentPeriodMedicalAlerts.Problems.Select(x => (x.IsUnknown,x.DiseaseName,""))) };
+				if(!dictAlerts.TryAdd(appointmentPeriodMedicalAlerts.PatNum,scheduleCopyAlerts)) {//which of the two is right nobody can say
+					throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(AppointmentPeriod.MedicalAlerts));
+				}
+			}
+			return x => dictAlerts.TryGetValue(x,out ScheduleCopyAlerts? scheduleCopyAlertsOfPatient) ? scheduleCopyAlertsOfPatient : null;
 		}
 
-		private static ScheduleCopyAlertList ReadAlertList(JsonNode jsonNode,string nameState,string nameList,string nameText) {
-			return new ScheduleCopyAlertList { Word=Enum.TryParse((string?)jsonNode[nameState],out ScheduleCopyAlertWord scheduleCopyAlertWord) ? scheduleCopyAlertWord : ScheduleCopyAlertWord.Unknown,
-				Items=((JsonArray)jsonNode[nameList]!).Select(x => new ScheduleCopyAlert { Name=(bool?)x!["IsUnknown"]==true ? "" : (string?)x[nameText]??"",Reaction=(string?)x["Reaction"]??"" }).ToList() };
+		private static ScheduleCopyAlertList MakeAlertList(string state,IEnumerable<(bool isUnknown,string name,string reaction)> enumerableItems) {
+			return new ScheduleCopyAlertList { Word=Enum.TryParse(state,out ScheduleCopyAlertWord scheduleCopyAlertWord) ? scheduleCopyAlertWord : ScheduleCopyAlertWord.Unknown,
+				Items=enumerableItems.Select(x => new ScheduleCopyAlert { Name=x.isUnknown ? "" : x.name,Reaction=x.reaction }).ToList() };
 		}
 	}
 

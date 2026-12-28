@@ -491,7 +491,7 @@ namespace OpenPmsDental {
 			this.checkScheduleCopyOff.Name = "checkScheduleCopyOff";
 			this.checkScheduleCopyOff.Size = new System.Drawing.Size(462, 20);
 			this.checkScheduleCopyOff.TabIndex = 5;
-			this.checkScheduleCopyOff.Text = "No copy on this computer, for the Windows account in use now";
+			this.checkScheduleCopyOff.Text = "Don't keep a copy on this computer for my Windows account";
 			//
 			// UserControlApptGeneral
 			//

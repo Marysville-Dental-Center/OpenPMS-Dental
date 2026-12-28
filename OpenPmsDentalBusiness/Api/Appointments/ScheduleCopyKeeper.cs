@@ -83,6 +83,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public long GenerationSignIn { get; set; }
 		///<summary>They may see the schedule, and the copy is on for the practice and this computer.</summary>
 		public bool IsAllowed { get; set; }
+		///<summary>They may see birth dates (Patients.IsBirthdateHidden). Without it the copy has none.</summary>
+		public bool IsBirthdateShown { get; set; }
 		///<summary>The operatories of the clinics that the user is limited to. Null for no limit: every operatory that is not hidden.</summary>
 		public IReadOnlyList<long>? OperatoryNums { get; set; }
 	}
@@ -149,6 +151,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 					_scheduleCopyStore.Delete();
 				}
 			}
+			else if(_scheduleCopyUser.IsBirthdateShown!=scheduleCopyUser.IsBirthdateShown) {//made new at once, and from whole answers: "unchanged" would keep what was made for the other
+				_scheduleCopyUser=scheduleCopyUser;
+				_dictAnswers=new Dictionary<AppointmentPeriodQuestion,(string,ScheduleCopyDays)>();
+				_dateTimeNext=dateTimeNow;
+			}
 			ScheduleCopySettings scheduleCopySettings=_funcGetSettings();
 			TimeSpan timeSpanBetween=TimeSpan.FromMinutes(scheduleCopySettings.Minutes);
 			bool isNewDay=_dateTimeTried.Date!=dateTimeNow.Date;
@@ -189,12 +196,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				dateTo=new[] { dateTo,dateFrom.AddDays(DAYS_QUESTION_MAX),dateEnd }.Min();
 				Dictionary<AppointmentPeriodQuestion,(string eTag,ScheduleCopyDays scheduleCopyDays)> dictOfDays;
 				try {
-					dictOfDays=MakeQuestions(dateFrom,dateTo,scheduleCopyUser.OperatoryNums).ToDictionary(x => x,Ask);
+					dictOfDays=MakeQuestions(dateFrom,dateTo,scheduleCopyUser.OperatoryNums).ToDictionary(x => x,x => Ask(x,scheduleCopyUser.IsBirthdateShown));
 				}
 				catch(ApiException ex) when(!_isWithoutAlerts && (ex.Status==400 || ex.Status==422)) {
 					ApiLog.Write("Schedule copy: made without the names of allergies and problems, which this OpenPMS API does not give: "+ex.ToLogLine());
 					_isWithoutAlerts=true;
-					dictOfDays=MakeQuestions(dateFrom,dateTo,scheduleCopyUser.OperatoryNums).ToDictionary(x => x,Ask);
+					dictOfDays=MakeQuestions(dateFrom,dateTo,scheduleCopyUser.OperatoryNums).ToDictionary(x => x,x => Ask(x,scheduleCopyUser.IsBirthdateShown));
 				}
 				foreach(KeyValuePair<AppointmentPeriodQuestion,(string,ScheduleCopyDays)> answer in dictOfDays) {
 					dictAnswers[answer.Key]=answer.Value;
@@ -209,8 +216,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				dateTo=_dateLast>=dateFrom ? _dateLast : dateEnd;
 			}
 			ScheduleCopyUser? scheduleCopyUserNow=_funcGetUser();
-			if(scheduleCopyUserNow==null || !scheduleCopyUserNow.IsAllowed || scheduleCopyUserNow.UserNum!=scheduleCopyUser.UserNum || scheduleCopyUserNow.GenerationSignIn!=scheduleCopyUser.GenerationSignIn) {
-				return;//signed off while it was asked for: the next step looks again
+			if(scheduleCopyUserNow==null || !scheduleCopyUserNow.IsAllowed || scheduleCopyUserNow.UserNum!=scheduleCopyUser.UserNum || scheduleCopyUserNow.GenerationSignIn!=scheduleCopyUser.GenerationSignIn
+				|| scheduleCopyUserNow.IsBirthdateShown!=scheduleCopyUser.IsBirthdateShown)
+			{
+				return;//signed off, or another right, while it was asked for: the next step looks again
 			}
 			_dictAnswers=dictAnswers;
 			_dateLast=listDays.Max(x => x.Date);
@@ -238,7 +247,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return operatoryNum>0 && Operatories.GetOperatory(operatoryNum)?.IsHidden!=true;
 		}
 
-		private (string,ScheduleCopyDays) Ask(AppointmentPeriodQuestion appointmentPeriodQuestion) {
+		private (string,ScheduleCopyDays) Ask(AppointmentPeriodQuestion appointmentPeriodQuestion,bool isBirthdateShown) {
 			ApiCall apiCall=appointmentPeriodQuestion.MakeCall();
 			apiCall.IsBackground=true;//the program asks by itself: nobody opened a patient's record
 			bool isKnown=_dictAnswers.TryGetValue(appointmentPeriodQuestion,out (string eTag,ScheduleCopyDays scheduleCopyDays) answer) && answer.eTag!="";
@@ -252,7 +261,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(apiResponse.Value==null) {
 				throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,"a body");
 			}
-			return (apiResponse.ETag,new ScheduleCopyDays(apiResponse.Value,x => IsOpShown(appointmentPeriodQuestion,x)));
+			return (apiResponse.ETag,new ScheduleCopyDays(apiResponse.Value,x => IsOpShown(appointmentPeriodQuestion,x),isBirthdateShown));
 		}
 	}
 
@@ -289,7 +298,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			return new ScheduleCopyUser { UserNum=userod.UserNum,GenerationSignIn=ApiConnection.GetGenerationSignIn(),
 				IsAllowed=GroupPermissions.HasPermission(userod,EnumPermType.AppointmentsModule,0) && ScheduleCopySettings.FromCache().IsOn && !ScheduleCopyComputerSetting.IsOff(),
-				OperatoryNums=GetOperatoryNums(userod) };
+				IsBirthdateShown=!Patients.IsBirthdateHidden(),OperatoryNums=GetOperatoryNums(userod) };
 		}
 
 		///<summary>Those of the user's clinics, those of no clinic, which everybody sees, and those in a view of either; null for a user without a limit.</summary>
@@ -317,7 +326,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>For the schedule: the copy of the user who is signed in, null for none. Not on a window's thread.</summary>
 		public static ScheduleCopy? GetForUser(long userNum) {
 			ScheduleCopy? scheduleCopy=IsInThisBuild() ? GetStore().Read(AppointmentPeriodReads.GetNow()) : null;
-			return scheduleCopy!=null && scheduleCopy.UserNum==userNum ? scheduleCopy : null;
+			if(scheduleCopy==null || scheduleCopy.UserNum!=userNum) {
+				return null;
+			}
+			if(Patients.IsBirthdateHidden()) {//since the copy was made
+				scheduleCopy.Days.SelectMany(x => x.Entries).ForEach(x => x.Birthdate=null);
+			}
+			return scheduleCopy;
 		}
 
 		///<summary>For the log-on window: the copy, when its user is linked to the Windows user who runs the program. Null for none. Not on a window's thread.</summary>
@@ -329,7 +344,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>Whether the API answers and is ready, asked now. Not on a window's thread.</summary>
 		public static bool IsApiReady() {
 			try {
-				return ApiConnection.GetTransport().Send<ApiEmpty>(new ApiCall(ApiOperations.GetHealth) { Timeout=ApiHttp.ConnectTimeout,IsRetryAllowed=false,IsBackground=true }).Status<300;
+				return ApiConnection.GetTransport().Send<SystemHealth>(new ApiCall(ApiOperations.GetHealth) { Timeout=ApiHttp.ConnectTimeout,IsRetryAllowed=false,IsBackground=true }).Status<300;
 			}
 			catch(ApiException) {//the transport has logged it
 				return false;

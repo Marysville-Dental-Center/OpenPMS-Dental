@@ -406,6 +406,15 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(GetButton()==null || !GetButton()!.Visible,"Another user's copy is not spoken of.");
 				scheduleCopyStore.Delete();
 				scheduleCopyStore.Write(MakeCopy(userNum,DateTime.Today),DateTime.Today);
+				//Birth dates masked since the copy was made
+				Prefs.UpdateBool(PrefName.PatientDOBMasked,true);
+				try {
+					Assert.IsTrue(ScheduleCopies.GetForUser(userNum)!.Days.All(x => x.Entries.All(y => y.Birthdate==null)));
+				}
+				finally {
+					Prefs.UpdateBool(PrefName.PatientDOBMasked,false);
+				}
+				Assert.AreEqual(new DateTime(1980,3,4),ScheduleCopies.GetForUser(userNum)!.Days[0].Entries[0].Birthdate);
 				moduleRig.Practice.IsDown=false;
 				moduleRig.Practice.CodeRefusal="forbidden";
 				ShowFailed(2);
@@ -467,15 +476,6 @@ namespace OpenPmsApi.Tests {
 				ApiConnection.TransportOverride=apiTransport;
 				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
 				Security.CurUser=null;
-				void NoteException(object? sender,System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e) {//the window only logs why it offers nothing
-					string stack=Environment.StackTrace;
-					if(stack.Contains("ScheduleCopy",StringComparison.Ordinal)) {
-						lock(listLog) {
-							listLog.Add(e.Exception.GetType().Name+": "+e.Exception.Message+"\r\n"+stack);
-						}
-					}
-				}
-				AppDomain.CurrentDomain.FirstChanceException+=NoteException;
 				try {
 					foreach((bool isAwayNow,bool isForWindowsUser,bool isSimpleSwitch,bool isOffered) in new[] { (true,true,false,true),(false,true,false,false),(true,false,false,false),(true,true,true,false) }) {
 						isAway=isAwayNow;
@@ -490,19 +490,14 @@ namespace OpenPmsApi.Tests {
 							Application.DoEvents();
 							Thread.Sleep(5);
 						}
-						string what=isAwayNow+" "+isForWindowsUser+" "+isSimpleSwitch+", a copy "+(ScheduleCopies.GetForLogOn()!=null)+", window "+formLogOn.Visible+", context "+SynchronizationContext.Current?.GetType().Name
-							+", asked "+string.Join(" ",appointmentsApiKit.Server.GetRequests().Select(x => x.PathAndQuery+" "+x.StatusAnswer));
-						lock(listLog) {
-							what+="\r\n"+string.Join("\r\n",listLog);
-						}
+						string what=isAwayNow+" "+isForWindowsUser+" "+isSimpleSwitch;
 						Assert.AreEqual(isOffered,butScheduleCopy.Visible,what);
 						Assert.AreEqual(isOffered,WindowRig.Get<Control>(formLogOn,"labelScheduleCopy").Visible,what);
-						Assert.AreEqual(isForWindowsUser && !isSimpleSwitch,appointmentsApiKit.Server.GetRequests().Any(x => x.PathAndQuery.EndsWith("/health",StringComparison.Ordinal)),"The API is asked only for a copy that can be offered. "+what);
+						Assert.AreEqual(isForWindowsUser && !isSimpleSwitch,appointmentsApiKit.Server.GetRequests().Any(x => x.PathAndQuery.EndsWith("/health",StringComparison.Ordinal)),"The API is asked only for a copy that can be offered: "+what);
 						formLogOn.Close();
 					}
 				}
 				finally {
-					AppDomain.CurrentDomain.FirstChanceException-=NoteException;
 					ApiConnection.TransportOverride=null;
 					ApiRouting.FuncIsReadRoutedOverride=null;
 				}
@@ -533,6 +528,7 @@ namespace OpenPmsApi.Tests {
 				moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
 				Point pointDrop=GetPointOnSchedule(moduleRig.Panel,_opNumB,TimeSpan.FromHours(10));
 				using(Bitmap bitmap=new Bitmap(20,20)) {
+					moduleRig.PinBoard_.SetBitmapTempPinAppt(bitmap);//what the mouse drags
 					WindowRig.CallWith(moduleRig.Module,"pinBoard_ApptMovedFromPinboard",new ApptFromPinboardEventArgs { DataRowAppt=moduleRig.PinBoard_.ListPinBoardItems[0].DataRowAppt,BitmapAppt=bitmap,Location=pointDrop });
 				}
 				moduleRig.Pump(300);

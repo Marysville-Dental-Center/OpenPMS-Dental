@@ -2328,7 +2328,14 @@ OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	label
 OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	comboScheduleProvUnassigned	248,27	222,23	
 OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	labelRecall	24,711	226,32	
 OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	butRecall	256,715	120,23	
-OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	.		494,751	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	groupBoxScheduleCopy	8,751	478,133	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	checkScheduleCopy	8,23	462,20	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	labelScheduleCopyMinutes	24,47	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	textScheduleCopyMinutes	248,47	72,23	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	labelScheduleCopyDays	24,76	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	textScheduleCopyDays	248,76	72,23	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	checkScheduleCopyOff	8,105	462,20	
+OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	.		494,892	
 OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.Designer.cs	checkBoxRxClinicUseSelected	8,630	466,20	
 OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.Designer.cs	checkChartOrthoTabAutomaticCheckboxes	8,654	478,40	
 OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.Designer.cs	checkToothChartShowCompletedExtractions	8,698	333,20	

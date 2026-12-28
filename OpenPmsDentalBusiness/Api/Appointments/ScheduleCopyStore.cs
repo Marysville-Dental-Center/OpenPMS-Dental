@@ -11,7 +11,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
@@ -184,7 +183,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	}
 
 	///<summary>One look at the copy, until the API has written its line in the audit trail. Numbers only.</summary>
-	public sealed class ScheduleCopyUse {
+	public sealed class ScheduleCopyUseKept {
 		///<summary>The Idempotency-Key: however often it is sent, it is one line.</summary>
 		public string UseKey { get; set; }="";
 		public string Practice { get; set; }="";
@@ -229,7 +228,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				{
 					return;
 				}
-				ScheduleCopyUse scheduleCopyUse=new ScheduleCopyUse { UseKey=Guid.NewGuid().ToString("D"),Practice=_practice,Kind=scheduleCopyUseKind,UserNum=scheduleCopy.UserNum,UsedAt=dateTimeNow,
+				ScheduleCopyUseKept scheduleCopyUse=new ScheduleCopyUseKept { UseKey=Guid.NewGuid().ToString("D"),Practice=_practice,Kind=scheduleCopyUseKind,UserNum=scheduleCopy.UserNum,UsedAt=dateTimeNow,
 					CopiedAt=scheduleCopy.CopiedAt,Date=date.Date,ComputerName=ODEnvironment.MachineName,PatNums=scheduleCopy.Days.Where(x => x.Date==date.Date).SelectMany(x => x.Entries).Select(x => x.PatNum)
 						.Where(x => x>0).Distinct().OrderBy(x => x).Take(PATNUMS_MAX).ToList() };
 				try {
@@ -246,15 +245,15 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 
 		///<summary>The oldest first. A file that cannot be read is told in the log once, and set aside.</summary>
-		public List<ScheduleCopyUse> GetAll() {
+		public List<ScheduleCopyUseKept> GetAll() {
 			lock(_lock) {
-				List<ScheduleCopyUse> listUses=new List<ScheduleCopyUse>();
+				List<ScheduleCopyUseKept> listUses=new List<ScheduleCopyUseKept>();
 				if(!Directory.Exists(_folder)) {
 					return listUses;
 				}
 				foreach(string path in Directory.GetFiles(_folder,"*"+EXTENSION)) {
 					try {
-						ScheduleCopyUse scheduleCopyUse=ScheduleCopyFiles.Read<ScheduleCopyUse>(path,COUNT_BYTES_MAX);
+						ScheduleCopyUseKept scheduleCopyUse=ScheduleCopyFiles.Read<ScheduleCopyUseKept>(path,COUNT_BYTES_MAX);
 						if(!Guid.TryParseExact(scheduleCopyUse.UseKey,"D",out Guid _) || Path.GetFileName(path)!=Path.GetFileName(GetPath(scheduleCopyUse)) || scheduleCopyUse.PatNums==null) {
 							throw new InvalidDataException("not a use");
 						}
@@ -287,7 +286,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///answer; one that is refused stays, and is sent again after half a day. actionSend throws ApiException.</summary>
 		public int Send(long userNum,DateTime dateTimeNow,Action<ApiCall> actionSend) {
 			int count=0;
-			foreach(ScheduleCopyUse scheduleCopyUse in GetAll().Where(x => (x.UserNum==userNum || dateTimeNow-x.UsedAt>TimeSpan.FromDays(DAYS_OWN_USER_ONLY))
+			foreach(ScheduleCopyUseKept scheduleCopyUse in GetAll().Where(x => (x.UserNum==userNum || dateTimeNow-x.UsedAt>TimeSpan.FromDays(DAYS_OWN_USER_ONLY))
 				&& (x.DateTimeRefused==null || (dateTimeNow-x.DateTimeRefused.Value).Duration()>=_timeSpanAfterRefusal)).Take(SENDS_MAX))
 			{
 				try {
@@ -309,7 +308,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return count;
 		}
 
-		private void TryWriteAgain(ScheduleCopyUse scheduleCopyUse) {
+		private void TryWriteAgain(ScheduleCopyUseKept scheduleCopyUse) {
 			try {
 				ScheduleCopyFiles.Write(GetPath(scheduleCopyUse),scheduleCopyUse,COUNT_BYTES_MAX);
 			}
@@ -318,26 +317,19 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 		}
 
-		///<summary>logScheduleCopyUse. The generated client does not have it yet; when it does, this takes ApiOperations.LogScheduleCopyUse and its request.</summary>
-		private static readonly ApiOperation _apiOperation=new ApiOperation("logScheduleCopyUse","POST","/appointments/LogScheduleCopyUse","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,
-			permission:"",typeRequest:typeof(JsonObject),typeResponse:null);
-
-		internal static ApiCall MakeCall(ScheduleCopyUse scheduleCopyUse,long userNum) {
-			JsonArray jsonArrayUses=new JsonArray();
+		///<summary>logScheduleCopyUse.</summary>
+		internal static ApiCall MakeCall(ScheduleCopyUseKept scheduleCopyUse,long userNum) {
+			LogScheduleCopyUseRequest logScheduleCopyUseRequest=new LogScheduleCopyUseRequest();
 			for(int i=0;i==0 || i<scheduleCopyUse.PatNums.Count;i+=PATNUMS_IN_USE_MAX) {
-				JsonObject jsonObject=new JsonObject {
-					["Use"]=scheduleCopyUse.Kind.ToString(),["UsedAt"]=JsonSerializer.SerializeToNode(PracticeClock.ToApiOrByThisComputer(scheduleCopyUse.UsedAt)),
-					["CopiedAt"]=JsonSerializer.SerializeToNode(PracticeClock.ToApiOrByThisComputer(scheduleCopyUse.CopiedAt)),["Date"]=AppointmentCalls.ToDate(scheduleCopyUse.Date),
-					["PatNums"]=AppointmentCalls.ToArray(scheduleCopyUse.PatNums.Skip(i).Take(PATNUMS_IN_USE_MAX)),["ComputerName"]=scheduleCopyUse.ComputerName };
-				if(scheduleCopyUse.UserNum!=userNum) {
-					jsonObject["CopyUserNum"]=scheduleCopyUse.UserNum;
-				}
-				jsonArrayUses.Add((JsonNode)jsonObject);
+				logScheduleCopyUseRequest.Uses.Add(new ScheduleCopyUse {
+					Use=scheduleCopyUse.Kind.ToString(),UsedAt=PracticeClock.ToMoment(scheduleCopyUse.UsedAt,PracticeClock.GetTimeZone()),CopiedAt=PracticeClock.ToMoment(scheduleCopyUse.CopiedAt,PracticeClock.GetTimeZone()),
+					Date=DateOnly.FromDateTime(scheduleCopyUse.Date),PatNums=scheduleCopyUse.PatNums.Skip(i).Take(PATNUMS_IN_USE_MAX).ToList(),ComputerName=scheduleCopyUse.ComputerName,
+					CopyUserNum=scheduleCopyUse.UserNum==userNum ? (long?)null : scheduleCopyUse.UserNum });
 			}
-			return new ApiCall(_apiOperation) { Body=new JsonObject { ["Uses"]=jsonArrayUses },IdempotencyKey=scheduleCopyUse.UseKey,IsBackground=true };
+			return new ApiCall(ApiOperations.LogScheduleCopyUse) { Body=logScheduleCopyUseRequest,IdempotencyKey=scheduleCopyUse.UseKey,IsBackground=true };
 		}
 
-		private string GetPath(ScheduleCopyUse scheduleCopyUse) {
+		private string GetPath(ScheduleCopyUseKept scheduleCopyUse) {
 			return Path.Combine(_folder,scheduleCopyUse.UseKey+EXTENSION);
 		}
 	}
