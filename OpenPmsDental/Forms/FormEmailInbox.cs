@@ -359,6 +359,7 @@ namespace OpenPmsDental {
 				listPatNums.AddRange(listEmailMessagesFiltered.Select(x => x.PatNumSubj).ToList());
 				RefreshPatientsList(listPatNums.Distinct().ToList());
 			}
+			bool canTellTrust=true;
 			for(int i=0;i<listEmailMessagesFiltered.Count;i++) {
 				EmailMessage emailMessage=listEmailMessagesFiltered[i];
 				if(!checkShowHiddenEmails.Checked && emailMessage.HideIn.HasFlag(HideInFlags.EmailInbox)) {
@@ -379,12 +380,9 @@ namespace OpenPmsDental {
 					if(emailMessage.Attachments[j].DisplayedFileName.ToLower()!="smime.p7s") {
 						continue;//Not a digital signature.
 					}
-					sigTrust="N";
 					//A more accurate way to test for trust would be to read the subject name from the certificate, then check the trust for the subject name instead of the from address.
 					//We use the more accurate way inside FormEmailDigitalSignature.  However, we cannot use the accurate way inside the inbox because it would cause the inbox to load very slowly.
-					if(EmailMessages.GetReceiverUntrustedCount(emailMessage.FromAddress)==-1) {
-						sigTrust="Y";
-					}
+					sigTrust=GetSigTrust(() => EmailMessages.GetReceiverUntrustedCount(emailMessage.FromAddress)==-1,ref canTellTrust);
 					break;
 				}
 				row.Cells.Add(new UI.GridCell(sigTrust));//4 Sig
@@ -496,6 +494,7 @@ namespace OpenPmsDental {
 				RefreshPatientsList(listPatNums.Distinct().ToList());
 			}
 			//add rows
+			bool canTellTrust=true;
 			for(int i=0;i<listEmailsFiltered.Count;i++) {
 				if(!checkShowHiddenEmails.Checked && listEmailsFiltered[i].HideIn.HasFlag(HideInFlags.EmailInbox)) {//We might need a separate HideInFlags.EmailSent option later.
 					continue;
@@ -526,12 +525,10 @@ namespace OpenPmsDental {
 					if(listEmailsFiltered[i].Attachments[j].DisplayedFileName.ToLower()!="smime.p7s") {
 						continue;//Not a digital signature.
 					}
-					sigTrust="N";
 					//A more accurate way to test for trust would be to read the subject name from the certificate, then check the trust for the subject name instead of the from address.
 					//We use the more accurate way inside FormEmailDigitalSignature.  However, we cannot use the accurate way inside the inbox because it would cause the inbox to load very slowly.
-					if(EmailMessages.IsSenderTrusted(listEmailsFiltered[i].FromAddress)) {
-						sigTrust="Y";
-					}
+					string fromAddress=listEmailsFiltered[i].FromAddress;
+					sigTrust=GetSigTrust(() => EmailMessages.IsSenderTrusted(fromAddress),ref canTellTrust);
 					break;
 				}
 				row.Cells.Add(sigTrust);
@@ -568,6 +565,21 @@ namespace OpenPmsDental {
 				LayoutManager.LayoutControlBoundsAndFonts(splitContainerSent);
 			}
 			RefreshShowIn();
+		}
+
+		///<summary>The column Sig of a signed message: Y for a trusted sender, else N. "?" when the OpenPMS API does not tell; the other messages of this fill are not asked about then (canTellTrust).</summary>
+		private static string GetSigTrust(Func<bool> funcIsTrusted,ref bool canTellTrust) {
+			if(!canTellTrust) {
+				return "?";
+			}
+			try {
+				return funcIsTrusted() ? "Y" : "N";
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Email Inbox: whether senders are trusted is not known: "+ex.Code);
+				canTellTrust=false;
+				return "?";
+			}
 		}
 
 		///<summary>Loads HideInFlags into listEmailHideInFlags and adds them listHideInFlags.</summary>
@@ -740,7 +752,7 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			if(GetActiveMailbox()==MailboxType.Inbox) {
-				emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage);
+				EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage));//shown all the same
 			}
 			emailMessage=EmailMessages.GetOne(emailMessage.EmailMessageNum);//Refresh from the database to get the full body text.
 			if(emailMessage==null) {
@@ -799,7 +811,7 @@ namespace OpenPmsDental {
 			EmailMessage emailMessage=(EmailMessage)GetActiveGrid().ListGridRows[e.Row].Tag;
 			//When an email is read from the database for display in the inbox, the BodyText is limited to 50 characters and the RawEmailIn is blank.
 			emailMessage=EmailMessages.GetOne(emailMessage.EmailMessageNum);//Refresh the email from the database to include the full BodyText and RawEmailIn.
-			emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage); //mark read
+			EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage)); //mark read
 			FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,GetSelectedAddress(),false);
 			formEmailMessageEdit.FormClosed+=FormEmailMessage_Closed; //takes care of updating email message grid (Inbox/Sent) when edit window closes
 			formEmailMessageEdit.Show(); //any changes are taken care of in the edit window by signals.
@@ -809,7 +821,9 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			for(int i=0;i<gridInbox.SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)gridInbox.ListGridRows[gridInbox.SelectedIndices[i]].Tag;
-				emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedUnread(emailMessage);
+				if(!EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedUnread(emailMessage))) {
+					break;
+				}
 			}
 			FillGridInbox();
 			Cursor=Cursors.Default;
@@ -819,7 +833,9 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			for(int i=0;i<gridInbox.SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)gridInbox.ListGridRows[gridInbox.SelectedIndices[i]].Tag;
-				emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage);
+				if(!EmailSaveL.TrySave(this,() => emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage))) {
+					break;
+				}
 			}
 			FillGridInbox();
 			Cursor=Cursors.Default;
@@ -836,12 +852,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			int countMsgsMoved=0;
 			for(int i=0;i<GetActiveGrid().SelectedIndices.Length;i++) {
 				EmailMessage emailMessage=(EmailMessage)GetActiveGrid().ListGridRows[GetActiveGrid().SelectedIndices[i]].Tag;
+				long patNumOld=emailMessage.PatNum;
 				emailMessage.PatNum=frmPatientSelect.PatNumSelected;
-				EmailMessages.UpdatePatNum(emailMessage);
+				if(!EmailSaveL.TrySave(this,() => EmailMessages.UpdatePatNum(emailMessage))) {
+					emailMessage.PatNum=patNumOld;
+					break;
+				}
+				countMsgsMoved++;
 			}
-			int countMsgsMoved=GetActiveGrid().SelectedIndices.Length;
+			if(countMsgsMoved==0) {
+				return;
+			}
 			FillInboxOrSent();
 			Signalods.SetInvalid(InvalidType.EmailMessages); //will refresh for other users.
 			Cursor=Cursors.Default;
@@ -1201,7 +1225,10 @@ namespace OpenPmsDental {
 				}
 				EmailMessage emailMessageOld=emailMessage.Copy();
 				emailMessage.HideIn=hideInFlags;
-				EmailMessages.Update(emailMessage,emailMessageOld,isAttachmentSyncNeeded:false);
+				if(!EmailSaveL.TrySave(this,() => EmailMessages.Update(emailMessage,emailMessageOld,isAttachmentSyncNeeded:false))) {
+					emailMessage.HideIn=emailMessageOld.HideIn;
+					break;
+				}
 			}
 			Signalods.SetInvalid(InvalidType.EmailMessages);
 			if(isGridRefreshRequired) {
@@ -1236,11 +1263,16 @@ namespace OpenPmsDental {
 					//Only manipulate the HideIn column and preserve everything else about the email so that it can be shown in other parts of the program if desired.
 					emailMessage.HideIn=(HideInFlags)_listHideInFlags
 							  .FindAll(x => !x.In(HideInFlags.AccountCommLog,HideInFlags.AccountProgNotes,HideInFlags.ChartProgNotes)).Sum(x => (int)x);
-					EmailMessages.Update(emailMessage,emailMessageOld:emailMessageOld);
+					if(!EmailSaveL.TrySave(this,() => EmailMessages.Update(emailMessage,emailMessageOld:emailMessageOld))) {
+						emailMessage.HideIn=emailMessageOld.HideIn;
+						break;
+					}
 					continue;
 				}
 				if(EmailMessages.IsSecureWebMail(emailMessage.SentOrReceived)) {
-					EmailMessages.Delete(emailMessage);
+					if(!EmailSaveL.TrySave(this,() => EmailMessages.Delete(emailMessage))) {
+						break;
+					}
 					//Numbers only: the Audit Trail holds no addresses and no words of a message.
 					string logText=Lan.g(this,"Webmail deleted.")+" "+Lan.g(this,"Message")+" #"+emailMessage.EmailMessageNum;
 					if(emailMessage.MsgDateTime!=DateTime.MinValue) {
@@ -1251,8 +1283,8 @@ namespace OpenPmsDental {
 					}
 					SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,logText+".",emailMessage.EmailMessageNum,DateTime.MinValue);
 				}
-				else {//Not a web mail message.
-					EmailMessages.Delete(emailMessage);
+				else if(!EmailSaveL.TrySave(this,() => EmailMessages.Delete(emailMessage))) {//Not a web mail message.
+					break;
 				}
 			}
 			if(GetActiveMailbox()==MailboxType.Inbox) {

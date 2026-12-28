@@ -198,7 +198,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//save email
-			SaveMsg();//I think this is all we need
+			EmailSaveL.TrySave(this,SaveMsg);//I think this is all we need
 		}
 
 		private void RefreshAll() {
@@ -516,10 +516,14 @@ namespace OpenPmsDental {
 				if(_emailMessage.PatNum!=0 && !_isDeleteAllowed) {
 					if(MsgBox.Show(this, MsgBoxButtons.YesNo,"Hide this email from the inbox?")) {
 						//Forward compatible if we add new HideInFlags.
+						HideInFlags hideInFlagsOld=_emailMessage.HideIn;
 						_emailMessage.HideIn=(HideInFlags)Enum.GetValues(typeof(HideInFlags)).OfType<HideInFlags>()
 							.Where(x => !x.In(HideInFlags.None,HideInFlags.AccountCommLog,HideInFlags.AccountProgNotes,HideInFlags.ChartProgNotes)).ToList()
 							.Sum(x=>(int)x); 
-						EmailMessages.Update(_emailMessage);
+						if(!EmailSaveL.TrySave(this,() => EmailMessages.Update(_emailMessage))) {
+							_emailMessage.HideIn=hideInFlagsOld;
+							return;
+						}
 						DidEmailChange=true;
 						DialogResult=DialogResult.OK;
 						Close();
@@ -530,7 +534,9 @@ namespace OpenPmsDental {
 						return;
 					}
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this email?")){
-						EmailMessages.Delete(_emailMessage);
+						if(!EmailSaveL.TrySave(this,() => EmailMessages.Delete(_emailMessage))) {
+							return;
+						}
 						DidEmailChange=true;
 						DialogResult=DialogResult.OK;
 						Close();
@@ -545,8 +551,16 @@ namespace OpenPmsDental {
 		}		
 
 		private void butSave_Click(object sender,EventArgs e) {
-			//this will not be available if already sent.
-			SaveMsg();
+			if(emailPreview.IsComposing && _emailMessage.SentOrReceived==EmailSentOrReceived.SendFailed
+				&& OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.Email))//Send in this window failed: it is recorded as it was then
+			{
+				MsgBox.Show(this,"This message is stored as it was when sending failed. Changes made since then are stored only when it is sent again.");
+				return;
+			}
+			//Of a message that was sent or received, where it is hidden.
+			if(!EmailSaveL.TrySave(this,SaveMsg)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 			Close(); //this form can be opened modelessly.
 		}
@@ -697,18 +711,24 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			if(EmailMessages.GetReceiverUntrustedCount(emailPreview.ToAddress) >= 0) {//Not trusted yet.
-				EmailMessages.TryAddTrustDirect(emailPreview.ToAddress);
+			bool isSaved=EmailSaveL.TrySave(this,() => {
+				if(EmailMessages.GetReceiverUntrustedCount(emailPreview.ToAddress) >= 0) {//Not trusted yet.
+					EmailMessages.TryAddTrustDirect(emailPreview.ToAddress);
+				}
+				SaveMsg();
+			});
+			if(!isSaved) {
+				return;
 			}
-			SaveMsg();
 			EmailSentOrReceived emailMessageOld=_emailMessage.SentOrReceived;
 			_emailMessage.SentOrReceived=EmailSentOrReceived.SentDirect;
 			try {
 				EmailMessages.SendEmail(_emailMessage,emailAddressFrom,useDirect:true);
 			}
 			catch(Exception ex) {
-				//Revert this emailmessage because it didn't get saved to the database.
-				_emailMessage.SentOrReceived=emailMessageOld;
+				if(_emailMessage.SentOrReceived==EmailSentOrReceived.SentDirect) {
+					_emailMessage.SentOrReceived=emailMessageOld;//Not recorded as sent (a refused request); a failed send is recorded SendFailed.
+				}
 				Cursor=Cursors.Default;
 				string errMsg=Lan.g(this,"Failed to send email.")+"\r\n"+Lan.g(this, "Click Details to see the error message from the Email Client.");
 				FriendlyException.Show(errMsg, ex);
@@ -878,7 +898,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			SaveMsg();
+			if(!EmailSaveL.TrySave(this,SaveMsg)) {
+				toolBarSend.Enabled=true;
+				return;
+			}
 			EmailSentOrReceived emailSentOrReceivedOld=_emailMessage.SentOrReceived;
 			_emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 			try{

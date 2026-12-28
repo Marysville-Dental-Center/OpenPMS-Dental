@@ -222,11 +222,17 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return emailMessage.EmailMessageNum;
 		}
 
-		///<summary>EmailMessages.Update: every field (updateEmailMessage, the ETag read first: the program saved over another computer's change before
-		///too), then the attachments when isAttachmentSyncNeeded (setEmailMessageAttachments).</summary>
+		///<summary>EmailMessages.Update: every field of a draft (updateEmailMessage, the ETag read first: the program saved over another computer's
+		///change before too), then the attachments when isAttachmentSyncNeeded (setEmailMessageAttachments). Of a message that was sent or received, or
+		///whose sending failed, only where it is hidden: the API refuses its text, addresses, state and attachments (422 message_not_editable), and the
+		///Email Inbox holds only the start of the text.</summary>
 		public static void UpdateMessage(DbEmailMessage emailMessage,bool isAttachmentSyncNeeded) {
 			EmailApiClient emailApiClient=GetClient();
 			ApiResponse<EmailMessage> apiResponse=emailApiClient.GetMessage(emailMessage.EmailMessageNum);
+			if(emailMessage.SentOrReceived!=EmailSentOrReceived.Neither) {
+				emailApiClient.UpdateMessage(emailMessage.EmailMessageNum,apiResponse.ETag,new EmailMessageUpdate { HideIn=ToHideIn(emailMessage.HideIn) });
+				return;
+			}
 			EmailMessageUpdate emailMessageUpdate=ToUpdate(emailMessage,out List<string> listNullFields);
 			emailApiClient.UpdateMessage(emailMessage.EmailMessageNum,apiResponse.ETag,emailMessageUpdate,listNullFields);
 			if(isAttachmentSyncNeeded) {

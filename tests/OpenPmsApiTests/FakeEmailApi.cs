@@ -158,8 +158,21 @@ namespace OpenPmsApi.Tests {
 			}
 			if(arrayParts.Length==2 && method=="PUT") {
 				EmailMessageUpdate emailMessageUpdate=Read<EmailMessageUpdate>(body);
-				emailMessageStored.Subject=emailMessageUpdate.Subject;
-				emailMessageStored.PatNum=emailMessageUpdate.PatNum;
+				System.Text.Json.Nodes.JsonObject jsonObjectSent=System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject();
+				if(emailMessageStored.SentOrReceived!="Neither"
+					&& new[] { "ToAddress","FromAddress","CcAddress","BccAddress","Subject","BodyText","SentOrReceived" }.Any(x => jsonObjectSent.ContainsKey(x)))
+				{
+					return FakeApiServer.Problem(422,"message_not_editable","Only a draft can be edited (synthetic)");
+				}
+				if(jsonObjectSent.ContainsKey("Subject")) {
+					emailMessageStored.Subject=emailMessageUpdate.Subject;
+				}
+				if(jsonObjectSent.ContainsKey("PatNum")) {
+					emailMessageStored.PatNum=emailMessageUpdate.PatNum;
+				}
+				if(jsonObjectSent.ContainsKey("HideIn")) {
+					emailMessageStored.HideIn=emailMessageUpdate.HideIn;
+				}
 				DictMessageVersions[num]=version+1;
 				return WithETag(FakeApiServer.Json(200,emailMessageStored),ETagMessage(version+1));
 			}

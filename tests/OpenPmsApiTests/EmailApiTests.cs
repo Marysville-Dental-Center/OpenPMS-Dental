@@ -144,6 +144,37 @@ namespace OpenPmsApi.Tests {
 				"GET /emailmessages/"+emailMessageNum,"DELETE /emailmessages/"+emailMessageNum,"GET /emailmessages/"+emailMessageNum },Fake.ListRequests);
 		}
 
+		///<summary>As the Email Inbox hides it: with the start of the text only, and with its attachments when a message of a patient is deleted.</summary>
+		[TestMethod]
+		[DataRow("Received",false)]
+		[DataRow("Read",true)]
+		[DataRow("Sent",true)]
+		[DataRow("SendFailed",true)]
+		public void Update_OfAMessageSentOrReceived_SendsOnlyWhereItIsHidden(string sentOrReceived,bool isAttachmentSyncNeeded) {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.Insert(emailMessage);
+			Fake.DictMessages[emailMessage.EmailMessageNum].SentOrReceived=sentOrReceived;
+			emailMessage.SentOrReceived=Enum.Parse<B.EmailSentOrReceived>(sentOrReceived);
+			B.EmailMessage emailMessageOld=emailMessage.Copy();
+			emailMessage.BodyText="See you";
+			emailMessage.HideIn=B.HideInFlags.EmailInbox;
+			B.EmailMessages.Update(emailMessage,emailMessageOld,isAttachmentSyncNeeded);
+			EmailMessage emailMessageStored=Fake.DictMessages[emailMessage.EmailMessageNum];
+			CollectionAssert.AreEqual(new[] { "EmailInbox" },emailMessageStored.HideIn);
+			Assert.AreEqual("{\"HideIn\":[\"EmailInbox\"]}",Fake.ListBodies.Last().body);
+			Assert.AreEqual("PUT /emailmessages/"+emailMessage.EmailMessageNum,Fake.ListRequests.Last(),"nothing about its attachments");
+		}
+
+		///<summary>Sent from another computer meanwhile: what was written here is not left out in silence.</summary>
+		[TestMethod]
+		public void Update_OfADraftThatWasSentMeanwhile_IsRefused() {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.Insert(emailMessage);
+			Fake.DictMessages[emailMessage.EmailMessageNum].SentOrReceived="Sent";
+			emailMessage.BodyText="See you on Monday.";
+			Assert.AreEqual("message_not_editable",Assert.ThrowsExactly<ApiException>(() => B.EmailMessages.Update(emailMessage)).Code);
+		}
+
 		[TestMethod]
 		public void Update_SendsEveryFieldWithIfMatch_ChangedMeanwhileIs412() {
 			B.EmailMessage emailMessage=NewMessage();
