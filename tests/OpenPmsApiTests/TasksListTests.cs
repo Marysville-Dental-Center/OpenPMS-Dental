@@ -181,6 +181,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void TheUsersTasks_ComeWithWhatDecidesAPopup_AndWriteNothing() {
+			_kit.Server.AsOf="s1.100";
 			ServeMine(MakeItem(31),MakeItem(32,x => { x["LastNoteUserNum"]=9; x["IsListBlocked"]=true; x["IsListArchived"]=true; x["IsUnread"]=false; }));
 			List<B.Task> listTasks=B.Tasks.GetNewTasksThisUser(TasksKit.UserNumMe,0);
 			_kit.AssertRequests("GET /tasks/Mine");
