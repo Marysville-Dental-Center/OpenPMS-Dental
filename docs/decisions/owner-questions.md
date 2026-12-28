@@ -4006,3 +4006,9 @@ Asked as cards.
 - **The [schedule copy](../specs/schedule-copy.md)** (today's and the next working day's schedule with names, phone numbers, allergies and medical problems, for when the server is down) opens only for the Windows user it was made for:
   "Only that Windows user (Recommended)".
 - **It may be printed,** and each printing is recorded in the Audit Trail once the server is back: "Yes, and record it (Recommended)".
+- **Birth dates in fixed reports stay visible** for everybody who may run the report, also without Patient Birthdate View: Birthdays, Outstanding Insurance Claims, Capitation Utilization, Raw Population Data and Raw Screening Data:
+  "Yes, leave visible (Recommended)". On the screen, the window of Outstanding Insurance Claims masks them as every screen does (2026-12-27); its paper and its file have them whole. The raw reports in which fields are chosen don't offer
+  the birth date without the permission, and the files made for other systems need it.
+- **A program link sends the Social Security number and the birth date** that the other program finds the patient by, also when the person who clicks may not see them in Open PMS: "Send them anyway (Recommended)".
+- **Task pop-ups follow the clinics:** a user limited to clinics gets pop-ups only for tasks that they can see in their lists, also when they follow the list: "Yes, hold them back (Recommended)".
+- **More looks,** each "Approve (Recommended)": the schedule copy's window, its buttons in the schedule and in the log-on window, and its settings; the column of an operatory that is not open to the user, "Not shown to you".
