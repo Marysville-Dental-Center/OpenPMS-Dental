@@ -197,7 +197,7 @@ namespace OpenPmsApi.Tests {
 			JsonArray jsonArrayRows=body["Payment"]!["Procedures"]!.AsArray();
 			Assert.AreEqual(3,jsonArrayRows.Count);
 			Assert.AreEqual("total",(string)jsonArrayRows[0]!["RowKey"]!);
-			Assert.IsNull(jsonArrayRows[0]!["AllowedOverride"],"The program's -1 is sent as blank.");
+			Assert.AreEqual(-1m,(decimal)jsonArrayRows[0]!["AllowedOverride"]!,"None, as the program stores it.");
 			Assert.AreEqual(0L,(long)jsonArrayRows[1]!["ClaimProcNum"]!);
 			Assert.AreEqual("supp-501",(string)jsonArrayRows[1]!["RowKey"]!);
 			Assert.AreEqual(15m,(decimal)jsonArrayRows[1]!["InsPayAmt"]!);
@@ -431,6 +431,28 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(row["RowKey"]);
 			Assert.IsNull(row["NewRow"]);
 			Assert.AreEqual("Received",(string)row["Status"]!);
+		}
+
+		///<summary>The allowed amount is in the JSON itself, also when its cell is blank: left out, the row would keep the one it had.</summary>
+		[TestMethod]
+		public void ReceiveClaimPayment_TheAllowedAmount_IsAlwaysSaid() {
+			Fake.AnswerJson("receiveClaimPayment",new Claim { ClaimNum=81 });
+			B.ClaimProc claimProcOld=new B.ClaimProc { ClaimProcNum=702,ClaimNum=81,ProcNum=502,Status=B.ClaimProcStatus.Received,AllowedOverride=70 };
+			foreach(double allowed in new double[] { -1,0,70 }) {
+				B.ClaimProc claimProc=claimProcOld.Copy();
+				claimProc.AllowedOverride=allowed;
+				Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByProcedure,new List<B.ClaimProc> { claimProc },
+					listClaimProcsOld:new List<B.ClaimProc> { claimProcOld }),x => null,out _));
+				JsonNode row=Fake.Calls.Last(x => x.OperationId=="receiveClaimPayment").BodyJson!["Procedures"]!.AsArray().Single()!;
+				Assert.AreEqual((decimal)allowed,(decimal)row["AllowedOverride"]!);
+			}
+		}
+
+		[TestMethod]
+		public void IsDateCleared_OnlyADateThatWasThere() {
+			Assert.IsTrue(B.ClaimsPaymentRouted.IsDateCleared(new DateTime(2026,11,3)," "));
+			Assert.IsFalse(B.ClaimsPaymentRouted.IsDateCleared(new DateTime(2026,11,3),"11/04/2026"));
+			Assert.IsFalse(B.ClaimsPaymentRouted.IsDateCleared(DateTime.MinValue,""),"A row that had none.");
 		}
 
 		[TestMethod]

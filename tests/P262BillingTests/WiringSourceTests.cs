@@ -161,6 +161,16 @@ namespace P262BillingTests {
 			StringAssert.Contains(designer,"this.comboClinic.IncludeUnassigned = true;");
 		}
 
+		///<summary>The boxes were blank with "(kept)", and nothing took the sign-in away.</summary>
+		[TestMethod]
+		public void ElectronicBillingWindow_AStoredSignInCanBeRemoved() {
+			string source=Read("OpenPmsDental","Forms","FormEbillSetup.cs");
+			StringAssert.Contains(GetMethodBody(source,"private void butClearSignIn_Click("),"_ebillSignIns.Remove(_eBillCur);");
+			StringAssert.Contains(GetMethodBody(source,"private void ShowSignIn("),"butClearSignIn.Enabled=_ebillSignIns.IsKept(eBill) && !_ebillSignIns.IsRemoved(eBill);");
+			StringAssert.Contains(source,"butClearSignIn.Visible=_isApiWay;");
+			StringAssert.Contains(source,"_ebillSignIns.Save();");
+		}
+
 		[TestMethod]
 		public void BillingDefaults_NoLongerHoldsTheElectronicBillingSettings() {
 			string source=Read("OpenPmsDental","Forms","FormBillingDefaults.cs");

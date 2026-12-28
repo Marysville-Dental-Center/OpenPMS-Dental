@@ -1110,6 +1110,7 @@ OpenPmsDental/Forms/FormEbillSetup.Designer.cs	labelPracticeAddr	589,23	100,23
 OpenPmsDental/Forms/FormEbillSetup.Designer.cs	labelRemitAddr	601,50	88,23	
 OpenPmsDental/Forms/FormEbillSetup.Designer.cs	comboClinic	652,77	195,23	
 OpenPmsDental/Forms/FormEbillSetup.Designer.cs	listElectBilling	12,23	120,69	
+OpenPmsDental/Forms/FormEbillSetup.Designer.cs	butClearSignIn	529,104	75,23	
 OpenPmsDental/Forms/FormEbillSetup.Designer.cs	textPassword	423,131	100,23	
 OpenPmsDental/Forms/FormEbillSetup.Designer.cs	labelPassword	353,131	64,23	
 OpenPmsDental/Forms/FormEbillSetup.Designer.cs	textUserName	423,104	100,23	

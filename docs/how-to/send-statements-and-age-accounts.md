@@ -42,7 +42,7 @@ so Preferences no longer has **Clear aging lock**.
 
 **Defaults** in the Billing List (or **Electronic Billing...** in Billing Defaults) opens **Electronic Billing**: type the vendor's user
 name and password and **OK**. They go to the API's key store and are never shown again: the boxes stay empty with **(kept)** in them.
-Leave them blank to keep the sign-in, type new ones to replace it.
+Leave them blank to keep the sign-in, type new ones to replace it, or click **Clear** and then Save to remove it.
 
 ![Electronic Billing with the sign-in kept by the API: the boxes empty with (kept)](../screenshots/howto-ebill-setup-kept.png)
 

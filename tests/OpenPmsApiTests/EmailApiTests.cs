@@ -154,6 +154,27 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_server.GetRequests().Any(x => x.Method=="PUT" && x.GetHeader("If-Match")=="\"m1\""),"The ETag read first.");
 		}
 
+		///<summary>A saved draft is changed by the fields sent, so what the message has no more is said.</summary>
+		[TestMethod]
+		public void Send_OfASavedDraft_SaysWhatItHasNoMore_ANewMessageDoesNot() {
+			B.EmailMessage emailMessage=NewMessage();
+			emailMessage.AptNum=0;
+			emailMessage.HtmlType=B.EmailType.Regular;
+			B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Recall);
+			Assert.IsFalse(GetLast().ContainsKey("AptNum"));
+			Assert.IsFalse(GetLast().ContainsKey("HtmlText"));
+			B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Recall);
+			foreach(string name in new[] { "AptNum","HtmlText" }) {
+				Assert.IsTrue(GetLast().ContainsKey(name),name);
+				Assert.IsNull(GetLast()[name],name);
+			}
+			Assert.AreEqual(emailMessage.PatNum,(long)GetLast()["PatNum"]!);
+
+			System.Text.Json.Nodes.JsonObject GetLast() {
+				return System.Text.Json.Nodes.JsonNode.Parse(Fake.ListBodies.Last(x => x.request=="POST /emailmessages/Send").body)!.AsObject();
+			}
+		}
+
 		[TestMethod]
 		public void Send_ForThePurpose_SignedOrDirect_RecordedStateCopiedBack() {
 			B.EmailMessage emailMessage=NewMessage();

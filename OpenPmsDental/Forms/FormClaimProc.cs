@@ -1309,6 +1309,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;
 			}
+			if(IsLogTheApis && (ClaimsPaymentRouted.IsDateCleared(_claimProcOld.ProcDate,textProcDate.Text) || ClaimsPaymentRouted.IsDateCleared(_claimProcOld.DateCP,textDateCP.Text))) {
+				MsgBox.Show(this,"Please enter a date.");
+				return;
+			}
 			if(PIn.Date(textDateCP.Text).Date > DateTime.Today.Date
 				&& !PrefC.GetBool(PrefName.FutureTransDatesAllowed) 
 				&& !PrefC.GetBool(PrefName.AllowFutureInsPayments)

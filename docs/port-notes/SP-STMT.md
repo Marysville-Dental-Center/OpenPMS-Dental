@@ -46,7 +46,8 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   A camera session deletes its photos in the same order (`OdPhotoStore.DeleteDocument`). `BillingL.PrintBatch` detaches a document that stays, for an electronic statement without a PDF, which the API would refuse;
   no way leads there with statements routed: `BillingL.SendStatements` has one caller, the Billing List's Send, which goes to `sendStatements` before it.
 - **Electronic Billing** (`FormEbillSetup`): the e-bill rows through the API, the sign-ins through `setEbillCredentials` into the API's key
-  store. They are never shown back: the boxes are empty, with "(kept)" in grey when the API holds one, and left blank keep it. The
+  store. They are never shown back: the boxes are empty, with "(kept)" in grey when the API holds one, and left blank keep it. Clear marks
+  the row's sign-in "(removed)", and Save sends both values as `null` (`EbillSignIns`). The
   API takes the stored ones over at its deploy and empties the database columns.
 - **Dunning messages** (`FormDunningEdit`, `FormDunningSetup`): `createDunning`, `updateDunning`, `deleteDunning`.
 - **Create List with "All" clinics** sends no clinic numbers (`StatementRunText.GetClinicNumsToSend`): only an empty `ClinicNums` makes the API take the dunning messages of "All" clinics (`ClinicNum` -2),

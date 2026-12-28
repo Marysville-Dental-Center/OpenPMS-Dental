@@ -604,7 +604,8 @@ keep the answer for an idempotent replay. The window's other operations: `listFr
   be left out look alike: the generator also writes, per request type, the fields whose schema allows `null` (`ApiNullableFields`), and
   the transport refuses before sending a name that is not one of them (`updateFrontdeskDevice`'s `Name` is not), and a name whose value is
   also set. Changing a device's clinic to none, or `DevicesActAsUserNum` to none, uses it. Every `PUT` body is a new object with only the
-  changed fields; a device edit that changes nothing is not sent (the schema's `minProperties: 1`). A settings save sends only the changed
+  changed fields; a value that staff cleared is one of them, so it is sent as `null` by its name, or as the number that stands for "none"
+  (-1 for an amount of a claim's row), never left out; a device edit that changes nothing is not sent (the schema's `minProperties: 1`). A settings save sends only the changed
   fields, so a field the program does not know is never sent and never dropped.
 - **The adapter** `ApiFrontDesk` (`OpenPmsDentalBusiness/Api/`, `#nullable enable`, no window): one method per operation, over a
   `Func<ApiSession>` (`ApiConnection.GetSession` in the program, a session to the fake API in the tests) and the connection's `ApiETags`. Lists

@@ -114,9 +114,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public static ClaimCreateResult? CreateClaimsFromProcedures(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,
 			Func<ApiQuestion,string?> funcAsk,string? idempotencyKey=null)
 		{
+			//The ortho case's row that shows no banding date says so.
+			bool isWithoutBanding=createClaimsFromProceduresRequest.Source==SourceOrthoAuto && createClaimsFromProceduresRequest.OrthoDateBanding==null;
 			return SendAnswering(dictAnswers => {
 				createClaimsFromProceduresRequest.Answers=dictAnswers;
-				return Send<ClaimCreateResult>(new ApiCall(ApiOperations.CreateClaimsFromProcedures) { Body=createClaimsFromProceduresRequest,IdempotencyKey=idempotencyKey }).Value
+				return Send<ClaimCreateResult>(new ApiCall(ApiOperations.CreateClaimsFromProcedures) { Body=createClaimsFromProceduresRequest,IdempotencyKey=idempotencyKey,
+					NullFields=isWithoutBanding ? new[] { nameof(CreateClaimsFromProceduresRequest.OrthoDateBanding) } : null }).Value
 					?? new ClaimCreateResult();
 			},funcAsk);
 		}

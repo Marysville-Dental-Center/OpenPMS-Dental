@@ -36,6 +36,7 @@ namespace OpenPmsDental{
 			this.labelRemitAddr = new System.Windows.Forms.Label();
 			this.comboClinic = new OpenPmsDental.UI.ComboBoxClinicPicker();
 			this.listElectBilling = new OpenPmsDental.UI.ListBox();
+			this.butClearSignIn = new OpenPmsDental.UI.Button();
 			this.textPassword = new System.Windows.Forms.TextBox();
 			this.labelPassword = new System.Windows.Forms.Label();
 			this.textUserName = new System.Windows.Forms.TextBox();
@@ -72,6 +73,7 @@ namespace OpenPmsDental{
 			this.groupBoxBilling.Controls.Add(this.labelRemitAddr);
 			this.groupBoxBilling.Controls.Add(this.comboClinic);
 			this.groupBoxBilling.Controls.Add(this.listElectBilling);
+			this.groupBoxBilling.Controls.Add(this.butClearSignIn);
 			this.groupBoxBilling.Controls.Add(this.textPassword);
 			this.groupBoxBilling.Controls.Add(this.labelPassword);
 			this.groupBoxBilling.Controls.Add(this.textUserName);
@@ -204,6 +206,15 @@ namespace OpenPmsDental{
 			this.listElectBilling.Size = new System.Drawing.Size(120, 69);
 			this.listElectBilling.TabIndex = 0;
 			this.listElectBilling.SelectedIndexChanged += new System.EventHandler(this.listElectBilling_SelectedIndexChanged);
+			// 
+			// butClearSignIn
+			// 
+			this.butClearSignIn.Location = new System.Drawing.Point(529, 104);
+			this.butClearSignIn.Name = "butClearSignIn";
+			this.butClearSignIn.Size = new System.Drawing.Size(75, 23);
+			this.butClearSignIn.TabIndex = 6;
+			this.butClearSignIn.Text = "Clear";
+			this.butClearSignIn.Click += new System.EventHandler(this.butClearSignIn_Click);
 			// 
 			// textPassword
 			// 
@@ -375,6 +386,7 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.Label labelRemitAddr;
 		private OpenPmsDental.UI.ComboBoxClinicPicker comboClinic;
 		private OpenPmsDental.UI.ListBox listElectBilling;
+		private OpenPmsDental.UI.Button butClearSignIn;
 		private System.Windows.Forms.TextBox textPassword;
 		private System.Windows.Forms.Label labelPassword;
 		private System.Windows.Forms.TextBox textUserName;

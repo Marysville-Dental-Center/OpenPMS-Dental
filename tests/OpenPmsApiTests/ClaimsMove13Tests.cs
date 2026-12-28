@@ -103,6 +103,17 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(80m,entry.InsPayAmt);
 		}
 
+		///<summary>A date that was emptied there was not saved and nobody was told: the row kept the old one. The window asks for one instead; its other callers keep what they did.</summary>
+		[TestMethod]
+		public void ClaimProcWindow_OpenedFromAPayment_AsksForADateThatWasEmptied() {
+			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimProc.cs"),"private void butSave_Click(");
+			AssertBefore(body,"if(IsLogTheApis && (ClaimsPaymentRouted.IsDateCleared(_claimProcOld.ProcDate,textProcDate.Text) || ClaimsPaymentRouted.IsDateCleared(_claimProcOld.DateCP,textDateCP.Text))) {",
+				"_claimProc.DateCP=PIn.Date(textDateCP.Text);");
+			foreach(string form in new[] { "FormClaimPayTotal","FormClaimPayPreAuth","FormEtrans835ClaimPay","FormClaimEdit" }) {
+				StringAssert.Contains(ReadSource("OpenPmsDental","Forms",form+".cs"),"formClaimProc.IsLogTheApis=",form);
+			}
+		}
+
 		[TestMethod]
 		public void Entry_S3_TotalRowDeleted_ByTotalWithZeroAmountsAndNoRow() {
 			ClaimPaymentEntry entry=B.ClaimsPaymentRouted.MakeByTotalWithoutTotalRow();

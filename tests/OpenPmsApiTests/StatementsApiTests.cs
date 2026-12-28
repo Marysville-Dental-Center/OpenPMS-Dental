@@ -288,6 +288,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Fake.DictEbills.Count);
 		}
 
+		///<summary>A kept sign-in could not be taken away: blank boxes keep it.</summary>
+		[TestMethod]
+		public void Ebill_SignIn_IsTypedKeptAndRemoved() {
+			B.Ebill ebill=new B.Ebill { ClinicNum=0,ClientAcctNumber="ACCT-1",PracticeAddress=B.EbillAddress.PracticePhysical,RemitAddress=B.EbillAddress.PracticeBilling };
+			B.Ebills.Sync(new List<B.Ebill> { ebill },new List<B.Ebill>());
+			B.EbillSignIns ebillSignIns=new B.EbillSignIns(new long[0]);
+			ebillSignIns.SetTyped(ebill,"office-user","synthetic-secret");
+			Assert.AreEqual(("office-user","synthetic-secret"),ebillSignIns.GetTyped(ebill));
+			ebillSignIns.Save();
+			Assert.IsTrue(Fake.DictEbills[ebill.EbillNum].HasCredentials);
+			int count=Fake.ListBodies.Count;
+			ebillSignIns=new B.EbillSignIns(new[] { ebill.EbillNum });//the window opened again
+			ebillSignIns.SetTyped(ebill,"","");
+			ebillSignIns.Save();
+			Assert.AreEqual(count,Fake.ListBodies.Count,"Blank boxes keep it, and nothing is sent.");
+			Assert.IsTrue(ebillSignIns.IsKept(ebill));
+			ebillSignIns.Remove(ebill);
+			Assert.IsTrue(ebillSignIns.IsRemoved(ebill));
+			ebillSignIns.SetTyped(ebill,"","");//Save reads the boxes, which are blank
+			ebillSignIns.Save();
+			System.Text.Json.Nodes.JsonObject jsonObject=System.Text.Json.Nodes.JsonNode.Parse(Fake.ListBodies.Last().Item2)!.AsObject();
+			CollectionAssert.AreEquivalent(new[] { "UserName","Password" },jsonObject.Select(x => x.Key).ToList(),"Both by name: an empty body is refused.");
+			Assert.IsTrue(jsonObject.All(x => x.Value==null));
+			Assert.IsFalse(Fake.DictEbills[ebill.EbillNum].HasCredentials);
+			Assert.IsFalse(ebillSignIns.IsKept(ebill));
+			ebillSignIns.Remove(new B.Ebill());
+			ebillSignIns.Save();
+			Assert.AreEqual(count+1,Fake.ListBodies.Count,"A row that has none has nothing to remove.");
+		}
+
 		[TestMethod]
 		public void Dunnings_InsertUpdateDelete_Routed() {
 			B.Dunning dunning=new B.Dunning { DunMessage="Please pay.",BillingType=0,AgeAccount=30,InsIsPending=B.YN.Unknown,MessageBold="",

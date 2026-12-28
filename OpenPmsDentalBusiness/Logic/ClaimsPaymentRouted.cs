@@ -90,7 +90,7 @@ namespace OpenPmsDentalBusiness {
 			return null;
 		}
 
-		///<summary>A payment entry row from a claim procedure as the window holds it: the amounts, the allowed amount (null for the program's -1),
+		///<summary>A payment entry row from a claim procedure as the window holds it: the amounts, the allowed amount (-1 for none, as it is stored: one left out leaves the row's),
 		///the remarks, the pay tracking, the payment plan, the status, a preauthorization's estimate, and for a row the window or the preview made its
 		///key (ClaimProcNum 0). CLAIMS-MOVE-13 (S1, F22): with claimProcOld (the row as the window was opened on it), also each of the row's other
 		///columns the window changed (InsPayEst after the Deductible button, the Claim Procedure window's provider, dates, billed fields and estimate
@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness {
 				InsPayAmt=Money(claimProc.InsPayAmt),
 				WriteOff=Money(claimProc.WriteOff),
 				DedApplied=Money(claimProc.DedApplied),
-				AllowedOverride=claimProc.AllowedOverride==-1 ? (decimal?)null : Money(claimProc.AllowedOverride),
+				AllowedOverride=Money(claimProc.AllowedOverride),
 				Remarks=claimProc.Remarks??"",
 				ClaimPaymentTracking=claimProc.ClaimPaymentTracking,
 				PayPlanNum=claimProc.PayPlanNum,
@@ -118,6 +118,11 @@ namespace OpenPmsDentalBusiness {
 				claimPaymentEntryProceduresItem.RowKey=rowKey;
 			}
 			return claimPaymentEntryProceduresItem;
+		}
+
+		///<summary>Whether the Claim Procedure window, opened from a payment window, lost a date: a payment's row keeps its procedure date and its payment date, by which the reports find it.</summary>
+		public static bool IsDateCleared(DateTime dateBefore,string text) {
+			return dateBefore.Year>1880 && string.IsNullOrWhiteSpace(text);
 		}
 
 		///<summary>CLAIMS-MOVE-13 (S1): the row's columns besides the amounts that the window changed, compared with claimProcOld; the program's

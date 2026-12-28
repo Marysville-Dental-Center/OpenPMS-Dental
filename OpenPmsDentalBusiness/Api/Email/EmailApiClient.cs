@@ -266,9 +266,19 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		public EmailMessage SendMessage(EmailMessageSend emailMessageSend,string idempotencyKey) {
 			return Send<EmailMessage>(new ApiCall(ApiOperations.SendEmailMessage) {
 				Body=emailMessageSend,
+				NullFields=GetNullFields(emailMessageSend),
 				IdempotencyKey=idempotencyKey,
 				Timeout=TimeSpan.FromMinutes(3),//A large message through a slow mail server.
 			}).Value!;
+		}
+
+		///<summary>A saved draft is changed by the fields sent: what it had and the message has no more is sent as null. A new message has nothing to take away.</summary>
+		private static List<string>? GetNullFields(EmailMessageSend emailMessageSend) {
+			if(emailMessageSend.EmailMessageNum==null) {
+				return null;
+			}
+			return new (string name,object? value)[] { (nameof(EmailMessageSend.PatNum),emailMessageSend.PatNum),(nameof(EmailMessageSend.PatNumSubj),emailMessageSend.PatNumSubj),
+				(nameof(EmailMessageSend.AptNum),emailMessageSend.AptNum),(nameof(EmailMessageSend.HtmlText),emailMessageSend.HtmlText) }.Where(x => x.value==null).Select(x => x.name).ToList();
 		}
 
 		///<summary>For the list windows: whether each patient would be sent to or skipped for the purpose, and why. At most RecipientsMax at once.</summary>

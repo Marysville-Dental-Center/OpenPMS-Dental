@@ -250,6 +250,17 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(24,(int)body["OrthoMonthsTreat"]!);
 		}
 
+		[TestMethod]
+		public void OrthoAuto_NoBandingDate_IsSaid() {
+			Fake.AnswerJson("createClaimsFromProcedures",new ClaimCreateResult { Claims=new List<Claim> { new Claim { ClaimNum=81 } } });
+			_dictClaimsDb[81]=new B.Claim { ClaimNum=81,ClaimStatus="W" };
+			B.Claims.CreateClaimForOrthoProc("S",new B.PatPlan { PatPlanNum=51,PatNum=7,Relationship=B.Relat.Child },new B.InsPlan { PlanNum=61 },new B.InsSub { InsSubNum=62 },null!,
+				new B.Procedure { ProcNum=31,PatNum=7 },120,DateTime.MinValue,24,14);
+			JsonObject jsonObject=Fake.Calls.Single().BodyJson!.AsObject();
+			Assert.IsTrue(jsonObject.TryGetPropertyValue("OrthoDateBanding",out JsonNode? jsonNode));
+			Assert.IsNull(jsonNode);
+		}
+
 		///<summary>The procedure of each automatic claim kept a second estimate, without a claim: the window worked it out, and then the API again.</summary>
 		[TestMethod]
 		public void OrthoAuto_Served_TheEstimateIsLeftToTheApi() {

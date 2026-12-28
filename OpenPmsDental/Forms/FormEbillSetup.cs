@@ -30,8 +30,7 @@ namespace OpenPmsDental {
 		///<summary>SP-STMT: the sign-ins live in the OpenPMS API's key store, never shown back: whether each row has one (by EbillNum, from listEbills),
 		///and the sign-ins typed in this window, sent with setEbillCredentials once the rows are saved.</summary>
 		private bool _isApiWay;
-		private Dictionary<long,bool> _dictHasCredentials=new Dictionary<long,bool>();
-		private Dictionary<Ebill,(string userName,string password)> _dictCredentialsTyped=new Dictionary<Ebill,(string userName,string password)>();
+		private EbillSignIns _ebillSignIns=new EbillSignIns(new List<long>());
 
 		public FormEbillSetup() {
 			InitializeComponent();
@@ -58,10 +57,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isApiWay=StatementRunL.IsApiWay();
+			butClearSignIn.Visible=_isApiWay;
 			if(_isApiWay) {
 				try {
-					_dictHasCredentials=OpenPmsDentalBusiness.Api.ApiStatements.ListEbills().Where(x => x.EbillNum!=null)
-						.ToDictionary(x => x.EbillNum.Value,x => x.HasCredentials==true);
+					_ebillSignIns=new EbillSignIns(OpenPmsDentalBusiness.Api.ApiStatements.ListEbills().Where(x => x.EbillNum!=null && x.HasCredentials==true).Select(x => x.EbillNum.Value));
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 					MessageBox.Show(this,ex.Message);//The window still opens; saving says so again if the API is still out.
@@ -157,12 +156,7 @@ namespace OpenPmsDental {
 			}
 			if(_isApiWay) {
 				//SP-STMT: never shown back; the boxes take a new sign-in, and say when one is kept.
-				_dictCredentialsTyped.TryGetValue(eBill,out (string userName,string password) credentialsTyped);
-				textUserName.Text=credentialsTyped.userName??"";
-				textPassword.Text=credentialsTyped.password??"";
-				bool hasCredentials=eBill.EbillNum!=0 && _dictHasCredentials.TryGetValue(eBill.EbillNum,out bool has) && has;
-				textUserName.PlaceholderText=hasCredentials ? Lan.g(this,"(kept)") : "";
-				textPassword.PlaceholderText=hasCredentials ? Lan.g(this,"(kept)") : "";
+				ShowSignIn(eBill);
 			}
 			else {
 				textUserName.Text=_eBillDefault.ElectUserName;
@@ -208,16 +202,31 @@ namespace OpenPmsDental {
 			_eBillCur=eBill;
 		}
 
+		///<summary>What was typed for the row, or else in grey that the API keeps a sign-in, or that it goes with Save.</summary>
+		private void ShowSignIn(Ebill eBill) {
+			(textUserName.Text,textPassword.Text)=_ebillSignIns.GetTyped(eBill);
+			string placeholder="";
+			if(_ebillSignIns.IsRemoved(eBill)) {
+				placeholder=Lan.g(this,"(removed)");
+			}
+			else if(_ebillSignIns.IsKept(eBill)) {
+				placeholder=Lan.g(this,"(kept)");
+			}
+			textUserName.PlaceholderText=placeholder;
+			textPassword.PlaceholderText=placeholder;
+			butClearSignIn.Enabled=_ebillSignIns.IsKept(eBill) && !_ebillSignIns.IsRemoved(eBill);
+		}
+
+		private void butClearSignIn_Click(object sender,EventArgs e) {
+			_ebillSignIns.Remove(_eBillCur);
+			ShowSignIn(_eBillCur);
+		}
+
 		///<summary>Saves the current Ebill information from the UI into the cache.</summary>
 		private void SaveEbill(Ebill eBill) {
 			if(_isApiWay) {
 				//SP-STMT: a typed sign-in goes to the API's key store on Save; the row's own columns are not written (the API empties them).
-				if(textUserName.Text!="" || textPassword.Text!="") {
-					_dictCredentialsTyped[eBill]=(textUserName.Text,textPassword.Text);
-				}
-				else {
-					_dictCredentialsTyped.Remove(eBill);
-				}
+				_ebillSignIns.SetTyped(eBill,textUserName.Text,textPassword.Text);
 				if(eBill.ClinicNum!=0 && (textClientAcctNumber.Text=="" || textClientAcctNumber.Text==_eBillDefault.ClientAcctNumber)) {
 					eBill.ClientAcctNumber="";//Blank or the same as the default: the default's.
 				}
@@ -254,16 +263,14 @@ namespace OpenPmsDental {
 			eBill.RemitAddress=(EbillAddress)comboRemitAddr.SelectedIndex;
 		}
 
-		///<summary>SP-STMT: the rows through the OpenPMS API (createEbill, updateEbill, deleteEbill), then each typed sign-in into its key store
+		///<summary>SP-STMT: the rows through the OpenPMS API (createEbill, updateEbill, deleteEbill), then each sign-in typed or removed in its key store
 		///(setEbillCredentials). False with the reason shown when the API refused.</summary>
 		private bool SaveEbillsThroughApi() {
 			try {
 				if(Ebills.Sync(_listEbills,_listEbillsOld)) {//Includes the default Ebill
 					DataValid.SetInvalid(InvalidType.Ebills);//Also updates cache.
 				}
-				foreach(KeyValuePair<Ebill,(string userName,string password)> pair in _dictCredentialsTyped) {
-					OpenPmsDentalBusiness.Api.ApiStatements.SetEbillCredentials(pair.Key.EbillNum,pair.Value.userName,pair.Value.password);
-				}
+				_ebillSignIns.Save();
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {

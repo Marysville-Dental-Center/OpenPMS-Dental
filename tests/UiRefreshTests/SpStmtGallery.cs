@@ -7,6 +7,7 @@
 // - ebill-setup: Electronic Billing with DentalXChange's sign-in. Before: the user name and password from the database (fictional values); after:
 //   the boxes empty, "(kept)" in grey in them because the API's key store holds a sign-in (Windows draws a text box's placeholder only on
 //   screen, so the picture shows it as Windows draws it).
+// - ebill-setup-without-clear, ebill-setup-removed: the same window before it had Clear beside the user name, and after a click on it.
 // The same file runs on the tree before SP-STMT for the before pictures (it reaches the windows' members by name only).
 // Opt-in: OPMS_SPSTMT_GALLERY names the folder, OPMS_SPSTMT_SIDE is before or after (default after). Files <side>/<name>-<100|150>.png.
 // Fictional values only.
@@ -31,6 +32,8 @@ namespace UiRefreshTests {
 			("preferences-account-general","OpenPmsDental.UserControlAccountGeneral"),
 			("billing","OpenPmsDental.FormBilling"),
 			("ebill-setup","OpenPmsDental.FormEbillSetup"),
+			("ebill-setup-without-clear","OpenPmsDental.FormEbillSetup"),
+			("ebill-setup-removed","OpenPmsDental.FormEbillSetup"),
 		};
 
 		[TestMethod]
@@ -82,9 +85,12 @@ namespace UiRefreshTests {
 				ClickToCallGallery.FindByName(root,"comboEmailFrom").Enabled=false;
 				return;
 			}
-			if(name!="ebill-setup") {
+			if(!name.StartsWith("ebill-setup",StringComparison.Ordinal)) {
 				return;
 			}
+			Control butClearSignIn=ClickToCallGallery.FindByName(root,"butClearSignIn");
+			butClearSignIn.Visible=isAfter && name!="ebill-setup-without-clear";
+			butClearSignIn.Enabled=name!="ebill-setup-removed";
 			TextBox textUserName=(TextBox)ClickToCallGallery.FindByName(root,"textUserName");
 			TextBox textPassword=(TextBox)ClickToCallGallery.FindByName(root,"textPassword");
 			ClickToCallGallery.FindByName(root,"textClientAcctNumber").Text="100234";
@@ -97,7 +103,7 @@ namespace UiRefreshTests {
 					textBox.PasswordChar='\0';
 					textBox.UseSystemPasswordChar=false;
 					textBox.ForeColor=SystemColors.GrayText;
-					textBox.Text="(kept)";
+					textBox.Text=name=="ebill-setup-removed" ? "(removed)" : "(kept)";
 				}
 			}
 			else {

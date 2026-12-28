@@ -390,9 +390,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>setEbillCredentials: the sign-in of the electronic statement service, kept in the API's key store; blank user name and password clear
 		///it. Never read back.</summary>
 		public static void SetEbillCredentials(long ebillNum,string userName,string password) {
-			bool isClear=string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password);//Both null removes them (the clinic then uses the default's).
+			bool isClear=string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password);//Both null, by their names, removes them (the clinic then uses the default's).
 			Send<Ebill>(new ApiCall(ApiOperations.SetEbillCredentials) { PathValues=new Dictionary<string,long> { { "EbillNum",ebillNum } },
-				Body=new SetEbillCredentialsRequest { UserName=isClear ? null : userName,Password=isClear ? null : password } });
+				Body=new SetEbillCredentialsRequest { UserName=isClear ? null : userName,Password=isClear ? null : password },
+				NullFields=isClear ? new[] { nameof(SetEbillCredentialsRequest.UserName),nameof(SetEbillCredentialsRequest.Password) } : null });
 		}
 		#endregion E-bills
 

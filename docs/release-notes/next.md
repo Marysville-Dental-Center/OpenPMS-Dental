@@ -496,6 +496,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/CLAIMS-MOVE-8.md))
 
 - Adding a procedure for a patient who already has planned procedures no longer makes second insurance estimates for them, which stopped their claim.
+- **A payment row's allowed amount can be cleared again** in the payment windows of a claim and of an ERA: a cell that was emptied is saved as empty.
+- **A payment row keeps its dates:** when the Claim Procedure window is opened from a payment window, an emptied procedure date or payment date is asked for ("Please enter a date.").
 - A claim with an old tooth range that is no plain list of teeth goes out with the teeth it names: "1-4" was sent as one tooth of that name. A tooth named twice in a range counts once. A range with an entry that names no tooth ("33", "112") is shown in Send Claims with the procedure and the entry, as a blank range is, and
   the claim is not sent: choose the teeth in Edit Procedure. DentalXChange's claim check gets the numbers of the teeth of a range; it got none.
 - DentalXChange's claim check gets the tooth of a filling, with its surface when it has only one, and the teeth of a quadrant or arch code that has teeth too; it got none of them. A filling with several surfaces is checked without them.
@@ -829,6 +831,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ### Statements
 
+- **Setup, Electronic Billing:** Clear, beside the user name, takes a stored sign-in away with Save; the clinic then uses the one of the default. Blank boxes keep it, as before.
 - **Dunning messages of "All" clinics are on the statements again:** in a practice with clinics, Create List with "All" clinics left out the dunning messages set up for "All" clinics, since statements are made through the
   OpenPMS API (0.4). Messages set up for one clinic were not affected. A user who is limited to some clinics gets the messages for "All" clinics on their statements when the OpenPMS API has the feature `DunningAllClinics`;
   until then those are left out for such a user. Statements that were sent without the message stay as they are ([port note](../port-notes/SP-STMT.md)).
