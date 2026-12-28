@@ -11,7 +11,7 @@ A difference that stays. `tests/ApiTrialTests/Allowed/Email.tsv` names these row
 | # | Save, and its operation | What the program did, and the row it left | Routed | Verdict |
 |---|---|---|---|---|
 | 1 | A message is refused by the mail service (`sendEmailMessage`) | `emailmessage.FailReason` was the whole exception, with its stack and the paths of the program's source | One sentence with the reason's kind | To close: no stack in the record is a DECISION (lead); the mail server's own sentence is to be added to it |
-| 2 | One of several recipients is refused (`sendEmailMessage`) | The others had got the message already, though it stood there as failed, and a second Send sent it to them again | Nobody gets it until all are taken | BUG |
+| 2 | One of several recipients of a message that a person writes is refused (`sendEmailMessage`) | When the first one was refused, the others got the message all the same, though it stood there as failed, and a second Send sent it to them again | Nobody gets it when one is refused | BUG |
 | 3 | A message in HTML (`sendEmailMessage`) | The source of the HTML went along as the text for who cannot read HTML | The HTML alone | BUG |
 | 4 | A message that no window sends fails (`sendEmailMessage`) | `emailmessage.UserNum` was 0 | Who sent it, as with a message that was taken | BUG |
 | 5 | A message to several addresses with a semicolon between them (`createEmailMessage`, `sendEmailMessage`) | `emailmessage.ToAddress` "a; b", as it was typed | "a, b": the same addresses, with one separator | DECISION (lead) |

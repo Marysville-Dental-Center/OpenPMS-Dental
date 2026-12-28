@@ -207,6 +207,7 @@ namespace ApiTrialTests.Actions {
 			},x => {
 				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
 				ClaimsActions.SayAfter(x);
+				DataCore.NonQ("UPDATE claim SET ClaimIdentifier='' WHERE ClaimNum="+POut.Long(x.Keys["claim"]));//or the next round would do it, to a claim that belongs to this one
 			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveEraClaim" } },
 			new TrialRace("A claim's note is saved while its payment is entered",x => ArrangeSent(x),x => Edit(x,form => Type(form,"textNote","First")),ClaimsPaymentsActions.PayByProcedure,x => {
 				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
