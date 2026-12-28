@@ -178,6 +178,8 @@ The list is a list one works in: rows that changed are exchanged in place, the s
 
 # Part 3. E-mail
 
+How the mailbox and the message are built, with their tests: [the plan in READS-TASKS](READS-TASKS.md#part-6-the-plan-for-the-build), pieces B7 and B8.
+
 ## 6. A mailbox
 
 Published as [`searchEmailMessages`](#published-since). A POST with `x-reads-only`, as the search has words and addresses in it, which must not stand in the address of a call. Permission `EmailSend` or `ChartModule`, as the other operations for messages.
