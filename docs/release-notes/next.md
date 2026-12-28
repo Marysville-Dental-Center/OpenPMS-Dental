@@ -870,6 +870,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **The e-mail of a statement for part of an account names that statement's amount:** for a limited statement, an invoice or a statement of a single patient, `[StatementBalance]` named the balance of the whole family, while the
   statement attached showed its own total. It names the statement's now (of an invoice, what remains to be paid), and `[StatementInsuranceEst]` the estimate that belongs to it. Statements for the whole family or a super family are as
   before ([port note](../port-notes/SP-STMT.md#the-amount-in-the-e-mail-of-a-statement-for-part-of-an-account)).
+- **Changing several statements at once keeps their end dates:** when the statements chosen in the Billing List had the same start date and different end dates, every save, also of a note only, removed all the end dates. When their start dates differed, an end date typed for all of them was not saved. An unsent statement changed that way shows the end date 1/1/0001 when it is opened: correct it before it goes out.
 
 ### Card charges, deposits, adjustments and payment plans
 

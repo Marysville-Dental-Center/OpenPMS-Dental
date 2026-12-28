@@ -307,6 +307,35 @@ namespace BPROCTests {
 		}
 		#endregion E-mail inbox
 
+		#region Statements
+		///<summary>Many statements changed at once: the end dates were saved by the question whether the start dates are alike. A note for statements with one start and
+		///different ends took all their ends away, and an end typed for statements with different starts was lost.</summary>
+		[TestMethod]
+		public void ManyStatements_KeepTheirEndDates_AndTakeTheOneTyped() {
+			Patient patient=PatientT.CreatePatient(suffix:"StmtEnds");
+			DateTime today=DateTime.Today;
+			Statement NewStatement(int daysStart,int daysEnd) {
+				Statement statement=new Statement { PatNum=patient.PatNum,Mode_=StatementMode.Mail,DateSent=today,DateRangeFrom=today.AddDays(-daysStart),
+					DateRangeTo=today.AddDays(-daysEnd) };
+				Statements.Insert(statement);
+				return statement;
+			}
+			string SaveAndGetDates(string textBox,string text,params Statement[] arrayStatements) {
+				List<long> listStatementNums=arrayStatements.Select(x => x.StatementNum).ToList();
+				List<string> listMessages=InWindow(() => new FormStatementOptions(true) { ListStatements=Statements.GetStatements(listStatementNums) },"FormStatementOptions_Load",
+					formStatementOptions => {
+						WindowRig.Get<Control>(formStatementOptions,textBox).Text=text;
+						WindowRig.Call(formStatementOptions,"SaveToDb");
+					});
+				Assert.AreEqual("",string.Join(" | ",listMessages));
+				return string.Join(" ",Statements.GetStatements(listStatementNums).OrderBy(x => x.StatementNum)
+					.Select(x => (today-x.DateRangeFrom).Days+"-"+(today-x.DateRangeTo).Days+x.Note));
+			}
+			Assert.AreEqual("60-30Hello 60-10Hello",SaveAndGetDates("textNote","Hello",NewStatement(60,30),NewStatement(60,10)));
+			Assert.AreEqual("60-5 40-5",SaveAndGetDates("textDateEnd",today.AddDays(-5).ToShortDateString(),NewStatement(60,30),NewStatement(40,10)));
+		}
+		#endregion Statements
+
 		#region Alerts
 		///<summary>Of equal alerts shown as one, those already read got a second mark, when the program marks them itself.</summary>
 		[TestMethod]

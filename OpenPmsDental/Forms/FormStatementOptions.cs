@@ -1490,7 +1490,7 @@ namespace OpenPmsDental{
 				if(textDateStart.Text!="?"){
 					ListStatements[i].DateRangeFrom=PIn.Date(textDateStart.Text);//handles blank
 				}
-				if(textDateStart.Text!="?"){
+				if(textDateEnd.Text!="?"){
 					if(textDateEnd.Text==""){
 						ListStatements[i].DateRangeTo=new DateTime(2200,1,1);//max val
 					}
