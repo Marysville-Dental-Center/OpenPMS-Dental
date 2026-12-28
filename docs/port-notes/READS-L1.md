@@ -63,13 +63,52 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `HL7Def.SftpPassword` | Edit HL7 Definition, the service that moves the files | own operation |
 | `ChartView.OrionStatusFlags`, `PatFieldDef.PickList` | the log line of a changed chart view; the old pick lists | not needed: no longer used |
 | `WikiPage`: all but the title and the content of the master page | the wiki | the wiki's own operations |
-| `ProgramProperty.PropertyValue` of a credential | the bridges and their setup windows | the operation that starts the bridge or makes its call; the setup window shows that one is stored. The general window of a link, QuickBooks Online, Postcards, USPS, Clerri and Global Payments V2 show it already; their tests of the connection need the operation. X-Charge, EdgeExpress, PayConnect, PaySimple and eRx fill their boxes with the credential, and stop with the setting's name until they have it |
+| `ProgramProperty.PropertyValue` of a credential | the bridges and their setup windows | [the conditions below](#credentials-of-program-links-the-conditions-for-switching-on) |
 | `ArchivePassHash`, `ArchiveKey` | Backup and the archive | the API's archive job |
 | `ReadOnlyServerMySqlPassHash`, `ReportingServerMySqlPassHash` | Server Connections, Report Setup, the connection itself | gone with the program's access to the database |
 | `TerminalClosePassword` | closing the kiosk (Patient Terminal) | an operation that compares; the value never comes |
 | `RegistrationKey`, `UpdateStreamLinePassword`, `VoiceMailSMB2Password`, `CentralManager*` | the trial version, enterprise setup, the Central Manager | own operation where a window shows them |
 | `DistributorKey` | the schedule, repeating charges | the list, as `1` or `0` only: the API never sends what is stored, as an older database may hold an old text there. Neither `listPreferences` nor `savePreferences` has it |
 | `DxcPartnerClient`, `DxcPartnerServiceID` | Edit Clearinghouse, eligibility and claims through ClaimConnect | claims sending |
+
+## Credentials of program links: the conditions for switching on
+
+The list of program link settings says that a credential is stored, never what it is. Windows and buttons that only ask whether one is entered work with that (Payment and Insurance Payment too, whether X-Charge is offered). The general window of a link, QuickBooks Online, Postcards, USPS, Clerri and Global Payments V2 show that one is saved, and save nothing of it when it was not typed anew. Whatever needs the credential itself stops with the setting's name. The list is not switched on before each row below has what its last column names. An own window or call that isn't here needs no credential.
+
+**What is missing at the service, as one request to it** (2026-12-28; the names and the permissions are a proposal, the service decides):
+
+- **`showProgramLinkCredentials`** (new): the credentials of one program link for one clinic, for a call that the program itself makes on this computer. As `showErxCredentials` works today: an entry in the security log before the answer, 503 without one; `Cache-Control: no-store`; kept for no `Idempotency-Key`; in no log or event; 409 `program_link_off` and `not_configured`. In: `ProgramNum`, `ClinicNum`. Out: each credential's `PropertyDesc`, its plain value, and the clinic whose row it is (0 when the clinic uses the practice's). The permission is that of the work: `PaymentCreate` for the card processors, `AccountingEdit` for QuickBooks Online, `Setup` for a test from the setup window, `ChartModule` for PDMP, and none but a signed-in user for a bridge that any user can click.
+- **`IsSameAsPractice`** (new, in the `Properties` of `getProgramWhole`): for a credential of a clinic, whether it is the practice's. Three setup windows give a clinic the practice's new credentials when it had the old ones; without the values they cannot tell.
+
+"Program" in the last column is work here, with operations that exist.
+
+| Stops today | Credential | What it does with it | Needed first |
+|---|---|---|---|
+| X-Charge setup | `Password`, `AuthKey` | fills its boxes; clinics that have the practice's follow a change; the check that a clinic is complete | `IsSameAsPractice`. Program: "saved" in place of the value, `IsSet` for the check |
+| X-Charge at the desk: Payment, Insurance Payment, Edit Credit Card, Manage Credit Cards, the token tool, recurring charges run from the window | `Password` | starts the X-Charge program with it | `showProgramLinkCredentials` |
+| X-Web and EdgeExpress at the desk | `AuthKey` | every request to the processor | `showProgramLinkCredentials` |
+| EdgeExpress setup | `AuthKey` | fills its box; clinics follow the practice; the check that a clinic is complete | `IsSameAsPractice`. Program: as X-Charge setup |
+| PayConnect setup | `API Key`, `API Secret` | fills its boxes; the check that a clinic with a Secret has a payment type; Test connection | Program: "saved", `IsSet`; the test of what is stored: `testSystemProgramLink` |
+| PayConnect at the desk, its hosted page and its terminals | `API Key`, `API Secret` | every request | `showProgramLinkCredentials` |
+| PaySimple setup | `PaySimple API Key` | fills its box; clinics follow the practice; Test connection | `IsSameAsPractice`. Program: "saved"; the test of what is stored: `testSystemProgramLink` |
+| PaySimple at the desk | `PaySimple API Key` | every request | `showProgramLinkCredentials` |
+| Global Payments V2 at the desk, and the test in its setup | `AppKey` | every request | `showProgramLinkCredentials`; the test: `testSystemProgramLink` (`MeetInTheCloud`) |
+| eRx setup | DoseSpot subscription and clinic keys, NewCrop password | fills its boxes; tests a clinic | Program: "saved" in place of the value; `testErxClinic` tests what is stored |
+| eRx: the prescribing page, its notices, the medication history | the same | signs the user in at the service | Program: `openErxPage` and `refreshErx` for DoseSpot, `showErxCredentials` for NewCrop |
+| Transworld setup | `SftpPassword` | compares it to write the log line; a clinic's first own settings copy it | Program only: the API has the password alone and logs the change |
+| Data Paths, when images are on an SFTP server | `FTP Password` | fills its box; Clear and Save | Program only: "saved" in place of the value |
+| Images and files on an SFTP server, and the check of it at start | `FTP Password` | the connection | `showProgramLinkCredentials`, for any signed-in user, until every file goes through the API |
+| QuickBooks Online: deposits, lists of accounts, sign-in, the test | `Client Secret`, `Refresh Token`, `Realm ID` | every request; the next refresh token is stored with `rotateProgramLinkSecret` | `showProgramLinkCredentials`; `rotateProgramLinkSecret` compares, so it stays as it is |
+| Postcards: sending, the account, the test | `API Key`, `API Secret` | every request | `showProgramLinkCredentials` |
+| USPS: the check of an address, the test | `Consumer Secret` | every request | `showProgramLinkCredentials` |
+| Clerri: the patient's page, the test | `Client Key` | signs the page's address | `showProgramLinkCredentials` |
+| PDMP: the report of a patient, the check of the setup | passwords, client key, the client certificate and its password | every request | `showProgramLinkCredentials` (a certificate is longer than a password: up to the length of the column) |
+| XVWeb, PreXion, DentalStudio | password | signs in at the viewer | `showProgramLinkCredentials` |
+| Recall postcards through Divvy | `Password` (marked in a new database; its `API Key` is not) | the request that sends them | `showProgramLinkCredentials` |
+| E-mail through Google | `Client Secret` | the sign-in of an address, and each connection | Program: `startEmailAddressSignIn`; sending and receiving are the API's |
+| Recurring charges and the credentials of the API's own calls | those of the four processors | the setup windows send a changed credential to the API's key store too (`setSystemProgramLinkCredentials`) | Nothing at the service. The first copy to the key store is made before the list is switched on: afterwards the program has nothing to copy. Program: a credential that was not told and is emptied has to be sent as emptied (`BillingCredentials.GetChanges` takes it for unchanged) |
+
+A credential whose row is not marked is told as any other setting, so whoever reads it goes on: those of CallFire, DemandForce, DentalTek, Dropbox and Pearl, Divvy's `API Key`, PayConnect's `Patient Portal Payments Token`; also one that its own window marks at its first save (the `AuthKey` of X-Charge, the `API Secret` of PayConnect, the key of PaySimple) until then. Marked passwords of UAppoint, AvaTax and TrojanExpressCollect, and the old one of PayConnect, are read by nothing. That any signed-in user's program reads them is as it was with the database.
 
 ## Tests
 

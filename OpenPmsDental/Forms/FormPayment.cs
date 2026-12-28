@@ -1319,7 +1319,7 @@ namespace OpenPmsDental {
 				else {//if clinics are enabled, X-Charge is enabled if the PaymentType is valid and the Username and Password are not blank
 					string paymentType=ProgramProperties.GetPropVal(_programX.ProgramNum,"PaymentType",_payment.ClinicNum);
 					if(!string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Username",_payment.ClinicNum))
-						&& !string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Password",_payment.ClinicNum))
+						&& ProgramProperties.IsEntered(_programX.ProgramNum,"Password",_payment.ClinicNum)
 						&& GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 						panelXcharge.Visible=true;
 					}
@@ -2500,7 +2500,7 @@ namespace OpenPmsDental {
 				//If clinics are disabled, _paymentCur.ClinicNum will be 0 and the Username and Password will be the 'Headquarters' or practice credentials
 				string paymentType=ProgramProperties.GetPropVal(_programX.ProgramNum,"PaymentType",_payment.ClinicNum);
 				if(string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Username",_payment.ClinicNum))
-					|| string.IsNullOrEmpty(ProgramProperties.GetPropVal(_programX.ProgramNum,"Password",_payment.ClinicNum))
+					|| !ProgramProperties.IsEntered(_programX.ProgramNum,"Password",_payment.ClinicNum)
 					|| !GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 					isSetupRequired=true;
 				}

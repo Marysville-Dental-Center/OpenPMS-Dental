@@ -46,6 +46,21 @@ namespace OpenPmsApi.Tests {
 			((IRowsCache)typeof(ProgramProperties).GetField("_programPropertyCache",BindingFlags.NonPublic|BindingFlags.Static)!.GetValue(null)!)
 				.FillFromRows(listProperties.Cast<TableBase>().ToList());
 		}
+
+		///<summary>An earlier test may have left a few preferences: all are needed here, "0" each but no clinics. Returns those that were there, for RestorePrefs.</summary>
+		public static List<Pref>? FillPrefs() {
+			List<Pref>? listPrefsBefore=Prefs.DictIsNull() ? null : Enum.GetNames<PrefName>().Where(x => Prefs.GetContainsKey(x)).Select(x => Prefs.GetOne(x)).ToList();
+			Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(Enum.GetNames<PrefName>().Select(x => new Pref { PrefName=x,ValueString=x==nameof(PrefName.EasyNoClinics) ? "1" : "0" }).ToList()));
+			return listPrefsBefore;
+		}
+
+		public static void RestorePrefs(List<Pref>? listPrefsBefore) {
+			if(listPrefsBefore==null) {
+				Prefs.ClearCache();
+				return;
+			}
+			Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(listPrefsBefore));
+		}
 	}
 
 	[TestClass]
@@ -56,9 +71,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestInitialize]
 		public void TestInitialize() {
-			//An earlier test may have left a few: all are needed here, "0" each but no clinics, and those come back afterwards.
-			_listPrefsBefore=Prefs.DictIsNull() ? null : Enum.GetNames<PrefName>().Where(x => Prefs.GetContainsKey(x)).Select(x => Prefs.GetOne(x)).ToList();
-			Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(Enum.GetNames<PrefName>().Select(x => new Pref { PrefName=x,ValueString=x==nameof(PrefName.EasyNoClinics) ? "1" : "0" }).ToList()));
+			_listPrefsBefore=UntoldSettings.FillPrefs();
 		}
 
 		[TestCleanup]
@@ -66,12 +79,7 @@ namespace OpenPmsApi.Tests {
 			_listProperties.Clear();
 			_listPrograms.Clear();
 			FillCaches();
-			if(_listPrefsBefore==null) {
-				Prefs.ClearCache();
-			}
-			else {
-				Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(_listPrefsBefore));
-			}
+			UntoldSettings.RestorePrefs(_listPrefsBefore);
 		}
 
 		#region The rows
@@ -100,6 +108,18 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(message,"ProgramProperty.PropertyValue of "+desc);
 		}
 		#endregion The rows
+
+		///<summary>The Payment and Insurance Payment windows show X-Charge when its user name and password are entered.</summary>
+		[TestMethod]
+		public void WhetherItIsEntered_IsAnsweredWithoutTheValue_ForThatClinicAlone() {
+			long programNum=AddLink(ProgramName.Xcharge,new[] { ("Username","front"),("XWebID","") },"Password");
+			Assert.IsTrue(ProgramProperties.IsEntered(programNum,"Password",0),"Not told.");
+			Assert.IsTrue(ProgramProperties.IsEntered(programNum,"Username",0));
+			Assert.IsFalse(ProgramProperties.IsEntered(programNum,"XWebID",0),"Told, and empty.");
+			Assert.IsFalse(ProgramProperties.IsEntered(programNum,"TerminalID",0),"No such row.");
+			Assert.IsFalse(ProgramProperties.IsEntered(programNum,"Password",5),"As GetPropVal: a clinic without a row of its own has none.");
+			Assert.AreEqual("",ProgramProperties.GetPropVal(programNum,"Password",5));
+		}
 
 		#region What an answer may leave out
 		[TestMethod]

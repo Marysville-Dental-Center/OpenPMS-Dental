@@ -521,6 +521,14 @@ namespace OpenPmsDentalBusiness {
 			return (programProperty==null ? "" : programProperty.PropertyValue);
 		}
 
+		///<summary>Whether the setting that GetPropVal reads for clinicNum has a value: also when the OpenPMS API said only that there is one. For who asks whether a credential is
+		///entered, and does not need it.</summary>
+		public static bool IsEntered(long programNum,string desc,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			ProgramProperty programProperty=GetFirstOrDefault(x => x.ProgramNum==programNum && x.ClinicNum==clinicNum && x.PropertyDesc==desc);
+			return programProperty!=null && (!programProperty.IsValueTold() || !string.IsNullOrEmpty(programProperty.PropertyValue));
+		}
+
 		///<summary>Whether the generic property window shows the value decrypted and stores it encrypted: every property named a password, and any other
 		///whose stored value is encrypted (a masked key or token), which would otherwise be shown as stored and saved back as plain text.</summary>
 		public static bool IsStoredEncrypted(ProgramProperty programProperty) {

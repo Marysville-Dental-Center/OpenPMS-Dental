@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using BPROCTests;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
@@ -25,12 +27,15 @@ namespace OpenPmsApi.Tests {
 		private const long NUM_PAYCONNECT=10;
 		private const long NUM_XCHARGE=11;
 		private const long NUM_OWN=12;
+		private const long NUM_USPS=13;
 		private FakeApiServer _server=null!;
 		private ApiTransport _transport=null!;
 		private readonly List<string> _listLog=new List<string>();
 		private readonly List<string> _listShown=new List<string>();
 		private List<ProgramProperty> _listProperties=null!;
 		private JsonObject _jsonObjectWhole=null!;
+		///<summary>The API answers that every link has its rows (Ensure).</summary>
+		private bool _isNothingMissing;
 
 		[TestInitialize]
 		public void TestInitialize() {
@@ -83,7 +88,8 @@ namespace OpenPmsApi.Tests {
 				new B.Program { ProgramNum=NUM_PAYCONNECT,ProgName=ProgramName.PayConnect.ToString(),ProgDesc="PayConnect",Path="",CommandLine="",Note="",PluginDllName="",
 					ButtonImage="",FileTemplate="",FilePath="",CustErr="" },
 				new B.Program { ProgramNum=NUM_XCHARGE,ProgName=ProgramName.Xcharge.ToString(),ProgDesc="X-Charge",Enabled=true },
-				new B.Program { ProgramNum=NUM_OWN,ProgName="",ProgDesc="Viewer",Path="viewer.exe" } },"Program"));
+				new B.Program { ProgramNum=NUM_OWN,ProgName="",ProgDesc="Viewer",Path="viewer.exe" },
+				new B.Program { ProgramNum=NUM_USPS,ProgName=ProgramName.USPSAddresses.ToString(),ProgDesc="USPS",Enabled=true } },"Program"));
 			ProgramProperties.FillCacheFromTable(B.Crud.ProgramPropertyCrud.ListToTable(_listProperties,"ProgramProperty"));
 			ToolButItems.FillCacheFromTable(B.Crud.ToolButItemCrud.ListToTable(new List<ToolButItem> {
 				new ToolButItem { ToolButItemNum=1,ProgramNum=NUM_OWN,ToolBar=EnumToolBar.ChartModule,ButtonText="View" } },"ToolButItem"));
@@ -97,6 +103,9 @@ namespace OpenPmsApi.Tests {
 			switch(method+" "+path) {
 				case "GET /programs/10/Whole":
 					return (200,_jsonObjectWhole);
+				case "GET /programs/13/Whole":
+					return (200,new JsonObject { ["ProgramNum"]=NUM_USPS,["ProgDesc"]="USPS",["Enabled"]=true,["Properties"]=new JsonArray(MakeSetting(UspsAddresses.PropConsumerKey,"key-1"),
+						MakeSetting(UspsAddresses.PropConsumerSecret,null),MakeSetting(UspsAddresses.PropEnvironment,UspsEnvironment.Production.ToString())) });
 				case "GET /programs/12/Whole":
 					return (200,new JsonObject { ["ProgramNum"]=NUM_OWN,["ProgDesc"]="Viewer",["Path"]="viewer.exe",["Enabled"]=false,["Properties"]=new JsonArray() });
 				case "POST /programs/Save":
@@ -107,7 +116,7 @@ namespace OpenPmsApi.Tests {
 					return (204,null);
 				case "POST /programs/Ensure":
 				case "POST /programs/CopyToClinics":
-					return (200,new JsonObject { ["Changed"]=new JsonArray("PayConnect") });
+					return (200,new JsonObject { ["Changed"]=_isNothingMissing ? new JsonArray() : new JsonArray("PayConnect") });
 				case "POST /programs/MaintenanceCheck":
 					return (200,new JsonObject { ["Check"]="AutoCodesDeleteWithNoItems",["Mode"]="Fix",["NumberFound"]=2,["Log"]="Autocodes deleted due to no items: 2" });
 				case "POST /preferences/UpdateProgramSettings":
@@ -118,6 +127,10 @@ namespace OpenPmsApi.Tests {
 				default:
 					return null;
 			}
+		}
+
+		private static JsonObject MakeSetting(string desc,string? value) {
+			return new JsonObject { ["PropertyDesc"]=desc,["ClinicNum"]=0,["Value"]=value,["IsSet"]=true,["IsMasked"]=value==null,["IsHighSecurity"]=value==null };
 		}
 
 		private List<string> TakeRequests() {
@@ -219,6 +232,72 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(programProperty.IsValueTold());
 			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,actionWrites));
 			Assert.AreEqual("delta",(string)GetBodySent()["Secrets"]![0]!["Value"]!);
+		}
+
+		///<summary>The program's own windows, opened with a credential that was not told. Returns the writes that Save sent, without what a window asks when it opens (Ensure).</summary>
+		private List<string> SaveInWindow(Func<Form> funcOpen,Action<Form> actionType,DialogResult dialogResultExpected) {
+			_isNothingMissing=true;
+			_server.ClearRequests();
+			List<Pref>? listPrefsBefore=UntoldSettings.FillPrefs();
+			try {
+				RunAsUser(() => {
+					Userod userod=Security.CurUser;
+					List<string> listMessages=WindowRig.Run(() => {
+						Security.CurUser=userod;
+						using Form form=funcOpen();
+						WindowRig.Call(form,form.Name+"_Load");
+						actionType(form);
+						WindowRig.Call(form,"butSave_Click");
+						Assert.AreEqual(dialogResultExpected,form.DialogResult);
+					});
+					Assert.AreEqual("",string.Join(" | ",listMessages.Concat(_listShown)));
+				},EnumPermType.Setup,EnumPermType.ManageHighSecurityProgProperties);
+			}
+			finally {
+				UntoldSettings.RestorePrefs(listPrefsBefore);
+			}
+			return _server.GetRequests().Where(x => x.Method!="GET" && !x.PathAndQuery.EndsWith("/programs/Ensure",StringComparison.Ordinal))
+				.Select(x => x.Method+" "+x.PathAndQuery.Substring("/api/v1".Length)+" "+x.Body).ToList();
+		}
+
+		[TestMethod]
+		public void ProgramProperty_WithACredentialThatWasNotTold_SavesNothingUntouched_AndExactlyWhatIsTyped() {
+			Form Open() {
+				ProgramProperty programProperty=TellNoCredentials().Find(x => x.ProgramPropertyNum==2)!;
+				return new FormProgramProperty(ProgramProperties.IsStoredEncrypted(programProperty)) { ProgramPopertyCur=programProperty };
+			}
+			string shown="";
+			List<string> listWrites=SaveInWindow(Open,form => shown=WindowRig.Get<Control>(form,"textValue").Text,DialogResult.Cancel);
+			Assert.AreEqual("********",shown);
+			CollectionAssert.AreEqual(new string[0],listWrites);
+			listWrites=SaveInWindow(Open,form => WindowRig.Get<Control>(form,"textValue").Text="delta",DialogResult.OK);
+			CollectionAssert.AreEqual(new[] { "POST /programs/Save {\"Secrets\":[{\"PropertyDesc\":\"API Secret\",\"ClinicNum\":0,\"Value\":\"delta\"}],\"ProgramNum\":10}" },listWrites);
+			//Emptied on purpose: that is typed too.
+			listWrites=SaveInWindow(Open,form => WindowRig.Get<Control>(form,"textValue").Text="",DialogResult.OK);
+			CollectionAssert.AreEqual(new[] { "POST /programs/Save {\"Secrets\":[{\"PropertyDesc\":\"API Secret\",\"ClinicNum\":0,\"Value\":\"\"}],\"ProgramNum\":10}" },listWrites);
+		}
+
+		///<summary>USPS address validation, as the setup window of a link that has one credential.</summary>
+		[TestMethod]
+		public void ASetupWindow_WithACredentialThatWasNotTold_SavesNothingOfItUntouched_AndExactlyWhatIsTyped() {
+			Form Open() {
+				UntoldSettings.FillCache(new List<ProgramProperty> { MakeProperty(21,NUM_USPS,UspsAddresses.PropConsumerKey,"key-1",0),
+					UntoldSettings.Make(22,NUM_USPS,UspsAddresses.PropConsumerSecret,0),
+					MakeProperty(23,NUM_USPS,UspsAddresses.PropEnvironment,UspsEnvironment.Production.ToString(),0) });
+				return new FormUspsAddressSetup();
+			}
+			string shown="";
+			string status="";
+			CollectionAssert.AreEqual(new string[0],SaveInWindow(Open,form => {
+				shown=WindowRig.Get<Control>(form,"textConsumerSecret").Text;
+				status=WindowRig.Get<Control>(form,"labelSecretStatus").Text;
+			},DialogResult.OK));
+			Assert.AreEqual("",shown);
+			Assert.AreEqual("A secret is saved. Leave blank to keep it.",status);
+			CollectionAssert.AreEqual(new[] { "POST /programs/Save {\"Properties\":[{\"PropertyDesc\":\"Consumer Key\",\"ClinicNum\":0,\"Value\":\"key-2\"}],\"ProgramNum\":13}" },
+				SaveInWindow(Open,form => WindowRig.Get<Control>(form,"textConsumerKey").Text="key-2",DialogResult.OK));
+			CollectionAssert.AreEqual(new[] { "POST /programs/Save {\"Secrets\":[{\"PropertyDesc\":\"Consumer Secret\",\"ClinicNum\":0,\"Value\":\"delta\"}],\"ProgramNum\":13}" },
+				SaveInWindow(Open,form => WindowRig.Get<Control>(form,"textConsumerSecret").Text="delta",DialogResult.OK));
 		}
 
 		[TestMethod]
@@ -491,11 +570,15 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>With a made-up user who has Setup, from the caches.</summary>
 		private static void RunAsSetupUser(Action action) {
+			RunAsUser(action,EnumPermType.Setup);
+		}
+
+		private static void RunAsUser(Action action,params EnumPermType[] arrayPermTypes) {
 			Userod userodWas=Security.CurUser;
 			UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<UserGroupAttach> {
 				new UserGroupAttach { UserGroupAttachNum=1,UserNum=77,UserGroupNum=3 } },"UserGroupAttach"));
-			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new List<GroupPermission> {
-				new GroupPermission { GroupPermNum=1,UserGroupNum=3,PermType=EnumPermType.Setup } },"GroupPermission"));
+			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(arrayPermTypes.Select((x,i) =>
+				new GroupPermission { GroupPermNum=i+1,UserGroupNum=3,PermType=x }).ToList(),"GroupPermission"));
 			try {
 				Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
 				action();
