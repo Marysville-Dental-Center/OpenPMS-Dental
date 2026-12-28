@@ -448,6 +448,8 @@ namespace BPROCTests {
 			CreatePresented(patient,userodShown.UserNum,100);
 			CreatePresented(patient,userodHidden.UserNum,40);
 			CreatePresented(patient,0,7);
+			Procedure procedurePlanGone=CreatePresented(patient,userodShown.UserNum,9);//its plan is not in the database: not presented, and no error
+			DataCore.NonQ("DELETE FROM treatplan WHERE TreatPlanNum IN (SELECT TreatPlanNum FROM proctp WHERE ProcNumOrig="+POut.Long(procedurePlanGone.ProcNum)+")");
 			double GetTotal(bool hasAllUsers,bool isDetailed) {
 				return RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(DATE,DATE,new List<long>(),true,false,true,true,hasAllUsers,
 					new List<long> { userodShown.UserNum },isDetailed).Select().Sum(x => (double)x["NetProduction"]);

@@ -53,8 +53,8 @@ claimcondcodelog	1	1
 claimform	1	2
 claimformitem	1	1
 claimpayment	8	51
-claimproc	31	257
-claimsnapshot	2	27
+claimproc	31	256
+claimsnapshot	2	29
 claimtracking	8	13
 claimvalcodelog	1	2
 clearinghouse	3	7
@@ -263,7 +263,7 @@ patient	32	539
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9
-patplan	10	75
+patplan	10	76
 patrestriction	5	6
 payconnectresponseweb	4	6
 payment	15	63

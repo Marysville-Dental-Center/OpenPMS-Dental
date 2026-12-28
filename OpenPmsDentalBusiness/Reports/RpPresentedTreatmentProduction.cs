@@ -81,8 +81,10 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();//Private method.
 			List<Procedure> listProcsComplete=ReportsComplex.RunFuncOnReportServer(() => Procedures.GetCompletedForDateRangeLimited(dateStart,dateEnd,listClinicNums));
 			List<ProcTP> listProcTPs=ReportsComplex.RunFuncOnReportServer(() => ProcTPs.GetForProcs(listProcsComplete.Select(x => x.ProcNum).ToList()));
-			List<Procedure> listTreatPlanProcs=listProcsComplete.Where(x => listProcTPs.Select(y => y.ProcNumOrig).Contains(x.ProcNum)).ToList();
 			List<TreatPlan> listSavedTreatPlans=ReportsComplex.RunFuncOnReportServer(() => TreatPlans.GetFromProcTPs(listProcTPs)); // attached proctps to treatment plans.
+			HashSet<long> hashSetTreatPlanNums=new HashSet<long>(listSavedTreatPlans.Select(x => x.TreatPlanNum));
+			HashSet<long> hashSetProcNums=new HashSet<long>(listProcTPs.Where(x => hashSetTreatPlanNums.Contains(x.TreatPlanNum)).Select(x => x.ProcNumOrig));//not of a plan that is gone
+			List<Procedure> listTreatPlanProcs=listProcsComplete.Where(x => hashSetProcNums.Contains(x.ProcNum)).ToList();
 			List<ClaimProc> listClaimProcs=ReportsComplex.RunFuncOnReportServer(() => ClaimProcs.GetForProcsLimited(listTreatPlanProcs.Select(x => x.ProcNum).ToList(),
 				ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapComplete,ClaimProcStatus.NotReceived));
 			List<Adjustment> listAdjustments=ReportsComplex.RunFuncOnReportServer(() => Adjustments.GetForProcs(listTreatPlanProcs.Select(x => x.ProcNum).ToList()));
