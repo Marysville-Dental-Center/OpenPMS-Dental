@@ -129,6 +129,7 @@ namespace ApiTrialTests {
 			_trialPair=trialPair;
 			_area=area;
 			_actionList=Actions.ActionLists.Get(area);
+			Actions.ActionLists.CheckMail(area,trialPair);
 			Result=new TogetherResult(area,Enum.TryParse(area,out ApiArea apiArea) ? ApiRouting.GetOperationIds(apiArea).Where(x => RequestRecorder.FindOperation(x)?.RequiresIfMatch==true).ToList() : new List<string>());
 			using(DatabaseWatcher databaseWatcher=new DatabaseWatcher(trialPair.AddressB)) {
 				_dictKinds=_actionList.Actions.Select(x => x.KindsOf).Where(x => x!="").Distinct().ToDictionary(x => x,x => databaseWatcher.ReadKinds(x));

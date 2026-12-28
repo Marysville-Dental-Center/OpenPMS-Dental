@@ -20,6 +20,8 @@ namespace ApiTrialTests {
 		public string Password { get; set; }="";
 		///<summary>What this side's openpms_trial_mark must hold: the settings name it for each side, and the two differ. "" for the harness's own scratch databases.</summary>
 		public string Mark { get; set; }="";
+		///<summary>TrialMail.HOST where the trial has a stand-in for the mail server, "" where it has none: what the database's e-mail addresses may name.</summary>
+		public string MailHost { get; set; }="";
 
 		public MySqlConnection Open(bool isDatabaseNamed=true) {
 			TrialGuard.CheckAddress(Host);
@@ -30,7 +32,7 @@ namespace ApiTrialTests {
 		}
 
 		public TrialDatabaseAddress WithName(string name) {
-			return new TrialDatabaseAddress { Host=Host,Port=Port,Name=name,User=User,Password=Password };
+			return new TrialDatabaseAddress { Host=Host,Port=Port,Name=name,User=User,Password=Password,MailHost=MailHost };
 		}
 	}
 
@@ -129,7 +131,8 @@ namespace ApiTrialTests {
 		///<summary>tools/ApiTrial/outside-connections.sql names what would connect this database to the outside.</summary>
 		public static void CheckNothingGetsOut(TrialDatabaseAddress trialDatabaseAddress) {
 			using MySqlConnection mySqlConnection=trialDatabaseAddress.Open();
-			using(MySqlCommand mySqlCommand=new MySqlCommand("SET @trial_hl7=''",mySqlConnection)) {
+			using(MySqlCommand mySqlCommand=new MySqlCommand("SET @trial_hl7='',@trial_mail=@mail",mySqlConnection)) {
+				mySqlCommand.Parameters.AddWithValue("@mail",trialDatabaseAddress.MailHost);
 				mySqlCommand.ExecuteNonQuery();
 			}
 			List<string> listNotOff=new List<string>();

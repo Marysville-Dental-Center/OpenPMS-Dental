@@ -20,6 +20,8 @@ namespace ApiTrialTests.Actions {
 		public IReadOnlyList<ApiArea> AreasTestedToo { get; set; }=Array.Empty<ApiArea>();
 		///<summary>Why a run may call no operation of one of its areas; the reason stands in the result. Empty for every area so far.</summary>
 		public IReadOnlyDictionary<ApiArea,string> AreasWithoutOperations { get; set; }=new Dictionary<ApiArea,string>();
+		///<summary>Its actions send mail or read it: it runs only on a trial that has the stand-in for the mail server (TrialMail).</summary>
+		public bool NeedsMail { get; set; }
 		///<summary>The tables of an area that is the API's already: DirectWriters.tsv has them all under one track, "routed".</summary>
 		public IReadOnlyList<string> Tables { get; }=Array.Empty<string>();
 
@@ -39,7 +41,7 @@ namespace ApiTrialTests.Actions {
 	public static class ActionLists {
 		///<summary>The harness's own actions, for its tests.</summary>
 		public const string HARNESS="Harness";
-		//Without e-mail: a trial's service has no key for it, so that nothing can be sent, and does not serve the area.
+		//Without e-mail: only a kit with the stand-in for the mail server serves the area, and only the list Email sends anything.
 		//With the claims, which the API keeps in every practice that uses it, whoever sends them: a procedure, a plan or a payment changes them there.
 		private static readonly ApiArea[] _arrayGroupOne=ApiRouting.AreasInThisBuild.Where(x => x!=ApiArea.Email).Union(new[] { ApiArea.Claims,ApiArea.Procedures,ApiArea.Appointments,ApiArea.TreatmentPlans }).ToArray();
 		private static readonly ApiArea[] _arrayGroupTwo=_arrayGroupOne.Union(new[] { ApiArea.Patients,ApiArea.InsuranceSetup,ApiArea.Clinical }).ToArray();
@@ -76,6 +78,8 @@ namespace ApiTrialTests.Actions {
 			{ "PatientMerge",new ActionList(new[] { "patient","patientlink" },_arrayGroupTwo,PatientMergeActions.Actions,PatientMergeActions.Races) },
 			{ "CommOptOut",new ActionList(new[] { "commoptout" },_arrayGroupTwo,CommOptOutActions.Actions,Array.Empty<TrialRace>()) },
 			{ "Statements",new ActionList(new[] { "dunning","ebill","famaging","statement","statementprod","stmtlink" },_arrayGroupTwo,StatementsActions.Actions,StatementsActions.Races) },
+			{ "Email",new ActionList(new[] { "emailaddress","emailattach","emailautograph","emailmessage","emailmessageuid","emailtemplate" },_arrayGroupTwo.Union(new[] { ApiArea.Email }).ToArray(),
+				EmailActions.Actions.Concat(EmailInboxActions.Actions).Concat(EmailSetupActions.Actions).ToArray(),EmailActions.Races.Concat(EmailInboxActions.Races).ToArray()) { NeedsMail=true } },
 			{ "Recalls",new ActionList(new[] { "recall","recalltrigger","recalltype" },_arrayGroupTwo,RecallsActions.Actions.Concat(RecallsAreaActions.Actions).ToArray(),RecallsActions.Races) },
 		};
 
@@ -83,6 +87,13 @@ namespace ApiTrialTests.Actions {
 
 		public static ActionList Get(string area) {
 			return _dictLists[area];
+		}
+
+		///<summary>Before anything is written.</summary>
+		public static void CheckMail(string area,ITrialPair trialPair) {
+			if(Get(area).NeedsMail && trialPair.Mail==null) {
+				throw new TrialRefusedException("The actions of "+area+" send mail, and this trial has no stand-in for the mail server (TrialMail in its settings file).");
+			}
 		}
 
 		public static TrialAction Find(string area,string name) {

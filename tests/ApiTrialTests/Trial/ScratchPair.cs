@@ -48,6 +48,8 @@ namespace ApiTrialTests {
 				+Guid.NewGuid().ToString("N").Substring(0,4)+"_";
 		}
 
+		private readonly MailStandIn _mailStandIn=new MailStandIn();
+		public TrialMail? Mail => new TrialMail(_mailStandIn.Folder,_mailStandIn.Folder);
 		///<summary>Both sides are the program itself.</summary>
 		public bool IsRouted => false;
 
@@ -57,13 +59,14 @@ namespace ApiTrialTests {
 				DeleteStaleFolders();
 			}
 			string prefix=MakePrefix();
-			_addressStart=new TrialDatabaseAddress { Name=prefix+"start" };
+			_addressStart=new TrialDatabaseAddress { Name=prefix+"start",MailHost=TrialMail.HOST };
 			AddressA=_addressStart.WithName(prefix+"a");
 			AddressB=_addressStart.WithName(prefix+"b");
 			try {
 				Create(_addressStart);
 				using(MySqlConnection mySqlConnection=_addressStart.Open()) {
 					ReadStart().ForEach(x => Execute(mySqlConnection,x));
+					AddMailAddress(mySqlConnection);
 					_listTables=GetColumn(mySqlConnection,"SHOW TABLES");
 					_hashSetTablesNumbered=new HashSet<string>(GetColumn(mySqlConnection,"SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+_addressStart.Name+"' "
 						+"AND EXTRA LIKE '%auto_increment%'"),StringComparer.Ordinal);
@@ -91,6 +94,13 @@ namespace ApiTrialTests {
 				? new[] { RepoFile.Find("db","init","new-database.sql"),RepoFile.Find("tools","ApiTrial","practice.sql"),RepoFile.Find("tools","ApiTrial","old-rows.sql") }
 				: new[] { pathDump! };
 			return arrayPaths.Select(x => File.ReadAllText(x,new UTF8Encoding(false))).ToList();
+		}
+
+		///<summary>As the kit does: the practice's own e-mail address, with the stand-in as its servers.</summary>
+		private void AddMailAddress(MySqlConnection mySqlConnection) {
+			Execute(mySqlConnection,"INSERT INTO emailaddress (SMTPserver,EmailUsername,EmailPassword,ServerPort,UseSSL,SenderAddress,Pop3ServerIncoming,ServerPortIncoming,UserNum,AccessToken,RefreshToken,"
+				+"DownloadInbox,QueryString,AuthenticationType) VALUES ('"+TrialMail.HOST+"','office@example.com','',"+_mailStandIn.PortSmtp+",0,'','"+TrialMail.HOST+"',"+_mailStandIn.PortPop3
+				+",0,'','',0,'',0);UPDATE preference SET ValueString=LAST_INSERT_ID() WHERE PrefName='EmailDefaultAddressNum'");
 		}
 
 		private void CopyStart(List<string> listTables) {
@@ -144,6 +154,7 @@ namespace ApiTrialTests {
 		}
 
 		public void Dispose() {
+			_mailStandIn.Dispose();
 			try {
 				using MySqlConnection mySqlConnection=new TrialDatabaseAddress().Open(isDatabaseNamed:false);
 				foreach(TrialDatabaseAddress address in new[] { _addressStart,AddressA,AddressB }) {

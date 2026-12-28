@@ -37,6 +37,7 @@ namespace ApiTrialTests {
 			_trialPair=trialPair;
 			_user=user;
 			_actionList=Actions.ActionLists.Get(area);
+			Actions.ActionLists.CheckMail(area,trialPair);
 			Result=new RefusalResult(area,user,knownFaults,GetPermission) { OperationsWriting=Enum.TryParse(area,out ApiArea apiArea) ? ApiRouting.GetOperationIds(apiArea).Where(x => RequestRecorder.FindOperation(x)?.Method!="GET").ToList()
 				: new List<string>() };
 			using(DatabaseWatcher databaseWatcher=new DatabaseWatcher(trialPair.AddressB)) {

@@ -27,6 +27,8 @@ namespace ApiTrialTests {
 		///<summary>The image folder of the program's own way, and the one the service has.</summary>
 		public string FolderImagesDirect => Get("ImagesDirect");
 		public string FolderImagesRouted => Get("Images");
+		///<summary>Null for a kit without the stand-in for the mail server.</summary>
+		public TrialMail? Mail { get; }
 		public string PathCertificateAuthority => Get("CertificateAuthority");
 		public string PathClientCertificate => Get("ClientCertificate");
 		public string PasswordClientCertificate => Get("ClientCertificatePassword");
@@ -48,6 +50,7 @@ namespace ApiTrialTests {
 			}
 			Address=ApiAddress.TryParse(Get("ApiAddress"),out string problem)??throw new TrialRefusedException("ApiAddress of "+_fileName+": "+problem);
 			TrialGuard.CheckAddress(Address.Host);
+			Mail=TrialMail.Read(name => _dictValues.TryGetValue(name,out string? value) ? value : "");
 			DatabaseDirect=GetDatabase("DatabaseDirect");
 			DatabaseRouted=GetDatabase("DatabaseRouted");
 		}
@@ -58,7 +61,8 @@ namespace ApiTrialTests {
 			if(index<1 || !int.TryParse(server.Substring(index+1),NumberStyles.None,CultureInfo.InvariantCulture,out int port)) {
 				throw new TrialRefusedException("DatabaseServer of "+_fileName+" is no server:port.");
 			}
-			return new TrialDatabaseAddress { Host=server.Substring(0,index),Port=port,Name=Get(name),User=Get("DatabaseUser"),Password=Get("DatabasePassword"),Mark=Get(name+"Mark") };
+			return new TrialDatabaseAddress { Host=server.Substring(0,index),Port=port,Name=Get(name),User=Get("DatabaseUser"),Password=Get("DatabasePassword"),Mark=Get(name+"Mark"),
+				MailHost=Mail==null ? "" : TrialMail.HOST };
 		}
 
 		private string Get(string name) {

@@ -171,7 +171,7 @@ VALUES (6000001,'HL7 version 2.6',0,'$folder\\hl7\\in','$folder\\hl7\\out','',''
 
 	$checks=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'outside-connections.sql'))
 	$allowed=if($WithHl7){ $TrialFolder.Replace('\','\\')+'\\hl7\\' }else{ '' }
-	$open=(Invoke-Sql "SET @trial_hl7='$allowed';`n$checks").Trim()
+	$open=(Invoke-Sql "SET @trial_hl7='$allowed',@trial_mail='';`n$checks").Trim()  # a kit adds the address of its stand-in for mail itself
 	if($open -ne ''){ throw "No dump: these outside connections are not off.`n$open" }
 
 	$tables=@((Invoke-Sql "SELECT TABLE_NAME,TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME;").Trim() -split "`r?`n" | ForEach-Object {

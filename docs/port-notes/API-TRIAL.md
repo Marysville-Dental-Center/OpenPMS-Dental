@@ -85,7 +85,8 @@ The whole runs were not all quiet at once. What became of the rest:
 - **Expected quiet, not seen yet:** four causes were run again as the front desk, but not as each user who had them: the decimals of the time cards (Preferences), a group of the graphic reports and the token of QuickBooks Online (Setup's lists), and three
   problems of Statements (one clinic, limit of days).
 - **Rows that no run has confirmed yet:** two people send the same claim, in its last timing (row 16 of [MA-ROUTE-CLAIMS](MA-ROUTE-CLAIMS.md)); one receives a claim while the other deletes it; two people change one contact; and the check
-  `EduResourceInvalidDiseaseDefNum` (row 18 of [MA-ROUTE-CHART](MA-ROUTE-CHART.md)). Two pairs of Images have no row yet: a mount described while another splits it, and two who save one eForm.
+  `EduResourceInvalidDiseaseDefNum` (row 18 of [MA-ROUTE-CHART](MA-ROUTE-CHART.md)). Three pairs of Images have their rows, but no run has seen them: a mount described while another splits it, a picture
+  taken out of its slot while another turns it, and two who save one eForm.
 - **One fault is open** in 346e0bc2: two saves of one record at the same moment (below).
 
 **Saves at once** ([api-trial.md](../specs/api-trial.md), 4.12), all areas as the front desk against 346e0bc2. Each save that names an ETag went out four times at the same moment.
@@ -95,7 +96,7 @@ The whole runs were not all quiet at once. What became of the rest:
 - Every other operation took one. The timing decides that, so it proves nothing.
 - Giving up a new claim failed inside the service in one round for two of four at once, and not in the next. The cause is not known.
 
-**Ready, not run yet:** five pairs of two people, a person's save against work that is not a person's save of the same window: an estimate that is overridden while a change of the plan makes the estimates again; a claim's note while its payment is entered
+**Ready, not run yet:** the list Email ([api-trial.md](../specs/api-trial.md), 4.13), which needs a kit with the stand-in for the mail server; and six pairs of two people, a person's save against work that is not a person's save of the same window: an estimate that is overridden while a change of the plan makes the estimates again; a claim's note while its payment is entered
 from an ERA; Database Maintenance's fix of a claim's write-off, and of a patient's missing provider; and a merge of patients, while the patient or their claim is saved.
 
 What the harness itself learnt from them:

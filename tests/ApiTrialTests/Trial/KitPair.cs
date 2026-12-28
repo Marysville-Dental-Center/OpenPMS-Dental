@@ -18,6 +18,7 @@ namespace ApiTrialTests {
 		public TrialDatabaseAddress AddressB { get; }
 		public string FolderA { get; }
 		public string FolderB { get; }
+		public TrialMail? Mail { get; }
 		public bool IsRouted => true;
 
 		///<summary>Starts with a reset: nobody knows what the last run left.</summary>
@@ -26,6 +27,7 @@ namespace ApiTrialTests {
 			AddressB=trialSettings.DatabaseRouted;
 			FolderA=trialSettings.FolderImagesDirect;
 			FolderB=trialSettings.FolderImagesRouted;
+			Mail=trialSettings.Mail;
 			Reset(Array.Empty<string>());
 		}
 

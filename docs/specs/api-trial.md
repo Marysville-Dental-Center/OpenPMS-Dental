@@ -179,6 +179,22 @@ first person's change. A save with an ETag that has gone old (4.7) does not find
 - timing decides, so a save that took one is no proof. An operation has as many chances as actions send it;
 - the result names the operations of the area that need an ETag and that no action sends.
 
+### 4.13 What is sent
+
+The list Email sends messages. A kit has a stand-in for the mail server for it, on this computer and with nothing behind it (`TrialMail` and the `Mail…` lines of its settings file; `TrialMail.cs` has the names). A run without a kit has
+one of the harness's own that does the same (`MailStandIn`). A trial without a stand-in refuses the list.
+
+- **The recipient decides:** an address that begins with `taken` gets the message; at `doubt` the connection ends after the whole text and before the answer, so nobody knows whether it arrived; every other one is refused (550). Each way of
+  sending is an action for all three.
+- **The two sides act one after the other,** so that every message is known to be of the one or of the other. What each sent is compared: sender, recipients, subject and other headers, the parts with their kinds, names and contents, and what
+  became of it. The time, the message's own number and how the text was packed for the way are left out.
+- **What the program itself sends in a run through the API is a difference,** whatever it says: with the area on the API, only the API sends.
+- **A save that is sent again (4.7) must send no second message,** and one that is refused none at all.
+- The kit's own e-mail address is the only one with a server, and its server must be the stand-in: the check for outside connections (section 10) asks for that after each reset. The user's own mailbox, which the actions of the inbox use, has no
+  server, so that opening the inbox fetches nothing. Fetching is an action of its own; the stand-in has the same few messages each time.
+
+Not covered: Direct messages, TLS, and the sign-ins of Google and Microsoft.
+
 ## 5. Where the actions come from
 
 `tests/OpenPmsApiTests` has about 1,300 tests of routed areas, 658 of them in the first eight. **None can run against a real address by a switch alone:** they have no database, their objects have made-up keys, and the answers are
@@ -260,7 +276,7 @@ counts, and the runner shows it, so that a skipped trial is not taken for a good
 - an address that is not this computer's: the name must lead only to loopback addresses, for the API and for both databases;
 - a database without its start or its mark, with another mark than the settings name for this side, with another start than the other one, or on the port of the tests' MariaDB (but for the harness by itself, which makes its own scratch databases);
 - a service that is not on B: each of its answers must have B's mark (section 11). Otherwise something else on this computer might be written to;
-- a start in which an outside connection is on (e-mail, texting, cards, claims, e-prescribing, HL7 folders outside the trial's); this is asked after a reset, not before it, because the reset is what takes away a connection that a run left.
+- a start in which an outside connection is on (e-mail but to the stand-in of 4.13, texting, cards, claims, e-prescribing, HL7 folders outside the trial's); this is asked after a reset, not before it, because the reset is what takes away a connection that a run left.
 
 The check is one class, used by both processes and by the connection they get, so no action can go round it; its tests need no service. The trial changes nothing in the program's own connection rules.
 
@@ -276,6 +292,8 @@ What it leaves: the kit's databases are reset at the end; the results go into a 
 6. A certificate for the client as a file, and one for the service that is valid for `localhost`.
 7. The deletion of old Audit Trail entries (`deleteOldSecurityLogs`) set up as at a practice, under the names of the kit's databases, before the start is kept: so a reset keeps it. Without it that operation
    answers 503.
+8. For the list Email: the stand-in for the mail server (4.13), with one folder for what the API sent and another for what the program sent, both emptied by a reset; and in both databases the same e-mail address with the stand-in as
+   its servers, as the practice's default address.
 
 The kit writes `trial-info.txt` into the trial's folder: the addresses, the certificates, `Seed`, `MadeOn` and `OldRows` of the start, and a password for each of its users (`SignIn.<user>`), which nothing prints.
 

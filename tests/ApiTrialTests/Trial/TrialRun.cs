@@ -22,6 +22,8 @@ namespace ApiTrialTests {
 		string FolderB { get; }
 		///<summary>Database B is the service's; false when the program writes both itself.</summary>
 		bool IsRouted { get; }
+		///<summary>The stand-in for the mail server; null for a trial without one.</summary>
+		TrialMail? Mail { get; }
 		///<summary>Both as at the start, and B's next numbers far from A's (KeyNumbers.SetApart).</summary>
 		void Reset(IEnumerable<string> tablesChanged);
 	}
@@ -54,6 +56,9 @@ namespace ApiTrialTests {
 		private DatabaseWatcher? _databaseWatcherB;
 		private FileWatcher? _fileWatcherA;
 		private FileWatcher? _fileWatcherB;
+		///<summary>Of a list that sends mail: what each side sent. Null for any other.</summary>
+		private MailWatcher? _mailWatcherA;
+		private MailWatcher? _mailWatcherB;
 		private SideProcess? _sideProcessA;
 		private SideProcess? _sideProcessB;
 		///<summary>Another computer on database B, for what two do at once.</summary>
@@ -87,6 +92,7 @@ namespace ApiTrialTests {
 			Actions.ActionList actionList=Actions.ActionLists.Get(area);
 			Result=new TrialResult(area,Actions.ActionLists.GetTables(area),trialPair.IsRouted) { AreasWithoutOperations=actionList.AreasWithoutOperations,HasPrivateList=_knownFaults.HasPrivateList };
 			Result.AreasTested.AddRange(actionList.AreasTestedToo);
+			Actions.ActionLists.CheckMail(area,trialPair);
 			Start();
 		}
 
@@ -126,6 +132,10 @@ namespace ApiTrialTests {
 				_fileWatcherA!.ReadAgain();
 				_fileWatcherB!.ReadAgain();
 				Both(() => _databaseWatcherA.ReadAgain(_hashSetChangedSinceReset),() => _databaseWatcherB!.ReadAgain(_hashSetChangedSinceReset));
+			}
+			if(Actions.ActionLists.Get(Result.Area).NeedsMail) {//a reset has emptied the folders and begins the numbers again
+				_mailWatcherA=new MailWatcher(_trialPair.Mail!.FolderDirect);
+				_mailWatcherB=_trialPair.Mail.FolderRouted==_trialPair.Mail.FolderDirect ? _mailWatcherA : new MailWatcher(_trialPair.Mail.FolderRouted);
 			}
 			_keyPairs=new KeyPairs();
 			_hashSetChangedSinceReset.Clear();
@@ -457,7 +467,17 @@ namespace ApiTrialTests {
 			ActAnswer actAnswerA=new ActAnswer();
 			ActAnswer actAnswerB=new ActAnswer();
 			_dateTimeActed=DateTime.Now;
-			Both(() => actAnswerA=_sideProcessA!.Act(Result.Area,trialAction.Name),() => {
+			List<Difference> listDifferencesOfMail=new List<Difference>();
+			if(_mailWatcherA!=null) {//one after the other, so that each message is known to be of the one or of the other
+				actAnswerA=_sideProcessA!.Act(Result.Area,trialAction.Name);
+				List<MailFound> listMailA=_mailWatcherA.ReadNew();
+				actAnswerB=_sideProcessB!.Act(Result.Area,trialAction.Name);
+				listDifferencesOfMail=MailComparer.Compare(listMailA,_mailWatcherB!.ReadNew());
+				if(_trialPair.IsRouted) {
+					listDifferencesOfMail.AddRange(_mailWatcherA.ReadNew().Select(MailComparer.SentByTheProgram));
+				}
+			}
+			else Both(() => actAnswerA=_sideProcessA!.Act(Result.Area,trialAction.Name),() => {
 				if(!_trialPair.IsRouted) {
 					//Direct against direct, the second side acts in the next second: what is the time of the write then differs, and is not equal by chance.
 					Thread.Sleep(TimeSpan.FromMilliseconds(1020-DateTime.Now.Millisecond));
@@ -479,6 +499,7 @@ namespace ApiTrialTests {
 			Result.OperationIds.UnionWith(actAnswerB.OperationIds);
 			Comparer comparer=new Comparer(_columnRules,_keyPairs);
 			List<Difference> listDifferences=_classDefaults.AddHints(comparer.Compare(sideResultA,sideResultB,isActCompared:true),sideResultB);
+			listDifferences.AddRange(listDifferencesOfMail);
 			actionResult.Notes=comparer.Notes;
 			Result.TablesMade.UnionWith(sideResultB.After.Keys.Where(x => sideResultB.GetAdded(x).Count>0));
 			actionResult.DifferencesNotAllowed=_allowedList.GetNotAllowed(trialAction.Name,listDifferences);
@@ -530,6 +551,9 @@ namespace ApiTrialTests {
 			_fileWatcherB!.AddChanges(sideResultFiles);
 			if(sideResultFiles.AreFilesChanged) {
 				listProblems.Add("Files changed when the saves were sent again ("+command+").");
+			}
+			if(_mailWatcherA!=null) {
+				listProblems.AddRange(_mailWatcherA.ReadNew().Concat(_mailWatcherB!.ReadNew()).Select(x => "Mail was sent when the saves were sent again ("+command+"): "+x));
 			}
 			actionResult.DifferencesNotAllowed.AddRange(listProblems.Select(x => new Difference(DifferenceKind.Request,"request","","","","",who+x)));
 		}
@@ -693,6 +717,9 @@ namespace ApiTrialTests {
 			List<string> listSaid=funcAct(keys);
 			List<string> listSaidAfter=NoteRequests(sideProcessSay.Race(SideHost.RACE_SAY,Result.Area,trialRace.Name,keys)).Said;
 			_isSaidAfter=listSaidAfter.Count>0;
+			if(_mailWatcherA!=null) {
+				listSaidAfter.Add("Messages sent: "+(databaseWatcher==_databaseWatcherA ? _mailWatcherA : _mailWatcherB!).ReadNew().Count.ToString(CultureInfo.InvariantCulture));
+			}
 			sideResult.End=DateTime.Now;
 			sideResult.Said=new List<string> { JoinSaid(listSaid.Concat(listSaidAfter)) };
 			List<string> listChanged=databaseWatcher.FindChanged();
