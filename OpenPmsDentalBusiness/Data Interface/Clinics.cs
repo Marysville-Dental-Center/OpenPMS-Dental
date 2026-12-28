@@ -748,13 +748,6 @@ namespace OpenPmsDentalBusiness{
 			return listClinics;
 		}
 
-		///<summary>True for a user who is limited to clinics and has none, not even a hidden one: "All" is no clinic for them. A list of clinics that is empty means no limit in most
-		///queries, so the caller asks here first.</summary>
-		public static bool HasNone(Userod userod) {
-			Meth.NoCheckMiddleTierRole();
-			return PrefC.HasClinicsEnabled && userod!=null && userod.ClinicIsRestricted && GetAllForUserod(userod).Count==0;
-		}
-
 		///<summary>The clinics that "All" in a clinic box stands for (owner, 2026-12-27): for a user who is limited to clinics all of theirs, hidden ones too, and 0, as rows
 		///without a clinic are shown to everybody. Empty, which means no limit, for every other user and with clinics off.</summary>
 		public static List<long> GetClinicNumsOfAll(Userod userod) {
@@ -763,6 +756,15 @@ namespace OpenPmsDentalBusiness{
 				return new List<long>();
 			}
 			return GetAllForUserod(userod).Select(x => x.ClinicNum).Where(x => x!=0).Append(0).ToList();
+		}
+
+		///<summary>The clinics of "All" for a report that makes a table for each clinic: first one for what has no clinic (ClinicNum 0, named unassigned), then those that the user may
+		///see, and last the hidden ones.</summary>
+		public static List<Clinic> GetClinicsOfAll(Userod userod,string unassigned) {
+			Meth.NoCheckMiddleTierRole();
+			List<Clinic> listClinics=new List<Clinic> { new Clinic { ClinicNum=0,Abbr=unassigned,Description="" } };
+			listClinics.AddRange(GetAllForUserod(userod).OrderBy(x => x.IsHidden));
+			return listClinics;
 		}
 
 		///<summary>The clinics whose rows a list shows, for what a clinic box has selected: one clinic (0: the rows without one), or a number below 0 for "All" or nothing

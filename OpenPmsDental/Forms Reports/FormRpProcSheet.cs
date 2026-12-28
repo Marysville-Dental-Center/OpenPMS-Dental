@@ -101,7 +101,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
+				if(listClin.SelectedIndices.Count==0 && !checkAllClin.Checked) {
 					MsgBox.Show(this,"At least one clinic must be selected.");
 					return;
 				}
@@ -125,8 +125,8 @@ namespace OpenPmsDental{
 						}
 					}
 				}
-				if(checkAllClin.Checked) {//All Clinics selected; add all visible or hidden unrestricted clinics to the list
-					_listClinicNums=_listClinicNums.Union(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum)).ToList();
+				if(checkAllClin.Checked) {
+					_listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": every clinic, and what has none. Empty: no limit
 				}
 			}
 			//Since 24.4 this is the Production by Procedure report: always grouped by procedure code. The itemized list is the Procedures report

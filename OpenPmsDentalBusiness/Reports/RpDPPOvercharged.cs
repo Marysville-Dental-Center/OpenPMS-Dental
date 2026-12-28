@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness {
 				if(PrefC.HasClinicsEnabled) {
 					//If the clinic is not hidden: get clinic.Abbr if it's not null, else use "unassigned".
 					//If hidden: get clinic.Abbr and add "(hidden)" to it. Concatenating a null w/ a non-null still produces null, so if clinic.Abbr is null, use "unassigned".
-					query+="IF(clinic.IsHidden=0,COALESCE(clinic.Abbr,'unassigned'),COALESCE(CONCAT(clinic.Abbr,'(hidden)'),'unassigned')) AS 'clinicAbbr',";
+					query+="IF(clinic.IsHidden=0,COALESCE(clinic.Abbr,'Unassigned'),COALESCE(CONCAT(clinic.Abbr,'(hidden)'),'Unassigned')) AS 'clinicAbbr',";
 				}
 				query+="CASE payplanlink.LinkType "
 					+"WHEN "+POut.Int((int)PayPlanLinkType.Adjustment)+" THEN 'adjustment' "
@@ -85,7 +85,7 @@ namespace OpenPmsDentalBusiness {
 			else {//Just copy structure of table if now rows are present after filtering.
 				result=result.Clone();
 			}
-			return result;
+			return ReportsComplex.SetUnassigned(result,"provAbbr");
 		}
 
 		///<summary>Fills in what each plan was to charge for each of its items, by the plan's own calculation (PayPlanProductionEntry), so that a plan that charged by it is never overcharged: Fix writes

@@ -187,7 +187,7 @@ namespace OpenPmsDentalBusiness {
 						row["Writeoff"]=inswriteoffsForDay.ToString("n");
 					}
 					row["Tot Prod"]=totalproductionForDay.ToString("n");
-					row["Clinic"]=clinicDesc=="" ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					dtClinic.Rows.Add(row);
 				}
 			}

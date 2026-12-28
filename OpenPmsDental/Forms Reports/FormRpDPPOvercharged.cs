@@ -151,8 +151,8 @@ namespace OpenPmsDental {
 			if(hasValidationPassed) {
 				ProgressWin progressOD=new ProgressWin();
 				progressOD.ActionMain=() => { 
-					tableOverchargedDPP=RpDPPOvercharged.GetDPPOvercharged(_dateFrom,_dateTo,comboBoxMultiClinics.ListClinicNumsSelected,
-						comboBoxMultiProv.GetSelectedProvNums(),_patNum);
+					tableOverchargedDPP=RpDPPOvercharged.GetDPPOvercharged(_dateFrom,_dateTo,comboBoxMultiClinics.ListClinicNumsToShow,
+						comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums(),_patNum);
 				};
 				progressOD.ShowDialog();
 				if(progressOD.IsCancelled){

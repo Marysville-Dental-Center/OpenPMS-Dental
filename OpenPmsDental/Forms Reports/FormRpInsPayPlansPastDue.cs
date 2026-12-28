@@ -105,7 +105,7 @@ namespace OpenPmsDental {
 				if(daysPassedFilter > payPlanCur.DaysOverdue || payPlanCur.DaysOverdue < 1) {
 					continue;
 				}
-				if(!listProvNums.Contains(payPlanCur.ListPayPlanCharges[0].ProvNum)) {
+				if(!comboProvs.IsAllSelected && !listProvNums.Contains(payPlanCur.ListPayPlanCharges[0].ProvNum)) {
 					continue;
 				}
 				if(PrefC.HasClinicsEnabled 

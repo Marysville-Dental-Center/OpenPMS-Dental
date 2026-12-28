@@ -170,7 +170,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You must select at least one provider.");
 				return;
 			}
-			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count==0 && (!checkClinAll.Checked || Clinics.HasNone(Security.CurUser))){
+			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count==0 && !checkClinAll.Checked){
 				MsgBox.Show(this,"You must select at least one clinic.");
 				return;
 			}
@@ -181,8 +181,7 @@ namespace OpenPmsDental {
 			List<long> listClinicNums=new List<long>();
 			if(PrefC.HasClinicsEnabled) {
 				if(checkClinAll.Checked) {
-					listClinicNums=_listClinics.Select(x => x.ClinicNum).Distinct().ToList();
-					listClinicNums=listClinicNums.Union(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum)).ToList();
+					listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": every clinic, and what has none. Empty: no limit
 				}
 				else {
 					listClinicNums=listClin.SelectedIndices.Select(x => _listClinics[x].ClinicNum).ToList();

@@ -46,7 +46,6 @@ Held against the code of the windows; not run against the service. What was sett
 For the build of the windows:
 
 - **Raw Screening Data** leaves out the six columns about teeth (`HasCaries` to `MissingAllTeeth`) in a medical clinic. The service always sends them, so the window leaves them out.
-- **Appointments and Broken Appointments, "All" providers:** today those that the window's list shows. What "All" is waits for the owner (R1).
 - **Incomplete Procedure Notes and Patient Portion Uncollected** show the patient's name without the middle initial today; the service's name has it.
 - **Patient Notes, Patients - Raw and Referrals - Raw** open in the query window, with their SQL in it. Patient Notes needs a list of its own then, for the raw ones see section 10.
 
@@ -160,8 +159,8 @@ Three rules, those of today's windows. The service checks them for each run:
 
 - **The report:** `Reports` for this very entry of the menu (`GroupPermissions` with the entry's number). `ReportProdInc` is out of use and asked nowhere. The raw ones ask for `UserQuery` in the menu; the name stays for them.
 - **Providers:** without `ReportDailyAllProviders` (Adjustments, Payments, Procedures, Production by Procedure, Write-offs) or `ReportProdIncAllProviders` (production and income, payroll, goal) only the user's own provider; for production and income also those of the same name. `ProvNums` left out means these, another one is 403, and a user without a provider has no such report.
-  For everybody else it means every provider, also those that are hidden in reports, though the window's list does not show them. In 12 reports it is less today, which waits for the owner's word (R1); and production and income has "Unearned" as a provider of its own.
-- **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. In about half of the reports "All" is still the clinics without the rows of none; that waits for the owner's word (R1).
+  For everybody else it means every provider, also those that are hidden in reports, though the window's list does not show them. The program does so too in every report since the owner's answer of 2026-12-27 (R1); production and income has "Unearned" as a provider of its own.
+- **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. The program does so too in every report with a choice of clinics (R1).
 
 **Social Security numbers** stand in one standard report (Capitation Utilization) and among the fields of the raw ones. They follow the rule of all other answers: masked unless the user may see them.
 
@@ -296,8 +295,8 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 | | What | Verdict |
 |---|---|---|
-| R1 | **"All" clinics in the reports that show a limited user no row without a clinic** (26 windows): the rule of 2026-12-27, as for the lists? It changes totals. Recommended: yes, for all at once, by one function | OWNER |
-| | **"All" providers:** in 12 reports it is only the providers that the window's list shows, in the others everything (below). It changes totals. Recommended: everything, in all of them, as their title says "All Providers" | OWNER |
+| R1, decided | **"All" clinics** (owner, 2026-12-27): the user's clinics, hidden ones too, and what has no clinic, in every report. "Unassigned" stands for no clinic. Done in the program ([REPORTS-ALL](REPORTS-ALL.md)) | [decided](../decisions/owner-questions.md#looks-reports-the-audit-trail-and-prescribing-keys-2026-12-27-third-round) |
+| | **"All" providers** (the same day): everybody, also who is hidden in reports or deleted, by name, and "Unassigned" for a row without a provider or with one that is not in the database. Done in the program | decided |
 | R2 | **Graphic reports:** their own sums, as today, or the metrics of the analytics part. Recommended: as today for the move, then compared | OWNER |
 | R3 | **The line in the Audit Trail** with each run and its period, not when the window closes | CLOSE (API) |
 | R4 | **`runReport`** with run, pages, cancel (sections 2 to 4), and **`listReportDefinitions`** (section 6). the states as in the other runs | CLOSE (API) |
@@ -309,16 +308,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | R10 | **The raw reports** by fields and conditions from fixed lists (section 10) | CLOSE (API) |
 | R11 | **`dashboardar`** made at night, not by opening a graph | CLOSE (API) |
 
-**"All" providers today (R1).** The lists of the windows (`Providers.GetListReports`) leave out who is hidden in reports and who is deleted; providers that are only hidden are in them.
-
-| "All" is | Reports |
-|---|---|
-| **what the list shows** | Adjustments, Write-offs, Appointments, Broken Appointments, Outstanding Insurance Claims, Insurance Payment Plans Past Due, Payment Plans Overcharged, Incomplete Procedure Notes, Procedures Overpaid, Treatment Finder, Referral Analysis, Hidden Payment Splits |
-| **everything** | Payments, Production and Income, Provider Payroll, Net Production Detail, Monthly Production Goal, Production by Procedure, Procedures, Aging of A/R, Insurance Aging, Custom Aging, Finance Charges, New Patients, Active Patients, Payment Plans, Receivables Breakdown, Unearned Income, Routing Slips, UDS+ |
-
-- In the first group rows are left out whose provider is hidden in reports, deleted or not in the database, and those without a provider. Only Hidden Payment Splits has "Unearned" in its list, and so the splits without one.
-- Incomplete Procedure Notes offers, with a clinic chosen, only the providers of that clinic. What another provider did there is left out then.
-- In the second group a provider who is not in the database is still left out by Procedures. Production and Income counts one, and a row without a provider, in all its reports; in the one by provider both are under "No Provider".
+**"All" providers (R1).** The lists of the windows (`Providers.GetListReports`) leave out who is hidden in reports and who is deleted. "All" counts them, and what has no provider, in every report. Production and Income by provider keeps "No Provider" for what has none; the others say "Unassigned".
 
 **One day, one month, one year of Production and Income are the same money.** Each amount is read from its own table by its own date, clinic and provider: procedures by the date of the procedure, adjustments by theirs, patients' payments by the date of the split, insurance payments by the date of the check. Of a check's lines those count that are received, supplemental or a capitation claim (1, 4, 5), as in the window of the check. With write-offs by "both", every line of a claim that has a snapshot counts, also one "by total". Only the month has scheduled production and the discounts of scheduled procedures (in its adjustments), both under the clinic and provider of the procedure. By provider, with all providers, whoever has an amount is there: the providers of the list, then deleted ones by name, and "No Provider".
 
@@ -335,7 +325,6 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 - Unearned Allocation with providers: a row for each guarantor and provider, in that order, with what remains of the procedures since that provider's first prepayment; a provider with none since has no row. Below a family its procedures stand once, since the family's first prepayment.
 - Insurance Overpaid, by day: the day's insurance payments of the patient count whole, also those by total and those of procedures that are not completed.
 - Unfinalized Insurance Payments: a claim is one row with one clinic, and the choice of clinics goes by that clinic.
-- Hidden Payment Splits: "All" clinics are those of the list and every hidden one that the user has.
 - Treatment Finder: annual maximum, used and pending are those of the Treatment Plan. The maximum is the limitation for a year on no category or on one that is General or has none of the standard kinds, for the individual or the family; of several the lowest without a category, else the lowest. A limitation for a code, a code group or another category, for a year or for life, takes its procedures out of "used" and "pending". A patient's own benefits count as the plan's do.
 - Monthly Production Goal: each hour that one of a provider's schedules covers counts once in a clinic. A schedule without an operatory counts in every clinic where the provider is the default of an operatory; the total of the practice counts each hour of a provider once a day, over all clinics, so it can be lower than the sum of the clinics. Two clinics conflict when they have a time in common, not when one ends as the other starts.
 - Net Production Detail: without snapshots for today, today is a report of its own; every longer period that has today in it is refused.

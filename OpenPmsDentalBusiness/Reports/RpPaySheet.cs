@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness {
 			string whereClin="";
 			//reports should no longer use the cache
 			bool hasClinicsEnabled=ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache);
-			if(hasClinicsEnabled) {
+			if(hasClinicsEnabled && listClinicNums.Count>0) {//an empty list is no limit
 				whereClin+=" AND claimproc.ClinicNum IN(";
 				for(int i=0;i<listClinicNums.Count;i++) {
 					if(i>0) {
@@ -100,7 +100,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			table.Columns.Remove("countPats");//Remove this column because we don't want it to show on the report
-			return table;
+			return ReportsComplex.SetUnassigned(table,"Clinic");
 		}
 
 		///<summary>If not using clinics, or for all clinics with clinics enabled, supply an empty list of clinicNums.  If the user is restricted, for all
@@ -167,7 +167,7 @@ namespace OpenPmsDentalBusiness {
 			if(!hasPatientTypes && listPatientTypes.Count==0) {
 				queryPat=DbHelper.LimitOrderBy(queryPat,0);
 			}
-			return ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(queryPat));
+			return ReportsComplex.SetUnassigned(ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(queryPat)),"clinicAbbr");
 		}
 
 		#region Merchant fees

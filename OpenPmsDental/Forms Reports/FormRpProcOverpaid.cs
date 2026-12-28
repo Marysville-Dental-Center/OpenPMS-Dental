@@ -109,9 +109,9 @@ namespace OpenPmsDental {
 		private void RefreshReport() {
 			bool hasValidationPassed=ValidateFields();
 			DataTable tableOverpaidProcs=new DataTable();
-			List<long> listSelectedProvNums=comboBoxMultiProv.GetSelectedProvNums();
+			List<long> listSelectedProvNums=comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums();
 			if(hasValidationPassed) {
-				tableOverpaidProcs=RpProcOverpaid.GetOverPaidProcs(_patNum,listSelectedProvNums,comboBoxMultiClinics.ListClinicNumsSelected,_myReportDateFrom,_myReportDateTo,
+				tableOverpaidProcs=RpProcOverpaid.GetOverPaidProcs(_patNum,listSelectedProvNums,comboBoxMultiClinics.ListClinicNumsToShow,_myReportDateFrom,_myReportDateTo,
 					checkExcludeOverpaidWithIns.Checked);
 			}
 			string subTitleProviders=Lan.g(this,"All Providers");

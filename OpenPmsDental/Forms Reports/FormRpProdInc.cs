@@ -333,8 +333,8 @@ namespace OpenPmsDental {
 						}
 					}
 				}
-				if(checkAllClin.Checked) {//All Clinics selected; add all visible or hidden unrestricted clinics to the list
-					listClinics.AddRange(Clinics.GetAllForUserod(Security.CurUser).Where(x => !listClinics.Select(y => y.ClinicNum).Contains(x.ClinicNum)));
+				if(checkAllClin.Checked) {//every clinic of the user, hidden ones too, and what has none
+					listClinics=Clinics.GetClinicsOfAll(Security.CurUser,Lan.g(this,"Unassigned"));
 				}
 			}
 			return listClinics;
@@ -375,7 +375,7 @@ namespace OpenPmsDental {
 			//true if the all clinics checkbox is checked and the selected clinics contains every ClinicNum, including the 'Unassigned' ClinicNum of 0,
 			//all hidden clinics, and the user cannot be restricted.  'All' clinics means all in the list, which may not be all clinics.
 			List<long> listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
-			bool hasAllClinics=checkAllClin.Checked && listSelectedClinicNums.Contains(0)
+			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
 			DataSet dataSetDailyProd=RpProdInc.GetDailyData(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
 				,checkClinicBreakdown.Checked,checkClinicInfo.Checked,checkUnearned.Checked,GetWriteoffType());
@@ -677,7 +677,7 @@ namespace OpenPmsDental {
 			//true if the all clinics checkbox is checked and the selected clinics contains every ClinicNum, including the 'Unassigned' ClinicNum of 0,
 			//all hidden clinics, and the user cannot be restricted.  'All' clinics means all in the list, which may not be all clinics.
 			List<long> listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
-			bool hasAllClinics=checkAllClin.Checked && listSelectedClinicNums.Contains(0)
+			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
 			DataSet ds=RpProdInc.GetMonthlyData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
 				,radioWriteoffBoth.Checked,checkUnearned.Checked);
@@ -870,7 +870,7 @@ namespace OpenPmsDental {
 			//true if the all clinics checkbox is checked and the selected clinics contains every ClinicNum, including the 'Unassigned' ClinicNum of 0,
 			//all hidden clinics, and the user cannot be restricted.  'All' clinics means all in the list, which may not be all clinics.
 			List<long> listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
-			bool hasAllClinics=checkAllClin.Checked && listSelectedClinicNums.Contains(0)
+			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
 			DataSet ds=RpProdInc.GetAnnualData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
 				,radioWriteoffBoth.Checked,checkUnearned.Checked);
@@ -1176,7 +1176,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
+				if(listClin.SelectedIndices.Count==0 && !checkAllClin.Checked) {
 					MsgBox.Show(this,"At least one clinic must be selected.");
 					return;
 				}

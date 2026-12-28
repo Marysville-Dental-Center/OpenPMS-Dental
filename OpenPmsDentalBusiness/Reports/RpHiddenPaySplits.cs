@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness {
 												CONCAT(patient.LName,', ',patient.FName),COALESCE(provider.Abbr,'') Abbr,";
 			if(hasClinicsEnabled) {
 				//If clinic is not hidden, get clinic.Abbr. Else, concatenate clinic.Abbr with "(hidden)".
-				command+=$"IF(clinic.IsHidden=0,clinic.Abbr,CONCAT(clinic.Abbr,'{Lans.g("FormRpHiddenPaySplits","(hidden)")}')),";
+				command+=$"IF(clinic.IsHidden=0,clinic.Abbr,CONCAT(clinic.Abbr,'{Lans.g("FormRpHiddenPaySplits","(hidden)")}')) Clinic,";
 			}
 			command+=$@"COALESCE(procedurecode.ProcCode,'') ProcCode,
 												COALESCE(procedurecode.Descript,'') Descript,paysplit.SplitAmt
@@ -30,7 +30,10 @@ namespace OpenPmsDentalBusiness {
 												LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
 												LEFT JOIN provider ON provider.ProvNum=paysplit.ProvNum
 												LEFT JOIN clinic ON clinic.ClinicNum=paysplit.ClinicNum
-												WHERE paysplit.ProvNum IN ({string.Join(",",listProvNums)}) ";
+												WHERE TRUE ";
+												if(!listProvNums.IsNullOrEmpty()) {//empty: no limit
+													command+=$@"AND paysplit.ProvNum IN ({string.Join(",",listProvNums)}) ";
+												}
 												if(!listUnearnedTypeDefNums.IsNullOrEmpty()) {
 													command+=$@"AND paysplit.UnearnedType IN ({string.Join(",",listUnearnedTypeDefNums)}) ";
 												}
@@ -39,7 +42,7 @@ namespace OpenPmsDentalBusiness {
 													command+=$"AND paysplit.ClinicNum IN ({string.Join(",",listClinicNums)}) ";
 												}
 												command+="ORDER BY paysplit.DatePay,patient.LName,patient.FName";
-			return Db.GetTable(command);
+			return ReportsComplex.SetUnassigned(Db.GetTable(command),"Abbr","Clinic");
 		}
 	}
 }

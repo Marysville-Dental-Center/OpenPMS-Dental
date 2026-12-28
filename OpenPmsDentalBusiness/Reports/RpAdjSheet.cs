@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness {
 					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+","
 					+"provider.Abbr,";
 			if(hasClinicsEnabled) {
-				query+="IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpAdjSheet","hidden"))+")'),clinic.Abbr),";
+				query+="IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpAdjSheet","hidden"))+")'),clinic.Abbr) Clinic,";
 			}
 			query+="definition.ItemName,adjustment.AdjNote,adjustment.AdjAmt "
 				+"FROM adjustment "
@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			query+=whereType;
 			query+="ORDER BY adjustment.AdjDate";
-			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query));
+			return ReportsComplex.SetUnassigned(ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query)),"Abbr","Clinic");
 		}	
 	}
 

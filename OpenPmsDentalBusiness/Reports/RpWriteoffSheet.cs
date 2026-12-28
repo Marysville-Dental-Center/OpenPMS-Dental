@@ -137,7 +137,7 @@ namespace OpenPmsDentalBusiness {
 										ORDER BY date,PatNum
 									) writeoff";
 			}
-			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query));
+			return ReportsComplex.SetUnassigned(ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query)),"Abbr","Clinic");
 		}	
 	}
 

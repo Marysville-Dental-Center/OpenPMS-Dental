@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness {
 				FROM procedurelog
 				INNER JOIN patient ON patient.PatNum=procedurelog.PatNum
 				INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
-				INNER JOIN provider ON provider.ProvNum=procedurelog.ProvNum
+				LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum
 				WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" AND "
 				+DbHelper.BetweenDates("procedurelog.ProcDate",dateStart,dateEnd)+" "
 				+"AND procedurelog.ProcFee>=0 ";
@@ -149,7 +149,7 @@ namespace OpenPmsDentalBusiness {
 				row["PatNum"]=PIn.Long(kvp.Value["PatNum"].ToString());
 				table.Rows.Add(row);
 			}
-			return table;
+			return ReportsComplex.SetUnassigned(table,"Abbr");
 		}
 	}
 }

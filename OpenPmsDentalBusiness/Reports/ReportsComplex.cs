@@ -19,6 +19,20 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetTable(command);
 		}
 
+		///<summary>Names what has no provider or no clinic: an empty value in one of the columns becomes "Unassigned" (owner, 2026-12-27). Gives the same table back.</summary>
+		public static DataTable SetUnassigned(DataTable table,params string[] arrayColumns) {
+			Meth.NoCheckMiddleTierRole();
+			string unassigned=Lans.g("FormReportsMore","Unassigned");
+			for(int i=0;i<table.Rows.Count;i++) {
+				for(int j=0;j<arrayColumns.Length;j++) {
+					if(table.Columns.Contains(arrayColumns[j]) && table.Rows[i][arrayColumns[j]].ToString()=="") {
+						table.Rows[i][arrayColumns[j]]=unassigned;
+					}
+				}
+			}
+			return table;
+		}
+
 		///<summary>Wrapper method to call the passed-in func in a seperate thread connected to the reporting server.
 		///This method should only be used for SELECT, with the exception DashboardAR. Using this for create/update/delete may cause duplicates.
 		///The return type of this function is whatever the return type of the method you passed in is.

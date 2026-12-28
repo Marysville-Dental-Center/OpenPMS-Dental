@@ -188,7 +188,7 @@ namespace OpenPmsDental {
 			string carrier=textCarrier.Text;
 			RpOutstandingIns.DateFilterBy comboFilterBy=comboDateFilterBy.GetSelected<RpOutstandingIns.DateFilterBy>();
 			bool isIgnoreCustomChecked=checkIgnoreCustom.Checked;
-			List<long> listClinicNums=comboClinics.ListClinicNumsSelected;//Includes all clinics in combobox if 'All' is selected.
+			List<long> listClinicNums=comboClinics.ListClinicNumsToShow;//Includes all clinics in combobox if 'All' is selected.
 			List<long> listSelectedUserNums=new List<long>();
 			if(!comboUserAssigned.IsAllSelected) { //If we have all selected, we don't want to filter by UserNum at all.
 				listSelectedUserNums=comboUserAssigned.GetListSelected<Userod>().Select(x => x.UserNum).ToList();
@@ -197,7 +197,7 @@ namespace OpenPmsDental {
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
 				List<RpOutstandingIns.OutstandingInsClaim> listOustandingInsClaims=
-					RpOutstandingIns.GetOutInsClaims(comboBoxMultiProv.GetSelectedProvNums(),dateTimeFrom,dateTimeTo,
+					RpOutstandingIns.GetOutInsClaims(comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums(),dateTimeFrom,dateTimeTo,
 						_preauthOption,listClinicNums,carrier,listSelectedUserNums,comboFilterBy);
 				if(isOnLoad && listOustandingInsClaims.Any(x => x.CustomTrackingDefNum != 0)) {
 					//If on load and the results have custom tracking entries, uncheck the "Ignore custom tracking" box so we can show it.

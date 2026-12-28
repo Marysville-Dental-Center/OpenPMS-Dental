@@ -153,7 +153,7 @@ namespace OpenPmsDental{
 			else {
 				groupBy=RpProcNote.ProcNoteGroupBy.Procedure;
 			}
-			return RpProcNote.GetData(GetListSelectedProvNums(),comboClinics.ListClinicNumsSelected,dateRangePicker.GetDateTimeFrom(),
+			return RpProcNote.GetData(comboProvs.IsAllSelected ? new List<long>() : GetListSelectedProvNums(),comboClinics.ListClinicNumsToShow,dateRangePicker.GetDateTimeFrom(),
 				dateRangePicker.GetDateTimeTo(),checkNoNotes.Checked,checkUnsignedNote.Checked,
 				(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),groupBy,showExcludedCodes:checkShowExcludedCodes.Checked,
 				includeAllNoNotes:checkAllNoNotes.Checked);

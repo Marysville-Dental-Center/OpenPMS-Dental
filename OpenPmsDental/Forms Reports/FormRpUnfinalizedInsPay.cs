@@ -50,7 +50,7 @@ namespace OpenPmsDental {
 		private void FillGrid() {
 			//get the user-entered filter values.
 			//carrier filter is already taken care of in LoadData()
-			List<long> listClinicNums=comboClinics.ListClinicNumsSelected;//Only clinics this person has access to.
+			List<long> listClinicNums=comboClinics.ListClinicNumsToShow;//Only clinics this person has access to.
 			//fill the grid
 			gridMain.BeginUpdate();
 			//columns

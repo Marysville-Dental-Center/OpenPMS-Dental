@@ -227,9 +227,9 @@ namespace OpenPmsDentalBusiness {
 					if(listClinics.Find(c=>c.Description==clinicDesc && c.IsHidden)!=null) {
 						clinicDesc+=" ("+Lans.g("FormRpProdInc","hidden")+")";
 					}
-					tableDailyProdSorted.Rows[i]["Clinic"]=clinicDesc=="" ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					tableDailyProdSorted.Rows[i]["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					if(hasBreakdown) {
-						tableDailyProdSorted.Rows[i]["ClinicSplit"]=clinicDesc=="" ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+						tableDailyProdSorted.Rows[i]["ClinicSplit"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					}
 				}
 			}
@@ -446,7 +446,7 @@ namespace OpenPmsDentalBusiness {
 					row["Total Pt Income"]=totalPtIncome.ToString("n");
 					row["Ins Income"]=insincome.ToString("n");
 					row["Total Income"]=totalincome.ToString("n");
-					row["Clinic"]=clinicDesc=="" ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					if(hasData) {
 						dtClinic.Rows.Add(row);//prevents adding row if there is no data for the provider
 					}
@@ -1739,7 +1739,7 @@ namespace OpenPmsDentalBusiness {
 					row["Total Pt Income"]=totalPtIncome.ToString("n");
 					row["Ins Income"]=insincome.ToString("n");
 					row["Total Income"]=totalincome.ToString("n");
-					row["Clinic"]=clinicDesc=="" ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					dtClinic.Rows.Add(row);
 				}
 			}
@@ -2353,7 +2353,7 @@ namespace OpenPmsDentalBusiness {
 					row["Ins Income"]=insincome.ToString("n");
 					row["Total Income"]=totalincome.ToString("n");
 					row["Total Pt Income"]=totalPtIncome.ToString("n");
-					row["Clinic"]=clinicDesc=="" ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					dtClinic.Rows.Add(row);  //adds row to table
 				}
 			}

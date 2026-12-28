@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness {
 			if(isByAptStatus) {
 				queryBrokenApts=ByApptStatusQuery(hasClinicsEnabled,dateStart,dateEnd,whereProv,whereClin);
 			}
-			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(queryBrokenApts));
+			return ReportsComplex.SetUnassigned(ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(queryBrokenApts)),"Provider","Doctor");
 		}
 
 		private static string ByProceduresQuery(bool hasClinicsEnabled,DateTime dateStart,DateTime dateEnd,string whereProv,string whereClin,BrokenApptProcedure brokenApptOption) {
@@ -80,13 +80,13 @@ namespace OpenPmsDentalBusiness {
 					break;
 				}
 					queryBrokenApts+="INNER JOIN patient ON patient.PatNum=procedurelog.PatNum "
-					+"INNER JOIN provider ON provider.ProvNum=procedurelog.ProvNum "
-					+whereProv;
+					+"LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+="LEFT JOIN clinic ON clinic.ClinicNum=procedurelog.ClinicNum ";
 				}
 				queryBrokenApts+="WHERE procedurelog.ProcDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" "
-					+"AND procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" ";
+					+"AND procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" "
+					+whereProv;
 				if(hasClinicsEnabled) {
 					queryBrokenApts+=whereClin+" "
 						+"ORDER BY clinic.Description,procedurelog.ProcDate,patient.LName,patient.FName";
@@ -106,12 +106,12 @@ namespace OpenPmsDentalBusiness {
 				queryBrokenApts+=
 					"FROM adjustment "
 					+"INNER JOIN patient ON patient.PatNum=adjustment.PatNum "
-					+"INNER JOIN provider ON provider.ProvNum=adjustment.ProvNum "
-					+whereProv;
+					+"LEFT JOIN provider ON provider.ProvNum=adjustment.ProvNum ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+="LEFT JOIN clinic ON clinic.ClinicNum=adjustment.ClinicNum ";
 				}
-				queryBrokenApts+="WHERE adjustment.AdjDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" ";
+				queryBrokenApts+="WHERE adjustment.AdjDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" "
+					+whereProv;
 				if(listAdj.Count > 0) {
 					queryBrokenApts+="AND adjustment.AdjType IN("+string.Join(",",listAdj)+") ";
 				}

@@ -211,8 +211,8 @@ namespace OpenPmsDental {
 					listClinics.AddRange(listClin.SelectedIndices.Select(x => offset==1 && x==0?new Clinic { ClinicNum=0,Abbr=Lan.g(this,"Unassigned") }:_listClinics[x-offset]));
 				}
 				if(checkAllClin.Checked) {
-					//Add all remaining non-restricted clinics to the list
-					listClinics.AddRange(Clinics.GetAllForUserod(Security.CurUser).Where(x => !listClinics.Select(y => y.ClinicNum).Contains(x.ClinicNum)));
+					//every clinic of the user, hidden ones too, and what has none
+					listClinics=Clinics.GetClinicsOfAll(Security.CurUser,Lan.g(this,"Unassigned"));
 				}
 				//Check here for multi clinic schedule overlap and give notification.
 				listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
@@ -234,7 +234,7 @@ namespace OpenPmsDental {
 				}
 			}
 			ReportComplex report=new ReportComplex(true,false);
-			bool hasAllClinics=checkAllClin.Checked && listSelectedClinicNums.Contains(0)
+			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
 			using(DataSet ds=RpProdGoal.GetData(_dateFrom,_dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics,GetWriteoffType()))
 			using(DataTable dt=ds.Tables["Total"])
@@ -318,7 +318,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
+				if(listClin.SelectedIndices.Count==0 && !checkAllClin.Checked) {
 					MsgBox.Show(this,"At least one clinic must be selected.");
 					return;
 				}

@@ -140,7 +140,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<long> listProvNums=new List<long>();
-			List<Provider> listProvidersSelected=GetProvidersSelected();
+			//"All" is no limit: also a provider who is not in the list, and no provider
+			List<Provider> listProvidersSelected=listProv.SelectedIndices.Contains(0) ? new List<Provider>() : GetProvidersSelected();
 			for(int i=0;i<listProvidersSelected.Count;i++) {
 				listProvNums.Add(listProvidersSelected[i].ProvNum);
 			}

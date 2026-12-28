@@ -124,7 +124,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
+				if(listClin.SelectedIndices.Count==0 && !checkAllClin.Checked) {
 					MsgBox.Show(this,"At least one Clinic must be selected.");
 					return;
 				}
@@ -146,14 +146,7 @@ namespace OpenPmsDental {
 			}
 			if(PrefC.HasClinicsEnabled) {
 				if(checkAllClin.Checked) {
-					if(!Security.CurUser.ClinicIsRestricted) {
-						listClinicNums.Add(0);
-					}
-					for(int i=0;i<_listClinics.Count;i++) {
-						listClinicNums.Add(_listClinics[i].ClinicNum);
-					}
-					// Add hidden unrestricted clinics to the list
-					listClinicNums=listClinicNums.Union(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum)).ToList();
+					listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": every clinic, and what has none. Empty: no limit
 				}
 				else {
 					for(int i=0;i<listClin.SelectedIndices.Count;i++) {

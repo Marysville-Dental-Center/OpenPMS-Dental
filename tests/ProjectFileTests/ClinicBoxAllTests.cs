@@ -38,44 +38,21 @@ namespace ProjectFileTests {
 			["FrmReferralSelect.xaml.cs"]=2,
 			["FormLabCases.cs"]=1,
 			["FormPayPlanTemplates.cs"]=2,
+			//Reports that ask for a clinic when none is chosen, or say in the heading what is chosen. Their All has the hidden clinics and what has no clinic.
+			["FormRpClaimNotSent.cs"]=3,
+			["FormRpInsPendingSupplementals.cs"]=1,
+			["FormRpPatPortionUncollected.cs"]=1,
+			["FormRpProcNotBilledIns.cs"]=2,
+			["FormRpProcNote.cs"]=5,
+			["FormRpProcedures.cs"]=1,
+			["FormRpUdsPlus.cs"]=1,
+			["FormRpUnfinalizedInsPay.cs"]=1,
 			//Reports with a list of clinics of their own, whose query takes Clinics.GetClinicNumsOfAll for All; the last adds 0 itself.
 			["FormRpBrokenAppointments.cs"]=0,
 			["FormRpCustomAging.cs"]=0,
 			["FormRpProviderPayroll.cs"]=0,
 			["FormRpTreatPlanPresentationStatistics.cs"]=0,
 			["FormRpUnearnedIncome.cs"]=0,
-		};
-
-		///<summary>Reports whose All is limited to the user's clinics already but leaves out what has no clinic. How a report shows that is the owner's question (it changes the totals of
-		///a user who is limited to clinics); with the answer this list gets empty.</summary>
-		private static readonly Dictionary<string,int> _dictReportsToDecide=new Dictionary<string,int>(StringComparer.Ordinal) {
-			["FormRpClaimNotSent.cs"]=3,
-			["FormRpDPPOvercharged.cs"]=1,
-			["FormRpInsPendingSupplementals.cs"]=1,
-			["FormRpOutstandingIns.cs"]=1,
-			["FormRpPatPortionUncollected.cs"]=3,
-			["FormRpProcNotBilledIns.cs"]=2,
-			["FormRpProcNote.cs"]=6,
-			["FormRpProcOverpaid.cs"]=1,
-			["FormRpProcedures.cs"]=1,
-			["FormRpTreatmentFinder.cs"]=1,
-			["FormRpUdsPlus.cs"]=1,
-			["FormRpUnfinalizedInsPay.cs"]=2,
-			//With a list of clinics of their own, and "All" beside it: 0 uses of a clinic box.
-			["FormRpActivePatients.cs"]=0,
-			["FormRpAdjSheet.cs"]=0,
-			["FormRpAppointments.cs"]=0,
-			["FormRpHiddenPaySplits.cs"]=0,
-			["FormRpInsOverpaid.cs"]=0,
-			["FormRpNetProdDetail.cs"]=0,
-			["FormRpPayPlans.cs"]=0,
-			["FormRpPaySheet.cs"]=0,
-			["FormRpPresentedTreatmentProduction.cs"]=0,
-			["FormRpProcSheet.cs"]=0,
-			["FormRpProdGoal.cs"]=0,
-			["FormRpProdInc.cs"]=0,
-			["FormRpRouting.cs"]=0,
-			["FormRpWriteoffSheet.cs"]=0,
 		};
 
 		[TestMethod]
@@ -103,7 +80,7 @@ namespace ProjectFileTests {
 					dictFound[Path.GetFileName(file)]=count;
 				}
 			}
-			Dictionary<string,int> dictAllowed=_dictRight.Concat(_dictReportsToDecide).ToDictionary(x => x.Key,x => x.Value,StringComparer.Ordinal);
+			Dictionary<string,int> dictAllowed=_dictRight;
 			List<string> listProblems=dictFound.Where(x => !dictAllowed.TryGetValue(x.Key,out int count) || count!=x.Value)
 				.Select(x => x.Key+": "+x.Value+" uses of what the clinic box has selected (0: a list of clinics of its own), the lists of this test have "
 					+(dictAllowed.TryGetValue(x.Key,out int countAllowed) ? countAllowed.ToString() : "none")
@@ -112,20 +89,19 @@ namespace ProjectFileTests {
 			Assert.AreEqual("",string.Join(Environment.NewLine,listProblems));
 		}
 
-		///<summary>Most queries take an empty list of clinics for no limit, so a report with a list of its own asks first whether the user has any.</summary>
+		///<summary>"All" in the clinic box of a report counts hidden clinics and what has no clinic (owner, 2026-12-27).</summary>
 		[TestMethod]
-		public void AReportWithItsOwnListOfClinics_AsksWhetherTheUserHasAny() {
-			List<string> listFiles=Directory.EnumerateFiles(Path.Combine(FixtureFolder.RepoRoot(),"OpenPmsDental"),"FormRp*.cs",SearchOption.AllDirectories)
-				.Where(x => !Regex.IsMatch(x,@"[\\/](obj|bin)[\\/]")).ToList();
-			List<string> listOwn=listFiles.Where(x => HasOwnListOfClinics(x,File.ReadAllText(x))).ToList();
-			Assert.IsTrue(listOwn.Count>10,"The reports with a list of clinics were not found: "+listOwn.Count);
-			Assert.AreEqual("",string.Join(", ",listOwn.Where(x => !File.ReadAllText(x).Contains("Clinics.HasNone(")).Select(x => Path.GetFileName(x))
-				.Where(x => !_dictRight.ContainsKey(x) && x!="FormRpPayPlans.cs")));//those of _dictRight show what has no clinic; the other wants a clinic chosen in any case
+		public void AReportsClinicBoxForSeveral_CountsHiddenClinicsInAll() {
+			List<string> listBoxes=Directory.EnumerateFiles(Path.Combine(FixtureFolder.RepoRoot(),"OpenPmsDental"),"FormRp*.designer.cs",SearchOption.AllDirectories)
+				.Where(x => !Regex.IsMatch(x,@"[\\/](obj|bin)[\\/]")).SelectMany(x => GetBoxesWithAll(x,File.ReadAllText(x)).Select(y => Path.GetFileName(x)+" "+y+" "
+					+Regex.IsMatch(File.ReadAllText(x),@"\b"+y+@"\.IsMultiSelect\s*=\s*true")+" "+Regex.IsMatch(File.ReadAllText(x),@"\b"+y+@"\.IncludeHiddenInAll\s*=\s*true"))).ToList();
+			Assert.IsTrue(listBoxes.Count(x => x.EndsWith(" True True",StringComparison.Ordinal))>8,"The clinic boxes of the reports were not found: "+string.Join(", ",listBoxes));
+			Assert.AreEqual("",string.Join(", ",listBoxes.Where(x => x.EndsWith(" True False",StringComparison.Ordinal))));
 		}
 
 		///<summary>A report with its own list of clinics and "All" beside it, that does not take the clinics of All from the shared function.</summary>
 		private static bool HasOwnListOfClinics(string file,string text) {
-			return Regex.IsMatch(file,@"[\\/]FormRp\w+\.cs$") && Regex.IsMatch(text,@"\bcheck\w*(?:All\w*Clin|Clin\w*All)\w*\.Checked") && !text.Contains("GetClinicNumsOfAll(");
+			return Regex.IsMatch(file,@"[\\/]FormRp\w+\.cs$") && Regex.IsMatch(text,@"\bcheck\w*(?:All\w*Clin|Clin\w*All)\w*\.Checked") && !Regex.IsMatch(text,@"\bClinics\.GetClinic(Num)?sOfAll\(");
 		}
 
 		private static List<string> GetBoxesWithAll(string file,string text) {

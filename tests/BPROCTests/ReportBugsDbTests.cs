@@ -639,29 +639,6 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
-		public void HiddenPaymentSplits_AllClinics_HasTheHiddenOnesToo() {
-			bool isOnBefore=PrefC.HasClinicsEnabled;
-			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
-			try {
-				Clinic clinic=ClinicT.CreateClinic(Unique("Shown "));
-				Clinic clinicHidden=ClinicT.CreateClinic(Unique("Hidden "),isHidden:true);
-				Clinics.RefreshCache();
-				List<long> listClinicNums=new List<long>();
-				List<string> listTexts=WindowRig.Run(() => {
-					using FormRpHiddenPaySplits form=new FormRpHiddenPaySplits();
-					WindowRig.Call(form,"FormRpTpPreAllocation_Load");
-					listClinicNums=form.GetClinicNumsAll();
-				});
-				Assert.AreEqual(0,listTexts.Count,string.Join(" | ",listTexts));
-				CollectionAssert.IsSubsetOf(new List<long> { 0,clinic.ClinicNum,clinicHidden.ClinicNum },listClinicNums);
-				CollectionAssert.AllItemsAreUnique(listClinicNums);
-			}
-			finally {
-				Prefs.UpdateBool(PrefName.EasyNoClinics,!isOnBefore);
-			}
-		}
-
-		[TestMethod]
 		public void ReferralAnalysis_TheHeadingSaysAllProviders_OrNamesTheChosen() {
 			ProviderT.CreateProvider(Unique("a"));
 			ProviderT.CreateProvider(Unique("b"));
@@ -841,29 +818,25 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
-		public void ProductionAndIncome_LimitedToClinicsWithoutHavingOne_AsksForAClinic() {
+		public void ProductionAndIncome_WithoutAClinicChosen_AsksForOne() {
 			Userod userodWas=Security.CurUser;
 			bool isOnBefore=PrefC.HasClinicsEnabled;
 			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
 			try {
-				Clinic clinic=ClinicT.CreateClinic(Unique("Limited "));
+				ClinicT.CreateClinic(Unique("Limited "));
 				long userGroupNum=UserGroupT.CreateUserGroup(Unique("Reports "));
 				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ReportProdIncAllProviders });
 				GroupPermissions.RefreshCache();
 				Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum },isClinicIsRestricted:true);
 				Security.CurUser=userod;
-				Assert.IsTrue(Clinics.HasNone(userod));
 				List<string> listTexts=WindowRig.Run(() => {
 					using FormRpProdInc form=new FormRpProdInc();
 					WindowRig.Call(form,"FormProduction_Load");
 					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllProv").Checked=true;
-					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllClin").Checked=true;
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllClin").Checked=false;
 					WindowRig.Call(form,"butOK_Click");
 				});
 				Assert.AreEqual("At least one clinic must be selected",string.Join(" | ",listTexts.Select(x => x.Trim().Split('.')[0])));
-				UserClinics.Insert(new UserClinic(clinic.ClinicNum,userod.UserNum));
-				UserClinics.RefreshCache();
-				Assert.IsFalse(Clinics.HasNone(userod));
 			}
 			finally {
 				Security.CurUser=userodWas;

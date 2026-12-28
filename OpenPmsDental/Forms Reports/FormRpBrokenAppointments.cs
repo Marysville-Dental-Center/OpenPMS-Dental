@@ -201,12 +201,7 @@ namespace OpenPmsDental {
 				listClinicNums=listClinicNums.Union(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum)).ToList();
 			}
 			List<long> listProvNums=new List<long>();
-			if(checkAllProvs.Checked) {
-				for(int i = 0;i<_listProviders.Count;i++) {
-					listProvNums.Add(_listProviders[i].ProvNum);
-				}
-			}
-			else {
+			if(!checkAllProvs.Checked) {//"All" is no limit: also a provider who is not in the list, and no provider
 				for(int i=0;i<listProvs.SelectedIndices.Count;i++) {
 				listProvNums.Add(_listProviders[listProvs.SelectedIndices[i]].ProvNum);
 				}

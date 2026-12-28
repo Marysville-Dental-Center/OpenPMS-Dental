@@ -40,8 +40,8 @@ namespace OpenPmsDental{
 		private void FillGrid() {
 			_fromDate = odDateRangePicker.GetDateTimeFrom();
 			_toDate = odDateRangePicker.GetDateTimeTo();
-			_listClinicNums = comboBoxClinicPicker.ListClinicNumsSelected;
-			_listClinics = Clinics.GetClinics(comboBoxClinicPicker.ListClinicNumsSelected);
+			_listClinicNums = comboBoxClinicPicker.ListClinicNumsToShow;
+			_listClinics = Clinics.GetClinics(_listClinicNums);
 			_isAllSelected = comboBoxClinicPicker.IsAllSelected;
 			_doShowPrior=checkShowPrior.Checked;
 			gridOD.BeginUpdate();

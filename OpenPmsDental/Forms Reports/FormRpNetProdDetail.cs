@@ -203,8 +203,8 @@ namespace OpenPmsDental{
 						}
 					}
 				}
-				if(checkAllClin.Checked) {//All Clinics selected; add all visible or hidden unrestricted clinics to the list
-					listClinics.AddRange(Clinics.GetAllForUserod(Security.CurUser).Where(x => !listClinics.Select(y => y.ClinicNum).Contains(x.ClinicNum)));
+				if(checkAllClin.Checked) {//every clinic of the user, hidden ones too, and what has none
+					listClinics=Clinics.GetClinicsOfAll(Security.CurUser,Lan.g(this,"Unassigned"));
 				}
 			}
 			string reportName="Provider Payroll Transactional Detailed";
@@ -295,7 +295,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(PrefC.HasClinicsEnabled) {
-				if(listClin.SelectedIndices.Count==0 && (!checkAllClin.Checked || Clinics.HasNone(Security.CurUser))) {
+				if(listClin.SelectedIndices.Count==0 && !checkAllClin.Checked) {
 					MsgBox.Show(this,"At least one clinic must be selected.");
 					return;
 				}

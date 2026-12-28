@@ -161,6 +161,7 @@ namespace OpenPmsDental{
 			// comboClinics
 			// 
 			this.comboClinics.IncludeAll = true;
+			this.comboClinics.IncludeHiddenInAll = true;
 			this.comboClinics.IncludeUnassigned = true;
 			this.comboClinics.Location = new System.Drawing.Point(559, 62);
 			this.comboClinics.Name = "comboClinics";

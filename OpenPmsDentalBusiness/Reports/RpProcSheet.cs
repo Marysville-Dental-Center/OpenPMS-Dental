@@ -47,7 +47,7 @@ namespace OpenPmsDentalBusiness {
 			if(!isAnyClinicMedical) {
 				query+="procedurelog.ToothNum,";
 			}
-			query+="procedurelog.Surf AS Area,procedurecode.Descript,provider.Abbr,";
+			query+="procedurelog.Surf AS Area,procedurecode.Descript,COALESCE(provider.Abbr,\"Unassigned\") Abbr,";
 			if(hasClinicsEnabled) {
 				query+="COALESCE(IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpProcSheet","hidden"))+")'),clinic.Abbr),\"Unassigned\") Clinic,";
 			}
@@ -59,7 +59,7 @@ namespace OpenPmsDentalBusiness {
 			query+="FROM patient "
 				+"INNER JOIN procedurelog ON procedurelog.PatNum=patient.PatNum "
 				+"INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
-				+"INNER JOIN provider ON provider.ProvNum=procedurelog.ProvNum ";
+				+"LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum ";
 			if(hasClinicsEnabled) {
 				query+="LEFT JOIN clinic ON clinic.ClinicNum=procedurelog.ClinicNum ";
 			}
@@ -96,13 +96,13 @@ namespace OpenPmsDentalBusiness {
 			bool hasClinicsEnabled)
 		{
 			Meth.NoCheckMiddleTierRole();
-			string query="SELECT procs.ItemName,procs.ProcCode,procs.Descript,COUNT(*),FORMAT(ROUND(AVG(procs.fee),2),2) $AvgFee,SUM(procs.fee) AS $TotFee "
+			string query="SELECT COALESCE(procs.ItemName,'"+POut.String(Lans.g("FormRpProcSheet","Unassigned"))+"') ItemName,procs.ProcCode,procs.Descript,COUNT(*),FORMAT(ROUND(AVG(procs.fee),2),2) $AvgFee,SUM(procs.fee) AS $TotFee "
 				+"FROM ( "
 				+"SELECT procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits) -COALESCE(SUM(claimproc.WriteOff),0) fee, "
 				+"procedurecode.ProcCode,	procedurecode.Descript,	definition.ItemName, definition.ItemOrder "
 				+"FROM procedurelog "
 				+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
-				+"INNER JOIN definition ON definition.DefNum=procedurecode.ProcCat "
+				+"LEFT JOIN definition ON definition.DefNum=procedurecode.ProcCat "
 				+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum AND claimproc.Status="+POut.Int((int)ClaimProcStatus.CapComplete)+" "
 				+"WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" ";
 			if(!hasAllProvs) {
