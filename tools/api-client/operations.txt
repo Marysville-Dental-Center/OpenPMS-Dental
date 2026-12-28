@@ -1043,6 +1043,7 @@ deleteTaskList
 moveTaskList
 archiveTaskList
 unarchiveTaskList
+listCommlogs
 getCommlog
 createCommlog
 createCommlogs

@@ -156,7 +156,7 @@ WPF ui:ComboClinic	wpf	10	0	yes	WpfControlsOD's ComboClinic (UI-4b)	WpfControlsO
 WPF ui:DatePicker	wpf	3	0	yes	WpfControlsOD's DatePicker (UI-4b)	WpfControlsOD/UI/Controls/DatePicker	
 WPF ui:Grid	wpf	84	0	yes	WpfControlsOD's Grid (UI-5)	WpfControlsOD/UI/Controls/Grid	
 WPF ui:GroupBox	wpf	88	0	yes	WpfControlsOD's GroupBox (UI-4a)	WpfControlsOD/UI/Controls/GroupBox	
-WPF ui:Label	wpf	1111	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
+WPF ui:Label	wpf	1112	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
 WPF ui:LinkLabel	wpf	8	0	yes	WpfControlsOD's LinkLabel (UI-4a)	WpfControlsOD/UI/Controls/LinkLabel	
 WPF ui:ListBox	wpf	74	0	yes	WpfControlsOD's ListBox (UI-4b)	WpfControlsOD/UI/Controls/ListBox	
 WPF ui:ListView	wpf	1	0	yes	WpfControlsOD's ListView (UI-4b)	WpfControlsOD/UI/Controls/ListView	

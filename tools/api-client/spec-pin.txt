@@ -172,8 +172,9 @@
 # To c985b66 with what a save is answered that waits for another save of the same record (409 record_busy).
 # To e265260 with the use of a computer's copy of the schedule (logScheduleCopyUse), the medical alerts for it, and the operatories of a schedule that are not open to a user who is limited to clinics (OperatoriesNotShown).
 # To bf045cb with an e-mail that may have gone although it stands as failed (IsSendInDoubt), and the answer to the question before it is sent again (Confirm of sendEmailMessage).
+# To 16b77ef with a procedure that has no status (None in the windows' answers), what a CareCredit response changes, and the birth dates of reports and files. Commlog is among the tables now, read by its list (listCommlogs).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=bf045cb05357fc22fb2e50ef1996c74446118060
+commit=16b77ef5efbeabe12270b6321a993e2f0defc3c0
 version=1.0.0-draft
-bundle-sha256=381f1ca1ba58a7d58946cfd1347222d9100301c2aeeb5ca73508198a0fde70f9
+bundle-sha256=8b64abe71c2825bd72307cf84e556a171d2884ba0d44e2c59882502974d10ecc

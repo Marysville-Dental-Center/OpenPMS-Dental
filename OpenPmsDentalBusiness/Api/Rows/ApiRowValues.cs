@@ -210,6 +210,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///it either, and it is the same unknown value on both sides of a comparison.</summary>
 		public static object? FromAnswer(ApiRowField apiRowField,JsonObject jsonObject,string operationId) {
 			if(!jsonObject.TryGetPropertyValue(apiRowField.Column.Name,out JsonNode? jsonNode)) {
+				if(ApiLeftOut.IsNoNameWhenMissing(apiRowField)) {
+					return null;
+				}
 				throw MakeInvalidAnswer(operationId,apiRowField.Column.Name);
 			}
 			try {

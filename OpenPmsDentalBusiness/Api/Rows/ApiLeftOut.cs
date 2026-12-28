@@ -34,6 +34,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			[typeof(ProgramProperty)]=new[] { nameof(ProgramProperty.IsMasked),nameof(ProgramProperty.IsHighSecurity) },
 		};
 
+		///<summary>Enums that an old row can hold a number without a name for, and that the answer then leaves out, where other tables' are null. That is known: the program's row has the enum's 0, as null gives it.</summary>
+		private static readonly Dictionary<Type,string[]> _dictColumnsNoName=new Dictionary<Type,string[]> {
+			[typeof(ProcMultiVisit)]=new[] { nameof(ProcMultiVisit.ProcStatus) },
+		};
+
 		///<summary>Tests only: other columns than those named.</summary>
 		public static Func<Type,string[]>? FuncColumnsOverride { get; set; }
 
@@ -55,6 +60,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		private static bool IsTrue(JsonNode? jsonNode) {
 			return jsonNode is JsonValue jsonValue && jsonValue.TryGetValue(out bool isTrue) && isTrue;
+		}
+
+		///<summary>Whether this column, missing in an answer, means that the row holds a number without a name.</summary>
+		public static bool IsNoNameWhenMissing(ApiRowField apiRowField) {
+			return _dictColumnsNoName.TryGetValue(apiRowField.FieldInfo.DeclaringType!,out string[]? arrayColumns) && arrayColumns.Contains(apiRowField.Column.Name,StringComparer.Ordinal);
 		}
 
 		///<summary>Whether the row came without this column, and nobody typed one since.</summary>

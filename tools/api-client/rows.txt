@@ -262,3 +262,9 @@ Clinic.IsConfirmDefault no window changes it
 Clinic.IsNewPatApptExcluded no window changes it
 ReplicationServer
 ReplicationServer.SlaveMonitor the server's own mark of its failures, never saved by a window
+
+# Read by its list only (listCommlogs, a patient's communications): what Create takes beside the columns goes with the saves of Api/Tasks.
+Commlog
+Commlog+Autosave a draft of a note that is still being written (CommlogSaves)
+Commlog+Drawn the strokes of a signature (CommlogSaves)
+Commlog+OfNewEntry the change of an entry that the window's own autosave made (CommlogSaves)
