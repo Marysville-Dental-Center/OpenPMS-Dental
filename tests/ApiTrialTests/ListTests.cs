@@ -93,6 +93,43 @@ namespace ApiTrialTests {
 			Assert.AreEqual(0,listProblems.Count,string.Join("\r\n",listProblems));
 		}
 
+		///<summary>Of two at once in Images, one may be refused whichever comes first, when they are told so. What is lost although both were told that they saved is a fault, and stays one.</summary>
+		[TestMethod]
+		public void TwoAtOnceInImages_ARefusalIsAllowed_AChangeLostWithoutAWord_IsNot() {
+			AllowedList allowedList=AllowedList.Read(RepoFile.Find("tests","ApiTrialTests","Allowed","Images.tsv"));
+			HashSet<string> hashSetRaces=Actions.ActionLists.Get("Images").Races.Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+			List<AllowedDifference> listOfRaces=allowedList.Entries.Where(x => hashSetRaces.Contains(x.Action)).ToList();
+			foreach(AllowedDifference allowedDifference in listOfRaces.Where(x => x.Kind==DifferenceKind.Said)) {
+				Assert.IsTrue(new[] { "on another computer","since it was loaded" }.Any(allowedDifference.ValueB.Contains),"Nobody is told: "+allowedDifference);
+				Assert.IsFalse(allowedDifference.ValueA.Contains('*'),"What is lost would not show: "+allowedDifference);
+			}
+			//Of these the rows alone would not show it: what is said afterwards has to.
+			foreach(string race in listOfRaces.Where(x => x.Kind==DifferenceKind.Added && x.Table=="securitylog").Select(x => x.Action).Distinct()) {
+				Assert.IsTrue(listOfRaces.Where(x => x.Action==race && x.Kind==DifferenceKind.Said).All(x => x.ValueA.Contains("Lines in the Audit Trail: #")),race);
+			}
+			int CountNotAllowed(string race,string said,string saidRouted,params Difference[] arrayDifferences) {
+				return allowedList.GetNotAllowed(race,arrayDifferences.Append(new Difference(DifferenceKind.Said,"said","1","","",said,saidRouted))).Count;
+			}
+			const string EFORM="Two save one eForm";
+			const string eFormSaved="Answers: 3; Lines in the Audit Trail: 3; Saved: True; Saved: True; Window: FrmEFormFillEdit";
+			Difference differenceLine=new Difference(DifferenceKind.Added,"securitylog","","7","","PermType=259, UserNum=6, LogDateTime=2026-12-27 23:56:35, LogText=EForm: Health history from 12/26/2026, PatNum=5, CompName=A",
+				"");
+			Assert.AreEqual(0,CountNotAllowed(EFORM,eFormSaved,"Answers: 3; Lines in the Audit Trail: 2; Message [OK]: This eForm was changed on another computer. Close it and open it again to see the change. -> OK; "
+				+"Saved: False; Saved: True; Window: FrmEFormFillEdit",differenceLine));
+			Assert.AreEqual(1,CountNotAllowed(EFORM,eFormSaved,"Answers: 3; Lines in the Audit Trail: 2; Saved: True; Saved: True; Window: FrmEFormFillEdit",differenceLine));
+			const string SPLIT="One describes a mount while another splits it";
+			const string mountGone="Not split because: ; Single: 2; The mount is there: False; The mount: gone";
+			Assert.AreEqual(0,CountNotAllowed(SPLIT,mountGone,"Not split because: ; Refused with ApiDeletedElsewhereException: This mount was deleted on another computer.; Single: 2; The mount is there: False"));
+			Assert.AreEqual(1,CountNotAllowed(SPLIT,mountGone,"Not split because: ; Single: 2; The mount is there: False"));
+			const string TURN="One describes a picture while another turns it";
+			const string bothDone="Description: One; Lines in the Audit Trail: 4; Turned: 90; Window: FrmDocInfo";
+			const string told="Message [OK]: This image was changed on another computer. Close it and open it again to see the change. -> OK; ";
+			Difference differenceTurned=new Difference(DifferenceKind.Value,"document","DegreesRotated","7","8","90","0");
+			Assert.AreEqual(0,CountNotAllowed(TURN,bothDone,"Description: One; Lines in the Audit Trail: 3; "+told+"Turned: 0; Window: FrmDocInfo",differenceTurned));
+			Assert.AreEqual(1,CountNotAllowed(TURN,bothDone,"Description: One; Lines in the Audit Trail: 4; Turned: 0; Window: FrmDocInfo",differenceTurned));
+			Assert.AreEqual(1,CountNotAllowed(TURN,bothDone,"Description: First; Lines in the Audit Trail: 3; "+told+"Turned: 0; Window: FrmDocInfo",differenceTurned),"One was refused, and the other's is lost.");
+		}
+
 		///<summary>Named beside a failure; an entry whose fault is gone fails.</summary>
 		[TestMethod]
 		public void KnownFaults_AreNamed_AndNoticedWhenGone() {

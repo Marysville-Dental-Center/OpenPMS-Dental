@@ -113,6 +113,9 @@ run in two processes.
 The direct side does them one after the other, in both orders, each on rows of its own. The routed side does them at once and must match one of the two orders in **all** rows, signals and lines of the Audit Trail (their order apart)
 and in what was said. Direct against direct both sides do them one after the other. A known fault counts here too, by the race's name and the operations that were called: the nearer order is the one that leaves less unexplained.
 
+Which of the two is refused depends on the moment, so a race needs its allowed rows for both. The row for what was said names all of it, the refusal included, and `SayAfter` says what was saved and how many lines the Audit Trail has
+(`Rows.SayLines`): then nothing is allowed that is missing although both were told that they saved.
+
 ## How it is built
 
 | Folder | What |

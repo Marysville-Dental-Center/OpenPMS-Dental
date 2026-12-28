@@ -342,19 +342,21 @@ namespace ApiTrialTests.Actions {
 		};
 
 		public static readonly TrialRace[] Races=new[] {
-			new TrialRace("Two save one sheet, each another answer",ArrangeSheet,x => SaveOver(x,"First"),x => SaveOver(x,"Second"),SaySheet) { Permission=EnumPermType.SheetEdit },
+			new TrialRace("Two save one sheet, each another answer",ArrangeSheet,x => SaveOver(x,"First"),x => SaveOver(x,"Second"),SaySheetAndLines) { Permission=EnumPermType.SheetEdit },
 			new TrialRace("One signs a sheet while the other deletes it",ArrangeSheet,x => InSheet(x,form => {
 				Sign(form,"sig1");
 				Press(form,"butOK_Click");
-			}),x => InSheet(x,form => Press(form,"butDelete_Click")),SaySheet) { User=TrialUser.Administrator,Permission=EnumPermType.SheetDelete },
+			}),x => InSheet(x,form => Press(form,"butDelete_Click")),SaySheetAndLines) { User=TrialUser.Administrator,Permission=EnumPermType.SheetDelete },
 			//No Permission: the button is on for everybody.
 			new TrialRace("Two send a sheet of one patient to the kiosk",x => {
 				ArrangeSheet(x);
 				x.Keys["other"]=NewSheet(x.Keys["patient"],description:"The other");
 			},x => InSheet(x,form => Press(form,"butToKiosk_Click")),x => InSheet(x,form => Press(form,"butToKiosk_Click"),key:"other"),
 				x => x.Say("Places in the queue",string.Join(",",Sheets.GetForPatient(x.Keys["patient"]).Select(y => (int)y.ShowInTerminal).OrderBy(y => y)))),
-			new TrialRace("Two save one eForm",ArrangeEForm,x => SaveEForm(x,"First"),x => SaveEForm(x,"Second"),
-				x => x.Say("Answers",EForms.GetEForm(x.Keys["eform"]).ListEFormFields.Count)) { Permission=EnumPermType.EFormEdit },
+			new TrialRace("Two save one eForm",ArrangeEForm,x => SaveEForm(x,"First"),x => SaveEForm(x,"Second"),x => {
+				x.Say("Answers",EForms.GetEForm(x.Keys["eform"]).ListEFormFields.Count);
+				Rows.SayLines(x);
+			}) { Permission=EnumPermType.EFormEdit },
 		};
 
 		#region Rows
@@ -426,6 +428,11 @@ namespace ApiTrialTests.Actions {
 
 		private static void ChangeEFormElsewhere(TrialContext trialContext) {
 			DataCore.NonQ("UPDATE eform SET Description='Changed elsewhere',DateTEdited=NOW()+INTERVAL 1 MINUTE WHERE EFormNum="+POut.Long(trialContext.Keys["eform"]));
+		}
+
+		private static void SaySheetAndLines(TrialContext trialContext) {
+			SaySheet(trialContext);
+			Rows.SayLines(trialContext);
 		}
 
 		private static void SaySheet(TrialContext trialContext) {

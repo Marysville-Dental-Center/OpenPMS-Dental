@@ -302,11 +302,13 @@ namespace ApiTrialTests.Actions {
 			new TrialRace("Two people describe one picture",ArrangePicture,x => Describe(x,"One"),x => Describe(x,"Two"),x => {
 				x.Say("Described",new[] { "One","Two" }.Contains(GetDocument(x).Description));
 				x.Say("Pictures",Documents.GetAllWithPat(x.Keys["patient"]).Count());
+				Rows.SayLines(x);
 			}) { Permission=EnumPermType.ImagingModule },
 			new TrialRace("One describes a picture while another turns it",ArrangePicture,x => Describe(x,"One"),x => InDocument(x,display => display.ToolBarRotateR_Click()),x => {
 				Document document=GetDocument(x);
 				x.Say("Description",document.Description);
 				x.Say("Turned",document.DegreesRotated);
+				Rows.SayLines(x);
 			}) { Permission=EnumPermType.ImagingModule },
 			new TrialRace("One deletes a picture while another moves it to another patient",ArrangePicture,DeletePicture,Move,x =>
 				x.Say("Pictures left at the first patient",Documents.GetAllWithPat(x.Keys["patient"]).Count())) { User=TrialUser.Administrator,Permission=EnumPermType.ImageDelete },

@@ -22,6 +22,12 @@ namespace ApiTrialTests.Actions {
 			return Patients.GetPat(patient.PatNum);
 		}
 
+		///<summary>After two at once: how many lines the patient has in the Audit Trail. A save that is refused writes none, and an allowed row says so; with this, such a row does not allow that a line is
+		///missing of two saves that both went through.</summary>
+		public static void SayLines(TrialContext trialContext) {
+			trialContext.Say("Lines in the Audit Trail",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+POut.Long(trialContext.Keys["patient"])));
+		}
+
 		///<summary>An operatory of the clinic.</summary>
 		public static Operatory GetOperatory() {
 			return Operatories.GetWhere(x => !x.IsHidden,true).OrderByDescending(x => x.ClinicNum==CLINIC).ThenBy(x => x.OperatoryNum).First();

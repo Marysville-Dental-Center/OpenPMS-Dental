@@ -356,6 +356,7 @@ namespace ApiTrialTests.Actions {
 				x.Say("Turned",document.DegreesRotated);
 				x.Say("In a slot",document.MountItemNum==x.Keys["slot1"]);
 				x.Say("Places",MountItems.GetItemsForMount(x.Keys["mount"]).Count);
+				Rows.SayLines(x);
 			}) { Permission=EnumPermType.ImagingModule },
 		};
 
