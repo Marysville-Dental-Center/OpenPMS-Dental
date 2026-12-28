@@ -1,0 +1,239 @@
+# READS-REPORTS: one form for the standard reports
+
+Before piece RD-8 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the program's reports read, what they have in common, and one operation that answers all of them in the place of about 50.
+Nothing is switched on by this note, and no code of a report came with it.
+
+**Compared:** the program at `2b3ad74c4` with OpenPMS-Dental-API's specification at `4a54c43`. By reading only: the service's code was not read, and nothing was run or measured. That User Query and report files end is decided ([api-reads.md, 9.1](../specs/api-reads.md#91-user-query-and-report-files-end)) and not repeated here.
+
+FRM is `Forms/FormReportsMore.cs`, FR `Forms Reports/`, RP `OpenPmsDentalBusiness/Reports/`, RC `ReportingComplex/`.
+
+**In short.** The specification has one report (`getAgingReport`, with fewer choices than the window) and the report of the ERAs. The program has 62 in its menu, 3 in accounting and 10 sources of graphs. They look different, and yet each is the same thing: **a few choices, one to four tables with typed columns, a table cut into groups by one column, and sums.** The program's own printing already knows only this form (RC).
+So one operation, **`runReport`**, is enough, with a catalogue that says for each report its choices, its tables and their columns. A new report is then an entry in the catalogue, not an operation. The program keeps layout, printing and export.
+
+# Part 1. What all of them have in common
+
+## 1. What a report is today
+
+1. **A window with choices.** The same ones come again and again: from and to, clinics and providers (each in about 30 of some 55 windows), a way to group, a text for carrier, code or description, billing types, users or kinds of adjustment. Beside these most have a few ticks of their own.
+2. **One to ten statements**, in RP. Most are sent to the report server when the practice has one. A few are not (R9).
+3. **Work in memory** in many of them: names for numbers, sums by day or provider, rows of several statements put together by date.
+4. **Tables.** FR hands them to RC `ReportComplex.AddQuery` with a title and, for each column, a heading, a width and a kind: text, date, number, whole number, yes or no, age. 43 windows work so, some of them only to print what their grid shows; the others fill a grid, or write a file or slips.
+5. **Groups.** One column by whose value the table is cut: payment type, clinic, date. The rows must come in its order.
+6. **Sums** under each column of kind number, for each group and for the table, and sums over several tables ("Total All Payments"). They are the sum of the values as they were read, not of the rounded ones that are printed.
+7. **Print, preview, export** as text or for Excel, from the tables in memory. Nothing is read again.
+
+## 2. The question: `runReport`
+
+`POST /reports/{Report}/Run`, marked as a read (`x-reads-only`). It is a POST because of the length of lists and because a carrier's or a patient's name does not belong into an address.
+
+`Report` is the name that the menu's table has (`displayreport.InternalName`), without `OD`: `AgingAR`, `Payments`, `ProcsNotBilled`. Where one name opens a window with several reports (Production and Income: daily, monthly, annual, by provider), the choice `View` says which.
+
+**The body:**
+
+| Field | |
+|---|---|
+| `DateFrom`, `DateTo`, `AsOf` | days of the practice; both ends count whole. A report says which it takes; another is 400 |
+| `ClinicNums` | 0 for "no clinic". Left out: "All" (section 5) |
+| `ProvNums` | left out: all |
+| `Text` | the carrier, code or description that is typed; "contains", as today |
+| `Options` | the report's own choices, by name: `{"Age90":true,"WriteoffBy":"ProcDate","BillingTypes":[3,7]}`. The catalogue lists names, kinds and values. An unknown one is 400, never left aside: a report without its filter looks right and is wrong |
+| `Wait` | how many seconds the caller waits for the answer, 0 to 25; left out 10 |
+
+**Why not a typed schema for each report:** 65 schemas, a new client with every new tick, and the program would turn each back into the same table. What a schema gives, the catalogue gives: the service checks against it, and the program's tests do too.
+
+## 3. The answer
+
+```json
+{
+  "RunNum": 412, "State": "Succeeded", "AsOf": "2027-01-04T09:12:00-08:00",
+  "Used": { "DateFrom": "2026-12-01", "DateTo": "2026-12-31", "ClinicNums": [0, 2, 5], "IsAllClinics": true },
+  "Tables": [ {
+    "Key": "PatientPayments",
+    "Columns": [ { "Key": "Date", "Kind": "Date" }, { "Key": "PatNum", "Kind": "Patient" }, { "Key": "Patient", "Kind": "Text" },
+      { "Key": "ProvNum", "Kind": "Provider" }, { "Key": "Amount", "Kind": "Money", "IsSum": true } ],
+    "Rows": [ ["2026-12-01", 912, "Sampleton, Alex", 3, 120.00], ["2026-12-01", 914, "Exampleson, Sam", 3, 35.50] ],
+    "Count": 2, "Sums": { "Amount": 155.50 },
+    "GroupBy": "PayType", "Groups": [ { "Value": 71, "Count": 2, "Sums": { "Amount": 155.50 } } ],
+    "RowsNext": null } ],
+  "Notes": [ "ProceduresWithoutProvider" ]
+}
+```
+
+**Columns** come with each answer, since they depend on the choices (with clinics off there is no clinic). `Kind`: `Text`, `Date`, `DateTime`, `Time`, `Money`, `Number`, `Count`, `Percent`, `YesNo`, `Age`, and one for each kind of number that points to something: `Patient`, `Provider`, `Clinic`, `Definition`, `Code`, `Carrier`, `User`, `Claim`, `Procedure`, `Appointment`, `PayPlan`, `ClaimPayment`.
+
+**Rows are lists of values** in the columns' order, not objects: a report of 20,000 rows with 12 columns would repeat each name 20,000 times. An empty value is null, never `0001-01-01`, 0 or "".
+
+**Facts, not words,** as in every answer. A number that stands in a list in memory (provider, clinic, code, definition) is that number, and the program writes its word. Names of patients, guarantors, carriers and referrals come as text beside their number: they are not in memory. With "show patient numbers in reports" the program puts the number before the name, from the column that is there anyway. A state is its code. Headings, "Unassigned", "Undefined", a day's name, the formula under a sum are the program's.
+
+**Every row says what it is about.** A dozen windows open a patient, a claim or a payment from a row; in the others staff read the name and search. With `PatNum` and the record's own number in each row, every report can do it.
+
+**Sums** are the service's, over all rows, whatever is sent of them, and by the rule of today: values are added as they are stored and rounded once, at the end. The program adds up only what is a sum of sums. Nobody else computes a figure of a report. Where rows are printed with two decimals, their sum by hand can differ by a cent from the sum shown; that is so today.
+
+**Order.** The catalogue says it for each report, ending with a key, so that two runs over the same data are the same to the row. Today a few reports have no order at all, and most have none among equal dates (R6). Rows of one group stand together. A reader's own order (a click on a heading) is the program's, over all rows.
+
+**How many.** At most 5,000 rows of a table in one answer, all tables together at most 20,000 values. `RowsNext` brings the rest: `GET /reports/runs/{RunNum}/Rows` with `Table` and `After`. The program fetches them all before it prints; a preview shows the first ones at once. A report has no upper limit, but a run of more than 200,000 rows fails as `too_large` with the count: that is an export, not something that is read.
+
+**One moment.** All rows and sums of an answer are made from the same reading, so they always agree with each other. With portions (section 4) a change can fall between two of them; it can then be in the one and not in the other, but never make a sum that is not that of the rows.
+
+## 4. Long reports: a run
+
+Every report is a run, and most are done before anybody sees that:
+
+- Finished within `Wait`: the answer is there with the first call.
+- Else `State` is `Running` with `Done` and `Total` (portions), or `Queued` when all connections for reports are busy, with how many are before it. `GET /reports/runs/{RunNum}` with `Wait` asks again; `POST /reports/runs/{RunNum}/Cancel` ends it, in the database too.
+- The states are those of the other runs (`WorkflowRunState`): at the end `Succeeded`, `Cancelled` or `Failed`, this with a `Code`: `timed_out` (with the proposal to take a shorter period), `too_large`, `report_failed`. A reason never quotes the database.
+
+**What is kept.** The result stays 30 minutes at the service for its caller alone, for the other pages, a second print and an export. It is not written into the database. After that, or when the service was started again, 404 `run_gone`; the program runs the report again without asking. The same user's same question while a run goes on joins it.
+
+**Portions** ([5.4 of api-reads.md](../specs/api-reads.md#54-one-long-read-must-not-stop-the-office)). The catalogue says how a report is cut:
+
+| Cut by | For | |
+|---|---|---|
+| `Family` | aging, insurance aging, custom aging, unearned income, payment plans, overpaid, uncollected | a range of guarantors; never within a family |
+| `Day` | production and income, payments, procedures, write-offs, adjustments, appointments | a range of days; a sum by month is added up afterwards |
+| `None` | lists from setup, small tables | one statement, with the time limit |
+
+Where the practice has a copy of the database, all reports read there; the service's setting. The answer says so (`Used.IsCopy`) with the copy's delay, as a payment of a minute ago may be missing.
+
+## 5. Who sees what
+
+Three rules, those of today's windows. The service checks them for each run:
+
+- **The report:** `Reports` for this very entry of the menu (`GroupPermissions` with the entry's number). For production and income also `ReportProdInc`. The raw ones ask for `UserQuery` in the menu; the name stays for them.
+- **Providers:** without `ReportDailyAllProviders` (Adjustments, Payments, Procedures, Production by Procedure, Write-offs) or `ReportProdIncAllProviders` (production and income, payroll, goal) only the user's own provider; for production and income also those of the same name. `ProvNums` left out means these, another one is 403, and a user without a provider has no such report.
+  For everybody else it means every provider, also those that are hidden or hidden in reports, though the window's list does not show them; and production and income has "Unearned" as a provider of its own.
+- **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. In about half of the reports "All" is still the clinics without the rows of none; that waits for the owner's word (R1).
+
+**Social Security numbers** stand in one standard report (Capitation Utilization) and among the fields of the raw ones. They follow the rule of all other answers: masked unless the user may see them.
+
+**The Audit Trail** has a line for each report. Today it is written when the window is closed, whether the report was run or not, once for five runs, and with the choices of none. The service writes it with the run: the words of today, and the period (R3).
+
+## 6. The catalogue: `listReportDefinitions`
+
+`GET /reports`: for each report its name, permission, the common fields that it takes with today's defaults, its options (name, kind, values, default), its tables with all columns that can come, its groups, its order, how it is cut. The same for every practice and user.
+
+The program does not read it when it runs. It is **for the tests**: every window's choices and headings are compared with it, so a heading without a column, or a choice that nobody takes, fails there and not at a practice. And it is what the 65 reports are written down in, one entry each, instead of 65 descriptions.
+
+**What is offered in the menu** stays with `listDisplayReports`.
+
+## 7. What the program does with it
+
+One piece reads all: `ReportRun` asks, shows progress with Cancel, fetches the pages and gives typed tables.
+
+- `ReportComplex.AddQuery` gets a table of the answer in place of a `DataTable`; `AddColumn` names the column's key beside heading and width; groups and sums are taken from the answer. Titles come from `Used`, so what is printed is what was asked.
+- The windows with a grid fill it from the same table; their menus use the numbers in the row.
+- Export writes the same headings and the same number formats as today. A test compares the file before and after for each report.
+- Refresh runs it again. **No report makes itself new:** it shows its `AsOf`. There are no `x-changed-by` and no events for the form; the window of work lists says after its own save what has changed (section 9).
+
+# Part 2. The reports
+
+"Form" is `runReport` as above. The tables are those of today; so are the names of the options where a window has them.
+
+## 8. Reports that are read and printed
+
+| Report | Its own choices | Tables, groups | Cut |
+|---|---|---|---|
+| Production and Income: daily, monthly, annual, by provider | `View`, write-offs by (`WriteoffBy`), unearned money, clinic of each row, breakdown by clinic | rows; totals by clinic; group clinic. Daily rows are single records and get their numbers | Day |
+| Provider Payroll, summary and detailed | `IsDetailed` | one | Day |
+| Net Production Detail | snapshot for today | one | Day |
+| Monthly Production Goal | write-offs by | rows, totals; group clinic | Day |
+| Adjustments | types | one | Day |
+| Payments | types of insurance and of patients' payments, claim payment groups, by patient, by provider, unearned, hidden unearned, merchant fees | insurance, patients, online; group payment type | Day |
+| Procedures; Production by Procedure | code | one; one by code | Day |
+| Write-offs | write-offs by | one | Day |
+| Aging of A/R | by family or patient, age, negative and zero balances, write-offs, billing types, bad address, no billing address, as of a day | one | Family |
+| Insurance Aging | the same, carrier, group | one | Family |
+| Capitation Utilization; Finance Charges; PPO Write-offs | carrier; billing types; single or by carrier | one each | Day |
+| Payment Plans | kind, without finished ones, family balance | plans, totals; group clinic | Family |
+| Receivables Breakdown | write-offs by | one row for each day | Day |
+| Unearned Income | `View`: allocation, net, line items, accounts; types; zero ones | one | Family |
+| Insurance Overpaid | by procedure | one | Family |
+| Presented Treatment Production; Treatment Presentation Statistics | users, first or last presenter, gross or net, detailed | one | Day |
+| Insurance Payment Plans Past Due | days past due, provider | one | None |
+| Active Patients; New Patients; Referral Analysis | billing types, states; without production, address | one; group clinic | Day |
+| Appointments; Web Sched Appointments; Broken Appointments | kinds, states, confirmation, by date of visit or of entry; by procedure, adjustment or state | one; group clinic | Day |
+| Birthdays; Insurance Plans; Discount Plans; Prescriptions; Procedure Codes; Hidden Payment Splits; Patient Notes | text; fee schedule, by category, blanks | one each | None |
+| Dental Sealant Measure; UDS+ | year; codes | measure and totals; visits | Day |
+| Balance Sheet, General Ledger, Profit and Loss | | by kind of account; group account | None |
+
+`getAgingReport` stays for its present callers. It has neither the choices nor the columns of the window, so the program does not use it.
+
+**Receivables Breakdown** asks ten times today, each time for one part of the same days. **Birthdays** is read twice, for the count and for the report. As one run each is one question.
+
+## 9. Work lists
+
+These are windows in which staff work row by row. They use the same form for their rows. What is done from them is other operations, and most are there:
+
+| Window | What a row needs beyond its columns | What is done |
+|---|---|---|
+| Outstanding Insurance Claims | `ClaimNum`; the tracking state, its error, who works on it; how long a state hides the claim | `getClaimEdit`; `updateClaimsCustomTracking`, `assignClaimTrackings` |
+| Claims Not Sent; Insurance Pending Supplementals | `ClaimNum` | `getClaimEdit` |
+| Unfinalized Insurance Payments | `ClaimNum` or `ClaimPaymentNum`, how many patients | `getClaimPaymentEdit`, finalize, delete |
+| Procedures Not Billed to Insurance | `ProcNum`, provider, place of service, plan, whether a primary or secondary claim is there, visits of several days | claims are made for the chosen rows (`createClaimsFromProcedures`) |
+| Incomplete Procedure Notes; Procedures; Procedures Overpaid; Patient Portion Uncollected; Payment Plans Overcharged | `ProcNum` or `PayPlanNum` | go to Chart or Account |
+| Treatment Finder | insurance maximum, used, pending, left; address, e-mail and whether contact is wanted | letters, labels, file, go to |
+| Custom Aging | the balances, and what the chosen kinds of entry make of them | go to Account |
+| Referred Procedure Tracking | `RefAttachNum` | the referral's window |
+
+**After a save** the program runs the report again for the patient of the row alone: `PatNums` beside the other choices, which only these take. A list with 800 rows is not read again because one claim was sent. The rows that are gone or changed are put in their place; the sums come with a Refresh.
+
+## 10. The raw ones
+
+Patients - Raw, Referrals - Raw, the buttons "Report" of the recall and the confirmation list, and the raw data of public health. Staff choose fields and conditions, and the window writes SQL from them. In the form:
+
+- `Options.Fields`: names from the catalogue's list, which is the window's list of today. The columns come in the order chosen.
+- `Options.Where`: up to 20 conditions, each a field, one of the comparisons that the catalogue has for its kind, and a value. All must hold, as today.
+- Recall and confirmation: the numbers of the rows on the screen (`RecallNums`, `AptNums`, up to 1,000).
+
+No text of anybody becomes part of a statement. The window that shows them (`FormQuery` without its box for SQL) takes the table of the form.
+
+## 11. Not in the form
+
+| | Why |
+|---|---|
+| ERAs Automatically Processed | there: `getEraAutoProcessedReport` |
+| Service Date View | there: `getAccountServiceDateView` |
+| Supply usage | there: `getSupplyUsageReport` |
+| Shared e-mail addresses | a rule's list, with its own reading |
+| Routing Slips | the report is only the list of appointments of a day (the form, `AptNum` in the rows, or the schedule in memory); each slip is a sheet with its own reading |
+| Labels, birthday cards | the rows of Birthdays, or a list of patients by name, billing type and carrier: `Labels` in the form; the program prints |
+| Eligibility File, Encounter File (public health of one state) | the form gives the rows, the program writes the file with its fixed lengths |
+| The daily sheet that is printed or saved by itself | the rows of the schedule; READS-APPT |
+
+## 12. Graphic reports
+
+Ten sources, each a statement with sums by day, provider and clinic (completed procedures, write-offs, adjustments, payments of patients and of insurance, broken appointments by three ways, new patients, A/R by month). The program draws and groups them by itself, so a change of the picture asks nothing.
+
+**In the form,** as `Graph.CompletedProcs` and so on, with days, provider, clinic and sums. The analytics part has metrics of nearly the same names, but by its own definitions (net production, net of transfers and refunds), and the picture would change its figures. Recommended: the form now; whether the graphs should go to the metrics is for the owner, with both figures side by side (R2).
+
+**A/R by month** is worked out month by month and kept in `dashboardar`; opening the graph writes the missing months. The service makes them at night, as it does the snapshots, and the graph only reads.
+
+**Who sees them:** `GraphicalReports`; the clinics and providers of section 5.
+
+# Part 3. For the service
+
+The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, with our recommendation; **CLOSE (API)** the service adds it; **CLOSE (program)** the program adapts.
+
+| | What | Verdict |
+|---|---|---|
+| R1 | **"All" clinics in the reports that show a limited user no row without a clinic** (26 windows): the rule of 2026-12-27, as for the lists? It changes totals. Recommended: yes, for all at once, by one function | OWNER |
+| R2 | **Graphic reports:** their own sums, as today, or the metrics of the analytics part. Recommended: as today for the move, then compared | OWNER |
+| R3 | **The line in the Audit Trail** with each run and its period, not when the window closes | CLOSE (API) |
+| R4 | **`runReport`** with run, pages, cancel (sections 2 to 4), and **`listReportDefinitions`** (section 6). the states as in the other runs | CLOSE (API) |
+| R5 | **Rights by one function** for all runs (section 5): the entry of the menu, own provider, clinics, masks | CLOSE (API) |
+| R6 | **An order for every report,** ending with a key. Without any today: Capitation, Dental Sealant Measure, Unfinalized Insurance Payments | CLOSE (API) |
+| R7 | **`PatNums`** for the work lists, for one row after a save | CLOSE (API) |
+| R8 | **`ReportRun`, `ReportComplex` with typed columns,** the grids from the same table, a test that compares the export of each report before and after | CLOSE (program) |
+| R9 | **All reports on the copy of the database,** where there is one. Not there today: Outstanding Insurance Claims, Procedures Not Billed, Treatment Finder, Custom Aging, Hidden Payment Splits, and parts of Birthdays and Procedures Overpaid | CLOSE (API) |
+| R10 | **The raw reports** by fields and conditions from fixed lists (section 10) | CLOSE (API) |
+| R11 | **`dashboardar`** made at night, not by opening a graph | CLOSE (API) |
+
+**In what order.** First the form with three reports that have everything: Payments (three tables, groups, sums over tables), Aging of A/R (many rows, cut by family) and Outstanding Insurance Claims (a work list). When these hold, the others are entries in the catalogue. Then production and income, whose rules are the longest (RP `RpProdInc`, 2,700 lines) and by which practices close their months. The raw ones and the graphs last.
+
+**The proof** is that of the plan (10 in api-reads.md): both ways over the same data, every value and every sum, to the cent, with clinics on and off, for a user who is limited and one who is not. For each report the exported file is the same, but for the order among equal rows.
+
+**To measure** on the trial's data: Aging of A/R for all families; Production and Income for a year; Payments for a year; each with 30 clients that read and save beside it. The goals: no save waits for longer than one portion, and a day's or a month's report is there with the first call.
+
+# Part 4. Not read
+
+The service's code; the statements of the reports one by one, their rules for write-offs, and the figures of the graphs: each is compared when its entry is written. The daily summary and other mails of the service; letter merge, whose reading is specified (`getLetterMergeData`); plug-ins' reports; the central management tool's own calls of these reports.
