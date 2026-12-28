@@ -225,8 +225,16 @@ namespace OpenPmsDentalBusiness {
 			return listTpRows;
 		}
 
+		///<summary>The same procedures (the same objects, the Canadian labs too) in the order in which they use up the maximums: by the plan's priorities,
+		///then by tooth if the preference TreatPlanSortByTooth says so. The list passed in stays as it is.</summary>
+		private static List<Procedure> GetProceduresInEstimateOrder(List<Procedure> listProcedures,List<TreatPlanAttach> listTreatPlanAttaches) {
+			Dictionary<long,Procedure> dictionaryProcedures=listProcedures.ToDictionary(x => x.ProcNum);
+			return Procedures.SortListByTreatPlanPriority(listProcedures.ToList(),listTreatPlanAttaches).Select(x => dictionaryProcedures[x.ProcNum]).ToList();//it copies the labs
+		}
+
 		///<summary>Gets the active treatment plan as a list of ProcTP.  
-		///Uses the static variable 'PrefC.IsTreatPlanSortByTooth' to determine if procedures should be sorted by tooth order.</summary>
+		///The rows are in the order of _loadActiveTPData.listProcForTP. The estimates and the discount plan's amounts go by the preference
+		///TreatPlanSortByTooth, whatever the rows' order.</summary>
 		public static List<TpRow> GetActiveTpPlanTpRows(bool showMaxDeductions,bool showDiscounts,bool showSubTotals,bool showTotals,TreatPlan treatPlan,Patient PatientCur,DateTime dateTimeTP,LoadActiveTPData _loadActiveTPData, List<InsPlan> _listInsPlans,
 			List<Benefit> _listBenefits,List<PatPlan> _listPatPlans,List<SubstitutionLink> _listSubstitutionLinks,List<InsSub> _listInsSubs, DiscountPlanSub discountPlanSub, 
 			DiscountPlan discountPlan, List<Procedure> _listProcedures, ref List<ClaimProc> _listClaimProcs,List<ClaimProcHist> _listClaimProcHists,bool doProritizeTotals=false) 
@@ -234,7 +242,10 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			List<TpRow> listTpRows=new List<TpRow>();
 			List<TreatPlanAttach> listTreatPlanAttaches=_loadActiveTPData.ListTreatPlanAttaches;
-			List<Procedure> listProceduresForTPs=_loadActiveTPData.listProcForTP;
+			List<Procedure> listProceduresForTPs=_loadActiveTPData.listProcForTP;//in the order of the rows
+			//The order in which the procedures use up the maximums: the practice's preference, whatever the rows' order (the Sort tab, a printed plan).
+			//These amounts are stored and are the same on every computer (owner, 2026-12-27).
+			List<Procedure> listProceduresEstimated=GetProceduresInEstimateOrder(listProceduresForTPs,listTreatPlanAttaches);
 			List<Appointment> listAppointments=Appointments.GetAppointmentsForProcs(_listProcedures);
 			Lookup<FeeKey2,Fee> lookupFees=null;
 			if(_loadActiveTPData.ListFees!=null){
@@ -273,34 +284,34 @@ namespace OpenPmsDentalBusiness {
 			TpEstimateDates tpEstimateDates=new TpEstimateDates(listAppointments,
 				PrefC.GetBool(PrefName.InsChecksFrequency) ? dateTimeTP : DateTime.Today,PatientCur);
 			if(PrefC.GetBool(PrefName.InsChecksFrequency)) {
-				for(int i=0;i<listProceduresForTPs.Count;i++) {
-					listProceduresForTPs[i].ProcDate=tpEstimateDates.GetDateAsOf(listProceduresForTPs[i]);
-					if(listProceduresForTPs[i].ProcNumLab!=0){
+				for(int i=0;i<listProceduresEstimated.Count;i++) {
+					listProceduresEstimated[i].ProcDate=tpEstimateDates.GetDateAsOf(listProceduresEstimated[i]);
+					if(listProceduresEstimated[i].ProcNumLab!=0){
 							//Lab fees will be calculated and added to looplist when its parent is calculated.
 							continue;
 					}
-					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
+					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==listProceduresEstimated[i].ProcNum);
 					if(orthoProcLink!=null) { 
 						long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 						orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
 						orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 						listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 					}
-					using(Procedures.ScopeCoverageEndCheck(tpEstimateDates.IsOnScheduledAppointment(listProceduresForTPs[i]))) {
-						Procedures.ComputeEstimates(listProceduresForTPs[i],PatientCur.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,
+					using(Procedures.ScopeCoverageEndCheck(tpEstimateDates.IsOnScheduledAppointment(listProceduresEstimated[i]))) {
+						Procedures.ComputeEstimates(listProceduresEstimated[i],PatientCur.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,
 							_listClaimProcHists,listClaimProcHistsLoops,false,
-							tpEstimateDates.GetPatientAge(listProceduresForTPs[i]),_listInsSubs,
+							tpEstimateDates.GetPatientAge(listProceduresEstimated[i]),_listInsSubs,
 							null,false,true,_listSubstitutionLinks,false,
 							_loadActiveTPData.ListFees,lookupFees,
 							orthoProcLink,orthoCase,orthoSchedule,listOrthoProcLinksForOrthoCase,_loadActiveTPData.BlueBookEstimateData);
 					}
 					//then, add this information to loopList so that the next procedure is aware of it.
-					List<ClaimProcHist> listClaimProcHistsToAdd = ClaimProcs.GetHistForProc(_listClaimProcs,listProceduresForTPs[i],listProceduresForTPs[i].CodeNum);
-					tpEstimateDates.SetLoopDates(listClaimProcHistsToAdd,listProceduresForTPs[i]);
+					List<ClaimProcHist> listClaimProcHistsToAdd = ClaimProcs.GetHistForProc(_listClaimProcs,listProceduresEstimated[i],listProceduresEstimated[i].CodeNum);
+					tpEstimateDates.SetLoopDates(listClaimProcHistsToAdd,listProceduresEstimated[i]);
 					listClaimProcHistsLoops.AddRange(listClaimProcHistsToAdd);
 				}
 				if(Api.ApiClaims.IsClaimsAreaServed()) {//without the API the labs' rows are changed in the list
-					SyncCanadianLabs(_listClaimProcs,listProceduresForTPs);
+					SyncCanadianLabs(_listClaimProcs,listProceduresEstimated);
 				}
 				//We don't want to save the claimprocs if it's a date other than DateTime.Today, since they are calculated using modified date information.
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
@@ -311,7 +322,7 @@ namespace OpenPmsDentalBusiness {
 					//CLAIMS-MOVE-12 (F21): this branch computes every procedure as of its date (ProcDate set above) with useProcDateOnProc.
 					bool isServed=ClaimsOutsideRouted.IsServedNow();
 					if(isServed) {
-						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
+						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresEstimated,
 							x => tpEstimateDates.GetDateAsOf(x),useProcDateOnProc:true);
 					}
 					if(!isServed) {
@@ -320,12 +331,12 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else { 
-				for(int i=0;i<listProceduresForTPs.Count;i++) {
-					if(listProceduresForTPs[i].ProcNumLab!=0){
+				for(int i=0;i<listProceduresEstimated.Count;i++) {
+					if(listProceduresEstimated[i].ProcNumLab!=0){
 							//Lab fees will be calculated and added to looplist when its parent is calculated.
 							continue;
 					}
-					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
+					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==listProceduresEstimated[i].ProcNum);
 					if(orthoProcLink!=null) { 
 						long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 						orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
@@ -333,24 +344,24 @@ namespace OpenPmsDentalBusiness {
 						listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 					}
 					//A scheduled procedure is estimated through a copy dated as of its appointment; procedure dates are not changed here.
-					Procedure procedureEst=tpEstimateDates.GetProcedureForEstimate(listProceduresForTPs[i]);
-					bool isScheduled=tpEstimateDates.IsOnScheduledAppointment(listProceduresForTPs[i]);
+					Procedure procedureEst=tpEstimateDates.GetProcedureForEstimate(listProceduresEstimated[i]);
+					bool isScheduled=tpEstimateDates.IsOnScheduledAppointment(listProceduresEstimated[i]);
 					using(Procedures.ScopeCoverageEndCheck(isScheduled)) {
 						Procedures.ComputeEstimates(procedureEst,PatientCur.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,_listClaimProcHists,listClaimProcHistsLoops
-							,false,tpEstimateDates.GetPatientAge(listProceduresForTPs[i]),_listInsSubs,
+							,false,tpEstimateDates.GetPatientAge(listProceduresEstimated[i]),_listInsSubs,
 							useProcDateOnProc:isScheduled,
 							listSubstLinks:_listSubstitutionLinks,lookupFees:lookupFees,
 							orthoProcLink:orthoProcLink,orthoCase:orthoCase,orthoSchedule:orthoSchedule,listOrthoProcLinksForOrthoCase:listOrthoProcLinksForOrthoCase,
 							blueBookEstimateData:_loadActiveTPData.BlueBookEstimateData);
 					}
-					tpEstimateDates.FinishEstimate(listProceduresForTPs[i],procedureEst,_listClaimProcs);
+					tpEstimateDates.FinishEstimate(listProceduresEstimated[i],procedureEst,_listClaimProcs);
 					//then, add this information to loopList so that the next procedure is aware of it.
-					List<ClaimProcHist> listClaimProcHistsToAdd=ClaimProcs.GetHistForProc(_listClaimProcs,listProceduresForTPs[i],listProceduresForTPs[i].CodeNum);
-					tpEstimateDates.SetLoopDates(listClaimProcHistsToAdd,listProceduresForTPs[i]);
+					List<ClaimProcHist> listClaimProcHistsToAdd=ClaimProcs.GetHistForProc(_listClaimProcs,listProceduresEstimated[i],listProceduresEstimated[i].CodeNum);
+					tpEstimateDates.SetLoopDates(listClaimProcHistsToAdd,listProceduresEstimated[i]);
 					listClaimProcHistsLoops.AddRange(listClaimProcHistsToAdd);
 				}
 				if(Api.ApiClaims.IsClaimsAreaServed()) {//without the API the labs' rows are changed in the list
-					SyncCanadianLabs(_listClaimProcs,listProceduresForTPs);
+					SyncCanadianLabs(_listClaimProcs,listProceduresEstimated);
 				}
 				//We don't want to save the claimprocs if it's a date other than DateTime.Today, since they are calculated using modified date information.
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
@@ -360,7 +371,7 @@ namespace OpenPmsDentalBusiness {
 					//CLAIMS-MOVE-12 (F6): a failure is shown and the module goes on (IsServedNow: the API not answering counts as served).
 					bool isServed=ClaimsOutsideRouted.IsServedNow();
 					if(isServed) {
-						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
+						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresEstimated,
 							x => tpEstimateDates.IsOnScheduledAppointment(x) ? tpEstimateDates.GetDateAsOf(x) : (DateTime?)null);
 					}
 					if(!isServed) {
@@ -385,7 +396,7 @@ namespace OpenPmsDentalBusiness {
 			List<ProcTP> listProcTPsRetVals=new List<ProcTP>();
 			List<DiscountPlanProc> listDiscountPlanProcs=new List<DiscountPlanProc>();
 			if(discountPlanSub!=null && !listProceduresForTPs.IsNullOrEmpty()) {
-				listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(listProceduresForTPs,discountPlanSub:discountPlanSub,discountPlan:discountPlan);
+				listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(listProceduresEstimated,discountPlanSub:discountPlanSub,discountPlan:discountPlan);
 			}
 			List<long> listCodeNums=listProceduresForTPs.Select(x => x.CodeNum).Distinct().ToList(); //List of all CodeNums in the treatmentplan
 			List<InsPlanPreference> listInsPlanPreferences=InsPlanPreferences.GetManyForFKeys(listCodeNums,InsPlanPrefFKeyType.ProcCodeNoBillIns,insPlanPrimary);

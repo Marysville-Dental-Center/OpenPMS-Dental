@@ -2483,7 +2483,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>No longer used</summary>
 		TreatPlanShowGraphics,
 		TreatPlanShowIns,
-		///<summary>This preference merely defines what FormOpenDental.IsTreatPlanSortByTooth is on startup.
+		///<summary>The order in which the procedures of a treatment plan use up the maximums, on every computer (owner, 2026-12-27), and what
+		///FormOpenDental.IsTreatPlanSortByTooth, the order of the rows, is on startup.
 		///When true, procedures in the treatment plan module sort by priority, date, toothnum, surface, then PK. 
 		///When false, does not sort by toothnum or surface. True by default to preserve old behavior.</summary>
 		TreatPlanSortByTooth,

@@ -478,8 +478,8 @@ namespace OpenPmsDental{
 			if(doRefreshData || _listProcedures==null) {
 				_listProcedures=Procedures.Refresh(PatientCur.PatNum);
 			}
-			_listProceduresTP=Procedures.SortListByTreatPlanPriority(_listProcedures.FindAll(x => x.ProcStatus==ProcStat.TP || x.ProcStatus==ProcStat.TPi)
-				,PrefC.IsTreatPlanSortByTooth);//sorted by priority, then (conditionally) toothnum
+			_listProceduresTP=Procedures.SortListByTreatPlanPriority(_listProcedures.FindAll(x => x.ProcStatus==ProcStat.TP || x.ProcStatus==ProcStat.TPi));
+			//sorted by priority, then by tooth if the preference says so: the order in which estimates use up the maximums, not the rows' (the Sort tab)
 			//_listTPCurrent=TreatPlans.Refresh(PatCur.PatNum,new[] {TreatPlanStatus.Active,TreatPlanStatus.Inactive});
 			if(doRefreshData || _listTreatPlans==null) {
 				_listTreatPlans=TreatPlans.GetAllForPat(PatientCur.PatNum);

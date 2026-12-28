@@ -391,7 +391,7 @@ The service's column is as it was before `Rows`; without them it now does these 
 |---|---|---|
 | Amounts | the stored estimates, always with maximums and deductibles | the screen's: "Use Ins Max and Deduct" off takes `BaseEst` and drops the estimate notes; the date picker may show another day |
 | Rounding to the cent | `estimates::round2`: a tie goes to the even cent | half away from zero (section 2): 61.725 is saved 61.73, not 61.72 |
-| Order | preference `TreatPlanSortByTooth` | the workstation's own choice (Sort tab), which starts from the preference |
+| Order | preference `TreatPlanSortByTooth` | the same for the amounts since 2026-12-27; the workstation's own choice (Sort tab), which starts from the preference, moves the rows only ([READS-TP](../port-notes/READS-TP.md), 1.6) |
 | Discount plan | the stored `DiscountPlanAmt` | computed in the plan's order; the row ends ` - Frequency Limitation` or ` - Over Annual Max` |
 | Frequency reason | missing | ` - <reason>` from `TpFrequencyReason` (`TreatmentPlanModules.FrequencyReason.cs`), for a patient without a discount plan |
 | "Estimated as of" | status Scheduled only; also for a past appointment | none for a past appointment (estimated as of today); the old ASAP status counts; compared with the picker's date |

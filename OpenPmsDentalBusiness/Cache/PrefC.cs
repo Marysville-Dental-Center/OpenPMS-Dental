@@ -506,7 +506,8 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ("UPDATE preference SET ValueString='"+POut.String(newValue??"")+"' WHERE PrefName='"+POut.String(prefName)+"'");
 		}
 		
-		///<summary>Static variable used to always reflect FormOpenDental.IsTreatPlanSortByTooth.  
+		///<summary>Static variable used to always reflect FormOpenDental.IsTreatPlanSortByTooth: the order of the rows in the Treatment Plan module.
+		///Estimates go by the preference TreatPlanSortByTooth, never by this.
 		///This setter should only be called in FormOpenDental.IsTreatPlanSortByTooth.  
 		///This getter should only be called from the Client side when used with MiddleTier.</summary>
 		public static bool IsTreatPlanSortByTooth {

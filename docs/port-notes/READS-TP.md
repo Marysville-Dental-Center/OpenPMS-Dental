@@ -139,7 +139,7 @@ The program loads the rows of all saved plans with every patient. **Proposed:** 
    the new year's maximum beside the old year's deductible. *All of it as of `AsOf`.*
 2. **BUG. The discount plan's box** goes by the computer's clock and not by the date, and it is empty **on the last day** of the subscription: it compares the time of day with the date (`DateTime.Now>dateTerm`), while the amounts of the rows count that day. *As of `AsOf`, last day included.*
 3. **Decided. The stored estimates depend on the computer that showed the plan last.** The Sort tab changes the order in which the procedures use up the maximum, and the estimates are stored in that order. Near the maximum two computers store different amounts for the same procedures, and the schedule's patient portion follows.
-   *The amounts, shown and stored, go by the practice's preference `TreatPlanSortByTooth`; the Sort tab only moves the rows* (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). So it is no parameter, and changing it asks nothing.
+   *The amounts, shown and stored, go by the practice's preference `TreatPlanSortByTooth`; the Sort tab only moves the rows* (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). So it is no parameter, and changing it asks nothing. Done in the program too (`TreatmentPlanModules.GetActiveTpPlanTpRows`): the rows keep their own order, and every estimate and discount plan amount is worked out in the preference's, also when a plan is printed, which lists the procedures as entered.
 4. **CLOSE (program). A row's estimate is shown even where storing failed.** Kept: the module shows the figures with the reason.
 5. **CLOSE (API). `getPatientInsuranceSummary` is not the box:** it has no family amounts, no family deductible, and by its description "paid on received claims" without the claims of the family where the maximum is the family's. The box's figures come by the program's rule (1.7).
 
@@ -287,7 +287,7 @@ The number of patients counts subscriptions, whatever their dates, without delet
 # Part 4. Our faults, which go with the move
 
 1. 1.6, 1 and 2: the boxes' dates; 1.8: "Unknown" for a carrier that is known.
-2. **The Sort tab does not reach Edit Procedure:** after a click on it the list for the loop (CT 1196) keeps the former order until the module is refreshed. The service works it out from the order that is shown.
+2. **Fixed. The Sort tab and Edit Procedure:** the list for the loop (CT 1196) and Update Fees go by the preference, as the stored estimates do (1.6, 3).
 3. **Refresh and leaving the date box** read the patient's discount subscription again and not its plan (CT 505): after a colleague changed it, the rows and the box go by the new subscription with the former plan, or none, until the whole module is read.
 4. **A saved row is stored over a colleague's change** (2.2).
 

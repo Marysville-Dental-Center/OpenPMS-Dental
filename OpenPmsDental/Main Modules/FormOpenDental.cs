@@ -315,7 +315,8 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>Loads this value from PrefName.TreatPlanSortByTooth on startup.  The user can change this value without changing the pref from the treatplan module.</summary>
+		///<summary>Loads this value from PrefName.TreatPlanSortByTooth on startup.  The user can change this value without changing the pref from the treatplan module.
+		///It moves the rows only: the estimates go by the preference.</summary>
 		[Browsable(false)]
 		public static bool IsTreatPlanSortByTooth {
 			get {
