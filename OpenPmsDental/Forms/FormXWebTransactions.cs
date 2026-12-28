@@ -73,7 +73,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				//Send an empty list of clinics to get all transactions
+				listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//empty: every transaction
 			}
 			DateTime dateFrom=PIn.Date(textDateFrom.Text);
 			DateTime dateTo=PIn.Date(textDateTo.Text);

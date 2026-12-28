@@ -65,7 +65,8 @@ namespace OpenPmsDental {
 				listTemplates=PayPlanTemplates.GetMany(comboBoxClinic.ClinicNumSelected);//Gets a list of all templates using the clinicNum from the DB.
 			}
 			else {
-				listTemplates=PayPlanTemplates.GetAll();//Gets a list of all templates from the DB.
+				List<long> listClinicNums=comboBoxClinic.ListClinicNumsLimit;
+				listTemplates=PayPlanTemplates.GetAll().FindAll(x => listClinicNums.Count==0 || listClinicNums.Contains(x.ClinicNum));
 			}
 			for(int i=0;i<listTemplates.Count;i++) {
 				if(listTemplates[i].IsHidden && !checkShowHidden.Checked) {

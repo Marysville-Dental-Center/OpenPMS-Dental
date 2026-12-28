@@ -238,7 +238,7 @@ namespace OpenPmsDentalBusiness{
 				.FindAll(x=> x.ClaimStatus.In("U","H") && x.ClaimType==claimType);
 		}
 
-		///<summary></summary>
+		///<summary>Payments of claims that are not on an insurance check yet, for the clinics that the user may see, and claims without one.</summary>
 		public static List<ClaimPaySplit> GetInsPayNotAttachedForFixTool() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimPaySplit>>(MethodBase.GetCurrentMethod());
@@ -256,6 +256,7 @@ namespace OpenPmsDentalBusiness{
 				+" AND (claimproc.Status = '1' OR claimproc.Status = '4' OR claimproc.Status=5)"//received or supplemental or capclaim
 				+" AND (claimproc.InsPayAmt != 0 AND claimproc.ClaimPaymentNum = '0')"
 				+" AND claimproc.IsTransfer=0"
+				+Clinics.GetAndInClinics("claim.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))
 				+" GROUP BY claim.DateService,claim.ProvTreat,CONCAT(CONCAT(patient.LName,', '),patient.FName)"
 				+",carrier.CarrierName,claim.ClaimNum,claimproc.ClaimPaymentNum,claim.PatNum"
 				+" ORDER BY patName_";

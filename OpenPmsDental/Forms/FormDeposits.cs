@@ -42,11 +42,11 @@ namespace OpenPmsDental{
 		private void FillGrid(){
 			if(PrefC.HasClinicsEnabled) {
 				//GetForClinics uses an empty list to indicate "all", which is a loophole if user doesn't select an item.  So:
-				if(comboClinics.ListClinicNumsSelected.Count==0) {
+				if(comboClinics.ListClinicNumsToShow.Count==0) {
 					_listDeposits=Deposits.GetForClinics(new List<long>(){ Clinics.ClinicNum },IsSelectionMode);//restrict to current clinic
 				}
 				else {
-					_listDeposits=Deposits.GetForClinics(comboClinics.ListClinicNumsSelected,IsSelectionMode);
+					_listDeposits=Deposits.GetForClinics(comboClinics.ListClinicNumsToShow,IsSelectionMode);
 				} 
 			}
 			else {

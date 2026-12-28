@@ -27,7 +27,10 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			string whereClin="";
-			if(hasClinicsEnabled && listClinicNums.Count > 0 && !hasAllClinics) {
+			if(hasAllClinics) {
+				listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": for a user limited to clinics theirs, and what has no clinic
+			}
+			if(hasClinicsEnabled && listClinicNums.Count > 0) {
 				if(isByProc) {//Report looking at ADA procedure code D9986
 					whereClin+=" AND procedurelog.ClinicNum IN(";
 				}

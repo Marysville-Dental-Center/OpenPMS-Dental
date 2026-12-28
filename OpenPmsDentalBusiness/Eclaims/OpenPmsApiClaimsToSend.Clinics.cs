@@ -11,7 +11,8 @@ using OpenPmsDentalBusiness.Api.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>The clinics whose claims Claims to Send shows a user, as Insurance Claims has them: every claim with clinics off or for a user who is not limited to
-	///certain clinics; else the claims of the user's own clinics, without the hidden ones. A claim without a clinic, or one that is no longer there, is in no clinic.
+	///certain clinics; else the claims of the user's own clinics, without the hidden ones, and those without a clinic, which everybody sees (owner, 2026-12-27). One that is
+	///no longer there is in no clinic.
 	///</summary>
 	public sealed class ClaimsToSendClinics {
 		public static readonly ClaimsToSendClinics All=new ClaimsToSendClinics(null);
@@ -33,7 +34,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>clinicNum: the claim's clinic, 0 for none; null when the claim is no longer there.</summary>
 		public bool IsShown(long? clinicNum) {
-			return _hashSetClinicNums==null || (clinicNum!=null && _hashSetClinicNums.Contains(clinicNum.Value));
+			return _hashSetClinicNums==null || clinicNum==0 || (clinicNum!=null && _hashSetClinicNums.Contains(clinicNum.Value));
 		}
 	}
 
@@ -50,7 +51,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	}
 
 	public static partial class OpenPmsApiClaimsToSend {
-		///<summary>Instead of an empty list, when an alert names a claim that this user is not shown: of another clinic, or of none.</summary>
+		///<summary>Instead of an empty list, when an alert names a claim that this user is not shown: of another clinic.</summary>
 		public const string MessageOtherClinic="This claim isn't in any of the clinics that you work in, so it isn't shown here.";
 
 		///<summary>Held's or Failed's rows from the API, with the payers' fax channels and, in Failed, Sent again. Off the UI thread. Throws ApiException and

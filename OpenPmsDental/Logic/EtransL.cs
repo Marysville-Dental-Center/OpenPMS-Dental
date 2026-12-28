@@ -103,11 +103,17 @@ namespace OpenPmsDental {
 				listX835AutoProcessedsStatuses,includeAcknowledged,listX835Statuses.ToArray());
 			eraData.ListEtrans=Etranss.GetMany(eraData.ListEtrans835s.Select(x => x.EtransNum).ToArray());
 			eraData.ListAttached=Etrans835Attaches.GetForEtrans(false,eraData.ListEtrans.Select(x => x.EtransNum).ToArray());//Gets non-db columns also.
-			if(showStatusAndClinics && PrefC.HasClinicsEnabled && !areAllClinicsSelected) {//Filter by selected clinics if applicable.
+			bool isAll=areAllClinicsSelected || !showStatusAndClinics;//without the statuses there is no clinic box
+			if(isAll) {
+				listClinicNumsSelected=Clinics.GetClinicNumsOfAll(Security.CurUser);//empty: no limit
+			}
+			if(PrefC.HasClinicsEnabled && (!isAll || listClinicNumsSelected.Count>0)) {//Filter by selected clinics if applicable.
 				ODEvent.Fire(ODEventType.ProgressBar,Lan.g("FormEtrans835s","Filtering by clinic."));
+				List<long> listEtransNumsMatched=eraData.ListAttached.Select(x => x.EtransNum).Distinct().ToList();
 				eraData.ListAttached=eraData.ListAttached.FindAll(x => listClinicNumsSelected.Contains(x.ClinicNum));
 				List<long> listEtransNums=eraData.ListAttached.Select(x => x.EtransNum).Distinct().ToList();
-				eraData.ListEtrans=eraData.ListEtrans.FindAll(x => listEtransNums.Contains(x.EtransNum));
+				//With "All", one without a matched claim is of no clinic: everybody sees it.
+				eraData.ListEtrans=eraData.ListEtrans.FindAll(x => listEtransNums.Contains(x.EtransNum) || (isAll && !listEtransNumsMatched.Contains(x.EtransNum)));
 			}
 			//Ensure listFilteredEtrans835s are listed in same order and with same total count as the listEtransFiltered.
 			eraData.ListEtrans835s=eraData.ListEtrans.Select(x => eraData.ListEtrans835s.FirstOrDefault(y => y.EtransNum==x.EtransNum)).ToList();

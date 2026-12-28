@@ -99,7 +99,7 @@ namespace BPROCTests {
 			string Listed(int countContactMax) {
 				List<long> listPatNums=new List<long>();
 				WithPrefs(() => {
-					DataTable table=Reactivations.GetReactivationList(DateTime.MaxValue,DateTime.MinValue,false,false,false,0,-1,0,0,ReactivationListSort.LastSeen,RecallListShowNumberReminders.All);
+					DataTable table=Reactivations.GetReactivationList(DateTime.MaxValue,DateTime.MinValue,false,false,false,0,new List<long>(),0,0,ReactivationListSort.LastSeen,RecallListShowNumberReminders.All);
 					listPatNums=table.Rows.Cast<DataRow>().Select(x => PIn.Long(x["PatNum"].ToString())).ToList();
 				},(PrefName.ReactivationContactInterval,"-1"),(PrefName.ReactivationCountContactMax,countContactMax.ToString()));
 				return (listPatNums.Contains(patientNever.PatNum) ? "never " : "")+(listPatNums.Contains(patientTwice.PatNum) ? "twice" : "");
@@ -132,7 +132,7 @@ namespace BPROCTests {
 			AddReminder(DateTime.Today.AddDays(-100).AddHours(10),CommItemSource.ProgramLink);//the same way on the same day
 			AddReminder(DateTime.Today.AddDays(-100).AddHours(11),CommItemSource.User);
 			string CountInList(RecallListShowNumberReminders showNumberReminders) {
-				DataTable table=Recalls.GetRecallList(DateTime.Today.AddDays(-1),DateTime.Today.AddDays(1),false,0,-1,0,RecallListSort.DueDate,showNumberReminders,-1,doShowReminded:true);
+				DataTable table=Recalls.GetRecallList(DateTime.Today.AddDays(-1),DateTime.Today.AddDays(1),false,0,new List<long>(),0,RecallListSort.DueDate,showNumberReminders,-1,doShowReminded:true);
 				return string.Join(",",table.Rows.OfType<DataRow>().Where(x => x["RecallNum"].ToString()==recall.RecallNum.ToString()).Select(x => x["numberOfReminders"].ToString()));
 			}
 			string listAll="",listOne="",listTwo="";

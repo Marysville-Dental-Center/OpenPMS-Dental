@@ -193,12 +193,9 @@ namespace OpenPmsDental{
 				showHygienePrescheduled=true;
 			}
 			Def def=comboViewStatus.GetSelected<Def>();
-			long clinicNum=-1;
-			if(PrefC.HasClinicsEnabled) {
-				clinicNum=comboClinic.ClinicNumSelected;
-			}
+			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			ProgressWin progress=new ProgressWin();
-			progress.ActionMain=() => _tableAppointments=Appointments.GetConfirmList(dateFrom,dateTo,provNum,clinicNum,showRecalls,showNonRecalls,
+			progress.ActionMain=() => _tableAppointments=Appointments.GetConfirmList(dateFrom,dateTo,provNum,listClinicNums,showRecalls,showNonRecalls,
 				showHygienePrescheduled,def.DefNum,checkGroupFamilies.Checked);
 			progress.ShowDialog();
 			if(progress.IsCancelled){

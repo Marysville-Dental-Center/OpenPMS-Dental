@@ -119,6 +119,15 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ReactivationCrud.SelectOne(reactivationNum);
 		}
 
+		///<summary>A condition with AND before it: only contacts from the day on which the patient was last seen count (owner, 2026-12-27); before that they belong to an earlier
+		///reactivation. All count for a patient never seen. Last seen is as in GetReactivationList: the last completed procedure, not a missed or cancelled appointment.</summary>
+		private static string GetAndSinceLastSeen() {
+			return " AND commlog.CommDateTime>=COALESCE((SELECT MAX(procseen.ProcDate) FROM procedurelog procseen "
+				+"INNER JOIN procedurecode codeseen ON codeseen.CodeNum=procseen.CodeNum AND codeseen.ProcCode NOT IN ('D9986','D9987') "
+				+"WHERE procseen.PatNum=commlog.PatNum AND procseen.ProcStatus="+POut.Int((int)ProcStat.C)+"),'0001-01-01') ";
+		}
+
+		///<summary>The number of contacts that count, as the reactivation list shows it: it chooses the letter.</summary>
 		public static int GetNumReminders(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),patNum);
@@ -132,10 +141,11 @@ namespace OpenPmsDentalBusiness{
 					COUNT(*) AS NumReminders
 					FROM commlog
 					WHERE commlog.CommType="+POut.Long(commType)+" "+
-					"AND commlog.PatNum="+POut.Long(patNum);
+					"AND commlog.PatNum="+POut.Long(patNum)+GetAndSinceLastSeen();
 			return PIn.Int(Db.GetScalar(cmd));
 		}
 
+		///<summary>The last contact that counts, as the reactivation list shows it.</summary>
 		public static DateTime GetDateLastContacted(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<DateTime>(MethodBase.GetCurrentMethod(),patNum);
@@ -149,17 +159,17 @@ namespace OpenPmsDentalBusiness{
 					MAX(commlog.CommDateTime) AS DateLastContacted
 					FROM commlog
 					WHERE commlog.CommType="+POut.Long(commType)+" "+
-					"AND commlog.PatNum="+POut.Long(patNum)+" "+
+					"AND commlog.PatNum="+POut.Long(patNum)+GetAndSinceLastSeen()+
 					"GROUP BY commlog.PatNum";
 			return PIn.DateT(Db.GetScalar(cmd));
 		}
 
 		///<summary>Gets the list of patients that need to be on the reactivation list based on the passed in filters.</summary>
 		public static DataTable GetReactivationList(DateTime dateSince,DateTime dateStop,bool groupFamilies,bool showDoNotContact,bool isInactiveIncluded
-			,long provNum,long clinicNum,long siteNum,long billingType,ReactivationListSort sortBy,RecallListShowNumberReminders showReactivations) 
+			,long provNum,List<long> listClinicNums,long siteNum,long billingType,ReactivationListSort sortBy,RecallListShowNumberReminders showReactivations) 
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateSince,dateStop,groupFamilies,showDoNotContact,isInactiveIncluded,provNum,clinicNum
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateSince,dateStop,groupFamilies,showDoNotContact,isInactiveIncluded,provNum,listClinicNums
 					,siteNum,billingType,sortBy,showReactivations);
 			}
 			//Get information we will need to do the query
@@ -208,14 +218,16 @@ namespace OpenPmsDentalBusiness{
 					FROM patient pat
 					INNER JOIN procedurelog proc ON pat.PatNum=proc.PatNum AND proc.ProcStatus={POut.Int((int)ProcStat.C)}
 					INNER JOIN procedurecode ON procedurecode.CodeNum=proc.CodeNum AND procedurecode.ProcCode NOT IN ('D9986','D9987')
-					LEFT JOIN appointment appt ON pat.PatNum=appt.PatNum AND appt.AptDateTime >= {DbHelper.Curdate()} 
+					LEFT JOIN appointment appt ON pat.PatNum=appt.PatNum AND appt.AptDateTime >= {DbHelper.Curdate()}
+						AND (appt.AptStatus={POut.Int((int)ApptStatus.Scheduled)} 
+							OR (appt.AptStatus={POut.Int((int)ApptStatus.Complete)} AND DATE(appt.AptDateTime)={DbHelper.Curdate()}))
 					LEFT JOIN (
 						SELECT
 							commlog.PatNum,
 							MAX(commlog.CommDateTime) AS DateLastContacted,
 							COUNT(*) AS ContactedCount
 							FROM commlog
-							WHERE commlog.CommType IN ({string.Join(",",listReactCommLogTypeDefNums)}) 
+							WHERE commlog.CommType IN ({string.Join(",",listReactCommLogTypeDefNums)}) {GetAndSinceLastSeen()}
 							GROUP BY commlog.PatNum
 					) comm ON pat.PatNum=comm.PatNum
 					LEFT JOIN reactivation react ON pat.PatNum=react.PatNum
@@ -223,7 +235,7 @@ namespace OpenPmsDentalBusiness{
 					INNER JOIN patient guarantor ON pat.Guarantor=guarantor.PatNum
 					WHERE pat.PatStatus IN ({strPatStatuses}) ";
 			cmd+=provNum>0?" AND pat.PriProv="+POut.Long(provNum):"";
-			cmd+=clinicNum>-1?" AND pat.ClinicNum="+POut.Long(clinicNum):"";//might still want to get the 0 clinic pats
+			cmd+=Clinics.GetAndInClinics("pat.ClinicNum",listClinicNums);
 			cmd+=siteNum>0?" AND pat.SiteNum="+POut.Long(siteNum):"";
 			cmd+=billingType>0?" AND pat.BillingType="+POut.Long(billingType):"";
 			cmd+=showDoNotContact?"":" AND (react.DoNotContact IS NULL OR react.DoNotContact=0)"; 

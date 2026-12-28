@@ -97,7 +97,7 @@ namespace BPAYTests {
 			Ledgers.ComputeAging(patient.PatNum,DateTime.Today);
 			DataRow row=DataCore.GetTable("SELECT Bal_0_30,Bal_31_60,BalTotal FROM patient WHERE PatNum="+POut.Long(patient.PatNum)).Rows[0];
 			Assert.AreEqual("0 100 100",row["Bal_0_30"]+" "+row["Bal_31_60"]+" "+row["BalTotal"]);
-			Assert.IsTrue(Payments.GetForDeposit(DateTime.Today,0,new List<long> { _payType }).Any(x => x.PayNum==paymentVoid.PayNum));
+			Assert.IsTrue(Payments.GetForDeposit(DateTime.Today,new List<long>(),new List<long> { _payType }).Any(x => x.PayNum==paymentVoid.PayNum));
 		}
 
 		///<summary>Runs something on a stored payment of 50.00 with one split; its void has to be -50.00, in the payment and in its split.</summary>

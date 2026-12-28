@@ -139,17 +139,15 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Gets all unattached payments for a new deposit slip.  Excludes payments before dateStart.  There is a chance payTypes might be of length 1 or even 0.</summary>
-		public static List<Payment> GetForDeposit(DateTime dateStart,long clinicNum,List<long> payTypes) {
+		public static List<Payment> GetForDeposit(DateTime dateStart,List<long> listClinicNums,List<long> payTypes) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List <Payment>>(MethodBase.GetCurrentMethod(),dateStart,clinicNum,payTypes);
+				return Meth.GetObject<List <Payment>>(MethodBase.GetCurrentMethod(),dateStart,listClinicNums,payTypes);
 			}
 			string command=
 				"SELECT * FROM payment "
 				+"WHERE DepositNum = 0 "
 				+"AND PayDate >= "+POut.Date(dateStart)+" ";
-			if(clinicNum!=0){
-				command+="AND ClinicNum="+POut.Long(clinicNum);
-			}
+			command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			for(int i=0;i<payTypes.Count;i++) {
 				if(i==0) {
 					command+=" AND (";

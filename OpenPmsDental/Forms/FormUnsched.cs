@@ -272,12 +272,12 @@ namespace OpenPmsDental{
 			}
 			bool showBrokenAppts;
 			showBrokenAppts=checkBrokenAppts.Checked;
-			long clinicNum=PrefC.HasClinicsEnabled ? comboClinic.ClinicNumSelected : -1;
+			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			Dictionary<long,string> dictPatNames=null;
 			List<Appointment> listAppointmentsUnsched=null;
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
-				listAppointmentsUnsched=Appointments.RefreshUnsched(order,provNum,siteNum,showBrokenAppts,clinicNum,
+				listAppointmentsUnsched=Appointments.RefreshUnsched(order,provNum,siteNum,showBrokenAppts,listClinicNums,
 					codeRangeFilter.StartRange,codeRangeFilter.EndRange,dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo());
 				dictPatNames=Patients.GetPatientNames(listAppointmentsUnsched.Select(x => x.PatNum).ToList());
 			};

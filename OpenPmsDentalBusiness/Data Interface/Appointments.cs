@@ -1888,11 +1888,11 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Used in FormConfirmList.  The assumption is made that showRecall and showNonRecall will not both be false. Pass in a clinicNum
 		///less than 0 to return results for all clinics.</summary>
-		public static DataTable GetConfirmList(DateTime dateFrom,DateTime dateTo,long provNum,long clinicNum,bool showRecall,bool showNonRecall,bool showHygPresched,long defNumConfirmStatus,
+		public static DataTable GetConfirmList(DateTime dateFrom,DateTime dateTo,long provNum,List<long> listClinicNums,bool showRecall,bool showNonRecall,bool showHygPresched,long defNumConfirmStatus,
 			bool groupFamilies) 
 			{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,provNum,clinicNum,showRecall,showNonRecall,showHygPresched,defNumConfirmStatus,groupFamilies);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,provNum,listClinicNums,showRecall,showNonRecall,showHygPresched,defNumConfirmStatus,groupFamilies);
 			}
 			DataTable table=new DataTable();
 			DataRow dataRow;
@@ -1957,9 +1957,7 @@ namespace OpenPmsDentalBusiness{
 				command+="AND ((appointment.ProvNum="+POut.Long(provNum)+" AND appointment.IsHygiene=0) "//only include doc if it's not a hyg appt
 					+" OR (appointment.ProvHyg="+POut.Long(provNum)+" AND appointment.IsHygiene=1)) ";//only include hygienists if it's a hygiene appt
 			}
-			if(clinicNum>=0) { //Only include appointments that belong to HQ clinic when clinics are enabled and no ClinicNum is specified.
-				command+="AND appointment.ClinicNum="+POut.Long(clinicNum)+" ";
-			}
+			command+=Clinics.GetAndInClinics("appointment.ClinicNum",listClinicNums);
 			if(showRecall && !showNonRecall && !showHygPresched) {//Show recall only (the All option was not selected)
 				command+="AND appointment.AptNum IN ("
 					+"SELECT DISTINCT procedurelog.AptNum FROM procedurelog "
@@ -2671,11 +2669,11 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Gets list of asap Appointments. Pass in a clinicNum less than 0 to get ASAP appts for all clinics.</summary>
-		public static List<Appointment> RefreshASAP(long provNum,long siteNum,long clinicNum,List<ApptStatus> listApptStatuses,string codeRangeStart="",
+		public static List<Appointment> RefreshASAP(long provNum,long siteNum,List<long> listClinicNums,List<ApptStatus> listApptStatuses,string codeRangeStart="",
 			string codeRangeEnd="") 
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),provNum,siteNum,clinicNum,listApptStatuses,codeRangeStart,codeRangeEnd);
+				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),provNum,siteNum,listClinicNums,listApptStatuses,codeRangeStart,codeRangeEnd);
 			}
 			List<long> listCodeNums=new List<long>();
 			if(!string.IsNullOrEmpty(codeRangeStart)) {
@@ -2698,9 +2696,7 @@ namespace OpenPmsDentalBusiness{
 			if(siteNum>0) {
 				command+="AND patient.SiteNum="+POut.Long(siteNum)+" ";
 			}
-			if(clinicNum>=0) { //Only include appointments that belong to HQ clinic when clinics are enabled and no ClinicNum is specified.
-				command+="AND appointment.ClinicNum="+POut.Long(clinicNum)+" ";
-			}
+			command+=Clinics.GetAndInClinics("appointment.ClinicNum",listClinicNums);
 			if(listApptStatuses.Count>0) {
 				command+="AND appointment.AptStatus IN ("+string.Join(",",listApptStatuses.Select(x => POut.Int((int)x)))+") ";
 			}
@@ -2764,9 +2760,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Allowed orderby: status, alph, date. Pass in a clinicNum less than 0 to get all appointments regardless of clinic.</summary>
-		public static List<Appointment> RefreshPlannedTracker(string orderBy,long provNum,long siteNum,long clinicNum,string codeStart,string codeEnd,DateTime dateStart,DateTime dateEnd) {
+		public static List<Appointment> RefreshPlannedTracker(string orderBy,long provNum,long siteNum,List<long> listClinicNums,string codeStart,string codeEnd,DateTime dateStart,DateTime dateEnd) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),orderBy,provNum,siteNum,clinicNum,codeStart,codeEnd,dateStart,dateEnd);
+				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),orderBy,provNum,siteNum,listClinicNums,codeStart,codeEnd,dateStart,dateEnd);
 			}
 			//We create a in-memory temporary table by joining the appointment and patient
 			//tables to get a list of planned appointments for active paients, then we
@@ -2810,9 +2806,7 @@ namespace OpenPmsDentalBusiness{
 			if(siteNum>0) {
 				command+="AND p.SiteNum="+POut.Long(siteNum)+" ";
 			}
-			if(clinicNum>=0) { //Only include appointments that belong to HQ clinic when clinics are enabled and no ClinicNum is specified.
-				command+="AND a.ClinicNum="+POut.Long(clinicNum)+" ";
-			}
+			command+=Clinics.GetAndInClinics("a.ClinicNum",listClinicNums);
 			command+="AND "+DbHelper.DtimeToDate("a.AptDateTime")+" BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" "
 				+"AND tregular.NextAptNum IS NULL ";
 			if(orderBy=="status") {
@@ -2829,11 +2823,11 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets list of unscheduled appointments.  Allowed orderby: status, alph, date.
 		///Pass in a negative clinicNum to show all.</summary>
-		public static List<Appointment> RefreshUnsched(string orderBy,long provNum,long siteNum,bool includeBrokenAppts,long clinicNum,string codeStart,
+		public static List<Appointment> RefreshUnsched(string orderBy,long provNum,long siteNum,bool includeBrokenAppts,List<long> listClinicNums,string codeStart,
 			string codeEnd,DateTime dateStart,DateTime dateEnd)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),orderBy,provNum,siteNum,includeBrokenAppts,clinicNum,codeStart,codeEnd,
+				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),orderBy,provNum,siteNum,includeBrokenAppts,listClinicNums,codeStart,codeEnd,
 					dateStart,dateEnd);
 			}
 			string command="SELECT * FROM appointment "
@@ -2864,9 +2858,7 @@ namespace OpenPmsDentalBusiness{
 			if(siteNum>0) {
 				command+="AND patient.SiteNum="+POut.Long(siteNum)+" ";
 			}
-			if(clinicNum>=0) { //Only include appointments that belong to HQ clinic when clinics are enabled and no ClinicNum is specified.
-				command+="AND appointment.ClinicNum="+POut.Long(clinicNum)+" ";
-			}
+			command+=Clinics.GetAndInClinics("appointment.ClinicNum",listClinicNums);
 			if(dateEnd.Year<1880) {
 				command+=$"AND appointment.AptDateTime>={POut.Date(dateStart)} ";
 			}

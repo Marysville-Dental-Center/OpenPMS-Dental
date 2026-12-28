@@ -203,8 +203,8 @@ namespace OpenPmsDental{
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth) && comboSite.SelectedIndex!=0) {
 				siteNum=_listSites[comboSite.SelectedIndex-1].SiteNum;
 			}
-			long clinicNum=PrefC.HasClinicsEnabled ? comboClinic.ClinicNumSelected : -1;
-			_listAppointmentsPlanned=Appointments.RefreshPlannedTracker(order,provNum,siteNum,clinicNum,codeRangeFilter.StartRange,
+			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
+			_listAppointmentsPlanned=Appointments.RefreshPlannedTracker(order,provNum,siteNum,listClinicNums,codeRangeFilter.StartRange,
 				codeRangeFilter.EndRange,dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo());
 			SchedulingReleases_Filter();//SREL-1: with Released ticked, only those with an open release
 		}

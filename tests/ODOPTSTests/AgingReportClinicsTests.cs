@@ -80,8 +80,8 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
-		public void All_ForALimitedUser_IsEveryClinicOfTheirs_AlsoHiddenOnes() {
-			Check(_userodLimited,_clinicB.ClinicNum,true,new List<long> { _clinicA.ClinicNum,_clinicB.ClinicNum,_clinicHidden.ClinicNum });
+		public void All_ForALimitedUser_IsEveryClinicOfTheirs_AlsoHiddenOnes_AndPatientsWithoutOne() {
+			Check(_userodLimited,_clinicB.ClinicNum,true,new List<long> { _clinicA.ClinicNum,_clinicB.ClinicNum,_clinicHidden.ClinicNum,0 });
 		}
 
 		[TestMethod]
@@ -96,9 +96,9 @@ namespace ODOPTSTests {
 
 		///<summary>An empty list means "no limit" to Insurance Aging, and is an error in the query of Aging of A/R.</summary>
 		[TestMethod]
-		public void All_ForALimitedUserWithoutAnyClinic_IsNoPatient() {
+		public void All_ForALimitedUserWithoutAnyClinic_IsPatientsWithoutOne() {
 			Userod userod=new Userod { UserNum=long.MaxValue,ClinicIsRestricted=true };
-			CollectionAssert.AreEqual(new List<long> { -1 },RpAging.GetClinicNumsOfAll(userod));
+			CollectionAssert.AreEqual(new List<long> { 0 },RpAging.GetClinicNumsOfAll(userod));
 		}
 	}
 }

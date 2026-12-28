@@ -453,7 +453,7 @@ namespace BAUDITTests {
 			long aptNumLast=AddAppointment(guarantorA.PatNum,date.AddHours(15));
 			long aptNumFirst=AddAppointment(memberA2.PatNum,date.AddHours(8));
 			long aptNumMiddle=AddAppointment(memberA1.PatNum,date.AddHours(11));
-			List<long> listAptNums=Appointments.GetConfirmList(date,date,0,-1,true,true,true,0,true).Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
+			List<long> listAptNums=Appointments.GetConfirmList(date,date,0,new List<long>(),true,true,true,0,true).Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
 			CollectionAssert.AreEqual(new[] { aptNumAlone,aptNumFirst,aptNumMiddle,aptNumLast },listAptNums);
 			System.Data.DataTable table=Appointments.GetAddrTable(listAptNums,true);
 			Assert.AreEqual(alone.PatNum+" "+Numbers(",",memberA2,memberA1,guarantorA),string.Join(" ",table.Select().Select(x => x["patNums"].ToString())));

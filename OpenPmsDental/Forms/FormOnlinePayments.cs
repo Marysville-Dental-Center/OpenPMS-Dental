@@ -42,12 +42,7 @@ namespace OpenPmsDental {
 		private void RefreshPayments() {
 			List<ProcessStat> listProcessStatuses = comboProcessStatus.GetListSelected<ProcessStat>();
 			List<CreditCardSource> listCreditCardSources = comboPaymentSource.GetListSelected<CreditCardSource>();
-			if(PrefC.HasClinicsEnabled && Security.CurUser.ClinicIsRestricted) {
-				_listPayments=Payments.GetPaymentsUsingFilters(_listClinics.Select(x => x.ClinicNum).ToList(),dateStart.Value,dateEnd.Value,listProcessStatuses,listCreditCardSources);
-			}
-			else {
-				_listPayments=Payments.GetPaymentsUsingFilters(new List<long>(),dateStart.Value,dateEnd.Value,listProcessStatuses,listCreditCardSources);
-			}
+			_listPayments=Payments.GetPaymentsUsingFilters(Clinics.GetClinicNumsOfAll(Security.CurUser),dateStart.Value,dateEnd.Value,listProcessStatuses,listCreditCardSources);
 			_arrayPats=Patients.GetMultPats(_listPayments.Select(x => x.PatNum).ToList());
 			FillGrid();
 		}

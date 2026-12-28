@@ -46,12 +46,12 @@ namespace OpenPmsDental {
 				SQLWhere.CreateBetween(nameof(RecurringCharge.DateTimeCharge),datePicker.GetDateTimeFrom(),datePicker.GetDateTimeTo(),true)
 			};
 			if(PrefC.HasClinicsEnabled) {
-				listSQLWheres.Add(SQLWhere.CreateIn(nameof(RecurringCharge.ClinicNum),comboClinics.ListClinicNumsSelected));
+				listSQLWheres.Add(SQLWhere.CreateIn(nameof(RecurringCharge.ClinicNum),comboClinics.ListClinicNumsToShow));
 			}
 			_listRecurringCharges=RecurringCharges.GetMany(listSQLWheres);
 			_listPatients=Patients.GetLimForPats(_listRecurringCharges.Select(x => x.PatNum).ToList());
 			_dateRangePrevious=new DateRange(datePicker.GetDateTimeFrom(),datePicker.GetDateTimeTo());
-			_listClinicNumsPrevious=comboClinics.ListClinicNumsSelected;
+			_listClinicNumsPrevious=comboClinics.ListClinicNumsToShow;
 			Cursor=Cursors.Default;
 		}
 
@@ -63,7 +63,7 @@ namespace OpenPmsDental {
 			else if(!_dateRangePrevious.IsInRange(datePicker.GetDateTimeTo())) {
 				RefreshRecurringCharges();
 			}
-			else if(comboClinics.ListClinicNumsSelected.Any(x => !_listClinicNumsPrevious.Contains(x))) {
+			else if(comboClinics.ListClinicNumsToShow.Any(x => !_listClinicNumsPrevious.Contains(x))) {
 				RefreshRecurringCharges();
 			}
 			gridMain.BeginUpdate();
@@ -108,7 +108,7 @@ namespace OpenPmsDental {
 				if(!datePicker.IsInDateRange(listRecurringCharges[i].DateTimeCharge)) {
 					continue;
 				}
-				if(PrefC.HasClinicsEnabled && !comboClinics.ListClinicNumsSelected.Contains(listRecurringCharges[i].ClinicNum)){
+				if(PrefC.HasClinicsEnabled && !comboClinics.ListClinicNumsToShow.Contains(listRecurringCharges[i].ClinicNum)){
 					continue;
 				}
 				if(!comboStatuses.GetListSelected<RecurringChargeStatus>().Contains(listRecurringCharges[i].ChargeStatus)) {

@@ -67,9 +67,13 @@ namespace OpenPmsDentalBusiness{
 				if(listClinicsSelected.Any(x => x.ClinicNum==0) && listAllClinicAcctNums.Count>0) {//include "Unassigned" medlabs
 					listWhereClauseStrs.Add("medlab.PatAccountNum NOT IN ("+string.Join(",",listAllClinicAcctNums)+")");
 				}
+				bool isUnassignedSelected=listClinicsSelected.Any(x => x.ClinicNum==0);
 				listClinicsSelected.RemoveAll(x => x.ClinicNum<=0 || string.IsNullOrWhiteSpace(x.MedLabAccountNum));
 				if(listClinicsSelected.Count>0) {
 					listWhereClauseStrs.Add("medlab.PatAccountNum IN ("+string.Join(",",listClinicsSelected.Select(x => x.MedLabAccountNum))+")");
+				}
+				else if(!isUnassignedSelected) {
+					listWhereClauseStrs.Add("FALSE");//none of the clinics selected has an account number, so no lab is theirs
 				}
 			}
 			string command="SELECT MAX(CASE WHEN medlab.DateTimeReported=maxDate.DateTimeReported THEN MedLabNum ELSE 0 END) AS MedLabNum,"

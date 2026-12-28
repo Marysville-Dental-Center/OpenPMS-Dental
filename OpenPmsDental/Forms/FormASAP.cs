@@ -124,14 +124,11 @@ namespace OpenPmsDental {
 				siteNum=comboSite.GetSelectedKey<Site>(x => x.SiteNum);
 			}
 			List<ApptStatus> listAppStatuses=comboAptStatus.GetListSelected<ApptStatus>();
-			long clinicNum=-1;
-			if(PrefC.HasClinicsEnabled) {
-				clinicNum=comboClinic.ClinicNumSelected;
-			}
+			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			List<Appointment> listAppointmentsASAP=null;
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
-				listAppointmentsASAP=Appointments.RefreshASAP(comboProv.GetSelectedProvNum(),siteNum,clinicNum,listAppStatuses,codeRangeFilter.StartRange,
+				listAppointmentsASAP=Appointments.RefreshASAP(comboProv.GetSelectedProvNum(),siteNum,listClinicNums,listAppStatuses,codeRangeFilter.StartRange,
 					codeRangeFilter.EndRange);
 				};
 			progressOD.ShowDialog();
@@ -376,17 +373,14 @@ namespace OpenPmsDental {
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 				siteNum=comboSite.GetSelectedKey<Site>(x => x.SiteNum);
 			}
-			long clinicNum=-1;
-			if(PrefC.HasClinicsEnabled) {
-				clinicNum=comboClinic.ClinicNumSelected;
-			}
+			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			RecallListShowNumberReminders recallListShowNumberReminders=(RecallListShowNumberReminders)comboNumberReminders.SelectedIndex;
 			DataTable tableRecalls=null;
 			List<Recall> listRecalls=null;
 			long maxReminders=PrefC.GetLong(PrefName.RecallMaxNumberReminders);
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
-				tableRecalls=Recalls.GetRecallList(dateFrom,dateTo,checkGroupFamilies.Checked,comboProv.GetSelectedProvNum(),clinicNum,
+				tableRecalls=Recalls.GetRecallList(dateFrom,dateTo,checkGroupFamilies.Checked,comboProv.GetSelectedProvNum(),listClinicNums,
 					siteNum,RecallListSort.DueDate,recallListShowNumberReminders,maxReminders,isAsap: true,codeRangeFilter.StartRange,codeRangeFilter.EndRange);
 				listRecalls=Recalls.GetMultRecalls(tableRecalls.Rows.OfType<DataRow>().Select(x => PIn.Long(x["RecallNum"].ToString())).ToList());
 			};

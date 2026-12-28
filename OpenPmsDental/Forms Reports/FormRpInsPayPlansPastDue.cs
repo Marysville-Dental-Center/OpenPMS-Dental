@@ -81,6 +81,7 @@ namespace OpenPmsDental {
 			//get the user-entered filter values.
 			int daysPassedFilter=PIn.Int(textDaysPastDue.Text,false); //returns 0 if exceptions are thrown.
 			List<long> listProvNums=comboProvs.GetSelectedProvNums();
+			List<long> listClinicNumsOfAll=Clinics.GetClinicNumsOfAll(Security.CurUser);//empty: no limit
 			//fill the grid
 			gridMain.BeginUpdate();
 			//columns
@@ -108,8 +109,8 @@ namespace OpenPmsDental {
 					continue;
 				}
 				if(PrefC.HasClinicsEnabled 
-					&& !comboClinics.IsAllSelected
-					&& !comboClinics.ListClinicNumsSelected.Contains(payPlanCur.ListPayPlanCharges[0].ClinicNum))
+					&& (!comboClinics.IsAllSelected || listClinicNumsOfAll.Count>0)
+					&& !(comboClinics.IsAllSelected ? listClinicNumsOfAll : comboClinics.ListClinicNumsSelected).Contains(payPlanCur.ListPayPlanCharges[0].ClinicNum))
 				{
 					continue;
 				}

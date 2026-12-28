@@ -78,7 +78,7 @@ namespace OpenPmsDental {
 			}
 			if(!comboClinicPicker.IsAllSelected) {		
 				if(comboClinicPicker.IsUnassignedSelected) {//If unassigned is selected, filter out any referrals attached to a clinic.
-					List<long> listReferralNums=ReferralClinicLinks.GetReferralNumsWithLinks();
+					List<long> listReferralNums=ReferralClinicLinks.GetReferralNumsOfOtherClinics(new List<long>());
 					_listReferrals.RemoveAll(x => listReferralNums.Contains(x.ReferralNum));
 				}
 				else {//If on a selected clinic, filter out any referrals not attached to the selected clinic number.
@@ -86,6 +86,10 @@ namespace OpenPmsDental {
 					_listReferrals.RemoveAll(x => !listReferralClinicLink.Select(y => y.ReferralNum).Contains(x.ReferralNum));
 				}
 ;			}
+			else if(comboClinicPicker.ListClinicNumsLimit.Count>0) {//All, for a user who is limited to clinics: theirs, and those of no clinic
+				List<long> listReferralNumsOther=ReferralClinicLinks.GetReferralNumsOfOtherClinics(comboClinicPicker.ListClinicNumsLimit);
+				_listReferrals.RemoveAll(x => listReferralNumsOther.Contains(x.ReferralNum));
+			}
 			if(!string.IsNullOrWhiteSpace(textSearch.Text)) {
 				string[] searchTokens=textSearch.Text.ToLower().Split(new[] { ' ' },StringSplitOptions.RemoveEmptyEntries);
 				_listReferrals.RemoveAll(x => searchTokens.Any(y => !x.FName.ToLower().Contains(y) 

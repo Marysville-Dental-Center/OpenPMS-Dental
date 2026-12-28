@@ -117,8 +117,8 @@ namespace OpenPmsDental {
 			}
 			//An empty list indicates to Statements.GetBilling to run for all clinics.
 			List<long> clinicNums=new List<long>();
-			if(PrefC.HasClinicsEnabled && comboClinic.ListClinicNumsSelected.Count>0) {
-				clinicNums.AddRange(comboClinic.ListClinicNumsSelected);
+			if(PrefC.HasClinicsEnabled && comboClinic.ListClinicNumsToShow.Count>0) {
+				clinicNums.AddRange(comboClinic.ListClinicNumsToShow);
 			}
 			return Statements.GetBilling(radioSent.Checked,comboOrder.SelectedIndex,dateFrom,dateTo,clinicNums);
 		}

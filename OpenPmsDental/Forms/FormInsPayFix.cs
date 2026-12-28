@@ -46,6 +46,7 @@ namespace OpenPmsDental {
 				ShowCreated(countCreated,invalidClaimDate);
 				return;
 			}
+			int countMade=0;
 			for(int i=0;i<listClaimPaySplits.Count;i++) {
 				Claim claim=Claims.GetClaim(listClaimPaySplits[i].ClaimNum);
 				if(claim==null) {
@@ -62,6 +63,7 @@ namespace OpenPmsDental {
 				claimPayment.CarrierName=listClaimPaySplits[i].Carrier;
 				claimPayment.PayType=Defs.GetFirstForCategory(DefCat.InsurancePaymentType,isShort:true).DefNum;
 				ClaimPayments.Insert(claimPayment);
+				countMade++;
 				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(listClaimPaySplits[i].ClaimNum);
 				for(int j=0;j<listClaimProcs.Count;j++) {
 					if(listClaimProcs[j].ClaimPaymentNum!=0 || listClaimProcs[j].InsPayAmt==0) { //If claimpayment already attached to claimproc or ins didn't pay.
@@ -73,7 +75,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Cursor=Cursors.Default;
-			ShowCreated(listClaimPaySplits.Count,invalidClaimDate);
+			ShowCreated(countMade,invalidClaimDate);
 		}
 
 		private void ShowCreated(int countCreated,string invalidClaimDate) {

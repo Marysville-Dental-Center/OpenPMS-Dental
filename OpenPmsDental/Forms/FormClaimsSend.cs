@@ -476,6 +476,9 @@ namespace OpenPmsDental{
 			long customTrackingNum=0;
 			if(PrefC.HasClinicsEnabled) {
 				listClinicNums=comboClinic.GetListSelected<Clinic>().Select(x => x.ClinicNum).ToList();
+				if(comboClinic.IsAllSelected) {
+					listClinicNums.Add(0);//claims without a clinic, for everybody (owner, 2026-12-27)
+				}
 			}
 			if(comboCustomTracking.SelectedIndex!=0) {
 				customTrackingNum=_listDefsClaimCustomTracking[comboCustomTracking.SelectedIndex-1].DefNum;

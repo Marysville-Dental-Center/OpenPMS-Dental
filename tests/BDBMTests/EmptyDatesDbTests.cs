@@ -144,7 +144,7 @@ namespace BDBMTests {
 			bool isExcludedWas=PrefC.GetBool(PrefName.RecallExcludeIfAnyFutureAppt);
 			string typesWere=PrefC.GetString(PrefName.RecallTypesShowingInList);
 			List<string> GetRecallNums() {
-				return Recalls.GetRecallList(DateTime.Today.AddDays(-14),DateTime.Today.AddDays(14),false,0,-1,0,RecallListSort.Alphabetical,RecallListShowNumberReminders.All,-1)
+				return Recalls.GetRecallList(DateTime.Today.AddDays(-14),DateTime.Today.AddDays(14),false,0,new List<long>(),0,RecallListSort.Alphabetical,RecallListShowNumberReminders.All,-1)
 					.Select().Select(x => x["RecallNum"].ToString()!).ToList();
 			}
 			try {

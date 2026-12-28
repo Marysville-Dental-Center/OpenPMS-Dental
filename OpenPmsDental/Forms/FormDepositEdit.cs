@@ -253,10 +253,7 @@ namespace OpenPmsDental{
 		private void FillGrids(){
 			if(IsNew){
 				DateTime dateTimeStart=PIn.Date(textDateStart.Text);
-				long clinicNum=0;
-				if(!comboClinic.IsAllSelected){
-					clinicNum=comboClinic.ClinicNumSelected;
-				}
+				List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 				List<long> listPayTypes=new List<long>();//[listPayType.SelectedIndices.Count];
 				for(int i=0;i<listPayType.SelectedIndices.Count;i++) {
 					listPayTypes.Add(_listPayTypeDefNums[listPayType.SelectedIndices[i]]);
@@ -267,11 +264,11 @@ namespace OpenPmsDental{
 				}
 				_listPaymentsPat=new List<Payment>();
 				if(listPayTypes.Count!=0) {
-					_listPaymentsPat=Payments.GetForDeposit(dateTimeStart,clinicNum,listPayTypes);
+					_listPaymentsPat=Payments.GetForDeposit(dateTimeStart,listClinicNums,listPayTypes);
 				}
 				_listClaimPayments=new List<ClaimPayment>();
 				if(listInsPayTypes.Count!=0) {
-					_listClaimPayments=ClaimPayments.GetForDeposit(dateTimeStart,clinicNum,listInsPayTypes);
+					_listClaimPayments=ClaimPayments.GetForDeposit(dateTimeStart,listClinicNums,listInsPayTypes);
 				}
 				//new deposit, but has been saved to db (pressed print/PDF/email buttons), get trans already attached to deposit in db as well as unattached
 				if(_hasBeenSavedToDB && _depositCur.DepositNum>0) {

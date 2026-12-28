@@ -200,7 +200,7 @@ namespace OpenPmsDental {
 				if(_listTsiTransLogs[i].TransDateTime.Date<=dateEnd
 					&& _listTsiTransLogs[i].TransDateTime.Date>=dateStart
 					&& (_listPatNumsFam.Count==0 || _listPatNumsFam.Contains(_listTsiTransLogs[i].PatNum))
-					&& (comboClinics.ListClinicNumsSelected.Count==0 || comboClinics.ListClinicNumsSelected.Contains(clinicNum))
+					&& (comboClinics.ListClinicNumsToShow.Count==0 || comboClinics.ListClinicNumsToShow.Contains(clinicNum))
 					&& (listClientIDs.Count==0 || listClientIDs.Contains(_listTsiTransLogs[i].ClientId))
 					&& (listSelectedTransTypes.Count==0 || listSelectedTransTypes.Contains(_listTsiTransLogs[i].TransType))
 					&& (listSelectedAcctStatuses.Count==0

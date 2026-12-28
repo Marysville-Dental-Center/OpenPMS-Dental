@@ -81,12 +81,13 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			List<long> operatoryNums = new List<long>();
+			List<long> listClinicNumsToShow=comboClinic.ListClinicNumsToShow;
 			if(comboClinic.IsAllSelected && !Security.CurUser.ClinicIsRestricted) {//"All"
 				operatoryNums=null;
 			}
 			else {//"All" that the user has access to or it could be just a single clinic the user has selected
-				for(int i=0;i<comboClinic.ListClinicNumsSelected.Count;i++) {
-					operatoryNums.AddRange(Operatories.GetOpsForClinic(comboClinic.ListClinicNumsSelected[i]).Select(x => x.OperatoryNum));
+				for(int i=0;i<listClinicNumsToShow.Count;i++) {
+					operatoryNums.AddRange(Operatories.GetOpsForClinic(listClinicNumsToShow[i]).Select(x => x.OperatoryNum));
 				}
 			}
 			for(int i=0;i<_table.Rows.Count;i++){
@@ -98,7 +99,7 @@ namespace OpenPmsDental{
 					&& operatoryNums!=null //we don't have "All" selected for an unrestricted user.
 					&& _table.Rows[i]["AptNum"].ToString()!="0" //show unattached for any clinic 
 					&& !operatoryNums.Contains(PIn.Long(_table.Rows[i]["OpNum"].ToString())) //Attached appointment is scheduled in an Op for another clinic
-					&& (aptStatus!=ApptStatus.Planned || !comboClinic.ListClinicNumsSelected.Contains(clinicNum))) //Attached planned appointment is not under selected clinic
+					&& (aptStatus!=ApptStatus.Planned || !listClinicNumsToShow.Contains(clinicNum))) //Attached planned appointment is not under selected clinic
 				{
 					continue;//appointment scheduled in an operatory for another clinic.
 				}

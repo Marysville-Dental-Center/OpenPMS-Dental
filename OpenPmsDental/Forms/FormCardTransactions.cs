@@ -232,12 +232,12 @@ namespace OpenPmsDental {
 			ShowBand(isAnswerKept);
 		}
 
-		///<summary>For the program's own query: none for every clinic.</summary>
+		///<summary>For the program's own query: an empty list for every clinic.</summary>
 		private static List<long> GetClinicNumsOfPortal(CardListFilter cardListFilter) {
 			if(cardListFilter.ListClinicNums!=null) {
 				return cardListFilter.ListClinicNums;
 			}
-			return PrefC.HasClinicsEnabled && Security.CurUser.ClinicIsRestricted ? Clinics.GetForUserod(Security.CurUser).ConvertAll(x => x.ClinicNum) : new List<long>();
+			return Clinics.GetClinicNumsOfAll(Security.CurUser);
 		}
 
 		private void FillRows() {

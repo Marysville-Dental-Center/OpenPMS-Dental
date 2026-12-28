@@ -41,15 +41,11 @@ namespace OpenPmsDental {
 		private void FillGrid(){
 			DateTime dateFrom=PIn.Date(textDateFrom.Text);
 			DateTime dateTo=PIn.Date(textDateTo.Text);
-			long clinicNum=0;
-			if(!comboClinic.IsAllSelected) {
-				clinicNum=comboClinic.ClinicNumSelected;
-			}
 			long defNum=0;
 			if(comboPayGroup.SelectedIndex!=0) {
 				defNum=_listDefs[comboPayGroup.SelectedIndex-1].DefNum;
 			}
-			DataTable table=ClaimPayments.GetForDateRange(dateFrom,dateTo,clinicNum,defNum);
+			DataTable table=ClaimPayments.GetForDateRange(dateFrom,dateTo,comboClinic.ListClinicNumsLimit,defNum);
 			_listClaimPayments=ClaimPaymentCrud.TableToList(table);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();

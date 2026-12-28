@@ -218,11 +218,10 @@ namespace OpenPmsDental {
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth) && !comboSiteRecalls.IsAllSelected) {
 				siteNum=comboSiteRecalls.GetSelectedKey<Site>(x => x.SiteNum);
 			}
-			long clinicNum=PrefC.HasClinicsEnabled?comboClinicRecalls.ClinicNumSelected:-1;
 			long maxReminders=PrefC.GetLong(PrefName.RecallMaxNumberReminders);
 			//If dateTimeTo is blank, default to DateTime.MaxValue.
 			return Recalls.GetRecallList(datePickerRecalls.GetDateTimeFrom(),datePickerRecalls.GetDateTimeTo(true),checkGroupFamiliesRecalls.Checked,
-				comboProviderRecalls.GetSelectedProvNum(),clinicNum,siteNum,comboSortRecalls.GetSelected<RecallListSort>(),
+				comboProviderRecalls.GetSelectedProvNum(),comboClinicRecalls.ListClinicNumsLimit,siteNum,comboSortRecalls.GetSelected<RecallListSort>(),
 				comboShowReminders.GetSelected<RecallListShowNumberReminders>(),maxReminders,doShowReminded:checkIncludeReminded.Checked,
 				listRecallTypes:comboRecallTypes.GetListSelected<RecallType>());
 		}
@@ -1511,7 +1510,7 @@ namespace OpenPmsDental {
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
 				//If dateTimeTo is blank, default to DateTime.MaxValue.
-				listRecallsRecent=Recalls.GetRecentRecalls(datePickerRemind.GetDateTimeFrom(),datePickerRemind.GetDateTimeTo(true),comboClinicRemind.ListClinicNumsSelected);
+				listRecallsRecent=Recalls.GetRecentRecalls(datePickerRemind.GetDateTimeFrom(),datePickerRemind.GetDateTimeTo(true),comboClinicRemind.ListClinicNumsToShow);
 				};
 			progressOD.ShowDialog();
 			if(progressOD.IsCancelled){
@@ -1551,10 +1550,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<PatRowTag> listPatRowTagsSelected=gridReactivations.SelectedTags<PatRowTag>();//remember selected rows
-			long clinicNum=-1;//-1 will show all patients without filtering clinics.
-			if(PrefC.HasClinicsEnabled) {
-				clinicNum=comboClinicReact.ClinicNumSelected;
-			}
+			List<long> listClinicNums=comboClinicReact.ListClinicNumsLimit;
 			long siteNum;
 			if(PrefC.GetBool(PrefName.EasyHidePublicHealth) || comboSiteReact.IsAllSelected){
 				siteNum=0;
@@ -1568,7 +1564,7 @@ namespace OpenPmsDental {
 				//If dateTimeTo is blank, default to DateTime.MaxValue.
 				tableReacts=Reactivations.GetReactivationList(datePickerReact.GetDateTimeTo(true),datePickerReact.GetDateTimeFrom(),
 					checkGroupFamiliesReact.Checked,checkShowDoNotContact.Checked,!checkExcludeInactive.Checked,comboProviderReact.GetSelectedProvNum(),
-					clinicNum,siteNum,comboBillingTypes.GetSelectedDefNum(),comboSortReact.GetSelected<ReactivationListSort>(),
+					listClinicNums,siteNum,comboBillingTypes.GetSelectedDefNum(),comboSortReact.GetSelected<ReactivationListSort>(),
 					comboShowReactivate.GetSelected<RecallListShowNumberReminders>());
 			};
 			progressOD.StartingMessage=Lans.g(this,"Retrieving Reactivation List...");

@@ -174,6 +174,9 @@ namespace OpenPmsDentalBusiness {
 			if(ageOptions.ListClins != null && ageOptions.ListClins.Count>0) {
 				command+=@" AND patient.ClinicNum IN ("+String.Join(",",ageOptions.ListClins.Select(x => x.ClinicNum))+") ";
 			}
+			else {
+				command+=Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));//"All": for a user limited to clinics theirs, and what has no clinic
+			}
 			if(ageOptions.ExcludeInactive) {//made to match the way regular aging looks a patient status. 
 				command+=" AND patient.PatStatus != "+(int)PatientStatus.Inactive+" ";
 			}

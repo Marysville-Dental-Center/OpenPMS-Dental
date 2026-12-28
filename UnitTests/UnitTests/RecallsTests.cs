@@ -84,7 +84,7 @@ namespace UnitTests {
 			//Create recalls as though the patient had completed the recall-triggering procedures.
 			RecallT.CreateRecall(patient.PatNum,recallTypeObs.RecallTypeNum,DateTime_.Now.AddDays(7),new Interval(0,1,0,0));
 			RecallT.CreateRecall(patient.PatNum,recallTypeExa.RecallTypeNum,DateTime_.Now.AddDays(7),new Interval(0,1,0,0));
-			DataTable table=Recalls.GetRecallList(DateTime_.Now.AddDays(-14),DateTime_.Now.AddDays(14),false,0,0,0,
+			DataTable table=Recalls.GetRecallList(DateTime_.Now.AddDays(-14),DateTime_.Now.AddDays(14),false,0,new List<long> { 0 },0,
 				RecallListSort.Alphabetical,RecallListShowNumberReminders.All,0,listRecallTypes:RecallTypes.GetDeepCopy());
 			//Find the recall rows unique to the patient.
 			List<DataRow> listRows=table.Rows.OfType<DataRow>().ToList().FindAll(x=>PIn.Long((string)x["PatNum"])==patient.PatNum);

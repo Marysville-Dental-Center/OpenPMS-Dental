@@ -202,7 +202,7 @@ namespace OpenPmsApi.Tests {
 		#region Each list
 		private void CheckList(int index,bool isReadOnEvents) {
 			const string everything="Own Other Hidden None Gone";
-			foreach((long userNum,bool hasClinics,string expected) in new[] { (_userNumLimited,true,"Own"),(_userNumOther,true,everything),(_userNumLimited,false,everything),
+			foreach((long userNum,bool hasClinics,string expected) in new[] { (_userNumLimited,true,"Own None"),(_userNumOther,true,everything),(_userNumLimited,false,everything),
 				(_userNumOther,false,everything) })
 			{
 				InWindow(userNum,x => { },formClaimsHeld => {
@@ -228,7 +228,7 @@ namespace OpenPmsApi.Tests {
 			InWindow(_userNumLimited,x => { },formClaimsHeld => {
 				Show(formClaimsHeld,MAIL);
 				List<MailingRow> listRows=WindowRig.Get<List<MailingRow>>(formClaimsHeld,"_listMailingRows");
-				CollectionAssert.AreEqual(new long[] { 1 },OpenPmsApiClaimsToSend.GetMailingNumsToPrint(listRows,new List<MailingRow>()),"Print with nothing selected.");
+				CollectionAssert.AreEqual(new long[] { 1,4 },OpenPmsApiClaimsToSend.GetMailingNumsToPrint(listRows,new List<MailingRow>()),"Print with nothing selected.");
 			});
 		}
 
@@ -247,12 +247,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void OpenedOnAClaimOfAnotherClinic_SaysSo() {
 			foreach(long deliveryNum in new long[] { 2,22 }) {//Held, then Failed
-				List<string> listMessages=InWindow(_userNumLimited,x => x.DeliveryNumShown=deliveryNum,formClaimsHeld => Assert.AreEqual("Own",GetShown(formClaimsHeld)));
+				List<string> listMessages=InWindow(_userNumLimited,x => x.DeliveryNumShown=deliveryNum,formClaimsHeld => Assert.AreEqual("Own None",GetShown(formClaimsHeld)));
 				Assert.AreEqual(1,listMessages.Count(IsMessageOther),deliveryNum+": "+string.Join(" | ",listMessages));
 				Assert.IsFalse(listMessages.Any(x => x.Contains(OpenPmsApiClaimsToSend.MessageDeliveryNotWaiting)));
 			}
 			List<string> listMessagesMail=InWindow(_userNumLimited,x => { x.ViewStart=ClaimsToSendView.ToMail; x.MailingNumShown=2; },
-				formClaimsHeld => Assert.AreEqual("Own",GetShown(formClaimsHeld)));
+				formClaimsHeld => Assert.AreEqual("Own None",GetShown(formClaimsHeld)));
 			Assert.AreEqual(1,listMessagesMail.Count(IsMessageOther),string.Join(" | ",listMessagesMail));
 		}
 

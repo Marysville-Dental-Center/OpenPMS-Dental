@@ -371,6 +371,12 @@ RunReport(listClinicNums,stringDisplayClinics);
 			}
 		}
 
+		///<summary>The clinics whose rows a list shows for this selection: one clinic, or for "All" (and nothing selected) those that the user may see, with 0 for the rows without
+		///a clinic (Clinics.GetClinicNumsOfAll). Empty means no limit. For a box where one clinic is selected. To write a clinic use ClinicNumSelected.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public List<long> ListClinicNumsLimit => Clinics.GetClinicNumsLimit(_userod,ClinicNumSelected);
+
 		///<summary>Also can used when IsMultiSelect=false.  In the case where "All" is selected (regardless of any other additional selection), this will return a list of all clinicNums in the list.  This is not technically the same as All clinics in the database, because some clinics might be hidden from this user.  If unassigned(=0) is in the list when All is selected, then it will be included here.  If the calling form wishes to instead test All, and use other logic, it should test IsAllSelected. When setting, this isn't as rigorous as setting SelectedClinicNum.  This property will simply skip setting any clinics that aren't present because of no permission, but it will not disable the control to prevent changes. If !PrefC.HasClinicsEnabled, then this will return an empty list.</summary>
 		[Browsable(false)]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

@@ -87,7 +87,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.ReactivationDaysPast));
 			DateTime dateStop=dateSince.AddMonths(-36);
 			//Confirm that the patient appears in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//Only one patient should be in the list
 			Assert.AreEqual(1,tbl.Rows.Count);
@@ -124,7 +124,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.ReactivationDaysPast));
 			DateTime dateStop=dateSince.AddMonths(-36);
 			//Confirm that the patient does not in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//No patients in the list
 			Assert.AreEqual(0,tbl.Rows.Count);
@@ -157,7 +157,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.ReactivationDaysPast));
 			DateTime dateStop=dateSince.AddMonths(-36);
 			//Confirm that the patient does not in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//No patients in the list
 			Assert.AreEqual(0,tbl.Rows.Count);
@@ -193,7 +193,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.ReactivationDaysPast));
 			DateTime dateStop=dateSince.AddMonths(-36);
 			//Confirm that the patient does not show in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.All);
 			//No patients in the list
 			Assert.AreEqual(0,tbl.Rows.Count);
@@ -226,7 +226,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.ReactivationDaysPast));
 			DateTime dateStop=dateSince.AddMonths(-36);
 			//Confirm that the patient does not in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//No patients in the list
 			Assert.AreEqual(0,tbl.Rows.Count);
@@ -261,10 +261,10 @@ namespace UnitTests.Reactivations_Tests {
 				PatNum=pat.PatNum,
 				DoNotContact=false,
 			});
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//Confirm that no patient appears in the Reactivation List
-			tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//No patient should be in the list
 			Assert.AreEqual(0,tbl.Rows.Count);
@@ -300,7 +300,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.ReactivationDaysPast));
 			DateTime dateStop=dateSince.AddMonths(-36);
 			//Confirm that no patient appears in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,false,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,false,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//No patient should be in the list
 			Assert.AreEqual(0,tbl.Rows.Count);
@@ -340,7 +340,7 @@ namespace UnitTests.Reactivations_Tests {
 			DateTime dateSince=DateTime.Today.AddYears(-2);
 			DateTime dateStop=DateTime.Today.AddYears(-3);
 			//Confirm that the patient appears in the Reactivation List
-			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,clinic.ClinicNum,0,0
+			DataTable tbl=Reactivations.GetReactivationList(dateSince,dateStop,false,false,true,provNum,new List<long> { clinic.ClinicNum },0,0
 				,ReactivationListSort.LastContacted,RecallListShowNumberReminders.One);
 			//Verify that the patient still shows up in the list and that those missed procedures don't exclude them
 			Assert.AreEqual(1,tbl.Rows.Count);

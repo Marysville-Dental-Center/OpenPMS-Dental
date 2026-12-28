@@ -267,6 +267,30 @@ namespace OpenPmsDental.UI {
 			}
 		}
 
+		///<summary>The clinics whose rows a list shows for this selection: one clinic, or for "All" (and nothing selected) those that the user may see, with 0 for the rows without
+		///a clinic (Clinics.GetClinicNumsOfAll). Empty means no limit. For a box where one clinic is selected. To write a clinic use ClinicNumSelected.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public List<long> ListClinicNumsLimit => Clinics.GetClinicNumsLimit(_userod,ClinicNumSelected);
+
+		///<summary>ListClinicNumsSelected for a list that shows rows: with "All", or nothing selected, a user who is limited to clinics also gets 0, as rows without a clinic are
+		///shown to everybody (owner, 2026-12-27). The same as ListClinicNumsSelected for everybody else. To write clinics use ListClinicNumsSelected.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public List<long> ListClinicNumsToShow {
+			get {
+				List<long> listClinicNums=ListClinicNumsSelected;
+				List<long> listClinicNumsOfAll=Clinics.GetClinicNumsOfAll(_userod);
+				if(listClinicNumsOfAll.Count==0) {//not limited, or clinics are off
+					return listClinicNums;
+				}
+				if(listClinicNums.Count==0) {
+					return listClinicNumsOfAll;
+				}
+				return _includeAll && _listIndicesSelected.Contains(0) ? listClinicNums.Union(new List<long> { 0 }).ToList() : listClinicNums;
+			}
+		}
+
 		///<summary>True if the special dummy 'All' option is selected (regardless of any other additional selections). All needs to have been added, first.  The intent of All can vary, and the processing logic would be in the calling form.  On start, setting All would be done manually, not automatically.</summary>
 		[Browsable(false)]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

@@ -748,6 +748,35 @@ namespace OpenPmsDentalBusiness{
 			return listClinics;
 		}
 
+		///<summary>The clinics that "All" in a clinic box stands for (owner, 2026-12-27): for a user who is limited to clinics all of theirs, hidden ones too, and 0, as rows
+		///without a clinic are shown to everybody. Empty, which means no limit, for every other user and with clinics off.</summary>
+		public static List<long> GetClinicNumsOfAll(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			if(!PrefC.HasClinicsEnabled || userod==null || !userod.ClinicIsRestricted) {
+				return new List<long>();
+			}
+			return GetAllForUserod(userod).Select(x => x.ClinicNum).Where(x => x!=0).Append(0).ToList();
+		}
+
+		///<summary>The clinics whose rows a list shows, for what a clinic box has selected: one clinic (0: the rows without one), or a number below 0 for "All" or nothing
+		///(GetClinicNumsOfAll). Empty means no limit.</summary>
+		public static List<long> GetClinicNumsLimit(Userod userod,long clinicNumSelected) {
+			Meth.NoCheckMiddleTierRole();
+			if(PrefC.HasClinicsEnabled && clinicNumSelected>=0) {
+				return new List<long> { clinicNumSelected };
+			}
+			return GetClinicNumsOfAll(userod);
+		}
+
+		///<summary>A condition of a query for the clinics of GetClinicNumsLimit or GetClinicNumsOfAll, with AND before it. Empty when there is no limit.</summary>
+		public static string GetAndInClinics(string column,List<long> listClinicNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(listClinicNums==null || listClinicNums.Count==0) {
+				return "";
+			}
+			return " AND "+column+" IN("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+		}
+
 		///<summary>Returns a list of clinics the curUser has permission to access, including hidden. If the user is not restricted, the list will contain all of the clinics.</summary>
 		public static List<Clinic> GetAllForUserod(Userod userod) {
 			Meth.NoCheckMiddleTierRole();

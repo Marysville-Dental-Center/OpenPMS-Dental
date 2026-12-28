@@ -147,7 +147,8 @@ namespace OpenPmsDental {
 			}
 			List<Clinic> listClinicsSelected=new List<Clinic>();
 			if(clinic.ClinicNum==-1) {//"All" clinic
-				listClinicsSelected=_listClinicsUser.FindAll(x => x.ClinicNum>-1);//will include ClinicNum 0 ("Unassigned" clinic) if user is unrestricted
+				listClinicsSelected=_listClinicsUser.FindAll(x => x.ClinicNum>0);
+				listClinicsSelected.Add(new Clinic());//those without a clinic, for everybody (owner, 2026-12-27)
 			}
 			else {//a single clinic was selected, either the "Unassigned" clinic or a regular clinic
 				listClinicsSelected.Add(clinic);

@@ -244,7 +244,7 @@ namespace OpenPmsDental {
 
 		private void FillGridMain() {
 			long patNum=_patient?.PatNum??0;
-			List<CareCreditWebResponse> listCareCreditWebResponses=CareCreditWebResponses.GetApprovedTransactions(comboClinic.ListClinicNumsSelected,
+			List<CareCreditWebResponse> listCareCreditWebResponses=CareCreditWebResponses.GetApprovedTransactions(comboClinic.ListClinicNumsToShow,
 				dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),patNum);
 			List<long> listPatNums=listCareCreditWebResponses.Select(x => x.PatNum).ToList();
 			_listPatientNames=Patients.GetPatientNameList(listPatNums).Distinct().ToList();
@@ -279,7 +279,7 @@ namespace OpenPmsDental {
 
 		private void FillGridQSBatchTrans() {
 			long patNum=_patient?.PatNum??0;
-			List<CareCreditWebResponse> listCareCreditWebResponseQsBatchTrans=CareCreditWebResponses.GetBatchQSTransactions(comboClinic.ListClinicNumsSelected,
+			List<CareCreditWebResponse> listCareCreditWebResponseQsBatchTrans=CareCreditWebResponses.GetBatchQSTransactions(comboClinic.ListClinicNumsToShow,
 				comboStatuses.GetListSelected<CareCreditWebStatus>(),dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),patNum);
 			List<long> listPatNums=listCareCreditWebResponseQsBatchTrans.Select(x => x.PatNum).ToList();
 			_listPatientNames=Patients.GetPatientNameList(listPatNums).Distinct().ToList();
@@ -322,7 +322,7 @@ namespace OpenPmsDental {
 
 		private void FillGridError() {
 			long patNum=_patient?.PatNum??0;
-			List<CareCreditWebResponse> listCareCreditWebResponsesErrors=CareCreditWebResponses.GetBatchErrors(comboClinic.ListClinicNumsSelected,
+			List<CareCreditWebResponse> listCareCreditWebResponsesErrors=CareCreditWebResponses.GetBatchErrors(comboClinic.ListClinicNumsToShow,
 				dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),checkIncludeAck.Checked,patNum);
 			tabErrors.Text=$"Errors({listCareCreditWebResponsesErrors.Count})";
 			List<long> listPatNumsSelected=listCareCreditWebResponsesErrors.Select(x => x.PatNum).ToList();

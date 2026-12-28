@@ -1139,7 +1139,10 @@ namespace OpenPmsDentalBusiness {
 			if(!hasAllProvs && listProvNums.Count>0) {
 				hasProvs=true;
 			}
-			if(!hasAllClinics && listClinicNums.Count>0) {
+			if(hasAllClinics) {
+				listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": for a user limited to clinics theirs, and what has no clinic
+			}
+			if(listClinicNums.Count>0) {
 				hasClinics=true;
 			}
 			//Production-------------------------------------------------------

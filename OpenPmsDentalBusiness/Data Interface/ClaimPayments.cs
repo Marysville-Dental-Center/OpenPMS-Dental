@@ -48,19 +48,17 @@ namespace OpenPmsDentalBusiness{
 		}
 		
 		///<summary>Gets all claimpayments of the specified claimpayment type, within the specified date range and from the specified clinic. 
-		///0 for clinics means all clinics, 0 for claimpaytype means all types.</summary>
-		public static DataTable GetForDateRange(DateTime dateFrom,DateTime dateTo,long clinicNum,long claimpayGroup) {
+		///No clinics means all clinics, 0 for claimpaytype means all types.</summary>
+		public static DataTable GetForDateRange(DateTime dateFrom,DateTime dateTo,List<long> listClinicNums,long claimpayGroup) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,clinicNum,claimpayGroup);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listClinicNums,claimpayGroup);
 			}
 			string command="SELECT claimpayment.*,"
 				+"(CASE WHEN (SELECT COUNT(*) FROM eobattach WHERE eobattach.ClaimPaymentNum=claimpayment.ClaimPaymentNum)>0 THEN 1 ELSE 0 END) hasEobAttach "
 				+"FROM claimpayment "
 				+"WHERE CheckDate >= "+POut.Date(dateFrom)+" "
 				+"AND CheckDate <= "+POut.Date(dateTo)+" ";
-			if(clinicNum!=0) {
-				command+="AND ClinicNum="+POut.Long(clinicNum)+" ";
-			}
+			command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			if(claimpayGroup!=0) {
 				command+="AND PayGroup="+POut.Long(claimpayGroup)+" ";
 			}
@@ -97,9 +95,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Gets all unattached claimpayments for display in a new deposit.  Excludes payments before dateStart and partials.</summary>
-		public static List<ClaimPayment> GetForDeposit(DateTime dateStart,long clinicNum,List<long> listPayTypes) {
+		public static List<ClaimPayment> GetForDeposit(DateTime dateStart,List<long> listClinicNums,List<long> listPayTypes) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<ClaimPayment>>(MethodBase.GetCurrentMethod(),dateStart,clinicNum,listPayTypes);
+				return Meth.GetObject<List<ClaimPayment>>(MethodBase.GetCurrentMethod(),dateStart,listClinicNums,listPayTypes);
 			}
 			string command=
 				"SELECT * FROM claimpayment "
@@ -107,9 +105,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE DepositNum = 0 "
 				+"AND definition.ItemValue='' "//Check if payment type should show in the deposit slip.  'N'=not show, empty string means should show.
 				+"AND CheckDate >= "+POut.Date(dateStart);
-			if(clinicNum!=0){
-				command+=" AND ClinicNum="+POut.Long(clinicNum);
-			}
+			command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			for(int i=0;i<listPayTypes.Count;i++) {
 				if(i==0) {
 					command+=" AND PayType IN ("+listPayTypes[0];

@@ -26,11 +26,13 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ReferralClinicLinkCrud.SelectMany(command);
 		}
 
-		public static List<long> GetReferralNumsWithLinks() {
+		///<summary>The referrals that are linked to clinics, but to none of these; without a clinic every one that is linked.</summary>
+		public static List<long> GetReferralNumsOfOtherClinics(List<long> listClinicNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod());
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listClinicNums);
 			}
-			string command="SELECT DISTINCT ReferralNum FROM referralcliniclink";
+			string having=listClinicNums.Count==0 ? "" : " HAVING SUM(ClinicNum IN("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+"))=0";
+			string command="SELECT ReferralNum FROM referralcliniclink GROUP BY ReferralNum"+having;
 			return Db.GetListLong(command);
 		}
 		#endregion Methods - Get

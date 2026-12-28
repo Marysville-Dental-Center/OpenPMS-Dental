@@ -47,7 +47,10 @@ namespace OpenPmsDentalBusiness {
 			//Get the associated procedures, claimprocs, adjustments, users, appointments.
 			List<Procedure> listProcsForTreatPlans = ReportsComplex.RunFuncOnReportServer(() => 
 				Procedures.GetForProcTPs(listProcTPTreatPlans.Select(x => x.ProcTPCur).ToList(),ProcStat.C,ProcStat.TP));
-			if(hasClinicsEnabled && !hasAllClinics) {
+			if(hasAllClinics) {
+				listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": for a user limited to clinics theirs, and what has no clinic
+			}
+			if(hasClinicsEnabled && (!hasAllClinics || listClinicNums.Count>0)) {
 				listProcsForTreatPlans=
 					listProcsForTreatPlans.FindAll(x => listClinicNums.Contains(x.ClinicNum));
 			}

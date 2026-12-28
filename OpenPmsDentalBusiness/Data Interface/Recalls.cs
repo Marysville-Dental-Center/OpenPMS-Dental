@@ -259,15 +259,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Used by FromRecallList, FormASAP, AutoComm, and ODAPI to get list of patients with outstanding recalls.
 		///Leave provNum or siteNum = 0 in order to avoid filtering on those columns.
 		///If provNum > 0 then looks for both provider match in either PriProv or SecProv.
-		///If clinicNum is less than 0, will get all clinics. 
+		///An empty listClinicNums will get all clinics (Clinics.GetClinicNumsLimit). 
 		///codeRangeStart and codeRangeEnd will only be used if isAsap=true.</summary>
 		public static DataTable GetRecallList(
-			DateTime fromDate,DateTime toDate,bool groupByFamilies,long provNum,long clinicNum,long siteNum,
+			DateTime fromDate,DateTime toDate,bool groupByFamilies,long provNum,List<long> listClinicNums,long siteNum,
 			RecallListSort sortBy,RecallListShowNumberReminders showReminders,long maxReminders,bool isAsap=false,string codeRangeStart="",string codeRangeEnd="",
 			bool doShowReminded=false,List<RecallType> listRecallTypes=null,bool isForWebSched=false) 
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),fromDate,toDate,groupByFamilies,provNum,clinicNum,siteNum,
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),fromDate,toDate,groupByFamilies,provNum,listClinicNums,siteNum,
 					sortBy,showReminders,maxReminders,isAsap,codeRangeStart,codeRangeEnd,doShowReminded,listRecallTypes,isForWebSched);
 			}
 			#region Logging
@@ -275,7 +275,7 @@ namespace OpenPmsDentalBusiness {
 			Stopwatch swTotal=new Stopwatch();
 			swTotal.Restart();
 			string info=$"Start: {DateTime.Now.ToString(Logger.DATETIME_FORMAT)}\r\n  groupByFamilies={groupByFamilies}\r\n  provNum={provNum}"+
-				$"\r\n  provName={Providers.GetAbbr(provNum)}\r\n  clinicNum={clinicNum}\r\n  clinicName={Clinics.GetAbbr(clinicNum)}"+
+				$"\r\n  provName={Providers.GetAbbr(provNum)}\r\n  clinicNums={string.Join(",",listClinicNums)}\r\n  clinicNames={string.Join(",",listClinicNums.Select(x => Clinics.GetAbbr(x)))}"+
 				$"\r\n  siteNum={siteNum}\r\n  sortBy={sortBy}\r\n  showReminders={showReminders}\r\n  isAsap={isAsap}"+
 				$"\r\n  fromDate={fromDate.ToString("MM/dd/yy")}\r\n  toDate={toDate.ToString("MM/dd/yy")}";
             string verbose="INFO";
@@ -365,9 +365,7 @@ namespace OpenPmsDentalBusiness {
 			if(provNum>0) {
 				command+="AND (patient.PriProv="+POut.Long(provNum)+" OR patient.SecProv="+POut.Long(provNum)+") ";
 			}
-			if(clinicNum>=0) { //Only include appointments that belong to HQ clinic when clinics are enabled and no ClinicNum is specified.
-				command+="AND patient.ClinicNum="+POut.Long(clinicNum)+" ";
-			}
+			command+=Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			if(siteNum>0) {
 				command+="AND patient.SiteNum="+POut.Long(siteNum)+" ";
 			}

@@ -39,10 +39,9 @@ namespace OpenPmsApi.Tests {
 			ClaimsToSendClinics claimsToSendClinics=new ClaimsToSendClinics(new long[] { 11,13 });
 			Assert.IsTrue(claimsToSendClinics.IsShown(11));
 			Assert.IsFalse(claimsToSendClinics.IsShown(12));
-			Assert.IsFalse(claimsToSendClinics.IsShown(0),"A claim without a clinic, as Insurance Claims' Unassigned.");
+			Assert.IsTrue(claimsToSendClinics.IsShown(0),"A claim without a clinic is shown to everybody.");
 			Assert.IsFalse(claimsToSendClinics.IsShown(null),"A claim that is no longer there.");
-			Assert.IsFalse(new ClaimsToSendClinics(new long[] { 0 }).IsShown(0));
-			Assert.IsFalse(new ClaimsToSendClinics(new long[0]).IsShown(11),"No clinic at all: nothing.");
+			Assert.IsFalse(new ClaimsToSendClinics(new long[0]).IsShown(11),"No clinic at all.");
 			Assert.IsFalse(claimsToSendClinics.IsAll);
 			Assert.IsTrue(ClaimsToSendClinics.All.IsAll);
 			foreach(long? clinicNum in new long?[] { 11,12,0,null }) {
@@ -53,14 +52,15 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Deliveries_OneReadForAll_OnlyTheRowsShownAreNamed() {
 			ClaimsToSendRows<HeldClaimRow> claimsToSendRows=OpenPmsApiClaimsToSend.GetRows(MakeDeliveries("Held"),new ClaimsToSendClinics(new long[] { 11 }),ReadNames,ReadClaims);
-			HeldClaimRow heldClaimRow=claimsToSendRows.ListRows.Single();
+			CollectionAssert.AreEqual(new long[] { 1,3 },claimsToSendRows.ListRows.Select(x => x.DeliveryNum).ToArray(),"The user's clinic, and no clinic.");
+			HeldClaimRow heldClaimRow=claimsToSendRows.ListRows[0];
 			Assert.AreEqual(1,heldClaimRow.DeliveryNum);
 			Assert.AreEqual("Sample 2001",heldClaimRow.PatientName);
 			Assert.AreEqual("Example Plan 1001",heldClaimRow.CarrierName);
-			CollectionAssert.AreEquivalent(new long[] { 2,3,4 },claimsToSendRows.HashSetNumsNotShown.ToArray());
+			CollectionAssert.AreEquivalent(new long[] { 2,4 },claimsToSendRows.HashSetNumsNotShown.ToArray());
 			Assert.AreEqual(1,_countReads);
 			CollectionAssert.AreEqual(new long[] { 1001,1002,1003,1004 },_listClaimNumsRead);
-			CollectionAssert.AreEqual(new long[] { 2001 },_listPatNumsNamed);
+			CollectionAssert.AreEqual(new long[] { 2001,2003 },_listPatNumsNamed);
 		}
 
 		[TestMethod]
@@ -78,10 +78,10 @@ namespace OpenPmsApi.Tests {
 		public void Mailings_ByTheClaimsClinicNow() {
 			List<ClearinghouseMailing> listMailings=new long[] { 1,2,3,4 }.Select(x => FakeClearinghouseApi.MakeMailing(x,clinicNum:12)).ToList();//made while all were of clinic 12
 			ClaimsToSendRows<MailingRow> claimsToSendRows=OpenPmsApiClaimsToSend.GetMailingRows(listMailings,new ClaimsToSendClinics(new long[] { 11 }),ReadNames,ReadClaims);
-			Assert.AreEqual(1,claimsToSendRows.ListRows.Single().MailingNum);
-			Assert.AreEqual("Example Plan 1001",claimsToSendRows.ListRows.Single().CarrierName);
-			CollectionAssert.AreEquivalent(new long[] { 2,3,4 },claimsToSendRows.HashSetNumsNotShown.ToArray());
-			CollectionAssert.AreEqual(new long[] { 2001 },_listPatNumsNamed);
+			CollectionAssert.AreEqual(new long[] { 1,3 },claimsToSendRows.ListRows.Select(x => x.MailingNum).ToArray());
+			Assert.AreEqual("Example Plan 1001",claimsToSendRows.ListRows[0].CarrierName);
+			CollectionAssert.AreEquivalent(new long[] { 2,4 },claimsToSendRows.HashSetNumsNotShown.ToArray());
+			CollectionAssert.AreEqual(new long[] { 2001,2003 },_listPatNumsNamed);
 			Assert.AreEqual(1,_countReads);
 			Assert.AreEqual(4,OpenPmsApiClaimsToSend.GetMailingRows(listMailings,ClaimsToSendClinics.All,ReadNames,ReadClaims).ListRows.Count);
 		}
@@ -91,10 +91,10 @@ namespace OpenPmsApi.Tests {
 			List<ClaimSeatHoldListItem> listItems=new List<ClaimSeatHoldListItem> { new ClaimSeatHoldListItem { ClaimNum=81,ClinicNum=11 },new ClaimSeatHoldListItem { ClaimNum=82,ClinicNum=12 },
 				new ClaimSeatHoldListItem { ClaimNum=83,ClinicNum=0 } };
 			ClaimsToSendClinics claimsToSendClinics=new ClaimsToSendClinics(new long[] { 11 });
-			Assert.AreEqual(81,OpenPmsApiClaimsToSend.GetSeatHoldsShown(listItems,claimsToSendClinics,ReadClaims).Single().ClaimNum);
+			CollectionAssert.AreEqual(new long[] { 81,83 },OpenPmsApiClaimsToSend.GetSeatHoldsShown(listItems,claimsToSendClinics,ReadClaims).Select(x => x.ClaimNum).ToArray());
 			Assert.AreEqual(0,_countReads);
 			listItems.AddRange(new long[] { 1001,1002,1004 }.Select(x => new ClaimSeatHoldListItem { ClaimNum=x }));
-			CollectionAssert.AreEqual(new long[] { 81,1001 },OpenPmsApiClaimsToSend.GetSeatHoldsShown(listItems,claimsToSendClinics,ReadClaims).Select(x => x.ClaimNum).ToArray());
+			CollectionAssert.AreEqual(new long[] { 81,83,1001 },OpenPmsApiClaimsToSend.GetSeatHoldsShown(listItems,claimsToSendClinics,ReadClaims).Select(x => x.ClaimNum).ToArray());
 			CollectionAssert.AreEqual(new long[] { 1001,1002,1004 },_listClaimNumsRead);
 			Assert.AreEqual(6,OpenPmsApiClaimsToSend.GetSeatHoldsShown(listItems,ClaimsToSendClinics.All,ReadClaims).Count);
 			Assert.AreEqual(1,_countReads);
@@ -116,7 +116,7 @@ namespace OpenPmsApi.Tests {
 			}));
 			fake.ListMailings.AddRange(new long[] { 1,2 }.Select(x => FakeClearinghouseApi.MakeMailing(x)));
 			ClaimsToSendClinics claimsToSendClinics=new ClaimsToSendClinics(new long[] { 12 });
-			Assert.AreEqual(2,OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,false,claimsToSendClinics,ReadNames,ReadClaims)!.Single().DeliveryNum);
+			CollectionAssert.AreEqual(new long[] { 2,3 },OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,false,claimsToSendClinics,ReadNames,ReadClaims)!.Select(x => x.DeliveryNum).ToArray());
 			Assert.AreEqual(12,OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,true,claimsToSendClinics,ReadNames,ReadClaims)!.Single().DeliveryNum);
 			Assert.AreEqual(2,OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,null,claimsToSendClinics,ReadNames,ReadClaims)!.Single().MailingNum);
 			Assert.IsFalse(fakeApiServer.GetRequests().Any(x => x.PathAndQuery.Contains("ClaimNum=1001")),"The newest delivery is asked for the claims shown only.");
