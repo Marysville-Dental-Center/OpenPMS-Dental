@@ -614,6 +614,8 @@ namespace ApiTrialTests {
 		///<summary>How often each pair of two people runs (RoutedTests.VARIABLE_ROUNDS): one race is one chance. In every second round the first save of each of the two goes out at the same
 		///moment; in the others they start together, one of them a little later each time.</summary>
 		public int Rounds { get; set; }=1;
+		///<summary>RoutedTests.VARIABLE_APART.</summary>
+		public int[] ApartMs { get; set; }=Array.Empty<int>();
 		///<summary>After so many rounds, of one pair or of several, both databases and all processes begin again: a window of the program that is opened a hundred times may use up what one process can have.</summary>
 		private const int ROUNDS_OF_A_START=40;
 		///<summary>Sooner, when a process has more than this: a round may take several hundred, and with 10000 the windows break.</summary>
@@ -715,7 +717,7 @@ namespace ApiTrialTests {
 			_sideProcessOther.Call(SideHost.SIGN_IN,UserAsked!="" ? UserAsked : trialRace.User);
 			string meeting=Rounds>1 && (_round%2==0 || trialRace.MeetAt.Length>0) ? "ApiTrial-"+Guid.NewGuid().ToString("N") : "";
 			if(meeting!="" && trialRace.MeetAt.Length>0) {
-				meeting+="~"+((_round%9-4)*15).ToString(CultureInfo.InvariantCulture);
+				meeting+="~"+(ApartMs.Length>0 ? ApartMs[(_round-1)%ApartMs.Length] : (_round%9-4)*15).ToString(CultureInfo.InvariantCulture);
 			}
 			int waitMs=Rounds==1 || meeting!="" ? 0 : ((_round/2)%7-3)*120;//below 0: the second one is the first to start
 			return RunRace(trialRace,_sideProcessB!,_databaseWatcherB!,keys => {

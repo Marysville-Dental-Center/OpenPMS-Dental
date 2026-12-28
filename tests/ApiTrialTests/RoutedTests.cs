@@ -21,6 +21,8 @@ namespace ApiTrialTests {
 		public const string VARIABLE_MINUTES="OPMS_API_TRIAL_MINUTES";
 		///<summary>How often each pair of two people at once runs; once when it is not set.</summary>
 		public const string VARIABLE_ROUNDS="OPMS_API_TRIAL_ROUNDS";
+		///<summary>How many milliseconds the first save of the one goes out after the other's (below 0: before), comma-separated, one after the other by round; for pairs that meet at an operation (TrialRace.MeetAt). Not set: -60 to 60.</summary>
+		public const string VARIABLE_APART="OPMS_API_TRIAL_APART";
 		///<summary>A user of the start (TrialUser.All) who does everything.</summary>
 		public const string VARIABLE_USER="OPMS_API_TRIAL_USER";
 		///<summary>1: a run of refusals (RefusalRun) instead, as VARIABLE_USER, trial.allbutnamed when it is not set.</summary>
@@ -58,6 +60,7 @@ namespace ApiTrialTests {
 			trialRun.Limit=dateTimeLimit;
 			trialRun.Words=Environment.GetEnvironmentVariable(VARIABLE_ACTION)??"";
 			trialRun.Rounds=int.TryParse(Environment.GetEnvironmentVariable(VARIABLE_ROUNDS),out int rounds) ? Math.Max(1,rounds) : 1;
+			trialRun.ApartMs=(Environment.GetEnvironmentVariable(VARIABLE_APART)??"").Split(',',StringSplitOptions.RemoveEmptyEntries).Select(x => int.Parse(x,CultureInfo.InvariantCulture)).ToArray();
 			trialRun.UserAsked=Environment.GetEnvironmentVariable(VARIABLE_USER)??"";
 			trialRun.RunArea();
 			TestContext.WriteLine(trialRun.Result.ToString());
