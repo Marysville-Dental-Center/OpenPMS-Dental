@@ -445,6 +445,24 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return Math.Max(0,countAlertItems-countAlertReads);
 		}
 
+		///<summary>The numbers of the alerts a shown one stands for: equal alerts are shown as one, with all their numbers in its TagOD.</summary>
+		public static List<long> GetAlertItemNums(AlertItem alertItem) {
+			return alertItem.TagOD is List<long> listAlertItemNums && listAlertItemNums.Count>0 ? listAlertItemNums.ToList() : new List<long> { alertItem.AlertItemNum };
+		}
+
+		///<summary>The read marks of the shown alerts, one for each that is read. Of equal alerts shown as one, all must be read: a new one makes it unread again.
+		///listAlertReads are the user's marks for every number of GetAlertItemNums.</summary>
+		public static List<AlertRead> GetReadsOfShown(IEnumerable<AlertItem> enumerableAlertItems,IList<AlertRead> listAlertReads) {
+			List<AlertRead> listAlertReadsShown=new List<AlertRead>();
+			foreach(AlertItem alertItem in enumerableAlertItems) {
+				AlertRead? alertRead=listAlertReads.FirstOrDefault(x => x.AlertItemNum==alertItem.AlertItemNum);
+				if(alertRead!=null && GetAlertItemNums(alertItem).All(x => listAlertReads.Any(y => y.AlertItemNum==x))) {
+					listAlertReadsShown.Add(alertRead);
+				}
+			}
+			return listAlertReadsShown;
+		}
+
 		///<summary>Alerts (n): the program's unread alerts plus the API's open ones ("99+" over 99, or when the API has more than a page); the program's
 		///followed by "?" when the API's could not be read or the session ended (the window says why). Off (no address, the alert check off, before the
 		///first answer) and NotServed count the program's alone. Red when n is above 0, and while the API's alerts are not known. READS-L5: lineStream (ApiStreamWatch.Line), when not "",

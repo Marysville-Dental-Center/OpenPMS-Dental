@@ -307,5 +307,17 @@ namespace BPROCTests {
 		}
 		#endregion E-mail inbox
 
+		#region Alerts
+		///<summary>Of equal alerts shown as one, those already read got a second mark, when the program marks them itself.</summary>
+		[TestMethod]
+		public void Alerts_AreMarkedAsReadOnce() {
+			const long userNum=987654;
+			AlertReads.Insert(new AlertRead(51,userNum));
+			AlertReads.MarkRead(userNum,new List<long> { 51,52 });
+			AlertReads.MarkRead(userNum,new List<long> { 51,52,52 });
+			AlertReads.MarkRead(userNum,new List<long>());
+			Assert.AreEqual("51,52",DataCore.GetScalar("SELECT GROUP_CONCAT(AlertItemNum ORDER BY AlertItemNum) FROM alertread WHERE UserNum="+POut.Long(userNum)));
+		}
+		#endregion Alerts
 	}
 }

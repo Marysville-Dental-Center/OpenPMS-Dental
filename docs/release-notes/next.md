@@ -1235,6 +1235,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Ticks and other symbols stay as you typed them** (✓, ☎), in every text the program stores. Until now they became a question mark in a diamond. An emoji still becomes that sign, now the newer ones too, which could be stored as "?" or cut the text off.
 - **A signature stays valid when the text has an emoji.** Commlogs, procedure notes, eForms, the orthodontic chart, notes of images and typed names on treatment plans were signed as typed, but the program keeps no emoji, so
   the signature showed as invalid when the entry was opened again. Entries signed before are not changed: sign them again where it matters ([port note](../port-notes/SIGNED-TEXTS.md)).
+- Alerts: several equal alerts, shown as one, count as read only when all of them are. Before, a new one could stay unnoticed because an older one had been read. Opening an alert twice no longer stores that it was read twice.
 
 ### Long texts
 

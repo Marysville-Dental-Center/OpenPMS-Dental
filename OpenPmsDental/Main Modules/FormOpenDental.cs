@@ -6878,17 +6878,16 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Refreshes AlertReads for current user and creates a new one if one does not exist for given alertItem.</summary>
-		private void AlertReadsHelper(List<long> listAlertItemNums) {			
-			listAlertItemNums.RemoveAll(x => _listAlertReads.Exists(y => y.AlertItemNum==x));//Remove all the ones the user has already read.
+		private void AlertReadsHelper(List<long> listAlertItemNums) {
+			//Leave out the ones the user has already read. A new list, because the one passed in is the alert's own.
+			List<long> listAlertItemNumsNew=listAlertItemNums.FindAll(x => !_listAlertReads.Exists(y => y.AlertItemNum==x));
 			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
-				if(listAlertItemNums.Count>0) {
-					SetupListsL.TrySave(() => AlertSaves.MarkRead(listAlertItemNums));
+				if(listAlertItemNumsNew.Count>0) {
+					SetupListsL.TrySave(() => AlertSaves.MarkRead(listAlertItemNumsNew));
 				}
 				return;
 			}
-			for(int i=0;i<listAlertItemNums.Count;i++) {
-				AlertReads.Insert(new AlertRead(listAlertItemNums[i],Security.CurUser.UserNum));
-			}
+			AlertReads.MarkRead(Security.CurUser.UserNum,listAlertItemNumsNew);
 		}
 		#endregion Menu - Alerts
 

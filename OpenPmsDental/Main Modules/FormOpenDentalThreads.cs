@@ -17,6 +17,7 @@ using MySqlConnector;
 using Newtonsoft.Json;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.TasksArea;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	//Partial class file which houses all thread related business for FormOpenDental.
@@ -211,7 +212,9 @@ namespace OpenPmsDental {
 				List<AlertItem> listAlertItems=listAlertItemsUnique.FindAll(x => x.Type!=AlertType.ClinicsChangedInternal).ToList();//These alerts are not supposed to be displayed to the end user.
 				//Update listUserAlertTypes to only those with active AlertItems.
 				List<AlertType> listUserAlertLinks=listAlertItems.Select(x => x.Type).ToList();
-				List<AlertRead> listAlertItemReads=AlertReads.RefreshForAlertNums(userNumCur,listAlertItems.Select(x => x.AlertItemNum).ToList());
+				//Equal alerts are shown as one, which is read only when all of them are.
+				List<AlertRead> listAlertItemReads=AlertList.GetReadsOfShown(listAlertItems,
+					AlertReads.RefreshForAlertNums(userNumCur,listAlertItems.SelectMany(x => AlertList.GetAlertItemNums(x)).ToList()));
 				this.InvokeIfRequired(() => {
 					//Assigning this inside Invoke so that we don't have to lock _listAlertItems and _listAlertReads.
 					_listAlertItems=listAlertItems;

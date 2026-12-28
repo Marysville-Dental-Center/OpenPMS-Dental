@@ -128,6 +128,15 @@ namespace OpenPmsDentalBusiness{
 			return Crud.AlertReadCrud.Insert(alertRead);
 		}
 
+		///<summary>Marks the alerts as read by the user; those the user has read already keep their one mark.</summary>
+		public static void MarkRead(long userNum,List<long> listAlertItemNums) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listAlertItemNumsNew=listAlertItemNums.Except(RefreshForAlertNums(userNum,listAlertItemNums).Select(x => x.AlertItemNum)).ToList();
+			for(int i=0;i<listAlertItemNumsNew.Count;i++) {
+				Insert(new AlertRead(listAlertItemNumsNew[i],userNum));
+			}
+		}
+
 		///<summary></summary>
 		public static void Update(AlertRead alertRead){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

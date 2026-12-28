@@ -94,6 +94,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,AlertList.GetRows(listAlertItems,listAlertReads,null,x => x.Description).Count,"the API's not read: the program's alone");
 		}
 
+		///<summary>Equal alerts are shown as one. When the first was read and an equal one came later, the row still said Read and was not counted.</summary>
+		[TestMethod]
+		public void EqualAlerts_AreReadWhenAllOfThemAre() {
+			AlertItem alertItemEqual=new AlertItem { AlertItemNum=51,TagOD=new List<long> { 51,53 } };
+			AlertItem alertItemOther=new AlertItem { AlertItemNum=52,TagOD=new List<long> { 52 } };
+			AlertItem alertItemNoTag=new AlertItem { AlertItemNum=54 };
+			List<AlertItem> listAlertItems=new List<AlertItem> { alertItemEqual,alertItemOther,alertItemNoTag };
+			CollectionAssert.AreEqual(new long[] { 51,53,52,54 },listAlertItems.SelectMany(x => AlertList.GetAlertItemNums(x)).ToList(),"the marks to read");
+			long[] GetRead(params long[] arrayAlertItemNumsRead) {
+				return AlertList.GetReadsOfShown(listAlertItems,arrayAlertItemNumsRead.Select(x => new AlertRead(x,7)).ToList()).Select(x => x.AlertItemNum).ToArray();
+			}
+			CollectionAssert.AreEqual(new long[] { 51,52,54 },GetRead(51,52,53,54));
+			CollectionAssert.AreEqual(new long[] { 52 },GetRead(51,52),"the equal one that came later is unread");
+			CollectionAssert.AreEqual(new long[] { },GetRead(53),"the first of the two is unread");
+			CollectionAssert.AreEqual(new long[] { 51 },GetRead(51,51,53),"marked twice, as an old database can have it: one row, one mark");
+			AlertList.GetAlertItemNums(alertItemEqual).Clear();
+			Assert.AreEqual(2,((List<long>)alertItemEqual.TagOD).Count,"the caller's list is its own");
+		}
+
 		[TestMethod]
 		public void WorkflowDescription_TextIsCleanedAndBounded() {
 			WorkflowAlert workflowAlert=Alert(1,"Open");
