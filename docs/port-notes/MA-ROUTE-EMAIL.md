@@ -35,3 +35,5 @@ takes them away, when the layout says all that the message says.
 ## Not run
 
 Direct messages, TLS, and the sign-ins of Google and Microsoft: the stand-in for the mail server has none of them.
+
+The deletion of a web mail (the permission Web Mail Delete): the inbox lists none, so no window deletes one.

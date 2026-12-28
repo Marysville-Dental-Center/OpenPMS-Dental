@@ -96,18 +96,11 @@ namespace ApiTrialTests.Actions {
 				InInbox(x,form => Press(form,"butDelete_Click"),"patients","nobodys");
 				SayStored(x,"patients");
 				SayStored(x,"nobodys");
-			}) { Permission=EnumPermType.EmailMessageDelete },
+			}) { Permission=EnumPermType.EmailMessageDelete,OpenToAnybody=EmailActions.OfDeleted },
 			new TrialAction("Delete in the inbox is not confirmed",ArrangeMixed,x => {
 				x.Answers["Permanently delete or hide"]=DialogResult.Cancel;
 				InInbox(x,form => Press(form,"butDelete_Click"),"patients","nobodys");
 			}) { Permission=EnumPermType.EmailMessageDelete,ChangesNothing="Cancel is pressed" },
-			new TrialAction("A web mail is deleted",x => {
-				ArrangePatient(x);
-				AddMessage(x,"webmail",EmailSentOrReceived.WebMailReceived,actionChange:y => y.RawEmailIn="");
-			},x => {
-				InInbox(x,form => Press(form,"butDelete_Click"),"webmail");
-				SayStored(x,"webmail");
-			}) { Permission=EnumPermType.WebMailDelete,User=TrialUser.Administrator },
 			new TrialAction("A message that another computer deleted meanwhile is deleted",ArrangeMixed,x => InInbox(x,form => {
 				DataCore.NonQ("DELETE FROM emailmessage WHERE EmailMessageNum="+POut.Long(x.Keys["nobodys"]));
 				Press(form,"butDelete_Click");

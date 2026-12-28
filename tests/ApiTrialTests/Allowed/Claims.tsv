@@ -108,3 +108,9 @@ A claim's note is saved while its payment is entered	Value	claimproc	DateEntry	*
 A claim's note is saved while its payment is entered	Value	claimproc	DateSuppReceived	*	0001-01-01	CLAIMS 1
 A claim's note is saved while its payment is entered	Added	claimtracking		*TrackingType=ClaimProcReceived,*		CLAIMS 1
 A claim's note is saved while its payment is entered	Added	securitylog		PermType=36,*LogText=Insurance payment amount for procedure *		CLAIMS 1
+A claim is saved while Database Maintenance corrects its write-off	Said	said		Neither order of the two gives*		CLAIMS 1
+A claim is saved while Database Maintenance corrects its write-off	Said	said	1	*write-off 30.00,*Closed with: OK; The claim's note: First; The window's text: Claim writeoff sums fixed: 1*	*write-off 30.00,*Closed with: Cancel;*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK; The claim's note: ; The window's text: Claim writeoff sums fixed: 1*	CLAIMS 1
+A claim is saved while Database Maintenance corrects its write-off	Value	claim	ClaimNote	First		CLAIMS 1
+A claim is saved while Database Maintenance corrects its write-off	Value	claim	IsProsthesis	I	N	CLAIMS 1
+A claim is saved while Database Maintenance corrects its write-off	Added	securitylog		PermType=14,*LogText=patient *, Date of service: *		CLAIMS 1
+A claim is saved while Database Maintenance corrects its write-off	Added	securitylog		PermType=14,*LogText=Claim saved for patient*		CLAIMS 1
