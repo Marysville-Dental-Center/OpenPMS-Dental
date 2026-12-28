@@ -137,6 +137,13 @@ At the end of an area's group a few actions run in pairs: two computers save one
 edited. On A the two run one after the other, in both orders; on B at the same moment, from two processes. B must end as one of the two. What is compared is said by the pair itself: balances, statuses, how
 many rows; and all their rows, signals and lines, with either order. The lines of the Audit Trail may come in turns.
 
+One pair is one chance, so the pairs are also run in rounds (`OPMS_API_TRIAL_ROUNDS`, some 30 to 50 of each). A pair with two named saves (`MeetAt`) lets these two wait for each other, and from round to round one goes up to 60 ms
+before or after the other. The second person must be refused and told, or both saves must fit together; a mixture of the two is a difference, with the number of its round. What stands afterwards is said when both are through, never while
+one is still at it.
+
+Beside the result, `handles-*.tsv` has a line for each action that kept drawing handles (GDI) or window handles (USER) of its process: before, after, and after a full collection. A process may have 10,000, so the two sides start again
+after 40 rounds.
+
 ### 4.9 What was compared, and what was not
 
 The result of an area says apart: the actions run; those skipped, with the reason; the tables compared with changes; and the tables the area writes (`tests/ProjectFileTests/DirectWriters.tsv`, by track)

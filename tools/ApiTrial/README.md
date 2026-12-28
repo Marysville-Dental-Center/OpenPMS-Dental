@@ -28,7 +28,7 @@ It needs MariaDB 10.11 on `127.0.0.1:3306` (root; a password, if any, in `SYNTH_
   dump as a source, and writes only to the database that it has just made (`synth_trial_...`). It refuses when `db/init/new-database.sql` differs from the commit of the checkout.
 - **The same again.** The same commit, seed (`-Seed`), date (`-Date`, today by default) and size (`-Families`) give the same dump, byte for byte.
 - **Nothing reaches outside.** Program links, e-mail accounts, texting, card processors, clearinghouses, electronic statements and HL7 interfaces are off, and no user or account has a password. The script checks it at the end and writes no
-  dump otherwise.
+  dump otherwise. A kit that has a stand-in for the mail server gives the start one e-mail address with it, after the script (docs/specs/api-trial.md, 4.13).
 - **It says what is in it:** the rows of each table, and the tables that the program writes and that are empty.
 
 With `-WithHl7` one HL7 interface (version 2.6, files) is on, with the folders `hl7\in` and `hl7\out` of `-TrialFolder`. Nothing else differs. The script does not make the folders.
