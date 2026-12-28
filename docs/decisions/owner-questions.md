@@ -4007,8 +4007,9 @@ Asked as cards.
   "Only that Windows user (Recommended)".
 - **It may be printed,** and each printing is recorded in the Audit Trail once the server is back: "Yes, and record it (Recommended)".
 - **Birth dates in fixed reports stay visible** for everybody who may run the report, also without Patient Birthdate View: Birthdays, Outstanding Insurance Claims, Capitation Utilization, Raw Population Data and Raw Screening Data:
-  "Yes, leave visible (Recommended)". On the screen, the window of Outstanding Insurance Claims masks them as every screen does (2026-12-27); its paper and its file have them whole. The raw reports in which fields are chosen don't offer
-  the birth date without the permission, and the files made for other systems need it.
+  "Yes, leave visible (Recommended)"; Patient Notes: "Yes, leave visible (Recommended)". The window of Outstanding Insurance Claims shows them on the screen as well, an exception to the rule for every screen (2026-12-27):
+  "Yes, on the screen too (Recommended)". The raw reports in which fields are chosen don't offer the birth date without the permission, and the files made for other systems need it.
 - **A program link sends the Social Security number and the birth date** that the other program finds the patient by, also when the person who clicks may not see them in Open PMS: "Send them anyway (Recommended)".
 - **Task pop-ups follow the clinics:** a user limited to clinics gets pop-ups only for tasks that they can see in their lists, also when they follow the list: "Yes, hold them back (Recommended)".
+- **Tasks of a user limited to clinics** are limited in the lists, the search, the counts and the pop-ups alike, also where the practice's task filter is off, which is how it starts: "Yes, always limit them (Recommended)".
 - **More looks,** each "Approve (Recommended)": the schedule copy's window, its buttons in the schedule and in the log-on window, and its settings; the column of an operatory that is not open to the user, "Not shown to you".
