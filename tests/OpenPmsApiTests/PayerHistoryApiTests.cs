@@ -238,7 +238,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(click,"PayerHistoryClient.TextWaiting");
 			StringAssert.Contains(click,"catch(");
 			Assert.IsFalse(source.Contains(".Result") || source.Contains(".Wait()"),"never blocks the UI thread");
-			StringAssert.Contains(ClaimsReviewFailureTests.MethodBody(source,"private static PayerHistoryShown PayerHistory_Read("),"ClaimProcs.RefreshForProcs(");
+			StringAssert.Contains(ClaimsReviewFailureTests.MethodBody(source,"private static PayerHistoryShown PayerHistory_Read("),"Appointments.GetPatientPortions(");
 		}
 	}
 }

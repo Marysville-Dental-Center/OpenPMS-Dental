@@ -56,6 +56,7 @@ namespace OpenPmsApi.Tests {
 		private static string? _skipReason;
 		private static string _folderTemp="";
 		private static long _provNum;
+		private static long _operatoryNum;
 		private static Patient _patient=null!;
 		private static Appointment _appointment=null!;
 		private static Appointment _appointmentOther=null!;
@@ -105,6 +106,7 @@ namespace OpenPmsApi.Tests {
 			Prefs.UpdateBoolNoCache(PrefName.EasyHideDentalSchools,true);
 			Cache.Refresh(InvalidType.AllLocal);
 			_provNum=Crud.ProviderCrud.Insert(new Provider { Abbr="DocE",LName="Sample",FName="Dana" });
+			_operatoryNum=Crud.OperatoryCrud.Insert(new Operatory { OpName="Sample 1",Abbrev="S1",ProvDentist=_provNum });
 			Crud.ProcedureCodeCrud.Insert(new ProcedureCode { ProcCode=CODE,Descript="Sample exam",AbbrDesc="Exam",ProcCat=Defs.GetDefsForCategory(DefCat.ProcCodeCats,true)[0].DefNum });
 			Crud.ApptFieldDefCrud.Insert(new ApptFieldDef { FieldName=FIELD,PickList="" });
 			_laboratory=new Laboratory { Description="Sample Lab",Phone="555-0150" };
@@ -128,7 +130,7 @@ namespace OpenPmsApi.Tests {
 			AddProc("Attached",100,x => { x.AptNum=_appointment.AptNum;x.Discount=20; });
 			AddProc("Free",50,x => x.ToothNum="3");
 			AddProc("Elsewhere",70,x => x.AptNum=_appointmentOther.AptNum);
-			Crud.ClaimProcCrud.Insert(new ClaimProc { ProcNum=_dictProcs["Attached"].ProcNum,PatNum=_patient.PatNum,PlanNum=_insPlan.PlanNum,InsSubNum=insSubNum,ProvNum=_provNum,Status=ClaimProcStatus.Estimate,InsEstTotal=30,
+			Crud.ClaimProcCrud.Insert(new ClaimProc { ProcNum=_dictProcs["Attached"].ProcNum,PatNum=_patient.PatNum,PlanNum=_insPlan.PlanNum,InsSubNum=insSubNum,ProvNum=_provNum,Status=ClaimProcStatus.Estimate,InsEstTotal=30,InsPayEst=30,
 				InsEstTotalOverride=-1,WriteOffEst=-1,WriteOffEstOverride=-1,ProcDate=DateTime.Today,DateCP=DateTime.Today });
 			DateTime date=DateTime.Today.AddDays(-4);
 			AddCommlog("In the afternoon",date.AddHours(14));//entered first
@@ -280,7 +282,7 @@ namespace OpenPmsApi.Tests {
 		private static string PathOfWindow => "/appointments/"+_appointment.AptNum+"/Edit?Parts=Comms,LabCases,Balances,EstPatientPortion";
 
 		private static FormApptEdit MakeNew() {
-			return new FormApptEdit(0,_patient.PatNum,true,_patient,dateTNew:_dateTimeAppt.AddDays(1),opNumNew:0) { IsNew=true };
+			return new FormApptEdit(0,_patient.PatNum,true,_patient,dateTNew:_dateTimeAppt.AddDays(1),opNumNew:_operatoryNum) { IsNew=true };
 		}
 
 		///<summary>Opens the window without showing it. isFilledAwaited: until the answer is in it. Returns the message boxes that came.</summary>
@@ -405,12 +407,14 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AnAppointmentThatIsGone_IsSaid_AndTheWindowCloses() {
-			using Rig rig=new Rig(isApi:true);
-			List<string> listMessages=InWindow(() => new FormApptEdit(_appointmentOther.AptNum),form => {
-				WaitUntil(() => form.DialogResult==DialogResult.Cancel,"the end of the window");
-				Assert.IsFalse(IsFilled(form));
-			},isFilledAwaited:false);
-			StringAssert.Contains(listMessages.Single(),"Appointment no longer exists.");
+			foreach(bool isApi in new[] { false,true }) {
+				using Rig rig=new Rig(isApi);
+				List<string> listMessages=InWindow(() => new FormApptEdit(_appointmentOther.AptNum+1000),form => {
+					WaitUntil(() => form.DialogResult==DialogResult.Cancel,"the end of the window");
+					Assert.IsFalse(IsFilled(form));
+				},isFilledAwaited:false);//and its end, with nothing of what filling makes
+				StringAssert.Contains(listMessages.Single(),"Appointment no longer exists.");
+			}
 		}
 		#endregion Before the answer, and without one
 
@@ -454,9 +458,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Typed meanwhile",controlNote.Text);
 				Assert.AreEqual(1,WindowRig.Get<GridOD>(form,"gridProc").SelectedIndices.Length);
 				Pump();
-				string asked=rig.TakeAsked();
-				StringAssert.StartsWith(asked,"POST ");
-				Assert.IsFalse(asked.Contains('\n'),asked);
+				Assert.AreEqual("/procedurelogs/"+_dictProcs["Free"].ProcNum+"\nPOST /procedurelogs/Remove",rig.TakeAsked(),"The procedure's version for the save, as in the Chart, and nothing after it.");
 			});
 		}
 
@@ -510,7 +512,8 @@ namespace OpenPmsApi.Tests {
 				jsonObject["HasMoreComms"]=true;
 				return jsonObject;
 			};
-			rig.Kit!.Api.Documents["/commlogs"]=new JsonObject { ["Items"]=ScreenPractice.ToArray(_dictCommlogs.Values.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<Commlog>(),x))),["Next"]=null };
+			rig.Kit!.Api.Documents["/commlogs"]=new JsonObject { ["Items"]=ScreenPractice.ToArray(_dictCommlogs.Values.Select(x => ScreenPractice.ToNode(new ApiCommlog { CommlogNum=x.CommlogNum,
+				PatNum=x.PatNum,CommDateTime=new DateTimeOffset(x.CommDateTime),CommType=x.CommType,CommSource=x.CommSource.ToString(),Note=x.Note }))),["Next"]=null };
 			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
 				WaitUntil(() => GetRows(form,"gridComm").Count==4,"the older ones");
 				Assert.IsTrue(GetRows(form,"gridComm").Any(x => x.Contains("Long ago")));

@@ -216,7 +216,10 @@ namespace OpenPmsApi.Tests {
 			(string name,Action<Rig> action)[] arrayHappenings=new (string,Action<Rig>)[] {
 				("an event",x => x.Happens(101)),
 				("events lost",x => x.Hear(ApiEventNewsKind.Lost)),
-				("another series",x => x.Hear(ApiEventNewsKind.SeriesNew,"s2")),
+				("another series",x => {
+					x.Stream.History.NotePosition(new ApiEventPosition("s2",100,DateTimeOffset.UnixEpoch),out _);//as the stream does before it tells
+					x.Hear(ApiEventNewsKind.SeriesNew,"s2");
+				}),
 				("a preference",x => x.Hear(ApiEventNewsKind.Preferences,"","EasyNoClinics")),
 			};
 			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"patient.*") },isByDate:true,preferences:new[] { "EasyNoClinics" });

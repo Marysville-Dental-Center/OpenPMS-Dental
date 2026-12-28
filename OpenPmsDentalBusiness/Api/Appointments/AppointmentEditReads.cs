@@ -94,7 +94,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	public sealed class AppointmentEditData {
 		private const int ROWS_PER_PAGE=1000;
 		private const int PAGES_MAX=100;
-		///<summary>Until the generated client has it, with its filter: then ReadCommlogs is ApiRows.List.</summary>
+		///<summary>Until the generated client has it.</summary>
 		private static readonly ApiOperation _apiOperationListCommlogs=new ApiOperation("listCommlogs","GET","/commlogs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
 			permission:"FamilyModule,ChartModule,AccountModule,AppointmentsModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject));
 		private readonly string _operationId;
@@ -240,13 +240,29 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				JsonObject jsonObject=AppointmentCalls.Send<JsonObject>(new ApiCall(_apiOperationListCommlogs) { IsBackground=true,
 					Query=new[] { KeyValuePair.Create("PatNum",AppointmentCalls.ToText(patNum)),KeyValuePair.Create("Offset",AppointmentCalls.ToText(listCommlogs.Count)),
 						KeyValuePair.Create("Limit",AppointmentCalls.ToText(ROWS_PER_PAGE)) } }).Value!;
-				List<Commlog> listOfPage=AppointmentPeriodTables.ReadRows<Commlog>(jsonObject["Items"],_apiOperationListCommlogs.OperationId);
+				List<Commlog> listOfPage=ReadCommlogs(jsonObject["Items"]);
 				listCommlogs.AddRange(listOfPage);
 				if(jsonObject["Next"]==null || listOfPage.Count==0) {
 					break;
 				}
 			}
 			return listCommlogs;
+		}
+
+		///<summary>With the columns that the window shows.</summary>
+		private static List<Commlog> ReadCommlogs(JsonNode? jsonNode) {
+			List<ApiCommlog>? listItems;
+			try {
+				listItems=jsonNode?.Deserialize<List<ApiCommlog>>(ApiJson.Options);
+			}
+			catch(JsonException) {
+				listItems=null;//the reason could quote a value
+			}
+			if(listItems==null) {
+				throw ApiRowValues.MakeInvalidAnswer(_apiOperationListCommlogs.OperationId,"Items");
+			}
+			return listItems.Select(x => new Commlog { CommlogNum=x.CommlogNum??0,CommDateTime=PracticeClock.FromApi(x.CommDateTime),CommType=x.CommType??0,Note=x.Note??"",
+				CommSource=Enum.TryParse(x.CommSource,out CommItemSource commItemSource) ? commItemSource : CommItemSource.User }).ToList();
 		}
 
 		///<summary>The table of the answer with the entries older than its own.</summary>

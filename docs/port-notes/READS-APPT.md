@@ -407,7 +407,7 @@ Built, and off until its release like the lists. The window is the same one in b
 - **A change elsewhere** moves nothing: somebody is typing. It is remembered, and before Save the window then reads the appointment to see whether it still stands where it stood. Without such news that read is left out: Save sends the version of the appointment that the window shows, and is refused when it is no
   longer the stored one.
 - **A save made from the window** (a procedure, a log entry, a custom field, a lab case, a requirement) brings the window with its answer. Procedures, amounts, communications, fields, lab cases and the patient's rows are taken; what is typed, chosen or ticked stays. It is taken when the button's work is done, never in
-  the middle of it. Procedures that were added or removed are in the grid at once.
+  the middle of it. Procedures that were added or removed are in the grid at once. Removing asks for each procedure's version first, as the Chart does.
 - The version for Save moves on only when nothing but the procedures' description changed. Any other change of the appointment is somebody else's, and Save is told.
 
 ## T. Save
@@ -421,7 +421,8 @@ A new procedure (its button, or the quick list), a double click on a procedure a
 
 ## V. Faults of Edit Appointment, fixed in both ways to read
 
-Each has a test that fails without it: 1 to 3 of [B](#b-verdicts-for-the-differences), and 2 and 3 of [D](#d-our-faults-which-go-with-the-move).
+Each has a test that fails without it: 1 to 3 of [B](#b-verdicts-for-the-differences), 2 and 3 of [D](#d-our-faults-which-go-with-the-move), and an error after "Appointment no longer exists.": the window that then closes had
+no timer to take away.
 
 ## W. Tests
 

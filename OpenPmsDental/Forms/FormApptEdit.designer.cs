@@ -12,7 +12,7 @@
 		protected override void Dispose(bool disposing) {
 			if(disposing){
 				components?.Dispose();
-				_timerLockDelay.Dispose();
+				_timerLockDelay?.Dispose();//null when the window closes before it is filled
 			}
 			base.Dispose(disposing);
 		}

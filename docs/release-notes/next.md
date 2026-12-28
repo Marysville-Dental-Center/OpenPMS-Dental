@@ -444,6 +444,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - Communications of one day are in the order of their time, e-mails among them.
   - A custom field that was stored twice shows the first value each time.
   - It opens with fewer questions to the database when the patient has several insurance plans.
+  - An appointment that somebody else deleted meanwhile: after "Appointment no longer exists." the window closes. An error followed.
 - **The lists beside the schedule** ([port note](../port-notes/READS-APPT.md#o-faults-of-the-program-fixed-in-both-ways-to-read)):
   - Confirmation List: an appointment whose creation is twice in the Audit Trail stands once in the list, not twice. One at exactly 0:00 on the first day chosen is no longer missing.
   - Unscheduled List: in the order of the status, it goes by the status's name, as the Planned Appointment Tracker does; it went by a number that says nothing. A hygiene appointment shows its hygienist, not the dentist. A patient who is gone is "UNKNOWN", not blank.

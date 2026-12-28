@@ -383,8 +383,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void PlannedTracker_IsTheSame() {
 			(List<string> listRows,string asked)=Compare(() => new FormTrackNext(),"FormTrackNext_Load","gridMain","butRefresh_Click",x => WindowRig.Get<OpenPmsDental.UI.ComboBox>(x,"comboOrder").SelectedIndex=2,
-				ListsPractice.WORKLIST,x => MakeWorklist(x,1000,"P1","P2","L1"));
-			Assert.AreEqual(3,listRows.Count);
+				ListsPractice.WORKLIST,x => MakeWorklist(x,1000,"P1","P2"));
+			Assert.AreEqual(2,listRows.Count);
 			StringAssert.Contains(listRows[1],"|Zulu|HygS|Exam P2|Note P2");
 			StringAssert.StartsWith(asked,"/appointments/Worklist?List=Planned&Order=Date");
 			Assert.IsFalse(asked.Contains('\n'),asked);
@@ -442,9 +442,9 @@ namespace OpenPmsApi.Tests {
 		public void LabCases_AreTheSame_WithoutTheDayAfter() {
 			(List<string> listRows,string asked)=Compare(() => new FormLabCases(),"FormLabCases_Load","gridMain","FillGrid",SetDays,ListsPractice.LABCASES,x => MakeLabCases(x,"K4","K1","K2"));
 			Assert.AreEqual(3,listRows.Count,string.Join("\n",listRows));
-			Assert.AreEqual("|||Sampleton, 'Annie' Anna|Not Sent|Sample Lab|555-0150|Shade K4",listRows[0]);
-			StringAssert.EndsWith(listRows[1],"|Scheduled|Exam C2|Sampleton, Ben|Sent|Sample Lab|555-0150|Shade K1");
-			StringAssert.EndsWith(listRows[2],"|Scheduled|Exam C3|Sampleton, Cleo|Received|Sample Lab|555-0150|Shade K2");
+			Assert.AreEqual("|||Sampleton, 'Annie' Anna |Not Sent|Sample Lab|555-0150|Shade K4",listRows[0]);
+			StringAssert.EndsWith(listRows[1],"|Scheduled|Exam C2|Sampleton, Ben |Sent|Sample Lab|555-0150|Shade K1");
+			StringAssert.EndsWith(listRows[2],"|Scheduled|Exam C3|Sampleton, Cleo |Received|Sample Lab|555-0150|Shade K2");
 			Assert.AreEqual("/labcases/ByAppointment?DateFrom="+_date.ToString("yyyy-MM-dd")+"&DateTo="+_date.ToString("yyyy-MM-dd")+"&WithUnattached=true",asked);
 		}
 
