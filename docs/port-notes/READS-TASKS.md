@@ -50,7 +50,11 @@ The parts below say what was needed when both were compared. This is what the sp
 | E4 | `listSigMessages` with `OpenOrSince` and `SigMessageNums` |
 | E6 | `getProgramStatus`, with the computer's certificate alone |
 
-**T1, whose clinics' tasks:** the answers of a user limited to clinics have no others, as the owner decided for every list ([2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)); tasks without a patient and without a clinic always come. On the tab `Appointment` nothing is left out, and the figures beside the tabs count all clinics.
+**T1, whose clinics' tasks** (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)): what a user may see in a list is found by Search, counted and shown at its appointment. For a user who is limited to clinics that is the tasks of these clinics and those of none, whatever filter the list has; a list without a filter shows every task to everybody else. The program does so now; the specification still differs in three points, to be made like the program:
+
+- On the tab `Appointment` the tasks that the user could not see in their list are left out.
+- `Counts` has the tasks that the user could see, not those of all clinics.
+- `searchTasks` does not say whose clinics' tasks it finds: the same ones.
 
 # Part 1. The Tasks area
 
@@ -111,7 +115,7 @@ On `New` 3 and 4 count, on the top level of a tab and on `Open` and `Patient` on
 
 The rule today is each list's own filter (`GlobalTaskFilterType`: by the practice's default, off, clinic, region) with `TasksGlobalFilterType`, against the clinic the program is on, or against what the Filter button chose. With a filter, only rows of the user's clinics come; a task without a patient and without a clinic always comes.
 
-That stays, and "the user's clinics" means all of them, not the one the program is on. The figures beside the tabs and beside the lists do not follow the same rule today (T4), and Search and pop-ups have their own (T1, for the owner).
+That stays, and "the user's clinics" means all of them, not the one the program is on. **A list without a filter shows a user who is limited to clinics the tasks of these and of no clinic,** and everybody else every task. "All" in the Task Filter is the same. Search, the figures and Tasks of an appointment take a task when the user could see it in its list (T1). Pop-ups go by the subscription and the clinic the program is on. The figures still count some rows that a list leaves out (T4).
 
 ### 1.6 How much
 
@@ -227,7 +231,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 | | What | Verdict |
 |---|---|---|
-| T1 | **Whose clinics' tasks:** the lists follow the filter of 1.5. Search, the figures beside the tabs and Tasks of an appointment have no filter. Recommended: one rule, that of the lists: what a user is not limited away from is found by Search and counted; tasks without patient and clinic always | [decided](#published-since) |
+| T1 | **Whose clinics' tasks:** a task is found by Search, counted and shown at its appointment when it is of one of the user's clinics or of none, as in the lists (owner, 2026-12-27). **Done in the program** (`Tasks.GetAndClinicsOfUser`) | [decided](#published-since) |
 | T2 | **`task.*` events name the task's list and the lists above it,** old and new, and the user whose mark changed | CLOSE (API) |
 | T3 | **`getTaskView`** with sections 1.1 to 1.7, `Covers`, `x-changed-by`, `ETag` and `AsOf`; the saves of 1.8 name it | CLOSE (API) |
 | T4 | **A figure counts the rows that the list shows.** Beside a tab and beside a list, by the same filter: clinics, repeating ones, archived ones | BUG, with the move |

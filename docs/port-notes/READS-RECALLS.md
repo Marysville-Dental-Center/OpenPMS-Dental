@@ -66,7 +66,7 @@ The parts below say what was needed when both were compared. This is what the sp
 
 One window, three tabs. Each is filled when it is opened or chosen, on Refresh, and after each save. It listens to nothing. It is worked down like the lists of READS-APPT, so its rule holds: **an open list does not fill again by itself.** An event only shows that something changed, beside Refresh; rows that the window's own save changed come with the save's answer.
 
-**Rights:** `AppointmentsModule`, from which the window is opened. **Clinics:** `ClinicNum` left out means all of the user's clinics and patients without one, 0 the patients without a clinic. Today "All" on the first and the third tab asks for no clinic at all, so it also brings patients of clinics that the user is not assigned to; the second tab asks for the user's. One rule for the three (L2). With `EnterpriseApptList` the first tab does not offer "All"; that stays the program's.
+**Rights:** `AppointmentsModule`, from which the window is opened. **Clinics:** `ClinicNum` left out means all of the user's clinics and patients without one, 0 the patients without a clinic. One rule for the three tabs (L2). With `EnterpriseApptList` the first tab does not offer "All"; that stays the program's.
 
 ## 1. Recalls: `listRecallList`
 
@@ -128,9 +128,9 @@ The service starts from the recalls due in the range, over the index that begins
 
 `GET /reactivations/List`, with `DateLastSeenFrom`, `DateLastSeenTo`, `ProvNum` (primary only), `ClinicNum`, `SiteNum`, `BillingType`, `NumContacts`, `IncludeInactive`, `IncludeDoNotContact`, `GroupByFamily`, `Order`, `Next`.
 
-**Which patients:** status Patient or Prospective (Inactive too if asked for), whose last completed procedure is in the range (D9986 and D9987, missed and cancelled appointments, do not count), without an appointment from today on; last contacted `ReactivationContactInterval` days ago or longer; contacted less often than `ReactivationCountContactMax`, where "no limit" means no limit (LB1).
+**Which patients:** status Patient or Prospective (Inactive too if asked for), whose last completed procedure is in the range (D9986 and D9987, missed and cancelled appointments, do not count), without a scheduled appointment from today on and without a completed one of today; last contacted `ReactivationContactInterval` days ago or longer; contacted less often than `ReactivationCountContactMax`, where "no limit" means no limit (LB1).
 
-**A contact** is a commlog entry of the reactivation type. Two rules are for the owner (L3): today all contacts ever made count, also those before the patient came back last time; and any appointment from today on hides a patient, also a broken one.
+**A contact** is a commlog entry of the reactivation type. Only those since the day the patient was last seen count, and only a scheduled appointment hides a patient, not a broken one (L3, owner, 2026-12-27).
 
 **A row:** `PatNum`, name, age, last seen, primary provider, clinic, site, billing type, number of contacts and the last one's time, the contact facts as in 1.2, `ReactivationNum` or null, status, note, "do not contact", guarantor with name, `ETag`. **The key of a row is the patient,** as most have no reactivation record yet (LB2).
 
@@ -218,8 +218,8 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | | What | Verdict |
 |---|---|---|
 | L1 | **`listRecallList`** by the rules of 1.1: a row for each recall also when grouped, types appended to others not left out, the preferences named, `NumReminders`, `ConflictingTypesOnly`; the fields of 1.2, the orders of 1.3, `Parts=Addresses` | CLOSE (API) |
-| L2 | **"All" clinics in recalls and reactivations:** every clinic, as today, or all of the user's. Recommended: the user's and patients without a clinic, as on the tab of reminders and in the billing windows. The same question as P5 and R2 of READS-DEPOSITS | [decided](#published-since) |
-| L3 | **Reactivations:** which contacts count (recommended: those since the patient was last seen, as recalls count since the previous one; otherwise a patient won back once is given up sooner the next time), and which appointments hide a patient (recommended: scheduled ones, not broken ones) | [decided](#published-since) |
+| L2 | **"All" clinics in recalls and reactivations:** the user's clinics and patients without one (owner, 2026-12-27). **Done in the program** | [decided](#published-since) |
+| L3 | **Reactivations:** contacts since the patient was last seen count, and only a scheduled appointment hides a patient, not a broken one; a completed one of today does too (owner, 2026-12-27). **Done in the program** | [decided](#published-since) |
 | L4 | **`listReactivationList`** and **`listRecallReminders`** by sections 2 and 3; `setRecallStatus` for many; the saves name the lists | CLOSE (API) |
 | L5 | **`getRecallUndoCount`** | CLOSE (API) |
 | S1 | **`getBillingList`** by section 4 and **`getStatementEdit`** by section 5; both also for a user with `Billing` alone | CLOSE (API) |

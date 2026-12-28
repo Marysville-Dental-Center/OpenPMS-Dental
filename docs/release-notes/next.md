@@ -198,6 +198,15 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Birth dates and Social Security numbers are masked on every screen** for a user without the right to see them (Setup > Security: View Patient Birthdate, View Patient SSN), not only in Edit Patient, the Family module, the Chart and
   Select Patient. With the right, **View** (in the box, or in a list's right-click menu) shows one where your practice masks them for everybody, and each look is in the Audit Trail. In the windows of electronic EOBs a payer's Social Security number is masked for everybody, and in the text of a message or a report (Raw Message, Send Claims' history, eligibility, HL7, collections) numbers and birth dates are masked without the right; the rest of the text stays readable. Ages stay shown. Printing, letters, claims and exported lists have
   them in full, as before ([where, and what stays as it was](../specs/private-fields-on-screens.md#3-the-places)).
+- **"All" in a clinic box means the clinics that you may see** (owner, 2026-12-27). For users who are limited to clinics this is now so in: Unscheduled List, Track Planned
+  Appointments, ASAP List, Confirmations, Recalls, Reactivations, Batch Insurance Payments, a new deposit, ERAs and ERAs Automatically Processed, X-Web Transactions, Payment Plan Templates, Select Referral,
+  Insurance Payment Fix, and the reports Insurance Payment Plans Past Due, Broken Appointments, Provider Payroll, Treatment Plan Presentation Statistics and Custom Aging.
+- **What has no clinic is shown to everybody.** For users who are limited to clinics these showed no such rows: Send Claims with Claims to Send, Deposits, Recall Reminders, Billing List, CareCredit and Card
+  Transactions, Recurring Charges History, TSI Message History, Online Payments, Lab Cases, Medical Labs, and the two aging reports. For users who are not limited, and without clinics, nothing changes.
+- **Tasks of users who are limited to clinics:** "All" in the Task Filter shows the tasks of your clinics and those without a clinic, as a list without a filter already did. Search, Open Tasks, Patient Tasks and Tasks of an appointment follow the lists.
+- **Reactivation list:** only contacts since the patient was last seen count, also for the choice of the letter; those of an earlier reactivation counted for ever. Only a scheduled appointment (or today's
+  completed one) keeps a patient off the list, not a broken one.
+- Medical Labs: a clinic without a lab account number has no labs of its own. Before, choosing it showed the labs of every clinic.
 - Family: moving family members, Set as Guarantor, super families and clones need the Patient Edit permission, and each leaves a line in the Audit Trail.
 - Chart: deleting planned appointments needs the Appointment Delete permission and is in the Audit Trail.
 - Changing a patient's referral, or its place in the list, needs the Referral, Add to Patient permission. Without it staff can still look.
@@ -617,7 +626,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Edit Insurance Payment** whose payment type no longer exists: Save asks for another type; it ended in an error.
 - **A claim that somebody else deleted while Edit Claim was open,** on a computer that works without the OpenPMS API: Save says so and closes the window, as it does with the API. It ended in an error.
 - **A claim printed from its preview**: the Audit Trail names the print first, then what follows from it, such as the claim received without a payment.
-- **Claims to Send with clinics:** a user who is limited to certain clinics sees the claims of these clinics there, in every list, as in Insurance Claims. Opened by an alert on another clinic's claim, the window says so.
+- **Claims to Send with clinics:** a user who is limited to certain clinics sees the claims of these clinics there, and those without a clinic, in every list, as in Insurance Claims. Opened by an alert on another clinic's claim, the window says so.
 - **Claims to Send, the alerts, and the lists of what EDS and DentalXChange found in the claims** ask for the permission to view claims, as the other ways to a claim do.
 
 ### Insurance plans and fees
@@ -846,7 +855,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Audit Trail:** card tokens and patients' names are no longer written in payment and card lines; offsets of overcharged plans and voids of stored payments are.
 - **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
 - **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
-- **Aging of A/R and Insurance Aging:** for a user who is limited to several clinics, "All" now has all of these clinics. Before, it had only the one they were working in, so the totals were too low.
+- **Aging of A/R and Insurance Aging:** for a user who is limited to several clinics, "All" now has all of these clinics and the patients without one. Before, it had only the one they were working in, so the totals were too low.
 
 ### The Account
 
