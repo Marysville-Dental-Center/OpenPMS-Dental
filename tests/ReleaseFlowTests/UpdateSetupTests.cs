@@ -67,8 +67,8 @@ namespace ReleaseFlowTests {
 					if(Regex.IsMatch(text,@"\bPrefName\s*\.\s*"+pref+@"\b")) {
 						listProblems.Add(relative+": PrefName."+pref);
 					}
-					if(relative=="OpenPmsDentalBusiness/TableTypes/Pref.cs" || isWriterOfRows) {
-						continue;//the enum's member; the steps that write the rows
+					if(relative=="OpenPmsDentalBusiness/TableTypes/Pref.cs" || isWriterOfRows || relative.StartsWith("OpenPmsDentalBusiness/Api/Generated/",StringComparison.Ordinal)) {
+						continue;//the enum's member; the steps that write the rows; the API's own list of preferences, as its specification has it
 					}
 					if(Regex.IsMatch(text,@"\b"+pref+@"\b")) {
 						listProblems.Add(relative+": "+pref);
