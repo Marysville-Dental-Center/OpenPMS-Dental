@@ -6520,3 +6520,7 @@ legacy-sends-it-did-not-go-out-after-100.png	617x189	d30603f140acb0eafb67ab4953d
 legacy-sends-it-did-not-go-out-after-150.png	923x300	081323d11e5c455a72491f93ba09fb588d39194a7d6001b3dc0b35fd79b268eb	G-LEGACY-SENDS	3677f3482	2026-12-27
 legacy-sends-get-reports-first-after-100.png	601x144	6b512587a29ccc5b01f3f53a16c1ac1431b11c17438a0197a6b893e330f33d08	G-LEGACY-SENDS	3677f3482	2026-12-27
 legacy-sends-get-reports-first-after-150.png	906x225	f44973c73b0fec4693e7a539d4fe01bdf24f2fcaaba2e027bdd19a16bc392a20	G-LEGACY-SENDS	3677f3482	2026-12-27
+reconcile-problems-after-100.png	989x693	46779981a27e0a04e94d77195ccfa804f6caae46a4cea019a1553b7f197c7bbf	G-FORM-IMPORT	db9c35a5d	2026-12-27
+reconcile-problems-after-150.png	1484x1040	45ca32c7b343d23ed3c766793af8db5b790f0d4e58ed48abaa19e3ebe757b749	G-FORM-IMPORT	db9c35a5d	2026-12-27
+import-form-after-100.png	1046x712	8bcc9c08b279b72dcbf2290d45d290854224261b317b1d14f5044e24b537cde3	G-FORM-IMPORT	db9c35a5d	2026-12-27
+import-form-after-150.png	1569x1068	f6a469bdf9b4c47f13904c530594bac84372c20ad173b987ceb8d3fa9fbb248b	G-FORM-IMPORT	db9c35a5d	2026-12-27
