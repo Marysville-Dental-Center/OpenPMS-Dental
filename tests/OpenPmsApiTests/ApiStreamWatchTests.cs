@@ -109,10 +109,12 @@ namespace OpenPmsApi.Tests {
 			}
 			Thread.Sleep(50);
 			Assert.AreEqual("",rig.Watch.Line,"A short cut is told nobody.");
+			Assert.AreEqual(("",false),rig.Watch.Notice,"nor does the main window make room for it");
 			Assert.AreEqual(0,rig.CountChanged);
 			rig.Clock.Advance(TimeSpan.FromSeconds(1));
 			WaitUntil(() => rig.Watch.Line!="","said");
 			Assert.AreEqual(ApiStreamWatch.GetLineLost(dateTimeCut),rig.Watch.Line);
+			Assert.AreEqual((ApiStreamWatch.GetNoticeLost(dateTimeCut),true),rig.Watch.Notice);
 			Assert.AreEqual(1,rig.CountChanged);
 			for(int i=0;i<70;i++) {
 				rig.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -125,6 +127,7 @@ namespace OpenPmsApi.Tests {
 				return rig.Stream.IsConnected;
 			},"open again");
 			WaitUntil(() => rig.Watch.Line=="","gone");
+			Assert.AreEqual(("",false),rig.Watch.Notice);
 			WaitUntil(() => rig.CountChanged==2,"told once more");
 		}
 
@@ -147,6 +150,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",apiStreamWatch.Line,"not started");
 			apiEventStream.Start(() => true);
 			WaitUntil(() => apiStreamWatch.Line==ApiSession.MessageEnded,"ended");
+			Assert.AreEqual((ApiSession.MessageEnded,false),apiStreamWatch.Notice,"Refresh would show nothing new.");
 		}
 
 		[TestMethod]

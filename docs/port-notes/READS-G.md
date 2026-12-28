@@ -115,25 +115,27 @@ What of [L5](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1) does 
 |---|---|
 | The session in the background | `ApiConnection.GetSessionAsync`, `ApiSignInSession.GetSessionAsync` |
 | What the stream is told, and whether it is open | `ApiStreamWatch.cs` |
-| The main window | `FormOpenDentalEvents.cs`, `FormOpenDentalVisits.cs` (Windows woke), `ODGlobalUserActiveHandler` (input), `FormOpenDentalWorkflow.cs` (the text) |
-| Tests | `OpenPmsApiTests`: `ApiSessionAsyncTests`, `ApiStreamWatchTests`; the pictures: `UiRefreshTests`, `StreamLineGallery` |
+| The main window | `FormOpenDentalEvents.cs`, `FormOpenDentalVisits.cs` (Windows woke), `ODGlobalUserActiveHandler` (input), `FormOpenDentalWorkflow.cs` (the text in Alerts), `UI/NoticeLine.cs` (the line across the window) |
+| Tests | `OpenPmsApiTests`: `ApiSessionAsyncTests`, `ApiStreamWatchTests`; `UiRefreshTests`: `NoticeLineTests`; the pictures: `StreamLineGallery` (Alerts), `NoticeLineTests` with `OPMS_NOTICELINE_GALLERY` (the line) |
 
 - **No window waits for the session.** An open one is there at once; else it is opened in the background, once for all who ask meanwhile. When the API is down, all of them learn it from that one attempt, where `GetSession` lets each try in turn.
   Who gives up is free at once, and what was asked before a log-off never gets the next user's session. With the sign-in or a refresh held back for 2 seconds, a window that awaits it, by itself and through `ScreenLoader`, answers everything else within 50 milliseconds.
 - **Every key and each move of the mouse** passes the program's one message filter, the one that counts the time to the automatic log-off: in the main window, in dialogs, in WPF controls inside them and in WPF windows of their own (a test presses a key in each). The stream is told at most once a second.
 - **Windows woke** is told in the background: Windows calls the main window for it, and a dead connection is closed there.
-- **One place says that the stream is not open:** `ApiStreamWatch.Line`. After 5 seconds, so that a short cut is told nobody; never while the stream is closed because nobody is there; at once when the session has ended.
-- **Shown where the program says today that the API could not be read:** Alerts (n?) and the line in its window. The main window has no status line. When the alerts themselves cannot be read, their reason stands there, as today. This is a proposal with pictures; it is not shown before it is approved.
+- **One place says that the stream is not open:** `ApiStreamWatch.Line` for Alerts, `ApiStreamWatch.Notice` for the line across the window. After 5 seconds, so that a short cut is told nobody; never while the stream is closed because nobody is there; at once when the session has ended.
+- **Shown across the main window,** under the menu bar (owner, 2026-12-27: "Somewhere more visible" than the Alerts window): "Since 10:42 AM, changes made on other computers may not show by themselves. Open PMS is reconnecting.", with Refresh of the module shown as its only button. When the session has ended, the line says that and has no button.
+  It has no room until it is needed: then the modules move down by its 28 pixels, and back when it goes. It neither comes nor goes while a mouse button is down, so nobody's drag or click lands elsewhere. In a narrow window its text ends in dots and the button stays. A module in its own window does not show it.
+- **Also where the program says today that the API could not be read:** Alerts (n?) and the line in its window. When the alerts themselves cannot be read, their reason stands there, as today.
 
 ### What is left of L5
 
-It waits for the lists from the API (L1, L2) and for the approval above.
+It waits for the lists from the API (L1, L2). The pictures of the line across the window are with the owner; it is off until an area is read through the API.
 
 1. **The order of the start.** Today the preferences and four or five groups of lists are read, and the tool bars, the module bar and Imaging are made with them, before anybody signs in (`FormOpenDental.FormOpenDentalShown`: `RefreshLocalData`, then `LogOnOpenDentalUser`). The API gives lists only to a
    signed-in user, and the kept copy counts only after the API has said which of it holds. So the sign-in comes first, then `getReferenceData`, then what is made from the lists. What the sign-in itself reads from the preferences is to be listed, and comes with what every client may ask before a session, or from the computer's settings.
 2. **The session is asked for as soon as the user is known** (`GetSessionAsync` beside `ApiConnection.NoteSignIn`); lists, first module and stream await the same one. Today it is opened only when the threads start (`BeginApiEventsThread`).
-3. **Three calls, or four:** opening the session is two calls today, `createAuthSession` and `getCapabilities`. With the lists and the first module that is one above the budget. Either the session's answer brings the capabilities (the specification) or the budget says 4. The second cannot
-   be left out, as it says whether the server has `getReferenceData`. The stream is one more connection, and it comes before the lists: the specification asks a client to open it first, so that no change falls between the two.
+3. **Three calls, or four:** opening the session is two calls today, `createAuthSession` and `getCapabilities`. With the lists and the first module that is one above the budget. The session's answer can bring them: `createAuthSession` with `WithCapabilities: true` answers `Capabilities`. They are left out when the service could not read them; then `getCapabilities` is asked as today. The second cannot
+   be left out otherwise, as it says whether the server has `getReferenceData`. The stream is one more connection, and it comes before the lists: the specification asks a client to open it first, so that no change falls between the two.
 4. **The first module** is asked for beside the lists where it needs none of them to ask, and drawn after them.
 5. **The switch** (G6): an area that is read needs `streamEvents` too, so it belongs in `GetReadOperationIds`.
    `ApiRouting.IsReadRouted` opens the session and waits when an area is on: a screen asks it inside `ScreenLoader`'s function, never before.
@@ -144,8 +146,9 @@ It waits for the lists from the API (L1, L2) and for the approval above.
    - **Waking, or the stream open again after a cut:** first the status, and only when this program may go on the stream (`ComputerWoke`, `NoteInput`) and the screens.
    - **`workstation.shutdown`** closes the program, with the notice of today's `ShutDownNow`. It is sent only to the sessions it concerns, and never when it is older than a minute.
    - **A computer that nobody uses hears no event,** because its stream is closed; today it asks for `ShutDownNow` and `ActiveInstance` every few seconds also then. So the program acts on `DateTimeShutdown` in the heartbeat's answer whenever its stream is not open, and not only when nobody is signed in. The heartbeat has to
-     begin with the program; today it begins with the first sign-in (`BeginComputerHeartbeatThread`). It comes every three minutes, so an update waits up to that long for such a computer.
-   - **Open, for the service:** `DateTimeShutdown` tells of `clearComputerHeartbeats` only. One session chosen with `closeWorkstationSessions`, where somebody is signed in and away, is told by nothing: its stream is closed, and when they are back the event is older than a minute.
+     begin with the program; today it begins with the first sign-in (`BeginComputerHeartbeatThread`). It comes every three minutes, and every 60 seconds during an update. The answer's `SecondsBetween` (60) is the least time between two.
+   - **One session chosen with `closeWorkstationSessions`,** where somebody is signed in and away: its stream is closed, and when they are back the event is older than a minute. `DateTimeShutdown` tells of `clearComputerHeartbeats` only. The heartbeat's answer has `SessionsToldToClose` for it (`SessionNum`, `DateTimeTold`; the last 10 minutes, this computer's sessions).
+     The program looks for its own `SessionNum`: on a remote desktop several programs have the same computer name.
    - **"Shutdown Workstations"** lists the sessions with `listAuthSessions` (allowed with Setup) and closes the chosen ones with `closeWorkstationSessions`.
 8. **An Alerts window that is open** keeps the line it had until it reads again.
 9. **The measure:** `PerfTests` starts the program (`CountRoundTrips` and `MeasureTimes`, step "start") against its synthetic database. For L5 it gets the stand-in API too (`ApiConnection.TransportOverride` in `PerfDriverHost`), with the lists of the same database, and counts calls beside database trips:

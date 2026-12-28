@@ -201,6 +201,7 @@ namespace OpenPmsDental{
 			moduleBar.ButtonClicked+=new ButtonClickedEventHandler(moduleBar_ButtonClicked);
 			moduleBar.SlotsChanged+=moduleBar_SlotsChanged;
 			LayoutManager.Add(moduleBar,this);
+			InitializeNoticeLine();//READS-L5: under the menu bar, over the module bar and the toolbar (FormOpenDentalEvents.cs)
 			menuMain.SendToBack();//so it has top dock priority
 			//MAIN MODULE CONTROLS
 			splitContainer.ColorBorder=BackColor;//the border was only visible in design mode so that we could see it.
@@ -2075,6 +2076,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			userControlDashboard.SuspendLayout();//Prevents scrollbar flicker
+			_noticeLine?.LayOut(LayoutManager);
 			//UI-12 slice 14: the signal grid a section gap (UiGrid.SECTION_GAP) under the module bar's buttons. Main's fixed 489 px stood 3 px under
 			//the taller buttons of Open Dental's bar (65 px each); it stays the place while the bar has no buttons yet.
 			int topSignals=moduleBar.GetTopUnderButtons(LayoutManager.Scale(489),LayoutManager.Scale(UiGrid.SECTION_GAP));
@@ -2096,7 +2098,7 @@ namespace OpenPmsDental{
 					LayoutManager.MoveLocation(userControlTasks1,new Point(pointPosition.X,panelSplitter.Bottom));
 					LayoutManager.MoveWidth(userControlTasks1,width);
 					LayoutManager.MoveHeight(userControlTasks1,ClientSize.Height-userControlTasks1.Top);
-					height=ClientSize.Height-panelSplitter.Height-userControlTasks1.Height-ToolBarMain.Height-menuMain.Height;
+					height=ClientSize.Height-panelSplitter.Height-userControlTasks1.Height-pointPosition.Y;
 				}
 				else {//docked Right
 					if(panelSplitter.Width>LayoutManager.Scale(9)) {//docking needs to be changed

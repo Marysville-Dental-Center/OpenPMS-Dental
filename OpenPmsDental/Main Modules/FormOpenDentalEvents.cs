@@ -8,6 +8,8 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using System.Windows.Forms;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AccountingArea;
@@ -24,6 +26,9 @@ namespace OpenPmsDental {
 		private volatile ApiEventRefresh<long,string>? _apiEventRefreshReports;
 		///<summary>READS-L5: tells the stream of the user's input and of Windows waking, and says when it is not open. Null while this build reads nothing through the API: then nothing of it runs.</summary>
 		private volatile ApiStreamWatch? _apiStreamWatch;
+		///<summary>READS-L5: the line under the menu bar while changes of other computers do not show by themselves; without height otherwise.</summary>
+		private NoticeLine _noticeLine=null!;
+		private Timer _timerNoticeLine=null!;
 		private readonly List<ApiEventSubscription> _listApiEventSubscriptions=new List<ApiEventSubscription>();
 		///<summary>Counts the sign-ins' ends, so a stream found after its user logged off is not started.</summary>
 		private long _generationApiEvents;
@@ -102,10 +107,44 @@ namespace OpenPmsDental {
 			return _apiStreamWatch?.Line??"";
 		}
 
+		///<summary>In the constructor, before the menu bar is put behind it: what is added later is docked first.</summary>
+		private void InitializeNoticeLine() {
+			_noticeLine=new NoticeLine { Name="noticeLine",Bounds=new System.Drawing.Rectangle(0,0,ClientSize.Width,0),Dock=DockStyle.Top };
+			_noticeLine.RefreshClick+=(sender,e) => {
+				if(controlCrm.Visible) {
+					controlCrm.RefreshShown();
+				}
+				RefreshCurrentModule(hasForceRefresh:true);//of the modules, the one that is shown
+			};
+			LayoutManager.Add(_noticeLine,this);
+			_timerNoticeLine=new Timer { Interval=250 };
+			_timerNoticeLine.Tick+=(sender,e) => ShowNoticeLine();
+			Disposed+=(sender,e) => _timerNoticeLine.Dispose();
+		}
+
+		///<summary>On the UI thread. The line moves the module by its height, so it does not come or go while a mouse button is down: a click or a drag would end somewhere else.</summary>
+		private void ShowNoticeLine() {
+			_timerNoticeLine.Stop();
+			(string text,bool hasRefresh)=_apiStreamWatch?.Notice??("",false);
+			if((text=="")!=(_noticeLine.Notice=="") && Control.MouseButtons!=MouseButtons.None) {
+				_timerNoticeLine.Start();
+				return;
+			}
+			if(_noticeLine.SetNotice(text,hasRefresh,LayoutManager)) {
+				LayoutManager.LayoutFormBoundsAndFonts(this);
+				LayoutControls();
+			}
+		}
+
+		private void ShowApiStreamState() {
+			SetAlertsMenuText();
+			ShowNoticeLine();
+		}
+
 		///<summary>On any thread.</summary>
 		private void ShowApiStreamLine() {
 			try {
-				BeginInvoke(SetAlertsMenuText);
+				BeginInvoke(ShowApiStreamState);
 			}
 			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
 				ApiLog.Write("Events: the main window closed before the stream's state was shown.");
@@ -146,7 +185,7 @@ namespace OpenPmsDental {
 			if(_apiStreamWatch!=null) {
 				_apiStreamWatch.Dispose();
 				_apiStreamWatch=null;
-				SetAlertsMenuText();
+				ShowApiStreamState();
 			}
 		}
 	}

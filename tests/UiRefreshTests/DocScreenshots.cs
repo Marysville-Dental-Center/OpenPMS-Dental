@@ -147,9 +147,9 @@ namespace UiRefreshTests {
 		///buttons, FormOpenDental.lightSignalGrid1) under the module bar's buttons, as the main window shows it when the computer has signal
 		///button definitions (the scratch database's: Op 1, Op 2, Op 3 and the others of db/init/new-database.sql).</summary>
 		///FB-2b-1: scale draws the window at that scale (LayoutManager's, as FitGallery's 150% pictures), and actionBeforeCapture runs after the
-		///module is filled, before the picture.
+		///module is filled, before the picture. READS-L5: menuMain draws the window's menu bar too, with noticeLine under it and everything else lower by both.
 		internal static Bitmap DrawModule(EnumModuleType moduleType,UserControl controlModule,Action<UserControl> actionSelect,float scale=1f,
-			Action<UserControl> actionBeforeCapture=null,Size? sizeMain=null,bool isShown=false)
+			Action<UserControl> actionBeforeCapture=null,Size? sizeMain=null,bool isShown=false,MenuOD menuMain=null,NoticeLine noticeLine=null,string notice="")
 		{
 			using(HostFormOD hostFormOD=new HostFormOD(SizeMain)) {
 				LayoutManagerForms layoutManager=hostFormOD.GetLayoutManager();
@@ -157,20 +157,32 @@ namespace UiRefreshTests {
 					layoutManager.SetPanelClient(hostFormOD);
 				}
 				Size sizeClient=hostFormOD.PanelClient.ClientSize;
+				int top=0;
+				if(menuMain!=null) {
+					menuMain.Bounds=new Rectangle(0,0,sizeClient.Width,24);
+					layoutManager.Add(menuMain,hostFormOD.PanelClient);
+					top=24;
+				}
+				if(noticeLine!=null) {
+					noticeLine.Bounds=new Rectangle(0,top,sizeClient.Width,0);
+					layoutManager.Add(noticeLine,hostFormOD.PanelClient);
+					noticeLine.SetNotice(notice,hasRefresh:true,layoutManager);
+					top=noticeLine.Bottom;
+				}
 				//Added before the module bar, as FormOpenDental's designer adds it before the bar: it stands in front of the bar.
 				LightSignalGrid lightSignalGrid=new LightSignalGrid();
 				lightSignalGrid.Name="lightSignalGrid1";
 				lightSignalGrid.Bounds=new Rectangle(0,442,50,254);
 				layoutManager.Add(lightSignalGrid,hostFormOD.PanelClient);
 				ModuleBar moduleBar=new ModuleBar();
-				moduleBar.Bounds=new Rectangle(0,0,51,sizeClient.Height);
+				moduleBar.Bounds=new Rectangle(0,top,51,sizeClient.Height-top);
 				layoutManager.Add(moduleBar,hostFormOD.PanelClient);
 				ToolBarOD toolBarMain=new ToolBarOD();
 				toolBarMain.Name="ToolBarMain";
-				toolBarMain.Bounds=new Rectangle(51,0,sizeClient.Width-51,25);
+				toolBarMain.Bounds=new Rectangle(51,top,sizeClient.Width-51,25);
 				toolBarMain.SetImageListIcons(FormOpenDental.ArrayIconsImageList);
 				layoutManager.Add(toolBarMain,hostFormOD.PanelClient);
-				controlModule.Bounds=new Rectangle(51,25,sizeClient.Width-51,sizeClient.Height-25);
+				controlModule.Bounds=new Rectangle(51,top+25,sizeClient.Width-51,sizeClient.Height-top-25);
 				layoutManager.Add(controlModule,hostFormOD.PanelClient);
 				Size sizeClientScaled=new Size((int)Math.Round(sizeClient.Width*scale),(int)Math.Round(sizeClient.Height*scale));
 				if(scale!=1f) {
@@ -180,6 +192,7 @@ namespace UiRefreshTests {
 				}
 				layoutManager.LayoutControlBoundsAndFonts(hostFormOD.PanelClient);
 				DesignSheetWindows.CreateHandles(hostFormOD);
+				noticeLine?.LayOut(layoutManager);
 				if(scale!=1f && hostFormOD.PanelClient.Size!=sizeClientScaled) {
 					//Windows keeps a window within the screen's track size; the picture draws the client panel at its whole size (WindowBuilder.LayOutAt).
 					hostFormOD.PanelClient.Size=sizeClientScaled;

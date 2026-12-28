@@ -48,6 +48,18 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>The same, shorter, for the line across the main window; whether Refresh shows the changes meanwhile: it does while only the stream is lost, and not once the session has ended.</summary>
+		public (string Text,bool HasRefresh) Notice {
+			get {
+				lock(_lock) {
+					if(_line=="" || _lost==null) {
+						return (_line,false);
+					}
+					return (GetNoticeLost(_lost.Value.dateTime),true);
+				}
+			}
+		}
+
 		///<summary>For each key and each move of the mouse, on the window's thread.</summary>
 		public void NoteInput() {
 			long timestamp=_timeProvider.GetTimestamp();
@@ -120,6 +132,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public static string GetLineLost(DateTimeOffset dateTimeSince) {
 			return "Since "+dateTimeSince.ToString("t",CultureInfo.CurrentCulture)+", changes made on other computers may not show by themselves. Open PMS is reconnecting; Refresh shows them.";
+		}
+
+		public static string GetNoticeLost(DateTimeOffset dateTimeSince) {
+			return "Since "+dateTimeSince.ToString("t",CultureInfo.CurrentCulture)+", changes made on other computers may not show by themselves. Open PMS is reconnecting.";
 		}
 	}
 }

@@ -109,6 +109,14 @@ namespace UiRefreshTests {
 			menuOD.LayoutManager.SetScaleMS(scale);
 			menuOD.Font=new Font(UiTheme.FONT_FAMILY_TODAY,8.25f*scale);
 			menuOD.Size=new Size((int)(760*scale),(int)(24*scale));
+			FillMenuBar(menuOD,suffix);
+			using Form form=new Form();
+			form.Controls.Add(menuOD);
+			menuOD.CreateControl();
+			return DesignSheetWindows.Capture(menuOD,Rectangle.Empty);
+		}
+
+		internal static void FillMenuBar(MenuOD menuOD,string suffix) {
 			menuOD.BeginUpdate();
 			foreach(string text in new[] { "Log &Off","&File","&Setup","&Lists","&Reports","&Tools" }) {
 				menuOD.Add(new MenuItemOD(text));
@@ -118,10 +126,6 @@ namespace UiRefreshTests {
 			menuOD.Add(menuItemAlerts);
 			menuOD.Add(new MenuItemOD("&Help"));
 			menuOD.EndUpdate();
-			using Form form=new Form();
-			form.Controls.Add(menuOD);
-			menuOD.CreateControl();
-			return DesignSheetWindows.Capture(menuOD,Rectangle.Empty);
 		}
 		#endregion Menu bar
 
