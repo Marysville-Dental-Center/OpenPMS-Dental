@@ -112,9 +112,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>The held-claims and payer routes; null when the request is for neither. Called under _lock.</summary>
+		///<summary>How long the list of deliveries takes: a window that waits for it handles messages meanwhile.</summary>
+		public int DeliveriesDelayMs { get; set; }
+
 		private (int,string,string,string,bool,bool)? AnswerHeld(RecordedRequest recordedRequest,string method,string path,Dictionary<string,string> dictQuery) {
 			string[] arrayParts=path.Split('/',StringSplitOptions.RemoveEmptyEntries);
 			if(method=="GET" && path=="/clearinghouse/deliveries") {
+				if(DeliveriesDelayMs>0) {
+					System.Threading.Thread.Sleep(DeliveriesDelayMs);
+				}
 				if(IsDeliveriesDropped) {
 					return (0,"","","",false,true);
 				}

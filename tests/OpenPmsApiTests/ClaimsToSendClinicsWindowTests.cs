@@ -151,7 +151,7 @@ namespace OpenPmsApi.Tests {
 				if(!(form is FormClaimsHeld formClaimsHeld)) {
 					return false;
 				}
-				formClaimsHeld.BeginInvoke((Action)(() => {
+				void Look() {
 					try {
 						action(formClaimsHeld);
 					}
@@ -159,7 +159,14 @@ namespace OpenPmsApi.Tests {
 						exception=ex;
 					}
 					formClaimsHeld.Close();
-				}));
+				}
+				//Its Load reads behind a progress window, whose messages come here too: nothing is chosen in the grid before the window has been shown.
+				if(formClaimsHeld.HasShown) {
+					formClaimsHeld.BeginInvoke((Action)Look);
+				}
+				else {
+					formClaimsHeld.Shown+=(sender,e) => formClaimsHeld.BeginInvoke((Action)Look);
+				}
 				return true;
 			});
 			if(exception!=null) {
@@ -257,7 +264,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void OpenedOnAClaimShown_OrOneThatWaitsNoMore_AsBefore() {
+		[DataRow(0)]
+		[DataRow(400)]
+		public void OpenedOnAClaimShown_OrOneThatWaitsNoMore_AsBefore(int msDelay) {
+			_fake.DeliveriesDelayMs=msDelay;
 			foreach((long userNum,long deliveryNum) in new[] { (_userNumLimited,1L),(_userNumLimited,21L),(_userNumOther,2L),(_userNumOther,22L) }) {
 				List<string> listMessages=InWindow(userNum,x => x.DeliveryNumShown=deliveryNum,formClaimsHeld => {
 					GridOD gridMain=WindowRig.Get<GridOD>(formClaimsHeld,"gridMain");
