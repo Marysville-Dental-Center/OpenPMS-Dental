@@ -130,6 +130,8 @@ namespace ApiTrialTests {
 		public Action<TrialContext> Second { get; }
 		///<summary>Says the state both must agree on: balances, statuses, how many rows. No keys, and no texts that name the order.</summary>
 		public Action<TrialContext> SayAfter { get; }
+		///<summary>Of the two themselves only a refusal and how a window closed counts: what a window shows depends on how far the other one was when it read, and neither order has that.</summary>
+		public bool IsSaidAfterOnly { get; set; }
 
 		public TrialRace(string name,Action<TrialContext> arrange,Action<TrialContext> first,Action<TrialContext> second,Action<TrialContext> sayAfter) {
 			Name=name;

@@ -86,3 +86,4 @@ A new chart is merged into an old one whose guarantor is 0	Value	patient	BalOver
 A new chart is merged into an old one	Value	patient	Bal*	0	70	SERVED 23
 A new chart is merged into an old one whose guarantor is 0	Deleted	famaging				SERVED 3
 An old chart is merged into a new one	Value	patient	EstBalance	70	0	SERVED 26
+A claim is saved while its patient's chart is merged	Value	claim	IsProsthesis	I	N	SERVED 29

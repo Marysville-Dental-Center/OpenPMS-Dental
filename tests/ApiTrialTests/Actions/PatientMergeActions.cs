@@ -179,7 +179,14 @@ namespace ApiTrialTests.Actions {
 				patient.City="Springfield";
 				Patients.Update(patient,patientOld);
 				Patients.InsertAddressChangeSecurityLogEntry(patientOld,patient);//as Edit Patient; the API writes the line itself
-			},Merge,SayMerged) { User=TrialUser.Administrator,Permission=EnumPermType.PatientMerge },
+			},Merge,x => {
+				SayMerged(x);
+				foreach(string name in new[] { "from","into" }) {
+					x.Say("The address of "+name,Patients.GetPat(x.Keys[name]).Email);
+				}
+				//Said above, and taken away here: else the next round's Arrange does it, and changes a patient of this round.
+				DataCore.NonQ("UPDATE patient SET Email='' WHERE Email='robin@example.com'");
+			}) { User=TrialUser.Administrator,Permission=EnumPermType.PatientMerge },
 			new TrialRace("A claim is saved while its patient's chart is merged",x => {
 				_=ComputerPrefs.LocalComputer;//as in Arrange
 				ClaimsWindows.ArrangeClaim(x);
@@ -191,7 +198,7 @@ namespace ApiTrialTests.Actions {
 				x.Say("The claim is on the kept chart",claim.PatNum==x.Keys["into"]);
 				x.Say("Its rows on the kept chart",ClaimProcs.RefreshForClaim(claim.ClaimNum).Count(y => y.PatNum==x.Keys["into"]));
 				SayMerged(x);
-			}) { User=TrialUser.Administrator,Permission=EnumPermType.PatientMerge },
+			}) { User=TrialUser.Administrator,Permission=EnumPermType.PatientMerge,IsSaidAfterOnly=true },
 		};
 
 		private static void SayMerged(TrialContext trialContext) {
