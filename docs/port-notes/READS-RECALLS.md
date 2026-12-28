@@ -7,8 +7,59 @@ Nothing is switched on by this note, and no code of a window came with it.
 
 FRL is `Forms/FormRecallList.cs`, R `Data Interface/Recalls.cs`, RE `Data Interface/Reactivations.cs`, FB `Forms/FormBilling.cs`, FBO `Forms/FormBillingOptions.cs`, FSO `Forms/FormStatementOptions.cs`, S `Data Interface/Statements.cs`, FEI `Forms/FormEmailInbox.cs`, FEM `Forms/FormEmailMessageEdit.cs`, EM `Data Interface/EmailMessages.cs`.
 
-**In short.** The saves of all three areas are the API's already. For reading, `listRecallList` is near to what the first tab needs. The other lists have no operation: reactivations, reminders sent, billing, a mailbox. **Five answers are new, one is extended,** and the windows for one record have what they need but for a few names.
+**In short, as compared** ([what is published since](#published-since)). The saves of all three areas are the API's already. For reading, `listRecallList` is near to what the first tab needs. The other lists have no operation: reactivations, reminders sent, billing, a mailbox. **Five answers are new, one is extended,** and the windows for one record have what they need but for a few names.
 Three faults in the lists are worth a look before the move (LB1, LB2, MB1): they hide patients or messages, or select more rows than staff chose.
+
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+**The lists of recalls, reminders and reactivations have `Count` and `Covers`, and are not told of a row that newly belongs in them** (`NewRows` in `x-changed-by`). So opening one and Refresh always ask the service; an answer kept from before is never shown alone.
+
+**The Recall List**
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| Recalls: `listRecallList`, `GET /recalls/List` | the rows of 1.1 and 1.2, one for each recall also when grouped, by the preferences named there; `NumReminders` (6 for six and more), `ConflictingTypesOnly`, `CodeFrom`, `CodeTo`, `RecallNums`, `Parts=Addresses`; `Order`: `DueDate`, `Name`, `BillingType` | `DateStart` and `DateEnd` left out are the practice's proposed days. An open end is said: `0001-01-01` and `9999-12-31` |
+| Conflicting types | the child's Prophy type counts too | |
+| Reminders sent: `listRecallReminders`, `GET /recalls/Reminders` | section 2, with `DateFrom`, `DateTo`, `ClinicNums` | |
+| Reactivations: `listReactivationList`, `GET /reactivations/List` | section 3, with `DateLastSeenBefore` (that day not included), `NumContacts` (6 for six and more), `PatNums`, `Parts=Addresses`; `ReactivationNum` and `ETag` are null without a record | |
+| L3, decided (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)) | only contacts since the patient was last seen count, and only a scheduled appointment hides a patient (or a complete one of today) | |
+| L2, decided (the same day) | "All" is the clinics that the user may use and patients without a clinic | |
+| Statuses for many | `setRecallStatuses` answers `Set`, `Unchanged` and `NotSet` with the reasons. It writes no entry in the commlog | the commlog's entries are `createCommlogs`, which names both lists; one a day for each patient and way |
+| Undo | `getRecallUndoCount` for `ExpectedCount` of `undoRecallCommlogs` | |
+
+**Different, to be settled:** `NumReminders` counts a day and a source; the program's list counts days (`Recalls.GetRecallList`, the last `Distinct` over the dates). An automatic text and a postcard of one day are two there and one here, and with it the row may be hidden or not. The comment above the program's code wants day and source, as the letters count.
+
+**Statements**
+
+| Point | In the specification |
+|---|---|
+| S1 | `getBillingList`, `GET /statements/BillingList`: section 4, with `StatementNums`, `Parts=Options` for the Statement window for many, and `Limit=0` for the count alone. `getStatementEdit`, `GET /statements/{StatementNum}/Edit`: section 5. `getStatement`, `listStatements` and `getStatementEdit` also for a user with `Billing` alone |
+| S3 | `patient.balances_updated`: one for each family whose stored figures changed; after the aging of all families one without a patient, which concerns every list |
+| S4 | `deleteStatements` with `UnsentOnly` |
+| S5 | `getStatementRun` names `StatementNumsForEmail`; `previewStatementEmail` has the e-mail's text |
+
+**E-mail**
+
+| Point | In the specification | What the program takes from it, or does |
+|---|---|---|
+| M1 | the mailbox is `searchEmailMessages` (`POST /emailmessages/Search`, reads only): with nothing searched for it is the mailbox itself. `Box` is `Inbox` or `Sent`; messages whose sending failed are in it with `FailReason`; `HideIn` and `MsgType` are in the row; `Offset`, `Limit`, `HasMore`. Another mailbox than the caller's is refused (403 `another_mailbox`) | leaves out hidden and failed ones by itself. A page can then show fewer rows than it has |
+| M2 | events name the mailboxes (`EmailAddressNums`), not the box | asks again for the box that is shown |
+| M4 | `listEmailContacts` (by POST): the addresses of the last 365 days, those in most messages first; with `Text` of all days | |
+
+**Still missing, asked for**
+
+| Point | What |
+|---|---|
+| M1 | the user's own mailboxes in the order of section 6; web mail, which the specification leaves out of what a mailbox received; the filters `Hidden`, `Failed` and `MsgTypes` |
+| M1 | no save of a message (read, hide, patient, delete) names the mailbox. Until then the program changes the row it has |
+| M3 | `getEmailMessage` still brings the raw text, and has no `Parts=Window` |
+| S6 | "since the balance was zero" for many statements |
+| 1.5 | an appointment for the whole family from one recall; whether there is a commlog entry of today, with `updateRecall` |
+| 5 | no save names `getStatementEdit`; after a save in it the window takes the statement from the save's answer |
+
+**Never built on:** `BodyStart` in a row of a mailbox (always empty) and `Birthdate` in the lists of reactivations and reminders (always left out). Both are deprecated.
 
 # Part 1. The Recall List
 
@@ -94,7 +145,7 @@ The service starts from the recalls due in the range, over the index that begins
 
 ## 4. The Billing List: `getBillingList`
 
-`GET /workflow/statements/BillingList`, permission `Billing`. `IsSent`, `DateFrom`, `DateTo`, `ClinicNums` (left out: the user's), `Order` (billing type or name), `Next`.
+`GET /statements/BillingList`, permission `Billing`. `IsSent`, `DateFrom`, `DateTo`, `ClinicNums` (left out: the user's), `Order` (billing type or name), `Next`.
 
 **Each statement:** its row's facts (kind, mode, sent or not, date, super family, limited or not, `ETag`); the patient's number, name, clinic and billing type; when the family's last statement was sent (without those given in person, if `BillingIgnoreInPerson`); total balance, insurance estimate and what is due on payment plans. For a statement of a super family the sums over its families with super billing, those with a credit left out. Amount due is the program's subtraction, and blank with `BalancesDontSubtractIns`, as today.
 
@@ -127,9 +178,9 @@ The list is a list one works in: rows that changed are exchanged in place, the s
 
 # Part 3. E-mail
 
-## 6. A mailbox: `getMailbox`
+## 6. A mailbox
 
-`POST /emailmessages/Mailbox` with `x-reads-only`, as the search has words and addresses in it, which must not stand in the address of a call. Permission `EmailSend` or `ChartModule`, as the other operations for messages.
+Published as [`searchEmailMessages`](#published-since). A POST with `x-reads-only`, as the search has words and addresses in it, which must not stand in the address of a call. Permission `EmailSend` or `ChartModule`, as the other operations for messages.
 
 **Whose mailboxes.** A mailbox belongs to its users. The window offers: the user's own address first, the practice's default, those of the user's clinics, and those that belong to no user and no clinic. The service works out the same list, answers it with the mailbox, and answers messages of these only (M1).
 
@@ -164,8 +215,8 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | | What | Verdict |
 |---|---|---|
 | L1 | **`listRecallList`** by the rules of 1.1: a row for each recall also when grouped, types appended to others not left out, the preferences named, `NumReminders`, `ConflictingTypesOnly`; the fields of 1.2, the orders of 1.3, `Parts=Addresses` | CLOSE (API) |
-| L2 | **"All" clinics in recalls and reactivations:** every clinic, as today, or all of the user's. Recommended: the user's and patients without a clinic, as on the tab of reminders and in the billing windows. The same question as P5 and R2 of READS-DEPOSITS | OWNER |
-| L3 | **Reactivations:** which contacts count (recommended: those since the patient was last seen, as recalls count since the previous one; otherwise a patient won back once is given up sooner the next time), and which appointments hide a patient (recommended: scheduled ones, not broken ones) | OWNER |
+| L2 | **"All" clinics in recalls and reactivations:** every clinic, as today, or all of the user's. Recommended: the user's and patients without a clinic, as on the tab of reminders and in the billing windows. The same question as P5 and R2 of READS-DEPOSITS | [decided](#published-since) |
+| L3 | **Reactivations:** which contacts count (recommended: those since the patient was last seen, as recalls count since the previous one; otherwise a patient won back once is given up sooner the next time), and which appointments hide a patient (recommended: scheduled ones, not broken ones) | [decided](#published-since) |
 | L4 | **`listReactivationList`** and **`listRecallReminders`** by sections 2 and 3; `setRecallStatus` for many; the saves name the lists | CLOSE (API) |
 | L5 | **`getRecallUndoCount`** | CLOSE (API) |
 | S1 | **`getBillingList`** by section 4 and **`getStatementEdit`** by section 5; both also for a user with `Billing` alone | CLOSE (API) |
@@ -174,7 +225,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | S4 | **`deleteStatements` with `Unsent`:** what has been sent meanwhile is left alone and named in `NotDeleted` | CLOSE (API) |
 | S5 | **`getStatementRun`** names the statements for e-mail among those made | CLOSE (API) |
 | S6 | **"Since the balance was zero" for many statements** is worked out by `updateStatement`, for the families given, not by the program | CLOSE (API) |
-| M1 | **`getMailbox`** by section 6, with the mailboxes the signed-in user has | CLOSE (API) |
+| M1 | **A mailbox** by section 6, with the mailboxes the signed-in user has | CLOSE (API) |
 | M2 | **`emailmessage.*` events name the address and the box** | CLOSE (API) |
 | M3 | **`getEmailMessage`** without `RawEmailIn` unless asked for, and `Parts=Window` | CLOSE (API) |
 | M4 | **`listEmailContacts`** | CLOSE (API) |

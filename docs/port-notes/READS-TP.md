@@ -10,12 +10,43 @@ Nothing is switched on by this note, and no code came with it. The saves of the 
 
 TPM is `Db Multi Table/TreatmentPlanModules.cs`, CT `Main Modules/ControlTreat.cs`.
 
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+**`getTreatPlanModule`, `GET /treatplanmodules/{PatNum}`,** answers the module and the windows of part 2 that need no call of their own.
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| Parameters | `AsOf` counts only while `InsChecksFrequency` is on; the answer's `AsOf` says the day that was used. `TreatPlanNum` brings the rows of that plan alone, and 404 when it is not the patient's. `SortByTooth` is deprecated and changes nothing | never sends `SortByTooth`: `IsSortedByTooth` says how the benefits were used up (the practice's preference), and the Sort tab moves the rows in the program |
+| `Parts` | `Summary`, `PreAuths`, `SavedRows`, `ToothChart`, `Signatures`. The first three when left out; `Signatures` needs `TreatPlanNum` (400) | |
+| Fees of a row | `FeeAmt` (fee times units), `TaxAmt`, `CatPercUCR`, `ProcDiscount`, `WriteOff`, `DiscountPlanAmt`; `FeeAllowed` on the row and not on the coverage, null when it is not billed | the names differ from 1.4, the meaning does not |
+| Patient's part | `PatAmt`, and `PatAmtWithoutMax` for the box "Use Ins Max and Deduct" | shows them; its own sum only in the parity tests |
+| Coverages | `InsEst`, `BaseEst`, `DeductibleApplied`, `NoBillIns`, `HasEstimate`, `IsZeroForFrequency` with `FrequencyNote` | as in 1.4 |
+| Pre-authorization | `PreAuthNeed`: `Carrier`, `Practice` or null, in place of a yes or no | puts the provider's decision beside it |
+| How much | the rows of every current plan; with more than 5 of them, or more than 200 rows, those of the first plan alone. Of the saved plans those of the newest 10. The others have `IsRowsLeftOut` | asks with `TreatPlanNum` when such a plan is clicked, also for a saved one (1.5 proposed `listProcTPs`) |
+| A plan's document | `IsFileThere`: yes, no, or null when the service cannot tell | null is no "missing document" |
+| `Covers` | the patient, and where a limit is the family's every member whose claims count (1.10, second point) | nothing: the events of those members count by `PatNum` |
+| `ETags` | of the plans and of the saved rows (2.2) | `If-Match` without another read |
+
+**Bringing the plans in step:** `synchronizeTreatPlans` stores the active plan's estimates only with `StoreEstimates: true`. When they cannot be stored the plans are in step all the same, and `EstimatesProblem` says why: the module shows the figures with that reason (1.6, 4).
+
+**The windows:** `getTreatPlan` has the responsible person's name and `Document` with `IsFileThere` (2.1). `listDiscountPlans` and `getDiscountPlan` have `PatCount`, `listDiscountPlanPatients` the names (at most 10,000), `getDiscountPlanSub` the plan and the patient's name (2.7).
+
+**What makes it old:** `x-changed-by` has 1.10 and more (coverage categories, tooth marks, ortho hardware, providers, clinics, the rules of the blue book). `displayfield.*` and `EasyHideInsurance` are not in it, rightly: they only decide which columns the program shows, and it has them in memory. The practice's own list of codes counts with the program's settings (`referencedata.forksettings.changed`).
+
+**The screen of a save:** all saves of 1.11 name it but one: `saveLabCase` offers Edit Appointment and the Chart. After a lab case made from the plan the program asks once; nothing of the plan's rows shows it.
+
+**Edit Procedure opened from a plan** (1.12, first row, as corrected): `TreatPlanNum` is a parameter of **`previewClaimEstimates`**, for one saved procedure on that current plan, with `AsOf` if wanted. `getProcedureEditData` has none. Only the Claim Procedure window opened from there sends it. Edit Procedure's own sums after another fee, code or "do not bill" go without it and with `History: false`, as today; both together are refused (400).
+
+**Still missing:** nothing that the module needs.
+
 # Part 1. The module
 
 ## 1.1 In short
 
-**The specification has no operation for this screen.** Its pieces (`listTreatPlans`, `listTreatPlanAttaches`, `listProcTPs`, `listProcedures`, `previewClaimEstimates`, `getPatientInsuranceSummary`) would be 8 calls or more, and nobody would work out the amounts.
-Needed is one operation like `getFamilyModule`: **`getTreatPlanModule`, `GET /treatplanmodules/{PatNum}`** (names proposed), permission `TPModule`, with `Parts`, `x-changed-by`, `Covers`, `ETags`, `ServerDateTime`, an `ETag`, and the line in the audit trail written by the service under the same rule.
+**When this was compared the specification had no operation for this screen** ([it has since](#published-since)). Its pieces (`listTreatPlans`, `listTreatPlanAttaches`, `listProcTPs`, `listProcedures`, `previewClaimEstimates`, `getPatientInsuranceSummary`) would be 8 calls or more, and nobody would work out the amounts.
+Needed is one operation like `getFamilyModule`: **`getTreatPlanModule`, `GET /treatplanmodules/{PatNum}`**, permission `TPModule`, with `Parts`, `x-changed-by`, `Covers`, `ETags`, `ServerDateTime`, an `ETag`, and the line in the audit trail written by the service under the same rule.
 
 | | Today | Goal ([1.1](../specs/api-reads.md)) |
 |---|---|---|
@@ -28,8 +59,10 @@ Needed is one operation like `getFamilyModule`: **`getTreatPlanModule`, `GET /tr
 | Name | Meaning |
 |---|---|
 | `AsOf` | the date in the box beside Refresh; left out: today. Only shown with the preference `InsChecksFrequency`; without it the program sends none |
-| `SortByTooth` | the choice of the Sort tab, which each computer has for itself (1.6, 3) |
-| `Parts` | `Summary`, `PreAuths`, `SavedRows`, `ToothChart`; left out: the first three |
+| `TreatPlanNum` | the rows of this plan alone (1.4, 2.4) |
+| `Parts` | `Summary`, `PreAuths`, `SavedRows`, `ToothChart`, `Signatures`; left out: the first three |
+
+The choice of the Sort tab is no parameter (1.6, 3).
 
 **Rights.** `TPModule` for all of it. The parts need no permission of their own: today whoever opens the module sees the pre-authorizations, the coverage and the discount plan. An archived patient without `ArchivedPatientSelect` is refused, a deleted one is answered, as in `getFamilyModule`.
 The program sets no limit by clinic here, and none is proposed.
@@ -61,7 +94,7 @@ For each: `TreatPlanNum`, `TPStatus`, `TPType`, `DateTP`, `Heading`, `Note`, `Re
 **The rows come with the answer for every current plan,** so that a click on a plan asks nothing. Most patients have one or two. More than five current plans, or more than 200 rows in all: the plans after the first have `IsRowsLeftOut`, and the program asks for one with `TreatPlanNum=` when it is clicked.
 
 **Which procedures:** those attached to the plan (`treatplanattach`) that are TP or TPi.
-**Order:** `Procedures.SortListByTreatPlanPriority` with the priorities **of this plan**: by the order of the definitions, none last; within one by tooth when `SortByTooth`; Canadian lab fees after their procedure; then by `ProcNum`. The order is part of the figures: each procedure counts what the ones before it use up.
+**Order:** `Procedures.SortListByTreatPlanPriority` with the priorities **of this plan**: by the order of the definitions, none last; within one by tooth when the practice's preference `TreatPlanSortByTooth` says so; Canadian lab fees after their procedure; then by `ProcNum`. The order is part of the figures: each procedure counts what the ones before it use up.
 
 **For each row**
 
@@ -105,8 +138,8 @@ The program loads the rows of all saved plans with every patient. **Proposed:** 
 1. **BUG. The two insurance boxes do not follow the date.** With a date in the box beside Refresh, what is pending and used of the **first** coverage is as of that date, but its remaining deductible, and everything of the **second**, is as of today (`DashIndividualInsurance.RefreshInsurance`). A plan shown as of next January has
    the new year's maximum beside the old year's deductible. *All of it as of `AsOf`.*
 2. **BUG. The discount plan's box** goes by the computer's clock and not by the date, and it is empty **on the last day** of the subscription: it compares the time of day with the date (`DateTime.Now>dateTerm`), while the amounts of the rows count that day. *As of `AsOf`, last day included.*
-3. **OWNER. The stored estimates depend on the computer that showed the plan last.** The Sort tab changes the order in which the procedures use up the maximum, and the estimates are stored in that order. Near the maximum two computers store different amounts for the same procedures, and the schedule's patient portion follows.
-   *Proposed: the amounts, shown and stored, go by the practice's preference `TreatPlanSortByTooth`; the Sort tab only moves the rows.* Then `SortByTooth` is no parameter, and changing it asks nothing. Until it is answered: as today, with the parameter.
+3. **Decided. The stored estimates depend on the computer that showed the plan last.** The Sort tab changes the order in which the procedures use up the maximum, and the estimates are stored in that order. Near the maximum two computers store different amounts for the same procedures, and the schedule's patient portion follows.
+   *The amounts, shown and stored, go by the practice's preference `TreatPlanSortByTooth`; the Sort tab only moves the rows* (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). So it is no parameter, and changing it asks nothing.
 4. **CLOSE (program). A row's estimate is shown even where storing failed.** Kept: the module shows the figures with the reason.
 5. **CLOSE (API). `getPatientInsuranceSummary` is not the box:** it has no family amounts, no family deductible, and by its description "paid on received claims" without the claims of the family where the maximum is the family's. The box's figures come by the program's rule (1.7).
 
@@ -163,7 +196,7 @@ Today most of these are followed by the module twice over: `ModuleSelected`, the
 
 | Button | Reads today | Then |
 |---|---|---|
-| Double click on a current row | the procedure, then Edit Procedure's own | `getProcedureEditData`, as extended in [READS-CHART](READS-CHART.md). **What the procedures before it use up** (the loop list, CT 1196) is given to the window today and changes its estimates: it needs a parameter `TreatPlanNum`, so that the service works it out for this plan |
+| Double click on a current row | the procedure, then Edit Procedure's own | `getProcedureEditData`, as extended in [READS-CHART](READS-CHART.md). **What the procedures before it use up** (the loop list, CT 1196) is given to the window today and changes its estimates: the service works it out, with `TreatPlanNum` of `previewClaimEstimates` ([how](#published-since)) |
 | Double click on a saved row, on a plan | part 2 | |
 | Priority | the module | the save, with the screen |
 | PreAuthorization | each selected procedure singly, the family's coverage | `createClaimsFromProcedures` asks and checks itself; for the choice of a plan `getFamilyModuleInsurance`. What the button checks before (not billed to insurance, one clinic, one place of service) it must refuse with the same texts |
@@ -225,7 +258,7 @@ Proposed as a part of its own, **`Signatures`**, which is refused without `Treat
 
 **0 calls:** the preference for the percentage, and `ProcDiscount` of the selected rows for the question whether to overwrite. `discountProcedures` says how many were left out for an ortho case.
 
-**CLOSE (API):** the percentage is worked out from the fee **of one unit** (`ProcFee`) in the program, while the column Fee shows the fee times the units. The service must do the same as the program until the owner says otherwise. **OWNER:** *is 10 percent of a procedure with two units 10 percent of both?* Proposed: yes, of what the plan shows.
+**Decided:** the percentage is taken from the fee that the plan shows, the fee times the units (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). `discountProcedures` does so. When this was compared the program took the fee of one unit.
 
 ## 2.6 Add Procs (`FormTreatPlanAddProcs`)
 
@@ -242,13 +275,13 @@ They are opened from Family and from the lists, not from the plan, but their fig
 | **Merge** (`FormDiscountPlanMerge`) | nothing but the list for the choice | as is |
 | **Discount plan of a patient** (`FormDiscountPlanSubEdit`) | the plan, the patient's name, at OK the present subscription | `getDiscountPlanSub` with the plan and the name in one answer; from Family 0 calls, `getFamilyModule` has both. `saveDiscountPlanSub` checks for another subscription itself |
 
-The number of patients counts subscriptions, whatever their dates, as now.
+The number of patients counts subscriptions, whatever their dates, without deleted and deceased patients, as now (`DiscountPlans.GetPatCountsForPlans`); so does `PatCount`.
 
 # Part 3. For the program
 
 - **Every word, colour, column and box;** the sums; which plan is selected; the marks of the provider's decision; the printed sheet.
 - **Open at once:** the frame, then the list of plans and rows together. Nothing is estimated on the computer any more: `GetActiveTpPlanTpRows` and `GetLoadActiveTpData` go, and with them 83 reading methods of this module.
-- **The date box and the Sort tab** are the only settings that ask (the tab only until 1.6, 3 is answered).
+- **The date box** is the only setting that asks.
 - **Going back to a patient** within the session: the last answer may be shown at once and is checked with `If-None-Match`; the figures change with the day, so an answer of yesterday is never shown.
 
 # Part 4. Our faults, which go with the move

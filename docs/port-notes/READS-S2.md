@@ -96,6 +96,14 @@ These are display errors in code that S2 replaces. S2 does it right, as a deviat
 | A8 | `ApptViewNum` in place of the long lists of operatories and providers (numbers given beside it count too); 0 is the view "none": every operatory that is not hidden, with `ClinicNum` only those of this clinic |
 | B1 | a user limited to clinics gets what the program's screen would show: the patients waiting and lab cases of their operatories, the hours, notes and holidays of their clinics; the appointments are those of the operatories and providers asked for |
 
+And at `fc134d6` (2026-12-27):
+
+| What | What the API answers or takes | What the program does |
+|---|---|---|
+| The patient's picture in the bubble | a part `PatientPictures` of `getAppointmentPeriod`: `PictureDocNum` on the patients | asks for the part only when the bubble shows a picture, and for the small picture with `If-None-Match` when the bubble opens |
+| Pasting a day of blockouts with Replace | `copyBlockouts` with `ReplaceExisting` refuses before it clears anything: 409 `blockout_outside_view` with `OperatoryNums` when a blockout to be cleared is also in operatories that the view does not show (decided by the owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)); an overlap, `blockout_overlap`, is told first | shows the reason |
+| Moving an appointment | `moveAppointment` names the schedule as its screen | no read after it |
+
 **An arrival entered for later today** is in the answer at once, so that the answer does not change with the clock. The program shows it in the waiting room only from its `DateTimeArrived` on, by the server's clock.
 Today `GetPeriodWaitingRoomTable` leaves it out until then (`DateTimeArrived < NOW()`), so staff see no difference, and nothing has to be asked again when the time comes. S2 has a test for it when it is built: not
 shown before that time, shown from it on, also when the computer's clock is wrong.

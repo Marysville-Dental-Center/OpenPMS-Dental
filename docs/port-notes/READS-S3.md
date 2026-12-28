@@ -8,6 +8,27 @@ Nothing is switched on by this note, and no code came with it.
 **Columns.** All 18 kinds of rows were compared with the program's table types. Every column that the screen uses is in the answer. Only worked-out or internal ones are not (`Patient.Age`, `Specialty`, `SecurityHash`, `Document.RawBase64` and the like).
 The Family module does not show the verification dates of insurance, nor the public health fields (site, grade, urgency); the site is needed for the title bar only.
 
+## Published since
+
+What the specification says since of the points below (main at `fc134d6`, 2026-12-27); where the two differ, this section holds.
+
+| Point | In the specification |
+|---|---|
+| A1 | `InvalidPatPlans` names each coverage with its `InsSubNum`. `IsSubscriptionGone` says that the subscription itself is gone: then there is nothing to repair, and the coverage goes with `deletePatPlan` |
+| A2 | `patient.family_changed` is sent for a new member too |
+| A3 | `system.screens_changed` tells a user that something they may not see has changed what a screen shows |
+| A4 | `saveProcedureInsuranceHistory`, `deleteInsPlan`, `deleteInsSub`, `saveInsPlanEdit`, `movePatient` and `setPatientGuarantor` name the screen. `mergePatients` does not: the program asks once more after it |
+| A6 | the orders are stated |
+| A7 | the promise is gone: the program sorts the benefits as it shows them |
+| A8 | `patfielddef.*` counts for all |
+| B1 | the part `PopUps` |
+| B2 | `getPatientForProgramLink`, `POST /patients/{PatNum}/ForProgramLink` |
+| B4 | 403 `patient_archived` |
+
+**Showing a masked value** (`showPatientField`, and `logPatientFieldView` where the program has the value already) takes the name of the place, and has those of the other windows too. In Edit Referral and in a screening it takes the record's number (`ReferralNum`, `ScreenNum`), answers what stands in that record, and 404 when the record is not the patient's.
+
+**Choosing a patient:** each row of `searchPatients` says with `MayOpen` whether the user may open that chart.
+
 ## A. For the service
 
 Handed to its session, the most important first.

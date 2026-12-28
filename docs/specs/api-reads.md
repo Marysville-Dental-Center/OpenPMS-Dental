@@ -17,7 +17,8 @@ and also update after write." ([owner-questions.md](../decisions/owner-questions
 - **User Query and report files end** (owner, 2026-12-27; 9.1). **Everybody signs in with a Windows account, and Open PMS keeps no password** (owner, 2026-12-27; section 8).
 - **One long report must not stop the office.** The tables lock whole while they are read, so reports get connections of their own, a time limit, and portions (5.4).
 - **The size:** 2,903 methods read the database today, in 573 files. 1,357 of them answer a window and need a new way. The rest is maintenance, schema, part of a save, or called by nothing.
-- **For the owner:** the questions are answered; one is left, whether a badge is tied to the Windows account (section 12).
+- **For the owner:** all questions are answered (section 12).
+- **What the screens get** is in the specification for most of them now, and compared in a paper for each area (section 13, item 5).
 
 ## Contents
 
@@ -142,7 +143,7 @@ methods or more (the Account 119, the Chart 90, the Treatment Plan 83, Edit Appo
 | Reports | 72 | | | 3 | 69 |
 | Interfaces, users' SQL | 35 | | | | 35 |
 
-**Plain tables are nearly there** (263 filters on 117 tables were missing; the specification has added 118 filters on 71 lists since). **Screens are not:** 251 methods with joined data and 69 of reports have no operation at all.
+**Plain tables are nearly there** (263 filters on 117 tables were missing; the specification has added 118 filters on 71 lists since). **Screens were not:** when this was counted, 251 methods with joined data and 69 of reports had no operation at all. Most screens have theirs since (section 13, item 5); the reports do not.
 
 **Compared with the service's own list.** Its session counts 920 of 1,034 GETs with a route (its code at `3f93582f`; this inventory found 916 at `1315ab14`). 43 of the operations without a route are needed by a read of a window here: `listWikiPages` by ten methods, `listEtrans` by eight,
 `listClaims`, `listPayPlans` and `listPayPlanCharges` by five each, `listInsVerifyWorklist` and `listProviderClinics` by four. Two of its list, planned appointments and ASAP messages, no window here asks for as a plain list. Its guess that the larger gap is what no operation covers is right: 320 methods against 43 operations.
@@ -210,6 +211,13 @@ database, before the service has done anything.
 - **Reading does not write.** Opening the Treatment Plan brings the plans in step with the procedures, and opening the Account may work out the aging. Where that is due the program calls the save that does it and names the screen (4.2): still one call.
 - **Large parts can be left out:** `Parts=` with fixed names (the Chart's pictures, the Account's commlog), so a screen asks for what is visible, still in one call.
 - **Long lists are paged by the service:** the newest 1,000 rows with the figures for all of them, the rest as staff scroll. Where a list shows all today, the further pages follow by themselves in the background, and the comparison is over the whole. The figures must not be worked out again for each page.
+
+**Four rules for whoever builds on an answer:**
+
+- **A list that is not told of new rows** (`NewRows` in its `x-changed-by`) always asks when it is opened and at Refresh. A kept answer of it is never shown alone.
+- **"All" clinics** is the clinics that the user may use, and rows without a clinic (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)).
+- **Nothing published in `v1` is taken away,** so a member can be there and say nothing. One that is marked `deprecated` is never built on.
+- **Each part of a screen that a setting hides is asked for by name,** so the program sends `Parts` as its settings are, and a new part changes nothing by itself.
 
 **Which screens:** the modules; Select Patient; the schedule's day and week; the 100 windows with ten reading methods or more, less those that are parts of a module. Each is designed with its area. That is the 70 to 100 of the table, an estimate.
 
@@ -314,7 +322,7 @@ The service's session wants everything in an answer to be "from one moment". The
 A save today answers the row it wrote. The Account needs more: the new balance, aging, estimates, the other rows the save changed. **A save may name the screen it returns to,** one of the operations of 3.1: the service saves, reads that screen with the same code
 and the same permission check as its GET, and answers both.
 
-**The screen is named in a header** (`Openpms-Screen`, the name is a proposal), with the operation's name and the keys and parameters its GET has, and nothing else. For a record that the save makes, `$Saved` stands for its key. A screen whose header would be longer than the service takes is not named. A header is read in one place of the service for all saves, leaves their bodies as they are, and works for a delete, which has no body.
+**The screen is named in a header** (`Openpms-Screen`), with the operation's name and the keys and parameters its GET has, and nothing else. For a record that the save makes, `$Saved` stands for its key. A screen whose header would be longer than the service takes is not named. A header is read in one place of the service for all saves, leaves their bodies as they are, and works for a delete, which has no body.
 The specification lists for each save the screens it may be asked for; any other is refused before anything is saved. The answer says what became of the screen: **there**, **left out for time**, **not allowed**, or **failed**.
 
 The service's session first proposed that each save's answer gets fields for what else it changed, and agrees with this way instead. Fields stay for a few keys and warnings. For the screen they would put the same figures together in some fifty answers and once more in the program, which would have to fit each part into what it shows.
@@ -377,7 +385,7 @@ In the one release (section 11) this holds for every area at once. So the job th
 | What happens | How it is noticed | What the program does |
 |---|---|---|
 | An event twice, late, or out of order | its number is not above what the screen shows | nothing |
-| The connection is cut | three signs of life missed: 15 seconds | after 5 seconds more Alerts (n?) and the line in its window say so (a proposal, not shown yet: [port note](../port-notes/READS-G.md#l5-the-start-first-half)). The stream is opened again with the last number: at once, then each second for two minutes, every 5 seconds up to ten, and then every 30; the missed events follow. With longer waits from the start, a screen could be old for 30 seconds after a cut of a minute |
+| The connection is cut | three signs of life missed: 15 seconds | after 5 seconds more Alerts (n?) and the line across the main window say so ([built](../port-notes/READS-G.md#l5-the-start-first-half); not shown before an area is read through the API). The stream is opened again with the last number: at once, then each second for two minutes, every 5 seconds up to ten, and then every 30; the missed events follow. With longer waits from the start, a screen could be old for 30 seconds after a cut of a minute |
 | The computer slept | Windows says it woke | the same, at once |
 | Away longer than events are kept | the stream begins with `reset` | every open screen and all lists in memory are asked for again, with their versions, in the background |
 | The service's database was restored or made anew | another series in the stream or in any answer | the same, but without versions: those of the old series say nothing. Both numbers of each screen begin again (4.1) |
@@ -573,7 +581,7 @@ Both ways are tried with a test domain whose server is switched off, before the 
 
 ### 8.4 Badges
 
-**Proposed, not yet confirmed by the owner.**
+**Decided** (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round), "Yes (Recommended)").
 
 1. The badge finds the user, by the whole number, as now.
 2. The user is linked to a Windows account. Without a link there is no sign-in.
@@ -714,12 +722,12 @@ A difference found is a bug of the program that the move fixes, a decision of th
 |---|---|---|
 | **RD-0** Groundwork | **Service:** first what speeds up today's areas as well: the ping, the checks in memory, compression, the connections for reports, `AsOf` and the events of 4.3. Then "up to N", 304, permission and clinic by one function, a save that answers a screen. **Program:** the pieces G1 to G12 (section 15) | nothing |
 | **RD-1** Lists in memory, the start | `getReferenceData`, the kept copy: the pieces L1 to L5. **In the service at the same time:** the day's schedule and the patient search, the two reads that today's operations cannot give (1.1) | RD-0 |
-| **RD-2** Areas whose writes are the API's already | recalls, statements, e-mail, maintenance: their own windows | RD-0. The first proof, on small screens |
-| **RD-3** Patients and schedule | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
-| **RD-4** Tasks and alerts | tasks, commlog, alerts, the signals without a row | RD-0 |
-| **RD-5** Chart, Treatment Plan, Images | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
-| **RD-6** Account, claims, insurance. [The Account and the claim windows compared](../port-notes/READS-RD6.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
-| **RD-7** Office | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
+| **RD-2** Areas whose writes are the API's already. [Compared](../port-notes/READS-RECALLS.md) | recalls, statements, e-mail, maintenance: their own windows | RD-0. The first proof, on small screens |
+| **RD-3** Patients and schedule. Compared: [the day](../port-notes/READS-S2.md), [Family](../port-notes/READS-S3.md), [Edit Appointment and the lists](../port-notes/READS-APPT.md) | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
+| **RD-4** Tasks and alerts. [Compared](../port-notes/READS-TASKS.md) | tasks, commlog, alerts, the signals without a row | RD-0 |
+| **RD-5** Chart, Treatment Plan, Images. Compared: [the Chart](../port-notes/READS-CHART.md), [the Treatment Plan](../port-notes/READS-TP.md), [Images and forms](../port-notes/READS-IMAGES.md) | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
+| **RD-6** Account, claims, insurance. Compared: [the Account and the claim windows](../port-notes/READS-RD6.md), [deposits and ERAs](../port-notes/READS-DEPOSITS.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
+| **RD-7** Office. Compared: [setup windows](../port-notes/READS-SETUP.md), [accounting and supplies](../port-notes/READS-ACCT.md) | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
 | **RD-8** Reports | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
 | **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, every user linked to a Windows account (8.5) |
 | **Later, by itself** InnoDB | the tables' engine (5.4) | RD-9, and the owner's own yes, which is not among the answers here |
@@ -761,22 +769,19 @@ Asked as cards, answered on 2026-12-27 ([owner-questions.md](../decisions/owner-
 | May people prove their password to the API, without sending it | "No, keep the rule" | section 8 |
 | How people sign in | "Windows accounts only"; knowing that a practice without a domain can then no longer use the program: "Windows only, for everyone" | section 8 |
 | First what is saved, then what is read? | "Wait for everything" | section 11 |
-
-**Still to be answered by the owner, before badges are built** (nothing else waits for it):
-
-> May a badge be tied to the Windows account? The badge finds the user, and at every swipe Open PMS asks your Windows server whether that person's account is active. So switching off the Windows account of somebody who leaves switches off the badge too. When the Windows server does not answer, a badge signs nobody in, like everything else.
+| Does a badge stop with the person's Windows account, asked at each swipe? | "Yes (Recommended)" | 8.4 |
 
 ## 13. What the specification and the service add
 
-A request to their own sessions; each is designed there.
+A request to their own sessions; each is designed there. "In the specification" means its main at `480703b` (2026-12-27); it does not say that the service serves it yet.
 
 | | What | Why |
 |---|---|---|
-| 1 | `AsOf`, a series and a number, on every answer, and the screen's own beside the save's (4.1); "up to N" on the stream every 5 seconds; a number never written declared dead | 4.1, 4.4 |
+| 1 | **In the specification:** `AsOf`, a series and a number, on every answer, and the screen's own beside the save's (4.1); "up to N" on the stream every 5 seconds; a number never written declared dead | 4.1, 4.4 |
 | 2 | The events of 4.3: none without its change and no change without one, in every process, waking the streams at once; events for the signals without a row | 4.3 |
-| 3 | A save may name a screen in a header and gets it with its answer, or the reason why not: the saves of 4.2, each with the screens allowed for it | 1.2 |
-| 4 | Each screen's event types in the specification, with the test of 4.3 | 4.3 |
-| 5 | 70 to 100 screens' operations, about 50 reports (estimates), each with today's figures; one source for the account's rows and for benefits left | 3.1, 3.4 |
+| 3 | **In the specification** (`Openpms-Screen`, `x-screens`): a save may name a screen in a header and gets it with its answer, or the reason why not: the saves of 4.2, each with the screens allowed for it | 1.2 |
+| 4 | **In the specification** (`x-changed-by`, with `Covers` in the answer): each screen's event types, with the test of 4.3 | 4.3 |
+| 5 | 70 to 100 screens' operations, about 50 reports (estimates), each with today's figures; one source for the account's rows and for benefits left. **In the specification:** the modules (`getFamilyModule`, `getAccountModule`, `getTreatPlanModule`, `getChartModule`, `getImagesModule`), Edit Appointment with its lists, Edit Procedure, Group Note and Perio, the claim windows, deposits and ERAs, recalls, reactivations, billing, the mailbox, tasks, setup windows, accounting and supplies, and `fillSheet`, `fillSheets`, `fillEForm`. The papers in section 11 say of each what the program takes from it and what is still missing. **Not yet:** the reports | 3.1, 3.4 |
 | 6 | **In the specification:** `getReferenceData` with versions, with the eleven lists that have no operation of their own; the day's schedule (`getAppointmentPeriod`, `getWaitingRoom`); the patient search (`searchPatients`) | 1.1, 3.3 |
 | 7 | **In the specification:** `x-filter` on every filter of a list (column, comparison, key); 118 filters on 71 lists, most with many keys in one call. Still to come: what a list leaves out by itself, and the rest of the 263 filters on 117 tables, each only on a column with an index or on a small table; a resource for the tables that have none and are still used (`terminalactive`, `activeinstance`, `forksetting`, `updatehistory` and others: `lacks` is "no resource" in the inventory). For the pages of a list: an order that is said in the specification, ends with the key, and does not change for a row (a list ordered by a name or a place can lose a row
 that is moved between two pages; a `Next` that names the last row in place of a number would end that); `Next` for `listOrthoHardwares` and `listReqStudents` too; `explode: false` for every filter with several values, since the service parts them at the comma | 3.2 |
@@ -798,7 +803,7 @@ that is moved between two pages; a `Next` that names the last row in place of a 
 | Unmasking a number or a birth date ([api-patients.md](api-patients.md)) | section 7; RD-3 |
 | Two writers of the audit trail and of failed sign-ins, and where a password is checked ([api-security-practice.md](api-security-practice.md)) | section 8; RD-9 |
 | The two database passwords among the settings ([api-preferences.md](api-preferences.md)) | they end with RD-9 |
-| `SheetFiller` fills in the program ([api-images-forms.md](api-images-forms.md)) | RD-5: the service fills, both compared |
+| `SheetFiller` fills in the program ([api-images-forms.md](api-images-forms.md)) | RD-5: the service fills (`fillSheet`, `fillSheets`, `fillEForm`), both compared |
 | The wiki's read-only copy ([api-setup-lists-2.md](api-setup-lists-2.md)) | RD-7: a job of the service |
 | Time card and payroll files ([api-accounting-time-supplies.md](api-accounting-time-supplies.md)) | RD-7: made by the program, from the API's figures |
 | A save reads the row first, for its ETag ([api-rows.md](api-rows.md), [api-treatment-plans.md](api-treatment-plans.md)) | ends with each area: the window has the ETag of what it shows, and a save is one trip |

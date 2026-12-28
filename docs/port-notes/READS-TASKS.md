@@ -7,9 +7,53 @@ Nothing is switched on by this note, and no code of a screen came with it.
 
 UCT is `User Controls/UserControlTasks.cs`, T `Data Interface/Tasks.cs`, TL `Data Interface/TaskLists.cs`, FTE `Forms/FormTaskEdit.cs`, FOD `Main Modules/FormOpenDental.cs`, CAP `Main Modules/ControlAppt.cs`.
 
-**In short.** The rows of every table here can be read already, but no operation answers a screen.
+**In short, as compared.** The rows of every table here could be read already, but no operation answered a screen; [now they do](#published-since).
 Filling one tab of the Tasks area takes 8 to 12 questions today, and it is filled whole after each save and after most signals. So one operation is needed, here called **`getTaskView`**, for any tab or list. `getTaskEdit` is there and needs a few names more. `getMyTasks` and `getMyAlertItems` fit as they are, but for the names.
 Of the signals without a row, four need an event of their own, and the others end or become the event of a row.
+
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+**The Tasks area: `getTaskView`, `GET /tasks/View`.** Section 1 with these names and differences:
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| Tab | the tabs of 1.1, and `Appointment` with `AptNum`: the tasks of an appointment, newest first (the window of section 3) | |
+| Finished, archived | `FinishedSince` (a day), `IncludeArchived` | |
+| The user's own filter | `Filter`: `None`, `Clinic` or `Region`, with `FilterClinicNums`, `FilterRegions`, `FilterPatNum`, `FilterDateFrom`, `FilterDateTo`; 0 among the clinics is "none". Whatever is asked, only clinics that the user may use | |
+| Order | that of 1.4; new ones first only while the practice has the marks for each user (`TasksNewTrackedByUser`) | |
+| How much | 500 tasks a page; a later page has tasks only | keeps path and lists of the first page |
+| Notes | the newest 20 of each task and `NoteCount`; `listTaskNotes` has all | "and 35 more" |
+| Lists | `Above` (the names above), `InboxUserNum` (the lowest number when two users have the same inbox, T11), `NewCount`, `IsSubscribed`, `IsBlocked`, `IsArchived`, `ETag` | |
+| Names in texts | `References`, at most 1,000 | names beyond that stay as they stand in the text |
+| Figures beside the tabs | `Counts` with `Open` and `Patient`, of all clinics | as today they are set with each fill. A change of them alone makes no screen old |
+| Which lists the answer shows | `TaskListNums`; 0 is the main trunk; null on `Open`, `Patient` and `Appointment`, where any task counts. `UserNums` says whose marks | compares them with the event's (`ApiCovers.ReadList`, [READS-G](READS-G.md)) |
+
+**The events name lists (T2):** `TaskListNums` in those of tasks, notes, attachments and lists has the old and the new list and all above them; `UserNum` in `task.unread.updated` whose mark it was. Without them an event counts for every list.
+
+**The other answers**
+
+| Point | In the specification |
+|---|---|
+| T5 | `getTaskEdit` with the list's path, `About`, `References`, each attachment's document, `ReminderCount` (those of the group that are due after this one), and the parts `Readers` and `History` |
+| T9 | `getMyTasks` with `About`, `References`, the list's name, and `TaskNums` for the tasks of several events |
+| T10 | `searchTasks` (by POST, reads only) with path and, with `IncludeNotes`, the notes; `HasMore` in place of a next page. `getTaskListTree` has every list, for the three windows of section 3 |
+| Saves | those of tasks, notes, attachments, lists and subscriptions name `getTaskView`, those of one task `getTaskEdit` too; `refreshDatedTasks` also |
+| E1 | `workstation.shutdown`, from `clearComputerHeartbeats` and `closeWorkstationSessions`. How the program acts on it: [READS-G, what is left of L5](READS-G.md#what-is-left-of-l5) |
+| E2 | `listAuthSessions` for a user with `Setup`: the open sessions of staff, with the program's name for it and when it was last used |
+| E3 | the kiosks, `/frontdesk/kiosks`: list, open, get, close, load a patient's forms, clear, and the password that leaves the kiosk, with the event `frontdesk.kiosk.updated`. `getFrontdeskKiosk` answers 404 when it was removed: the kiosk closes. Loading refuses a patient without forms (`no_forms`) and a kiosk that is in use (`occupied`); clearing with `PatNum` clears that patient only |
+| E4 | `listSigMessages` with `OpenOrSince` and `SigMessageNums` |
+| E6 | `getProgramStatus`, with the computer's certificate alone |
+
+**Still missing, asked for**
+
+| Point | What |
+|---|---|
+| T8 | `getMyAlertItems` says neither what makes it old (`x-changed-by`) nor that alerts of a medical lab need `ChartModule`, and no save names it. Until then the program asks again after `alertitem.*`, `alertread.*` and `alertsub.*` and after its own saves, and leaves those alerts out by itself |
+| E5 | the number of unfinalized insurance payments, for the Reports menu |
+
+**T1, whose clinics' tasks:** the answers of a user limited to clinics have no others, as the owner decided for every list ([2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)); tasks without a patient and without a clinic always come. On the tab `Appointment` nothing is left out, and the figures beside the tabs count all clinics.
 
 # Part 1. The Tasks area
 
@@ -26,8 +70,8 @@ Of the signals without a row, four need an event of their own, and the others en
 | `TopTaskListNum` | the list by which the user came to it. In somebody's inbox "new" counts that person's marks and not the viewer's, also in the lists below (`GetMailboxUserNumByAncestor`) |
 | `PatNum` | tab `Patient` |
 | `Date` | the three dated tabs |
-| `ShowFinishedSince` | "Show Finished Tasks" is on, and from which day. Left out: open tasks only |
-| `ShowArchived` | archived lists too |
+| `FinishedSince` | "Show Finished Tasks" is on, and from which day. Left out: open tasks only |
+| `IncludeArchived` | archived lists too |
 | `ClinicNum` | the clinic the program is on, for the lists that filter by clinic or region |
 | `FilterClinicNums`, `FilterRegions`, `FilterPatNum`, `FilterDateFrom`, `FilterDateTo` | the Filter button, where the user chose something other than the list's own filter |
 | `Next` | the next tasks |
@@ -186,7 +230,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 | | What | Verdict |
 |---|---|---|
-| T1 | **Whose clinics' tasks:** the lists follow the filter of 1.5. Search, the figures beside the tabs and Tasks of an appointment have no filter. Recommended: one rule, that of the lists: what a user is not limited away from is found by Search and counted; tasks without patient and clinic always | OWNER |
+| T1 | **Whose clinics' tasks:** the lists follow the filter of 1.5. Search, the figures beside the tabs and Tasks of an appointment have no filter. Recommended: one rule, that of the lists: what a user is not limited away from is found by Search and counted; tasks without patient and clinic always | [decided](#published-since) |
 | T2 | **`task.*` events name the task's list and the lists above it,** old and new, and the user whose mark changed | CLOSE (API) |
 | T3 | **`getTaskView`** with sections 1.1 to 1.7, `Covers`, `x-changed-by`, `ETag` and `AsOf`; the saves of 1.8 name it | CLOSE (API) |
 | T4 | **A figure counts the rows that the list shows.** Beside a tab and beside a list, by the same filter: clinics, repeating ones, archived ones | BUG, with the move |

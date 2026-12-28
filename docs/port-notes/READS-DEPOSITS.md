@@ -7,9 +7,50 @@ Nothing is switched on by this note, and no code of a window came with it.
 
 FDS is `Forms/FormDeposits.cs`, FDE `Forms/FormDepositEdit.cs`, D `Data Interface/Deposits.cs`, CP `Data Interface/ClaimPayments.cs`, FES `Forms/FormEtrans835s.cs`, FEE `Forms/FormEtrans835Edit.cs`, FCP `Forms/FormEtrans835ClaimPay.cs`, FCS `Forms/FormEtrans835ClaimSelect.cs`, FAP `Forms/FormRpEraAutoProcessed.cs`, EL `Logic/EtransL.cs`, X `X12/X835.cs`.
 
-**In short.** Deposits need two answers more (the list, a new deposit), and `getDepositWhole` needs the facts that its window shows.
+**In short, as compared** ([what is published since](#published-since)). Deposits need two answers more (the list, a new deposit), and `getDepositWhole` needs the facts that its window shows.
 ERAs are further away: today the program reads the payer's message and works out everything itself, on each computer. **From now on the service reads the message and answers what is in it, with the claims it matched.** That is one answer for the window, one for the list, one for the report, and more facts in `previewEraClaim`.
 Two things a window writes while it only reads end with it: the ERA summaries that the list makes, and the status that the window writes when it closes.
+
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+**Deposits**
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| The list | `getDepositList`, `GET /deposits/List`: `ClinicNums`, `Unattached`, `ItemsBefore`; the clinics of all payments and `TransactionNum` in each row. The newest 1,000, counted back by whole days, **oldest first** | shows them as they come; asks with `ItemsNext` when somebody scrolls up |
+| Rights | `DepositSlips`; with `Unattached` the accounting window's right is enough (P3) | |
+| One deposit | `getDepositWhole`: every payment with what the window and the slip show, the patients in `People`, `AccountingDate`, `AccountingAmt`, `IsDraft`, `DeleteRefusal` | reads nothing more for the window, the slip, the PDF and the e-mail |
+| A new one | `getNewDepositEdit`, `GET /deposits/NewEdit`: `DateFrom`, `ClinicNum`, `PayTypes`, `InsPayTypes`; the bank account with it | sends the types that are chosen. Left out they mean every type, so with none chosen it asks nothing and shows nothing |
+| P4 | `deposit.updated` is sent also when a payment on it or its accounting transaction changes, so the list follows `deposit.*` alone | |
+| P5, decided (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)) | "All" is the clinics that the user may use and payments without a clinic | |
+| P6 | `saveDeposit` names all three, `deleteDeposit` the list and the new one | |
+
+**ERAs**
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| The list | `getEraList`, `GET /etrans835s/List`: the parameters of section 5, named `CarrierName` and `TransRefNum`; `ItemsBefore`; **oldest first** | sorts it newest first |
+| R2, decided (the same day) | without `ClinicNums` the ERAs of the clinics that the user may use, those of none, and those without a matched claim. The report without `ClinicNums` answers all ERAs | sends the user's clinics for the report where it is to show only these |
+| R3, R6 | summaries are made by the service, and the status is right without the window | no `addMissingEraSummaries`, no status at closing |
+| R4 | a received ERA is `etrans.created` and `etrans835.created`; every change in it is `etrans.updated` and `etrans835.updated` | |
+| One ERA | `getEraEdit`, `GET /etranss/{EtransNum}/Era`: `Message`, `Choices` when the message has several payments, the match of each claim (`MatchKind`: `None`, `Found`, `Attached`, `Detached`), `IsEntered`, `CarcHolds`, `SplitWith`, `DoNamesDiffer`, and why it can't be deleted, posted automatically or in a batch. `Parts=Sums` for the report. What could not be read is named in `NotRead` | |
+| By hand | `getEraClaimChoices`, `GET /etranss/{EtransNum}/ClaimChoices`. "Same fee" is equal to the cent | |
+| Of a claim | `getErasOfClaims`, `POST /etranss/OfClaims`, for up to 1,000 claims | |
+| The report | `getEraAutoProcessedReport`, `GET /etrans835s/AutoProcessed` | |
+| The payment | `previewEraClaim` has the facts of section 7. It writes nothing, but asks its questions as 409 and takes a key like a save, so it is not marked as a read (R8) | |
+| R9 | `Opened=true` writes the line that the window was opened; `updateEtransNote` with `EraWindowClosed` the line that it was closed, with or without a changed note | sends `Opened` when the window opens, never when it refreshes |
+
+**Rights of an ERA.** Its window is opened from several places, each with a right of its own, so any of these shows it: `ClaimView`, `InsPayCreate`, `ClaimSend`, `Reports`. A deposit can be read from the insurance payment that is on it. Both are agreed; the specification names `ClaimView` and `DepositSlips` alone so far.
+
+**Still missing, asked for:**
+
+- In `getEraEdit`: beside a procedure of the payer our own (code, tooth, surface, date), and that it is gone; the likely claim also for one that was detached.
+- In `previewEraClaim`, for each row: our own fee, the date of a write-off, and the adjustments and other write-offs that count against the fee.
+- `getClaimProcEditData` for a row that is not saved yet (READS-RD6, A15).
+- In `getNewDepositEdit` the payments of a draft that the window reopens; in the list, that a deposit is a draft.
+- A part of `getEraEdit` for the printed explanation of benefits.
 
 # Part 1. Deposits
 
@@ -21,7 +62,7 @@ Two things a window writes while it only reads end with it: the ERA summaries th
 
 **Which:** with clinics on, the deposits with a payment of one of the clinics asked for, plus those that have no payment at all (P2). Left out, `ClinicNums` means all of the user's clinics and the payments without a clinic. The clinics named in a row are all the deposit has, not only those asked for.
 
-**Order and how much:** newest 1,000 by date and then `DepositNum`, more with `Next`. The window shows them the other way round, the newest at the bottom, and loads older ones when somebody scrolls up. Today all deposits ever made are read, with clinics on by going through all payments and all insurance payments, at each opening and after each window closed over it. The service starts from the deposits of the page and asks for their payments by `DepositNum`, which both tables have an index for; it does not start from the payments.
+**Order and how much:** the newest 1,000 by date and then `DepositNum`, older ones by day. The window shows the newest at the bottom, and loads older ones when somebody scrolls up. Today all deposits ever made are read, with clinics on by going through all payments and all insurance payments, at each opening and after each window closed over it. The service starts from the deposits of the page and asks for their payments by `DepositNum`, which both tables have an index for; it does not start from the payments.
 
 **The accounting window** (Attach in Edit Transaction) opens the same list with `Unattached`. It asks for no deposit permission today, only for the accounting window's own. The answer allows a user with that right when `Unattached` is asked for (P3).
 
@@ -29,7 +70,7 @@ Two things a window writes while it only reads end with it: the ERA summaries th
 
 ## 2. One deposit: `getDepositWhole`
 
-The operation is there and holds the deposit together for the save: one `ETag` over the slip, its payments and its accounting transaction, and `DeleteRefusal`. But of each payment it has the key and the amount only. The window needs:
+The operation is there and holds the deposit together for the save: one `ETag` over the slip, its payments and its accounting transaction, and `DeleteRefusal`. When compared, it had of each payment the key and the amount only. The window needs:
 
 | | What | Today |
 |---|---|---|
@@ -94,7 +135,7 @@ The carrier's name and the check number are not a patient's data and may stand i
 
 ## 6. One ERA: `getEraEdit`
 
-`GET /etranss/{EtransNum}/Era`, permission `ClaimView`: the window is also opened from Edit Claim, Batch Insurance and the history in Send Claims. `TransactionSet` when an old message has several and the record does not say which; without it the answer is then the list to choose from (payer, payee, amount, number, claims of each), which is the window Select EOB today.
+`GET /etranss/{EtransNum}/Era`, with any of the rights that [the window can be opened with](#published-since): it is also opened from Edit Claim, Batch Insurance, the history in Send Claims and the report of section 9. `TransactionSet` when an old message has several and the record does not say which; without it the answer is then the list to choose from (payer, payee, amount, number, claims of each), which is the window Select EOB today.
 
 ### 6.1 Always in it
 
@@ -169,10 +210,10 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | P2 | **The list has every deposit of the clinics asked for,** those without a payment too, and names all clinics of each | BUG, with the move |
 | P3 | **`getDepositList`** with section 1; with `Unattached` also for a user who may open the accounting window | CLOSE (API) |
 | P4 | **`payment.updated` and `claimpayment.updated` say that the deposit changed,** with the old and the new one; the accounting transaction's events name its deposit | CLOSE (API) |
-| P5 | **"All" clinics in a new deposit:** every clinic of the practice, as today, or all of the user's. Recommended: the user's, with the payments without a clinic, as in every other list. A practice with one deposit for all clinics gives the person who makes it all clinics | OWNER |
+| P5 | **"All" clinics in a new deposit:** every clinic of the practice, as today, or all of the user's. Recommended: the user's, with the payments without a clinic, as in every other list. A practice with one deposit for all clinics gives the person who makes it all clinics | [decided](#published-since) |
 | P6 | **`getDepositWhole`** with the facts of section 2 and **`getNewDepositEdit`** with section 3; `saveDeposit` and `deleteDeposit` name them | CLOSE (API) |
 | R1 | **One reader of the ERA:** the service's, shown to be equal to X before the program's ends | CLOSE (API) |
-| R2 | **Whose clinics' ERAs** the list and the report show with "All". Recommended: all of the user's clinics, and those without a matched claim | OWNER |
+| R2 | **Whose clinics' ERAs** the list and the report show with "All". Recommended: all of the user's clinics, and those without a matched claim | [decided](#published-since) |
 | R3 | **Summaries missing for ERAs that the program brought in** are made once by the service, not when somebody opens the list. `addMissingEraSummaries` is then no longer called by the program | CLOSE (API) |
 | R4 | **`etrans.created` for a received ERA,** and what `etrans835.updated` and `etrans835attach.*` name: the ERA, the claim, the day | CLOSE (API) |
 | R5 | **`getEraList`, `getEraEdit`, `getEraClaimChoices`, `getEraAutoProcessedReport`** with `x-changed-by`, `Covers`, `ETag` and `AsOf` where they can be shown again; the saves of 6.3 name them. Matches for all entries in one question | CLOSE (API) |

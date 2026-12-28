@@ -8,12 +8,34 @@ By reading only: nothing was run, the service's code was not read, and the sizes
 
 **Verdicts:** *BUG* the program is wrong today; *OWNER* somebody has to choose; *CLOSE (API)* the service adds or changes something; *CLOSE (program)* the program does.
 
+## Published since
+
+The sections below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| A1 to A4 | `getChartModule`, `GET /chartmodules/{PatNum}`. Without `Parts` it has `ProgressNotes`, `ToothChart`, `PlannedAppts`, `Appointments` and `Ortho`; the others by name | asks for the parts that its display fields, boxes and dashboard need |
+| 1.2, the pages | all procedures always; of the other rows and the notes' texts the newest 1,000, counted back by whole days. The older come with `NotesBefore`, which takes `NotesNext` of the answer before. A text still to come has `IsNoteLeftOut`, one cut at 30,000 characters `IsNoteCut` | puts two answers together only when `Openpms-As-Of` is the same or no event in between concerns the screen, otherwise asks from the start |
+| 1.2, the boxes | `Audit` and `SuperFamilyCommlogs` are questions; the family's commlogs are always there. Commlogs of the texting link are left out unless its property shows them in the Chart | hides the rest by itself |
+| 1.6, broken appointments | deleted ones are not counted, whatever the notes show | |
+| Rights | `ChartModule` for everything in it; an archived patient is refused with 403 `patient_archived`; masks as in Family | |
+| Reading writes nothing | planned appointments have places without a gap, as answered and not as stored; the plans are not brought in step | |
+| A6, A12 | the saves of what the Chart shows name it, `synchronizeTreatPlans` too | brings the plans in step first, with the screen in its answer |
+| A7 | `system.screens_changed` for what a user's rights hide | |
+| A8 | `getProcedureEditData`, `GET /procedurelogs/{ProcNum}/EditData`: the procedure with its `ETag`, the newest note, `MultiVisit`, `SubstitutionLinks`, `LabProcedures`, `PrimaryTeeth`, `BodySite`, `Materials`, `InvalidPatPlans`; also with `AppointmentsModule` | one call. The fee is always in the answer; the program hides it by `ProcEditShowFee`, in this window only |
+| A9 | `previewClaimEstimates` answers `ScheduledFee`, for one procedure | no fees of its own |
+| A10 | `getProcedureGroupNote`, `GET /procedurelogs/{ProcNum}/GroupNote`: both signatures, each with whether it still holds. The save that makes a note can answer with it (`$Saved`) | |
+| A11 | `getPerioChart`, `GET /patients/{PatNum}/PerioChart`: all exams with their readings, without those of -1; `MissingTeeth`, `ImplantTeeth`, `CrownTeeth`. The five saves of exams name it | |
+| A13 | the release stands in the row of its planned appointment | |
+
+**Still missing:** what the electronic prescribing service counts (1.7) is no part of the answer, by design; the specification has nothing for it yet. Until then the program asks as today.
+
 ## 1. The Chart module
 
 ### 1.1 In short
 
-**The specification has no operation for this screen.** It has four pieces, none enough: `getChartProgressNotes` (rows without what the grid, the tooth chart and the menus need), `getChartPlannedAppts`, `getChartPatientInfo` (words instead of facts) and `getChartHealthHistory`.
-What is needed is one operation like `getFamilyModule`: **`getChartModule`** (`/chartmodules/{PatNum}`), permission `ChartModule`, with `Parts`, `x-changed-by`, `Covers`, `ETags`, `ServerDateTime`, an `ETag`, and the line in the audit trail written by the service. One call; the budget is 115 ms on the cable and 160 ms on Wi-Fi, 60 ms of it the service's.
+**When compared, the specification had no operation for this screen.** It had four pieces, none enough: `getChartProgressNotes` (rows without what the grid, the tooth chart and the menus need), `getChartPlannedAppts`, `getChartPatientInfo` (words instead of facts) and `getChartHealthHistory`.
+What was needed is one operation like `getFamilyModule`: **`getChartModule`** (`/chartmodules/{PatNum}`), permission `ChartModule`, with `Parts`, `x-changed-by`, `Covers`, `ETags`, `ServerDateTime`, an `ETag`, and the line in the audit trail written by the service. One call; the budget is 115 ms on the cable and 160 ms on Wi-Fi, 60 ms of it the service's.
 
 | Part | What | Asked for when |
 |---|---|---|
@@ -148,7 +170,7 @@ The program words it (`FillPtInfo`), so the answer has facts. `getChartPatientIn
 
 Four kinds do not reach a user who has only the Chart: `appointment.*` (needs `AppointmentsModule`), `document.*` and `mount.*` (`ImagingModule`), `treatplanattach.*` (`TPModule`). For them `system.screens_changed`, as in Family. An event says *that* something changed; the program asks once more with its `ETag`, half a second after the last of several.
 
-**Saves that bring the screen** (`Openpms-Screen`): those of procedures (4.2 of the design), and of notes, group notes, tooth marks, planned appointments, commlogs, lab cases, prescriptions, sheets, eForms, plans, allergies, problems, medications, patient notes. **None names this screen yet**; 80 saves name Family or the schedule.
+**Saves that bring the screen** (`Openpms-Screen`): those of procedures (4.2 of the design), and of notes, group notes, tooth marks, planned appointments, commlogs, lab cases, prescriptions, sheets, eForms, plans, allergies, problems, medications, patient notes. None named this screen when compared; [now they do](#published-since).
 
 ### 1.11 Sizes
 
@@ -212,7 +234,7 @@ Opened from the Chart, the Treatment Plan, the Account and Edit Appointment. Tod
 ## 3. Group Note
 
 The caller reads the group note, its links, and **each attached procedure by itself** (`ControlChart.OpenProgNotesRow`); the window then reads the patient, the family, the newest note, the links once more, the display fields from the database, and "In Process" for each procedure. With 6 procedures about 20 questions.
-**One operation is missing:** `getProcedureGroupNote` (`/procedurelogs/{ProcNum}/GroupNote`; `ChartModule`), with an `ETag` for `updateProcedureGroupNote`. `listProcedureGroupNotes` answers all of the patient's, without what is marked:
+**One operation was missing:** `getProcedureGroupNote` (`/procedurelogs/{ProcNum}/GroupNote`; `ChartModule`), with an `ETag` for `updateProcedureGroupNote`. `listProcedureGroupNotes` answers all of the patient's, without what is marked:
 
 | | Fields | |
 |---|---|---|
@@ -232,7 +254,7 @@ The caller reads the group note, its links, and **each attached procedure by its
 ## 4. Perio
 
 Read by `FormPerio` when it opens: the tooth marks (missing teeth), all exams, **all readings of all exams**, two or three settings of the user, all procedures of the patient (implants), the skipped teeth of the last exam: about 9 questions. After Add, Copy, Delete and a change of exam that saved something, exams and readings are read again.
-The service has `listPerioExams` (exams only) and `getPerioExamWhole` (one exam with its readings, 1 call an exam). **Missing: one call for the window:** `getPerioChart` (`/patients/{PatNum}/PerioChart`; `ChartModule`).
+The service has `listPerioExams` (exams only) and `getPerioExamWhole` (one exam with its readings, 1 call an exam). **Missing then: one call for the window:** `getPerioChart` (`/patients/{PatNum}/PerioChart`; `ChartModule`).
 
 | | |
 |---|---|

@@ -3,10 +3,43 @@
 Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), before any code. Compared: everything the program reads for them today with the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) of 2026-12-27. By reading only, nothing was run.
 
-**Edit Appointment has no operation yet.** `getAppointmentPeriod` with `PinnedAptNums` answers a part of it (the appointment, its lab cases, fields, codes, amounts and the patient's facts for the schedule), but not the procedures,
-the communications, the balances or the requirements. The service has to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
+**In short, as compared** ([what is published since](#published-since)). **Edit Appointment had no operation.** `getAppointmentPeriod` with `PinnedAptNums` answered a part of it (the appointment, its lab cases, fields, codes, amounts and the patient's facts for the schedule), but not the procedures,
+the communications, the balances or the requirements. The service had to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
 
 FAE is `Forms/FormApptEdit.cs`, AE `Db Multi Table/ApptEdit.cs`, AP `Data Interface/Appointments.cs`.
+
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+**Edit Appointment**
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| A1 | `getAppointmentEdit`, `GET /appointments/{AptNum}/Edit`, with the `Parts` proposed; left out, all but `Requirements`. `Appointment` has the `ETag` of `getAppointment` | sends that one as `If-Match` with `saveAppointmentEdit`, not the answer's own |
+| A1, a new one | `getNewAppointmentEdit`, `GET /appointments/NewEdit` with `PatNum`, `AptStatus`, `AptDate`; `Patient.IsNewPatient` only here | |
+| Rights | any of the modules a window can be opened from: Appointments, Family, Account, Treatment Plan, Chart, Imaging, Manage. More than A1 names | |
+| A2, 2 | `Procedures` stand by number | sorts them as the Chart does |
+| A2, 4 | `Birthdate` is masked, the age is always there (decided by the owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)) | |
+| A2, 8 | the newest 100 log entries and `HasMoreComms` | the older ones with `listCommlogs` |
+| A2, 11 | `InvalidPatPlans` with `IsSubscriptionGone` | `repairInsSubPlan` where only the plan is gone |
+| Beside them | `IsHL7MessageSent` | no question of its own for it |
+| A4 | the saves of procedures, log entries, custom fields, lab cases and requirements, `repairInsSubPlan` and `saveAppointmentEdit` name it. A new appointment's window is named by those of procedures and log entries | |
+| A6 | `getProcedureEditData` has the procedure itself with its `ETag` | one call for a double click on a procedure |
+
+**The lists**
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| F1 | `listConfirmations`, `GET /appointments/Confirmations`: the filters of F1, `AptNums`, `Parts=Addresses`. Patients and guarantors stand once each in `Patients` | joins the rows with `Patients` |
+| F2 | `listAppointmentWorklist`, `GET /appointments/Worklist`: the filters of F2; `HasOpenRelease` with the release in the row; `HasCompletedProcedures`, `IsScheduleRestricted`. `ScheduledAs` is left out, as it would always be null | |
+| F3 | `listRecallList` with `Priority=ASAP`; `NumReminders`, `CodeFrom`, `CodeTo`. A row for each recall, also when grouped ([READS-RECALLS](READS-RECALLS.md#published-since)) | |
+| No time yet | `AptDateTime` is null; such a row is there only without `DateFrom` | |
+| Clinics | "all" is the user's clinics and appointments without one (decided, the same day) | |
+| An open list | the three are not told of a row that newly belongs in them (`NewRows`) | opening and Refresh always ask |
+| F5 | `confirmAppointments` and `saveAppointmentEdit` name the confirmations; `setAppointmentsPriority`, `deleteAppointments` and `saveAppointmentEdit` the worklist; `setRecallStatuses` sets many recalls | |
+
+**Still missing, asked for:** `createRecallAppointment` has no answer of its own for "was merged into another patient" (F5).
 
 # Part 1. Edit Appointment
 
@@ -247,14 +280,14 @@ Fixed and complete, so that a page never repeats or loses a row: by status as **
 
 ## H. What staff will see differently after the switch
 
-For the release notes of the release that switches these screens. Still open: whether Edit Appointment masks the
-birth date (A2, 4), which it shows to everybody today.
+For the release notes of the release that switches these screens.
 
 **Edit Appointment**
 
 1. "Est. Patient Portion" follows the schedule's rule all the time: ticking, adding or removing a procedure no longer changes the rule (B1).
 2. Communications of one day are in the order of their time (B3). The newest 100 log entries are there first; the older ones follow by themselves a moment later (A2, 8).
 3. Opening the window no longer repairs a coverage whose plan is gone. The program asks for the repair as a step of its own (B5).
+   The birth date is hidden from a user without the right to see it, and where the practice hides it from everybody; the age stays (A2, 4).
 
 **The lists**
 
