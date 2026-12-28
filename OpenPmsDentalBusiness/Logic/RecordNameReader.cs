@@ -208,8 +208,8 @@ namespace OpenPmsDentalBusiness {
 			if(userod==null || !PrefC.HasClinicsEnabled || !userod.ClinicIsRestricted) {
 				return null;
 			}
-			return RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,userod.ClinicNum,
-				Clinics.GetForUserod(userod).Select(x => x.ClinicNum));
+			return RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,
+				Clinics.GetAllForUserod(userod).Select(x => x.ClinicNum));
 		}
 
 		///<summary>A delivery's or a mailing's name with the claim it sends, when the screen knows the claim (an alert's ActionKeys.ClaimNum); not one

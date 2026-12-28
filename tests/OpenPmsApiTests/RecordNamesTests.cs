@@ -336,12 +336,12 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void ClinicNumsSeen_ClinicsOff_NotRestricted_OrNoClinic_NoRestriction() {
-			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:false,isClinicRestricted:true,2,new long[] { 2,4 }),"clinics off (EasyNoClinics)");
-			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:false,2,new long[] { 2,4 }),"not restricted");
-			CollectionAssert.AreEquivalent(new long[] { 4 },RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,0,new long[] { 4 }),
-				"restricted, without a default clinic (BUGS-ACCESS)");
-			CollectionAssert.AreEquivalent(new long[] { 2,4,6 },RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,2,new long[] { 4,6,2 }),
-				"their clinic and their userclinic rows");
+			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:false,isClinicRestricted:true,new long[] { 2,4 }),"clinics off (EasyNoClinics)");
+			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:false,new long[] { 2,4 }),"not restricted");
+			CollectionAssert.AreEquivalent(new long[] { 4,6 },RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,new long[] { 4,0,6,4 }),
+				"the clinics chosen for them");
+			Assert.AreEqual(0,RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,new long[0])!.Count,"none chosen: only what has no clinic");
+			Assert.AreEqual("the claim",RecordNames.HideUnseen(BookWithClinics(),x => true,new long[0]).Get(RecordKind.Claim,1234)!.Full);
 		}
 
 		[TestMethod]

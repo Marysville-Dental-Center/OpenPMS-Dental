@@ -134,10 +134,22 @@ namespace ODOPTSTests {
 			long b=NewClinic();
 			CollectionAssert.AreEquivalent(new[] { a,b },RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,a,a,b)));
 			Assert.IsNull(RecordNameReader.GetClinicNumsSeen(NewClinicUser(false,0)));
-			List<long>? listClinicNums=RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,0,b));
-			Assert.IsNotNull(listClinicNums);
-			Assert.IsTrue(listClinicNums!.Contains(b));
-			Assert.IsFalse(listClinicNums.Contains(a));
+			CollectionAssert.AreEquivalent(new[] { b },RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,0,b)));
+		}
+
+		///<summary>Only the clinics chosen for a user count, hidden ones too: not a default clinic that is none of them.</summary>
+		[TestMethod]
+		public void RecordNames_ADefaultClinicOutsideTheChosenOnes_DoesNotCount() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long b=NewClinic();
+			CollectionAssert.AreEquivalent(new[] { b },RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,a,b)));
+			Assert.AreEqual(0,RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,a))!.Count);
+			Clinic clinic=Clinics.GetClinic(b);
+			clinic.IsHidden=true;
+			Clinics.Update(clinic);
+			Clinics.RefreshCache();
+			CollectionAssert.AreEquivalent(new[] { b },RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,a,b)));
 		}
 
 		private static string UserClinicState(Userod userod) {

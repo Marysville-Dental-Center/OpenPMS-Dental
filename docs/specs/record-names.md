@@ -160,7 +160,8 @@ name; a double-click by `Kind` and `Num` elsewhere is unchanged (the opening che
 nor `Withheld` comes from an older API, and the program names it by its own rules.
 
 **The clinic rule** of the program's own names: a user restricted to clinics (`ClinicIsRestricted`, with or without a default clinic)
-sees by name only the records of their default clinic and their userclinic rows (`Clinics.GetForUserod`); a claim, a patient, a
+sees by name only the records of the clinics chosen for them (their userclinic rows, hidden clinics too, `Clinics.GetAllForUserod`; a default clinic
+that is not among these does not count, as in the API); a claim, a patient, a
 procedure, an appointment or a payment of another clinic is named by its kind, and a delivery or a mailing by its claim's clinic. A
 record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clinic) or a user not restricted, nothing is hidden by clinic.
 
@@ -223,7 +224,7 @@ record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clini
   reference wins over another reference to the same record. The program's own names carry their record's clinic (`RecordName.ClinicNum`:
   the claim's, patient's, procedure's, appointment's and payment's `ClinicNum`; a delivery's or a mailing's its claim's), and
   `RecordNames.HideUnseen` takes the clinics the user sees (`RecordNames.GetClinicNumsSeen`, pure; `RecordNameReader.GetClinicNumsSeen` reads
-  the signed-in user, `PrefC.HasClinicsEnabled` and `Clinics.GetForUserod`), naming a record of another clinic by its kind; clinic 0 is
+  the signed-in user, `PrefC.HasClinicsEnabled` and `Clinics.GetAllForUserod`), naming a record of another clinic by its kind; clinic 0 is
   everyone's, and null (clinics off, a user not restricted) hides nothing by clinic.
 - **Never logged or stored:** the named texts are shown only. A refusal's message for staff (`ClaimsAreaRouted.GetUserText`) names the
   records; an exception's message, which a crash report and the logs write, keeps the API's words with numbers
