@@ -461,6 +461,13 @@ namespace BPROCTests {
 		}
 		#endregion
 
+		///<summary>The helper of the tests ends when a user is refused under every name.</summary>
+		[TestMethod]
+		public void CreateUser_AHiddenAdministrator_IsRefused_AndTheHelperEnds() {
+			Exception ex=Assert.ThrowsExactly<Exception>(() => UserodT.CreateUser(isHidden:true));//without a group it is the administrators'
+			StringAssert.Contains(ex.Message,"Admins cannot be hidden.");
+		}
+
 		#region Treatment Finder
 		[TestMethod]
 		public void TreatmentFinder_TheFamilysAmounts_CountEverybodyOfIt() {

@@ -30,15 +30,18 @@ namespace UnitTestsCore {
 				Security.CurUser=null;
 			}
 			try {
-				do {
+				for(int i=1;newUser.UserNum==0;i++) {
 					//In case the username is already taken
 					try {
 						newUser.UserNum=Userods.Insert(newUser,userGroupNumbers);
 					}
-					catch {
+					catch(System.Exception ex) {
+						if(i==10) {//Not the name: what is refused under every name, a hidden administrator for example, would be tried again without end.
+							throw new System.Exception("The test's user was refused "+i+" times: "+ex.Message,ex);
+						}
 						newUser.UserName="Username"+MiscUtils.CreateRandomAlphaNumericString(8);
 					}
-				}while(newUser.UserNum==0);
+				}
 			}
 			finally {
 				Security.CurUser=userodSignedIn;
