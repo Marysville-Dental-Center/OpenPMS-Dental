@@ -879,6 +879,7 @@ listAsapAppointments
 listHistAppointments
 listScheduleBlocks
 lockAllAppointmentTimes
+logScheduleCopyUse
 logBlockoutCopied
 moveAppointment
 moveBlockout
