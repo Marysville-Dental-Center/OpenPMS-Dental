@@ -185,6 +185,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   chosen meanwhile. The buttons that work on a picture are grey until it is there. The Chart's strip of small pictures no longer holds the Chart up.
 - **After a lost connection** a task in the background that waited goes on as soon as the program is connected again; before, it never heard of it and tried by itself.
 
+- **Windows Accounts** (Setup > Users and Security > Security, in its menu): every user with the Windows account they are linked to, whether that account is active, and when it last signed them in by itself. Users who have an account
+  of the same name are linked together with one click; whoever has an account that is switched off, or one that another user has too, is marked ([how to](../how-to/link-users-to-windows-accounts.md)).
+- **The Audit Trail** has a line when a user is linked to a Windows account or no longer linked, also from Edit User. Before, it had none.
+
 ## Who may do what, and rules
 
 ### Patients and appointments

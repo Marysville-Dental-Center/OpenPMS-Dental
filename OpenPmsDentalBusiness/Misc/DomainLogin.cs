@@ -76,6 +76,11 @@ namespace OpenPmsDentalBusiness {
 			return directory??Directory??new ActiveDirectoryDomainDirectory();
 		}
 
+		///<summary>For a caller that asks something itself: the practice's domain, or the tests'.</summary>
+		public static IDomainDirectory GetDirectory() {
+			return GetDirectory(null);
+		}
+
 		///<summary>True when domain login is on and has a path. The log on window shows its domain option only then.</summary>
 		public static bool IsEnabled() {
 			return DomainLoginSettings.FromPrefs().IsUsable;

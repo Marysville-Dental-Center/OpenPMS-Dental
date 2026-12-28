@@ -38,6 +38,12 @@ The state without a password comes from the account's attributes `userAccountCon
 
 "None" in the list of accounts (Edit User, and the Central Manager's) stores a blank. It stored the domain's identifier with a backslash and no name, which counted as a Windows account wherever only "not blank" was asked. Such rows stay; every place that reads the link asks `DomainLogin.IsLinked`, to which an identifier without a name is no link: whether an administrator has a way in, whether a database is new, whether a badge needs a password, the check of Database Maintenance, and how the API is told that somebody signed in.
 
+## Windows Accounts: all users in one window
+
+Security's menu, [the design](../specs/windows-accounts-window.md). `WindowsAccountList` (Business) has the rules, the texts and the saving, `FormWindowsAccounts` the window. The domain's accounts come with one question
+(`IDomainDirectory.GetAccounts`), in the background (`ScreenLoader`). `SecurityLogs.GetLastWindowsSignIns` reads the last sign-in of each user from the Audit Trail's lines, which `AccessLog.WindowsSignIn` writes: one more direct read of
+`securitylog`, since the Audit Trail is still read from the database and the OpenPMS API has no operation for it. A link made or taken away leaves a line there (`AccessLog.WindowsAccountChanged`), from Edit User too.
+
 ## Not proven yet
 
 No real domain was asked for this, by a test or otherwise. What has to be tried on a test domain, first of all how often the domain counts one wrong password: [windows-sign-in-test.md](../develop/windows-sign-in-test.md).
@@ -46,6 +52,8 @@ No real domain was asked for this, by a test or otherwise. What has to be tried 
 
 - `tests/SignatureTests/DomainLoginTests.cs`: `WindowsAccountCheckTests` (6: Windows' errors, the texts, blanks, no answer, the account's attributes, names in a filter), and in `DomainLoginSwitchTests` the account linked to nobody, one question for each password, and what counts as an attempt.
 - `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
+- `tests/SignatureTests/WindowsAccountListTests.cs`: what is said of each user, what is marked, what is proposed, the line at the top. `tests/ODOPTSTests/WindowsAccountsWindowTests.cs`: each click with its question, its save and its line; a change on
+  another computer; the same through the OpenPMS API. `tests/UiRefreshTests/WindowsAccountsGallery.cs` draws the window.
 - An identifier without a name: `AnIdentifierWithoutAName_IsNoLink`, and lines in `AccessAnswersRulesTests` (an administrator's way in, a new database) and `AccessUserRulesTests` (a badge).
 
 The tests give the program a directory of their own (`DomainLogin.Directory`). The program has no setting that would.

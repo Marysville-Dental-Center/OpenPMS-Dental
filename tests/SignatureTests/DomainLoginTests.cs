@@ -36,6 +36,10 @@ namespace SignatureTests {
 			return State;
 		}
 
+		public List<DirectoryAccount> GetAccounts(string ldapPath) {
+			return new List<DirectoryAccount> { new DirectoryAccount(Account,"",State) };
+		}
+
 		public string GetDistinguishedName(string ldapPath) {
 			return "DC=example,DC=local";
 		}

@@ -413,6 +413,27 @@ namespace OpenPmsDentalBusiness{
 			securityLog.SecurityLogNum=SecurityLogs.InsertNoCache(securityLog);
 		}
 
+		///<summary>What the line of a sign-in without asking, with the Windows account that runs the program, ends with (AccessLog.WindowsSignIn). Not translated.</summary>
+		public const string WINDOWS_SIGN_IN="has logged on automatically via ActiveDirectory.";
+
+		///<summary>When each user was last signed in without asking, by UserNum. Only those who were. The Audit Trail's lines are the only trace of it.</summary>
+		public static Dictionary<long,DateTime> GetLastWindowsSignIns() {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=GetTableLastWindowsSignIns(Lans.g("FormOpenDental",WINDOWS_SIGN_IN));
+			return table.Select().ToDictionary(x => PIn.Long(x["UserNum"].ToString()),x => PIn.DateT(x["DateTimeLast"].ToString()));
+		}
+
+		///<summary>textTranslated: a line is written in the language of the computer.</summary>
+		private static DataTable GetTableLastWindowsSignIns(string textTranslated) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),textTranslated);
+			}
+			string command="SELECT UserNum,MAX(LogDateTime) DateTimeLast FROM securitylog WHERE PermType="+POut.Int((int)EnumPermType.UserLogOnOff)+" "
+				+"AND (RIGHT(LogText,"+POut.Int(WINDOWS_SIGN_IN.Length)+")='"+POut.String(WINDOWS_SIGN_IN)+"' OR RIGHT(LogText,"+POut.Int(textTranslated.Length)+")='"+POut.String(textTranslated)+"') "
+				+"GROUP BY UserNum";
+			return Db.GetTable(command);
+		}
+
 		///<summary>Insertion logic that doesn't use the cache. Has special cases for generating random PK's and handling Oracle insertions.</summary>
 		public static long InsertNoCache(SecurityLog securityLog) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

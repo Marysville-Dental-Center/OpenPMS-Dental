@@ -2,6 +2,7 @@
 // do. The windows call these after the save. A line never holds a password, nor whether one is strong.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System.Globalization;
 
 namespace OpenPmsDentalBusiness {
 	public static class AccessLog {
@@ -36,6 +37,27 @@ namespace OpenPmsDentalBusiness {
 		public static void UserUnlocked(string userName) {
 			Meth.NoCheckMiddleTierRole();
 			LogUnlessRouted("User '"+userName+"' unlocked");
+		}
+
+		///<summary>A user linked to a Windows account, or to none. Nothing when the link is the same. domainUser: as in userod.DomainUser.
+		///The user by number, and no name of the account: with the area routed the OpenPMS API writes the same.</summary>
+		public static void WindowsAccountChanged(long userNum,string? domainUser,string? domainUserOld) {
+			Meth.NoCheckMiddleTierRole();
+			if((domainUser??"")==(domainUserOld??"")) {
+				return;
+			}
+			if(DomainLogin.IsLinked(domainUser)) {
+				LogUnlessRouted("UserNum "+userNum.ToString(CultureInfo.InvariantCulture)+": Windows account linked");
+			}
+			else if(DomainLogin.IsLinked(domainUserOld)) {
+				LogUnlessRouted("UserNum "+userNum.ToString(CultureInfo.InvariantCulture)+": Windows account link removed");
+			}
+		}
+
+		///<summary>The signed-in user, whom the program signed in without asking, by the Windows account that runs it. SecurityLogs.GetLastWindowsSignIns finds the line again.</summary>
+		public static void WindowsSignIn() {
+			Meth.NoCheckMiddleTierRole();
+			SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lans.g("FormOpenDental","User:")+" "+Security.CurUser.UserName+" "+Lans.g("FormOpenDental",SecurityLogs.WINDOWS_SIGN_IN));
 		}
 
 		public static void UserCopied(string userNameNew,string userNameFrom) {

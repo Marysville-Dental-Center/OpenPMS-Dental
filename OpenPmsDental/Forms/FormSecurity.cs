@@ -34,6 +34,7 @@ namespace OpenPmsDental {
 		private void LayoutMenu() {
 			menuMain.BeginUpdate();
 			menuMain.Add(new MenuItemOD("Global Security Settings",globalSecuritySettingsToolStripMenuItem_Click));
+			menuMain.Add(new MenuItemOD("Windows Accounts",windowsAccountsToolStripMenuItem_Click));
 			if(Userods.HasUsersForCEMTNoCache()) {
 				menuMain.Add(new MenuItemOD("CEMT Users",CEMTUsersToolStripMenuItem_Click));
 			}
@@ -43,6 +44,10 @@ namespace OpenPmsDental {
 		private void globalSecuritySettingsToolStripMenuItem_Click(object sender,EventArgs e) {
 			using FormGlobalSecurity formGlobalSecurity = new FormGlobalSecurity();
 			formGlobalSecurity.ShowDialog();//no refresh needed; settings changed in FormGlobalSecurity have no bearing on what displays in this form.
+		}
+
+		private void windowsAccountsToolStripMenuItem_Click(object sender,EventArgs e) {
+			FormWindowsAccounts.ShowFor(this);//no refresh needed; this form does not show the Windows accounts
 		}
 
 		private void CEMTUsersToolStripMenuItem_Click(object sender,EventArgs e) {

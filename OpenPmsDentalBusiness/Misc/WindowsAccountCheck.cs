@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.DirectoryServices;
 using System.DirectoryServices.AccountManagement;
@@ -61,6 +62,8 @@ namespace OpenPmsDentalBusiness {
 		///calls it.</summary>
 		DirectoryReply CheckPassword(string ldapPath,string accountName,string password);
 		DirectoryAccountState GetAccountState(string ldapPath,string accountName);
+		///<summary>Every account of the domain that is a person's, with its state; NoAnswer for one whose state this answer does not say.</summary>
+		List<DirectoryAccount> GetAccounts(string ldapPath);
 		///<summary>The ObjectGuid of the directory entry at ldapPath, as text. Open Dental keys userod.DomainUser by it.</summary>
 		string GetDomainObjectGuid(string ldapPath);
 		///<summary>Of the directory entry at ldapPath, for example "OU=Staff,DC=example,DC=local".</summary>
@@ -221,6 +224,24 @@ namespace OpenPmsDentalBusiness {
 			directoryEntry.RefreshCache(new[] { "userAccountControl","msDS-User-Account-Control-Computed","accountExpires" });//the domain works the second out only when it is asked for by name
 			return WindowsAccountCheck.GetState(directoryEntry.Properties["userAccountControl"].Value as int?,directoryEntry.Properties["msDS-User-Account-Control-Computed"].Value as int?,
 				ToLong(directoryEntry.Properties["accountExpires"].Value),DateTime.UtcNow);
+		}
+
+		public List<DirectoryAccount> GetAccounts(string ldapPath) {
+			using DirectoryEntry directoryEntryDomain=new DirectoryEntry(GetPathOfDomain(ldapPath));
+			using DirectorySearcher directorySearcher=new DirectorySearcher(directoryEntryDomain,"(&(objectCategory=person)(objectClass=user))",
+				new[] { "sAMAccountName","displayName","userAccountControl","msDS-User-Account-Control-Computed","accountExpires" },SearchScope.Subtree);
+			directorySearcher.PageSize=1000;//without it the domain's server stops at 1000
+			using SearchResultCollection searchResultCollection=directorySearcher.FindAll();
+			List<DirectoryAccount> listDirectoryAccounts=new List<DirectoryAccount>();
+			foreach(SearchResult searchResult in searchResultCollection) {
+				object? Get(string name) => searchResult.Properties[name].Count>0 ? searchResult.Properties[name][0] : null;
+				string accountName=Get("sAMAccountName")?.ToString()??"";
+				if(accountName!="") {
+					listDirectoryAccounts.Add(new DirectoryAccount(accountName,Get("displayName")?.ToString()??"",WindowsAccountCheck.GetState(Get("userAccountControl") as int?,
+						Get("msDS-User-Account-Control-Computed") as int?,ToLong(Get("accountExpires")),DateTime.UtcNow)));
+				}
+			}
+			return listDirectoryAccounts;
 		}
 
 		///<summary>The whole domain, also when the login path names a part of it: an account can have been moved since it was linked.</summary>

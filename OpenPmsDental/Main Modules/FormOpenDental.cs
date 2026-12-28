@@ -7010,8 +7010,7 @@ namespace OpenPmsDental{
 								if(!CheckForPasswordReset()) {
 									return;
 								}
-								SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "
-									+Lan.g(this,"has logged on automatically via ActiveDirectory."));
+								AccessLog.WindowsSignIn();
 							}
 							else {
 								ShowLogOn();
@@ -7023,8 +7022,7 @@ namespace OpenPmsDental{
 							if(!CheckForPasswordReset()) {
 								return;
 							}
-							SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "
-									+Lan.g(this,"has logged on automatically via ActiveDirectory."));
+							AccessLog.WindowsSignIn();
 						}
 					}
 					catch(Exception ex) {

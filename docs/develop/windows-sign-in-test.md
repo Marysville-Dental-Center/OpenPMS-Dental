@@ -52,6 +52,7 @@ The count that matters is the one of the PDC emulator, since it decides on the l
 | 13 | A | Disable `t-good` while its Windows session is open, start the program again. The same with it locked, and with it expired | The log-on window each time |
 | 14 | A | 12 with the login path of a part of the domain in which `t-good` is not | Signed in: the whole domain is searched |
 | 15 | A | 12 in a domain where "Pre-Windows 2000 Compatible Access" has no members | Write down whether the state can still be read. If not, the log-on window comes, and the guide has to say so |
+| 16 | A | Security > Windows Accounts, with every account above linked to a user, and a domain of more than 1000 accounts | Each account's state is right (`t-off`, `t-gone` switched off; `t-lock` locked while the lock holds), nobody is missing, and no count goes up. Write down how many seconds it took |
 
 ## When try 1 or 2 counts more than 1
 

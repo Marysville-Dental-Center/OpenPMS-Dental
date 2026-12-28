@@ -692,6 +692,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 					listUserClinics[i].UserNum=UserodCur.UserNum;
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.AddNewUser,0,"New user '"+UserodCur.UserName+"' added");
+				AccessLog.WindowsAccountChanged(UserodCur.UserNum,UserodCur.DomainUser,"");
 			}
 			else{
 				List<UserGroup> listUserGroupsNew=listUserGroup.GetListSelected<UserGroup>();
@@ -717,6 +718,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				if(UserodCur.IsHidden!=_userodOld.IsHidden) {
 					AccessLog.UserHiddenOrShown(UserodCur.UserName,UserodCur.IsHidden);
 				}
+				AccessLog.WindowsAccountChanged(UserodCur.UserNum,UserodCur.DomainUser,_userodOld.DomainUser);
 				if(_passwordTyped!=null || startPassword!=null) {
 					AccessLog.PasswordChanged(UserodCur.UserName);
 				}

@@ -76,6 +76,10 @@ namespace ODOPTSTests {
 				return accountName=="jsmith" ? State : DirectoryAccountState.Missing;
 			}
 
+			public List<DirectoryAccount> GetAccounts(string ldapPath) {
+				return new List<DirectoryAccount> { new DirectoryAccount("jsmith","",State) };
+			}
+
 			public string GetDistinguishedName(string ldapPath) {
 				return "OU=Staff,"+DOMAIN;
 			}

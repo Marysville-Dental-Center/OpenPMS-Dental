@@ -1,5 +1,6 @@
 # Every question the program still asks the database itself, by table (READS-G8, docs/specs/api-reads.md): table, generated reader calls, SQL reads.
 # Held by DirectReaderTests: it only gets shorter. A table whose reads all go through the OpenPMS API leaves it.
+# Added on purpose since: securitylog, one SQL read (SIGNIN-1, SecurityLogs.GetLastWindowsSignIns): when each user was last signed in by their Windows account; the API has no operation for it yet.
 (name at run time)	0	66
 account	1	15
 accountingautopay	1	1
@@ -341,7 +342,7 @@ schoolcourse	1	6
 screen	2	3
 screengroup	2	3
 screenpat	3	3
-securitylog	6	13
+securitylog	6	14
 securityloghash	3	1
 sheet	14	27
 sheetdef	2	8

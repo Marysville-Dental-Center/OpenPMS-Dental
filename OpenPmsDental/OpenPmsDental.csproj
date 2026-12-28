@@ -1538,6 +1538,9 @@
     <Compile Update="Forms\FormPatientEmailShared.Designer.cs">
       <DependentUpon>FormPatientEmailShared.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormWindowsAccounts.Designer.cs">
+      <DependentUpon>FormWindowsAccounts.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormCardTransactions.Designer.cs">
       <DependentUpon>FormCardTransactions.cs</DependentUpon>
     </Compile>
