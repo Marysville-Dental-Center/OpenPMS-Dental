@@ -77,9 +77,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAuditTrail_Click(object sender,EventArgs e) {
-			List<EnumPermType> listPermissions=new List<EnumPermType>();
-			listPermissions.Add(EnumPermType.EhrMeasureEventEdit);
-			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(0,listPermissions,Lan.g(this,"EHR Measure Event Edits"),0);
+			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(AuditRecordKind.EhrMeasureEvent,0,Lan.g(this,"EHR Measure Event Edits"),0);
 			frmAuditOneType.ShowDialog();
 		}
 

@@ -57,7 +57,7 @@ namespace BAUDITTests {
 			foreach(SecurityLog securityLog in new[] { MakeLog(EnumPermType.Setup,"Synthetic setup change"),MakeLog(EnumPermType.PatientEdit,"Edited",LogSources.FHIR),
 				MakeLog(EnumPermType.UserQuery,"SELECT 1"),MakeLog(EnumPermType.ChartModule,"") })
 			{
-				GridRow row=AuditTrailGrid.MakeRow(securityLog,"synthuser");
+				GridRow row=AuditTrailGrid.MakeRow(AuditTrails.FromLog(securityLog),"synthuser");
 				Assert.AreEqual(Color.Black,row.ColorText,securityLog.PermType.ToString());
 				Assert.AreEqual(new GridRow().ColorText,row.ColorText,"The grid's default text colour.");
 				Assert.IsNull(row.Tag,"The window adds the User Query's double click.");
@@ -70,14 +70,14 @@ namespace BAUDITTests {
 			Assert.AreEqual("11/20/2026",securityLog.LogDateTime.ToShortDateString());
 			//The time as the culture writes it (the space before AM depends on the runtime's culture data).
 			CollectionAssert.AreEqual(new[] { "11/20/2026",securityLog.LogDateTime.ToShortTimeString(),"12-Synthetic, Pat","synthuser","Setup","WORKSTATION1","Synthetic setup change","","" },
-				Texts(AuditTrailGrid.MakeRow(securityLog,"synthuser")),"None as the source and no previous date are blank.");
+				Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(securityLog),"synthuser")),"None as the source and no previous date are blank.");
 			securityLog.LogSource=LogSources.FHIR;
 			securityLog.DateTPrevious=new DateTime(2026,11,19,16,30,15);
-			string[] arrayTexts=Texts(AuditTrailGrid.MakeRow(securityLog,"synthuser"));
+			string[] arrayTexts=Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(securityLog),"synthuser"));
 			Assert.AreEqual("FHIR",arrayTexts[7]);
 			Assert.AreEqual(new DateTime(2026,11,19,16,30,15).ToString(),arrayTexts[8]);
 			securityLog.DateTPrevious=new DateTime(1870,1,1);
-			Assert.AreEqual("",Texts(AuditTrailGrid.MakeRow(securityLog,"synthuser"))[8],"Before 1880 is no date.");
+			Assert.AreEqual("",Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(securityLog),"synthuser"))[8],"Before 1880 is no date.");
 		}
 
 		[TestMethod]
@@ -91,20 +91,20 @@ namespace BAUDITTests {
 				{ EnumPermType.AppointmentCreate,"AppointmentCreate" },
 			};
 			foreach(KeyValuePair<EnumPermType,string> pair in dictExpected) {
-				Assert.AreEqual(pair.Value,Texts(AuditTrailGrid.MakeRow(MakeLog(pair.Key,""),"u"))[4],pair.Key.ToString());
+				Assert.AreEqual(pair.Value,Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(MakeLog(pair.Key,"")),"u"))[4],pair.Key.ToString());
 			}
 		}
 
 		[TestMethod]
 		public void MakeRow_UserQuery_IsCutTo200Characters() {
 			string query="SELECT "+new string('x',300);
-			string text=Texts(AuditTrailGrid.MakeRow(MakeLog(EnumPermType.UserQuery,query),"u"))[6];
+			string text=Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(MakeLog(EnumPermType.UserQuery,query)),"u"))[6];
 			Assert.AreEqual(CodeBase.StringTools.Truncate(query,AuditTrailGrid.USER_QUERY_CHARS,hasElipsis:true),text);
 			Assert.IsTrue(text.Length<query.Length);
 			string queryShort="SELECT 1";
-			Assert.AreEqual(queryShort,Texts(AuditTrailGrid.MakeRow(MakeLog(EnumPermType.UserQuery,queryShort),"u"))[6]);
+			Assert.AreEqual(queryShort,Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(MakeLog(EnumPermType.UserQuery,queryShort)),"u"))[6]);
 			string other=new string('y',300);
-			Assert.AreEqual(other,Texts(AuditTrailGrid.MakeRow(MakeLog(EnumPermType.Setup,other),"u"))[6],"Only a User Query is cut.");
+			Assert.AreEqual(other,Texts(AuditTrailGrid.MakeRow(AuditTrails.FromLog(MakeLog(EnumPermType.Setup,other)),"u"))[6],"Only a User Query is cut.");
 		}
 	}
 }

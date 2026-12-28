@@ -288,7 +288,7 @@ A line never has a password, nor whether one is strong or weak.
 
 **Reading.** The Audit Trail window (`F/FormAudit.cs`) needs `AuditTrail`. Filters: dates (10 days back by default), permission, user, source, patient (with the patients merged into them) and the changed record's date
 (`DateTPrevious`); the newest `AuditTrailEntriesDisplayed` rows. It may read the report server (`AuditTrailUseReportingServer`). Six windows have a trail of their own record (`W/FrmAuditOneType.xaml.cs`), by permission
-types and `FKey`. All of it stays a direct read until reads move.
+types and `FKey`. All of it stays a direct read until reads move; how they do is in [api-reads.md, 3.5](api-reads.md#35-the-audit-trail).
 
 **`FKey` and `DateTPrevious`.** `FKey` is the key of the record the permission type stands for, else 0. When a record is deleted, the entries of its types get `FKey` 0 (`ClearFkey`, in each record's own delete, so it moves
 with that area). An entry is otherwise never changed.

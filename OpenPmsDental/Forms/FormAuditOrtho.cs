@@ -11,15 +11,16 @@ using System.Linq;
 namespace OpenPmsDental {
 	public partial class FormAuditOrtho:FormODBase {
 		///<summary>Should be passed in from calling function.</summary>
-		public SortedDictionary<DateTime,List<SecurityLog>> DictDateOrthoLogs;
-		public List<SecurityLog> ListSecurityLogs;
+		public SortedDictionary<DateTime,List<AuditLine>> DictDateOrthoLogs;
+		///<summary>The changes of the patient's fields, which belong to no date of service.</summary>
+		public List<AuditLine> ListAuditLines;
 
 		public FormAuditOrtho() {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
-			DictDateOrthoLogs=new SortedDictionary<DateTime,List<SecurityLog>>();
-			ListSecurityLogs=new List<SecurityLog>();
+			DictDateOrthoLogs=new SortedDictionary<DateTime,List<AuditLine>>();
+			ListAuditLines=new List<AuditLine>();
 		}
 
 		private void FormAuditOrtho_Load(object sender,EventArgs e) {
@@ -63,32 +64,26 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			Userod userod;
 			//First Selected Ortho Chart Logs
-			List<SecurityLog> listSecurityLogs=new List<SecurityLog>();
+			List<AuditLine> listAuditLines=new List<AuditLine>();
 			foreach(int iDate in gridHist.SelectedIndices) {
 				DateTime dateRow=(DateTime)gridHist.ListGridRows[iDate].Tag;
-				if(!DictDateOrthoLogs.TryGetValue(dateRow,out List<SecurityLog> listSecurityLogsForDate)) {
+				if(!DictDateOrthoLogs.TryGetValue(dateRow,out List<AuditLine> listAuditLinesForDate)) {
 					continue;
 				}
-				listSecurityLogs.AddRange(listSecurityLogsForDate);
+				listAuditLines.AddRange(listAuditLinesForDate);
 			}
-			listSecurityLogs=listSecurityLogs.OrderBy(x => x.LogDateTime).ToList();
+			listAuditLines=listAuditLines.OrderBy(x => x.LogDateTime).ToList();
 			//Always add any patient field logs to the end of the list which needs to be odered by LogDateTime themselves.
-			listSecurityLogs.AddRange(ListSecurityLogs.OrderBy(x => x.LogDateTime));
-			for(int i=0;i<listSecurityLogs.Count;i++) {
+			listAuditLines.AddRange(ListAuditLines.OrderBy(x => x.LogDateTime));
+			for(int i=0;i<listAuditLines.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(listSecurityLogs[i].LogDateTime.ToShortDateString()+" "+listSecurityLogs[i].LogDateTime.ToShortTimeString());
-				userod=Userods.GetUser(listSecurityLogs[i].UserNum);
-				if(userod==null) {//Will be null for audit trails made by outside entities that do not require users to be logged in.  E.g. Web Sched.
-					row.Cells.Add("unknown");
-				}
-				else {
-					row.Cells.Add(userod.UserName);
-				}
-				row.Cells.Add(listSecurityLogs[i].PermType.ToString());
-				row.Cells.Add(AuditTrailText.GetShown(listSecurityLogs[i]));
-				row.Tag=listSecurityLogs[i];
+				row.Cells.Add(listAuditLines[i].LogDateTime.ToShortDateString()+" "+listAuditLines[i].LogDateTime.ToShortTimeString());
+				//Will be null for audit trails made by outside entities that do not require users to be logged in.  E.g. Web Sched.
+				row.Cells.Add(listAuditLines[i].UserName??"unknown");
+				row.Cells.Add(listAuditLines[i].PermName);
+				row.Cells.Add(listAuditLines[i].LogText);
+				row.Tag=listAuditLines[i];
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();

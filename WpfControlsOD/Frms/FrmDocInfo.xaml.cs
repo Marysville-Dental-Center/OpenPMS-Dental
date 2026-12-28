@@ -275,14 +275,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAudit_Click(object sender,EventArgs e) {
-			List<EnumPermType> listPermissions=new List<EnumPermType>();
-			listPermissions.Add(EnumPermType.ImageEdit);
-			listPermissions.Add(EnumPermType.ImageDelete);
-			listPermissions.Add(EnumPermType.ImageCreate);
-			listPermissions.Add(EnumPermType.ImageExport);
-			listPermissions.Add(EnumPermType.ImageSignatureCreate);
-			listPermissions.Add(EnumPermType.SignedImageEdit);
-			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(0,listPermissions,Lang.g(this,"Audit Trail for Document"),_document.DocNum);
+			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(AuditRecordKind.Document,0,Lang.g(this,"Audit Trail for Document"),_document.DocNum);
 			frmAuditOneType.ShowDialog();
 		}
 

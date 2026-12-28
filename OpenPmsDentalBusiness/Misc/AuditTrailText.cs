@@ -13,10 +13,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The entry's text for this user: birth dates and Social Security numbers masked without the right to see them. The preferences that mask them for everybody do not
 		///count here, as there is no View. A User Query's text is shown as it is.</summary>
 		public static string GetShown(SecurityLog securityLog) {
-			if(securityLog.PermType==EnumPermType.UserQuery) {
-				return securityLog.LogText;
+			return GetShown(securityLog.PermType.ToString(),securityLog.LogText);
+		}
+
+		///<summary>permName: the name of the entry's permission (EnumPermType), or one that only the OpenPMS API knows.</summary>
+		public static string GetShown(string permName,string? logText) {
+			if(permName==nameof(EnumPermType.UserQuery)) {
+				return logText??"";
 			}
-			return GetShown(securityLog.LogText,!Security.IsAuthorized(EnumPermType.PatientDOBView,true),!Security.IsAuthorized(EnumPermType.PatientSSNView,true));
+			return GetShown(logText,!Security.IsAuthorized(EnumPermType.PatientDOBView,true),!Security.IsAuthorized(EnumPermType.PatientSSNView,true));
 		}
 
 		public static string GetShown(string? logText,bool isBirthdateHidden,bool isSsnHidden) {
@@ -25,9 +30,14 @@ namespace OpenPmsDentalBusiness {
 				text=_regexBirthdate.Replace(text,x => MaskDigits(x.Groups[1].Value)+x.Groups[2].Value+MaskDigits(x.Groups[3].Value));
 			}
 			if(isSsnHidden) {
-				text=_regexSsn.Replace(text,x => Patients.SSNFormatHelper(x.Groups[1].Value,true)+x.Groups[2].Value+Patients.SSNFormatHelper(x.Groups[3].Value,true));
+				text=_regexSsn.Replace(text,x => MaskSsn(x.Groups[1].Value)+x.Groups[2].Value+MaskSsn(x.Groups[3].Value));
 			}
 			return text;
+		}
+
+		///<summary>One that is masked already, as the OpenPMS API answers it, stays as it is.</summary>
+		private static string MaskSsn(string ssn) {
+			return Patients.IsSSNMasked(ssn) ? ssn : Patients.SSNFormatHelper(ssn,true);
 		}
 
 		///<summary>As Patients.DOBFormatHelper, for a date that is a text already, in whatever format.</summary>

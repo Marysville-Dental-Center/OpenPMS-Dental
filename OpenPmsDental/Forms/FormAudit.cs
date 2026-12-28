@@ -132,44 +132,47 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid() {
-			if(!textRows.IsValid()) {
+			//Every way of filling the grid asks for this, not only Refresh: an emptied date showed an empty audit trail.
+			if( textDateFrom.Text==""
+				|| textDateTo.Text==""
+				|| !textDateFrom.IsValid()
+				|| !textDateTo.IsValid()
+				|| !textRows.IsValid()
+				|| !textDateEditedFrom.IsValid()
+				|| !textDateEditedTo.IsValid())
+			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
-			//User filter
-			long userNum=0; //In securitylog, UserNum of 0 is "None". This will be changed below to a valid userNum or -1 if "None" is not selected.
-			if(comboUser.SelectedIndex==0) { //"All" is currently manually added the combobox, so we can't use IsAllSelected.
-				userNum=-1; //We don't want to filter by userNum at all, so set it to -1.
-			}else if(comboUser.SelectedIndex>1) {
-				userNum=_listUserods[comboUser.SelectedIndex-2].UserNum; //Subtract 2 to accomodate for "None" and "All", since they dont exist in _listUserods.
+			AuditTrailFilter auditTrailFilter=new AuditTrailFilter();
+			auditTrailFilter.DateFrom=PIn.Date(textDateFrom.Text);
+			auditTrailFilter.DateTo=PIn.Date(textDateTo.Text);
+			auditTrailFilter.DatePreviousFrom=PIn.Date(textDateEditedFrom.Text);
+			if(textDateEditedTo.Text!="") {
+				auditTrailFilter.DatePreviousTo=PIn.Date(textDateEditedTo.Text);
 			}
-			SecurityLog[] securityLogArray=null;
-			DateTime datePreviousFrom=PIn.Date(textDateEditedFrom.Text);
-			DateTime datePreviousTo=DateTime.Today;
-			if(textDateEditedTo.Text!="") { 
-				datePreviousTo=PIn.Date(textDateEditedTo.Text);
+			auditTrailFilter.PatNum=_patNum;
+			//The combo shows translated names, so map the selected index back to the untranslated enum name. The first is None: all.
+			auditTrailFilter.PermType=(EnumPermType)Enum.Parse(typeof(EnumPermType),_listPermissionsAlphabetic[comboPermission.SelectedIndex]);
+			if(comboUser.SelectedIndex==1) {
+				auditTrailFilter.UserNum=0;//"None"
 			}
-			//LogSource filter
-			int logSource=-1;
+			else if(comboUser.SelectedIndex>1) {//"All" is manually added to the combobox, so we can't use IsAllSelected.
+				auditTrailFilter.UserNum=_listUserods[comboUser.SelectedIndex-2].UserNum;//Subtract 2 for "All" and "None", which are not in _listUserods.
+			}
 			if(!comboLogSource.IsAllSelected) {
-				logSource=(int)comboLogSource.GetSelected<LogSources>();
+				auditTrailFilter.LogSource=comboLogSource.GetSelected<LogSources>();
 			}
+			auditTrailFilter.Rows=PIn.Int(textRows.Text);
+			List<AuditLine> listAuditLines=new List<AuditLine>();
 			try {
-				//Permission filter
-				if(comboPermission.SelectedIndex==0) {
-					securityLogArray=ReportsComplex.RunFuncOnReportServer(() => SecurityLogs.Refresh(PIn.Date(textDateFrom.Text),PIn.Date(textDateTo.Text),
-						EnumPermType.None,_patNum,datePreviousFrom,datePreviousTo,PIn.Int(textRows.Text),userNum,logSource), Prefs.GetBoolNoCache(PrefName.AuditTrailUseReportingServer));
-				}
-				else {
-					securityLogArray=ReportsComplex.RunFuncOnReportServer(() => SecurityLogs.Refresh(PIn.Date(textDateFrom.Text),PIn.Date(textDateTo.Text),
-						//The combo shows translated names, so map the selected index back to the untranslated enum name.
-						(EnumPermType)Enum.Parse(typeof(EnumPermType),_listPermissionsAlphabetic[comboPermission.SelectedIndex]),_patNum,
-						datePreviousFrom,datePreviousTo,PIn.Int(textRows.Text),userNum,logSource), Prefs.GetBoolNoCache(PrefName.AuditTrailUseReportingServer));
-				}
+				listAuditLines=AuditTrails.GetTrail(auditTrailFilter);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lan.g(this,"There was a problem refreshing the Audit Trail with the current filters."),ex);
-				securityLogArray=new SecurityLog[0];
 			}
 			grid.BeginUpdate();
 			grid.Columns.Clear();
@@ -180,13 +183,13 @@ namespace OpenPmsDental{
 			}
 			grid.ListGridRows.Clear();
 			GridRow row;
-			for(int i=0;i<securityLogArray.Length;i++) {
+			for(int i=0;i<listAuditLines.Count;i++) {
 				//user might be null due to old bugs.
-				string userName=Userods.GetUser(securityLogArray[i].UserNum)?.UserName??(Lan.g(this,"Unknown")+"("+POut.Long(securityLogArray[i].UserNum)+")");
-				row=AuditTrailGrid.MakeRow(securityLogArray[i],userName);
-				if(securityLogArray[i].PermType==EnumPermType.UserQuery) {
+				string userName=listAuditLines[i].UserName??(Lan.g(this,"Unknown")+"("+POut.Long(listAuditLines[i].UserNum)+")");
+				row=AuditTrailGrid.MakeRow(listAuditLines[i],userName);
+				if(AuditTrailGrid.IsUserQuery(listAuditLines[i])) {
 					//Only the first snippet of a very long query is shown. User can double click to view.
-					string logText=securityLogArray[i].LogText;
+					string logText=listAuditLines[i].LogText;
 					row.Tag=(Action)(()=> {
 						MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(logText);
 						msgBoxCopyPaste.NormalizeContent();
@@ -204,17 +207,6 @@ namespace OpenPmsDental{
 		}
 
 		private void butRefresh_Click(object sender, System.EventArgs e) {
-			if( textDateFrom.Text=="" 
-				|| textDateTo.Text==""
-				|| !textDateFrom.IsValid()
-				|| !textDateTo.IsValid()
-				|| !textRows.IsValid()
-				|| !textDateEditedFrom.IsValid()
-				|| !textDateEditedTo.IsValid())
-			{
-				MsgBox.Show(this,"Please fix data entry errors first.");
-				return;
-			}
 			FillGrid();
 		}
 

@@ -188,6 +188,8 @@ namespace OpenPmsDentalBusiness.Api {
 			switch(apiArea) {
 				case ApiArea.ReferenceData:
 					return new[] { "getReferenceData" };
+				case ApiArea.Security:
+					return new[] { "getAuditTrail","getRecordAuditTrail" };
 				default:
 					return Array.Empty<string>();
 			}

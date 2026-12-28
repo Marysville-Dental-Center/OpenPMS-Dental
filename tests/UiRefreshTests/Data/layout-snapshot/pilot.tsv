@@ -1688,7 +1688,7 @@ OpenPmsDental/Forms/FormScreenEdit.designer.cs	checkCariesExperience	111,191	117
 OpenPmsDental/Forms/FormScreenEdit.designer.cs	checkEarlyChildCaries	111,167	119,20	
 OpenPmsDental/Forms/FormScreenEdit.designer.cs	checkMissingAllTeeth	111,263	116,20	
 OpenPmsDental/Forms/FormScreenEdit.designer.cs	label5	45,116	60,23	
-OpenPmsDental/Forms/FormScreenEdit.designer.cs	textBirthdate	111,116	80,23	
+OpenPmsDental/Forms/FormScreenEdit.designer.cs	textBirthdate	111,116	113,23	
 OpenPmsDental/Forms/FormScreenEdit.designer.cs	textAge	111,89	56,23	
 OpenPmsDental/Forms/FormScreenEdit.designer.cs	listRace	111,287	113,121	
 OpenPmsDental/Forms/FormScreenEdit.designer.cs	textScreenGroupOrder	111,8	36,23	

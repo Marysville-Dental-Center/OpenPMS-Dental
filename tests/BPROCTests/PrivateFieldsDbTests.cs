@@ -610,6 +610,7 @@ namespace BPROCTests {
 					"sampleuser imported Jane Sample. The following fields were changed: \r\nBirthdate changed from 'x/xx/xxxx' to 'x/xx/xxxx'\r\nCity changed from 'Oldtown 1' to 'Newtown 2'\r\n"),
 				("City changed from 'a' to 'b'\r\nBirthdate changed from '1984-03-17' to ''","City changed from 'a' to 'b'\r\nBirthdate changed from 'xxxx-xx-xx' to ''"),
 				("SSN changed from '000451234' to '000-45-9876'","SSN changed from 'xxx-xx-1234' to 'xxxxxxx9876'"),
+				("SSN changed from 'xxx-xx-1234' to 'xxxxxxx9876'","SSN changed from 'xxx-xx-1234' to 'xxxxxxx9876'"),
 				("SSN changed","SSN changed") })
 			{
 				Assert.AreEqual(shown,AuditTrailText.GetShown(text,isBirthdateHidden:true,isSsnHidden:true));

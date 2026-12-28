@@ -30,51 +30,56 @@ namespace OpenPmsDentalBusiness {
 			return listGridColumns;
 		}
 
-		///<summary>The Permission column: the permission's name, and for the module permissions the name of the view they log.</summary>
-		public static string GetPermissionText(EnumPermType permType) {
-			switch(permType) {
-				case EnumPermType.ChartModule:
+		///<summary>The Permission column: the permission's name (EnumPermType, or one that only the API knows), and for the module permissions the name of the view they log.</summary>
+		public static string GetPermissionText(string permName) {
+			switch(permName) {
+				case nameof(EnumPermType.ChartModule):
 					return "ChartModuleViewed";
-				case EnumPermType.FamilyModule:
+				case nameof(EnumPermType.FamilyModule):
 					return "FamilyModuleViewed";
-				case EnumPermType.AccountModule:
+				case nameof(EnumPermType.AccountModule):
 					return "AccountModuleViewed";
-				case EnumPermType.ImagingModule:
+				case nameof(EnumPermType.ImagingModule):
 					return "ImagesModuleViewed";
-				case EnumPermType.TPModule:
+				case nameof(EnumPermType.TPModule):
 					return "TreatmentPlanModuleViewed";
 				default:
-					return permType.ToString();
+					return permName;
 			}
 		}
 
-		///<summary>The row of one entry, in the columns' order. userName is the User column's text (the window looks the user up). A User Query's
+		///<summary>Whether the entry is a User Query: its text is cut in the grid, and a double click shows all of it.</summary>
+		public static bool IsUserQuery(AuditLine auditLine) {
+			return auditLine.PermName==nameof(EnumPermType.UserQuery);
+		}
+
+		///<summary>The row of one entry, in the columns' order. userName is the User column's text (the window has a word for an unknown one). A User Query's
 		///text is cut to USER_QUERY_CHARS with an ellipsis. The row keeps the grid's default text colour.</summary>
-		public static GridRow MakeRow(SecurityLog securityLog,string userName) {
+		public static GridRow MakeRow(AuditLine auditLine,string userName) {
 			GridRow row=new GridRow();
-			row.Cells.Add(securityLog.LogDateTime.ToShortDateString());
-			row.Cells.Add(securityLog.LogDateTime.ToShortTimeString());
-			row.Cells.Add(securityLog.PatientName);
+			row.Cells.Add(auditLine.LogDateTime.ToShortDateString());
+			row.Cells.Add(auditLine.LogDateTime.ToShortTimeString());
+			row.Cells.Add(auditLine.PatientText);
 			row.Cells.Add(userName);
-			row.Cells.Add(GetPermissionText(securityLog.PermType));
-			row.Cells.Add(securityLog.CompName);
-			string logText=AuditTrailText.GetShown(securityLog);
-			if(securityLog.PermType==EnumPermType.UserQuery) {
+			row.Cells.Add(GetPermissionText(auditLine.PermName));
+			row.Cells.Add(auditLine.CompName);
+			string logText=auditLine.LogText;
+			if(IsUserQuery(auditLine)) {
 				row.Cells.Add(StringTools.Truncate(logText,USER_QUERY_CHARS,hasElipsis:true));
 			}
 			else {
 				row.Cells.Add(logText);
 			}
-			string logSource=securityLog.LogSource.ToString();
+			string logSource=auditLine.SourceName;
 			if(logSource=="None") {
 				logSource="";
 			}
 			row.Cells.Add(logSource);
-			if(securityLog.DateTPrevious.Year<1880) {
+			if(auditLine.DateTPrevious.Year<1880) {
 				row.Cells.Add("");
 			}
 			else {
-				row.Cells.Add(securityLog.DateTPrevious.ToString());
+				row.Cells.Add(auditLine.DateTPrevious.ToString());
 			}
 			return row;
 		}

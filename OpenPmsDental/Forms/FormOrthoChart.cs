@@ -1199,37 +1199,39 @@ namespace OpenPmsDental {
 		}
 
 		private void butAudit_Click(object sender,EventArgs e) {
-			SecurityLog[] securityLogArrayOrthoChartLogs;
-			SecurityLog[] securityLogArrayPatientFieldLogs;
+			List<AuditLine> listAuditLines;
 			try {
-				securityLogArrayOrthoChartLogs=SecurityLogs.Refresh(_patient.PatNum,new List<EnumPermType> { EnumPermType.OrthoChartEditFull },null);
-				securityLogArrayPatientFieldLogs=SecurityLogs.Refresh(new DateTime(1,1,1),DateTime.Today,EnumPermType.PatientFieldEdit,_patient.PatNum,
-					DateTime.MinValue,DateTime.Today);
+				listAuditLines=AuditTrails.GetRecord(AuditRecordKind.OrthoChart,_patient.PatNum,0);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lan.g(this,"There was a problem loading the Audit Trail."),ex);
 				return;
 			}
-			SortedDictionary<DateTime,List<SecurityLog>> dictDatesOfServiceLogEntries=new SortedDictionary<DateTime,List<SecurityLog>>();
+			List<AuditLine> listAuditLinesOrthoChart=listAuditLines.FindAll(x => x.PermName!=EnumPermType.PatientFieldEdit.ToString());
+			SortedDictionary<DateTime,List<AuditLine>> dictDatesOfServiceLogEntries=new SortedDictionary<DateTime,List<AuditLine>>();
 			//Add all dates from grid first, some may not have audit trail entries, but should be selectable from FormAO
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
 				DateTime date=((OrthoChartRow)gridMain.ListGridRows[i].Tag).DateTimeService;
 				if(dictDatesOfServiceLogEntries.ContainsKey(date)) {
 					continue;
 				}
-				dictDatesOfServiceLogEntries.Add(date,new List<SecurityLog>());
+				dictDatesOfServiceLogEntries.Add(date,new List<AuditLine>());
 			}
 			//Add Ortho Audit Trail Entries
-			for(int i=0;i<securityLogArrayOrthoChartLogs.Length;i++) {
-				DateTime dateCur=OrthoCharts.GetOrthoDateFromLog(securityLogArrayOrthoChartLogs[i]);
+			for(int i=0;i<listAuditLinesOrthoChart.Count;i++) {
+				DateTime dateCur=listAuditLinesOrthoChart[i].DateService;
 				if(!dictDatesOfServiceLogEntries.ContainsKey(dateCur)) {
-					dictDatesOfServiceLogEntries.Add(dateCur,new List<SecurityLog>());
+					dictDatesOfServiceLogEntries.Add(dateCur,new List<AuditLine>());
 				}
-				dictDatesOfServiceLogEntries[dateCur].Add(securityLogArrayOrthoChartLogs[i]);//add entry to existing list.
+				dictDatesOfServiceLogEntries[dateCur].Add(listAuditLinesOrthoChart[i]);//add entry to existing list.
 			}
 			using FormAuditOrtho formAuditOrtho=new FormAuditOrtho();
 			formAuditOrtho.DictDateOrthoLogs=dictDatesOfServiceLogEntries;
-			formAuditOrtho.ListSecurityLogs.AddRange(securityLogArrayPatientFieldLogs);
+			formAuditOrtho.ListAuditLines.AddRange(listAuditLines.FindAll(x => x.PermName==EnumPermType.PatientFieldEdit.ToString()));
 			formAuditOrtho.ShowDialog();
 		}
 

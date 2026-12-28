@@ -772,6 +772,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Provider Setup: Up and Down need Provider Add or Provider Edit.
 - Edit User: the Badge ID box stays under the name when the window is enlarged.
 - Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
+- Audit Trail: choosing another user, permission or patient while a date is empty or wrong asks for the date, as Refresh does. It showed an empty list.
 - Screenings: completing procedures needs the same permission as in the Chart.
 
 ### When the database does not answer

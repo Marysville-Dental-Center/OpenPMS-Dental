@@ -1378,13 +1378,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please click OK to create this appointment before taking this action.");
 				return;
 			}
-			List<EnumPermType> listPermissions=new List<EnumPermType>();
-			listPermissions.Add(EnumPermType.AppointmentCreate);
-			listPermissions.Add(EnumPermType.AppointmentEdit);
-			listPermissions.Add(EnumPermType.AppointmentMove);
-			listPermissions.Add(EnumPermType.AppointmentCompleteEdit);
-			listPermissions.Add(EnumPermType.ApptConfirmStatusEdit);
-			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(_patient.PatNum,listPermissions,Lan.g(this,"Audit Trail for Appointment"),_appointment.AptNum);
+			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(AuditRecordKind.Appointment,_patient.PatNum,Lan.g(this,"Audit Trail for Appointment"),_appointment.AptNum);
 			frmAuditOneType.ShowDialog();
 		}
 

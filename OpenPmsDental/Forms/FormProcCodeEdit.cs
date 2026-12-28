@@ -375,9 +375,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butAuditTrail_Click(object sender,EventArgs e) {
-			List<EnumPermType> listPermissions=new List<EnumPermType>();
-			listPermissions.Add(EnumPermType.ProcFeeEdit);
-			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(0,listPermissions,Lan.g(this,"All changes for")+" "+_procedureCode.AbbrDesc+" - "+_procedureCode.ProcCode,_procedureCode.CodeNum);
+			FrmAuditOneType frmAuditOneType=new FrmAuditOneType(AuditRecordKind.ProcedureCode,0,Lan.g(this,"All changes for")+" "+_procedureCode.AbbrDesc+" - "+_procedureCode.ProcCode,_procedureCode.CodeNum);
 			frmAuditOneType.ShowDialog();
 		}
 

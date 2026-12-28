@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), and the first two screens, S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first two screens, S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), and the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -271,6 +271,25 @@ lists it needs first, the others load when they are first used. Measured before 
 
 One operation, `runReport`, answers every built-in report with the figures of today, and a catalogue says what each takes and has ([compared](../port-notes/READS-REPORTS.md)); an operation for each, about 50, was planned first. It answers rows and totals; the program lays out, prints and exports as now. Where the API's analytics part has the figure already, the operation uses the same code.
 A report that runs long is a run that can be watched and cancelled. It has a connection of its own, a limit on its time, and comes in portions where it is large, for the reason in 5.4. Whether reports read the main server or a copy is the service's setting, no longer the workstation's (`ReportsComplex.RunFuncOnReportServer`, `RunFuncOnReadOnlyServer`).
+
+### 3.5 The audit trail
+
+**What there is today.** The Audit Trail window (`FormAudit`, right AuditTrail) asks `SecurityLogs.Refresh` for the lines of its filters. Seven buttons ask for the lines of one record: Edit Appointment, Edit Rx, Chart Letter Properties, Image Info, Edit Procedure Code and EHR Measure Events through
+`FrmAuditOneType`, the Ortho Chart through `FormAuditOrtho`. They use two operations: `getAuditTrail` for the window, `getRecordAuditTrail` for the buttons. Both are read through the API when the area Security is (`ApiRouting.IsReadRouted`).
+
+- **One class reads for both ways** (`AuditTrails`): the windows get lines that hold what they show, as text: the user's name, the permission's and the source's name, the patient. From the database they are filled as today. So a permission or a source that the service knows and this program does not is shown by its own name.
+- **Which record** is said by its kind (`AuditRecordKind`), not by a list of permissions in seven windows. The kind gives the permissions for the database's way and the name and keys for the API's: a key that a kind does not have is left out, never sent as 0.
+- **The order stays:** the service answers newest first, the windows show oldest first and scroll to the end.
+- **Pages.** The window asks for as many lines as its box Rows says, at most 1,000 a call, and goes on with `Next` until it has them; with an empty box, and for one record, to the last line. A filter that is changed asks anew.
+- **Filters.** "All" leaves a filter out. The user "None" is `UserNum=0`, the source "None" is `LogSource=None`. "Last Edit" to is sent only when the box is filled; today an empty box means today, which leaves nothing out but a line whose time lies in the future.
+- **Which server** the lines are read from (`AuditTrailUseReportingServer`) is the service's matter (3.4).
+- **Birth dates and Social Security numbers in the text** are masked for whoever may not see them, by the service and by the program (`AuditTrailText`), in the same way; a number that is masked already stays as it is.
+- **Nothing is kept.** The lines are in the window and nowhere else: no file, no kept answer, no log.
+- **The line "Audit Trail"** in the log is written by the service, before it answers. The program writes none then; it does as today when it reads the database. When the service cannot write it, it does not answer, and the window says so and shows no line.
+- **Rights.** The service asks for each kind what the window's own way in asks. The buttons stay as they are; a refusal shows the service's sentence.
+- **The Ortho Chart** gets both kinds of its lines in one answer. The day of an entry comes from the service, which reads it from the text as `OrthoCharts.GetOrthoDateFromLog` does; an entry without one stands under the day 0001-01-01, as today.
+
+The Audit Trail stays a list that somebody asks for: it is not refreshed by events, as each reading of it is recorded.
 
 ## 4. Up to date after a save
 

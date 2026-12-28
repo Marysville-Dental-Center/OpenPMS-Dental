@@ -6200,7 +6200,9 @@ namespace OpenPmsDental{
 			using FormAudit formAudit=new FormAudit();
 			formAudit.CurPatNum=PatNumCur;
 			formAudit.ShowDialog();
-			SecurityLogs.MakeLogEntry(EnumPermType.AuditTrail,0,"Audit Trail");
+			if(!AuditTrails.IsOpeningRecordedByApi()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.AuditTrail,0,"Audit Trail");
+			}
 		}
 
 		private void menuItemFinanceCharge_Click(object sender, System.EventArgs e) {

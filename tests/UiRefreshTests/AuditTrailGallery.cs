@@ -77,7 +77,7 @@ namespace UiRefreshTests {
 			}
 			grid.ListGridRows.Clear();
 			foreach(SampleEntry sampleEntry in GetSampleEntries()) {
-				GridRow row=AuditTrailGrid.MakeRow(sampleEntry.SecurityLog,sampleEntry.UserName);
+				GridRow row=AuditTrailGrid.MakeRow(AuditTrails.FromLog(sampleEntry.SecurityLog),sampleEntry.UserName);
 				if(mode=="before" && !sampleEntry.HadMatchingHash) {
 					row.ColorText=Color.Red;//as FormAudit.FillGrid drew an entry whose hash did not match, before SECLOGHASH
 				}

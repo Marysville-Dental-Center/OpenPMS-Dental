@@ -14,22 +14,21 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	/// <summary>This form shows all of the security log entries for one fKey item. So far this only applies to a single appointment or a single procedure code.</summary>
 	public partial class FrmAuditOneType : FrmODBase {
+		private AuditRecordKind _auditRecordKind;
 		private long _patNum;
 		private List <EnumPermType> _listPermissions;
 		private long _fKey;
 
-		///<summary>LogList can be filled before loading the window with a custom log list or it will get automatically filled upon load if left emtpy.  Used for showing mixtures of generic audit entries and FK entries.  Viewing specific ortho chart visit audits need to always have patient field changes.</summary>
-		public SecurityLog[] securityLogArray;
-
-		///<summary>Supply the patient, types, and title.</summary>
-		public FrmAuditOneType(long patNum,List<EnumPermType> listPermissions,string title,long fKey) {
+		///<summary>Supply what the record is, its patient and its number (0 for a kind that has none), and the title.</summary>
+		public FrmAuditOneType(AuditRecordKind auditRecordKind,long patNum,string title,long fKey) {
 			//
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
 			Text=title;
+			_auditRecordKind=auditRecordKind;
 			_patNum=patNum;
-			_listPermissions=new List<EnumPermType>(listPermissions);
+			_listPermissions=AuditTrails.GetPermissions(auditRecordKind);
 			_fKey=fKey;
 			Load+=FrmAuditOneType_Load;
 		}
@@ -63,12 +62,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			List<AuditLine> listAuditLines=new List<AuditLine>();
 			try {
-				securityLogArray=SecurityLogs.Refresh(_patNum,_listPermissions,_fKey);
+				listAuditLines=AuditTrails.GetRecord(_auditRecordKind,_patNum,_fKey);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MsgBox.Show(ex.Message);
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lang.g(this,"There was a problem refreshing the Audit Trail with the current filters."),ex);
-				securityLogArray=new SecurityLog[0];
 			}
 			grid.BeginUpdate();
 			grid.Columns.Clear();
@@ -83,19 +85,13 @@ namespace OpenPmsDental {
 			grid.Columns.Add(col);
 			grid.ListGridRows.Clear();
 			GridRow row;
-			Userod userod;
-			for(int i=0;i<securityLogArray.Length;i++) {
+			for(int i=0;i<listAuditLines.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(securityLogArray[i].LogDateTime.ToShortDateString()+" "+securityLogArray[i].LogDateTime.ToShortTimeString());
-				userod=Userods.GetUser(securityLogArray[i].UserNum);
-				if(userod==null) {//Will be null for audit trails made by outside entities that do not require users to be logged in.  E.g. Web Sched.
-					row.Cells.Add("unknown");
-				}
-				else {
-					row.Cells.Add(userod.UserName);
-				}
-				row.Cells.Add(securityLogArray[i].PermType.ToString());
-				row.Cells.Add(AuditTrailText.GetShown(securityLogArray[i]));
+				row.Cells.Add(listAuditLines[i].LogDateTime.ToShortDateString()+" "+listAuditLines[i].LogDateTime.ToShortTimeString());
+				//Will be null for audit trails made by outside entities that do not require users to be logged in.  E.g. Web Sched.
+				row.Cells.Add(listAuditLines[i].UserName??"unknown");
+				row.Cells.Add(listAuditLines[i].PermName);
+				row.Cells.Add(listAuditLines[i].LogText);
 				grid.ListGridRows.Add(row);
 			}
 			grid.EndUpdate();
