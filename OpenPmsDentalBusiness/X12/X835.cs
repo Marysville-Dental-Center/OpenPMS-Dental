@@ -1310,7 +1310,9 @@ namespace OpenPmsDentalBusiness {
 			X12Segment segPLB=_listSegments[segNum];
 			string npi=segPLB.Get(1);//PLB01 is required.
 			//PLB02 is required.
+			int countNotReadBefore=ListNotRead.Count;
 			DateTime dateFiscalPeriod=EraNotRead.ReadDate(segPLB,2,ListNotRead);
+			string fiscalPeriodNotRead=ListNotRead.Count>countNotReadBefore ? segPLB.Get(2) : "";
 			//After PLB02, the segments are in pairs, with a minimum of one pair, and a maximum of six pairs.  Starting with PLB03 and PLB04 (both are required), the remaining pairs are optional.
 			//Each pair represents a single provider adjustment and reason for adjustment.  The provider is identified in PLB01 by NPI.
 			//There can be more than one PLB segment, therefore it is possible to create more than six adjustments for a single provider by creating more than one PLB segment.
@@ -1320,6 +1322,7 @@ namespace OpenPmsDentalBusiness {
 				Hx835_ProvAdj provAdj=new Hx835_ProvAdj();
 				provAdj.Npi=npi;
 				provAdj.DateFiscalPeriod=dateFiscalPeriod;
+				provAdj.FiscalPeriodNotRead=fiscalPeriodNotRead;
 				provAdj.ReasonCode=segPLB.Get(segNumAdjCode,1);
 				provAdj.ReasonCodeDescript=GetDescriptForProvAdjCode(provAdj.ReasonCode);
 				//For each adjustment reason code, the reference identification is situational.
@@ -1328,7 +1331,11 @@ namespace OpenPmsDentalBusiness {
 					provAdj.RefIdentification=segPLB.Get(segNumAdjCode,2);
 				}
 				//For each adjustment reason code, an amount is required.
+				int countNotRead=ListNotRead.Count;
 				provAdj.AdjAmt=EraNotRead.ReadAmount(segPLB,segNumAdjCode+1,ListNotRead);
+				if(ListNotRead.Count>countNotRead) {
+					provAdj.AmountNotRead=segPLB.Get(segNumAdjCode+1);
+				}
 				retVal.Add(provAdj);
 				segNumAdjCode+=2;
 			}
@@ -3525,7 +3532,21 @@ namespace OpenPmsDentalBusiness {
 		public string RefIdentification;
 		///<summary>PLB04</summary>
 		public decimal AdjAmt;
-		
+		///<summary>As it stands in the ERA when it cannot be read, else empty.</summary>
+		public string AmountNotRead="";
+		///<summary>As it stands in the ERA when it cannot be read, else empty.</summary>
+		public string FiscalPeriodNotRead="";
+
+		///<summary>For the windows: never 0 for one that cannot be read.</summary>
+		public string GetAmountShown() {
+			return AmountNotRead!="" ? AmountNotRead : AdjAmt.ToString("f2");
+		}
+
+		///<summary>For the windows. Empty when the ERA has none.</summary>
+		public string GetFiscalPeriodShown() {
+			return FiscalPeriodNotRead!="" || DateFiscalPeriod==DateTime.MinValue ? FiscalPeriodNotRead : DateFiscalPeriod.ToShortDateString();
+		}
+
 		public Hx835_ProvAdj Copy(){
 			return (Hx835_ProvAdj)this.MemberwiseClone();
 		}

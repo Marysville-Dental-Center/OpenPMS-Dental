@@ -83,10 +83,8 @@ namespace OpenPmsDental {
 			gridProcedureAdjustments.Columns.Clear();
 			const int colWidthDescription=200;
 			const int colWidthAdjAmt=80;
-			//Columns width are set const values, and are relational to the grids base size, so we need to unscale the grid's width to keep all of the values consistent when using zoom.
-			int widthCol=LayoutManager.Unscale(gridProcedureAdjustments.Width)-10-colWidthDescription-colWidthAdjAmt;
 			gridProcedureAdjustments.Columns.Add(new UI.GridColumn("Description",colWidthDescription,HorizontalAlignment.Left));
-			gridProcedureAdjustments.Columns.Add(new UI.GridColumn("Reason",widthCol,HorizontalAlignment.Left));
+			gridProcedureAdjustments.Columns.Add(new UI.GridColumn("Reason",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridProcedureAdjustments.Columns.Add(new UI.GridColumn("AdjAmt",colWidthAdjAmt,HorizontalAlignment.Right));
 			gridProcedureAdjustments.ListGridRows.Clear();
 			_sumPatResponsibility=0;
@@ -99,7 +97,7 @@ namespace OpenPmsDental {
 				row.Tag=hx835_Adj;
 				row.Cells.Add(new GridCell(hx835_Adj.AdjustRemarks));//Remarks
 				row.Cells.Add(new GridCell(hx835_Adj.ReasonDescript));//Reason
-				row.Cells.Add(new GridCell(hx835_Adj.AdjAmt.ToString("f2")));//AdjAmt
+				row.Cells.Add(new GridCell(hx835_Adj.GetAmountShown()));//AdjAmt
 				if(hx835_Adj.AdjCode=="PR") {//Patient Responsibility
 					_sumPatResponsibility+=hx835_Adj.AdjAmt;
 				}
@@ -130,7 +128,7 @@ namespace OpenPmsDental {
 			}
 			gridRemarks.BeginUpdate();
 			gridRemarks.Columns.Clear();
-			gridRemarks.Columns.Add(new UI.GridColumn("",gridRemarks.Width,HorizontalAlignment.Left));
+			gridRemarks.Columns.Add(new UI.GridColumn("",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridRemarks.ListGridRows.Clear();
 			for(int i=0;i<_hx835_Proc.ListRemarks.Count;i++) {
 				GridRow row=new GridRow();
@@ -151,9 +149,7 @@ namespace OpenPmsDental {
 			gridSupplementalInfo.BeginUpdate();
 			gridSupplementalInfo.Columns.Clear();
 			const int colWidthAmt=80;
-			//Columns width are set const values, and are relational to the grids base size, so we need to unscale the grid's width to keep all of the values consistent when using zoom.
-			int widthCol=LayoutManager.Unscale(gridSupplementalInfo.Width)-10-colWidthAmt;
-			gridSupplementalInfo.Columns.Add(new GridColumn("Description",widthCol,HorizontalAlignment.Left));
+			gridSupplementalInfo.Columns.Add(new GridColumn("Description",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridSupplementalInfo.Columns.Add(new GridColumn("Amt",colWidthAmt,HorizontalAlignment.Right));
 			gridSupplementalInfo.ListGridRows.Clear();
 			for(int i=0;i<_hx835_Proc.ListSupplementalInfo.Count;i++) {
@@ -169,7 +165,7 @@ namespace OpenPmsDental {
 
 		private void gridProcedureAdjustments_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Adj hx835_Adj=(Hx835_Adj)gridProcedureAdjustments.ListGridRows[e.Row].Tag;
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Adj.AdjCode+" "+hx835_Adj.AdjustRemarks+"\r\r"+hx835_Adj.ReasonDescript+"\r\n"+hx835_Adj.AdjAmt.ToString("f2"));
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Adj.AdjCode+" "+hx835_Adj.AdjustRemarks+"\r\r"+hx835_Adj.ReasonDescript+"\r\n"+hx835_Adj.GetAmountShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 

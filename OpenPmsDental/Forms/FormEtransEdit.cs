@@ -38,6 +38,9 @@ namespace OpenPmsDental{
 		private void FormEtransEdit_Load(object sender,EventArgs e) {
 			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 			textMessageText.Text=MessageTextShown.GetShown(_msgText,EtransCur);
+			if(Etranss.HasErasNotListed(EtransCur,_msgText)) {
+				UI.NoticeStrip.Show(LayoutManager,textMessageText,"labelErasNotListed",Lan.g(this,"This file holds insurance payments (ERAs) that were not listed."));
+			}
 			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
 			//NAMES-2 (record-names-2.md, section 6.1): the claim by its date of service and carrier, its number kept.
 			textClaimNum.Text=EtransCur.ClaimNum==0 ? "" : RecordNameReader.ReadClaimWhat(EtransCur.ClaimNum)??EtransCur.ClaimNum.ToString();

@@ -438,6 +438,11 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 			return new RectangleF(x,y,width,height);
 		}
 
+		///<summary>The anchor that a control has in effect. Control.Anchor of a control that is laid out here is always Top Left.</summary>
+		public AnchorStyles GetAnchor(Control control){
+			return _listControl96Infos?.FirstOrDefault(x=>x.ControlRef==control)?.Anchor??control.Anchor;
+		}
+
 		///<summary>Moves a control location and size. Read the notes on Add() for details on how to scale bounds prior to passing them in here.  This takes effect immediately, and the LayoutManager is now informed about the change.  This also performs a recursive Layout on the children of this control so that they get sized based on the change of this parent.</summary>
 		public void Move(Control control,Rectangle boundsScaled){
 			if(IsLayoutMS){

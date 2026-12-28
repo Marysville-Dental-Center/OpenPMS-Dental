@@ -360,5 +360,12 @@ namespace BERATests {
 			Assert.AreEqual("This file has 2 payments with the same number, and it can't be told which of them this is. Compare the amount and the check number.",EraTransactions.GetTextCannotTell(2));
 		}
 		#endregion Which payment of the file
+
+		[TestMethod]
+		public void AProviderAdjustment_IsShownAsItStands() {
+			X835 x835=Read(_arrayHead.Concat(_arrayClaim).Concat(new[] { "PLB*1999999999*20261331*WO:SYNREF1*5*L6:SYNREF2*1.O","PLB*1999999999**WO:SYNREF3*7","PLB*1999999999*20261231*WO:SYNREF4*8" }).ToArray());
+			CollectionAssert.AreEqual(new[] { "20261331 5.00","20261331 1.O"," 7.00",new DateTime(2026,12,31).ToShortDateString()+" 8.00" },
+				x835.ListProvAdjustments.Select(x => x.GetFiscalPeriodShown()+" "+x.GetAmountShown()).ToArray());
+		}
 	}
 }

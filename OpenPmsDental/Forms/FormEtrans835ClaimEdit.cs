@@ -28,6 +28,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEtrans835ClaimEdit_Load(object sender,EventArgs e) {
+			UI.NoticeStrip.Show(LayoutManager,gridProcedureBreakdown,"labelNotRead",EraNotRead.GetTextClaims(new List<Hx835_Claim> { _hx835_Claim }));
 			FillAll();
 		}
 
@@ -83,11 +84,10 @@ namespace OpenPmsDental {
 			gridClaimAdjustments.Columns.Clear();
 			const int colWidthReason=507;
 			const int colWidthAdjAmt=62;
-			int widthCol=gridClaimAdjustments.Width-10-colWidthReason-colWidthAdjAmt;
 			//The size and order of the columns here mimics the EOB Claim Adjustments grid in FormEtrans835ClaimPay as close as possible.
 			gridClaimAdjustments.Columns.Add(new UI.GridColumn("Reason",colWidthReason,HorizontalAlignment.Left));
 			gridClaimAdjustments.Columns.Add(new UI.GridColumn("AdjAmt",colWidthAdjAmt,HorizontalAlignment.Right));
-			gridClaimAdjustments.Columns.Add(new UI.GridColumn("Remarks",widthCol,HorizontalAlignment.Left));
+			gridClaimAdjustments.Columns.Add(new UI.GridColumn("Remarks",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridClaimAdjustments.ListGridRows.Clear();
 			_sumClaimAdjAmt=0;
 			for(int i=0;i<_hx835_Claim.ListClaimAdjustments.Count;i++) {
@@ -95,7 +95,7 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Tag=hx835_Adj;
 				row.Cells.Add(new GridCell(hx835_Adj.ReasonDescript));//Reason
-				row.Cells.Add(new GridCell(hx835_Adj.AdjAmt.ToString("f2")));//AdjAmt
+				row.Cells.Add(new GridCell(hx835_Adj.GetAmountShown()));//AdjAmt
 				row.Cells.Add(new GridCell(hx835_Adj.AdjustRemarks));//Remarks
 				_sumClaimAdjAmt+=_hx835_Claim.ListClaimAdjustments[i].AdjAmt;
 				gridClaimAdjustments.ListGridRows.Add(row);
@@ -167,8 +167,8 @@ namespace OpenPmsDental {
 			}
 			gridAdjudicationInfo.BeginUpdate();
 			gridAdjudicationInfo.Columns.Clear();
-			gridAdjudicationInfo.Columns.Add(new UI.GridColumn("Description",gridAdjudicationInfo.Width/2,HorizontalAlignment.Left));
-			gridAdjudicationInfo.Columns.Add(new UI.GridColumn("Value",gridAdjudicationInfo.Width/2,HorizontalAlignment.Left));
+			gridAdjudicationInfo.Columns.Add(new UI.GridColumn("Description",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
+			gridAdjudicationInfo.Columns.Add(new UI.GridColumn("Value",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridAdjudicationInfo.ListGridRows.Clear();
 			for(int i=0;i<_hx835_Claim.ListAdjudicationInfo.Count;i++) {
 				Hx835_Info hx835_Info=_hx835_Claim.ListAdjudicationInfo[i];
@@ -191,8 +191,7 @@ namespace OpenPmsDental {
 			gridSupplementalInfo.BeginUpdate();
 			gridSupplementalInfo.Columns.Clear();
 			const int colWidthAmt=80;
-			int widthCol=gridSupplementalInfo.Width-10-colWidthAmt;
-			gridSupplementalInfo.Columns.Add(new GridColumn("Description",widthCol,HorizontalAlignment.Left));
+			gridSupplementalInfo.Columns.Add(new GridColumn("Description",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridSupplementalInfo.Columns.Add(new GridColumn("Amt",colWidthAmt,HorizontalAlignment.Right));
 			gridSupplementalInfo.ListGridRows.Clear();
 			for(int i=0;i<_hx835_Claim.ListSupplementalInfo.Count;i++) {
@@ -208,7 +207,7 @@ namespace OpenPmsDental {
 
 		private void gridClaimAdjustments_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Adj hx835_Adj=(Hx835_Adj)gridClaimAdjustments.ListGridRows[e.Row].Tag;
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Adj.AdjCode+" "+hx835_Adj.AdjustRemarks+"\r\r"+hx835_Adj.ReasonDescript+"\r\n"+hx835_Adj.AdjAmt.ToString("f2"));
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(hx835_Adj.AdjCode+" "+hx835_Adj.AdjustRemarks+"\r\r"+hx835_Adj.ReasonDescript+"\r\n"+hx835_Adj.GetAmountShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 

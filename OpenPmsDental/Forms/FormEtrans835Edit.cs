@@ -56,6 +56,7 @@ namespace OpenPmsDental {
 			List<Etrans835Attach> listEtrans835Attaches=Etrans835Attaches.GetForEtrans(EtransCur.EtransNum);
 			_x835=new X835(EtransCur,MessageText835,TranSetId835,listEtrans835Attaches);
 			RefreshFromDb();
+			UI.NoticeStrip.Show(LayoutManager,gridClaimDetails,"labelNotRead",EraNotRead.GetTextEra(_x835));
 			FillAll();
 			List<ToolStripMenuItem> listMenuItems=new List<ToolStripMenuItem>();
 			listMenuItems.Add(new ToolStripMenuItem(Lan.g(this,"Go to Account"),null,new EventHandler(gridClaimDetails_RightClickHelper)));
@@ -255,12 +256,11 @@ namespace OpenPmsDental {
 			const int colWidthReasonCode=90;
 			const int colWidthRefIdent=80;
 			const int colWidthAmount=80;
-			int widthCol=gridProviderAdjustments.Width-colWidthNPI-colWidthFiscalPeriod-colWidthReasonCode-colWidthRefIdent-colWidthAmount;
 			gridProviderAdjustments.BeginUpdate();
 			gridProviderAdjustments.Columns.Clear();
 			gridProviderAdjustments.Columns.Add(new GridColumn("NPI",colWidthNPI,HorizontalAlignment.Center));
 			gridProviderAdjustments.Columns.Add(new GridColumn("FiscalPeriod",colWidthFiscalPeriod,HorizontalAlignment.Center));
-			gridProviderAdjustments.Columns.Add(new GridColumn("Reason",widthCol,HorizontalAlignment.Left));
+			gridProviderAdjustments.Columns.Add(new GridColumn("Reason",100,HorizontalAlignment.Left) { IsWidthDynamic=true });
 			gridProviderAdjustments.Columns.Add(new GridColumn("ReasonCode",colWidthReasonCode,HorizontalAlignment.Center));
 			gridProviderAdjustments.Columns.Add(new GridColumn("RefIdent",colWidthRefIdent,HorizontalAlignment.Center));			
 			gridProviderAdjustments.Columns.Add(new GridColumn("AdjAmt",colWidthAmount,HorizontalAlignment.Right));
@@ -273,11 +273,11 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Tag=hx835_ProvAdj;
 				row.Cells.Add(new GridCell(hx835_ProvAdj.Npi));//NPI
-				row.Cells.Add(new GridCell(hx835_ProvAdj.DateFiscalPeriod.ToShortDateString()));//FiscalPeriod
+				row.Cells.Add(new GridCell(hx835_ProvAdj.GetFiscalPeriodShown()));//FiscalPeriod
 				row.Cells.Add(new GridCell(hx835_ProvAdj.ReasonCodeDescript));//Reason
 				row.Cells.Add(new GridCell(hx835_ProvAdj.ReasonCode));//ReasonCode
 				row.Cells.Add(new GridCell(hx835_ProvAdj.RefIdentification));//RefIdent
-				row.Cells.Add(new GridCell(hx835_ProvAdj.AdjAmt.ToString("f2")));//AdjAmt
+				row.Cells.Add(new GridCell(hx835_ProvAdj.GetAmountShown()));//AdjAmt
 				_sumProvAdjAmt+=hx835_ProvAdj.AdjAmt;
 				gridProviderAdjustments.ListGridRows.Add(row);
 			}
@@ -299,10 +299,10 @@ namespace OpenPmsDental {
 			Hx835_ProvAdj hx835_ProvAdj=(Hx835_ProvAdj)gridProviderAdjustments.ListGridRows[e.Row].Tag;
 			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(
 				hx835_ProvAdj.Npi+"\r\n"
-				+hx835_ProvAdj.DateFiscalPeriod.ToShortDateString()+"\r\n"
+				+hx835_ProvAdj.GetFiscalPeriodShown()+"\r\n"
 				+hx835_ProvAdj.ReasonCode+" "+hx835_ProvAdj.ReasonCodeDescript+"\r\n"
 				+hx835_ProvAdj.RefIdentification+"\r\n"
-				+hx835_ProvAdj.AdjAmt.ToString("f2"));
+				+hx835_ProvAdj.GetAmountShown());
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 

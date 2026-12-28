@@ -108,7 +108,7 @@ namespace OpenPmsDental{
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(116, 23);
 			this.label1.TabIndex = 185;
-			this.label1.Text = "Claim Identfier";
+			this.label1.Text = "Claim Identifier";
 			this.label1.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// textPayorControlNum
