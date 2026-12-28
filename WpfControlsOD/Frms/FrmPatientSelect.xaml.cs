@@ -14,6 +14,7 @@ using System.Windows.Threading;
 using CodeBase;
 using OpenPmsDental.Bridges;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using WpfControls;
 using WpfControls.UI;
 using OpenPmsDentalBusiness.Softphone;
@@ -27,6 +28,8 @@ namespace OpenPmsDental {
 		public bool IsNewPatientAdded;
 		///<summary>Only used when double clicking blank area in Appts. Sets this value to the currently selected pt.  That patient will come up on the screen already selected and user just has to click OK. Or they can select a different pt or add a new pt.  If 0, then no initial patient is selected.</summary>
 		public long PatNumInitial;
+		///<summary>The last name of PatNumInitial, which the caller knows. Null: it is read.</summary>
+		public string LNameInitial;
 		///<summary>Allows prefilling of search fields.</summary>
 		public Patient PatientInitial;
 		private DataTable _tablePats;
@@ -59,6 +62,8 @@ namespace OpenPmsDental {
 		private bool _isSortDescending;
 		///<summary>Open PMS (PATSELECT-SORT): whether the last search was one page (false after Get All), so a header click keeps showing all.</summary>
 		private bool _isLastSearchOnePage=true;
+		///<summary>Open PMS (READS-S1): something was typed after the last search was started, so its list is not that of the texts.</summary>
+		private bool _isTextNewer;
 
 		#region On Screen Keyboard Dll Imports
 		[System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError = true)]
@@ -110,6 +115,14 @@ namespace OpenPmsDental {
 			_filterControlsAndAction.ActionComplete=FillGrid;
 			#endregion
 			#region textbox event subscriptions
+			foreach(WpfControls.UI.TextBox textBox in new[] { textLName,textInvoiceNumber,textClaimNumber,textRegKey,textCountry,textEmail,textSubscriberID,textBirthdate,textChartNumber,textSSN,
+				textPatNum,textState,textCity,textAddress,textPhone,textFName })
+			{
+				textBox.TextChanged+=(sender,e) => {//Open PMS (READS-S1, bug fix): Enter then searches. It opened the first patient of the list before, as long as the pause after the last letter had not passed.
+					_isTextNewer=true;
+					_isGridRefreshed=false;
+				};
+			}
 			//keydown
 			textLName.KeyDown+=textbox_KeyDown;
 			textInvoiceNumber.KeyDown+=textbox_KeyDown;
@@ -217,29 +230,30 @@ namespace OpenPmsDental {
 			}
 			gridMain.ContextMenu=contextMenu;
 			butPrevious.IsEnabled=false;
+			ReadsLoad();
 			FillSearchOption();
 			SetGridCols();
 			checkShowMerged.Visibility=Visibility.Hidden;
 			if(ListPatNumsExplicit!=null && ListPatNumsExplicit.Count>0) {
 				_ignoreRefresh=true;
-				FillGrid(RefreshFromDb());
+				SearchNow();
 				return;
 			}
 			if(PatNumInitial!=0){
-				Patient patientI=Patients.GetLim(PatNumInitial);
+				string lName=LNameInitial??Patients.GetLim(PatNumInitial).LName;
 				//This prevents _filterControlsAndAction from making a call to refresh the database due to the text being changed.
 				_filterControlsAndAction.ShouldRefresh=false;
-				textLName.Text=patientI.LName;
+				textLName.Text=lName;
 				_filterControlsAndAction.ShouldRefresh=true;
 				_ignoreRefresh=true;
-				FillGrid(RefreshFromDb());
+				SearchNow();
 				return;
 			}
 			//Always fillGrid if _isPreFilledLoad.  Since the first name and last name are pre-filled, the results should be minimal.
 			//Also FillGrid if checkRefresh is checked and either PatientSelectSearchWithEmptyParams is set or there is a character in at least one textbox
 			if(_isPreFillLoad || DoRefreshGrid()) {
 				_ignoreRefresh=true;
-				FillGrid(RefreshFromDb());
+				SearchNow();
 				_isPreFillLoad=false;
 			}
 		}
@@ -382,11 +396,12 @@ namespace OpenPmsDental {
 			int idxColClick = gridMain.PointToCol(_pointLastClicked.X);
 			int idxRowClick = gridMain.PointToRow(_pointLastClicked.Y);
 			long patNumClicked=PIn.Long(_tablePats.Rows[idxRowClick]["PatNum"].ToString());
-			if(!SetupListsL.TrySave(() => Patients.LogSsnView(patNumClicked,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientSelect))) {
+			string ssn="";
+			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(patNumClicked,_tablePats.Rows[idxRowClick]["SSN"].ToString(),OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientSelect))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			gridMain.BeginUpdate();
-			gridMain.ListGridRows[idxRowClick].Cells[idxColClick].Text=Patients.SSNFormatHelper(Patients.GetPat(patNumClicked).SSN,false);
+			gridMain.ListGridRows[idxRowClick].Cells[idxColClick].Text=Patients.SSNFormatHelper(ssn,false);
 			gridMain.EndUpdate();
 		}
 
@@ -396,8 +411,8 @@ namespace OpenPmsDental {
 			int idxColClick = gridMain.PointToCol(_pointLastClicked.X);
 			int idxRowClick = gridMain.PointToRow(_pointLastClicked.Y);
 			long patNumClicked=PIn.Long(_tablePats.Rows[idxRowClick]["PatNum"].ToString());
-			DateTime dateBirth=PIn.Date(_tablePats.Rows[idxRowClick]["Birthdate"].ToString());
-			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(patNumClicked,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientSelect))) {
+			DateTime dateBirth=DateTime.MinValue;
+			if(!SetupListsL.TrySave(() => dateBirth=Patients.ViewBirthdate(patNumClicked,PIn.Date(_tablePats.Rows[idxRowClick]["Birthdate"].ToString()),OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientSelect))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			gridMain.BeginUpdate();
@@ -427,7 +442,7 @@ namespace OpenPmsDental {
 				if(DoRefreshGrid()) {//only fill grid if PatientSelectSearchWithEmptyParams is true or there is something in at least one textbox
 					_doLimitOnePage=true;
 					_filterControlsAndAction.PageNum=1;
-					FillGrid(RefreshFromDb());
+					SearchNow();
 				}
 			}
 			else{
@@ -441,21 +456,21 @@ namespace OpenPmsDental {
 			checkShowMerged.Visible=(checkShowArchived.Checked==true);
 			_doLimitOnePage=true;
 			_filterControlsAndAction.PageNum=1;
-			FillGrid(RefreshFromDb());
+			SearchNow();
 		}
 
 		private void butSearch_Click(object sender, EventArgs e) {
 			_doLimitOnePage=true;
 			_ignoreRefresh=true;
 			_filterControlsAndAction.PageNum=1;
-			FillGrid(RefreshFromDb());
+			SearchNow();
 		}
 
 		private void butGetAll_Click(object sender,EventArgs e) {
 			_doLimitOnePage=false;
 			_ignoreRefresh=true;
 			_filterControlsAndAction.PageNum=1;
-			FillGrid(RefreshFromDb());
+			SearchNow();
 		}
 
 		private object RefreshFromDb() {
@@ -463,6 +478,14 @@ namespace OpenPmsDental {
 			if(Dispatcher.Invoke(()=>checkRefresh.Checked)==false && !_ignoreRefresh){
 				return _tablePats;
 			}
+			_isTextNewer=false;
+			PtTableSearchParams ptTableSearchParams=MakeSearchParams();
+			_isLastSearchOnePage=_doLimitOnePage;
+			return Patients.GetPtDataTable(ptTableSearchParams);
+		}
+
+		///<summary>What the boxes say. ListPatNumsExplicit is for one search only.</summary>
+		private PtTableSearchParams MakeSearchParams() {
 			long billingType=0;
 			if(comboBillingType.SelectedIndex!=0) {
 				billingType=_listDefsBillingType[comboBillingType.SelectedIndex-1].DefNum;
@@ -499,7 +522,6 @@ namespace OpenPmsDental {
 			}
 			bool hasSpecialty=_listDisplayFields.Any(x => x.InternalName=="Specialty");
 			bool hasNextLastVisit=_listDisplayFields.Any(x => x.InternalName.In("NextVisit","LastVisit"));
-			DataTable tablePats=new DataTable();
 			//Because hiding merged patients makes the query take longer, we will default to showing merged patients if the user has not had the 
 			//opportunity to set this check box.
 			bool doShowMerged=true;
@@ -545,12 +567,10 @@ namespace OpenPmsDental {
 			ptTableSearchParams.SetClaimNumber(claimNumber);//Open PMS (CH-CLAIMSEARCH): the payer's claim number or the claim identifier
 			ptTableSearchParams.SortColumn=_sortColumn;//Open PMS (PATSELECT-SORT): the column clicked, the whole matching list in its order
 			ptTableSearchParams.SortDescending=_isSortDescending;
-			_isLastSearchOnePage=_doLimitOnePage;
-			tablePats=Patients.GetPtDataTable(ptTableSearchParams);
 			if(ListPatNumsExplicit != null && ListPatNumsExplicit.Count>0) {
 				ListPatNumsExplicit=new List<long>();//clear the list so the patient select window isn't stuck on these patients
 			}
-			return tablePats;
+			return ptTableSearchParams;
 		}
 
 		private void FillGrid(object objectData) {
@@ -560,6 +580,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_tablePats=tablePats;
+			bool hasMore=PatientSearches.HasMore(tablePats);
 			labelMatchingRecords.Text=$"{_tablePats.Rows.Count} Records Displayed{(_doLimitOnePage? " Out of Many" : "")}";
 			if(PatNumInitial!=0 && _doLimitOnePage && _sortColumn==PatientSelectSortColumn.None) {//Open PMS (PATSELECT-SORT): a chosen column keeps the query's order
 				//The InitialPatNum will be at the top, so resort the list alphabetically
@@ -640,7 +661,7 @@ namespace OpenPmsDental {
 							row.Cells.Add(_tablePats.Rows[i]["age"].ToString());
 							break;
 						case "SSN":
-							row.Cells.Add(Patients.SSNFormatHelper(_tablePats.Rows[i]["SSN"].ToString(),Patients.IsSsnHidden()));
+							row.Cells.Add(PatientSearches.FormatSsn(_tablePats.Rows[i]["SSN"].ToString(),Patients.IsSsnHidden()));
 							break;
 						case "Hm Phone":
 							row.Cells.Add(_tablePats.Rows[i]["HmPhone"].ToString());
@@ -684,7 +705,7 @@ namespace OpenPmsDental {
 							row.Cells.Add(_tablePats.Rows[i]["clinic"].ToString());
 							break;
 						case "Birthdate":
-							row.Cells.Add(Patients.DOBFormatHelper(PIn.Date(_tablePats.Rows[i]["Birthdate"].ToString())
+							row.Cells.Add(PatientSearches.FormatBirthdate(_tablePats.Rows[i]["Birthdate"].ToString(),_tablePats.Rows[i]["age"].ToString()
 								,(PrefC.GetBool(PrefName.PatientDOBMasked) || !Security.IsAuthorized(EnumPermType.PatientDOBView,true)))
 							);
 							break;
@@ -748,7 +769,7 @@ namespace OpenPmsDental {
 				}
 			}
 			butNext.IsEnabled=true;
-			if(gridMain.ListGridRows.Count<40 || !_doLimitOnePage){
+			if(!hasMore || !_doLimitOnePage){
 				butNext.IsEnabled=false;
 			}
 			butPrevious.IsEnabled=true;
@@ -757,7 +778,7 @@ namespace OpenPmsDental {
 			}
 			_doLimitOnePage=true;
 			_ignoreRefresh=false;
-			_isGridRefreshed=true;
+			_isGridRefreshed=!_isTextNewer;
 		}
 
 		private void gridMain_MouseDown(object sender,MouseEventArgs e) {
@@ -765,6 +786,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,GridClickEventArgs e) {
+			if(IsListOld) {
+				return;
+			}
 			PatSelected();
 		}
 
@@ -789,8 +813,9 @@ namespace OpenPmsDental {
 				//or patient has an appointment in one of the user's unrestricted clincis, 
 				//allow them to select the patient
 				if(Security.IsAuthorized(EnumPermType.UnrestrictedSearch,true) 
-					|| listClinicNumsUser.Contains(patClinicNum)
-					|| Appointments.GetAppointmentsForPat(patNumSelected).Select(x => x.ClinicNum).Any(x => listClinicNumsUser.Contains(x))) 
+					|| _tablePats.Columns.Contains("MayOpen") && _tablePats.Rows[gridMain.GetSelectedIndex()]["MayOpen"].ToString()=="1"
+					|| !_tablePats.Columns.Contains("MayOpen") && listClinicNumsUser.Contains(patClinicNum)
+					|| !_tablePats.Columns.Contains("MayOpen") && Appointments.GetAppointmentsForPat(patNumSelected).Select(x => x.ClinicNum).Any(x => listClinicNumsUser.Contains(x))) 
 				{
 					PatNumSelected=patNumSelected;
 					IsDialogOK=true;
@@ -889,6 +914,9 @@ namespace OpenPmsDental {
 		#endregion
 
 		private void butOK_Click(object sender, System.EventArgs e){
+			if(IsListOld) {
+				return;
+			}
 			if(gridMain.GetSelectedIndex()==-1){
 				MsgBox.Show(this,"Please select a patient first.");
 				return;
@@ -898,6 +926,7 @@ namespace OpenPmsDental {
 
 		private void FrmPatientSelect_FormClosing(object sender,EventArgs e) {
 			gridMain.ContextMenu.Opened-=contextMenu_Opened;
+			ReadsClose();
 			//Try to close the on screen keyboard if one was opened by this form.
 			ODException.SwallowAnyException(CloseOnScreenKeyBoard);
 		}
@@ -1003,14 +1032,14 @@ namespace OpenPmsDental {
 				_sortColumn=sortColumn;
 				_isSortDescending=false;
 			}
-			if(_tablePats==null) {//no search yet: the next one lists in this order
+			if(_tablePats==null && !IsListOld) {//no search yet: the next one lists in this order
 				gridMain.SetSortArrow(GetSortColumnIdx(),!_isSortDescending);
 				return;
 			}
 			_doLimitOnePage=_isLastSearchOnePage;
 			_ignoreRefresh=true;
 			_filterControlsAndAction.PageNum=1;
-			FillGrid(RefreshFromDb());
+			SearchNow();
 		}
 
 		///<summary>Open PMS (PATSELECT-SORT): the grid column of the chosen sort, -1 when none is chosen or the practice hid its column.</summary>
@@ -1022,13 +1051,21 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrevious_Click(object sender,EventArgs e) {
+			if(IsListOld) {
+				return;
+			}
 			_filterControlsAndAction.PageNum--;
-			FillGrid(RefreshFromDb());
+			_ignoreRefresh=true;//Open PMS (READS-S1, bug fix): also without Refresh while typing, where these two did nothing
+			SearchNow();
 		}
 
 		private void butNext_Click(object sender,EventArgs e) {
+			if(IsListOld) {
+				return;
+			}
 			_filterControlsAndAction.PageNum++;
-			FillGrid(RefreshFromDb());
+			_ignoreRefresh=true;
+			SearchNow();
 		}
 
 	}

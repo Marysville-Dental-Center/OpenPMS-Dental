@@ -193,6 +193,7 @@ namespace OpenPmsDental {
 			FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
 			if(_patientSpecific!=null) {
 				frmPatientSelect.PatNumInitial=_patientSpecific.PatNum;
+				frmPatientSelect.LNameInitial=_patientSpecific.LName;
 			}
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogCancel || frmPatientSelect.PatNumSelected==0) {

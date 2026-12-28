@@ -14,6 +14,7 @@ using CodeBase;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.HL7;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 	
@@ -1842,7 +1843,15 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Only used for the Select Patient dialog. Pass in a billing type of 0 for all billing types. 
 		///Will use the Read-Only server if one is setup, otherwise runs on the current server like normal.</summary>
-		public static DataTable GetPtDataTable(PtTableSearchParams ptSearchArgs)
+		public static DataTable GetPtDataTable(PtTableSearchParams ptSearchArgs) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-S1: searchPatients
+				return PatientSearches.ReadTable(ptSearchArgs);
+			}
+			return GetPtDataTableFromDatabase(ptSearchArgs);
+		}
+
+		///<summary>For the Central Manager, which searches the databases of other practices; all others use GetPtDataTable.</summary>
+		public static DataTable GetPtDataTableFromDatabase(PtTableSearchParams ptSearchArgs)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),ptSearchArgs);
@@ -2015,62 +2024,37 @@ namespace OpenPmsDentalBusiness {
 			//Open PMS (PATSELECT-SORT, docs/specs/patient-select-sort.md): a column chosen in Select Patient orders the whole matching list in the query,
 			//for both searches, instead of exact matches and name; the order is PatientSelectSorts' fixed text.
 			string orderBySort=PatientSelectSorts.GetOrderBy(ptSearchArgs.SortColumn,ptSearchArgs.SortDescending);
-			if(orderBySort!="") {
-				command+=$@"
-				ORDER BY {orderBySort}";
-			}
-			if(!usePhonenumTable) {
-				if(orderBySort=="") {
-					command+=$@"
-				ORDER BY {((ptSearchArgs.InitialPatNum==0 || !ptSearchArgs.DoLimit) ? "" : $@"patient.PatNum={ptSearchArgs.InitialPatNum} DESC,")}"
-					+$@"isExactMatch DESC,patient.LName,patient.FName,patient.PatNum";//Open PMS (PATSELECT-SORT, bug fix): PatNum breaks ties, so
-					//two patients of the same name on a page's edge are neither shown twice nor skipped
-				}
-				if(ptSearchArgs.DoLimit) {
-					command=DbHelper.LimitOrderBy(command,40);
-					if(ptSearchArgs.PageNum>1){
-						//This code is for the paging system in patient select. It takes the current page number minus 1 and multiplies that value by 40. For page 2 it would be (2-1) * 40 aka 40, so we would skip the first 40 patients and grab the next 40.
-						command+=$@" OFFSET {(ptSearchArgs.PageNum-1)*40}";
-					}
+			command+=$@"
+				ORDER BY {(orderBySort!="" ? orderBySort
+					: (ptSearchArgs.InitialPatNum==0 || !ptSearchArgs.DoLimit ? "" : "patient.PatNum="+POut.Long(ptSearchArgs.InitialPatNum)+" DESC,")
+						+"isExactMatch DESC,patient.LName,patient.FName,patient.PatNum")}";//Open PMS (PATSELECT-SORT, bug fix): PatNum breaks ties, so
+			//two patients of the same name on a page's edge are neither shown twice nor skipped
+			string commandAll=command;
+			if(ptSearchArgs.DoLimit) {
+				//Open PMS (READS-S1, bug fixes): both searches ask alike. The row after the page's 40 only says that there are more; without it Next was lit for an empty page. The patient who was
+				//open before is the first of the whole list; the phone number table's search put them before 40 others and showed the last of these again on the next page.
+				command=DbHelper.LimitOrderBy(command,PatientSearches.ROWS_PAGE+1);
+				if(ptSearchArgs.PageNum>1) {
+					command+=$@" OFFSET {(ptSearchArgs.PageNum-1)*PatientSearches.ROWS_PAGE}";
 				}
 			}
-			else {
-				//Open PMS (PATSELECT-SORT, bug fix): the phone number table's search had no ORDER BY, so its pages came in no fixed order, and page n
-				//started at row 41*(n-1)+1 while each page shows 40, so one patient between pages was never shown. Now its pages are in the plain
-				//search's order and follow each other; the 41st row only says there are more.
-				if(orderBySort=="") {
-					command+=$@"
-				ORDER BY isExactMatch DESC,patient.LName,patient.FName,patient.PatNum";
-				}
-				if(ptSearchArgs.DoLimit) {
-					command=DbHelper.LimitOrderBy(command,41);
-					if(ptSearchArgs.PageNum>1){
-						command+=$@" OFFSET {(ptSearchArgs.PageNum-1)*40}";
-					}
-				}
+			else if(ptSearchArgs.RowsMax>0) {
+				command=DbHelper.LimitOrderBy(command,ptSearchArgs.RowsMax);
 			}
 			//Will run on the Read-Only server. if not set up, automatically runs on the current server.
 			DataTable table=ReportsComplex.RunFuncOnReadOnlyServer(() => Db.GetTable(command));
-			if(usePhonenumTable && useExactMatch && phDigitsTrimmed.Length==exactMatchPhoneDigits && table.Rows.Count==0) {
+			if(usePhonenumTable && useExactMatch && phDigitsTrimmed.Length==exactMatchPhoneDigits && table.Rows.Count==0
+				//Open PMS (READS-S1, bug fix): decided once for all pages. A page after the last one is empty, and no reason to search again for the number's beginning.
+				&& (!ptSearchArgs.DoLimit || ptSearchArgs.PageNum<=1
+					|| ReportsComplex.RunFuncOnReadOnlyServer(() => Db.GetTable(DbHelper.LimitOrderBy(commandAll,1))).Rows.Count==0))
+			{
 				command=command.Replace(phoneNumSearch,likeQueryString);
 				table=ReportsComplex.RunFuncOnReadOnlyServer(() => Db.GetTable(command));
 			}
+			bool hasMore=ptSearchArgs.DoLimit && table.Rows.Count>PatientSearches.ROWS_PAGE;
 			DataRow[] arrayRows=table.Select();
-			if(usePhonenumTable) {
-				if(orderBySort!="") {//Open PMS (PATSELECT-SORT): the query ordered it; only the page's 41st row (the "more" marker) is dropped
-					if(ptSearchArgs.DoLimit && arrayRows.Length>40) {
-						arrayRows=arrayRows.Take(40).ToArray();
-					}
-				}
-				else if((ptSearchArgs.InitialPatNum>0 && ptSearchArgs.DoLimit) || table.Rows.Count<41) {
-					arrayRows=table.Select().OrderByDescending(x => x["PatNum"].ToString()==ptSearchArgs.InitialPatNum.ToString())
-						.ThenByDescending(x => x["isExactMatch"].ToString()=="1")
-						.ThenBy(x => x["LName"].ToString())
-						.ThenBy(x => x["FName"].ToString()).ToArray();
-				}
-				else if(ptSearchArgs.DoLimit && arrayRows.Length>40) {
-					arrayRows=arrayRows.Take(40).ToArray();
-				}
+			if(hasMore) {
+				arrayRows=arrayRows.Take(PatientSearches.ROWS_PAGE).ToArray();
 			}
 			List<string> listPatNumStrs=table.Select().Select(x => x["PatNum"].ToString()).ToList();
 			Dictionary<string,Tuple<DateTime,DateTime>> dictNextLastApts=new Dictionary<string,Tuple<DateTime,DateTime>>();
@@ -2091,7 +2075,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<long> listPatNums=new List<long>();
 			List<EhrPatient> listEhrPatients=new List<EhrPatient>();
-			if(DisplayFields.IsInUse(DisplayFieldCategory.PatientSelect,"DischargeDate")) {
+			if(DisplayFields.IsInUse(DisplayFieldCategory.PatientSelect,"DischargeDate") || PrefC.GetBool(PrefName.OmhNy)) {//Open PMS (READS-S1, bug fix): the color needs it, shown or not
 				listPatNums=listPatNumStrs.Select(x=>PIn.Long(x)).ToList();
 				listEhrPatients=EhrPatients.GetByPatNums(listPatNums);
 			}
@@ -2210,6 +2194,7 @@ namespace OpenPmsDentalBusiness {
 				#endregion New York Mental Health
 				PtDataTable.Rows.Add(r);
 			}
+			PatientSearches.SetHasMore(PtDataTable,hasMore);
 			return PtDataTable;
 		}
 
@@ -5852,6 +5837,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Open PMS (PATSELECT-SORT): true to sort SortColumn descending.</summary>
 		public bool SortDescending;
 		
+		///<summary>Open PMS (READS-S1): the most rows wanted without DoLimit, 0 for all: 2 for a search that only wants to know whether it is one patient.</summary>
+		public int RowsMax;
+		///<summary>Open PMS (READS-S1): the texts as typed, for the OpenPMS API.</summary>
+		internal PatientSearchTexts Texts { get; private set; }=new PatientSearchTexts();
+		internal string ClaimNumberTyped { get; private set; }="";
+
 		///<summary></summary>
 		public PtTableSearchParams() { }
 
@@ -5891,11 +5882,14 @@ namespace OpenPmsDentalBusiness {
 			ListExplicitPatNums=(listExplicitPatNums??new List<long>());//List<long>
 			IsFromMobile=isFromMobile;//bool
 			PageNum=pageNum;//int
+			Texts=new PatientSearchTexts { LName=lname??"",FName=fname??"",Phone=TelephoneNumbers.AutoFormat(phone)??"",Address=address??"",City=city??"",State=state??"",Ssn=ssn??"",PatNum=patNumStr??"",
+				ChartNumber=chartNumber??"",SubscriberId=subscriberId??"",Email=email??"",Country=country??"",ClinicNums=clinicNums??"",InvoiceNumber=invoiceNumber??"" };
 		}
 
 		///<summary>Open PMS (CH-CLAIMSEARCH): sets ClaimNumber, trimmed and SOut'd as the other search values are.</summary>
 		public void SetClaimNumber(string claimNumber) {
-			ClaimNumber=SOut.String((claimNumber??"").Trim());
+			ClaimNumberTyped=(claimNumber??"").Trim();
+			ClaimNumber=SOut.String(ClaimNumberTyped);
 		}
 
 		///<summary></summary>

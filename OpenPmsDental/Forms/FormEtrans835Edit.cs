@@ -397,6 +397,7 @@ namespace OpenPmsDental {
 		private Claim ClaimSelectionHelper(Hx835_Claim hx835_ClaimPaid) {
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit:false,hx835_ClaimPaid.PatientName.Lname,hx835_ClaimPaid.PatientName.Fname,"","",hideInactive:false,
 				"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","","");
+			ptTableSearchParams.RowsMax=2;//only whether it is one patient
 			DataTable tablePts=Patients.GetPtDataTable(ptTableSearchParams);//Mimics FormPatientSelect.cs
 			long selectedPatNum=0;
 			if(tablePts.Rows.Count==1) {

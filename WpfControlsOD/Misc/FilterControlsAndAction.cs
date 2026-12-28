@@ -63,6 +63,8 @@ but understand that RefreshFromDb will happen on the main thread in this case, w
 		public Action<object> ActionComplete;
 		///<summary>This is the func where your db query will run in a separate thread. It should return an object encapsulating the new data such as a DataTable or a List.</summary>
 		public Func<object> FuncDb;
+		///<summary>For a window that loads its answer in the background by itself (ScreenLoader): called on the main UI thread in place of FuncDb and ActionComplete.</summary>
+		public Action ActionSearch;
 		/// <summary>True by default. Set to false temporarily if you don't want to trigger FuncDb, usually if you're setting a text property in the load.</summary>
 		public bool ShouldRefresh=true;
 		///Default is 1. Tracks page number for grids with pages. This resets to 1 each time a control watched by FilterControlsAndAction is changed. Refreshing or filling the grid won't cause this to reset.
@@ -185,6 +187,11 @@ but understand that RefreshFromDb will happen on the main thread in this case, w
 		#region Methods - private
 		///<summary></summary>
 		private void LaunchThread(){
+			if(ActionSearch!=null) {
+				PageNum=1;
+				ActionSearch();
+				return;
+			}
 			if(FuncDb is null){
 				return;
 			}
@@ -194,7 +201,8 @@ but understand that RefreshFromDb will happen on the main thread in this case, w
 			PageNum=1;
 			_cancellationTokenSource.Cancel();//cancel previous thread
 			_cancellationTokenSource=new CancellationTokenSource();
-			Task.Run(()=>DoWork(_cancellationTokenSource.Token),_cancellationTokenSource.Token);
+			CancellationToken cancellationToken=_cancellationTokenSource.Token;//of this one: a thread that starts late would otherwise take that of the next one, and its older answer would be shown
+			Task.Run(()=>DoWork(cancellationToken),cancellationToken);
 		}
 
 		private void DoWork(CancellationToken cancellationToken){

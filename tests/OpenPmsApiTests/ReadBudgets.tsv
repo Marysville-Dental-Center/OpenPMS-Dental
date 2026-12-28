@@ -2,6 +2,7 @@ Screen	Calls	CableMs	WifiMs	PicturesAfter
 Start, until the first module can be used	3	300	400	
 Select Patient opens	1	220	260	
 Select Patient, a letter typed	1	60	80	
+Select Patient, Get All	3			
 Appointments, click an appointment (another patient)	1	25	30	
 A day of the schedule	1	120	150	
 A week of the schedule	1			

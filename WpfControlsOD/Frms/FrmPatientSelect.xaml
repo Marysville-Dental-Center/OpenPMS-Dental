@@ -12,6 +12,7 @@
         <ui:Label x:Name="labelMatchingRecords" HorizontalAlignment="Right" Width="196" VerticalAlignment="Bottom" Height="17" Margin="0,0,74,65" Text="0 Records Displayed" HAlign="Center" VAlign="Center" />
         <ui:Button x:Name="butOK" IsPrimary="True" HorizontalAlignment="Right" Width="76" VerticalAlignment="Bottom" Height="26" Margin="0,0,10,7" Text="_OK" Click="butOK_Click" />
         <ui:Grid x:Name="gridMain" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="3,2,276,7" ArrowsWhenNoFocus="True" HScrollVisible="True" Title="Select Patient" TranslationName="FormPatientSelect" WrapText="False" />
+        <ui:Label x:Name="labelNotice" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="120" Margin="23,60,296,0" Text="" IsWrap="True" HAlign="Center" Visible="False" />
         <ui:GroupBox x:Name="groupBox1" HorizontalAlignment="Right" Width="262" Height="61" Margin="0,502,10,0" TabIndexOD="1" Text="Search" >
             <ui:CheckBox x:Name="checkRefresh" Width="245" Height="18" Margin="11,41,0,0" Text="Refresh while typing" CheckAlign="MiddleLeft" Click="checkRefresh_Click" />
             <ui:Button x:Name="butGetAll" Width="75" Height="23" Margin="148,15,0,0" Text="Get All" Click="butGetAll_Click" />

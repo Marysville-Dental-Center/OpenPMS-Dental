@@ -314,6 +314,10 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 
 ([port note](../port-notes/BUGS-PATIENTS.md))
 
+- **Select Patient, Enter:** pressed right after the last letter, before the list had followed, Enter opened the first patient of the list for the letters before. It searches now, and the next Enter opens.
+- **Select Patient, Next 40 and Previous 40** work without "Refresh while typing" too, where they did nothing. Next 40 is no longer lit when there is no next page. With phone numbers searched through the
+  phone number table, no patient stands on two pages any more, and the page after those with exactly the number typed doesn't go on with longer numbers.
+- **Select Patient of New York's mental health offices:** a discharged patient is black whether or not the list has the discharge date's column.
 - **Social Security numbers out of the Audit Trail.** Importing a patient form wrote the old and the new number there. It no longer does: the line now says only "SSN changed". The update also changes the lines already
   stored, once; the date, the user, the patient and the rest of each entry stay. That cannot be undone except from a backup. Copies kept elsewhere are not changed: backups, and an archive database made when old data
   was removed or archived (step 2026122220, [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).

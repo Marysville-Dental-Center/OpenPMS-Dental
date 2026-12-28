@@ -106,7 +106,7 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 - **A search by letters** (`isOneAtATime`): a call begins only when the one before has ended, and only for the last letter.
 - **A closed window** is called no more. An event that still comes for it does nothing.
 
-It is used by no window yet; the schedule keeps itself up to date and uses `ScreenLoadNotice`, what a window shows while its answer is on the way ([READS-S2](READS-S2.md#f-built)). Tested by `ImagingTests/ScreenLoaderTests`, beside `PictureLoaderTests`: without a window, with answers that come when the test lets them, and once with a real one.
+Select Patient uses it ([READS-S1](READS-S1.md#e-built)); the schedule and Family keep themselves up to date and use `ScreenLoadNotice`, what a window shows while its answer is on the way ([READS-S2](READS-S2.md#f-built)). Tested by `ImagingTests/ScreenLoaderTests`, beside `PictureLoaderTests`: without a window, with answers that come when the test lets them, and once with a real one.
 
 ## G12: a save names its screen
 

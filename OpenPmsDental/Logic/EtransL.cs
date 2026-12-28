@@ -175,6 +175,7 @@ namespace OpenPmsDental {
 			}
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,hx835_ClaimPaid.PatientName.Lname,hx835_ClaimPaid.PatientName.Fname,"","",false,
 				"","","","","",0,false,false,DateTime.MinValue,0,"","","","","","","");
+			ptTableSearchParams.RowsMax=2;//only whether it is one patient
 			DataTable tablePt=Patients.GetPtDataTable(ptTableSearchParams);//Mimics FormPatientSelect.cs
 			if(tablePt.Rows.Count==0) {
 				MsgBox.Show("X835","Patient could not be found.  Please manually attach to a claim and try again.");

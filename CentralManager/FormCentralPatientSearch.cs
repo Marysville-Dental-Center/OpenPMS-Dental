@@ -112,7 +112,7 @@ namespace CentralManager {
 			}
 			List<DisplayField> fields=DisplayFields.GetForCategory(DisplayFieldCategory.CEMTSearchPatients);
 			ptTableSearchParams.HasNextLastVisit=fields.Any(x => x.InternalName.In("NextVisit","LastVisit"));
-			DataTable table=Patients.GetPtDataTable(ptTableSearchParams);
+			DataTable table=Patients.GetPtDataTableFromDatabase(ptTableSearchParams);
 			table.TableName=connName;
 			lock(_lockObj) {
 				_dataSetPats.Tables.Add(table);

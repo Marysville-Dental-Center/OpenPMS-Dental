@@ -190,6 +190,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return new[] { "getReferenceData" };
 				case ApiArea.Security:
 					return new[] { "getAuditTrail","getRecordAuditTrail" };
+				case ApiArea.Patients:
+					return new[] { "searchPatients","showPatientField","getFamilyModule","streamEvents" };//READS-S1 and S3
 				default:
 					return Array.Empty<string>();
 			}

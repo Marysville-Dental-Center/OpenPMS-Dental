@@ -9,6 +9,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using BPROCTests;
@@ -176,6 +177,7 @@ namespace OpenPmsApi.Tests {
 
 			public Bitmap Draw(Control control) {
 				Bitmap bitmap=new Bitmap(control.Width,control.Height);
+				typeof(ControlApptPanel).GetField("_penTimeLine",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(Panel,new Pen(Color.Transparent));//the line of the time moves between two pictures
 				control.DrawToBitmap(bitmap,new Rectangle(Point.Empty,control.Size));
 				return bitmap;
 			}

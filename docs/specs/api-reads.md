@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first two screens, S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), and the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first three screens, S1, Select Patient ([port note](../port-notes/READS-S1.md#e-built)), S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), and the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -56,6 +56,7 @@ The budgets are goals set from these figures, lower than the first ones wherever
 | Start, until the first module can be used | 118 (788 KB) | 6,598 in all, 571 of it the database (nothing added) * | 3: session, lists in memory, first module | the calls 300 / 400 together; all of it no longer than today |
 | Select Patient opens | 1 | 220 / 370 * | 1 | 220 / 260 |
 | Select Patient, a letter typed | 1 | not measured by itself | 1, the one before is given up | 60 / 80 |
+| Select Patient, Get All | 1 | not measured by itself | 3 for 2,500 patients: one for each 1,000 | no longer than today |
 | Appointments, click an appointment (another patient) | 5 | 25-27 / 29-36 | 1 | 25 / 30 |
 | A day of the schedule | 17 | 122-136 / 150-178 | 1 | 120 / 150 |
 | A week of the schedule | 15 | 970 (nothing added) * | 1 | no longer than today; a figure after the first measurement |
@@ -748,7 +749,7 @@ A difference found is a bug of the program that the move fixes, a decision of th
 | **RD-0** Groundwork | **Service:** first what speeds up today's areas as well: the ping, the checks in memory, compression, the connections for reports, `AsOf` and the events of 4.3. Then "up to N", 304, permission and clinic by one function, a save that answers a screen. **Program:** the pieces G1 to G12 (section 15) | nothing |
 | **RD-1** Lists in memory, the start | `getReferenceData`, the kept copy: the pieces L1 to L5. **In the service at the same time:** the day's schedule and the patient search, the two reads that today's operations cannot give (1.1) | RD-0 |
 | **RD-2** Areas whose writes are the API's already. [Compared](../port-notes/READS-RECALLS.md) | recalls, statements, e-mail, maintenance: their own windows | RD-0. The first proof, on small screens |
-| **RD-3** Patients and schedule. Compared: [the day](../port-notes/READS-S2.md), [Family](../port-notes/READS-S3.md), [Edit Appointment and the lists](../port-notes/READS-APPT.md) | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
+| **RD-3** Patients and schedule. Compared: [Select Patient](../port-notes/READS-S1.md), [the day](../port-notes/READS-S2.md), [Family](../port-notes/READS-S3.md), [Edit Appointment and the lists](../port-notes/READS-APPT.md) | Select Patient, Family, Edit Patient, referrals; the schedule, Edit Appointment, the confirmation and planned lists. Its first screens are the measure for all others (15.4) | RD-1 |
 | **RD-4** Tasks and alerts. [Compared](../port-notes/READS-TASKS.md), and [the plan for the build](../port-notes/READS-TASKS.md#part-6-the-plan-for-the-build), with the mailbox of RD-2 | tasks, commlog, alerts, the signals without a row | RD-0 |
 | **RD-5** Chart, Treatment Plan, Images. Compared: [the Chart](../port-notes/READS-CHART.md), [the Treatment Plan](../port-notes/READS-TP.md), [Images and forms](../port-notes/READS-IMAGES.md) | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
 | **RD-6** Account, claims, insurance. Compared: [the Account and the claim windows](../port-notes/READS-RD6.md), [deposits and ERAs](../port-notes/READS-DEPOSITS.md), [payments, payment plans, adjustments, charges and cards](../port-notes/READS-PAYMENTS.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
@@ -892,7 +893,7 @@ Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9
 
 | Screen | What moves | Files | Waits for | Budget (1.1) |
 |---|---|---|---|---|
-| **S1** Select Patient | `Patients.GetPtDataTable`, also used by three other windows | new reads class, one line in `Patients.cs`, `FrmPatientSelect.xaml.cs` | G1, G5, G11; item 6 | opens in 220 / 260 ms; a letter typed 60 / 80; 1 call |
+| **S1** Select Patient. [Built](../port-notes/READS-S1.md#e-built) | `Patients.GetPtDataTable`, also used by three other windows | new reads class, one line in `Patients.cs`, `FrmPatientSelect.xaml.cs` | G1, G5, G11; item 6 | opens in 220 / 260 ms; a letter typed 60 / 80; 1 call |
 | **S2** A day of the schedule. [Built](../port-notes/READS-S2.md#f-built) | `Appointments.GetPeriodApptsTable`, its fields, the three schedule tables, the waiting room | new reads class, a line in each method, `ControlAppt.cs` | G1 to G6, G9 to G12, L2; items 1 to 4, 6 | 120 / 150 ms; after Edit Appointment 0 calls and 100 / 100; 1 call |
 | **S3** Family. [Built](../port-notes/READS-S3.md#e-built) | `FamilyModules.GetLoadData` | new reads class, `ControlFamily.cs` | as S2; items 5, 10 | 50 / 100 ms; 1 call |
 
@@ -903,7 +904,7 @@ Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9
 - how many rounds until there was none;
 - the time spent on each side: specification, service, program, comparison.
 
-**The first estimate** (2026-12-28), for the program's side of the other screens. It rests on [Family](../port-notes/READS-S3.md#f-the-measure) alone, as the time of the day of the schedule was not recorded, and S1 is too small to tell:
+**The first estimate** (2026-12-28), for the program's side of the other screens. It rests on [Family](../port-notes/READS-S3.md#f-the-measure) alone, as the time of the day of the schedule was not recorded, and Select Patient came after it:
 
 | | Family | The others |
 |---|---|---|
@@ -913,4 +914,6 @@ Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9
 
 - **By methods it is the lower figure, by screens the higher.** Family is the smallest screen of one patient, so the figure by screens is too low for the Chart, the Account and Edit Claim; the shared parts were built with the first two screens, so it is too high for small windows.
 - **Not in it:** the comparison of a screen with its operation (done for most, section 11), the specification and the service, the about 50 reports, the trial with the service and the faults that it finds, and the approval of pictures.
-- **When it is corrected:** after Select Patient and the first screens of RD-4, with the same figures written down, and after the first trial of these screens, which says how many rounds it takes until there is no difference.
+- **[Select Patient](../port-notes/READS-S1.md#f-the-measure) since:** 0.7 hours of work and 3.9 hours of waiting for 18 runs of builds and tests, for 4 reading methods. A window in which somebody types, turns pages and chooses costs as much as a module, whatever it
+  reads, so the figure by screens is the better one, and the estimate stands at its upper end.
+- **When it is corrected:** after the first screens of RD-4, with the same figures written down, and after the first trial of these screens, which says how many rounds it takes until there is no difference.
