@@ -375,6 +375,7 @@ namespace ApiTrialTests {
 				trialContext.Said.Add(DescribeFailure(ex,""));
 			}
 			WaitUntilQuiet();
+			FreeDrawingHandles();
 			if(_requestRecorder!=null) {
 				_requestRecorder.IsRecording=false;
 				_requestRecorder.ThrowIfRefused();
@@ -391,6 +392,20 @@ namespace ApiTrialTests {
 		///<summary>With the first places in the code, for whoever puts it right.</summary>
 		public static string DescribeFailure(Exception ex,string where) {
 			return FAILED+ex.GetType().Name+": "+ex.Message+where+string.Concat((ex.StackTrace??"").Split('\n').Take(4).Select(x => " | "+x.Trim()));
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll")]
+		private static extern int GetGuiResources(IntPtr process,int kind);
+
+		///<summary>A process may have 10000 of them, and a window that nobody disposed of keeps its own until it is collected.</summary>
+		private static void FreeDrawingHandles() {
+			using System.Diagnostics.Process process=System.Diagnostics.Process.GetCurrentProcess();
+			if(GetGuiResources(process.Handle,0)<2000) {
+				return;
+			}
+			GC.Collect();
+			GC.WaitForPendingFinalizers();
+			GC.Collect();
 		}
 
 		///<summary>What the program saves in the background belongs to the action.</summary>

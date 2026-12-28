@@ -90,3 +90,4 @@ Two people save the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Kep
 Two people save the same claim	Value	claim	RefNumString	Second		CLAIMS 1
 Two people save the same claim	Value	claim	ClaimNote	First		CLAIMS 1
 Two people save the same claim	Added	securitylog		PermType=150,*LogText=Claim saved for patient*		CLAIMS 1
+One receives a claim, the other deletes it	Said	said	1	Closed with: OK; Message [OK, Cancel]: Delete Claim? -> OK; The claim is gone: True; The family owes: *	Closed with: OK; Closed with: OK; Message [OK, Cancel]: Delete Claim? -> OK; Message [OK]: Somebody else deleted this claim while this window was open. Nothing was saved, and the window closes. -> OK; Message [OK]: *; Window: FormClaimPayTotal; Written: lines ClaimSentEdit #, PatientEdit 1, ClaimDelete 1, ClaimEdit 1; signals 0	CLAIMS 13
