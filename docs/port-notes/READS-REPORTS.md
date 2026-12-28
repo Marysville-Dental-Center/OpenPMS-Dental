@@ -12,7 +12,7 @@ So one operation, **`runReport`**, is enough, with a catalogue that says for eac
 
 ## Published since
 
-The parts below say what was needed when both were compared. This is what the specification says since (main at `5b59e63f4`, 2026-12-27), compared with them; where the two differ, this section holds.
+The parts below say what was needed when both were compared. This is what the specification says since (main at `8161ee64`, 2026-12-27), compared with them; where the two differ, this section holds.
 
 **The form is there:** `listReportDefinitions`, `runReport`, `getReportRun`, `listReportRunRows` and `cancelReportRun`, first with three definitions: Payments, Aging of A/R and Outstanding Insurance Claims. Their choices, columns, orders and sums were held against the three windows and agree. The other reports of sections 8 to 12 come as entries in batches, and each is compared when it is written.
 
@@ -38,7 +38,7 @@ Held against the code of the windows; not run against the service. What was sett
 | Prescriptions | one whose provider is not in the database is shown, `ProvNum` null. The program shows it too now |
 | Procedure Codes, by category | in the order of Definitions (`CategoryOrder`), as Production by Procedure. The program too now |
 | Procedure Codes, `FeeClinicNum` | a clinic that is not the user's is 403 `clinic_restricted`; 0, the fees of no clinic, is open to all. The window offers just these |
-| Procedures Not Billed to Insurance | the program leaves out the Canadian lab codes when Windows is set to a Canadian region. Open: perhaps a choice that the program sends then |
+| Procedures Not Billed to Insurance | no Canadian lab codes in a Canadian practice. The service goes by the preference `LanguageAndRegion`, the program by the region of Windows, and warns at the start when the two differ |
 | Treatment Finder, "Amount remaining over" | the maximum less what is used; what is pending is not taken off. So Open Dental's manual describes it |
 
 **Nine more, on appointments and public health:** Appointments, Broken Appointments, Dental Sealant Measure, Eligibility File, Encounter File, Raw Population Data, Raw Screening Data, Routing Slips and UDS+. Held against the code of the windows in the same way.
@@ -46,7 +46,7 @@ Held against the code of the windows; not run against the service. What was sett
 For the build of the windows:
 
 - **Raw Screening Data** leaves out the six columns about teeth (`HasCaries` to `MissingAllTeeth`) in a medical clinic. The service always sends them, so the window leaves them out.
-- **Appointments and Broken Appointments, "All" providers:** today those that the window's list shows. The window leaves `ProvNums` out, which is every provider (section 5).
+- **Appointments and Broken Appointments, "All" providers:** today those that the window's list shows. What "All" is waits for the owner (R1).
 - **Incomplete Procedure Notes and Patient Portion Uncollected** show the patient's name without the middle initial today; the service's name has it.
 - **Patient Notes, Patients - Raw and Referrals - Raw** open in the query window, with their SQL in it. Patient Notes needs a list of its own then, for the raw ones see section 10.
 
@@ -160,7 +160,7 @@ Three rules, those of today's windows. The service checks them for each run:
 
 - **The report:** `Reports` for this very entry of the menu (`GroupPermissions` with the entry's number). `ReportProdInc` is out of use and asked nowhere. The raw ones ask for `UserQuery` in the menu; the name stays for them.
 - **Providers:** without `ReportDailyAllProviders` (Adjustments, Payments, Procedures, Production by Procedure, Write-offs) or `ReportProdIncAllProviders` (production and income, payroll, goal) only the user's own provider; for production and income also those of the same name. `ProvNums` left out means these, another one is 403, and a user without a provider has no such report.
-  For everybody else it means every provider, also those that are hidden or hidden in reports, though the window's list does not show them; and production and income has "Unearned" as a provider of its own.
+  For everybody else it means every provider, also those that are hidden in reports, though the window's list does not show them. In 12 reports it is less today, which waits for the owner's word (R1); and production and income has "Unearned" as a provider of its own.
 - **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. In about half of the reports "All" is still the clinics without the rows of none; that waits for the owner's word (R1).
 
 **Social Security numbers** stand in one standard report (Capitation Utilization) and among the fields of the raw ones. They follow the rule of all other answers: masked unless the user may see them.
@@ -276,6 +276,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | | What | Verdict |
 |---|---|---|
 | R1 | **"All" clinics in the reports that show a limited user no row without a clinic** (26 windows): the rule of 2026-12-27, as for the lists? It changes totals. Recommended: yes, for all at once, by one function | OWNER |
+| | **"All" providers:** in 12 reports it is only the providers that the window's list shows, in the others everything (below). It changes totals. Recommended: everything, in all of them, as their title says "All Providers" | OWNER |
 | R2 | **Graphic reports:** their own sums, as today, or the metrics of the analytics part. Recommended: as today for the move, then compared | OWNER |
 | R3 | **The line in the Audit Trail** with each run and its period, not when the window closes | CLOSE (API) |
 | R4 | **`runReport`** with run, pages, cancel (sections 2 to 4), and **`listReportDefinitions`** (section 6). the states as in the other runs | CLOSE (API) |
@@ -286,6 +287,17 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 | R9 | **All reports on the copy of the database,** where there is one. Not there today: Outstanding Insurance Claims, Procedures Not Billed, Treatment Finder, Custom Aging, Hidden Payment Splits, and parts of Birthdays and Procedures Overpaid | CLOSE (API) |
 | R10 | **The raw reports** by fields and conditions from fixed lists (section 10) | CLOSE (API) |
 | R11 | **`dashboardar`** made at night, not by opening a graph | CLOSE (API) |
+
+**"All" providers today (R1).** The lists of the windows (`Providers.GetListReports`) leave out who is hidden in reports and who is deleted; providers that are only hidden are in them.
+
+| "All" is | Reports |
+|---|---|
+| **what the list shows** | Adjustments, Write-offs, Appointments, Broken Appointments, Outstanding Insurance Claims, Insurance Payment Plans Past Due, Payment Plans Overcharged, Incomplete Procedure Notes, Procedures Overpaid, Treatment Finder, Referral Analysis, Hidden Payment Splits |
+| **everything** | Payments, Production and Income, Provider Payroll, Net Production Detail, Monthly Production Goal, Production by Procedure, Procedures, Aging of A/R, Insurance Aging, Custom Aging, Finance Charges, New Patients, Active Patients, Payment Plans, Receivables Breakdown, Unearned Income, Routing Slips, UDS+ |
+
+- In the first group rows are left out whose provider is hidden in reports, deleted or not in the database, and those without a provider. Only Hidden Payment Splits has "Unearned" in its list, and so the splits without one.
+- Incomplete Procedure Notes offers, with a clinic chosen, only the providers of that clinic. What another provider did there is left out then.
+- In the second group a provider who is not in the database is still left out by Procedures and, but for patients' payments, by the daily Production and Income, and there an adjustment without a provider too. The monthly and the annual one count both.
 
 **In what order.** First the form with three reports that have everything: Payments (three tables, groups, sums over tables), Aging of A/R (many rows, cut by family) and Outstanding Insurance Claims (a work list). When these hold, the others are entries in the catalogue. Then production and income, whose rules are the longest (RP `RpProdInc`, 2,700 lines) and by which practices close their months. The raw ones and the graphs last.
 
