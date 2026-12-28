@@ -95,12 +95,14 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetLong(command)>0;
 		}
 
-		///<summary>Every patient who shares an address with another (SQL_SHARED). Empty when none.</summary>
-		public static List<PatientEmailShared> GetShared() {
+		///<summary>Every patient who shares an address with another (SQL_SHARED). Empty when none. listClinicNums (Clinics.GetClinicNumsOfAll): only patients of these clinics.
+		///Empty means no limit.</summary>
+		public static List<PatientEmailShared> GetShared(List<long>? listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<PatientEmailShared>>(MethodBase.GetCurrentMethod());
+				return Meth.GetObject<List<PatientEmailShared>>(MethodBase.GetCurrentMethod(),listClinicNums);
 			}
-			DataTable table=Db.GetTable(SQL_SHARED);
+			DataTable table=Db.GetTable("SELECT s.* FROM ("+SQL_SHARED+") s INNER JOIN patient ON patient.PatNum=s.PatNum WHERE TRUE"
+				+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)+" ORDER BY s.GroupEmail,s.PatNum");
 			List<PatientEmailShared> listShared=new List<PatientEmailShared>();
 			foreach(DataRow dataRow in table.Rows) {
 				listShared.Add(new PatientEmailShared {

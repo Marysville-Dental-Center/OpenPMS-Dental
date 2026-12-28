@@ -5,17 +5,18 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpReferralAnalysis {
-		///<summary></summary>
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only procedures of these clinics. Empty means no limit.</summary>
 		public static DataTable GetReferralTable(DateTime dateStart,DateTime dateEnd,List<long> listProvNums
-			,bool hasAddress,bool hasOnlyNewPats) 
+			,bool hasAddress,bool hasOnlyNewPats,List<long> listClinicNums=null)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listProvNums,hasAddress,hasOnlyNewPats);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listProvNums,hasAddress,hasOnlyNewPats,listClinicNums);
 			}
 			string whereProv="";
 			if(listProvNums.Count > 0) {
 				whereProv+=" AND procedurelog.ProvNum IN("+string.Join(",",listProvNums)+") ";
 			}
+			whereProv+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			string query=@"SELECT referral.LName,referral.FName,
 				COUNT(DISTINCT attach.PatNum) AS HowMany,
 				SUM(procs.HowMuch) AS '$HowMuch'";

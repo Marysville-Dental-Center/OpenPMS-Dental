@@ -70,7 +70,8 @@ namespace OpenPmsDental {
 			if(!checkAllBilling.Checked) {
 				listBillingDefNums.AddRange(listBillingType.SelectedIndices.Select(x => _listBillingTypeDefs[x].DefNum).ToList());
 			}
-			DataTable table=RpFinanceCharge.GetFinanceChargeTable(dateFrom,dateTo,PrefC.GetLong(PrefName.FinanceChargeAdjustmentType),listProvNums,listBillingDefNums);
+			DataTable table=RpFinanceCharge.GetFinanceChargeTable(dateFrom,dateTo,PrefC.GetLong(PrefName.FinanceChargeAdjustmentType),listProvNums,listBillingDefNums
+				,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

@@ -5,10 +5,10 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpInsCo {
-		///<summary></summary>
-		public static DataTable GetInsCoTable(string carrier) {
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only plans whose subscriber is a patient of these clinics. Empty means no limit.</summary>
+		public static DataTable GetInsCoTable(string carrier,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),carrier);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),carrier,listClinicNums);
 			}
 			string query= "SELECT carrier.CarrierName"
 				+",CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) AS SubscriberName,carrier.Phone,"
@@ -21,7 +21,7 @@ namespace OpenPmsDentalBusiness {
 				//+"AND patplan.PatNum=patient.PatNum "
 				//+"AND patplan.Ordinal=1 "
 				+"AND carrier.CarrierNum=insplan.CarrierNum "
-				+"AND carrier.CarrierName LIKE '"+POut.String(carrier)+"%' "
+				+"AND carrier.CarrierName LIKE '"+POut.String(carrier)+"%' "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)
 				+"ORDER BY carrier.CarrierName,patient.LName";
 			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query));
 		}	

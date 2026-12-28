@@ -15,6 +15,7 @@ namespace OpenPmsDentalGraph.Cache {
 			if(filter.UseProvFilter) {
 				where+="AND ProvNum="+POut.Long(filter.ProvNum)+" ";
 			}
+			where+=Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums);
 			return
 				"SELECT DATE(AptDateTime) ApptDate,ProvNum,ClinicNum,COUNT(AptNum) ApptCount "
 				+"FROM appointment "

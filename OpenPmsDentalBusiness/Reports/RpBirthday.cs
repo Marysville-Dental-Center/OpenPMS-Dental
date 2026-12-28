@@ -27,9 +27,10 @@ namespace OpenPmsDentalBusiness {
 				+"ELSE SUBSTRING(patient.Birthdate,6,5) >= '"+from+"' "+(dateFrom.Year==dateTo.Year ? "AND" : "OR")+" SUBSTRING(patient.Birthdate,6,5) <= '"+to+"' END)";
 		}
 
-		public static DataTable GetBirthdayTable(DateTime dateFrom,DateTime dateTo) {
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only patients of these clinics. Empty means no limit.</summary>
+		public static DataTable GetBirthdayTable(DateTime dateFrom,DateTime dateTo,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listClinicNums);
 			}
 			string orderByClause="MONTH(Birthdate),DAY(Birthdate)";
 			if(dateFrom.Year!=dateTo.Year) {//The date range spans more than 1 calendar year
@@ -38,7 +39,7 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT LName,FName,Preferred,Address,Address2,City,State,Zip,Birthdate "
 				+"FROM patient " 
 				+"WHERE "+GetSqlHasBirthday(dateFrom,dateTo)+" "
-				+"AND PatStatus=0	"
+				+"AND PatStatus=0 "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)
 				+"ORDER BY "+orderByClause;
 			DataTable table=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			table.Columns.Add("Age");

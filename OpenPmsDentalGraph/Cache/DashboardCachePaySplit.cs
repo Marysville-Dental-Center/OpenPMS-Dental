@@ -20,7 +20,7 @@ namespace OpenPmsDentalGraph.Cache {
 			return
 				"SELECT ProvNum,DatePay,SUM(SplitAmt) AS GrossSplit,ClinicNum "
 				+"FROM paysplit "
-				+"WHERE "+where+"IsDiscount=0 "
+				+"WHERE "+where+"IsDiscount=0 "+Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums)
 				+"GROUP BY ProvNum,DatePay,ClinicNum ";
 		}
 

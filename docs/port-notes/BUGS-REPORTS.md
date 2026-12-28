@@ -42,6 +42,10 @@
 | 36 Graphic Reports: what is kept in memory was not read again for another provider, or after a reading that failed | Read again | `DashboardCacheBase.Run`, `IsInvalid` | `Graph_ForAnotherProvider_...` |
 | 37 Insurance Aging as of today: a payment with a later date was still expected although the balance had it already, so it was taken off twice; what a procedure that is not completed expected was taken off a balance without it | Expected is what the balance of the report expects | `RpInsAging` | `InsuranceAging_...` |
 | 38 Custom Aging: without a selected billing type, provider or clinic it was run for all of them, and without a date for the year 1 | The window asks; without a date it is today, as in the other aging reports | `FormRpCustomAging` | `CustomAging_...` |
+| 39 Receivables Breakdown with payment plans that age credits and debits: of several credits of dynamic plans on one day only one counted, and with a choice of providers it could be none | The sum of the day | `RpReceivablesBreakdown` | `ReportsOfAllDbTests.ClinicLimit_ReceivablesBreakdown_...` |
+| 40 Referred Procedure Tracking: with two referrals of one day a double click could open the other one | One order for both readings | `Procedures.GetReferred`, `RefAttaches.RefreshForReferralProcTrack` | `ReportsOfAllDbTests.ClinicLimit_ReferredProcedures_...` |
+| 41 EHR Patient Export left out patients without a primary provider | They are listed | `Patients.GetExportList` | the same |
+| 42 Laser Labels, "All Providers": only patients of the providers in the list | Everybody | `FormRpLaserLabels` | `ReportsOfAllDbTests.ClinicLimit_LaserLabels_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 

@@ -69,7 +69,8 @@ namespace OpenPmsDental {
 				"WHERE p.PatNum=pp.PatNum AND inssub.InsSubNum=pp.InsSubNum AND inssub.PlanNum=i.PlanNum AND i.CarrierNum=c.CarrierNum "+
 				"AND LOWER(TRIM(c.CarrierName))='noah' AND "+
 				"(SELECT MAX(a.AptDateTime) FROM appointment a WHERE a.PatNum=p.PatNum AND a.AptStatus="+((int)ApptStatus.Complete)+") BETWEEN "+
-					POut.Date(dateTimeFrom.Value)+" AND "+POut.Date(dateTimeTo.Value);
+					POut.Date(dateTimeFrom.Value)+" AND "+POut.Date(dateTimeTo.Value)
+				+Clinics.GetAndInClinics("p.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
 			DataTable primaryCarePatients=Reports.GetTable(command);
 			for(int i=0;i<primaryCarePatients.Rows.Count;i++) {
 				string patNum=POut.Long(PIn.Long(primaryCarePatients.Rows[i][0].ToString()));
@@ -94,7 +95,7 @@ namespace OpenPmsDental {
 						"LOWER(f.FieldName)=LOWER('"+householdPercentOfPovertyStr+"') "+DbHelper.LimitAnd(1)+")) HPP, "+//Household % of poverty
 					"("+DbHelper.LimitOrderBy("SELECT a.AdjAmt FROM adjustment a WHERE a.PatNum="+patNum+" AND a.AdjType="+
 						copayDefNum+" ORDER BY AdjDate DESC",1)+") HSFS,"+//Household sliding fee scale
-					"(SELECT i.DateEffective FROM insplan i,inssub,patplan pp WHERE pp.PatNum="+patNum+" AND inssub.InsSubNum=pp.InsSubNum AND inssub.PlanNum=i.PlanNum "+DbHelper.LimitAnd(1)+") DES,"+//Date of eligibility status
+					"(SELECT inssub.DateEffective FROM inssub,patplan pp WHERE pp.PatNum="+patNum+" AND inssub.InsSubNum=pp.InsSubNum "+DbHelper.LimitAnd(1)+") DES,"+//Date of eligibility status
 					"TRIM((SELECT f.FieldValue FROM patfield f WHERE f.PatNum=p.PatNum AND "+
 						"LOWER(f.FieldName)=LOWER('"+statusStr+"') "+DbHelper.LimitAnd(1)+")) CareStatus "+//Status
 					"FROM patient p WHERE "+

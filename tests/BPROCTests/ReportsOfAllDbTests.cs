@@ -17,7 +17,7 @@ using UnitTestsCore;
 
 namespace BPROCTests {
 	[TestClass]
-	public class ReportsOfAllDbTests {
+	public partial class ReportsOfAllDbTests {
 		private const string ALL="Own Hid Non Oth";
 		private const string LIMITED="Own Hid Non";
 		private const string LIMITED_NONE="Non";
@@ -100,7 +100,9 @@ namespace BPROCTests {
 			try {
 				List<string> listTexts=WindowRig.Run(() => {
 					using Form form=funcNew();
-					WindowRig.Call(form,load);
+					if(load!="") {
+						WindowRig.Call(form,load);
+					}
 					foreach(string box in new[] { "checkAllProv","checkAllProvs","checkAllClin","checkAllClinics" }) {
 						if(form.GetType().GetField(box,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!=null) {
 							WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,box).Checked=true;
@@ -115,6 +117,11 @@ namespace BPROCTests {
 								listRows.AddRange(queryObject.ReportTable.Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray)));
 							}
 						}
+					}
+					string? query=formOpen is FormQuery ? WindowRig.Get<ReportSimpleGrid>(formOpen,"_reportSimpleGrid").Query
+						: formOpen is FormUserQuery ? WindowRig.Get<string>(formOpen,"_query") : null;
+					if(query!=null) {
+						listRows.AddRange(Reports.GetTable(query).Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray)));
 					}
 					return false;
 				});

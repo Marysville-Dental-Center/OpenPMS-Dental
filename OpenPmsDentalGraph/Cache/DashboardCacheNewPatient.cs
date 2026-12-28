@@ -16,8 +16,10 @@ namespace OpenPmsDentalGraph.Cache {
 												+"AND procedurecode.ProcCode NOT IN ('D9986','D9987') "
 				+"WHERE "+where+" "
 				+"GROUP BY PatNum";
-			if(filter.UseProvFilter) {//Applied to the result: who saw another provider first is no new patient of this one.
-				cmd="SELECT * FROM ("+cmd+") firstproc WHERE firstproc.ProvNum="+POut.Long(filter.ProvNum);
+			//Applied to the result: who saw another provider or clinic first is no new patient of this one.
+			string sqlClinics=Clinics.GetAndInClinics("firstproc.ClinicNum",filter.ListClinicNums);
+			if(filter.UseProvFilter || sqlClinics!="") {
+				cmd="SELECT * FROM ("+cmd+") firstproc WHERE "+(filter.UseProvFilter ? "firstproc.ProvNum="+POut.Long(filter.ProvNum) : "TRUE")+sqlClinics;
 			}
 			return cmd;
 		}

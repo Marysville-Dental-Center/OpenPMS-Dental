@@ -4483,16 +4483,18 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Get a list of patients for FormEhrPatientExport. If provNum, clinicNum, or siteNum are =0 get all.</summary>
-		public static DataTable GetExportList(long patNum, string firstName,string lastName,long provNum,long clinicNum,long siteNum) {
+		public static DataTable GetExportList(long patNum, string firstName,string lastName,long provNum,long clinicNum,long siteNum
+			,List<long> listClinicNums=null)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum,firstName,lastName,provNum,clinicNum,siteNum);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum,firstName,lastName,provNum,clinicNum,siteNum,listClinicNums);
 			}
 			string command = "SELECT patient.PatNum, patient.FName, patient.LName, provider.Abbr AS Provider, clinic.Description AS Clinic, site.Description AS Site "
 				+"FROM patient "
-				+"INNER JOIN provider ON patient.PriProv=provider.ProvNum "
+				+"LEFT JOIN provider ON patient.PriProv=provider.ProvNum "//a patient without a primary provider is in the list too
 				+"LEFT JOIN clinic ON patient.ClinicNum=clinic.ClinicNum "
 				+"LEFT JOIN site ON patient.SiteNum=site.SiteNum "
-				+"WHERE patient.PatStatus=0 ";
+				+"WHERE patient.PatStatus=0 "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			if(patNum != 0) {
 				command+="AND patient.PatNum LIKE '%"+POut.Long(patNum)+"%' ";
 			}

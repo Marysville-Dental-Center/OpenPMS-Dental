@@ -38,11 +38,12 @@ namespace OpenPmsDental
 			StringBuilder sbSQL = new StringBuilder();
 			sbSQL.AppendFormat("SELECT LName,FName,Preferred,PatStatus,Gender,Birthdate,Address,Address2,City,State,zip,HmPhone,Wkphone,",phrase);                                
 			sbSQL.AppendFormat("WirelessPhone,Guarantor,PriProv,AddrNote,FamFinUrgNote,MedUrgNote,ApptModNote,DateFirstVisit",phrase);
-            sbSQL.AppendFormat(" FROM patient WHERE AddrNote LIKE '%{0}%' ", phrase);
+            sbSQL.AppendFormat(" FROM patient WHERE (AddrNote LIKE '%{0}%' ", phrase);
             sbSQL.AppendFormat("or FamFinUrgNote LIKE '%{0}%' ",phrase);
 			sbSQL.AppendFormat("or MedUrgNote LIKE '%{0}%' ",phrase);
 			sbSQL.AppendFormat("or ApptModNote LIKE '%{0}%' ",phrase);
-			sbSQL.AppendFormat("or EmploymentNote LIKE '%{0}%' ",phrase);
+			sbSQL.AppendFormat("or EmploymentNote LIKE '%{0}%') ",phrase);
+			sbSQL.Append(Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser)));
 			return sbSQL.ToString();
 		}
 

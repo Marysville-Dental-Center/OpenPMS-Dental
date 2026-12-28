@@ -5,6 +5,9 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDentalGraph.Cache {
 	public class DashboardCacheAR:DashboardCacheBase<DashboardAR> {
 		protected override List<DashboardAR> GetCache(DashboardFilter filter) {
+			if(!DashboardCache.IsForWholePractice(filter)) {
+				return new List<DashboardAR>();//one sum for the whole practice
+			}
 			DateTime firstOfMonth = new DateTime(DateTime.Today.Year,DateTime.Today.Month,1);
 			filter.DateTo=filter.DateTo < firstOfMonth ? filter.DateTo : firstOfMonth;
 			filter.DateFrom=new DateTime(filter.DateFrom.Year,filter.DateFrom.Month,1);

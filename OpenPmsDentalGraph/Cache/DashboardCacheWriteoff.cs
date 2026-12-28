@@ -13,6 +13,7 @@ namespace OpenPmsDentalGraph.Cache {
 			if(filter.UseProvFilter) {
 				where+="AND ProvNum="+POut.Long(filter.ProvNum)+" ";
 			}
+			where+=Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums);
 			return
 				"SELECT ProcDate,ProvNum,SUM(WriteOff) AS WriteOffs, IF(claimproc.Status="+(int)ClaimProcStatus.CapComplete+",'1','0') AS IsCap, ClinicNum "
 				+"FROM claimproc "

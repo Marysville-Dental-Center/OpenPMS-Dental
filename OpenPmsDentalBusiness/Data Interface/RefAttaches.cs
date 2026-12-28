@@ -59,20 +59,21 @@ namespace OpenPmsDentalBusiness{
 		}
 		
 		///<summary>For FormReferralProckTrack.</summary>
-		public static List<RefAttach> RefreshForReferralProcTrack(DateTime dateFrom,DateTime dateTo,bool complete) {
+		public static List<RefAttach> RefreshForReferralProcTrack(DateTime dateFrom,DateTime dateTo,bool complete,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<RefAttach>>(MethodBase.GetCurrentMethod(),dateFrom,dateTo,complete);
+				return Meth.GetObject<List<RefAttach>>(MethodBase.GetCurrentMethod(),dateFrom,dateTo,complete,listClinicNums);
 			}
 			//Inner join with referral table on ReferralNum to ignore invalid RefAttaches.  DBM removes these invalid rows anyway.
 			string command="SELECT refattach.* FROM refattach "
 				+"INNER JOIN referral ON refattach.ReferralNum=referral.ReferralNum "
 				+"INNER JOIN procedurelog ON refattach.ProcNum=procedurelog.ProcNum "
+				+"LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "
 				+"WHERE refattach.RefDate>="+POut.Date(dateFrom)+" "
-				+"AND refattach.RefDate<="+POut.Date(dateTo)+" ";
+				+"AND refattach.RefDate<="+POut.Date(dateTo)+" "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			if(!complete) {
 				command+="AND "+DbHelper.IsDateEmpty("refattach.DateProcComplete")+" ";
 			}
-			command+="ORDER BY refattach.RefDate";
+			command+="ORDER BY refattach.RefDate,refattach.RefAttachNum";//the order of Procedures.GetReferred
 			return Crud.RefAttachCrud.SelectMany(command);
 		}
 

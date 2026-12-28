@@ -152,7 +152,7 @@ namespace OpenPmsDental{
 			else {
 				report=new ReportComplex(true,false);
 			}
-			DataTable table=RpReferralAnalysis.GetReferralTable(dateFrom,dateTo,listProvNums,checkAddress.Checked,checkNewPat.Checked);
+			DataTable table=RpReferralAnalysis.GetReferralTable(dateFrom,dateTo,listProvNums,checkAddress.Checked,checkNewPat.Checked,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

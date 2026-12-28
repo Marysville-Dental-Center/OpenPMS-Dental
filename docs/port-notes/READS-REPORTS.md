@@ -160,7 +160,7 @@ Three rules, those of today's windows. The service checks them for each run:
 - **The report:** `Reports` for this very entry of the menu (`GroupPermissions` with the entry's number). `ReportProdInc` is out of use and asked nowhere. The raw ones ask for `UserQuery` in the menu; the name stays for them.
 - **Providers:** without `ReportDailyAllProviders` (Adjustments, Payments, Procedures, Production by Procedure, Write-offs) or `ReportProdIncAllProviders` (production and income, payroll, goal) only the user's own provider; for production and income also those of the same name. `ProvNums` left out means these, another one is 403, and a user without a provider has no such report.
   For everybody else it means every provider, also those that are hidden in reports, though the window's list does not show them. The program does so too in every report since the owner's answer of 2026-12-27 (R1); production and income has "Unearned" as a provider of its own.
-- **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. The program does so too in every report with a choice of clinics (R1).
+- **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. The program does so too in every report (R1), also in those without a choice of clinics and in the graphs: [by which clinic](REPORTS-ALL.md#reports-without-a-clinic-box-and-the-graphs). Dental Sealant Measure and the A/R graph are refused to such a user; the A/R graph also asks for `ReportProdIncAllProviders`. Raw Screening Data has no clinic, so it is everybody's.
 
 **Social Security numbers** stand in one standard report (Capitation Utilization) and among the fields of the raw ones. They follow the rule of all other answers: masked unless the user may see them.
 
@@ -287,7 +287,7 @@ Three things stay as they are:
 
 **A/R by month** is worked out month by month and kept in `dashboardar`; opening the graph writes the missing months. The service makes them at night, as it does the snapshots, and the graph only reads.
 
-**Who sees them:** `GraphicalReports`; the clinics and providers of section 5.
+**Who sees them:** `GraphicalReports`; the clinics and providers of section 5. A/R is one sum for the practice: only for all providers and all clinics.
 
 # Part 3. For the service
 

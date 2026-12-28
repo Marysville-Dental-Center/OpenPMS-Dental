@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			_table=EhrPatListElements.GetListOrderBy2014(_listEhrPatListElement2014s);
+			_table=EhrPatListElements.GetListOrderBy2014(_listEhrPatListElement2014s,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			int colWidth=0;
 			Graphics g=CreateGraphics();
 			gridMain.BeginUpdate();

@@ -25,7 +25,7 @@ namespace OpenPmsDental{
 		private void butOK_Click(object sender, System.EventArgs e) {
 			carrier= PIn.String(textBoxCarrier.Text);
 			ReportComplex report=new ReportComplex(true,false);
-			DataTable table=RpInsCo.GetInsCoTable(carrier);
+			DataTable table=RpInsCo.GetInsCoTable(carrier,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			Font fontMain=new Font("Tahoma",8);
 			Font fontTitle=new Font("Tahoma",15,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

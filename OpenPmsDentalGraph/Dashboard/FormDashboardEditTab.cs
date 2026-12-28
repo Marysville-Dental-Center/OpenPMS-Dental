@@ -48,6 +48,7 @@ namespace OpenPmsDentalGraph {
 			_onSetDb=onSetDb;
 			Cache.DashboardCache.ProvNum=provNum;
 			Cache.DashboardCache.UseProvFilter=useProvFilter;
+			Cache.DashboardCache.ListClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);
 			//Text is loaded here because loading it from the designer forces the designer to use a resource.resx file. This is slow for some reason but loading it here is quick.
 			labelHelp.Text=@"Drag a graph type to a cell on the graphic reports editor.
 

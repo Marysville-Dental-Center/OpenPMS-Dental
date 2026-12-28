@@ -14,9 +14,8 @@ namespace OpenPmsDentalGraph.Cache {
 			if(filter.UseProvFilter) {
 				listWhereClauses.Add("ProvNum="+POut.Long(filter.ProvNum)+" ");
 			}
-			if(listWhereClauses.Count>0) {
-				where="WHERE "+string.Join("AND ",listWhereClauses);
-			}
+			listWhereClauses.Add("TRUE"+Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums)+" ");
+			where="WHERE "+string.Join("AND ",listWhereClauses);
 			return
 				"SELECT AdjDate,ProvNum,SUM(AdjAmt) AdjTotal, ClinicNum "
 				+"FROM adjustment "

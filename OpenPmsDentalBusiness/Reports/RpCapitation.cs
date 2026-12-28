@@ -5,10 +5,10 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpCapitation {
-		///<summary></summary>
-		public static DataTable GetCapitationTable(DateTime dateStart,DateTime dateEnd,string textCarrier,bool isMedicalOrClinic) {
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only procedures of these clinics. Empty means no limit.</summary>
+		public static DataTable GetCapitationTable(DateTime dateStart,DateTime dateEnd,string textCarrier,bool isMedicalOrClinic,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,textCarrier,isMedicalOrClinic);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,textCarrier,isMedicalOrClinic,listClinicNums);
 			}			
 			string queryString=@"SELECT carrier.CarrierName,CONCAT(CONCAT(patSub.LName,', '),patSub.FName) 
 				,patSub.SSN,CONCAT(CONCAT(patPat.LName,', '),patPat.FName)
@@ -34,7 +34,7 @@ namespace OpenPmsDentalBusiness {
 				+"AND procedurelog.ProcDate >= "+POut.Date(dateStart)+" "
 				+"AND procedurelog.ProcDate <= "+POut.Date(dateEnd)+" "
 				+"AND insplan.PlanType = 'c' "
-				+"AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C);
+				+"AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(queryString));
 		}	
 	}

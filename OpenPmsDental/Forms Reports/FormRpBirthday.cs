@@ -126,7 +126,7 @@ namespace OpenPmsDental
 				MsgBox.Show(this,"Date range must not exceed 1 year.");
 				return;
 			}
-			BirthdayTable=RpBirthday.GetBirthdayTable(dateFrom,dateTo);
+			BirthdayTable=RpBirthday.GetBirthdayTable(dateFrom,dateTo,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			if(BirthdayTable.Rows.Count==0) {
 				MsgBox.Show(this,"No postcards to preview.");
 				return;
@@ -265,7 +265,7 @@ namespace OpenPmsDental
 			report.AddTitle("Title",Lan.g(this,"Birthdays"),fontTitle);
 			report.AddSubTitle("PracTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date",dateFrom.ToShortDateString()+" - "+dateTo.ToShortDateString(),fontSubTitle);
-			QueryObject query=report.AddQuery(RpBirthday.GetBirthdayTable(dateFrom,dateTo),"","",SplitByKind.None,1,true);
+			QueryObject query=report.AddQuery(RpBirthday.GetBirthdayTable(dateFrom,dateTo,Clinics.GetClinicNumsOfAll(Security.CurUser)),"","",SplitByKind.None,1,true);
 			query.AddColumn("LName",90,FieldValueType.String,font);
 			query.AddColumn("FName",90,FieldValueType.String,font);
 			query.AddColumn("Preferred",90,FieldValueType.String,font);

@@ -144,7 +144,7 @@ namespace ForkMigrationTests {
 			try {
 				TestDb.Connect(dbName);
 				DataCore.NonQ(PATIENT_START.Replace("`PatStatus` tinyint(3) unsigned NOT NULL DEFAULT 0,","`PatStatus` tinyint(3) unsigned NOT NULL DEFAULT 0,"
-					+"\n  `LName` varchar(100) DEFAULT '',\n  `FName` varchar(100) DEFAULT '',\n  `Birthdate` date NOT NULL DEFAULT '0001-01-01',")
+					+"\n  `LName` varchar(100) DEFAULT '',\n  `FName` varchar(100) DEFAULT '',\n  `ClinicNum` bigint NOT NULL DEFAULT 0,\n  `Birthdate` date NOT NULL DEFAULT '0001-01-01',")
 					+"  `_portal_active_email` "+SchemaVerifier.PortalActiveEmailColumnDefinitionBeforeStep+",\n"+PATIENT_END);
 				DataCore.NonQ("INSERT INTO patient (PatNum,PatStatus,LName,FName,Email) VALUES (1,0,'Testa','Ann','a@example.com'),"
 					+"(2,2,'Testb','Ben','A@example.com '),(3,1,'Testc','Cy','b@example.com'),(4,0,'Testd','Di',''),(5,2,'Teste','Ed',''),"
@@ -159,6 +159,10 @@ namespace ForkMigrationTests {
 				CollectionAssert.AreEqual(new long[] { 1,2 },listShared.Select(x => x.PatNum).ToList());
 				Assert.AreEqual(1,PatientEmailRule.Group(listShared).Count);
 				Assert.AreEqual("A@example.com ",listShared[1].Email);
+				//For a user who is limited to clinics: the patients of theirs, and those without one.
+				DataCore.NonQ("UPDATE patient SET ClinicNum=5 WHERE PatNum=1");
+				CollectionAssert.AreEqual(new long[] { 2 },PatientEmailRule.GetShared(new List<long> { 7,0 }).Select(x => x.PatNum).ToList());
+				CollectionAssert.AreEqual(new long[] { 1,2 },PatientEmailRule.GetShared(new List<long> { 5,0 }).Select(x => x.PatNum).ToList());
 				Assert.IsFalse(PatientEmailRule.IsKeyPresent()==false,"The portal's key is there before the step.");
 				Assert.IsFalse(SchemaVerifier.IsPortalEmailStepApplied(dbName),"No preference table.");
 				//Corrected: the step runs, and again.

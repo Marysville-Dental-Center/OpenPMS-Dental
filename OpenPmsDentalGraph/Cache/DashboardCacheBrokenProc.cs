@@ -15,6 +15,7 @@ namespace OpenPmsDentalGraph.Cache {
 			if(filter.UseProvFilter) {
 				where+="AND ProvNum="+POut.Long(filter.ProvNum)+" ";
 			}
+			where+=Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums);
 			return
 				"SELECT ProcDate,ProvNum,ClinicNum,COUNT(ProcNum) ProcCount, SUM(ProcFee) ProcFee,ProcCode "
 				+"FROM procedurelog "

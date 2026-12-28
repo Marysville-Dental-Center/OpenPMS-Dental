@@ -34,7 +34,7 @@ namespace OpenPmsDental {
 			else {
 				comboClinic.Items.Add(Lan.g(this,"All"));
 				comboClinic.SelectedIndex=0;
-				_listClinics=Clinics.GetDeepCopy(true);
+				_listClinics=Clinics.GetForUserod(Security.CurUser);
 				foreach(Clinic clin in _listClinics) {
 					comboClinic.Items.Add(clin.Abbr);
 				}
@@ -91,7 +91,7 @@ namespace OpenPmsDental {
 				siteNum=_listSites[comboSite.SelectedIndex-1].SiteNum;
 			}
 			//Get table
-			_table=Patients.GetExportList(patNum,firstName,lastName,provNum,clinicNum,siteNum);
+			_table=Patients.GetExportList(patNum,firstName,lastName,provNum,clinicNum,siteNum,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			//Create grid			
 			//Patient Name | Primary Provider | Date Last Visit | Clinic | Site 
 			gridMain.Columns.Clear();

@@ -5,12 +5,15 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpPPOwriteoff {
-		///<summary></summary>
-		public static DataTable GetWriteoffTable(DateTime dateStart,DateTime dateEnd,bool isIndividual,string carrierText, PPOWriteoffDateCalc writeoffType) {
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only write-offs of these clinics. Empty means no limit.</summary>
+		public static DataTable GetWriteoffTable(DateTime dateStart,DateTime dateEnd,bool isIndividual,string carrierText, PPOWriteoffDateCalc writeoffType
+			,List<long> listClinicNums=null)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,isIndividual,carrierText,writeoffType);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,isIndividual,carrierText,writeoffType,listClinicNums);
 			}
 			string queryText="";
+			string andClinics=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 			//individual
 			if(isIndividual) {
 				queryText="SET @DateFrom="+POut.Date(dateStart)+", @DateTo="+POut.Date(dateEnd)
@@ -31,7 +34,7 @@ namespace OpenPmsDentalBusiness {
 					INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
 					LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum
-					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+@") 
+					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+") "+andClinics+@"
 					AND "+DbHelper.DtimeToDate("claimproc.DateCP")+@" >= @DateFrom
 					AND "+DbHelper.DtimeToDate("claimproc.DateCP")+@" <= @DateTo
 					GROUP BY claimproc.ClaimNum 
@@ -53,7 +56,7 @@ namespace OpenPmsDentalBusiness {
 					INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
 					LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum
-					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 
+					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "+andClinics+@"
 					AND "+DbHelper.DtimeToDate("claimproc.ProcDate")+@" >= @DateFrom
 					AND "+DbHelper.DtimeToDate("claimproc.ProcDate")+@" <= @DateTo
 					GROUP BY claimproc.ClaimNum 
@@ -79,7 +82,7 @@ namespace OpenPmsDentalBusiness {
 					LEFT JOIN provider ON provider.ProvNum=claimproc.ProvNum
 					INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 						AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" BETWEEN @DateFrom AND @DateTo
-					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 
+					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "+andClinics+@"
 					GROUP BY claimproc.ClaimNum 
 					ORDER BY MIN(claimsnapshot.DateTEntry),claimproc.ClaimNum";
 				}
@@ -99,7 +102,7 @@ namespace OpenPmsDentalBusiness {
 							AND insplan.PlanType='p'
 						INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum
 							AND carrier.CarrierName LIKE @CarrierName
-						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+@") 
+						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+") "+andClinics+@"
 						AND "+DbHelper.DtimeToDate("claimproc.DateCP")+@" >= @DateFrom
 						AND "+DbHelper.DtimeToDate("claimproc.DateCP")+@" <= @DateTo
 						GROUP BY carrier.CarrierNum 
@@ -118,7 +121,7 @@ namespace OpenPmsDentalBusiness {
 							AND insplan.PlanType='p'
 						INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum
 							AND carrier.CarrierName LIKE @CarrierName
-						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 
+						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "+andClinics+@"
 						AND "+DbHelper.DtimeToDate("claimproc.ProcDate")+@" >= @DateFrom
 						AND "+DbHelper.DtimeToDate("claimproc.ProcDate")+@" <= @DateTo
 						GROUP BY carrier.CarrierNum 
@@ -142,7 +145,7 @@ namespace OpenPmsDentalBusiness {
 						INNER JOIN claimsnapshot on claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 							AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" >= @DateFrom
 							AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" <= @DateTo
-						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 
+						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "+andClinics+@"
 						GROUP BY carrier.CarrierNum 
 						ORDER BY carrier.CarrierName";
 				}

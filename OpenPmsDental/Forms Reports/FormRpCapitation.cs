@@ -67,7 +67,7 @@ namespace OpenPmsDental{
 			report.AddTitle("Title",Lan.g(this,"Capitation Utilization"),fontTitle);
 			report.AddSubTitle("PracTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date",textDateStart.Text+" - "+textDateEnd.Text,fontSubTitle);
-			DataTable table=RpCapitation.GetCapitationTable(dateStart,dateEnd,textCarrier.Text,isMedOrClinic);
+			DataTable table=RpCapitation.GetCapitationTable(dateStart,dateEnd,textCarrier.Text,isMedOrClinic,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
 			query.AddColumn("Carrier",150,FieldValueType.String,font);
 			query.GetColumnDetail("Carrier").SuppressIfDuplicate=true;

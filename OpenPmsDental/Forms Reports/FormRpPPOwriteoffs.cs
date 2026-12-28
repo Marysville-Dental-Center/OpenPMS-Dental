@@ -74,7 +74,8 @@ namespace OpenPmsDental{
 			}
 			DataTable table=new DataTable();
 			PPOWriteoffDateCalc writeoffType=GetWriteoffType();
-			table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType);
+			table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType
+				,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
 			query.AddColumn("Date",80,FieldValueType.Date,font);
 			query.AddColumn("Patient",120,FieldValueType.String,font);
@@ -118,7 +119,8 @@ namespace OpenPmsDental{
 				report.AddSubTitle("Carrier",Lan.g(this,"Carrier like: ")+textCarrier.Text,fontSubTitle);
 			}
 			PPOWriteoffDateCalc writeoffType=GetWriteoffType();
-			DataTable table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType);
+			DataTable table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType
+				,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"",SplitByKind.None,1,true);
 			query.AddColumn("Carrier",180,FieldValueType.String,font);
 			query.AddColumn("Stand Fee",80,FieldValueType.Number,font);

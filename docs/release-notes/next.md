@@ -260,6 +260,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Reports: the Production and Income entries in Reports > Standard Favorites ask the same as those in Reports > Standard.
 - Insurance Claims: Outstanding Claims and Procs Not Billed ask for the permission of the same reports in Reports > Standard (owner, 2026-12-27).
 - Reports, Net Production Detail: without the permission for all providers in Production and Income a user sees only their own provider, as in Provider Payroll.
+- Reports without a clinic box, and Graphic Reports, for users who are limited to clinics: they are about your clinics, hidden ones too, and what has no clinic (owner, 2026-12-27; [which clinic decides](../port-notes/REPORTS-ALL.md#reports-without-a-clinic-box-and-the-graphs)). Dental Sealant Measure and
+  the accounts receivable graph are one sum for the whole practice, so they are for users of all clinics. The graph also asks for "Production and Income - View All Providers".
 - Insurance payments: opening a finished payment to look at it no longer saves the numbers of its claims' rows, unless the user has Insurance Payment Edit for its date.
 - Imaging: a double click on a text of a mount asks for Image Edit for the mount's date, and for Signed Image Edit when one of its images is signed, as Mount Info, Layout does. Before, it asked for nothing.
 
@@ -978,6 +980,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **"All" providers and "All" clinics count everything, in every report** (owner, 2026-12-27; [port note](../port-notes/REPORTS-ALL.md)). What has no provider or no clinic says "Unassigned"; hidden and deleted providers and hidden clinics have their names. Until now "All" was what the
   window's list shows, so the totals of these can be higher: Adjustments, Write-offs, Appointments, Broken Appointments, Hidden Payment Splits, Outstanding Insurance Claims, Payment Plans Overcharged, Procedures Overpaid, Incomplete Procedure Notes, Treatment Finder, Insurance
   Payment Plans Past Due, Referral Analysis, and Procedures where a provider is no longer in the database.
+- **Reports without a clinic box and Graphic Reports** follow the clinics of a user who is limited to some of them (owner, 2026-12-27): Birthdays, New Patients, Prescriptions, Discount Plans, Insurance Plans, Referred Procedure Tracking, Patient Notes, Patients - Raw, Raw Population
+  Data, Patients sharing an e-mail address, Laser Labels, Capitation Utilization, Finance Charges, PPO Write-offs, Receivables Breakdown, Referral Analysis, the Eligibility and Encounter Files, the EHR patient list and export, and every graph. For everybody else nothing changes.
+- **Receivables Breakdown** counts every credit of dynamic payment plans. With several on one day it counted one of them.
+- **Laser Labels, "All Providers",** has every patient, and the **EHR Patient Export** has patients without a primary provider. **Referred Procedure Tracking** opens the referral of the row, also with several on one day.
 - **Referral Analysis, "All" providers,** says "All Providers" in the heading. It listed every name.
 - **Discount Plans:** a plan whose fee schedule or adjustment type is no longer in the database is shown, with that field empty. It was left out.
 - **Provider Payroll, in detail,** has the amounts of a patient who is no longer in the database, as "Patient not found". They counted in the summary only.

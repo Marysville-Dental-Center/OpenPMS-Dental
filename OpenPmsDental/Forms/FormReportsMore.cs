@@ -363,7 +363,7 @@ namespace OpenPmsDental {
 			}
 			if(code<0) {
 				//UNIQUE-EMAIL: the patients who share an e-mail address, the list the update that sets the rule waits on.
-				using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(PatientEmailRule.GetShared(),isUpgrade:false);
+				using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(PatientEmailRule.GetShared(Clinics.GetClinicNumsOfAll(Security.CurUser)),isUpgrade:false);
 				formPatientEmailShared.ShowDialog();
 				return;
 			}
@@ -788,6 +788,10 @@ namespace OpenPmsDental {
 					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"PH Raw population");
 					break;
 				case "ODDentalSealantMeasure"://FQHC Dental Sealant Measure
+					if(Clinics.GetClinicNumsOfAll(Security.CurUser).Count>0) {
+						MsgBox.Show("FormReportsMore","This report is for all clinics together. It is not available to a user who is limited to some clinics.");
+						break;
+					}
 					using(FormRpDentalSealantMeasure formRpDentalSealantMeasure=new FormRpDentalSealantMeasure()) {
 						formRpDentalSealantMeasure.ShowDialog();
 					}

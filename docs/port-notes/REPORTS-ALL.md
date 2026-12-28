@@ -26,6 +26,25 @@ The bugs found with it are in [BUGS-REPORTS](BUGS-REPORTS.md); what the OpenPMS 
 Tests: `BPROCTests.ReportsOfAllDbTests` opens each window as a user who is not limited, one with two clinics and one without any, with four patients (own clinic, hidden clinic and hidden provider, neither, other clinic and deleted provider), and reads the rows of the report.
 `ProjectFileTests.ClinicBoxAllTests` holds the windows to it.
 
+## Reports without a clinic box, and the graphs
+
+A user who is limited to clinics gets what belongs to their clinics, hidden ones too, and what has no clinic (`Clinics.GetClinicNumsOfAll`); one without a clinic of their own gets only what has none. For everybody else nothing changes. Which clinic decides:
+
+| The clinic of | Reports |
+|---|---|
+| The patient | Birthdays, New Patients, Prescriptions, Discount Plans, Insurance Plans (the subscriber), Referred Procedure Tracking, Patient Notes, Patients - Raw, Raw Population Data, Patients sharing an e-mail address, Laser Labels of patients, families (a family with a member of these clinics) and birthdays, Eligibility File, EHR Patient List, EHR Patient Export |
+| The row itself | Capitation Utilization and Referral Analysis (the procedure), Finance Charges (the adjustment), PPO Write-offs (the claim line), Receivables Breakdown (each amount by its own row), Encounter File (the appointment), ERAs Automatically Processed (the claims; an ERA without a claim has none) |
+| The row itself, in Graphic Reports | Production, Income, Broken Appointments; New Patients by the patient's first completed procedure in the practice |
+
+- **Not for a limited user:** Dental Sealant Measure and the accounts receivable graph, as both are one sum for the whole practice. The menu says so for the first; the graph is empty and has the reason above it. That graph also needs "Production and Income - View All Providers".
+- **For everybody, as before:** Procedure Codes, Referrals - Raw, Supply Usage, Raw Screening Data and Laser Labels of insurance companies have nothing that belongs to a clinic. User Query runs what is written.
+- **The queries** take the clinics as their last argument; without it they have no limit, as for the check before an upgrade (`PatientEmailRule.GetShared`). The graphs' figures in memory are read again for other clinics, as for another provider (`DashboardFilter.ListClinicNums`).
+- **EHR Patient Export** offers the user's clinics. It lists patients without a primary provider too.
+- **Laser Labels, "All Providers",** is everybody. It was the providers of the window's list.
+- **Referred Procedure Tracking:** the rows and the referrals they open are read in one order, also for several on the same day.
+
+Tests: `ReportsOfAllDbTests.ClinicLimit_...` and `..._Graph...` (in `ReportsOfClinicsDbTests.cs`), as the three users above; `UniqueEmailTests` in ForkMigrationTests.
+
 ## Net Production Detail
 
 - **One row for a procedure.** On the claims of two insurances it was two rows, each with the whole fee, so the production was too high. Now its fee counts once, with the write-off estimates of all its claims added up (`RpProdInc.GetNetProductionDetailDataSet`), from claim

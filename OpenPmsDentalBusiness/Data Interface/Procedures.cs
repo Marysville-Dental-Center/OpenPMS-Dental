@@ -1234,22 +1234,24 @@ namespace OpenPmsDentalBusiness {
 			return listDiagnosticCodes;
 		}
 
-		///<summary>Gets a list of procedures for </summary>
-		public static DataTable GetReferred(DateTime dateFrom, DateTime dateTo, bool complete) {
+		///<summary>The referred procedures, in the order of RefAttaches.RefreshForReferralProcTrack. listClinicNums (Clinics.GetClinicNumsOfAll): only of patients of these clinics.
+		///Empty means no limit.</summary>
+		public static DataTable GetReferred(DateTime dateFrom, DateTime dateTo, bool complete,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,complete);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,complete,listClinicNums);
 			}
 			string command=
-				"SELECT procedurelog.CodeNum,procedurelog.PatNum,LName,FName,MName,RefDate,DateProcComplete,refattach.Note,RefToStatus "
+				"SELECT procedurelog.CodeNum,procedurelog.PatNum,referral.LName,referral.FName,referral.MName,RefDate,DateProcComplete,refattach.Note,RefToStatus "
 				+"FROM procedurelog "
 				+"JOIN refattach ON procedurelog.ProcNum=refattach.ProcNum "
 				+"JOIN referral ON refattach.ReferralNum=referral.ReferralNum "
+				+"LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "
 				+"WHERE RefDate>="+POut.Date(dateFrom)+" "
-				+"AND RefDate<="+POut.Date(dateTo)+" ";
+				+"AND RefDate<="+POut.Date(dateTo)+" "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			if(!complete) {
 				command+="AND "+DbHelper.IsDateEmpty("DateProcComplete")+" ";
 			}
-			command+="ORDER BY RefDate";
+			command+="ORDER BY RefDate,refattach.RefAttachNum";
 			return Db.GetTable(command);
 		}
 

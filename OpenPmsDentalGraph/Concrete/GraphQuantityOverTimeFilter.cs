@@ -223,6 +223,23 @@ namespace OpenPmsDentalGraph {
 			//program's look) taken off: the dashboard's grid lines frame each cell, and the Edit Cell window frames its one graph.
 			BorderStyle=BorderStyle.None;
 			graph.BorderStyle=BorderStyle.None;
+			if(CellType==DashboardCellType.AccountsReceivableGraph && !DashboardCache.IsAccountsReceivableShown) {
+				AddLabelNotShown();
+			}
+		}
+
+		///<summary>Says above the empty accounts receivable graph why it is empty.</summary>
+		private void AddLabelNotShown() {
+			Label labelNotShown=new Label();
+			labelNotShown.Name="labelNotShown";
+			labelNotShown.Text="Accounts receivable is one sum for the whole practice. It is shown only to users with the permission for all providers and all clinics.";
+			labelNotShown.Font=UiTheme.FontBody;
+			labelNotShown.ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary);
+			labelNotShown.TextAlign=ContentAlignment.MiddleCenter;
+			labelNotShown.Dock=DockStyle.Top;
+			labelNotShown.Height=labelNotShown.Font.Height*4;//room for the text in a narrow cell
+			Controls.Add(labelNotShown);
+			labelNotShown.SendToBack();//docked first
 		}
 		#endregion
 

@@ -15,7 +15,7 @@ namespace OpenPmsDentalGraph.Cache {
 			return
 				"SELECT ProvNum,DateCP,SUM(InsPayAmt) AS GrossIncome,ClinicNum "
 				+"FROM claimproc "
-				+"WHERE "+where+"ClaimPaymentNum<>0 AND InsPayAmt<>0 "
+				+"WHERE "+where+"ClaimPaymentNum<>0 AND InsPayAmt<>0 "+Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums)
 				+"AND "+RpProdInc.GetWhereOnCheck()//as in Production and Income
 				+"GROUP BY ProvNum,DateCP,ClinicNum ";
 		}

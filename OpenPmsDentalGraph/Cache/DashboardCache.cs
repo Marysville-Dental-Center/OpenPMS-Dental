@@ -4,12 +4,14 @@ using System.Linq;
 using OpenPmsDentalBusiness;
 using System.Data;
 using CodeBase;
+using Newtonsoft.Json;
 
 namespace OpenPmsDentalGraph.Cache {
 	public class DashboardCache {
 		private static Random _rand=new Random();
 		private static bool _useProvFilter=false;
 		private static long _provNum=0;
+		private static List<long> _listClinicNums=new List<long>();
 
 		///<summary>Register for this event once per app instance IF and only IF you want to provide a different db context for your cache threads.
 		///This will typically be unnecessary if the app itself already has a db context. This will typically only be used by BroadcastMonitor.</summary>
@@ -24,6 +26,22 @@ namespace OpenPmsDentalGraph.Cache {
 		{
 			get { return _provNum; }
 			set { _provNum=value; }
+		}
+
+		///<summary>The clinics whose figures the graphs show (Clinics.GetClinicNumsOfAll). Empty means no limit.</summary>
+		public static List<long> ListClinicNums {
+			get { return _listClinicNums; }
+			set { _listClinicNums=value ?? new List<long>(); }
+		}
+
+		///<summary>The accounts receivable graph is one sum for the whole practice: not for a user limited to some clinics, nor without the permission for all providers.</summary>
+		public static bool IsAccountsReceivableShown {
+			get { return IsForWholePractice(new DashboardFilter()); }
+		}
+
+		///<summary>True when neither one provider nor some clinics are asked for.</summary>
+		public static bool IsForWholePractice(DashboardFilter dashboardFilter) {
+			return !dashboardFilter.UseProvFilter && dashboardFilter.ListClinicNums.Count==0;
 		}
 
 		#region Private Caches
@@ -211,13 +229,15 @@ namespace OpenPmsDentalGraph.Cache {
 				DateTime dateFromOut; DateTime dateToOut; bool useProvFilter; long provNum;
 				if(IsInvalid(filter,out dateFromOut,out dateToOut,out useProvFilter,out provNum)) { //The cache is invalid and should be filled using the new filter options.
 					_cacheS=null;//Read again the next time when this reading fails.
-					if(DashboardCacheLock<T>.FilterOptions.UseProvFilter!=useProvFilter || DashboardCacheLock<T>.FilterOptions.ProvNum!=provNum) {
-						_cache=new List<T>();//For other providers: not shown while the new ones are read.
+					bool isOtherClinics=!DashboardCacheLock<T>.FilterOptions.HasSameClinics(filter);
+					if(DashboardCacheLock<T>.FilterOptions.UseProvFilter!=useProvFilter || DashboardCacheLock<T>.FilterOptions.ProvNum!=provNum || isOtherClinics) {
+						_cache=new List<T>();//For other providers or clinics: not shown while the new ones are read.
 					}
 					DashboardCacheLock<T>.FilterOptions.DateFrom=dateFromOut;
 					DashboardCacheLock<T>.FilterOptions.DateTo=dateToOut;
 					DashboardCacheLock<T>.FilterOptions.UseProvFilter=useProvFilter;
-					DashboardCacheLock<T>.FilterOptions.ProvNum=provNum;					
+					DashboardCacheLock<T>.FilterOptions.ProvNum=provNum;
+					DashboardCacheLock<T>.FilterOptions.ListClinicNums=new List<long>(filter.ListClinicNums);
 					if(!filter.UseDateFilter&&DashboardCacheLock<T>.FilterOptions.UseDateFilter) {
 						//Previously we used a date filter but now we are not. Set the flag indicating that we have retrieved the unfiltered cache.
 						DashboardCacheLock<T>.FilterOptions.UseDateFilter=false;
@@ -247,9 +267,10 @@ namespace OpenPmsDentalGraph.Cache {
 					return true;
 				}
 				if(DashboardCacheLock<T>.FilterOptions.UseProvFilter!=filterIn.UseProvFilter
-					|| (filterIn.UseProvFilter && DashboardCacheLock<T>.FilterOptions.ProvNum!=filterIn.ProvNum))
+					|| (filterIn.UseProvFilter && DashboardCacheLock<T>.FilterOptions.ProvNum!=filterIn.ProvNum)
+					|| !DashboardCacheLock<T>.FilterOptions.HasSameClinics(filterIn))
 				{
-					//What is in memory was read for other providers.
+					//What is in memory was read for other providers or clinics.
 					dateFromOut=filterIn.DateFrom;
 					dateToOut=filterIn.DateTo;
 					useProvFilter=filterIn.UseProvFilter;
@@ -318,10 +339,19 @@ namespace OpenPmsDentalGraph.Cache {
 		public bool UseDateFilter=true;
 		public long ProvNum=0;
 		public bool UseProvFilter=false;
+		///<summary>Only what belongs to these clinics. Empty means no limit. Never part of a graph's stored settings: these are for every user, and the clinics are those of the user who looks.</summary>
+		[JsonIgnore]
+		public List<long> ListClinicNums=new List<long>();
 
 		public DashboardFilter() {
 			UseProvFilter=DashboardCache.UseProvFilter;
 			ProvNum=DashboardCache.ProvNum;
+			ListClinicNums=new List<long>(DashboardCache.ListClinicNums);
+		}
+
+		///<summary>True when the other one is for the same clinics.</summary>
+		public bool HasSameClinics(DashboardFilter dashboardFilter) {
+			return ListClinicNums.OrderBy(x => x).SequenceEqual(dashboardFilter.ListClinicNums.OrderBy(x => x));
 		}
 	}
 }

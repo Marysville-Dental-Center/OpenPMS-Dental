@@ -46,8 +46,9 @@ namespace OpenPmsDental {
 				return;
 			}
 //todo: checkbox
-			_listRefAttaches=RefAttaches.RefreshForReferralProcTrack(_dateFrom,_dateTo,checkComplete.Checked);
-			_tableReferrals=Procedures.GetReferred(_dateFrom,_dateTo,checkComplete.Checked);
+			List<long> listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);
+			_listRefAttaches=RefAttaches.RefreshForReferralProcTrack(_dateFrom,_dateTo,checkComplete.Checked,listClinicNums);
+			_tableReferrals=Procedures.GetReferred(_dateFrom,_dateTo,checkComplete.Checked,listClinicNums);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;

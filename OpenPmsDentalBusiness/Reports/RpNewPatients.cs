@@ -8,9 +8,12 @@ using DataConnectionBase;
 namespace OpenPmsDentalBusiness {
 	public class RpNewPatients {
 
-		public static DataTable GetNewPatients(DateTime dateFrom,DateTime dateTo,List<long> listProvNums,bool includeAddress,bool excludeNoProd,bool hasAllProvs) {
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only patients of these clinics. Empty means no limit.</summary>
+		public static DataTable GetNewPatients(DateTime dateFrom,DateTime dateTo,List<long> listProvNums,bool includeAddress,bool excludeNoProd,bool hasAllProvs
+			,List<long> listClinicNums=null)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listProvNums,includeAddress,excludeNoProd,hasAllProvs);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listProvNums,includeAddress,excludeNoProd,hasAllProvs,listClinicNums);
 			}
 			//used to limit procedurelog in query, getting codenums from the cache so we don't have to join the procedurecode table.
 			string missApptProcs = String.Join(",",ProcedureCodes.GetWhere(x => new List<string>{ "D9986","D9987"}.Contains(x.ProcCode)).Select(x => x.CodeNum));
@@ -57,7 +60,7 @@ namespace OpenPmsDentalBusiness {
 				    LEFT JOIN referral
 				        ON referral.ReferralNum=refattach.ReferralNum
 				    WHERE DATE(table1.dateFirstProc) BETWEEN DATE({POut.Date(dateFrom)}) AND DATE({POut.Date(dateTo)})
-						{(!hasAllProvs? provWhere : "")}
+						{(!hasAllProvs? provWhere : "")}{Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)}
 				    GROUP BY patient.LName,patient.FName,patient.PatNum,CONCAT(referral.LName,IF(referral.FName='','',','),referral.FName){(includeAddress? addressFields : "")}
 				    ORDER BY dateFirstProc,patient.LName,patient.FName
 				) result

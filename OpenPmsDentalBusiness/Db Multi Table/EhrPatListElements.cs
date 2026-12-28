@@ -9,14 +9,14 @@ namespace OpenPmsDentalBusiness {
 	///<summary>Used in Ehr patient lists.</summary>
 	public class EhrPatListElements {
 
-		public static DataTable GetListOrderBy2014(List<EhrPatListElement2014> elementList) {
+		public static DataTable GetListOrderBy2014(List<EhrPatListElement2014> elementList,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),elementList);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),elementList,listClinicNums);
 			}
 			DataTable table=new DataTable();
 			string select="SELECT patient.PatNum,patient.LName,patient.FName";
 			string from="FROM patient";
-			string where="WHERE TRUE ";//Makes formatting easier when adding additional clauses because they will all be AND clauses.
+			string where="WHERE TRUE "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);//Makes formatting easier when adding additional clauses because they will all be AND clauses.
 			for(int i=0;i<elementList.Count;i++) {
 				switch(elementList[i].Restriction) {
 					case EhrRestrictionType.Birthdate://---------------------------------------------------------------------------------------------------------------------------

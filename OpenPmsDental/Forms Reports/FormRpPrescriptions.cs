@@ -21,7 +21,7 @@ namespace OpenPmsDental{
 
 		private void butOK_Click(object sender, System.EventArgs e) {
 			ReportComplex report=new ReportComplex(true,false);
-			DataTable table=RpPrescriptions.GetPrescriptionTable(radioPatient.Checked,textBoxInput.Text);
+			DataTable table=RpPrescriptions.GetPrescriptionTable(radioPatient.Checked,textBoxInput.Text,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

@@ -74,10 +74,10 @@ namespace OpenPmsDental{
 						+"AND adjustment.AdjDate <= " +POut.Date(date2.SelectionStart)+" "
 						+@"GROUP BY adjustment.PatNum
 				) broken ON broken.PatNum=patient.PatNum
-				WHERE	(procedurelog.ProcStatus='2'
+				WHERE	((procedurelog.ProcStatus='2'
 				AND procedurelog.ProcDate >= "+POut.Date(date1.SelectionStart)+" "
 				+"AND procedurelog.ProcDate <= " +POut.Date(date2.SelectionStart)+" )"
-				+"OR broken.NumberBroken>0 "
+				+"OR broken.NumberBroken>0) "+Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))
 				+@"GROUP BY patient.PatNum
 				ORDER By procedurelog.ProcDate;";
 			FormQuery2=new FormQuery(report);

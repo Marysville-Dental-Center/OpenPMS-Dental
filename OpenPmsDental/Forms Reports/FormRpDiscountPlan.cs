@@ -20,7 +20,7 @@ namespace OpenPmsDental {
 
 		private void butOK_Click(object sender,EventArgs e) {
 			ReportComplex report=new ReportComplex(true,false);
-			DataTable table=RpDiscountPlan.GetTable(textDescription.Text);
+			DataTable table=RpDiscountPlan.GetTable(textDescription.Text,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			Font fontMain=new Font("Tahoma",8);
 			Font fontTitle=new Font("Tahoma",15,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

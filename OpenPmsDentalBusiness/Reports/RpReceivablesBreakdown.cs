@@ -6,12 +6,12 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpReceivablesBreakdown {
-		///<summary></summary>
+		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only what belongs to these clinics. Empty means no limit.</summary>
 		public static DataTable GetRecvBreakdownTable(DateTime dateStart,List<long> listProvNums,bool isWriteoffPay,bool isPayPlan2,string wDate
-			,string eDate,string bDate,string tableName) 
+			,string eDate,string bDate,string tableName,List<long> listClinicNums=null)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,listProvNums,isWriteoffPay,isPayPlan2,wDate,eDate,bDate,tableName);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,listProvNums,isWriteoffPay,isPayPlan2,wDate,eDate,bDate,tableName,listClinicNums);
 			}
 			//-------------------------------------------------------------------------------------//
 			// Create temperary tables for sorting data
@@ -20,14 +20,15 @@ namespace OpenPmsDentalBusiness {
 			);
 			bool isAgingProcLifo=ReportsComplex.RunFuncOnReportServer(() => Prefs.GetYNNoCache(PrefName.AgingProcLifo));
 			string query="";
-			string whereProv="";//used as the provider portion of the where clauses.
+			string andClinics=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
+			string whereProv="";//used as the clinic and provider portion of the where clauses.
 											//each whereProv needs to be set up separately for each query
 			PayPlanVersions payPlanVersionCur=(PayPlanVersions)PrefC.GetInt(PrefName.PayPlansVersion);
 			//Planned work on a dynamic plan is not in the balance until it is done, as in the aging and in the Account.
 			string whereCredit="AND (credit.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" OR credit.ProcStatus="+POut.Int((int)ProcStat.C)+") ";
 			switch(tableName) {
 				case "TableCharge":
-					whereProv="";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -68,7 +69,7 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case "TablePayPlanCharge":
 					if(isPayPlan2) {
-						whereProv="";
+						whereProv=andClinics;
 						if(listProvNums.Count != 0) {
 						  whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 						}
@@ -83,7 +84,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case "TableCapWriteoff":
-					whereProv = "";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND claimproc.ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -109,7 +110,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case "TableInsWriteoff":
-					whereProv = "";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -135,7 +136,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case "TablePay":
-					whereProv = "";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND paysplit.ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -152,7 +153,7 @@ namespace OpenPmsDentalBusiness {
 							+ " GROUP BY paysplit.DatePay ORDER BY DatePay";
 					break;
 				case "TableIns":
-					whereProv = "";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND claimproc.ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -169,7 +170,7 @@ namespace OpenPmsDentalBusiness {
 
 					break;
 				case "TableAdj":
-					whereProv = "";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -220,7 +221,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case "TableProduction":
-					whereProv="";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -239,7 +240,7 @@ namespace OpenPmsDentalBusiness {
 						+"ORDER BY TranDate ";
 					break;
 				case "TablePayPlanCredit":
-					whereProv="";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
@@ -254,7 +255,7 @@ namespace OpenPmsDentalBusiness {
 						+"ORDER BY payplancharge.ChargeDate ";
 					break;
 				case "TablePayPlanCreditDynamic":
-					whereProv="";
+					whereProv=andClinics;
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND credit.ProvNum IN ("+string.Join(",",listProvNums)+") ";
 					}

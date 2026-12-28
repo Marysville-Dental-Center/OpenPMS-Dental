@@ -91,9 +91,6 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"At least one patient status must be selected.");
 						return;
 					}
-					if(checkAllProviders.Checked==true) {
-						listProviders.SetAll(true);
-					}
 					string whereProv;//used as the provider portion of the where clauses.
 					//each whereProv needs to be set up separately for each query
 					whereProv="patient.PriProv in (";
@@ -127,7 +124,9 @@ namespace OpenPmsDental {
 					else {
 						command+=" AND "+patStat;
 					}
-					command+=" AND " + whereProv;
+					if(!checkAllProviders.Checked) {//"All providers" also counts the hidden ones and patients without one.
+						command+=" AND " + whereProv;
+					}
 					if(checkGroupByFamily.Checked) {
 						command+=" GROUP BY patient.Guarantor ";
 					}
@@ -276,7 +275,7 @@ namespace OpenPmsDental {
 						break;
 				}
 			}
-			patStat += ") ";
+			patStat += ") "+Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
 			return patStat;
 		}
 		private void buildLabelTable(string getData) {

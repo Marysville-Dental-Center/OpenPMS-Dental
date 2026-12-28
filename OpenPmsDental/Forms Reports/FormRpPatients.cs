@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 			_usingProcLComplete=new List<bool>();
 			Fill();
 			SQLselect="";
-			SQLfrom="FROM patient ";
+			SQLfrom="FROM "+GetSqlPatients()+" ";
 			SQLwhereComparison="";
 			SQLwhereRelation="";
 			SQLgroup="";
@@ -384,8 +384,17 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The patients of the report: for a user who is limited to clinics those of their clinics and those without one, whatever conditions follow.</summary>
+		private static string GetSqlPatients() {
+			string andClinics=Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
+			if(andClinics=="") {
+				return "patient";
+			}
+			return "(SELECT patient.* FROM patient WHERE TRUE"+andClinics+") patient";
+		}
+
 		private void CreateSQLfrom() {
-			SQLfrom="FROM patient";
+			SQLfrom="FROM "+GetSqlPatients();
 			if(RefToSel || RefFromSel || NeedRefPat || NeedRefDent) {
 				SQLfrom+=",referral,refattach";
 			}

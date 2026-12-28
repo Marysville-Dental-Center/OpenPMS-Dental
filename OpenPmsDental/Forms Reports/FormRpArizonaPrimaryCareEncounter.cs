@@ -83,7 +83,7 @@ namespace OpenPmsDental {
 				//Now that we have an Arizona Primary Care patient's patNum, we need to see if there are any appointments
 				//that the patient has attented (completed) in the date range specified where there is at least one ADA coded procedure
 				//associated with that appointment. If there are, then those appointments will be placed into the flat file.
-				command="SELECT a.AptNum FROM appointment a WHERE a.PatNum="+patNum+" AND a.AptStatus="+((int)ApptStatus.Complete)+" AND "+
+				command="SELECT a.AptNum FROM appointment a WHERE a.PatNum="+patNum+" AND a.AptStatus="+((int)ApptStatus.Complete)+" "+Clinics.GetAndInClinics("a.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))+" AND "+
 					"a.AptDateTime BETWEEN "+POut.Date(dateTimeFrom.Value)+" AND "+POut.Date(dateTimeTo.Value)+" AND "+
 					"(SELECT COUNT(*) FROM procedurelog pl,procedurecode pc WHERE pl.AptNum=a.AptNum AND pc.CodeNum=pl.CodeNum AND "+
 					"pc.ProcCode IN ("+billableProcedures+") "+DbHelper.LimitAnd(1)+")>0";
