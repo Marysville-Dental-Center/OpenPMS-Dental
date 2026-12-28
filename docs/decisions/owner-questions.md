@@ -4012,4 +4012,5 @@ Asked as cards.
 - **A program link sends the Social Security number and the birth date** that the other program finds the patient by, also when the person who clicks may not see them in Open PMS: "Send them anyway (Recommended)".
 - **Task pop-ups follow the clinics:** a user limited to clinics gets pop-ups only for tasks that they can see in their lists, also when they follow the list: "Yes, hold them back (Recommended)".
 - **Tasks of a user limited to clinics** are limited in the lists, the search, the counts and the pop-ups alike, also where the practice's task filter is off, which is how it starts: "Yes, always limit them (Recommended)".
+- **The X-Charge token check of Database Maintenance** stays: the OpenPMS API gives the token of one saved card at a time, and writes each into the Audit Trail before it gives it: "Yes, one at a time".
 - **More looks,** each "Approve (Recommended)": the schedule copy's window, its buttons in the schedule and in the log-on window, and its settings; the column of an operatory that is not open to the user, "Not shown to you".
