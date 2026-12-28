@@ -444,7 +444,7 @@ namespace BPROCTests {
 		public void PresentedTreatmentProduction_AllUsers_HasHiddenUsersAndPlansWithoutAUser() {
 			Patient patient=PatientT.CreatePatient();
 			Userod userodShown=UserodT.CreateUser();
-			Userod userodHidden=UserodT.CreateUser(isHidden:true);
+			Userod userodHidden=UserodT.CreateUser(userGroupNumbers:new List<long> { UserGroupT.CreateUserGroup(Unique("Presenters ")) },isHidden:true);//no administrator, who cannot be hidden
 			CreatePresented(patient,userodShown.UserNum,100);
 			CreatePresented(patient,userodHidden.UserNum,40);
 			CreatePresented(patient,0,7);
