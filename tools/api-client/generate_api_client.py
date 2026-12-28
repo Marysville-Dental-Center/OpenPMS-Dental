@@ -260,6 +260,7 @@ class Generator:
         self.schemas = bundle["components"].get("schemas", {})
         self.classes = {}  # name -> list of (json name, C# type, required, attributes)
         self.order = []
+        self.screens = None  # the reads that a save can answer with, once they were asked for
         self.nullable_fields = {}  # API-1: request type -> the JSON names whose schema allows null (ApiNullableFields)
 
     def resolve(self, node):
@@ -417,8 +418,22 @@ class Generator:
             "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
             "reads": self.reads_only(method, op, headers), "asof": (method == "get" or op.get("x-reads-only") is True) and ("x-changed-by" in op or "x-lists" in op),
             "secret": any(self.holds_secret(x) for status, x in (op.get("responses") or {}).items() if str(status).startswith("2")),
-            "screens": [str(x) for x in op.get("x-screens") or []], "changed": self.changed_by(op),
+            "screens": [str(x) for x in op.get("x-screens") or []], "changed": self.changed_by(op), "personal": self.personal(op, params),
         }
+
+    def personal(self, op, params):
+        """x-personal: what may stand in no header (ApiOperation.Personal). Of a read by POST the specification marks it for the saves that can answer with that read (x-screens);
+        of one that no save names, none marked says nothing: None, as for a GET without a mark."""
+        if not op.get("x-reads-only"):
+            return [x["name"] for x in params if self.is_personal(x) or self.is_personal(x.get("schema", {}))] or None
+        body = self.json_body(self.resolve(op.get("requestBody", {})))
+        marked = sorted(x for x, schema in self.flatten(body)[0].items() if self.is_personal(schema)) if body else []
+        if self.screens is None:
+            self.screens = {str(x) for item in self.bundle.get("paths", {}).values() for y in item.values() if isinstance(y, dict) for x in y.get("x-screens") or []}
+        return marked if marked or op["operationId"] in self.screens else None
+
+    def is_personal(self, node):
+        return node.get("x-personal") is True or "$ref" in node and self.resolve(node).get("x-personal") is True
 
     def holds_secret(self, node, seen=None):
         """Whether an answer has a member with x-secret, in a schema that it refers to as well."""
@@ -929,7 +944,12 @@ def cs_operation(op):
       + (["isReadsOnly:true"] if op["reads"] else []) + (["isAsOfAlways:true"] if op["asof"] else [])
       + (["isAnswerSecret:true"] if op["secret"] else [])
       + (["screens:new[] { " + ",".join(cs_string(x) for x in op["screens"]) + " }"] if op["screens"] else [])
-      + (["changedBy:" + cs_changed_by(*op["changed"])] if op["changed"] else [])) + ")"
+      + (["changedBy:" + cs_changed_by(*op["changed"])] if op["changed"] else [])
+      + (["personal:" + cs_strings(op["personal"])] if op["personal"] is not None else [])) + ")"
+
+
+def cs_strings(items):
+    return "new[] { " + ",".join(cs_string(x) for x in items) + " }" if items else "new string[0]"
 
 
 def cs_changed_by(events, flags, preferences):
@@ -1077,6 +1097,34 @@ def render_filters(pin, row_tables):
     return "\r\n".join(lines) + "\r\n"
 
 
+UNKNOWN_AMOUNTS = "UnknownAmounts"
+UNKNOWN_TEXTS = ("Value",)  # what an ERA says beside its amounts, a figure as text
+
+
+def get_guarded(members):
+    """The amounts of a type that names those nobody knows (UnknownAmounts). They are 0 in the answer, so reading one has to fail. Its whole numbers are places and keys."""
+    if not any(json_name == UNKNOWN_AMOUNTS for json_name, _, _, _, _ in members):
+        return set()
+    return {cs_name for json_name, cs_name, cs_type, _, _ in members if cs_type == "decimal" or cs_type == "string" and json_name in UNKNOWN_TEXTS}
+
+
+def write_guarded(w, json_name, cs_name, cs_type, is_required, optional):
+    """One such amount: the JSON's own value for the serializer alone, the member that fails when it isn't known, and the one that is null then."""
+    cs_type_member = cs_type + ("?" if optional else "")
+    w("\t\t[JsonInclude]")
+    if is_required:
+        w("\t\t[JsonRequired]")
+    w("\t\t[JsonPropertyName(" + cs_string(json_name) + ")]")
+    w("\t\tinternal " + cs_type_member + " " + cs_name + "AsAnswered { get; set; }" + ('="";' if cs_type_member == "string" else ""))
+    w("\t\t///<summary>Throws when UnknownAmounts names it.</summary>")
+    w("\t\t[JsonIgnore]")
+    w("\t\tpublic " + cs_type_member + " " + cs_name + " { get { return UnknownAmount.GetKnown(" + cs_name + "AsAnswered," + cs_string(json_name) + "," + UNKNOWN_AMOUNTS
+      + "); } set { " + cs_name + "AsAnswered=value; } }")
+    w("\t\t///<summary>Null when UnknownAmounts names it.</summary>")
+    w("\t\t[JsonIgnore]")
+    w("\t\tpublic " + cs_type + "? " + cs_name + "IfKnown { get { return UnknownAmount.IsKnown(" + cs_string(json_name) + "," + UNKNOWN_AMOUNTS + ") ? " + cs_name + "AsAnswered : (" + cs_type + "?)null; } }")
+
+
 def render(pin, generator, ops):
     lines = []
     w = lines.append
@@ -1117,9 +1165,13 @@ def render(pin, generator, ops):
     w("	}")
     for name in sorted(generator.order):
         w("")
+        guarded = get_guarded(generator.classes[name])
         w("\tpublic partial class " + name + " {")
         for json_name, cs_name, cs_type, is_required, nullable in generator.classes[name]:
             optional = nullable or not is_required
+            if cs_name in guarded:
+                write_guarded(w, json_name, cs_name, cs_type, is_required, optional)
+                continue
             if is_required:
                 w("\t\t[JsonRequired]")
             w("\t\t[JsonPropertyName(" + cs_string(json_name) + ")]")

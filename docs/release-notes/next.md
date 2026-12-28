@@ -544,6 +544,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A claim that somebody else deleted while it was open:** Edit Claim said only "Not found" and stayed open. It says what happened now, closes, and the list behind it is filled again.
   A claim that you deleted yourself, with the connection to the OpenPMS API lost before its answer came, counts as deleted.
 - **ERAs:** deleting one no longer ends with "Not found". The question about a supplemental payment is asked once, not a second time at Save. After Auto Process the message says again which claims were split by themselves.
+- **An amount in an ERA that can't be read** is blank in the ERA payment window, with a sentence above the rows that names it. Before, it was shown as 0.00. This needs the OpenPMS API of this release.
 - **Split Procs in the ERA payment window** asks for the procedures' Ins Pay to be 0 first, as Split in Edit Claim does. Before, the amounts of the ERA were taken off the first claim although it did not have them yet, and a split
   followed by closing the window without Save left that claim with a payment, a write-off or a deductible below zero. Now each claim's totals are those of its own procedures, saved or not. **A claim split like this before:** enter its
   payment; Save works its totals out again.

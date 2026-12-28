@@ -19,7 +19,7 @@ namespace OpenPmsDental {
 			return ListEraLinesWithoutRow.Any(x => x.Hx835_Proc==hx835_Proc);
 		}
 
-		///<summary>A strip above the payment rows, as wide as they are. They move down and are shortened by its height. Nothing changes when every line has its row.</summary>
+		///<summary>A strip above the payment rows, as wide as they are. They move down and are shortened by its height. Nothing changes when every line has its row and can be read.</summary>
 		private void ShowLinesWithoutRow() {
 			string text=GetTextLinesWithoutRow();
 			if(text=="") {
@@ -62,7 +62,9 @@ namespace OpenPmsDental {
 					paidProcedures+=paid;
 				}
 			}
-			return EraLinesWithoutRow.GetText(ListEraLinesWithoutRow,_listHx835_ClaimsAll.Sum(x => x.InsPaid),paidProcedures,paidTotal);
+			List<string> listTexts=new List<string>(EraClaimPayRouted?.ListTextsNotRead??new List<string>());//What can't be read comes first: its cells are blank.
+			listTexts.Add(EraLinesWithoutRow.GetText(ListEraLinesWithoutRow,_listHx835_ClaimsAll.Sum(x => x.InsPaid),paidProcedures,paidTotal));
+			return string.Join("\r\n",listTexts.Where(x => x!=""));
 		}
 	}
 }

@@ -348,7 +348,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).Descript);
 				}
 				row.Cells.Add(claimProc.FeeBilled.ToStringNetFx("F"));
-				row.Cells.Add(claimProc.DedApplied.ToStringNetFx("F"));
+				row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.DedApplied),claimProc.DedApplied));
 				if(claimProc.AllowedOverride==-1){
 					row.Cells.Add("");
 				}
@@ -356,13 +356,13 @@ namespace OpenPmsDental {
 					row.Cells.Add(claimProc.AllowedOverride.ToStringNetFx("F"));
 				}
 				if(claimProc.Status==ClaimProcStatus.Preauth) {
-					row.Cells.Add(claimProc.InsPayEst.ToStringNetFx("F"));
+					row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.InsPayEst),claimProc.InsPayEst));
 				}
 				else {
-					row.Cells.Add(claimProc.InsPayAmt.ToStringNetFx("F"));
+					row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.InsPayAmt),claimProc.InsPayAmt));
 				}
 				if(isWOIncluded) {
-					row.Cells.Add(claimProc.WriteOff.ToStringNetFx("F"));
+					row.Cells.Add(EraClaimPayRouted.GetAmountText(EraClaimPayRouted,claimProc,nameof(ClaimProc.WriteOff),claimProc.WriteOff));
 				}
 				else{
 					row.Cells.Add(0d.ToStringNetFx("F"));

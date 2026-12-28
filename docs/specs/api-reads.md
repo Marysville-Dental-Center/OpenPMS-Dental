@@ -283,6 +283,8 @@ Every change the service makes has an event with a number that only grows (`Even
   earlier number, else it leaves the screen out, and the program asks for it.
 - **A save whose event could not be written has no `AsOf`.** Then no number can say whether an answer has the save, only that it was asked for after the save was answered.
 
+- **An answer without it is a failed read** where the specification promises it (every operation with `x-changed-by`). That holds for three operations of the ledger's windows as well, which are older than the promise: with Ledger on, `listDueRecurringCharges`,
+  `listCardTransactions` and `getDepositWhole` must come from a service that says how new they are (the one of the release's pin does).
 - **`AsOf` is a series and a number.** The service's database gets a new series when it is made or restored, because its numbers then begin again or repeat. Numbers of two series are never compared: another series in an answer, an event or a sign of life is a `reset` (4.4).
 - **A number that was drawn and never written** (the service stopped in between) must not hold up all that come after it. The service declares it dead after a short time, says "this may have changed" for it (4.3), and goes on counting.
 

@@ -166,8 +166,9 @@
 # API-READS, fifth round, to a8527be with the windows of setup, claims, insurance payments, deposits, ERAs, accounting and supplies, the Images module and a patient's forms as whole screens, sheets and
 # eForms filled from the records (fillSheet, fillSheets, fillEForm), card approvals that no payment has (listOpenCardApprovals), the places where a masked number is shown (logPatientFieldView), the reports in one form (runReport), and what the
 # lists in memory lacked: a clearinghouse's connection, whether the central manager keeps a user or a group, DistributorKey as 1 or 0, and the slots of a mount's layout.
+# To 815552e with the amounts of an ERA that can't be read, by their names (UnknownAmounts), and the parts of a message that can't (Unreadable).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=a8527be977ea3d9a76c2999201439659a3c1ed5a
+commit=815552e8740fdb427693becfc12741e0848f161d
 version=1.0.0-draft
-bundle-sha256=6c96624a27c4dcc2c0119bd98b8e8046146d1240dabe179ce14c8ef0099a30d5
+bundle-sha256=e5255287e3ed0a936a661b4d95df94ffb78e74bdf6b2d2c75e078f0d874acb96

@@ -117,6 +117,9 @@ Otherwise it is Unprocessed. Reversals, preauthorizations and ERA claims that pa
 
 **A line that may be for the claim that was split off is not posted either** (`EraUnlinkedPayments.HasLineForClaimSplitOff`, 2026-12-27), whether the procedure there still waits or was paid by another ERA. A line is for it when it has its procedure number, and may be for it when it has no number of a procedure on this claim, but the code and the fee of the one that was split off. The reason is "The payment may be for a procedure that is on a claim that was split off from this one. Check both claims, and enter the payment from the ERA by hand on the one that it is for." Before, such a line was posted by its code and fee to the procedure left on the claim, also when it had the other one's number. A line with the number of a procedure on the claim is certain and posted. The fee of a reversal is compared below zero. A claim that was split off in the payment window of another ERA only, and that this ERA pays in a claim loop of its own, is not looked at, by its code and fee or its payments: what is for it stands in its own loop. The number of its procedure in this claim's loop still counts.
 
+**Amounts of an ERA that can't be read** (2026-12-27). The API names them (`UnknownAmounts`) and answers 0 in their place. The generated types ask at every read (`UnknownAmount`): the member itself throws for such an amount, and its `...IfKnown` is null, so no
+code can take the 0 for the ERA's. In the payment window such a cell is blank, and the strip above the rows has the API's sentence for each (`Unreadable`).
+
 **Lines of the ERA without a row** (2026-12-27). In the ERA payment window, and before automatic processing posts, some lines are not put on a procedure of the claim although one with the same code and fee waits there (`EraLinesWithoutRow`, `Etranss.TryImportEraClaimData`):
 
 | Reason | The line |

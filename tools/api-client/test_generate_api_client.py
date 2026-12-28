@@ -332,6 +332,20 @@ class RowTablesTests(unittest.TestCase):
         self.assertNotIn("isAnswerSecret", text(operation("createColorList", ref("Shade"), ref("ColorList")), "post"))
         self.assertIn(',screens:new[] { "getShade","getOther" })', text(dict(operation("saveShade"), **{"x-screens": ["getShade", "getOther"]}), "post"))
 
+    def test_what_is_personal_of_a_read(self):
+        bundle = make_bundle()
+        bundle["components"]["schemas"]["Query"] = {"type": "object", "properties": {"Text": {"type": "string", "x-personal": True}, "Box": {"type": "string"}}}
+        search = lambda name, schema: dict(operation(name, None, schema), **{"x-reads-only": True})
+        text = lambda op, method: gen.cs_operation(gen.Generator(bundle).describe("/shades/Search", {}, method, op))
+        self.assertIn(',personal:new[] { "Text" })', text(search("searchShades", ref("Query")), "post"))
+        self.assertNotIn("personal:", text(search("findShade", ref("ColorList")), "post"), "no save names it: not known")
+        bundle["paths"]["/shades"] = {"post": dict(operation("saveShade"), **{"x-screens": ["findShade"]})}
+        self.assertIn(",personal:new string[0])", text(search("findShade", ref("ColorList")), "post"))
+        listed = operation("listShades")
+        self.assertNotIn("personal:", text(listed, "get"))
+        listed["parameters"] = [{"name": "Phone", "in": "query", "schema": {"type": "string"}, "x-personal": True}, {"name": "Limit", "in": "query", "schema": {"type": "integer"}}]
+        self.assertIn(',personal:new[] { "Phone" })', text(listed, "get"))
+
     def test_a_screen_alone_is_not_the_answer_of_a_save_without_one(self):
         alone = {"description": "x", "content": {"application/json": {"schema": {"type": "object", "properties": {"Screen": {"type": "object"}}}}}}
         answer = lambda responses: gen.Generator(make_bundle({})).answer_schema({"operationId": "deleteShade", "responses": responses})
@@ -422,6 +436,25 @@ class RowTablesTests(unittest.TestCase):
             self.assertIn('new ApiRowColumn("Name",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:ApiRowTables._enumShade),', gen.render_lists(PIN, self.describe_lists(self.with_lists({}))))
         finally:
             del gen.ENUM_TEXTS["ColorList.Name"]
+
+    def test_an_amount_that_nobody_knows_is_not_read_as_0(self):
+        amount = {"type": "number", "format": "decimal"}
+        schema = {"type": "object", "required": ["Paid"], "properties": {"Paid": amount, "Fee": {"type": ["number", "null"], "format": "decimal"}, "Note": {"type": "string"}}}
+        bundle = make_bundle(lists=False)
+        bundle["components"]["schemas"].update({"Plain": schema, "Era": dict(schema, properties=dict(schema["properties"], UnknownAmounts={"type": "array", "items": {"type": "string"}}, Value={"type": "string"}, Place={"type": "integer"}))})
+        generator = gen.Generator(bundle)
+        for name in ("Plain", "Era"):
+            generator.type_of(ref(name), "", "")
+        text = gen.render(PIN, generator, [])
+        era, plain = text.split("partial class Era ")[1].split("partial class ")[0], text.split("partial class Plain ")[1].split("partial class ")[0]
+        self.assertIn("public decimal Paid { get; set; }", plain)
+        self.assertNotIn("UnknownAmount", plain)
+        self.assertIn('[JsonRequired]\r\n\t\t[JsonPropertyName("Paid")]\r\n\t\tinternal decimal PaidAsAnswered { get; set; }', era)
+        self.assertIn('public decimal Paid { get { return UnknownAmount.GetKnown(PaidAsAnswered,"Paid",UnknownAmounts); }', era)
+        self.assertIn('public decimal? FeeIfKnown { get { return UnknownAmount.IsKnown("Fee",UnknownAmounts) ? FeeAsAnswered : (decimal?)null; } }', era)
+        self.assertIn("Note { get; set; }", era)
+        self.assertIn("public int? Place { get; set; }", era)
+        self.assertIn('public string? ValueIfKnown { get { return UnknownAmount.IsKnown("Value",UnknownAmounts) ? ValueAsAnswered : (string?)null; } }', era)
 
     def test_a_word_or_nothing(self):
         lists = self.describe_lists(self.with_lists({}, {"Shade": {"anyOf": [ref("Shade"), {"type": "null"}], "description": "Null in an old row."}}))

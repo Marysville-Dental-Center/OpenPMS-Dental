@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
@@ -140,6 +141,36 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("previewEraClaim",422,"unprocessable","The claim is not matched to this ERA claim.");
 			Assert.IsNull(B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out errorText));
 			Assert.AreEqual("The claim is not matched to this ERA claim.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
+		}
+
+		///<summary>The API answers 0 for an amount of the ERA that nobody can read, and names it.</summary>
+		[TestMethod]
+		public void PreviewEraClaim_AnAmountNobodyCanRead_IsNoAllowedAmountOf0_AndCantBeReadByMistake() {
+			EraClaimPreviewRowsItem row=new EraClaimPreviewRowsItem { RowKey="row-702",ClaimProcNum=702,ProcNum=502,Status="NotReceived",InsPayAmt=40,AllowedOverride=0,FeeBilled=0,WriteOff=3,
+				UnknownAmounts=new List<string> { "AllowedOverride","FeeBilled" } };
+			Fake.AnswerJson("previewEraClaim",new EraClaimPreview { Rows=new List<EraClaimPreviewRowsItem> { row },Unreadable=new List<EraUnreadable> {
+				new EraUnreadable { Kind="Amount",Place="Service",SegmentIndex=31,ClpSegmentIndex=7,SvcSegmentIndex=30,Text="7O.00",Leaves="Claim",Words="The allowed amount of D1110 can't be read." },
+				new EraUnreadable { Kind="Code",Place="Service",SegmentIndex=30,ClpSegmentIndex=7,SvcSegmentIndex=30,Text="D1110",Leaves="Nothing",Words="A code has no type." } } });
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			CollectionAssert.AreEqual(new[] { "The allowed amount of D1110 can't be read." },eraClaimPayRouted.ListTextsNotRead,"The window says what a person has to look up.");
+			B.ClaimProc claimProc=eraClaimPayRouted.ListClaimProcs.Single();
+			Assert.AreEqual("",B.EraClaimPayRouted.GetAmountText(eraClaimPayRouted,claimProc,"FeeBilled",0));
+			Assert.AreEqual("12.50",B.EraClaimPayRouted.GetAmountText(eraClaimPayRouted,claimProc,"FeeBilled",12.5),"What was entered since.");
+			Assert.AreEqual("0.00",B.EraClaimPayRouted.GetAmountText(eraClaimPayRouted,claimProc,"DedApplied",0),"A 0 that the ERA has.");
+			Assert.AreEqual("0.00",B.EraClaimPayRouted.GetAmountText(null,claimProc,"FeeBilled",0));
+			Assert.AreEqual(-1d,claimProc.AllowedOverride,"Blank, not 0.");
+			Assert.AreEqual(80d,claimProc.FeeBilled,"What the row has.");
+			Assert.AreEqual(40d,claimProc.InsPayAmt);
+			Assert.AreEqual(3d,claimProc.WriteOff);
+			Assert.AreEqual(40m,row.InsPayAmt);
+			Assert.IsNull(row.AllowedOverrideIfKnown);
+			StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => row.AllowedOverride).Message,"AllowedOverride");
+			EraClaimAdjudicationItem item=JsonSerializer.Deserialize<EraClaimAdjudicationItem>("{\"Name\":\"Synthetic\",\"Value\":\"\",\"IsRemark\":false,\"UnknownAmounts\":[\"Value\"]}",ApiJson.Options)!;
+			Assert.IsNull(item.ValueIfKnown);
+			Assert.ThrowsExactly<InvalidOperationException>(() => item.Value);
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(row,ApiJson.Options)!.AsObject();
+			Assert.AreEqual(40m,(decimal)jsonObject["InsPayAmt"]!);
+			Assert.IsFalse(jsonObject.Any(x => x.Key.EndsWith("IfKnown",StringComparison.Ordinal) || x.Key.EndsWith("AsAnswered",StringComparison.Ordinal)),"The JSON is the specification's.");
 		}
 
 		[TestMethod]

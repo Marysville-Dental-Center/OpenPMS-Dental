@@ -900,6 +900,7 @@ setAppointmentType
 setAppointmentsPriority
 setPlannedAppointmentsDone
 setScheduleOperatories
+listUserodApptViews
 setUserApptView
 syncAppointmentInsPlans
 unscheduleAppointment
@@ -1480,6 +1481,7 @@ listFamilyPopups
 listLabCasesShown
 listMedLabOrders
 listPatientsForExport
+listPatientsForLabels
 listPatientsForMailing
 listPatientsForStatus
 listProceduresReferred

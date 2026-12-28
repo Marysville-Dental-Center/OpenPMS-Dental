@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -22,12 +23,29 @@ namespace OpenPmsDentalBusiness {
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
 		///<summary>The lines of the ERA that are in the row of no procedure. Empty until previewEraClaim names them.</summary>
 		public List<EraLineWithoutRow> ListEraLinesWithoutRow { get; }=new List<EraLineWithoutRow>();
+		///<summary>What of this claim, or of the payment, can't be read in the ERA: the API's sentences for staff.</summary>
+		public List<string> ListTextsNotRead { get; }=new List<string>();
+		private readonly Dictionary<ClaimProc,List<string>> _dictUnknownAmounts=new Dictionary<ClaimProc,List<string>>();
 		private readonly Dictionary<(string code,string text),string> _dictAnswers=new Dictionary<(string code,string text),string>();
 
 		///<summary>What staff answered before the window opened ("You are about to post supplemental payments to this claim"), the API asks again at the window's save and split, which
 		///are requests of their own: the same question in the same words is answered as it was then, and any other is asked.</summary>
 		public Func<ApiQuestion,string?> AskOnce(Func<ApiQuestion,string?> funcAsk) {
 			return apiQuestion => _dictAnswers.TryGetValue((apiQuestion.Code,apiQuestion.Text),out string? answer) ? answer : funcAsk(apiQuestion);
+		}
+
+		internal void SetUnknownAmounts(ClaimProc claimProc,List<string>? listNames) {
+			if(listNames!=null && listNames.Count>0) {
+				_dictUnknownAmounts[claimProc]=listNames;
+			}
+		}
+
+		///<summary>An amount of a row as its cell shows it: blank for one that can't be read in the ERA, until something is entered.</summary>
+		public static string GetAmountText(EraClaimPayRouted? eraClaimPayRouted,ClaimProc claimProc,string name,double value) {
+			if(value==0 && eraClaimPayRouted!=null && eraClaimPayRouted._dictUnknownAmounts.TryGetValue(claimProc,out List<string>? listNames) && listNames.Contains(name)) {
+				return "";
+			}
+			return value.ToStringNetFx("F");
 		}
 
 		internal void SetAnswers(Dictionary<(string code,string text),string> dictAnswers) {
@@ -191,8 +209,11 @@ namespace OpenPmsDentalBusiness {
 			};
 			eraClaimPayRouted.SetAnswers(dictAnswers);
 			foreach(EraClaimPreviewRowsItem eraClaimPreviewRowsItem in eraClaimPreview.Rows) {
-				eraClaimPayRouted.ListClaimProcs.Add(MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum));
+				ClaimProc claimProc=MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum);
+				eraClaimPayRouted.ListClaimProcs.Add(claimProc);
+				eraClaimPayRouted.SetUnknownAmounts(claimProc,eraClaimPreviewRowsItem.UnknownAmounts);
 			}
+			eraClaimPayRouted.ListTextsNotRead.AddRange((eraClaimPreview.Unreadable??new List<EraUnreadable>()).Where(x => x.Leaves!="Nothing").Select(x => x.Words).Distinct());
 			return eraClaimPayRouted;
 		}
 
@@ -210,7 +231,8 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
-		///<summary>One preview row as the program's claim procedure in the window's list.</summary>
+		///<summary>One preview row as the program's claim procedure in the window's list. An amount that the ERA has in a form nobody can read (UnknownAmounts) is none: the allowed amount is
+		///blank, and the others, which have no blank, stay what a row without them has.</summary>
 		public static ClaimProc MakeClaimProc(EraClaimPreviewRowsItem eraClaimPreviewRowsItem,Claim claim,List<ClaimProc> listClaimProcsForClaim,
 			long insPayPlanNum)
 		{
@@ -251,19 +273,19 @@ namespace OpenPmsDentalBusiness {
 			if(eraClaimPreviewRowsItem.CodeSent!=null) {
 				claimProc.CodeSent=eraClaimPreviewRowsItem.CodeSent;
 			}
-			if(eraClaimPreviewRowsItem.FeeBilled!=null) {
-				claimProc.FeeBilled=(double)eraClaimPreviewRowsItem.FeeBilled.Value;
+			if(eraClaimPreviewRowsItem.FeeBilledIfKnown!=null) {
+				claimProc.FeeBilled=(double)eraClaimPreviewRowsItem.FeeBilledIfKnown.Value;
 			}
-			claimProc.DedApplied=(double)(eraClaimPreviewRowsItem.DedApplied??0);
-			claimProc.AllowedOverride=eraClaimPreviewRowsItem.AllowedOverride==null ? -1 : (double)eraClaimPreviewRowsItem.AllowedOverride.Value;
-			claimProc.InsPayAmt=(double)(eraClaimPreviewRowsItem.InsPayAmt??0);
-			if(eraClaimPreviewRowsItem.InsPayEst!=null) {
-				claimProc.InsPayEst=(double)eraClaimPreviewRowsItem.InsPayEst.Value;
+			claimProc.DedApplied=(double)(eraClaimPreviewRowsItem.DedAppliedIfKnown??0);
+			claimProc.AllowedOverride=(double)(eraClaimPreviewRowsItem.AllowedOverrideIfKnown??-1);
+			claimProc.InsPayAmt=(double)(eraClaimPreviewRowsItem.InsPayAmtIfKnown??0);
+			if(eraClaimPreviewRowsItem.InsPayEstIfKnown!=null) {
+				claimProc.InsPayEst=(double)eraClaimPreviewRowsItem.InsPayEstIfKnown.Value;
 			}
 			else if(claimProc.Status==ClaimProcStatus.Preauth) {
 				claimProc.InsPayEst=claimProc.InsPayAmt;//The preview's paid amount is a preauthorization's estimate.
 			}
-			claimProc.WriteOff=(double)(eraClaimPreviewRowsItem.WriteOff??0);
+			claimProc.WriteOff=(double)(eraClaimPreviewRowsItem.WriteOffIfKnown??0);
 			claimProc.Remarks=eraClaimPreviewRowsItem.Remarks??"";
 			if(eraClaimPreviewRowsItem.ClaimAdjReasonCodes!=null) {
 				claimProc.ClaimAdjReasonCodes=eraClaimPreviewRowsItem.ClaimAdjReasonCodes;
