@@ -153,7 +153,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(doIncludeAckErrors) {
 				includeAckError=$"UNION ALL SELECT * FROM carecreditwebresponse WHERE ProcessingStatus='{CareCreditWebStatus.ErrorAcknowledged}' " 
-					+$"AND {DbHelper.BetweenDates("DateTimeCompleted",dateFrom,dateTo)}  {clinicFilter}";
+					+$"AND {DbHelper.BetweenDates("DateTimeCompleted",dateFrom,dateTo)} {clinicFilter} {patNumFilter}";
 			}
 			string command="SELECT ccw.* " 
 				+"FROM carecreditwebresponse ccw "

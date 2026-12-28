@@ -145,7 +145,7 @@ namespace OpenPmsDentalBusiness{
 						ROUND(SUBSTRING_INDEX(GROUP_CONCAT(BatchTotal ORDER BY TransActionDateTime DESC),',',1) - ROUND(SUM(IF(ResultCode = '000' OR ResultCode = '010', Amount,0)),2),2) Difference
 					FROM xchargetransaction
 					WHERE BatchNum != 0
-					AND TransactionDateTime BETWEEN {POut.Date(dateStart)} AND {POut.Date(dateEnd)}
+					AND {DbHelper.BetweenDates("TransactionDateTime",dateStart,dateEnd)}
 					GROUP BY BatchNum";
 			return Db.GetTable(command);
 		}
