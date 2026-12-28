@@ -1531,6 +1531,15 @@ namespace OpenPmsDental {
 		}
 		#endregion XConnect claim validation (Open Dental 25.2)
 
+		///<summary>The patient whose claim it is, for the windows that attach images to it. The Account shows the claims of the whole family, so this is not always
+		///the patient it is open for: the window lists this patient's images and keeps its copies in this patient's folder.</summary>
+		public static Patient GetPatientOfClaim(Claim claim,Patient patientShown) {
+			if(patientShown!=null && patientShown.PatNum==claim.PatNum) {
+				return patientShown;
+			}
+			return Patients.GetPat(claim.PatNum);
+		}
+
 		///<summary>Open Dental 24.4, DentalXChange attachment Submitted flag: before an attachment window sends images for a claim whose attachment
 		///was already submitted, asks once whether to add them, so the same attachments are not sent twice by accident. isConfirmed is the window's
 		///own flag: once true (the user agreed, or the window found nothing submitted and sends the first images itself) the question is not asked

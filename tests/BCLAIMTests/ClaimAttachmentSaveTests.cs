@@ -41,6 +41,14 @@ namespace BCLAIMTests {
 			return string.Join(",",claim.Attachments.Select(x => x.ActualFileName).OrderBy(x => x,StringComparer.Ordinal));
 		}
 
+		///<summary>The Account lists the whole family's claims: the attachment windows get the claim's own patient, not the one the Account is open for.</summary>
+		[TestMethod]
+		public void ClaimOfAnotherFamilyMember_AttachmentWindowsGetItsPatient() {
+			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","ControlAccount.cs")));
+			Assert.AreEqual(4,Regex.Matches(source,@"DXC\.Patient(Cur)?=ClaimL\.GetPatientOfClaim\(claim,_patient\);|formClaimAttachHistory\.PatientCur=ClaimL\.GetPatientOfClaim\(claim,_patient\);").Count,
+				"Snip, Select Image, Paste and Sent Attachments of the Account.");
+		}
+
 		[TestMethod]
 		public void WhatOthersChanged_Stays() {
 			Claim claimWindow=InsertClaim();

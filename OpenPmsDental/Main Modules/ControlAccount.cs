@@ -2203,7 +2203,7 @@ namespace OpenPmsDental {
 			}
 			FormClaimAttachSnipDXC formClaimAttachSnipDXC=new FormClaimAttachSnipDXC();
 			formClaimAttachSnipDXC.ClaimCur=claim;
-			formClaimAttachSnipDXC.Patient=_patient;
+			formClaimAttachSnipDXC.Patient=ClaimL.GetPatientOfClaim(claim,_patient);
 			formClaimAttachSnipDXC.Show();
 		}
 
@@ -2220,7 +2220,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			using FormImagePickerDXC formImagePickerDXC=new FormImagePickerDXC();
-			formImagePickerDXC.PatientCur=_patient;
+			formImagePickerDXC.PatientCur=ClaimL.GetPatientOfClaim(claim,_patient);
 			formImagePickerDXC.ClaimCur=claim;
 			formImagePickerDXC.ShowDialog();
 		}
@@ -2239,7 +2239,7 @@ namespace OpenPmsDental {
 			}
 			FormClaimAttachPasteDXC formClaimAttachPasteDXC=new FormClaimAttachPasteDXC();
 			formClaimAttachPasteDXC.ClaimCur=claim;
-			formClaimAttachPasteDXC.PatientCur=_patient;
+			formClaimAttachPasteDXC.PatientCur=ClaimL.GetPatientOfClaim(claim,_patient);
 			formClaimAttachPasteDXC.Show();
 		}
 
@@ -2257,7 +2257,7 @@ namespace OpenPmsDental {
 			}
 			using FormClaimAttachHistory formClaimAttachHistory=new FormClaimAttachHistory();
 			formClaimAttachHistory.ClaimCur=claim;
-			formClaimAttachHistory.PatientCur=_patient;
+			formClaimAttachHistory.PatientCur=ClaimL.GetPatientOfClaim(claim,_patient);
 			formClaimAttachHistory.ShowDialog();
 		}
 		#endregion Methods - Event Handlers MenuItem
@@ -5027,6 +5027,10 @@ namespace OpenPmsDental {
 		///<summary>Centralize validation for the DXC right click options. Validation logic taken from the FormClaimEdit.cs OpenAttachmentForm method.</summary>
 		private bool ValidateRightClickDXC(Claim claim) {
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {//as opening the claim from the same list (owner, 2026-12-26)
+				return false;
+			}
+			if(claim==null) {
+				MsgBox.Show(this,"Claim has been deleted by another user.");
 				return false;
 			}
 			if(claim.ClaimStatus=="W") {
