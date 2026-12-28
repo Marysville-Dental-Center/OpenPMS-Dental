@@ -63,7 +63,8 @@ namespace BEFTests {
 			Assert.AreEqual("SSN changed\r\n",PatientFormsList.GetImportLogLine("SSN","000001234","000005678"));
 			Assert.AreEqual("City changed from 'Oldtown' to 'Newtown'\r\n",PatientFormsList.GetImportLogLine("City","Oldtown","Newtown"));
 			//The window writes its lines with it, and no other way.
-			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormSheetImport.cs")));
+			string source=string.Concat(Directory.GetFiles(Path.GetDirectoryName(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormSheetImport.cs")))!,"FormSheetImport*.cs")
+				.OrderBy(x => x,StringComparer.Ordinal).Select(File.ReadAllText));
 			StringAssert.Contains(source,"PatientFormsList.GetImportLogLine(");
 			Assert.IsFalse(source.Contains(" changed from '"));
 		}

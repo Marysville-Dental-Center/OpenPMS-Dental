@@ -67,7 +67,7 @@ namespace ODOPTSTests {
 			foreach(Patient patient in new[] { patientB,patientA,patientB,patientA2,patientB }) {
 				Added("medicationpat","MedicationPatNum",MedicationPatT.CreateMedicationPat(patient.PatNum,medicationNum).MedicationPatNum);
 			}
-			CollectionAssert.AreEqual(new[] { patientA,patientA,patientB }.Select(GetNameShown).ToList(),Medications.GetPatNamesForMed(medicationNum));
+			Assert.AreEqual(string.Join("|",new[] { patientA,patientA,patientB }.Select(GetNameShown)),string.Join("|",Medications.GetPatNamesForMed(medicationNum)));
 			Assert.AreEqual(Medications.CountPats(medicationNum),Medications.GetPatNamesForMed(medicationNum).Count,"As many as Merge Medications says.");
 		}
 
@@ -88,7 +88,7 @@ namespace ODOPTSTests {
 		}
 
 		private Patient AddPatient(string suffix) {
-			Patient patient=PatientT.CreatePatient("UseCount"+suffix);
+			Patient patient=PatientT.CreatePatient(lName:"UseCount"+suffix,fName:"Casey");//without a name it gets one at random
 			Added("patient","PatNum",patient.PatNum);
 			return patient;
 		}
