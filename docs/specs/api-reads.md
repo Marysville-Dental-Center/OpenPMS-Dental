@@ -477,7 +477,7 @@ What staff need in the meantime, and what they have (owner, 2026-12-27: "Schedul
 | Taking an X-ray | goes on: kept on the computer and filed when the API is back, as the capture design says |
 | Text typed in an open window | stays in the window; Save works again when the API is back |
 
-**How the day sheet is protected.** Encrypted with a key that Windows keeps for that computer, so its file is of no use on another. Shown only to somebody who may see the schedule, and only for that person's clinics: who is signed in to the program at that moment, or whom Windows on that computer knows (8.3). Overwritten every 15 minutes, deleted at the end of the next working day.
+**How the day sheet is protected** (the whole design: [schedule-copy.md](schedule-copy.md)). Encrypted with a key that Windows keeps for the Windows user of that computer, so its file is of no use to another one, nor on another computer. Shown only to somebody who may see the schedule, and only for that person's clinics: who is signed in to the program at that moment, or whom Windows on that computer knows (8.3). Overwritten every 15 minutes, deleted at the end of the next working day.
 Opening it is written to the audit trail when the API is back. On or off, for which computers, and both times are settings; proposed: on, for all.
 
 Nobody can sign in while the API is away, nor while the practice's directory does not answer (8.3). Somebody who is not signed in opens the day sheet with their Windows account, and nothing else: the directory checks it, or, when the directory is away too, Windows on that computer.
