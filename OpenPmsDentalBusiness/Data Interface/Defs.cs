@@ -214,6 +214,14 @@ namespace OpenPmsDentalBusiness {
 			return def.ItemColor;
 		}
 
+		///<summary>The definition's color for text on a white row: black when the definition's color is white, or there is no such definition.
+		///By its value: a color read from the database never equals the named Color.White.</summary>
+		public static Color GetColorForText(DefCat defCat,long defNum) {
+			Meth.NoCheckMiddleTierRole();
+			Color color=GetColor(defCat,defNum);
+			return color.ToArgb()==Color.White.ToArgb() ? Color.Black : color;
+		}
+
 		///<summary></summary>
 		public static bool GetHidden(DefCat defCat,long defNum) {
 			Meth.NoCheckMiddleTierRole();

@@ -55,6 +55,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			LayoutMenu();
 			_patient=patient;
+			contrPerio.PatNum=patient.PatNum;
 			_listProcedures=listProcedures;
 			Lan.F(this);
 		}
@@ -306,7 +307,7 @@ namespace OpenPmsDental{
 				}
 				int toothNum=PIn.Int(_listMissingTeeth[i]);
 				//Check if this tooth has had an implant done AND the office has the preference to SHOW implants
-				if(PrefC.GetBool(PrefName.PerioTreatImplantsAsNotMissing) && ContrPerio.IsImplant(toothNum)) {
+				if(PrefC.GetBool(PrefName.PerioTreatImplantsAsNotMissing) && contrPerio.IsImplant(toothNum)) {
 					listSkippedTeeth.RemoveAll(x => x==toothNum);//Remove the tooth from the list of skipped teeth if it exists.
 					continue;//We do note want to add it back to the list below.
 				}
@@ -797,7 +798,7 @@ namespace OpenPmsDental{
 			g.DrawString(clinicName,new Font("Arial",11),Brushes.Black
 				,new RectangleF(xPos,yPos,650,25),stringFormat);
 			yPos+=20;
-			g.DrawString(patient.GetNameFLFormal()+" (DOB: "+patient.Birthdate.ToShortDateString()+")",new Font("Arial",11),Brushes.Black
+			g.DrawString(PerioMeasures.GetNameAndBirthdateForPrint(patient),new Font("Arial",11),Brushes.Black
 				,new RectangleF(xPos,yPos,650,25),stringFormat);
 			yPos+=20;
 			string time=dateTimeNow.ToShortDateString();
@@ -1390,7 +1391,7 @@ namespace OpenPmsDental{
 				new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
 			y+=sizeF.Height;
 			//Patient name
-			string patNameAndBirthdate=_patient.GetNameFLFormal()+" (DOB: "+_patient.Birthdate.ToShortDateString()+")";
+			string patNameAndBirthdate=PerioMeasures.GetNameAndBirthdateForPrint(_patient);
 			sizeF=g.MeasureString(patNameAndBirthdate,font);
 			g.DrawString(patNameAndBirthdate,font,Brushes.Black,new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
 			y+=sizeF.Height;

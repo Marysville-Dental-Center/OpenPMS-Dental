@@ -418,6 +418,13 @@ namespace OpenPmsDentalBusiness{
 			}
 			return birthdate.ToShortDateString();
 		}
+
+		///<summary>The patient's line of the printed Perio Chart: the name, and the birthdate when the patient has one.</summary>
+		public static string GetNameAndBirthdateForPrint(Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			string birthdate=GetBirthdateForPrint(patient.Birthdate);
+			return patient.GetNameFLFormal()+(birthdate=="" ? "" : " (DOB: "+birthdate+")");
+		}
 		#endregion Perio Chart rules (Open Dental 24.4 and 25.2)
 
 		#region Perio Chart rules (Open Dental 26.2)

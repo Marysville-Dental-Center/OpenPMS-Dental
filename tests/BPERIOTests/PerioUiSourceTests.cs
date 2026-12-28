@@ -158,6 +158,18 @@ namespace BPERIOTests {
 			StringAssert.Contains(code,"return PerioMeasures.IsImplantTooth(intTooth,_listProcedures,codeNum => ProcedureCodes.GetProcCode(codeNum));");
 			StringAssert.Contains(code,"_listProcedures=null;","The cached procedures are cleared each time a Perio Chart opens.");
 		}
+
+		///<summary>The patient in the main window can be another one than the chart's.</summary>
+		[TestMethod]
+		public void ThePerioWindows_NeverAskForTheMainWindowsPatient() {
+			foreach(string[] arrayPath in new[] { new[] { "OpenPmsDental","User Controls","ContrPerio.cs" },new[] { "OpenPmsDental","Forms","FormPerio.cs" },
+				new[] { "OpenPmsDental","Forms","FormPerioGraphical.cs" } })
+			{
+				Assert.IsFalse(TestDb.ReadRepoFile(arrayPath).Contains("PatNumCur"),arrayPath[2]);
+			}
+			StringAssert.Contains(TestDb.ReadRepoFile("OpenPmsDental","Forms","FormPerio.cs"),"contrPerio.PatNum=patient.PatNum;");
+			StringAssert.Contains(TestDb.ReadRepoFile("OpenPmsDental","Forms","FormClaimEdit.cs"),"contrPerioGrid.PatNum=patient.PatNum;");
+		}
 		#endregion Implant marker (v24_4-chart-perio-implant-removed)
 
 		#region Birthdate on the Graphical Perio Chart (v25_2-chart-perio-print-birthdate)

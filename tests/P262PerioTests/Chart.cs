@@ -79,8 +79,7 @@ namespace P262PerioTests {
 		///<summary>Creates the grid with the patient's exams and selects one, without loading. The caller sets what to show, then calls LoadData.
 		///</summary>
 		public static ContrPerioDriven Create(int idxExam=-1,bool allowEdit=true) {
-			FormOpenDental.PatNumCur=PAT_NUM;//ContrPerio reads the patient's procedures for the implant marker.
-			ContrPerioDriven contrPerio=new ContrPerioDriven();
+			ContrPerioDriven contrPerio=new ContrPerioDriven { PatNum=PAT_NUM };//It reads the patient's procedures for the implant marker.
 			contrPerio.LayoutManager.Is96dpi=true;
 			contrPerio.Size=new Size(608,685);//as in FormPerio.designer.cs
 			Assert.IsTrue(contrPerio.GetRectangleBoundsShowing().Height>2,"The grid was not laid out.");

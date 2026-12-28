@@ -40,8 +40,7 @@ namespace SpeechReaderTests {
 
 		///<summary>Loads one new exam with these teeth marked skipped, and gives the program's own view of it.</summary>
 		public static ContrPerio.VoiceChart Load(ContrPerio contrPerio,EnumAdvanceSequence enumAdvanceSequence,params int[] skipped) {
-			//The grid reads the patient's procedures for its implant marks; there are none here, and no database to read them from.
-			typeof(ContrPerio).GetField("_listProcedures",BindingFlags.NonPublic|BindingFlags.Static)!.SetValue(null,new List<Procedure>());
+			//Without a patient (PatNum) the grid marks no implants and reads nothing; there is no database here.
 			contrPerio.EnumAdvanceSequence_=enumAdvanceSequence;
 			contrPerio.ThreeAtATime=false;
 			contrPerio.GingMargPlus=false;

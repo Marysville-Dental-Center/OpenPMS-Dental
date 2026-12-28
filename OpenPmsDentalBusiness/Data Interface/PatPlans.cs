@@ -178,6 +178,12 @@ namespace OpenPmsDentalBusiness{
 			return 0;
 		}
 
+		///<summary>True when the patient's plan of that ordinal (GetOrdinal) is pending. Never by its place in the list: a medical plan can come first.</summary>
+		public static bool IsPending(List<PatPlan> listPatPlans,int ordinal) {
+			Meth.NoCheckMiddleTierRole();
+			return listPatPlans.Exists(x => x.Ordinal==ordinal && x.IsPending);
+		}
+
 		///<summary>Will return null if subNum not found in the list.</summary>
 		public static PatPlan GetFromList(List<PatPlan> patPlans,long subNum) {
 			Meth.NoCheckMiddleTierRole();

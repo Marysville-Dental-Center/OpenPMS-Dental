@@ -202,7 +202,7 @@ namespace OpenPmsDental {
 						listPerioMeasures[i].MLvalue,listPerioMeasures[i].Lvalue,listPerioMeasures[i].DLvalue);
 				}
 			}
-			List<Procedure> listProcedures=Procedures.Refresh(FormOpenDental.PatNumCur);
+			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
 			for(int t=1;t<=32;t++){
 				List<Procedure> listProceduresForTooth=listProcedures.FindAll(x => x.ToothNum==t.ToString() && x.ProcStatus.In(ProcStat.C,ProcStat.EC,ProcStat.EO));
 				bool isImplant=false;

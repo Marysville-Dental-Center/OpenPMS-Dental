@@ -789,10 +789,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				subCatPercUCR+=(decimal)treatPlan.ListProcTPs[i].CatPercUCR;
 				totCatPercUCR+=(decimal)treatPlan.ListProcTPs[i].CatPercUCR;
 				row.Dx=treatPlan.ListProcTPs[i].Dx;
-				row.ColorText=Defs.GetColor(DefCat.TxPriorities,treatPlan.ListProcTPs[i].Priority);
-				if(row.ColorText==System.Drawing.Color.White) {
-					row.ColorText=System.Drawing.Color.Black;
-				}
+				row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,treatPlan.ListProcTPs[i].Priority);
 				row.ProvNum=treatPlan.ListProcTPs[i].ProvNum;
 				row.DateTP=treatPlan.ListProcTPs[i].DateTP;
 				row.ClinicNum=treatPlan.ListProcTPs[i].ClinicNum;
@@ -811,10 +808,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 					row.FeeAllowed=subfeeallowed;
 					row.TaxEst=subTaxEst;
 					row.CatPercUCR=subCatPercUCR;
-					row.ColorText=Defs.GetColor(DefCat.TxPriorities,treatPlan.ListProcTPs[i].Priority);
-					if(row.ColorText==System.Drawing.Color.White) {
-						row.ColorText=System.Drawing.Color.Black;
-					}
+					row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,treatPlan.ListProcTPs[i].Priority);
 					row.Bold=true;
 					row.ColorLborder=System.Drawing.Color.Black;
 					rowsMain.Add(row);

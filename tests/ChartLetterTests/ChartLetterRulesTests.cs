@@ -145,5 +145,31 @@ namespace ChartLetterTests {
 			Assert.IsTrue(ChartModules.CompareChartRows(rowLetter,rowSheet)>0);
 			Assert.IsTrue(ChartModules.CompareChartRows(rowLetter,rowLetterLater)<0,"Letters on the same day sort by time.");
 		}
+
+		///<summary>The forms stand together at the end of their day, by time; they stood above everything else of it, with the appointments.</summary>
+		[DataTestMethod]
+		[DataRow("EFormNum")]
+		[DataRow("FormPatNum")]
+		public void CompareChartRows_EFormsAndQuestionnairesAreWithTheSheets(string pkColumn) {
+			DataTable table=MakeProgNotesTable();
+			DateTime date=new DateTime(2025,3,4,10,0,0);
+			foreach(string columnName in new[] { "EFormNum","FormPatNum" }) {
+				if(!table.Columns.Contains(columnName)) {
+					table.Columns.Add(columnName);
+				}
+			}
+			DataRow rowForm=AddRow(table,pkColumn,5,0,date);
+			DataRow rowRx=AddRow(table,"RxNum",9,0,date.AddHours(2));
+			DataRow rowCommlog=AddRow(table,"CommlogNum",9,0,date.AddHours(2));
+			DataRow rowSheetBefore=AddRow(table,"SheetNum",9,0,date.AddHours(-1));
+			DataRow rowSheetAfter=AddRow(table,"SheetNum",10,0,date.AddHours(1));
+			DataRow rowLetter=AddRow(table,null,0,55,date.AddHours(-1));
+			foreach(DataRow rowBefore in new[] { rowRx,rowCommlog,rowSheetBefore }) {
+				Assert.IsTrue(ChartModules.CompareChartRows(rowBefore,rowForm)<0);
+				Assert.IsTrue(ChartModules.CompareChartRows(rowForm,rowBefore)>0);
+			}
+			Assert.IsTrue(ChartModules.CompareChartRows(rowForm,rowSheetAfter)<0);
+			Assert.IsTrue(ChartModules.CompareChartRows(rowForm,rowLetter)<0);
+		}
 	}
 }

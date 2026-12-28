@@ -1073,6 +1073,17 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - The message to a vaccine registry of a refused vaccine no longer asks for a lot number, and a vaccine that was refused or not given has no amount, lot or route in it. The refusal reason "Other" asks for the reason in the note.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 - Screening groups: the patients are listed, and screened one after the other, in the order in which they were added. Before, a new patient could stand in the place of one who was taken off a list.
+- **The perio chart attached to a claim marks the implants of the claim's patient.** With another patient in the main window (a claim opened from a report, a list or a payment, or of another family member) the "i" beside the
+  tooth numbers was that patient's; the readings were right. Look at pictures attached that way to claims that are not sent yet ([port note](../port-notes/READS-CHART.md#63-the-programs-own-bugs)).
+- Perio Chart: the printed chart of a patient without a birth date no longer says "DOB: 1/1/0001".
+- Chart, progress notes: eForms and questionnaires stand with the sheets, at the end of their day. They stood above everything else of it.
+- Chart, progress notes: a lab case whose laboratory is gone is shown, with "(laboratory not found)", and a Canadian lab fee whose procedure was deleted, with "(procedure not found)". Both were left out without a word.
+- Chart, progress notes: the search finds a clinic by its name.
+- Chart, planned appointments: one whose appointment was broken, is unscheduled or completed has that color, whatever its date.
+- Chart, patient information: "(pending)" stands at the insurance that is pending; with a medical plan in the first place it was said of the wrong one. A super family whose head cannot be found no longer stops the Chart.
+- Chart and Family: View DOB and View SS# are in the right-click menu once; they were added again each time the patient was shown.
+- Chart, Treatment Plan and the printed plan: procedures of a priority whose color is white are written in black. They were white on white.
+- Group Note: a lingual Class V shows as L5, and the amount is the whole fee when there are several units, as in the Chart.
 - Screening groups: Save writes only what was changed in the window. Before, it also wrote back what the window had opened with, over what somebody else had saved meanwhile, and it emptied a county or a
   school that is no longer in its list. A group that another computer deleted is named; before, the window closed as if it was saved.
 

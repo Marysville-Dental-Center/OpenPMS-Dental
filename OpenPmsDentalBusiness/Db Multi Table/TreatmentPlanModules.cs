@@ -172,10 +172,7 @@ namespace OpenPmsDentalBusiness {
 				totCatPercUCR+=(decimal)_listProcTPsSelect[i].CatPercUCR;
 				row.Prognosis=_listProcTPsSelect[i].Prognosis; //Prognosis
 				row.Dx=_listProcTPsSelect[i].Dx;
-				row.ColorText=Defs.GetColor(DefCat.TxPriorities,_listProcTPsSelect[i].Priority);
-				if(row.ColorText==System.Drawing.Color.White) {
-					row.ColorText=System.Drawing.Color.Black;
-				}
+				row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,_listProcTPsSelect[i].Priority);
 				row.Tag=_listProcTPsSelect[i].Copy();
 				row.RowType=TpRowType.TpRow;
 				listTpRows.Add(row);
@@ -191,10 +188,7 @@ namespace OpenPmsDentalBusiness {
 					row.FeeAllowed=suballowed;
 					row.TaxEst=subTaxEst;
 					row.CatPercUCR=subCatPercUCR;
-					row.ColorText=Defs.GetColor(DefCat.TxPriorities,_listProcTPsSelect[i].Priority);
-					if(row.ColorText==System.Drawing.Color.White) {
-						row.ColorText=System.Drawing.Color.Black;
-					}
+					row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,_listProcTPsSelect[i].Priority);
 					row.Bold=true;
 					row.ColorLborder=System.Drawing.Color.Black;
 					row.RowType=TpRowType.SubTotal;
@@ -572,10 +566,7 @@ namespace OpenPmsDentalBusiness {
 				row.Pat=pat;
 				row.FeeAllowed=allowed;
 				row.TaxEst=taxAmt;
-				row.ColorText=Defs.GetColor(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
-				if(row.ColorText==System.Drawing.Color.White) {
-					row.ColorText=System.Drawing.Color.Black;
-				}
+				row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
 				Procedure procedure=listProceduresForTPs[i].Copy();
 				long priority=listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==procedure.ProcNum).Priority;
 				row.RowType=TpRowType.TpRow;
@@ -593,10 +584,7 @@ namespace OpenPmsDentalBusiness {
 					row.FeeAllowed=suballowed;
 					row.TaxEst=subTaxAmt;
 					row.CatPercUCR=subCatPercUCR;
-					row.ColorText=Defs.GetColor(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
-					if(row.ColorText==System.Drawing.Color.White) {
-						row.ColorText=System.Drawing.Color.Black;
-					}
+					row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
 					row.Bold=true;
 					row.ColorLborder=System.Drawing.Color.Black;
 					row.RowType=TpRowType.SubTotal;

@@ -2816,6 +2816,7 @@ namespace OpenPmsDental{
 			ContrPerio contrPerioGrid=new ContrPerio();
 			contrPerioGrid.BackColor = System.Drawing.SystemColors.Window;
 			contrPerioGrid.Size = new System.Drawing.Size(602,665+3*13);//+3*13: the three auto Att Ging rows (24.4)
+			contrPerioGrid.PatNum=patient.PatNum;
 			contrPerioGrid.ListPerioExams=PerioExams.Refresh(patient.PatNum);
 			contrPerioGrid.ListPerioMeasures=PerioMeasures.GetForPatient(patient.PatNum);
 			contrPerioGrid.IdxExamSelected=contrPerioGrid.ListPerioExams.Count-1;

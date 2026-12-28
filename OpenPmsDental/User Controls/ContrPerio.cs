@@ -87,8 +87,9 @@ namespace OpenPmsDental
 		private string _gingMarginTerm;
 		///<summary>The index in PerioExams.List of the currently selected exam.</summary>
 		private int _idxExamSelected;
-		///<summary>Used to determine if a tooth had an implant proc.</summary>
-		private static List<Procedure> _listProcedures=null;
+		///<summary>PatNum's procedures: which teeth have an implant. Null until they are first asked for.</summary>
+		private List<Procedure> _listProcedures=null;
+		private long _patNum;
 		///<summary>Valid values 1-32 int. Applies only to the current exam. Loaded from the db durring LoadData().</summary>
 		private List<int> _listSkippedTeeth;
 		///<summary>the offset when there are more rows than will display. Value is set at the same time as SelectedExam. So usually 0. Otherwise 1,2,3 or....</summary>
@@ -139,8 +140,6 @@ namespace OpenPmsDental
 		#region Constructor
 		///<summary></summary>
 		public ContrPerio(){
-			//Clearing these cached items from the last instance in case something changed.
-			_listProcedures=null;
 			//InitializeComponent();// This call is required by the Windows.Forms Form Designer.
 			DoubleBuffered=true;
 			//UI-2a-1 (docs/specs/ui-refresh-plan.md, sections 5.1 and 5.2, UQ-6): the perio chart draws with Font and is content, so it pins the font
@@ -508,11 +507,28 @@ namespace OpenPmsDental
 			return PerioMeasures.HasHyperplasia(listGingMarginTexts);
 		}
 
+		///<summary>The patient of the exams shown, whose implants are marked. Whoever makes the chart sets it: the patient in the main window can be
+		///another one (a claim opened from a report). 0 (nobody) marks none.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public long PatNum {
+			get {
+				return _patNum;
+			}
+			set {
+				_patNum=value;
+				_listProcedures=null;
+			}
+		}
+
 		///<summary>Returns true if the tooth has an implant that has not been removed. An implant procedure whose graphics are hidden counts as
 		///removed (Open Dental 24.4), so the tooth gets no "i" marker and is treated as missing again.</summary>
-		public static bool IsImplant(int intTooth) {
-			if(_listProcedures==null) {//Not initialized yet. Cleared each time a Perio Chart opens, so a removal made since then is seen.
-				_listProcedures=Procedures.Refresh(FormOpenDental.PatNumCur);
+		public bool IsImplant(int intTooth) {
+			if(_patNum==0) {
+				return false;
+			}
+			if(_listProcedures==null) {//Not initialized yet. Each Perio Chart that opens has its own, so a removal made since the last one is seen.
+				_listProcedures=Procedures.Refresh(_patNum);
 			}
 			return PerioMeasures.IsImplantTooth(intTooth,_listProcedures,codeNum => ProcedureCodes.GetProcCode(codeNum));
 		}

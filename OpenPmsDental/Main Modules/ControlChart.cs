@@ -4328,7 +4328,7 @@ namespace OpenPmsDental {
 						if(ordinal>0) {
 							InsSub insSub=InsSubs.GetSub(PatPlans.GetInsSubNum(Pd.ListPatPlans,ordinal),Pd.ListInsSubs);
 							name=InsPlans.GetCarrierName(insSub.PlanNum,Pd.ListInsPlans);
-							if(Pd.ListPatPlans[0].IsPending) {
+							if(PatPlans.IsPending(Pd.ListPatPlans,ordinal)) {
 								name+=Lan.g("TableChartPtInfo"," (pending)");
 							}
 							row.Cells.Add(name);
@@ -4436,7 +4436,7 @@ namespace OpenPmsDental {
 						if(ordinal>0) {
 							InsSub insSub=InsSubs.GetSub(PatPlans.GetInsSubNum(Pd.ListPatPlans,ordinal),Pd.ListInsSubs);
 							name=InsPlans.GetCarrierName(insSub.PlanNum,Pd.ListInsPlans);
-							if(Pd.ListPatPlans[1].IsPending) {
+							if(PatPlans.IsPending(Pd.ListPatPlans,ordinal)) {
 								name+=Lan.g("TableChartPtInfo"," (pending)");
 							}
 							row.Cells.Add(name);
@@ -4465,7 +4465,11 @@ namespace OpenPmsDental {
 						if(Pd.Patient.SuperFamily==0) {
 							continue;//don't add empty row
 						}
-						row.Cells.Add(Pd.PatientSuperFamHead.GetNameLF()+" ("+Pd.PatientSuperFamHead.PatNum+")");
+						Patient patientSuperHead=Pd.PatientSuperFamHead;
+						if(patientSuperHead==null || patientSuperHead.PatNum!=Pd.Patient.SuperFamily) {//Loaded by the guarantor's super family, which can differ.
+							patientSuperHead=Patients.GetPat(Pd.Patient.SuperFamily);
+						}
+						row.Cells.Add((patientSuperHead==null ? Lan.g("TableChartPtInfo","Not found") : patientSuperHead.GetNameLF())+" ("+Pd.Patient.SuperFamily+")");
 						break;
 					#endregion Super Head
 					#region Tobacco Use (Patient Smoking Status)
@@ -5132,19 +5136,7 @@ namespace OpenPmsDental {
 				}
 				if(PrefC.GetBool(PrefName.PatientDOBMasked)) {
 					//Add "View DOB" right click option, MenuItemPopupUnmaskDOB will show and hide it as needed.
-					if(gridPtInfo.ContextMenuStrip==null || !gridPtInfo.DoAddGridItemsToContextMenuStrip) {//Also the grid's own strip, made by a right click on the empty grid (lead fix at S3a-M2's merge)
-						gridPtInfo.ContextMenuStrip=new ContextMenuStrip();
-						gridPtInfo.DoAddGridItemsToContextMenuStrip=true;//ODGrid will automatically attach the defaut Popups
-					}
-					ContextMenuStrip contextMenu=gridPtInfo.ContextMenuStrip;
-					ToolStripMenuItem menuItemUnmaskDOB=new ToolStripMenuItem();
-					menuItemUnmaskDOB.Enabled=false;
-					menuItemUnmaskDOB.Visible=false;
-					menuItemUnmaskDOB.Name="ViewDOB";
-					menuItemUnmaskDOB.Text="View DOB";
-					menuItemUnmaskDOB.Click+=new System.EventHandler(this.MenuItemUnmaskDOB_Click);
-					contextMenu.Items.Add(menuItemUnmaskDOB);
-					contextMenu.Opening+=MenuItemPopupUnmaskDOB;
+					GridMenuL.AddItemOnce(gridPtInfo,"ViewDOB","View DOB",MenuItemUnmaskDOB_Click,MenuItemPopupUnmaskDOB);
 				}
 			}
 			if(!UsingEcwTightOrFull() && isClinicRefresh) {
@@ -6632,10 +6624,7 @@ namespace OpenPmsDental {
 					if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && listProceduresForTP[j].ProcNumLab!=0) {//for canada lab fees
 							tpRow.Description=$"^ ^ {descript}";
 					}
-					tpRow.ColorText=Defs.GetColor(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTP[j].ProcNum).Priority);
-					if(tpRow.ColorText==System.Drawing.Color.White) {
-						tpRow.ColorText=System.Drawing.Color.Black;
-					}
+					tpRow.ColorText=Defs.GetColorForText(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTP[j].ProcNum).Priority);
 					Procedure procedure=listProceduresForTP[j];
 					ProcTP procTP=new ProcTP();//dummy ProcTP for local list listProcTPsCur, used as the tag on this TP grid row
 					procTP.PatNum=Pd.PatNum;
@@ -9877,23 +9866,15 @@ namespace OpenPmsDental {
 		#region Methods - Private - Tab Show
 		///<summary>Searches the given row at the given column for any matching search terms in searchInput. If a match is found, the search term is removed from searchInput.</summary>
 		private void CheckForSearchMatch(string columnName,DataRow dataRow,ref List<string> listSearchInputs,bool isClinicDesc=false,bool isClinicAbbr=false) {
-			for(int i=listSearchInputs.Count-1;i>=0;--i) {
-				if(isClinicAbbr) {
-					if(Clinics.GetAbbr(PIn.Long((dataRow["ClinicNum"].ToString().ToLower()))).Contains(listSearchInputs[i])) {
-						listSearchInputs.RemoveAt(i);
-					}
-					continue;
-				}
-				if(isClinicDesc) {
-					if(Clinics.GetDesc(PIn.Long((dataRow["ClinicNum"].ToString().ToLower()))).Contains(listSearchInputs[i])) {
-						listSearchInputs.RemoveAt(i);
-					}
-					continue;
-				}
-				if((dataRow[columnName].ToString().ToLower()).Contains(listSearchInputs[i])) {
-					listSearchInputs.RemoveAt(i);
-				}
+			string text=dataRow[columnName].ToString();
+			if(isClinicAbbr) {
+				text=Clinics.GetAbbr(PIn.Long(text));
 			}
+			else if(isClinicDesc) {
+				text=Clinics.GetDesc(PIn.Long(text));
+			}
+			text=text.ToLower();//The search terms are in lower case.
+			listSearchInputs.RemoveAll(x => text.Contains(x));
 		}
 
 		///<summary>Searchs the progress notes for the entered search text.</summary>

@@ -191,6 +191,15 @@ namespace BPERIOTests {
 			Assert.AreEqual("",PerioMeasures.GetBirthdateForPrint(new DateTime(1879,12,31)));
 			Assert.AreNotEqual("",PerioMeasures.GetBirthdateForPrint(new DateTime(1880,1,1)));
 		}
+
+		///<summary>The printed Perio Chart said "DOB: 1/1/0001" for a patient without a birthdate.</summary>
+		[TestMethod]
+		public void PrintedChart_NoBirthdate_OnlyTheName() {
+			Patient patient=new Patient { FName="Jane",LName="Sample" };
+			Assert.AreEqual(patient.GetNameFLFormal(),PerioMeasures.GetNameAndBirthdateForPrint(patient));
+			patient.Birthdate=new DateTime(1985,3,14);
+			Assert.AreEqual(patient.GetNameFLFormal()+" (DOB: "+patient.Birthdate.ToShortDateString()+")",PerioMeasures.GetNameAndBirthdateForPrint(patient));
+		}
 		#endregion Birthdate on the Graphical Perio Chart (v25_2-chart-perio-print-birthdate)
 	}
 }

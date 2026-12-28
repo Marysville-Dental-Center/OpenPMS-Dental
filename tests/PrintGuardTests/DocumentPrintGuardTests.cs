@@ -114,9 +114,8 @@ namespace PrintGuardTests {
 			//window, moved by that window's LayoutManager), and FormPerio.DrawPrintPage, as pd2_PrintPage calls it, with the index colors and the red
 			//thresholds FormPerio_Load gives the window and a fixed print date, so the page is the same on every run.
 			Guard.AssertSameWithUi2bFonts("PerioChart_Print",() => {
-				FormOpenDental.PatNumCur=patNum;//the implant marker reads the patient's procedures
 				Patient patient=Patients.GetPat(patNum);
-				ContrPerio contrPerio=new ContrPerio();
+				ContrPerio contrPerio=new ContrPerio { PatNum=patNum };//the implant marker reads the patient's procedures
 				using(HostFormOD hostFormOD=new HostFormOD(contrPerio)) {//disposes the chart with the window
 					contrPerio.ListPerioExams=PerioExams.Refresh(patNum);
 					contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(patNum);
@@ -135,7 +134,6 @@ namespace PrintGuardTests {
 			},PrintGuardDb.Begin);
 			//FormClaimEdit's Perio Chart attachment, through the program's own method.
 			Guard.AssertSameWithUi2bFonts("PerioChart_ClaimAttachment",() => {
-				FormOpenDental.PatNumCur=patNum;
 				Patient patient=Patients.GetPat(patNum);
 				using(HostFormOD hostFormOD=new HostFormOD())
 				using(Bitmap bitmap=FormClaimEdit.GetPerioAttachmentBitmap(patient,hostFormOD.GetLayoutManager())) {

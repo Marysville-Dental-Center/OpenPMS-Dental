@@ -75,7 +75,7 @@ They are fixed with the move, each a deviation with its test, since one release 
 | D1 | The social security number is masked by the practice's setting only: a user without `PatientSSNView` sees it. The birth date asks both. **A changed right** | `ControlFamily.FillPatientData`, `FrmPatientSelect` |
 | D2 | A discount plan that insurance replaced is dropped by the data from before the read: the message comes when staff leave or refresh the patient, and until then the screen shows both | `ControlFamily.RefreshModuleData` |
 | D3 | The guardians begin with a comma when the first row is no guardian | `ControlFamily.FillPatientData` |
-| D4 | The menu items View SS# and View DOB, and their handlers, are added again at every refresh | `ControlFamily.FillPatientData` |
+| D4 | The menu items View SS# and View DOB, and their handlers, are added again at every refresh. **Fixed ahead of the move** with the Chart's ([READS-CHART](READS-CHART.md), D9) | `ControlFamily.FillPatientData` |
 | D5 | A patient field in the super family's list whose definition is gone would stop the screen: no check for null. Read in the code, not tried | `ControlFamily.GetCellTextSuperFamPatField` |
 
 ## Slow today, or read twice

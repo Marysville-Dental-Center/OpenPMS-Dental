@@ -13,6 +13,8 @@ using Newtonsoft.Json;
 namespace OpenPmsDentalBusiness {
 	public class ChartModules {
 		private static DataTable rawApt;
+		///<summary>Before the description of a lab fee: it belongs to the procedure above it.</summary>
+		private const string LAB_FEE_MARK="^ ^ ";
 
 		///<summary>Returns a DataTable with the contents of the progress notes grid.</summary>
 		public static DataTable GetProgNotes(long patNum,bool isAuditMode,ChartModuleFilters componentsToLoad=null) {
@@ -353,7 +355,7 @@ namespace OpenPmsDentalBusiness {
 						rows.Add(row);
 					}
 					else {
-						row["description"]="^ ^ "+row["description"].ToString();
+						row["description"]=LAB_FEE_MARK+row["description"].ToString();
 						labRows.Add(row);//these will be added in the loop at the end
 					}
 					row["WebChatSessionNum"]=0;
@@ -643,9 +645,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(componentsToLoad.ShowLabCases) {
 				#region LabCase
-				command="SELECT labcase.*,Description,Phone FROM labcase,laboratory "
-				+"WHERE labcase.LaboratoryNum=laboratory.LaboratoryNum "
-				+"AND PatNum="+POut.Long(patNum)
+				command="SELECT labcase.*,laboratory.LaboratoryNum LaboratoryNumFound,Description,Phone FROM labcase "
+				+"LEFT JOIN laboratory ON labcase.LaboratoryNum=laboratory.LaboratoryNum "
+				+"WHERE PatNum="+POut.Long(patNum)
 				+" ORDER BY DateTimeCreated";
 				DataTable rawLab=dcon.GetTable(command);
 				DateTime duedate;
@@ -664,8 +666,13 @@ namespace OpenPmsDentalBusiness {
 					row["commType"]="";
 					row["dateEntryC"]="";
 					row["dateTP"]="";
-					row["description"]=Lans.g("ChartModule","LabCase - ")+rawLab.Rows[i]["Description"].ToString()+" "
-					+rawLab.Rows[i]["Phone"].ToString();
+					row["description"]=Lans.g("ChartModule","LabCase - ");
+					if(PIn.Long(rawLab.Rows[i]["LaboratoryNumFound"].ToString())==0) {
+						row["description"]+=Lans.g("ChartModule","(laboratory not found)");
+					}
+					else {
+						row["description"]+=rawLab.Rows[i]["Description"].ToString()+" "+rawLab.Rows[i]["Phone"].ToString();
+					}
 					if(PIn.Date(rawLab.Rows[i]["DateTimeDue"].ToString()).Year>1880) {
 						duedate=PIn.DateT(rawLab.Rows[i]["DateTimeDue"].ToString());
 						row["description"]+="\r\n"+Lans.g("ChartModule","Due")+" "+duedate.ToString("ddd")+" "
@@ -1323,6 +1330,13 @@ namespace OpenPmsDentalBusiness {
 				#endregion chart letters
 			}
 			#region Sorting
+			//A lab fee whose procedure is not in the list (deleted) is a row of its own, at its date, and says so.
+			HashSet<string> hashSetProcNums=rows.Select(x => x["ProcNum"].ToString()).ToHashSet();
+			foreach(DataRow labRow in labRows.FindAll(x => !hashSetProcNums.Contains(x["ProcNumLab"].ToString()))) {
+				labRow["description"]=labRow["description"].ToString().Substring(LAB_FEE_MARK.Length)+" "+Lans.g("ChartModule","(procedure not found)");
+				rows.Add(labRow);
+				labRows.Remove(labRow);
+			}
 			if(componentsToLoad.UseMobileOrder) {
 				rows.Sort(CompareChartRowsMobile);
 			}
@@ -1459,7 +1473,6 @@ namespace OpenPmsDentalBusiness {
 			DataRow aptRow;
 			int itemOrder=1;
 			DateTime dateSched;
-			ApptStatus aptStatus;
 			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ProgNoteColors);
 			command="SELECT AptNum FROM appointment WHERE PatNum="+POut.Long(patNum)+" AND AptStatus="+POut.Int((int)ApptStatus.Planned);
 			List<long> listAptNumsPlanned=Db.GetListLong(command);
@@ -1491,7 +1504,6 @@ namespace OpenPmsDentalBusiness {
 				if(appointmentLinkToPlanned!=null) {
 					dateSched=appointmentLinkToPlanned.AptDateTime;
 				}
-				aptStatus=ApptStatus.None;
 				List<Procedure> listProceduresPlannedAppt=Procedures.GetProcsOneApt(aptNum,listProcedures,true);
 				row["AptNum"]=aptNum;
 				row["minutes"]=(aptRow["Pattern"].ToString().Length*5).ToString();
@@ -1510,34 +1522,14 @@ namespace OpenPmsDentalBusiness {
 					row["dateSched"]=dateSched.ToShortDateString();
 				}
 				//Colors----------------------------------------------------------------------------
-				//change color if completed, broken, or unscheduled no matter the date
-				if(aptStatus==ApptStatus.Broken || aptStatus==ApptStatus.UnschedList) {
-					row["colorBackG"]=listDefs[15].ItemColor.ToArgb().ToString();
-					row["colorText"]=listDefs[14].ItemColor.ToArgb().ToString();
-				}
-				else if(aptStatus==ApptStatus.Complete) {
-					row["colorBackG"]=listDefs[11].ItemColor.ToArgb().ToString();
-					row["colorText"]=listDefs[10].ItemColor.ToArgb().ToString();
-				}
-				else if(aptStatus==ApptStatus.Scheduled && dateSched.Date!=DateTime.Today.Date) {
-					row["colorBackG"]=listDefs[13].ItemColor.ToArgb().ToString();
-					row["colorText"]=listDefs[12].ItemColor.ToArgb().ToString();
-				}
-				else if(dateSched.Date<DateTime.Today && dateSched!=DateTime.MinValue) {//Past
-					row["colorBackG"]=listDefs[11].ItemColor.ToArgb().ToString();
-					row["colorText"]=listDefs[10].ItemColor.ToArgb().ToString();
-				}
-				else if(dateSched.Date == DateTime.Today.Date) { //Today
-					row["colorBackG"]=listDefs[9].ItemColor.ToArgb().ToString();
-					row["colorText"]=listDefs[8].ItemColor.ToArgb().ToString();
-				}
-				else if(dateSched.Date > DateTime.Today) { //Future
-					row["colorBackG"]=listDefs[13].ItemColor.ToArgb().ToString();
-					row["colorText"]=listDefs[12].ItemColor.ToArgb().ToString();
-				}
-				else {
+				int idxColorBackG=GetPlannedApptColorIdx(appointmentLinkToPlanned?.AptStatus??ApptStatus.None,dateSched,DateTime.Today);
+				if(idxColorBackG==-1) {
 					row["colorBackG"]=Color.White.ToArgb().ToString();
 					row["colorText"]=Color.Black.ToArgb().ToString();
+				}
+				else {
+					row["colorBackG"]=listDefs[idxColorBackG].ItemColor.ToArgb().ToString();
+					row["colorText"]=listDefs[idxColorBackG-1].ItemColor.ToArgb().ToString();//each background's text color is the one before it
 				}
 				//end of colors------------------------------------------------------------------------------
 				rows.Add(row);
@@ -1547,6 +1539,29 @@ namespace OpenPmsDentalBusiness {
 				table.Rows.Add(rows[i]);
 			}
 			return table;
+		}
+
+		///<summary>The background color of a planned appointment, as an index of the definitions ProgNoteColors: by the appointment that was made from
+		///it, as the progress notes color that one. Broken, unscheduled and completed ones have their colors whatever the date; else the date decides.
+		///-1 when nothing was made from it.</summary>
+		public static int GetPlannedApptColorIdx(ApptStatus aptStatusLinked,DateTime dateSched,DateTime dateToday) {
+			Meth.NoCheckMiddleTierRole();
+			if(aptStatusLinked==ApptStatus.Broken || aptStatusLinked==ApptStatus.UnschedList) {
+				return 15;
+			}
+			if(aptStatusLinked==ApptStatus.Complete) {
+				return 11;
+			}
+			if(dateSched==DateTime.MinValue) {
+				return -1;
+			}
+			if(dateSched.Date<dateToday) {//Past
+				return 11;
+			}
+			if(dateSched.Date==dateToday) {
+				return 9;
+			}
+			return 13;//Future
 		}
 
 		///<summary>Creates a DataTable for Patient Info similar to ControlChart.FillPtGrid(). Uses the default fields.</summary>
@@ -1936,71 +1951,44 @@ namespace OpenPmsDentalBusiness {
 			return CompareChartRows(x,y);
 		}
 
+		///<summary>The place of a row's kind within its day: appointments, procedures, commlogs with web chats and tasks (sorted by time together),
+		///e-mails, lab cases, prescriptions, the forms (sheets, eForms and questionnaires, by time together), then chart letters.</summary>
+		private static int GetChartRowOrder(DataRow row) {
+			bool hasKey(string columnName) {
+				return row.Table.Columns.Contains(columnName) && row[columnName].ToString()!="0" && row[columnName].ToString()!="";
+			}
+			if(hasKey("AptNum")) {
+				return 0;
+			}
+			if(hasKey("ProcNum")) {
+				return 1;
+			}
+			if(hasKey("CommlogNum") || hasKey("WebChatSessionNum") || hasKey("TaskNum")) {
+				return 2;
+			}
+			if(hasKey("EmailMessageNum")) {
+				return 3;
+			}
+			if(hasKey("LabCaseNum")) {
+				return 4;
+			}
+			if(hasKey("RxNum")) {
+				return 5;
+			}
+			if(hasKey("SheetNum") || hasKey("EFormNum") || hasKey("FormPatNum")) {
+				return 6;
+			}
+			if(hasKey("DocNum")) {
+				return 7;
+			}
+			return 0;
+		}
+
 		///<summary>The supplied DataRows must include the following columns: ProcNum,ProcDate,Priority,ToothRange,ToothNum,ProcCode. This sorts all objects in Chart module based on their dates, times, priority, and toothnum.  For time comparisons, procs are not included.  But if other types such as comm have a time component in ProcDate, then they will be sorted by time as well.</summary>
 		public static int CompareChartRows(DataRow x,DataRow y) {
-			//Sort by Type. Types are: Appointments, Procedures, CommLog, Tasks, Email, Lab Cases, Rx, Sheets.----------------------------------------------------
-			int xInd=0;
-			if(x["AptNum"].ToString()!="0") {
-				xInd=0;
-			}
-			else if(x["ProcNum"].ToString()!="0") {
-				xInd=1;
-			}
-			else if(x["CommlogNum"].ToString()!="0") {
-				xInd=2;//commlogs, web chats and tasks are intermingled and sorted by time
-			}
-			else if(x["WebChatSessionNum"].ToString()!="0") {
-				xInd=2;//commlogs, web chats and tasks are intermingled and sorted by time
-			}
-			else if(x["TaskNum"].ToString()!="0") {
-				xInd=2;//commlogs, web chats and tasks are intermingled and sorted by time
-			}
-			else if(x["EmailMessageNum"].ToString()!="0") {
-				xInd=3;
-			}
-			else if(x["LabCaseNum"].ToString()!="0") {
-				xInd=4;
-			}
-			else if(x["RxNum"].ToString()!="0") {
-				xInd=5;
-			}
-			else if(x["SheetNum"].ToString()!="0") {
-				xInd=6;
-			}
-			else if(x.Table.Columns.Contains("DocNum") && x["DocNum"].ToString()!="0" && x["DocNum"].ToString()!="") {
-				xInd=7;//chart letters
-			}
-			int yInd=0;
-			if(y["AptNum"].ToString()!="0") {
-				yInd=0;
-			}
-			else if(y["ProcNum"].ToString()!="0") {
-				yInd=1;
-			}
-			else if(y["CommlogNum"].ToString()!="0") {
-				yInd=2;//commlogs, web chats and tasks are intermingled and sorted by time
-			}
-			else if(y["WebChatSessionNum"].ToString()!="0") {
-				yInd=2;//commlogs, web chats and tasks are intermingled and sorted by time
-			}
-			else if(y["TaskNum"].ToString()!="0") {
-				yInd=2;//commlogs, web chats and tasks are intermingled and sorted by time
-			}
-			else if(y["EmailMessageNum"].ToString()!="0") {
-				yInd=3;
-			}
-			else if(y["LabCaseNum"].ToString()!="0") {
-				yInd=4;
-			}
-			else if(y["RxNum"].ToString()!="0") {
-				yInd=5;
-			}
-			else if(y["SheetNum"].ToString()!="0") {
-				yInd=6;
-			}
-			else if(y.Table.Columns.Contains("DocNum") && y["DocNum"].ToString()!="0" && y["DocNum"].ToString()!="") {
-				yInd=7;//chart letters
-			}
+			//Sort by Type.---------------------------------------------------------------------------------------------------------------------------------------
+			int xInd=GetChartRowOrder(x);
+			int yInd=GetChartRowOrder(y);
 			if(xInd!=yInd) {
 				return xInd.CompareTo(yInd);
 			}//End sort by type------------------------------------------------------------------------------------------------------------------------------------

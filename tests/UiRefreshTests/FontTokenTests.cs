@@ -634,8 +634,7 @@ namespace UiRefreshTests {
 					hostFormOD.GetLayoutManager().Add(contrPerio,hostFormOD.PanelClient);
 					Assert.AreEqual("Microsoft Sans Serif",contrPerio.Font.Name,"ContrPerio pins its font.");
 				}
-				//No procedures: IsImplant reads this list (cleared by the constructor) instead of the database.
-				typeof(ContrPerio).GetField("_listProcedures",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,new List<Procedure>());
+				//Without a patient (PatNum) the chart marks no implants and reads nothing from the database.
 				PerioExam perioExam=new PerioExam { PerioExamNum=1,PatNum=1,ExamDate=new DateTime(2026,1,5),DateTMeasureEdit=new DateTime(2026,1,5,8,30,0) };
 				contrPerio.ListPerioExams=new List<PerioExam> { perioExam };
 				contrPerio.ListPerioMeasures=new List<PerioMeasure> {

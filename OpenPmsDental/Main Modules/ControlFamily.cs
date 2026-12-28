@@ -750,39 +750,13 @@ namespace OpenPmsDental{
 			}
 			if(PrefC.GetBool(PrefName.PatientSSNMasked)) {
 				//Add "View SS#" right click option, MenuItemPopupUnmaskSSN will show and hide it as needed.
-				if(gridPat.ContextMenuStrip==null || !gridPat.DoAddGridItemsToContextMenuStrip) {//Also the grid's own strip, made by a right click on the empty grid (lead fix at S3a-M2's merge)
-					gridPat.ContextMenuStrip=new ContextMenuStrip();
-					gridPat.DoAddGridItemsToContextMenuStrip=true;//ODGrid will automatically attach the defaut Popups
-				}
-				ContextMenuStrip contextMenu=gridPat.ContextMenuStrip;
-				ToolStripMenuItem menuItemUnmaskSSN=new ToolStripMenuItem();
-				menuItemUnmaskSSN.Enabled=false;
-				menuItemUnmaskSSN.Visible=false;
-				menuItemUnmaskSSN.Name="ViewSS#";
-				menuItemUnmaskSSN.Text="View SS#";
-				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-					menuItemUnmaskSSN.Text="View SIN";
-				}
-				menuItemUnmaskSSN.Click+= new System.EventHandler(this.MenuItemUnmaskSSN_Click);
-				contextMenu.Items.Add(menuItemUnmaskSSN);
-				contextMenu.Opening+=MenuItemPopupUnmaskSSN;
+				string textMenu=CultureInfo.CurrentCulture.Name.EndsWith("CA") ? "View SIN" : "View SS#";//Canadian. en-CA or fr-CA
+				GridMenuL.AddItemOnce(gridPat,"ViewSS#",textMenu,MenuItemUnmaskSSN_Click,MenuItemPopupUnmaskSSN);
 			}
 			AddWorkflowHistoryMenuItem();
 			if(PrefC.GetBool(PrefName.PatientDOBMasked)) {
 				//Add "View DOB" right click option, MenuItemPopupUnmaskDOB will show and hide it as needed.
-				if(gridPat.ContextMenuStrip==null || !gridPat.DoAddGridItemsToContextMenuStrip) {//Also the grid's own strip, made by a right click on the empty grid (lead fix at S3a-M2's merge)
-					gridPat.ContextMenuStrip=new ContextMenuStrip();
-					gridPat.DoAddGridItemsToContextMenuStrip=true;//ODGrid will automatically attach the defaut Popups
-				}
-				ContextMenuStrip contextMenu=gridPat.ContextMenuStrip;
-				ToolStripMenuItem menuItemUnmaskDOB=new ToolStripMenuItem();
-				menuItemUnmaskDOB.Enabled=false;
-				menuItemUnmaskDOB.Visible=false;
-				menuItemUnmaskDOB.Name="ViewDOB";
-				menuItemUnmaskDOB.Text="View DOB";
-				menuItemUnmaskDOB.Click+= new System.EventHandler(this.MenuItemUnmaskDOB_Click);
-				contextMenu.Items.Add(menuItemUnmaskDOB);
-				contextMenu.Opening+=MenuItemPopupUnmaskDOB;
+				GridMenuL.AddItemOnce(gridPat,"ViewDOB","View DOB",MenuItemUnmaskDOB_Click,MenuItemPopupUnmaskDOB);
 			}
 			gridPat.BeginUpdate();
 			gridPat.Columns.Clear();

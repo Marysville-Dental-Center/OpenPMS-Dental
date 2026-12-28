@@ -44,7 +44,6 @@ namespace OpenPmsDental{
 		private string _keyDataSignature2Read;
 		private PatField[] _patFieldArray;
 		private Patient _patient;
-		private Family _family;
 		///<summary>Used when making an Rx.  Only used when the Rx button is pushed when Orion is enabled.</summary>
 		public static bool IsOpen;
 		///<summary>Used when making an Rx.  Only used when the Rx button is pushed when Orion is enabled.</summary>
@@ -114,7 +113,6 @@ namespace OpenPmsDental{
 			_isStartingUp=true;
 			//ProcList gets set in ContrChart where this form is created.
 			_patient=Patients.GetPat(ProcedureGroup.PatNum);
-			_family=Patients.GetFamily(ProcedureGroup.PatNum);
 			//25.4: remember the newest note, to find a newer one saved by somebody else before this window saves (Procedure Note Merge).
 			_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum);
 			_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
@@ -288,7 +286,7 @@ namespace OpenPmsDental{
 							row.Cells.Add(Tooth.Display(ListProcedures[i].ToothNum));
 							break;
 						case "Surf":
-							row.Cells.Add(ListProcedures[i].Surf);
+							row.Cells.Add(GetSurfDisplay(ListProcedures[i]));
 							break;
 						case "Description":
 							row.Cells.Add(ProcedureCodes.GetLaymanTerm(ListProcedures[i].CodeNum));
@@ -305,7 +303,7 @@ namespace OpenPmsDental{
 							row.Cells.Add(Providers.GetAbbr(ListProcedures[i].ProvNum));
 							break;
 						case "Amount":
-							row.Cells.Add(ListProcedures[i].ProcFee.ToStringNetFx("F"));
+							row.Cells.Add(ListProcedures[i].ProcFeeTotal.ToStringNetFx("F"));//all units, as in the Chart
 							break;
 						case "Proc Code":
 							row.Cells.Add(ProcedureCodes.GetStringProcCode(ListProcedures[i].CodeNum));
@@ -331,6 +329,14 @@ namespace OpenPmsDental{
 				gridProc.ListGridRows.Add(row);
 			}
 			gridProc.EndUpdate();
+		}
+
+		///<summary>The surfaces as the Chart shows them: L5 and B5, and a sextant in the practice's numbering.</summary>
+		private static string GetSurfDisplay(Procedure procedure) {
+			if(ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea==TreatmentArea.Sextant) {
+				return Tooth.GetSextant(procedure.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
+			}
+			return ProcLingualClassVs.SurfToDisplay(procedure);
 		}
 
 		///<summary>25.1: attaches procedures picked from the patient's chart. Any status, date or provider is allowed. Group notes, locked procedures and

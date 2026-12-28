@@ -40,8 +40,7 @@ namespace BPERIOTests {
 		///<summary>Creates the grid at 96 dpi with the patient's exams, selects one (the latest by default) and loads it, as FormPerio.FillGrid does.
 		///</summary>
 		private static ContrPerio LoadChart(int idxExam=-1,bool showCurrentOnly=true,Size? sizeControl=null) {
-			FormOpenDental.PatNumCur=PAT_NUM;//ContrPerio reads the patient's procedures for the implant marker.
-			ContrPerio contrPerio=new ContrPerio();
+			ContrPerio contrPerio=new ContrPerio { PatNum=PAT_NUM };//It reads the patient's procedures for the implant marker.
 			contrPerio.LayoutManager.Is96dpi=true;
 			contrPerio.Size=sizeControl??new Size(608,685);//default as in FormPerio.designer.cs
 			Assert.IsTrue(contrPerio.GetRectangleBoundsShowing().Height>2,"The grid was not laid out.");
@@ -263,8 +262,7 @@ namespace BPERIOTests {
 			foreach((float scale,string suffix) in new[] { (1f,"100"),(1.5f,"150") }) {
 				foreach(bool isFit in new[] { false,true }) {
 					Size sizeRoom=isFit ? new Size((int)(1289*scale),(int)(947*scale)) : new Size((int)(608*scale),(int)(685*scale));
-					FormOpenDental.PatNumCur=PAT_NUM;
-					using ContrPerio contrPerio=new ContrPerio();
+					using ContrPerio contrPerio=new ContrPerio { PatNum=PAT_NUM };
 					contrPerio.LayoutManager.Is96dpi=scale==1f;
 					contrPerio.LayoutManager.ZoomTest=scale==1f ? 0 : (int)Math.Round(scale*100);//a zoom, as the zoom setting: 150
 					contrPerio.Font=new Font("Microsoft Sans Serif",8.25f*scale);
@@ -503,14 +501,14 @@ namespace BPERIOTests {
 		#endregion Recession term (v24_4-chart-perio-recession-term)
 
 		#region Implant marker (v24_4-chart-perio-implant-removed)
-		private static long InsertImplantProc(int intTooth,ProcStat procStat,bool hideGraphics) {
+		private static long InsertImplantProc(int intTooth,ProcStat procStat,bool hideGraphics,long patNum=PAT_NUM) {
 			long codeNum=TestDb.GetLong("SELECT COALESCE(MAX(CodeNum),0) FROM procedurecode WHERE ProcCode='Z9001'");
 			if(codeNum==0) {
 				codeNum=OpenPmsDentalBusiness.Crud.ProcedureCodeCrud.Insert(new ProcedureCode { ProcCode="Z9001",Descript="Synthetic implant body",
 					AbbrDesc="SynImpl",PaintType=ToothPaintingType.Implant });
 				ProcedureCodes.RefreshCache();
 			}
-			return OpenPmsDentalBusiness.Crud.ProcedureCrud.Insert(new Procedure { PatNum=PAT_NUM,CodeNum=codeNum,ToothNum=intTooth.ToString(),
+			return OpenPmsDentalBusiness.Crud.ProcedureCrud.Insert(new Procedure { PatNum=patNum,CodeNum=codeNum,ToothNum=intTooth.ToString(),
 				ProcStatus=procStat,HideGraphics=hideGraphics,ProcDate=DateTime.Today });
 		}
 
@@ -530,13 +528,35 @@ namespace BPERIOTests {
 			Assert.AreEqual("3i",ToothLabel(contrPerio,3));
 			Assert.AreEqual("30i",ToothLabel(contrPerio,30));
 			Assert.AreEqual("4",ToothLabel(contrPerio,4));
-			Assert.IsTrue(ContrPerio.IsImplant(3));
+			Assert.IsTrue(contrPerio.IsImplant(3));
 			//Removed: the implant procedure's graphics are hidden (Chart module, procedure edit, Hide Graphics).
 			DataCore.NonQ("UPDATE procedurelog SET HideGraphics=1 WHERE ProcNum="+procNum);
 			contrPerio=LoadChart();//the Perio Chart is opened again, which reloads the procedures
 			Assert.AreEqual("3",ToothLabel(contrPerio,3),"No implant marker once the implant is removed.");
-			Assert.IsFalse(ContrPerio.IsImplant(3),"So FormPerio treats the tooth as missing again.");
+			Assert.IsFalse(contrPerio.IsImplant(3),"So FormPerio treats the tooth as missing again.");
 			Assert.AreEqual("30i",ToothLabel(contrPerio,30));
+		}
+
+		///<summary>The main window shows another patient, and another chart is open: a claim opened from a report draws its own patient's perio chart.</summary>
+		[TestMethod]
+		public void Implant_TheChartsOwnPatient_NotTheMainWindows() {
+			const long PAT_NUM_OTHER=2002;
+			InsertExam(DateTime.Today);
+			InsertImplantProc(3,ProcStat.C,hideGraphics:false);
+			InsertImplantProc(5,ProcStat.C,hideGraphics:false,patNum:PAT_NUM_OTHER);
+			FormOpenDental.PatNumCur=PAT_NUM_OTHER;
+			try {
+				using ContrPerio contrPerioOther=new ContrPerio { PatNum=PAT_NUM_OTHER };
+				Assert.IsTrue(contrPerioOther.IsImplant(5));
+				ContrPerio contrPerio=LoadChart();
+				Assert.AreEqual("3i",ToothLabel(contrPerio,3));
+				Assert.AreEqual("5",ToothLabel(contrPerio,5));
+				Assert.IsTrue(contrPerioOther.IsImplant(5));
+				Assert.IsFalse(contrPerioOther.IsImplant(3),"Two charts have a list each.");
+			}
+			finally {
+				FormOpenDental.PatNumCur=0;
+			}
 		}
 
 		[TestMethod]

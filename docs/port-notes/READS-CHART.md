@@ -118,11 +118,11 @@ The program words it (`FillPtInfo`), so the answer has facts. `getChartPatientIn
 | Age, birth date, gender, city, billing type, providers, first visit, admit date, ask to arrive early, credit type, pronoun | the patient's row and `MemberFacts`; the birth date masked, 1.8 |
 | Medical urgent note, summary, service notes, treatment, premedication | `PatientNote`, the patient |
 | Allergies, problems | the active ones: number of the definition, reaction or note; the definition's name comes with it (their lists are not among those of `getReferenceData`) |
-| Medications | those without an end, or whose end is today or later: number, name, generic name, note; an order from electronic prescribing without a number by its own text |
+| Medications | those without an end, or whose end is today or later: number, name, generic name, the patient's note and after it the generic's own notes (`medication.Notes`); an order from electronic prescribing without a number by its own text |
 | Primary, secondary insurance | carrier's name, whether pending, by the plan's own ordinal |
-| Broken appointments | a number: the procedures D9986 that are not deleted, or the adjustments of the type set, when the practice has no such code |
+| Broken appointments | a number: the procedures D9986 whose status is not deleted (a locked one that was made invalid does not count; today it does, D6), or the adjustments of the type set, when the practice has no such code |
 | Payor type | the last by its start, also one that begins later: code and description |
-| Tobacco use | the newest assessment: code and description |
+| Tobacco use | the last three assessments at most, newest first: description of the code, date, remark; only while the EHR features are shown |
 | Referred from, restrictions, patient fields, discharge date, specialty, super family's head | as `getFamilyModule` has them |
 
 ### 1.7 What else loads with the module
@@ -296,16 +296,16 @@ Most important first.
 
 ## 6. Differences and verdicts
 
-Questions first; then what is wrong today. "Read" means found by reading the code; none was tried in the running program.
+The questions with their answers first; then what is wrong today. "Read" means found by reading the code; none was tried in the running program.
 
-### 6.1 Questions
+### 6.1 Questions, decided 2026-12-27
 
-| | Question | Recommendation |
+| | Question | Decided |
 |---|---|---|
-| Q1 *OWNER* | eForms and questionnaires stand above everything else of their day, sheets at its end (D3). Where do they belong? | with the sheets. The code's own list of kinds stops at sheets, so it was forgotten when eForms came |
-| Q2 *OWNER* | `ProcEditShowFee` hides the fee in Edit Procedure only. The same person sees it in the Chart's column "Amount", in the Group Note, the Treatment Plan and the Account. The design says that a field which needs a right is not sent to everybody | keep it as it is, a matter of that window: the answer carries the fee, the program hides it. Hiding it everywhere would change what staff see |
-| Q3 *CLOSE (API)* | The text of e-mails: 30,000 characters as the grid shows, or whole? | 30,000. Only the search could notice it: a word after that is not found in the Chart, but in the e-mail |
-| Q4 *OWNER* | Who asks the prescribing service (6.2)? | the service of the practice |
+| Q1 | eForms and questionnaires stood above everything else of their day, sheets at its end (D3). Where do they belong? | with the sheets, by time: D3 is a *BUG*. The code's own list of kinds stopped at sheets, so it was forgotten when eForms came |
+| Q2 | `ProcEditShowFee` hides the fee in Edit Procedure only. The same person sees it in the Chart's column "Amount", in the Group Note, the Treatment Plan and the Account. The design says that a field which needs a right is not sent to everybody | it stays as it is, a matter of that window: the answer carries the fee, the program hides it |
+| Q3 | The text of e-mails: 30,000 characters as the grid shows, or whole? | 30,000. Only the search could notice it: a word after that is not found in the Chart, but in the e-mail |
+| Q4 | Who asks the prescribing service (6.2)? | the service of the practice, later; until then the workstation, with keys it gets for the one use |
 
 ### 6.2 Q4: the prescribing service's counts
 
@@ -324,11 +324,15 @@ The limits (`ErxPollThrottle`) count on each workstation by itself: ten workstat
 **What a workstation needs for it:** for DoseSpot the practice's subscription key, the clinic's ID and key (`DoseSpotConfig`, program properties, the secret ones encrypted) and the user's own DoseSpot ID (a user setting); for NewCrop the partner's name, the account's name, password and ID (`NewCropConfig`). It also needs `EhrPatients`, `OIDExternals` and `ProviderErx` for the patient's and prescribers' numbers.
 By the design's section 7 such keys are never in an answer, or for one use by an operation for that use.
 
-| Proposal | |
+**Decided:**
+
+| | |
 |---|---|
-| **a (recommended)** | **The service of the practice asks.** The program tells it nothing more than it does today: opening the Chart makes the patient due. The service fetches at most every 10 minutes for a patient and every 2 for a user, for the whole practice; stores new prescriptions (`rxpat.*` makes the Chart old) and sends the counts as an event for that user. An operation gives the vendor's page its address for one use, so the program can open it. Needed: the program's vendor code once more in the service, and the service's server must reach the vendor; the link stays off until the practice turns it on. The automation "Rx created" shows windows, so the program starts it when the event says which prescriptions are new |
-| b | The workstation goes on, and gets the keys by an operation of their own for each connection, with a line in the audit trail. Less work; the secrets are on every workstation that opens a Chart, all day |
-| Until then | b for the release that moves the Chart, if a is not ready. The Chart's own answer is the same in both |
+| **For the release that moves the Chart** (planned) | The workstation goes on asking, and gets the keys by an operation for that one use, `POST /rxpats/ErxCredentials`, with a line in the audit trail each time. It needs `RxCreate`. So for a user without that right the program no longer asks for counts, prescriptions or the consent. Today that right is not asked: DoseSpot is asked for every user who has an ID there, NewCrop's prescriptions are fetched for everybody |
+| **Later: the service of the practice asks DoseSpot** | The program tells it nothing more than it does today: opening the Chart makes the patient due. The service fetches at most every 10 minutes for a patient and every 2 for a user, for the whole practice; stores new prescriptions (`rxpat.*` makes the Chart old) and sends the counts as an event for that user. An operation gives the vendor's page its address for one use, so the program can open it. Needed: the program's vendor code once more in the service, and the service's server must reach the vendor; the link stays off until the practice turns it on. The automation "Rx created" shows windows, so the program starts it when the event says which prescriptions are new |
+| **NewCrop** | its page is opened with the account's data in the workstation's own request, so opening it needs them there; only the fetch could move |
+
+The Chart's own answer is the same in both.
 
 ### 6.3 The program's own bugs
 
@@ -336,20 +340,27 @@ By the design's section 7 such keys are never in an answer, or for one use by an
 |---|---|---|
 | D1 | **Implants of another patient in a perio chart.** The control reads the procedures of the patient whom the main window shows, not of its own. The perio picture attached to a claim marks the wrong teeth with "i" when the claim was opened from a report (Outstanding Insurance, Unfinalized Payments, Pending Supplementals) with somebody else in the main window. The list is static besides, shared by all perio charts that are open. The graphical chart asks in the same way | `ContrPerio.IsImplant` (515, 91), `FormClaimEdit.cs:2816`, `FormPerioGraphical.cs:205` |
 | D2 | Planned appointments are never coloured by the state of the appointment made from them: `aptStatus` is set to `None` and stays so, and three branches below it can never run. A broken or unscheduled one looks past or future by its date | `ChartModules.GetPlannedApt`, 1494 to 1525 |
-| D3 | eForms and questionnaires sort as appointments: `CompareChartRows` has no case for them (Q1) | `ChartModules.CompareChartRows`, 1940 |
+| D3 | eForms and questionnaires sort as appointments: `CompareChartRows` has no case for them | `ChartModules.CompareChartRows`, 1940 |
 | D4 | Searching for a clinic finds nothing: the clinic's *number* is put into lower case, its name is not, and the words searched for are | `ControlChart.CheckForSearchMatch`, 9882 and 9889 |
 | D5 | "(pending)" behind the primary and secondary insurance is taken from the first and second row, not from the plan shown: wrong when a medical plan comes first | `ControlChart.FillPtInfo`, 4331 and 4439 |
-| D6 | "Broken Appts" counts the rows the chart view has loaded: 0 when it shows no procedures, and more in audit mode, which has deleted ones | `ControlChart.FillPtInfo`, 4095 |
+| D6 | "Broken Appts" counts the rows the chart view has loaded: 0 when it shows no procedures, and more in audit mode, which has deleted ones; a locked one that was made invalid counts always. Decided: those that are not deleted | `ControlChart.FillPtInfo`, 4095 |
 | D7 | "Super Head" can stop the Chart: it asks whether the *patient* has a super family, but the head is loaded by the *guarantor's*, and is null when the two differ or the head is gone | `ControlChart.cs:4468`, `PatientDataGenerated.cs:309` |
 | D8 | The first Chart after the start is loaded before the first chart view sets its boxes: a view in audit mode shows no deleted procedures and old notes until something is refreshed | `RefreshModuleData` (7258) before `FillProgNotesInternal` (3755) |
 | D9 | The menu item "View DOB" and its handler are added again at each refresh, as in Family | `ControlChart.RefreshModuleScreen`, 5134 to 5147 |
 | D10 | A priority whose colour is white: the text of the plan's rows stays white on white. The check compares with the *named* colour, which never equals one read from the database | `ControlChart.FillGridTpProcs`, 6636; `TreatmentPlanModules`, 176 and 195 |
 | D11 | A change that bringing the plans in step makes to a procedure shows only at the next refresh: the notes were read before | `ControlChart.ModuleSelected` |
 | D12 | A lab case whose laboratory is gone, and a Canadian lab fee whose procedure is not in the list, are missing from the notes without a word | `ChartModules.GetProgNotes`, 646 and 1333 |
-| D13 | The printed perio chart says "DOB: 1/1/0001" for a patient without a birth date (the graphical one leaves it out), and prints the date also for a user without `PatientDOBView` | `FormPerio.DrawPrintPage` |
+| D13 | The printed perio chart says "DOB: 1/1/0001" for a patient without a birth date (the graphical one leaves it out), and prints the date also for a user without `PatientDOBView`. The date without a value is fixed; the mask waits for an answer of the owner | `FormPerio.DrawPrintPage` |
 | D14 | The Group Note shows a lingual Class V as `L`, the Chart as `L5`; and its "Amount" is the fee of one unit, the Chart's the fee times the units | `FormProcGroup.FillProcedures` |
 
-D2, D4, D5, D7, D9, D10 and D12 are in code that makes rows or menus and stays with the program: they are worth fixing now. D1 is the one to fix first. D6, D8 and D11 end with the move and are fixed there, each with its test.
+**Fixed ahead of the move:** D1 to D5, D7, D9, D10, D12, D14 and the date of D13 (`ChartBugsDbTests`, `ContrPerioTests`, `PerioRulesTests`, `ChartLetterRulesTests`). D6, D8 and D11 end with the move and are fixed there, each with its test.
+
+- **D1:** `ContrPerio` has a `PatNum`, set by whoever makes the chart, and a list of its own.
+- **D2:** `GetPlannedApptColorIdx`. Broken, unscheduled and completed appointments have their colours whatever the date; for a scheduled one the date decides, as in the progress notes. The branch that gave a scheduled one of the past the colour of a coming one is gone: it could never run.
+- **D7:** a super family's head that the guarantor's chart does not give is read by the patient's own; "Not found" with the number when there is none.
+- **D9:** `GridMenuL.AddItemOnce`; Family's View SS# and View DOB use it too.
+- **D10:** `Defs.GetColorForText`, also for the Treatment Plan module and the printed plan.
+- **D12:** such a lab case says "(laboratory not found)", such a lab fee is a row of its own at its date and says "(procedure not found)".
 
 ### 6.4 The rest
 
