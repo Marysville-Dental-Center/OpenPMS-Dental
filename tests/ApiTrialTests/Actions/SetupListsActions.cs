@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
@@ -362,6 +363,13 @@ namespace ApiTrialTests.Actions {
 			new TrialRace("A definition is moved while another is deleted",x => {
 				x.Keys["other_definition"]=NewDefinition(DefCat.SupplyCats,"Zebra Supplies","");
 				x.Keys["definition"]=NewDefinition(DefCat.SupplyCats,"Example Supplies","");
+				//The two are the last ones, so there is always one above to move past, whether the other is there still or not.
+				DataCore.NonQ("UPDATE definition SET ItemOrder=ItemOrder+2000 WHERE DefNum="+POut.Long(x.Keys["other_definition"]));
+				DataCore.NonQ("UPDATE definition SET ItemOrder=ItemOrder+3000 WHERE DefNum="+POut.Long(x.Keys["definition"]));
+				foreach(Def def in OpenPmsDentalBusiness.Crud.DefCrud.SelectMany("SELECT * FROM definition WHERE Category="+POut.Int((int)DefCat.SupplyCats))) {
+					x.Keys[ORDER_BEFORE+def.DefNum.ToString(CultureInfo.InvariantCulture)]=def.ItemOrder;
+				}
+				Defs.RefreshCache();
 			},x => InDefinitions(x,DefCat.SupplyCats,form => {
 				SelectDefinition(x,form);
 				Press(form,"butUp_Click");
@@ -369,11 +377,20 @@ namespace ApiTrialTests.Actions {
 				x.Keys["definition"]=x.Keys["other_definition"];
 				x.Windows[nameof(FormDefEdit)]=y => Press(y,"butDelete_Click");
 				InDefinitions(x,DefCat.SupplyCats,form => OpenDefinition(x,form));
-			},x => x.Say("Order",string.Join(", ",OpenPmsDentalBusiness.Crud.DefCrud.SelectMany("SELECT * FROM definition WHERE Category="+POut.Int((int)DefCat.SupplyCats)
-				+" ORDER BY ItemOrder,ItemName").Select(y => y.ItemOrder+" "+y.ItemName)))) { User=TrialUser.Administrator,Permission=EnumPermType.DefEdit },
+			},x => {
+				x.Say("Order",string.Join(", ",OpenPmsDentalBusiness.Crud.DefCrud.SelectMany("SELECT * FROM definition WHERE Category="+POut.Int((int)DefCat.SupplyCats)
+					+" ORDER BY ItemOrder,ItemName").Select(y => y.ItemOrder+" "+y.ItemName)));
+				//Said above. The next round finds the list as this one did.
+				DataCore.NonQ("DELETE FROM definition WHERE DefNum IN ("+POut.Long(x.Keys["definition"])+","+POut.Long(x.Keys["other_definition"])+")");
+				foreach(KeyValuePair<string,long> keyValuePair in x.Keys.Where(y => y.Key.StartsWith(ORDER_BEFORE,StringComparison.Ordinal))) {
+					DataCore.NonQ("UPDATE definition SET ItemOrder="+POut.Long(keyValuePair.Value)+" WHERE DefNum="+keyValuePair.Key.Substring(ORDER_BEFORE.Length));
+				}
+			}) { User=TrialUser.Administrator,Permission=EnumPermType.DefEdit },
 		};
 
 		#region Rows
+		private const string ORDER_BEFORE="order before of ";
+
 		internal static TrialAction Setup(string name,Action<TrialContext> arrange,Action<TrialContext> act) {
 			return MakeSetup(name,EnumPermType.Setup,arrange,act);
 		}
