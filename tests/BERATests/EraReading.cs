@@ -266,8 +266,9 @@ namespace BERATests {
 		private JsonObject ReadProcedure(Hx835_Proc hx835_Proc,HashSet<string> hashSetUnknownClaim) {
 			int idxStart=_idx;
 			X12Segment segmentSvc=Take(2,3);
-			MarkPart(segmentSvc,1,2);
-			MarkPart(segmentSvc,6,2);
+			foreach(int element in new[] { 1,6 }) {//the code; all of it without its type
+				MarkPart(segmentSvc,element,segmentSvc.GetSubelements(element).Length>1 ? 2 : 1);
+			}
 			int idxEnd=idxStart+hx835_Proc.SegmentCount;
 			HashSet<string> hashSetUnknown=new HashSet<string>();
 			JsonArray arrayAdjustments=new JsonArray();
