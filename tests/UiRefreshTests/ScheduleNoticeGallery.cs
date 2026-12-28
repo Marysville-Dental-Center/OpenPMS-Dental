@@ -1,5 +1,5 @@
 // READS-S2 (docs/port-notes/READS-S2.md, part F): pictures of the Appointments module on DocScreenshots' fictional practice while its day is on the way from the OpenPMS API, and when no answer comes, beside
-// the day as it is (before), and of the Family module in the same states (READS-S3), at 100% and 150%. Opt-in: OPMS_SCHEDULE_NOTICE_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
+// the day as it is (before), with the button of the schedule copy (schedule-copy.md; state "copy"), and of the Family module in the same states (READS-S3), at 100% and 150%. Opt-in: OPMS_SCHEDULE_NOTICE_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -14,6 +14,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using UiRefreshTests.Scan;
 
 namespace UiRefreshTests {
@@ -51,6 +52,9 @@ namespace UiRefreshTests {
 							foreach((string state,ScreenLoadNoticeKind screenLoadNoticeKind,string text) in new[] { ("before",ScreenLoadNoticeKind.None,""),("loading",ScreenLoadNoticeKind.Loading,"Loading..."),
 								("no-answer",ScreenLoadNoticeKind.Failed,TEXT_FAILED) })
 							{
+								if(screenLoadNoticeKind==ScreenLoadNoticeKind.Failed) {
+									DocScreenshots.Save(folder,"schedule-copy-"+(int)Math.Round(scale*100),listSaved,listFailed,() => Draw(docSampleData,screenLoadNoticeKind,text,scale,isWithCopy:true));
+								}
 								DocScreenshots.Save(folder,"schedule-"+state+"-"+(int)Math.Round(scale*100),listSaved,listFailed,() => Draw(docSampleData,screenLoadNoticeKind,text,scale));
 								string textFamily=screenLoadNoticeKind==ScreenLoadNoticeKind.Failed ? TEXT_FAILED_FAMILY : text;
 								DocScreenshots.Save(folder,"family-"+state+"-"+(int)Math.Round(scale*100),listSaved,listFailed,() => DrawFamily(docSampleData,screenLoadNoticeKind,textFamily,scale));
@@ -71,7 +75,7 @@ namespace UiRefreshTests {
 			Assert.AreEqual(0,listFailed.Count,string.Join("; ",listFailed));
 		}
 
-		private static Bitmap Draw(DocSampleData docSampleData,ScreenLoadNoticeKind screenLoadNoticeKind,string text,float scale) {
+		private static Bitmap Draw(DocSampleData docSampleData,ScreenLoadNoticeKind screenLoadNoticeKind,string text,float scale,bool isWithCopy=false) {
 			return DocScreenshots.DrawModule(EnumModuleType.Appointments,new ControlAppt(),control => {
 				((ControlAppt)control).InitializeOnStartup();
 				((ControlAppt)control).ModuleSelected(docSampleData.PatNumSelected);
@@ -85,6 +89,9 @@ namespace UiRefreshTests {
 				typeof(ControlApptPanel).GetMethod("SetScrollByTime",FLAGS)!.Invoke(controlApptPanel,new object[] { TimeSpan.FromHours(9.5) });
 				if(screenLoadNoticeKind!=ScreenLoadNoticeKind.None) {
 					typeof(ControlAppt).GetMethod("PeriodNoticeShow",FLAGS)!.Invoke(control,new object[] { screenLoadNoticeKind,text });
+				}
+				if(isWithCopy) {
+					typeof(ControlAppt).GetMethod("ScheduleCopyButtonShow",FLAGS)!.Invoke(control,new object[] { new ScheduleCopy { CopiedAt=DateTime.Today.AddHours(10).AddMinutes(42) },text });
 				}
 				DocScreenshots.Settle();
 			});

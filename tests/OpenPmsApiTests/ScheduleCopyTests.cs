@@ -173,7 +173,7 @@ namespace OpenPmsApi.Tests {
 		public void ItHasEveryOperatory_ThatTheUserMaySee_AlsoWithoutAnyView() {
 			using KeeperRig rig=new KeeperRig(_folder);
 			B.Operatories.FillCacheFromTable(B.Crud.OperatoryCrud.ListToTable(new List<B.Operatory> { new B.Operatory { OperatoryNum=2,Abbrev="R2",ItemOrder=1 },
-				new B.Operatory { OperatoryNum=3,Abbrev="R3",ItemOrder=2,ClinicNum=8 },new B.Operatory { OperatoryNum=4,Abbrev="old",ItemOrder=3,IsHidden=true } }));
+				new B.Operatory { OperatoryNum=3,OpName="Room 3",Abbrev="R3",ItemOrder=2,ClinicNum=8 },new B.Operatory { OperatoryNum=4,Abbrev="old",ItemOrder=3,IsHidden=true } }));
 			for(int i=0;i<4;i++) {
 				rig.Period.Kit.Open(61+i,x => { x.AptDateTime=_day.AddHours(9+i);x.Op=i==3 ? 1200 : 2+i; });
 			}
@@ -185,6 +185,13 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("28:2",rig.GetDays());
 			CollectionAssert.AreEqual(new[] { 10,12 },rig.Store.Read(rig.Now)!.Days[0].Entries.Select(x => x.Time.Hour).ToArray());
 			Assert.AreEqual("28-29= 28-29= 28-29= 30-05= 30-05= 30-05= 06-11= 06-11= 06-11=",rig.StepAfter(TimeSpan.FromMinutes(15)));
+			//One of them was moved to another clinic, and this computer does not know it yet
+			rig.Period.Practice.HashSetOpNumsNotShown.Add(3);
+			rig.StepAfter(TimeSpan.FromMinutes(15));
+			Assert.AreEqual("28:1",rig.GetDays());
+			ScheduleCopy scheduleCopy=rig.Store.Read(rig.Now)!;
+			CollectionAssert.AreEqual(new[] { "Room 3" },scheduleCopy.OperatoriesNotShown);
+			StringAssert.StartsWith(ScheduleCopyTexts.GetFootnote(scheduleCopy,scheduleCopy.Days[0]),"Not shown to you: Room 3\r\n");
 			//None at all
 			rig.User=new ScheduleCopyUser { UserNum=7,GenerationSignIn=3,IsAllowed=true,OperatoryNums=new long[0] };
 			rig.StepAfter(TimeSpan.FromMinutes(1));
@@ -237,6 +244,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("28:1 30:1 01:1",rig.GetDays());
 			Assert.AreEqual("",rig.StepAfter(TimeSpan.FromMinutes(59)));
 			Assert.AreEqual("28-01",rig.StepAfter(TimeSpan.FromMinutes(1)));
+		}
+
+		[TestMethod]
+		public void ACopyThatFailsInTheMiddle_LeavesTheOldOneWhole() {
+			using KeeperRig rig=new KeeperRig(_folder);
+			rig.Period.Store(61);
+			rig.Period.Store(62,day:9);
+			Assert.AreEqual("28-29 30-05 06-11",rig.Step());
+			Assert.AreEqual("28:1 06:1",rig.GetDays());
+			DateTime dateTimeCopied=rig.Now;
+			rig.Period.Store(63,hour:11);
+			Func<RecordedRequest,FakeRawAnswer?> funcRaw=rig.Period.Kit.Server.FuncRaw!;
+			int count=0;
+			rig.Period.Kit.Server.FuncRaw=x => ++count<2 ? funcRaw(x) : new FakeRawAnswer { Status=503 };
+			Assert.AreEqual("28-03 04-06",rig.StepAfter(TimeSpan.FromMinutes(15)),"up to the day that was found, in as many questions as it takes");
+			Assert.AreEqual("28:1 06:1",rig.GetDays());
+			Assert.AreEqual(dateTimeCopied,rig.Store.Read(rig.Now)!.CopiedAt);
 		}
 
 		[TestMethod]
@@ -367,7 +391,7 @@ namespace OpenPmsApi.Tests {
 			string GetNames(Type type) {
 				return string.Join(",",type.GetProperties().Select(x => x.Name).OrderBy(x => x,StringComparer.Ordinal));
 			}
-			Assert.AreEqual("CopiedAt,Days,IsForWindowsUser,SignedInAt,UserNum",GetNames(typeof(ScheduleCopy)));
+			Assert.AreEqual("CopiedAt,Days,IsForWindowsUser,OperatoriesNotShown,SignedInAt,UserNum",GetNames(typeof(ScheduleCopy)));
 			Assert.AreEqual("Date,Entries",GetNames(typeof(ScheduleCopyDay)));
 			Assert.AreEqual("Alerts,Birthdate,Confirmation,HasMedicalAlert,HmPhone,IsPremed,MedUrgNote,Minutes,Note,Operatory,OperatoryOrder,PatNum,PatientName,Procedures,Provider,Status,Time,WirelessPhone,WkPhone",
 				GetNames(typeof(ScheduleCopyEntry)));
@@ -385,8 +409,12 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static ScheduleCopyEntry ReadAlerts(JsonNode? shown,params JsonNode[] arrayPatients) {
+			JsonObject jsonObjectAppointment=ApiRowValues.ToJson(ApiRowTables.Get<B.Appointment>(),AppointmentsApiKit.MakeAppointment(61));
+			foreach(KeyValuePair<string,JsonNode?> member in ScreenPractice.ToNode(new AppointmentInPeriod()).Where(x => !jsonObjectAppointment.ContainsKey(x.Key)).ToList()) {
+				jsonObjectAppointment[member.Key]=member.Value?.DeepClone();
+			}
 			JsonObject jsonObject=new JsonObject { ["DateFrom"]="2026-12-28",["DateTo"]="2026-12-28",["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(5) },["Schedules"]=new JsonArray(),
-				["Appointments"]=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<B.Appointment>(),AppointmentsApiKit.MakeAppointment(61))),
+				["Appointments"]=new JsonArray(jsonObjectAppointment),
 				["Patients"]=new JsonArray(ScreenPractice.ToNode(MakePatient(5))) };
 			if(shown!=null) {
 				jsonObject["MedicalAlertsShown"]=shown;

@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 
 		private void ShowDay() {
 			_actionUse(ScheduleCopyUseKind.Opened,GetDay().Date);
-			labelAlerts.Text=ScheduleCopyTexts.GetAlertsMissing(GetDay());
+			labelAlerts.Text=ScheduleCopyTexts.GetFootnote(_scheduleCopy,GetDay());
 			FillGrid();
 		}
 
@@ -159,7 +159,7 @@ namespace OpenPmsDental {
 				using Font fontHeading=new Font("Arial",13,FontStyle.Bold);
 				using Font fontText=new Font("Arial",9);
 				foreach((string text,Font font) in new[] { (Lan.g(this,"Copy of the schedule")+": "+GetDay().Date.ToString("D",CultureInfo.CurrentCulture),fontHeading),
-					(ScheduleCopyTexts.GetWarning(_scheduleCopy.CopiedAt),fontText),(ScheduleCopyTexts.GetAlertsMissing(GetDay()),fontText) }.Where(x => x.Item1!=""))
+					(ScheduleCopyTexts.GetWarning(_scheduleCopy.CopiedAt),fontText),(ScheduleCopyTexts.GetFootnote(_scheduleCopy,GetDay()),fontText) }.Where(x => x.Item1!=""))
 				{
 					SizeF sizeF=g.MeasureString(text,font,bounds.Width);
 					g.DrawString(text,font,Brushes.Black,new RectangleF(bounds.Left,y,bounds.Width,sizeF.Height+1));

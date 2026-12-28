@@ -223,6 +223,9 @@ namespace OpenPmsApi.Tests {
 					moduleRigFirst.Draw(moduleRigFirst.Module).Dispose();
 				}
 				List<Bitmap> listBitmaps=new List<Bitmap>();
+				while(DateTime.Now.Second>=45) {
+					Thread.Sleep(100);//both pictures in one minute: the red line of the time moves with each
+				}
 				foreach(bool isApi in new[] { false,true }) {
 					using ModuleRig moduleRig=new ModuleRig(isApi);
 					moduleRig.ShowDay(_date);
@@ -464,6 +467,15 @@ namespace OpenPmsApi.Tests {
 				ApiConnection.TransportOverride=apiTransport;
 				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
 				Security.CurUser=null;
+				void NoteException(object? sender,System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e) {//the window only logs why it offers nothing
+					string stack=Environment.StackTrace;
+					if(stack.Contains("ScheduleCopy",StringComparison.Ordinal)) {
+						lock(listLog) {
+							listLog.Add(e.Exception.GetType().Name+": "+e.Exception.Message+"\r\n"+stack);
+						}
+					}
+				}
+				AppDomain.CurrentDomain.FirstChanceException+=NoteException;
 				try {
 					foreach((bool isAwayNow,bool isForWindowsUser,bool isSimpleSwitch,bool isOffered) in new[] { (true,true,false,true),(false,true,false,false),(true,false,false,false),(true,true,true,false) }) {
 						isAway=isAwayNow;
@@ -478,7 +490,11 @@ namespace OpenPmsApi.Tests {
 							Application.DoEvents();
 							Thread.Sleep(5);
 						}
-						string what=isAwayNow+" "+isForWindowsUser+" "+isSimpleSwitch;
+						string what=isAwayNow+" "+isForWindowsUser+" "+isSimpleSwitch+", a copy "+(ScheduleCopies.GetForLogOn()!=null)+", window "+formLogOn.Visible+", context "+SynchronizationContext.Current?.GetType().Name
+							+", asked "+string.Join(" ",appointmentsApiKit.Server.GetRequests().Select(x => x.PathAndQuery+" "+x.StatusAnswer));
+						lock(listLog) {
+							what+="\r\n"+string.Join("\r\n",listLog);
+						}
 						Assert.AreEqual(isOffered,butScheduleCopy.Visible,what);
 						Assert.AreEqual(isOffered,WindowRig.Get<Control>(formLogOn,"labelScheduleCopy").Visible,what);
 						Assert.AreEqual(isForWindowsUser && !isSimpleSwitch,appointmentsApiKit.Server.GetRequests().Any(x => x.PathAndQuery.EndsWith("/health",StringComparison.Ordinal)),"The API is asked only for a copy that can be offered. "+what);
@@ -486,12 +502,135 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 				finally {
+					AppDomain.CurrentDomain.FirstChanceException-=NoteException;
 					ApiConnection.TransportOverride=null;
 					ApiRouting.FuncIsReadRoutedOverride=null;
 				}
 			}));
 		}
 		#endregion The copy of the schedule
+
+		///<summary>An operatory of the view that was moved to a clinic the user may not see: its column is not empty, it says that it is not shown, and nothing goes into it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AnOperatoryOfAnotherClinic_SaysThatItIsNotShown_AndTakesNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				PeriodRig.ServeSaves(moduleRig.Kit!,moduleRig.Practice!);
+				moduleRig.Practice!.HashSetOpNumsNotShown.Add(_opNumB);
+				moduleRig.ShowDay(_date);
+				CollectionAssert.AreEqual(new[] { "Sampleton, Anna" },moduleRig.GetNames());
+				Assert.IsFalse(moduleRig.Panel.IsOpShown(_opNumB));
+				CollectionAssert.AreEqual(new[] { _opNumA },moduleRig.Panel.GetListOpsBookable().Select(x => x.OperatoryNum).ToArray());
+				SavePicture(moduleRig,"schedule-operatory-not-shown");
+				//A drop from the schedule and one from the pinboard, a double click
+				moduleRig.Kit!.Server.ClearRequests();
+				DragOnSchedule(moduleRig.Panel,_dictAppointments["Anna"].AptNum,_opNumA,TimeSpan.FromHours(11));//asks "Move Appointment?", which the rig closes
+				DragOnSchedule(moduleRig.Panel,_dictAppointments["Anna"].AptNum,_opNumB,TimeSpan.FromHours(10));
+				DoubleClickSchedule(moduleRig.Panel,_opNumB,TimeSpan.FromHours(10));
+				typeof(ControlAppt).GetMethod("SendToPinBoardAptNums",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(moduleRig.Module,new object[] { new List<long> { _dictAppointments["Dora"].AptNum } });
+				moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
+				Point pointDrop=GetPointOnSchedule(moduleRig.Panel,_opNumB,TimeSpan.FromHours(10));
+				using(Bitmap bitmap=new Bitmap(20,20)) {
+					WindowRig.CallWith(moduleRig.Module,"pinBoard_ApptMovedFromPinboard",new ApptFromPinboardEventArgs { DataRowAppt=moduleRig.PinBoard_.ListPinBoardItems[0].DataRowAppt,BitmapAppt=bitmap,Location=pointDrop });
+				}
+				moduleRig.Pump(300);
+				Assert.AreEqual(1,moduleRig.PinBoard_.ListPinBoardItems.Count,"It stays on the pinboard.");
+				Assert.IsFalse(moduleRig.Kit.Server.GetRequests().Any(x => x.Method!="GET"),"Nothing is saved.");
+				Assert.AreEqual(_date.AddHours(9),PIn.DateT(moduleRig.Panel.TableAppointments.Select("AptNum='"+_dictAppointments["Anna"].AptNum+"'")[0]["AptDateTime"].ToString()));
+				//The menu of the blockouts
+				WindowRig.CallWith(moduleRig.Module,"ContrApptPanel_ApptMainAreaRightClicked",new ApptMainClickEventArgs { DateT=_date.AddHours(10),OpNum=_opNumB });
+				ContextMenuStrip menuBlockout=WindowRig.Get<ContextMenuStrip>(moduleRig.Module,"menuBlockout");
+				foreach(string text in new[] { "Add Blockout","Paste Blockout","Edit Blockout","Clear All Blockouts for Day, Op only" }) {
+					Assert.IsFalse(menuBlockout.Items.Cast<ToolStripItem>().Single(x => x.Text==text).Enabled,text);
+				}
+				menuBlockout.Close();
+				//It is shown again
+				moduleRig.Practice.HashSetOpNumsNotShown.Clear();
+				moduleRig.Practice.Change();
+				moduleRig.ShowDay(_date.AddDays(1));
+				moduleRig.ShowDay(_date);
+				Assert.IsTrue(moduleRig.Panel.IsOpShown(_opNumB));
+				CollectionAssert.AreEqual(new[] { "Sampleton, Anna","Sampleton, Ben" },moduleRig.GetNames());
+			},form => {
+				if(!form.Controls.Cast<Control>().Any(x => x.Text.StartsWith("Move Appointment?",StringComparison.Ordinal))) {
+					return false;
+				}
+				form.Controls.OfType<IButtonControl>().Single(x => ((Control)x).Text.Replace("&","")=="No").PerformClick();//a question with Yes and No has no X
+				return true;
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Move Appointment?",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+			Assert.AreEqual(3,listMessages.Count(x => x.Contains("What is in this operatory is not shown to you. Nothing can be put into it.",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
+		///<summary>In the coordinates of the module.</summary>
+		private static Point GetPointOnSchedule(ControlApptPanel controlApptPanel,long opNum,TimeSpan time) {
+			float Get(string method,float value) => (float)typeof(ControlApptPanel).GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,new[] { typeof(float) })!.Invoke(controlApptPanel,new object[] { value })!;
+			int idxOp=controlApptPanel.ListOpsVisible.FindIndex(x => x.OperatoryNum==opNum);
+			float x=Get("TranslateXMainToContr",(idxOp+0.1f)*WindowRig.Get<float>(controlApptPanel,"_widthOpCol"));
+			float y=Get("TranslateYMainToContr",(float)time.TotalHours*WindowRig.Get<float>(controlApptPanel,"_heightLine")*WindowRig.Get<float>(controlApptPanel,"_rowsPerHr"));
+			return new Point(controlApptPanel.Left+(int)x,controlApptPanel.Top+(int)y);
+		}
+
+		///<summary>The end of a drag: the appointment that hangs on the mouse is dropped there.</summary>
+		private static void DragOnSchedule(ControlApptPanel controlApptPanel,long aptNum,long opNum,TimeSpan time) {
+			int idxAppt=controlApptPanel.TableAppointments.Rows.Cast<DataRow>().ToList().FindIndex(x => x["AptNum"].ToString()==aptNum.ToString());
+			controlApptPanel.SelectedAptNum=aptNum;
+			typeof(ControlApptPanel).GetMethod("ShowDraggableApptSingle",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(controlApptPanel,new object[] { idxAppt });
+			WindowRig.Set(controlApptPanel,"_isLeftMouseDown",true);
+			WindowRig.Set(controlApptPanel,"_isResizingAppt",false);
+			WindowRig.Set(controlApptPanel,"_boolApptMoved",true);
+			WindowRig.Set(controlApptPanel,"_pointMouseOrigin",Point.Empty);
+			Control contrTempAppt=WindowRig.Get<Control>(controlApptPanel,"contrTempAppt");
+			contrTempAppt.Location=GetPointOnSchedule(controlApptPanel,opNum,time);
+			typeof(ControlApptPanel).GetMethod("OnMouseUp",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(controlApptPanel,
+				new object[] { new MouseEventArgs(MouseButtons.Left,1,300,300,0) });
+			Assert.IsFalse(contrTempAppt.Visible,"Nothing hangs on the mouse any more.");
+		}
+
+		private static void DoubleClickSchedule(ControlApptPanel controlApptPanel,long opNum,TimeSpan time) {
+			controlApptPanel.SelectedAptNum=-1;
+			WindowRig.Set(controlApptPanel,"_opNumClicked",opNum);
+			WindowRig.Set(controlApptPanel,"_timeClicked",time);
+			typeof(ControlApptPanel).GetMethod("OnDoubleClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(controlApptPanel,new object[] { EventArgs.Empty });
+		}
+
+		///<summary>The API says no: the reason is shown, and the appointment is where it was.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMoveThatIsRefused_PutsTheAppointmentBack() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				Func<RecordedRequest,FakeRawAnswer?> funcRaw=moduleRig.Kit!.Server.FuncRaw!;
+				moduleRig.Kit.Server.FuncRaw=x => x.Method=="GET" ? funcRaw(x) : new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"This belongs to another clinic.\",\"status\":403,\"code\":\"clinic_not_allowed\"}") };
+				moduleRig.ShowDay(_date);
+				long aptNum=_dictAppointments["Anna"].AptNum;
+				moduleRig.Panel.SelectedAptNum=aptNum;
+				Appointment appointmentOld=moduleRig.Panel.FuncGetAppointment!(aptNum)!;
+				Appointment appointment=appointmentOld.Copy();
+				appointment.AptDateTime=_date.AddHours(13);
+				appointment.Op=_opNumB;
+				WindowRig.CallWith(moduleRig.Module,"contrApptPanel_ApptMoved",new ApptMovedEventArgs { Appt=appointment,ApptOld=appointmentOld });
+				moduleRig.WaitUntil(() => !moduleRig.Panel.IsContentOld,"the day");
+				moduleRig.Pump(300);
+				DataRow dataRow=moduleRig.Panel.TableAppointments.Select("AptNum='"+aptNum+"'")[0];
+				Assert.AreEqual(_date.AddHours(9),PIn.DateT(dataRow["AptDateTime"].ToString()));
+				Assert.AreEqual(_opNumA,PIn.Long(dataRow["Op"].ToString()));
+			});
+			Assert.IsTrue(listMessages.Count>0,"The user is told.");
+		}
+
+		///<summary>The text is once in the column, in the middle, and never on an appointment.</summary>
+		[TestMethod]
+		public void TheTextOfAColumnNotShown_StandsBesideTheAppointments() {
+			List<RectangleF> MakeAppts(params (float top,float bottom)[] arrayAppts) => arrayAppts.Select(x => RectangleF.FromLTRB(0,x.top,100,x.bottom)).ToList();
+			Assert.AreEqual(45f,ControlApptPanel.GetTopNotShown(0,100,10,MakeAppts()));
+			Assert.AreEqual(30f,ControlApptPanel.GetTopNotShown(0,100,10,MakeAppts((40,70))));
+			Assert.AreEqual(60f,ControlApptPanel.GetTopNotShown(0,100,10,MakeAppts((35,60),(5,35))));
+			Assert.IsTrue(float.IsNaN(ControlApptPanel.GetTopNotShown(0,100,10,MakeAppts((5,95)))));
+		}
 
 		private static void SavePicture(ModuleRig moduleRig,string name) {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";

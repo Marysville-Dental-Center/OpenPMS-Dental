@@ -19,6 +19,8 @@ namespace OpenPmsDental{
 		private List<Def> _listDefsBlockoutCategories;
 		///<summary>25.1: the blockout type when the window opened. 0 for a new blockout.</summary>
 		private long _blockoutTypeOriginal;
+		///<summary>READS-S2: whether an operatory is in the list. The schedule leaves out those that it does not show to the user; a blockout that is in one keeps it. Null: all.</summary>
+		public Func<long,bool> FuncIsOpOffered;
 		///<summary>MA-ROUTE-APPT: the blockout as it was loaded.</summary>
 		private Schedule _scheduleOld;
 
@@ -70,6 +72,9 @@ namespace OpenPmsDental{
 					if(listOperatories[i].ClinicNum!=_clinicNum) {
 						continue;
 					}
+				}
+				if(FuncIsOpOffered!=null && !FuncIsOpOffered(listOperatories[i].OperatoryNum)) {
+					continue;
 				}
 				listOp.Items.Add(listOperatories[i].OpName);
 				_listOperatories.Add(listOperatories[i]);

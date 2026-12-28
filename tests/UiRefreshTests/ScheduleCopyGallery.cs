@@ -50,6 +50,7 @@ namespace UiRefreshTests {
 			Set("_actionUse",(Action<ScheduleCopyUseKind,DateTime>)((scheduleCopyUseKind,date) => { }));
 			Set("_funcIsBack",(Func<bool>)(() => state=="schedulecopy-back"));
 			Set("_isScheduleBehind",true);
+			Set("_timerBack",new Timer());//the window was built without its constructor
 			Set("_funcGetNow",(Func<DateTime>)(() => _day.AddHours(11)));
 			form.GetType().GetMethod("FormScheduleCopy_Load",FLAGS)!.Invoke(form,new object[] { form,EventArgs.Empty });
 			Get<Timer>(form,"_timerBack").Stop();

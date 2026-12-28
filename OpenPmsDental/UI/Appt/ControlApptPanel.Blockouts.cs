@@ -76,7 +76,7 @@ namespace OpenPmsDental.UI {
 			for(int i=listSchedules.Count-1;i>=0;i--) {//the last drawn is on top
 				for(int o=0;o<listSchedules[i].Ops.Count;o++) {
 					RectangleF? rectangle=GetBlockoutRectMain(listSchedules[i],listSchedules[i].Ops[o]);
-					if(rectangle==null) {
+					if(rectangle==null || !IsOpShown(listSchedules[i].Ops[o])) {
 						continue;
 					}
 					BlockoutZone zone=BlockoutMove.GetZone(rectangle.Value,pointMain,_heightLine*RowsPerIncr,
@@ -152,7 +152,7 @@ namespace OpenPmsDental.UI {
 			BlockoutMovePlan plan=BlockoutMove.Plan(schedule,_opNumBlockoutGrabbed,_dateBlockoutDrop,_timeBlockoutDrop,_opNumBlockoutDrop,kind,MinPerIncr,
 				x => Operatories.GetOperatory(x)?.ClinicNum??0);
 			_scheduleBlockoutGhost=plan.IsUnchanged ? schedule : plan.ScheduleNew;
-			_isBlockoutDropRefused=_scheduleBlockoutGhost==null || (!plan.IsUnchanged && IsOverlapRefused(_scheduleBlockoutGhost));
+			_isBlockoutDropRefused=_scheduleBlockoutGhost==null || !IsOpShown(_opNumBlockoutDrop) || (!plan.IsUnchanged && IsOverlapRefused(_scheduleBlockoutGhost));
 			if(_isBlockoutDropRefused) {
 				Cursor=Cursors.No;//the drop would be refused here (an operatory it covers, another clinic, past midnight, another blockout)
 			}

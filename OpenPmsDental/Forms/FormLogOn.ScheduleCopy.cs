@@ -25,8 +25,8 @@ namespace OpenPmsDental {
 			}
 			CancellationToken cancellationToken=_cancellationTokenSourceCopy.Token;
 			FormClosed+=(sender,e) => _cancellationTokenSourceCopy.Cancel();
-			string ldapPath=DomainLogin.IsEnabled() ? PrefC.GetString(PrefName.DomainLoginPath) : "";
 			try {
+				string ldapPath=DomainLogin.IsEnabled() ? PrefC.GetString(PrefName.DomainLoginPath) : "";
 				while(!cancellationToken.IsCancellationRequested) {
 					ScheduleCopy? scheduleCopy=await Task.Run(() => {
 						ScheduleCopy? scheduleCopyKept=ScheduleCopies.GetForLogOn();

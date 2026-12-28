@@ -133,6 +133,10 @@ How it behaves:
 - **No answer:** the text says why, and the days come by themselves as soon as there is an answer. Days that are shown stay. The copy of the schedule on the computer, for a longer time without the API, is a piece of its own;
   `PeriodStateChanged` in `ControlAppt.Reads.cs` is its place.
 - **Another user** never sees what was asked for the one before.
+- **Operatories not shown.** An operatory of the view that belongs to another clinic than the user's is named in the answer (`OperatoriesNotShown`; an API that does not know this leaves it out). Its column is not empty, it is not shown, and
+  it says so: "Not shown to you", once, in the middle of what can be seen of it, beside any appointment of the user's own clinic that is in it, in the colors of the theme. A column not shown to the user takes no appointment and no blockout:
+  not by dragging, from the pinboard, by a double click, or from the menu; the list in Edit Blockout and the search for openings leave it out (`ControlApptPanel.NotShown.cs`).
+- **A move that the API refuses** puts the appointment back where it was, with the reason; one from the pinboard stays on the pinboard.
 
 Not part of it, and still read as before: the patient at the side when another one is clicked, the payer history, the lists named in C, and lab cases'
 own window. `GetPeriodWaitingRoomTable` and the others stay for the database until the whole program reads through the API.
@@ -140,7 +144,7 @@ own window. `GetPeriodWaitingRoomTable` and the others stay for the database unt
 The faults of D: 1 and 3 are gone from both ways, because the drawing is the same; 2 from both ways too (`Appointments.VerifyIns.cs`); 4 passes its parameters right.
 
 Tests: `FB2Tests/AppointmentPeriodCompareTests` (every column of every table, the database against the answer, and D2), `OpenPmsApiTests/AppointmentPeriodScreenTests` (calls, days given up, changes elsewhere, saves, the pinboard, no
-answer, another user), `AppointmentsSetupTests` (the user's last view), `AppointmentsModuleTests` (the module itself: the same picture both ways), `ScheduleRulesTests` (D1, D3), and the schedule's four rows of `ReadBudgets.tsv` in `ScheduleScreens`.
+answer, another user), `AppointmentsSetupTests` (the user's last view), `AppointmentsModuleTests` (the module itself: the same picture both ways, operatories not shown, a move refused), `ScheduleRulesTests` (D1, D3), and the schedule's four rows of `ReadBudgets.tsv` in `ScheduleScreens`.
 
 ## G. The measure
 

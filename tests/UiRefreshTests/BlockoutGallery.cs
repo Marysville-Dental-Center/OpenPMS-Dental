@@ -4,6 +4,8 @@
 // goes through the panel's own code (BlockoutGrab, BlockoutDragMove, GetBlockoutCursor, reached by reflection), as the mouse would drive it.
 // Each "before" picture is the same moment today: the schedule at rest with the arrow, since today a press on a blockout only clears the
 // appointment selection and the pointer does not change over it.
+// READS-S2's states "notshown-day", "notshown-week" and "notshown-mixed" (docs/port-notes/READS-S2.md): the column of an operatory whose content is not shown to the user; before, it looks empty; mixed, with
+// appointments of the user's own clinic in it. OPMS_FB2B_BLOCKOUT_GALLERY_STATES names the states to draw, comma separated.
 // Opt-in: OPMS_FB2B_BLOCKOUT_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -71,7 +73,8 @@ namespace UiRefreshTests {
 					try {
 						foreach(float scale in new[] { 1f,1.5f }) {
 							string suffix="-"+(int)Math.Round(scale*100);
-							foreach(string state in new[] { "day","hover-label","hover-bottom","drag-time","drag-op","drag-refused","resize","resize-overlap","week-drag" }) {
+							string states=Environment.GetEnvironmentVariable(VARIABLE_FOLDER+"_STATES")??"day,hover-label,hover-bottom,drag-time,drag-op,drag-refused,resize,resize-overlap,week-drag,notshown-day,notshown-week,notshown-mixed";
+							foreach(string state in states.Split(',')) {
 								foreach(bool isAfter in new[] { false,true }) {
 									string name="fb2b-appt-"+state+"-"+(isAfter ? "after" : "before")+suffix;
 									DocScreenshots.Save(folder,name,listSaved,listFailed,() => Draw(docSampleData,sample,state,isAfter,scale));
@@ -129,7 +132,7 @@ namespace UiRefreshTests {
 				controlAppt.InitializeOnStartup();
 				controlAppt.ModuleSelected(docSampleData.PatNumSelected);
 				controlAppt.ModuleSelected(docSampleData.DateAppointments);
-				if(state=="week-drag") {
+				if(state.In("week-drag","notshown-week")) {
 					Invoke(controlAppt,"SetWeeklyView",true,false);
 				}
 			},scale,control => {
@@ -144,6 +147,18 @@ namespace UiRefreshTests {
 					controlApptPanel.SizeFont=(float)GetField(controlApptPanel,"_sizeFont96")*scale;
 				}
 				Invoke(controlApptPanel,"SetScrollByTime",TimeSpan.FromHours(9.5));
+				if(state.StartsWith("notshown-",StringComparison.Ordinal)) {
+					if(state!="notshown-mixed") {
+						System.Data.DataTable table=controlApptPanel.TableAppointments.Copy();
+						foreach(System.Data.DataRow dataRow in table.Rows.Cast<System.Data.DataRow>().Where(x => x["Op"].ToString()==sample.OpNumHygTwo.ToString()).ToList()) {
+							table.Rows.Remove(dataRow);
+						}
+						controlApptPanel.TableAppointments=table;
+					}
+					if(isAfter) {
+						controlApptPanel.SetOpsNotShown(new[] { sample.OpNumHygTwo });
+					}
+				}
 				controlApptPanel.Invalidate();
 				DocScreenshots.Settle();
 				(Point Grab,Point Target,bool IsDrag)? gesture=GetGesture(controlApptPanel,sample,state);

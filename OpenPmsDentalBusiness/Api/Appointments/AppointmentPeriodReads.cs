@@ -154,6 +154,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		private readonly IReadOnlyList<WaitingPatient> _listWaiting;
 		private readonly IReadOnlyList<AppointmentPeriodLabCasesItem> _listLabCases;
 		public AppointmentPeriodQuestion Question { get; }
+		///<summary>Operatories of the view that belong to another clinic than the user's: what is in them is not in the answer, so they are not empty.</summary>
+		public IReadOnlyList<long> OperatoryNumsNotShown { get; }
 		///<summary>As Appointments.GetPeriodApptsTable, by number.</summary>
 		public DataTable TableAppointments { get; }
 		public DataTable TableApptFields { get; }
@@ -194,6 +196,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			CheckPart(AppointmentPeriodParts.ProductionGoal,appointmentPeriod.ProductionGoal);
 			CheckPart(AppointmentPeriodParts.WaitingRoom,appointmentPeriod.WaitingRoom);
 			Question=appointmentPeriodQuestion;
+			OperatoryNumsNotShown=ReadOperatoriesNotShown(jsonObject);
 			ProductionGoal=appointmentPeriod.ProductionGoal;
 			_listWaiting=appointmentPeriod.WaitingRoom??new List<WaitingPatient>();
 			_listLabCases=appointmentPeriod.LabCases??new List<AppointmentPeriodLabCasesItem>();
@@ -215,6 +218,17 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			TableEmpSched=AppointmentPeriodTables.MakeEmpSched(isOneDay ? appointmentPeriod.Employees : null,appointmentPeriodQuestion.ClinicNum);
 			TableProvSched=AppointmentPeriodTables.MakeProvSched(isOneDay ? appointmentPeriod.Providers : null,appointmentPeriodQuestion.ClinicNum);
 			TableSchedule=AppointmentPeriodTables.MakeSchedule(AppointmentPeriodTables.ReadRows<Schedule>(jsonObject["Schedules"],operationId),appointmentPeriod.Schedules);
+		}
+
+		///<summary>OperatoriesNotShown: those asked for, alone or by a view, that belong to another clinic than the user's. Read here by the specification's name, as the generated client does not have it yet; an API
+		///that does not know it leaves it out.</summary>
+		internal static IReadOnlyList<long> ReadOperatoriesNotShown(JsonObject jsonObject) {
+			try {
+				return (jsonObject["OperatoriesNotShown"] as JsonArray)?.Select(x => (long)x!).ToList()??new List<long>();
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is FormatException || ex is ArgumentNullException) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAppointmentPeriod.OperationId,"OperatoriesNotShown");
+			}
 		}
 
 		///<summary>For a window that has no answer: every table with its columns and no row.</summary>

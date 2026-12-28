@@ -16,7 +16,8 @@ Two days: today, and the next day on which the practice is open. That is the fir
 
 - **As the user may see it.** The copy is the API's answer for the user who is signed in: a birth date that is masked for them is masked in the copy.
 - **Every operatory that they may see,** whatever view and clinic is on the screen. The question says so with the view "none" (`ApptViewNum` 0: every operatory that is not hidden); without a view or operatories the API would answer with no appointments. For a user who is limited to clinics it names the operatories of
-  their clinics and those of no clinic, 500 in a question at most, and nothing of another operatory is kept.
+  their clinics, those of no clinic and those in a view of either, 500 in a question at most, and nothing of another operatory is kept. Operatories that the answer names as not shown to the user (`OperatoriesNotShown`) stand in
+  one line under the list: "Not shown to you: Room 3".
 - **One operation.** `getAppointmentPeriod` answers all of this, the allergies and problems in its part `MedicalAlerts`. Reading for the copy is asked by the program itself (`Openpms-Background`), and is no opening of a patient's record.
 
 **What the list says of allergies and problems.** Nothing may be read as "no allergies" that does not mean it. For each of the two lists:
@@ -34,7 +35,7 @@ An API that does not have the part yet is asked without it. Then the copy says "
 
 ## 2. How it is protected
 
-- **Windows encrypts it for the Windows user** (the Data Protection API, scope of the current user), in the program's data folder of that Windows user. Another Windows user of the computer cannot read it, nor can another computer. This is narrower than section 6 said (for the computer), because the copy has patients in it.
+- **Windows encrypts it for the Windows user** (the Data Protection API, scope of the current user), in the program's data folder of that Windows user. Another Windows user of the computer cannot read it, nor can another computer.
 - **What that does not do:** a program that runs as the same Windows user can read it, as it can read the screen. Two people who share one Windows sign-in share the file. A practice that does not want that turns the copy off on that computer.
 - **Shown only to the user of Open PMS it was made for.** The copy has the user and the practice in it. While the API is away nobody can sign in, so it opens for
   1. the user who is signed in to the program at that moment, when it is theirs;
@@ -113,11 +114,11 @@ Each use of the copy is written down on the computer, encrypted in the same way,
 **Tests:** `ScheduleCopyTests` (the days, midnight, holidays, 14 days with nothing, another user, a file that is damaged or of another practice or version, the names of the fields kept, each word of section 1, the uses), `AppointmentsModuleTests` (the button of the schedule, the list, the log-on window), `ScheduleCopySettingsTests` (the
 page of Preferences).
 
-## 9. Asked of the owner
+## 9. Decided (owner, 2026-12-28)
 
-Both are built as proposed and are each changed in one place.
+The questions said that the copy has names, phone numbers, and the names of allergies and medical problems.
 
-| | Question | Proposed |
+| | Question | Answer |
 |---|---|---|
-| 1 | Encrypted for the Windows user, not for the whole computer? Where several people share one Windows sign-in, the copy is that of whoever signed in to Open PMS last | Yes |
-| 2 | May the copy be printed? The paper has phone numbers and medical alerts | Yes, with a line in the audit trail |
+| 1 | Who can open the copy on a computer? | "Only that Windows user": the one it was made for. Where several people share one Windows sign-in, the copy is that of whoever signed in to Open PMS last |
+| 2 | May it be printed? | "Yes, and record it": each printing is a line in the audit trail |

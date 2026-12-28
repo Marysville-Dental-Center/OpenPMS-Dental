@@ -206,7 +206,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 					}
 				}
 				dateFrom=dateTo.AddDays(1);
-				dateTo=dateEnd;
+				dateTo=_dateLast>=dateFrom ? _dateLast : dateEnd;
 			}
 			ScheduleCopyUser? scheduleCopyUserNow=_funcGetUser();
 			if(scheduleCopyUserNow==null || !scheduleCopyUserNow.IsAllowed || scheduleCopyUserNow.UserNum!=scheduleCopyUser.UserNum || scheduleCopyUserNow.GenerationSignIn!=scheduleCopyUser.GenerationSignIn) {
@@ -214,8 +214,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			_dictAnswers=dictAnswers;
 			_dateLast=listDays.Max(x => x.Date);
+			List<string> listOperatoriesNotShown=dictAnswers.Values.SelectMany(x => x.Item2.OperatoryNumsNotShown).Distinct().Select(x => Operatories.GetOperatory(x)?.OpName??"").Where(x => x!="").ToList();
 			_scheduleCopyStore.Write(new ScheduleCopy { CopiedAt=dateTimeNow,UserNum=scheduleCopyUser.UserNum,SignedInAt=_dateTimeSignedIn,IsForWindowsUser=_funcIsForWindowsUser(scheduleCopyUser.UserNum),
-				Days=listDays },dateTimeNow);
+				Days=listDays,OperatoriesNotShown=listOperatoriesNotShown },dateTimeNow);
 		}
 
 		///<summary>For every operatory that the user may see, whatever view and clinic their schedule shows: the view "none" of all clinics, whose operatories the API knows; for a user who is limited to clinics their
@@ -257,7 +258,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 	///<summary>The copy of this computer, for the program.</summary>
 	public static class ScheduleCopies {
-		///<summary>Whether the copy may be printed at all (owner's question in schedule-copy.md, section 9). The one place in the code.</summary>
+		///<summary>Whether the copy may be printed at all (decided by the owner; schedule-copy.md, section 9). The one place in the code.</summary>
 		public static bool IsPrintAllowed => true;
 
 		///<summary>Whether this build reads the schedule through the API, without which there is no copy.</summary>
@@ -291,10 +292,15 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				OperatoryNums=GetOperatoryNums(userod) };
 		}
 
-		///<summary>Those of the user's clinics, and those of no clinic, which everybody sees; null for a user without a limit.</summary>
+		///<summary>Those of the user's clinics, those of no clinic, which everybody sees, and those in a view of either; null for a user without a limit.</summary>
 		public static List<long>? GetOperatoryNums(Userod userod) {
 			List<long> listClinicNums=Clinics.GetClinicNumsOfAll(userod);
-			return listClinicNums.Count==0 ? null : Operatories.GetWhere(x => listClinicNums.Contains(x.ClinicNum),true).Select(x => x.OperatoryNum).ToList();
+			if(listClinicNums.Count==0) {
+				return null;
+			}
+			HashSet<long> hashSetViews=ApptViews.GetWhere(x => listClinicNums.Contains(x.ClinicNum)).Select(x => x.ApptViewNum).ToHashSet();
+			HashSet<long> hashSetOfViews=ApptViewItems.GetWhere(x => x.OpNum>0 && hashSetViews.Contains(x.ApptViewNum)).Select(x => x.OpNum).ToHashSet();
+			return Operatories.GetWhere(x => listClinicNums.Contains(x.ClinicNum) || hashSetOfViews.Contains(x.OperatoryNum),true).Select(x => x.OperatoryNum).ToList();
 		}
 
 		///<summary>By the rule of program start (DomainLogin.GetStartupUsers): this Windows user, of the practice's domain, with an active account that is linked to the user.</summary>

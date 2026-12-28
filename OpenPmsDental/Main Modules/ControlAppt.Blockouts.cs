@@ -32,6 +32,9 @@ namespace OpenPmsDental {
 			if(plan.IsUnchanged) {
 				return;
 			}
+			if(!contrApptPanel.IsOpAllowed(e.OpNumNew)) {//READS-S2
+				return;
+			}
 			if(!IsAuthorizedForBlockoutType(BlockoutAction.Edit,e.ScheduleDrawn.BlockoutType)) {//Blockout Edit, or Blockouts Flagged
 				return;
 			}

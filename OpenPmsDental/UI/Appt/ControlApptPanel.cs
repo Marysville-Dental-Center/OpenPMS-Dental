@@ -865,6 +865,9 @@ namespace OpenPmsDental.UI{
 			}
 			//not on apt, so trying to schedule an appointment---------------------------------------------------------------------
 			else {
+				if(!IsOpAllowed(_opNumClicked)) {//READS-S2
+					return;
+				}
 				if(TryBlockoutDoubleClick()) {//FB-2b-1: a blockout's label band, or a blockout that blocks scheduling, opens Edit Blockout.
 					return;
 				}
@@ -1315,6 +1318,9 @@ namespace OpenPmsDental.UI{
 					|| dateNew!=appt.AptDateTime.Date)
 				{
 					#region Prompt or block
+					if(!IsOpAllowed(ListOpsVisible[opIdx].OperatoryNum)) {//READS-S2: it goes back to where it was
+						return;
+					}
 					if(appt.AptStatus==ApptStatus.PtNote || appt.AptStatus==ApptStatus.PtNoteCompleted) {
 						//no question for notes
 						if(!Security.IsAuthorized(EnumPermType.AppointmentMove) || PatRestrictionL.IsRestricted(appt.PatNum,PatRestrict.ApptSchedule)) {
@@ -1386,6 +1392,7 @@ namespace OpenPmsDental.UI{
 						rectangleClip.Y-Round(_heightProvOpHeaders)+vScrollBar1.Value,
 						rectangleClip.Width,rectangleClip.Height);
 					graphics.DrawImage(_bitmapMain,rectangleClip,rectangleSource,GraphicsUnit.Pixel);
+					DrawTextsNotShown(graphics);//READS-S2; the headers and bars are drawn over what is outside
 				}
 			}
 			//No need for a clipping mask here because the other bitmaps will be drawn on top of this outline
@@ -2683,6 +2690,7 @@ namespace OpenPmsDental.UI{
 			DrawBlockouts(g);
 			DrawWebSchedASAPSlots(g);
 			DrawGridLinesMain(g);
+			DrawOpsNotShown(g);//READS-S2
 		}
 
 		private void DrawBlockouts(Graphics g){

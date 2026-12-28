@@ -503,6 +503,11 @@ namespace OpenPmsDental {
 				}
 				toolStripItemDelete.Enabled=false;
 			}
+			if(!contrApptPanel.IsOpShown(e.OpNum)) {//READS-S2: nothing is seen there, so nothing is changed there
+				foreach(ToolStripItem toolStripItem in new[] { toolStripItemAdd,toolStripItemPaste,toolStripItemEdit,toolStripItemCopy,toolStripItemCut,toolStripItemDelete,toolStripItemClearForDayOp }) {
+					toolStripItem.Enabled=false;
+				}
+			}
 			//Web Sched ASAP blockouts were made by Open Dental's hosted Web Sched, which was removed. Any left in the database can still be deleted.
 			bool isDeleteAsapBlockoutVisible=false;
 			if(blockoutPerms.HasUnflagged(BlockoutAction.Delete)) {//25.4: Blockout Delete (24.3 used Blockouts).
@@ -1628,6 +1633,10 @@ namespace OpenPmsDental {
 				pinBoard_ApptMovedFromPinboard_Cleanup();
 				return;
 			}
+			if(!contrApptPanel.IsOpAllowed(contrApptPanel.ListOpsVisible[opIdx].OperatoryNum)) {//READS-S2: it stays on the pinboard
+				pinBoard_ApptMovedFromPinboard_Cleanup();
+				return;
+			}
 			appointment.AptDateTime=dateNew+timeSpanNewRounded;
 			//Compare beginning of new appointment against end to see if the appointment spans two days
 			if(appointment.AptDateTime.Day!=appointment.AptDateTime.AddMinutes(appointment.Pattern.Length*5).Day) {
@@ -1746,7 +1755,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else {//Appointments are not allowed to overlap so check for both appointment and blockout collisions.
-				if(!Appointments.TryAdjustAppointmentOp(appointment,contrApptPanel.ListOpsVisible)) {
+				if(!Appointments.TryAdjustAppointmentOp(appointment,contrApptPanel.GetListOpsBookable())) {
 					MsgBox.Show(this,"Appointment overlaps existing appointment or blockout.");
 					pinBoard_ApptMovedFromPinboard_Cleanup();
 					return;
@@ -2517,6 +2526,7 @@ namespace OpenPmsDental {
 			schedule.Ops.Add(_opNumClickedBlockout);//jordan 2019-05-20-This is new behavior to prefill op
 			schedule.SchedType=ScheduleType.Blockout;
 			using FormScheduleBlockEdit formScheduleBlockEdit=new FormScheduleBlockEdit(schedule,Clinics.ClinicNum, listDefsBlockoutTypes);
+			formScheduleBlockEdit.FuncIsOpOffered=contrApptPanel.IsOpShown;
 			formScheduleBlockEdit.IsNew=true;
 			formScheduleBlockEdit.ShowDialog();
 			RefreshPeriodSchedules();
@@ -2677,6 +2687,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			using FormScheduleBlockEdit formScheduleBlockEdit=new FormScheduleBlockEdit(scheduleClicked,Clinics.ClinicNum,listDefsUserBlockout);
+			formScheduleBlockEdit.FuncIsOpOffered=contrApptPanel.IsOpShown;
 			formScheduleBlockEdit.ShowDialog();
 			RefreshPeriodSchedules();
 		}
@@ -3931,6 +3942,7 @@ namespace OpenPmsDental {
 			else {//all non hidden ops
 				listOperatoryNums=Operatories.GetDeepCopy(true).Select(x => x.OperatoryNum).ToList();
 			}
+			listOperatoryNums.RemoveAll(x => !contrApptPanel.IsOpShown(x));//READS-S2: no opening where the user can't book
 			//the result might be empty
 			if(pinBoard.SelectedIndex==-1){
 				Cursor=Cursors.Default;
@@ -4342,7 +4354,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			List<Schedule> listSchedulesForOp=Schedules.GetSchedsForOp(operatoryCur,listAppts.Select(x => x.AptDateTime).ToList());
-			List<Operatory> listOperatoriesForClinic=contrApptPanel.ListOpsVisible.Select(x => x.Copy()).ToList();
+			List<Operatory> listOperatoriesForClinic=contrApptPanel.GetListOpsBookable().Select(x => x.Copy()).ToList();
 			if(((ApptSchedEnforceSpecialty)PrefC.GetInt(PrefName.ApptSchedEnforceSpecialty)).In(
 				ApptSchedEnforceSpecialty.Block,ApptSchedEnforceSpecialty.Warn)) {
 				//if specialties are enforced, don't auto-move appt into an op assigned to a different clinic than the curOp's clinic
@@ -4382,7 +4394,7 @@ namespace OpenPmsDental {
 			Operatory operatory=Operatories.GetOperatory(appointment.Op);
 			Patient patient=null;
 			//List<Schedule> listSchedsForOp=Schedules.GetSchedsForOp(appt.Op,listAppts.Select(x => x.AptDateTime).ToList());
-			List<Operatory> listOperatoriesForClinic=contrApptPanel.ListOpsVisible.Select(x => x.Copy()).ToList();
+			List<Operatory> listOperatoriesForClinic=contrApptPanel.GetListOpsBookable().Select(x => x.Copy()).ToList();
 			if(((ApptSchedEnforceSpecialty)PrefC.GetInt(PrefName.ApptSchedEnforceSpecialty)).In(
 				ApptSchedEnforceSpecialty.Block,ApptSchedEnforceSpecialty.Warn)) {
 				//if specialties are enforced, don't auto-move appt into an op assigned to a different clinic than the curOp's clinic

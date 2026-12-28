@@ -23,6 +23,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public bool IsForWindowsUser { get; set; }
 		///<summary>Today first.</summary>
 		public List<ScheduleCopyDay> Days { get; set; }=new List<ScheduleCopyDay>();
+		///<summary>The names of operatories that were asked for and that the user may not see.</summary>
+		public List<string> OperatoriesNotShown { get; set; }=new List<string>();
 
 		public DateTime GetDateLast() {
 			return Days.Max(x => x.Date);
@@ -97,6 +99,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>Every day of the answer that has an appointment, by date.</summary>
 		private readonly Dictionary<DateTime,ScheduleCopyDay> _dictDays;
 		private readonly HashSet<DateTime> _hashSetOpen;
+		///<summary>Operatories asked for that the user may not see (AppointmentPeriodData.OperatoryNumsNotShown).</summary>
+		public IReadOnlyList<long> OperatoryNumsNotShown { get; }
 
 		///<summary>Throws ApiException for an answer that cannot be used. funcIsOpShown: whether the schedule shows this operatory to the user; an answer also has the appointments of the operatories' providers elsewhere.</summary>
 		public ScheduleCopyDays(JsonObject jsonObject,Func<long,bool> funcIsOpShown) {
@@ -110,6 +114,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			List<Schedule> listSchedules=AppointmentPeriodTables.ReadRows<Schedule>(jsonObject[nameof(AppointmentPeriod.Schedules)],operationId);
 			Dictionary<long,AppointmentPeriodPatient> dictPatients=appointmentPeriod.Patients.ToDictionary(x => x.PatNum);
 			Func<long,ScheduleCopyAlerts?> funcGetAlerts=ReadAlerts(jsonObject,operationId);
+			OperatoryNumsNotShown=AppointmentPeriodData.ReadOperatoriesNotShown(jsonObject);
 			_dictDays=listAppointments.GroupBy(x => x.AptDateTime.Date).ToDictionary(x => x.Key,x => new ScheduleCopyDay { Date=x.Key,
 				Entries=x.OrderBy(y => y.AptDateTime).ThenBy(y => y.AptNum).Select(y => MakeEntry(y,dictPatients.TryGetValue(y.PatNum,out AppointmentPeriodPatient? patient) ? patient : null,
 					funcGetAlerts(y.PatNum))).ToList() });
@@ -236,6 +241,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				default:
 					return Lans.g(CLASS,"see the chart");//Listed, and nothing came, or a word of a later API
 			}
+		}
+
+		///<summary>What the list does not have, a line each; "" for nothing.</summary>
+		public static string GetFootnote(ScheduleCopy scheduleCopy,ScheduleCopyDay scheduleCopyDay) {
+			return string.Join("\r\n",new[] { scheduleCopy.OperatoriesNotShown.Count==0 ? "" : Lans.g(CLASS,"Not shown to you")+": "+string.Join(", ",scheduleCopy.OperatoriesNotShown),
+				GetAlertsMissing(scheduleCopyDay) }.Where(x => x!=""));
 		}
 
 		///<summary>Under the list while the copy does not know allergies and problems by name; "" when it does.</summary>

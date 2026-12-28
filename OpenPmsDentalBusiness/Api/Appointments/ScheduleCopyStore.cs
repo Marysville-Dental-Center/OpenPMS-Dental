@@ -320,7 +320,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		///<summary>logScheduleCopyUse. The generated client does not have it yet; when it does, this takes ApiOperations.LogScheduleCopyUse and its request.</summary>
 		private static readonly ApiOperation _apiOperation=new ApiOperation("logScheduleCopyUse","POST","/appointments/LogScheduleCopyUse","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,
-			permission:"",typeRequest:null,typeResponse:null);
+			permission:"",typeRequest:typeof(JsonObject),typeResponse:null);
 
 		internal static ApiCall MakeCall(ScheduleCopyUse scheduleCopyUse,long userNum) {
 			JsonArray jsonArrayUses=new JsonArray();

@@ -129,6 +129,7 @@ namespace OpenPmsDental {
 			try {
 				_screenLoadNotice!.Tell(ScreenLoadState.Shown);
 				SetDrawingPrefs();
+				contrApptPanel.SetOpsNotShown(appointmentPeriodData.OperatoryNumsNotShown);
 				contrApptPanel.TableEmpSched=appointmentPeriodData.TableEmpSched;
 				contrApptPanel.TableProvSched=appointmentPeriodData.TableProvSched;
 				contrApptPanel.TableSchedule=appointmentPeriodData.TableSchedule;
@@ -181,6 +182,7 @@ namespace OpenPmsDental {
 			contrApptPanel.BeginUpdate();
 			try {
 				AppointmentPeriodData appointmentPeriodData=AppointmentPeriodData.MakeEmpty(new AppointmentPeriodQuestion(contrApptPanel.DateStart,contrApptPanel.DateEnd));
+				contrApptPanel.SetOpsNotShown(appointmentPeriodData.OperatoryNumsNotShown);
 				contrApptPanel.TableSchedule=appointmentPeriodData.TableSchedule;
 				contrApptPanel.TableAppointments=appointmentPeriodData.TableAppointments;
 				contrApptPanel.TableApptFields=appointmentPeriodData.TableApptFields;

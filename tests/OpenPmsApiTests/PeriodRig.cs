@@ -26,6 +26,8 @@ namespace OpenPmsApi.Tests {
 		private readonly FakeSetupListsApi _fakeSetupListsApi;
 		///<summary>The parts of the answer beside the appointments and their patients, by name.</summary>
 		public Dictionary<string,JsonNode> DictParts { get; }=new Dictionary<string,JsonNode> { ["Schedules"]=new JsonArray() };
+		///<summary>Operatories of another clinic than the user's: what is in them is left out, and the answer names those that were asked for.</summary>
+		public HashSet<long> HashSetOpNumsNotShown { get; }=new HashSet<long>();
 		///<summary>The facts of an appointment beside its columns.</summary>
 		public Func<long,AppointmentInPeriod> FuncGetFacts=_ => new AppointmentInPeriod();
 		public Func<long,AppointmentPeriodPatient> FuncGetPatient=patNum => new AppointmentPeriodPatient { PatNum=patNum,LName="Sampleton",FName="Sam" };
@@ -49,7 +51,7 @@ namespace OpenPmsApi.Tests {
 			foreach(JsonObject document in _fakeSetupListsApi.Documents.Where(x => x.Key.StartsWith("/appointments/",StringComparison.Ordinal)).OrderBy(x => x.Key,StringComparer.Ordinal).Select(x => x.Value)) {
 				string date=((string?)document["AptDateTime"]??"").Split('T')[0];
 				bool isOnDays=!((string?)document["AptStatus"]).In("UnschedList","Planned") && string.CompareOrdinal(date,dictQuery["DateFrom"])>=0 && string.CompareOrdinal(date,dictQuery["DateTo"])<=0
-					&& IsInOperatory(document);
+					&& IsInOperatory(document) && !HashSetOpNumsNotShown.Contains((long?)document["Op"]??0);
 				long aptNum=(long)document["AptNum"]!;
 				if(!isOnDays && !hashSetPinned.Contains(aptNum.ToString(CultureInfo.InvariantCulture))) {
 					continue;
@@ -67,6 +69,10 @@ namespace OpenPmsApi.Tests {
 				["DateFrom"]=dictQuery["DateFrom"],["DateTo"]=dictQuery["DateTo"],["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(hashSetPatNums.Select(x => (JsonNode)x).ToArray()) },
 				["Appointments"]=jsonArrayAppointments,["Patients"]=new JsonArray(hashSetPatNums.Select(x => (JsonNode)ToNode(FuncGetPatient(x))).ToArray()),
 			};
+			List<long> listNotShown=HashSetOpNumsNotShown.Where(x => dictQuery.ContainsKey("ApptViewNum") || arrayOpNums.Contains(x.ToString(CultureInfo.InvariantCulture))).ToList();
+			if(listNotShown.Count>0) {
+				jsonObject["OperatoriesNotShown"]=AppointmentCalls.ToArray(listNotShown);
+			}
 			foreach(string part in dictQuery["Parts"].Split(',').Where(DictParts.ContainsKey)) {
 				jsonObject[part]=DictParts[part].DeepClone();
 			}
