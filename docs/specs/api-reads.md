@@ -71,6 +71,11 @@ The budgets are goals set from these figures, lower than the first ones wherever
 | One X-ray (up to 2.4 MB) | 3 * | the window: 45 / 53-60. Until it is seen: not measured since step 3 | 1, with the picture | the window as today; seen no later than today |
 | A mount of 18 X-rays (4.5 MB) | 6 | the window: 28-39 / 30-59. Until all are seen: not measured since step 3 | 1, then the pictures, four at a time | frame and texts 30 / 50; all pictures no later than today |
 | Edit Claim opens | not measured | not measured | 1 | measured first, both ways; until then as Edit Appointment |
+| Tasks, a tab or a list | not measured | not measured | 1 | 140 / 160 |
+| Edit Task opens | not measured | not measured | 1 | 140 / 160 |
+| Search tasks | not measured | not measured | 1 | no longer than today; a figure after the first measurement |
+| A mailbox | not measured | not measured | 1 | 140 / 160 |
+| A message | not measured | not measured | 1, and one beside it for a message with attachments | 140 / 160 |
 
 With one call the network matters little: most of what is left on a cable is the program's own work, which this design does not touch (SPEED's finding).
 

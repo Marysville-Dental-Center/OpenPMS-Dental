@@ -69,7 +69,7 @@ namespace OpenPmsApi.Tests {
 	///<summary>A screen that reads through the API, as its package builds it: how staff open it, both ways. Each package adds its screens to All.</summary>
 	internal sealed class ReadScreen {
 		///<summary>The screens built so far (docs/specs/api-reads.md, section 15.4).</summary>
-		public static readonly IReadOnlyList<ReadScreen> All=PatientSearchScreens.GetAll().Concat(ScheduleScreens.GetAll()).Concat(FamilyScreens.GetAll()).ToList();
+		public static readonly IReadOnlyList<ReadScreen> All=PatientSearchScreens.GetAll().Concat(ScheduleScreens.GetAll()).Concat(FamilyScreens.GetAll()).Concat(TasksScreens.GetAll()).ToList();
 
 		///<summary>Its row in ReadBudgets.tsv.</summary>
 		public string Screen { get; }

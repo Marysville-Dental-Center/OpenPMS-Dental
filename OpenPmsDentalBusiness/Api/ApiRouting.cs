@@ -196,6 +196,12 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.ReferenceData:
 					arrayOperationIds=new[] { "getReferenceData" };
 					break;
+				case ApiArea.TasksCommlog:
+					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments" };
+					break;
+				case ApiArea.Email:
+					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts" };
+					break;
 				case ApiArea.Security:
 					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail" };
 					break;
