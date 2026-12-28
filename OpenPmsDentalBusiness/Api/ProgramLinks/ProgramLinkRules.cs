@@ -256,7 +256,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		public static string GetSentBeforeText(List<ProblemAccountsItem> listSentBefore,Func<long,string> funcGetName,int countAsked) {
 			StringBuilder stringBuilder=new StringBuilder(listSentBefore.Count==1 ? "This account may have been placed with Transworld already:\r\n" : "These accounts may have been placed with Transworld already:\r\n");
 			foreach(ProblemAccountsItem problemAccountsItem in listSentBefore.Take(SENT_BEFORE_MAX)) {
-				stringBuilder.Append("\r\n"+funcGetName(problemAccountsItem.PatNum)+", sent "+problemAccountsItem.SentAt.ToLocalTime().ToString("g")
+				stringBuilder.Append("\r\n"+funcGetName(problemAccountsItem.PatNum)+", sent "+PracticeClock.FromApi(problemAccountsItem.SentAt).ToString("g")
 					+(problemAccountsItem.IsUnsettled ? " (not known yet whether it arrived)" : ""));
 			}
 			if(listSentBefore.Count>SENT_BEFORE_MAX) {
