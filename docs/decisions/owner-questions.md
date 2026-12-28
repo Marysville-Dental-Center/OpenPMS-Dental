@@ -3997,3 +3997,12 @@ Asked as cards.
 - **Audit Trail through the OpenPMS API:** the API may read the text, patient and computer of the log's lines, for whoever may open the Audit Trail and for the audit buttons of a record: "Yes, allow it (Recommended)".
 - **Keys of the prescribing services:** the API gives the keys of a clinic to the computer of a user who may write prescriptions, records each time, and the program keeps them in memory only: "Yes, allow it (Recommended)".
 - **Log lines that something is decided by** (settings of image capture, imported forms) are copied once into a table of their own when the release is installed: "Yes, copy once (Recommended)".
+
+## Looks, a report's Social Security numbers and the schedule copy (2026-12-28)
+
+- **Looks,** each "Approve (Recommended)": Clear for a stored password in Electronic Billing setup (G-EBILL-CLEAR); images of a category that was hidden stay in the list, the category marked "(hidden)" (G-HIDDEN-CATEGORY); the texts in the place of
+  the schedule and of Family while they load and when the OpenPMS API does not answer (G-SCREEN-NOTICE); the yellow notices for what an ERA has but cannot be read, in the ERA windows (G-ERA-NOTICE) and in the insurance payment window (G-ERA-PAY).
+- **Capitation Utilization** hides the Social Security number from staff without the permission to see it, as every screen does; with the permission it is whole, and birth dates in reports stay: "Yes, hide them (Recommended)".
+- **The [schedule copy](../specs/schedule-copy.md)** (today's and the next working day's schedule with names, phone numbers, allergies and medical problems, for when the server is down) opens only for the Windows user it was made for:
+  "Only that Windows user (Recommended)".
+- **It may be printed,** and each printing is recorded in the Audit Trail once the server is back: "Yes, and record it (Recommended)".
