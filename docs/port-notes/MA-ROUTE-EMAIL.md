@@ -1,0 +1,37 @@
+# Port note: MA-ROUTE-EMAIL, what the e-mail area writes and sends differently through the API
+
+The e-mail area goes through the OpenPMS API in every version since it moved ([OS-EMAIL](OS-EMAIL.md)). This note is its part of the [trial](../specs/api-trial.md): each action is done twice, by the program's own code of before the move
+and through the API's real service (build `cd5750cf`), and every row, file and sent message is compared (section 4.13 there). What a later build of the service corrects is in its list of known faults (`tests/ApiTrialTests/KnownFaults/`),
+and here under "To close" until it is seen corrected.
+
+## Parity
+
+A difference that stays. `tests/ApiTrialTests/Allowed/Email.tsv` names these rows; the trial accepts nothing else. "Lead" is a decision of the lead of the move (2026-12-28); these are in the list that the owner sees before the release.
+
+| # | Save, and its operation | What the program did, and the row it left | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | A message is refused by the mail service (`sendEmailMessage`) | `emailmessage.FailReason` was the whole exception, with its stack and the paths of the program's source | One sentence with the reason's kind | To close: no stack in the record is a DECISION (lead); the mail server's own sentence is to be added to it |
+| 2 | One of several recipients is refused (`sendEmailMessage`) | The others had got the message already, though it stood there as failed, and a second Send sent it to them again | Nobody gets it until all are taken | BUG |
+| 3 | A message in HTML (`sendEmailMessage`) | The source of the HTML went along as the text for who cannot read HTML | The HTML alone | BUG |
+| 4 | A message that no window sends fails (`sendEmailMessage`) | `emailmessage.UserNum` was 0 | Who sent it, as with a message that was taken | BUG |
+| 5 | A message to several addresses with a semicolon between them (`createEmailMessage`, `sendEmailMessage`) | `emailmessage.ToAddress` "a; b", as it was typed | "a, b": the same addresses, with one separator | DECISION (lead) |
+| 6 | A message to something that is no address (`sendEmailMessage`) | It was stored as one whose sending failed | It is refused, stays a draft that can be corrected, and nothing is recorded as sent. The person is told both times | DECISION (lead) |
+| 7 | Where a received message is shown is saved, or it is hidden, in its window (`updateEmailMessage`) | `emailmessage.BodyText` got empty lines at its end that nobody typed | Only where it is shown changes | BUG |
+| 8 | A template with files is deleted (`deleteEmailTemplate`) | Its rows in `emailattach` stayed, with the number of a template that is gone | They are deleted. The files stay both times | BUG |
+| 9 | Messages, addresses, templates and autographs are saved | Only some windows told the other computers. The Audit Trail had nothing about a changed address or password | The API tells them with each save, and writes a line when an address is added, changed or deleted or gets a password | DECISION (lead) |
+| 10 | An address gets a password (`setEmailAddressPassword`) | `emailaddress.EmailPassword` held it, encrypted with a key that every copy of the program has | It is in the service's key store, and the column is empty | OWNER ([decision of 2026-12-12](../decisions/owner-questions.md#the-e-mail-area-in-the-openpms-api-four-answers-2026-12-12): "Yes, new key (Recommended)") |
+| 11 | Two people save the same message, or one sends or deletes it while the other saves it (`updateEmailMessage`, `sendEmailMessage`, `deleteEmailMessage`) | Both were done, in whichever order, also when a draft had been sent or deleted in between | The second save is refused, and the person is told; nothing of it is written, and nothing is sent twice | DECISION (lead; as [SERVED 30](MA-ROUTE-SERVED.md#parity)) |
+| 12 | The connection ends after the whole message and before the mail server's answer (`sendEmailMessage`) | `emailmessage.FailReason` was the exception with its stack | "The mail service did not confirm the message; it may have been sent." | DECISION (lead) |
+
+The practice's layout around a message to a patient (the owner's decision of 2026-12-14) and the kind of an attached file, which the program always called unknown, are no rows here: the comparison
+takes them away, when the layout says all that the message says.
+
+## To close
+
+- **An attachment recorded with a backslash in its name** (`Out\...`, as the program always stored it) is deleted and recorded again under a new number when the draft is saved, though nothing changed (`setEmailMessageAttachments`).
+- **The signing certificate's name in the message's window** (`listEmailAddressCertificates`) is shown only to who may change the setup.
+- **Save after a failed Send**: the window does not store the changed text ("This message is stored as it was when sending failed"). The program did.
+
+## Not run
+
+Direct messages, TLS, and the sign-ins of Google and Microsoft: the stand-in for the mail server has none of them.

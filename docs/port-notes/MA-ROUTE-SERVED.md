@@ -50,6 +50,4 @@ These operations are not among the actions of the trial. Their only check is tha
 | `updatePatientCommOptOuts` | The program saves the choices with Edit Patient (`savePatientEdit`), which is run |
 | `createMaintField`, `updateMaintField`, `deleteMaintField`, `createMaintStep`, `updateMaintStep`, `deleteMaintStep`, `getMaintField`, `getMaintStep`, `getMaintRecordValue` | No window calls them: an item is saved whole, with its steps and results (`saveMaintItemSetup`), which is run |
 
-**E-mail is not run at all.** Its saves send, receive or sign in, and the trial reaches no mail server. It would take a made-up mail server for sending and receiving on the trial's own computer, one mailbox for each side, an address in the start
-that points to them, and a comparison of the messages that arrive. Message templates, addresses and the marks read, hidden and deleted could be tried without it. Until then the area has its own tests (`EmailApiTests`) against the
-stand-in API, and no more.
+**E-mail** has a list and a note of its own: [MA-ROUTE-EMAIL](MA-ROUTE-EMAIL.md).

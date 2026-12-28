@@ -1,0 +1,40 @@
+# Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("EMAIL 1").
+A message with two files and a copy is refused	File	mail		*Delivery.Outcome: taken; Delivery.To: taken2@example.com;*	no message	EMAIL 2
+A message without a window is refused	Value	emailmessage	UserNum	0	#	EMAIL 4
+A message without a window breaks off, and may have arrived	Value	emailmessage	UserNum	0	#	EMAIL 4
+A message to two, of whom one is refused	Value	emailmessage	ToAddress	taken@example.com; refused@example.com	taken@example.com, refused@example.com	EMAIL 5
+*	Value	emailmessage	FailReason	Sent failed with error: *	Sent failed with error: The mail service did not confirm the message; it may have been sent.	EMAIL 12
+A message to something that is no address	Value	emailmessage	SentOrReceived	17	0	EMAIL 6
+A message to something that is no address	Value	emailmessage	FailReason	Sent failed with error: *This is not a valid email address: *		EMAIL 6
+A message to something that is no address	Said	said	6	Messages of the patient: SendFailed: 1	Messages of the patient: Neither: 1	EMAIL 6
+The program closes while a received message is open and changed	Value	emailmessage	BodyText	Text of message.*	Text of message.	EMAIL 7
+Where a received message is shown is saved in its window	Value	emailmessage	BodyText	Text of message.*	Text of message.	EMAIL 7
+A received message of a patient is hidden with Delete in its window	Value	emailmessage	BodyText	Text of received.*	Text of received.	EMAIL 7
+A template is deleted	Deleted	emailattach			*EmailTemplateNum=*	EMAIL 8
+A template is deleted	File	emailattach	ActualFileName	deleted	left	EMAIL 8
+*	Signal	signalod			FKeyType=Undefined, IType=76	EMAIL 9
+An e-mail address is added	Added	securitylog			PermType=8,*LogText=Email address added: added@example.com.*	EMAIL 9
+An e-mail address gets another sender and port	Added	securitylog			PermType=8,*LogText=Email address changed: Example Dental Office <front@example.com>.*	EMAIL 9
+An e-mail address is given to a user	Added	securitylog			PermType=8,*LogText=Email address changed: setup@example.com.*	EMAIL 9
+An e-mail address is deleted	Added	securitylog			PermType=8,*LogText=Email address deleted: setup@example.com.*	EMAIL 9
+*	Signal	signalod			FKeyType=Undefined, IType=15	EMAIL 9
+New messages are fetched, and a second look finds no more	Added	securitylog			PermType=8,*LogText=Email password set for office@example.com.*	EMAIL 9
+New messages are fetched, and a second look finds no more	Value	emailaddress	EmailPassword	*		EMAIL 10
+The mail server refuses the password	Added	securitylog			PermType=8,*LogText=Email password set for office@example.com.*	EMAIL 9
+The mail server refuses the password	Value	emailaddress	EmailPassword	*		EMAIL 10
+A draft that was sent on another computer meanwhile is saved	Value	emailmessage	MsgDateTime	*	*	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Value	emailmessage	Subject	About draft	Sent on another computer	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Value	emailmessage	BodyText	Dear Robin,*	*	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Value	emailmessage	SentOrReceived	0	1	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Signal	signalod		FKeyType=Undefined, IType=76		EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	2	Typed: *	*A sent or received message's text and addresses do not change*	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	3	Closed with: OK	Typed: *	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	4	Changed: True	Closed with: Cancel	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	5		Changed: False	EMAIL 11
+One changes a draft while another sends it	Value	emailmessage	SentOrReceived	1	0	EMAIL 11
+One changes a draft while another sends it	Added	securitylog		PermType=85,*LogText=Email Sent,*		EMAIL 11
+One changes a draft while another sends it	Said	said	1	*Messages sent: 1; Stored as draft: Sent, "Changed by the other one"*	*This item was changed on another computer. Close it and open it again to see the change. -> OK; Messages of the patient: Neither: 1; Messages sent: 0; Stored as draft: Neither, "Changed by the other one"*	EMAIL 11
+One changes a draft while another sends it	Said	said	1	*Not possible: textSubject is off in EmailPreviewControl; Stored as draft: Sent, "About draft"*	*This item was changed on another computer. Close it and open it again to see the change. -> OK;*Messages sent: 1; Stored as draft: Sent, "About draft"*	EMAIL 11
+One changes a draft while another sends it	Said	said	1	*Not possible: textSubject is off in EmailPreviewControl; Stored as draft: Sent, "About draft"*	*A sent or received message's text and addresses do not change -> OK;*Messages sent: 1; Stored as draft: Sent, "About draft"*	EMAIL 11
+One marks a message read while another hides it	Value	emailmessage	HideIn	23	0	EMAIL 11
+One marks a message read while another hides it	Said	said	1	*Stored as first: Read, "About first", hidden in: EmailInbox, ApptEdit, ChartProgNotes, AccountCommLog,*	Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK;*Stored as first: Read, "About first", hidden in: None,*	EMAIL 11

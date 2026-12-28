@@ -105,7 +105,7 @@ namespace ApiTrialTests {
 			return TakeAway(texts,2);
 		}
 
-		///<summary>Of a message in HTML the program sends the source of the HTML as the text for who cannot read HTML: OSE 3. The API sends the HTML alone.</summary>
+		///<summary>Of a message in HTML the program sends the source of the HTML as the text for who cannot read HTML: EMAIL 3 (docs/port-notes/MA-ROUTE-EMAIL.md). The API sends the HTML alone.</summary>
 		public static IReadOnlyDictionary<string,string> TakeSourceAway(IReadOnlyDictionary<string,string> texts) {
 			return texts.TryGetValue(FIRST+"Type",out string? type) && type.StartsWith("text/plain of ",StringComparison.Ordinal) && type.EndsWith(INSIDE,StringComparison.Ordinal)
 				&& texts.TryGetValue(SECOND+"Type",out string? typeHtml) && typeHtml=="text/html"+type.Substring("text/plain".Length)

@@ -77,6 +77,8 @@ reads of the practice database, which the API keeps.
 - **Unchanged opt-outs save when the API is down**: Edit Patient's OK with the Exclude from box unchanged does not need the API; a change does.
 - **The link's lifetime** (`Comm.Email.UnsubscribeLinkDays`) is a constant of the catalog, which the settings windows do not list.
 
+What the [trial](../specs/api-trial.md) found different, row by row: [MA-ROUTE-EMAIL](MA-ROUTE-EMAIL.md).
+
 ## Tests
 
 - `OpenPmsApiTests`, `EmailApiTests` against the stand-in e-mail API (`FakeEmailApi`, served by `FakeApiServer`): the operations listed,
