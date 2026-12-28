@@ -244,3 +244,17 @@ installer/OpenPmsDental.iss	then the GNU GPL v3 under which Open Dental's code i
 installer/setup-info.txt	Open Dental's code in it keeps the GNU General Public License	License notice: Open Dental's code keeps its own license (GPL attribution, required)
 installer/setup-info.txt	the license of Open Dental's code	License notice: Open Dental's code keeps its own license (GPL attribution, required)
 installer/setup-license.txt	Open Dental's code in the program keeps its own license	License notice: Open Dental's code keeps its own license (GPL attribution, required)
+OpenPmsDentalBusiness/Api/Generated/ApiReferenceLists.g.cs	of a customer's own version of Open Dental	Why the program leaves a column of the API's answer alone, for a developer; never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiReferenceLists.g.cs	the program that Legacy Open Dental claims starts after it wrote a file	Why the program leaves a column of the API's answer alone, for a developer; never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiReferenceLists.g.cs	a choice of Legacy Open Dental claims	Why the program leaves a column of the API's answer alone, for a developer; never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiReferenceLists.g.cs	OpenDentalServiceHeartbeat	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiReferenceLists.g.cs	from Open Dental's servers, which the program does not ask	Why the program leaves a column of the API's answer alone, for a developer; never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiReferenceLists.g.cs	of Open Dental's own office	Why the program leaves a column of the API's answer alone, for a developer; never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	MultipleOpenDentalServices	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	OpenDentalServiceDown	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	OpenDentalHelpCaptureFormName	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	OpenDentalServiceComputerName	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	OpenDentalServiceHeartbeat	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	OpenDentalVendor	Name of a preference or a column in the database and in the API, never shown as text
+OpenPmsDentalBusiness/Data Interface/SecurityLogs.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
+OpenPmsDentalBusiness/Misc/AccessLog.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text

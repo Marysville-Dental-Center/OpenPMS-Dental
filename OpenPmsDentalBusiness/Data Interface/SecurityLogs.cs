@@ -424,7 +424,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>textTranslated: a line is written in the language of the computer.</summary>
-		private static DataTable GetTableLastWindowsSignIns(string textTranslated) {
+		public static DataTable GetTableLastWindowsSignIns(string textTranslated) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),textTranslated);
 			}
