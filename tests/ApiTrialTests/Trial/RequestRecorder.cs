@@ -43,6 +43,8 @@ namespace ApiTrialTests {
 		private string _refusal="";
 		private string _nameMeeting="";
 		private bool _isFirstOfMeeting;
+		private string[] _arrayMeetAt=new string[0];
+		private int _waitAfterMeetingMs;
 		private IEnumerable<string>? _authorizationLast;
 		///<summary>False between two actions: a sign-in's requests are no action's.</summary>
 		public bool IsRecording { get; set; }=true;
@@ -140,9 +142,14 @@ namespace ApiTrialTests {
 		}
 
 		///<summary>Two people at once (TrialRun.Rounds): the first save of each goes out in the same moment. name: the same for both; "" for as it comes. isFirst: which of the two this one is.</summary>
-		public void MeetTheOther(string name,bool isFirst) {
-			_nameMeeting=name;
+		///meetAt: at these operations only; none for any. After the name may stand "~" and how many milliseconds the first one goes later; below 0: the second one.
+		public void MeetTheOther(string name,bool isFirst,params string[] meetAt) {
+			string[] arrayParts=name.Split('~');
+			_nameMeeting=arrayParts[0];
 			_isFirstOfMeeting=isFirst;
+			_arrayMeetAt=meetAt;
+			int laterMs=arrayParts.Length>1 ? int.Parse(arrayParts[1],System.Globalization.CultureInfo.InvariantCulture) : 0;
+			_waitAfterMeetingMs=Math.Max(0,isFirst ? laterMs : -laterMs);
 		}
 
 		///<summary>For a few seconds only: the other one may have been told in its window that it cannot save.</summary>
@@ -151,7 +158,7 @@ namespace ApiTrialTests {
 				return;
 			}
 			string operationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath);
-			if(_dictOperationsBeside.ContainsKey(operationId) || _arrayOperationsOfSessions.Contains(operationId)) {
+			if(_dictOperationsBeside.ContainsKey(operationId) || _arrayOperationsOfSessions.Contains(operationId) || (_arrayMeetAt.Length>0 && !_arrayMeetAt.Contains(operationId))) {
 				return;
 			}
 			using EventWaitHandle eventMine=new EventWaitHandle(false,EventResetMode.ManualReset,_nameMeeting+(_isFirstOfMeeting ? "-1" : "-2"));
@@ -160,7 +167,7 @@ namespace ApiTrialTests {
 			eventMine.Set();
 			HasMet=eventOther.WaitOne(TimeSpan.FromSeconds(8));
 			if(HasMet) {
-				Thread.Sleep(20);//the other one has not left its own wait yet, and closes the last handle with it
+				Thread.Sleep(20+_waitAfterMeetingMs);//the other one has not left its own wait yet, and closes the last handle with it
 			}
 		}
 

@@ -207,7 +207,11 @@ namespace ApiTrialTests.Actions {
 			},x => {
 				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
 				ClaimsActions.SayAfter(x);
-			}) { Permission=EnumPermType.InsPayCreate },
+			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveEraClaim" } },
+			new TrialRace("A claim's note is saved while its payment is entered",x => ArrangeSent(x),x => Edit(x,form => Type(form,"textNote","First")),ClaimsPaymentsActions.PayByProcedure,x => {
+				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
+				ClaimsActions.SayAfter(x);
+			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveClaimPayment" } },
 		};
 
 		#region Rows

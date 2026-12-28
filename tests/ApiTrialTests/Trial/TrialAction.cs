@@ -134,6 +134,8 @@ namespace ApiTrialTests {
 		public Action<TrialContext> SayAfter { get; }
 		///<summary>Of the two themselves only a refusal and how a window closed counts: what a window shows depends on how far the other one was when it read, and neither order has that.</summary>
 		public bool IsSaidAfterOnly { get; set; }
+		///<summary>The operations at which the two wait for each other, one of the first person and one of the second; none for the first save of each, whatever it is.</summary>
+		public string[] MeetAt { get; set; }=new string[0];
 
 		public TrialRace(string name,Action<TrialContext> arrange,Action<TrialContext> first,Action<TrialContext> second,Action<TrialContext> sayAfter) {
 			Name=name;

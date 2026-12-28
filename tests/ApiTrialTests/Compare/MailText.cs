@@ -88,11 +88,49 @@ namespace ApiTrialTests {
 		}
 	}
 
+	///<summary>A message to a patient goes out in the practice's layout when the OpenPMS API sends it (the owner's decision of 2026-12-14): the text as before, and beside it the same text in the layout.
+	///The program has no such layout. So the second one is taken away for the comparison, but only when it says all that the text says.</summary>
+	public static class MailLayout {
+		private const string FIRST="Part 1.";
+		private const string SECOND="Part 2.";
+		private const string INSIDE="alternative";
+
+		public static IReadOnlyDictionary<string,string> TakeAway(IReadOnlyDictionary<string,string> texts) {
+			if(!texts.TryGetValue(FIRST+"Type",out string? type) || !texts.TryGetValue(SECOND+"Type",out string? typeLayout) || !type.StartsWith("text/plain of ",StringComparison.Ordinal)
+				|| !type.EndsWith(INSIDE,StringComparison.Ordinal) || typeLayout!="text/html"+type.Substring("text/plain".Length)
+				|| !texts.TryGetValue(FIRST+"Text",out string? text) || !texts.TryGetValue(SECOND+"Text",out string? html) || !IsAllIn(text,html))
+			{
+				return texts;
+			}
+			SortedDictionary<string,string> dictTexts=new SortedDictionary<string,string>(StringComparer.Ordinal);
+			foreach(KeyValuePair<string,string> keyValuePair in texts.Where(x => !x.Key.StartsWith(SECOND,StringComparison.Ordinal))) {
+				Match match=Regex.Match(keyValuePair.Key,@"^Part (\d+)\.(.*)$",RegexOptions.CultureInvariant);
+				int number=match.Success ? int.Parse(match.Groups[1].Value,CultureInfo.InvariantCulture) : 0;
+				dictTexts[number>2 ? "Part "+(number-1).ToString(CultureInfo.InvariantCulture)+"."+match.Groups[2].Value : keyValuePair.Key]=keyValuePair.Value;
+			}
+			type=type.Substring(0,type.Length-INSIDE.Length);//"text/plain of ", or "text/plain of mixed in "
+			dictTexts[FIRST+"Type"]=type.EndsWith(" in ",StringComparison.Ordinal) ? type.Substring(0,type.Length-" in ".Length) : type.Substring(0,type.Length-" of ".Length);
+			return dictTexts;
+		}
+
+		public static bool IsAllIn(string text,string html) {
+			string shown=Regex.Replace(html.Replace("\\n"," "),@"<(style|title|script)\b.*?</\1>|<!--.*?-->",""
+				,RegexOptions.Singleline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+			shown=InOneLine(System.Net.WebUtility.HtmlDecode(Regex.Replace(shown,"<[^>]*>"," ")));
+			return text.Replace("\\n","\n").Split('\n').Select(InOneLine).All(x => shown.Contains(x,StringComparison.Ordinal));
+		}
+
+		private static string InOneLine(string text) {
+			return Regex.Replace(text,@"\s+"," ").Trim();
+		}
+	}
+
 	///<summary>What the two sides sent, one after the other as they were sent.</summary>
 	public static class MailComparer {
 		///<summary>In Difference.Table.</summary>
 		public const string TABLE="mail";
 		private const string NO_MESSAGE="no message";
+		private const string UNKNOWN_KIND="application/octet-stream";
 
 		public static List<Difference> Compare(IReadOnlyList<MailFound> listDirect,IReadOnlyList<MailFound> listRouted) {
 			List<Difference> listDifferences=new List<Difference>();
@@ -103,10 +141,14 @@ namespace ApiTrialTests {
 				}
 				IReadOnlyDictionary<string,string> dictDirect=listDirect[i].Texts;
 				IReadOnlyDictionary<string,string> dictRouted=listRouted[i].Texts;
+				if(!dictDirect.Values.Any(x => x.StartsWith("text/html",StringComparison.Ordinal))) {
+					dictRouted=MailLayout.TakeAway(dictRouted);
+				}
 				foreach(string name in dictDirect.Keys.Union(dictRouted.Keys).OrderBy(x => x,StringComparer.Ordinal)) {
 					string direct=dictDirect.TryGetValue(name,out string? valueDirect) ? valueDirect : "(none)";
 					string routed=dictRouted.TryGetValue(name,out string? valueRouted) ? valueRouted : "(none)";
-					if(direct!=routed) {
+					//The program says of every file that it is of an unknown kind; the API knows it by the name.
+					if(direct!=routed && !(direct.StartsWith(UNKNOWN_KIND,StringComparison.Ordinal) && routed.Contains('/') && routed.EndsWith(direct.Substring(UNKNOWN_KIND.Length),StringComparison.Ordinal))) {
 						listDifferences.Add(new Difference(DifferenceKind.File,TABLE,name,"","",direct,routed));
 					}
 				}
