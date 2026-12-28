@@ -9,7 +9,7 @@ The A/R Manager, the Patient Status Setter, the receivers of postcards and the e
 FRL is `Forms/FormRecallList.cs`, R `Data Interface/Recalls.cs`, RE `Data Interface/Reactivations.cs`, FB `Forms/FormBilling.cs`, FBO `Forms/FormBillingOptions.cs`, FSO `Forms/FormStatementOptions.cs`, S `Data Interface/Statements.cs`, FEI `Forms/FormEmailInbox.cs`, FEM `Forms/FormEmailMessageEdit.cs`, EM `Data Interface/EmailMessages.cs`.
 
 **In short, as compared** ([what is published since](#published-since)). The saves of all three areas are the API's already. For reading, `listRecallList` is near to what the first tab needs. The other lists have no operation: reactivations, reminders sent, billing, a mailbox. **Five answers are new, one is extended,** and the windows for one record have what they need but for a few names.
-Three faults in the lists are worth a look before the move (LB1, LB2, MB1): they hide patients or messages, or select more rows than staff chose.
+Two faults hid patients or messages (LB1, MB1); they are fixed in the program already.
 
 ## Published since
 
@@ -84,7 +84,7 @@ One window, three tabs. Each is filled when it is opened or chosen, on Refresh, 
 | Reminded recently | hidden for `RecallShowIfDaysFirstReminder` days after the first and `RecallShowIfDaysSecondReminder` after a later one (-1: for good), and above `RecallMaxNumberReminders`; shown with "Include Reminded" | the filter is there, the three preferences are not named |
 | Conflicting types | "Show conflicting types": only prophy and perio recalls of patients whose future appointment has all procedures of the other type (R `GetConflictingPatNums`) | missing: `ConflictingTypesOnly` |
 
-**A reminder** is an entry in the commlog of the type Recall after the recall's previous date. The list counts the days on which there was one. The letters count otherwise (LB3): **one count, the list's, in the row,** and the letters use it.
+**A reminder** is an entry in the commlog of the type Recall after the recall's previous date. Each day and way (`CommSource`) counts once: a text of the program and a postcard on the same day are two. The list and the letters counted differently (LB3, fixed): **one count, in the row,** and the letters use it.
 
 **Grouped by family** the list still has one row for each recall; the members only stand together. The specification has "one row per family, on the guarantor". The program's holds: staff call, tick and schedule each (L1).
 
@@ -237,20 +237,21 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 # Part 5. The program's own bugs
 
-All are in code that the move replaces. They are fixed with it, each with its test. LB1, LB2 and MB1 are a few lines each.
+All are in code that the move replaces. Those marked **Fixed** are fixed in the program already, each with its test (`ListBugsDbTests`); the others with the move.
 
 | | Bug | Place |
 |---|---|---|
-| LB1 | With no limit for the number of contacts (the box in Reactivation Setup left empty, stored as -1) and "All" chosen, the reactivation list shows only patients never contacted: the query asks for fewer than -1 contacts | RE `GetReactivationList`, the branch for `All` |
-| LB2 | After a save the reactivation list selects every patient who has no reactivation record yet, when one of them was selected: rows are found again by that record's number, which is 0 for all of them. The next button then works on all | FRL `FillReactivationGrid`, the last lines of the loop |
-| LB3 | The number of reminders in the list and the one that chooses the first, second or third letter differ: the list counts days, the letters count days for each source, and an entry on the very day of the previous recall as well | R `GetRecallList`, `GetAddrTableRaw` |
+| LB1 | With no limit for the number of contacts (the box in Reactivation Setup left empty, stored as -1) and "All" chosen, the reactivation list shows only patients never contacted: the query asks for fewer than -1 contacts. **Fixed** | RE `GetReactivationList`, the branch for `All` |
+| LB2 | The reactivation list looks for the rows that were selected by the number of the reactivation record, which is 0 for most patients. Without effect today: `EndUpdate` of the grid clears the selection, so after every refresh no row is selected, in the recall list too. A screen that keeps the selection finds the rows by patient | FRL `FillReactivationGrid`, the last lines of the loop |
+| LB3 | The number of reminders in the list and the one that chooses the first, second or third letter differ: the list counts every entry, the letters count days for each source; both also count an entry on the very day of the previous recall. The rule is each day and source after the day of the previous recall. **Fixed** | R `GetRecallList`, `GetAddrTableRaw` |
 | LB4 | Rows that are equal in the order chosen change places; grouped by name, two families whose guarantors have the same name are mixed | R `RecallComparer`; RE `GetReactivationList` |
 | LB5 | Two insurances are named in chance order in the carrier column | R `GetRecallList` |
 | LB6 | The last contact in the reactivation list is shown as the database writes it, not as the computer's settings say | FRL `FillReactivationGrid`; RE `GetReactivationList` |
 | LB7 | "Show conflicting types" shows every patient with a fitting appointment when the other type has no procedures set up | R `GetConflictingPatNums` |
-| MB1 | After Clear the date boxes of the inbox are empty, and the next refresh, also one that comes by itself with new mail, asks for messages of the year 1: the mailbox is empty | FEI `butClear_Click`, `RefreshInboxEmailList`, `RefreshSentEmailList`, `RefreshLists` |
-| MB2 | A search without words finds nothing older than what is loaded, without saying so | FEI `FillSearch` |
-| MB3 | A message that somebody else deleted stays in the inbox after the program said that it is gone: only the Sent box is read again | FEI `FillInboxOrSent` |
+| LB8 | The recalls of the ASAP list have no cell for the column Carrier Name: when a practice shows it, it is empty and the columns after it move one to the left. **Fixed** | `Forms/FormASAP.cs` `FillGridRecalls` |
+| MB1 | After Clear the date boxes of the inbox are empty, and the next refresh, also one that comes by itself with new mail, asks for messages of the year 1: the mailbox is empty. **Fixed:** an empty box is no limit | FEI `butClear_Click`, `RefreshInboxEmailList`, `RefreshSentEmailList`, `RefreshLists` |
+| MB2 | A search without words finds nothing older than what is loaded, without saying so. **Fixed** | FEI `FillSearch` |
+| MB3 | A message that somebody else deleted stays in the inbox after the program said that it is gone: only the Sent box is read again. **Fixed** | FEI `FillInboxOrSent` |
 | MB4 | Slow: a search with words reads whole messages, with raw text, of all mailboxes, and the attachments of each by itself; the window then shows those of one | EM `GetBySearch` |
 
 # Part 6. Not read

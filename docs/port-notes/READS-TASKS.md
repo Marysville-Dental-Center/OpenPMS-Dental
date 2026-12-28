@@ -90,7 +90,7 @@ Colours, icons, the words "Done", "Unscheduled" and "patient deleted", and the s
 ### 1.3 Which rows
 
 - **Trunks** (the top level of a tab) show lists without a parent that are not dated and not repeating. `Main` and `Reminders` differ: a list on a trunk is in both, a task is a reminder when it has a `ReminderGroupId`.
-- **Reminders that are due later** are left out everywhere but on the tab `Reminders`.
+- **Reminders that are due later** are left out everywhere but on the tabs `Reminders` and `Patient`, and in Tasks of an appointment.
 - **Finished tasks** are shown from the day chosen, by `DateTimeFinished`; one without that time (a task from an old version) is shown with them on every tab, so that somebody can put it right, as a list shows it today and the top level does not (T6).
 - **`New`** has each task that is not done and has an unread mark of the user, once, in whatever list it is, archived ones too.
 - **`Patient`** has the tasks of that patient that are not done, repeating ones left out as in the count (T4). It has the tasks for the patient, not those for their appointments, as today.
@@ -247,7 +247,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 # Part 4. The program's own bugs
 
-All are in code that the move replaces. They are fixed with it, each with its test.
+All are in code that the move replaces. They are fixed with it, each with its test; TB9 is fixed already.
 
 | | Bug | Place |
 |---|---|---|
@@ -259,7 +259,7 @@ All are in code that the move replaces. They are fixed with it, each with its te
 | TB6 | Search "made from" does not find old tasks without `DateTimeOriginal`, though it sorts them, and shows them, by their time of entry | T `GetTasksNumsForSearch` |
 | TB7 | A finished task without a finishing time is shown inside a list and not at the top level | T `RefreshChildren`, `RefreshMainTrunk` |
 | TB8 | Notes and tasks of the same second change places between two fills | T, `TaskNotes.RefreshForTasks`, `TaskComparer` |
-| TB9 | An alert that is raised again with the same words as one already read counts as read: only the first of the two is asked for its mark | `FormOpenDentalThreads.cs` `CheckAlerts` |
+| TB9 | An alert that is raised again with the same words as one already read counts as read: only the first of the two is asked for its mark. **Fixed** | `FormOpenDentalThreads.cs` `CheckAlerts` |
 | TB10 | "Unfinalized Payments" in the Reports menu never shows its number, as nothing sends the signal | FOD `UpdateUnfinalizedPayCount` |
 
 # Part 5. Not read
