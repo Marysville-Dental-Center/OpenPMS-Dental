@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -344,8 +345,12 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			ProcessBPR(0);
-			ProcessTRN(1);
-			int segNum=2;
+			int segNum=1;
+			_transRefNum="";
+			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="TRN") {
+				ProcessTRN(segNum);
+				segNum++;
+			}
 			//CUR: Foreign Currency Information.  Situational.  Repeat 1.  Guide page 79.  We do not use.
 			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="CUR") {
 				segNum++;
@@ -362,12 +367,26 @@ namespace OpenPmsDentalBusiness {
 			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM") {
 				segNum++;
 			}
-			ProcessN1_PR(segNum);
-			segNum++;
-			ProcessN3_PR(segNum);
-			segNum++;
-			ProcessN4_PR(segNum);
-			segNum++;
+			//1000A, the payer.  Some payers leave out the address, which the guide requires.  Taken by place, the payee's or the first claim's segments were the payer's address,
+			//and what stood in their place was lost.
+			_payerName="";
+			_payerId="";
+			_payerAddress="";
+			_payerCity="";
+			_payerState="";
+			_payerZip="";
+			if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N1" && _listSegments[segNum].Get(1)!="PE") {
+				ProcessN1_PR(segNum);
+				segNum++;
+				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N3") {
+					ProcessN3_PR(segNum);
+					segNum++;
+				}
+				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="N4") {
+					ProcessN4_PR(segNum);
+					segNum++;
+				}
+			}
 			//1000A REF: Additional Payer Identification.  Situational.  Repeat 4.  Guide page 92.  We do not use.
 			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="REF") {
 				segNum++;
@@ -414,15 +433,17 @@ namespace OpenPmsDentalBusiness {
 			//Loop 2000 Header Number.  Repeat >1.  We do not need the information in this loop, because claim payments include the unique claim identifiers that we need to match to the claims one-by-one.
 			_listClaimsPaid=new List<Hx835_Claim>();
 			bool isLoop2000=true;
+			string npi="";//of the loop's TS3, for all of its claims
+			bool isUnexpectedBeforeClaims=false;
 			while(isLoop2000) {
 				isLoop2000=false;
 				//2000 LX: Header Number.  Situational.  Repeat 1.  Guide page 111.  We do not use.
 				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="LX") {
 					isLoop2000=true;
+					npi="";
 					segNum++;
 				}
 				//2000 TS3: Provider Summary Information.  Repeat 1.  Guide page 112.
-				string npi="";
 				if(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="TS3") {
 					isLoop2000=true;
 					npi=_listSegments[segNum].Get(1);
@@ -441,13 +462,28 @@ namespace OpenPmsDentalBusiness {
 					_listClaimsPaid.Add(claimPaid);
 					segNum+=claimPaid.SegmentCount;
 				}
+				//A segment that has no place here is stepped over, so that the claims and provider adjustments behind it are not lost.
+				if(!isLoop2000 && segNum<_listSegments.Count && _listSegments[segNum].SegmentID!="PLB") {
+					isLoop2000=true;
+					if(_listClaimsPaid.Count==0) {
+						isUnexpectedBeforeClaims=true;
+					}
+					else {
+						_listClaimsPaid[_listClaimsPaid.Count-1].HasUnexpectedSegments=true;
+					}
+					segNum++;
+				}
+			}
+			if(isUnexpectedBeforeClaims) {//It may be about any of them.
+				_listClaimsPaid.ForEach(x => x.HasUnexpectedSegments=true);
 			}
 			//Table 3 - Summary
 			//PLB: Provider Admustment.  Situational.  Repeat >1.  Guide page 217.
 			_listProvAdjustments=new List<Hx835_ProvAdj>();
-			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="PLB") {
-				_listProvAdjustments.AddRange(ProcessPLB(segNum));
-				segNum++;
+			for(;segNum<_listSegments.Count;segNum++) {
+				if(_listSegments[segNum].SegmentID=="PLB") {
+					_listProvAdjustments.AddRange(ProcessPLB(segNum));
+				}
 			}
 		}
 		
@@ -868,6 +904,7 @@ namespace OpenPmsDentalBusiness {
 			//2100 DTM: Statement From or To Date.  Situational.  Required if at least one service line is missing a service date.  Service line dates override this date.  Repeat 2.  Guide page 173.
 			retVal.DateServiceStart=DateTime.MinValue;
 			retVal.DateServiceEnd=DateTime.MinValue;
+			retVal.DatePayerReceived=DateTime.MinValue;
 			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM" &&
 				(_listSegments[segNum].Get(1)=="050" || _listSegments[segNum].Get(1)=="232" || _listSegments[segNum].Get(1)=="233"))
 			{
@@ -880,9 +917,8 @@ namespace OpenPmsDentalBusiness {
 				else if(_listSegments[segNum].Get(1)=="233") {
 					retVal.DateServiceEnd=X12Parse.ToDate(_listSegments[segNum].Get(2));
 				}
-				else {//050
-					//EDS has sent us DTM*050 segments in the past, but they are not part of the standard and we do not have a use for them.
-					//We specifically skip DTM*050 segments so that we can ensure to import the valid DTM*232 and DTM*233 segments.
+				else {//050, the date of receipt (guide page 177).  Without a DTM*036 in between it stands with the dates of service, before or behind them.
+					retVal.DatePayerReceived=ToDatePayerReceived(_listSegments[segNum].Get(2));
 				}
 				segNum++;
 			}
@@ -897,9 +933,8 @@ namespace OpenPmsDentalBusiness {
 				segNum++;
 			}
 			//2100 DTM: Claim Received Date.  Situational.  Repeat 1.  Guide page 177.
-			retVal.DatePayerReceived=DateTime.MinValue;
 			while(segNum<_listSegments.Count && _listSegments[segNum].SegmentID=="DTM" && _listSegments[segNum].Get(1)=="050") {
-				retVal.DatePayerReceived=X12Parse.ToDate(_listSegments[segNum].Get(2));
+				retVal.DatePayerReceived=ToDatePayerReceived(_listSegments[segNum].Get(2));
 				segNum++;
 			}
 			//2100 PER: Claim Contact Information.  Situational.  Repeat 2.  Guide page 179.  We do not use.
@@ -1005,6 +1040,14 @@ namespace OpenPmsDentalBusiness {
 			retVal.SegmentCount=segNum-segNumCLP;
 			retVal.AllowedAmt=retVal.InsPaid+retVal.PreAuthInsEst+retVal.PatientRespAmt;
 			return retVal;
+		}
+
+		///<summary>This date is only shown: one that is none does not keep the ERA from opening.</summary>
+		private static DateTime ToDatePayerReceived(string element) {
+			if(element.Length>=8 && DateTime.TryParseExact(element.Substring(0,8),"yyyyMMdd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime date)) {
+				return date.Year<1880 ? DateTime.MinValue : date;
+			}
+			return DateTime.MinValue;
 		}
 
 		///<summary>The LQ segment contains remark codes that must be converted into human readable text for it to be usable.</summary>
@@ -1278,22 +1321,19 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Gets the contact information from segment PER*CX or PER*BL appended into a single string.
-		///Phone/email in PER04 or the contact phone/email in PER06 or both.
+		///Phone/email in PER04 or the contact phone/email in PER06 or both.  A number is an extension of the one before it when its qualifier says so (EX).
 		///If neither PER04 nor PER06 are present, then returns empty string.</summary>
 		private string ProcessPER(int segNum) {
 			X12Segment segPER_BL=_listSegments[segNum];
 			string contact_info=segPER_BL.Get(4);//Contact number 1.
-			if(segPER_BL.Get(6)!="") {//Contact number 2.
-				if(contact_info!="") {
-					contact_info+=" or ";
+			for(int i=6;i<=8;i+=2) {
+				if(segPER_BL.Get(i)=="") {
+					continue;
 				}
-				contact_info+=segPER_BL.Get(6);
-			}
-			if(segPER_BL.Get(8)!="") {//Telephone extension for contact number 2.
 				if(contact_info!="") {
-					contact_info+=" x";
+					contact_info+=segPER_BL.Get(i-1)=="EX" ? " x" : " or ";
 				}
-				contact_info+=segPER_BL.Get(8);
+				contact_info+=segPER_BL.Get(i);
 			}
 			return contact_info;
 		}
@@ -1327,8 +1367,8 @@ namespace OpenPmsDentalBusiness {
 				provAdj.ReasonCodeDescript=GetDescriptForProvAdjCode(provAdj.ReasonCode);
 				//For each adjustment reason code, the reference identification is situational.
 				provAdj.RefIdentification="";
-				if(segPLB.Get(3).Length>provAdj.ReasonCode.Length) {
-					provAdj.RefIdentification=segPLB.Get(3,2);
+				if(segPLB.Get(segNumAdjCode).Length>provAdj.ReasonCode.Length) {
+					provAdj.RefIdentification=segPLB.Get(segNumAdjCode,2);
 				}
 				//For each adjustment reason code, an amount is required.
 				provAdj.AdjAmt=PIn.Decimal(segPLB.Get(segNumAdjCode+1));
@@ -1366,6 +1406,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				else {//_listSegments[segNum].Get(1)=="150" || _listSegments[segNum].Get(1)=="472"//Service period start
 					proc.DateServiceStart=X12Parse.ToDate(dateStr);
+					if(_listSegments[segNum].Get(1)=="472" && proc.DateServiceStart!=DateTime.MinValue) {//One day, whatever the dates of the claim are.
+						proc.DateServiceEnd=proc.DateServiceStart;
+					}
 				}
 				segNum++;
 			}
@@ -3589,6 +3632,9 @@ namespace OpenPmsDentalBusiness {
 		public bool IsPreauth=false;
 		///<summary>True for reversal claims only.  Reversal claims negate all monetary values (excluding patient portion) from original EOB.</summary>
 		public bool IsReversal=false;
+		///<summary>True when the ERA has a segment in this claim's part, or before the first claim, that is not expected there and was stepped over.
+		///Something about the payment may be missing here, so automatic processing leaves the claim to staff.</summary>
+		public bool HasUnexpectedSegments;
 		///<summary>When IsSplitClaim is true, this list contains all other Hx835_Claims that are associated to this split claim.</summary>
 		internal List<Hx835_Claim> ListOtherSplitClaims=new List<Hx835_Claim>();
 
@@ -4442,6 +4488,10 @@ namespace OpenPmsDentalBusiness {
 				if(autoSplitSkipReason!="") {
 					stringBuilderErrorMessage.AppendLine(autoSplitSkipReason);
 				}
+			}
+			if(claimPaid.HasUnexpectedSegments || claimPaid.GetOtherNotDetachedSplitClaims().Any(x => x.HasUnexpectedSegments)) {
+				stringBuilderErrorMessage.AppendLine(Lans.g("X835","The ERA has information about this claim that Open PMS cannot read. "
+					+"Compare the payment with the insurance company's EOB, and enter it by hand."));
 			}
 			//Check if user must choose an insurance payment plan to apply the payment to.
 			if(listPayPlans.Count>1) {

@@ -151,6 +151,20 @@ namespace BERATests {
 		}
 
 		[TestMethod]
+		public void ClaimWithASegmentThatIsNotExpected_IsLeftToStaff_AndNotSplit() {
+			EraCase eraCase=CreateOnePaidOneDenied();
+			string messageText=eraCase.MessageText.Replace("~SE*","~K3*SYNTHETIC NOTE~SE*");
+			X835 x835=new X835(eraCase.Etrans,messageText,eraCase.Etrans.TranSetId835,eraCase.ListAttaches);
+			EraAutomationResult result=Etranss.TryAutoProcessEraEob(x835,eraCase.ListAttaches,isFullyAutomatic:false);
+			Assert.AreEqual(0,result.CountClaimsProcessed);
+			Assert.AreEqual(0,result.ListAutoSplitNotes.Count);
+			StringAssert.Contains(result.ListClaimErrors.Single(),"The ERA has information about this claim that Open PMS cannot read.");
+			Assert.IsFalse(result.IsPaymentFinalized);
+			Assert.AreEqual("S",Claims.GetClaim(eraCase.Claim.ClaimNum).ClaimStatus);
+			Assert.IsTrue(ClaimProcs.RefreshForClaim(eraCase.Claim.ClaimNum).All(x => x.Status==ClaimProcStatus.NotReceived && x.InsPayAmt==0));
+		}
+
+		[TestMethod]
 		public void AutoSplit_EraStillPointsAtTheOriginalClaimAndShowsProcessed() {
 			EraCase eraCase=CreateOnePaidOneDenied();
 			long claimNumOriginal=eraCase.Claim.ClaimNum;

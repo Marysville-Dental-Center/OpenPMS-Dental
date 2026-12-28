@@ -226,7 +226,15 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 # Part 4. The program's own bugs
 
-All are in code that the move replaces. They are fixed with it, each with its test.
+All are in code that the move replaces. They are fixed with it, each with its test. Fixed in the program already (`EraSegmentOrderTests`), and to be read the same way by the service:
+
+- the payer's name, address, contact and the trace number are taken by the names of their segments, not by their place, so nothing else is taken for one that is missing;
+- a segment that is not expected is stepped over, and the claims and provider adjustments behind it are read. The claim before it is marked, or all claims when it stands before the first one, and automatic processing leaves a marked claim to staff;
+- each provider adjustment (PLB) has its own reference;
+- the date on which the payer received the claim (DTM 050) is read wherever it stands among the claim's dates; one that is no date stays empty;
+- the provider of a group (TS3) goes to all of its claims, up to the next LX or TS3;
+- a service line with one day (DTM 472) ends on that day, whatever the claim's dates are;
+- in the payer's contact (PER) a number with the qualifier EX is the extension of the number before it.
 
 | | Bug | Place |
 |---|---|---|
