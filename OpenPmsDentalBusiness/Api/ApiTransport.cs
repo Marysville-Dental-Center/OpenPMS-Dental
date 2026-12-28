@@ -70,6 +70,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///on its own, without the user's input (the event stream's reconnect after a drop), and the token refresh such a request needs (3.14; ApiSession
 		///marks it). Any operation may carry it (common.yaml Background).</summary>
 		public bool IsBackground { get; set; }
+		///<summary>Sent as Openpms-Background: reread: a person asks to see the same thing once more. It counts as activity, but is no second opening of the record in the audit trail. The API writes the
+		///first one in any case.</summary>
+		public bool IsReread { get; set; }
 		///<summary>Failure statuses the operation answers with its own schema, read as an answer (getHealth's 503 with a SystemHealth).</summary>
 		public IReadOnlyCollection<int>? StatusesAsAnswer { get; set; }
 		///<summary>False: never sent twice, not even when the connection failed (the sign-out at log off).</summary>
@@ -579,8 +582,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!string.IsNullOrEmpty(apiCall.IfMatch)) {
 				httpRequestMessage.Headers.TryAddWithoutValidation("If-Match",apiCall.IfMatch);
 			}
-			if(apiCall.IsBackground) {
-				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderBackground,"true");
+			if(apiCall.IsBackground || apiCall.IsReread) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderBackground,apiCall.IsBackground ? "true" : "reread");
 			}
 			if(!string.IsNullOrEmpty(apiCall.Prefer)) {
 				if(!System.Text.RegularExpressions.Regex.IsMatch(apiCall.Prefer,@"^(respond-async|wait=[0-9]{1,3})$")) {

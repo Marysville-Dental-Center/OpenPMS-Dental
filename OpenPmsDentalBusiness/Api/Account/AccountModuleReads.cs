@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 	}
 
 	///<summary>One question for the account of a patient or a family. Two are equal when they ask the same.</summary>
-	public sealed class AccountModuleQuestion:IEquatable<AccountModuleQuestion> {
+	public sealed class AccountModuleQuestion:IApiScreenAsked,IEquatable<AccountModuleQuestion> {
 		private const string NAME_PARTS="Parts";
 		public long PatNum { get; }
 		///<summary>The entries and payment plans of the whole family. Notes, insurance, custom fields and repeating charges stay those of PatNum.</summary>
@@ -92,6 +92,15 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 
 		public ApiCall MakeCall() {
 			return new ApiCall(ApiOperations.GetAccountModule) { PathValues=new Dictionary<string,long> { ["PatNum"]=PatNum },Query=ToParameters() };
+		}
+
+		public ApiNamedScreen? ToNamed() {
+			return ApiNamedScreen.Of(MakeCall(),typeof(JsonObject));
+		}
+
+		///<summary>The other patients of the account come with each answer.</summary>
+		public ApiScreenScope ToScope() {
+			return new ApiScreenScope(patNums:new[] { PatNum }).WithRequest(ToParameters().Select(x => x.Key),funcIsPreferenceOn:x => PrefC.GetBool(Enum.Parse<PrefName>(x)),key:PatNum);
 		}
 
 		private string GetText() {

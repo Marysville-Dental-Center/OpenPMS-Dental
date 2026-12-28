@@ -460,6 +460,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>Whether an answer with this number, a further page of what is shown, is of the same state: no event between the two concerns the screen. Null: not known yet, as the events up to there have
+		///not all been heard.</summary>
+		public bool? IsSameState(ApiAsOf apiAsOf) {
+			ApiAsOf? asOfShown=Freshness.Shows;
+			if(asOfShown==null || asOfShown.Value.Series!=apiAsOf.Series) {
+				return false;
+			}
+			if(asOfShown.Value.Num==apiAsOf.Num) {
+				return true;
+			}
+			if(_apiEventStream.History.Series!=apiAsOf.Series || _apiEventStream.History.NumNewest<Math.Max(asOfShown.Value.Num,apiAsOf.Num)) {
+				return null;
+			}
+			//One above both counts too: then the screen is asked for from the start in any case.
+			return _apiEventStream.History.GetMustHave(asOfShown.Value.Num<apiAsOf.Num ? asOfShown.Value : apiAsOf,IsConcerned)==null;
+		}
+
 		private bool IsConcerned(ApiEvent apiEvent) {
 			return _apiScreenDescription.ChangedBy.IsConcerned(apiEvent,Volatile.Read(ref _apiScreenScope));
 		}

@@ -111,6 +111,17 @@ namespace OpenPmsDentalBusiness.Api {
 			State=ScreenLoadState.Loading;
 		}
 
+		///<summary>For a screen that comes in pages: whether a further page belongs to what is shown. Null: not known yet, as the events up to there have not come.</summary>
+		public bool? IsOfSameState(ApiAsOf apiAsOf) {
+			return _apiScreenRefresh==null ? (bool?)false : _apiScreenRefresh.IsSameState(apiAsOf);
+		}
+
+		///<summary>What is shown and its further pages do not belong together: from the start, by itself. What is shown stays meanwhile.</summary>
+		public void ReadFromStart() {
+			_apiScreenRefresh?.Freshness.RequireAnew(ApiFreshnessReason.ChangedWithoutEvent);
+			_apiScreenRefresh?.Check();
+		}
+
 		private void BeginRefresh() {
 			TQuestion? question=Question;
 			if(question==null || _apiScreenRefresh!=null) {
@@ -120,7 +131,8 @@ namespace OpenPmsDentalBusiness.Api {
 			apiScreenRefresh=new ApiScreenRefresh<TData>(new ApiScreenDescription(_name,question.MakeCall().Operation.ChangedBy!,question.ToScope(),_surroundings.FuncGetTimeZone()),
 				async (apiScreenQuestion,cancellationToken) => {
 					ApiCall apiCall=question.MakeCall();
-					apiCall.IsBackground=_isOpened || apiScreenQuestion.Why==ApiScreenWhy.ByItself;
+					apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
+					apiCall.IsReread=_isOpened;
 					return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => _funcRead(question,x),cancellationToken).ConfigureAwait(false);
 				},
 				x => Draw(apiScreenRefresh!,x),
