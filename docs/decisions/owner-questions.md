@@ -3983,3 +3983,17 @@ Asked as cards.
 - **Reactivations:** only contacts since the patient was last seen count, and only a scheduled appointment takes a patient off the list, not a broken one (both chosen).
 - **Images:** a category hidden later keeps its images in the list, under its name marked as hidden; nothing new is filed there: "Yes, show them (Recommended)".
 - **When the connection for updates is lost,** the notice belongs "Somewhere more visible" than the Alerts window: a line in the main window, a picture first.
+
+## Looks, reports, the audit trail and prescribing keys (2026-12-27, third round)
+
+- **Looks,** each "Approve (Recommended)": the line across the main window when the connection for updates is lost (G-NOTICE-LINE); Windows Accounts and its entry in Security (G-WINDOWS-ACCOUNTS); the hints on names that look alike and the
+  questions about blockouts in operatories outside the view (G-FORM-HINTS, G-BLOCKOUT-QUESTIONS); the notice in the ERA payment window (G-ERA-PAY); masked birth dates and Social Security numbers (G-PII-MASK); Email Delete in the tree of permissions
+  (G-EMAIL-DELETE).
+- **"All providers" and "All clinics"** count everything, in every report: amounts without a provider or clinic are "Unassigned", hidden and deleted providers are shown by name: "Yes, count everything (Recommended)".
+- **Reports without a clinic box, and the graphs,** show a user limited to clinics only those clinics and the patients without one; a total that cannot be divided by clinic is refused to such a user: "Yes, limit them (Recommended)".
+- **Net Production Detail:** one row for a procedure, its fee counted once; without the right to all providers a user sees only their own provider, as in Provider Payroll (both chosen).
+- **Insurance Claims:** Outstanding Claims and Procedures Not Billed ask for the permission of the same report: "Yes, ask for it (Recommended)".
+- **The wiki's lists** go with the wiki; the program gets nothing in their place.
+- **Audit Trail through the OpenPMS API:** the API may read the text, patient and computer of the log's lines, for whoever may open the Audit Trail and for the audit buttons of a record: "Yes, allow it (Recommended)".
+- **Keys of the prescribing services:** the API gives the keys of a clinic to the computer of a user who may write prescriptions, records each time, and the program keeps them in memory only: "Yes, allow it (Recommended)".
+- **Log lines that something is decided by** (settings of image capture, imported forms) are copied once into a table of their own when the release is installed: "Yes, copy once (Recommended)".
