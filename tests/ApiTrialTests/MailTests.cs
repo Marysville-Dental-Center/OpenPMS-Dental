@@ -86,6 +86,13 @@ namespace ApiTrialTests {
 			Assert.AreEqual("",Compare(mailFoundFile,GetFound(FROM+mixed+both+"--m\r\n"+FILE+"--m--\r\n",DELIVERY)),"With a file.");
 			StringAssert.Contains(Compare(GetFound(FROM+PLAIN,DELIVERY),GetFound(FROM+both.Replace("you Monday.</p>","you Tuesday.</p>"),DELIVERY)),"Part 2.Text","A layout that says something else.");
 			StringAssert.Contains(Compare(mailFoundFile,GetFound(FROM+mixed+both+"--m--\r\n",DELIVERY)),"Part 2.FileName","The file is missing.");
+			const string HTML="<html><head><style>b{color:red}</style></head><body><p>See you <b>Monday</b>.</p></body></html>\r\n";
+			const string CARD="<!doctype html><html><head><style>b{color:red}</style></head><body><table role=\"presentation\"><tr><td>\r\n<p>See you <b>Monday</b>.</p></td></tr></table></body></html>\r\n";
+			const string TYPE_HTML="Content-Type: text/html; charset=utf-8\r\n\r\n";
+			MailFound mailFoundHtml=GetFound(FROM+"Content-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"+HTML+"--b\r\n"+TYPE_HTML+HTML+"--b--\r\n",DELIVERY);
+			Assert.AreEqual("",Compare(mailFoundHtml,GetFound(FROM+TYPE_HTML+HTML,DELIVERY)),"HTML as it was written.");
+			Assert.AreEqual("",Compare(mailFoundHtml,GetFound(FROM+TYPE_HTML+CARD,DELIVERY)),"HTML in the card.");
+			StringAssert.Contains(Compare(mailFoundHtml,GetFound(FROM+TYPE_HTML+CARD.Replace("Monday","Tuesday"),DELIVERY)),"Part 1.Text","The card says something else.");
 		}
 
 		private static MailFound GetFound(string message,string delivery) {

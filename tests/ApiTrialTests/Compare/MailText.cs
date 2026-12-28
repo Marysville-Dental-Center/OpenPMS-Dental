@@ -102,14 +102,44 @@ namespace ApiTrialTests {
 			{
 				return texts;
 			}
+			return TakeAway(texts,2);
+		}
+
+		///<summary>Of a message in HTML the program sends the source of the HTML as the text for who cannot read HTML: OSE 3. The API sends the HTML alone.</summary>
+		public static IReadOnlyDictionary<string,string> TakeSourceAway(IReadOnlyDictionary<string,string> texts) {
+			return texts.TryGetValue(FIRST+"Type",out string? type) && type.StartsWith("text/plain of ",StringComparison.Ordinal) && type.EndsWith(INSIDE,StringComparison.Ordinal)
+				&& texts.TryGetValue(SECOND+"Type",out string? typeHtml) && typeHtml=="text/html"+type.Substring("text/plain".Length)
+				&& texts.TryGetValue(FIRST+"Text",out string? text) && texts.TryGetValue(SECOND+"Text",out string? html) && text==html ? TakeAway(texts,1) : texts;
+		}
+
+		///<summary>A message in HTML to a patient stands in the practice's card as it is, with the styles of its own head.</summary>
+		public static IReadOnlyDictionary<string,string> TakeOutOfTheCard(IReadOnlyDictionary<string,string> textsDirect,IReadOnlyDictionary<string,string> texts) {
+			if(!textsDirect.TryGetValue(FIRST+"Text",out string? html) || !texts.TryGetValue(FIRST+"Text",out string? card) || !card.Contains("role=\"presentation\"",StringComparison.Ordinal)) {
+				return texts;
+			}
+			Match match=Regex.Match(html,@"<body\b[^>]*>(.*)</body>",RegexOptions.Singleline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+			string body=InOneLine(match.Groups[1].Value.Replace("\\n"," "));
+			if(!match.Success || body=="" || !InOneLine(card.Replace("\\n"," ")).Contains(body,StringComparison.Ordinal)
+				|| Regex.Matches(html,@"<style\b.*?</style>",RegexOptions.Singleline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant).Any(x => !card.Contains(x.Value,StringComparison.Ordinal)))
+			{
+				return texts;
+			}
+			return new SortedDictionary<string,string>(texts.ToDictionary(x => x.Key,x => x.Key==FIRST+"Text" ? html : x.Value),StringComparer.Ordinal);
+		}
+
+		///<summary>Without one of the two parts of the alternative that begins the message; the other one then stands where it did, and what follows moves up.</summary>
+		private static IReadOnlyDictionary<string,string> TakeAway(IReadOnlyDictionary<string,string> texts,int numberAway) {
 			SortedDictionary<string,string> dictTexts=new SortedDictionary<string,string>(StringComparer.Ordinal);
-			foreach(KeyValuePair<string,string> keyValuePair in texts.Where(x => !x.Key.StartsWith(SECOND,StringComparison.Ordinal))) {
+			foreach(KeyValuePair<string,string> keyValuePair in texts) {
 				Match match=Regex.Match(keyValuePair.Key,@"^Part (\d+)\.(.*)$",RegexOptions.CultureInvariant);
 				int number=match.Success ? int.Parse(match.Groups[1].Value,CultureInfo.InvariantCulture) : 0;
-				dictTexts[number>2 ? "Part "+(number-1).ToString(CultureInfo.InvariantCulture)+"."+match.Groups[2].Value : keyValuePair.Key]=keyValuePair.Value;
+				if(number==0 || number!=numberAway) {
+					dictTexts[number>numberAway ? "Part "+(number-1).ToString(CultureInfo.InvariantCulture)+"."+match.Groups[2].Value : keyValuePair.Key]=keyValuePair.Value;
+				}
 			}
+			string type=dictTexts[FIRST+"Type"];
 			type=type.Substring(0,type.Length-INSIDE.Length);//"text/plain of ", or "text/plain of mixed in "
-			dictTexts[FIRST+"Type"]=type.EndsWith(" in ",StringComparison.Ordinal) ? type.Substring(0,type.Length-" in ".Length) : type.Substring(0,type.Length-" of ".Length);
+			dictTexts[FIRST+"Type"]=type.Substring(0,type.Length-" of ".Length);//" in " is as long
 			return dictTexts;
 		}
 
@@ -141,7 +171,11 @@ namespace ApiTrialTests {
 				}
 				IReadOnlyDictionary<string,string> dictDirect=listDirect[i].Texts;
 				IReadOnlyDictionary<string,string> dictRouted=listRouted[i].Texts;
-				if(!dictDirect.Values.Any(x => x.StartsWith("text/html",StringComparison.Ordinal))) {
+				if(dictDirect.Values.Any(x => x.StartsWith("text/html",StringComparison.Ordinal))) {
+					dictDirect=MailLayout.TakeSourceAway(dictDirect);
+					dictRouted=MailLayout.TakeOutOfTheCard(dictDirect,dictRouted);
+				}
+				else {
 					dictRouted=MailLayout.TakeAway(dictRouted);
 				}
 				foreach(string name in dictDirect.Keys.Union(dictRouted.Keys).OrderBy(x => x,StringComparer.Ordinal)) {

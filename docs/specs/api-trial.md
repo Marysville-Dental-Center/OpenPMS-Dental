@@ -189,7 +189,7 @@ one of the harness's own that does the same (`MailStandIn`). A trial without a s
 - **The two sides act one after the other,** so that every message is known to be of the one or of the other. What each sent is compared: sender, recipients, subject and other headers, the parts with their kinds, names and contents, and what
   became of it. The time, the message's own number and how the text was packed for the way are left out.
 - **The practice's layout is no difference:** a message to a patient that the API sends has the same text once more in the practice's layout beside it (the owner's decision of 2026-12-14). It is taken away for the comparison when it
-  says all that the text says; when it does not, it is a difference. Neither is the kind of an attached file, which the program always calls unknown and the API takes from the name.
+  says all that the text says; when it does not, it is a difference. A message in HTML stands inside the layout as it is, and the program's copy of the HTML's source as its text for other readers is taken away. Neither is the kind of an attached file, which the program always calls unknown and the API takes from the name.
 - **What the program itself sends in a run through the API is a difference,** whatever it says: with the area on the API, only the API sends.
 - **A save that is sent again (4.7) must send no second message,** and one that is refused none at all.
 - The kit's own e-mail address is the only one with a server, and its server must be the stand-in: the check for outside connections (section 10) asks for that after each reset. The user's own mailbox, which the actions of the inbox use, has no
