@@ -941,7 +941,7 @@ namespace CentralManager {
 				conn.ConnectionStatus="OFFLINE";
 				return;
 			}
-			List<Provider> listProvs=GetProvidersForReports(checkShowUnearned.Checked);
+			List<Provider> listProvs=GetProvidersForReports(true);//always with "No Provider", so that the totals have every amount, as the other reports
 			List<Clinic> listClinics=Clinics.GetClinicsNoCache();
 			Clinic unassigned=new Clinic();
 			unassigned.ClinicNum=0;

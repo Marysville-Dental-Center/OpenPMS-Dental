@@ -948,6 +948,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   They were left out, so a day could differ from the same day in the month. Payments of capitation claims count too, and with write-offs by "both" the estimates of amounts entered "by total". The clinic and the provider are those
   of the amount itself, and a patient's payment has the date of its split, as in the month.
 - **Production and Income, monthly and annual,** count only what an insurance check pays: a preauthorization that was attached to a check by mistake is left out. The income graph of the dashboard does the same.
+- **Production and Income by provider,** with all providers, has the amounts of deleted providers too, after the others. Its total is the same as the day's and the month's.
+- **Production and Income, monthly,** shows scheduled production under the clinic of the procedure, where its discount and later its production are. It stood under the clinic of the appointment.
 - **Provider Payroll** counts a procedure once when it has two capitation lines. It was counted twice.
 - **Provider Payroll and Net Production Detail** count the whole write-off that was entered "by total". Where the claim had a snapshot, only the difference from the snapshot was counted, and the net production was too high.
 - **Write-off estimates from claim snapshots:** where one line of a claim has two snapshots, only the first counts, in Production and Income, Provider Payroll and Net Production Detail. The write-off was taken off twice.

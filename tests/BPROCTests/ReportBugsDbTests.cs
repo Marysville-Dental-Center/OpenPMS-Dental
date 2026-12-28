@@ -190,10 +190,9 @@ namespace BPROCTests {
 			AssertDayAsInMonth(date,listProviders,true,null,"1230 123 456 0 -49 -42 -7");
 			AssertDayAsInMonth(date,new List<Provider> { provider },false,null,"1000 100 400 0 -40 -30 -10");
 			AssertDayAsInMonth(date,new List<Provider> { Providers.GetUnearnedProv() },false,null,"200 20 50 0 -7 -8 1");//"No Provider" in the window's list
-			DataTable table=RpProdInc.GetProviderDataForClinics(date,date,listProviders,new List<Clinic>(),true,true,false,PPOWriteoffDateCalc.ProcDate).Tables["Total"];
-			Assert.AreEqual(1230d,table.Select().Sum(x => PIn.Double(x["Production"].ToString())));
-			Assert.AreEqual(123d,table.Select().Sum(x => PIn.Double(x["Adjustments"].ToString())));
-			Assert.AreEqual(456d,table.Select().Sum(x => PIn.Double(x["Ins Income"].ToString())));
+			AssertDayAsInMonth(date,new List<Provider>(),true,null,"1230 123 456 0 -49 -42 -7");
+			DataTable table=RpProdInc.GetProviderDataForClinics(date,date,new List<Provider>(),new List<Clinic>(),true,true,false,PPOWriteoffDateCalc.ProcDate).Tables["Total"];
+			CollectionAssert.AreEqual(new[] { provider.Abbr,Providers.GetUnearnedProv().Abbr },table.Select().Select(x => x["Provider"].ToString()).ToArray());//a provider who is not in the list, then none
 		}
 
 		///<summary>Amounts of a claim that belong to no procedure, or to another clinic and provider than the procedure; a capitation claim; a preauthorization that is on
@@ -257,7 +256,29 @@ namespace BPROCTests {
 					"Total","Adjustments"),"year, "+writeoffType);
 				Assert.AreEqual(expectedNow,Get(RpProdInc.GetDailyData(date,date,listProviders,listClinics,hasAllProvs,clinic==null,false,false,false,writeoffType),
 					"DailyProd","Adjust"),"day, "+writeoffType);
+				Assert.AreEqual(expectedNow,Get(RpProdInc.GetProviderDataForClinics(date,date,listProviders,listClinics,hasAllProvs,clinic==null,false,writeoffType),
+					"Total","Adjustments"),"by provider, "+writeoffType);
 			}
+		}
+
+		///<summary>An appointment in one clinic with a planned procedure of another.</summary>
+		[TestMethod]
+		public void ProductionAndIncome_ScheduledProductionIsInTheClinicOfTheProcedure_LikeItsDiscount() {
+			DateTime date=new DateTime(2003,11,12);//no other test has rows on it
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Clinic clinicProcedure=ClinicT.CreateClinic(Unique("Procedure "));
+			Clinic clinicAppointment=ClinicT.CreateClinic(Unique("Appointment "));
+			Appointment appointment=AppointmentT.CreateAppointment(patient.PatNum,date.AddHours(9),0,0,clinicNum:clinicAppointment.ClinicNum);
+			ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.TP,"",100,date,aptNum:appointment.AptNum,discount:10,clinicNum:clinicProcedure.ClinicNum);
+			string Get(List<Clinic> listClinics,bool hasAllClinics,string clinic) {
+				DataRow[] arrayRows=RpProdInc.GetMonthlyData(date,date,new List<Provider>(),listClinics,false,true,hasAllClinics,false,false).Tables["Clinic"].Select()
+					.Where(x => x["Clinic"].ToString()==clinic).ToArray();
+				return string.Join(" ",new[] { "Sched","Adjustments" }.Select(x => arrayRows.Sum(y => PIn.Double(y[x].ToString())).ToString("0.##")));
+			}
+			List<Clinic> listClinicsBoth=new List<Clinic> { clinicProcedure,clinicAppointment };
+			Assert.AreEqual("100 -10",Get(listClinicsBoth,true,clinicProcedure.Description));
+			Assert.AreEqual("0 0",Get(listClinicsBoth,true,clinicAppointment.Description));
+			Assert.AreEqual("100 -10",Get(new List<Clinic> { clinicProcedure },false,clinicProcedure.Description));
 		}
 
 		///<summary>One procedure with two completed capitation lines, and a claim with a line for it and an amount by total, received on the same day.</summary>

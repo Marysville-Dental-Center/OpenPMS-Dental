@@ -238,6 +238,23 @@ namespace OpenPmsDentalBusiness {
 			return ds;
 		}
 
+		///<summary>For all providers: the list, then who has an amount but is not in it (a deleted provider), by name, and "No Provider" last if the list has not got it. So the
+		///report by provider has every amount that the day, the month and the year have.</summary>
+		private static List<Provider> GetProvsWithRows(List<Provider> listProvs,DataSet dataSet) {
+			Dictionary<long,Provider> dictionaryProvsAdded=new Dictionary<long,Provider>();
+			HashSet<long> hashSetProvNums=new HashSet<long>(listProvs.Select(x => x.ProvNum));
+			foreach(DataTable table in dataSet.Tables) {
+				foreach(DataRow row in table.Rows) {
+					long provNum=PIn.Long(row["ProvNum"].ToString());//0 also for a provider who is not in the database
+					if(hashSetProvNums.Contains(provNum) || dictionaryProvsAdded.ContainsKey(provNum)) {
+						continue;
+					}
+					dictionaryProvsAdded[provNum]=provNum==0 ? Providers.GetUnearnedProv() : new Provider() { ProvNum=provNum,Abbr=row["Abbr"].ToString() };
+				}
+			}
+			return listProvs.Concat(dictionaryProvsAdded.Values.OrderBy(x => x.ProvNum==0).ThenBy(x => x.Abbr)).ToList();
+		}
+
 		///<summary>isCEMT should only be considered from CEMT or if you have a "Show Uneared" checkbox (which currently only applies to CEMT).</summary>
 		public static DataSet GetProviderDataForClinics(DateTime dateFrom,DateTime dateTo,List<Provider> listProvs,List<Clinic> listClinics
 			,bool hasAllProvs,bool hasAllClinics,bool isUnearnedIncluded,PPOWriteoffDateCalc writeoffType,bool isCEMT=false) 
@@ -246,6 +263,9 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetDailyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,isUnearnedIncluded,writeoffType,isCEMT);
+			if(hasAllProvs) {
+				listProvs=GetProvsWithRows(listProvs,dataSet);
+			}
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
 			DataTable tableInsWriteoff=dataSet.Tables["tableInsWriteoff"];
@@ -1983,8 +2003,10 @@ namespace OpenPmsDentalBusiness {
 			if(!hasAllClinics && listClinicNums.Count>0) {
 				whereClin=" AND procedurelog.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
 			}
+			//The clinic is the procedure's, as for its discount above and for the production when it is completed, and as the clinics are chosen by.
 			command= "SELECT "+DbHelper.DtimeToDate("t.AptDateTime")+" SchedDate,SUM(t.Fee-t.WriteoffEstimate) Amount,ClinicNum "
-				+"FROM (SELECT appointment.AptDateTime,IFNULL(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits),0) Fee,appointment.ClinicNum,";
+				+"FROM (SELECT appointment.AptDateTime,IFNULL(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits),0) Fee,"
+				+"IFNULL(procedurelog.ClinicNum,appointment.ClinicNum) ClinicNum,";
 			bool isSchedSubWO;
 			if(isCEMT) {
 				isSchedSubWO=Prefs.GetBoolNoCache(PrefName.ReportPandIschedProdSubtractsWO);
