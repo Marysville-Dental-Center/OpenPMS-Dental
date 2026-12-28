@@ -70,6 +70,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Tests only: the session the calls go through (one to the fake API). Null in the program, which uses ApiConnection's.</summary>
 		public static Func<ApiSession>? FuncGetSessionOverride { get; set; }
 
+		///<summary>Tests only: what the session's API serves. Null in the program, which uses ApiConnection's.</summary>
+		public static Func<SystemCapabilities?>? FuncGetCapabilitiesOverride { get; set; }
+
 		private static ApiSession GetSession() {
 			return FuncGetSessionOverride!=null ? FuncGetSessionOverride() : ApiConnection.GetSession();
 		}
@@ -205,12 +208,16 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>deleteStatements, at most MaxStatementsPerDelete a call. documents: DocumentsWhenPermitted, DocumentsCancelled (a statement the
 		///user just made and left) or DocumentsNever; from: where the user deleted them (FromBillingList writes the Billing List's log line once).
-		///Returns what was deleted and what was not, with why.</summary>
-		public static StatementDeleteResult Delete(IReadOnlyList<long> listStatementNums,string documents,string from) {
+		///Returns what was deleted and what was not, with why. isUnsentOnly: one that was sent meanwhile is left, by an API that knows how (IsUnsentOnlyServed); any other deletes it, as without.</summary>
+		public static StatementDeleteResult Delete(IReadOnlyList<long> listStatementNums,string documents,string from,bool isUnsentOnly=false) {
 			StatementDeleteResult statementDeleteResult=new StatementDeleteResult();
+			if(isUnsentOnly && listStatementNums.Count>0) {
+				GetSession();//what the API serves is read when the session opens
+				isUnsentOnly=IsUnsentOnlyServed(FuncGetCapabilitiesOverride!=null ? FuncGetCapabilitiesOverride() : ApiConnection.GetCapabilities());
+			}
 			for(int i=0;i<listStatementNums.Count;i+=MaxStatementsPerDelete) {
 				StatementDeleteResult statementDeleteResultPart=Send<StatementDeleteResult>(new ApiCall(ApiOperations.DeleteStatements) {
-					Body=new DeleteStatementsRequest { StatementNums=listStatementNums.Skip(i).Take(MaxStatementsPerDelete).ToList(),Documents=documents,From=from }
+					Body=new DeleteStatementsRequest { StatementNums=listStatementNums.Skip(i).Take(MaxStatementsPerDelete).ToList(),Documents=documents,From=from,UnsentOnly=isUnsentOnly ? true : (bool?)null }
 				}).Value!;
 				statementDeleteResult.Deleted.AddRange(statementDeleteResultPart.Deleted);
 				statementDeleteResult.NotDeleted.AddRange(statementDeleteResultPart.NotDeleted);
@@ -220,6 +227,16 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			return statementDeleteResult;
+		}
+
+		///<summary>UnsentOnly came with getBillingList. An API before it passes over the member and deletes the sent statements too, so it is never told that they would be left.</summary>
+		public static bool IsUnsentOnlyServed(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.GetBillingList.OperationId });
+		}
+
+		///<summary>Whether the API names one of its three faults. Any other reason, with UnsentOnly, is that the statement was sent meanwhile.</summary>
+		public static bool IsNotDeletedByFault(StatementDeleteResultNotDeletedItem statementNotDeleted) {
+			return statementNotDeleted.Reason=="on_a_sheet" || statementNotDeleted.Reason=="file_in_use" || statementNotDeleted.Reason=="images_unavailable";
 		}
 
 		///<summary>The reasons statements were not deleted, one line each ("statement #12: reason", the reference form a message box names, NAMES-2

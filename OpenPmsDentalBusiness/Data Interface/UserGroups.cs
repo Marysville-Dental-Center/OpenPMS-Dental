@@ -78,7 +78,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>A list of all user groups, ordered by description.  Set includeCEMT to true if you want CEMT user groups included.</summary>
 		public static List<UserGroup> GetList(bool includeCEMT) {
 			Meth.NoCheckMiddleTierRole();
-			return GetWhere(x => includeCEMT || x.UserGroupNumCEMT==0);
+			return GetWhere(x => includeCEMT || !x.IsFromCentralManager);
 		}
 
 		///<summary>Gets a list of usergroups for the API. Set doIncludeCEMT true to include CEMT usergroups.</summary>
@@ -125,7 +125,7 @@ namespace OpenPmsDentalBusiness{
 
 		public static List<UserGroup> GetCEMTGroups() {
 			Meth.NoCheckMiddleTierRole();
-			return GetWhere(x => x.UserGroupNumCEMT!=0);
+			return GetWhere(x => x.IsFromCentralManager);
 		}
 
 		///<summary>Gets a list of CEMT usergroups without using the cache.  Useful for multithreaded connections.</summary>

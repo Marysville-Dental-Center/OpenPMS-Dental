@@ -8,8 +8,8 @@ Piece L1 of the groundwork for [reading through the OpenPMS API](../specs/api-re
 | | |
 |---|---|
 | `Api/ReferenceData.cs` | `getReferenceData`: one call for any number of lists with the versions held, the answer checked as a whole, a list as the program's rows, the rows into the caches |
-| `Api/Generated/ApiReferenceLists.g.cs` | the 117 lists, written by the generator from the specification (`x-lists`): the class of the rows, their order, the events, what depends on the user, which rows and columns are left out |
-| `tools/api-client/lists.txt` | only the columns of a class that the specification does not serve at all, each with its reason |
+| `Api/Generated/ApiReferenceLists.g.cs` | 117 of the 119 lists, written by the generator from the specification (`x-lists`): the class of the rows, their order, the events, what depends on the user, which rows and columns are left out |
+| `tools/api-client/lists.txt` | only the columns of a class that the specification does not serve at all, each with its reason; what the API says of a row in place of a column; and the lists that are not taken: the slots of the mounts' layouts (`MountItemDefs`, `MountItemDefGuides`), which no cache of the program holds |
 | `CacheAbs.PrepareRows` | what a class adds to its rows by itself, from other lists in memory and never from the database (the items of a claim form, the order of providers and clinics, `Operatory.IsInHQView`) |
 | `CrudFramework/TableColumns.cs` | the columns of a class for code that finds them by reflection |
 
@@ -40,8 +40,8 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 
 | Column | Read by | It then comes from |
 |---|---|---|
-| `Clearinghouse.CommBridge` | everywhere: the cache itself (which clearinghouses are hidden), the default clearinghouse, Edit Claim, Insurance Plan, the Account's tool bar, the threads of the main window, all sending | **the list: the specification is to serve it,** with the words of `listClearinghouses` |
-| `Userod.UserNumCEMT`, `UserGroup.UserGroupNumCEMT` | every list of users or groups to choose from (`Userods.GetUsers`, `UserGroups.GetList`), adjustment types a group may not use | **the list: a yes or no for each row** (true when the number isn't 0). These readers only ask whether it is 0; the number itself is read only where the Central Manager writes to a practice's database, from the database |
+| `Clearinghouse.CommBridge` | everywhere: the cache itself (which clearinghouses are hidden), the default clearinghouse, Edit Claim, Insurance Plan, the Account's tool bar, the threads of the main window, all sending | **the list,** with the words of `listClearinghouses`. Null is a stored number that the API does not know: in the program an unknown one too, never None |
+| `Userod.UserNumCEMT`, `UserGroup.UserGroupNumCEMT` | every list of users or groups to choose from (`Userods.GetUsers`, `UserGroups.GetList`), adjustment types a group may not use | **the list says yes or no for each row:** `IsFromCentralManager`, which a row of the database answers by its number. These readers only ask whether it is 0; the number itself is read only where the Central Manager writes to a practice's database, from the database |
 | `Clearinghouse.LoginID`, `Password`, `ClientProgram`, `EnableXConnect`, `ModemPort`, `SenderTIN`, `ISA02`, `ISA04` | Legacy Open Dental claims (sending, reports, eligibility), Edit Clearinghouse | the operations of claims sending; the setup window: own operation |
 | `Provider.SSN`, `MedicaidID`, `StateLicense` | printed and electronic claims, eligibility, sheets with the provider's numbers, statements, lab orders and their import, lab cases | the operations of claims, statements and sheets, which answer with the numbers to print |
 | `Provider.HourlyProdGoalAmt` | the production goal of the day in the appointment book | the day of the schedule |

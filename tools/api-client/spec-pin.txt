@@ -163,8 +163,11 @@
 # API-READS, fourth round, to e2ffc65 with the account, the statements and the lists that staff work down as whole screens (getAccountModule, getAccountServiceDateView, listAppointmentWorklist, listConfirmations,
 # listRecallList, listRecallReminders, getRecallUndoCount, listReactivationList, getBillingList, getStatementEdit), the addresses a mailbox knows (listEmailContacts), and the new words of what makes a screen
 # out of date: when an event counts (When), what has to be asked again (With), the record itself (Key) and a list of rows that newly belong in it (NewRows).
+# API-READS, fifth round, to a8527be with the windows of setup, claims, insurance payments, deposits, ERAs, accounting and supplies, the Images module and a patient's forms as whole screens, sheets and
+# eForms filled from the records (fillSheet, fillSheets, fillEForm), card approvals that no payment has (listOpenCardApprovals), the places where a masked number is shown (logPatientFieldView), the reports in one form (runReport), and what the
+# lists in memory lacked: a clearinghouse's connection, whether the central manager keeps a user or a group, DistributorKey as 1 or 0, and the slots of a mount's layout.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=e2ffc65706b13a6324ec081d42c56fc939b70dda
+commit=a8527be977ea3d9a76c2999201439659a3c1ed5a
 version=1.0.0-draft
-bundle-sha256=369bfbeed249c12e3b1538c5e8a7e56bd837f83289d09d9a86941c4172d28640
+bundle-sha256=6c96624a27c4dcc2c0119bd98b8e8046146d1240dabe179ce14c8ef0099a30d5

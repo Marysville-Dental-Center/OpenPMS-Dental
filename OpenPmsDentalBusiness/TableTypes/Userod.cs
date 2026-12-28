@@ -72,6 +72,13 @@ namespace OpenPmsDentalBusiness{
 		}
 		[ColumnField(nameof(UserNumCEMT))]
 		private long _userNumCEMT;
+		///<summary>Whether the Central Manager keeps this user. The OpenPMS API says only this, never the number, which none but the Central Manager needs.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsFromCentralManager {
+			get { return _isFromCentralManager??UserNumCEMT!=0; }
+		}
+		[ColumnField(nameof(IsFromCentralManager))]
+		private bool? _isFromCentralManager;
 		///<summary>The date and time of the most recent log in failure for this user.  Set to MinValue after user logs in successfully.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT,IsNotCemtColumn=true)]
 		public DateTime DateTFail {

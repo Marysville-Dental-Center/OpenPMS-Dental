@@ -549,6 +549,28 @@ namespace OpenPmsDentalBusiness {
 			DeleteAll(new List<long> { statementNum });
 		}
 
+		///<summary>Deletes the statements that nobody sent since the list was read, and returns how many that were. Through an OpenPMS API that cannot leave the sent ones (ApiStatements.IsUnsentOnlyServed)
+		///all are deleted.</summary>
+		public static int DeleteAllUnsent(List<long> listStatementNums) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetInt(MethodBase.GetCurrentMethod(),listStatementNums);
+			}
+			if(listStatementNums==null || listStatementNums.Count==0) {
+				return 0;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Api.StatementDeleteResult statementDeleteResult=Api.ApiStatements.Delete(listStatementNums,Api.ApiStatements.DocumentsNever,Api.ApiStatements.FromBillingList,isUnsentOnly:true);
+				Api.StatementDeleteResult statementDeleteResultFaults=new Api.StatementDeleteResult { NotDeleted=statementDeleteResult.NotDeleted.FindAll(Api.ApiStatements.IsNotDeletedByFault) };
+				if(statementDeleteResultFaults.NotDeleted.Count>0) {
+					throw new ApplicationException(Api.ApiStatements.GetNotDeletedText(statementDeleteResultFaults));
+				}
+				return statementDeleteResult.Deleted.Count;
+			}
+			List<long> listStatementNumsUnsent=GetStatements(listStatementNums).FindAll(x => !x.IsSent).ConvertAll(x => x.StatementNum);
+			DeleteAll(listStatementNumsUnsent);
+			return listStatementNumsUnsent.Count;
+		}
+
 		public static void DeleteAll(List<long> listStatementNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listStatementNums);

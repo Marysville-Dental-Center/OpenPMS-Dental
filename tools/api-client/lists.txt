@@ -2,13 +2,18 @@
 # what each leaves out stand in the specification (x-lists), and generate_api_client.py writes all of them into Generated/ApiReferenceLists.g.cs. Here stand
 # only the columns of a class that the specification does not serve, "Class.Column reason" below the class, as in rows.txt, for the classes that rows.txt does
 # not name. Such a column, and one that the list leaves out, is not known in a row from memory: reading it stops with its name (ColumnNotKnownException).
+# "Class+Member reason": what the service computes for the row (x-computed) and the class has a member for. Other computed members are left alone. A word that is null is one that the service
+# does not know, and never the first of its enum.
+# "-List reason": a list that no cache of the program holds. It is not asked for.
+-MountItemDefGuides the slots of a mount's layout are read when a window needs them, and are kept in no cache
+-MountItemDefs the slots of a mount's layout are read when a window needs them, and are kept in no cache
 AutoCodeItem
 AutoCodeItem.OldCode no longer used, CodeNum has the code
 ChartView
 ChartView.OrionStatusFlags of a customer's own version of Open Dental
 Clearinghouse
 Clearinghouse.Password a credential: the windows that need it ask an operation of its own
-Clearinghouse.CommBridge which of the program's own connections sends: Legacy Open Dental claims alone uses it
+Clearinghouse+CommBridge which connection sends, and which clearinghouses the program shows
 Clearinghouse.ClientProgram the program that Legacy Open Dental claims starts after it wrote a file
 Clearinghouse.ModemPort for a connection by modem
 Clearinghouse.LoginID a sign-in: the windows that need it ask an operation of its own
@@ -43,11 +48,13 @@ ProviderErx.UserId of the prescribing service: its windows ask an operation of t
 ProviderErx.AccountId of the prescribing service: its windows ask an operation of their own
 ProviderErx.RegistrationKeyNum of Open Dental's own office
 UserGroup
-UserGroup.UserGroupNumCEMT of the central manager
+UserGroup.UserGroupNumCEMT the number in the central manager's own database: only that program uses it
+UserGroup+IsFromCentralManager whether there is such a number
 Userod
 Userod.Password a credential
 Userod.UserGroupNum no longer used, the groups are usergroupattach
-Userod.UserNumCEMT of the central manager
+Userod.UserNumCEMT the number in the central manager's own database: only that program uses it
+Userod+IsFromCentralManager whether there is such a number
 Userod.MobileWebPin a credential
 Userod.MobileWebPinFailedAttempts of the sign-in
 Userod.EClipboardClinicalPin a credential

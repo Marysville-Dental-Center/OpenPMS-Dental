@@ -497,7 +497,7 @@ namespace OpenPmsDentalBusiness{
 		public static bool HasPermissionForAdjType(Def defAdjType,bool suppressMessage = true) {
 			Meth.NoCheckMiddleTierRole();
 			List<UserGroup> listUserGroupsAdjTypeDeny=UserGroups.GetForPermission(EnumPermType.AdjustmentTypeDeny);
-			List<UserGroup> listUserGroupsForUser=UserGroups.GetForUser(Security.CurUser.UserNum, (Security.CurUser.UserNumCEMT!=0));
+			List<UserGroup> listUserGroupsForUser=UserGroups.GetForUser(Security.CurUser.UserNum,Security.CurUser.IsFromCentralManager);
 			List<UserGroup> listUserGroupsForUserWithAdjTypeDeny=listUserGroupsForUser.FindAll(x => listUserGroupsAdjTypeDeny.Any(y => y.UserGroupNum==x.UserGroupNum));
 			List<long> listUserGroupNums=listUserGroupsForUserWithAdjTypeDeny.Select(x => x.UserGroupNum).ToList();
 			List<GroupPermission> listGroupPermissions=GetForUserGroups(listUserGroupNums, EnumPermType.AdjustmentTypeDeny)

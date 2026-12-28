@@ -17,6 +17,13 @@ namespace OpenPmsDentalBusiness{
 		}
 		[ColumnField(nameof(UserGroupNumCEMT))]
 		private long _userGroupNumCEMT;
+		///<summary>Whether the Central Manager keeps this user group. The OpenPMS API says only this, never the number, which none but the Central Manager needs.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsFromCentralManager {
+			get { return _isFromCentralManager??UserGroupNumCEMT!=0; }
+		}
+		[ColumnField(nameof(IsFromCentralManager))]
+		private bool? _isFromCentralManager;
 
 		///<summary></summary>
 		public UserGroup Copy(){

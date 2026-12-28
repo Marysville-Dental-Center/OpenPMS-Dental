@@ -653,13 +653,14 @@ namespace OpenPmsDental {
 				.ToDictionary(x => x.Key,x => x.ToList());
 			totalCount=dictionaryClinicStatmentsToDelete.Values.Sum(x => x.Count);
 			int runningTotal=0;
+			int countDeleted=0;//one that a colleague sent since the list was read is left
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
 				foreach(long clinicNum in dictionaryClinicStatmentsToDelete.Keys) {
 					ODEvent.Fire(ODEventType.ProgressBar,
 						Lan.g(this,"Deleting")+" "+dictionaryClinicStatmentsToDelete[clinicNum].Count+" "+Lan.g(this,"statements.")+"\r\n"
 						+Lan.g(this,"Processed")+" "+runningTotal+" "+Lan.g(this,"out of")+" "+totalCount);
-					Statements.DeleteAll(dictionaryClinicStatmentsToDelete[clinicNum]);
+					countDeleted+=Statements.DeleteAllUnsent(dictionaryClinicStatmentsToDelete[clinicNum]);
 					runningTotal+=dictionaryClinicStatmentsToDelete[clinicNum].Count;
 				}
 				//This is not an accurate permission type.
@@ -677,7 +678,7 @@ namespace OpenPmsDental {
 				return;//Before the count (S3a-1c): after a cancel not all of them were deleted.
 			}
 			if(dictionaryClinicStatmentsToDelete!=null) {//No error. (jordan I don't understand this line)
-				MsgBox.Show(Lan.g(this,"Unsent statements deleted: ")+totalCount);
+				MsgBox.Show(Lan.g(this,"Unsent statements deleted: ")+countDeleted);
 			}
 			return;
 		}

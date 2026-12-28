@@ -378,7 +378,7 @@ class RowTablesTests(unittest.TestCase):
         return bundle
 
     def describe_lists(self, bundle, lines="", rows="ColorList"):
-        return gen.ReferenceLists(describe(bundle, rows), gen.parse_rows(lines, "lists.txt"))
+        return gen.ReferenceLists(describe(bundle, rows), gen.parse_lists(lines))
 
     def test_a_list_in_memory(self):
         columns = {"Shade": ref("Shade"), "Secret": {"type": "string"}, "Every": {"allOf": [ref("Interval")]}}
@@ -402,7 +402,37 @@ class RowTablesTests(unittest.TestCase):
         self.assert_stops("0 operations with x-lists", lambda: self.describe_lists(make_bundle()))
         self.assert_stops("the row of no list", lambda: self.describe_lists(self.with_lists({}), "Def\nDef.Old no longer used"))
         self.assert_stops("is served", lambda:
-                          gen.ReferenceLists(gen.RowTables(gen.Generator(self.with_lists({})), {}), gen.parse_rows("ColorList\nColorList.Name old", "lists.txt")))
+                          gen.ReferenceLists(gen.RowTables(gen.Generator(self.with_lists({})), {}), gen.parse_lists("ColorList\nColorList.Name old")))
+        self.assert_stops("has no list Gone", lambda: self.describe_lists(self.with_lists({}), "-Gone kept nowhere"))
+        for lines in ("ColorList\nColorList+Name it is a column", "ColorList\nColorList+Gone it is not there"):
+            self.assert_stops("is not computed", lambda: gen.ReferenceLists(gen.RowTables(gen.Generator(self.with_lists({})), {}), gen.parse_lists(lines)))
+
+    def test_what_is_computed_for_a_row_is_taken_when_lists_txt_names_it(self):
+        columns = {"Bridge": {"allOf": [ref("Shade")], "readOnly": True, "x-computed": True}, "IsOurs": {"type": "boolean", "x-computed": True}, "Uses": {"type": "integer", "x-computed": True}}
+        lists = gen.ReferenceLists(gen.RowTables(gen.Generator(self.with_lists({}, columns)), {}), gen.parse_lists("ColorList\nColorList+Bridge which one\nColorList+IsOurs whether it is"))
+        text = gen.render_lists(PIN, lists)
+        self.assertIn('new ApiRowColumn("Bridge",ApiRowKind.Enum,ApiRowUse.None,isNullable:true,apiRowEnum:ApiRowTables._enumShade,isNullUnknown:true),', text)
+        self.assertIn('new ApiRowColumn("IsOurs",ApiRowKind.YesNo,ApiRowUse.None),', text)
+        self.assertNotIn("Uses", text)
+        self.assertNotIn("notServed", text)
+
+    def test_a_text_that_is_an_enums_member(self):
+        gen.ENUM_TEXTS["ColorList.Name"] = "Shade"
+        try:
+            self.assertIn('new ApiRowColumn("Name",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:ApiRowTables._enumShade),', gen.render_lists(PIN, self.describe_lists(self.with_lists({}))))
+        finally:
+            del gen.ENUM_TEXTS["ColorList.Name"]
+
+    def test_a_word_or_nothing(self):
+        lists = self.describe_lists(self.with_lists({}, {"Shade": {"anyOf": [ref("Shade"), {"type": "null"}], "description": "Null in an old row."}}))
+        self.assertIn('new ApiRowColumn("Shade",ApiRowKind.Enum,ApiRowUse.None,isNullable:true,apiRowEnum:ApiRowTables._enumShade),', gen.render_lists(PIN, lists))
+
+    def test_a_list_that_the_program_does_not_take(self):
+        bundle = self.with_lists({}, names=("ColorLists", "Shelves"))
+        bundle["paths"]["/referencedata"]["get"]["x-lists"].append({"Name": "Shelves", "Row": "ColorList", "Events": ["shelf.*"]})
+        lists = self.describe_lists(bundle, "-Shelves kept nowhere\n")
+        self.assertEqual([x["name"] for x in lists.lists], ["ColorLists"])
+        self.assertIn("internal const int CountOfSpecification=2;", gen.render_lists(PIN, lists))
 
 
 if __name__ == "__main__":

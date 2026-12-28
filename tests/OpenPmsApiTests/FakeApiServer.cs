@@ -131,8 +131,8 @@ namespace OpenPmsApi.Tests {
 		public FakeSchedulingApi? Scheduling { get; set; }
 
 		#region What an answer says of itself (READS-G, G2)
-		///<summary>Openpms-As-Of of every answer to a signed-in caller; "" for an API that does not say it.</summary>
-		public string AsOf { get; set; }="";
+		///<summary>Openpms-As-Of of every answer to a signed-in caller, which the API always says; "" for an answer that lost it.</summary>
+		public string AsOf { get; set; }="s1.1";
 		///<summary>Server-Timing of every answer; "" for none.</summary>
 		public string ServerTiming { get; set; }="";
 		///<summary>JSON above 1 KB is compressed for whoever asks for it, but not under /auth.</summary>

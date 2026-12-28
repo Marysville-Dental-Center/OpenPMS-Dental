@@ -458,6 +458,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - An appointment set complete on the schedule logs its procedures in the order they were entered; before, the order was left to the database.
 - Another provider chosen for a planned appointment on the pinboard goes to its procedures too, and the length offered for the new provider is that of these procedures.
 - Edit Procedure closed with Cancel no longer makes every computer read the Billing List again.
+- The Billing List, closed with "delete all unsent bills", no longer deletes one that a colleague sent since the list was read. With the OpenPMS API this needs a version of it that serves the Billing List
+  (`getBillingList`); before that, the statements of the list are deleted as they were.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.
 - The Audit Trail no longer says that a procedure's date changed to the same date when the status of a completed procedure of an appointment is changed in the Chart.

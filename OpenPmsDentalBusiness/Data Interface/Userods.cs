@@ -303,7 +303,7 @@ namespace OpenPmsDentalBusiness {
 				if(listUserodsLong[i].IsHidden) {
 					continue;
 				}
-				if(!includeCEMT && listUserodsLong[i].UserNumCEMT!=0) {
+				if(!includeCEMT && listUserodsLong[i].IsFromCentralManager) {
 					continue;
 				}
 				listUserodsNonHidden.Add(listUserodsLong[i]);
@@ -335,7 +335,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns a list of all CEMT users.</summary>
 		public static List<Userod> GetUsersForCEMT() {
 			Meth.NoCheckMiddleTierRole();
-			return GetWhere(x => x.UserNumCEMT!=0);
+			return GetWhere(x => x.IsFromCentralManager);
 		}
 
 		///<summary>Returns null if not found.  Is not case sensitive.  isEcwTight isn't even used.</summary>
@@ -825,7 +825,7 @@ namespace OpenPmsDentalBusiness {
 			if(listUserods.Count==0) {
 				return;
 			}
-			if(listUserods.Exists(x => x.UserNumCEMT!=0)) {
+			if(listUserods.Exists(x => x.IsFromCentralManager)) {
 				throw new ApplicationException(Lans.g("Userods","One of them is a user of the Central Manager, where their user groups are changed."));
 			}
 			//Before the first is moved: somebody who can manage the users has to be left.
@@ -1156,7 +1156,7 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(Lans.g("Users","At least one user must have Security Admin permission."));
 			}
 			if(userod.IsHidden//hidden 
-				&& userod.UserNumCEMT==0//and non-CEMT
+				&& !userod.IsFromCentralManager//and non-CEMT
 				&& Db.GetCount(command)!="0")//if this user is admin
 			{
 				throw new ApplicationException(Lans.g("Userods","Admins cannot be hidden."));

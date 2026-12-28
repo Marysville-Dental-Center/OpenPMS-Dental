@@ -58,6 +58,8 @@ RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
 
 # A row of getReferenceData whose schema has not the name of the program's class, with its table and key (none: no key is answered).
 LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "GroupPermission": ("GroupPermission", "grouppermission")}
+# Columns whose text is the name of an enum's member in the class, with the enum. The API answers what is stored, also a name that this version does not know: the first member then, as from the database.
+ENUM_TEXTS = {"ClinicPref.PrefName": "PrefName"}
 # The numbers of an enum that is Windows' own (System.Windows.Forms.HorizontalAlignment), which the specification names only.
 ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 
@@ -65,7 +67,10 @@ ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
 # listProjectedPayPlanCharges answers with PayPlanCharge; NAMES: RecordReference, the program's own in OpenPmsDentalBusiness).
 CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "RecordReference": "ApiRecordReference",
-               # MA-ROUTE: the setup lists' tables.
+               # API-READS: tables inside the answer of a whole screen.
+                "Account": "ApiAccount", "DocumentAdjust": "ApiDocumentAdjust", "Equipment": "ApiEquipment", "InsBlueBookLog": "ApiInsBlueBookLog", "MountItemGuide": "ApiMountItemGuide",
+                "Supplier": "ApiSupplier", "SupplyLot": "ApiSupplyLot",
+                # MA-ROUTE: the setup lists' tables.
                 "AutoNote": "ApiAutoNote", "AutomationCondition": "ApiAutomationCondition", "Cert": "ApiCert", "Computer": "ApiComputer",
                 "ComputerPref": "ApiComputerPref", "County": "ApiCounty", "DashboardCell": "ApiDashboardCell", "Def": "ApiDef",
                 "DefLink": "ApiDefLink", "DisplayField": "ApiDisplayField", "DisplayReport": "ApiDisplayReport", "FieldDefLink": "ApiFieldDefLink",
@@ -210,7 +215,13 @@ def read_rows():
 
 def read_lists():
     with open(LISTS, encoding="utf-8") as f:
-        return parse_rows(f.read(), "lists.txt")
+        return parse_lists(f.read())
+
+
+def parse_lists(text):
+    """lists.txt: the columns as in rows.txt, and "-List reason" for a list that the program does not take. Returns (the classes, {list: reason})."""
+    not_taken = dict(re.findall(r"^-([A-Za-z]\w*)[ \t]+(\S.*)$", text, re.M))
+    return parse_rows(re.sub(r"^-[A-Za-z]\w*[ \t]+\S.*$", "", text, flags=re.M), "lists.txt"), not_taken
 
 
 def load_bundle(pin, spec_path):
@@ -560,6 +571,12 @@ class RowTables:
     def kind(self, name, schema, key, where):
         """(kind, enum name or "", nullable) of a column, or exits with its name."""
         g = self.generator
+        either = g.null_branch(schema)
+        if either is not None and not g.is_object(either):  # "Null in an old row that holds no status": 0 in the program's row
+            kind, enum_name, _ = self.kind(name, either, key, where)
+            return kind, enum_name, True
+        if where in ENUM_TEXTS and "enum" not in g.resolve(schema):
+            schema = {"$ref": "#/components/schemas/" + ENUM_TEXTS[where]}
         node = g.resolve(schema)
         enum_name = g.ref_name(schema)
         parts = node.get("allOf")
@@ -837,9 +854,14 @@ class ReferenceLists:
         names = row_tables.schemas.get("ReferenceListName", {}).get("enum")
         if [x.get("Name") for x in found[0]["x-lists"]] != names:
             sys.exit("lists.txt: the table of lists (x-lists) does not have the names of ReferenceListName.")
-        lines = dict(lines)
+        lines, not_taken = dict(lines[0]), lines[1]
+        self.count = len(names)
+        for name in not_taken:
+            if name not in names:
+                sys.exit("lists.txt: the specification has no list " + name + "; take its line out.")
         for item in found[0]["x-lists"]:
-            self.lists.append(self.describe(item, lines))
+            if item["Name"] not in not_taken:
+                self.lists.append(self.describe(item, lines))
         if lines:
             sys.exit("lists.txt: " + list(lines)[0] + " is the row of no list, or of one that rows.txt describes; take its lines out.")
 
@@ -859,22 +881,29 @@ class ReferenceLists:
         props = self.row_tables.generator.flatten(schema)[0]
         described = [x for x in self.row_tables.tables if x["name"] == class_name]
         not_served = dict(described[0]["not_served"] if described else lines.pop(class_name, {}))
+        computed = [x[1:] for x in not_served if x[0] == "+"]
+        not_served = {x: y for x, y in not_served.items() if x[0] != "+"}
         left_out = item.get("Without") or [x for x in props if "Fields" in item and x not in item["Fields"]]
         for column in left_out + item.get("Fields", []) + [x.split(" ")[0] for x in item.get("Order", [])]:
             if column not in props:
                 sys.exit(where + " names " + column + ", which its row does not have.")
         for column in not_served:
-            if column in props or column[0] in "+?":
+            if column in props or column[0] == "?":
                 sys.exit(where + ": " + class_name + "." + column + " is served; take its line out.")
         columns = []
-        # What the API computes or keeps beside the table is no column of the program's class: neither served nor left out.
+        # What the API computes or keeps beside the table is no column of the program's class: neither served nor left out. Those that lists.txt names are members of the class.
         no_columns = [x for x in props if any(self.row_tables.generator.resolve(props[x]).get(y) for y in ("x-beside", "x-computed"))]
+        for member in computed:
+            if member not in no_columns or member in left_out:
+                sys.exit(where + ": " + class_name + "+" + member + " is not computed for a row of the list; take its line out.")
+        no_columns = [x for x in no_columns if x not in computed]
         left_out = [x for x in left_out if x not in no_columns]
         for column, column_schema in props.items():
             if column in left_out or column in no_columns or (row == "GroupPermission" and column == "GroupPermKey"):
                 continue
             kind, enum_name, nullable = self.row_tables.kind(column, column_schema, key, row + "." + column)
-            columns.append((column, kind, enum_name, nullable))
+            is_null_unknown = column in computed and kind == "Enum"
+            columns.append((column, kind, enum_name, nullable or is_null_unknown, is_null_unknown))
         return {"name": name, "class": class_name, "table": table, "key": key, "columns": columns, "not_served": not_served, "left_out": left_out,
                 "order": item.get("Order", []), "events": item["Events"], "rows_left_out": item.get("WithoutRows", []), "only_rows": item.get("OnlyRows", []), "per_user": bool(item.get("PerUser"))}
 
@@ -982,14 +1011,17 @@ def render_lists(pin, reference_lists):
     w("namespace OpenPmsDentalBusiness.Api.Rows {")
     w("\t///<summary>The lists that getReferenceData answers, in its order.</summary>")
     w("\tpublic static partial class ApiReferenceLists {")
+    w("\t\t///<summary>How many lists the specification has: a call that names none is answered with them all, also with those that this program does not take (lists.txt).</summary>")
+    w("\t\tinternal const int CountOfSpecification=" + str(reference_lists.count) + ";")
+    w("")
     w("\t\tprivate static ApiReferenceList[] MakeAll() {")
     w("\t\t\treturn new[] {")
     for item in reference_lists.lists:
         w("\t\t\t\tnew ApiReferenceList(" + cs_string(item["name"]) + ",new ApiRowTable(typeof(global::OpenPmsDentalBusiness." + item["class"] + "),"
           + cs_string(item["table"]) + ",\"/referencedata\"," + cs_string(item["key"]) + ",new[] {")
-        for column, kind, enum_name, nullable in item["columns"]:
+        for column, kind, enum_name, nullable, is_null_unknown in item["columns"]:
             w("\t\t\t\t\tnew ApiRowColumn(" + cs_string(column) + ",ApiRowKind." + kind + ",ApiRowUse.None"
-              + (",isNullable:true" if nullable else "") + (",apiRowEnum:ApiRowTables._enum" + enum_name if enum_name else "") + "),")
+              + (",isNullable:true" if nullable else "") + (",apiRowEnum:ApiRowTables._enum" + enum_name if enum_name else "") + (",isNullUnknown:true" if is_null_unknown else "") + "),")
         gone = dict(item["not_served"], **{x: "the list comes without it" for x in item["left_out"]})
         if gone:
             w("\t\t\t\t},notServed:new Dictionary<string,string> {")

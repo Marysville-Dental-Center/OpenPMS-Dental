@@ -47,6 +47,8 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<long,string> DictDeleteRefusals { get; }=new Dictionary<long,string>();
 		///<summary>The deletes as asked: (statement numbers, Documents, From).</summary>
 		public List<(List<long> statementNums,string documents,string from)> ListDeletes { get; }=new List<(List<long>,string,string)>();
+		///<summary>UnsentOnly of each delete, as asked.</summary>
+		public List<bool?> ListUnsentOnly { get; }=new List<bool?>();
 		public List<long> ListDocsDetached { get; }=new List<long>();
 		public List<SetStatementProdsLateChargeRequest> ListLateChargesSet { get; }=new List<SetStatementProdsLateChargeRequest>();
 		public List<long> ListLateChargesCleared { get; }=new List<long>();
@@ -185,10 +187,15 @@ namespace OpenPmsApi.Tests {
 				case "deleteStatements": {
 					DeleteStatementsRequest deleteStatementsRequest=JsonSerializer.Deserialize<DeleteStatementsRequest>(body,ApiJson.Options)!;
 					ListDeletes.Add((deleteStatementsRequest.StatementNums.ToList(),deleteStatementsRequest.Documents??"WhenPermitted",deleteStatementsRequest.From??""));
+					ListUnsentOnly.Add(deleteStatementsRequest.UnsentOnly);
 					StatementDeleteResult statementDeleteResult=new StatementDeleteResult();
 					foreach(long statementNum in deleteStatementsRequest.StatementNums) {
 						if(DictDeleteRefusals.TryGetValue(statementNum,out string? reason)) {
 							statementDeleteResult.NotDeleted.Add(new StatementDeleteResultNotDeletedItem { StatementNum=statementNum,Reason=reason });
+							continue;
+						}
+						if(deleteStatementsRequest.UnsentOnly==true && DictStatements.TryGetValue(statementNum,out Statement? statementSent) && statementSent.IsSent==true) {
+							statementDeleteResult.NotDeleted.Add(new StatementDeleteResultNotDeletedItem { StatementNum=statementNum,Reason="sent_meanwhile" });
 							continue;
 						}
 						if(DictStatements.Remove(statementNum)) {

@@ -107,6 +107,12 @@ namespace OpenPmsApi.Tests {
 						pref.PrefName=apiReferenceList.Name=="PrefsOfJobs" ? apiReferenceList.OnlyRows[i] : new[] { nameof(B.PrefName.EasyHideDentalSchools),nameof(B.PrefName.ClinicListIsAlphabetical),nameof(B.PrefName.PracticeTitle) }[i];
 						pref.ValueString="0";
 						break;
+					case B.Userod userod:
+						userod.UserNumCEMT=5;//as the API says
+						break;
+					case B.UserGroup userGroup:
+						userGroup.UserGroupNumCEMT=5;
+						break;
 					case B.LanguageForeign languageForeign:
 						languageForeign.Culture="en-GB";
 						break;
@@ -180,7 +186,8 @@ namespace OpenPmsApi.Tests {
 			}
 			ClearCaches();
 			ReferenceDataAnswer referenceDataAnswer=Read();
-			Assert.AreEqual("/api/v1/referencedata",_server.GetRequests().Single().PathAndQuery);
+			string query=Uri.UnescapeDataString(_server.GetRequests().Single().PathAndQuery);
+			Assert.AreEqual("/api/v1/referencedata?Lists="+string.Join(",",ApiReferenceLists.All.Select(x => x.Name)),query,"The specification has two more, which the program keeps in no cache.");
 			Assert.IsNull(GetRows(ApiReferenceLists.Get("Providers")),"Reading changes no cache.");
 			Fill(referenceDataAnswer);
 			Assert.AreEqual(1,_server.GetRequests().Count);
@@ -488,8 +495,29 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(line,nameof(WhoReadsWhatIsLeftOut_IsInTheLog_AlsoWhenTheErrorIsCaught));
 		}
 
-		///<summary>What the caches' own code reads of their rows (which of them are hidden) comes with the list. The exception waits for the specification: without CommBridge no window can tell the
-		///clearinghouses apart.</summary>
+		///<summary>What the API says of a row in place of a column: whether the Central Manager keeps a user or a group, and a clearinghouse's connection. One that it does not know is not None, which would
+		///be a clearinghouse whose files somebody sends by hand.</summary>
+		[TestMethod]
+		public void WhatIsSaidInPlaceOfAColumn_IsReadWithoutIt() {
+			SetAllRows();
+			Fake.DictRows["Userods"][1]!["IsFromCentralManager"]=false;
+			Fake.DictRows["UserGroups"][1]!["IsFromCentralManager"]=false;
+			Fake.DictRows["Clearinghouses"][0]!["CommBridge"]="EDS";
+			Fake.DictRows["Clearinghouses"][1]!["CommBridge"]=null;
+			Fill(Read());
+			CollectionAssert.AreEqual(new[] { true,false,true },GetRows(ApiReferenceLists.Get("Userods"))!.Select(x => ((B.Userod)x).IsFromCentralManager).ToArray());
+			CollectionAssert.AreEqual(new[] { true,false,true },GetRows(ApiReferenceLists.Get("UserGroups"))!.Select(x => ((B.UserGroup)x).IsFromCentralManager).ToArray());
+			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => ((B.Userod)GetRows(ApiReferenceLists.Get("Userods"))![0]).UserNumCEMT);
+			List<B.Clearinghouse> listClearinghouses=GetRows(ApiReferenceLists.Get("Clearinghouses"))!.Cast<B.Clearinghouse>().ToList();
+			Assert.AreEqual(B.EclaimsCommBridge.EDS,listClearinghouses[0].CommBridge);
+			Assert.IsFalse(Enum.IsDefined(listClearinghouses[1].CommBridge));
+			//A row of the database says it by its number.
+			Assert.IsTrue(new B.Userod { UserNumCEMT=3 }.IsFromCentralManager);
+			Assert.IsFalse(new B.Userod().IsFromCentralManager);
+			Assert.IsTrue(new B.UserGroup { UserGroupNumCEMT=3 }.Copy().IsFromCentralManager);
+		}
+
+		///<summary>What the caches' own code reads of their rows (which of them are hidden) comes with the list.</summary>
 		[TestMethod]
 		public void EveryCache_ItsShortList_NeedsNothingThatIsLeftOut() {
 			SetAllRows();
@@ -511,7 +539,7 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 			Assert.IsTrue(count>90,"Caches: "+count);
-			Assert.AreEqual("Clearinghouses: Clearinghouse.CommBridge",string.Join(", ",listProblems));
+			Assert.AreEqual("",string.Join(", ",listProblems));
 		}
 		#endregion What a list comes without
 	}

@@ -36,6 +36,7 @@ namespace OpenPmsApi.Tests {
 		public void TestCleanup() {
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiStatements.FuncGetSessionOverride=null;
+			ApiStatements.FuncGetCapabilitiesOverride=null;
 			ApiConnection.ETags.Clear();
 			_transport.Dispose();
 			_server.Dispose();
@@ -133,6 +134,32 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1000,Fake.ListDeletes[0].statementNums.Count);
 			Assert.IsTrue(Fake.ListDeletes.All(x => x.documents=="Never" && x.from=="BillingList"));
 			Assert.AreEqual(0,Fake.DictStatements.Count);
+		}
+
+		///<summary>The Billing List is closed after a colleague sent one of its statements. An API older than getBillingList passes over UnsentOnly and would delete that one while the program takes it for left:
+		///it is asked as before.</summary>
+		[TestMethod]
+		public void DeleteAllUnsent_LeavesASentOne_AndAsksOnlyAnApiThatKnowsHow() {
+			long statementNumSent=Fake.Add(6101).StatementNum!.Value;
+			long statementNumUnsent=Fake.Add(6102).StatementNum!.Value;
+			Fake.DictStatements[statementNumSent].IsSent=true;
+			SystemPart systemPart=FakeStatementsApi.MakePart();
+			SystemCapabilities systemCapabilities=new SystemCapabilities { Parts=new List<SystemPart> { systemPart } };
+			ApiStatements.FuncGetCapabilitiesOverride=() => systemCapabilities;
+			systemPart.Resources[0].Operations.Remove("getBillingList");
+			Assert.IsFalse(ApiStatements.IsUnsentOnlyServed(null));
+			Assert.IsFalse(ApiStatements.IsUnsentOnlyServed(systemCapabilities));
+			Assert.AreEqual(0,B.Statements.DeleteAllUnsent(new List<long> { 999999 }));
+			Assert.IsNull(Fake.ListUnsentOnly.Single(),"not named to an older API");
+			systemPart.Resources[0].Operations.Add("getBillingList");
+			Assert.AreEqual(1,B.Statements.DeleteAllUnsent(new List<long> { statementNumSent,statementNumUnsent }));
+			Assert.IsTrue(Fake.ListUnsentOnly.Last());
+			Assert.AreEqual(statementNumSent,Fake.DictStatements.Keys.Single());
+			Assert.AreEqual(("Never","BillingList"),(Fake.ListDeletes.Last().documents,Fake.ListDeletes.Last().from));
+			Fake.DictDeleteRefusals[statementNumSent]="on_a_sheet";
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.Statements.DeleteAllUnsent(new List<long> { statementNumSent }));
+			StringAssert.EndsWith(ex.Message,"Its stored copy is referenced by sheets.");
+			Assert.AreEqual(0,B.Statements.DeleteAllUnsent(new List<long>()));
 		}
 
 		[TestMethod]

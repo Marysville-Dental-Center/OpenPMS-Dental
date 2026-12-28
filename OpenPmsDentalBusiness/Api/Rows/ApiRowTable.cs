@@ -83,13 +83,18 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public bool IsNullable { get; }
 		///<summary>The enum of an Enum or Flags column, else null.</summary>
 		public ApiRowEnum? ApiRowEnum { get; }
+		///<summary>Whether null means a stored number that the API does not know. In the program's row it is then UnknownNumber, as a row of the database has a number that the program does not know, and never
+		///the enum's first member, which says something.</summary>
+		public bool IsNullUnknown { get; }
+		public const long UnknownNumber=-1;
 
-		public ApiRowColumn(string name,ApiRowKind apiRowKind,ApiRowUse uses,bool isNullable=false,ApiRowEnum? apiRowEnum=null) {
+		public ApiRowColumn(string name,ApiRowKind apiRowKind,ApiRowUse uses,bool isNullable=false,ApiRowEnum? apiRowEnum=null,bool isNullUnknown=false) {
 			Name=name;
 			Kind=apiRowKind;
 			Uses=uses;
 			IsNullable=isNullable;
 			ApiRowEnum=apiRowEnum;
+			IsNullUnknown=isNullUnknown;
 		}
 
 		public override string ToString() {
@@ -221,7 +226,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		public object? GetValue(TableBase row) {
-			return FieldInfo.GetValue(row);
+			object? value=FieldInfo.GetValue(row);
+			if(value==null && Nullable.GetUnderlyingType(FieldInfo.FieldType)!=null) {//what the API says of a row and a row of the database says by its columns (Userod.IsFromCentralManager)
+				return row.GetType().GetProperty(Column.Name)?.GetValue(row);
+			}
+			return value;
 		}
 	}
 

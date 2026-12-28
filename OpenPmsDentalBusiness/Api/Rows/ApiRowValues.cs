@@ -332,7 +332,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				case ApiRowKind.Interval:
 					return new DbInterval(checked((int)(long)value!));
 				case ApiRowKind.Enum:
-					return Enum.ToObject(type,value==null ? 0L : apiRowField.Column.ApiRowEnum!.GetValue((string)value)!.Value);
+					return Enum.ToObject(type,value==null ? (apiRowField.Column.IsNullUnknown ? ApiRowColumn.UnknownNumber : 0L) : apiRowField.Column.ApiRowEnum!.GetValue((string)value)!.Value);
 				case ApiRowKind.Flags:
 					return Enum.ToObject(type,(long)value!);
 				case ApiRowKind.Date:

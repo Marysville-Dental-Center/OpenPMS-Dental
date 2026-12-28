@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness.Api {
 				throw new ArgumentException("The specification has no list "+string.Join(", ",dictVersions.Keys.Except(listNames))+".",nameof(dictVersions));
 			}
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
-			if(listNames.Count<ApiReferenceLists.All.Count) {
+			if(listNames.Count<ApiReferenceLists.CountOfSpecification) {//without names the API answers every list, also those that this program does not take
 				listQuery.Add(new KeyValuePair<string,string>("Lists",string.Join(",",listNames)));
 			}
 			List<string> listHave=listNames.Where(x => _regexVersion.IsMatch(dictVersions[x])).ToList();//"" for none

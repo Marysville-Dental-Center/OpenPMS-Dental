@@ -166,7 +166,7 @@ namespace OpenPmsDental {
 				_dictProvNumProvs=Providers.GetMultProviders(Userods.GetDeepCopy().Select(x => x.ProvNum).ToList()).ToDictionary(x => x.ProvNum,x => x);
 			}
 			if(!IsForCEMT){
-				listUserOds.RemoveAll(x => x.UserNumCEMT>0);//NEVER show CEMT users when not in the CEMT tool.
+				listUserOds.RemoveAll(x => x.IsFromCentralManager);//NEVER show CEMT users when not in the CEMT tool.
 			}
 			if(!checkShowHidden.Checked) {
 				listUserOds.RemoveAll(x => x.IsHidden);

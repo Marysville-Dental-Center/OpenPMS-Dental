@@ -163,7 +163,7 @@ namespace OpenPmsDentalBusiness {
 			if(!userod.IsPasswordResetRequired && !isAdminWithoutPassword) {
 				return PasswordResetStatus.NotRequired;
 			}
-			if(userod.UserNumCEMT!=0 && !isCentralManager) {
+			if(userod.IsFromCentralManager && !isCentralManager) {
 				message=Lans.g("FormLogOn","You must change your password first. Log on to the Central Manager to do it, and log on here once its users have been synced.");
 				return PasswordResetStatus.ChangeInCentralManager;
 			}
