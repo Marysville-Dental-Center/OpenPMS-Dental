@@ -820,6 +820,13 @@ Found in the mounts (2026-12-23; [BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#find
 - At an angle that is no quarter turn, a pixel can differ by up to 2 grey steps.
 - The outline of such a slanted image is hard, not half transparent.
 
+**Deviations of the API in a sheet or an eForm it fills** (`fillSheet`, `fillEForm`; to be named to the owner before forms are switched on). It writes dates, times and amounts in the formats of the session (`LogFormat`,
+`LogCulture`), so with an English (United States) Windows the text is the program's own. Where the session has no format, it is fixed:
+
+- The names of months and days are English, whatever the language of the computer.
+- `[dateTodayLong]` is always "Thursday, March 5, 2026", not in the long date format set in Windows.
+- An amount without a currency sign (the grids, the deposit slip, the treatment plan) always has two decimals, not the number set in Windows.
+
 **The rule for the findings of an image that goes elsewhere** (39 to 43). A single image's drawings, and its findings (`MountNum` 0), are in the pixels of the original image, before crop, flip and rotation. A finding of an
 image in a mount (`DocNum` and `MountNum` set) is in the mount's coordinates. For an image of `w` x `h` pixels, **never swapped**, a point `(x, y)` of the image is in the mount at:
 
@@ -930,6 +937,21 @@ Through the API, a change of an AI finding (its points, colour or place) is sent
      a sheet, a treatment plan's archive, a perio chart or a task's attachment, which their own window lets them keep. **Fixed in the program**: refused that question for the missing right (403), the file is sent and the
      server decides; one it finds too large is refused in the words the program has for it, with the most when the server says it. Any other failure of the question stops the save, as before
      (`DocumentsRouteTests.WithoutTheImagingModule_TheFileIsSentAllTheSame`, `AFileThatTheServerFindsTooLarge_IsRefusedInTheSameWords`, `ALargestFileThatCannotBeRead_ForAnotherReason_StopsTheSave`).
+104. `EFormFiller.FillFields` (`allergiesOther`, `problemsOther`): an eForm with a box for other allergies or problems could not be opened for a patient who has one whose definition no longer exists: the window stopped with an
+     error. **Fixed in the program**: it is left out of the box, as one with a comma in its name is, and the import leaves it as it is (`EFormDbTests.Fill_AnAllergyAndAProblemWithoutADefinition_AreLeftOut`). The API must
+     do the same in `fillEForm`.
+105. `SheetFiller`, `[ExamSheet:...]` in a letter or referral: a combo box of the exam sheet in which nobody had selected anything (its value is the options alone, without a semicolon) stopped the letter with an error.
+     **Fixed in the program**: nothing selected is blank, as the sheet itself shows it (`SecondaryInsStaticTextDbTests.PatientLetter_AComboBoxOfAnExamSheet_WithNothingSelected_IsBlank`). The same in `fillSheet`.
+106. `SheetFiller`, `EFormFiller`: a number in square brackets in a static text or label, such as a year, was read as the field with that number. The text stayed as it was, but its data was read for nothing, and a debug build
+     stopped. **Fixed in the program**: only a field's name is one (`StaticTextAndClaimFormRulesTests.StaticText_ANumberIsNoField`).
+107. `SheetDataTableUtil.GetTable_ReferralLetterProceduresCompleted`: the grid of completed procedures in a referral letter looked for the provider with the procedure's number, so the column was empty or named somebody else.
+     **Fixed in the program** (`SecondaryInsStaticTextDbTests.ReferralLetter_CompletedProcedures_NameTheirOwnProvider`).
+108. `FormPatientForms`, Add eForm: the form was filled first and translated afterwards, so a translated label kept its words in square brackets, such as `[nameF]`. **Fixed in the program**: translated first
+     (`EFormFiller.TranslateAndFill`; `EFormDbTests.Fill_InThePatientsLanguage_FillsTheTranslatedLabels`).
+109. A consent form and a lab slip from the Treatment Plan module: the chosen procedures were looked up by their code, so `[treatmentPlanProcs]` and `[treatmentPlanProcsPriority]` named every planned procedure with that code (a crown
+     on 14 for the one on 3), and the dates of the last exam, cleaning and X-rays were looked for among the chosen codes only. **Fixed in the program**: by the procedures themselves
+     (`StaticTextData.GetForChosenProcs`; `SecondaryInsStaticTextDbTests.ChosenProcedures_OnlyThemselves_AndTheRestAsWithoutAChoice`).
+110. `FormExamSheets`, Add: several exam sheets could be chosen, but only the last one opened and the others were dropped without a word. **Fixed in the program**: one is chosen at a time.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

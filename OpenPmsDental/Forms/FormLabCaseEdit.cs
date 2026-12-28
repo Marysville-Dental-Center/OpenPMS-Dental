@@ -23,7 +23,8 @@ namespace OpenPmsDental{
 		///<summary>The lab slip, if one exists.</summary>
 		private Sheet _sheet;
 		private List<Provider> _listProviders;
-		public List<long> ListProcCodeNums;
+		///<summary>The procedures chosen in the treatment plan, which the lab slip names. Null when opened elsewhere.</summary>
+		public List<long> ListProcNums;
 
 		///<summary></summary>
 		public FormLabCaseEdit()
@@ -253,21 +254,7 @@ namespace OpenPmsDental{
 				_sheet=SheetUtil.CreateSheet(sheetDef,LabCaseCur.PatNum);
 				SheetParameter.SetParameter(_sheet,"PatNum",LabCaseCur.PatNum);
 				SheetParameter.SetParameter(_sheet,"LabCaseNum",LabCaseCur.LabCaseNum);
-				if(ListProcCodeNums!=null) {
-					StaticTextData staticTextData=new StaticTextData();
-				List<EnumStaticTextField> listEnumStaticTextFields=SheetFiller.GetAllStaticTextFieldsForSheet(_sheet);
-					StaticTextFieldDependency staticTextFieldDependency=StaticTextData.GetStaticTextDependencies(listEnumStaticTextFields);
-					if(ListProcCodeNums.Count()>0) {
-						staticTextFieldDependency|=StaticTextFieldDependency.ListSelectedTpProcs;
-					}
-					Family family=Patients.GetFamily(LabCaseCur.PatNum);
-					Patient patient=Patients.GetPat(LabCaseCur.PatNum);
-					staticTextData=StaticTextData.GetStaticTextData(staticTextFieldDependency,patient,family,ListProcCodeNums);
-					SheetFiller.FillFields(_sheet,staticTextData: staticTextData);
-				}
-				else {
-					SheetFiller.FillFields(_sheet);
-				}
+				SheetFiller.FillFields(_sheet,staticTextData:StaticTextData.GetForChosenProcs(ListProcNums));
 				SheetUtil.CalculateHeights(_sheet);
 				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
 				formSheetFillEdit.SheetCur=_sheet;

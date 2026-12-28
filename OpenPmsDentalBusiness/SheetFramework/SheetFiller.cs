@@ -185,24 +185,18 @@ namespace OpenPmsDentalBusiness {
 				if(sheet.SheetFields[i].FieldType!=SheetFieldType.StaticText) {
 					continue;
 				}
-				string pattern = @"\["//beginning square bracket
-					+@"("//beginning of group
-					+@"\w+"//one or more word characters (letters, digits, or underscores)
-					+@")"//end of group
-					+@"\]";//ending square bracket
-				//group 0 is the entire match, including []
-				//group 1 is just the part inside (), so without []
-				Regex regex=new Regex(pattern);
-				MatchCollection matchCollection=regex.Matches(sheet.SheetFields[i].FieldValue);
-				for(int m=0;m<matchCollection.Count;m++){
-					EnumStaticTextField enumStaticTextField;
-					try{
-					 enumStaticTextField=(EnumStaticTextField)Enum.Parse(typeof(EnumStaticTextField),matchCollection[m].Groups[1].Value);
-					}
-					catch{
-						continue;
-					}
-					listEnumStaticTextFields.Add(enumStaticTextField);
+				listEnumStaticTextFields.AddRange(GetStaticTextFields(sheet.SheetFields[i].FieldValue));
+			}
+			return listEnumStaticTextFields;
+		}
+
+		///<summary>The fields that a static text names in square brackets, such as [nameF], in their order. A number, such as the year in "[2026]", is text: no field is meant by its number.</summary>
+		public static List<EnumStaticTextField> GetStaticTextFields(string text) {
+			List<EnumStaticTextField> listEnumStaticTextFields=new List<EnumStaticTextField>();
+			foreach(Match match in Regex.Matches(text,@"\[(\w+)\]")) {
+				string name=match.Groups[1].Value;
+				if(Enum.IsDefined(typeof(EnumStaticTextField),name)) {//of a text it asks for the name only
+					listEnumStaticTextFields.Add((EnumStaticTextField)Enum.Parse(typeof(EnumStaticTextField),name));
 				}
 			}
 			return listEnumStaticTextFields;
@@ -1276,7 +1270,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						else if(examFields[0].ReportableName!="") {//not a radio button, so either user defined single misc check boxes, combobox, or misc input field with reportable name
 							if(examFields[0].FieldType==SheetFieldType.ComboBox && match.Value.Contains(examFields[0].ReportableName)) {
-								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue.Substring(0,examFields[0].FieldValue.IndexOf(';')));
+								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,GetSelectedOption(examFields[0].FieldValue));
 							}
 							else {
 								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue);//checkboxes from exam sheets will show as X or blank on letter.
@@ -1308,6 +1302,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			object[] parameters={patient,sheet,listStaticTextReplacements};
 			Plugins.HookAddCode(null,"SheetFiller.ReplaceStaticTextFieldsInSheet_End",parameters);
+		}
+
+		///<summary>What is selected in a combo box: its value is "Left;Left|Right". Blank when it holds only the options, as a combo box has them until somebody selects one (SheetComboBox reads it the same way).</summary>
+		private static string GetSelectedOption(string fieldValue) {
+			int idx=fieldValue.IndexOf(';');
+			return idx<0 ? "" : fieldValue.Substring(0,idx);
 		}
 
 		private static string StripPhoneBeyondSpace(string phone) {

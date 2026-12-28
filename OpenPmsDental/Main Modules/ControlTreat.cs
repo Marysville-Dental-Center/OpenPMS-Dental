@@ -359,20 +359,13 @@ namespace OpenPmsDental{
 			StaticTextData staticTextData=new StaticTextData();
 			List<GridRow> listGridRows=gridMain.SelectedGridRows.Where(x => x.Tag!=null).ToList();//Only pull selected rows that are procedures
 			if(listGridRows.Count()>0) {//loop through selected procedures
-				List<EnumStaticTextField> listEnumStaticTextFields=SheetFiller.GetAllStaticTextFieldsForSheet(sheet);
-				StaticTextFieldDependency staticTextFieldDependencies=StaticTextData.GetStaticTextDependencies(listEnumStaticTextFields);
 				List<long> listProcNums=listGridRows.Select(x => ((ProcTP)x.Tag).ProcNumOrig).ToList();
 				if(listProcNums.Count>0) {
 					if(SheetDefs.ContainsGrids(sheetDef,"ProcsWithFee","ProcsNoFee")) {
 						SheetParameter.SetParameter(sheet,"ListProcNums",listProcNums);
 					}
 				}
-				List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);//get list of procedures from list of procedureNums
-				List<long> listCodeNums=listProcedures.Select(x => x.CodeNum).ToList();
-				if(listCodeNums.Count()>0) {
-					staticTextFieldDependencies|=StaticTextFieldDependency.ListSelectedTpProcs;
-				}
-				staticTextData=StaticTextData.GetStaticTextData(staticTextFieldDependencies,PatientCur,_family,listCodeNums);//set static text using selected procedure CodeNums
+				staticTextData=StaticTextData.GetForChosenProcs(listProcNums);
 			}
 			SheetFiller.FillFields(sheet,staticTextData: staticTextData);
 			SheetUtil.CalculateHeights(sheet);
@@ -1576,15 +1569,7 @@ namespace OpenPmsDental{
 			StaticTextData staticTextData=new StaticTextData();
 			List<GridRow> listGridRowsProcs=gridMain.SelectedGridRows.Where(x => x.Tag!=null).ToList();//Only pull selected rows that are procedures
 			if(listGridRowsProcs.Count()>0) {//loop through selected procedures	
-				List<EnumStaticTextField> listEnumStaticTextFields=SheetFiller.GetAllStaticTextFieldsForSheet(sheet);
-				StaticTextFieldDependency staticTextFieldDependency=StaticTextData.GetStaticTextDependencies(listEnumStaticTextFields);
-				List<long> listProcNums=listGridRowsProcs.Select(x => ((ProcTP)x.Tag).ProcNumOrig).ToList();
-				List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);//get list of procedures from list of procedureNums
-				List<long> listCodeNums=listProcedures.Select(x => x.CodeNum).ToList();
-				if(listCodeNums.Count()>0) {
-					staticTextFieldDependency|=StaticTextFieldDependency.ListSelectedTpProcs;
-				}
-				staticTextData=StaticTextData.GetStaticTextData(staticTextFieldDependency,PatientCur,_family,listCodeNums);//set static text using selected procedure CodeNums
+				staticTextData=StaticTextData.GetForChosenProcs(listGridRowsProcs.Select(x => ((ProcTP)x.Tag).ProcNumOrig).ToList());
 			}
 			SheetFiller.FillFields(sheet,staticTextData: staticTextData);
 			SheetUtil.CalculateHeights(sheet);
@@ -1604,25 +1589,19 @@ namespace OpenPmsDental{
 				LabCases.Insert(labCase);//it will be deleted inside the form if user clicks cancel.
 			}
 									 //We need the primary key in order to attach lab slip.
-			List<long> listCodeNums=new List<long>();
-			List<GridRow> listRowsProcTPs=gridMain.SelectedGridRows.Where(x => x.Tag!=null).ToList();
-			if(listRowsProcTPs.Count()>0) {//loop through selected procedures
-				List<long> listProcNums=listRowsProcTPs.Select(x => ((ProcTP)x.Tag).ProcNumOrig).ToList();
-				List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);//get list of procedures from list of procedureNums
-				listCodeNums=listProcedures.Select(x => x.CodeNum).ToList();
-			}
+			List<long> listProcNums=gridMain.SelectedGridRows.Where(x => x.Tag!=null).Select(x => ((ProcTP)x.Tag).ProcNumOrig).ToList();
 			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program; the module refreshes when it closes, if it still shows the patient.
 				long patNum=PatientCur.PatNum;
 				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => {
 					if(!IsDisposed && PatientCur!=null && PatientCur.PatNum==patNum) {
 						ModuleSelected(patNum);
 					}
-				},listCodeNums);
+				},listProcNums);
 				return;
 			}
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 			formLabCaseEdit.LabCaseCur=labCase;
-			formLabCaseEdit.ListProcCodeNums=listCodeNums;//set list of procedure CodeNums in FormLabCaseEdit
+			formLabCaseEdit.ListProcNums=listProcNums;
 			formLabCaseEdit.IsNew=true;
 			formLabCaseEdit.ShowDialog();
 			//needs to always refresh due to complex ok/cancel

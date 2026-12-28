@@ -406,8 +406,7 @@ namespace OpenPmsDental {
 			//fields already attached
 			EForm eForm=EForms.CreateEFormFromEFormDef(eFormDef,PatNum,EnumEFormStatus.None);//sets IsNew=true
 			eForm.DateTimeShown=DateTime.Now;
-			EFormFiller.FillFields(eForm);
-			EForms.TranslateFields(eForm,_patient.Language);
+			EFormFiller.TranslateAndFill(eForm,_patient.Language);
 			FrmEFormFillEdit frmEFormFillEdit=new FrmEFormFillEdit();
 			frmEFormFillEdit.EFormCur=eForm;
 			frmEFormFillEdit.ShowDialog();

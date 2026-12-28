@@ -1013,6 +1013,13 @@ An old database can hold an empty date in another form than Open PMS writes toda
   prescribe. It got a second definition of the same name, without the alerts. Check the lists of allergies and problems for two of one name, and merge them.
 - Reconcile Problems: a problem that comes without a code is found by its name, or added; it was charted as another problem. Check the problems of patients whose lists were reconciled with such a problem.
 - Importing an eForm works for a patient who has an allergy that is hidden in the list.
+- A new eForm opens also for a patient who has an allergy or a problem whose name was deleted from the list. It is not on the form, because it has no name: give it one in the patient's Medical window.
+- A referral letter with the list of completed procedures names the provider who did each one. Before, the column was empty, or named somebody else: look at the referral letters you sent with that list.
+- Treatment Plan: a consent form or a lab slip for chosen procedures lists only those. Before, it also listed the patient's other planned procedures with the same code, such as the crown on 14 when you chose the one on 3, and
+  left the dates of the last exam, cleaning and X-rays blank. Look at consent forms made from chosen procedures for patients with more than one of the same kind planned.
+- A new eForm in the patient's language fills in the patient's name and other details inside translated texts. Before, the patient saw the word in square brackets, such as [nameF].
+- Exam Sheets, Add: choose one exam sheet at a time. Before, you could choose several, but only the last one opened and the others were lost.
+- A letter that quotes a list box of an exam sheet no longer stops with an error when nobody selected anything in that box.
 - **Importing a medical history sheet:** a Yes to an allergy or problem that is hidden in your list, spelled in another case, or renamed or removed since the sheet was made, is stored in the patient's chart. Nothing was
   stored before, though the window and the Audit Trail said it was. Compare the check boxes of your medical history sheets with your lists of allergies and problems; where one did not match, ask those patients again.
 - An allergy typed into an eForm goes on the allergy of that name also when it is hidden in your list, so that its prescription alerts appear.

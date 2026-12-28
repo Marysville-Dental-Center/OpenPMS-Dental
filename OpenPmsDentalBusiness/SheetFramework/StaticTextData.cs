@@ -265,6 +265,18 @@ namespace OpenPmsDentalBusiness {
 			return staticTextFieldDependencyRet;
 		}
 
+		///<summary>For a sheet about procedures chosen in a treatment plan: [treatmentPlanProcs] and [treatmentPlanProcsPriority] name only these, not others with the same code. The rest is empty, so SheetFiller gets it. No procedures: every
+		///planned procedure of the patient, as for any other sheet.</summary>
+		public static StaticTextData GetForChosenProcs(List<long> listProcNums) {
+			Meth.NoCheckMiddleTierRole();
+			StaticTextData staticTextData=new StaticTextData();
+			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false).FindAll(x => x.ProcStatus!=ProcStat.D);
+			if(listProcedures.Count>0) {
+				staticTextData.ListSelectedTpProcs=listProcedures;
+			}
+			return staticTextData;
+		}
+
 		///<summary>Gets the data necessary for Static Text Field string replacements.  Returns a StaticTextData object so that 
 		///references are preserved across Middle Tier.</summary>
 		public static StaticTextData GetStaticTextData(StaticTextFieldDependency staticTextDependencies,Patient pat,Family fam

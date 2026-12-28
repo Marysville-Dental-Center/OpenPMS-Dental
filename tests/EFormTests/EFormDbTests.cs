@@ -202,6 +202,59 @@ namespace EFormTests {
 			Assert.AreEqual("200 Synthetic Rd",eFormGuarantor.ListEFormFields[0].ValueString);
 		}
 
+		///<summary>An eForm with a box for other allergies or problems could not be made for a patient who has one whose definition no longer exists.</summary>
+		[TestMethod]
+		public void Fill_AnAllergyAndAProblemWithoutADefinition_AreLeftOut() {
+			Patient patient=InsertPatient("Nameless","Fill");
+			AllergyDef allergyDef=new AllergyDef { Description="Example allergy" };
+			AllergyDefs.Insert(allergyDef);
+			DiseaseDef diseaseDef=new DiseaseDef { DiseaseName="Example problem",ICD9Code="",Icd10Code="",SnomedCode="" };
+			DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.RefreshCache();
+			foreach(long num in new[] { 987654321L,allergyDef.AllergyDefNum }) {
+				Allergies.Insert(new Allergy { PatNum=patient.PatNum,AllergyDefNum=num,Reaction="",StatusIsActive=true });
+			}
+			foreach(long num in new[] { 987654321L,diseaseDef.DiseaseDefNum }) {
+				Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=num,PatNote="",ProbStatus=ProblemStatus.Active });
+			}
+			EForm eForm=new EForm { PatNum=patient.PatNum,ListEFormFields=new[] { "allergiesOther","problemsOther" }
+				.Select(x => new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink=x,ValueLabel="",ValueString="" }).ToList() };
+			EFormFiller.FillFields(eForm);
+			Assert.AreEqual("Example allergy",eForm.ListEFormFields[0].ValueString);
+			Assert.AreEqual("Example problem",eForm.ListEFormFields[1].ValueString);
+		}
+
+		///<summary>A label in the patient's language kept its words in square brackets: the English one was filled in, then replaced by the translation.</summary>
+		[TestMethod]
+		public void Fill_InThePatientsLanguage_FillsTheTranslatedLabels() {
+			Patient patient=InsertPatient("Maria","Example");
+			long InsertTranslated(string label,string translation) {
+				EFormFieldDef eFormFieldDef=new EFormFieldDef { EFormDefNum=78,ValueLabel=label };
+				EFormFieldDefs.Insert(eFormFieldDef);
+				LanguagePats.Insert(new LanguagePat { EFormFieldDefNum=eFormFieldDef.EFormFieldDefNum,Language="spa",Translation=translation,PrefName="" });
+				return eFormFieldDef.EFormFieldDefNum;
+			}
+			long defNumLabel=InsertTranslated("Hello [nameF]","Hola [nameF]");
+			long defNumInsPick=InsertTranslated("Insurance","Seguro|Ninguno|Nuevo|Actual");
+			LanguagePats.RefreshCache();
+			EForm GetNew() {
+				return new EForm { PatNum=patient.PatNum,ListEFormFields=new List<EFormField> {
+					new EFormField { FieldType=EnumEFormFieldType.Label,EFormFieldDefNum=defNumLabel,ValueLabel="Hello [nameF]",ValueLabelEnglish="Hello [nameF]",DbLink="",ValueString="" },
+					new EFormField { FieldType=EnumEFormFieldType.InsPick,EFormFieldDefNum=defNumInsPick,ValueLabel="Insurance",ValueLabelEnglish="Insurance",PickListVis="None|New|Existing",
+						PickListVisEnglish="None|New|Existing",DbLink="",ValueString="",ConditionalParent="" },
+					new EFormField { FieldType=EnumEFormFieldType.TextField,ValueLabel="City",DbLink="City",ValueString="old",ConditionalParent="Insurance" },
+				} };
+			}
+			EForm eForm=GetNew();
+			EFormFiller.TranslateAndFill(eForm,"spa");
+			Assert.AreEqual("Hola Maria",eForm.ListEFormFields[0].ValueLabel);
+			Assert.AreEqual("Seguro",eForm.ListEFormFields[1].ValueLabel);
+			Assert.AreEqual("",eForm.ListEFormFields[2].ValueString,"The fields under a translated question are still found.");
+			eForm=GetNew();
+			EFormFiller.TranslateAndFill(eForm,"");
+			Assert.AreEqual("Hello Maria",eForm.ListEFormFields[0].ValueLabel);
+		}
+
 		[TestMethod]
 		public void HiddenMedications_AreNotLinkedOnImport() {
 			Medication medicationHidden=new Medication();

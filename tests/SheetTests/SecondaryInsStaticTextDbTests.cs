@@ -82,8 +82,52 @@ namespace SheetTests {
 			Assert.AreEqual("[Birthdate] [nameF] 4/12/1980",FillLetter(patient,"[nameF] [nameL] [Birthdate]"));
 		}
 
+		///<summary>A letter that quotes a combo box of an exam sheet nobody selected anything in stopped with an error: such a box holds only its options.</summary>
+		[TestMethod]
+		public void PatientLetter_AComboBoxOfAnExamSheet_WithNothingSelected_IsBlank() {
+			Patient patient=PatientT.CreatePatient(Guid.NewGuid().ToString("N").Substring(0,6),birthDate:new DateTime(1980,4,12));
+			long sheetNum=Sheets.Insert(new Sheet { PatNum=patient.PatNum,DateTimeSheet=DateTime.Now,SheetType=SheetTypeEnum.ExamSheet,Description="Example exam",FontName="Arial",FontSize=9,
+				Width=850,Height=1100,InternalNote="" });
+			foreach((string name,string value) in new[] { ("Selected","Left;Left|Right"),("Cleared",";Left|Right"),("OnlyOptions","Left|Right"),("Empty","") }) {
+				SheetFields.Insert(new SheetField { SheetNum=sheetNum,FieldType=SheetFieldType.ComboBox,FieldName="misc",FieldValue=value,ReportableName=name,FontName="Arial",FontSize=9,
+					RadioButtonGroup="",RadioButtonValue="",UiLabelMobile="",UiLabelMobileRadioButton="" });
+			}
+			Assert.AreEqual("Side: Left, , , .",FillLetter(patient,"Side: [ExamSheet:Example exam;Selected], [ExamSheet:Example exam;Cleared], [ExamSheet:Example exam;OnlyOptions], [ExamSheet:Example exam;Empty]."));
+		}
+
+		///<summary>The completed procedures of a referral letter looked for a provider with the number of the procedure: the column was empty, or named somebody else.</summary>
+		[TestMethod]
+		public void ReferralLetter_CompletedProcedures_NameTheirOwnProvider() {
+			long provNum=ProviderT.CreateProvider("ExDone");
+			long provNumOther=ProviderT.CreateProvider("ExOther");
+			Sheet sheet=new Sheet { SheetType=SheetTypeEnum.ReferralLetter,SheetFields=new List<SheetField>(),Parameters=SheetParameter.GetForType(SheetTypeEnum.ReferralLetter) };
+			SheetParameter.SetParameter(sheet,"PatNum",1L);
+			SheetParameter.SetParameter(sheet,"CompletedProcs",new List<Procedure> { new Procedure { ProcNum=provNumOther,ProvNum=provNum,ProcDate=new DateTime(2026,3,2),ToothNum="",Surf="",Note="" } });
+			Assert.AreEqual("ExDone",OpenPmsDentalBusiness.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(sheet,null,"ReferralLetterProceduresCompleted",null,null).Rows[0]["Prov"].ToString());
+		}
+
+		///<summary>A consent form or a lab slip for the crown on tooth 3 named the crown on 14 too: the chosen procedures were looked up by their code. And the dates of the last visits were looked for among those codes only, so they were blank.</summary>
+		[TestMethod]
+		public void ChosenProcedures_OnlyThemselves_AndTheRestAsWithoutAChoice() {
+			Patient patient=PatientT.CreatePatient(Guid.NewGuid().ToString("N").Substring(0,6),birthDate:new DateTime(1980,4,12));
+			CodeGroupT.Upsert("Exam Codes","D0120",EnumCodeGroupFixed.Exam);
+			ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",50,procDate:new DateTime(2026,3,2));
+			Procedure procedure3=ProcedureT.CreateProcedure(patient,"D2740",ProcStat.TP,"3",1000);
+			ProcedureT.CreateProcedure(patient,"D2740",ProcStat.TP,"14",1100);
+			const string TEXT="[treatmentPlanProcs]|[dateLastExam]";
+			string textAll=FillLetter(patient,TEXT);
+			StringAssert.Contains(textAll,"$1,000.00");
+			StringAssert.Contains(textAll,"$1,100.00");
+			string text=FillLetter(patient,TEXT,StaticTextData.GetForChosenProcs(new List<long> { procedure3.ProcNum }));
+			StringAssert.Contains(text,"$1,000.00");
+			Assert.IsFalse(text.Contains("$1,100.00"),text);
+			StringAssert.EndsWith(text,"|3/2/2026");
+			Assert.AreEqual(textAll,FillLetter(patient,TEXT,StaticTextData.GetForChosenProcs(new List<long>())),"Nothing chosen: every planned procedure.");
+			Assert.AreEqual(textAll,FillLetter(patient,TEXT,StaticTextData.GetForChosenProcs(null)));
+		}
+
 		///<summary>Fills a patient letter holding the text the way the Patient Letter window does, and returns the filled text.</summary>
-		private static string FillLetter(Patient patient,string letterText=LETTER_TEXT) {
+		private static string FillLetter(Patient patient,string letterText=LETTER_TEXT,StaticTextData staticTextData=null) {
 			SheetDef sheetDef=new SheetDef(SheetTypeEnum.PatientLetter) {
 				Description="Secondary insurance letter (synthetic)",
 				FontName="Arial",
@@ -94,7 +138,7 @@ namespace SheetTests {
 			sheetDef.SheetFieldDefs.Add(SheetFieldDef.NewStaticText(letterText,10,"Arial",false,50,50,750,60));
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,patient.PatNum);
 			SheetParameter.SetParameter(sheet,"PatNum",patient.PatNum);
-			Assert.AreEqual("",SheetFiller.FillFields(sheet));
+			Assert.AreEqual("",SheetFiller.FillFields(sheet,staticTextData:staticTextData));
 			return sheet.SheetFields.Single(x => x.FieldType==SheetFieldType.StaticText).FieldValue;
 		}
 	}

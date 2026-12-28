@@ -1104,7 +1104,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				DataRow dRow=retVal.NewRow();
 				ProcedureCode procCode=ProcedureCodes.GetProcCode(listProcs[i].CodeNum);
 				dRow["Date"]                                     =listProcs[i].ProcDate.ToShortDateString();
-				dRow["Prov"]                                     =Providers.GetAbbr(listProcs[i].ProcNum);
+				dRow["Prov"]                                     =Providers.GetAbbr(listProcs[i].ProvNum);
 				dRow["ProcCode"]               =procCode.ProcCode;
 				dRow["Tth"]                    =Tooth.Display(listProcs[i].ToothNum);
 				dRow["Surf"]                   =listProcs[i].Surf;

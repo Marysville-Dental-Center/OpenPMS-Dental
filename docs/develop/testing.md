@@ -62,6 +62,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Fu
 `Targeted` runs `NoHqTests` plus the named projects, `Core` runs everything but the slow migration and adoption projects, and `Full`
 runs everything.
 
+## The fillers' results
+
+`FillCasesTests` (SheetTests) fills sheets and eForms from a list of cases with the program's own fillers and writes what they put in, one file
+for each case, so another implementation of the fillers can be compared with them. It runs only when it is asked to: `OPMS_FILL_CASES` names a
+folder with `patients.sql`, `layouts.sql` (fictional patients, sheets and eForms; both are loaded in one session) and `cases.json`, and
+`OPMS_FILL_RESULTS` the folder for the results. It uses a scratch database of its own, the culture en-US without what Windows overrides, and
+loads the data again after a case that wrote something. `report.tsv` beside the results names the cases that ended with an error and the
+tables that a filler wrote to.
+
 ## Documentation links
 
 `python -I tools/check_doc_links.py` checks every link of the Markdown files and of the project site (`site/index.html`): a relative link

@@ -269,7 +269,7 @@ A window with typed text is never filled anew by an event; it says that somebody
 
 **This is the largest reader of the area, and the service cannot do it yet.** `SheetFiller` has 5,000 lines: family, coverage, benefits, procedures, recalls, appointments, referrals, allergies, problems, medications, the newest picture of a category, answers of exam sheets. `EFormFiller` has a smaller share of the same. They ask as they go; how often was not counted.
 
-`createSheetFromDef` fills too, but **saves** the sheet at once and refuses some kinds. The program shows a new sheet first; Cancel leaves nothing behind. So, for both kinds:
+`createSheetFromDef` is in the specification only: no version serves it yet. It is meant to fill too, but to **save** the sheet at once. The program shows a new sheet first; Cancel leaves nothing behind. So, for both kinds:
 
 | `fillSheet`, `fillEForm` | |
 |---|---|
@@ -282,7 +282,7 @@ A window with typed text is never filled anew by an event; it says that somebody
 - **Labels** (`LabelSingle`: patient, address, chart number, patient number, X-ray, text, carrier, referral, appointment) are the same call with a label's layout, and are never stored. Several carriers are several calls.
 - **Statements, claims, treatment plans and deposit slips** stay with their areas, which have the figures.
 - **Both fillers run side by side for one release and are compared**, field by field on made-up patients, as [the design](../specs/api-reads.md#13-what-the-specification-and-the-service-add) says for RD-5. Until that is done these windows cannot leave the database, whatever else has moved.
-- `createSheetFromDef` stays for other clients. Both must give the same sheet.
+- `createSheetFromDef`, once it is served, is for other clients. Both must give the same sheet.
 
 ## 10. Questionnaires
 

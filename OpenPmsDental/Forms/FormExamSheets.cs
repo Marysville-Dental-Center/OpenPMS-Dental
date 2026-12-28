@@ -151,21 +151,16 @@ namespace OpenPmsDental {
 
 		private void butAdd_Click(object sender,EventArgs e) {
 			FrmSheetPicker frmSheetPicker=new FrmSheetPicker();
-			frmSheetPicker.AllowMultiSelect=true;
 			frmSheetPicker.SheetType=SheetTypeEnum.ExamSheet;
 			frmSheetPicker.ShowDialog();
 			if(!frmSheetPicker.IsDialogOK) {
 				return;
 			}
-			SheetDef sheetDef;
-			Sheet sheet=null;//only useful if not Terminal
-			for(int i=0;i<frmSheetPicker.ListSheetDefsSelected.Count;i++) {
-				sheetDef=frmSheetPicker.ListSheetDefsSelected[i];
-				sheet=SheetUtil.CreateSheet(sheetDef,PatNum);
-				SheetParameter.SetParameter(sheet,"PatNum",PatNum);
-				SheetFiller.FillFields(sheet);
-				SheetUtil.CalculateHeights(sheet);
-			}
+			//One at a time: the sheet opens unsaved, so of several only the last one would be kept.
+			Sheet sheet=SheetUtil.CreateSheet(frmSheetPicker.ListSheetDefsSelected[0],PatNum);
+			SheetParameter.SetParameter(sheet,"PatNum",PatNum);
+			SheetFiller.FillFields(sheet);
+			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_Add_FormClosing);
 		}
 

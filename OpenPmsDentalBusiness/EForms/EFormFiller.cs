@@ -12,6 +12,12 @@ namespace OpenPmsDentalBusiness {
 	public class EFormFiller {
 		////Any changes to the list below should be duplicated in EFormFieldsAvailable and EFormImport.
 
+		///<summary>For a new eForm: its labels in the patient's language, then FillFields. In this order, because the words in square brackets of a translated label are filled in too. langIso3 is empty for a patient without a language.</summary>
+		public static void TranslateAndFill(EForm eForm,string langIso3){
+			EForms.TranslateFields(eForm,langIso3);
+			FillFields(eForm);
+		}
+
 		///<summary>Gets some data from the database and fills the fields. Input should only be new eForm. Fields must already be attached.</summary>
 		public static void FillFields(EForm eForm){
 			Family family=Patients.GetFamily(eForm.PatNum);
@@ -81,6 +87,9 @@ namespace OpenPmsDentalBusiness {
 					List<string> listStrAllergiesToAdd=new List<string>();
 					for(int a=0;a<listAllergiesPat.Count;a++){
 						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.AllergyDefNum==listAllergiesPat[a].AllergyDefNum);
+						if(allergyDef==null){
+							continue;//its definition no longer exists, so it has no name to show here. The import leaves such an allergy as it is.
+						}
 						string strAllerg=allergyDef.Description;
 						if(listStrAllergiesChecks.Exists(x=>HealthImportMatch.IsSameName(x,strAllerg))) {
 							continue;//this allergy is already covered by a checkbox or radiobutton
@@ -334,6 +343,9 @@ namespace OpenPmsDentalBusiness {
 					List<string> listStrDiseasesToAdd=new List<string>();
 					for(int a=0;a<listDiseasesPat.Count;a++) {
 						DiseaseDef diseaseDef=DiseaseDefs.GetItem(listDiseasesPat[a].DiseaseDefNum);
+						if(diseaseDef==null){
+							continue;//as for allergies
+						}
 						string strDisease=diseaseDef.DiseaseName;
 						if(listStrDiseasesChecks.Exists(x=>HealthImportMatch.IsSameName(x,strDisease))) {
 							continue;//this disease is already covered by a checkbox or radiobutton
@@ -498,25 +510,7 @@ namespace OpenPmsDentalBusiness {
 				if(eForm.ListEFormFields[i].FieldType!=EnumEFormFieldType.Label) {
 					continue;
 				}
-				string pattern = @"\["//beginning square bracket
-					+@"("//beginning of group
-					+@"\w+"//one or more word characters (letters, digits, or underscores)
-					+@")"//end of group
-					+@"\]";//ending square bracket
-				//group 0 is the entire match, including []
-				//group 1 is just the part inside (), so without []
-				Regex regex=new Regex(pattern);
-				MatchCollection matchCollection=regex.Matches(eForm.ListEFormFields[i].ValueLabel);
-				for(int m=0;m<matchCollection.Count;m++){
-					EnumStaticTextField enumStaticTextField;
-					try{
-					 enumStaticTextField=(EnumStaticTextField)Enum.Parse(typeof(EnumStaticTextField),matchCollection[m].Groups[1].Value);
-					}
-					catch{
-						continue;
-					}
-					listEnumStaticTextFields.Add(enumStaticTextField);
-				}
+				listEnumStaticTextFields.AddRange(SheetFiller.GetStaticTextFields(eForm.ListEFormFields[i].ValueLabel));
 			}
 			return listEnumStaticTextFields;
 		}

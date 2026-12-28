@@ -53,6 +53,16 @@ namespace SheetTests {
 			CollectionAssert.AreEquivalent(_dictSecondaryToPrimary.Keys.ToList(),listFound.Select(x => x.ToString()).ToList());
 		}
 
+		///<summary>A number in square brackets was read as the field with that number: a debug build stopped on "[2026]", and "[5]" asked the database for a field that the text does not have.</summary>
+		[TestMethod]
+		public void StaticText_ANumberIsNoField() {
+			const string TEXT="Revised [2026], page [5], [nameF] [-1] [NAMEF]";
+			Sheet sheet=new Sheet { SheetFields=new List<SheetField> { new SheetField { FieldType=SheetFieldType.StaticText,FieldValue=TEXT } } };
+			EForm eForm=new EForm { ListEFormFields=new List<EFormField> { new EFormField { FieldType=EnumEFormFieldType.Label,ValueLabel=TEXT } } };
+			CollectionAssert.AreEqual(new[] { EnumStaticTextField.nameF },SheetFiller.GetAllStaticTextFieldsForSheet(sheet));
+			CollectionAssert.AreEqual(new[] { EnumStaticTextField.nameF },EFormFiller.GetAllStaticTextFieldsForEForm(eForm));
+		}
+
 		[TestMethod]
 		public void InsTypeDescription_SharedByPrimaryAndSecondary() {
 			Assert.AreEqual("PPO Percentage",SheetFiller.GetInsTypeDescription("p"));

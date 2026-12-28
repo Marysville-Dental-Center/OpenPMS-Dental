@@ -1,5 +1,6 @@
 # Every window that still waits for a read on its own thread (READS-G8, docs/specs/api-reads.md, 5.3): class, number of different reading methods it calls.
 # Held by DirectReaderTests: it only gets shorter. Lists kept in memory do not count, nor what a save reads, nor what runs in the background.
+# Added on purpose since (READS-IMAGES, bug 109 of api-images-forms): ControlTreat asks for the chosen procedures of a consent form through StaticTextData.GetForChosenProcs, a new name for the read it did itself.
 AboutBoxInfo	1
 AccountChargeRunL	2
 AiDental	1
@@ -37,7 +38,7 @@ ControlImageDisplay	32
 ControlImageEnhance	4
 ControlImages	27
 ControlManage	8
-ControlTreat	53
+ControlTreat	54
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2
