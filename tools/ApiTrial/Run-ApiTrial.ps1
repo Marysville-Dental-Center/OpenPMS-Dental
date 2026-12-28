@@ -24,10 +24,10 @@ The command line that puts the kit back to its start.
 The commit of the service, for its list of known faults.
 
 .PARAMETER Areas
-The areas, comma-separated.
+The areas, comma-separated. Reads: what the program reads, both ways compared (tests\ApiTrialTests\README.md, "Reads").
 
 .PARAMETER Action
-Only the actions with these words in their names; several are separated by ;;. Such a run never counts as a pass.
+Only the actions (or reads) with these words in their names; several are separated by ;;. Such a run never counts as a pass.
 
 .PARAMETER User
 A user of the start, trial.dayslimit for example, who does everything. Without it each action has its own user.
@@ -67,6 +67,7 @@ param(
 	[string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
+if (($Refusals -or $Together) -and ($Areas -split ',') -contains 'Reads') { throw 'Reads takes neither -Refusals nor -Together: it changes nothing.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
 $vstest = Get-BuildToolPath -Tool VsTest -Toolset 2026
@@ -115,12 +116,14 @@ try {
 	$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
 	foreach ($area in ($Areas -split ',')) {
 		$env:OPMS_API_TRIAL_AREAS = $area
+		$env:OPMS_API_TRIAL_READS = if ($area -ne 'Reads') { '' } elseif ($Action) { $Action } else { 'all' }
+		$tests = if ($area -eq 'Reads') { 'ApiTrialTests.ReadsRoutedTests' } else { 'ApiTrialTests.RoutedTests' }
 		$log = Join-Path $Results "$area-$ending.log"
 		$result = Join-Path $Results "$area-$ending.txt"
 		if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result -Force -Confirm:$false }
 		$started = Get-Date
 		$process = Start-Process -FilePath $vstest -WorkingDirectory $copy -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
-			('"' + (Join-Path $copy 'ApiTrialTests.dll') + '"'), '/Platform:x64', '"/logger:console;verbosity=normal"', ('"/logger:trx;LogFileName=' + $area + '.trx"'), ('"/ResultsDirectory:' + $Results + '"'), '/TestCaseFilter:FullyQualifiedName~RoutedTests')
+			('"' + (Join-Path $copy 'ApiTrialTests.dll') + '"'), '/Platform:x64', '"/logger:console;verbosity=normal"', ('"/logger:trx;LogFileName=' + $area + '.trx"'), ('"/ResultsDirectory:' + $Results + '"'), "/TestCaseFilter:FullyQualifiedName~$tests")
 		$null = $process.Handle   # keeps the exit code readable
 		if (-not $process.WaitForExit(($MinutesPerArea + 15) * 60000)) {
 			& taskkill.exe /PID $process.Id /T /F | Out-Null

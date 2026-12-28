@@ -1,0 +1,113 @@
+// READS-G10 (docs/port-notes/READS-G10.md; docs/specs/api-reads.md, section 10): one read of the program that the OpenPMS API can answer, as the trial compares it: what it is called with, taken from the data,
+// and what of the direct answer the user is shown. README.md, "Add a read", says how a line is added.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using DataConnectionBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+
+namespace ApiTrialTests.Reads {
+	///<summary>One call with its arguments. A list among them is copied for each call: some of the program's methods add to it.</summary>
+	public sealed class ReadCase {
+		///<summary>What it asks for, by numbers and dates. It tells the case apart from the read's others.</summary>
+		public string Name { get; }
+		public Func<object?> Direct { get; }
+		///<summary>The same method for a read of the program: ApiRouting.IsReadRouted decides within it.</summary>
+		public Func<object?> Routed { get; }
+		public ReadRules Rules { get; set; }=new ReadRules();
+
+		public ReadCase(string name,Func<object?> direct,Func<object?>? routed=null) {
+			Name=name;
+			Direct=direct;
+			Routed=routed??direct;
+		}
+	}
+
+	///<summary>What a read's arguments are taken from: the database, by the program's own way, as the user who is signed in.</summary>
+	public sealed class ReadData {
+		public Userod User { get; }
+		///<summary>The moment that both ways take for now.</summary>
+		public DateTime Now { get; }
+
+		public ReadData(Userod userod,DateTime now) {
+			User=userod;
+			Now=now;
+		}
+
+		///<summary>The first column of each row.</summary>
+		public List<long> GetNums(string command) {
+			using DataTable table=new DataConnection().GetTable(command);
+			return table.Rows.Cast<DataRow>().Select(x => Convert.ToInt64(x[0],CultureInfo.InvariantCulture)).ToList();
+		}
+
+		public List<DateTime> GetDates(string command) {
+			using DataTable table=new DataConnection().GetTable(command);
+			return table.Rows.Cast<DataRow>().Select(x => Convert.ToDateTime(x[0],CultureInfo.InvariantCulture)).ToList();
+		}
+
+		///<summary>The clinics whose data the program lets this user open: 0 is "all of them", which a user limited to some has not.</summary>
+		public List<long> GetClinicNums() {
+			if(!PrefC.HasClinicsEnabled) {
+				return new List<long> { 0 };
+			}
+			List<long> listClinicNums=Clinics.GetForUserod(User).Select(x => x.ClinicNum).ToList();
+			return User.ClinicIsRestricted ? listClinicNums : listClinicNums.Prepend(0).ToList();
+		}
+	}
+
+	///<summary>A read's result by the program's own way, before it is compared: AsShown makes of it what the window shows this user.</summary>
+	public sealed class ReadShown {
+		public ReadResult Result { get; }
+		public ReadCase Case { get; }
+		public Userod User { get; }
+
+		public ReadShown(ReadResult readResult,ReadCase readCase,Userod userod) {
+			Result=readResult;
+			Case=readCase;
+			User=userod;
+		}
+	}
+
+	public sealed class ReadTrial {
+		///<summary>Unique. Also the word by which a run is limited to it.</summary>
+		public string Name { get; }
+		///<summary>The methods of the program with a routed line (ApiRouting.IsReadRouted) that it goes through: "Class.Method". tests/ProjectFileTests looks for these words in this folder. Empty for
+		///a read that has no such line yet: then Routed says how the API is asked.</summary>
+		public string[] Covers { get; set; }=Array.Empty<string>();
+		///<summary>The permissions of the window that shows it, any one of which is enough, as the specification has them for the operations; empty for whoever is signed in. The API must refuse a user
+		///without them, and nobody else.</summary>
+		public EnumPermType[] Rights { get; set; }=Array.Empty<EnumPermType>();
+		///<summary>The operations it asks, for the test that holds Rights against the specification.</summary>
+		public ApiOperation[] Operations { get; set; }=Array.Empty<ApiOperation>();
+		///<summary>With its arguments taken from the data. None at all is a fault: then nothing was compared.</summary>
+		public Func<ReadData,IEnumerable<ReadCase>> Cases { get; set; }=x => Array.Empty<ReadCase>();
+		public Action<ReadShown>? AsShown { get; set; }
+		///<summary>The lines of the Audit Trail that opening it writes, by design: one for each patient or report within 30 minutes (docs/specs/api-reads.md, section 4). Anything else that is written while
+		///it is read is a fault.</summary>
+		public EnumPermType[] Writes { get; set; }=Array.Empty<EnumPermType>();
+
+		public ReadTrial(string name) {
+			Name=name;
+		}
+
+		public bool IsAllowed() {
+			return Rights.Length==0 || Rights.Any(x => Security.IsAuthorized(x,true));
+		}
+	}
+
+	///<summary>Every read of the trial.</summary>
+	public static class ReadLists {
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
+
+		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
+
+		public static ReadTrial Find(string name) {
+			return All.Single(x => x.Name==name);
+		}
+	}
+}

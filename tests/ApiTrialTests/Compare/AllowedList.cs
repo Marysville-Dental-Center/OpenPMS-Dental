@@ -50,6 +50,20 @@ namespace ApiTrialTests {
 			return allowedList;
 		}
 
+		///<summary>All files of a folder (Allowed/Reads), one after the other; none for "".</summary>
+		public static AllowedList ReadFolder(string folder) {
+			AllowedList allowedList=new AllowedList();
+			if(folder!="") {
+				allowedList.Entries.AddRange(System.IO.Directory.GetFiles(folder,"*.tsv").OrderBy(x => x,StringComparer.Ordinal).SelectMany(x => Read(x).Entries));
+			}
+			return allowedList;
+		}
+
+		///<summary>KnownFaults/Reads/(build of the service).tsv, in the same form: its last column says when it is corrected. They allow nothing. None for "" and for a build without a file.</summary>
+		public static AllowedList ReadIfThere(string path) {
+			return path!="" && System.IO.File.Exists(path) ? Read(path) : new AllowedList();
+		}
+
 		///<summary>The differences no entry allows.</summary>
 		public List<Difference> GetNotAllowed(string action,IEnumerable<Difference> differences) {
 			List<Difference> listNotAllowed=new List<Difference>();

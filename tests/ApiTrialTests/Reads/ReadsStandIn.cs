@@ -1,0 +1,360 @@
+// READS-G10: what stands in for the service in the tests of the reads: the fake OpenPMS API (tests/OpenPmsApiTests), here with answers made of the rows of the database that the program itself reads, by the rules
+// of the specification as far as the reads of this folder need them. It shows that the trial works, and says nothing about the API. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MySqlConnector;
+using OpenPmsApi.Tests;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace ApiTrialTests.Reads {
+	public sealed class ReadsStandIn:IDisposable {
+		private const string MARK="reads-stand-in";
+		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>() };
+		private readonly FakeApiServer _fakeApiServer=ApiTestKit.StartServer();
+		private readonly FakeReferenceDataApi _fakeReferenceDataApi=new FakeReferenceDataApi();
+		private readonly TrialDatabaseAddress _trialDatabaseAddress;
+		private readonly string _folder=Directory.CreateTempSubdirectory("opms-api-trial-stand-in-").FullName;
+		private readonly object _lock=new object();
+		private readonly string? _variableWas=Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE);
+		private long _userNum;
+		private bool _areListsFilled;
+		///<summary>Changes an answer before it goes out, by the operation's name: the fault that a test looks for.</summary>
+		public Action<string,JsonObject>? ActionOnAnswer { get; set; }
+		///<summary>Changes the rows of a list before they go out, by the list's name.</summary>
+		public Action<string,JsonArray>? ActionOnList { get; set; }
+		///<summary>Runs at each answer, with the operation's name and the user: what the service writes.</summary>
+		public Action<string,long,MySqlConnection>? ActionWrite { get; set; }
+		///<summary>True: refuses, whoever asks; false: answers anybody; null: by the user's permissions, as it must.</summary>
+		public Func<string,bool?> FuncIsRefused { get; set; }=x => null;
+		///<summary>What went wrong here, not in the trial.</summary>
+		public List<string> Problems { get; }=new List<string>();
+
+		///<summary>Sets TrialSettings.VARIABLE_FILE until it is disposed of: a side's process that is started meanwhile asks this service.</summary>
+		public ReadsStandIn(TrialDatabaseAddress trialDatabaseAddress) {
+			_trialDatabaseAddress=trialDatabaseAddress;
+			_fakeApiServer.TimeZone=TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id,out string? ianaId) ? ianaId : TimeZoneInfo.Local.Id;
+			_fakeApiServer.AsOf="1";
+			_fakeApiServer.ReferenceLists=_fakeReferenceDataApi;
+			SystemPart systemPart=new SystemPart { Name="reads",Enabled=true };
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/reads",Since="1.0",Operations=ReadLists.All.SelectMany(x => x.Operations).Select(x => x.OperationId).Distinct().ToList() });
+			_fakeApiServer.ListPartsExtra.Add(systemPart);
+			_fakeApiServer.FuncRaw=Answer;
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
+			WriteSettings();
+		}
+
+		///<summary>From now on the capabilities are without it, as those of an older service.</summary>
+		public void LeaveOut(string operationId) {
+			_fakeApiServer.ListPartsExtra.Last().Resources[0].Operations!.Remove(operationId);
+		}
+
+		public void Dispose() {
+			Environment.SetEnvironmentVariable(TrialSettings.VARIABLE_FILE,_variableWas);
+			PracticeClock.FuncGetPracticeTimeOverride=null;
+			_fakeApiServer.Dispose();
+			Directory.Delete(_folder,recursive:true);
+		}
+
+		///<summary>As the service's kit writes it.</summary>
+		private void WriteSettings() {
+			string pathCa=Path.Combine(_folder,"ca.pem");
+			File.WriteAllText(pathCa,ApiTestKit.Pki.Ca.ExportCertificatePem());
+			string pathClient=Path.Combine(_folder,"client.pfx");
+			File.WriteAllBytes(pathClient,ApiTestKit.Pki.ClientPfx);
+			string path=Path.Combine(_folder,"trial-info.txt");
+			File.WriteAllLines(path,new[] { "ApiAddress="+_fakeApiServer.Address,"DatabaseServer="+_trialDatabaseAddress.Host+":"+_trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture),
+				"DatabaseUser="+_trialDatabaseAddress.User,"DatabasePassword="+_trialDatabaseAddress.Password,"DatabaseDirect="+_trialDatabaseAddress.Name,"DatabaseDirectMark="+MARK+"-direct",
+				"DatabaseRouted="+_trialDatabaseAddress.Name,"DatabaseRoutedMark="+MARK,"CertificateAuthority="+pathCa,"ClientCertificate="+pathClient,"ClientCertificatePassword="+TestPki.PfxPassword,
+				"ImagesDirect="+_folder,"Images="+_folder });
+			Environment.SetEnvironmentVariable(TrialSettings.VARIABLE_FILE,path);
+		}
+
+		#region Which operation, and for whom
+		///<summary>Null: the fake API answers it itself (health, sessions, capabilities, the lists filled here).</summary>
+		private FakeRawAnswer? Answer(RecordedRequest recordedRequest) {
+			recordedRequest.DictHeadersAnswer["openpms-trial"]=MARK;
+			recordedRequest.DictHeadersAnswer["openpms-trial-waiting"]="0";
+			string[] arrayParts=recordedRequest.PathAndQuery.Split('?');
+			string path=arrayParts[0].StartsWith("/api/v1",StringComparison.Ordinal) ? arrayParts[0].Substring("/api/v1".Length) : arrayParts[0];
+			try {
+				lock(_lock) {
+					if(recordedRequest.Method=="POST" && path=="/auth/sessions") {
+						_userNum=(long)JsonNode.Parse(recordedRequest.Body)!["UserNum"]!;
+						_areListsFilled=false;
+						return null;
+					}
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && x.PathTemplate==path);
+					if(apiOperation==null) {
+						return null;
+					}
+					using MySqlConnection mySqlConnection=Open();
+					if(FuncIsRefused(apiOperation.OperationId)??!HasRight(mySqlConnection,apiOperation.Permission)) {
+						return MakeAnswer(403,new JsonObject { ["type"]="https://api.example.com/problems/forbidden",["title"]="Not allowed.",["status"]=403,["code"]="forbidden",["instance"]="req-reads-1" },
+							"application/problem+json");
+					}
+					ActionWrite?.Invoke(apiOperation.OperationId,_userNum,mySqlConnection);
+					if(apiOperation==ApiOperations.GetReferenceData) {
+						if(!_areListsFilled) {//once for each session: nothing changes them meanwhile
+							FillLists(mySqlConnection);
+							_areListsFilled=true;
+						}
+						return null;
+					}
+					Dictionary<string,string> dictQuery=arrayParts.Skip(1).SelectMany(x => x.Split('&')).Select(x => x.Split('=')).ToDictionary(x => Uri.UnescapeDataString(x[0]),x => Uri.UnescapeDataString(x[1]),
+						StringComparer.Ordinal);
+					JsonObject jsonObject=apiOperation==ApiOperations.GetAppointmentPeriod ? MakePeriod(mySqlConnection,dictQuery)
+						: apiOperation==ApiOperations.GetWaitingRoom ? new JsonObject { ["Covers"]=MakeCovers(),["Items"]=GetWaiting(mySqlConnection) }
+						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
+						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
+					ActionOnAnswer?.Invoke(apiOperation.OperationId,jsonObject);
+					return MakeAnswer(200,jsonObject,"application/json");
+				}
+			}
+			catch(Exception ex) {//else the program's side is told nothing but a lost answer
+				Problems.Add(path+": "+ex);
+				throw;
+			}
+		}
+
+		private static FakeRawAnswer MakeAnswer(int status,JsonObject jsonObject,string contentType) {
+			FakeRawAnswer fakeRawAnswer=new FakeRawAnswer { Status=status,ContentType=contentType,Body=Encoding.UTF8.GetBytes(jsonObject.ToJsonString()) };
+			fakeRawAnswer.DictHeaders["openpms-trial"]=MARK;
+			fakeRawAnswer.DictHeaders["openpms-trial-waiting"]="0";
+			fakeRawAnswer.DictHeaders["Openpms-As-Of"]="1";
+			return fakeRawAnswer;
+		}
+
+		private MySqlConnection Open() {
+			MySqlConnection mySqlConnection=new MySqlConnection("Server="+_trialDatabaseAddress.Host+";Port="+_trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture)+";User ID="+_trialDatabaseAddress.User
+				+";Password="+_trialDatabaseAddress.Password+";Database="+_trialDatabaseAddress.Name+";SSL Mode=None;Treat Tiny As Boolean=false;Convert Zero Datetime=true");
+			mySqlConnection.Open();
+			return mySqlConnection;
+		}
+
+		private bool HasRight(MySqlConnection mySqlConnection,string permission) {
+			string[] arrayTypes=permission.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x => ((int)Enum.Parse<EnumPermType>(x)).ToString(CultureInfo.InvariantCulture)).ToArray();
+			return arrayTypes.Length==0 || GetNums(mySqlConnection,"SELECT COUNT(*) FROM grouppermission INNER JOIN usergroupattach ON usergroupattach.UserGroupNum=grouppermission.UserGroupNum WHERE UserNum="+_userNum
+				+" AND PermType IN ("+string.Join(",",arrayTypes)+")")[0]>0;
+		}
+		#endregion Which operation, and for whom
+
+		#region Rows
+		private static DataTable GetTable(MySqlConnection mySqlConnection,string command) {
+			using MySqlCommand mySqlCommand=new MySqlCommand(command,mySqlConnection);
+			using MySqlDataAdapter mySqlDataAdapter=new MySqlDataAdapter(mySqlCommand);
+			DataTable table=new DataTable();
+			mySqlDataAdapter.Fill(table);
+			return table;
+		}
+
+		private static List<long> GetNums(MySqlConnection mySqlConnection,string command) {
+			using DataTable table=GetTable(mySqlConnection,command);
+			return table.Rows.Cast<DataRow>().Select(x => Convert.ToInt64(x[0],CultureInfo.InvariantCulture)).ToList();
+		}
+
+		private static List<TableBase> GetRows(MySqlConnection mySqlConnection,Type type,string command) {
+			using DataTable table=GetTable(mySqlConnection,command);
+			object listRows=type.Assembly.GetType("OpenPmsDentalBusiness.Crud."+type.Name+"Crud",throwOnError:true)!.GetMethod("TableToList",new[] { typeof(DataTable) })!.Invoke(null,new object[] { table })!;
+			return ((System.Collections.IEnumerable)listRows).Cast<TableBase>().ToList();
+		}
+
+		private static List<T> GetRows<T>(MySqlConnection mySqlConnection,string command) where T:TableBase {
+			return GetRows(mySqlConnection,typeof(T),command).Cast<T>().ToList();
+		}
+
+		///<summary>By the filters that the reads use: a column, or many values of one (PatNums).</summary>
+		private static JsonObject MakePage(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery) {
+			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(apiRowTable.Columns.Any(y => y.Name==x.Key) ? x.Key : x.Key.Substring(0,x.Key.Length-1))
+				+" IN ("+string.Join(",",x.Value.Split(',').Select(y => long.Parse(y,CultureInfo.InvariantCulture)))+")"));
+			int limit=dictQuery.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 1000;
+			int offset=dictQuery.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
+			List<TableBase> listRows=GetRows(mySqlConnection,apiRowTable.TypeRow,"SELECT * FROM "+apiRowTable.TableName+" WHERE TRUE"+where+" ORDER BY "+apiRowTable.Key+" LIMIT "+(limit+1)+" OFFSET "+offset);
+			return new JsonObject { ["Items"]=new JsonArray(listRows.Take(limit).Select(x => (JsonNode?)ApiRowValues.ToJson(apiRowTable,x)).ToArray()),
+				["Next"]=listRows.Count>limit ? "/api/v1"+apiRowTable.Collection+"?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture) : null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
+		}
+
+		private static JsonObject MakeUserViews(MySqlConnection mySqlConnection,Dictionary<string,string> dictQuery) {
+			List<UserodApptView> listUserodApptViews=GetRows<UserodApptView>(mySqlConnection,"SELECT * FROM userodapptview WHERE UserNum="+long.Parse(dictQuery["UserNum"],CultureInfo.InvariantCulture)
+				+" AND ClinicNum="+long.Parse(dictQuery["ClinicNum"],CultureInfo.InvariantCulture));
+			return new JsonObject { ["Items"]=ToArray(listUserodApptViews.Select(x => new JsonObject { ["UserodApptViewNum"]=x.UserodApptViewNum,["UserNum"]=x.UserNum,["ClinicNum"]=ToKey(x.ClinicNum),
+				["ApptViewNum"]=ToKey(x.ApptViewNum) })),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
+		}
+
+		private void FillLists(MySqlConnection mySqlConnection) {
+			foreach(ApiReferenceList apiReferenceList in ApiReferenceLists.All) {
+				_fakeReferenceDataApi.DictRows[apiReferenceList.Name]=MakeList(mySqlConnection,apiReferenceList);
+				ActionOnList?.Invoke(apiReferenceList.Name,_fakeReferenceDataApi.DictRows[apiReferenceList.Name]);
+			}
+		}
+
+		private JsonArray MakeList(MySqlConnection mySqlConnection,ApiReferenceList apiReferenceList) {
+			string columnName=apiReferenceList.Name=="Prefs" || apiReferenceList.Name==ListsInMemory.PREFS_OF_JOBS ? nameof(Pref.PrefName) : apiReferenceList.Name==nameof(ForkSettings) ? nameof(ForkSetting.SettingKey)
+				: apiReferenceList.Name==nameof(ClinicPrefs) ? nameof(ClinicPref.PrefName) : "";
+			string Quote(IEnumerable<string> names) => string.Join(",",names.Select(x => "'"+x+"'"));
+			string where=" WHERE TRUE";
+			if(columnName!="" && apiReferenceList.RowsLeftOut.Count>0) {
+				where+=" AND "+columnName+" NOT IN ("+Quote(apiReferenceList.RowsLeftOut)+")";
+			}
+			if(columnName!="" && apiReferenceList.OnlyRows.Count>0) {
+				where+=" AND "+columnName+" IN ("+Quote(apiReferenceList.OnlyRows)+")";
+			}
+			if(apiReferenceList.Name=="Prefs") {
+				where+=" AND "+columnName+" NOT IN ("+Quote(ApiReferenceLists.Get(ListsInMemory.PREFS_OF_JOBS).OnlyRows)+")";
+			}
+			string key=GetTable(mySqlConnection,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='"+apiReferenceList.Table.TableName+"' AND COLUMN_KEY='PRI'").Rows[0][0].ToString()!;
+			string order=string.Join(",",apiReferenceList.Order.Where(x => x!="GroupPermKey").Append(key));
+			List<TableBase> listRows=GetRows(mySqlConnection,apiReferenceList.Table.TypeRow,"SELECT * FROM "+apiReferenceList.Table.TableName+where+" ORDER BY "+order);
+			return new JsonArray(listRows.Select(x => (JsonNode?)ApiRowValues.ToJson(apiReferenceList.Table,x)).ToArray());
+		}
+		#endregion Rows
+
+		#region The schedule
+		private static JsonObject MakeCovers() {
+			return new JsonObject { ["PatNums"]=new JsonArray() };
+		}
+
+		private bool IsLimited(MySqlConnection mySqlConnection) {
+			return GetNums(mySqlConnection,"SELECT ClinicIsRestricted FROM userod WHERE UserNum="+_userNum)[0]!=0;
+		}
+
+		private string GetClinics() {
+			return "(SELECT ClinicNum FROM userclinic WHERE UserNum="+_userNum+" UNION SELECT ClinicNum FROM userod WHERE UserNum="+_userNum+")";
+		}
+
+		private static string Join(IEnumerable<long> nums) {
+			return string.Join(",",nums.DefaultIfEmpty(0));
+		}
+
+		private static List<long> GetList(Dictionary<string,string> dictQuery,string name) {
+			return dictQuery.TryGetValue(name,out string? values) ? values.Split(',').Select(x => long.Parse(x,CultureInfo.InvariantCulture)).ToList() : new List<long>();
+		}
+
+		private static JsonArray ToArray(IEnumerable<JsonObject> rows) {
+			return new JsonArray(rows.Select(x => (JsonNode?)x).ToArray());
+		}
+
+		private static string ToDate(DateTime date) {
+			return date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+		}
+
+		private static JsonNode? ToKey(long key) {
+			return key==0 ? null : JsonValue.Create(key);
+		}
+
+		///<summary>Only for plain appointments: without procedures, insurance, laboratory cases or recalls, which the tests of S2 have (tests/FB2Tests).</summary>
+		private JsonObject MakePeriod(MySqlConnection mySqlConnection,Dictionary<string,string> dictQuery) {
+			string from=dictQuery["DateFrom"];
+			string to=dictQuery["DateTo"];
+			HashSet<string> hashSetParts=dictQuery["Parts"].Split(',').ToHashSet(StringComparer.Ordinal);
+			List<long> listOpNums=GetList(dictQuery,"OperatoryNums");
+			List<long> listProvNums=GetList(dictQuery,"ProvNums");
+			if(dictQuery.TryGetValue("ApptViewNum",out string? apptViewNum)) {
+				string clinic=dictQuery.TryGetValue("ClinicNum",out string? clinicNum) ? " AND ClinicNum="+long.Parse(clinicNum,CultureInfo.InvariantCulture) : "";
+				long.Parse(apptViewNum,CultureInfo.InvariantCulture);
+				listOpNums.AddRange(GetNums(mySqlConnection,apptViewNum=="0" ? "SELECT OperatoryNum FROM operatory WHERE IsHidden=0"+clinic : "SELECT OpNum FROM apptviewitem WHERE OpNum>0 AND ApptViewNum="+apptViewNum));
+				listProvNums.AddRange(GetNums(mySqlConnection,apptViewNum=="0" ? "SELECT ProvDentist FROM operatory WHERE IsHidden=0 AND ProvDentist>0"+clinic+" UNION SELECT ProvHygienist FROM operatory WHERE IsHidden=0 "
+					+"AND ProvHygienist>0"+clinic : "SELECT ProvNum FROM apptviewitem WHERE ProvNum>0 AND ApptViewNum="+apptViewNum));
+			}
+			JsonObject jsonObject=new JsonObject { ["DateFrom"]=from,["DateTo"]=to,["Covers"]=MakeCovers() };
+			if(hashSetParts.Contains("Appointments")) {
+				string providers=listProvNums.Count==0 ? "" : " OR ProvNum IN ("+Join(listProvNums)+") OR ProvHyg IN ("+Join(listProvNums)+")";
+				List<Appointment> listAppointments=GetRows<Appointment>(mySqlConnection,"SELECT * FROM appointment WHERE (AptDateTime>='"+from+"' AND AptDateTime<'"+to+"'+INTERVAL 1 DAY AND AptStatus IN (1,2,5,7,8) AND "
+					+(listOpNums.Count==0 ? "FALSE" : "(Op IN ("+Join(listOpNums)+")"+providers+")")+") OR AptNum IN ("+Join(GetList(dictQuery,"PinnedAptNums"))+") ORDER BY AptNum");
+				jsonObject["Appointments"]=ToArray(listAppointments.Select(x => MakeAppointment(mySqlConnection,x)));
+				jsonObject["Patients"]=ToArray(listAppointments.Select(x => x.PatNum).Distinct().Select(x => MakePatient(mySqlConnection,x)));
+			}
+			bool isLimited=IsLimited(mySqlConnection);
+			if(hashSetParts.Contains("Schedules")) {
+				List<Schedule> listSchedules=GetRows<Schedule>(mySqlConnection,"SELECT * FROM schedule WHERE SchedDate BETWEEN '"+from+"' AND '"+to+"'"+(listOpNums.Count==0 ? "" : " AND (NOT EXISTS(SELECT * FROM scheduleop "
+					+"WHERE scheduleop.ScheduleNum=schedule.ScheduleNum) OR EXISTS(SELECT * FROM scheduleop WHERE scheduleop.ScheduleNum=schedule.ScheduleNum AND OperatoryNum IN ("+Join(listOpNums)+")))")
+					+(isLimited ? " AND (SchedType<>"+(int)ScheduleType.Practice+" OR ClinicNum=0 OR ClinicNum IN "+GetClinics()+") AND (SchedType<>"+(int)ScheduleType.Employee+" OR "+GetEmployeesOf(GetClinics())+")" : "")
+					+" ORDER BY StartTime,ScheduleNum");
+				jsonObject["Schedules"]=ToArray(listSchedules.Select(x => {
+					JsonObject jsonObjectSchedule=ApiRowValues.ToJson(ApiRowTables.Get<Schedule>(),x);
+					jsonObjectSchedule["ETag"]="\"s"+x.ScheduleNum+"\"";
+					jsonObjectSchedule["OperatoryNums"]=new JsonArray(GetNums(mySqlConnection,"SELECT OperatoryNum FROM scheduleop WHERE ScheduleNum="+x.ScheduleNum+" ORDER BY ScheduleOpNum").Select(y => (JsonNode?)y).ToArray());
+					return jsonObjectSchedule;
+				}));
+			}
+			foreach((string part,ScheduleType scheduleType) in new[] { ("Employees",ScheduleType.Employee),("Providers",ScheduleType.Provider) }.Where(x => hashSetParts.Contains(x.Item1))) {
+				jsonObject[part]=ToArray(GetRows<Schedule>(mySqlConnection,"SELECT * FROM schedule WHERE SchedType="+(int)scheduleType+" AND StopTime>0 AND SchedDate BETWEEN '"+from+"' AND '"+to+"'"
+					+(isLimited && scheduleType==ScheduleType.Employee ? " AND "+GetEmployeesOf(GetClinics()) : "")+" ORDER BY StartTime,ScheduleNum")
+					.Select(x => new JsonObject { ["ScheduleNum"]=x.ScheduleNum,["ProvNum"]=ToKey(x.ProvNum),["EmployeeNum"]=ToKey(x.EmployeeNum),["SchedDate"]=ToDate(x.SchedDate),
+						["StartTime"]=x.StartTime.ToString("hh\\:mm\\:ss",CultureInfo.InvariantCulture),["StopTime"]=x.StopTime.ToString("hh\\:mm\\:ss",CultureInfo.InvariantCulture),["Note"]=x.Note }));
+			}
+			if(hashSetParts.Contains("LabCases")) {
+				jsonObject["LabCases"]=new JsonArray();
+			}
+			if(hashSetParts.Contains("ProductionGoal")) {
+				jsonObject["ProductionGoal"]=0;
+			}
+			if(hashSetParts.Contains("WaitingRoom")) {
+				jsonObject["WaitingRoom"]=GetWaiting(mySqlConnection);
+			}
+			return jsonObject;
+		}
+
+		///<summary>As Employees.GetEmpsForClinic: somebody without a user belongs to no clinic.</summary>
+		private static string GetEmployeesOf(string clinics) {
+			return "EmployeeNum IN (SELECT userod.EmployeeNum FROM userod LEFT JOIN userclinic ON userclinic.UserNum=userod.UserNum WHERE userod.ClinicNum>0 AND (userclinic.ClinicNum IS NULL OR userclinic.ClinicNum IN "+clinics+"))";
+		}
+
+		private static JsonObject MakeAppointment(MySqlConnection mySqlConnection,Appointment appointment) {
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointment);
+			using DataTable table=GetTable(mySqlConnection,"SELECT FieldName,FieldValue FROM apptfield WHERE AptNum="+appointment.AptNum+" ORDER BY ApptFieldNum");
+			AppointmentInPeriod appointmentInPeriod=new AppointmentInPeriod { ETag="\"a"+appointment.AptNum+"\"",ApptFields=ToFields(table) };
+			return Complete(jsonObject,appointmentInPeriod);
+		}
+
+		private static List<AppointmentPeriodField> ToFields(DataTable table) {
+			return table.Rows.Cast<DataRow>().Select(x => new AppointmentPeriodField { FieldName=x[0].ToString()!,FieldValue=x[1].ToString()! }).ToList();
+		}
+
+		private static JsonObject Complete(JsonObject jsonObject,object value) {
+			JsonSerializerOptions jsonSerializerOptions=new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.Never };
+			foreach(KeyValuePair<string,JsonNode?> member in JsonSerializer.SerializeToNode(value,value.GetType(),jsonSerializerOptions)!.AsObject().Where(x => !jsonObject.ContainsKey(x.Key)).ToList()) {
+				jsonObject[member.Key]=member.Value?.DeepClone();
+			}
+			return jsonObject;
+		}
+
+		private static JsonObject MakePatient(MySqlConnection mySqlConnection,long patNum) {
+			Patient patient=GetRows<Patient>(mySqlConnection,"SELECT * FROM patient WHERE PatNum="+patNum).Single();
+			Patient guarantor=GetRows<Patient>(mySqlConnection,"SELECT * FROM patient WHERE PatNum="+patient.Guarantor).Single();
+			bool hasBirthdate=patient.Birthdate.Year>1880;
+			int months=(DateTime.Today.Year-patient.Birthdate.Year)*12+DateTime.Today.Month-patient.Birthdate.Month-(DateTime.Today.Day<patient.Birthdate.Day ? 1 : 0);
+			using DataTable table=GetTable(mySqlConnection,"SELECT FieldName,FieldValue FROM patfield WHERE PatNum="+patNum+" ORDER BY PatFieldNum");
+			return Complete(new JsonObject(),new AppointmentPeriodPatient {
+				PatNum=patient.PatNum,Guarantor=patient.Guarantor,LName=patient.LName,FName=patient.FName,MiddleI=patient.MiddleI,Preferred=patient.Preferred,Address=patient.Address,Address2=patient.Address2,
+				City=patient.City,State=patient.State,Zip=patient.Zip,AddrNote=patient.AddrNote,HmPhone=patient.HmPhone,WkPhone=patient.WkPhone,WirelessPhone=patient.WirelessPhone,Email=patient.Email,
+				AgeYears=hasBirthdate ? months/12 : (int?)null,AgeMonths=hasBirthdate ? months%12 : (int?)null,PreferConfirmMethod=patient.PreferConfirmMethod.ToString(),
+				PreferContactMethod=patient.PreferContactMethod.ToString(),PreferRecallMethod=patient.PreferRecallMethod.ToString(),AskToArriveEarly=patient.AskToArriveEarly,Language=patient.Language,Ward=patient.Ward,
+				BillingType=patient.BillingType==0 ? (long?)null : patient.BillingType,CreditType=patient.CreditType,ImageFolder=patient.ImageFolder,ApptModNote=patient.ApptModNote,MedUrgNote=patient.MedUrgNote,
+				Premed=patient.Premed,HasMedicalAlert=patient.Premed || patient.MedUrgNote!="",FamFinUrgNote=guarantor.FamFinUrgNote,HasFamilyBalance=guarantor.BalTotal>0,PatFields=ToFields(table),
+				Birthdate=GetNums(mySqlConnection,"SELECT COUNT(*) FROM apptviewitem WHERE ElementDesc='Birthdate'")[0]>0 && hasBirthdate ? DateOnly.FromDateTime(patient.Birthdate) : (DateOnly?)null,
+			});
+		}
+
+		private JsonArray GetWaiting(MySqlConnection mySqlConnection) {
+			using DataTable table=GetTable(mySqlConnection,"SELECT appointment.AptNum,appointment.PatNum,LName,FName,Preferred,Op,AptDateTime,DateTimeArrived FROM appointment INNER JOIN patient ON patient.PatNum=appointment.PatNum "
+				+"WHERE DATE(AptDateTime)=CURDATE() AND DateTimeArrived>CURDATE() AND DATE(DateTimeArrived)=CURDATE() AND TIME(DateTimeSeated)=0 AND TIME(DateTimeDismissed)=0 AND AptStatus IN (1,2) "
+				+(IsLimited(mySqlConnection) ? "AND Op IN (SELECT OperatoryNum FROM operatory WHERE ClinicNum IN "+GetClinics()+") " : "")+"ORDER BY AptDateTime");
+			string ToText(object value) => PracticeClock.ToApi((DateTime)value)!.Value.ToString("yyyy-MM-ddTHH:mm:sszzz",CultureInfo.InvariantCulture);
+			return ToArray(table.Rows.Cast<DataRow>().Select(x => new JsonObject { ["AptNum"]=Convert.ToInt64(x["AptNum"],CultureInfo.InvariantCulture),["PatNum"]=Convert.ToInt64(x["PatNum"],CultureInfo.InvariantCulture),
+				["LName"]=x["LName"].ToString(),["FName"]=x["FName"].ToString(),["Preferred"]=x["Preferred"].ToString(),["Op"]=ToKey(Convert.ToInt64(x["Op"],CultureInfo.InvariantCulture)),
+				["AptDateTime"]=ToText(x["AptDateTime"]),["DateTimeArrived"]=ToText(x["DateTimeArrived"]) }));
+		}
+		#endregion The schedule
+	}
+}

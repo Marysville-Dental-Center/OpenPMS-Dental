@@ -1,0 +1,295 @@
+// READS-G10: that the comparison of two reads finds what it must (docs/port-notes/READS-G10.md), without a database and without a service.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Reflection;
+using ApiTrialTests.Reads;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+
+namespace ApiTrialTests {
+	[TestClass]
+	public class ReadComparerTests {
+		private static DataTable MakeTable(params object?[][] rows) {
+			DataTable table=new DataTable();
+			table.Columns.Add("AptNum",typeof(long));
+			table.Columns.Add("PatientName",typeof(string));
+			table.Columns.Add("Fee",typeof(double));
+			table.Columns.Add("AptDateTime",typeof(DateTime));
+			foreach(object?[] row in rows) {
+				table.Rows.Add(row.Select(x => x??DBNull.Value).ToArray());
+			}
+			return table;
+		}
+
+		private static object?[] MakeRow(long aptNum,string? name="Sampleton, Ada",double fee=90.5,int hour=9) {
+			return new object?[] { aptNum,name,fee,new DateTime(2033,5,2,hour,0,0) };
+		}
+
+		private static ReadComparison Compare(object? direct,object? routed,ReadRules? readRules=null) {
+			return ReadComparer.Compare(ReadResult.Make(direct),ReadResult.Make(routed),readRules??new ReadRules { Keys={ [ReadResult.NAME]="AptNum" } });
+		}
+
+		private static Difference AssertOne(ReadComparison readComparison,DifferenceKind differenceKind,string column="") {
+			Assert.AreEqual(1,readComparison.Differences.Count,string.Join("\r\n",readComparison.Differences));
+			Assert.AreEqual(differenceKind,readComparison.Differences[0].Kind,readComparison.Differences[0].ToString());
+			Assert.AreEqual(column,readComparison.Differences[0].Column);
+			return readComparison.Differences[0];
+		}
+
+		private static void AssertNone(ReadComparison readComparison) {
+			Assert.AreEqual("",string.Join("\r\n",readComparison.Differences));
+		}
+
+		[TestMethod]
+		public void Same_NothingFound() {
+			AssertNone(Compare(MakeTable(MakeRow(1),MakeRow(2,name:null)),MakeTable(MakeRow(1),MakeRow(2,name:null))));
+		}
+
+		[TestMethod]
+		public void AnotherType() {
+			DataTable tableRouted=MakeTable();
+			tableRouted.Columns.Remove("Fee");
+			tableRouted.Columns.Add("Fee",typeof(string)).SetOrdinal(2);
+			tableRouted.Rows.Add(1L,"Sampleton, Ada","90.5",new DateTime(2033,5,2,9,0,0));
+			AssertOne(Compare(MakeTable(MakeRow(1)),tableRouted),DifferenceKind.Type,"Fee");
+		}
+
+		[TestMethod]
+		public void AnotherOrder() {
+			DataTable tableDirect=MakeTable(MakeRow(1),MakeRow(2),MakeRow(3));
+			DataTable tableRouted=MakeTable(MakeRow(1),MakeRow(3),MakeRow(2));
+			Difference difference=AssertOne(Compare(tableDirect,tableRouted),DifferenceKind.Order);
+			Assert.AreEqual("2",difference.KeyA);
+			Assert.AreEqual("3",difference.KeyB);
+			AssertNone(Compare(tableDirect,tableRouted,new ReadRules { Keys={ [ReadResult.NAME]="AptNum" },TablesWithoutOrder=new[] { ReadResult.NAME } }));
+			//Without a key too
+			AssertOne(Compare(tableDirect,tableRouted,new ReadRules()),DifferenceKind.Order);
+		}
+
+		[TestMethod]
+		public void MissingRow_AddedRow_DoubledRow() {
+			DataTable tableDirect=MakeTable(MakeRow(1),MakeRow(2),MakeRow(3));
+			Assert.AreEqual("2",AssertOne(Compare(tableDirect,MakeTable(MakeRow(1),MakeRow(3))),DifferenceKind.Missing).KeyA);
+			Assert.AreEqual("4",AssertOne(Compare(tableDirect,MakeTable(MakeRow(1),MakeRow(2),MakeRow(3),MakeRow(4))),DifferenceKind.Added).KeyB);
+			Assert.AreEqual("3",AssertOne(Compare(tableDirect,MakeTable(MakeRow(1),MakeRow(2),MakeRow(3),MakeRow(3))),DifferenceKind.Added).KeyB);
+			//Without a key: what is left over when the same rows are paired
+			AssertOne(Compare(tableDirect,MakeTable(MakeRow(1),MakeRow(3)),new ReadRules()),DifferenceKind.Missing);
+		}
+
+		[TestMethod]
+		public void OffByACent() {
+			Difference difference=AssertOne(Compare(MakeTable(MakeRow(1,fee:90.5)),MakeTable(MakeRow(1,fee:90.51))),DifferenceKind.Value,"Fee");
+			StringAssert.Contains(difference.ToString(),"+0.01");
+			//A text that is a number: its form does not count, a cent does
+			DataTable MakeTexts(string value) {
+				DataTable table=new DataTable();
+				table.Columns.Add("productionVal");
+				table.Rows.Add(value);
+				return table;
+			}
+			ReadRules readRules=new ReadRules { NumberColumns=new[] { "productionVal" } };
+			AssertNone(Compare(MakeTexts("90.5"),MakeTexts("90.50"),readRules));
+			AssertOne(Compare(MakeTexts("90.5"),MakeTexts("90.50"),new ReadRules()),DifferenceKind.Value,"productionVal");
+			AssertOne(Compare(MakeTexts("90.50"),MakeTexts("90.51"),readRules),DifferenceKind.Value,"productionVal");
+			AssertOne(Compare(MakeTexts("0"),MakeTexts(""),readRules),DifferenceKind.Value,"productionVal");
+		}
+
+		[TestMethod]
+		public void EmptyAgainstNull() {
+			Difference difference=AssertOne(Compare(MakeTable(MakeRow(1,name:"")),MakeTable(MakeRow(1,name:null))),DifferenceKind.Value,"PatientName");
+			Assert.AreEqual("",difference.ValueA);
+			Assert.AreEqual("NULL",difference.ValueB);
+			AssertOne(Compare(new List<string>(),null),DifferenceKind.Value);//a list without a row is not the same as none
+			AssertOne(Compare("",null),DifferenceKind.Value);//told of the whole result
+		}
+
+		private sealed class Charge {
+			public string Code { get; set; }="";
+			public double Fee { get; set; }
+		}
+
+		private sealed class Balance {
+			public decimal? Amount { get; set; }
+			public List<string> Notes { get; set; }=new List<string>();
+			public List<Charge> Charges { get; set; }=new List<Charge>();
+		}
+
+		[TestMethod]
+		public void UnknownAmount_IsNotZero() {
+			Difference difference=AssertOne(Compare(new Balance(),new Balance { Amount=0 },new ReadRules()),DifferenceKind.Value,"Amount");
+			Assert.AreEqual("NULL",difference.ValueA);
+			Assert.AreEqual("0",difference.ValueB);
+		}
+
+		[TestMethod]
+		public void ListWithinARow() {
+			AssertNone(Compare(new Balance { Notes={ "a","b" } },new Balance { Notes={ "a","b" } },new ReadRules()));
+			AssertOne(Compare(new Balance { Notes={ "a","b" } },new Balance { Notes={ "a" } },new ReadRules()),DifferenceKind.Value,"Notes");//a list of plain values is one cell
+			Balance MakeCharges(params double[] arrayFees) => new Balance { Charges=arrayFees.Select(x => new Charge { Code="D0120",Fee=x }).ToList() };
+			Assert.AreEqual("result.Charges",AssertOne(Compare(MakeCharges(50,60),MakeCharges(50),new ReadRules()),DifferenceKind.Missing).Table);
+			AssertOne(Compare(MakeCharges(50,60),MakeCharges(50,60.01),new ReadRules()),DifferenceKind.Value,"Fee");
+		}
+
+		[TestMethod]
+		public void ColumnMissing_AndColumnTooMany() {
+			DataTable tableRouted=MakeTable(MakeRow(1));
+			tableRouted.Columns.Remove("PatientName");
+			AssertOne(Compare(MakeTable(MakeRow(1)),tableRouted),DifferenceKind.Column,"PatientName");
+			AssertOne(Compare(tableRouted,MakeTable(MakeRow(1))),DifferenceKind.Column,"PatientName");
+		}
+
+		///<summary>As the program marks what an answer comes without.</summary>
+		private static void SetNotKnown(TableBase row,params string[] arrayColumns) {
+			typeof(TableBase).GetMethod("SetColumnsNotKnown",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(row,new object[] { arrayColumns });
+		}
+
+		private static List<Provider> MakeProviders(params string[] arrayColumnsNotKnown) {
+			Provider provider=new Provider { ProvNum=1,Abbr="DOC",SSN="000000000",LName="Dentist" };
+			if(arrayColumnsNotKnown.Length>0) {
+				provider.SSN="";//what was set since would be known
+				SetNotKnown(provider,arrayColumnsNotKnown);
+			}
+			return new List<Provider> { provider };
+		}
+
+		///<summary>A field that a list comes without is told apart: named by the specification it is only counted, and any other is a difference. Reading it would not give an empty value but an error.</summary>
+		[TestMethod]
+		public void ListFieldLeftOut() {
+			ReadRules readRules=new ReadRules { ColumnsLeftOut=new[] { "SSN" } };
+			ReadComparison readComparison=Compare(MakeProviders(),MakeProviders("SSN"),readRules);
+			AssertNone(readComparison);
+			Assert.AreEqual("result.SSN",string.Join(",",readComparison.LeftOut));
+			AssertOne(Compare(MakeProviders(),MakeProviders("SSN"),new ReadRules()),DifferenceKind.Column,"SSN");
+			AssertOne(Compare(MakeProviders(),MakeProviders("SSN","MedicaidID"),readRules),DifferenceKind.Column,"MedicaidID");
+			AssertNone(Compare(MakeProviders(),MakeProviders(),readRules));
+		}
+
+		///<summary>A setting of a program link that holds a credential has no value, and its row says so.</summary>
+		[TestMethod]
+		public void ColumnLeftOutByTheRow() {
+			static List<ProgramProperty> MakeProperty(bool isMasked,bool isKnown,bool isHighSecurity=false) {
+				ProgramProperty programProperty=new ProgramProperty { ProgramPropertyNum=7,PropertyDesc="Key",PropertyValue=isKnown ? "sample" : "",IsMasked=isMasked,IsHighSecurity=isHighSecurity };
+				if(!isKnown) {
+					SetNotKnown(programProperty,"PropertyValue");
+				}
+				return new List<ProgramProperty> { programProperty };
+			}
+			ReadRules readRules=new ReadRules { ColumnsLeftOutBy={ ["PropertyValue"]="IsMasked,IsHighSecurity" } };
+			ReadComparison readComparison=Compare(MakeProperty(true,true),MakeProperty(true,false),readRules);
+			AssertNone(readComparison);
+			Assert.AreEqual("result.PropertyValue (IsMasked,IsHighSecurity)",string.Join(",",readComparison.LeftOut));
+			AssertNone(Compare(MakeProperty(false,true,true),MakeProperty(false,false,true),readRules));//the older rows of a credential are not marked as masked
+			AssertNone(Compare(MakeProperty(false,true),MakeProperty(false,true),readRules));
+			AssertOne(Compare(MakeProperty(false,true),MakeProperty(false,false),readRules),DifferenceKind.Column,"PropertyValue");
+			Difference difference=AssertOne(Compare(MakeProperty(true,true),MakeProperty(true,true),readRules),DifferenceKind.Refused,"PropertyValue");
+			Assert.IsFalse(difference.ToString().Contains("sample"),"The value is not told.");
+		}
+
+		///<summary>A preference that a list withholds: without a value it is counted, with one it is a fault.</summary>
+		[TestMethod]
+		public void RowLeftOut_IsNotKnown_AndOneGivenIsFound() {
+			static List<Pref> MakePrefs(bool isKnown) {
+				Pref pref=new Pref { PrefName="ArchiveKey",ValueString=isKnown ? "x" : "",Comments="" };
+				if(!isKnown) {
+					SetNotKnown(pref,"PrefNum","ValueString","Comments");
+				}
+				return new List<Pref> { new Pref { PrefNum=1,PrefName="PracticeTitle",ValueString="Example Dental",Comments="" },pref };
+			}
+			ReadRules readRules=new ReadRules { RowsLeftOut=new[] { "ArchiveKey" },ColumnOfRowsLeftOut="PrefName" };
+			ReadComparison readComparison=Compare(MakePrefs(true),MakePrefs(false),readRules);
+			AssertNone(readComparison);
+			Assert.AreEqual("result (ArchiveKey)",string.Join(",",readComparison.LeftOut));
+			Assert.AreEqual("ArchiveKey",AssertOne(Compare(MakePrefs(true),MakePrefs(true),readRules),DifferenceKind.Refused).KeyB);
+		}
+
+		[TestMethod]
+		public void KeyThatTheReadDoesNotHave_StopsTheRun() {
+			Assert.ThrowsExactly<ArgumentException>(() => Compare(MakeTable(MakeRow(1)),MakeTable(MakeRow(1)),new ReadRules { Keys={ [ReadResult.NAME]="PatNum" } }));
+		}
+
+		#region What was written
+		private static ReadWritten MakeWritten(params LineWritten[] lines) {
+			ReadWritten readWritten=new ReadWritten();
+			readWritten.Lines.AddRange(lines);
+			return readWritten;
+		}
+
+		private static readonly LineWritten _lineWritten=new LineWritten("66","6000001","7000001","Opened");
+		private static readonly DateTime _dateTime=new DateTime(2033,5,2,9,0,0);
+
+		[TestMethod]
+		public void Written_NothingOrTheSameLine_IsRight() {
+			Assert.AreEqual(0,new ReadWrites(Array.Empty<string>()).Judge(new ReadWritten(),new[] { (new ReadWritten(),_dateTime) }).Count);
+			ReadWrites readWrites=new ReadWrites(new[] { "66" });
+			Assert.AreEqual("",string.Join("\r\n",readWrites.Judge(MakeWritten(_lineWritten),new[] { (MakeWritten(_lineWritten),_dateTime),(new ReadWritten(),_dateTime.AddSeconds(1)) })));
+			//The same patient again, by another case of the read: the program writes a line each time, the API one within 30 minutes
+			Assert.AreEqual("",string.Join("\r\n",readWrites.Judge(MakeWritten(_lineWritten),new[] { (new ReadWritten(),_dateTime.AddMinutes(5)) })));
+			Assert.AreEqual("",string.Join("\r\n",readWrites.Judge(MakeWritten(_lineWritten),new[] { (MakeWritten(_lineWritten),_dateTime.AddMinutes(31)) })));
+		}
+
+		[TestMethod]
+		public void Written_ASecondLineWithin30Minutes_NoLine_AnotherLine_AreFaults() {
+			(ReadWritten written,DateTime dateTime)[] MakeTwo(double minutes) => new[] { (MakeWritten(_lineWritten),_dateTime),(MakeWritten(_lineWritten),_dateTime.AddMinutes(minutes)) };
+			string Judge(ReadWritten direct,(ReadWritten written,DateTime dateTime)[] arrayRouted) => string.Join("\r\n",new ReadWrites(new[] { "66" }).Judge(direct,arrayRouted));
+			StringAssert.Contains(Judge(MakeWritten(_lineWritten),MakeTwo(1)),"a second one within 30 minutes");
+			Assert.AreEqual("",Judge(MakeWritten(_lineWritten),MakeTwo(30)));
+			StringAssert.Contains(Judge(MakeWritten(_lineWritten),new[] { (new ReadWritten(),_dateTime) }),"the API writes no such line");
+			StringAssert.Contains(Judge(new ReadWritten(),new[] { (MakeWritten(_lineWritten),_dateTime) }),"the program's own way writes no such line");
+			StringAssert.Contains(Judge(MakeWritten(_lineWritten),new[] { (MakeWritten(new LineWritten("66","6000001","7000002","Opened")),_dateTime) }),"PatNum=7000002");
+			StringAssert.Contains(Judge(new ReadWritten(),new[] { (MakeWritten(new LineWritten("1","6000001","7000001","Opened")),_dateTime) }),"not a line this read may write");
+			ReadWritten readWritten=new ReadWritten();
+			readWritten.Others.Add("patient: Address changed");
+			List<Difference> listDifferences=new ReadWrites(Array.Empty<string>()).Judge(new ReadWritten(),new[] { (readWritten,_dateTime) });
+			Assert.AreEqual(DifferenceKind.Wrote,listDifferences.Single().Kind);
+			Assert.AreEqual("patient",listDifferences[0].Table);
+		}
+		#endregion What was written
+
+		#region Times
+		[TestMethod]
+		public void Times_MedianAndRoundTrips() {
+			Assert.AreEqual(3,ReadsHost.GetMedian(new List<double> { 100,1,3 }));
+			Assert.AreEqual(2.5,ReadsHost.GetMedian(new List<double> { 100,1,3,2 }));
+			ReadTime readTime=new ReadTime { Case="now",Pairs=10,DirectMs=2,DirectCommands=5,RoutedMs=4,RoutedCalls=1 };
+			Assert.AreEqual((52.0,14.0),readTime.WithRoundTrip(10));
+			string line=ReadRun.GetTimeLine("Example",readTime);
+			StringAssert.Contains(line,"slower than the direct read with 0, 0.3 ms");
+			Assert.IsFalse(line.Contains("ms, 3",StringComparison.Ordinal),line);
+		}
+		#endregion Times
+
+		#region The table of the reads
+		[TestMethod]
+		public void Table_NamesOnce_MethodsThere_RightsAsTheSpecificationHasThem() {
+			List<string> listProblems=new List<string>();
+			listProblems.AddRange(ReadLists.All.GroupBy(x => x.Name).Where(x => x.Count()>1).Select(x => x.Key+" is there twice"));
+			foreach(ReadTrial readTrial in ReadLists.All) {
+				foreach(string covered in readTrial.Covers) {
+					string[] arrayParts=covered.Split('.');
+					bool isThere=typeof(Appointments).Assembly.GetTypes().Where(x => x.Name==arrayParts[0])
+						.SelectMany(x => x.GetMethods(BindingFlags.Static|BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly)).Any(x => x.Name==arrayParts[1]);
+					if(!isThere) {
+						listProblems.Add(readTrial.Name+" covers "+covered+", which the program has not");
+					}
+				}
+				if(readTrial.Operations.Length==0) {
+					listProblems.Add(readTrial.Name+" names no operation");
+				}
+				string rights=string.Join(",",readTrial.Rights.Select(x => x.ToString()).OrderBy(x => x,StringComparer.Ordinal));
+				foreach(ApiOperation apiOperation in readTrial.Operations) {
+					string permission=string.Join(",",(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x,StringComparer.Ordinal));
+					if(permission!=rights) {
+						listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", "+apiOperation.OperationId+" of the specification \""+apiOperation.Permission+"\"");
+					}
+				}
+			}
+			Assert.AreEqual("",string.Join("\r\n",listProblems));
+		}
+		#endregion The table of the reads
+	}
+}

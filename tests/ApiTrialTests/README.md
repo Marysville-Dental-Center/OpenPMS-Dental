@@ -105,6 +105,55 @@ Look at what staff saw (`said`) and at the tables, too: an action that is refuse
 
 The names of patients are made up, phones are 555-01xx, and nothing in an action may reach the outside.
 
+## Reads
+
+A read that the API can answer is compared with the program's own, on database B, one after the other in one process, for four users ([READS-G10](../../docs/port-notes/READS-G10.md)). An ordinary run of `ReadsTests` does it on a scratch database: direct against direct, and through a stand-in for the service. Against the kit:
+
+```powershell
+.\tools\ApiTrial\Run-ApiTrial.ps1 -Settings C:\trial\trial-info.txt -Reset C:\trial\reset.cmd -Service 0123abcd -Areas Reads
+.\tools\ApiTrial\Run-ApiTrial.ps1 ... -Areas Reads -Action 'Schedule;;List Providers'    # only the reads with these words: never counts as a pass
+.\tools\ApiTrial\Run-ApiTrial.ps1 ... -Areas Reads -User trial.oneclinic                 # one user alone
+```
+
+The result is `Reads-routed.txt`: each read and user, what differs with the ID of its request, what the specification leaves out, and at its end the times and calls of both ways. A read that is slower than the direct one is named there and fails nothing.
+
+| Shown | What it means |
+|---|---|
+| "DIFFERENT" with `Value`, `Type`, `Order`, `Missing`, `Added`, `Column` | the two results are not the same: a fault of the API or of the program, or a row in `Allowed/Reads` with its section of a port note |
+| `Refused` | the API refused a user who may see it, or answered one who may not |
+| `Wrote` | something was written while it was read, beside the lines that the read names |
+| "NOT ROUTED" | the service was not asked: both ways were the program itself, and no difference means nothing |
+| "NOT SERVED" | the service does not list the operation: nothing was compared |
+| "NO ARGUMENTS" | the data have nothing to ask for |
+| "Without a row for any user" | only the columns were compared |
+
+### Add a read
+
+Whoever lets a method or a screen read through the API adds a line. `tests/ProjectFileTests` fails while a method has `ApiRouting.IsReadRouted` and no read names it.
+
+1. In `Reads/<Area>Reads.cs` (a new area: a class like it, and its name in `ReadLists.All`, `Reads/ReadTrial.cs`):
+
+```csharp
+yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList" },Rights=new[] { EnumPermType.FamilyModule },Operations=new[] { ApiOperations.GetRecall },
+	Cases=x => x.GetNums("SELECT PatNum FROM recall GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 20").Select(patNum => new ReadCase("PatNum "+patNum,() => Recalls.GetList(patNum))) };
+```
+
+| Part | What goes in |
+|---|---|
+| `Covers` | the methods with a line for the API that it goes through, `"Class.Method"` |
+| `Rights`, `Operations` | the operations it asks, and their permissions in the specification, any one of which is enough. A test compares the two |
+| `Cases` | the calls, their arguments taken from the data (`GetNums`, `GetDates`, `GetClinicNums`): the largest, the edges, one that finds nothing. The name has numbers and dates only |
+| `ReadCase(name,direct,routed)` | `routed` only when the program's method has no line for the API yet: it then says how the API is asked |
+| `Rules.Keys` | the columns that tell the rows of a table apart. A row of a table's class has its key already. Without a key, rows are compared by their place |
+| `Rules.NumberColumns` | texts that the program takes for numbers |
+| `Rules.TablesWithoutOrder` | tables whose order the program does not use; say why |
+| `Rules.ColumnsLeftOut`, `RowsLeftOut` | what the **specification** leaves out |
+| `AsShown` | what the window makes of the program's own result for this user: what it hides, masks or sorts. Name the decision |
+| `Writes` | the lines of the Audit Trail that opening it writes |
+
+2. Give the scratch database rows for it in `ReadsTests.SQL_START`, and the stand-in its answer in `Reads/ReadsStandIn.cs`. Run `ReadsTests`.
+3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv`: read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
+
 ## Two at once
 
 A `TrialRace` has two actions and what must be true afterwards (`SayAfter`, which may not say nothing): sums, statuses, how many rows; no keys, and nothing that names the order. It gets its rows by `x.Keys` only, because the two
@@ -123,3 +172,4 @@ Which of the two is refused depends on the moment, so a race needs its allowed r
 | `Compare/` | the comparison: `Comparer` pairs new rows and compares, `KeyPairs` keeps which new key is which, `FileComparer` does the same for the files that the rows name (`PdfText` reads a PDF), `Signatures` opens signatures, `ColumnRules` says what a column holds, `AllowedList` and `ParityTable` what may differ. No database; `ComparerTests` shows each rule |
 | `Trial/` | `TrialRun` runs an area; `SideHost` is the process of one side, `WindowThread` its windows; `DatabaseWatcher` and `FileWatcher` read what changed; `ScratchPair` makes the two scratch databases, `KitPair` has the two of the service's kit (`TrialSettings`), `RoutedConnection` the way to the service, `KeyNumbers` gives B's new rows numbers far from A's; `RequestRecorder` checks each answer's mark and sends saves again; `TrialGuard` refuses every database and address that is not a trial's |
 | `Actions/` | the actions |
+| `Reads/` | the reads: `ReadTrial` is one, `<Area>Reads` have them, `ReadsHost` runs both ways in the side's process, `ReadRun` asks it for each user and writes the result, `ReadWrites` judges what was written, `ReadsStandIn` answers in the service's place. `Compare/ReadResult` makes tables of any result, `Compare/ReadComparer` compares them |

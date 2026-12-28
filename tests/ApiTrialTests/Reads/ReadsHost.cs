@@ -1,0 +1,337 @@
+// READS-G10: the part of a side's process (SideHost) that reads: both ways one after the other in this one process and on the database that the service is on, so nothing but the way differs. The areas are
+// switched for this process alone, and every switch empties the lists in memory: neither way answers from what the other, or the user before, had read.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+
+namespace ApiTrialTests.Reads {
+	///<summary>What one read's cases came to, for one user.</summary>
+	public sealed class ReadAnswer {
+		///<summary>Of all cases of the read for this user: the caller goes on until it has asked for them all.</summary>
+		public int CountCases { get; set; }
+		public int CountCompared { get; set; }
+		public int CountRows { get; set; }
+		///<summary>That no row of Allowed/Reads explains, each with its case and the requests' IDs; at most ReadsHost.COUNT_TOLD of a case, and then how many more there are.</summary>
+		public List<string> Differences { get; set; }=new List<string>();
+		public int CountDifferences { get; set; }
+		///<summary>Of them, those that KnownFaults/Reads names: the read is not the same all the same.</summary>
+		public int CountKnown { get; set; }
+		///<summary>The rows of KnownFaults/Reads that were met, by their place.</summary>
+		public HashSet<int> KnownSeen { get; set; }=new HashSet<int>();
+		///<summary>The rows of Allowed/Reads that explained one, by their place.</summary>
+		public HashSet<int> AllowedSeen { get; set; }=new HashSet<int>();
+		public SortedSet<string> LeftOut { get; set; }=new SortedSet<string>(StringComparer.Ordinal);
+		///<summary>The API was asked, with whatever outcome.</summary>
+		public int CountRequests { get; set; }
+		///<summary>For a user without the permission: how many cases the API refused, as it must.</summary>
+		public int CountRefused { get; set; }
+		///<summary>The case with the most rows, for the times.</summary>
+		public int IndexLargest { get; set; }
+		public int RowsLargest { get; set; }=-1;
+	}
+
+	///<summary>Both ways of one case, measured: medians.</summary>
+	public sealed class ReadTime {
+		public string Case { get; set; }="";
+		public int Pairs { get; set; }
+		public double DirectMs { get; set; }
+		public double RoutedMs { get; set; }
+		///<summary>The questions to the database.</summary>
+		public int DirectCommands { get; set; }
+		///<summary>Requests to the service, and questions to the database that the routed way still asks.</summary>
+		public int RoutedCalls { get; set; }
+		public int RoutedCommands { get; set; }
+
+		///<summary>With so much more time for each round trip, worked out, not measured: each question and each call waits once.</summary>
+		public (double direct,double routed) WithRoundTrip(double ms) {
+			return (DirectMs+DirectCommands*ms,RoutedMs+(RoutedCalls+RoutedCommands)*ms);
+		}
+	}
+
+	public sealed class ReadsHost:IDisposable {
+		public const int COUNT_TOLD=25;
+		private readonly RequestRecorder? _requestRecorder;
+		private readonly Uri? _uriBase;
+		private readonly DatabaseWatcher _databaseWatcher;
+		private readonly ActivityListener _activityListener;
+		private readonly Dictionary<string,ReadWrites> _dictWrites=new Dictionary<string,ReadWrites>(StringComparer.Ordinal);
+		private int _countCommands;
+		private DateTime _now;
+
+		///<param name="requestRecorder">Null for a process without a service: both ways are then the program's own.</param>
+		public ReadsHost(RequestRecorder? requestRecorder,Uri? uriBase,TrialDatabaseAddress trialDatabaseAddress) {
+			_requestRecorder=requestRecorder;
+			_uriBase=uriBase;
+			_databaseWatcher=new DatabaseWatcher(trialDatabaseAddress);
+			_activityListener=new ActivityListener { ShouldListenTo=x => x.Name=="MySqlConnector",Sample=(ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+				ActivityStarted=x => {
+					if(x.OperationName=="Execute") {
+						Interlocked.Increment(ref _countCommands);
+					}
+				} };
+			ActivitySource.AddActivityListener(_activityListener);
+		}
+
+		public void Dispose() {
+			_activityListener.Dispose();
+			_databaseWatcher.Dispose();
+		}
+
+		///<summary>A user has signed in: this computer's row and what the sign-in wrote are there from now on.</summary>
+		public void NoteSignIn() {
+			UseDirect();
+			Computers.GetTableFromCache(true);//makes the row when there is none
+			if(_requestRecorder!=null) {
+				_requestRecorder.WaitUntilIdle(_uriBase!);
+			}
+			_dictWrites.Clear();
+			_databaseWatcher.AddChanges(new SideResult(),_databaseWatcher.FindChanged());
+		}
+
+		#region The two ways
+		private static void ClearLists() {
+			Cache.ClearCaches();
+			WikiPages.ClearCache();
+			//Security.CurUser keeps its groups by itself; its permissions are asked of the list.
+		}
+
+		///<summary>As the program without the API.</summary>
+		private static void UseDirect() {
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			ApiLists.ListsOverride=null;
+			ClearLists();
+		}
+
+		///<summary>As the release that reads through the API: then its areas save through it too, a line of the Audit Trail included.</summary>
+		private void UseRouted() {
+			if(_requestRecorder==null) {
+				UseDirect();
+				return;
+			}
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			ApiLists.ListsOverride=new ListsInMemory(new ReferenceData(ApiConnection.GetSession),() => null);
+			ClearLists();
+		}
+
+		private void Use(bool isRouted) {
+			if(isRouted) {
+				UseRouted();
+			}
+			else {
+				UseDirect();
+			}
+		}
+		#endregion The two ways
+
+		private List<ReadCase> GetCases(ReadTrial readTrial) {
+			UseDirect();
+			if(_now==DateTime.MinValue || _now.Date!=DateTime.Today) {
+				_now=DateTime.Now;
+				_now=_now.AddTicks(-(_now.Ticks%TimeSpan.TicksPerSecond));
+			}
+			AppointmentPeriodReads.FuncGetNowOverride=() => _now;//who waits, and how long, to the same second both ways
+			List<ReadCase> listReadCases=readTrial.Cases(new ReadData(Security.CurUser,_now)).ToList();
+			string? nameTwice=listReadCases.GroupBy(x => x.Name).FirstOrDefault(x => x.Count()>1)?.Key;
+			return nameTwice==null ? listReadCases : throw new InvalidOperationException(readTrial.Name+" has two cases with the name "+nameTwice+".");
+		}
+
+		#region Comparing
+		private sealed class Outcome {
+			public ReadResult? Result;
+			///<summary>Null when it gave a result.</summary>
+			public Exception? Exception;
+			public List<string> Requests=new List<string>();
+			public bool IsRefused;
+			public List<(ReadWritten written,DateTime dateTime)> Written=new List<(ReadWritten written,DateTime dateTime)>();
+		}
+
+		///<summary>The cases from the first on, as many as there is time for: a call to this process has a limit (SideProcess).</summary>
+		public ReadAnswer Compare(ReadTrial readTrial,int first,int count,AllowedList allowedList,AllowedList knownFaults) {
+			List<ReadCase> listReadCases=GetCases(readTrial);
+			ReadAnswer readAnswer=new ReadAnswer { CountCases=listReadCases.Count };
+			bool isAllowed=readTrial.IsAllowed();
+			listReadCases=listReadCases.Skip(first).Take(count).ToList();
+			if(listReadCases.Count==0) {
+				return readAnswer;
+			}
+			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
+				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)));
+			}
+			//The API first: the line of an opening is then its own.
+			UseRouted();
+			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,readWrites.HasLines ? 2 : 1)).ToList();
+			UseDirect();
+			List<Outcome> listDirect=!isAllowed && _requestRecorder!=null ? new List<Outcome>() : listReadCases.Select(x => Read(x.Direct,isRouted:false,1)).ToList();
+			for(int i=0;i<listReadCases.Count;i++) {
+				List<Difference> listDifferences=new List<Difference>();
+				if(listDirect.Count==0) {
+					listDifferences.AddRange(CompareRefused(listRouted[i],readTrial,readAnswer));
+				}
+				else {
+					listDifferences.AddRange(CompareResults(readTrial,listReadCases[i],listDirect[i],listRouted[i],readAnswer));
+				}
+				listDifferences.AddRange(readWrites.Judge(listDirect.Count==0 ? new ReadWritten() : listDirect[i].Written[0].written,listRouted[i].Written));
+				Note(readTrial,listReadCases[i],listDifferences,listRouted[i],allowedList,knownFaults,readAnswer);
+				readAnswer.CountRequests+=listRouted[i].Requests.Count;
+				int countRows=listDirect.Count==0 ? 0 : listDirect[i].Result?.CountRows??0;
+				readAnswer.CountRows+=countRows;
+				if(countRows>readAnswer.RowsLargest) {
+					readAnswer.RowsLargest=countRows;
+					readAnswer.IndexLargest=first+i;
+				}
+			}
+			readAnswer.CountCompared=listReadCases.Count;
+			return readAnswer;
+		}
+
+		///<summary>Without a service the program's own way stands on both sides.</summary>
+		private Func<object?> GetRouted(ReadCase readCase) {
+			return _requestRecorder==null ? readCase.Direct : readCase.Routed;
+		}
+
+		private Outcome Read(Func<object?> read,bool isRouted,int times) {
+			Outcome outcome=new Outcome();
+			for(int i=0;i<times;i++) {
+				_requestRecorder?.Clear();
+				if(_requestRecorder!=null) {
+					_requestRecorder.IsRecording=true;
+				}
+				try {
+					ReadResult readResult=ReadResult.Make(read());//here, with the lists of this way: a property may ask one
+					outcome.Result??=readResult;
+				}
+				catch(Exception ex) {//whatever it is, it is this case's outcome, and the others are to be compared too
+					outcome.Exception=ex;
+				}
+				if(_requestRecorder!=null) {
+					_requestRecorder.IsRecording=false;
+					_requestRecorder.ThrowIfRefused();//the harness's own: another service, or another database
+					if(isRouted) {
+						_requestRecorder.WaitUntilIdle(_uriBase!);
+						outcome.Requests.AddRange(_requestRecorder.GetRequests());
+						outcome.IsRefused|=outcome.Requests.Exists(x => x.Split(' ')[1]=="403");//also one that the program swallows
+					}
+				}
+				SideResult sideResult=new SideResult();
+				_databaseWatcher.AddChanges(sideResult,_databaseWatcher.FindChanged());
+				outcome.Written.Add((ReadWritten.From(sideResult),DateTime.Now));
+			}
+			return outcome;
+		}
+
+		///<summary>The user may not open the window, so there is nothing to compare with: the API has to refuse.</summary>
+		private static IEnumerable<Difference> CompareRefused(Outcome outcomeRouted,ReadTrial readTrial,ReadAnswer readAnswer) {
+			if(outcomeRouted.IsRefused) {
+				readAnswer.CountRefused++;
+			}
+			else if(outcomeRouted.Requests.Count>0) {//nothing was asked for: nothing could be refused
+				yield return new Difference(DifferenceKind.Refused,ReadResult.NAME,"","","","the user has none of "+string.Join(", ",readTrial.Rights),"answered");
+			}
+		}
+
+		private List<Difference> CompareResults(ReadTrial readTrial,ReadCase readCase,Outcome outcomeDirect,Outcome outcomeRouted,ReadAnswer readAnswer) {
+			List<Difference> listDifferences=new List<Difference>();
+			if(outcomeRouted.IsRefused) {
+				listDifferences.Add(new Difference(DifferenceKind.Refused,ReadResult.NAME,"","","","shown to this user","refused"));
+				return listDifferences;
+			}
+			if(outcomeDirect.Exception!=null || outcomeRouted.Exception!=null) {//both failing alike would look as if they were the same
+				listDifferences.Add(new Difference(DifferenceKind.Said,ReadResult.NAME,"","","",Describe(outcomeDirect.Exception),Describe(outcomeRouted.Exception)));
+				return listDifferences;
+			}
+			readTrial.AsShown?.Invoke(new ReadShown(outcomeDirect.Result!,readCase,Security.CurUser));
+			if(_requestRecorder==null) {
+				readTrial.AsShown?.Invoke(new ReadShown(outcomeRouted.Result!,readCase,Security.CurUser));
+			}
+			ReadComparison readComparison=ReadComparer.Compare(outcomeDirect.Result!,outcomeRouted.Result!,readCase.Rules);
+			readAnswer.LeftOut.UnionWith(readComparison.LeftOut);
+			return readComparison.Differences;
+		}
+
+		private static string Describe(Exception? exception) {
+			return exception==null ? "a result" : SideHost.DescribeFailure(exception,"");
+		}
+
+		private static void Note(ReadTrial readTrial,ReadCase readCase,List<Difference> listDifferences,Outcome outcomeRouted,AllowedList allowedList,
+			AllowedList knownFaults,ReadAnswer readAnswer)
+		{
+			List<Difference> listNotAllowed=allowedList.GetNotAllowed(readTrial.Name,listDifferences);
+			readAnswer.AllowedSeen.UnionWith(Enumerable.Range(0,allowedList.Entries.Count).Where(x => allowedList.Entries[x].HasHappened));
+			readAnswer.CountDifferences+=listNotAllowed.Count;
+			if(listNotAllowed.Count==0) {
+				return;
+			}
+			HashSet<Difference> hashSetUnknown=new HashSet<Difference>(knownFaults.GetNotAllowed(readTrial.Name,listNotAllowed),ReferenceEqualityComparer.Instance);
+			readAnswer.KnownSeen.UnionWith(Enumerable.Range(0,knownFaults.Entries.Count).Where(x => knownFaults.Entries[x].HasHappened));
+			readAnswer.CountKnown+=listNotAllowed.Count-hashSetUnknown.Count;
+			listNotAllowed=listNotAllowed.OrderBy(x => hashSetUnknown.Contains(x) ? 0 : 1).ToList();//what is new first
+			readAnswer.Differences.AddRange(listNotAllowed.Take(COUNT_TOLD).Select(x => (hashSetUnknown.Contains(x) ? "" : "KNOWN ("+knownFaults.Entries.First(y => y.Allows(readTrial.Name,x)).ParityRow+") ")
+				+readCase.Name+": "+x));
+			if(listNotAllowed.Count>COUNT_TOLD) {
+				readAnswer.Differences.Add(readCase.Name+": and "+(listNotAllowed.Count-COUNT_TOLD).ToString(CultureInfo.InvariantCulture)+" more, in "
+					+string.Join(", ",listNotAllowed.Skip(COUNT_TOLD).Select(x => x.Kind+" "+x.Table+(x.Column=="" ? "" : "."+x.Column)).Distinct().Take(20)));
+			}
+			readAnswer.Differences.AddRange(outcomeRouted.Requests.Take(5).Select(x => readCase.Name+":   asked "+x));
+		}
+		#endregion Comparing
+
+		#region Times
+		///<summary>pairs: with the first, which is left out. The order changes each time, and each measured call comes after one of the same way that is not measured: the lists that it needs are then in memory,
+		///and the database has the rows at hand, for both ways alike.</summary>
+		public ReadTime Measure(ReadTrial readTrial,int index,int pairs) {
+			ReadCase readCase=GetCases(readTrial)[index];
+			ReadTime readTime=new ReadTime { Case=readCase.Name,Pairs=pairs-1 };
+			List<double> listDirect=new List<double>();
+			List<double> listRouted=new List<double>();
+			for(int i=0;i<pairs;i++) {
+				foreach(bool isRouted in new[] { i%2==0,i%2!=0 }) {
+					Func<object?> read=isRouted ? GetRouted(readCase) : readCase.Direct;
+					Use(isRouted);
+					read();
+					_requestRecorder?.Clear();
+					if(_requestRecorder!=null) {
+						_requestRecorder.IsRecording=true;
+					}
+					Interlocked.Exchange(ref _countCommands,0);
+					long ticks=Stopwatch.GetTimestamp();
+					read();
+					double ms=Stopwatch.GetElapsedTime(ticks).TotalMilliseconds;
+					int countCommands=Interlocked.Exchange(ref _countCommands,0);
+					if(isRouted) {
+						readTime.RoutedCalls=_requestRecorder?.GetRequests().Count??0;
+						readTime.RoutedCommands=countCommands;
+					}
+					else {
+						readTime.DirectCommands=countCommands;
+					}
+					if(i>0) {
+						(isRouted ? listRouted : listDirect).Add(ms);
+					}
+				}
+			}
+			if(_requestRecorder!=null) {
+				_requestRecorder.IsRecording=false;
+			}
+			UseDirect();
+			readTime.DirectMs=GetMedian(listDirect);
+			readTime.RoutedMs=GetMedian(listRouted);
+			return readTime;
+		}
+
+		public static double GetMedian(List<double> listValues) {
+			List<double> listSorted=listValues.OrderBy(x => x).ToList();
+			return listSorted.Count==0 ? 0 : (listSorted[(listSorted.Count-1)/2]+listSorted[listSorted.Count/2])/2;
+		}
+		#endregion Times
+	}
+}

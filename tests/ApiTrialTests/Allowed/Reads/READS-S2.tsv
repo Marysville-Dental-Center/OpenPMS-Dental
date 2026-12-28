@@ -1,0 +1,1 @@
+# What a read may answer differently (docs/port-notes/READS-G10.md). Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section ("READS-S2 C").

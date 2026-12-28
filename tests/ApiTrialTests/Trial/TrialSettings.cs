@@ -61,8 +61,13 @@ namespace ApiTrialTests {
 			if(index<1 || !int.TryParse(server.Substring(index+1),NumberStyles.None,CultureInfo.InvariantCulture,out int port)) {
 				throw new TrialRefusedException("DatabaseServer of "+_fileName+" is no server:port.");
 			}
-			return new TrialDatabaseAddress { Host=server.Substring(0,index),Port=port,Name=Get(name),User=Get("DatabaseUser"),Password=Get("DatabasePassword"),Mark=Get(name+"Mark"),
+			return new TrialDatabaseAddress { Host=server.Substring(0,index),Port=port,Name=Get(name),User=Get("DatabaseUser"),Password=GetNamed("DatabasePassword"),Mark=Get(name+"Mark"),
 				MailHost=Mail==null ? "" : TrialMail.HOST };
+		}
+
+		///<summary>May be empty, but the file has to say so: the MariaDB of the tests has no password.</summary>
+		private string GetNamed(string name) {
+			return _dictValues.TryGetValue(name,out string? value) ? value : throw new TrialRefusedException(_fileName+" does not say "+name+".");
 		}
 
 		private string Get(string name) {

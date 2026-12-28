@@ -53,6 +53,11 @@ namespace ApiTrialTests {
 		public const string RACE_FIRST="RaceFirst";
 		public const string RACE_SECOND="RaceSecond";
 		public const string RACE_SAY="RaceSay";
+		///<summary>READS-G10: the reads, both ways in this one process (Reads/ReadsHost).</summary>
+		public const string READS_NOT_SERVED="ReadsNotServed";
+		public const string READS_SIGN_IN="ReadsSignIn";
+		public const string READS_COMPARE="ReadsCompare";
+		public const string READS_MEASURE="ReadsMeasure";
 		///<summary>What begins the line of an action that did not refuse but broke.</summary>
 		public const string FAILED="FAILED with ";
 		///<summary>The name both sides give for this computer.</summary>
@@ -64,6 +69,9 @@ namespace ApiTrialTests {
 		private static RequestRecorder? _requestRecorder;
 		private static TrialSettings? _trialSettings;
 		private static ApiArea[] _arrayAreasRouted=Array.Empty<ApiArea>();
+		private static TrialDatabaseAddress? _trialDatabaseAddress;
+		///<summary>Made at the first read: it reads the whole database once.</summary>
+		private static Reads.ReadsHost? _readsHost;
 
 		private static readonly WindowThread _windowThread=new WindowThread(() => _trialContext);
 
@@ -136,6 +144,19 @@ namespace ApiTrialTests {
 					_requestRecorder?.MeetTheOther(args.Length>3 ? args[3] : "",command==RACE_FIRST,
 						Actions.ActionLists.FindRace(args[0],args[1]).MeetAt.Skip(command==RACE_FIRST ? 0 : 1).Take(command==RACE_SAY ? 0 : 1).ToArray());
 					return JsonSerializer.Serialize(Race(command,Actions.ActionLists.FindRace(args[0],args[1]),args[2]));
+				case READS_NOT_SERVED:
+					SignIn(TrialUser.Administrator);
+					return JsonSerializer.Serialize(GetOperationsNotServed(Reads.ReadLists.All.SelectMany(x => x.Operations)));
+				case READS_SIGN_IN:
+					SignIn(args[0]);
+					_readsHost??=new Reads.ReadsHost(_requestRecorder,_trialSettings?.Address.BaseUri,_trialDatabaseAddress!);
+					_readsHost.NoteSignIn();
+					return "";
+				case READS_COMPARE:
+					return JsonSerializer.Serialize(_readsHost!.Compare(Reads.ReadLists.Find(args[0]),int.Parse(args[1],CultureInfo.InvariantCulture),int.Parse(args[2],CultureInfo.InvariantCulture),
+						AllowedList.ReadFolder(args[3]),AllowedList.ReadIfThere(args[4])));
+				case READS_MEASURE:
+					return JsonSerializer.Serialize(_readsHost!.Measure(Reads.ReadLists.Find(args[0]),int.Parse(args[1],CultureInfo.InvariantCulture),int.Parse(args[2],CultureInfo.InvariantCulture)));
 				default:
 					throw new ArgumentException("Unknown command "+command);
 			}
@@ -145,6 +166,7 @@ namespace ApiTrialTests {
 		///routed one reads the settings file itself, so that nothing of it is passed on.</summary>
 		private static void Connect(TrialDatabaseAddress trialDatabaseAddress,string areasRouted) {
 			TrialGuard.CheckDatabase(trialDatabaseAddress);
+			_trialDatabaseAddress=trialDatabaseAddress;
 			TrialCulture.Set();
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 			//The direct side is the program without the API in every area; ApiRouting.AreasInThisBuild stays as it is.
@@ -182,6 +204,16 @@ namespace ApiTrialTests {
 				}
 				Signalods.Insert(signalod);
 			}
+		}
+
+		///<summary>Those that the service does not list; empty without a service.</summary>
+		private static List<string> GetOperationsNotServed(IEnumerable<ApiOperation> operations) {
+			if(_requestRecorder==null) {
+				return new List<string>();
+			}
+			SystemCapabilities systemCapabilities=ApiConnection.GetCapabilitiesOpening()??throw new TrialRefusedException("The service's capabilities could not be read.");
+			HashSet<string> hashSetListed=ApiRouting.GetOperationsListed(systemCapabilities);
+			return operations.Select(x => x.OperationId).Distinct().Where(x => !hashSetListed.Contains(x)).ToList();
 		}
 
 		private static void SignIn(string userName) {

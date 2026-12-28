@@ -171,4 +171,4 @@ the service itself needs is not in them**; what is left of the budget is for the
 | Decisions (B) | 3 |
 | The program's own faults (D) | 4 |
 
-**Not known yet,** because it needs the trial with the service: the differences on the same data in both, and how many rounds it takes until there is none. The time spent on each side was not recorded.
+**Not known yet,** because it needs the trial with the service ([READS-G10](READS-G10.md) has the day and each of these methods ready to run): the differences on the same data in both, and how many rounds it takes until there is none. The time spent on each side was not recorded.

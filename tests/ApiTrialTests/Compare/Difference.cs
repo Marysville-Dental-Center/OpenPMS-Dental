@@ -21,6 +21,16 @@ namespace ApiTrialTests {
 		Request,
 		///<summary>A file under the image folder: missing on one side, or with other bytes.</summary>
 		File,
+		///<summary>Of a read (READS-G10): a row that only the program's own way has. One that only the API's answer has is Added.</summary>
+		Missing,
+		///<summary>Of a read: a column, a field or a table that one way has not, or whose value the API's answer leaves out.</summary>
+		Column,
+		///<summary>Of a read: the same column with values of another type.</summary>
+		Type,
+		///<summary>Of a read: the API refused a user who may see it, or answered one who may not.</summary>
+		Refused,
+		///<summary>Of a read: a row that was written while it was read.</summary>
+		Wrote,
 	}
 
 	public sealed class Difference {

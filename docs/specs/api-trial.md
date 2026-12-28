@@ -8,6 +8,8 @@ runs against the service when it is there. It is the last check of the [migratio
 The same action is done twice from the same start: by the program itself (**direct**) on database **A**, and through the OpenPMS API (**routed**) on database **B**. Then the two databases are compared, row by row, and so is
 what staff would have been told. Each difference is one that a parity table already explains, or the trial fails.
 
+Reads change nothing and are compared in another way, both ways on database B in one process: [READS-G10](../port-notes/READS-G10.md).
+
 The tests' stand-in cannot show this: it answers what we think the service answers. The parity tables were made by reading the service's code, not by running it.
 
 Not part of it: speed, load, vendors' test accounts and signature pads (their lists stay in the port notes, "To try against the real service"), and any practice's data.

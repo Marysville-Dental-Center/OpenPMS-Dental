@@ -1,0 +1,224 @@
+// READS-G10: the trial of the reads by itself (docs/port-notes/READS-G10.md): on two scratch databases of the tests' MariaDB, the program's own way against itself, and through what stands in for the service
+// (Reads/ReadsStandIn.cs), without a fault and with one of each kind. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using ApiTrialTests.Reads;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using MySqlConnector;
+using OpenPmsApi.Tests;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+
+namespace ApiTrialTests {
+	[TestClass]
+	public class ReadsTests {
+		private const string DAY="Schedule, the day as the module shows it";
+		private static ScratchPair? _scratchPair;
+		public TestContext TestContext { get; set; }=null!;
+
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			if(ScratchPair.GetSkipReason()!=null) {
+				return;
+			}
+			ApiTestKit.MakeCertificates();
+			_scratchPair=new ScratchPair();
+			using MySqlConnection mySqlConnection=_scratchPair.AddressB.Open();
+			using MySqlCommand mySqlCommand=new MySqlCommand(SQL_START,mySqlConnection);
+			mySqlCommand.ExecuteNonQuery();
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			_scratchPair?.Dispose();
+			_scratchPair=null;
+			ApiTestKit.AssemblyCleanup();
+		}
+
+		private static TrialDatabaseAddress Address {
+			get {
+				if(_scratchPair==null) {
+					Assert.Inconclusive(ScratchPair.GetSkipReason()??"The scratch databases were not made.");
+				}
+				return _scratchPair!.AddressB;
+			}
+		}
+
+		///<summary>A day with appointments, hours, a blockout and a note of the practice, two patients who wait today, fields, vaccines and a user's last view. Operatories 3 and 6 are in the clinic of the user with
+		///one clinic, 1 and 4 in the second, 2 and 5 in the third (tools/ApiTrial/practice.sql). The old rows' appointments have procedures and insurance, which the stand-in does not reckon with.</summary>
+		private const string SQL_START=@"SET @day=CURDATE() + INTERVAL 60 DAY;
+SET @confirmed=(SELECT MIN(DefNum) FROM definition WHERE Category=2);
+DELETE FROM appointment;
+SET @arrived=GREATEST(CURDATE() + INTERVAL 1 SECOND,NOW() - INTERVAL 25 MINUTE);
+INSERT INTO patient (PatNum,LName,FName,Preferred,Gender,Birthdate,Address,City,State,Zip,HmPhone,Guarantor,PriProv,AddrNote,FamFinUrgNote,ApptModNote,MedUrgNote,ClinicNum,Title,Premed) VALUES
+  (8000001,'Sampleton','Ada','',1,'1980-05-02','1 Example St','Sampleville','WA','98000','(206)555-0101',8000001,1,'Side door','Sample payment plan','Prefers mornings','Latex',6000001,'',0),
+  (8000002,'Sampleton','Bea','Bee',1,'2019-11-20','1 Example St','Sampleville','WA','98000','(206)555-0101',8000001,1,'','','','',6000002,'',1),
+  (8000003,'Example','Cy','',0,'0001-01-01','2 Example St','Sampleville','WA','98000','',8000003,1,'','','','',6000003,'',0);
+UPDATE patient SET BalTotal=25 WHERE PatNum=8000001;
+INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,ProvHyg,AptDateTime,ProcDescript,ClinicNum,ProcsColored,ProvBarText) VALUES
+  (8000001,8000001,1,'//XXXX//',@confirmed,3,'Sample note',1,0,@day + INTERVAL 9 HOUR,'Crn',6000001,'',''),
+  (8000002,8000002,1,'/XXXXXX/',@confirmed,1,'',1,2,@day + INTERVAL 10 HOUR,'Exam',6000002,'','PB'),
+  (8000003,8000003,2,'/XX/',@confirmed,5,'',2,0,@day + INTERVAL 11 HOUR,'',6000003,'',''),
+  (8000004,8000001,5,'/XX/',@confirmed,6,'',2,0,@day + INTERVAL 13 HOUR,'',6000001,'',''),
+  (8000005,8000003,7,'/XXXXXXXX/',@confirmed,3,'Call back',1,0,@day + INTERVAL 14 HOUR,'',6000001,'',''),
+  (8000006,8000002,1,'/XX/',@confirmed,3,'',1,0,@day + INTERVAL 33 HOUR,'',6000001,'',''),
+  (8000007,8000003,1,'/XX/',@confirmed,2,'',1,0,@day + INTERVAL 34 HOUR,'',6000003,'',''),
+  (8000008,8000001,3,'/XX/',@confirmed,3,'',1,0,@day + INTERVAL 35 HOUR,'',6000001,'','');
+INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,AptDateTime,ProcDescript,ClinicNum,ProcsColored,DateTimeArrived) VALUES
+  (8000011,8000001,1,'/XX/',@confirmed,3,'',1,CURDATE() + INTERVAL 8 HOUR,'',6000001,'',@arrived),
+  (8000012,8000002,1,'/XX/',@confirmed,1,'',1,CURDATE() + INTERVAL 9 HOUR,'',6000002,'',@arrived);
+INSERT INTO apptfield (AptNum,FieldName,FieldValue) VALUES (8000001,'Sample field','yes'),(8000001,'Another field','no'),(8000002,'Sample field','');
+INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000001,'Sample field','blue'),(8000002,'Sample field','green'),(8000002,'Another field','1');
+INSERT INTO schedule (ScheduleNum,SchedDate,StartTime,StopTime,SchedType,ProvNum,BlockoutType,Note,EmployeeNum,ClinicNum) VALUES
+  (8000001,@day,'08:00:00','12:00:00',1,1,0,'Morning',0,0),
+  (8000002,@day,'09:00:00','17:00:00',1,2,0,'',0,0),
+  (8000003,@day,'12:00:00','13:00:00',2,0,(SELECT MIN(DefNum) FROM definition WHERE Category=25),'Lunch',0,0),
+  (8000004,@day,'00:00:00','00:00:00',0,0,0,'Sample note of the day',0,0),
+  (8000005,@day,'00:00:00','00:00:00',0,0,0,'Sample note of one clinic',0,6000002),
+  (8000006,@day,'08:00:00','16:00:00',3,0,0,'Front desk',6000001,0),
+  (8000007,@day,'08:00:00','12:00:00',3,0,0,'',6000002,0),
+  (8000008,@day,'13:00:00','15:30:00',3,0,0,'',6000001,0);
+INSERT INTO scheduleop (ScheduleOpNum,ScheduleNum,OperatoryNum) VALUES (8000001,8000001,1),(8000002,8000001,3),(8000003,8000003,3),(8000004,8000003,1);
+INSERT INTO vaccinepat (VaccinePatNum,VaccineDefNum,DateTimeStart,DateTimeEnd,AdministeredAmt,DrugUnitNum,LotNumber,PatNum,Note,FilledCity,FilledST,ProvNumOrdering) VALUES
+  (8000001,0,@day,@day + INTERVAL 5 MINUTE,0.5,0,'LOT1',8000001,'','Sampleville','WA',1),
+  (8000002,0,@day,@day,1.25,0,'LOT2',8000001,'Sample note','','',0);
+INSERT INTO vaccineobs (VaccineObsNum,VaccinePatNum,ValReported,VaccineObsNumGroup,UcumCode,MethodCode,DateObs) VALUES
+  (8000001,8000001,'V01',8000001,'','',@day),(8000002,8000001,'20330501',8000001,'','',@day);
+INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);";
+
+		private static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
+
+		private ReadRun Run(bool isRouted,string words="",string user="",bool isMeasured=false) {
+			ReadRun readRun=new ReadRun(Address,isRouted,isRouted ? FolderAllowed : "") { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3 };
+			try {
+				readRun.Run();
+			}
+			finally {
+				readRun.Dispose();
+			}
+			TestContext.WriteLine(readRun.ToString());
+			return readRun;
+		}
+
+		[TestMethod]
+		public void DirectAgainstDirect_EveryReadAndUser_NoDifference() {
+			ReadRun readRun=Run(isRouted:false);
+			Assert.IsTrue(readRun.IsGood,readRun.ToString());
+		}
+
+		///<summary>One answer for the whole day, one call for the lists, and each user as the specification has it. The report is that of a run against the service.</summary>
+		[TestMethod]
+		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
+			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			ReadRun readRun=Run(isRouted:true,isMeasured:true);
+			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
+			Assert.IsTrue(readRun.IsGood,readRun.ToString());
+			Assert.AreEqual(ReadLists.All.Count,readRun.Times.Count);
+			ReadTime readTime=readRun.Times[DAY];
+			Assert.AreEqual(1,readTime.RoutedCalls);
+			Assert.AreEqual(0,readTime.RoutedCommands,"the routed way still asks the database");
+			Assert.IsTrue(readTime.DirectCommands>5,readTime.DirectCommands.ToString());
+			string path=readRun.Write();
+			try {
+				StringAssert.EndsWith(File.ReadAllLines(path)[1],": GOOD");//what Run-ApiTrial.ps1 looks for
+			}
+			finally {
+				File.Delete(path);
+			}
+		}
+
+		#region One fault of each kind
+		private void AssertFound(string words,string user,Action<ReadsStandIn> action,params string[] arrayExpected) {
+			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			action(readsStandIn);
+			ReadRun readRun=Run(isRouted:true,words,user);
+			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
+			Assert.IsFalse(readRun.IsGood,readRun.ToString());
+			foreach(string expected in arrayExpected) {
+				StringAssert.Matches(readRun.ToString(),new Regex(expected));
+			}
+		}
+
+		[TestMethod]
+		public void AFieldOfAnAppointment_IsFound() {
+			AssertFound(DAY,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				foreach(JsonNode? jsonNode in jsonObject["Appointments"]!.AsArray().Where(y => (long?)y!["AptNum"]==8000001)) {
+					jsonNode!["Production"]=0.01m;
+				}
+			},"DIFFERENT",@"result\.Appointments\.productionVal.*8000001");
+		}
+
+		[TestMethod]
+		public void OneWhoWaits_IsMissing() {
+			AssertFound("Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Items"]!.AsArray().RemoveAt(1),"Missing.*8000012");
+		}
+
+		[TestMethod]
+		public void AListInAnotherOrder_AndAPreferenceThatIsWithheld_AreFound() {
+			AssertFound("List Providers;;List Prefs",TrialUser.Administrator,x => x.ActionOnList=(name,jsonArray) => {
+				if(name=="Operatories" || name=="Providers") {
+					JsonNode? jsonNode=jsonArray[0];
+					jsonArray.RemoveAt(0);
+					jsonArray.Add(jsonNode);
+				}
+				else if(name=="Prefs") {
+					JsonObject jsonObject=jsonArray[0]!.DeepClone().AsObject();
+					jsonObject["PrefName"]="ArchiveKey";
+					jsonArray.Add(jsonObject);
+				}
+			},"Order.*result","Refused.*ArchiveKey");
+		}
+
+		[TestMethod]
+		public void WhoMaySeeIt_IsRefused_AndWhoMayNot_IsAnswered() {
+			AssertFound("Appointments.GetPeriodApptsTable",TrialUser.FrontDesk,x => x.FuncIsRefused=y => y==ApiOperations.GetAppointmentPeriod.OperationId ? true : (bool?)null,"Refused.*refused");
+			AssertFound("Appointments.GetPeriodApptsTable",TrialUser.NoPermission,x => x.FuncIsRefused=y => false,"Refused.*answered");
+		}
+
+		[TestMethod]
+		public void WhatIsWrittenWhileItIsRead_IsFound() {
+			AssertFound("VaccinePats.Refresh",TrialUser.Administrator,x => x.ActionWrite=(operationId,userNum,mySqlConnection) => {
+				if(operationId==ApiOperations.GetReferenceData.OperationId) {
+					return;
+				}
+				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)EnumPermType.ChartModule+","+userNum+",NOW(),'Opened',8000001);"
+					+"UPDATE patient SET AskToArriveEarly=AskToArriveEarly+1 WHERE PatNum=8000003",mySqlConnection);
+				mySqlCommand.ExecuteNonQuery();
+			},"Wrote.*securitylog","Wrote.*patient.*AskToArriveEarly");
+		}
+
+		[TestMethod]
+		public void AnOperationThatTheServiceDoesNotList_IsSaid() {
+			AssertFound("VaccinePats.Refresh",TrialUser.Administrator,x => x.LeaveOut("listVaccinePats"),"NOT SERVED VaccinePats.Refresh: the service does not list listVaccinePats");
+		}
+		#endregion One fault of each kind
+
+		///<summary>Each row of Allowed/Reads names the port note and the section that decide it, and the note names the column.</summary>
+		[TestMethod]
+		public void AllowedReads_EachHasItsSection() {
+			List<string> listProblems=new List<string>();
+			foreach(AllowedDifference allowedDifference in AllowedList.ReadFolder(FolderAllowed).Entries) {
+				Match match=Regex.Match(allowedDifference.ParityRow,"^(READS-[A-Z0-9-]+) ([A-Z])$");
+				if(!match.Success) {
+					listProblems.Add(allowedDifference+": its reason is no \"READS-S2 C\"");
+					continue;
+				}
+				string[] arraySections=Regex.Split(File.ReadAllText(RepoFile.Find("docs","port-notes",match.Groups[1].Value+".md")),@"^## ",RegexOptions.Multiline);
+				string? section=arraySections.FirstOrDefault(x => x.StartsWith(match.Groups[2].Value+". ",StringComparison.Ordinal));
+				if(section==null || !section.Contains(allowedDifference.Column,StringComparison.Ordinal)) {
+					listProblems.Add(allowedDifference+": "+allowedDifference.ParityRow+" does not name "+allowedDifference.Column);
+				}
+				if(allowedDifference.Action!="*" && !ReadLists.All.Any(x => x.Name==allowedDifference.Action)) {
+					listProblems.Add(allowedDifference+": no read has this name");
+				}
+			}
+			Assert.AreEqual("",string.Join("\r\n",listProblems));
+		}
+	}
+}

@@ -23,7 +23,14 @@
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
     <!-- The process of each side. -->
     <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
+    <!-- READS-G10: its fake OpenPMS API stands in for the service, for the tests of the reads (Reads\ReadsStandIn.cs). -->
+    <ProjectReference Include="..\OpenPmsApiTests\OpenPmsApiTests.csproj" />
     <!-- PDFium's pdfium.dll (x64) beside the tests, for Compare\PdfText.cs (the program's reference does not bring it). -->
     <PackageReference Include="bblanchon.PDFium.Win32" />
   </ItemGroup>
+  <!-- The fake API brings ASP.NET Core, and with it the build leaves out of this folder what that framework has (Microsoft.Extensions.Logging.Abstractions, which the database driver needs). So the
+       process of a side, started from this folder, runs with the same frameworks as the tests. -->
+  <Target Name="SideProcessFrameworks" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).runtimeconfig.json" DestinationFiles="$(TargetDir)TestProbeHost.runtimeconfig.json" />
+  </Target>
 </Project>

@@ -1,0 +1,57 @@
+# READS-G10: one read, both ways, compared
+
+Piece G10 of the groundwork for [reading through the OpenPMS API](../specs/api-reads.md#151-groundwork-rd-0). A read that the API can answer is run twice for the same user and the same data, by the program's own way and through the API, and the two results are compared field by field. Nothing in the program changes.
+
+It is part of the API trial ([design](../specs/api-trial.md)) and uses the trial's comparison, users, kit settings, scratch databases and allowed lists. How to run it and how to add a read is in [the harness's README](../../tests/ApiTrialTests/README.md#reads).
+
+**Run so far only against a stand-in,** which answers from the same scratch database. That shows that the trial finds what it must. Whether the API's answers are right shows only in a run against the service.
+
+## How a read runs
+
+| | |
+|---|---|
+| Where | in one process and on one database, B, the one that the service is on. Nothing but the way differs. Nothing has to be reset, because a read changes nothing |
+| With what | arguments taken from the data: the fullest days, a day without anything, today, a week, the user's clinics and views, the patients with the most vaccines and one without any. A read whose data have nothing to ask for is a problem, not a pass |
+| As whom | the administrator, the front desk, somebody without any permission, somebody with one clinic |
+| The lists in memory | emptied before each way and for each user, so neither way answers from what the other, or the user before, had read |
+| The time | both ways take the same second for "now" |
+
+## What is compared
+
+Tables, columns, types, rows, their order, and each value: every column of a `DataTable`, every field of an object, every list inside one. An empty text is not null, an unknown amount is not 0, and one cent is a difference. A text that the program takes for a number is compared as a number only where the read says so.
+
+**What is right although it differs:**
+
+1. **Permission.** The permissions are those of the window, which are the operation's in the specification (a test holds the two together). The API must refuse a user without them, and nobody else. Both faults are found: somebody refused who may see it, and somebody answered who may not.
+2. **What the window hides.** The direct result is first brought to what the window shows this user: a masked birth date, the waiting room and hours of one's own clinics. The program's read gives everything and its screen filters; the API leaves it out ([READS-S2, B](READS-S2.md#b-decided-2026-12-27)). So a masked value is compared with what is shown, never with the stored one.
+3. **What the specification leaves out of a list,** a column or a preference: counted and named in the result. One that it does not name is a difference, and so is a value that should have been withheld.
+4. **Anything else** only by a row in `Allowed/Reads`, with the port note and its section that decide it. A row whose difference no longer happens is a problem.
+
+**A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault.
+
+## Times
+
+For each read, as the administrator, the case with the most rows: 11 pairs in changing order, the first pair left out, the median of both ways, the questions to the database and the calls to the API. A call of the same way comes before each measured one, so both find the database and their lists alike.
+
+The report also has the times with 0.3, 3 and 10 ms for each round trip. These are **worked out**, one wait for each question and each call, not measured. "Slower than the direct read" is a remark in the report and never fails a run. Each list in memory has its own line, but the program fetches them together at its start: the read "Lists, all at once" is that call.
+
+## The reads so far
+
+| Reads | Which |
+|---|---|
+| The schedule ([READS-S2](READS-S2.md)) | the whole day as the module shows it, in one call; and each of the 8 methods with a line for the API |
+| The lists in memory ([READS-L1](READS-L1.md)) | each of them, and all at once |
+| Vaccines ([READS-G, G5](READS-G.md#g5-plain-rows-and-lists-apirows)) | a patient's vaccines, the observations of one. The program's methods have no line for the API yet, so the read itself says how the API is asked |
+
+A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database.
+
+## Tests
+
+- `ReadComparerTests`: each kind of difference by itself, the lines written, medians, and the reads' permissions against the specification. No database.
+- `ReadsTests`: every read and user, direct against direct and through the stand-in, on a scratch database; then one fault of each kind in the stand-in's answers, which must be found.
+- `ReadsRoutedTests`: the run against the service's kit. Not run without one.
+
+## Open
+
+- **The run against the service,** which needs a kit that serves the reads. Its result decides the measure of [15.4](../specs/api-reads.md#154-the-measure).
+- The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.

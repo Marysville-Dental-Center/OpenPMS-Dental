@@ -10,7 +10,7 @@ using System.Security.Cryptography.X509Certificates;
 namespace OpenPmsApi.Tests {
 	///<summary>One set of test certificates. Dispose removes their keys.</summary>
 	public sealed class TestPki:IDisposable {
-		private const string PfxPassword="test-only";
+		public const string PfxPassword="test-only";
 		public X509Certificate2 Ca { get; }
 		public X509Certificate2 CaOther { get; }
 		public X509Certificate2 Server { get; }
@@ -18,6 +18,8 @@ namespace OpenPmsApi.Tests {
 		public X509Certificate2 ServerExpired { get; }
 		public X509Certificate2 ServerOtherHost { get; }
 		public X509Certificate2 Client { get; }
+		///<summary>The client's certificate as a file (PfxPassword), for a process of its own (ApiTrialTests): the key of Client itself cannot be taken out again.</summary>
+		public byte[] ClientPfx { get; }
 
 		public TestPki() {
 			Ca=MakeCa("CN=Example Office Test CA");
@@ -27,7 +29,8 @@ namespace OpenPmsApi.Tests {
 			ServerOtherCa=MakeLeaf(CaOther,"CN=127.0.0.1",isServer:true,hostIp:IPAddress.Loopback,hostDns:null,now.AddDays(-1),now.AddDays(30));
 			ServerExpired=MakeLeaf(Ca,"CN=127.0.0.1",isServer:true,hostIp:IPAddress.Loopback,hostDns:null,now.AddDays(-30),now.AddDays(-2));
 			ServerOtherHost=MakeLeaf(Ca,"CN=other.example.com",isServer:true,hostIp:null,hostDns:"other.example.com",now.AddDays(-1),now.AddDays(30));
-			Client=MakeLeaf(Ca,"CN=Example Workstations",isServer:false,hostIp:null,hostDns:null,now.AddDays(-1),now.AddDays(30));
+			ClientPfx=MakeLeafPfx(Ca,"CN=Example Workstations",isServer:false,hostIp:null,hostDns:null,now.AddDays(-1),now.AddDays(30));
+			Client=Load(ClientPfx);
 		}
 
 		///<summary>The office CA as the program has it: a collection of the CA file's certificates, without keys.</summary>
@@ -48,6 +51,10 @@ namespace OpenPmsApi.Tests {
 		private static X509Certificate2 MakeLeaf(X509Certificate2 x509Certificate2Ca,string subject,bool isServer,IPAddress? hostIp,string? hostDns,
 			DateTimeOffset notBefore,DateTimeOffset notAfter)
 		{
+			return Load(MakeLeafPfx(x509Certificate2Ca,subject,isServer,hostIp,hostDns,notBefore,notAfter));
+		}
+
+		private static byte[] MakeLeafPfx(X509Certificate2 x509Certificate2Ca,string subject,bool isServer,IPAddress? hostIp,string? hostDns,DateTimeOffset notBefore,DateTimeOffset notAfter) {
 			using RSA rsa=RSA.Create(2048);
 			CertificateRequest certificateRequest=new CertificateRequest(subject,rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
 			certificateRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
@@ -70,11 +77,14 @@ namespace OpenPmsApi.Tests {
 			arraySerial[0]&=0x7F;
 			using X509Certificate2 x509Certificate2Public=certificateRequest.Create(x509Certificate2Ca,notBefore,notAfter,arraySerial);
 			using X509Certificate2 x509Certificate2WithKey=x509Certificate2Public.CopyWithPrivateKey(rsa);
-			return RoundTrip(x509Certificate2WithKey);
+			return x509Certificate2WithKey.Export(X509ContentType.Pfx,PfxPassword);
 		}
 
 		private static X509Certificate2 RoundTrip(X509Certificate2 x509Certificate2) {
-			byte[] arrayPfx=x509Certificate2.Export(X509ContentType.Pfx,PfxPassword);
+			return Load(x509Certificate2.Export(X509ContentType.Pfx,PfxPassword));
+		}
+
+		private static X509Certificate2 Load(byte[] arrayPfx) {
 			return X509CertificateLoader.LoadPkcs12(arrayPfx,PfxPassword,X509KeyStorageFlags.UserKeySet|X509KeyStorageFlags.Exportable);//exportable for a test that starts the program as a process of its own (PerfTests)
 		}
 
