@@ -20,6 +20,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The messages, by number, as the API records them, and their versions (the ETag).</summary>
 		public Dictionary<long,EmailMessage> DictMessages { get; }=new Dictionary<long,EmailMessage>();
 		public Dictionary<long,int> DictMessageVersions { get; }=new Dictionary<long,int>();
+		///<summary>The names of a message's attachments, once they were set on their own.</summary>
+		public Dictionary<long,List<string>> DictAttachments { get; }=new Dictionary<long,List<string>>();
 		///<summary>Every request: "METHOD path".</summary>
 		public List<string> ListRequests { get; }=new List<string>();
 		///<summary>Every body sent, by "METHOD path".</summary>
@@ -28,6 +30,14 @@ namespace OpenPmsApi.Tests {
 		public string SendRefuseCode { get; set; }="";
 		///<summary>The mail service refuses the send: recorded SendFailed with this reason, when set.</summary>
 		public string SendFailReason { get; set; }="";
+		///<summary>The mail service takes the message and the end isn't known: recorded SendFailed with IsSendInDoubt.</summary>
+		public bool IsSendInDoubt { get; set; }
+		///<summary>With IsSendInDoubt: the program gets no answer either (503).</summary>
+		public bool IsSendAnswerLost { get; set; }
+		///<summary>How often a message went to the mail service.</summary>
+		public int CountSends { get; set; }
+		///<summary>False: a service from before a message whose sending failed could be changed; it refuses that with 422 message_not_editable.</summary>
+		public bool IsFailedEditable { get; set; }=true;
 		///<summary>checkEmailRecipients: the patients skipped, with their reason.</summary>
 		public Dictionary<long,string> DictSkipped { get; }=new Dictionary<long,string>();
 		///<summary>checkEmailRecipients is refused with this problem code (409), when set.</summary>
@@ -108,7 +118,7 @@ namespace OpenPmsApi.Tests {
 				}
 				EmailMessage emailMessage=new EmailMessage { EmailMessageNum=++_numLast,PatNum=emailMessageWithAttachments.PatNum,
 					Subject=emailMessageWithAttachments.Subject,SentOrReceived=emailMessageWithAttachments.SentOrReceived,
-					ToAddress=emailMessageWithAttachments.ToAddress };
+					ToAddress=emailMessageWithAttachments.ToAddress,BodyText=emailMessageWithAttachments.BodyText };
 				DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
 				DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
 				return WithETag(FakeApiServer.Json(201,emailMessage),ETagMessage(1));
@@ -159,13 +169,22 @@ namespace OpenPmsApi.Tests {
 			if(arrayParts.Length==2 && method=="PUT") {
 				EmailMessageUpdate emailMessageUpdate=Read<EmailMessageUpdate>(body);
 				System.Text.Json.Nodes.JsonObject jsonObjectSent=System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject();
-				if(emailMessageStored.SentOrReceived!="Neither"
+				if(emailMessageStored.IsSendInDoubt==true
+					&& ((jsonObjectSent.ContainsKey("Subject") && emailMessageUpdate.Subject!=emailMessageStored.Subject) || (jsonObjectSent.ContainsKey("BodyText") && emailMessageUpdate.BodyText!=emailMessageStored.BodyText)
+						|| (jsonObjectSent.ContainsKey("ToAddress") && emailMessageUpdate.ToAddress!=emailMessageStored.ToAddress)))
+				{
+					return FakeApiServer.Problem(409,"email_send_in_doubt","It may have been sent (synthetic)");
+				}
+				if(!IsEditable(emailMessageStored)
 					&& new[] { "ToAddress","FromAddress","CcAddress","BccAddress","Subject","BodyText","SentOrReceived" }.Any(x => jsonObjectSent.ContainsKey(x)))
 				{
 					return FakeApiServer.Problem(422,"message_not_editable","Only a draft can be edited (synthetic)");
 				}
 				if(jsonObjectSent.ContainsKey("Subject")) {
 					emailMessageStored.Subject=emailMessageUpdate.Subject;
+				}
+				if(jsonObjectSent.ContainsKey("BodyText")) {
+					emailMessageStored.BodyText=emailMessageUpdate.BodyText;
 				}
 				if(jsonObjectSent.ContainsKey("PatNum")) {
 					emailMessageStored.PatNum=emailMessageUpdate.PatNum;
@@ -186,6 +205,14 @@ namespace OpenPmsApi.Tests {
 				DictMessageVersions[num]=version+1;
 				return FakeApiServer.Json(200,emailMessageStored);
 			}
+			if(arrayParts.Length==3 && arrayParts[2]=="Attachments") {
+				if(!IsEditable(emailMessageStored)) {
+					return FakeApiServer.Problem(422,"message_not_editable","Only a draft can be edited (synthetic)");
+				}
+				DictAttachments[num]=Read<SetEmailMessageAttachmentsRequest>(body).Attachments.Select(x => x.DisplayedFileName).ToList();
+				DictMessageVersions[num]=version+1;
+				return FakeApiServer.Json(200,emailMessageStored);
+			}
 			if(arrayParts.Length==3 && method=="POST" && arrayParts[2]=="Patient") {
 				emailMessageStored.PatNum=Read<SetEmailMessagePatientRequest>(body).PatNum;
 				DictMessageVersions[num]=version+1;
@@ -194,14 +221,31 @@ namespace OpenPmsApi.Tests {
 			return FakeApiServer.Problem(404,"not_found","No such path.");
 		}
 
+		private bool IsEditable(EmailMessage emailMessage) => emailMessage.SentOrReceived=="Neither" || (IsFailedEditable && emailMessage.SentOrReceived=="SendFailed");
+
 		private (int,string,string,string,bool,bool) Send(EmailMessageSend emailMessageSend) {
 			if(SendRefuseCode!="") {
 				return FakeApiServer.Problem(SendRefuseCode==EmailApiClient.CodeConsentUnknown ? 503 : 409,SendRefuseCode,"Refused.");
 			}
+			if(emailMessageSend.EmailMessageNum!=null && DictMessages.TryGetValue(emailMessageSend.EmailMessageNum.Value,out EmailMessage? emailMessageStored) && emailMessageStored.IsSendInDoubt==true) {
+				if(emailMessageSend.Subject!=emailMessageStored.Subject || emailMessageSend.BodyText!=emailMessageStored.BodyText || emailMessageSend.ToAddress!=emailMessageStored.ToAddress) {
+					return FakeApiServer.Problem(409,"email_send_in_doubt","It may have been sent (synthetic)");
+				}
+				if(emailMessageSend.Confirm?.Contains("send_in_doubt")!=true) {
+					Problem problem=new Problem { Type="https://api.example.com/problems/confirm_required",Title="It may have been sent.",Status=409,Code="confirm_required",Reason="send_in_doubt" };
+					return (409,JsonSerializer.Serialize(problem,ApiJson.Options),"","application/problem+json",false,false);
+				}
+			}
+			CountSends++;
 			EmailMessage emailMessage=new EmailMessage { EmailMessageNum=emailMessageSend.EmailMessageNum??++_numLast,PatNum=emailMessageSend.PatNum,
-				Subject=emailMessageSend.Subject,ToAddress=emailMessageSend.ToAddress,UserNum=7,
+				Subject=emailMessageSend.Subject,ToAddress=emailMessageSend.ToAddress,BodyText=emailMessageSend.BodyText,UserNum=7,
 				MsgDateTime=new DateTimeOffset(2026,12,12,9,30,0,TimeSpan.Zero) };
-			if(SendFailReason!="") {
+			if(IsSendInDoubt) {
+				emailMessage.SentOrReceived="SendFailed";
+				emailMessage.FailReason="Sent failed with error: the mail server did not answer (synthetic)";
+				emailMessage.IsSendInDoubt=true;
+			}
+			else if(SendFailReason!="") {
 				emailMessage.SentOrReceived="SendFailed";
 				emailMessage.FailReason=SendFailReason;
 			}
@@ -210,7 +254,7 @@ namespace OpenPmsApi.Tests {
 			}
 			DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
 			DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
-			return FakeApiServer.Json(200,emailMessage);
+			return IsSendInDoubt && IsSendAnswerLost ? FakeApiServer.Problem(503,"unavailable","No answer (synthetic)") : FakeApiServer.Json(200,emailMessage);
 		}
 		#endregion Messages
 

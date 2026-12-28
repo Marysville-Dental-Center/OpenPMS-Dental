@@ -32,6 +32,16 @@ namespace OpenPmsDentalBusiness {
 }
 
 namespace OpenPmsDentalBusiness.Api.Email {
+	///<summary>The message may have been sent, to some or all of its recipients: the end of the sending isn't known, or one recipient was refused after
+	///another was taken. It is recorded as SendFailed with IsSendInDoubt.</summary>
+	public sealed class EmailSendInDoubtException:ApplicationException {
+		public EmailSendInDoubtException()
+			:base(Lans.g("EmailMessages","This message may have been sent, to some or all of its recipients.")+"\r\n"
+				+Lans.g("EmailMessages","Ask them whether it arrived before you send it again."))
+		{
+		}
+	}
+
 	///<summary>A send the OpenPMS API refused for a reason a window answers: the address is not ready (no password or sign-in it can use: Edit Email
 	///Address's sign-in), or the patient is skipped for the purpose (unsubscribed or opted out, do not contact, or the opt-out list could not be
 	///read). Nothing was sent or recorded.</summary>

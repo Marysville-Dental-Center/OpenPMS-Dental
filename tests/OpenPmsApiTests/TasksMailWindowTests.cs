@@ -26,7 +26,7 @@ using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class TasksMailWindowTests {
+	public partial class TasksMailWindowTests {
 		private const string VARIABLE_FOLDER="OPMS_TASKSMAIL_GALLERY";
 		private const string MAILBOX="frontdesk@example.com";
 		private const int MESSAGES=230;
@@ -44,6 +44,8 @@ namespace OpenPmsApi.Tests {
 		private TasksKit _kit=null!;
 		private ApiEventStream _stream=null!;
 		private bool _isAway;
+		///<summary>The Sent list has a message of each state.</summary>
+		private bool _isSentServed;
 
 		#region The practice
 		[ClassInitialize]
@@ -141,7 +143,7 @@ namespace OpenPmsApi.Tests {
 				int limit=(int)body["Limit"]!;
 				bool isSent=(string?)body["Box"]=="Sent";
 				_api.DictAnswers["/emailmessages/Search"]=new JsonObject { ["EmailAddressNum"]=(long)body["EmailAddressNum"]!,["EmailAddressNums"]=new JsonArray((long)body["EmailAddressNum"]!),
-					["Items"]=new JsonArray(_listEmailMessages.Where(x => !isSent).Take(limit).Select(x => (JsonNode?)ToRow(x)).ToArray()),["HasMore"]=!isSent && _listEmailMessages.Count>limit,
+					["Items"]=isSent && _isSentServed ? MakeSentRows() : new JsonArray(_listEmailMessages.Where(x => !isSent).Take(limit).Select(x => (JsonNode?)ToRow(x)).ToArray()),["HasMore"]=!isSent && _listEmailMessages.Count>limit,
 					["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) },["ServerDateTime"]=ToText(DateTime.Now) };
 			}
 			return _api.Answer(recordedRequest);
@@ -154,6 +156,15 @@ namespace OpenPmsApi.Tests {
 				["ToAddress"]=emailMessage.ToAddress,["RecipientAddress"]=emailMessage.RecipientAddress,["Subject"]=emailMessage.Subject,["BodyStart"]=emailMessage.BodyText,["MsgDateTime"]=ToText(emailMessage.MsgDateTime),
 				["SentOrReceived"]=emailMessage.SentOrReceived.ToString(),["HideIn"]=new JsonArray(),["MsgType"]="Manual",["FailReason"]="",["ETag"]="\"m1\"",["Signature"]="None",["Attachments"]=new JsonArray(),
 				["PatientName"]=emailMessage.PatNum==0 ? null : new JsonObject { ["PatNum"]=_patient.PatNum,["LName"]=_patient.LName,["FName"]=_patient.FName,["Preferred"]="",["MiddleI"]="" } };
+		}
+
+		private static JsonArray MakeSentRows() {
+			return new JsonArray(new[] { ("Sent",""),("SendFailed","The address was refused."),("SendFailed","The mail server did not answer.") }.Select((x,i) => {
+				JsonObject jsonObject=ToRow(_listEmailMessages[i]);
+				(jsonObject["FromAddress"],jsonObject["ToAddress"],jsonObject["RecipientAddress"])=(MAILBOX,"pat.example@example.com","");
+				(jsonObject["SentOrReceived"],jsonObject["FailReason"],jsonObject["IsSendInDoubt"])=(x.Item1,x.Item2,i==2);
+				return (JsonNode?)jsonObject;
+			}).ToArray());
 		}
 
 		///<summary>countNotes: the newest ones, as many as the answer has of a task. taskCount: how many tasks there are, also those that the answer has not.</summary>

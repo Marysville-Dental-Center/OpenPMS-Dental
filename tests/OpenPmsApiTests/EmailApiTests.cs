@@ -159,7 +159,6 @@ namespace OpenPmsApi.Tests {
 		[DataRow("Received",false)]
 		[DataRow("Read",true)]
 		[DataRow("Sent",true)]
-		[DataRow("SendFailed",true)]
 		public void Update_OfAMessageSentOrReceived_SendsOnlyWhereItIsHidden(string sentOrReceived,bool isAttachmentSyncNeeded) {
 			B.EmailMessage emailMessage=NewMessage();
 			B.EmailMessages.Insert(emailMessage);
@@ -173,6 +172,38 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "EmailInbox" },emailMessageStored.HideIn);
 			Assert.AreEqual("{\"HideIn\":[\"EmailInbox\"]}",Fake.ListBodies.Last().body);
 			Assert.AreEqual("PUT /emailmessages/"+emailMessage.EmailMessageNum,Fake.ListRequests.Last(),"nothing about its attachments");
+		}
+
+		///<summary>Hidden in the Email Inbox, which has only the start of the text: a draft and a message whose sending failed keep their text.</summary>
+		[TestMethod]
+		[DataRow("Neither")]
+		[DataRow("SendFailed")]
+		public void Update_OfWhatCanBeChanged_WhenItIsOnlyHidden_SendsOnlyThat(string sentOrReceived) {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.Insert(emailMessage);
+			Fake.DictMessages[emailMessage.EmailMessageNum].SentOrReceived=sentOrReceived;
+			emailMessage.SentOrReceived=Enum.Parse<B.EmailSentOrReceived>(sentOrReceived);
+			emailMessage.BodyText="See";
+			B.EmailMessage emailMessageOld=emailMessage.Copy();
+			emailMessage.HideIn=B.HideInFlags.EmailInbox;
+			B.EmailMessages.Update(emailMessage,emailMessageOld);
+			Assert.AreEqual("{\"HideIn\":[\"EmailInbox\"]}",Fake.ListBodies.Last().body);
+			Assert.AreEqual("See you soon.",Fake.DictMessages[emailMessage.EmailMessageNum].BodyText);
+		}
+
+		///<summary>As the database stored it: the text and the attachments of a message whose sending failed can be changed; it stays a failed one.</summary>
+		[TestMethod]
+		public void Update_OfAMessageWhoseSendingFailed_StoresAllOfIt() {
+			B.EmailMessage emailMessage=NewMessage();
+			Fake.SendFailReason="Sent failed with error: synthetic";
+			Assert.ThrowsExactly<ApplicationException>(() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual));
+			emailMessage.BodyText="See you on Monday.";
+			emailMessage.Attachments.Add(new B.EmailAttach { DisplayedFileName="map.pdf",ActualFileName="Out\\map.pdf" });
+			B.EmailMessages.Update(emailMessage);
+			EmailMessage emailMessageStored=Fake.DictMessages[emailMessage.EmailMessageNum];
+			Assert.AreEqual("See you on Monday.",emailMessageStored.BodyText);
+			Assert.AreEqual("SendFailed",emailMessageStored.SentOrReceived);
+			CollectionAssert.AreEqual(new[] { "map.pdf" },Fake.DictAttachments[emailMessage.EmailMessageNum]);
 		}
 
 		///<summary>Sent from another computer meanwhile: what was written here is not left out in silence.</summary>
@@ -286,6 +317,47 @@ namespace OpenPmsApi.Tests {
 				() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual));
 			Assert.AreEqual("550 mailbox unavailable",ex.Message);
 			Assert.AreEqual(B.EmailSentOrReceived.SendFailed,emailMessage.SentOrReceived);
+		}
+
+		///<summary>Where nobody can be asked, a message that may have gone isn't sent again.</summary>
+		[TestMethod]
+		public void Send_OfAMessageThatMayHaveBeenSent_IsAsked_NeverSentAgainByItself() {
+			Fake.IsSendInDoubt=true;
+			B.EmailMessage emailMessage=NewMessage();
+			Assert.ThrowsExactly<EmailSendInDoubtException>(() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual));
+			Assert.IsTrue(emailMessage.IsSendInDoubt);
+			Assert.AreEqual(B.EmailSentOrReceived.SendFailed,emailMessage.SentOrReceived);
+			Assert.AreEqual("May have been sent",B.EmailMessages.GetStateText(emailMessage));
+			Fake.IsSendInDoubt=false;
+			Assert.ThrowsExactly<EmailSendInDoubtException>(() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual));
+			Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException>(
+				() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual,funcConfirmSendAgain:() => false));
+			Assert.AreEqual(1,Fake.CountSends);
+			B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual,funcConfirmSendAgain:() => true);
+			Assert.AreEqual(2,Fake.CountSends);
+			Assert.AreEqual(B.EmailSentOrReceived.Sent,emailMessage.SentOrReceived);
+			Assert.IsFalse(emailMessage.IsSendInDoubt);
+		}
+
+		[TestMethod]
+		public void AMessageThatMayHaveBeenSent_IsHidden_AndANewOneTakesItsTextAlong() {
+			Fake.IsSendInDoubt=true;
+			B.EmailMessage emailMessage=NewMessage();
+			emailMessage.Attachments.Add(new B.EmailAttach { EmailAttachNum=5,DisplayedFileName="map.pdf",ActualFileName="Out\\map.pdf" });
+			emailMessage.Attachments.Add(new B.EmailAttach { EmailAttachNum=6,DisplayedFileName="smime.p7s",ActualFileName="Out\\smime.p7s" });
+			Assert.ThrowsExactly<EmailSendInDoubtException>(() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual));
+			emailMessage.HideIn=B.HideInFlags.EmailInbox;
+			B.EmailMessages.Update(emailMessage);
+			Assert.AreEqual("{\"HideIn\":[\"EmailInbox\"]}",Fake.ListBodies.Last().body);
+			B.EmailMessage emailMessageNew=B.EmailMessages.CreateFromSendInDoubt(emailMessage);
+			Assert.AreEqual(0L,emailMessageNew.EmailMessageNum);
+			Assert.AreEqual(B.EmailSentOrReceived.Neither,emailMessageNew.SentOrReceived);
+			Assert.IsFalse(emailMessageNew.IsSendInDoubt);
+			Assert.AreEqual("",emailMessageNew.FailReason);
+			Assert.AreEqual(B.HideInFlags.None,emailMessageNew.HideIn);
+			Assert.AreEqual("See you soon.",emailMessageNew.BodyText);
+			Assert.AreEqual("map.pdf:0",string.Join("|",emailMessageNew.Attachments.Select(x => x.DisplayedFileName+":"+x.EmailAttachNum)));
+			Assert.AreEqual(5L,emailMessage.Attachments[0].EmailAttachNum);
 		}
 
 		[TestMethod]

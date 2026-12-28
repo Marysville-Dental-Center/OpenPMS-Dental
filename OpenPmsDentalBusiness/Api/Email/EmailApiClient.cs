@@ -24,6 +24,10 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		public const string CodeDoNotContact="do_not_contact";
 		public const string CodeConsentUnknown="consent_unknown";
 		public const string CodeSendingLimit="sending_limit";
+		///<summary>409: the message may have been sent, so it can't get another text, subject, address or file.</summary>
+		public const string CodeSendInDoubt="email_send_in_doubt";
+		///<summary>The Reason of a 409 confirm_required of sendEmailMessage, and the word that confirms it.</summary>
+		public const string ReasonSendInDoubt="send_in_doubt";
 		public const string CodeWrongMailbox="wrong_mailbox";
 		///<summary>409: bulk e-mail (Recall, Confirmation, Reminder, General) is held until the practice sets its unsubscribe page
 		///(Comm.Email.UnsubscribePageUrl, OS-OPTOUT).</summary>

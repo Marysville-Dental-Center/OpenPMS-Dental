@@ -103,6 +103,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				FromAddress=emailMessageSearchRow.FromAddress,ToAddress=emailMessageSearchRow.ToAddress,RecipientAddress=emailMessageSearchRow.RecipientAddress,Subject=emailMessageSearchRow.Subject,
 				MsgDateTime=PracticeClock.FromApi(emailMessageSearchRow.MsgDateTime),SentOrReceived=ApiEmail.ParseEnum(emailMessageSearchRow.SentOrReceived,EmailSentOrReceived.Neither),
 				HideIn=ApiEmail.FromHideIn(emailMessageSearchRow.HideIn),MsgType=ApiEmail.ParseEnum(emailMessageSearchRow.MsgType,EmailMessageSource.Undefined),FailReason=emailMessageSearchRow.FailReason,
+				IsSendInDoubt=emailMessageSearchRow.IsSendInDoubt??false,
 				Attachments=emailMessageSearchRow.Attachments.Select(x => new DbEmailAttach { EmailAttachNum=x.EmailAttachNum,EmailMessageNum=emailMessageSearchRow.EmailMessageNum,
 					DisplayedFileName=x.DisplayedFileName }).ToList() };
 		}

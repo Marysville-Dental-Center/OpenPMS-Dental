@@ -458,6 +458,7 @@ namespace OpenPmsDental {
 			//calculate column widths
 			int widthColSent=180;
 			int widthColDateSent=120;
+			int widthColState=115;//"May have been sent"
 			int widthColMsg=95;
 			int widthColAutomatedSig=40;
 			int widthColPatient=140;
@@ -478,7 +479,7 @@ namespace OpenPmsDental {
 			col=new GridColumn("Date Sent",widthColDateSent,HorizontalAlignment.Center);
 			col.SortingStrategy=GridSortingStrategy.DateParse;
 			gridSent.Columns.Add(col);
-			col=new GridColumn("MsgType",widthColMsg,HorizontalAlignment.Left);
+			col=new GridColumn("MsgType",widthColState,HorizontalAlignment.Left);
 			col.SortingStrategy=GridSortingStrategy.StringCompare;
 			gridSent.Columns.Add(col);
 			col=new GridColumn("MsgSource",widthColMsg,HorizontalAlignment.Left);
@@ -540,7 +541,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(listEmailsFiltered[i].ToAddress);
 				row.Cells.Add(listEmailsFiltered[i].Subject);
 				row.Cells.Add(listEmailsFiltered[i].MsgDateTime.ToShortDateString()+" "+listEmailsFiltered[i].MsgDateTime.ToShortTimeString());
-				row.Cells.Add(listEmailsFiltered[i].SentOrReceived.ToString());
+				row.Cells.Add(EmailMessages.GetStateText(listEmailsFiltered[i]));
 				row.Cells.Add(listEmailsFiltered[i].MsgType.GetDescription());
 				string strIsAutomated="";
 				if(listEmailsFiltered[i].IsAutomated) {

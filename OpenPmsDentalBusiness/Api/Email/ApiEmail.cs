@@ -165,6 +165,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			emailMessage.EmailMessageNum=emailMessageApi.EmailMessageNum??emailMessage.EmailMessageNum;
 			emailMessage.SentOrReceived=ParseEnum(emailMessageApi.SentOrReceived,emailMessage.SentOrReceived);
 			emailMessage.FailReason=emailMessageApi.FailReason??"";
+			emailMessage.IsSendInDoubt=emailMessageApi.IsSendInDoubt??false;
 			if(emailMessageApi.MsgDateTime!=null) {
 				emailMessage.MsgDateTime=PracticeClock.FromApi(emailMessageApi.MsgDateTime);
 			}
@@ -222,14 +223,15 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return emailMessage.EmailMessageNum;
 		}
 
-		///<summary>EmailMessages.Update: every field of a draft (updateEmailMessage, the ETag read first: the program saved over another computer's
-		///change before too), then the attachments when isAttachmentSyncNeeded (setEmailMessageAttachments). Of a message that was sent or received, or
-		///whose sending failed, only where it is hidden: the API refuses its text, addresses, state and attachments (422 message_not_editable), and the
-		///Email Inbox holds only the start of the text.</summary>
-		public static void UpdateMessage(DbEmailMessage emailMessage,bool isAttachmentSyncNeeded) {
+		///<summary>EmailMessages.Update: every field of a draft or of a message whose sending failed (updateEmailMessage, the ETag read first: the
+		///program saved over another computer's change before too), then the attachments when isAttachmentSyncNeeded (setEmailMessageAttachments). Of a
+		///message that was sent or received only where it is hidden: the API refuses its text, addresses, state and attachments (422
+		///message_not_editable). isOnlyHiding: nothing else was changed, so nothing else is sent; the Email Inbox holds only the start of the text.
+		///The text of a message that may have been sent is closed in its window too.</summary>
+		public static void UpdateMessage(DbEmailMessage emailMessage,bool isAttachmentSyncNeeded,bool isOnlyHiding=false) {
 			EmailApiClient emailApiClient=GetClient();
 			ApiResponse<EmailMessage> apiResponse=emailApiClient.GetMessage(emailMessage.EmailMessageNum);
-			if(emailMessage.SentOrReceived!=EmailSentOrReceived.Neither) {
+			if(isOnlyHiding || emailMessage.IsSendInDoubt || (emailMessage.SentOrReceived!=EmailSentOrReceived.Neither && emailMessage.SentOrReceived!=EmailSentOrReceived.SendFailed)) {
 				emailApiClient.UpdateMessage(emailMessage.EmailMessageNum,apiResponse.ETag,new EmailMessageUpdate { HideIn=ToHideIn(emailMessage.HideIn) });
 				return;
 			}
@@ -282,8 +284,11 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		///recorded onto emailMessage. Throws ApplicationException with the API's reason when the mail service refused it (the message is recorded
 		///SendFailed, as the program recorded it); EmailSendRefusedException for a refusal the windows answer (address not ready, opted out, do not
 		///contact); ODException when a picture of the message is not in the e-mail pictures (EmailPictures.Check; nothing sent or recorded); ApiException
-		///otherwise.</summary>
-		public static void Send(DbEmailMessage emailMessage,DbEmailAddress emailAddress,EmailPurpose emailPurpose,bool isSigned,bool isDirect) {
+		///otherwise. EmailSendInDoubtException when the message may have gone. funcConfirmSendAgain: asked when the message may have gone with an earlier
+		///send; ApiConfirmDeclinedException for a No. Without it, it isn't sent again (EmailSendInDoubtException).</summary>
+		public static void Send(DbEmailMessage emailMessage,DbEmailAddress emailAddress,EmailPurpose emailPurpose,bool isSigned,bool isDirect,
+			Func<bool>? funcConfirmSendAgain=null)
+		{
 			if(emailAddress==null || emailAddress.EmailAddressNum==0) {
 				throw new ApplicationException(Lans.g("EmailMessages","No e-mail address in e-mail setup was chosen to send from."));
 			}
@@ -292,15 +297,35 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			MoveUnallocatedAttaches(emailApiClient,emailMessage.Attachments);
 			EmailMessage emailMessageApi;
 			try {
-				emailMessageApi=emailApiClient.SendMessage(ToSend(emailMessage,emailAddress.EmailAddressNum,emailPurpose,isSigned,isDirect),NewKey());
+				emailMessageApi=SendAsking(emailApiClient,ToSend(emailMessage,emailAddress.EmailAddressNum,emailPurpose,isSigned,isDirect),funcConfirmSendAgain);
 			}
 			catch(ApiException ex) when(EmailSendRefusedException.IsRefusal(ex)) {
 				throw new EmailSendRefusedException(ex,emailAddress.EmailAddressNum,emailMessage.PatNum);
 			}
 			CopyRecorded(emailMessageApi,emailMessage);
+			if(emailMessage.IsSendInDoubt) {
+				throw new EmailSendInDoubtException();
+			}
 			if(emailMessage.SentOrReceived==EmailSentOrReceived.SendFailed) {
 				throw new ApplicationException(emailMessage.FailReason);
 			}
+		}
+
+		///<summary>Never sends a message again that may have gone unless the user says so.</summary>
+		private static EmailMessage SendAsking(EmailApiClient emailApiClient,EmailMessageSend emailMessageSend,Func<bool>? funcConfirmSendAgain) {
+			try {
+				return emailApiClient.SendMessage(emailMessageSend,NewKey());
+			}
+			catch(ApiException ex) when(ex.Code==SetupLists.SetupListCalls.CodeConfirmRequired && ex.ConfirmReason==EmailApiClient.ReasonSendInDoubt) {
+				if(funcConfirmSendAgain==null) {
+					throw new EmailSendInDoubtException();
+				}
+				if(!funcConfirmSendAgain()) {
+					throw new SetupLists.ApiConfirmDeclinedException(ex);
+				}
+			}
+			emailMessageSend.Confirm=new List<string> { EmailApiClient.ReasonSendInDoubt };
+			return emailApiClient.SendMessage(emailMessageSend,NewKey());//another request than the refused one: a key of its own
 		}
 
 		///<summary>The Inbox's download of one address (receiveEmailMessages).</summary>

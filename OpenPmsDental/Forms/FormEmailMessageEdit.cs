@@ -11,6 +11,10 @@ using Newtonsoft.Json;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Microsoft365;
+using ApiConfirmDeclinedException=OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using EmailApiClient=OpenPmsDentalBusiness.Api.Email.EmailApiClient;
+using EmailSendInDoubtException=OpenPmsDentalBusiness.Api.Email.EmailSendInDoubtException;
 
 namespace OpenPmsDental {
 	public partial class FormEmailMessageEdit : FormODBase {
@@ -32,6 +36,10 @@ namespace OpenPmsDental {
 		///<summary>A test answers in place of the message box about the pictures, and in place of the Edit HTML window.</summary>
 		public Func<string,MessageBoxButtons,DialogResult> FuncShowMessageOverride;
 		public Func<FormEmailEdit,DialogResult> FuncShowEditHtmlOverride;
+		///<summary>The text has the autograph already: it is the text of a message that may have been sent.</summary>
+		public bool HasAutograph;
+		///<summary>Sends the message again as it was sent from this window. Set once it may have been sent (EmailMessage.IsSendInDoubt); the window is closed for changes then.</summary>
+		private Action _actionSendAgain;
 		private long _clinicNum;
 		private Patient _patient;
 		///<summary>List of any "short URLs" that were originally found in the email body. When saving, we will allow these through, but the user will not be able to add other short URLs.</summary>
@@ -85,8 +93,25 @@ namespace OpenPmsDental {
 			ToolStripMenuItem menuItemCancel=new ToolStripMenuItem();
 			menuItemCancel.Text=Lan.g(this,"Cancel");
 			menuItemCancel.Click+=new EventHandler(this.butCancel_Click);
+			if(_emailMessage.IsSendInDoubt && !emailPreview.IsComposing) {//it may have been sent
+				ToolStripMenuItem menuItemNewMessage=new ToolStripMenuItem();
+				menuItemNewMessage.Text=Lan.g(this,"New Message");
+				menuItemNewMessage.Click+=(sender,e) => OpenNewMessage();
+				contextMenu=new ContextMenuStrip();
+				contextMenu.Items.Add(menuItemNewMessage);
+				if(_actionSendAgain!=null) {
+					ToolStripMenuItem menuItemSendAgain=new ToolStripMenuItem();
+					menuItemSendAgain.Text=Lan.g(this,"Send Again");
+					menuItemSendAgain.Click+=(sender,e) => _actionSendAgain();
+					contextMenu.Items.Add(menuItemSendAgain);
+				}
+				contextMenu.Items.Add(menuItemCancel);
+				odToolBarButton=new ODToolBarButton(menuItemNewMessage.Text,EnumIcons.Email,"",menuItemNewMessage);
+				odToolBarButton.Style=ODToolBarButtonStyle.DropDownButton;
+				odToolBarButton.ContextMenuStripDropDown=contextMenu;
+			}
 			//Add send buttons if we are composing
-			if(emailPreview.IsComposing) {
+			else if(emailPreview.IsComposing) {
 				contextMenu=GetSendMenu();
 				contextMenu.Items.Add(menuItemCancel);
 				//Setting the Tag to the first option in the list results in first option click event on click.
@@ -376,7 +401,7 @@ namespace OpenPmsDental {
 		///<summary>Sets the default autograph that shows in the message body. 
 		///The default autograph is determined to be the first autograph with an email that matches the email address of the sender.</summary>
 		private void SetDefaultAutograph() {
-			if(!emailPreview.IsComposing || !IsNew) {
+			if(!emailPreview.IsComposing || !IsNew || HasAutograph) {
 				return;
 			}
 			EmailAutograph emailAutograph=FindDefaultEmailAutograph();
@@ -516,12 +541,12 @@ namespace OpenPmsDental {
 				if(_emailMessage.PatNum!=0 && !_isDeleteAllowed) {
 					if(MsgBox.Show(this, MsgBoxButtons.YesNo,"Hide this email from the inbox?")) {
 						//Forward compatible if we add new HideInFlags.
-						HideInFlags hideInFlagsOld=_emailMessage.HideIn;
+						EmailMessage emailMessageOld=_emailMessage.Copy();
 						_emailMessage.HideIn=(HideInFlags)Enum.GetValues(typeof(HideInFlags)).OfType<HideInFlags>()
 							.Where(x => !x.In(HideInFlags.None,HideInFlags.AccountCommLog,HideInFlags.AccountProgNotes,HideInFlags.ChartProgNotes)).ToList()
 							.Sum(x=>(int)x); 
-						if(!EmailSaveL.TrySave(this,() => EmailMessages.Update(_emailMessage))) {
-							_emailMessage.HideIn=hideInFlagsOld;
+						if(!EmailSaveL.TrySave(this,() => EmailMessages.Update(_emailMessage,emailMessageOld))) {
+							_emailMessage.HideIn=emailMessageOld.HideIn;
 							return;
 						}
 						DidEmailChange=true;
@@ -551,14 +576,8 @@ namespace OpenPmsDental {
 		}		
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(emailPreview.IsComposing && _emailMessage.SentOrReceived==EmailSentOrReceived.SendFailed
-				&& OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.Email))//Send in this window failed: it is recorded as it was then
-			{
-				MsgBox.Show(this,"This message is stored as it was when sending failed. Changes made since then are stored only when it is sent again.");
-				return;
-			}
 			//Of a message that was sent or received, where it is hidden.
-			if(!EmailSaveL.TrySave(this,SaveMsg)) {
+			if(!TrySave(SaveMsg)) {
 				return;
 			}
 			DialogResult=DialogResult.OK;
@@ -711,7 +730,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			bool isSaved=EmailSaveL.TrySave(this,() => {
+			bool isSaved=TrySave(() => {
 				if(EmailMessages.GetReceiverUntrustedCount(emailPreview.ToAddress) >= 0) {//Not trusted yet.
 					EmailMessages.TryAddTrustDirect(emailPreview.ToAddress);
 				}
@@ -723,7 +742,11 @@ namespace OpenPmsDental {
 			EmailSentOrReceived emailMessageOld=_emailMessage.SentOrReceived;
 			_emailMessage.SentOrReceived=EmailSentOrReceived.SentDirect;
 			try {
-				EmailMessages.SendEmail(_emailMessage,emailAddressFrom,useDirect:true);
+				EmailMessages.SendEmail(_emailMessage,emailAddressFrom,EmailPurpose.Individual,useDirect:true,funcConfirmSendAgain:AskSendAgain);
+			}
+			catch(Exception ex) when(IsAboutSendInDoubt(ex)) {
+				ShowSendInDoubt(ex,() => SendAgain(emailAddressFrom,isSigned:false,useDirect:true));
+				return;
 			}
 			catch(Exception ex) {
 				if(_emailMessage.SentOrReceived==EmailSentOrReceived.SentDirect) {
@@ -762,9 +785,109 @@ namespace OpenPmsDental {
 				+string.Join(", ",listNotFound)+"\r\n\r\n"+Lan.g(this,"Send the message anyway?"),MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 
-		private DialogResult ShowMessage(string text,MessageBoxButtons messageBoxButtons) {
-			return FuncShowMessageOverride!=null ? FuncShowMessageOverride(text,messageBoxButtons) : MessageBox.Show(this,text,"",messageBoxButtons);
+		private DialogResult ShowMessage(string text,MessageBoxButtons messageBoxButtons,MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1) {
+			return FuncShowMessageOverride!=null ? FuncShowMessageOverride(text,messageBoxButtons)
+				: MessageBox.Show(this,text,"",messageBoxButtons,MessageBoxIcon.None,messageBoxDefaultButton);
 		}
+
+		#region A message that may have been sent
+		///<summary>EmailSaveL.TrySave. The OpenPMS API refuses another text for a message that may have been sent (the program got no answer to an earlier Send): a new message with it is
+		///offered then, and the window stays open with what was typed.</summary>
+		private bool TrySave(Action actionSave) {
+			bool isSendInDoubt=false;
+			bool isSaved=EmailSaveL.TrySave(this,() => {
+				try {
+					actionSave();
+				}
+				catch(ApiException ex) when(ex.Code==EmailApiClient.CodeSendInDoubt) {
+					isSendInDoubt=true;
+				}
+			});
+			if(isSendInDoubt) {
+				OfferNewMessage();
+				return false;
+			}
+			return isSaved;
+		}
+
+		private static bool IsAboutSendInDoubt(Exception ex) {
+			return ex is EmailSendInDoubtException || ex is ApiConfirmDeclinedException || (ex is ApiException apiException && apiException.Code==EmailApiClient.CodeSendInDoubt);
+		}
+
+		///<summary>After a Send that may have sent the message: says so, closes the text for changes, and offers a new message and, with a question, to send this one again. A No to that
+		///question says nothing more.</summary>
+		private void ShowSendInDoubt(Exception ex,Action actionSendAgain) {
+			Cursor=Cursors.Default;
+			toolBarSend.Enabled=true;
+			_emailMessage.SentOrReceived=EmailSentOrReceived.SendFailed;
+			if(ex is ApiException apiException && apiException.Code==EmailApiClient.CodeSendInDoubt) {
+				OfferNewMessage();
+				return;
+			}
+			_emailMessage.IsSendInDoubt=true;
+			_actionSendAgain=actionSendAgain;
+			DidEmailChange=true;
+			RefreshAll();
+			if(ex is EmailSendInDoubtException) {
+				ShowMessage(ex.Message,MessageBoxButtons.OK);
+			}
+		}
+
+		private bool AskSendAgain() {
+			Cursor=Cursors.Default;
+			return ShowMessage(new EmailSendInDoubtException().Message+"\r\n\r\n"+Lan.g(this,"Send it again now?"),MessageBoxButtons.YesNo,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+		}
+
+		private void SendAgain(EmailAddress emailAddress,bool isSigned,bool useDirect) {
+			toolBarSend.Enabled=false;
+			Cursor=Cursors.WaitCursor;
+			try {
+				EmailMessages.SendEmail(_emailMessage,emailAddress,EmailPurpose.Individual,isSigned:isSigned,useDirect:useDirect,funcConfirmSendAgain:AskSendAgain);
+			}
+			catch(ApiConfirmDeclinedException) {
+				return;
+			}
+			catch(EmailSendInDoubtException ex) {
+				Cursor=Cursors.Default;
+				ShowMessage(ex.Message,MessageBoxButtons.OK);
+				return;
+			}
+			catch(Exception ex) {
+				Cursor=Cursors.Default;
+				FriendlyException.Show(Lan.g(this,"Failed to send email.")+"\r\n"+Lan.g(this,"Click Details to see the error message from the Email Client."),ex);
+				return;
+			}
+			finally {
+				Cursor=Cursors.Default;
+				toolBarSend.Enabled=true;
+			}
+			DidEmailChange=true;
+			MsgBox.Show(this,"Sent");
+			DialogResult=DialogResult.OK;
+			Close();//this form can be opened modelessly.
+		}
+
+		private void OfferNewMessage() {
+			if(ShowMessage(Lan.g(this,"This message may have been sent, to some or all of its recipients, so it can't be changed any more.")+"\r\n\r\n"
+				+Lan.g(this,"Open a new message with your changes?"),MessageBoxButtons.YesNo)==DialogResult.Yes)
+			{
+				OpenNewMessage();
+			}
+		}
+
+		///<summary>With the text, the addresses and the files of this one. This window closes once the new message is sent or saved.</summary>
+		private void OpenNewMessage() {
+			using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(EmailMessages.CreateFromSendInDoubt(_emailMessage),emailPreview.EmailAddressPreview);
+			formEmailMessageEdit.IsNew=true;
+			formEmailMessageEdit.HasAutograph=true;
+			formEmailMessageEdit.ShowDialog();
+			if(formEmailMessageEdit.DialogResult==DialogResult.OK) {
+				DidEmailChange=true;
+				DialogResult=DialogResult.OK;
+				Close();//this form can be opened modelessly.
+			}
+		}
+		#endregion A message that may have been sent
 
 		///<summary>Returns true if all of the inline images exist. Returns false otherwise. If the body text isRawHtml then will just return true and not check.</summary>
 		private bool HasValidInlineAttachments(string bodyText,bool isRawHtml) {
@@ -898,16 +1021,21 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			if(!EmailSaveL.TrySave(this,SaveMsg)) {
+			if(!TrySave(SaveMsg)) {
 				toolBarSend.Enabled=true;
 				return;
 			}
+			bool isSigned=emailPreview.IsSigned;
 			EmailSentOrReceived emailSentOrReceivedOld=_emailMessage.SentOrReceived;
 			_emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 			try{
 				//By this point, we are confident we have selected the correct EmailAddress object. Signed with the address's own certificate, which
 				//the OpenPMS API keeps (Sign).
-				EmailMessages.SendEmail(_emailMessage,emailAddress,EmailPurpose.Individual,isSigned:emailPreview.IsSigned);
+				EmailMessages.SendEmail(_emailMessage,emailAddress,EmailPurpose.Individual,isSigned:isSigned,funcConfirmSendAgain:AskSendAgain);
+			}
+			catch(Exception ex) when(IsAboutSendInDoubt(ex)) {
+				ShowSendInDoubt(ex,() => SendAgain(emailAddress,isSigned,useDirect:false));
+				return;
 			}
 			catch(OpenPmsDentalBusiness.Api.Email.EmailSendRefusedException ex) when(ex.IsAddressNotReady) {
 				//The mailbox has to sign in again (revoked, expired, password reset) or its password be typed again. Nothing was sent or recorded, so

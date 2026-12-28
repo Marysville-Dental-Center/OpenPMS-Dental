@@ -63,7 +63,7 @@ namespace LibraryUpdateTests {
 			string textMessage=Read(@"OpenPmsDental\Forms\FormEmailMessageEdit.cs");
 			StringAssert.Contains(textMessage,"menuItemSendDirect.Text=Lan.g(this,\"Direct Messaging\");");
 			StringAssert.Contains(textMessage,"private void butDirectMessage_Click(object sender,EventArgs e) {");
-			StringAssert.Contains(textMessage,"EmailMessages.SendEmail(_emailMessage,emailAddressFrom,useDirect:true);");
+			StringAssert.Contains(textMessage,"EmailMessages.SendEmail(_emailMessage,emailAddressFrom,EmailPurpose.Individual,useDirect:true,funcConfirmSendAgain:AskSendAgain);");
 			Assert.IsTrue(Regex.IsMatch(textMessage,@"butDecrypt\.Visible=true"),"Decrypt shows for a ReceivedEncrypted message.");
 			StringAssert.Contains(Read(@"OpenPmsDentalBusiness\Data Interface\EmailMessages.cs"),"string strRawEmail=emailMessage.RawEmailIn;",
 				"Decrypt reads the raw message from RawEmailIn (OS-EMAIL: EmailMessages.DecryptReceived; the OpenPMS API's decryptEmailMessage).");

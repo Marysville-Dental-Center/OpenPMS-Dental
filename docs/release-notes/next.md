@@ -247,7 +247,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 ### E-mail
 
 - **Hiding an e-mail that was sent or received works again.** It ended with an error in the Email Inbox (the list of places to show it in, and Delete for a message of a patient) and in the message's window (Delete, and Save), and when the program was closed with such a message open.
-- An e-mail whose sending failed can be sent again from the same window. The second Send ended with an error.
+- An e-mail whose sending failed can be changed, saved and sent again from the same window. The second Send ended with an error, and Save kept the text as it was when sending failed.
+- **An e-mail that may have been sent is called that, not failed**, when the mail server took it without a clear end, or refused one of several recipients. Its window says so and
+  closes the text; New Message takes the text along, and Send Again asks first. Before, Send could send it twice.
+- The window of a sent or received e-mail: From can no longer be typed in, like the other addresses, and the names beside Username and Sent/Received are not cut below.
 - What the OpenPMS API refuses for an e-mail, or no answer from it, is said in the Email Inbox and in the message's window, which stays open. Without an answer the inbox opens too, with a question mark in the column Sig of signed messages.
 - **Deleting an e-mail asks for a permission of its own, Email Delete** (Setup, Users and Security, Security, under Main Toolbar, after Email Send). The update gives it to
   every user group, so nothing changes until an administrator takes it from a group. It is asked in the Email Inbox and in the message's own window, for messages that were

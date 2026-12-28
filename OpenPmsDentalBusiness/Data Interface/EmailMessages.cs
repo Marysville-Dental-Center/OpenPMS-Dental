@@ -338,14 +338,17 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>If isAttachmentSyncNeeded is true, then it will automatically sync attachments.  Otherwise, attachments will not be modified.
-		///The Patient Portal will pass in an object with an empty attachment list, but that does not mean that the attachments should be deleted.</summary>
+		///The Patient Portal will pass in an object with an empty attachment list, but that does not mean that the attachments should be deleted.
+		///emailMessageOld: only what differs from it is stored. The Email Inbox gives it, as its messages have only the start of the text.</summary>
 		public static void Update(EmailMessage emailMessage,EmailMessage emailMessageOld=null,bool isAttachmentSyncNeeded=true) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailMessage,emailMessageOld,isAttachmentSyncNeeded);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				Api.Email.ApiEmail.UpdateMessage(emailMessage,isAttachmentSyncNeeded);//OS-EMAIL: every field, as Crud's Update without the old copy.
+				bool isOnlyHiding=emailMessageOld!=null && typeof(EmailMessage).GetFields().Where(x => x.Name!=nameof(EmailMessage.HideIn) && (x.FieldType.IsValueType || x.FieldType==typeof(string)))
+					.All(x => Equals(x.GetValue(emailMessage),x.GetValue(emailMessageOld)));
+				Api.Email.ApiEmail.UpdateMessage(emailMessage,isAttachmentSyncNeeded,isOnlyHiding);//OS-EMAIL: every field, as Crud's Update without the old copy.
 				return;
 			}
 			if(emailMessageOld==null) {
@@ -603,11 +606,14 @@ namespace OpenPmsDentalBusiness {
 		///statements, the recurring charges' failure e-mail), signed with the address's certificate the API keeps when isSigned, or Direct. Throws
 		///ApplicationException with the reason when the mail service refused it (recorded SendFailed), Api.Email.EmailSendRefusedException when the
 		///address is not ready or the patient is skipped for the purpose (nothing sent or recorded), ApiException when the API refused or is down.
+		///Api.Email.EmailSendInDoubtException when the message may have gone. funcConfirmSendAgain: asked before a message that may have gone is sent again.
 		///Without the e-mail area routed (the direct mode the tests use) it is SendEmail, signed with this computer's certificate; the purpose unused.</summary>
-		public static void SendEmail(EmailMessage emailMessage,EmailAddress emailAddressSender,EmailPurpose emailPurpose,bool isSigned=false,bool useDirect=false) {
+		public static void SendEmail(EmailMessage emailMessage,EmailAddress emailAddressSender,EmailPurpose emailPurpose,bool isSigned=false,bool useDirect=false,
+			Func<bool> funcConfirmSendAgain=null)
+		{
 			Meth.NoCheckMiddleTierRole();
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				Api.Email.ApiEmail.Send(emailMessage,emailAddressSender,emailPurpose,isSigned,useDirect);
+				Api.Email.ApiEmail.Send(emailMessage,emailAddressSender,emailPurpose,isSigned,useDirect,funcConfirmSendAgain);
 				return;
 			}
 			SendEmail(emailMessage,emailAddressSender,isSigned ? GetCertFromPrivateStore(emailAddressSender.EmailUsername) : null,useDirect);
@@ -3530,6 +3536,29 @@ namespace OpenPmsDentalBusiness {
 				//All other addresses
 				emailMessageReply.CcAddress+=","+temp[i];
 			}
+		}
+
+		///<summary>What the state of the message is called in a list and in its window.</summary>
+		public static string GetStateText(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			return emailMessage.IsSendInDoubt ? Lans.g("EmailMessages","May have been sent") : emailMessage.SentOrReceived.ToString();
+		}
+
+		///<summary>A new message with the text, the addresses and the files of one that may have been sent, which can't be changed any more.</summary>
+		public static EmailMessage CreateFromSendInDoubt(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			EmailMessage emailMessageNew=emailMessage.Copy();
+			emailMessageNew.EmailMessageNum=0;
+			emailMessageNew.SentOrReceived=EmailSentOrReceived.Neither;
+			emailMessageNew.FailReason="";
+			emailMessageNew.IsSendInDoubt=false;
+			emailMessageNew.HideIn=HideInFlags.None;
+			emailMessageNew.Attachments.RemoveAll(x => string.Equals(x.DisplayedFileName,"smime.p7s",StringComparison.OrdinalIgnoreCase));//the signature of the other message
+			emailMessageNew.Attachments.ForEach(x => {
+				x.EmailAttachNum=0;
+				x.EmailMessageNum=0;
+			});
+			return emailMessageNew;
 		}
 
 		public static EmailMessage CreateForward(EmailMessage emailMessageReceived,EmailAddress emailAddress) {

@@ -260,12 +260,14 @@ namespace OpenPmsDental {
 			_listImageParts=null;
 			_listAppParts=null;
 			textBodyText.Text=_emailMessage.BodyText;
-			textSentOrReceived.Text=_emailMessage.SentOrReceived.ToString();
+			textSentOrReceived.AutoSize=true;//as high as its line of text: the lower edge of letters such as y was cut
+			textSentOrReceived.Text=EmailMessages.GetStateText(_emailMessage);
 			textFromAddress.Text=_emailMessage.FromAddress;
 			textToAddress.Text=_emailMessage.ToAddress;
 			textCcAddress.Text=_emailMessage.CcAddress;
 			textBccAddress.Text=_emailMessage.BccAddress; //if you send an email to yourself, you'll be able to see everyone in the bcc field.
 			textSubject.Text=_emailMessage.Subject;
+			textUserName.AutoSize=true;
 			textUserName.Text=(Userods.GetName(_emailMessage.UserNum));//Blank if 0.
 			bool isReceived=EmailMessages.IsReceived(_emailMessage.SentOrReceived);
 			lableUserName.Visible=!isReceived;
@@ -704,7 +706,7 @@ namespace OpenPmsDental {
 			textSignedBy.Visible=false;
 			textSignedBy.Text="";
 			butSig.Visible=false;
-			if(!_isSecureEmailReply) {
+			if(!_isSecureEmailReply && _isComposing) {
 				textFromAddress.ReadOnly=false;
 			}
 			if(certSig!=null) {

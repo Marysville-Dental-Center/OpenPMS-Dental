@@ -72,7 +72,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return new DbEmailMessage { EmailMessageNum=emailMessage.EmailMessageNum??0,PatNum=emailMessage.PatNum??0,PatNumSubj=emailMessage.PatNumSubj??0,AptNum=emailMessage.AptNum??0,
 				UserNum=emailMessage.UserNum??0,FromAddress=emailMessage.FromAddress??"",ToAddress=emailMessage.ToAddress??"",CcAddress=emailMessage.CcAddress??"",BccAddress=emailMessage.BccAddress??"",
 				RecipientAddress=emailMessage.RecipientAddress??"",Subject=emailMessage.Subject??"",BodyText=emailMessage.BodyText??"",RawEmailIn=emailMessage.RawEmailIn??"",
-				FailReason=emailMessage.FailReason??"",MsgDateTime=PracticeClock.FromApi(emailMessage.MsgDateTime),SecDateTEntry=PracticeClock.FromApi(emailMessage.SecDateTEntry),SecDateTEdit=PracticeClock.FromApi(emailMessage.SecDateTEdit),
+				FailReason=emailMessage.FailReason??"",IsSendInDoubt=emailMessage.IsSendInDoubt??false,MsgDateTime=PracticeClock.FromApi(emailMessage.MsgDateTime),SecDateTEntry=PracticeClock.FromApi(emailMessage.SecDateTEntry),SecDateTEdit=PracticeClock.FromApi(emailMessage.SecDateTEdit),
 				SentOrReceived=ApiEmail.ParseEnum(emailMessage.SentOrReceived,EmailSentOrReceived.Neither),HideIn=ApiEmail.FromHideIn(emailMessage.HideIn),
 				MsgType=ApiEmail.ParseEnum(emailMessage.MsgType,EmailMessageSource.Undefined),HtmlType=ApiEmail.ParseEnum(emailMessage.HtmlType,EmailType.Regular),
 				Attachments=new List<DbEmailAttach>() };

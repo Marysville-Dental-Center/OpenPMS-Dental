@@ -72,6 +72,10 @@ namespace OpenPmsDentalBusiness {
 		///need to be downloaded from the cloud.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool AreImagesDownloaded;
+		///<summary>Not a database column.  With SendFailed: the mail server may have taken the message, for some or all of its recipients. Only the OpenPMS API
+		///tells it; false without it. Its text can't be changed any more, and it is sent again only when the user says so.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsSendInDoubt;
 		///<summary>Timestamp automatically generated and user not allowed to change.  The actual date of entry.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateTEntry)]
 		public DateTime SecDateTEntry;

@@ -23,6 +23,9 @@ A difference that stays. `tests/ApiTrialTests/Allowed/Email.tsv` names these row
 | 11 | Two people save the same message, or one sends or deletes it while the other saves it (`updateEmailMessage`, `sendEmailMessage`, `deleteEmailMessage`) | Both were done, in whichever order, also when a draft had been sent or deleted in between | The second save is refused, and the person is told; nothing of it is written, and nothing is sent twice | DECISION (lead; as [SERVED 30](MA-ROUTE-SERVED.md#parity)) |
 | 12 | The connection ends after the whole message and before the mail server's answer (`sendEmailMessage`) | `emailmessage.FailReason` was the exception with its stack | "The mail service did not confirm the message; it may have been sent." | DECISION (lead) |
 | 13 | An old message without a type is saved (`updateEmailMessage`) | `emailmessage.MsgType`, which was empty, became "Undefined" | It stays empty. Both are read alike | DECISION (lead) |
+| 14 | The mail server may have taken a message: the end of the sending isn't known, or one recipient was refused after another was taken (`sendEmailMessage`) | It stood there as failed, and could be changed and sent again, so that it could go twice | It "May have been sent" (`IsSendInDoubt`). Its text is closed, New Message takes the text along, and Send Again asks first | BUG |
+
+A message whose sending failed without such a doubt can be changed and saved, as before; it stays one that failed until it is sent.
 
 The practice's layout around a message to a patient (the owner's decision of 2026-12-14) and the kind of an attached file, which the program always called unknown, are no rows here: the comparison
 takes them away, when the layout says all that the message says.
@@ -31,7 +34,6 @@ takes them away, when the layout says all that the message says.
 
 - **An attachment recorded with a backslash in its name** (`Out\...`, as the program always stored it) is deleted and recorded again under a new number when the draft is saved, though nothing changed (`setEmailMessageAttachments`).
 - **The signing certificate's name in the message's window** (`listEmailAddressCertificates`) is shown only to who may change the setup.
-- **Save after a failed Send**: the window does not store the changed text ("This message is stored as it was when sending failed"). The program did.
 
 ## Not run
 
