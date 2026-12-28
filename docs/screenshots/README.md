@@ -186,6 +186,7 @@ changes with the day it is drawn.
 
 `howto-card-transactions.png`, `howto-card-transaction-settle.png` and `howto-unfinished-save-settle.png` are the pictures of `FitGallery` at 100% of Card Transactions (state `cards-settle`) and of its Settle (states
 `cardsettle-notknown` and `cardsettle-save`); `howto-windows-accounts.png` is that of Windows Accounts (state `winaccounts-list`, `WindowsAccountsGallery`); `howto-charges-not-finished.png` is Charges Not Finished (state `chargerun-stopped`, `ChargeRunGallery`). The first three are filled by `CardTransactionsGallery`.
+`howto-schedule-copy.png` is that of Schedule Copy (state `schedulecopy-list`, `ScheduleCopyGallery`).
 
 The pictures are lossless PNGs, each under 400 KB. Before a picture is committed, someone looks at it: fictional names only, no real
 person, practice, path or host, nothing blank or cut off.

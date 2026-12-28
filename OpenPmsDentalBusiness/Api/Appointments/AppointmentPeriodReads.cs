@@ -27,6 +27,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>With Appointments only.</summary>
 		VerifyInsurance=64,
 		WaitingRoom=128,
+		///<summary>The active allergies and problems of the patients, for the copy of the schedule (ScheduleCopyKeeper). An API without the part refuses it.</summary>
+		MedicalAlerts=256,
 	}
 
 	///<summary>One question for some days of the schedule. Two are equal when they ask the same.</summary>
@@ -167,7 +169,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public AppointmentPeriodData(AppointmentPeriodQuestion appointmentPeriodQuestion,JsonObject jsonObject):this(appointmentPeriodQuestion,ReadParts(jsonObject),jsonObject) {
 		}
 
-		private static AppointmentPeriod ReadParts(JsonObject jsonObject) {
+		internal static AppointmentPeriod ReadParts(JsonObject jsonObject) {
 			try {
 				return jsonObject.Deserialize<AppointmentPeriod>(ApiJson.Options)!;
 			}

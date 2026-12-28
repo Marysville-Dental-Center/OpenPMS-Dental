@@ -91,6 +91,7 @@ namespace OpenPmsDental {
 			this.Focus();//Attempted fix, customers had issue with UI not defaulting focus to this form on startup.
 			textSelectOnLoad.Select();//Give focus to appropriate text box.
 			Plugins.HookAddCode(this,"FormLogOn.Load_end",_isSimpleSwitch);
+			OfferScheduleCopy();
 			if(_doClearCaches) {
 				Cache.ClearCaches();//Clear all caches, as requested by the calling method
 			}

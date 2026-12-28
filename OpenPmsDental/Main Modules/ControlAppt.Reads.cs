@@ -159,8 +159,8 @@ namespace OpenPmsDental {
 
 		private void PeriodStateChanged(ScreenLoadState screenLoadState,Exception? exception) {
 			string text="";
+			_exceptionPeriod=exception;
 			if(screenLoadState==ScreenLoadState.Failed) {
-				//The one place for a copy of the schedule, when this computer keeps one: it is shown here instead of this text.
 				string reason=exception is ApiException apiException ? apiException.Message : Lan.g(this,"The answer of the OpenPMS API cannot be used.");
 				text=Lan.g(this,"The schedule cannot be shown now.")+"\r\n"+reason+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The schedule shows here by itself as soon as it is there.");
 			}
@@ -173,6 +173,7 @@ namespace OpenPmsDental {
 			if(screenLoadNoticeKind==ScreenLoadNoticeKind.Loading || screenLoadNoticeKind==ScreenLoadNoticeKind.Failed) {
 				PeriodClearSides();//the numbers and hours of other days do not stay beside the text
 			}
+			ScheduleCopyOffer(screenLoadNoticeKind,text);
 		}
 
 		///<summary>Nothing of any day: before the first answer, and when somebody else has signed in.</summary>

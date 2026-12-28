@@ -45,6 +45,8 @@ namespace OpenPmsDental {
 			this.textFilterName = new System.Windows.Forms.TextBox();
 			this.labelSwipeBadge = new System.Windows.Forms.Label();
 			this.checkUseDomainLogin = new OpenPmsDental.UI.CheckBox();
+			this.labelScheduleCopy = new System.Windows.Forms.Label();
+			this.butScheduleCopy = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			// 
 			// butOK
@@ -146,10 +148,31 @@ namespace OpenPmsDental {
 			this.checkUseDomainLogin.Visible = false;
 			this.checkUseDomainLogin.CheckedChanged += new System.EventHandler(this.checkUseDomainLogin_CheckedChanged);
 			//
+			// labelScheduleCopy
+			//
+			this.labelScheduleCopy.Location = new System.Drawing.Point(251, 138);
+			this.labelScheduleCopy.Name = "labelScheduleCopy";
+			this.labelScheduleCopy.Size = new System.Drawing.Size(273, 50);
+			this.labelScheduleCopy.TabIndex = 30;
+			this.labelScheduleCopy.Text = "Open PMS cannot reach its server now. This computer has a copy of your schedule, for reading only.";
+			this.labelScheduleCopy.Visible = false;
+			//
+			// butScheduleCopy
+			//
+			this.butScheduleCopy.Location = new System.Drawing.Point(251, 194);
+			this.butScheduleCopy.Name = "butScheduleCopy";
+			this.butScheduleCopy.Size = new System.Drawing.Size(273, 26);
+			this.butScheduleCopy.TabIndex = 31;
+			this.butScheduleCopy.Text = "Show the Copy";
+			this.butScheduleCopy.Visible = false;
+			this.butScheduleCopy.Click += new System.EventHandler(this.butScheduleCopy_Click);
+			//
 			// FormLogOn
 			//
 			this.AcceptButton = this.butOK;
 			this.ClientSize = new System.Drawing.Size(532, 397);
+			this.Controls.Add(this.butScheduleCopy);
+			this.Controls.Add(this.labelScheduleCopy);
 			this.Controls.Add(this.checkUseDomainLogin);
 			this.Controls.Add(this.labelSwipeBadge);
 			this.Controls.Add(this.textFilterName);
@@ -183,5 +206,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.TextBox textFilterName;
 		private System.Windows.Forms.Label labelSwipeBadge;
 		private OpenPmsDental.UI.CheckBox checkUseDomainLogin;
+		private System.Windows.Forms.Label labelScheduleCopy;
+		private OpenPmsDental.UI.Button butScheduleCopy;
 	}
 }

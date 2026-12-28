@@ -204,6 +204,7 @@ namespace UiRefreshTests {
 							ProcedureAttachmentsGallery.Prepare(root,window,state);//CH-AUTO-3: Attachments for the Claim with fictional procedures and pictures (states pa-*)
 							CardTransactionsGallery.Prepare(root,window,state);//MA-ROUTE-LEDGER: Card Transactions and its Settle with fictional transactions (states cards-*, cardsettle-*)
 							WindowsAccountsGallery.Prepare(root,window,state);//SIGNIN-1: Security's Windows Accounts with fictional users and accounts (states winaccounts-*)
+							ScheduleCopyGallery.Prepare(root,window,state);//the schedule copy: its list, the log-on window and the settings (states schedulecopy-*)
 							ChargeRunGallery.Prepare(root,window,state);//MA-ROUTE-LEDGER: Charges Not Finished with fictional patients (states chargerun-*)
 							SeatDateGallery.Prepare(root,window,state);//SEAT-DATE-2: Edit Claim's seat strip and Claims to Send's Waiting for Seat (states seat*)
 							PayerFreqGallery.Prepare(root,window,state);//PAYER-FREQ: Edit Appointment's Read Payer History, the Alerts window's two opens, the Treatment Plan rows' reasons (states payerfreq-*)
@@ -794,6 +795,9 @@ namespace UiRefreshTests {
 				return root;
 			}
 			if(WindowsAccountsGallery.IsState(window,state)) {
+				return root;
+			}
+			if(ScheduleCopyGallery.IsState(window,state)) {
 				return root;
 			}
 			if(ChargeRunGallery.IsState(window,state)) {

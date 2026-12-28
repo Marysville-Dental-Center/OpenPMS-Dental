@@ -1,41 +1,58 @@
 # Schedule copy: the day's schedule while the OpenPMS API is away
 
-Status (2026-12-28): **design, not built.** What was decided (owner, 2026-12-27, "Schedule copy"): when the API is away, each computer has a locked copy, for reading only, of the schedule of today and the next working day, with phone numbers and medical alerts.
-It is the first row of [api-reads.md, section 6](api-reads.md#6-when-the-api-is-away); where the two differ, this document holds. It comes with the release that moves the program's reads to the API, and is switched off until then.
+Status (2026-12-28): **built, switched off** with the reading of the schedule through the API ([READS-S2](../port-notes/READS-S2.md)); it comes with the release that turns that on. What was decided (owner, 2026-12-27, "Schedule copy"): when the API is away, each computer has a locked copy, for
+reading only, of the schedule of today and the next working day, with phone numbers and medical alerts. It is the first row of [api-reads.md, section 6](api-reads.md#6-when-the-api-is-away); where the two differ, this document holds. For staff: [the schedule while the server does not answer](../how-to/schedule-copy.md).
 
 ## 1. What is kept
 
-Two days: today, and the next day on which the practice is open. That is the first day after today with an appointment or with hours of a provider, at most 14 days ahead; a closed day between is left out.
+Two days: today, and the next day on which the practice is open. That is the first day after today with an appointment or with hours of a provider that is no holiday of the practice, at most 14 days ahead; a closed day between is left out. A practice with nothing in those 14 days has a copy of one day.
 
 | For each appointment | Not kept |
 |---|---|
 | time and length, operatory, provider and hygienist, status and confirmation | Social Security number, address, e-mail |
 | patient: name, number, birth date, phone numbers | insurance, amounts, balances |
 | procedures, the appointment's note | the chart, X-rays, forms |
-| medical alerts: problems, allergies and the medical note marked for the schedule, as its bubble shows them, and premedication | patient notes beyond that |
+| medical: active allergies with their reactions, active problems, the urgent medical note, premedication | patient notes beyond that |
 
-- **As the user may see it.** The copy is the API's answer for the user who is signed in: a birth date that is masked for them is masked in the copy, and appointments of clinics that they may not see are not in it.
-- **As the operation names them.** `getAppointmentPeriod` answers all of this for both days in one call, so nothing new is needed in the API but one thing: reading for the copy is asked by the program itself (`Openpms-Background`), and is no opening of a patient's record.
+- **As the user may see it.** The copy is the API's answer for the user who is signed in: a birth date that is masked for them is masked in the copy.
+- **Every operatory that they may see,** whatever view and clinic is on the screen. The question says so with the view "none" (`ApptViewNum` 0: every operatory that is not hidden); without a view or operatories the API would answer with no appointments. For a user who is limited to clinics it names the operatories of
+  their clinics and those of no clinic, 500 in a question at most, and nothing of another operatory is kept.
+- **One operation.** `getAppointmentPeriod` answers all of this, the allergies and problems in its part `MedicalAlerts`. Reading for the copy is asked by the program itself (`Openpms-Background`), and is no opening of a patient's record.
+
+**What the list says of allergies and problems.** Nothing may be read as "no allergies" that does not mean it. For each of the two lists:
+
+| The API says | The copy says |
+|---|---|
+| Listed | the entries, an allergy with its reaction; an entry whose definition is gone: "unknown entry, see the chart" |
+| None | "None": the chart says so. An active entry beside it is listed instead |
+| NoneActive | "None active": there were some, all resolved or inactive |
+| NotEntered | "Not entered": nobody ever entered anything |
+| not shown to this user (neither the Chart nor the Family Module) | "Allergies and problems: not shown to you" |
+| a word that this version does not know | "see the chart" |
+
+An API that does not have the part yet is asked without it. Then the copy says "Problem or allergy on file" where the schedule's mark is set, nothing for everybody else, and under the list: "This copy does not name allergies and problems. An empty field under Medical does not mean that there are none: ask the patient."
 
 ## 2. How it is protected
 
 - **Windows encrypts it for the Windows user** (the Data Protection API, scope of the current user), in the program's data folder of that Windows user. Another Windows user of the computer cannot read it, nor can another computer. This is narrower than section 6 said (for the computer), because the copy has patients in it.
-- **What that does not do:** a program that runs as the same Windows user can read it, as it can read the screen. Two people who share one Windows sign-in share the copy. A practice that does not want that turns the copy off on that computer.
-- **Shown only to the user of Open PMS it was made for.** The copy says for whom it was made, and by which practice. While the API is away nobody can sign in, so it opens for
+- **What that does not do:** a program that runs as the same Windows user can read it, as it can read the screen. Two people who share one Windows sign-in share the file. A practice that does not want that turns the copy off on that computer.
+- **Shown only to the user of Open PMS it was made for.** The copy has the user and the practice in it. While the API is away nobody can sign in, so it opens for
   1. the user who is signed in to the program at that moment, when it is theirs;
-  2. in the log-on window, the Windows user, when their Windows account is the one linked to that user of Open PMS (8.3 of the reads' design).
-- **Somebody else** gets "The copy on this computer was made for another user", without the name.
+  2. in the log-on window, the Windows user, when their Windows account was the one linked to that user of Open PMS when the copy was made (the rule by which the program signs somebody in at its start; the domain need not answer later).
+- **Everybody else** is shown nothing: no button, and no word that there is a copy.
 - **No name and no number in the log,** and none in the file's name.
 
 ## 3. When it is written, and when it is thrown away
 
 | | When |
 |---|---|
-| **Written** | after signing in; then every 15 minutes while the program runs and the API answers; and before the program closes itself when nobody is there. Only when something changed (`304` leaves the file, and only its time is new) |
-| **Not written** | while the API does not answer: the last copy stays, with its time |
-| **Thrown away** | at the end of the later of its two days, at the next start or by the running program, whichever is first; when another user signs in on the same Windows account; when the right to the schedule is taken away; when the setting is turned off; when the file is damaged, or of another practice or another version of its form |
+| **Written** | after signing in, in the background, once the first screen is drawn and 20 seconds have passed; then every 15 minutes while the program runs and the API answers; at once when a new day begins. Nothing changed (`304`): only its time is new |
+| **Not written** | while the API does not answer: the last copy stays, with its time, and the API is asked again every 2 minutes |
+| **Thrown away** | at the end of its last day, at the next start or by the running program, whichever is first; when another user signs in to Open PMS under the same Windows account; when the right to the schedule is taken away; when the setting is turned off; when the file is damaged, or of another practice or another version of its form |
 
-Written whole or not at all: to a second file first, which then takes the place of the old one. The file is not in backups of the server, as it is on the workstation.
+- Written whole or not at all: to a second file first, which then takes the place of the old one. The file is not in backups of the server, as it is on the workstation.
+- With two programs open under one Windows account, the one whose user signed in last keeps the file, and an older copy is never written over a newer one.
+- Cost: one question for today and the next open day each time. Only the first copy after signing in may take up to three, of 7 days each, when the practice is closed for longer.
 
 ## 4. What the screen says
 
@@ -45,13 +62,15 @@ Written whole or not at all: to a second file first, which then takes the place 
 > Open PMS keeps trying. The schedule shows here by itself as soon as it is there.
 > **[Show the Copy of 10:42 AM]**
 
-**The log-on window** gets the same button when the API or the directory is away and there is a copy for this Windows user.
+It is there only when the API is away or not itself (no answer, not ready), never after a refusal, and only when the copy can be opened. A copy of another day has the day in the button.
 
-**The copy is an ordinary window** of its own, "Schedule copy", with a list and no picture of the schedule: one row for each appointment, by operatory or by time, for one of the two days, with Print. At the top, in the colors of a warning:
+**The log-on window** has the same button, under "Open PMS cannot reach its server now. This computer has a copy of your schedule, for reading only.", when it opens for signing in, the API or the domain does not answer, and there is a copy for this Windows user (section 2). Otherwise it looks as always. It looks again every 15 seconds.
+
+**The copy is an ordinary window** of its own, "Schedule Copy", with a list and no picture of the schedule: one row for each appointment, by operatory or by time, for one of the days, with Print. The program can be worked in beside it. At the top, in the colors of a warning:
 
 > Copy of Monday, December 28, 10:42 AM. For reading only. What was changed since is not in it. Write down what you change, and enter it when the schedule is back.
 
-When the API answers again, the line says "The schedule is back." with a button that closes the copy and shows it. The window does not close by itself: somebody may be on the phone with it.
+When the schedule answers again, the line says "The schedule is back. Enter there what you wrote down." with a button that closes the copy and shows it. The window does not close by itself: somebody may be on the phone with it.
 
 ## 5. What cannot be done
 
@@ -59,26 +78,44 @@ Nothing can be moved, confirmed, entered or saved in it, and no patient can be o
 
 ## 6. Settings
 
-In Setup > Appointments, kept with the practice's preferences: the copy on or off (on), minutes between two copies (15), days ahead (1 working day). On one computer it can be turned off in that computer's own settings.
+In Preferences > Appointments > General, group "Copy of the Schedule", there in a version that reads the schedule through the API:
+
+| Setting | Default | Kept |
+|---|---|---|
+| Keep a copy on each computer, to read while the server is away | on | for the practice (`ScheduleCopyOn` in `forksetting`) |
+| Minutes between two copies (5 to 240) | 15 | for the practice (`ScheduleCopyMinutes`) |
+| Working days after today (1 to 5) | 1 | for the practice (`ScheduleCopyDaysAhead`) |
+| No copy on this computer, for the Windows account in use now | off | on the computer, for the Windows user |
+
+A setting of this computer that cannot be read counts as "no copy on this computer".
 
 ## 7. The audit trail
 
-Opening the copy is written down on the computer, encrypted in the same way: when, by which Windows user, for which day. The API gets it when it answers again, once, and writes one line for the user. The line says how many patients the copy had, and their numbers, not their names. Printing it is a line of its own.
-**Needed from the API:** an operation that takes these lines, as `logPatientFieldView` takes one.
+Each use of the copy is written down on the computer, encrypted in the same way, and handed over to the API by `logScheduleCopyUse` (`POST /appointments/LogScheduleCopyUse`, answer `204`): opened or printed, when, the time of the copy, which day, the numbers of its patients and not their names, and the computer's name. The API writes the lines of the audit trail.
+
+- **One use:** openings of the same copy and the same day within 10 minutes are one; each printing is one.
+- **Who hands over:** the copy's own user, when they are signed in again. After 7 days anybody who signs in under the same Windows account does (nobody else could decrypt it), with `CopyUserNum`, the user of the copy.
+- **Until the API has it.** A record is deleted only by the `204`. It always goes with the same `Idempotency-Key`, so it is written once whatever gets lost on the way. Throwing away the copy never throws away its records. A refusal is told in the log, and the record is sent again 12 hours later.
+- **Bounds:** 20 records at a time; a use of more than 500 patients goes as several uses in one call; 5,000 patients in a record; 2,000 records on a computer. What cannot be written down (a full disk) is told in the log with numbers, and the copy is shown nevertheless: somebody waits for it.
+- **A record that cannot be read** is told in the log, once, and is set aside beside the others.
 
 ## 8. How it is built
 
 | Part | Where |
 |---|---|
-| The file: write, read, check, throw away | `OpenPmsDentalBusiness/Api/Appointments/ScheduleCopyStore.cs`, by the example of `ReferenceDataStore` and `CommlogsKept` |
-| When it is written; the next open day | `ScheduleCopyKeeper.cs`, with a clock that tests move |
+| What is in the copy, the words of the lists | `OpenPmsDentalBusiness/Api/Appointments/ScheduleCopy.cs` |
+| The files: write, read, check, throw away; the uses | `ScheduleCopyStore.cs` |
+| When it is written; the next open day; the settings; who may be shown it; `IsPrintAllowed`, the one place for printing | `ScheduleCopyKeeper.cs`, with a clock that tests move |
 | The window | `OpenPmsDental/Forms/FormScheduleCopy.cs` |
-| The button | the notice of the schedule (`PeriodStateChanged` in `ControlAppt.Reads.cs`), the log-on window |
+| The button | `ControlAppt.ScheduleCopy.cs` (under the notice of the schedule), `FormLogOn.ScheduleCopy.cs` |
+| The thread | `FormOpenDentalScheduleCopy.cs` |
 
-**Tests:** the file of another Windows user, practice, version, and a damaged one are refused and thrown away; what is not to be kept is not in the unpacked file (by the names of its fields, a list that a test holds); the end of the second day; another user signs in; a copy that is older than the last answer is
-never written over a newer one; no name in the log; the window at 100% and 150%.
+**Tests:** `ScheduleCopyTests` (the days, midnight, holidays, 14 days with nothing, another user, a file that is damaged or of another practice or version, the names of the fields kept, each word of section 1, the uses), `AppointmentsModuleTests` (the button of the schedule, the list, the log-on window), `ScheduleCopySettingsTests` (the
+page of Preferences).
 
-## 9. Open
+## 9. Asked of the owner
+
+Both are built as proposed and are each changed in one place.
 
 | | Question | Proposed |
 |---|---|---|

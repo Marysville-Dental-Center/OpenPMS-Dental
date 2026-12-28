@@ -594,18 +594,15 @@ Our count is written by the service alone, with the database's clock. A computer
 - **When the program opens a new session by itself** for somebody who is still signed in (after 12 hours, or when the service was away), it asks whether the account is active. A clear no signs them out; no answer lets them go on.
 - **Two directory servers** make it rare; the guide recommends them. A practice that has only one should know that all sign-ins depend on it, those of Windows itself with it.
 
-**The day sheet opens all the same** (section 6), also when the API answers and only the directory is away. The directory cannot be asked, so Windows on that computer is:
+**The day sheet opens all the same** (section 6), also when the API answers and only the directory is away. The directory cannot be asked, so Windows on that computer is ([built](schedule-copy.md#2-how-it-is-protected)):
 
 1. **The program runs under a person's own Windows account:** then Windows has let them in already, if need be with the sign-in that it keeps for this case. Nothing is typed.
-2. **It runs under an account for everybody:** the person types name and Windows password, and Windows checks them as at its own sign-in screen. It keeps the sign-ins of the last ten people on each computer
-   ([the default](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/interactive-logon-number-of-previous-logons-to-cache-in-case-domain-controller-is-not-available)), so it knows only who has signed in to Windows itself there before.
-   Our own sign-ins leave nothing of the kind on a computer, on purpose: what is kept there can be guessed at.
-3. **Whoever it is must be on the day sheet's own list:** the copy names the Windows accounts that may see the schedule, each with its clinics, by the account's identifier and not by its name, so a local account with the same name does not fit.
-   The list is as old as the copy, 15 minutes at most while the API answers. An account that was switched off after the directory went away can still open the sheet until the next copy.
+2. **It must be the account linked to the user of the copy.** The directory was asked for that when the copy was made, 15 minutes ago at most while the API answers. An account that was switched off after the directory went away can still open the sheet until the next copy.
+3. **It runs under an account for everybody:** then the log-on window offers nothing. The copy is encrypted for the Windows account and made for one user of Open PMS, so there is none for the others. (Typing a name and a Windows password there was considered, and is not built.)
 
-It opens the day sheet and nothing else. **So one computer, at the front desk for example, should be one where staff sign in to Windows with their own accounts;** the guide says it, and that the first way needs nothing else.
+It opens the day sheet and nothing else. **So one computer, at the front desk for example, should be one where staff sign in to Windows with their own accounts;** the guide says it.
 
-Both ways are tried with a test domain whose server is switched off, before the day sheet is built. Neither has been tried yet.
+Not tried yet with a test domain whose server is switched off.
 
 ### 8.4 Badges
 

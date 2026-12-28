@@ -100,6 +100,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginCommlogsKeptThread",LogPath.Threads,() => BeginCommlogsKeptThread());//MA-ROUTE-TASKS
 					Logger.LogActionIfOverTimeLimit("BeginPunchesThread",LogPath.Threads,() => BeginPunchesThread());//MA-ROUTE-ACCT
 					Logger.LogActionIfOverTimeLimit("BeginCardResultsKeptThread",LogPath.Threads,() => BeginCardResultsKeptThread());//MA-ROUTE-LEDGER
+					Logger.LogActionIfOverTimeLimit("BeginScheduleCopyThread",LogPath.Threads,() => BeginScheduleCopyThread());//READS-APPT
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
 					return;
 				}
@@ -771,7 +772,9 @@ namespace OpenPmsDental {
 			///<summary>MA-ROUTE-ACCT: sends the punches that wait on this computer for the OpenPMS API.</summary>
 			PunchesWaiting,
 			///<summary>MA-ROUTE-LEDGER: sends the card companies' answers that this computer keeps to the OpenPMS API.</summary>
-			CardResultsKept
+			CardResultsKept,
+			///<summary>READS-APPT: keeps the copy of the schedule on this computer (docs/specs/schedule-copy.md).</summary>
+			ScheduleCopy
 		}
 	}
 }

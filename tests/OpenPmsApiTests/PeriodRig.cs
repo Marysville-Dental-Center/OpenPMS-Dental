@@ -41,11 +41,15 @@ namespace OpenPmsApi.Tests {
 		protected override JsonObject Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
 			long aptNumSaved=(long?)jsonObjectSaved?["Appointment"]?["AptNum"]??0;
 			HashSet<string> hashSetPinned=dictQuery.GetValueOrDefault("PinnedAptNums","").Split(',').Select(x => x==ApiNamedScreen.KEY_SAVED ? aptNumSaved.ToString(CultureInfo.InvariantCulture) : x).ToHashSet();
+			string[] arrayOpNums=dictQuery.GetValueOrDefault("OperatoryNums","").Split(',');
+			//As the API: neither a view (0 is the view "none", every operatory) nor operatories, no appointments
+			bool IsInOperatory(JsonObject document) => dictQuery.ContainsKey("ApptViewNum") || arrayOpNums.Contains(((long?)document["Op"]??0).ToString(CultureInfo.InvariantCulture));
 			JsonArray jsonArrayAppointments=new JsonArray();
 			HashSet<long> hashSetPatNums=new HashSet<long>();
 			foreach(JsonObject document in _fakeSetupListsApi.Documents.Where(x => x.Key.StartsWith("/appointments/",StringComparison.Ordinal)).OrderBy(x => x.Key,StringComparer.Ordinal).Select(x => x.Value)) {
 				string date=((string?)document["AptDateTime"]??"").Split('T')[0];
-				bool isOnDays=!((string?)document["AptStatus"]).In("UnschedList","Planned") && string.CompareOrdinal(date,dictQuery["DateFrom"])>=0 && string.CompareOrdinal(date,dictQuery["DateTo"])<=0;
+				bool isOnDays=!((string?)document["AptStatus"]).In("UnschedList","Planned") && string.CompareOrdinal(date,dictQuery["DateFrom"])>=0 && string.CompareOrdinal(date,dictQuery["DateTo"])<=0
+					&& IsInOperatory(document);
 				long aptNum=(long)document["AptNum"]!;
 				if(!isOnDays && !hashSetPinned.Contains(aptNum.ToString(CultureInfo.InvariantCulture))) {
 					continue;

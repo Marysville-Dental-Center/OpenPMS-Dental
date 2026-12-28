@@ -56,9 +56,17 @@ namespace OpenPmsDental {
 			this.checkBrokenApptAdjustment = new OpenPmsDental.UI.CheckBox();
 			this.label7 = new System.Windows.Forms.Label();
 			this.groupBoxScheduling = new OpenPmsDental.UI.GroupBox();
+			this.groupBoxScheduleCopy = new OpenPmsDental.UI.GroupBox();
+			this.checkScheduleCopy = new OpenPmsDental.UI.CheckBox();
+			this.labelScheduleCopyMinutes = new System.Windows.Forms.Label();
+			this.textScheduleCopyMinutes = new OpenPmsDental.ValidNum();
+			this.labelScheduleCopyDays = new System.Windows.Forms.Label();
+			this.textScheduleCopyDays = new OpenPmsDental.ValidNum();
+			this.checkScheduleCopyOff = new OpenPmsDental.UI.CheckBox();
 			this.labelScheduleProvUnassigned = new System.Windows.Forms.Label();
 			this.comboScheduleProvUnassigned = new OpenPmsDental.UI.ComboBox();
 			this.groupBoxScheduling.SuspendLayout();
+			this.groupBoxScheduleCopy.SuspendLayout();
 			this.groupBoxProduction.SuspendLayout();
 			this.groupBoxOD2.SuspendLayout();
 			this.groupBoxCalendarBehavior.SuspendLayout();
@@ -415,9 +423,80 @@ namespace OpenPmsDental {
 			this.butRecall.Text = "Recall";
 			this.butRecall.Click += new System.EventHandler(this.butRecall_Click);
 			//
+			// groupBoxScheduleCopy
+			//
+			this.groupBoxScheduleCopy.Controls.Add(this.checkScheduleCopy);
+			this.groupBoxScheduleCopy.Controls.Add(this.labelScheduleCopyMinutes);
+			this.groupBoxScheduleCopy.Controls.Add(this.textScheduleCopyMinutes);
+			this.groupBoxScheduleCopy.Controls.Add(this.labelScheduleCopyDays);
+			this.groupBoxScheduleCopy.Controls.Add(this.textScheduleCopyDays);
+			this.groupBoxScheduleCopy.Controls.Add(this.checkScheduleCopyOff);
+			this.groupBoxScheduleCopy.Location = new System.Drawing.Point(8, 751);
+			this.groupBoxScheduleCopy.Name = "groupBoxScheduleCopy";
+			this.groupBoxScheduleCopy.Size = new System.Drawing.Size(478, 133);
+			this.groupBoxScheduleCopy.TabIndex = 334;
+			this.groupBoxScheduleCopy.Text = "Copy of the Schedule";
+			//
+			// checkScheduleCopy
+			//
+			this.checkScheduleCopy.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.checkScheduleCopy.Location = new System.Drawing.Point(8, 23);
+			this.checkScheduleCopy.Name = "checkScheduleCopy";
+			this.checkScheduleCopy.Size = new System.Drawing.Size(462, 20);
+			this.checkScheduleCopy.TabIndex = 0;
+			this.checkScheduleCopy.Text = "Keep a copy on each computer, to read while the server is away";
+			//
+			// labelScheduleCopyMinutes
+			//
+			this.labelScheduleCopyMinutes.Location = new System.Drawing.Point(24, 47);
+			this.labelScheduleCopyMinutes.Name = "labelScheduleCopyMinutes";
+			this.labelScheduleCopyMinutes.Size = new System.Drawing.Size(218, 23);
+			this.labelScheduleCopyMinutes.TabIndex = 1;
+			this.labelScheduleCopyMinutes.Text = "Minutes between two copies";
+			this.labelScheduleCopyMinutes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			//
+			// textScheduleCopyMinutes
+			//
+			this.textScheduleCopyMinutes.Location = new System.Drawing.Point(248, 47);
+			this.textScheduleCopyMinutes.MaxVal = 240;
+			this.textScheduleCopyMinutes.MinVal = 5;
+			this.textScheduleCopyMinutes.Name = "textScheduleCopyMinutes";
+			this.textScheduleCopyMinutes.ShowZero = false;
+			this.textScheduleCopyMinutes.Size = new System.Drawing.Size(72, 23);
+			this.textScheduleCopyMinutes.TabIndex = 2;
+			//
+			// labelScheduleCopyDays
+			//
+			this.labelScheduleCopyDays.Location = new System.Drawing.Point(24, 76);
+			this.labelScheduleCopyDays.Name = "labelScheduleCopyDays";
+			this.labelScheduleCopyDays.Size = new System.Drawing.Size(218, 23);
+			this.labelScheduleCopyDays.TabIndex = 3;
+			this.labelScheduleCopyDays.Text = "Working days after today";
+			this.labelScheduleCopyDays.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			//
+			// textScheduleCopyDays
+			//
+			this.textScheduleCopyDays.Location = new System.Drawing.Point(248, 76);
+			this.textScheduleCopyDays.MaxVal = 5;
+			this.textScheduleCopyDays.MinVal = 1;
+			this.textScheduleCopyDays.Name = "textScheduleCopyDays";
+			this.textScheduleCopyDays.ShowZero = false;
+			this.textScheduleCopyDays.Size = new System.Drawing.Size(72, 23);
+			this.textScheduleCopyDays.TabIndex = 4;
+			//
+			// checkScheduleCopyOff
+			//
+			this.checkScheduleCopyOff.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.checkScheduleCopyOff.Location = new System.Drawing.Point(8, 105);
+			this.checkScheduleCopyOff.Name = "checkScheduleCopyOff";
+			this.checkScheduleCopyOff.Size = new System.Drawing.Size(462, 20);
+			this.checkScheduleCopyOff.TabIndex = 5;
+			this.checkScheduleCopyOff.Text = "No copy on this computer, for the Windows account in use now";
+			//
 			// UserControlApptGeneral
 			//
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.groupBoxScheduleCopy);
 			this.Controls.Add(this.butRecall);
 			this.Controls.Add(this.labelRecall);
 			this.Controls.Add(this.groupBoxScheduling);
@@ -426,7 +505,9 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.groupBoxCalendarBehavior);
 			this.Controls.Add(this.groupBox2);
 			this.Name = "UserControlApptGeneral";
-			this.Size = new System.Drawing.Size(494, 751);
+			this.Size = new System.Drawing.Size(494, 892);
+			this.groupBoxScheduleCopy.ResumeLayout(false);
+			this.groupBoxScheduleCopy.PerformLayout();
 			this.groupBoxScheduling.ResumeLayout(false);
 			this.groupBoxProduction.ResumeLayout(false);
 			this.groupBoxOD2.ResumeLayout(false);
@@ -474,5 +555,12 @@ namespace OpenPmsDental {
 		private UI.ComboBox comboScheduleProvUnassigned;
 		private System.Windows.Forms.Label labelRecall;
 		private UI.Button butRecall;
+		private UI.GroupBox groupBoxScheduleCopy;
+		private OpenPmsDental.UI.CheckBox checkScheduleCopy;
+		private System.Windows.Forms.Label labelScheduleCopyMinutes;
+		private ValidNum textScheduleCopyMinutes;
+		private System.Windows.Forms.Label labelScheduleCopyDays;
+		private ValidNum textScheduleCopyDays;
+		private OpenPmsDental.UI.CheckBox checkScheduleCopyOff;
 	}
 }

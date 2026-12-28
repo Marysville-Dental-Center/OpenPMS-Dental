@@ -157,7 +157,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return contactMethod=="" || contactMethod==nameof(ContactMethod.None) ? "" : Lans.g("Appointments",label)+contactMethod;
 		}
 
-		private static string GetProviderText(long provNumFirst,long provNumSecond) {
+		internal static string GetProviderText(long provNumFirst,long provNumSecond) {
 			return Providers.GetAbbr(provNumFirst)+(provNumSecond==0 ? "" : " ("+Providers.GetAbbr(provNumSecond)+")");
 		}
 

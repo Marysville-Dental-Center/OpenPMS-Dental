@@ -11,6 +11,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Move from Open Dental](move-from-open-dental.md) | Your Open Dental database adopted, with its patients and history |
 | [Installing in an office](../admin/installing.md) (reference) | The database server settings, the workstations and updates |
 | [Link users to their Windows accounts](link-users-to-windows-accounts.md) | Every user with their Windows account in one window, those with the same name linked together, and whose account is switched off |
+| [The schedule while the server does not answer](schedule-copy.md) | Today and the next open day with phone numbers and medical alerts, for reading only, from the copy on your computer (with the release that turns it on) |
 | [Update the program](update-the-program.md) | A new version installed on each computer from the database: at startup, after the idle time, or now from Help > Update |
 | [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md) | The computer knows the practice's OpenPMS API server, tested |
 | [Work leads and the follow-up inbox in the CRM](use-the-crm.md) | Leads and callers followed up, sorted, and made patients, from the CRM module |

@@ -10,6 +10,7 @@ using CodeBase;
 namespace OpenPmsDental.UI {
 	///<summary>Added to the module once, above everything else, and hidden while the content is right.</summary>
 	public sealed class ScreenNoticePanel:Control {
+		private const TextFormatFlags FLAGS=TextFormatFlags.HorizontalCenter|TextFormatFlags.Top|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
 		private readonly LayoutManagerForms _layoutManager;
 
 		public ScreenNoticePanel(LayoutManagerForms layoutManager) {
@@ -52,10 +53,24 @@ namespace OpenPmsDental.UI {
 			if(text=="") {
 				return;
 			}
-			using Font font=new Font(UiTheme.FontBody.FontFamily,layoutManager.ScaleFontODZoom(UiTheme.FontBody.SizeInPoints));//by the zoom only: Windows scales points by the monitor itself
+			using Font font=MakeFont(layoutManager);
+			TextRenderer.DrawText(g,text,font,GetRectangle(size,layoutManager),UiTheme.Text,FLAGS);
+		}
+
+		private static Font MakeFont(LayoutManagerForms layoutManager) {
+			return new Font(UiTheme.FontBody.FontFamily,layoutManager.ScaleFontODZoom(UiTheme.FontBody.SizeInPoints));//by the zoom only: Windows scales points by the monitor itself
+		}
+
+		private static Rectangle GetRectangle(Size size,LayoutManagerForms layoutManager) {
 			int pad=layoutManager.Scale(24);
-			Rectangle rectangle=new Rectangle(pad,pad,Math.Max(1,size.Width-2*pad),Math.Max(1,size.Height-2*pad));
-			TextRenderer.DrawText(g,text,font,rectangle,UiTheme.Text,TextFormatFlags.HorizontalCenter|TextFormatFlags.Top|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);
+			return new Rectangle(pad,pad,Math.Max(1,size.Width-2*pad),Math.Max(1,size.Height-2*pad));
+		}
+
+		///<summary>Where the text ends, for a button under it.</summary>
+		public static int GetTextBottom(Size size,string text,LayoutManagerForms layoutManager) {
+			using Font font=MakeFont(layoutManager);
+			Rectangle rectangle=GetRectangle(size,layoutManager);
+			return rectangle.Top+TextRenderer.MeasureText(text,font,rectangle.Size,FLAGS).Height;
 		}
 	}
 }

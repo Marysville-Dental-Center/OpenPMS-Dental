@@ -274,6 +274,34 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The program then shows every operatory; the question must say so, because the API has no appointments for a question without a view or operatories.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APracticeWithoutAnyView_SeesEveryOperatory() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				DataTable table=ApptViews.GetTableFromCache(false);
+				ApptViews.FillCacheFromTable(table.Clone());
+				try {
+					foreach(bool isApi in new[] { false,true }) {
+						using ModuleRig moduleRig=new ModuleRig(isApi);
+						moduleRig.ShowDay(_date);
+						Assert.IsTrue(ApptViews.IsNoneView(moduleRig.Panel.ApptViewCur));
+						CollectionAssert.AreEqual(new[] { "Sampleton, Anna","Sampleton, Ben" },moduleRig.GetNames(),"api: "+isApi);
+						CollectionAssert.IsSubsetOf(new[] { _opNumA,_opNumB },moduleRig.Panel.ListOpsVisible.Select(x => x.OperatoryNum).ToArray());
+						if(isApi) {
+							Dictionary<string,string> dictQuery=ScreenPractice.ReadQuery(moduleRig.Kit!.Server.GetRequests().Single(x => x.PathAndQuery.Contains("/appointments/Period",StringComparison.Ordinal)).PathAndQuery.Split('?')[1]);
+							Assert.AreEqual("0",dictQuery["ApptViewNum"]);
+							Assert.IsFalse(dictQuery.ContainsKey("OperatoryNums"),"The API knows them, so the question stays short however many there are.");
+						}
+					}
+				}
+				finally {
+					ApptViews.FillCacheFromTable(table);
+				}
+			});
+		}
+
 		///<summary>The handler of a drop, as the panel calls it: one save, no read of an appointment or of the day.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -322,6 +350,148 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { "Sampleton, Cleo","Sampleton, Dora" },moduleRig.GetNames());
 			});
 		}
+
+		#region The copy of the schedule
+		///<summary>What an await comes back to, as inside the program's own message loop, also for a handler that the test calls.</summary>
+		private static void KeepWindowContext() {
+			WindowsFormsSynchronizationContext.AutoInstall=false;
+			SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+		}
+
+		///<summary>What the tests of the copy share: a folder of their own, and a copy for a user.</summary>
+		private static void WithCopy(Action<ScheduleCopyStore> action) {
+			ScheduleCopyFiles.FolderOverride=Path.Combine(_folderTemp,Guid.NewGuid().ToString("N"));
+			try {
+				action(ScheduleCopies.GetStore());
+			}
+			finally {
+				ScheduleCopyFiles.FolderOverride=null;
+			}
+		}
+
+		internal static ScheduleCopy MakeCopy(long userNum,DateTime dateToday,bool isForWindowsUser=true) {
+			ScheduleCopyEntry make(double hour,string operatory,int order,string name,string medUrgNote="",ScheduleCopyAlerts? scheduleCopyAlerts=null,int days=0) {
+				return new ScheduleCopyEntry { Time=dateToday.AddDays(days).AddHours(hour),Minutes=50,Operatory=operatory,OperatoryOrder=order,Provider="DocS",Status="Scheduled",Confirmation="Confirmed",
+					PatNum=100+order,PatientName=name,Birthdate=new DateTime(1980,3,4),WirelessPhone="(555) 555-0102",HmPhone="(555) 555-0101",Procedures="Exam, 2BW",Note="Sample note",MedUrgNote=medUrgNote,
+					HasMedicalAlert=medUrgNote!="",Alerts=scheduleCopyAlerts };
+			}
+			return new ScheduleCopy { CopiedAt=dateToday.AddMinutes(1),SignedInAt=dateToday,UserNum=userNum,IsForWindowsUser=isForWindowsUser,Days=new List<ScheduleCopyDay> {
+				new ScheduleCopyDay { Date=dateToday,Entries=new List<ScheduleCopyEntry> { make(8,"B",2,"Sampleton, Ben"),make(9,"A",1,"Sampleton, Anna","Heart valve") } },
+				new ScheduleCopyDay { Date=dateToday.AddDays(3),Entries=new List<ScheduleCopyEntry> { make(10,"A",1,"Sampleton, Cleo",days:3) } } } };
+		}
+
+		///<summary>The button stands under the reason, opens the list, and the list says when the schedule is back.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASchedule_WithoutAnAnswer_OffersTheCopy_ToItsUserOnly() {
+			WithCopy(scheduleCopyStore => WindowRig.Run(() => {
+				KeepWindowContext();
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				long userNum=Security.CurUser.UserNum;
+				Control? GetButton() {
+					return WindowRig.Get<object>(moduleRig.Module,"_butScheduleCopy") as Control;
+				}
+				void ShowFailed(int days) {
+					moduleRig.ShowDay(_date.AddDays(days),isWaiting:false);
+					moduleRig.WaitUntil(() => WindowRig.Get<string>(moduleRig.Panel,"_textNotice").StartsWith("The schedule cannot be shown now.",StringComparison.Ordinal),"the reason");
+					moduleRig.Pump(500);
+				}
+				//Somebody else's, and a refusal
+				moduleRig.Practice!.IsDown=true;
+				scheduleCopyStore.Write(MakeCopy(userNum+1,DateTime.Today),DateTime.Today);
+				ShowFailed(1);
+				Assert.IsTrue(GetButton()==null || !GetButton()!.Visible,"Another user's copy is not spoken of.");
+				scheduleCopyStore.Delete();
+				scheduleCopyStore.Write(MakeCopy(userNum,DateTime.Today),DateTime.Today);
+				moduleRig.Practice.IsDown=false;
+				moduleRig.Practice.CodeRefusal="forbidden";
+				ShowFailed(2);
+				Assert.IsTrue(GetButton()==null || !GetButton()!.Visible,"Who may not see the schedule gets no copy of it.");
+				//No answer
+				moduleRig.Practice.CodeRefusal="";
+				moduleRig.Practice.IsDown=true;
+				ShowFailed(3);
+				moduleRig.WaitUntil(() => GetButton()!=null && GetButton()!.Visible,"the button");
+				StringAssert.StartsWith(GetButton()!.Text,"Show the Copy of ");
+				Rectangle rectangle=GetButton()!.Bounds;
+				Assert.IsTrue(moduleRig.Panel.Bounds.Contains(rectangle),"in the schedule: "+rectangle);
+				Assert.IsTrue(rectangle.Top>moduleRig.Panel.Top+60,"under the text: "+rectangle);
+				WindowRig.CallWith(moduleRig.Module,"butScheduleCopy_Click",EventArgs.Empty);
+				moduleRig.WaitUntil(() => Application.OpenForms.OfType<FormScheduleCopy>().Any(),"the copy");
+				using FormScheduleCopy formScheduleCopy=Application.OpenForms.OfType<FormScheduleCopy>().Single();
+				Assert.IsFalse(formScheduleCopy.Modal,"The program can be worked in beside it.");
+				GridOD gridOD=WindowRig.Get<GridOD>(formScheduleCopy,"gridMain");
+				string GetTimes() {
+					return string.Join(" ",gridOD.ListGridRows.Select(x => ((ScheduleCopyEntry)x.Tag).Time.Hour));
+				}
+				Assert.AreEqual("9 8",GetTimes(),"by operatory");
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formScheduleCopy,"comboSort").SelectedIndex=1;
+				WindowRig.CallWith(formScheduleCopy,"comboSort_SelectionChangeCommitted",EventArgs.Empty);
+				Assert.AreEqual("8 9",GetTimes(),"by time");
+				Label labelWarning=WindowRig.Get<Label>(formScheduleCopy,"labelWarning");
+				StringAssert.StartsWith(labelWarning.Text,"Copy of ");
+				StringAssert.Contains(WindowRig.Get<Label>(formScheduleCopy,"labelAlerts").Text,"does not mean that there are none");
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formScheduleCopy,"comboDay").SelectedIndex=1;
+				WindowRig.CallWith(formScheduleCopy,"comboDay_SelectionChangeCommitted",EventArgs.Empty);
+				Assert.AreEqual("10",GetTimes());
+				moduleRig.WaitUntil(() => ScheduleCopies.GetUses().GetAll().Count==2,"a use for each day");
+				CollectionAssert.AreEquivalent(new[] { DateTime.Today,DateTime.Today.AddDays(3) },ScheduleCopies.GetUses().GetAll().Select(x => x.Date).ToArray());
+				Control butSchedule=WindowRig.Get<Control>(formScheduleCopy,"butSchedule");
+				Assert.IsFalse(butSchedule.Visible);
+				//The API is back
+				moduleRig.Practice.IsDown=false;
+				moduleRig.WaitUntil(() => labelWarning.Text.StartsWith("The schedule is back.",StringComparison.Ordinal),"that it is back");
+				Assert.IsTrue(butSchedule.Visible);
+				Assert.IsTrue(formScheduleCopy.Visible,"It does not close by itself.");
+				Assert.IsFalse(GetButton()!.Visible);
+				WindowRig.CallWith(formScheduleCopy,"butSchedule_Click",EventArgs.Empty);
+				Assert.IsFalse(Application.OpenForms.OfType<FormScheduleCopy>().Any());
+			}));
+		}
+
+		///<summary>Nothing is said unless the copy can be opened: neither for somebody else nor while signing in works.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheLogOnWindow_OffersTheCopy_OnlyWhenTheApiIsAway_AndToTheLinkedUser() {
+			WithCopy(scheduleCopyStore => WindowRig.Run(() => {
+				KeepWindowContext();
+				ScratchDb.Connect(_dbName);
+				using AppointmentsApiKit appointmentsApiKit=new AppointmentsApiKit();
+				List<string> listLog=new List<string>();
+				using ApiTransport apiTransport=ApiTestKit.CreateTransport(appointmentsApiKit.Server.Address,listLog);
+				bool isAway=false;
+				appointmentsApiKit.Server.FuncRaw=x => isAway && x.PathAndQuery.EndsWith("/health",StringComparison.Ordinal) ? new FakeRawAnswer { Status=503 } : null;
+				ApiConnection.TransportOverride=apiTransport;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+				Security.CurUser=null;
+				try {
+					foreach((bool isAwayNow,bool isForWindowsUser,bool isSimpleSwitch,bool isOffered) in new[] { (true,true,false,true),(false,true,false,false),(true,false,false,false),(true,true,true,false) }) {
+						isAway=isAwayNow;
+						appointmentsApiKit.Server.ClearRequests();
+						scheduleCopyStore.Delete();
+						scheduleCopyStore.Write(MakeCopy(1,DateTime.Today,isForWindowsUser),DateTime.Today);
+						using FormLogOn formLogOn=new FormLogOn(isSimpleSwitch:isSimpleSwitch) { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false };
+						formLogOn.Show();
+						Control butScheduleCopy=WindowRig.Get<Control>(formLogOn,"butScheduleCopy");
+						DateTime dateTimeEnd=DateTime.Now.AddSeconds(isOffered ? 30 : 2);
+						while(DateTime.Now<dateTimeEnd && !butScheduleCopy.Visible) {
+							Application.DoEvents();
+							Thread.Sleep(5);
+						}
+						string what=isAwayNow+" "+isForWindowsUser+" "+isSimpleSwitch;
+						Assert.AreEqual(isOffered,butScheduleCopy.Visible,what);
+						Assert.AreEqual(isOffered,WindowRig.Get<Control>(formLogOn,"labelScheduleCopy").Visible,what);
+						Assert.AreEqual(isForWindowsUser && !isSimpleSwitch,appointmentsApiKit.Server.GetRequests().Any(x => x.PathAndQuery.EndsWith("/health",StringComparison.Ordinal)),"The API is asked only for a copy that can be offered. "+what);
+						formLogOn.Close();
+					}
+				}
+				finally {
+					ApiConnection.TransportOverride=null;
+					ApiRouting.FuncIsReadRoutedOverride=null;
+				}
+			}));
+		}
+		#endregion The copy of the schedule
 
 		private static void SavePicture(ModuleRig moduleRig,string name) {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";

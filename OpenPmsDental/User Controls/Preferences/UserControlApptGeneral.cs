@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental {
 	public partial class UserControlApptGeneral:UserControl,IPrefsPage {
@@ -123,11 +124,19 @@ namespace OpenPmsDental {
 			//26.1: the default provider for unassigned operatories moved here from Edit Day.
 			comboScheduleProvUnassigned.Items.AddProvsAbbr(Providers.GetDeepCopy(true));
 			comboScheduleProvUnassigned.SetSelectedProvNum(PrefC.GetLong(PrefName.ScheduleProvUnassigned));
+			groupBoxScheduleCopy.Visible=ScheduleCopies.IsInThisBuild();
+			ScheduleCopySettings scheduleCopySettings=ScheduleCopySettings.FromCache();
+			checkScheduleCopy.Checked=scheduleCopySettings.IsOn;
+			textScheduleCopyMinutes.Value=scheduleCopySettings.Minutes;
+			textScheduleCopyDays.Value=scheduleCopySettings.DaysAhead;
+			checkScheduleCopyOff.Checked=ScheduleCopyComputerSetting.IsOff();
 		}
 
 		public bool SaveApptGeneral() {
 			if(!textApptWithoutProcsDefaultLength.IsValid()
-				| !textApptAutoRefreshRange.IsValid())
+				| !textApptAutoRefreshRange.IsValid()
+				| !textScheduleCopyMinutes.IsValid()
+				| !textScheduleCopyDays.IsValid())
 			{
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return false;
@@ -164,6 +173,32 @@ namespace OpenPmsDental {
 			if(comboScheduleProvUnassigned.SelectedIndex!=-1) {//26.1: a hidden provider stays until another one is picked, as in the old Edit Day combo.
 				Changed|=EditedPrefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum(),labelScheduleProvUnassigned.Text);
 			}
+			if(ScheduleCopies.IsInThisBuild()) {
+				WriteScheduleCopy();
+			}
+		}
+
+		private void WriteScheduleCopy() {
+			void save(string key,string value,Func<ScheduleCopySettings,string> funcGetStored,string label) {
+				Changed|=EditedPrefs.Save(key,value,() => funcGetStored(ScheduleCopySettings.FromCache()),() => ScheduleCopySettings.Save(key,value),label);
+			}
+			save(ScheduleCopySettings.KEY_ON,POut.Bool(checkScheduleCopy.Checked),x => POut.Bool(x.IsOn),checkScheduleCopy.Text);
+			save(ScheduleCopySettings.KEY_MINUTES,textScheduleCopyMinutes.Value.ToString(),x => x.Minutes.ToString(),labelScheduleCopyMinutes.Text);
+			save(ScheduleCopySettings.KEY_DAYS_AHEAD,textScheduleCopyDays.Value.ToString(),x => x.DaysAhead.ToString(),labelScheduleCopyDays.Text);
+			bool isOff=checkScheduleCopyOff.Checked;
+			EditedPrefs.Save("ScheduleCopyOffHere",POut.Bool(isOff),() => POut.Bool(ScheduleCopyComputerSetting.IsOff()),() => SaveScheduleCopyOff(isOff),checkScheduleCopyOff.Text,isProgramOwn:true);
+		}
+
+		///<summary>A file of this computer; nobody else has to hear of it.</summary>
+		private bool SaveScheduleCopyOff(bool isOff) {
+			try {
+				ScheduleCopyComputerSetting.Save(isOff);
+			}
+			catch(Exception ex) when(ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+				Logger.WriteError("The setting of the schedule copy could not be saved: "+ex.GetType().Name,"OpenPmsApi");
+				MsgBox.Show(this,"Whether this computer keeps a copy of the schedule could not be saved.");
+			}
+			return false;
 		}
 
 		public void FillSynced() {
