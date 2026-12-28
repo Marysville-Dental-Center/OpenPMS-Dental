@@ -29,6 +29,8 @@ namespace OpenPmsApi.Tests {
 			public readonly List<string> ListDrawn=new List<string>();
 			public readonly List<string> ListLog=new List<string>();
 			public int CountInvokes;
+			///<summary>For a list that only tells: "changed" and "drawn anew", in turn.</summary>
+			public readonly List<string> ListTold=new List<string>();
 			///<summary>What the API answers: its number, its patients.</summary>
 			public Func<ApiScreenQuestion,ApiScreenAnswer<string>?> FuncAnswer;
 			public long Num=100;
@@ -37,13 +39,14 @@ namespace OpenPmsApi.Tests {
 			///<summary>While set, a read waits for it.</summary>
 			public ManualResetEventSlim? Hold;
 
-			public Rig(TimeProvider timeProvider,ApiChangedBy? apiChangedBy=null,ApiScreenScope? apiScreenScope=null) {
+			public Rig(TimeProvider timeProvider,ApiChangedBy? apiChangedBy=null,ApiScreenScope? apiScreenScope=null,bool isOnlyTold=false) {
 				Stream=new ApiEventStream((x,y) => throw new InvalidOperationException(),timeProvider,isPosition:true,Log);
 				Stream.History.NotePosition(new ApiEventPosition(Series,Num,DateTimeOffset.UnixEpoch),out _);
 				FuncAnswer=x => new ApiScreenAnswer<string>(new ApiAsOf(Series,Num),"at "+Num,PatNums);
 				ApiScreenDescription apiScreenDescription=new ApiScreenDescription("a screen",apiChangedBy??new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"patient.*"),
 					new ApiChangedByEvents(ApiChangedByMember.All,"task.*") }),apiScreenScope??new ApiScreenScope(),TimeZoneInfo.Utc);
-				Screen=new ApiScreenRefresh<string>(apiScreenDescription,ReadAsync,x => { lock(ListDrawn) { ListDrawn.Add(x); } },x => { Interlocked.Increment(ref CountInvokes);x(); },Stream,timeProvider,Log);
+				Screen=new ApiScreenRefresh<string>(apiScreenDescription,ReadAsync,x => { lock(ListDrawn) { ListDrawn.Add(x); } },x => { Interlocked.Increment(ref CountInvokes);x(); },Stream,timeProvider,Log,
+					actionChanged:!isOnlyTold ? (Action<bool>?)null : x => { lock(ListTold) { ListTold.Add(x ? "changed" : "drawn anew"); } });
 			}
 
 			private void Log(string line) {
@@ -87,6 +90,12 @@ namespace OpenPmsApi.Tests {
 
 			public void Hear(ApiEventNewsKind kind,string series="",params string[] preferences) {
 				Screen.Hear(new ApiEventNews(kind,series:series,preferences:preferences));
+			}
+
+			public string GetTold() {
+				lock(ListTold) {
+					return string.Join(", ",ListTold);
+				}
 			}
 
 			public void WaitForQuestions(int count) {
@@ -199,6 +208,71 @@ namespace OpenPmsApi.Tests {
 				rig.WaitForQuestions(2);
 				Assert.AreEqual(ApiScreenWhy.Person,rig.ListQuestions[1].Why);
 			}
+		}
+
+		///<summary>A list that staff work through: whatever happens is told once, and nothing is asked until somebody asks.</summary>
+		[TestMethod]
+		public void AListThatOnlyTells_AsksNothingByItself_AndTellsOnce() {
+			(string name,Action<Rig> action)[] arrayHappenings=new (string,Action<Rig>)[] {
+				("an event",x => x.Happens(101)),
+				("events lost",x => x.Hear(ApiEventNewsKind.Lost)),
+				("another series",x => x.Hear(ApiEventNewsKind.SeriesNew,"s2")),
+				("a preference",x => x.Hear(ApiEventNewsKind.Preferences,"","EasyNoClinics")),
+			};
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"patient.*") },isByDate:true,preferences:new[] { "EasyNoClinics" });
+			foreach((string name,Action<Rig> action) in arrayHappenings) {
+				using Rig rig=new Rig(_clock,apiChangedBy,isOnlyTold:true).Open();
+				action(rig);
+				action(rig);
+				rig.Happens(102);
+				rig.Hear(ApiEventNewsKind.UserBack);
+				_clock.Advance(TimeSpan.FromDays(1));//midnight too: the days asked for are in the question
+				rig.WaitForQuestions(1);
+				Assert.AreEqual("changed",rig.GetTold(),name);
+				CollectionAssert.AreEqual(new[] { "at 100" },rig.ListDrawn,name);
+				rig.Num=102;
+				if(name=="another series") {
+					rig.Series="s2";
+				}
+				rig.Screen.Refresh();
+				rig.WaitForQuestions(2);
+				WaitUntil(() => rig.GetTold()=="changed, drawn anew",name+": the new list");
+				WaitUntil(() => rig.ListDrawn.Count==2,name+": drawn");
+				_clock.Advance(TimeSpan.FromSeconds(10));
+				rig.WaitForQuestions(2);
+				rig.Happens(103);
+				WaitUntil(() => rig.GetTold()=="changed, drawn anew, changed",name+": the next change");
+			}
+		}
+
+		[TestMethod]
+		public void AListThatOnlyTells_IsSilentAboutWhatItShows_AndOfWhatIsNoConcernOfIt() {
+			using Rig rig=new Rig(_clock,isOnlyTold:true);
+			rig.Num=105;
+			rig.Open();
+			rig.Happens(103);//in it already
+			rig.Happens(106,patNum:8);
+			rig.Hear(ApiEventNewsKind.Connected);
+			_clock.Advance(TimeSpan.FromSeconds(10));
+			rig.WaitForQuestions(1);
+			Assert.AreEqual("",rig.GetTold());
+		}
+
+		///<summary>Until it shows something nobody works with it: it is asked for again as any other screen.</summary>
+		[TestMethod]
+		public void AListThatOnlyTells_IsAskedForUntilItIsThere() {
+			using Rig rig=new Rig(_clock,isOnlyTold:true);
+			Func<ApiScreenQuestion,ApiScreenAnswer<string>?> funcAnswer=rig.FuncAnswer;
+			rig.FuncAnswer=x => null;
+			rig.Screen.Start();
+			rig.WaitForQuestions(1);
+			rig.FuncAnswer=funcAnswer;
+			for(int i=0;i<60 && rig.ListDrawn.Count==0;i++) {
+				_clock.Advance(TimeSpan.FromSeconds(1));
+				Thread.Sleep(5);
+			}
+			CollectionAssert.AreEqual(new[] { "at 100" },rig.ListDrawn);
+			Assert.AreEqual("",rig.GetTold());
 		}
 
 		///<summary>What was asked stays compared after an answer: When, the key and the caller.</summary>

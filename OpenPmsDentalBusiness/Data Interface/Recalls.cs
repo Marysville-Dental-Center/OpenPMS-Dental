@@ -322,6 +322,7 @@ namespace OpenPmsDentalBusiness {
 				command+=
 					"WHERE recall.DateDue BETWEEN "+POut.Date(fromDate)+" AND "+POut.Date(toDate)+" "
 					+"AND "+DbHelper.Year("recall.DateScheduled")+" < 1880 "
+					+"AND recall.IsDisabled=0 "//as the recall list
 					+"AND recall.Priority="+POut.Int((int)ApptPriority.ASAP)+" ";
 				#endregion
 			}
@@ -372,38 +373,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			command+="GROUP BY recall.RecallNum";
 			#endregion
-			DataTable table=new DataTable();
-			#region Add Columns
-			//columns that start with lowercase are altered for display rather than being raw data.
-			table.Columns.Add("age");
-			table.Columns.Add("billingType");
-			table.Columns.Add("carrierName");
-			table.Columns.Add("contactMethod");//text representation for display
-			table.Columns.Add("ClinicNum");
-			table.Columns.Add("dateLastReminder");
-			table.Columns.Add("DateDue",typeof(DateTime));
-			table.Columns.Add("dueDate");//blank if minVal
-			table.Columns.Add("Email");
-			table.Columns.Add("FName");
-			table.Columns.Add("Guarantor");
-			table.Columns.Add("guarFName");
-			table.Columns.Add("guarLName");
-			table.Columns.Add("LName");
-			table.Columns.Add("maxDateDue",typeof(DateTime));
-			table.Columns.Add("Note");
-			table.Columns.Add("numberOfReminders");
-			table.Columns.Add("patientName");
-			table.Columns.Add("PatNum");
-			table.Columns.Add("PreferRecallMethod");
-			table.Columns.Add("recallInterval");
-			table.Columns.Add("RecallNum");
-			table.Columns.Add("recallType");
-			table.Columns.Add("RecallTypeNum");
-			table.Columns.Add("RecallStatus");
-			table.Columns.Add("status");
-			table.Columns.Add("WirelessPhone");
-			table.Columns.Add("Priority");
-			#endregion
+			DataTable table=MakeRecallListTable();
 			List<DataRow> rows=new List<DataRow>();
 			#region Run Queries and Create Dictionaries
 			#region Recall query
@@ -560,6 +530,42 @@ namespace OpenPmsDentalBusiness {
 				Logger.WriteLine($"\r\n----------SUMMARY TOTAL {swTotal.Elapsed.TotalSeconds.ToStringNetFx("0.00")}s\r\n{info}\r\n\r\n","FillRecallTableInfo");
 				Logger.WriteLine($"\r\n----------INFO TOTAL {swTotal.Elapsed.TotalSeconds.ToStringNetFx("0.00")}s\r\n{info}\r\n\r\n----------\r\n{verbose}\r\n\r\n","FillRecallTableVerbose");
 			}
+			return table;
+		}
+
+		///<summary>The columns of GetRecallList.</summary>
+		public static DataTable MakeRecallListTable() {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=new DataTable();
+			//columns that start with lowercase are altered for display rather than being raw data.
+			table.Columns.Add("age");
+			table.Columns.Add("billingType");
+			table.Columns.Add("carrierName");
+			table.Columns.Add("contactMethod");//text representation for display
+			table.Columns.Add("ClinicNum");
+			table.Columns.Add("dateLastReminder");
+			table.Columns.Add("DateDue",typeof(DateTime));
+			table.Columns.Add("dueDate");//blank if minVal
+			table.Columns.Add("Email");
+			table.Columns.Add("FName");
+			table.Columns.Add("Guarantor");
+			table.Columns.Add("guarFName");
+			table.Columns.Add("guarLName");
+			table.Columns.Add("LName");
+			table.Columns.Add("maxDateDue",typeof(DateTime));
+			table.Columns.Add("Note");
+			table.Columns.Add("numberOfReminders");
+			table.Columns.Add("patientName");
+			table.Columns.Add("PatNum");
+			table.Columns.Add("PreferRecallMethod");
+			table.Columns.Add("recallInterval");
+			table.Columns.Add("RecallNum");
+			table.Columns.Add("recallType");
+			table.Columns.Add("RecallTypeNum");
+			table.Columns.Add("RecallStatus");
+			table.Columns.Add("status");
+			table.Columns.Add("WirelessPhone");
+			table.Columns.Add("Priority");
 			return table;
 		}
 

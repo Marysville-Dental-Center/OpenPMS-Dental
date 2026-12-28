@@ -34,6 +34,10 @@ namespace OpenPmsDental{
 		private int _heightHeadingPrint;
 		private List<Provider> _listProviders;
 		private List<Def> _listDefsApptConfirmed;
+		///<summary>READS-APPT: null while the list is read from the database.</summary>
+		private ApiListWindow<DataTable> _apiList;
+		///<summary>Of _tableAddresses, for the text on the postcards.</summary>
+		private List<Appointment> _listAppointmentsAddresses;
 
 		///<summary></summary>
 		public FormConfirmList(){
@@ -193,15 +197,31 @@ namespace OpenPmsDental{
 				showHygienePrescheduled=true;
 			}
 			Def def=comboViewStatus.GetSelected<Def>();
+			if(ApiListWindow.IsReadThroughApi) {
+				if(_apiList==null) {
+					_apiList=new ApiListWindow<DataTable>(gridMain,LayoutManager,"The Confirmation List",(x,y) => AppointmentLists.ReadConfirmations(y,x.Has("IsGroupedByFamily")),ShowTable,
+						() => ShowTable(Appointments.MakeConfirmListTable()),x => PIn.Long(_tableAppointments.Rows[x]["AptNum"].ToString()),SetFamilyColors);
+				}
+				string kind=comboShowRecall.SelectedIndex switch { 1 => "Recall",2 => "NotRecall",3 => "HygienePrescheduled",_ => "" };
+				_apiList.Ask(AppointmentLists.AskConfirmations(dateFrom,dateTo,provNum,ApiListWindow.GetClinicNum(comboClinic),def.DefNum,kind,checkGroupFamilies.Checked));
+				return;
+			}
 			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			ProgressWin progress=new ProgressWin();
-			progress.ActionMain=() => _tableAppointments=Appointments.GetConfirmList(dateFrom,dateTo,provNum,listClinicNums,showRecalls,showNonRecalls,
+			DataTable table=null;
+			progress.ActionMain=() => table=Appointments.GetConfirmList(dateFrom,dateTo,provNum,listClinicNums,showRecalls,showNonRecalls,
 				showHygienePrescheduled,def.DefNum,checkGroupFamilies.Checked);
 			progress.ShowDialog();
 			if(progress.IsCancelled){
 				return;
 			}
 			int scrollVal=gridMain.ScrollValue;
+			ShowTable(table);
+			gridMain.ScrollValue=scrollVal;
+		}
+
+		private void ShowTable(DataTable table) {
+			_tableAppointments=table;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableConfirmList","Date Time"),70);
@@ -249,7 +269,6 @@ namespace OpenPmsDental{
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
-			gridMain.ScrollValue=scrollVal;
 		}
 
 		private void grid_CellClick(object sender, OpenPmsDental.UI.ODGridClickEventArgs e) {
@@ -292,6 +311,7 @@ namespace OpenPmsDental{
 			long aptNum=PIn.Long(_tableAppointments.Rows[e.Row]["AptNum"].ToString());
 			Patient patient=Patients.GetPat(PIn.Long(_tableAppointments.Rows[e.Row]["PatNum"].ToString()));
 			GlobalFormOpenDental.PatientSelected(patient,isRefreshCurModule:true);
+			using IDisposable saves=_apiList?.Saves();
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
 			formApptEdit.PinIsVisible=true;
 			formApptEdit.ShowDialog();
@@ -318,6 +338,7 @@ namespace OpenPmsDental{
 			if(comboStatus.SelectedIndex==-1) {
 				return;//User selected the comboBox but deslected after not selecting a value.
 			}
+			using IDisposable saves=_apiList?.Saves();
 			Appointment appointment;
 			Cursor=Cursors.WaitCursor;
 			long[] longArrayAptNumsSelected=new long[gridMain.SelectedIndices.Length];
@@ -404,7 +425,9 @@ namespace OpenPmsDental{
 			for(int i = 0;i<gridMain.SelectedIndices.Length;i++) {
 				listAptNums.Add(PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString()));
 			}
-			_tableAddresses=Appointments.GetAddrTable(listAptNums,checkGroupFamilies.Checked);
+			if(!ReadAddresses(listAptNums)) {
+				return;
+			}
 			_pagesPrinted=0;
 			_patientsPrinted=0;
 			Margins margins = new Margins(0,0,0,0);
@@ -415,6 +438,45 @@ namespace OpenPmsDental{
 				PrintoutOrigin.AtMargin,
 				totalPages:(int)Math.Ceiling((double)_tableAddresses.Rows.Count/30)
 			);
+		}
+
+		///<summary>The addresses of the appointments, and the appointments as they are now. False, having said why, when they cannot be read.</summary>
+		private bool ReadAddresses(List<long> listAptNums) {
+			bool isGrouped=checkGroupFamilies.Checked;
+			if(_apiList==null) {
+				_tableAddresses=Appointments.GetAddrTable(listAptNums,isGrouped);
+				_listAppointmentsAddresses=Appointments.GetMultApts(_tableAddresses.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
+				return true;
+			}
+			return TryReadFromApi(() => (_tableAddresses,_listAppointmentsAddresses)=AppointmentLists.GetAddresses(listAptNums,isGrouped));
+		}
+
+		///<summary>The appointments chosen as they are now, for the messages about them: the list can be older. Null, having said why, when they cannot be read.</summary>
+		private List<Appointment> GetAppointmentsForMessages() {
+			List<long> listAptNums=gridMain.SelectedIndices.Select(x => PIn.Long(_tableAppointments.Rows[x]["AptNum"].ToString())).ToList();
+			if(_apiList==null) {
+				return Appointments.GetMultApts(listAptNums);//Get all appointments with one query rather than looping.
+			}
+			List<Appointment> listAppointments=null;
+			return TryReadFromApi(() => listAppointments=AppointmentLists.GetForMessages(listAptNums)) ? listAppointments : null;
+		}
+
+		private bool TryReadFromApi(Action action) {
+			string error=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ActionMain=() => {
+				try {
+					action();
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					error=ex.Message;
+				}
+			};
+			progressWin.ShowDialog();
+			if(error!=null) {
+				MessageBox.Show(this,error);
+			}
+			return error==null && !progressWin.IsCancelled;
 		}
 
 		///<summary>Changes made to printing confirmation postcards need to be made in FormRecallList.butPostcards_Click() as well.</summary>
@@ -441,7 +503,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"No postcards necessary because contact method is not set to Mail for anyone in the list.");
 				return;
 			}
-			_tableAddresses=Appointments.GetAddrTable(listAptNums, checkGroupFamilies.Checked);
+			if(!ReadAddresses(listAptNums)) {
+				return;
+			}
 			_pagesPrinted=0;
 			_patientsPrinted=0;
 			PaperSize paperSize;
@@ -549,8 +613,7 @@ namespace OpenPmsDental{
 			float xPos=0+xAdjust;
 			const int bottomPageMargin=100;
 			string postcardMessage;
-			List<long> listAptNums=_tableAddresses.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
-			List<Appointment> listAppointments=Appointments.GetMultApts(listAptNums);//Get all appointments with one query rather than looping.
+			List<Appointment> listAppointments=_listAppointmentsAddresses;
 			while(yPos<ev.PageBounds.Height-bottomPageMargin && _patientsPrinted<_tableAddresses.Rows.Count){
 				//Return Address--------------------------------------------------------------------------
 				if(PrefC.GetBool(PrefName.RecallCardsShowReturnAdd)){
@@ -661,6 +724,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butRefresh_Click(object sender, System.EventArgs e) {
+			_apiList?.Forget();
 			FillMain();
 		}
 
@@ -805,8 +869,12 @@ namespace OpenPmsDental{
 			string errors="";
 			string familyApptList="";
 			List<long> listAptNumsToUpdate=new List<long>();
-			List<long> listAptNumsTable=_tableAppointments.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
-			List<Appointment> listAppointments=Appointments.GetMultApts(listAptNumsTable);//Get all appointments with one query rather than looping.
+			List<Appointment> listAppointments=GetAppointmentsForMessages();
+			if(listAppointments==null) {
+				Cursor=Cursors.Default;
+				return;
+			}
+			using IDisposable saves=_apiList?.Saves(isSeveral:true);//the rows stay while they are gone through
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){				
 				Patient patient=new Patient();
 				patient.FName=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["FName"].ToString());
@@ -911,6 +979,7 @@ namespace OpenPmsDental{
 			}
 			else if(listPatNumsFailed.Count>0){//if some failed
 				FillMain();
+				gridMain.SetAll(false);
 				//reselect only the failed ones
 				for(int i=0;i<_tableAppointments.Rows.Count;i++) { //table.Rows.Count=grid.Rows.Count
 					long patNum=PIn.Long(_tableAppointments.Rows[i]["PatNum"].ToString());
@@ -929,6 +998,7 @@ namespace OpenPmsDental{
 			//none failed
 			SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+listPatNumsSelected.Count);
 			FillMain();
+			gridMain.SetAll(false);
 			//reselect the original list 
 			for(int i=0;i<_tableAppointments.Rows.Count;i++) {
 				long patNum=PIn.Long(_tableAppointments.Rows[i]["PatNum"].ToString());
@@ -1010,8 +1080,12 @@ namespace OpenPmsDental{
 			string familyApptList="";
 			List<long> listAptNums=new List<long>();
 			//Appointment apt;
-			List<long> listAptNumsTable=_tableAppointments.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
-			List<Appointment> listAppointments=Appointments.GetMultApts(listAptNumsTable);//Get all appointments with one query rather than looping.
+			List<Appointment> listAppointments=GetAppointmentsForMessages();
+			if(listAppointments==null) {
+				Cursor=Cursors.Default;
+				return;
+			}
+			using IDisposable saves=_apiList?.Saves(isSeveral:true);//the rows stay while they are gone through
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				Patient patient=new Patient();
 				patient.FName=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["FName"].ToString());

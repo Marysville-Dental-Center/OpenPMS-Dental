@@ -6,7 +6,7 @@ Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), 
 **In short, as compared** ([what is published since](#published-since)). **Edit Appointment had no operation.** `getAppointmentPeriod` with `PinnedAptNums` answered a part of it (the appointment, its lab cases, fields, codes, amounts and the patient's facts for the schedule), but not the procedures,
 the communications, the balances or the requirements. The service had to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
 
-Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule).
+Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule). How the lists are built is [part 4](#part-4-how-the-lists-are-built).
 
 FAE is `Forms/FormApptEdit.cs`, AE `Db Multi Table/ApptEdit.cs`, AP `Data Interface/Appointments.cs`.
 
@@ -333,3 +333,48 @@ Compared with the specification at `22ba9e5` (2026-12-27). FLC is `Forms/FormLab
 | "Only in the clinic's operatories" | also for a block without operatories, by its provider's operatories | the same (`InClinicOnly`) |
 
 Copy, Paste and Clear send days and people, never rows: that the answer has no numbers of the blocks and no `ETag` is enough. A day that is opened has its own read.
+
+# Part 4. How the lists are built
+
+Built: the Confirmation List, the Unscheduled List, the Planned Appointment Tracker, the ASAP List (both tabs) and Lab Cases. Not built: the calendar of Schedule. All of it is off until its release, as every
+screen of [reading through the OpenPMS API](../specs/api-reads.md): `ApiRouting.AreasReadInThisBuild` is empty.
+
+## K. The parts
+
+| Part | Where | What it does |
+|---|---|---|
+| The question | `Api/ApiListQuestion.cs` | an operation with its filters. The same question again costs no call |
+| The answers | `Api/Appointments/AppointmentLists.cs` | makes the questions, and of each answer what the window drew before: appointments, or the same table |
+| The window | `UI/ApiListWindow.cs` | one for each grid: asks in the background, covers the grid with "Loading..." or the reason why there is no list, keeps the rows chosen and the place |
+| The screen | `Api/ApiScreen.cs`, `Api/ApiScreenRefresh.cs` | as for the schedule and the Family page, with two additions (L, M) |
+
+Each window draws its grid with one method, whether the rows come from the database or from the API; the words of a column (status of a lab case, whom to contact) are made in one place for both.
+
+## L. An open list only says that something changed
+
+An event of the list's `x-changed-by` with a number above the list's changes the title of the grid, once: "Unscheduled List - something changed at 10:42 AM; Refresh shows it". The same where nobody can say what changed: events were lost, or the API has another series. No row moves, and nothing is asked.
+The title is as before when the list is drawn anew.
+
+- **Refresh** reads in any case, as an opening: "Loading..." when it takes long, the reason when there is no answer.
+- **A save made in the window** brings the list with its answer (F5), and it is drawn when the window has done with the rows it works on. Several saves in a loop bring it once.
+- **Another filter** is another question: nothing stays chosen, and the list starts at its top.
+- A list that could not be loaded is asked for again until it is there: nobody works with it yet.
+
+## M. Lists in pages
+
+All pages are asked for before the list is drawn, so that Select all, Print and the messages have every row. The number of the list is that of its first page: what changed while the others came is told like any other change. A save's answer that has only the first page is not used; the list is asked for.
+
+## N. What is asked when it is needed
+
+- **Confirmation List, e-mails, texts, postcards and labels:** the chosen appointments are read again, all in one call (`AptNums`), also when the list is seconds old. A message with a time that somebody changed since is worse than the call.
+- **A recall of the ASAP List** is read whole before it is opened or set to normal; one that is gone is said to be.
+- **Before the pinboard** the windows ask as they did (F2): the list on the screen can be old, so its `PatStatus` and `HasCompletedProcedures` do not decide what is allowed.
+
+## O. Faults of the program, fixed in both ways to read
+
+What was a fault of the windows or of their queries is fixed now, not at the switch, each with a test that fails without it: 4 to 9 of [H](#h-what-staff-will-see-differently-after-the-switch), the three of [Lab Cases](#part-3-lab-cases-and-the-calendar-of-schedule) (the planned appointment of the day after is the third), and
+one more: after Edit Appointment from the Unscheduled or the ASAP List the row at the same place was selected, not the same appointment. The next click then worked on another patient.
+
+## P. Tests
+
+`AppointmentListsTests` opens each window twice over the same rows, from a scratch database and from the stand-in of the API, and compares every cell; it holds what each window asks, the notice, Refresh, a save's list, pages, and the faults of O. `ApiScreenRefreshTests` has the rules of L.

@@ -1886,16 +1886,10 @@ namespace OpenPmsDentalBusiness{
 			return table;
 		}
 
-		///<summary>Used in FormConfirmList.  The assumption is made that showRecall and showNonRecall will not both be false. Pass in a clinicNum
-		///less than 0 to return results for all clinics.</summary>
-		public static DataTable GetConfirmList(DateTime dateFrom,DateTime dateTo,long provNum,List<long> listClinicNums,bool showRecall,bool showNonRecall,bool showHygPresched,long defNumConfirmStatus,
-			bool groupFamilies) 
-			{
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,provNum,listClinicNums,showRecall,showNonRecall,showHygPresched,defNumConfirmStatus,groupFamilies);
-			}
+		///<summary>The columns of GetConfirmList.</summary>
+		public static DataTable MakeConfirmListTable() {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=new DataTable();
-			DataRow dataRow;
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("AddrNote");
 			table.Columns.Add("AptNum");
@@ -1924,6 +1918,57 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("ProcDescript");
 			table.Columns.Add("TxtMsgOk");
 			table.Columns.Add("WirelessPhone");
+			return table;
+		}
+
+		///<summary>How the confirmation list shows whom to contact and where: by the patient's preferred way, or, with families grouped, by the guarantor's when that is cell, text or e-mail.</summary>
+		internal static string GetConfirmContact(ContactMethod contactMethod,string hmPhone,string wkPhone,string wirelessPhone,string email,bool isGrouped,ContactMethod contactMethodGuar,
+			string guarWirelessPhone,string guarEmail)
+		{
+			Meth.NoCheckMiddleTierRole();
+			if(isGrouped && contactMethodGuar.In(ContactMethod.WirelessPh,ContactMethod.TextMessage,ContactMethod.Email)) {
+				contactMethod=contactMethodGuar;
+				wirelessPhone=guarWirelessPhone;
+				email=guarEmail;
+			}
+			switch(contactMethod) {
+				case ContactMethod.None:
+				case ContactMethod.HmPhone:
+					return Lans.g("FormConfirmList","Hm:")+hmPhone;
+				case ContactMethod.WkPhone:
+					return Lans.g("FormConfirmList","Wk:")+wkPhone;
+				case ContactMethod.WirelessPh:
+					return Lans.g("FormConfirmList","Cell:")+wirelessPhone;
+				case ContactMethod.TextMessage:
+					return Lans.g("FormConfirmList","Text:")+wirelessPhone;
+				case ContactMethod.Email:
+					return email;
+				case ContactMethod.DoNotCall:
+				case ContactMethod.SeeNotes:
+					return Lans.g("enumContactMethod",contactMethod.ToString());
+				case ContactMethod.Mail:
+					return Lans.g("FormConfirmList","Mail");
+				default:
+					return "";
+			}
+		}
+
+		///<summary>"Premedicate", and the urgent medical note under it.</summary>
+		internal static string GetConfirmMedNotes(bool isPremed,string medUrgNote) {
+			Meth.NoCheckMiddleTierRole();
+			return string.Join("\r\n",new[] { isPremed ? Lans.g("FormConfirmList","Premedicate") : "",medUrgNote }.Where(x => x!=""));
+		}
+
+		///<summary>Used in FormConfirmList.  The assumption is made that showRecall and showNonRecall will not both be false. Pass in a clinicNum
+		///less than 0 to return results for all clinics.</summary>
+		public static DataTable GetConfirmList(DateTime dateFrom,DateTime dateTo,long provNum,List<long> listClinicNums,bool showRecall,bool showNonRecall,bool showHygPresched,long defNumConfirmStatus,
+			bool groupFamilies) 
+			{
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,provNum,listClinicNums,showRecall,showNonRecall,showHygPresched,defNumConfirmStatus,groupFamilies);
+			}
+			DataTable table=MakeConfirmListTable();
+			DataRow dataRow;
 			List<DataRow> listDataRows=new List<DataRow>();
 			string command="SELECT patient.PatNum,patient.LName,patient.FName,patient.Preferred,patient.LName,patient.Guarantor,"
 				+"AptDateTime,patient.Birthdate,patient.ClinicNum,patient.HmPhone,patient.TxtMsgOk,patient.WkPhone,patient.PriProv,"
@@ -1933,20 +1978,22 @@ namespace OpenPmsDentalBusiness{
 				+"FROM patient "
 				+"INNER JOIN appointment ON appointment.PatNum=patient.PatNum "
 				+"INNER JOIN patient guar ON guar.PatNum=patient.Guarantor "
-				+"LEFT JOIN securitylog ON securitylog.PatNum=appointment.PatNum AND securitylog.PermType="+POut.Int((int)EnumPermType.AppointmentCreate)+" "
-					+"AND securitylog.FKey=appointment.AptNum ";
+				//One row for each appointment: of two entries "created", which two computers can write, the first.
+				+"LEFT JOIN securitylog ON securitylog.SecurityLogNum=("
+					+"SELECT logfirst.SecurityLogNum FROM securitylog logfirst WHERE logfirst.PatNum=appointment.PatNum AND logfirst.PermType="+POut.Int((int)EnumPermType.AppointmentCreate)+" "
+					+"AND logfirst.FKey=appointment.AptNum ORDER BY logfirst.LogDateTime,logfirst.SecurityLogNum LIMIT 1) ";
 			if(groupFamilies) {
 				command+="INNER JOIN ("
 					+"SELECT patient.Guarantor,MAX(appointment.AptDateTime) LastAptDateTime "
 					+"FROM patient "
 					+"INNER JOIN appointment ON patient.PatNum=appointment.PatNum "
-					+"WHERE AptDateTime > "+POut.Date(dateFrom)+" "
+					+"WHERE AptDateTime >= "+POut.Date(dateFrom)+" "
 					+"AND AptDateTime < "+POut.Date(dateTo.AddDays(1))+" "
 					+"AND AptStatus IN("+POut.Int((int)ApptStatus.Scheduled)+","+POut.Int((int)ApptStatus.ASAP)+") "
 					+"GROUP BY patient.Guarantor"
 				+") t ON t.Guarantor=patient.Guarantor ";
 			}
-			command+="WHERE AptDateTime > "+POut.Date(dateFrom)+" "
+			command+="WHERE AptDateTime >= "+POut.Date(dateFrom)+" "
 				//Example: AptDateTime="2014-11-26 13:00".  Filter is 11-26, giving "2014-11-27 00:00" to compare against.  This captures all times.
 				+"AND AptDateTime < "+POut.Date(dateTo.AddDays(1))+" "
 				+"AND AptStatus IN("+POut.Int((int)ApptStatus.Scheduled)+","+POut.Int((int)ApptStatus.ASAP)+") ";
@@ -2007,39 +2054,9 @@ namespace OpenPmsDentalBusiness{
 				dataRow["ClinicNum"]=tableRaw.Rows[i]["ClinicNum"].ToString();
 				dataRow["confirmed"]=Defs.GetName(DefCat.ApptConfirmed,PIn.Long(tableRaw.Rows[i]["Confirmed"].ToString()));
 				contactMethod=(ContactMethod)PIn.Int(tableRaw.Rows[i]["PreferConfirmMethod"].ToString());
-				if(contactMethod==ContactMethod.None || contactMethod==ContactMethod.HmPhone) {
-					dataRow["contactMethod"]=Lans.g("FormConfirmList","Hm:")+tableRaw.Rows[i]["HmPhone"].ToString();
-				}
-				if(contactMethod==ContactMethod.WkPhone) {
-					dataRow["contactMethod"]=Lans.g("FormConfirmList","Wk:")+tableRaw.Rows[i]["WkPhone"].ToString();
-				}
-				if(contactMethod==ContactMethod.WirelessPh) {
-					dataRow["contactMethod"]=Lans.g("FormConfirmList","Cell:")+tableRaw.Rows[i]["WirelessPhone"].ToString();
-				}
-				if(contactMethod==ContactMethod.TextMessage) {
-					dataRow["contactMethod"]=Lans.g("FormConfirmList","Text:")+tableRaw.Rows[i]["WirelessPhone"].ToString();
-				}
-				if(contactMethod==ContactMethod.Email) {
-					dataRow["contactMethod"]=tableRaw.Rows[i]["Email"].ToString();
-				}
-				if(contactMethod==ContactMethod.DoNotCall || contactMethod==ContactMethod.SeeNotes) {
-					dataRow["contactMethod"]=Lans.g("enumContactMethod",contactMethod.ToString());
-				}
-				if(contactMethod==ContactMethod.Mail) {
-					dataRow["contactMethod"]=Lans.g("FormConfirmList","Mail");
-				}
-				if(groupFamilies) {//Grouped families need to display guarantor information for specfic contact methods instead
-					contactMethod=(ContactMethod)PIn.Int(tableRaw.Rows[i]["guarPreferConfirmMethod"].ToString());
-					if(contactMethod==ContactMethod.WirelessPh) {
-						dataRow["contactMethod"]=Lans.g("FormConfirmList","Cell:")+tableRaw.Rows[i]["guarWirelessPhone"].ToString();
-					}
-					if(contactMethod==ContactMethod.TextMessage) {
-						dataRow["contactMethod"]=Lans.g("FormConfirmList","Text:")+tableRaw.Rows[i]["guarWirelessPhone"].ToString();
-					}
-					if(contactMethod==ContactMethod.Email) {
-						dataRow["contactMethod"]=tableRaw.Rows[i]["guarEmail"].ToString();
-					}
-				}
+				dataRow["contactMethod"]=GetConfirmContact(contactMethod,tableRaw.Rows[i]["HmPhone"].ToString(),tableRaw.Rows[i]["WkPhone"].ToString(),tableRaw.Rows[i]["WirelessPhone"].ToString(),
+					tableRaw.Rows[i]["Email"].ToString(),groupFamilies,(ContactMethod)PIn.Int(tableRaw.Rows[i]["guarPreferConfirmMethod"].ToString()),tableRaw.Rows[i]["guarWirelessPhone"].ToString(),
+					tableRaw.Rows[i]["guarEmail"].ToString());
 				dataRow["dateSched"]="Unknown";
 				if(tableRaw.Rows[i]["LogDateTime"].ToString().Length>0) {
 					dataRow["dateSched"]=tableRaw.Rows[i]["LogDateTime"].ToString();
@@ -2057,16 +2074,7 @@ namespace OpenPmsDentalBusiness{
 				dataRow["guarPreferConfirmMethod"]=tableRaw.Rows[i]["guarPreferConfirmMethod"].ToString();
 				dataRow["guarTxtMsgOK"]=tableRaw.Rows[i]["guarTxtMsgOK"].ToString();
 				dataRow["guarWirelessPhone"]=tableRaw.Rows[i]["guarWirelessPhone"].ToString();
-				dataRow["medNotes"]="";
-				if(tableRaw.Rows[i]["Premed"].ToString()=="1"){
-					dataRow["medNotes"]=Lans.g("FormConfirmList","Premedicate");
-				}
-				if(tableRaw.Rows[i]["MedUrgNote"].ToString()!=""){
-					if(dataRow["medNotes"].ToString()!="") {
-						dataRow["medNotes"]+="\r\n";
-					}
-					dataRow["medNotes"]+=tableRaw.Rows[i]["MedUrgNote"].ToString();
-				}
+				dataRow["medNotes"]=GetConfirmMedNotes(tableRaw.Rows[i]["Premed"].ToString()=="1",tableRaw.Rows[i]["MedUrgNote"].ToString());
 				dataRow["FName"]=tableRaw.Rows[i]["FName"].ToString();
 				dataRow["LName"]=tableRaw.Rows[i]["LName"].ToString();
 				dataRow["Note"]=tableRaw.Rows[i]["Note"].ToString();
@@ -2127,17 +2135,23 @@ namespace OpenPmsDentalBusiness{
 				+"INNER JOIN patient ON patient.PatNum=appointment.PatNum "
 				+"INNER JOIN patient guar ON patient.Guarantor=guar.PatNum "
 				+"WHERE appointment.AptNum IN ("+string.Join(",",aptNums.Select(x => POut.Long(x)))+")";
+			DataTable tableRaw=Db.GetTable(command);
+			List<long> listAptNums=tableRaw.Select().Select(x => PIn.Long(x["aptNum"].ToString())).ToList();
+			return MakeAddrTable(tableRaw,Appointments.GetMultApts(listAptNums),aptNums,groupByFamily);//Get all appointments with one query rather than looping.
+		}
+
+		///<summary>GetAddrTable from the rows of its query, for whoever got them elsewhere. aptNums: in the order in which the list shows them.</summary>
+		internal static DataTable MakeAddrTable(DataTable tableRaw,List<Appointment> listAppointments,List<long> aptNums,bool groupByFamily) {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=GetAddrTableStructure();
 			string strFamilyAptList="";
 			string patNumStr="";
-			DataTable tableRaw=Db.GetTable(command);
 			List<DataRow> listDataRowsShown=Recalls.GetRowsAsShown(tableRaw,"AptNum",aptNums,groupByFamily);
 			if(listDataRowsShown.Count>0) {
 				tableRaw=listDataRowsShown.CopyToDataTable();
 			}
 			DataRow dataRow;
 			List<DataRow> listDataRows=new List<DataRow>();
-			List<long> listAptNums=tableRaw.Select().Select(x => PIn.Long(x["aptNum"].ToString())).ToList();
-			List<Appointment> listAppointments=Appointments.GetMultApts(listAptNums);//Get all appointments with one query rather than looping.
 			for(int i=0;i<tableRaw.Rows.Count;i++) {
 				Patient patient=new Patient {
 					PatNum=PIn.Long(tableRaw.Rows[i]["PatNum"].ToString()),
@@ -2790,8 +2804,7 @@ namespace OpenPmsDentalBusiness{
 						+"AND procedurecode.ProcCode >= '"+POut.String(codeStart)+"' "
 						+"AND procedurecode.ProcCode <= '"+POut.String(codeEnd)+"' "
 						+"WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.TP)+" "
-						+"AND procedurelog.PlannedAptNum!=0 "
-						+"AND procedurelog.ProcDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
+						+"AND procedurelog.PlannedAptNum!=0 "//whatever the procedure's own date: the dates are of the appointment
 						+"GROUP BY procedurelog.PlannedAptNum "
 					+")ProcCheck ON ProcCheck.PlannedAptNum=a.AptNum ";
 			}
@@ -2830,7 +2843,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),orderBy,provNum,siteNum,includeBrokenAppts,listClinicNums,codeStart,codeEnd,
 					dateStart,dateEnd);
 			}
-			string command="SELECT * FROM appointment "
+			string command="SELECT appointment.* FROM appointment "
 				+"LEFT JOIN patient ON patient.PatNum=appointment.PatNum ";
 			if(!string.IsNullOrEmpty(codeStart)) {
 				command+="INNER JOIN ( "
@@ -2840,12 +2853,14 @@ namespace OpenPmsDentalBusiness{
 						+"AND procedurecode.ProcCode >= '"+POut.String(codeStart)+"' "
 						+"AND procedurecode.ProcCode <= '"+POut.String(codeEnd)+"' "
 						+"WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.TP)+" "
-						+"AND procedurelog.AptNum!=0 "
-						+"AND procedurelog.ProcDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd.Year<1880 ? DateTime.MaxValue : dateEnd)
+						+"AND procedurelog.AptNum!=0 "//whatever the procedure's own date: the dates are of the appointment
 						+"GROUP BY procedurelog.AptNum "
 					+")ProcCheck ON ProcCheck.AptNum=appointment.AptNum ";
 			}
-				command+="WHERE ";
+			if(orderBy=="status") {
+				command+="LEFT JOIN definition ON definition.DefNum=appointment.UnschedStatus ";
+			}
+			command+="WHERE ";
 			if(includeBrokenAppts) {
 				command+="(AptStatus = "+POut.Long((int)ApptStatus.UnschedList)+" OR AptStatus = "+POut.Long((int)ApptStatus.Broken)+") ";
 			}
@@ -2867,7 +2882,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			command+="AND patient.PatStatus IN("+POut.Long((int)PatientStatus.Patient)+","+POut.Long((int)PatientStatus.Prospective)+") ";	
 			if(orderBy=="status") {
-				command+="ORDER BY UnschedStatus,AptDateTime";
+				command+="ORDER BY definition.ItemName,appointment.AptDateTime";//as the planned list: the number of a status says nothing to staff
 			}
 			else if(orderBy=="alph") {
 				command+="ORDER BY LName,FName";

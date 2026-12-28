@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
@@ -20,6 +21,10 @@ namespace OpenPmsDental{
 		private int _headingPrintH;
 		private List<Provider> _listProviders;
 		private List<Site> _listSites;
+		///<summary>READS-APPT: null while the list is read from the database.</summary>
+		private ApiListWindow<List<AppointmentWorklistItem>> _apiList;
+		///<summary>With the list from the API, whose answer has them.</summary>
+		private Dictionary<long,string> _dictPatNames=new Dictionary<long,string>();
 
 		///<summary>PatientGoTo must be set before calling Show() or ShowDialog().</summary>
 		public FormTrackNext(){
@@ -140,7 +145,10 @@ namespace OpenPmsDental{
 			gridMain.BeginUpdate();
 			FillGridColumns();
 			gridMain.ListGridRows.Clear();
-			GridRow row;
+			if(ApiListWindow.IsReadThroughApi) {
+				FillGridRows(_dictPatNames);
+				return;
+			}
 			List<Patient> listPatients=null;
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
@@ -152,14 +160,15 @@ namespace OpenPmsDental{
 				gridMain.EndUpdate();
 				return;
 			}
+			FillGridRows(listPatients.GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First().GetNameLF()));
+		}
+
+		///<summary>The grid is in BeginUpdate, without rows.</summary>
+		private void FillGridRows(Dictionary<long,string> dictPatNames) {
+			GridRow row;
 			for(int i = 0;i<_listAppointmentsPlanned.Count;i++) {
 				row=new GridRow();
-				string patName=Lan.g(this,"UNKNOWN");
-				Patient patient=listPatients.Find(x => x.PatNum==_listAppointmentsPlanned[i].PatNum);
-				if(patient!=null) {
-					patName=patient.GetNameLF();
-				}
-				row.Cells.Add(patName);
+				row.Cells.Add(dictPatNames.TryGetValue(_listAppointmentsPlanned[i].PatNum,out string patName) ? patName : Lan.g(this,"UNKNOWN"));
 				if(_listAppointmentsPlanned[i].AptDateTime.Year<1880){
 					row.Cells.Add("");
 				}
@@ -203,10 +212,32 @@ namespace OpenPmsDental{
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth) && comboSite.SelectedIndex!=0) {
 				siteNum=_listSites[comboSite.SelectedIndex-1].SiteNum;
 			}
+			if(ApiListWindow.IsReadThroughApi) {
+				AskList(order,provNum,siteNum);
+				return;
+			}
 			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			_listAppointmentsPlanned=Appointments.RefreshPlannedTracker(order,provNum,siteNum,listClinicNums,codeRangeFilter.StartRange,
 				codeRangeFilter.EndRange,dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo());
 			SchedulingReleases_Filter();//SREL-1: with Released ticked, only those with an open release
+		}
+
+		///<summary>READS-APPT: the list from the OpenPMS API, in the background; with Released ticked, the releases come with it.</summary>
+		private void AskList(string order,long provNum,long siteNum) {
+			if(_apiList==null) {
+				_apiList=new ApiListWindow<List<AppointmentWorklistItem>>(gridMain,LayoutManager,"The Planned Appointment Tracker",AppointmentLists.ReadWorklist,
+					ShowList,() => ShowList(new List<AppointmentWorklistItem>()),x => _listAppointmentsPlanned[x].AptNum);
+			}
+			AppointmentListFilter appointmentListFilter=new AppointmentListFilter { ProvNum=provNum,SiteNum=siteNum,ClinicNum=ApiListWindow.GetClinicNum(comboClinic),
+				CodeFrom=codeRangeFilter.StartRange,CodeTo=codeRangeFilter.EndRange,DateFrom=dateRangePicker.GetDateTimeFrom(),DateTo=dateRangePicker.GetDateTimeTo() };
+			_apiList.Ask(AppointmentLists.AskWorklist(AppointmentWorklistKind.Planned,appointmentListFilter,order=="status" ? "Status" : order=="alph" ? "Name" : "Date",
+				isOnlyReleased:SchedulingReleases_IsFiltered()));
+		}
+
+		private void ShowList(List<AppointmentWorklistItem> listItems) {
+			_listAppointmentsPlanned=SchedulingReleases_Take(listItems);
+			_dictPatNames=listItems.Where(x => x.PatientName!=null).GroupBy(x => x.Appointment.PatNum).ToDictionary(x => x.Key,x => x.First().PatientName);
+			FillGrid();
 		}
 
 		private void grid_MouseUp(object sender,MouseEventArgs e) {
@@ -242,18 +273,19 @@ namespace OpenPmsDental{
 			List<long> listAptNum=new List<long>();
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				listAptNum.Add(_listAppointmentsPlanned[gridMain.SelectedIndices[i]].AptNum);//Will only be one unless multiselect is enabled in the future
-				_listAppointmentsPlanned.RemoveAt(gridMain.SelectedIndices[i]);
 			}
+			_listAppointmentsPlanned.RemoveAll(x => listAptNum.Contains(x.AptNum));
 			GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, listPinApptNums:listAptNum,dateSelected:DateTime.Today);//This will send all appointments in _listAptSelected to the pinboard, and will select the patient attached to the last appointment in _listAptSelected.
 			FillGrid();
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			int currentSelection=gridMain.GetSelectedIndex();
+			long aptNum=_listAppointmentsPlanned[e.Row].AptNum;
 			int currentScroll=gridMain.ScrollValue;
+			using IDisposable saves=_apiList?.Saves();
 			Patient patient=Patients.GetPat(_listAppointmentsPlanned[e.Row].PatNum);//Only one can be selected at a time in this grid.
 			GlobalFormOpenDental.PatientSelected(patient,true);
-			using FormApptEdit formApptEdit=new FormApptEdit(_listAppointmentsPlanned[e.Row].AptNum);
+			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
 			formApptEdit.PinIsVisible=true;
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK) {
@@ -266,13 +298,19 @@ namespace OpenPmsDental{
 			}
 			RefreshAptList();
 			FillGrid();
-			gridMain.SetSelected(currentSelection,setValue:true);
+			int currentSelection=_listAppointmentsPlanned.FindIndex(x => x.AptNum==aptNum);//it can stand elsewhere now, or be gone
+			if(currentSelection>=0) {
+				gridMain.SetSelected(currentSelection,setValue:true);
+			}
 			gridMain.ScrollValue=currentScroll;
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			_apiList?.Forget();
 			RefreshAptList();
-			FillGrid();
+			if(!ApiListWindow.IsReadThroughApi) {
+				FillGrid();//the list from the API draws itself, and keeps what is selected
+			}
 		}
 
 		private void butAllDates_Click(object sender,EventArgs e) {

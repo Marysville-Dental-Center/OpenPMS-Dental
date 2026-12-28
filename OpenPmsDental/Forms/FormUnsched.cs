@@ -24,6 +24,8 @@ namespace OpenPmsDental{
 		private List<long> _listAptNumsSelected;
 		private List<Provider> _listProviders;
 		private List<Site> _listSites;
+		///<summary>READS-APPT: null while the list is read from the database.</summary>
+		private ApiListWindow<List<AppointmentWorklistItem>> _apiList;
 
 		///<summary>PatientGoTo must be set before calling Show() or ShowDialog().</summary>
 		public FormUnsched(){
@@ -183,6 +185,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.AppointmentEdit)) {
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			if(grid.SelectedIndices.Length>1) {
 				if(!MsgBox.Show(MsgBoxButtons.OKCancel,"Delete all selected appointments permanently?")) {
 					return;
@@ -272,6 +275,10 @@ namespace OpenPmsDental{
 			}
 			bool showBrokenAppts;
 			showBrokenAppts=checkBrokenAppts.Checked;
+			if(ApiListWindow.IsReadThroughApi) {
+				AskList(order,provNum,siteNum,showBrokenAppts);
+				return;
+			}
 			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			Dictionary<long,string> dictPatNames=null;
 			List<Appointment> listAppointmentsUnsched=null;
@@ -287,8 +294,25 @@ namespace OpenPmsDental{
 			if(progressOD.IsCancelled) {
 				return;
 			}
-			_listAppointmentsUnsched=listAppointmentsUnsched;
 			int scrollVal=grid.ScrollValue;
+			ShowList(listAppointmentsUnsched,dictPatNames);
+			grid.ScrollValue=scrollVal;
+		}
+
+		///<summary>READS-APPT: the list from the OpenPMS API, in the background.</summary>
+		private void AskList(string order,long provNum,long siteNum,bool showBrokenAppts) {
+			if(_apiList==null) {
+				_apiList=new ApiListWindow<List<AppointmentWorklistItem>>(grid,LayoutManager,"The Unscheduled List",AppointmentLists.ReadWorklist,
+					x => ShowList(x.Select(y => y.Appointment).ToList(),x.Where(y => y.PatientName!=null).GroupBy(y => y.Appointment.PatNum).ToDictionary(y => y.Key,y => y.First().PatientName)),
+					() => ShowList(new List<Appointment>(),new Dictionary<long,string>()),x => _listAppointmentsUnsched[x].AptNum);
+			}
+			AppointmentListFilter appointmentListFilter=new AppointmentListFilter { ProvNum=provNum,SiteNum=siteNum,ClinicNum=ApiListWindow.GetClinicNum(comboClinic),
+				CodeFrom=codeRangeFilter.StartRange,CodeTo=codeRangeFilter.EndRange,DateFrom=dateRangePicker.GetDateTimeFrom(),DateTo=dateRangePicker.GetDateTimeTo() };
+			_apiList.Ask(AppointmentLists.AskWorklist(AppointmentWorklistKind.Unscheduled,appointmentListFilter,order=="status" ? "Status" : order=="alph" ? "Name" : "Date",showBrokenAppts));
+		}
+
+		private void ShowList(List<Appointment> listAppointmentsUnsched,Dictionary<long,string> dictPatNames) {
+			_listAppointmentsUnsched=listAppointmentsUnsched;
 			grid.BeginUpdate();
 			grid.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableUnsched","Patient"),140);
@@ -309,9 +333,7 @@ namespace OpenPmsDental{
 			GridRow row;
 			for(int i = 0;i<_listAppointmentsUnsched.Count;i++) {
 				row=new GridRow();
-				string patName=Lan.g(this,"UNKNOWN");
-				dictPatNames.TryGetValue(_listAppointmentsUnsched[i].PatNum,out patName);
-				row.Cells.Add(patName);
+				row.Cells.Add(dictPatNames.TryGetValue(_listAppointmentsUnsched[i].PatNum,out string patName) ? patName : Lan.g(this,"UNKNOWN"));
 				if(_listAppointmentsUnsched[i].AptDateTime.Year < 1880) {
 					row.Cells.Add("");
 				}
@@ -325,21 +347,21 @@ namespace OpenPmsDental{
 					row.Cells.Add(Lan.g(this,"Unscheduled"));
 				}
 				row.Cells.Add(Defs.GetName(DefCat.RecallUnschedStatus,_listAppointmentsUnsched[i].UnschedStatus));
-				row.Cells.Add(Providers.GetAbbr(_listAppointmentsUnsched[i].ProvNum));
+				row.Cells.Add(Providers.GetAbbr(_listAppointmentsUnsched[i].IsHygiene ? _listAppointmentsUnsched[i].ProvHyg : _listAppointmentsUnsched[i].ProvNum));
 				row.Cells.Add(_listAppointmentsUnsched[i].ProcDescript);
 				row.Cells.Add(_listAppointmentsUnsched[i].Note);
 				grid.ListGridRows.Add(row);
 			}
 			grid.EndUpdate();
-			grid.ScrollValue=scrollVal;
 		}
 
 		private void grid_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			int currentSelection=e.Row;//tbApts.SelectedRow;
+			long aptNum=_listAppointmentsUnsched[e.Row].AptNum;
 			int currentScroll=grid.ScrollValue;//tbApts.ScrollValue;
+			using IDisposable saves=_apiList?.Saves();
 			Patient patient=Patients.GetPat(_listAppointmentsUnsched[e.Row].PatNum);//If multiple selected, just take the one that was clicked on.
 			GlobalFormOpenDental.PatientSelected(patient,true);
-			using FormApptEdit formApptEdit=new FormApptEdit(_listAppointmentsUnsched[e.Row].AptNum);
+			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
 			formApptEdit.PinIsVisible=true;
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK) {
@@ -351,11 +373,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			FillGrid();
-			grid.SetSelected(currentSelection,true);
+			int currentSelection=_listAppointmentsUnsched.FindIndex(x => x.AptNum==aptNum);//it can stand elsewhere now, or be gone
+			if(currentSelection>=0) {
+				grid.SetSelected(currentSelection,true);
+			}
 			grid.ScrollValue=currentScroll;
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			_apiList?.Forget();
 			FillGrid();
 		}
 

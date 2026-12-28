@@ -439,6 +439,13 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - The appointment bubble colors the insurance by the plan's own carrier: with two carriers of one name, or in another language, it could be the wrong color or none.
 - Edit Appointment closed with Cancel after its procedures were changed: the schedule, here and on the other computers, shows the procedures the appointment has now.
 - Of two notes of a procedure saved in the same second, Edit Appointment shows the later one, as Edit Procedure does.
+- **The lists beside the schedule** ([port note](../port-notes/READS-APPT.md#o-faults-of-the-program-fixed-in-both-ways-to-read)):
+  - Confirmation List: an appointment whose creation is twice in the Audit Trail stands once in the list, not twice. One at exactly 0:00 on the first day chosen is no longer missing.
+  - Unscheduled List: in the order of the status, it goes by the status's name, as the Planned Appointment Tracker does; it went by a number that says nothing. A hygiene appointment shows its hygienist, not the dentist. A patient who is gone is "UNKNOWN", not blank.
+  - Unscheduled List and Planned Appointment Tracker: with procedure codes chosen, the dates count for the appointment only. An appointment was missing when its procedure had another date.
+  - ASAP List: a recall that is disabled is no longer listed, as on the Recall List.
+  - Unscheduled List and ASAP List: after Edit Appointment, the same appointment is selected. It was the row at the same place, which can be another patient's.
+  - Lab Cases: a last day that is not a date is refused with a message; the list was empty without a word. A planned appointment of the day after the last day is no longer in it. After Edit Lab Case, the same lab case is selected.
 
 ### A database server that tells upper and lower case apart
 

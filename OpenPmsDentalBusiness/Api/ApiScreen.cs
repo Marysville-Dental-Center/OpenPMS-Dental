@@ -20,6 +20,10 @@ namespace OpenPmsDentalBusiness.Api {
 		bool IsSameOpening(IApiScreenAsked apiScreenAskedBefore) => false;
 	}
 
+	///<summary>A list whose answer comes in pages (Offset, Next, Items): all of them are asked for before it is drawn, so that whoever chooses all rows or prints has them all.</summary>
+	public interface IApiListAsked:IApiScreenAsked {
+	}
+
 	///<summary>All methods are called on the window's thread, and it calls the window there. TData: an answer, made into what the window draws.</summary>
 	public sealed class ApiScreen<TQuestion,TData>:IDisposable where TQuestion:class,IApiScreenAsked where TData:class {
 		private readonly ApiScreenSurroundings _surroundings;
@@ -28,6 +32,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly Func<TQuestion,JsonObject,TData> _funcRead;
 		private readonly Action<TData> _actionDraw;
 		private readonly Action<ScreenLoadState,Exception?> _actionState;
+		private readonly Action<bool>? _actionChanged;
 		private readonly List<Action> _listFollowers=new List<Action>();
 		private ApiScreenRefresh<TData>? _apiScreenRefresh;
 		///<summary>An answer to this question has come: a later one is no second opening of what it shows.</summary>
@@ -38,12 +43,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///<param name="funcRead">Makes of the answer what the window draws, off its thread. Throws ApiException for one that cannot be used.</param>
 		///<param name="actionDraw">It must not save or wait for a thread: what comes after the drawing goes through WhenShown.</param>
 		///<param name="actionState">Gets each new state after the drawing, and for Failed why. Failed only when nothing of the question is shown; what is shown stays.</param>
-		public ApiScreen(ApiScreenSurroundings apiScreenSurroundings,string name,Func<TQuestion,JsonObject,TData> funcRead,Action<TData> actionDraw,Action<ScreenLoadState,Exception?> actionState) {
+		///<param name="actionChanged">For a list that staff work through, which never fills by itself (ApiScreenRefresh): gets true when something in it changed, false when it is drawn anew.</param>
+		public ApiScreen(ApiScreenSurroundings apiScreenSurroundings,string name,Func<TQuestion,JsonObject,TData> funcRead,Action<TData> actionDraw,Action<ScreenLoadState,Exception?> actionState,
+			Action<bool>? actionChanged=null)
+		{
 			_surroundings=apiScreenSurroundings;
 			_name=name;
 			_funcRead=funcRead;
 			_actionDraw=actionDraw;
 			_actionState=actionState;
+			_actionChanged=actionChanged;
 			_apiScreenSession=new ApiScreenSession(apiScreenSurroundings,name,BeginRefresh,x => SetState(ScreenLoadState.Failed,x),() => Question!=null && _apiScreenRefresh==null);
 		}
 
@@ -135,12 +144,12 @@ namespace OpenPmsDentalBusiness.Api {
 					ApiCall apiCall=question.MakeCall();
 					apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
 					apiCall.IsReread=_isOpened;
-					return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => _funcRead(question,x),cancellationToken).ConfigureAwait(false);
+					return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => _funcRead(question,x),cancellationToken,question is IApiListAsked ? question.MakeCall : (Func<ApiCall>?)null).ConfigureAwait(false);
 				},
 				x => Draw(apiScreenRefresh!,x),
 				_surroundings.ActionInvoke,_apiScreenSession.Stream!,_surroundings.TimeProvider_,
 				apiScreenInSaves:new ApiScreenInSaves<TData>(question.ToNamed(),x => ApiScreenReads.ReadSaved(x,y => _funcRead(question,y))),
-				actionFailed:x => Failed(apiScreenRefresh!,x));
+				actionFailed:x => Failed(apiScreenRefresh!,x),actionChanged:_actionChanged==null ? (Action<bool>?)null : x => Changed(apiScreenRefresh!,x));
 			_apiScreenRefresh=apiScreenRefresh;
 			apiScreenRefresh.Start();
 		}
@@ -167,6 +176,12 @@ namespace OpenPmsDentalBusiness.Api {
 		private void Failed(ApiScreenRefresh<TData> apiScreenRefresh,Exception? exception) {
 			if(apiScreenRefresh==_apiScreenRefresh && State!=ScreenLoadState.Shown) {
 				SetState(ScreenLoadState.Failed,exception);
+			}
+		}
+
+		private void Changed(ApiScreenRefresh<TData> apiScreenRefresh,bool isChanged) {
+			if(apiScreenRefresh==_apiScreenRefresh && !IsOfAnotherSignIn) {
+				_actionChanged!(isChanged);
 			}
 		}
 

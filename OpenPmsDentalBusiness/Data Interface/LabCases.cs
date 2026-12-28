@@ -14,23 +14,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateApptStart,dateApptEnd,showCompleted,showUnattached);
 			}
-			DataTable table=new DataTable();
+			DataTable table=MakeListTable();
 			DataRow dataRow;
-			//columns that start with lowercase are altered for display rather than being raw data.
-			table.Columns.Add("AptStatus");
-			table.Columns.Add("aptStatus");
-			table.Columns.Add("AptDateTime",typeof(DateTime));
-			table.Columns.Add("aptDateTime");
-			table.Columns.Add("AptNum");
-			table.Columns.Add("ClinicNum");
-			table.Columns.Add("OpNum");
-			table.Columns.Add("lab");
-			table.Columns.Add("LabCaseNum");
-			table.Columns.Add("patient");
-			table.Columns.Add("phone");
-			table.Columns.Add("ProcDescript");
-			table.Columns.Add("status");
-			table.Columns.Add("Instructions");
 			List<DataRow> listDataRows=new List<DataRow>();
 			//the first query only gets labcases that are attached to scheduled or planned appointments
 			string command="SELECT COALESCE(appointment.AptStatus,ap1.AptStatus) AptStatus, COALESCE(appointment.AptDateTime, ap1.AptDateTime) AS AptDateTime,"
@@ -43,7 +28,7 @@ namespace OpenPmsDentalBusiness{
 				+"LEFT JOIN patient ON labcase.PatNum=patient.PatNum "
 				+"LEFT JOIN laboratory ON labcase.LaboratoryNum=laboratory.LaboratoryNum "
 				+"WHERE COALESCE(appointment.AptDateTime,ap1.AptDateTime)"
-				+"BETWEEN DATE("+POut.Date(dateApptStart)+") AND DATE("+POut.Date(dateApptEnd.AddDays(1))+") ";
+				+" >= "+POut.Date(dateApptStart)+" AND COALESCE(appointment.AptDateTime,ap1.AptDateTime) < "+POut.Date(dateApptEnd.AddDays(1))+" ";//a planned one of the day after stands at its midnight
 			if(!showCompleted){
 				command+=" AND COALESCE(appointment.AptStatus,ap1.AptStatus) IN " +
 					"("+POut.Long((int)ApptStatus.Broken)
@@ -54,7 +39,6 @@ namespace OpenPmsDentalBusiness{
 			}
 			DataTable tableRaw=Db.GetTable(command);
 			DateTime dateTimeAppt;
-			DateTime dateStatus;
 			for(int i=0;i<tableRaw.Rows.Count;i++) {
 				dataRow=table.NewRow();
 				ApptStatus apptStatus=(ApptStatus)int.Parse(tableRaw.Rows[i]["AptStatus"].ToString());//get the obj from the datatable, then convert to enum by casting to string->int->enum
@@ -72,25 +56,7 @@ namespace OpenPmsDentalBusiness{
 				dataRow["phone"]=tableRaw.Rows[i]["Phone"].ToString();
 				dataRow["ProcDescript"]=tableRaw.Rows[i]["ProcDescript"].ToString();
 				dataRow["Instructions"]=tableRaw.Rows[i]["Instructions"].ToString();
-				dateStatus=PIn.DateT(tableRaw.Rows[i]["DateTimeChecked"].ToString());
-				if(dateStatus.Year>1880) {
-					dataRow["status"]=Lans.g("FormLabCases","Quality Checked");
-					listDataRows.Add(dataRow);
-					continue;
-				}
-				dateStatus=PIn.DateT(tableRaw.Rows[i]["DateTimeRecd"].ToString());
-				if(dateStatus.Year>1880) {
-					dataRow["status"]=Lans.g("FormLabCases","Received");
-					listDataRows.Add(dataRow);
-					continue;
-				}
-				dateStatus=PIn.DateT(tableRaw.Rows[i]["DateTimeSent"].ToString());
-				if(dateStatus.Year>1880) {
-					dataRow["status"]=Lans.g("FormLabCases","Sent");//sent but not received
-					listDataRows.Add(dataRow);
-					continue;
-				}
-				dataRow["status"]=Lans.g("FormLabCases","Not Sent");
+				dataRow["status"]=GetStatusShown(PIn.DateT(tableRaw.Rows[i]["DateTimeChecked"].ToString()),PIn.DateT(tableRaw.Rows[i]["DateTimeRecd"].ToString()),PIn.DateT(tableRaw.Rows[i]["DateTimeSent"].ToString()));
 				listDataRows.Add(dataRow);
 			}
 			if(showUnattached) {
@@ -116,25 +82,7 @@ namespace OpenPmsDentalBusiness{
 					dataRow["ProcDescript"]="";
 					dataRow["status"]="";
 					dataRow["Instructions"]=tableRaw.Rows[i]["Instructions"].ToString();
-					dateStatus=PIn.DateT(tableRaw.Rows[i]["DateTimeChecked"].ToString());
-					if(dateStatus.Year>1880) {
-						dataRow["status"]=Lans.g("FormLabCases","Quality Checked");
-						listDataRows.Add(dataRow);
-						continue;
-					}
-					dateStatus=PIn.DateT(tableRaw.Rows[i]["DateTimeRecd"].ToString());
-					if(dateStatus.Year>1880) {
-						dataRow["status"]=Lans.g("FormLabCases","Received");
-						listDataRows.Add(dataRow);
-						continue;
-					}
-					dateStatus=PIn.DateT(tableRaw.Rows[i]["DateTimeSent"].ToString());
-					if(dateStatus.Year>1880) {
-						dataRow["status"]=Lans.g("FormLabCases","Sent");//sent but not received
-						listDataRows.Add(dataRow);
-						continue;
-					}
-					dataRow["status"]=Lans.g("FormLabCases","Not Sent");
+					dataRow["status"]=GetStatusShown(PIn.DateT(tableRaw.Rows[i]["DateTimeChecked"].ToString()),PIn.DateT(tableRaw.Rows[i]["DateTimeRecd"].ToString()),PIn.DateT(tableRaw.Rows[i]["DateTimeSent"].ToString()));
 					listDataRows.Add(dataRow);
 				}
 			}
@@ -143,6 +91,34 @@ namespace OpenPmsDentalBusiness{
 				table.Rows.Add(listDataRows[i]);
 			}
 			return table;
+		}
+
+		///<summary>The columns of Refresh.</summary>
+		public static DataTable MakeListTable() {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=new DataTable();
+			//columns that start with lowercase are altered for display rather than being raw data.
+			table.Columns.Add("AptStatus");
+			table.Columns.Add("aptStatus");
+			table.Columns.Add("AptDateTime",typeof(DateTime));
+			table.Columns.Add("aptDateTime");
+			table.Columns.Add("AptNum");
+			table.Columns.Add("ClinicNum");
+			table.Columns.Add("OpNum");
+			table.Columns.Add("lab");
+			table.Columns.Add("LabCaseNum");
+			table.Columns.Add("patient");
+			table.Columns.Add("phone");
+			table.Columns.Add("ProcDescript");
+			table.Columns.Add("status");
+			table.Columns.Add("Instructions");
+			return table;
+		}
+
+		///<summary>The last of the steps that has a time, in the words of the list.</summary>
+		internal static string GetStatusShown(DateTime dateTimeChecked,DateTime dateTimeRecd,DateTime dateTimeSent) {
+			Meth.NoCheckMiddleTierRole();
+			return Lans.g("FormLabCases",dateTimeChecked.Year>1880 ? "Quality Checked" : dateTimeRecd.Year>1880 ? "Received" : dateTimeSent.Year>1880 ? "Sent" : "Not Sent");
 		}
 
 		///<summary>Used when drawing the appointments for a day. Send in operatory nums to limit selection, null for all, useful for clinic filtering.</summary>

@@ -111,6 +111,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly Action<string> _actionLog;
 		private readonly ApiScreenInSaves<TBody>? _apiScreenInSaves;
 		private readonly Action<Exception?>? _actionFailed;
+		private readonly Action<bool>? _actionChanged;
 		private readonly CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
 		private readonly CancellationToken _cancellationToken;
 		private readonly ITimer _timer;
@@ -124,14 +125,18 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Of the answer that is shown.</summary>
 		private string _eTagShown="";
 		private bool _isPaused;
+		///<summary>The window was told that what it shows is no longer all.</summary>
+		private bool _isChangedTold;
 		private bool _isDisposed;
 
 		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke). apiScreenInSaves: null when no
 		///save's answer brings the screen. actionFailed: hears, through actionInvoke, of each answer that did not come, and why; the screen asks again by itself. It is for a window that has nothing to show
-		///yet: what is shown stays.</summary>
+		///yet: what is shown stays.
+		///<para>actionChanged is for a list that staff work through: it never fills by itself under their hands. Once it is shown, an event only tells the window, through actionInvoke, that something changed (true,
+		///once), and the next answer that it is no longer so (false). A save of the screen and Refresh bring it as ever.</para></summary>
 		public ApiScreenRefresh(ApiScreenDescription apiScreenDescription,Func<ApiScreenQuestion,CancellationToken,System.Threading.Tasks.Task<ApiScreenAnswer<TBody>?>> funcRead,
 			Action<TBody> actionDraw,Action<Action> actionInvoke,ApiEventStream apiEventStream,TimeProvider timeProvider,Action<string>? actionLog=null,
-			ApiScreenInSaves<TBody>? apiScreenInSaves=null,Action<Exception?>? actionFailed=null)
+			ApiScreenInSaves<TBody>? apiScreenInSaves=null,Action<Exception?>? actionFailed=null,Action<bool>? actionChanged=null)
 		{
 			_apiScreenDescription=apiScreenDescription;
 			_apiScreenScope=apiScreenDescription.Scope;
@@ -143,6 +148,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_actionLog=actionLog??ApiLog.Write;
 			_apiScreenInSaves=apiScreenInSaves;
 			_actionFailed=actionFailed;
+			_actionChanged=actionChanged;
 			_cancellationToken=_cancellationTokenSource.Token;
 			Freshness=new ApiFreshness(timeProvider);
 			_dateAsked=GetToday();
@@ -197,6 +203,9 @@ namespace OpenPmsDentalBusiness.Api {
 					if(!IsConcerned(apiEventNews.Event!)) {
 						return;
 					}
+					if(TryTellChanged(apiEventNews.Series=="" ? (ApiAsOf?)null : new ApiAsOf(apiEventNews.Series,apiEventNews.Event!.EventNum))) {
+						return;
+					}
 					if(apiEventNews.Series=="") {
 						Freshness.RequireAnew(ApiFreshnessReason.ChangedWithoutEvent);//no number to compare
 					}
@@ -208,11 +217,17 @@ namespace OpenPmsDentalBusiness.Api {
 					Judge();
 					break;
 				case ApiEventNewsKind.Lost:
+					if(TryTellChanged(null)) {
+						return;
+					}
 					Freshness.RequireAnew(ApiFreshnessReason.EventsLost);
 					break;
 				case ApiEventNewsKind.SeriesNew:
 					lock(_lock) {
 						_seriesTold=apiEventNews.Series;
+					}
+					if(TryTellChanged(null)) {
+						return;
 					}
 					Freshness.NoteSeries(apiEventNews.Series);
 					break;
@@ -220,6 +235,9 @@ namespace OpenPmsDentalBusiness.Api {
 					Freshness.NoteReachable();
 					break;
 				case ApiEventNewsKind.UserBack:
+					if(IsOnlyTold()) {
+						return;
+					}
 					lock(_lock) {
 						_apiScreenWhy=_apiScreenWhy==ApiScreenWhy.Opened ? ApiScreenWhy.Opened : ApiScreenWhy.Person;
 					}
@@ -232,7 +250,7 @@ namespace OpenPmsDentalBusiness.Api {
 					Freshness.RequireAnew(ApiFreshnessReason.ChangedWithoutEvent);
 					break;
 				case ApiEventNewsKind.Preferences:
-					if(!apiEventNews.Preferences.Any(x => _apiScreenDescription.ChangedBy.Preferences.Contains(x))) {
+					if(!apiEventNews.Preferences.Any(x => _apiScreenDescription.ChangedBy.Preferences.Contains(x)) || TryTellChanged(null)) {
 						return;
 					}
 					Freshness.RequireAnew(ApiFreshnessReason.ChangedWithoutEvent);
@@ -241,6 +259,47 @@ namespace OpenPmsDentalBusiness.Api {
 					break;//"up to N": the day may have changed
 			}
 			Check();
+		}
+
+		///<summary>Whether an event only tells the window that something changed: it shows something, and does not fill by itself.</summary>
+		private bool IsOnlyTold() {
+			return _actionChanged!=null && Freshness.Shows!=null;
+		}
+
+		///<summary>False: the screen fills by itself, and is asked for. apiAsOf: of the change; null: not known.</summary>
+		private bool TryTellChanged(ApiAsOf? apiAsOf) {
+			if(!IsOnlyTold()) {
+				return false;
+			}
+			ApiAsOf asOfShown=Freshness.Shows!.Value;
+			if(apiAsOf==null || apiAsOf.Value.Series!=asOfShown.Series || apiAsOf.Value.Num>asOfShown.Num) {
+				SetChanged(true);
+			}
+			return true;
+		}
+
+		private void SetChanged(bool isChanged) {
+			lock(_lock) {
+				if(_isDisposed || _isChangedTold==isChanged) {
+					return;
+				}
+				_isChangedTold=isChanged;
+			}
+			try {
+				_actionInvoke(() => {
+					bool isSo;
+					lock(_lock) {
+						isSo=!_isDisposed && _isChangedTold==isChanged;
+					}
+					if(isSo) {
+						_actionChanged!(isChanged);
+					}
+				});
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
+				_actionLog("Events: "+_apiScreenDescription.Name+" was closed before it heard that something changed.");
+				Dispose();
+			}
 		}
 
 		///<summary>Asks when something is missing and the time has come, else sets the timer. Sends nothing on the caller's thread.</summary>
@@ -263,6 +322,9 @@ namespace OpenPmsDentalBusiness.Api {
 				bool isByDate=_apiScreenDescription.ChangedBy.IsByDate;
 				bool isByClock=_apiScreenDescription.ChangedBy.IsByClock;
 				TimeSpan timeSpanAsked=_timeProvider.GetElapsedTime(_timestampAsked);
+				if(isByDate && IsOnlyTold()) {
+					_dateAsked=dateToday;//what was asked for has its days in it
+				}
 				if((isByDate && dateToday!=_dateAsked) || (isByClock && timeSpanAsked>=_apiScreenDescription.GapForClock)) {
 					Freshness.RequireAnew(ApiFreshnessReason.ChangedWithoutEvent);
 					NoteAsked(dateToday);
@@ -345,6 +407,7 @@ namespace OpenPmsDentalBusiness.Api {
 			try {
 				if(apiScreenAnswer.Body==null) {
 					Freshness.TakeUnchanged(call,apiScreenAnswer.AsOf);
+					SetChanged(false);
 				}
 				else {
 					Freshness.Take(call,apiScreenAnswer.AsOf,() => Draw(apiScreenAnswer));
@@ -362,6 +425,7 @@ namespace OpenPmsDentalBusiness.Api {
 			lock(_lock) {
 				_eTagShown="";//should the drawing fail, nobody knows what is shown
 			}
+			SetChanged(false);
 			_actionDraw(apiScreenAnswer.Body!);
 			lock(_lock) {
 				_eTagShown=apiScreenAnswer.ETag;
@@ -451,11 +515,13 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					_seriesTold=series;
 				}
-				Freshness.NoteSeries(series);
+				if(!TryTellChanged(null)) {
+					Freshness.NoteSeries(series);
+				}
 				return;
 			}
 			ApiAsOf? asOfMust=_apiEventStream.History.GetMustHave(asOf.Value,IsConcerned);
-			if(asOfMust!=null) {
+			if(asOfMust!=null && !TryTellChanged(asOfMust)) {
 				Freshness.NoteEvent(asOfMust.Value);
 			}
 		}

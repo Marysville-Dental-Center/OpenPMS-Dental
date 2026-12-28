@@ -24,6 +24,9 @@ namespace OpenPmsDental {
 		private List<Patients.PatientName> _listPatientNames=new List<Patients.PatientName>();
 		private List<Provider> _listProviders;
 		private List<Site> _listSites;
+		///<summary>READS-APPT: null while the lists are read from the database.</summary>
+		private ApiListWindow<List<AppointmentWorklistItem>> _apiListAppts;
+		private ApiListWindow<DataTable> _apiListRecalls;
 		///<summary></summary>
 		public FormASAP() {
 			InitializeComponent();// Required for Windows Form Designer support
@@ -124,6 +127,10 @@ namespace OpenPmsDental {
 				siteNum=comboSite.GetSelectedKey<Site>(x => x.SiteNum);
 			}
 			List<ApptStatus> listAppStatuses=comboAptStatus.GetListSelected<ApptStatus>();
+			if(ApiListWindow.IsReadThroughApi) {
+				AskAppts(siteNum,listAppStatuses);
+				return;
+			}
 			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			List<Appointment> listAppointmentsASAP=null;
 			ProgressWin progressOD=new ProgressWin();
@@ -136,9 +143,41 @@ namespace OpenPmsDental {
 			if(progressOD.IsCancelled) {
 				return;
 			}
-			_listAppointmentsASAP=listAppointmentsASAP;
 			int scrollVal=gridAppts.ScrollValue;
 			List<long> listAptNumsSelected=gridAppts.SelectedTags<Appointment>().Select(x => x.AptNum).ToList();
+			List<long> listPatNums=_listPatientNames.Select(x=>x.PatNum).ToList();
+			if(listAppointmentsASAP.Any(x => !listPatNums.Contains(x.PatNum))) {
+				_listPatientNames=Patients.GetPatientNameList(listAppointmentsASAP.Select(x => x.PatNum).ToList());
+			}
+			ShowAppts(listAppointmentsASAP);
+			gridAppts.ScrollValue=scrollVal;
+			for(int i=0;i<gridAppts.ListGridRows.Count;i++) {
+				if(listAptNumsSelected.Contains(((Appointment)gridAppts.ListGridRows[i].Tag).AptNum)) {
+					gridAppts.SetSelected(i,true);
+				}
+			}
+		}
+
+		///<summary>READS-APPT: the list from the OpenPMS API, in the background. All, Hygiene and Non-hygiene are of what is there already.</summary>
+		private void AskAppts(long siteNum,List<ApptStatus> listApptStatuses) {
+			if(_apiListAppts==null) {
+				_apiListAppts=new ApiListWindow<List<AppointmentWorklistItem>>(gridAppts,LayoutManager,"The ASAP List",AppointmentLists.ReadWorklist,x => {
+						TakeNames(x.Where(y => y.PatientName!=null).Select(y => new Patients.PatientName { PatNum=y.Appointment.PatNum,Name=y.PatientName }));
+						ShowAppts(x.Select(y => y.Appointment).ToList());
+					},() => ShowAppts(new List<Appointment>()),x => ((Appointment)gridAppts.ListGridRows[x].Tag).AptNum);
+			}
+			AppointmentListFilter appointmentListFilter=new AppointmentListFilter { ProvNum=comboProv.GetSelectedProvNum(),SiteNum=siteNum,ClinicNum=ApiListWindow.GetClinicNum(comboClinic),
+				CodeFrom=codeRangeFilter.StartRange,CodeTo=codeRangeFilter.EndRange };
+			_apiListAppts.Ask(AppointmentLists.AskWorklist(AppointmentWorklistKind.Asap,appointmentListFilter,listAptStatuses:listApptStatuses.OrderBy(x => x)));
+		}
+
+		///<summary>A name that changed since replaces the one before.</summary>
+		private void TakeNames(IEnumerable<Patients.PatientName> enumerablePatientNames) {
+			_listPatientNames=enumerablePatientNames.Concat(_listPatientNames).GroupBy(x => x.PatNum).Select(x => x.First()).ToList();
+		}
+
+		private void ShowAppts(List<Appointment> listAppointmentsASAP) {
+			_listAppointmentsASAP=listAppointmentsASAP;
 			gridAppts.BeginUpdate();
 			gridAppts.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableASAP","Patient"),140);
@@ -159,10 +198,6 @@ namespace OpenPmsDental {
 			gridAppts.Columns.Add(col);
 			gridAppts.ListGridRows.Clear();
 			GridRow row;
-			List<long> listPatNums=_listPatientNames.Select(x=>x.PatNum).ToList();
-			if(_listAppointmentsASAP.Any(x => !listPatNums.Contains(x.PatNum))) {
-				_listPatientNames=Patients.GetPatientNameList(_listAppointmentsASAP.Select(x => x.PatNum).ToList());
-			}
 			FromASAPShowAppointment fromASAPShowAppointment=comboShowHygiene.GetSelected<FromASAPShowAppointment>();
 			for(int i=0;i<_listAppointmentsASAP.Count;i++) {
 				if(fromASAPShowAppointment==FromASAPShowAppointment.Hygiene && !_listAppointmentsASAP[i].IsHygiene) {
@@ -198,20 +233,15 @@ namespace OpenPmsDental {
 				gridAppts.ListGridRows.Add(row);
 			}
 			gridAppts.EndUpdate();
-			gridAppts.ScrollValue=scrollVal;
-			for(int i=0;i<gridAppts.ListGridRows.Count;i++) {
-				if(listAptNumsSelected.Contains(((Appointment)gridAppts.ListGridRows[i].Tag).AptNum)) {
-					gridAppts.SetSelected(i,true);
-				}
-			}
 		}
 
 		private void gridAppts_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			int currentSelection=e.Row;
+			long aptNum=((Appointment)gridAppts.ListGridRows[e.Row].Tag).AptNum;
 			int currentScroll=gridAppts.ScrollValue;
+			using IDisposable saves=_apiListAppts?.Saves();
 			Patient patient=Patients.GetPat(((Appointment)gridAppts.ListGridRows[e.Row].Tag).PatNum); //check against grid
 			GlobalFormOpenDental.PatientSelected(patient,isRefreshCurModule: true);
-			using FormApptEdit formApptEdit=new FormApptEdit(((Appointment)gridAppts.ListGridRows[e.Row].Tag).AptNum);
+			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
 			formApptEdit.PinIsVisible=true;
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK){
@@ -223,7 +253,10 @@ namespace OpenPmsDental {
 			}
 			else {
 				FillGridAppts();
-				gridAppts.SetSelected(currentSelection,true);
+				int currentSelection=gridAppts.ListGridRows.FindIndex(x => ((Appointment)x.Tag).AptNum==aptNum);//it can stand elsewhere now, or be gone
+				if(currentSelection>=0) {
+					gridAppts.SetSelected(currentSelection,true);
+				}
 				gridAppts.ScrollValue=currentScroll;
 			}
 		}
@@ -270,6 +303,7 @@ namespace OpenPmsDental {
 			if(gridAppts.SelectedIndices.Length>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Change priority to normal for all selected appointments?")) {
 				return;
 			}
+			using IDisposable saves=_apiListAppts?.Saves();
 			List<Appointment> listAppointmentsPlanned=new List<Appointment>();
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: all of them in one save, with their entries
 				List<Appointment> listAppointmentsSelected=gridAppts.SelectedGridRows.Select(x => (Appointment)x.Tag).ToList();
@@ -373,6 +407,10 @@ namespace OpenPmsDental {
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 				siteNum=comboSite.GetSelectedKey<Site>(x => x.SiteNum);
 			}
+			if(ApiListWindow.IsReadThroughApi) {
+				AskRecalls(dateFrom,textDateEnd.Text=="" ? DateTime.MinValue : dateTo,siteNum);
+				return;
+			}
 			List<long> listClinicNums=comboClinic.ListClinicNumsLimit;
 			RecallListShowNumberReminders recallListShowNumberReminders=(RecallListShowNumberReminders)comboNumberReminders.SelectedIndex;
 			DataTable tableRecalls=null;
@@ -389,6 +427,27 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<long> listRecallNumsSelected=gridRecalls.SelectedTags<Recall>().Select(x => x.RecallNum).ToList();
+			ShowRecalls(tableRecalls,dataRow => listRecalls.FirstOrDefault(x => x.RecallNum==PIn.Long(dataRow["RecallNum"].ToString())));
+			for(int i=0;i<gridRecalls.ListGridRows.Count;i++) {
+				if(gridRecalls.ListGridRows[i].Tag is Recall recall && listRecallNumsSelected.Contains(recall.RecallNum)) {
+					gridRecalls.SetSelected(i,true);
+				}
+			}
+		}
+
+		///<summary>READS-APPT: the list from the OpenPMS API, in the background.</summary>
+		private void AskRecalls(DateTime dateFrom,DateTime dateTo,long siteNum) {
+			if(_apiListRecalls==null) {
+				_apiListRecalls=new ApiListWindow<DataTable>(gridRecalls,LayoutManager,"The ASAP List's recalls",(x,y) => AppointmentLists.ReadRecalls(y,x.Has("GroupByFamily")),
+					x => ShowRecalls(x,AppointmentLists.MakeRecallShown),() => ShowRecalls(Recalls.MakeRecallListTable(),AppointmentLists.MakeRecallShown),
+					x => ((Recall)gridRecalls.ListGridRows[x].Tag).RecallNum);
+			}
+			AppointmentListFilter appointmentListFilter=new AppointmentListFilter { ProvNum=comboProv.GetSelectedProvNum(),SiteNum=siteNum,ClinicNum=ApiListWindow.GetClinicNum(comboClinic),
+				CodeFrom=codeRangeFilter.StartRange,CodeTo=codeRangeFilter.EndRange,DateFrom=dateFrom,DateTo=dateTo };
+			_apiListRecalls.Ask(AppointmentLists.AskAsapRecalls(appointmentListFilter,comboNumberReminders.SelectedIndex-1,checkGroupFamilies.Checked));
+		}
+
+		private void ShowRecalls(DataTable tableRecalls,Func<DataRow,Recall> funcGetRecall) {
 			gridRecalls.BeginUpdate();
 			gridRecalls.Columns.Clear();
 			GridColumn col;
@@ -449,7 +508,7 @@ namespace OpenPmsDental {
 							break;
 					}
 				}
-				row.Tag=listRecalls.FirstOrDefault(x => x.RecallNum==PIn.Long(tableRecalls.Rows[i]["RecallNum"].ToString()));
+				row.Tag=funcGetRecall(tableRecalls.Rows[i]);
 				Patients.PatientName patientName=new Patients.PatientName();
 				patientName.PatNum=PIn.Long(tableRecalls.Rows[i]["PatNum"].ToString());
 				patientName.Name=PIn.String(tableRecalls.Rows[i]["patientName"].ToString());
@@ -459,11 +518,11 @@ namespace OpenPmsDental {
 				gridRecalls.ListGridRows.Add(row);
 			}
 			gridRecalls.EndUpdate();
-			for(int i=0;i<gridRecalls.ListGridRows.Count;i++) {
-				if(listRecallNumsSelected.Contains(((Recall)gridRecalls.ListGridRows[i].Tag).RecallNum)) {
-					gridRecalls.SetSelected(i,true);
-				}
-			}
+		}
+
+		///<summary>The recalls of the rows as they are stored, to change them: the list from the API has their numbers alone. One that is gone is left out.</summary>
+		private List<Recall> GetRecallsWhole(List<Recall> listRecalls) {
+			return _apiListRecalls==null ? listRecalls : Recalls.GetMultRecalls(listRecalls.Select(x => x.RecallNum).ToList());
 		}
 
 		private void gridRecalls_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -471,7 +530,14 @@ namespace OpenPmsDental {
 			Patient patient=Patients.GetPat(recall.PatNum);
 			GlobalFormOpenDental.PatientSelected(patient,isRefreshCurModule: true);
 			using FormRecallEdit formRecallEdit=new FormRecallEdit();
-			formRecallEdit.RecallCur=recall;
+			formRecallEdit.RecallCur=GetRecallsWhole(new List<Recall> { recall }).FirstOrDefault();
+			if(formRecallEdit.RecallCur==null) {
+				MsgBox.Show(this,"This recall has been deleted.");
+				_apiListRecalls?.Forget();
+				FillGridRecalls();
+				return;
+			}
+			using IDisposable saves=_apiListRecalls?.Saves();
 			formRecallEdit.ShowDialog();
 			if(formRecallEdit.DialogResult!=DialogResult.OK) {
 				return;
@@ -485,7 +551,8 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			List<Recall> listRecallsSelected=gridRecalls.SelectedIndices.Select(x => (Recall)gridRecalls.ListGridRows[x].Tag).ToList();
+			using IDisposable saves=_apiListRecalls?.Saves(isSeveral:true);
+			List<Recall> listRecallsSelected=GetRecallsWhole(gridRecalls.SelectedIndices.Select(x => (Recall)gridRecalls.ListGridRows[x].Tag).ToList());
 			try {
 				for(int i=0;i<listRecallsSelected.Count;i++) {
 					listRecallsSelected[i].Priority=RecallPriority.Normal;
@@ -502,6 +569,7 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate) || gridRecalls.SelectedIndices.Length==0) {
 				return;
 			}
+			using IDisposable saves=_apiListRecalls?.Saves(isSeveral:true);
 			List<Recall> listRecallsSelected=gridRecalls.SelectedIndices.Select(x => (Recall)gridRecalls.ListGridRows[x].Tag).ToList();
 			for(int i=0;i<listRecallsSelected.Count;i++) {
 				Patient patient=Patients.GetPat(listRecallsSelected[i].PatNum);
@@ -594,8 +662,18 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			if(!ApiListWindow.IsReadThroughApi) {
+				FillGridAppts();
+				FillGridRecalls();
+				return;
+			}
+			if(tabControl.SelectedIndex==1) {
+				_apiListRecalls?.Forget();
+				FillGridRecalls();
+				return;
+			}
+			_apiListAppts?.Forget();
 			FillGridAppts();
-			FillGridRecalls();
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
@@ -647,6 +725,10 @@ namespace OpenPmsDental {
 		}
 
 		private void comboShowHygiene_SelectionChangeCommitted(object sender,EventArgs e) {
+			if(_apiListAppts?.Shown!=null) {
+				_apiListAppts.Redraw();
+				return;
+			}
 			FillGridAppts();
 		}
 	

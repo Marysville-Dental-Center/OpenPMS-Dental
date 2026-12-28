@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 using System.Linq;
@@ -22,6 +23,8 @@ namespace OpenPmsDental{
 		public int PagesPrinted;
 		//<summary>Set this to the selected date on the schedule, and date range will start out based on this date.</summary>
 		private DataTable _table;
+		///<summary>READS-APPT: null while the list is read from the database.</summary>
+		private ApiListWindow<DataTable> _apiList;
 
 		///<summary></summary>
 		public FormLabCases(){
@@ -49,15 +52,29 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid() {
-			if(!textDateFrom.IsValid() || !textDateFrom.IsValid()) {
+			if(!textDateFrom.IsValid() || !textDateTo.IsValid()) {
 				//MsgBox.Show(this,"Please fix errors first.");
+				return;
+			}
+			if(ApiListWindow.IsReadThroughApi) {
+				if(_apiList==null) {
+					_apiList=new ApiListWindow<DataTable>(gridMain,LayoutManager,"The Lab Cases window",(x,y) => AppointmentLists.ReadLabCases(y),x => ShowTable(x,isOfClinics:true),
+						() => ShowTable(LabCases.MakeListTable(),isOfClinics:true),x => PIn.Long(((DataRow)gridMain.ListGridRows[x].Tag)["LabCaseNum"].ToString()));
+				}
+				_apiList.Ask(AppointmentLists.AskLabCases(PIn.Date(textDateFrom.Text),PIn.Date(textDateTo.Text),checkShowAll.Checked,checkShowUnattached.Checked,
+					!PrefC.HasClinicsEnabled || comboClinic.IsAllSelected ? null : comboClinic.ListClinicNumsToShow));
 				return;
 			}
 			DateTime dateMax = new DateTime(2100,1,1);
 			if(textDateTo.Text!="") {
 				dateMax=PIn.Date(textDateTo.Text);
 			}
-			_table=LabCases.Refresh(PIn.Date(textDateFrom.Text),dateMax,checkShowAll.Checked,checkShowUnattached.Checked);
+			ShowTable(LabCases.Refresh(PIn.Date(textDateFrom.Text),dateMax,checkShowAll.Checked,checkShowUnattached.Checked),isOfClinics:false);
+		}
+
+		///<param name="isOfClinics">Only those of the clinics chosen are in it.</param>
+		private void ShowTable(DataTable table,bool isOfClinics) {
+			_table=table;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -95,7 +112,8 @@ namespace OpenPmsDental{
 					aptStatus=ApptStatus.None;
 				}
 				long clinicNum=PIn.Long(_table.Rows[i]["ClinicNum"].ToString());
-				if(PrefC.HasClinicsEnabled //no filtering for non clinics.
+				if(!isOfClinics
+					&& PrefC.HasClinicsEnabled //no filtering for non clinics.
 					&& operatoryNums!=null //we don't have "All" selected for an unrestricted user.
 					&& _table.Rows[i]["AptNum"].ToString()!="0" //show unattached for any clinic 
 					&& !operatoryNums.Contains(PIn.Long(_table.Rows[i]["OpNum"].ToString())) //Attached appointment is scheduled in an Op for another clinic
@@ -124,12 +142,14 @@ namespace OpenPmsDental{
 			long selectedLabCase=PIn.Long(row["LabCaseNum"].ToString());
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 			formLabCaseEdit.LabCaseCur=LabCases.GetOne(selectedLabCase);
+			using IDisposable saves=_apiList?.Saves();
 			formLabCaseEdit.ShowDialog();
 			switch(formLabCaseEdit.DialogResult) {
 				default:
 				case DialogResult.Cancel://==Jordan don't refresh unless we have to.  It messes up the user's ordering.
 					return;
 				case DialogResult.Abort://User was forced out of window due to a null object, refresh grid to remove missing row.
+					_apiList?.Forget();
 					FillGrid();
 					return;
 				case DialogResult.OK:
@@ -137,8 +157,8 @@ namespace OpenPmsDental{
 					break;
 			}
 			FillGrid();
-			for(int i=0;i<_table.Rows.Count;i++){
-				if(_table.Rows[i]["LabCaseNum"].ToString()==selectedLabCase.ToString()){
+			for(int i=0;i<gridMain.ListGridRows.Count;i++){//not the table's rows: the grid can have fewer, in another order
+				if(((DataRow)gridMain.ListGridRows[i].Tag)["LabCaseNum"].ToString()==selectedLabCase.ToString()){
 					gridMain.SetSelected(i,true);
 					break;
 				}
@@ -150,10 +170,11 @@ namespace OpenPmsDental{
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
-			if(!textDateFrom.IsValid() || !textDateFrom.IsValid()) {
+			if(!textDateFrom.IsValid() || !textDateTo.IsValid()) {
 				MsgBox.Show(this,"Please fix errors first.");
 				return;
 			}
+			_apiList?.Forget();
 			FillGrid();
 		}
 

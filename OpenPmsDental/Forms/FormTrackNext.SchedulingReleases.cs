@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Scheduling;
 
 namespace OpenPmsDental {
@@ -83,6 +84,16 @@ namespace OpenPmsDental {
 			Dictionary<long,SchedulingRelease> dictReleases=_dictReleases;
 			_listAppointmentsPlanned=_listAppointmentsPlanned.Where(x => dictReleases.ContainsKey(x.AptNum))
 				.OrderBy(x => SchedulingReleaseLogic.GetTrackerRank(dictReleases[x.AptNum])).ToList();//stable: the chosen order within each rank
+		}
+
+		///<summary>READS-APPT: the same for a list from the OpenPMS API, whose answer has the releases.</summary>
+		private List<Appointment> SchedulingReleases_Take(List<AppointmentWorklistItem> listItems) {
+			_dictReleases=null;
+			if(SchedulingReleases_IsFiltered()) {
+				_dictReleases=listItems.Where(x => x.Release!=null).ToDictionary(x => x.Appointment.AptNum,x => x.Release!);
+				listItems=listItems.Where(x => x.Release!=null).OrderBy(x => SchedulingReleaseLogic.GetTrackerRank(x.Release!)).ToList();//stable: the chosen order within each rank
+			}
+			return listItems.Select(x => x.Appointment).ToList();
 		}
 
 		///<summary>The Notes column's heading and text: the release's, while Released is ticked.</summary>

@@ -3,6 +3,9 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -153,10 +156,15 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>One question of a screen, and what a save brought of it, as ApiScreenRefresh takes them.</summary>
 	public static class ApiScreenReads {
+		private const string NAME_ITEMS="Items";
+		private const string NAME_NEXT="Next";
+		///<summary>More rows than this are no list that somebody works through.</summary>
+		private const int PAGES_MAX=100;
+
 		///<summary>Off the window's thread. An answer without a body: what is shown is still right (304). funcRead makes of the answer what the screen shows, on the same thread; it throws ApiException for one
-		///that cannot be used. Throws ApiException.</summary>
-		public static async Task<ApiScreenAnswer<TData>> ReadAsync<TData>(ApiCall apiCall,ApiScreenQuestion apiScreenQuestion,Func<JsonObject,TData> funcRead,CancellationToken cancellationToken)
-			where TData:class
+		///that cannot be used. funcMakeCall: for a list in pages, the call again for each further one; the pages are put together before funcRead gets them. Throws ApiException.</summary>
+		public static async Task<ApiScreenAnswer<TData>> ReadAsync<TData>(ApiCall apiCall,ApiScreenQuestion apiScreenQuestion,Func<JsonObject,TData> funcRead,CancellationToken cancellationToken,
+			Func<ApiCall>? funcMakeCall=null) where TData:class
 		{
 			apiCall.CancellationToken=cancellationToken;
 			if(apiScreenQuestion.ETag!="") {
@@ -170,13 +178,57 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiResponse.IsUnchanged) {
 				return new ApiScreenAnswer<TData>(apiResponse.AsOf.Value,null);
 			}
-			return MakeAnswer(apiCall.Operation,apiResponse.Value!,apiResponse.AsOf.Value,apiResponse.ETag,funcRead);
+			JsonObject jsonObject=apiResponse.Value!;
+			string eTag=apiResponse.ETag;
+			if(funcMakeCall!=null && HasNext(jsonObject)) {
+				await ReadPagesAsync(apiSession,jsonObject,funcMakeCall,cancellationToken).ConfigureAwait(false);
+				eTag="";//that of the first page says nothing of the others
+			}
+			return MakeAnswer(apiCall.Operation,jsonObject,apiResponse.AsOf.Value,eTag,funcRead);//the number of the first page: what changed since is told
+		}
+
+		private static bool HasNext(JsonObject jsonObject) {
+			return jsonObject[NAME_NEXT]!=null;
+		}
+
+		///<summary>Adds the lists of the further pages (rows, patients, covered patients) to those of the first. A row that moved between two pages meanwhile can be there twice.</summary>
+		private static async System.Threading.Tasks.Task ReadPagesAsync(ApiSession apiSession,JsonObject jsonObject,Func<ApiCall> funcMakeCall,CancellationToken cancellationToken) {
+			JsonObject jsonObjectPage=jsonObject;
+			int offset=0;
+			for(int page=2;HasNext(jsonObjectPage);page++) {
+				ApiCall apiCall=funcMakeCall();
+				int countRows=(jsonObjectPage[NAME_ITEMS] as JsonArray)?.Count??0;
+				if(countRows==0 || page>PAGES_MAX) {
+					throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,NAME_NEXT);
+				}
+				offset+=countRows;
+				apiCall.Query=(apiCall.Query??Array.Empty<KeyValuePair<string,string>>()).Append(KeyValuePair.Create("Offset",offset.ToString(CultureInfo.InvariantCulture))).ToArray();
+				apiCall.IsBackground=true;//the opening was the first
+				apiCall.CancellationToken=cancellationToken;
+				jsonObjectPage=(await apiSession.SendAsync<JsonObject>(apiCall).ConfigureAwait(false)).Value??throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,"a page");
+				AddLists(jsonObject,jsonObjectPage);
+			}
+			jsonObject[NAME_NEXT]=null;
+		}
+
+		private static void AddLists(JsonObject jsonObject,JsonObject jsonObjectPage) {
+			foreach((string name,JsonNode? jsonNode) in jsonObjectPage.ToList()) {
+				if(jsonNode is JsonArray jsonArrayPage && jsonObject[name] is JsonArray jsonArray) {
+					List<JsonNode?> listNodes=jsonArrayPage.ToList();
+					jsonArrayPage.Clear();//a node has one parent
+					listNodes.ForEach(x => jsonArray.Add(x));
+				}
+				else if(jsonNode is JsonObject jsonObjectInPage && jsonObject[name] is JsonObject jsonObjectIn) {//Covers
+					AddLists(jsonObjectIn,jsonObjectInPage);
+				}
+			}
 		}
 
 		///<summary>Null: not to be used.</summary>
 		public static ApiScreenAnswer<TData>? ReadSaved<TData>(ApiNamedScreenAnswer apiNamedScreenAnswer,Func<JsonObject,TData> funcRead) where TData:class {
-			return apiNamedScreenAnswer.AsOf==null ? null
-				: MakeAnswer(apiNamedScreenAnswer.Screen.Operation,apiNamedScreenAnswer.GetValue<JsonObject>(),apiNamedScreenAnswer.AsOf.Value,apiNamedScreenAnswer.ETag,funcRead);
+			JsonObject jsonObject=apiNamedScreenAnswer.GetValue<JsonObject>();
+			return apiNamedScreenAnswer.AsOf==null || (jsonObject[NAME_ITEMS] is JsonArray && HasNext(jsonObject)) ? null//only the first page of a list
+				: MakeAnswer(apiNamedScreenAnswer.Screen.Operation,jsonObject,apiNamedScreenAnswer.AsOf.Value,apiNamedScreenAnswer.ETag,funcRead);
 		}
 
 		private static ApiScreenAnswer<TData> MakeAnswer<TData>(ApiOperation apiOperation,JsonObject jsonObject,ApiAsOf apiAsOf,string eTag,Func<JsonObject,TData> funcRead) where TData:class {
