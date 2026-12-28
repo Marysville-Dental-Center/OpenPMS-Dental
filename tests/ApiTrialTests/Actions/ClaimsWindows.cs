@@ -357,6 +357,9 @@ namespace ApiTrialTests.Actions {
 
 		///<summary>The claims of the patient afterwards, without their keys.</summary>
 		public static void SayClaims(TrialContext trialContext) {
+			if(trialContext.IsOneOfTwo) {
+				return;
+			}
 			foreach(Claim claim in Claims.Refresh(trialContext.Keys["patient"]).OrderBy(x => x.ClaimNum)) {
 				trialContext.Say("Claim",claim.ClaimType+" "+claim.ClaimStatus+", fee "+Text(claim.ClaimFee)+", estimate "+Text(claim.InsPayEst)+", paid "+Text(claim.InsPayAmt)+", write-off "+Text(claim.WriteOff)
 					+", "+ClaimProcs.RefreshForClaim(claim.ClaimNum).Count+" rows");
@@ -383,7 +386,7 @@ namespace ApiTrialTests.Actions {
 		///does. A patient of the start's old rows is left out: there the sums are wrong from the beginning.</summary>
 		public static void CheckSums(TrialContext trialContext) {
 			long patNum=trialContext.Keys["patient"];
-			if(trialContext.Kind!="") {
+			if(trialContext.Kind!="" || trialContext.IsOneOfTwo) {
 				return;
 			}
 			Family family=Patients.GetFamily(patNum);

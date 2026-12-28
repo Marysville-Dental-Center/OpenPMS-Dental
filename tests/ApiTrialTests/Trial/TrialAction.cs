@@ -15,6 +15,8 @@ namespace ApiTrialTests {
 		public Dictionary<string,long> Keys { get; set; }=new Dictionary<string,long>(StringComparer.Ordinal);
 		///<summary>The old kind of row the action runs on (KindsOf), "" for a new one.</summary>
 		public string Kind { get; set; }="";
+		///<summary>Another person is at work at the same moment: a sum that is read now may be of a save that is half through, so what stands is said and checked by SayAfter alone.</summary>
+		public bool IsOneOfTwo { get; set; }
 		///<summary>What Read holds until Act, as an open window does.</summary>
 		public Dictionary<string,object> Kept { get; }=new Dictionary<string,object>(StringComparer.Ordinal);
 		public List<string> Said { get; }=new List<string>();

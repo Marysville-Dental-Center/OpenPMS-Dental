@@ -608,7 +608,7 @@ namespace ApiTrialTests {
 		///moment; in the others they start together, one of them a little later each time.</summary>
 		public int Rounds { get; set; }=1;
 		///<summary>After so many rounds both databases and all processes begin again: a window of the program that is opened a hundred times may use up what one process can have.</summary>
-		private const int ROUNDS_OF_A_START=20;
+		private const int ROUNDS_OF_A_START=40;
 		private int _round=1;
 
 		private string GetNameOfRound(TrialRace trialRace) {

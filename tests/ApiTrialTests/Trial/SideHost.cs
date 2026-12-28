@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -104,6 +105,7 @@ namespace ApiTrialTests {
 					TrialRace? trialRace=Actions.ActionLists.Get(args[0]).Races.SingleOrDefault(x => x.Name==args[1]);
 					return (trialRace==null ? IsAllowed(Actions.ActionLists.Find(args[0],args[1])) : trialRace.Permission==EnumPermType.None || Security.IsAuthorized(trialRace.Permission,true)) ? "1" : "0";
 				case ACT:
+					_nameRunning=args[1];
 					_collectionOpen=Actions.ActionLists.Find(args[0],args[1]).OpenToAnybody;
 					_permTypeOfAction=Actions.ActionLists.Find(args[0],args[1]).Permission;
 					return JsonSerializer.Serialize(Act(Actions.ActionLists.Find(args[0],args[1])));
@@ -128,6 +130,7 @@ namespace ApiTrialTests {
 				case RACE_FIRST:
 				case RACE_SECOND:
 				case RACE_SAY:
+					_nameRunning=args[1]+" ("+command+")";
 					_requestRecorder?.MeetTheOther(args.Length>3 ? args[3] : "",command==RACE_FIRST);
 					return JsonSerializer.Serialize(Race(command,Actions.ActionLists.FindRace(args[0],args[1]),args[2]));
 				default:
@@ -342,7 +345,7 @@ namespace ApiTrialTests {
 			if(command!=RACE_SAY) {
 				Cache.Refresh(InvalidType.AllLocal);//what Arrange made or set, in the process of the other one: as a signal tells another computer
 			}
-			SetContext(new TrialContext(_folder) { Keys=JsonSerializer.Deserialize<Dictionary<string,long>>(keys)! });
+			SetContext(new TrialContext(_folder) { Keys=JsonSerializer.Deserialize<Dictionary<string,long>>(keys)!,IsOneOfTwo=command!=RACE_SAY });
 			return Run(command==RACE_FIRST ? trialRace.First : command==RACE_SECOND ? trialRace.Second : trialRace.SayAfter,_trialContext);
 		}
 
@@ -363,6 +366,7 @@ namespace ApiTrialTests {
 			}
 			string folderImages=GetFolderImages();//before the action, which may set another
 			ActAnswer actAnswer=new ActAnswer { Start=DateTime.Now };
+			(int gdi,int user)=CountHandles();
 			trialContext.Said.Clear();
 			try {
 				action(trialContext);
@@ -375,7 +379,6 @@ namespace ApiTrialTests {
 				trialContext.Said.Add(DescribeFailure(ex,""));
 			}
 			WaitUntilQuiet();
-			FreeDrawingHandles();
 			if(_requestRecorder!=null) {
 				_requestRecorder.IsRecording=false;
 				_requestRecorder.ThrowIfRefused();
@@ -386,6 +389,7 @@ namespace ApiTrialTests {
 			actAnswer.Requests=_requestRecorder?.GetRequests()??new List<string>();
 			actAnswer.HasSaved=_requestRecorder?.HasSaved()??false;
 			actAnswer.OperationIds=_requestRecorder?.GetOperationIds()??new List<string>();
+			WriteHandles(gdi,user);
 			return actAnswer;
 		}
 
@@ -397,15 +401,31 @@ namespace ApiTrialTests {
 		[System.Runtime.InteropServices.DllImport("user32.dll")]
 		private static extern int GetGuiResources(IntPtr process,int kind);
 
-		///<summary>A process may have 10000 of them, and a window that nobody disposed of keeps its own until it is collected.</summary>
-		private static void FreeDrawingHandles() {
+		private static (int Gdi,int User) CountHandles() {
 			using System.Diagnostics.Process process=System.Diagnostics.Process.GetCurrentProcess();
-			if(GetGuiResources(process.Handle,0)<2000) {
+			return (GetGuiResources(process.Handle,0),GetGuiResources(process.Handle,1));
+		}
+
+		///<summary>What runs now, for handles-*.tsv.</summary>
+		private static string _nameRunning="";
+
+		///<summary>A process may have 10000 drawing handles, and a window that nobody disposed of keeps its own until it is collected. handles-*.tsv, beside the result, has a line for each
+		///action that kept some: how many there were before it, after it, and after a collection. What a collection does not free either is held by something that stays.</summary>
+		private static void WriteHandles(int gdi,int user) {
+			(int gdiAfter,int userAfter)=CountHandles();
+			if(gdiAfter-gdi<20 && userAfter-user<20) {
 				return;
 			}
 			GC.Collect();
 			GC.WaitForPendingFinalizers();
 			GC.Collect();
+			(int gdiCollected,int userCollected)=CountHandles();
+			string path=Path.Combine(TrialResult.GetFolder(),"handles-"+(_requestRecorder==null ? "direct" : "routed")+"-"
+				+Environment.ProcessId.ToString(CultureInfo.InvariantCulture)+".tsv");
+			if(!File.Exists(path)) {
+				File.WriteAllText(path,"action\tGDI before\tGDI after\tGDI after a collection\tUSER before\tUSER after\tUSER after a collection\r\n");
+			}
+			File.AppendAllText(path,_nameRunning+"\t"+string.Join("\t",new[] { gdi,gdiAfter,gdiCollected,user,userAfter,userCollected }.Select(x => x.ToString(CultureInfo.InvariantCulture)))+"\r\n");
 		}
 
 		///<summary>What the program saves in the background belongs to the action.</summary>

@@ -217,7 +217,8 @@ namespace ApiTrialTests.Actions {
 			Fix(nameof(DatabaseMaintenances.AllergyWithInvalidAllergyDef),"UPDATE allergy SET AllergyDefNum="+GONE+" WHERE AllergyNum={allergy}"),
 			Fix(nameof(DatabaseMaintenances.DiseaseWithInvalidDiseaseDef),"UPDATE disease SET DiseaseDefNum="+GONE+" WHERE DiseaseNum={problem}"),
 			//CHART 18: a hidden definition that shares the first place with one that is not hidden.
-			Fix(nameof(DatabaseMaintenances.EduResourceInvalidDiseaseDefNum),"UPDATE diseasedef SET ItemOrder=-5,IsHidden=(DiseaseDefNum={asthma}) WHERE DiseaseDefNum IN ({asthma},{gout})",
+			Fix(nameof(DatabaseMaintenances.EduResourceInvalidDiseaseDefNum),"UPDATE diseasedef SET ItemOrder=ItemOrder+10",//no place is below 0
+				"UPDATE diseasedef SET ItemOrder=0,IsHidden=(DiseaseDefNum={asthma}) WHERE DiseaseDefNum IN ({asthma},{gout})",
 				"INSERT INTO eduresource (DiseaseDefNum,MedicationNum,LabResultID,LabResultName,LabResultCompare,ResourceUrl,SmokingSnoMed) VALUES ("+GONE+",0,'','','','https://www.example.com/gone','')"),
 			Fix(nameof(DatabaseMaintenances.Icd9InvalidCodes),"INSERT INTO icd9 (ICD9Code,Description) VALUES ('','Trial')"),
 			//Another number than GONE, for the correction makes a medication of it.
