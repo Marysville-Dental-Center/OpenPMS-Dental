@@ -925,6 +925,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - With a date range, the message about incomplete procedures on claims also named completed ones, when the claim is in the range and its procedure is not. It names only those that are not complete.
 - The super family's list no longer shows the patients of other families who were merged into somebody else.
+- With the super family's list turned off again, the patient shown stays the patient of the whole program; it had become the head of the family.
+- "Show completed payment plans" leaves "Entire Family" selected.
+- A new payment plan of an account that Transworld collects suspends that account, also when you go on to another patient from the payment plan's window.
 
 ### Statements
 

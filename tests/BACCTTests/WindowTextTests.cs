@@ -50,6 +50,16 @@ namespace BACCTTests {
 			StringAssert.Contains(form,"\"Total All Payments After Fees:\"");
 		}
 
+		///<summary>Go to another patient from the payment plan's window: Transworld heard of the other family's guarantor (READS-RD6).</summary>
+		[TestMethod]
+		public void ANewPayPlan_SuspendsItsOwnGuarantor_BeforeAnotherPatientIsShown() {
+			string account=ReadSource("OpenPmsDental","Main Modules","ControlAccount.cs");
+			string helper=account.Substring(account.IndexOf("private void PayPlanHelper(",StringComparison.Ordinal));
+			int indexGuarantor=helper.IndexOf("long patNumGuar=_family.Guarantor.PatNum;",StringComparison.Ordinal);
+			int indexGoTo=helper.IndexOf("ModuleSelected(patNumGoto);",StringComparison.Ordinal);
+			Assert.IsTrue(indexGuarantor>=0 && indexGuarantor<indexGoTo);
+		}
+
 		[TestMethod]
 		public void QuickProcs_AndPreferences_OfferSalesTax() {
 			string account=ReadSource("OpenPmsDental","Main Modules","ControlAccount.SalesTax.cs");

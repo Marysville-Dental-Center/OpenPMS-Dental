@@ -140,6 +140,9 @@ No question for the owner came up in this part.
 | D4 | The patient's portion on a claim's row takes the fee times units without "at least 1", which the procedure's own row has. A procedure with 0 units counts as 0 there | AM 1643 | with the move (A2) |
 | D5 | The family's estimate comes from the aging and its parts from the claim procedures, read at another moment: after a colleague's save they can differ until the next refresh | CA `FillInsEstBreakdown` | with the move (A4) |
 | D6 | With "Entire Family" the notes, insurance figures, discount plan, custom fields, repeating charges and orthodontics are read of the guarantor and shown as the chosen patient's | AM `GetAll` | with the move: they stay the chosen patient's |
+| D7 | A new payment plan with "go to" another patient: Transworld was told to suspend the guarantor of the patient gone to, not the one who was asked about | CA `PayPlanHelper` | now, with a test |
+| D8 | "Show completed payment plans" went back from "Entire Family" to one patient in the list, with the family's entries still shown | CA `checkShowCompletePayPlans_Click` | now, with a test |
+| D9 | The super family's list turned off again: the main window was told the head of the family while the module showed the patient, so its next command worked on somebody else | CA `checkUseSuperFam_CheckedChanged` | now, with a test |
 
 ## 5. Slow today, or read twice
 
@@ -274,12 +277,19 @@ Switched off: `ApiRouting.IsReadInThisBuild(ApiArea.Ledger)` is false in the pro
 | 1. Question, answer, rows | `Api/Account/`: `AccountModuleQuestion`, `AccountModuleData` (the tables "account", "patient", "payplan" and "misc", the family with the figures of now, notes, repeating charges, older pages), `AccountEntryWords`, `AccountModuleTables` | `AccountModuleCompareTests`: an account with every kind of row, both ways, column by column; also run against `AccountModules` as it was before the words were taken out |
 | 2. The other parts | `AccountModuleData.Parts`: the communication log, the insurance rows, unearned money shown and hidden, orthodontics, super family, fields, pop-ups, the service date view; a part that was asked for and is missing refuses the answer; a member's age and specialty are the answer's | `AccountModulePartsTests`: the log with every kind of row, and the service date view both ways, against what the program reads from the database |
 | 3. The open account | `AccountModuleScreen` over `ApiScreen`: one call for a patient, none for the same again, the save's answer brings the account; a long account draws its newest entries at once and reads the older pages after that, which are put before them only when they are of the same state (`ApiScreenRefresh.IsSameState`), else the account is read from the start; `Openpms-Background` says `reread` when a person asks for the same once more (`ApiCall.IsReread`) | `AccountModuleScreenTests`, without a database: the calls of each step, pages with a change between them, pages that do not come, another patient or user meanwhile |
+| 4. The module | `ControlAccount.Reads.cs`, and branches in `ControlAccount.cs`, `ControlAccount.ServiceDateView.cs` and the main window: asks in the background and draws what comes; while an account is on its way no command has the one before; the pop-ups come with it; every save of the module brings the account with its answer (`SavesOfAccount`); a window that shows or changes the patient gets the whole patient (`GetPatientWhole`). `GridPlace`: the selected rows and the place in a list stay when a change arrives | `AccountModuleWindowTests`, with a scratch database: every list, box and button the same both ways for a patient, a child, the entire family and a long account; no question to the database; waiting, no answer, deleted, archived; a change that arrives while somebody types, selects or has a dialog open; older entries |
 
 Where the two ways differ on purpose:
 
 - The guarantor's ages, total and estimate, and each member's balance are the answer's, not those stored last.
 - `MobileAppDeviceNum` of a payment plan is not in the answer; nothing shows it.
 - The columns that only sort (`dateTimeSort`) are not filled: the answer is sorted.
+- A long account shows its newest entries at once, with "(older entries are being loaded)" in the list's title. What means the whole account when no row is selected (New Claim) waits for the older ones and then goes on by itself; an old claim opened from another window is selected once it is there.
+- Somebody chosen in the module's own list is loaded first and then told to the main window, as a row of that list is not a whole patient.
+- What changes elsewhere arrives by itself and leaves a typed note, the selected rows and the place in the list as they are. While a dialog is open over the module nothing is drawn, so its command goes on with the rows it began with.
+- A refresh of what is shown costs no call when nothing changed; the Refresh buttons always ask. While an area whose saves the account shows is still saved past the API on this computer (`AccountModuleReads.IsSavedPastApi`), each refresh asks.
+- The warning about incomplete procedures names the tooth without the surfaces: the answer does not have them.
+- The insurance history that the procedure's window works with is read when that window opens, not with every account.
 
 ## Not read
 

@@ -2309,6 +2309,10 @@ namespace OpenPmsDental{
 				controlFamily.WhenPopupsHere(ShowPopups);
 				return;
 			}
+			if(controlAccount.IsBringingPopups(patient.PatNum)) {//READS-RD6
+				controlAccount.WhenPopupsHere(ShowPopups);
+				return;
+			}
 			ShowPopups(Popups.GetForPatient(patient));//get all possible 
 		}
 
@@ -3694,7 +3698,7 @@ namespace OpenPmsDental{
 			if(controlTreat.Visible && Signalods.IsPatientModuleRefreshNeeded(listSignalods,InvalidType.TPModule,controlTreat.PatientCur?.PatNum??0)) {
 				RefreshCurrentModule();
 			}
-			if(controlAccount.Visible && Signalods.IsPatientModuleRefreshNeeded(listSignalods,InvalidType.AccModule,controlAccount.GetPatNum())) {
+			if(controlAccount.Visible && !controlAccount.IsFollowingApi && Signalods.IsPatientModuleRefreshNeeded(listSignalods,InvalidType.AccModule,controlAccount.GetPatNum())) {
 				RefreshCurrentModule();
 			}
 			#endregion Appointment Module

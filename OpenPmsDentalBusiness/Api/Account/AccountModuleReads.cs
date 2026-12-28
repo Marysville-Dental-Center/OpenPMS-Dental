@@ -126,6 +126,8 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 		private readonly decimal? _balanceForward;
 		private readonly long _guarantor;
 		private List<AccountEntry> _listEntries;
+		///<summary>Of the older pages that have come, while more are left.</summary>
+		private List<AccountEntry> _listEntriesOlder=new List<AccountEntry>();
 
 		public AccountModuleQuestion Question { get; }
 		///<summary>As AccountModules.GetAll gives it, as far as the answer goes: the tables, the family, the notes and the repeating charges. The figures of the guarantor and the members' balances are the
@@ -164,7 +166,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			DateEntriesNext=ApiMaintenance.FromDate(accountModule.EntriesNext);
 			string operationId=ApiOperations.GetAccountModule.OperationId;
 			Dictionary<long,double> dictBalances=listBalances.ToDictionary(x => x.PatNum,x => (double)x.Balance);
-			List<Patient> listPatients=AppointmentPeriodTables.ReadRows<Patient>(jsonObject["Family"]!["Members"],operationId);
+			List<Patient> listPatients=AppointmentPeriodTables.ReadRows<Patient>(jsonObject["Family"]!["Members"],operationId).OrderBy(x => x.PatNum!=_guarantor).ToList();//the module takes the first for the guarantor
 			if(listPatients.All(x => x.PatNum!=accountModuleQuestion.PatNum)) {
 				throw ApiRowValues.MakeInvalidAnswer(operationId,"the patient");
 			}
@@ -226,26 +228,62 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 		public void AddOlder(AccountModuleQuestion accountModuleQuestionOlder,JsonObject jsonObject) {
 			AccountModule accountModule=ReadParts(jsonObject);
 			if(accountModuleQuestionOlder.EntriesBefore.Year>1880) {
-				AddOlderEntries(accountModule);
+				TakeOlderEntries(accountModule);
 			}
 			if(accountModuleQuestionOlder.CommLogBefore.Year>1880) {
-				AddOlderCommLog(accountModule);
+				TakeOlderCommLog(accountModule);
 			}
+			if(IsOlderLeft) {
+				return;//Until all are here the tables stay as they are drawn: a command takes the row of the table that the grid's row stands for.
+			}
+			if(_listEntriesOlder.Count>0 || Question.HasEntries) {
+				_listEntries=_listEntriesOlder.Concat(_listEntries).ToList();
+				LoadData.DataSetMain.Tables.Remove("account");
+				LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeEntries(_listEntries,_accountPatientNames,Question.Has(AccountModuleParts.Breakdown)));
+				SetBalanceForward();
+			}
+			AddOlderCommLog();
 		}
 
-		private void AddOlderEntries(AccountModule accountModule) {
+		private void TakeOlderEntries(AccountModule accountModule) {
 			List<AccountEntry> listEntries=Check(accountModule.Entries,"Entries");
 			DateTime dateNext=ApiMaintenance.FromDate(accountModule.EntriesNext);
 			if(dateNext.Year>1880 && dateNext>=DateEntriesNext) {
 				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"EntriesNext");//it would be asked for without end
 			}
-			_listEntries=listEntries.Concat(_listEntries).ToList();
+			_listEntriesOlder=listEntries.Concat(_listEntriesOlder).ToList();
 			DateEntriesNext=dateNext;
-			DataTable tableOld=LoadData.DataSetMain.Tables["account"]!;
-			LoadData.DataSetMain.Tables.Remove(tableOld);
-			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeEntries(_listEntries,_accountPatientNames,Question.Has(AccountModuleParts.Breakdown)));
-			SetBalanceForward();
 		}
+
+		#region For the grids
+		///<summary>With the columns of ClaimProcs.GetClaimProcEstimatesForPatients that the module shows.</summary>
+		public DataTable GetInsEstimates() {
+			DataTable table=new DataTable("InsEstimates");
+			table.Columns.Add("DateService");
+			table.Columns.Add("CodeNum");
+			table.Columns.Add("InsPayEst");
+			table.Columns.Add("WriteOff");
+			foreach(AccountModuleInsEstimatesItem item in InsEstimates) {
+				table.Rows.Add(ApiMaintenance.FromDate(item.DateService).ToString(),(item.CodeNum??0).ToString(),item.InsPayEst.ToString(),item.WriteOff.ToString());
+			}
+			return table;
+		}
+
+		///<summary>Those that are not complete though a claim has them, as far as the warning names them.</summary>
+		public List<Procedure> GetProceduresNotComplete() {
+			return ProblemProcs.Select(x => new Procedure { ProcNum=x.ProcNum,CodeNum=x.CodeNum,ToothNum=x.ToothNum,ProcDate=ApiMaintenance.FromDate(x.ProcDate) }).ToList();
+		}
+
+		///<summary>Only their numbers.</summary>
+		public List<OpenPmsDentalBusiness.PayPlan> GetPayPlansOvercharged() {
+			return PayPlans.Where(x => x.IsOvercharged==true).Select(x => new OpenPmsDentalBusiness.PayPlan { PayPlanNum=x.PayPlanNum??0 }).ToList();
+		}
+
+		///<summary>A payment plan that is not of an insurance. False for an installment plan, which has no such number.</summary>
+		public bool IsPatientPayPlan(long payPlanNum) {
+			return payPlanNum!=0 && PayPlans.Any(x => x.PayPlanNum==payPlanNum && x.Type!="Insurance");
+		}
+		#endregion For the grids
 
 		///<summary>The first row is the balance forward, once nothing older is left to come. As in the program there is none when it would be the only row and is 0.</summary>
 		private void SetBalanceForward() {
@@ -260,6 +298,12 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 	}
 
 	public static class AccountModuleReads {
+		///<summary>Whether something that the account shows is saved past the API on this computer. Nothing says then that it changed, so an account that is asked for again is read again.</summary>
+		public static bool IsSavedPastApi() {
+			return PatientsArea.PatientCalls.IsDirect() || !InsuranceSetup.InsuranceCalls.IsOn() || !Ledger.LedgerCalls.IsOn() || !Procs.ProceduresArea.IsOn() || !TasksArea.TaskCalls.IsOn()
+				|| (ApiRouting.FuncIsRoutedOverride!=null ? !ApiRouting.FuncIsRoutedOverride(ApiArea.Claims) : ClaimsLegacySetting.TryGetOwner()!=ClaimsAreaOwner.Api);
+		}
+
 		///<summary>On the caller's thread, for what has no other way. Throws ApiException.</summary>
 		public static AccountModuleData Read(AccountModuleQuestion accountModuleQuestion) {
 			return new AccountModuleData(accountModuleQuestion,AppointmentCalls.Send<JsonObject>(accountModuleQuestion.MakeCall()).Value!);

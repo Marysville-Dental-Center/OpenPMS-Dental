@@ -122,7 +122,7 @@ namespace BACCTTests {
 			AccountModuleData accountModuleData=Read(patient,AccountModuleParts.Insurance,x => {
 				x["Insurance"]=new JsonArray(new JsonObject { ["PatNum"]=patient.PatNum,["Items"]=new JsonArray(new JsonObject { ["PatPlan"]=ToRow(patPlan),["InsSub"]=ToRow(insSub),["InsPlan"]=ToRow(insPlan),
 					["Carrier"]=ToRow(Carriers.GetCarrier(insPlan.CarrierNum)) }) });
-				x["BenefitsLeft"]=ToArray(new PatPlanBenefitsLeft { PatPlanNum=patPlan.PatPlanNum });
+				x["BenefitsLeft"]=ToArray(new PatPlanBenefitsLeft { PatPlanNum=patPlan.PatPlanNum,PendingInsEst=12.25m,InsUsed=30.5m });
 				foreach(string name in new[] { "FamilyAnnualMax","FamilyDeductible","AnnualMax","Deductible","DeductibleRemaining","Remaining" }) {
 					x["BenefitsLeft"]![0]![name]=null;
 				}
@@ -135,8 +135,10 @@ namespace BACCTTests {
 			Assert.AreEqual(patPlan.PatPlanNum,loadData.ListPatPlans.Single().PatPlanNum);
 			Assert.AreEqual(insPlan.CarrierNum,InsPlans.GetPlan(InsSubs.GetSub(loadData.ListPatPlans[0].InsSubNum,loadData.ListInsSubs).PlanNum,loadData.ListInsPlans).CarrierNum);
 			Assert.AreEqual(insSub.SubscriberID,loadData.ListInsSubs[0].SubscriberID);
-			Assert.AreEqual(1000m,accountModuleData.BenefitsLeft.Single().AnnualMax);
-			Assert.IsNull(accountModuleData.BenefitsLeft[0].Deductible);
+			Assert.AreEqual(1000d,accountModuleData.ListCoverages.Single().AnnualMax);
+			Assert.IsNull(accountModuleData.ListCoverages[0].Deductible);
+			Assert.AreEqual(12.25,accountModuleData.ListCoverages[0].Pending);
+			Assert.AreEqual(30.5,accountModuleData.ListCoverages[0].Used);
 			Assert.AreEqual(4,loadData.DiscountPlanSub.DiscountSubNum);
 			Assert.AreEqual("Sample discount plan",loadData.DiscountPlan.Description);
 			Assert.AreEqual(12.5m,accountModuleData.DiscountPlanUsed);

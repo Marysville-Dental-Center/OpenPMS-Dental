@@ -19,6 +19,7 @@ using System.Text;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 using PdfSharp.Pdf;
 using OpenPmsDentalBusiness.Eclaims;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 
@@ -157,12 +158,14 @@ namespace OpenPmsDental {
 		}
 
 		private void ButAddOrthoCase_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			using FormOrthoCase formOrthoCase=new FormOrthoCase(true,_patient);
 			formOrthoCase.ShowDialog();
 			ModuleSelected(_patient.PatNum);
 		}
 
 		private void butAutoOrthoDefaultMonthsTreat_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			//Setting OrthoMonthsTreatOverride locks this value into place just in case it the pref changes down the road.
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.OrthoMonthsTreatOverride=PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat);
@@ -171,6 +174,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAutoOrthoDefaultPlacement_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.DateOrthoPlacementOverride=DateTime.MinValue;
 			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
@@ -178,6 +182,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAutoOrthoEditMonthsTreat_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			int txMonths;
 			try {
 				txMonths=PIn.Byte(textAutoOrthoMonthsTreat.Text);
@@ -204,6 +209,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butEditAutoOrthoPlacement_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			DateTime dateOrthoPlacement;
 			try {
 				dateOrthoPlacement=PIn.Date(textDateAutoOrthoPlacement.Text);
@@ -219,6 +225,7 @@ namespace OpenPmsDental {
 		}
 
 		private void ButMakeOrthoCaseActive_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(gridOrthoCases.SelectedGridRows.Count<1) {
 				return;
 			}
@@ -239,6 +246,10 @@ namespace OpenPmsDental {
 
 		private void butRefresh_Click(object sender,EventArgs e) {
 			if(_patient==null) {
+				return;
+			}
+			if(IsReadThroughApi) {//READS-RD6: in any case, though nothing changed
+				RefreshAccountAnew(isSelectingFamily:false);
 				return;
 			}
 			ModuleSelected(_patient.PatNum);
@@ -272,7 +283,7 @@ namespace OpenPmsDental {
 				}
 			});
 			FillPaymentPlans();
-			RefreshModuleScreen(false); //so the grids get redrawn if the payment plans grid hides/shows itself.
+			RefreshModuleScreen(IsFamilySelected()); //so the grids get redrawn if the payment plans grid hides/shows itself.
 		}
 
 		private void checkShowDetail_Click(object sender,EventArgs e) {
@@ -304,10 +315,19 @@ namespace OpenPmsDental {
 		}
 
 		private void checkUseSuperFam_CheckedChanged(object sender,EventArgs e) {
+			if(_isAccountDrawing) {//READS-RD6: a patient without a super family is being drawn, which turns it off
+				_useSuperFam=checkUseSuperFam.Checked;
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			_useSuperFam=checkUseSuperFam.Checked;
-			if(gridAcctPat.SelectedTag<Patient>() is Patient patient) {
-				GlobalFormOpenDental.PatientSelected(patient,false);
+			if(IsReadThroughApi) {
+				if(_patient!=null) {//the other list, of the same patient
+					ModuleSelected(_patient.PatNum,true);
+				}
+			}
+			else if(gridAcctPat.SelectedTag<Patient>() is Patient) {
+				GlobalFormOpenDental.PatientSelected(_patient,false);//not the one selected in the list, who can be the head of the family
 				ModuleSelected(_patient.PatNum,true);
 			}
 			Cursor=Cursors.Default;
@@ -450,6 +470,7 @@ namespace OpenPmsDental {
 				return;//helps on startup.
 			}
 			LayoutPanelsAndRefreshMainGrids();
+			AccountNoticeLayout();
 		}
 		#endregion Methods - Event Handlers ContrAccount
 
@@ -603,6 +624,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridAccount_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => gridAccount_CellDoubleClick(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -610,18 +632,18 @@ namespace OpenPmsDental {
 			DataTable table=_dataSetMain.Tables["account"];
 			if(table.Rows[e.Row]["ProcNum"].ToString()!="0") {
 				Procedure procedure=Procedures.GetOneProc(PIn.Long(table.Rows[e.Row]["ProcNum"].ToString()),true);
-				Patient patient=_family.GetPatient(procedure.PatNum);
+				Patient patient=GetPatientWhole(_family.GetPatient(procedure.PatNum));
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					List<ClaimProcHist> listClaimProcHists=_loadData.HistList;
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,_family,formProcEditPrepare => {
+					List<ClaimProcHist> listClaimProcHists=GetClaimProcHists();
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,GetFamilyWhole(),formProcEditPrepare => {
 						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
 						formProcEditPrepare.ListClaimProcHistsLoop=new List<ClaimProcHist>();
 					},isSaved => RefreshIfShowing(patNumShown));
 					return;
 				}
-				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,_family);
-				formProcEdit.ListClaimProcHists=_loadData.HistList;
+				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,GetFamilyWhole());
+				formProcEdit.ListClaimProcHists=GetClaimProcHists();
 				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
 				formProcEdit.ShowDialog();
 			}
@@ -658,13 +680,13 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"The claim has been deleted.");
 				}
 				else {
-					Patient patient=_family.GetPatient(claim.PatNum);
+					Patient patient=GetPatientWhole(_family.GetPatient(claim.PatNum));
 					if(PatientWindowsOpen!=null) {//FB-2d-1 part C: Edit Claim beside the program; the module refreshes when it closes
 						long patNumShown=_patient.PatNum;
-						BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,patient,_family,() => RefreshIfShowing(patNumShown));
+						BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,patient,GetFamilyWhole(),() => RefreshIfShowing(patNumShown));
 					}
 					else {
-						using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,_family);
+						using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,GetFamilyWhole());
 						formClaimEdit.IsNew=false;
 						formClaimEdit.ShowDialog();
 					}
@@ -713,13 +735,19 @@ namespace OpenPmsDental {
 		private void gridAcctPat_CellClick(object sender,ODGridClickEventArgs e) {
 			Cursor=Cursors.WaitCursor;
 			if(gridAcctPat.SelectedTag<Patient>() is Patient patient) {
-				GlobalFormOpenDental.PatientSelected(patient,false);
-				ModuleSelected(patient.PatNum,IsFamilySelected());
+				if(IsReadThroughApi) {//READS-RD6
+					SelectPatientHere(patient.PatNum,IsFamilySelected());
+				}
+				else {
+					GlobalFormOpenDental.PatientSelected(patient,false);
+					ModuleSelected(patient.PatNum,IsFamilySelected());
+				}
 			}
 			Cursor=Cursors.Default;
 		}
 
 		private void gridAutoOrtho_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(gridAutoOrtho.ListGridRows[e.Row].Tag==null || gridAutoOrtho.ListGridRows[e.Row].Tag.GetType()!=typeof(AutoOrthoPat)) {
 				return;
 			}
@@ -737,6 +765,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridComm_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			int row=(int)gridComm.ListGridRows[e.Row].Tag;
 			if(_dataSetMain.Tables["Commlog"].Rows[row]["CommlogNum"].ToString()!="0") {
 				Commlog commlog=Commlogs.GetOne(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["CommlogNum"].ToString()));
@@ -779,17 +808,19 @@ namespace OpenPmsDental {
 			}
 			if(_dataSetMain.Tables["Commlog"].Rows[row]["SheetNum"].ToString()!="0") {
 				Sheet sheet=Sheets.GetSheet(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["SheetNum"].ToString()));
-				SheetUtilL.ShowSheet(sheet,_patient,FormSheetFillEdit_FormClosing);
+				SheetUtilL.ShowSheet(sheet,GetPatientWhole(_patient),FormSheetFillEdit_FormClosing);
 			}
 		}
 
 		private void GridOrthoCases_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			using FormOrthoCase formOrthoCase=new FormOrthoCase(false,_patient,(OrthoCase)gridOrthoCases.ListGridRows[e.Row].Tag);
 			formOrthoCase.ShowDialog();
 			ModuleSelected(_patient.PatNum);
 		}
 
 		private void gridPatInfo_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(TerminalActives.PatIsInUse(_patient.PatNum)) {
 				MsgBox.Show(this,"Patient is currently entering info at a reception terminal.  Please try again later.");
 				return;
@@ -813,22 +844,24 @@ namespace OpenPmsDental {
 			}
 			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 				long patNumShown=_patient.PatNum;
-				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),_patient,_family,
+				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(_patient),GetFamilyWhole(),
 					isSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown)));
 				return;
 			}
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
-			formPatientEdit.Patient=_patient;
-			formPatientEdit.Family=_family;
+			Patient patientWhole=GetPatientWhole(_patient);
+			formPatientEdit.Patient=patientWhole;
+			formPatientEdit.Family=GetFamilyWhole();
 			formPatientEdit.IsNew=false;
 			formPatientEdit.ShowDialog();
 			if(formPatientEdit.DialogResult==DialogResult.OK) {
-				GlobalFormOpenDental.PatientSelected(_patient,false);
+				GlobalFormOpenDental.PatientSelected(patientWhole,false);
 			}
 			ModuleSelected(_patient.PatNum);
 		}
 
 		private void gridPayPlan_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => gridPayPlan_CellDoubleClick(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -870,12 +903,14 @@ namespace OpenPmsDental {
 		}
 
 		private void gridRepeat_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			using FormRepeatChargeEdit formRepeatChargeEdit=new FormRepeatChargeEdit(_repeatChargeArray[e.Row]);
 			formRepeatChargeEdit.ShowDialog();
 			ModuleSelected(_patient.PatNum);
 		}
 
 		private void GridTpSplits_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			_scrollValueWhenDoubleClickTpUnearned=gridTpSplits.ScrollValue;
 			PaySplit paySplit=(PaySplit)gridTpSplits.ListGridRows[e.Row].Tag;
 			if(paySplit==null) {
@@ -959,13 +994,17 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers Menus
 		private void menuInsMedical_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
 			if(!ClaimL.CheckClearinghouseDefaults()) {
 				return;
 			}
-			AccountModules.CreateClaimData claimData=AccountModules.GetCreateClaimData(_patient,_family);
+			if(RunAfterOlderEntries(() => menuInsMedical_Click(sender,e))) {//READS-RD6
+				return;
+			}
+			AccountModules.CreateClaimData claimData=AccountModules.GetCreateClaimData(GetPatientWhole(_patient),GetFamilyWhole());
 			long medSubNum=0;
 			for(int i=0;i<claimData.ListPatPlans.Count;i++) {
 				InsSub insSub=InsSubs.GetSub(claimData.ListPatPlans[i].InsSubNum,claimData.ListInsSubs);
@@ -1040,7 +1079,11 @@ namespace OpenPmsDental {
 		}
 
 		private void menuInsOther_Click(object sender,EventArgs e) {
-			CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(_patient,_family,GetCreateClaimItemsFromUI(),true,true);
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
+			if(RunAfterOlderEntries(() => menuInsOther_Click(sender,e))) {//READS-RD6
+				return;
+			}
+			CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(GetPatientWhole(_patient),GetFamilyWhole(),GetCreateClaimItemsFromUI(),true,true);
 			if(createClaimDataWrapper.HasError) {
 				return;
 			}
@@ -1059,7 +1102,11 @@ namespace OpenPmsDental {
 		}
 
 		private void menuInsPri_Click(object sender,EventArgs e) {
-			CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(_patient,_family,GetCreateClaimItemsFromUI(),true,true);
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
+			if(RunAfterOlderEntries(() => menuInsPri_Click(sender,e))) {//READS-RD6
+				return;
+			}
+			CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(GetPatientWhole(_patient),GetFamilyWhole(),GetCreateClaimItemsFromUI(),true,true);
 			if(createClaimDataWrapper.HasError) {
 				return;
 			}
@@ -1086,7 +1133,11 @@ namespace OpenPmsDental {
 		}
 
 		private void menuInsSec_Click(object sender,EventArgs e) {
-			CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(_patient,_family,GetCreateClaimItemsFromUI(),true,true);
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
+			if(RunAfterOlderEntries(() => menuInsSec_Click(sender,e))) {//READS-RD6
+				return;
+			}
+			CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(GetPatientWhole(_patient),GetFamilyWhole(),GetCreateClaimItemsFromUI(),true,true);
 			if(createClaimDataWrapper.HasError) {
 				return;
 			}
@@ -1124,6 +1175,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemAddRefund_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemAddRefund_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -1210,6 +1262,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemEditPayPlanCharge_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			DataTable table=_dataSetMain.Tables["account"];
 			int indexSelected = gridAccount.GetSelectedIndex();
 			long payPlanChargeNum=PIn.Long(table.Rows[indexSelected]["PayPlanChargeNum"].ToString());
@@ -1244,6 +1297,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemDeletePayPlanCharge_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			DataTable table=_dataSetMain.Tables["account"];
 			List<long> listSelectedPayPlanChargeNums=new List<long>();
 			List<int> listIndices=gridAccount.SelectedIndices.ToList();
@@ -1280,6 +1334,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemIncomeTransfer_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemIncomeTransfer_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -1296,11 +1351,12 @@ namespace OpenPmsDental {
 			}
 			formAmountEdit.ShowDialog();
 			if(formAmountEdit.DialogResult==DialogResult.OK) {
-				CareCreditL.LaunchPurchasePage(_patient,decimal.ToDouble(formAmountEdit.Amount));
+				CareCreditL.LaunchPurchasePage(GetPatientWhole(_patient),decimal.ToDouble(formAmountEdit.Amount));
 			}
 		}
 
 		private void menuItemInvoice_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemInvoice_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -1523,6 +1579,7 @@ namespace OpenPmsDental {
 		///checks (already invoiced, future dates) refusing it as a whole. Printing and e-mailing happen in the Statement window; when it is not
 		///closed with OK the invoice is deleted again (deleteStatements), which frees its items.</summary>
 		private void InvoiceThroughApi(Statement statement,DataTable table,List<DataRow> listDataRowsSuperFam) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			List<long> listProcNums=new List<long>();
 			List<long> listAdjNums=new List<long>();
 			List<long> listPayPlanChargeNums=new List<long>();
@@ -1608,6 +1665,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemLimited_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemLimited_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -1692,6 +1750,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemLimitedCustom_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemLimitedCustom_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -1862,6 +1921,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemQuickProcs_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!Security.IsAuthorized(EnumPermType.AccountProcsQuickAdd)) {
 				return;
 			}
@@ -1900,6 +1960,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemReceipt_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemReceipt_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -1932,6 +1993,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemRepeatCanada_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!ProcedureCodes.GetContainsKey("001")) {
 				return;
 			}
@@ -1963,6 +2025,7 @@ namespace OpenPmsDental {
 		}
 
 		private void MenuItemRepeatEmail_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!ProcedureCodes.GetContainsKey("008")) {
 				return;
 			}
@@ -1982,6 +2045,7 @@ namespace OpenPmsDental {
 		}
 
 		private void MenuItemRepeatStand_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!ProcedureCodes.GetContainsKey("001")) {
 				return;
 			}
@@ -2013,6 +2077,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemSalesTax_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(gridAccount.SelectedIndices.Length==0) {
 				MsgBox.Show(this,"Please select at least one procedure.");
 				return;
@@ -2063,6 +2128,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemStatementEmail_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemStatementEmail_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -2110,6 +2176,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemStatementMore_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemStatementMore_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -2158,6 +2225,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemStatementWalkout_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => menuItemStatementWalkout_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -2315,6 +2383,7 @@ namespace OpenPmsDental {
 		}
 
 		private void textQuickCharge_KeyDown(object sender,KeyEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			//This is only the KeyDown event, user can still type if we return here.
 			if(e.KeyCode!=Keys.Enter) {
 				return;
@@ -2359,6 +2428,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers ToolBarMain
 		private void ToolBarMain_ButtonClick(object sender,ODToolBarButtonClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(RunAfterPendingAging(() => ToolBarMain_ButtonClick(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
 				return;
 			}
@@ -2419,7 +2489,10 @@ namespace OpenPmsDental {
 						toolBarButAdj_Click();
 						break;
 					case "Insurance":
-						CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(_patient,_family,GetCreateClaimItemsFromUI(),true);
+						if(RunAfterOlderEntries(() => ToolBarMain_ButtonClick(sender,e))) {//READS-RD6
+							return;
+						}
+						CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(GetPatientWhole(_patient),GetFamilyWhole(),GetCreateClaimItemsFromUI(),true);
 						if(createClaimDataWrapper.HasError) {
 							break;
 						}
@@ -2450,7 +2523,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(e.Button.Tag.GetType()==typeof(Program)) {
-				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,_patient,
+				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,GetPatientWhole(_patient),
 					ProgramLinkSelectedProcs.FromLedgerRows(_dataSetMain?.Tables["account"],gridAccount.SelectedIndices));
 			}
 			Plugins.HookAddCode(this,"ContrAccount.ToolBarMain_ButtonClick_end",_patient,e);
@@ -2609,6 +2682,10 @@ namespace OpenPmsDental {
 			else {
 				checkShowCommAuto.Checked=PIn.Bool(userOdPrefShowAutoCommlog.ValueString);
 			}
+			if(IsReadThroughApi) {//READS-RD6
+				AccountAsk(patNum,isSelectingFamily);
+				return;
+			}
 			Logger.LogAction("RefreshModuleData",LogPath.AccountModule,() => RefreshModuleData(patNum,isSelectingFamily));
 			if(_patient!=null && _patient.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
@@ -2621,22 +2698,31 @@ namespace OpenPmsDental {
 				RefreshModuleData(0,isSelectingFamily);
 			}
 			if(_patient!=null) {//Only when a patient is selected
-				List<Procedure> listProcedures=AccountModules.GetProceduresNotComplete(_loadData.DataSetMain.Tables["account"]);
-				//Warn the user if they have any incomplete procs attached to claims.
-				if(listProcedures.Count>0) {
-					StringBuilder stringBuilder=new StringBuilder(Lans.g(this,"The following procedure(s) are incomplete and attached to claim(s). It is recommended that all procedures attached to claims be completed")+":\r\n");
-					for(int i=0;i<listProcedures.Count;i++) {
-						stringBuilder.AppendLine(listProcedures[i].ProcDate.ToShortDateString()+"\t"+Procedures.GetDescription(listProcedures[i],forAccount:true));
-					}
-					MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(stringBuilder.ToString());
-					msgBoxCopyPaste.Show();
-				}
+				ShowProceduresNotComplete(AccountModules.GetProceduresNotComplete(_loadData.DataSetMain.Tables["account"]));
 			}
 			Logger.LogAction("RefreshModuleScreen",LogPath.AccountModule,() => RefreshModuleScreen(isSelectingFamily));
 			StartAgingAfterShow(isSelectingFamily);
+			AccountSelectedEnd(patNum,isSelectingFamily);
+		}
+
+		///<summary>What follows the drawing of a patient that was asked for.</summary>
+		private void AccountSelectedEnd(long patNum,bool isSelectingFamily) {
 			ODEvent.Fire(ODEventType.ModuleSelected,_loadData);
 			Plugins.HookAddCode(this,"ContrAccount.ModuleSelected_end",patNum,isSelectingFamily);
 			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
+		}
+
+		///<summary>Warns the user if they have any incomplete procs attached to claims.</summary>
+		private void ShowProceduresNotComplete(List<Procedure> listProcedures) {
+			if(listProcedures.Count==0) {
+				return;
+			}
+			StringBuilder stringBuilder=new StringBuilder(Lans.g(this,"The following procedure(s) are incomplete and attached to claim(s). It is recommended that all procedures attached to claims be completed")+":\r\n");
+			for(int i=0;i<listProcedures.Count;i++) {
+				stringBuilder.AppendLine(listProcedures[i].ProcDate.ToShortDateString()+"\t"+Procedures.GetDescription(listProcedures[i],forAccount:true));
+			}
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(stringBuilder.ToString());
+			msgBoxCopyPaste.Show();
 		}
 
 		#region PERF-FIX: the aging after the module shows
@@ -2723,6 +2809,17 @@ namespace OpenPmsDental {
 		///<summary>Used when jumping to this module and directly to a claim.</summary>
 		public void ModuleSelected(long patNum,long claimNum) {
 			ModuleSelected(patNum);
+			if(IsReadThroughApi) {//READS-RD6: an old claim is among the entries that come last
+				_apiScreenAccount.WhenAllHere(() => SelectClaim(claimNum));
+				return;
+			}
+			SelectClaim(claimNum);
+		}
+
+		private void SelectClaim(long claimNum) {
+			if(_dataSetMain==null) {
+				return;
+			}
 			DataTable table=_dataSetMain.Tables["account"];
 			for(int i=0;i<table.Rows.Count;i++) {
 				if(table.Rows[i]["ClaimPaymentNum"].ToString()!="0") {//claimpayment
@@ -2745,6 +2842,9 @@ namespace OpenPmsDental {
 		public void ModuleUnselected() {
 			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
 			UpdateFinNote(EnumNoteSave.BoxReplaced);
+			if(IsReadThroughApi && _apiScreenAccount!=null) {//READS-RD6: the next time is an opening again, of whomever, and nothing of this patient shows until then
+				AccountClear();
+			}
 			_family=null;
 			_repeatChargeArray=null;
 			_patNumLast=0;//Clear out the last pat num so that a security log gets entered that the module was "visited" or "refreshed".
@@ -2763,6 +2863,7 @@ namespace OpenPmsDental {
 		}
 
 		public void UpdateFinNote(EnumNoteSave noteSave=EnumNoteSave.BoxLeft) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(_family==null) {
 				return;
 			}
@@ -2797,6 +2898,7 @@ namespace OpenPmsDental {
 		}
 
 		public void UpdateUrgFinNote(EnumNoteSave noteSave=EnumNoteSave.BoxLeft) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(_family==null) {
 				return;
 			}
@@ -2825,6 +2927,7 @@ namespace OpenPmsDental {
 		}
 
 		private void toolBarButInstallPlan_Click() {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(InstallmentPlans.GetOneForFam(_patient.Guarantor)!=null) {
 				MsgBox.Show(this,"Family already has an installment plan.");
 				return;
@@ -2842,6 +2945,7 @@ namespace OpenPmsDental {
 		}
 
 		private void toolBarButPay_Click(double payAmt,bool preferCurrentPat=false,bool isPrePay=false,bool isIncomeTransfer=false,bool isTsiPayment=false) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			Payment payment=new Payment();
 			payment.PayDate=DateTime.Today;
 			payment.PatNum=_patient.PatNum;
@@ -2986,6 +3090,7 @@ namespace OpenPmsDental {
 		}
 
 		private void toolBarButRepeatCharge_Click() {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			RepeatCharge repeatCharge=new RepeatCharge();
 			repeatCharge.PatNum=_patient.PatNum;
 			repeatCharge.DateStart=DateTime.Today;
@@ -2996,6 +3101,7 @@ namespace OpenPmsDental {
 		}
 
 		private void toolBarButStatement_Click() {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			DateTime dateStop=DateTime.MinValue;
 			if(textDateEnd.IsValid() && textDateEnd.Text!="") {
 				dateStop=PIn.Date(textDateEnd.Text);
@@ -3023,16 +3129,7 @@ namespace OpenPmsDental {
 				Plugins.HookAddCode(this,"ContrAccount.RefreshModuleData_null");
 				return;
 			}
-			DateTime dateFrom=DateTime.MinValue;
-			DateTime dateTo=DateTime.MaxValue;
-			if(textDateStart.IsValid() && textDateEnd.IsValid()) {
-				if(textDateStart.Text!="") {
-					dateFrom=PIn.Date(textDateStart.Text);
-				}
-				if(textDateEnd.Text!="") {
-					dateTo=PIn.Date(textDateEnd.Text);
-				}
-			}
+			GetDateRange(out DateTime dateFrom,out DateTime dateTo);
 			bool doMakeSecLog=false;
 			if(_patNumLast!=patNum) {
 				doMakeSecLog=true;
@@ -3055,6 +3152,27 @@ namespace OpenPmsDental {
 				}
 				throw;
 			}
+			TakeLoadData(_loadData,patNum,isSelectingFamily);
+		}
+
+		///<summary>The days that the two date boxes ask for. All of them while a box has no valid date.</summary>
+		private void GetDateRange(out DateTime dateFrom,out DateTime dateTo) {
+			dateFrom=DateTime.MinValue;
+			dateTo=DateTime.MaxValue;
+			if(!textDateStart.IsValid() || !textDateEnd.IsValid()) {
+				return;
+			}
+			if(textDateStart.Text!="") {
+				dateFrom=PIn.Date(textDateStart.Text);
+			}
+			if(textDateEnd.Text!="") {
+				dateTo=PIn.Date(textDateEnd.Text);
+			}
+		}
+
+		///<summary>What was read is what the module works with from now on.</summary>
+		private void TakeLoadData(AccountModules.LoadData loadData,long patNum,bool isSelectingFamily) {
+			_loadData=loadData;
 			lock(_lockDataSetMain) {
 				_dataSetMain=_loadData.DataSetMain;
 			}
@@ -3103,7 +3221,12 @@ namespace OpenPmsDental {
 				labelDisRem.Enabled=false;
 				return;
 			}
-			groupBoxIndDis.RefreshDiscountPlan(_patient,_loadData.DiscountPlanSub,_loadData.DiscountPlan);
+			if(_accountModuleData!=null) {//READS-RD6
+				groupBoxIndDis.ShowDiscountPlan(_loadData.DiscountPlan,(double?)_accountModuleData.DiscountPlanUsed);
+			}
+			else {
+				groupBoxIndDis.RefreshDiscountPlan(_patient,_loadData.DiscountPlanSub,_loadData.DiscountPlan);
+			}
 			labelDisRem.Visible=true;
 			labelDisRem.Enabled=true;
 			labelInsRem.Visible=false;
@@ -3118,11 +3241,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			GridRow row;
-			if(_patient!=null) {
-				_listOrthoCases=OrthoCases.Refresh(_patient.PatNum);
+			List<OrthoProcLink> listOrthoProcLinksForPat;
+			List<Procedure> listProceduresLinkedForPat;
+			if(_accountModuleData!=null) {//READS-RD6
+				_listOrthoCases=_accountModuleData.GetOrthoCases(out listOrthoProcLinksForPat,out listProceduresLinkedForPat);
 			}
-			List<OrthoProcLink> listOrthoProcLinksForPat=OrthoProcLinks.GetManyByOrthoCases(_listOrthoCases.ConvertAll(x => x.OrthoCaseNum));
-			List<Procedure> listProceduresLinkedForPat=Procedures.GetManyProc(listOrthoProcLinksForPat.ConvertAll(x => x.ProcNum),false);
+			else {
+				if(_patient!=null) {
+					_listOrthoCases=OrthoCases.Refresh(_patient.PatNum);
+				}
+				listOrthoProcLinksForPat=OrthoProcLinks.GetManyByOrthoCases(_listOrthoCases.ConvertAll(x => x.OrthoCaseNum));
+				listProceduresLinkedForPat=Procedures.GetManyProc(listOrthoProcLinksForPat.ConvertAll(x => x.ProcNum),false);
+			}
 			butAddOrthoCase.Enabled=true;
 			for(int i=0;i<_listOrthoCases.Count;i++) {
 				//Skip the orthocase if it is inactive and we are not showing inactive orthocases
@@ -3353,8 +3483,8 @@ namespace OpenPmsDental {
 		}
 
 		private void FillInsEstBreakdown() {
-			List<long> listPatNumsForFamily=_family.ListPats.Select(x=>x.PatNum).ToList();
-			DataTable table=ClaimProcs.GetClaimProcEstimatesForPatients(listPatNumsForFamily);
+			DataTable table=_accountModuleData!=null ? _accountModuleData.GetInsEstimates()//READS-RD6
+				: ClaimProcs.GetClaimProcEstimatesForPatients(_family.ListPats.Select(x=>x.PatNum).ToList());
 			double totalInsPayEst=0;
 			double totalWriteOff=0;
 			gridInsEstOpenClaims.BeginUpdate();
@@ -3481,7 +3611,7 @@ namespace OpenPmsDental {
 					//Last Claim Date
 					row=new GridRow();
 					DateTime dateLast;
-					if(!_loadData.DictDateLastOrthoClaims.TryGetValue(patPlan.PatPlanNum,out dateLast)) {
+					if(!_loadData.DictDateLastOrthoClaims.TryGetValue(patPlan.PatPlanNum,out dateLast) && _accountModuleData==null) {//READS-RD6: the answer has every last claim there is
 						dateLast=Claims.GetDateLastOrthoClaim(patPlan,insPlan.OrthoType);
 					}
 					row.Cells.Add(Lan.g(this,"LastClaim"));
@@ -3507,7 +3637,7 @@ namespace OpenPmsDental {
 			row.ColorLborder=Color.Black;
 			gridAutoOrtho.ListGridRows.Add(row);
 			//OrthoAutoProc Freq
-			if(doCalculateFirstDate) {
+			if(doCalculateFirstDate && _accountModuleData==null) {//READS-RD6: else it comes with what was saved
 				_loadData.FirstOrthoProcDate=Procedures.GetFirstOrthoProcDate(_patientNote);
 			}
 			DateTime dateFirstOrthoProc=_loadData.FirstOrthoProcDate;
@@ -3645,6 +3775,7 @@ namespace OpenPmsDental {
 			}
 			gridComm.EndUpdate();
 			gridComm.ScrollToEnd();
+			NoteRowKeys(gridComm);
 		}
 
 		private void FillMain() {
@@ -3760,11 +3891,16 @@ namespace OpenPmsDental {
 				gridAccount.ScrollValue=_scrollValueWhenDoubleClick;
 				_scrollValueWhenDoubleClick=-1;
 			}
+			NoteRowKeys(gridAccount);
 			FillServiceDateView();//M2-SDV
 			ClaimDelivery_Request();//ACCT-DELIVERY: the claims' deliveries, off the UI thread
 		}
 
 		private void FillMisc() {
+			if(_accountModuleData!=null && _patient!=null) {//READS-RD6
+				FillNotesRead();
+				return;
+			}
 			//textCC.Text="";
 			//textCCexp.Text="";
 			if(_patient==null) {
@@ -3973,7 +4109,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<long> listPayPlanNums=table.Select().Select(x => PIn.Long(x["PayPlanNum"].ToString())).ToList();
-			List<PayPlan> listPayPlansOvercharged=PayPlans.GetOverChargedPayPlans(listPayPlanNums);
+			List<PayPlan> listPayPlansOvercharged=_accountModuleData!=null ? _accountModuleData.GetPayPlansOvercharged() : PayPlans.GetOverChargedPayPlans(listPayPlanNums);
 			//do not hide payment plans that still have a balance when not on v2
 			if(!checkShowCompletePayPlans.Checked) { //Hide the payment plans grid if there are no payment plans currently visible.
 				bool existsOpenPayPlan=false;
@@ -4038,10 +4174,10 @@ namespace OpenPmsDental {
 				}
 				else {
 					long payPlanNum=PIn.Long(table.Rows[i]["PayPlanNum"].ToString());
-					PayPlan payPlan=PayPlans.GetOne(payPlanNum);
+					bool isPatientPayPlan=_accountModuleData!=null ? _accountModuleData.IsPatientPayPlan(payPlanNum) : PayPlans.GetOne(payPlanNum)?.PlanNum==0;
 					cell=new GridCell("");
 					//Installment Plans have no payPlanNum so we must skip this next if-statement if we do not receive one.
-					if(payPlan?.PlanNum==0) {//Only test via PlanNum for Insurance PayPlans as per RPPayPlan.cs' logic.
+					if(isPatientPayPlan) {//Only test via PlanNum for Insurance PayPlans as per RPPayPlan.cs' logic.
 						cell=new GridCell(table.Rows[i]["guarantor"].ToString());//If not an Insurance PayPlan set guarantor as per usual.
 					}
 				}
@@ -4183,102 +4319,27 @@ namespace OpenPmsDental {
 			if(_patient==null) {
 				return;
 			}
-			double maxFam=0;
-			double maxInd=0;
-			double ded=0;
-			double dedFam=0;
-			double dedRem=0;
-			double remain=0;
-			double pend=0;
-			double used=0;
-			InsPlan insPlan;
-			InsSub insSub;
-			List<InsSub> listInsSubs=_loadData.ListInsSubs;
-			List<InsPlan> listInsPlans=_loadData.ListInsPlans;
-			List<PatPlan> listPatPlans=_loadData.ListPatPlans;
-			List<Benefit> listBenefits=_loadData.ListBenefits;
-			List<Claim> listClaims=_loadData.ListClaims;
-			List<ClaimProcHist> listClaimProcHists=_loadData.HistList;
-			if(listPatPlans.Count>0) {
-				insSub=InsSubs.GetSub(listPatPlans[0].InsSubNum,listInsSubs);
-				insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
-				pend=InsPlans.GetPendingDisplay(listClaimProcHists,DateTime.Today,insPlan,listPatPlans[0].PatPlanNum,-1,_patient.PatNum,listPatPlans[0].InsSubNum,listBenefits);
-				used=InsPlans.GetInsUsedDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,listPatPlans[0].PatPlanNum,-1,listInsPlans,listBenefits,_patient.PatNum,listPatPlans[0].InsSubNum);
-				textPriPend.Text=pend.ToStringNetFx("F");
-				textPriUsed.Text=used.ToStringNetFx("F");
-				maxFam=Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,listPatPlans[0].PatPlanNum,true);
-				maxInd=Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,listPatPlans[0].PatPlanNum,false);
-				if(maxFam==-1) {
-					textFamPriMax.Text="";
-				}
-				else {
-					textFamPriMax.Text=maxFam.ToStringNetFx("F");
-				}
-				if(maxInd==-1) {//if annual max is blank
-					textPriMax.Text="";
-					textPriRem.Text="";
-				}
-				else {
-					remain=maxInd-used-pend;
-					if(remain<0) {
-						remain=0;
-					}
-					//textFamPriMax.Text=max.ToString("F");
-					textPriMax.Text=maxInd.ToStringNetFx("F");
-					textPriRem.Text=remain.ToStringNetFx("F");
-				}
-				//deductible:
-				ded=Benefits.GetDeductGeneralDisplay(listBenefits,insPlan.PlanNum,listPatPlans[0].PatPlanNum,BenefitCoverageLevel.Individual);
-				dedFam=Benefits.GetDeductGeneralDisplay(listBenefits,insPlan.PlanNum,listPatPlans[0].PatPlanNum,BenefitCoverageLevel.Family);
-				if(ded!=-1) {
-					textPriDed.Text=ded.ToStringNetFx("F");
-					dedRem=InsPlans.GetDedRemainDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,listPatPlans[0].PatPlanNum,-1,listInsPlans,_patient.PatNum,ded,dedFam);
-					textPriDedRem.Text=dedRem.ToStringNetFx("F");
-				}
-				if(dedFam!=-1) {
-					textFamPriDed.Text=dedFam.ToStringNetFx("F");
-				}
+			List<CoverageLeft> listCoverages=_accountModuleData!=null ? _accountModuleData.ListCoverages//READS-RD6
+				: BenefitsLeft.GetCoverages(_patient,_loadData.ListPatPlans,_loadData.ListInsSubs,_loadData.ListInsPlans,_loadData.ListBenefits,_loadData.HistList,DateTime.Today);
+			if(listCoverages.Count>0) {
+				textFamPriMax.Text=DashIndividualInsurance.ToText(listCoverages[0].FamilyAnnualMax);
+				textFamPriDed.Text=DashIndividualInsurance.ToText(listCoverages[0].FamilyDeductible);
+				textPriMax.Text=DashIndividualInsurance.ToText(listCoverages[0].AnnualMax);
+				textPriDed.Text=DashIndividualInsurance.ToText(listCoverages[0].Deductible);
+				textPriDedRem.Text=DashIndividualInsurance.ToText(listCoverages[0].DeductibleRemaining);
+				textPriUsed.Text=DashIndividualInsurance.ToText(listCoverages[0].Used);
+				textPriPend.Text=DashIndividualInsurance.ToText(listCoverages[0].Pending);
+				textPriRem.Text=DashIndividualInsurance.ToText(listCoverages[0].Remaining);
 			}
-			if(listPatPlans.Count>1) {
-				insSub=InsSubs.GetSub(listPatPlans[1].InsSubNum,listInsSubs);
-				insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
-				pend=InsPlans.GetPendingDisplay(listClaimProcHists,DateTime.Today,insPlan,listPatPlans[1].PatPlanNum,-1,_patient.PatNum,listPatPlans[1].InsSubNum,listBenefits);
-				textSecPend.Text=pend.ToStringNetFx("F");
-				used=InsPlans.GetInsUsedDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,listPatPlans[1].PatPlanNum,-1,listInsPlans,listBenefits,_patient.PatNum,listPatPlans[1].InsSubNum);
-				textSecUsed.Text=used.ToStringNetFx("F");
-				//max=Benefits.GetAnnualMaxDisplay(BenefitList,PlanCur.PlanNum,PatPlanList[1].PatPlanNum);
-				maxFam=Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,listPatPlans[1].PatPlanNum,true);
-				maxInd=Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,listPatPlans[1].PatPlanNum,false);
-				if(maxFam==-1) {
-					textFamSecMax.Text="";
-				}
-				else {
-					textFamSecMax.Text=maxFam.ToStringNetFx("F");
-				}
-				if(maxInd==-1) {//if annual max is blank
-					textSecMax.Text="";
-					textSecRem.Text="";
-				}
-				else {
-					remain=maxInd-used-pend;
-					if(remain<0) {
-						remain=0;
-					}
-					//textFamSecMax.Text=max.ToString("F");
-					textSecMax.Text=maxInd.ToStringNetFx("F");
-					textSecRem.Text=remain.ToStringNetFx("F");
-				}
-				//deductible:
-				ded=Benefits.GetDeductGeneralDisplay(listBenefits,insPlan.PlanNum,listPatPlans[1].PatPlanNum,BenefitCoverageLevel.Individual);
-				dedFam=Benefits.GetDeductGeneralDisplay(listBenefits,insPlan.PlanNum,listPatPlans[1].PatPlanNum,BenefitCoverageLevel.Family);
-				if(ded!=-1) {
-					textSecDed.Text=ded.ToStringNetFx("F");
-					dedRem=InsPlans.GetDedRemainDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,listPatPlans[1].PatPlanNum,-1,listInsPlans,_patient.PatNum,ded,dedFam);
-					textSecDedRem.Text=dedRem.ToStringNetFx("F");
-				}
-				if(dedFam!=-1) {
-					textFamSecDed.Text=dedFam.ToStringNetFx("F");
-				}
+			if(listCoverages.Count>1) {
+				textFamSecMax.Text=DashIndividualInsurance.ToText(listCoverages[1].FamilyAnnualMax);
+				textFamSecDed.Text=DashIndividualInsurance.ToText(listCoverages[1].FamilyDeductible);
+				textSecMax.Text=DashIndividualInsurance.ToText(listCoverages[1].AnnualMax);
+				textSecDed.Text=DashIndividualInsurance.ToText(listCoverages[1].Deductible);
+				textSecDedRem.Text=DashIndividualInsurance.ToText(listCoverages[1].DeductibleRemaining);
+				textSecUsed.Text=DashIndividualInsurance.ToText(listCoverages[1].Used);
+				textSecPend.Text=DashIndividualInsurance.ToText(listCoverages[1].Pending);
+				textSecRem.Text=DashIndividualInsurance.ToText(listCoverages[1].Remaining);
 			}
 		}
 
@@ -4290,7 +4351,9 @@ namespace OpenPmsDental {
 			if(_listPaySplitsHidden.Count==0) {
 				return;
 			}
-			List<Procedure> listProceduresForHiddenSplits=Procedures.GetManyProc(_listPaySplitsHidden.ConvertAll(x => x.ProcNum),includeNote:false);
+			IReadOnlyDictionary<long,OpenPmsDentalBusiness.Api.AccountModuleHiddenSplitsItem> dictHiddenSplits=_accountModuleData?.HiddenSplits;//READS-RD6
+			List<Procedure> listProceduresForHiddenSplits=dictHiddenSplits!=null ? new List<Procedure>()
+				: Procedures.GetManyProc(_listPaySplitsHidden.ConvertAll(x => x.ProcNum),includeNote:false);
 			gridTpSplits.BeginUpdate();
 			gridTpSplits.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableTpUnearned","Date"),70);
@@ -4325,9 +4388,10 @@ namespace OpenPmsDental {
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(Clinics.GetAbbr(_listPaySplitsHidden[i].ClinicNum));//Clinics
 				}
-				long codeNum=listProceduresForHiddenSplits.Find(x => x.ProcNum==_listPaySplitsHidden[i].ProcNum)?.CodeNum??0;
+				long codeNum=dictHiddenSplits!=null ? dictHiddenSplits[_listPaySplitsHidden[i].SplitNum].CodeNum??0
+					: listProceduresForHiddenSplits.Find(x => x.ProcNum==_listPaySplitsHidden[i].ProcNum)?.CodeNum??0;
 				ProcedureCode procedureCode=ProcedureCodes.GetFirstOrDefault(x => x.CodeNum==codeNum);
-				string paymentType=Defs.GetName(DefCat.PaymentTypes,Payments.GetPayment(_listPaySplitsHidden[i].PayNum).PayType);
+				string paymentType=Defs.GetName(DefCat.PaymentTypes,dictHiddenSplits!=null ? dictHiddenSplits[_listPaySplitsHidden[i].SplitNum].PayType??0 : Payments.GetPayment(_listPaySplitsHidden[i].PayNum).PayType);
 				long dynamicPayPlanPrepaymentUnearnedType=PrefC.GetLong(PrefName.DynamicPayPlanPrepaymentUnearnedType);
 				if(_listPaySplitsHidden[i].UnearnedType==dynamicPayPlanPrepaymentUnearnedType && _listPaySplitsHidden[i].PayPlanNum!=0) {
 					paymentType+=" (Attached to Payment Plan)";
@@ -4409,8 +4473,8 @@ namespace OpenPmsDental {
 			}
 			//launch form silently to validate code. If entry errors occur the form will be shown to user, otherwise it will close immediately.
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient,_family,true);
-			formProcEdit.ListClaimProcHists=_loadData.HistList;
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,GetPatientWhole(_patient),GetFamilyWhole(),true);
+			formProcEdit.ListClaimProcHists=GetClaimProcHists();
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 			formProcEdit.IsNew=true;
 			formProcEdit.SourceEntry=ProcedureSources.QuickCharge;//for the OpenPMS API
@@ -4587,7 +4651,7 @@ namespace OpenPmsDental {
 			string name=table.Rows[index]["name"].ToString();
 			if(PrefC.GetBool(PrefName.TitleBarShowSpecialty) && string.Compare(name,"Entire Family",true)!=0) {
 				long patNum=PIn.Long(table.Rows[index]["PatNum"].ToString());
-				string specialty=Patients.GetPatientSpecialtyDef(patNum)?.ItemName??"";
+				string specialty=_accountModuleData!=null ? _family.GetPatient(patNum).Specialty : Patients.GetPatientSpecialtyDef(patNum)?.ItemName??"";//READS-RD6
 				name+=string.IsNullOrWhiteSpace(specialty)?"":"\r\n"+specialty;
 			}
 			return name;
@@ -4843,6 +4907,7 @@ namespace OpenPmsDental {
 		///<summary>If the user selects multiple procedures (validated) then we pass the selected procedures to FormMultiAdj. Otherwise if the user
 		///selects one procedure (not validated) we maintain the previous functionality of opening FormAdjust.</summary>
 		private void AddAdjustmentToSelectedProcsHelper(bool openMultiAdj=false) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			Plugins.HookAddCode(this,"ContrAccount.AddAdjustmentToSelectedProcsHelper_beginning",_patient,gridPayPlan);
 			bool isTsiAdj=TsiTransLogs.IsTransworldEnabled(_patient.ClinicNum)
 				&& Patients.IsGuarCollections(_patient.Guarantor)
@@ -4931,6 +4996,7 @@ namespace OpenPmsDental {
 		}
 
 		private void PayPlanHelper(PayPlanModes payPlanMode) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!Security.IsAuthorized(EnumPermType.PayPlanEdit)) {
 				return;
 			}
@@ -4996,6 +5062,7 @@ namespace OpenPmsDental {
 				}
 				patNumGoto=formPayPlan.PatNumGoto;
 			}
+			long patNumGuar=_family.Guarantor.PatNum;//before another patient, perhaps of another family, is shown
 			if(patNumGoto!=0) {
 				GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNumGoto),false);
 				ModuleSelected(patNumGoto);//switches to other patient.
@@ -5006,7 +5073,6 @@ namespace OpenPmsDental {
 			if(isTsiPayplan && PayPlans.GetOne(payPlan.PayPlanNum)!=null) {
 				//OS-VENDOR: the OpenPMS API sends the suspend message and sets the paid-in-full billing type (updateTransworldAccountStatus, SS,
 				//Source AccountModule).
-				long patNumGuar=_family.Guarantor.PatNum;
 				msg="";
 				bool isSent=false;
 				if(ProgramLinksL.TryRun(Lan.g(this,"Suspending the account with Transworld..."),"Suspending the account with Transworld",
@@ -5135,6 +5201,7 @@ namespace OpenPmsDental {
 		///switch does.</summary>
 		///<summary>FB-2d-3: an existing payment beside the program; the module refreshes when it closes.</summary>
 		private void ShowPaymentBeside(Payment payment) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			long patNumShown=_patient.PatNum;
 			BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:false,isSaved => RefreshIfShowing(patNumShown));
 		}

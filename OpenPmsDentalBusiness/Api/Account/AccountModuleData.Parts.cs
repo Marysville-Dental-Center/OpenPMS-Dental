@@ -14,11 +14,12 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 	public sealed partial class AccountModuleData {
 		private List<AccountModuleServiceDateViewItemsItem> _listServiceDateItems=new List<AccountModuleServiceDateViewItemsItem>();
 		private List<AccountCommRow> _listCommRows=new List<AccountCommRow>();
+		private List<AccountCommRow> _listCommRowsOlder=new List<AccountCommRow>();
 
 		///<summary>Older rows of the communication log are left: those before this day. Year 1 when all are here.</summary>
 		public DateTime DateCommLogNext { get; private set; }
 		///<summary>Of the first two coverages, for the two insurance boxes. None without the part Insurance.</summary>
-		public IReadOnlyList<PatPlanBenefitsLeft> BenefitsLeft { get; private set; }=new List<PatPlanBenefitsLeft>();
+		public List<CoverageLeft> ListCoverages { get; private set; }=new List<CoverageLeft>();
 		///<summary>What the patient's discount plan has given already in its year. Null without such a plan.</summary>
 		public decimal? DiscountPlanUsed { get; private set; }
 		///<summary>With the code and the payment type of each split, so that neither is read again. The splits themselves are in LoadData.ListUnearnedSplits.</summary>
@@ -79,7 +80,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 
 		private void LoadInsurance(AccountModule accountModule,JsonObject jsonObject,string operationId) {
 			Check(accountModule.Insurance,"Insurance");
-			BenefitsLeft=Check(accountModule.BenefitsLeft,"BenefitsLeft");
+			List<PatPlanBenefitsLeft> listBenefitsLeft=Check(accountModule.BenefitsLeft,"BenefitsLeft");
 			DiscountPlanUsed=accountModule.DiscountPlanUsed;
 			LoadData.ListPatPlans=new List<PatPlan>();
 			LoadData.ListInsSubs=new List<InsSub>();
@@ -98,8 +99,16 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 					LoadData.ListInsPlans.Add(insPlan);
 				}
 			}
+			ListCoverages=LoadData.ListPatPlans.Take(2)
+				.Select(x => ToCoverage(listBenefitsLeft.Find(y => y.PatPlanNum==x.PatPlanNum)??throw ApiRowValues.MakeInvalidAnswer(operationId,"BenefitsLeft"))).ToList();
 			LoadData.DiscountPlanSub=jsonObject["DiscountPlanSub"]==null ? null : Read<DiscountPlanSub>(jsonObject,"DiscountPlanSub");
 			LoadData.DiscountPlan=jsonObject["DiscountPlan"]==null ? null : Read<DiscountPlan>(jsonObject,"DiscountPlan");
+		}
+
+		private static CoverageLeft ToCoverage(PatPlanBenefitsLeft benefitsLeft) {
+			return new CoverageLeft { PatPlanNum=benefitsLeft.PatPlanNum,FamilyAnnualMax=(double?)benefitsLeft.FamilyAnnualMax,FamilyDeductible=(double?)benefitsLeft.FamilyDeductible,
+				AnnualMax=(double?)benefitsLeft.AnnualMax,Deductible=(double?)benefitsLeft.Deductible,DeductibleRemaining=(double?)benefitsLeft.DeductibleRemaining,Remaining=(double?)benefitsLeft.Remaining,
+				Pending=(double)benefitsLeft.PendingInsEst,Used=(double)benefitsLeft.InsUsed };
 		}
 
 		///<summary>Of the members only what the grid of the super family shows. The heads' amounts are those stored last, as in the program.</summary>
@@ -114,15 +123,47 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			LoadData.ListMergeLinks.AddRange(listMembers.Where(x => x.IsMerged && LoadData.ListMergeLinks.All(y => y.PatNumFrom!=x.PatNum)).Select(x => new PatientLink { PatNumFrom=x.PatNum,LinkType=PatientLinkType.Merge }));
 		}
 
-		///<summary>The older rows of the communication log, which are put before the others.</summary>
-		private void AddOlderCommLog(AccountModule accountModule) {
+		///<summary>The orthodontic cases, with the banding and debond procedures of each. None without the part Ortho.</summary>
+		public List<OrthoCase> GetOrthoCases(out List<OrthoProcLink> listOrthoProcLinks,out List<Procedure> listProcedures) {
+			string operationId=ApiOperations.GetAccountModule.OperationId;
+			listOrthoProcLinks=new List<OrthoProcLink>();
+			listProcedures=new List<Procedure>();
+			List<OrthoCase> listOrthoCases=new List<OrthoCase>();
+			foreach(AccountModuleOrthoOrthoCasesItem item in Ortho?.OrthoCases??new List<AccountModuleOrthoOrthoCasesItem>()) {
+				OrthoCase orthoCase=new OrthoCase {
+					OrthoCaseNum=item.OrthoCaseNum??throw ApiRowValues.MakeInvalidAnswer(operationId,"OrthoCaseNum"),PatNum=item.PatNum??0,ProvNum=item.ProvNum??0,ClinicNum=item.ClinicNum??0,Fee=(double)(item.Fee??0),
+					FeeInsPrimary=(double)(item.FeeInsPrimary??0),FeeInsSecondary=(double)(item.FeeInsSecondary??0),FeePat=(double)(item.FeePat??0),BandingDate=ApiMaintenance.FromDate(item.BandingDate),
+					DebondDate=ApiMaintenance.FromDate(item.DebondDate),DebondDateExpected=ApiMaintenance.FromDate(item.DebondDateExpected),IsTransfer=item.IsTransfer??false,OrthoType=item.OrthoType??0,
+					SecDateTEntry=PracticeClock.FromApi(item.SecDateTEntry),SecUserNumEntry=item.SecUserNumEntry??0,SecDateTEdit=PracticeClock.FromApi(item.SecDateTEdit),IsActive=item.IsActive??false,
+				};
+				listOrthoCases.Add(orthoCase);
+				foreach(AccountModuleOrthoOrthoCasesItemProceduresItem itemProcedure in item.Procedures) {
+					listOrthoProcLinks.Add(new OrthoProcLink { OrthoCaseNum=orthoCase.OrthoCaseNum,ProcNum=itemProcedure.ProcNum,
+						ProcLinkType=Enum.TryParse(itemProcedure.ProcLinkType,out OrthoProcType orthoProcType) ? orthoProcType : throw ApiRowValues.MakeInvalidAnswer(operationId,"ProcLinkType") });
+					listProcedures.Add(new Procedure { ProcNum=itemProcedure.ProcNum,AptNum=itemProcedure.AptNum??0,ProcDate=ApiMaintenance.FromDate(itemProcedure.ProcDate),
+						ProcStatus=Enum.TryParse(itemProcedure.ProcStatus,out ProcStat procStat) ? procStat : throw ApiRowValues.MakeInvalidAnswer(operationId,"ProcStatus") });
+				}
+			}
+			return listOrthoCases;
+		}
+
+		///<summary>Of the older rows of the communication log one page.</summary>
+		private void TakeOlderCommLog(AccountModule accountModule) {
 			List<AccountCommRow> listCommRows=Check(accountModule.CommLog,"CommLog");
 			DateTime dateNext=ApiMaintenance.FromDate(accountModule.CommLogNext);
 			if(dateNext.Year>1880 && dateNext>=DateCommLogNext) {
 				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAccountModule.OperationId,"CommLogNext");//it would be asked for without end
 			}
-			_listCommRows=listCommRows.Concat(_listCommRows).ToList();
+			_listCommRowsOlder=listCommRows.Concat(_listCommRowsOlder).ToList();
 			DateCommLogNext=dateNext;
+		}
+
+		///<summary>What came of them is put before the others.</summary>
+		private void AddOlderCommLog() {
+			if(_listCommRowsOlder.Count==0) {
+				return;
+			}
+			_listCommRows=_listCommRowsOlder.Concat(_listCommRows).ToList();
 			LoadData.DataSetMain.Tables.Remove("Commlog");
 			LoadData.DataSetMain.Tables.Add(AccountModuleTables.MakeCommLog(_listCommRows,LoadData.Fam));
 		}

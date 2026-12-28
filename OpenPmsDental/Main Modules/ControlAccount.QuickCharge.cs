@@ -25,6 +25,7 @@ namespace OpenPmsDental {
 
 		///<summary>listProcedureSaves: empty, gets what the windows leave to be stored together.</summary>
 		private void EnterQuickCharge(string[] arrayProcCodes,Provider provider,List<ProcedureSave> listProcedureSaves) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			Dictionary<Procedure,Action> dictActionsAfter=new Dictionary<Procedure,Action>();
 			bool isAdded=false;
 			foreach(string procCode in arrayProcCodes) {

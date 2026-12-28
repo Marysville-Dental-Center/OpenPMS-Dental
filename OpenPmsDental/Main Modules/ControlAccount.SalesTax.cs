@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Procs;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 	public partial class ControlAccount {
@@ -30,6 +31,7 @@ namespace OpenPmsDental {
 		///<summary>Adds one completed sales-tax procedure for the highlighted completed procedures. Its fee is the sum of each procedure's sales tax,
 		///the same amounts Apply Sales Tax would post as adjustments.</summary>
 		private void menuItemQuickProcsSalesTax_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!Security.IsAuthorized(EnumPermType.AccountProcsQuickAdd)) {
 				return;
 			}
@@ -104,8 +106,8 @@ namespace OpenPmsDental {
 				procedure.ProcStatus=ProcStat.C;
 			}
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient,_family,true);
-			formProcEdit.ListClaimProcHists=_loadData.HistList;
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,GetPatientWhole(_patient),GetFamilyWhole(),true);
+			formProcEdit.ListClaimProcHists=GetClaimProcHists();
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 			formProcEdit.IsNew=true;
 			formProcEdit.SourceEntry=ProcedureSources.SalesTax;

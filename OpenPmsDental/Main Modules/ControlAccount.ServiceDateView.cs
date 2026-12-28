@@ -12,6 +12,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 	public partial class ControlAccount {
@@ -114,7 +115,7 @@ namespace OpenPmsDental {
 					options.IsDetailed=checkServiceDateViewDetails.Checked;
 					options.DateFrom=dateFrom;
 					options.DateTo=dateTo;
-					_listServiceDateViewRows=RpServiceDateView.GetRows(patNum,isFamily,options);
+					_listServiceDateViewRows=_accountModuleData!=null ? _accountModuleData.GetServiceDateRows(options.IsDetailed) : RpServiceDateView.GetRows(patNum,isFamily,options);//READS-RD6
 					_loadDataServiceDateView=_loadData;
 					_keyServiceDateView=key;
 				}
@@ -138,6 +139,7 @@ namespace OpenPmsDental {
 				gridServiceDateView.ScrollValue=_scrollValueServiceDateView;
 				_scrollValueServiceDateView=-1;
 			}
+			NoteRowKeys(gridServiceDateView);
 		}
 
 		///<summary>The patient whose account the module shows: the guarantor when the whole family is selected.</summary>
@@ -182,6 +184,10 @@ namespace OpenPmsDental {
 				gridServiceDateView.SetAll(false);
 			}
 			gridAccount.SetAll(false);
+			if(_isServiceDateView && _accountModuleData!=null && !_accountModuleData.Question.Has(OpenPmsDentalBusiness.Api.AccountArea.AccountModuleParts.ServiceDateView)) {//READS-RD6: it comes with the next answer
+				AccountAsk(_patient.PatNum,IsFamilySelected());
+				return;
+			}
 			FillServiceDateView();
 		}
 
@@ -290,24 +296,25 @@ namespace OpenPmsDental {
 
 		///<summary>Opens the object of a service-date row that has no row in the regular grid (for example a credit dated after the date range).</summary>
 		private void OpenServiceDateViewObject(ServiceDateViewRow row) {
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(row.IsProcedure) {
 				Procedure procedure=Procedures.GetOneProc(row.ProcNum,true);
 				if(procedure==null || procedure.ProcNum==0) {
 					MsgBox.Show(this,"The procedure has been deleted.");
 					return;
 				}
-				Patient patient=_family.GetPatient(procedure.PatNum)??_patient;
+				Patient patient=GetPatientWhole(_family.GetPatient(procedure.PatNum)??_patient);
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					List<ClaimProcHist> listClaimProcHists=_loadData.HistList;
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,_family,formProcEditPrepare => {
+					List<ClaimProcHist> listClaimProcHists=GetClaimProcHists();
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,GetFamilyWhole(),formProcEditPrepare => {
 						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
 						formProcEditPrepare.ListClaimProcHistsLoop=new List<ClaimProcHist>();
 					},isSaved => RefreshIfShowing(patNumShown));
 					return;
 				}
-				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,_family);
-				formProcEdit.ListClaimProcHists=_loadData.HistList;
+				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,GetFamilyWhole());
+				formProcEdit.ListClaimProcHists=GetClaimProcHists();
 				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
 				formProcEdit.ShowDialog();
 			}
@@ -345,11 +352,11 @@ namespace OpenPmsDental {
 				}
 				if(PatientWindowsOpen!=null) {//FB-2d-1 part C: Edit Claim beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,_family.GetPatient(claim.PatNum)??_patient,_family,
+					BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,GetPatientWhole(_family.GetPatient(claim.PatNum)??_patient),GetFamilyWhole(),
 						() => RefreshIfShowing(patNumShown));
 					return;
 				}
-				using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_family.GetPatient(claim.PatNum)??_patient,_family);
+				using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,GetPatientWhole(_family.GetPatient(claim.PatNum)??_patient),GetFamilyWhole());
 				formClaimEdit.IsNew=false;
 				formClaimEdit.ShowDialog();
 			}

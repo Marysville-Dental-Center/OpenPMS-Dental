@@ -385,7 +385,7 @@ namespace BACCTTests {
 			CollectionAssert.AreEqual(new[] { 4.ToString("n") },GetRows());
 			Assert.AreEqual(DateTime.Today.AddDays(-7),accountModuleData.DateEntriesNext);
 			accountModuleData.AddOlder(accountModuleData.MakeQuestionForOlder(),MakePage(1,Day(8)));
-			CollectionAssert.AreEqual(new[] { 2.ToString("n"),4.ToString("n") },GetRows());
+			CollectionAssert.AreEqual(new[] { 4.ToString("n") },GetRows(),"Until all are here a row of the grid stays the row of the table that it was.");
 			accountModuleData.AddOlder(accountModuleData.MakeQuestionForOlder(),MakePage(0,null));
 			CollectionAssert.AreEqual(new[] { "Forward",1.ToString("n"),2.ToString("n"),4.ToString("n") },GetRows());
 			Assert.AreEqual(1,accountModuleData.DateEntriesNext.Year);

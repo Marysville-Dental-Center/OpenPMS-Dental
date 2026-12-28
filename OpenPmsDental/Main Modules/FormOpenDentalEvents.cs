@@ -269,6 +269,9 @@ namespace OpenPmsDental {
 				if(controlFamily.Visible) {
 					controlFamily.RefreshFamilyAnew();
 				}
+				if(controlAccount.Visible) {
+					controlAccount.RefreshAccountAnew();
+				}
 			};
 			LayoutManager.Add(_noticeLine,this);
 			_timerNoticeLine=new Timer { Interval=250 };
