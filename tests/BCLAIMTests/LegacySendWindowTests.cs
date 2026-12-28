@@ -162,6 +162,9 @@ namespace BCLAIMTests {
 			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
 			AssertOrder(sendClaim,"UnconfirmedAnswer unconfirmedAnswer=ClaimL.ConfirmUnconfirmed(","ListClaimNumsNotMarked.Count>0","return;","!isSentAlready && !ClaimL.ConfirmMayBeWithPayer(",
 				"listClaimNumsAsked:unconfirmedAnswer.ListClaimNumsAsked)","if(isSentAlready) {","new ClaimLaunchReport {","Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement }","ResendClaimRouted(claimLaunchReport","Eclaims.SendBatch(");
+			//The claims that the API names as received or sent meanwhile leave the list of Insurance Claims; the others stay selected.
+			const string CLAIM_L=@"OpenPmsDental\Logic\ClaimL.cs";
+			StringAssert.Contains(GetMethod(CLAIM_L,"internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n"),"claimLaunchReport.ListClaimNumsNotConfirmed.Concat(claimLaunchReport.ListClaimNumsNotWaiting)");
 			const string EDIT_CLAIM_MOVE=@"OpenPmsDental\Forms\FormClaimEdit.ClaimsMove.cs";
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private bool ResendClaimRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private static bool IsReverseRefusedServed(","\n\t\t}\n"),"ApiClaims.IsClaimsAreaServed()","Canada comes later.");

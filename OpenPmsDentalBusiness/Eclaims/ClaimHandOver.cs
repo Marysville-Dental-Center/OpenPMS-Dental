@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public Func<string,bool>? FuncAskWarning;
 		///<summary>Set by the caller: the program sends by itself, so nobody is asked, and a claim that may be with the payer is not sent.</summary>
 		public bool IsNobodyAsked;
-		///<summary>LEGACY-SEND, slice LS-4, set by the caller, for beginLegacyClaimSend: where the send was asked for.</summary>
+		///<summary>LEGACY-SEND, slice LS-4, set by the caller, for beginLegacyClaimSend and sendClaims: where the send was asked for.</summary>
 		public LegacySendContext Context=LegacySendContext.SendClaims;
 		///<summary>Set by Edit Claim's Resend: false for the original again, true for a replacement. Null: no Resend.</summary>
 		public bool? IsResendReplacement;
@@ -111,6 +111,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public bool IsSentBefore;
 		///<summary>The claims that staff did not send, asked by the API; nothing of the batch went.</summary>
 		public List<long> ListClaimNumsNotConfirmed=new List<long>();
+		///<summary>The claims that the OpenPMS API names as received, sent, printed or held since the window read its list; nothing of the batch went.</summary>
+		public List<long> ListClaimNumsNotWaiting=new List<long>();
 
 		public void AddNotice(string text) {
 			if(text!="") {

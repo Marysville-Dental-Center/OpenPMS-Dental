@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
@@ -83,7 +84,7 @@ namespace OpenPmsDentalBusiness {
 					string? answer=Ask(x,funcAskUsed,claimLaunchReport,listClaimNums.Count);
 					stopwatch.Restart();//nothing was written before the answer
 					return answer;
-				}),funcAsk);
+				},GetContext(claimLaunchReport)),funcAsk);
 				if(claimSendResult==null) {
 					ApiLog.Write("CLAIMS-MOVE: sendClaims for "+listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)
 						+" claims not sent: its question was cancelled.");
@@ -100,6 +101,49 @@ namespace OpenPmsDentalBusiness {
 				listClaimSendQueueItems[i].ClaimStatus="S";
 			}
 			return true;
+		}
+
+		///<summary>The Context of sendClaims, which knows two of LegacySendContext's: null, its default, for the rest.</summary>
+		private static string? GetContext(ClaimLaunchReport? claimLaunchReport) {
+			return claimLaunchReport?.Context==LegacySendContext.EditClaim ? nameof(LegacySendContext.EditClaim) : claimLaunchReport?.Context==LegacySendContext.SendClaims
+				? nameof(LegacySendContext.SendClaims) : null;
+		}
+
+		///<summary>After a refused send: the claims that the OpenPMS API names as received, sent, printed or held meanwhile are kept in the report, for the window to take them out of its list. What is
+		///said besides the API's words: the claims that it names by their number only, and, when more than one was to go, that nothing went and that the others are still selected; else "".</summary>
+		internal static string NoteNotWaiting(ApiException apiException,List<long> listClaimNumsSent,ClaimLaunchReport? claimLaunchReport) {
+			if(apiException.Status!=409 || (apiException.Code!=ApiClaims.CodeClaimReceived && apiException.Code!=ApiClaims.CodeAlreadySent && apiException.Code!=ApiClaims.CodeClaimNotWaiting)) {
+				return "";
+			}
+			List<long> listClaimNumsNamed=apiException.References.Where(x => x.Kind==RecordKind.Claim).Select(x => x.Num).ToList();
+			List<long> listClaimNumsByNumber=FindClaimNums(ClaimsAreaRouted.GetPlainText(apiException)).Intersect(listClaimNumsSent).Except(listClaimNumsNamed).ToList();
+			List<long> listClaimNums=listClaimNumsSent.Intersect(listClaimNumsNamed.Concat(listClaimNumsByNumber)).ToList();
+			if(claimLaunchReport!=null) {
+				claimLaunchReport.IsSentBefore|=apiException.Code!=ApiClaims.CodeClaimNotWaiting;
+				claimLaunchReport.ListClaimNumsNotWaiting.AddRange(listClaimNums);
+			}
+			if(claimLaunchReport?.IsNobodyAsked==true) {
+				return "";
+			}
+			string names=listClaimNumsByNumber.Count==0 ? "" : "\r\n"+LegacySender.GetClaimNames(listClaimNumsByNumber);
+			if(listClaimNumsSent.Count<2) {
+				return names;
+			}
+			return names+"\r\n\r\n"+(listClaimNums.Count>0 && listClaimNums.Count<listClaimNumsSent.Count ? Lans.g("Eclaims","Nothing was sent. The other claims are still selected: click Send E-Claims to send them.") : Lans.g("Eclaims","Nothing was sent."));
+		}
+
+		private static readonly Regex _regexClaimNums=new Regex(@"(?<!\w)claims? #?(?<num>[1-9][0-9]{0,18})(?:(?:, | and )#?(?<num>[1-9][0-9]{0,18}))*(?![\w/])",
+			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+
+		///<summary>The claims in the API's words: "claim 82", "claim #82", "claims 82, 83 and 84".</summary>
+		private static List<long> FindClaimNums(string text) {
+			try {
+				return _regexClaimNums.Matches(text).SelectMany(x => x.Groups["num"].Captures).Select(x => long.TryParse(x.Value,NumberStyles.None,CultureInfo.InvariantCulture,out long num) ? num : 0)
+					.Where(x => x>0).Distinct().ToList();
+			}
+			catch(RegexMatchTimeoutException) {
+				return new List<long>();//The words are shown as written.
+			}
 		}
 
 		///<summary>Edit Claim's Resend: resendClaim, its question asked, a refusal to actionShow in the API's words. True when it was sent. LEGACY-SEND: it
@@ -169,10 +213,10 @@ namespace OpenPmsDentalBusiness {
 			ClaimLaunchReport? claimLaunchReport)
 		{
 			if(!MayHaveBeenTaken(apiException)) {
-				if(claimLaunchReport!=null && apiException.Status==409 && (apiException.Code==ApiClaims.CodeMayBeWithPayer || apiException.Code==ApiClaims.CodeAlreadySent)) {
+				if(claimLaunchReport!=null && apiException.Status==409 && apiException.Code==ApiClaims.CodeMayBeWithPayer) {
 					claimLaunchReport.IsSentBefore=true;
 				}
-				actionShow(GetRefusalText(apiException));
+				actionShow(GetRefusalText(apiException)+NoteNotWaiting(apiException,listClaimNums,claimLaunchReport));
 				return false;
 			}
 			int seconds=(int)Math.Ceiling(timeSpan.TotalSeconds)+1;

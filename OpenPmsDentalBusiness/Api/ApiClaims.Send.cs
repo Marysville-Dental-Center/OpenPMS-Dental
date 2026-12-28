@@ -13,6 +13,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string CodeClaimsInvalid="claims_invalid";
 		///<summary>409: a procedure on a claim needs attachments its provider has not completed.</summary>
 		public const string CodeAttachmentsIncomplete="attachments_incomplete";
+		///<summary>409, sent from Insurance Claims (Context SendClaims): a claim was received since the window read its list. Nothing of the batch went. One that was sent or printed is CodeAlreadySent.</summary>
+		public const string CodeClaimReceived="claim_received";
+		///<summary>409, sent from Insurance Claims: a claim was held or set to unsent since the window read its list. Nothing of the batch went.</summary>
+		public const string CodeClaimNotWaiting="claim_not_waiting";
 
 		#region Sending
 		///<summary>validateClaims: what the program's Send Claims checks find for each claim, writing nothing.</summary>
@@ -23,9 +27,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>sendClaims: the claims' 837 batch, all or nothing (422 claims_invalid, 409 attachments_incomplete), each sent claim received as no
 		///payment when the practice auto-receives claims without assignment, the next insurance's question asked through funcAsk before anything is
-		///written (G15). Null when a question was cancelled: nothing was sent. Throws ApiException.</summary>
-		public static ClaimSendResult? SendClaims(List<long> listClaimNums,Func<ApiQuestion,string?> funcAsk) {
-			SendClaimsRequest sendClaimsRequest=new SendClaimsRequest { ClaimNums=Distinct(listClaimNums) };
+		///written (G15). Null when a question was cancelled: nothing was sent. context: the window that sends (SendClaims or EditClaim); null for the
+		///API's default, SendClaims. Throws ApiException.</summary>
+		public static ClaimSendResult? SendClaims(List<long> listClaimNums,Func<ApiQuestion,string?> funcAsk,string? context=null) {
+			SendClaimsRequest sendClaimsRequest=new SendClaimsRequest { ClaimNums=Distinct(listClaimNums),Context=context };
 			return SendAnswering(dictAnswers => {
 				sendClaimsRequest.Answers=dictAnswers;
 				return Send<ClaimSendResult>(new ApiCall(ApiOperations.SendClaims) { Body=sendClaimsRequest }).Value ?? new ClaimSendResult();

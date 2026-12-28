@@ -1357,7 +1357,7 @@ namespace OpenPmsDental {
 			}
 			Eclaims.SendBatch(clearinghouseClinic,listClaimSendQueueItemsToSend,medType,formClaimFormItemEdit,
 				FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
-			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed);
+			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed.Concat(claimLaunchReport.ListClaimNumsNotWaiting));
 			return listClaimSendQueueItemsRetVal;
 		}
 

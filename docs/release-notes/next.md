@@ -482,7 +482,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   it had read it, so what somebody else had changed meanwhile was lost: that the claim was sent, a note, another attachment. When they cannot be saved after the clearinghouse took them, Open PMS says so with the
   attachment ID and offers to try again. For EDS the claim is saved first: when that fails, Open PMS says that nothing was sent.
 - **Insurance Claims: Print reads the selected claims again first.** A claim that somebody printed or sent on another computer after your list was read is not printed a second time ([port note](../port-notes/READS-RD6.md)).
-- **Insurance Claims says when a selected claim is not waiting any more,** because somebody sent, received or held it on another computer meanwhile. On Send E-Claims it disappeared without a word.
+- **Insurance Claims says when a selected claim is not waiting any more,** because somebody sent, received or held it on another computer meanwhile. On Send E-Claims it disappeared without a word. When the OpenPMS API finds one while the claims are being sent, the message names it, nothing goes, and the others stay selected, so that Send E-Claims sends them.
 - Insurance Claims: after a preview the same claim stays selected. When it was printed and left the list, the next claim in the list was selected in its place. Claims of one patient and one day keep their order each time the list is read.
 - Edit Claim: the qualifiers of the date of illness and of the other date are listed once each, also after a split or a resend. They were added again each time.
 - Finalize Payment: carriers whose names begin with what you type come first also when you type small letters.

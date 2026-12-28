@@ -353,7 +353,7 @@ namespace BCLAIMTests {
 
 		[TestMethod]
 		public void ARefusal_IsShown_AndNothingLeaves() {
-			foreach((int status,string code,bool isSentBefore) in new[] { (409,"claim_being_sent",true),(409,"already_sent",true),(409,"claim_seat_held",false),(422,"claims_invalid",false),
+			foreach((int status,string code,bool isSentBefore) in new[] { (409,"claim_being_sent",true),(409,"already_sent",true),(409,"claim_received",true),(409,"claim_not_waiting",false),(409,"claim_seat_held",false),(422,"claims_invalid",false),
 				(422,"canada_not_served",false),(409,"older_program_running",false),(404,"not_found",false) })
 			{
 				_listShown.Clear();

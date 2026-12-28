@@ -914,11 +914,11 @@ namespace OpenPmsDentalBusiness.Api {
 		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,
 			ApiOperations.RetryClaim.OperationId };
 
-		///<summary>What a refused send says only in its detail: what the claim's earlier send is at (already_sent, specification 4e7c43a), for which procedures the provider has to complete the
+		///<summary>What a refused send says only in its detail: what the claim's earlier send is at (already_sent, specification 4e7c43a), which claims were received or held meanwhile, for which procedures the provider has to complete the
 		///attachments, how a claim that waits for its seat goes, and the program's own refusals ("This carrier is marked to not receive e-claims."), whose title is "The claim cannot be sent" for all
 		///of them. Not when the problem lists each claim's missing data: those lines are shown (ClaimsSendRouted.GetRefusalText).</summary>
 		private static bool IsSendDetailForUser(string operationId,string code,Problem? problem) {
-			return _hashSetClaimSends.Contains(operationId) && (code==ApiClaims.CodeAlreadySent || code==ApiClaims.CodeClaimSeatHeld || code==ApiClaims.CodeAttachmentsIncomplete
+			return _hashSetClaimSends.Contains(operationId) && (code==ApiClaims.CodeAlreadySent || code==ApiClaims.CodeClaimReceived || code==ApiClaims.CodeClaimNotWaiting || code==ApiClaims.CodeClaimSeatHeld || code==ApiClaims.CodeAttachmentsIncomplete
 				|| (code==ApiClaims.CodeClaimsInvalid && !(problem?.Errors?.Count>0)));
 		}
 

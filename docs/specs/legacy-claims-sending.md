@@ -226,6 +226,7 @@ claim's number.
 | Waiting for its seat | `409 claim_seat_held` | the API's |
 | Not sent yet, unless `IsResend` (the exceptions: section 4) | `409 already_sent` | the API's, "To send it again on purpose, use Resend." |
 | The API's own send of it, from before the setting changed, is over (specification `9fce35d`): not still being entered at the payer or waiting, `IsResend` or not | `409 already_sent` | the API's; nothing of the batch goes, and no claim changes |
+| From Insurance Claims (`Context` `SendClaims`), unless `IsResend`: none was received, sent or printed, held or set to unsent since the window read its list | `409 claim_received`, `already_sent`, `claim_not_waiting` | the API's; these claims leave the list and the others stay selected. Edit Claim sends whatever the status is |
 | None may be with the payer from such a send | `409 may_be_with_payer`, unless `SendAnyway` names the delivery | the warning of [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md), with No as the default; Yes begins again with those deliveries. No: nothing of the batch goes, and no claim changes |
 | Not held in process | `422 claims_invalid` | "Cannot send a claim with a status of Hold for In Process." |
 | One clinic, one clearinghouse, one MedType, the MedType the format takes | `422 claims_invalid` | ClaimL.cs:1050, 1060, 1065, 1071, 1077 |

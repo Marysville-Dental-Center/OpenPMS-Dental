@@ -360,8 +360,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						return null;
 					}
 					legacySendNote.Delete();
-					_claimLaunchReport.IsSentBefore|=ex.Status==409 && (ex.Code==ApiClaims.CodeAlreadySent || ex.Code==ApiClaims.CodeClaimBeingSent || ex.Code==ApiClaims.CodeMayBeWithPayer);
-					_actionShow(ex is ApiUnavailableException ? ex.GetNoAnswerText(Lans.g("Eclaims",TextNotAnswering)) : LegacyFinish.IsBusy(ex) ? Lans.g("Eclaims",TextBusy) : GetRefusalText(ex));
+					_claimLaunchReport.IsSentBefore|=ex.Status==409 && (ex.Code==ApiClaims.CodeClaimBeingSent || ex.Code==ApiClaims.CodeMayBeWithPayer);
+					string textNotWaiting=ClaimsSendRouted.NoteNotWaiting(ex,_listClaimSendQueueItems.ConvertAll(x => x.ClaimNum),_claimLaunchReport);
+					_actionShow(ex is ApiUnavailableException ? ex.GetNoAnswerText(Lans.g("Eclaims",TextNotAnswering)) : LegacyFinish.IsBusy(ex) ? Lans.g("Eclaims",TextBusy) : GetRefusalText(ex)+textNotWaiting);
 					return null;
 				}
 				legacySendNote.Add(LegacySendStep.Begun,x => {

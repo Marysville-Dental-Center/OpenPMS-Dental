@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -116,6 +117,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((1,"WWW"),(countAsked,statuses));
 		}
 
+		private const string NOTHING_SENT="\r\n\r\nNothing was sent.";
+
 		///<summary>The API's refusals of a claim it is sending itself, or that may be with the payer: its title is shown, with its detail where that says more (which send it is about, what the
 		///claim waits for, why it cannot be sent), and no other refusal's detail; no claim of the batch is marked sent, and it is not "nobody knows".</summary>
 		[TestMethod]
@@ -128,7 +131,7 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("sendClaims",409,code,"The API's title.",detail:"The API's detail.");
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
 			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string statuses));
-			Assert.AreEqual(("WWW",shown,false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
+			Assert.AreEqual(("WWW",shown+(code=="already_sent" ? NOTHING_SENT : ""),false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
 			Fake.AnswerProblem("resendClaim",409,code,"The API's title.",detail:"The API's detail.");
 			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(isResend:true,out string claimStatus));
 			Assert.AreEqual(("W",shown),(claimStatus,_listShown.Single()));
@@ -166,10 +169,62 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("sendClaims",409,"already_sent",TITLE,detail:DETAIL);
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
 			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string statuses));
-			Assert.AreEqual(("WWW",TITLE+"\r\n"+DETAIL,false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
+			Assert.AreEqual(("WWW",TITLE+"\r\n"+DETAIL+NOTHING_SENT,false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
 			Fake.AnswerProblem("retryClaim",409,"already_sent",TITLE,detail:DETAIL);
 			Assert.IsFalse(B.ClaimsSendRouted.Retry(81,"Mail",out string message));
 			Assert.AreEqual(TITLE+"\r\n"+DETAIL,message);
+		}
+
+		///<summary>A claim that a colleague received, sent, printed or held since Insurance Claims read its list: the API names it, nothing of the batch goes, and the window knows which claims leave its list.</summary>
+		[TestMethod]
+		[DataRow("claim_received",true)]
+		[DataRow("already_sent",true)]
+		[DataRow("claim_not_waiting",false)]
+		public void AClaimNotWaitingAnyMore_NothingGoes_TheClaimIsNamed_AndTheOthersCanGo(string code,bool isSentBefore) {
+			const string NAME="the claim of Sampleton, Alex, 6/10/2026, Example Dental Benefits";
+			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title="A claim is not waiting to be sent any more.",Status=409,Code=code,Instance="req-409",
+				Detail="Changed meanwhile: claim 82.",References=new List<ProblemReferencesItem> { new ProblemReferencesItem { Kind="Claim",Num=82,Text="claim 82",Name=NAME } } };
+			Fake.Answer("sendClaims",call => new FakeAnswer { Status=409,Body=JsonSerializer.Serialize(problem,ApiJson.Options),ContentType="application/problem+json" });
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string statuses));
+			Assert.AreEqual(("WWW",false,isSentBefore),(statuses,claimLaunchReport.IsUnconfirmed,claimLaunchReport.IsSentBefore));
+			CollectionAssert.AreEqual(new List<long> { 82 },claimLaunchReport.ListClaimNumsNotWaiting);
+			StringAssert.StartsWith(_listShown.Single(),"A claim is not waiting to be sent any more.\r\nChanged meanwhile: "+NAME+".");
+			StringAssert.EndsWith(_listShown.Single(),"\r\n\r\nNothing was sent. The other claims are still selected: click Send E-Claims to send them.");
+		}
+
+		///<summary>Without references the claims are known by their numbers in the API's words, and named by the program.</summary>
+		[TestMethod]
+		[DataRow("claim 82")]
+		[DataRow("claim #82")]
+		[DataRow("claims 82, 991 and 992")]
+		public void AClaimNotWaitingAnyMore_ByItsNumberOnly_IsNamedByTheProgram(string words) {
+			LegacySender.FuncReadNamesForTests=x => {
+				B.RecordNameBook recordNameBook=new B.RecordNameBook();
+				x.ToList().ForEach(y => recordNameBook.Add(new B.RecordName(B.RecordKind.Claim,y,"the claim of Sampleton, Alex","",true)));
+				return recordNameBook;
+			};
+			try {
+				Fake.Answer("sendClaims",call => FakeClaimsApi.Problem(409,"claim_not_waiting","A claim is not waiting to be sent any more.",null,"Held meanwhile: "+words+"."));
+				ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+				Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string _));
+				CollectionAssert.AreEqual(new List<long> { 82 },claimLaunchReport.ListClaimNumsNotWaiting);
+				Assert.AreEqual("A claim is not waiting to be sent any more.\r\nHeld meanwhile: "+words+".\r\n- The claim of Sampleton, Alex\r\n\r\nNothing was sent. The other claims are still selected: click Send E-Claims to send them.",_listShown.Single());
+			}
+			finally {
+				LegacySender.FuncReadNamesForTests=null;
+			}
+		}
+
+		///<summary>The API refuses received claims from Insurance Claims only, so it is told which window sends.</summary>
+		[TestMethod]
+		[DataRow(LegacySendContext.SendClaims,"SendClaims")]
+		[DataRow(LegacySendContext.EditClaim,"EditClaim")]
+		[DataRow(LegacySendContext.Predetermination,null)]
+		public void TheWindowThatSends_IsSaid(LegacySendContext legacySendContext,string? context) {
+			Fake.AnswerJson("sendClaims",new ClaimSendResult { Claims=new List<Claim> { new Claim { ClaimNum=81 },new Claim { ClaimNum=82 },new Claim { ClaimNum=83 } } });
+			Assert.IsTrue(SendThree(new ClaimLaunchReport { Context=legacySendContext },x => null,out string _));
+			Assert.AreEqual(context,(string?)Fake.Calls.Single().BodyJson!["Context"]);
 		}
 
 		///<summary>The same claim on purpose: Resend, and Claims to Send's Retry by Mail, are other operations than Send, and go.</summary>
