@@ -43,9 +43,9 @@ namespace BPROCTests {
 
 		[DataTestMethod]
 		[DataRow(EmailSentOrReceived.Read,false,false)]
-		[DataRow(EmailSentOrReceived.Read,true,true)]
+		[DataRow(EmailSentOrReceived.Read,true,true)]//must stay so: with the permission it is deleted
 		[DataRow(EmailSentOrReceived.WebMailReceived,false,false)]
-		[DataRow(EmailSentOrReceived.WebMailReceived,true,true)]
+		[DataRow(EmailSentOrReceived.WebMailReceived,true,true)]//must stay so
 		public void InboxDeleteAsksForThePermission(EmailSentOrReceived emailSentOrReceived,bool hasPermission,bool isDeleted) {
 			EmailMessage emailMessage=NewMessage(emailSentOrReceived,0);
 			LogIn(hasPermission);
@@ -54,6 +54,7 @@ namespace BPROCTests {
 			Assert.AreEqual(!hasPermission,listMessages.Any(x => x.Contains("Email Delete")),string.Join("; ",listMessages));
 		}
 
+		///<summary>Must stay so.</summary>
 		[TestMethod]
 		public void InboxDeleteOfAPatientsMessageOnlyHidesItAndAsksNothing() {
 			EmailMessage emailMessage=NewMessage(EmailSentOrReceived.Read,PatientT.CreatePatient("MailDelete").PatNum);
@@ -76,10 +77,10 @@ namespace BPROCTests {
 
 		[DataTestMethod]
 		[DataRow(EmailSentOrReceived.Sent,false,false)]
-		[DataRow(EmailSentOrReceived.Sent,true,true)]
+		[DataRow(EmailSentOrReceived.Sent,true,true)]//must stay so
 		[DataRow(EmailSentOrReceived.Read,false,false)]
 		[DataRow(EmailSentOrReceived.WebMailSent,false,false)]
-		[DataRow(EmailSentOrReceived.Neither,false,true)]
+		[DataRow(EmailSentOrReceived.Neither,false,true)]//must stay so: never sent, asks nothing
 		public void EditEmailDeleteAsksForThePermissionUnlessTheMessageWasNeverSent(EmailSentOrReceived emailSentOrReceived,bool hasPermission,bool isDeleted) {
 			EmailMessage emailMessage=NewMessage(emailSentOrReceived,0);
 			LogIn(hasPermission);
@@ -91,6 +92,7 @@ namespace BPROCTests {
 			Assert.AreEqual(!isDeleted,listMessages.Any(x => x.Contains("Email Delete")),string.Join("; ",listMessages));
 		}
 
+		///<summary>Must stay so.</summary>
 		[TestMethod]
 		public void EditEmailClosedWithoutSendingANewMessageRemovesItWithoutAsking() {
 			EmailMessage emailMessage=NewMessage(EmailSentOrReceived.Neither,0);

@@ -21,7 +21,7 @@ namespace BPROCTests {
 		[DataTestMethod]
 		[DataRow("33.35",1,"10","3.34")]//3.335: half a cent goes up; the same two cases are in the OpenPMS API's tests
 		[DataRow("12.35",3,"15","5.56")]//5.5575
-		[DataRow("100",0,"12.5","12.50")]//units are never below 1
+		[DataRow("100",0,"12.5","12.50")]//units are never below 1. This and 0 percent must stay so
 		[DataRow("100",2,"0","0")]
 		[DataRow("-33.35",1,"10","-3.34")]
 		public void ThePercentageIsOfTheFeeTimesTheUnits(string fee,int unitQty,string percent,string discountExpected) {

@@ -91,6 +91,8 @@ namespace OpenPmsApi.Tests {
 			lock(_listLog) {
 				Assert.AreEqual(1,_listLog.Count(x => x.Contains("patient 301") && x.Contains("InvalidOperationException")));
 			}
+			//The windows are told after the queue is idle: give the worker the time for it.
+			Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => { lock(listPatNumsSynched) { return listPatNumsSynched.Count>0; } },TimeSpan.FromSeconds(20)));
 			lock(listPatNumsSynched) {
 				CollectionAssert.AreEqual(new[] { 301L },listPatNumsSynched);
 			}
