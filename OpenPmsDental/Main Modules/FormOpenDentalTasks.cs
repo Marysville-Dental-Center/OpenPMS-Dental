@@ -17,6 +17,7 @@ namespace OpenPmsDental {
 		private void SubscribeTaskEvents(ApiEventStream apiEventStream,long userNum) {
 			if(TaskReads.IsOn()) {//READS-TASKS B2: they follow the stream themselves
 				StartMyTasks(apiEventStream,userNum);
+				StartMyAlerts(apiEventStream,userNum);//B6
 				return;
 			}
 			if(!TaskCalls.IsOn()) {

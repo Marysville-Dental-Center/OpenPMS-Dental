@@ -335,6 +335,7 @@ namespace OpenPmsDental {
 			}
 			_listApiEventSubscriptions.Clear();
 			EndMyTasks();//READS-TASKS B2
+			EndMyAlerts();//B6
 			_apiEventRefreshReports?.Dispose();
 			_apiEventRefreshReports=null;
 			_apiEventStream=null;

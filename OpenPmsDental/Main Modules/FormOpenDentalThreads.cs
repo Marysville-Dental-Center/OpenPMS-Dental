@@ -178,6 +178,10 @@ namespace OpenPmsDental {
 		///<summary>May begin a thread that checks for alerts and update the main alerts tool bar menu.
 		///Pass false to doRunOnThread if you want to run alerts on the main thread.</summary>
 		private void CheckAlerts(bool doRunOnThread=false) {
+			if(TaskReads.IsOn()) {//READS-TASKS B6: they start with the sign-in's stream and follow it
+				CheckMyAlerts();
+				return;
+			}
 			if(doRunOnThread && IsThreadAlreadyRunning(FormODThreadNames.CheckAlerts)) {
 				return;
 			}
@@ -191,34 +195,10 @@ namespace OpenPmsDental {
 				//OS-ALERTS: inventory's low-stock and expiring alerts are the OpenPMS API's (InventoryAlerts); the program no longer refreshes them.
 				Logger.LogToPath("",LogPath.Signals,LogPhase.Start);
 				List<AlertItem> listAlertItemsForUser=AlertItems.GetAlertsItemsForUser(userNumCur,clinicNumCur);
-				List<AlertItem> listAlertItemsUnique=new List<AlertItem>();
-				//Loop through the list of alert items for the user in order to check for duplicates and create a list of unique alert items. 
-				for(int i=0;i<listAlertItemsForUser.Count;i++) {
-					bool doAddItem=true;//Initially set to true as the first item in the list will always be unique. This will also be the first alert item added to the unique list, allowing us to loop.
-					for(int u=0;u<listAlertItemsUnique.Count;u++) {
-						if(AlertItems.AreDuplicates(listAlertItemsForUser[i],listAlertItemsUnique[u])) {
-							doAddItem=false;
-							break;
-						}
-					}
-					if(doAddItem){
-						listAlertItemsUnique.Add(listAlertItemsForUser[i]);
-					}
-				}
-				//We will set the unique alert items' tags to all the itemNums of duplicate items in the list so that all can be marked read/deleted later.
-				for(int t=0;t<listAlertItemsUnique.Count;t++){
-					listAlertItemsUnique[t].TagOD=listAlertItemsForUser.FindAll(x => AlertItems.AreDuplicates(listAlertItemsUnique[t],x)).Select(x=>x.AlertItemNum).ToList();
-				}
-				List<AlertItem> listAlertItems=listAlertItemsUnique.FindAll(x => x.Type!=AlertType.ClinicsChangedInternal).ToList();//These alerts are not supposed to be displayed to the end user.
-				//Update listUserAlertTypes to only those with active AlertItems.
-				List<AlertType> listUserAlertLinks=listAlertItems.Select(x => x.Type).ToList();
-				//Equal alerts are shown as one, which is read only when all of them are.
-				List<AlertRead> listAlertItemReads=AlertList.GetReadsOfShown(listAlertItems,
-					AlertReads.RefreshForAlertNums(userNumCur,listAlertItems.SelectMany(x => AlertList.GetAlertItemNums(x)).ToList()));
-				this.InvokeIfRequired(() => {
-					//Assigning this inside Invoke so that we don't have to lock _listAlertItems and _listAlertReads.
-					_listAlertItems=listAlertItems;
-					_listAlertReads=listAlertItemReads;
+				List<long> listNumsRead=AlertReads.RefreshForAlertNums(userNumCur,listAlertItemsForUser.Select(x => x.AlertItemNum).ToList()).Select(x => x.AlertItemNum).ToList();
+				AlertLines alertLines=AlertLines.Make(listAlertItemsForUser,listNumsRead,userNumCur);
+				this.InvokeIfRequired(() => {//so that _alertLines needs no lock
+					_alertLines=alertLines;
 					AddAlertsToMenu();
 				});
 			});

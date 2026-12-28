@@ -414,6 +414,7 @@ namespace OpenPmsDental{
 			menuItemReports.AddSeparator();
 			_menuItemUnfinalizedPay=new MenuItemOD("Unfinalized Payments",menuItemReportsUnfinalizedPay_Click);
 			menuItemReports.Add(_menuItemUnfinalizedPay);
+			menuItemReports.DropDownOpening+=menuItemReports_DropDownOpening;//READS-TASKS B6
 		}
 		#endregion Reports
 

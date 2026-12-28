@@ -128,10 +128,8 @@ namespace OpenPmsDental{
 		private long _userNumTasks=0;
 		///<summary>The date the appointment module reminders tab was last refreshed.</summary>
 		private DateTime _dateReminderRefresh=DateTime.MinValue;
-		///<summary>List of AlerReads for the current User.</summary>
-		private List<AlertRead> _listAlertReads=new List<AlertRead>();
-		///<summary>List of AlertItems for the current user and clinic.</summary>
-		private List<AlertItem> _listAlertItems=new List<AlertItem>();
+		///<summary>The alerts of the current user and clinic.</summary>
+		private AlertLines _alertLines=AlertLines.None;
 		private FormXWebTransactions _formXWebTransactions;
 		private FormLoginFailed _formLoginFailed=null;
 		///<summary>We will send a maximum of 1 exception to HQ that occurs when processing signals.</summary>
@@ -3409,6 +3407,7 @@ namespace OpenPmsDental{
 
 		private void PreprocessForTasks(){
 			if(TaskReads.IsOn()) {//READS-TASKS B2
+				TryApiEventsAgain();//B6
 				CheckMyTasks();
 				return;
 			}
@@ -3643,7 +3642,7 @@ namespace OpenPmsDental{
 
 		///<summary>Adds the alert items to the alert menu item.</summary>
 		private void AddAlertsToMenu() {
-			//At this point _listAlertItems and _listAlertReads should be user, clinic and subscription filtered.
+			//At this point _alertLines should be user, clinic and subscription filtered.
 			//If the counts match this means they have read all AlertItems. 
 			//This will result in the 'Alerts' menu item to not be colored.
 			SetAlertsMenuText();
@@ -3658,7 +3657,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//UPDATE-CHECK: this computer's notice that a new version is available counts with the program's alerts.
-			AlertMenuText alertMenuText=AlertList.GetMenuText(AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count)+GetUpdateNoticeCount(),
+			AlertMenuText alertMenuText=AlertList.GetMenuText(AlertList.GetProgramUnread(_alertLines.Items.Count,_alertLines.Reads.Count)+GetUpdateNoticeCount(),
 				_workflowAlertStatus,GetApiStreamLine());
 			_menuItemAlerts.Text=Lan.g(this,"Alerts")+alertMenuText.Suffix;
 			if(alertMenuText.IsRed) {
@@ -3703,7 +3702,9 @@ namespace OpenPmsDental{
 			GlobalFormOpenDental.ProcessSignalODs(listSignalods);
 			#endregion WPF
 			#region Unfinalize Pay Menu Update
-			UpdateUnfinalizedPayCount(listSignalods.FindAll(x => x.IType==InvalidType.UnfinalizedPayMenuUpdate));
+			if(!TaskReads.IsOn()) {//READS-TASKS B6: else it is asked for when the menu opens
+				UpdateUnfinalizedPayCount(listSignalods.FindAll(x => x.IType==InvalidType.UnfinalizedPayMenuUpdate));
+			}
 			#endregion Unfinalize Pay Menu Update
 			#region Refresh
 			InvalidType[] invalidTypesArray=Signalods.GetInvalidTypes(listSignalods);
@@ -6729,8 +6730,8 @@ namespace OpenPmsDental{
 		#region Menu - Alerts
 		private void menuItemAlerts_Click(object sender,EventArgs e) {
 			_formAlerts=new FormAlerts();//Disposed a few lines down. Unusual situation.
-			_formAlerts.ListAlertItems=_listAlertItems;
-			_formAlerts.ListAlertReads=_listAlertReads;
+			_formAlerts.ListAlertItems=_alertLines.Items.ToList();
+			_formAlerts.ListAlertReads=_alertLines.Reads.ToList();
 			_formAlerts.AlertListWorkflow=GetAlertListWorkflow();//ALERTS-ONE: the OpenPMS API's workflow alerts in the same list
 			_formAlerts.UpdateNotice=_updateNotice;//UPDATE-CHECK: this computer's notice, first
 			_formAlerts.ClickAlert+=FormAlerts_Click;
@@ -6753,8 +6754,7 @@ namespace OpenPmsDental{
 			}
 			//Open form:
 			AlertItem alertItem=_formAlerts.AlertItemCur;
-			List<long> listAlertItemNums=(List<long>)alertItem.TagOD;
-			AlertReadsHelper(listAlertItemNums);
+			MarkAlertRead(alertItem);
 			CheckAlerts();
 			switch(alertItem.FormToOpen) {
 				case FormType.FormOnlinePayments:
@@ -6871,30 +6871,27 @@ namespace OpenPmsDental{
 			//The TagOD on the alert is the list of AlertItemNums for all alerts that are its duplicate.
 			List<long> listAlertItemNums=(List<long>)alertItem.TagOD;
 			if(actionType==ActionType.MarkAsRead) {
-				AlertReadsHelper(listAlertItemNums);
+				MarkAlertRead(alertItem);
 				CheckAlerts();
-				_formAlerts.ListAlertReads=_listAlertReads;
-				_formAlerts.FillGrid();
+				ShowAlertsInWindow();
 				return;
 			}
 			if(actionType==ActionType.Delete) {
 				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope.For(_apiScreenRefreshAlerts);//READS-TASKS B6: the answer has the alerts
 					SetupListsL.TrySave(() => AlertItems.Delete(listAlertItemNums));
 				}
 				else {
 					AlertItems.Delete(listAlertItemNums);
 				}
 				CheckAlerts();
-				_formAlerts.ListAlertItems=_listAlertItems;
-				_formAlerts.ListAlertReads=_listAlertReads;
-				_formAlerts.FillGrid();
+				ShowAlertsInWindow();
 				return;
 			}
 			if(actionType==ActionType.ShowItemValue) {
-				AlertReadsHelper(listAlertItemNums);
+				MarkAlertRead(alertItem);
 				CheckAlerts();
-				_formAlerts.ListAlertReads=_listAlertReads;
-				_formAlerts.FillGrid();
+				ShowAlertsInWindow();
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste($"{alertItem.Description}\r\n\r\n{alertItem.ItemValue}");
 				msgBoxCopyPaste.Show();
 			}
@@ -6910,12 +6907,12 @@ namespace OpenPmsDental{
 			DataValid.SetInvalid(InvalidType.AlertItems);//THIS IS NOT CACHED. But is used to make server run the alert logic in OpenDentalService.
 		}
 
-		///<summary>Refreshes AlertReads for current user and creates a new one if one does not exist for given alertItem.</summary>
-		private void AlertReadsHelper(List<long> listAlertItemNums) {
-			//Leave out the ones the user has already read. A new list, because the one passed in is the alert's own.
-			List<long> listAlertItemNumsNew=listAlertItemNums.FindAll(x => !_listAlertReads.Exists(y => y.AlertItemNum==x));
+		///<summary>For the signed-in user, with all alerts that say the same.</summary>
+		private void MarkAlertRead(AlertItem alertItem) {
+			List<long> listAlertItemNumsNew=_alertLines.GetNumsUnread(alertItem);
 			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
 				if(listAlertItemNumsNew.Count>0) {
+					using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope.For(_apiScreenRefreshAlerts);//READS-TASKS B6: the answer has the alerts
 					SetupListsL.TrySave(() => AlertSaves.MarkRead(listAlertItemNumsNew));
 				}
 				return;
