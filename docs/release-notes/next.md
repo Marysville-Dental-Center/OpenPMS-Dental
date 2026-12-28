@@ -953,6 +953,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Provider Payroll** counts a procedure once when it has two capitation lines. It was counted twice.
 - **Provider Payroll and Net Production Detail** count the whole write-off that was entered "by total". Where the claim had a snapshot, only the difference from the snapshot was counted, and the net production was too high.
 - **Write-off estimates from claim snapshots:** where one line of a claim has two snapshots, only the first counts, in Production and Income, Provider Payroll and Net Production Detail. The write-off was taken off twice.
+- **Capitation Utilization** shows the fee of all units of a procedure, and the co-pay from it. It took the fee of one unit, so the co-pay was too low, or below zero, with more units.
+- **Unearned Allocation with providers** lists the procedures of a family once below its providers, all since the family's first prepayment. The last provider in the list decided, so procedures could be missing, or all of them.
+- **Hidden Payment Splits, "All Clinics (includes hidden)",** has the hidden clinics. They were left out.
+- **Referral Analysis, "All" providers,** says "All Providers" in the heading. It listed every name.
+- **Discount Plans:** a plan whose fee schedule or adjustment type is no longer in the database is shown, with that field empty. It was left out.
 - **Laser labels for a range of insurance companies** include the last company. It was compared with the wrong text and could be left out.
 - **Treatment Finder:** the family's amounts used and pending count everybody of the family. Only the patients in the list were counted, so too much looked left, and "Amount remaining over" could list families that had no such amount.
 - **Treatment Finder and Procedures Not Billed:** an end date before the start date is said in the window. Treatment Finder left the end date out, and Procedures Not Billed showed an empty list.

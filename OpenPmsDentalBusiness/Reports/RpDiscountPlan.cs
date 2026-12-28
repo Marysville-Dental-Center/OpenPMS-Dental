@@ -11,12 +11,13 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),description);
 			}
-			string query="SELECT discountplan.Description, feesched.Description FeeSched, definition.ItemName AdjType,"+
+			//LEFT JOIN: a plan is in the report also when its fee schedule or its adjustment type is gone.
+			string query="SELECT discountplan.Description, COALESCE(feesched.Description,'') FeeSched, COALESCE(definition.ItemName,'') AdjType,"+
 				" discountplansub.DateEffective DateEffective, discountplansub.DateTerm DateTerm,"+
 				" CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) PatientName"+
 				" FROM discountplan"+
-				" INNER JOIN feesched ON feesched.FeeSchedNum=discountplan.FeeSchedNum"+
-				" INNER JOIN definition ON definition.DefNum=discountplan.DefNum"+
+				" LEFT JOIN feesched ON feesched.FeeSchedNum=discountplan.FeeSchedNum"+
+				" LEFT JOIN definition ON definition.DefNum=discountplan.DefNum"+
 				" INNER JOIN discountplansub ON discountplansub.DiscountPlanNum=discountplan.DiscountPlanNum"+
 				" INNER JOIN patient ON patient.PatNum=discountplansub.PatNum"+
 				" WHERE discountplan.Description LIKE '%"+POut.String(description)+"%'"+

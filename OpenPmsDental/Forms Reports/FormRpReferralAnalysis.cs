@@ -96,6 +96,30 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>The providers of the report: every one of the list with "All". Leaves the selection as it is.</summary>
+		private List<Provider> GetProvidersSelected() {
+			if(listProv.SelectedIndices.Contains(0)) {
+				return new List<Provider>(_listProviders);
+			}
+			List<Provider> listProviders=new List<Provider>();
+			for(int i=0;i<listProv.SelectedIndices.Count;i++) {
+				listProviders.Add(_listProviders[listProv.SelectedIndices[i]-1]);//Minus 1 due to the 'All' option.
+			}
+			return listProviders;
+		}
+
+		///<summary>The line of the heading that says whose referrals these are.</summary>
+		public string GetProviderSubTitle() {
+			if(listProv.SelectedIndices.Contains(0)) {
+				return Lan.g(this,"All Providers");
+			}
+			List<Provider> listProviders=GetProvidersSelected();
+			if(listProviders.Count==1) {
+				return Lan.g(this,"Prov:")+" "+listProviders[0].GetLongDesc();
+			}
+			return string.Join(", ",listProviders.ConvertAll(x => x.Abbr));
+		}
+
 		private void butOK_Click(object sender, System.EventArgs e) {
 			if(!textDateFrom.IsValid() || !textDateTo.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
@@ -116,17 +140,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<long> listProvNums=new List<long>();
-			List<string> listProvNames=new List<string>();
-			if(listProv.SelectedIndices[0]==0) {
-				listProv.ClearSelected();
-				for(int i=1;i<listProv.Items.Count;i++) {//Start i at 1 due to the 'All' option.
-					listProv.SetSelected(i);
-				}
-			}
-			for(int i=0;i<listProv.SelectedIndices.Count;i++) {
-				//Minus 1 due to the 'All' option.
-				listProvNums.Add(_listProviders[listProv.SelectedIndices[i]-1].ProvNum);
-				listProvNames.Add(_listProviders[listProv.SelectedIndices[i]-1].Abbr);
+			List<Provider> listProvidersSelected=GetProvidersSelected();
+			for(int i=0;i<listProvidersSelected.Count;i++) {
+				listProvNums.Add(listProvidersSelected[i].ProvNum);
 			}
 			ReportComplex report;
 			if(checkLandscape.Checked) {
@@ -143,15 +159,7 @@ namespace OpenPmsDental{
 			report.AddTitle("Title",Lan.g(this,"Referral Analysis"),fontTitle);
 			report.AddSubTitle("PracticeTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date SubTitle",dateFrom.ToString("d")+" - "+dateTo.ToString("d"),fontSubTitle);
-			if(listProv.SelectedIndices[0]==0){
-				report.AddSubTitle("Provider Subtitle",Lan.g(this,"All Providers"));
-			}
-			else if(listProv.SelectedIndices.Count==1) {
-				report.AddSubTitle("Provider SubTitle",Lan.g(this,"Prov:")+" "+_listProviders[listProv.SelectedIndices[0]-1].GetLongDesc());
-			}
-			else {
-				report.AddSubTitle("Provider SubTitle",string.Join(", ",listProvNames));
-			}
+			report.AddSubTitle("Provider SubTitle",GetProviderSubTitle());
 			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
 			query.AddColumn("Last Name",100,FieldValueType.String);
 			query.AddColumn("First Name",100,FieldValueType.String);

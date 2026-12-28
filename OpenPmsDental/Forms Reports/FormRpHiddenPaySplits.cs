@@ -87,6 +87,11 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>The clinics of "All": those of the list, and the hidden ones that the user has, as the heading says and as in the other reports.</summary>
+		public List<long> GetClinicNumsAll() {
+			return listBoxClinic.Items.GetAll<Clinic>().Select(x => x.ClinicNum).Union(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum)).ToList();
+		}
+
 		private bool IsValid() {
 			if(!checkAllProv.Checked && listBoxProv.SelectedIndices.Count==0) {
 				MsgBox.Show(this,"At least one provider must be selected.");
@@ -132,7 +137,7 @@ namespace OpenPmsDental{
 			}
 			if(PrefC.HasClinicsEnabled && checkAllClinics.Checked) {
 				subtitleClinics="All Clinics (includes hidden)";
-				listClinicNums=listBoxClinic.Items.GetAll<Clinic>().Select(x => x.ClinicNum).ToList();
+				listClinicNums=GetClinicNumsAll();
 			}
 			else if(PrefC.HasClinicsEnabled && !checkAllClinics.Checked) {
 				subtitleClinics=string.Join(", ",listBoxClinic.GetListSelected<Clinic>().Select(x => x.Abbr).ToList());

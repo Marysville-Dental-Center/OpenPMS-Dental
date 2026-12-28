@@ -77,7 +77,7 @@ namespace OpenPmsDentalBusiness {
 			//DatePay = the earliest date of unallocated unearned.
 			//Unallocated Amt = the total unallocated amt for the patient.
 			string command = $@"
-				SELECT patient.Guarantor, MIN(paysplit.DatePay) DatePay, SUM(paysplit.SplitAmt) UnallocAmt{(showProvider ? ", provider.Abbr" : "")}
+				SELECT patient.Guarantor, MIN(paysplit.DatePay) DatePay, SUM(paysplit.SplitAmt) UnallocAmt{(showProvider ? ", paysplit.ProvNum, MAX(provider.Abbr) Abbr" : "")}
 				FROM paysplit
 				INNER JOIN patient ON patient.PatNum = paysplit.PatNum ";
 			if(listClinicNums.Count>0 || listProvNums.Count>0) {
@@ -99,11 +99,12 @@ namespace OpenPmsDentalBusiness {
 			if(listHiddenUnearnedDefNums.Count > 0) {
 				command+=$"AND paysplit.UnearnedType NOT IN ({string.Join(",",listHiddenUnearnedDefNums)}) ";
 			}
-			command+=$"GROUP BY patient.Guarantor{(showProvider ? ", provider.Abbr" : "")} ";
+			command+=$"GROUP BY patient.Guarantor{(showProvider ? ", paysplit.ProvNum" : "")} ";
 			if(isExcludeNetZeroUnearned) {
 				command+="HAVING ABS(UnallocAmt) > 0.005 ";
 			}
-			//one row per family
+			command+=$"ORDER BY patient.Guarantor{(showProvider ? ", paysplit.ProvNum" : "")}";
+			//one row per family, or one per family and provider
 			DataTable tableUnallocatedUnearned = ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			List<long> listGuarantors = tableUnallocatedUnearned.Rows.OfType<DataRow>().Select(x => PIn.Long(x["Guarantor"].ToString())).ToList();
 			//all procedures for the families that have not been explicitly paid off.
@@ -128,45 +129,38 @@ namespace OpenPmsDentalBusiness {
 			retVal.Columns.Add("Date");
 			retVal.Columns.Add("Fee");
 			retVal.Columns.Add("RemAmt");
-			int rowCount=tableUnallocatedUnearned.Rows.Count;//For brevity
-			//This has to be a for-loop instead of foreach so we can access the guarantor number from the next iteration
-			//prior to adding the procedures to the report (to validate whether or not we should add another guarantor row
-			//for a provider
-			for(int i=0; i<rowCount;i++) {
-				DataRow guarRowCur=tableUnallocatedUnearned.Rows[i];
-				int nextIndex=i+1;
-				long guarNum = PIn.Long(guarRowCur["Guarantor"].ToString());
-				DateTime dateFirstUnalloc = PIn.Date(guarRowCur["DatePay"].ToString());
-				double unallocAmt = PIn.Double(guarRowCur["UnallocAmt"].ToString());
+			foreach(IGrouping<long,DataRow> groupFamily in tableUnallocatedUnearned.Rows.OfType<DataRow>().GroupBy(x => PIn.Long(x["Guarantor"].ToString()))) {
+				long guarNum = groupFamily.Key;
 				List<UnearnedProc> listUnearnedProcsForGuar;
 				if(!dictFamRemainingProcs.TryGetValue(guarNum,out listUnearnedProcsForGuar)) {
 					continue;//This family does not have any procedures that need to have money allocated to.
 				}
-				listUnearnedProcsForGuar = listUnearnedProcsForGuar.Where(x => x.Proc.ProcDate >= dateFirstUnalloc).OrderBy(x => x.Proc.ProcDate).ToList();
-				if(listUnearnedProcsForGuar.Count == 0) {
-					continue;//We only want to show families where the procedure was completed after the unallocated prepayment.
-				}
-				decimal famRemAmt = listUnearnedProcsForGuar.Sum(x => x.UnallocatedAmt);
-				DataRow guarRow = retVal.NewRow();
 				string guarName;
 				double famBal;
 				dictPatNames.TryGetValue(guarNum,out guarName);
 				dictFamilyBalances.TryGetValue(guarNum,out famBal);
-				guarRow["Guar"] = guarName;
-				guarRow["FamBal"] = famBal.ToStringNetFx("f");
-				guarRow["FamUnearned"] = unallocAmt.ToStringNetFx("f");
-				guarRow["FamRemAmt"] = famRemAmt.ToString("f");
-				if(showProvider) { 
-					guarRow["Prov"] = guarRowCur["Abbr"];
+				foreach(DataRow guarRowCur in groupFamily) {//one, or with showProvider one for each provider
+					DateTime dateFirstUnalloc = PIn.Date(guarRowCur["DatePay"].ToString());
+					double unallocAmt = PIn.Double(guarRowCur["UnallocAmt"].ToString());
+					List<UnearnedProc> listUnearnedProcsForRow = listUnearnedProcsForGuar.FindAll(x => x.Proc.ProcDate >= dateFirstUnalloc);
+					if(listUnearnedProcsForRow.Count == 0) {
+						continue;//We only want to show families where the procedure was completed after the unallocated prepayment.
+					}
+					DataRow guarRow = retVal.NewRow();
+					guarRow["Guar"] = guarName;
+					guarRow["FamBal"] = famBal.ToStringNetFx("f");
+					guarRow["FamUnearned"] = unallocAmt.ToStringNetFx("f");
+					guarRow["FamRemAmt"] = listUnearnedProcsForRow.Sum(x => x.UnallocatedAmt).ToString("f");
+					if(showProvider) { 
+						guarRow["Prov"] = guarRowCur["Abbr"];
+					}
+					retVal.Rows.Add(guarRow);
 				}
-				retVal.Rows.Add(guarRow);
-				//If the next row has the same guarantor, then we know that it is another provider for this account and we should not populate the procedures yet
-				if(nextIndex<rowCount && guarNum==PIn.Long(tableUnallocatedUnearned.Rows[nextIndex]["Guarantor"].ToString())) { 
-					continue;
-				}
+				//The family's procedures, once below all of its rows: those since its first prepayment, whichever provider that was for.
+				DateTime dateFirstOfFamily = groupFamily.Min(x => PIn.Date(x["DatePay"].ToString()));
+				listUnearnedProcsForGuar = listUnearnedProcsForGuar.Where(x => x.Proc.ProcDate >= dateFirstOfFamily).OrderBy(x => x.Proc.ProcDate).ToList();
 				foreach(UnearnedProc unearnedProc in listUnearnedProcsForGuar) {
 					DataRow newRow = retVal.NewRow();
-					dictPatNames.TryGetValue(guarNum,out guarName);
 					string patName;
 					if(dictPatNames.TryGetValue(unearnedProc.Proc.PatNum,out patName)) {
 						newRow["Patient"] = patName;

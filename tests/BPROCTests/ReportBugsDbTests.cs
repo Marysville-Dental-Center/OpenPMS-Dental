@@ -526,5 +526,111 @@ namespace BPROCTests {
 			Assert.AreEqual(DateTime.Today,dateFrom);
 			Assert.AreEqual(DateTime.Today,dateTo.Date);
 		}
+
+		#region Capitation, Unearned Allocation, Hidden Payment Splits, Referral Analysis, Discount Plans
+		[TestMethod]
+		public void Capitation_TheFeeIsOfAllUnits() {
+			string carrierName=Unique("Capitation ");
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(carrierName).CarrierNum);
+			insPlan.PlanType="c";
+			InsPlans.Update(insPlan);
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7421",ProcStat.C,"",100,DATE,baseUnits:2);
+			ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,DATE,cps:ClaimProcStatus.CapComplete);
+			DataCore.NonQ("UPDATE claimproc SET WriteOff=180 WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum));
+			double fee=100*(procedure.UnitQty+2);
+			foreach(bool isMedical in new[] { true,false }) {
+				DataRow row=RpCapitation.GetCapitationTable(DATE,DATE,carrierName,isMedical).Rows.Cast<DataRow>().Single();
+				Assert.AreEqual(fee,PIn.Double(row[row.Table.Columns.Count-2].ToString()));
+				Assert.AreEqual(fee-180,PIn.Double(row[row.Table.Columns.Count-1].ToString()));
+			}
+		}
+
+		[TestMethod]
+		public void UnearnedAllocation_WithProviders_ListsTheFamilysProceduresOnce_SinceItsFirstPrepayment() {
+			long provNumFirst=ProviderT.CreateProvider(Unique("z"));
+			long provNumLast=ProviderT.CreateProvider(Unique("a"));
+			long provNumBetween=ProviderT.CreateProvider(Unique("m"));
+			Clinic clinic=ClinicT.CreateClinic(Unique("Allocation "));
+			Patient patient=PatientT.CreatePatient(clinicNum:clinic.ClinicNum);
+			PaySplitT.CreatePrepayment(patient.PatNum,500,DATE,provNum:provNumFirst);
+			PaySplitT.CreatePrepayment(patient.PatNum,50,DATE.AddDays(20),provNum:provNumBetween);
+			PaySplitT.CreatePrepayment(patient.PatNum,70,DATE.AddDays(60),provNum:provNumLast);//nothing was completed since
+			ProcedureT.CreateProcedure(patient,"Z7422",ProcStat.C,"",100,DATE.AddDays(10));
+			ProcedureT.CreateProcedure(patient,"Z7423",ProcStat.C,"",40,DATE.AddDays(30));
+			ProcedureT.CreateProcedure(patient,"Z7424",ProcStat.C,"",30,DATE.AddDays(-1));//before the first prepayment
+			DataTable table=RpUnearnedIncome.GetUnearnedAllocationData(new List<long> { clinic.ClinicNum },new List<long>(),new List<long>(),true,true);
+			string abbrFirst=DataCore.GetScalar("SELECT Abbr FROM provider WHERE ProvNum="+POut.Long(provNumFirst));
+			string abbrBetween=DataCore.GetScalar("SELECT Abbr FROM provider WHERE ProvNum="+POut.Long(provNumBetween));
+			CollectionAssert.AreEqual(new[] { abbrFirst+" 500 140",abbrBetween+" 50 40","Z7422 100","Z7423 40" },GetAllocationRows(table),string.Join("; ",GetAllocationRows(table)));
+			table=RpUnearnedIncome.GetUnearnedAllocationData(new List<long> { clinic.ClinicNum },new List<long>(),new List<long>(),true,false);
+			CollectionAssert.AreEqual(new[] { " 620 140","Z7422 100","Z7423 40" },GetAllocationRows(table),string.Join("; ",GetAllocationRows(table)));
+		}
+
+		///<summary>A row of a family: provider, prepaid, remaining. A row of a procedure: code, remaining.</summary>
+		private static string[] GetAllocationRows(DataTable table) {
+			return table.Rows.Cast<DataRow>().Select(x => x["Code"].ToString()!="" ? x["Code"]+" "+PIn.Double(x["RemAmt"].ToString())
+				: (table.Columns.Contains("Prov") ? x["Prov"].ToString() : "")+" "+PIn.Double(x["FamUnearned"].ToString())+" "+PIn.Double(x["FamRemAmt"].ToString())).ToArray();
+		}
+
+		[TestMethod]
+		public void HiddenPaymentSplits_AllClinics_HasTheHiddenOnesToo() {
+			bool isOnBefore=PrefC.HasClinicsEnabled;
+			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
+			try {
+				Clinic clinic=ClinicT.CreateClinic(Unique("Shown "));
+				Clinic clinicHidden=ClinicT.CreateClinic(Unique("Hidden "),isHidden:true);
+				Clinics.RefreshCache();
+				List<long> listClinicNums=new List<long>();
+				List<string> listTexts=WindowRig.Run(() => {
+					using FormRpHiddenPaySplits form=new FormRpHiddenPaySplits();
+					WindowRig.Call(form,"FormRpTpPreAllocation_Load");
+					listClinicNums=form.GetClinicNumsAll();
+				});
+				Assert.AreEqual(0,listTexts.Count,string.Join(" | ",listTexts));
+				CollectionAssert.IsSubsetOf(new List<long> { 0,clinic.ClinicNum,clinicHidden.ClinicNum },listClinicNums);
+				CollectionAssert.AllItemsAreUnique(listClinicNums);
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.EasyNoClinics,!isOnBefore);
+			}
+		}
+
+		[TestMethod]
+		public void ReferralAnalysis_TheHeadingSaysAllProviders_OrNamesTheChosen() {
+			ProviderT.CreateProvider(Unique("a"));
+			ProviderT.CreateProvider(Unique("b"));
+			Providers.RefreshCache();
+			List<Provider> listProviders=Providers.GetListReports();
+			List<string> listHeadings=new List<string>();
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormRpReferralAnalysis form=new FormRpReferralAnalysis();
+				WindowRig.Call(form,"FormReferralAnalysis_Load");
+				OpenPmsDental.UI.ListBox listProv=WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listProv");
+				WindowRig.Call(form,"butOK_Click");//the report is made, and its windows are closed
+				listHeadings.Add(form.GetProviderSubTitle());
+				listProv.ClearSelected();
+				listProv.SetSelected(1);
+				listHeadings.Add(form.GetProviderSubTitle());
+				listProv.SetSelected(2);
+				listHeadings.Add(form.GetProviderSubTitle());
+			});
+			CollectionAssert.AreEqual(new[] { "All Providers","Prov: "+listProviders[0].GetLongDesc(),listProviders[0].Abbr+", "+listProviders[1].Abbr },listHeadings,
+				string.Join(" | ",listHeadings.Concat(listTexts)));
+		}
+
+		[TestMethod]
+		public void DiscountPlans_APlanWhoseFeeScheduleOrTypeIsGone_IsListed() {
+			string description=Unique("Plan ");
+			DiscountPlan discountPlan=DiscountPlanT.CreateDiscountPlan(description);
+			DataCore.NonQ("UPDATE discountplan SET FeeSchedNum=0,DefNum=0 WHERE DiscountPlanNum="+POut.Long(discountPlan.DiscountPlanNum));
+			Patient patient=PatientT.CreatePatient();
+			DiscountPlanSubT.CreateDiscountPlanSub(patient.PatNum,discountPlan.DiscountPlanNum);
+			DataRow row=RpDiscountPlan.GetTable(description).Rows.Cast<DataRow>().Single();
+			Assert.AreEqual(("",""),(row["FeeSched"].ToString(),row["AdjType"].ToString()));
+			StringAssert.StartsWith(row["PatientName"].ToString(),patient.LName+", "+patient.FName);
+		}
+		#endregion
 	}
 }

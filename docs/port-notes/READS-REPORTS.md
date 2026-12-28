@@ -308,6 +308,15 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 **One snapshot for a line of a claim.** Every report that reads write-off estimates counts only the first snapshot of a claim line: the earliest `DateTEntry` and, of the same time, the lowest `ClaimSnapshotNum` (`ClaimSnapshots.GetSqlIsFirst`). The later change is reckoned from the same one. A month that was reported does not change when a later snapshot is written.
 
+**Rules of single reports that the window's text does not say,** as the program has them:
+
+- Capitation Utilization: fee and co-pay are of all units of the procedure, `ProcFee*(UnitQty+BaseUnits)`.
+- Unearned Allocation with providers: a row for each guarantor and provider, in that order, with what remains of the procedures since that provider's first prepayment; a provider with none since has no row. Below a family its procedures stand once, since the family's first prepayment.
+- Insurance Overpaid, by day: the day's insurance payments of the patient count whole, also those by total and those of procedures that are not completed.
+- Unfinalized Insurance Payments: a claim is one row with one clinic, and the choice of clinics goes by that clinic.
+- Hidden Payment Splits: "All" clinics are those of the list and every hidden one that the user has.
+- Discount Plans: a plan stays in the report when its fee schedule or adjustment type is gone.
+
 **In what order.** First the form with three reports that have everything: Payments (three tables, groups, sums over tables), Aging of A/R (many rows, cut by family) and Outstanding Insurance Claims (a work list). When these hold, the others are entries in the catalogue. Then production and income, whose rules are the longest (RP `RpProdInc`, 2,700 lines) and by which practices close their months. The raw ones and the graphs last.
 
 **The proof** is that of the plan (10 in api-reads.md): both ways over the same data, every value and every sum, to the cent, with clinics on and off, for a user who is limited and one who is not. For each report the exported file is the same, but for the order among equal rows.

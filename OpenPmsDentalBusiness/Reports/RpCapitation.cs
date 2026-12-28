@@ -16,8 +16,9 @@ namespace OpenPmsDentalBusiness {
 			if(!isMedicalOrClinic) {
 				queryString+=",procedurelog.ToothNum,procedurelog.Surf";
 			}
-			queryString+=@",procedurelog.ProcDate,procedurelog.ProcFee
-				,procedurelog.ProcFee-claimproc.WriteOff
+			//The fee of all units, as the write-off is and as every other report has it.
+			queryString+=@",procedurelog.ProcDate,procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)
+				,procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-claimproc.WriteOff
 				FROM procedurelog,patient AS patSub,patient AS patPat
 				,insplan,inssub,carrier,procedurecode,claimproc
 				WHERE procedurelog.PatNum = patPat.PatNum

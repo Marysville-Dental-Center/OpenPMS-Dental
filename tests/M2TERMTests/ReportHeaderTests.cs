@@ -18,7 +18,7 @@ namespace M2TERMTests {
 		[TestMethod]
 		public void Capitation_StandardFeeHeader_OverTheProcFeeColumn() {
 			//RpCapitation.GetCapitationTable selects carrier, subscriber, SSN, patient, birthdate, code, description, [tooth, surface,] date,
-			//ProcFee, ProcFee minus write-off. The fee is the next-to-last column in both layouts.
+			//the fee of all units, the same minus write-off. The fee is the next-to-last column in both layouts.
 			List<string> listHeaders=TermSources.GetAddColumnHeaders(TestPaths.ReadRepoFile(TermSources.RP_CAPITATION));
 			List<string> listMedical=new List<string> { "Carrier","Subscriber","Subsc SSN","Patient","Pat DOB","Code","Proc Description","Date","Standard Fee","Co-Pay" };
 			List<string> listDental=new List<string> { "Carrier","Subscriber","Subsc SSN","Patient","Pat DOB","Code","Proc Description","Tth","Surf","Date",
@@ -26,7 +26,7 @@ namespace M2TERMTests {
 			CollectionAssert.AreEqual(listMedical.Concat(listDental.Skip(5)).ToList(),listHeaders,
 				"The shared columns, then the medical branch, then the dental branch.");
 			string sql=TestPaths.ReadRepoFile("OpenPmsDentalBusiness/Reports/RpCapitation.cs");
-			Assert.IsTrue(Regex.IsMatch(sql,@"procedurelog\.ProcDate,procedurelog\.ProcFee\s*,procedurelog\.ProcFee-claimproc\.WriteOff\s"),
+			Assert.IsTrue(Regex.IsMatch(sql,@"procedurelog\.ProcDate,(procedurelog\.ProcFee\*\(procedurelog\.UnitQty\+procedurelog\.BaseUnits\))\s*,\1-claimproc\.WriteOff\s"),
 				"The query's fee follows the date and comes before the co-pay, as the headers do.");
 		}
 
