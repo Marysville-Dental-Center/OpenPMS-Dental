@@ -177,5 +177,135 @@ namespace BPROCTests {
 		}
 		#endregion Recall and ASAP lists
 
+		#region E-mail inbox
+		private static long AddMessage(string subject,int daysAgo,EmailSentOrReceived emailSentOrReceived,long patNumSubj=0) {
+			bool isSent=EmailMessages.IsSent(emailSentOrReceived);
+			return OpenPmsDentalBusiness.Crud.EmailMessageCrud.Insert(new EmailMessage { FromAddress=isSent ? MAILBOX : "sample@example.com",ToAddress=isSent ? "sample@example.com" : MAILBOX,
+				RecipientAddress=isSent ? "" : MAILBOX,CcAddress="",BccAddress="",Subject=subject,BodyText="The words of the message",RawEmailIn="",
+				MsgDateTime=DateTime.Today.AddDays(-daysAgo).AddHours(9),SentOrReceived=emailSentOrReceived,PatNumSubj=patNumSubj,MsgType=EmailMessageSource.Manual });
+		}
+
+		///<summary>One mailbox with a new and an old message in each box: the window opens with the last 31 days.</summary>
+		private static List<string> InInbox(Action<FormEmailInbox> action) {
+			DataCore.NonQ("DELETE FROM emailmessage");
+			DataCore.NonQ("DELETE FROM emailaddress");
+			EmailAddressT.CreateEmailAddress(MAILBOX,MAILBOX);
+			Cache.Refresh(InvalidType.Email);
+			AddMessage("New in",1,EmailSentOrReceived.Read);
+			AddMessage("Old in",200,EmailSentOrReceived.Read);
+			AddMessage("New out",1,EmailSentOrReceived.Sent);
+			AddMessage("Old out",200,EmailSentOrReceived.Sent);
+			return InWindow(() => new FormEmailInbox(),"FormEmailInbox_Load",action);
+		}
+
+		private static string Shown(FormEmailInbox formEmailInbox,string grid) {
+			return string.Join("|",WindowRig.Get<GridOD>(formEmailInbox,grid).ListGridRows.Select(x => ((EmailMessage)x.Tag).Subject));
+		}
+
+		private static void ChooseBox(FormEmailInbox formEmailInbox,int index) {
+			WindowRig.Get<OpenPmsDental.UI.TabControl>(formEmailInbox,"tabControl").SelectedIndex=index;
+			WindowRig.Call(formEmailInbox,"tabControl_SelectedIndexChanged");
+		}
+
+		private static void Type(FormEmailInbox formEmailInbox,string name,string text) {
+			WindowRig.Get<Control>(formEmailInbox,name).Text=text;
+		}
+
+		[TestMethod]
+		public void Mailbox_WithoutADate_HasNoLimitOnThatSide() {
+			InInbox(formEmailInbox => { });
+			EmailAddress emailAddress=EmailAddresses.GetDeepCopy().Single();
+			string Get(DateTime dateFrom,DateTime dateTo) {
+				return string.Join("|",EmailMessages.GetMailboxForAddress(emailAddress,dateFrom,dateTo,MailboxType.Inbox,MailboxType.Sent).Select(x => x.Subject).OrderBy(x => x));
+			}
+			Assert.AreEqual("New in|New out|Old in|Old out",Get(DateTime.MinValue,DateTime.MinValue));
+			Assert.AreEqual("New in|New out",Get(DateTime.Today.AddDays(-31),DateTime.MinValue));
+			Assert.AreEqual("Old in|Old out",Get(DateTime.MinValue,DateTime.Today.AddDays(-31)));
+			Assert.AreEqual("New in|New out",Get(DateTime.Today.AddDays(-1),DateTime.Today.AddDays(-1)),"Both days count whole.");
+			Assert.AreEqual("",Get(DateTime.Today.AddDays(-100),DateTime.Today.AddDays(-50)));
+		}
+
+		///<summary>Clear empties the date boxes. The next refresh, also one that comes by itself, then asked for messages of the year 1.</summary>
+		[TestMethod]
+		public void Inbox_Clear_LeavesTheDatesEmpty_AndShowsAll() {
+			InInbox(formEmailInbox => {
+				Assert.AreEqual("New in",Shown(formEmailInbox,"gridInbox"));
+				Assert.AreEqual("New out",Shown(formEmailInbox,"gridSent"));
+				WindowRig.Call(formEmailInbox,"butClear_Click");
+				Assert.AreEqual("",WindowRig.Get<Control>(formEmailInbox,"textDateFrom").Text+WindowRig.Get<Control>(formEmailInbox,"textDateTo").Text);
+				Assert.AreEqual("New in|Old in",Shown(formEmailInbox,"gridInbox"));
+				WindowRig.Call(formEmailInbox,"RefreshForEvent");
+				Assert.AreEqual("New in|Old in",Shown(formEmailInbox,"gridInbox"),"After new mail.");
+				ChooseBox(formEmailInbox,1);
+				Assert.AreEqual("New out|Old out",Shown(formEmailInbox,"gridSent"));
+			});
+		}
+
+		///<summary>A search without words looked only through the messages that were loaded, whatever dates were typed.</summary>
+		[TestMethod]
+		public void Inbox_ASearchWithoutWords_LooksThroughTheDatesTyped() {
+			InInbox(formEmailInbox => {
+				Type(formEmailInbox,"textSearchEmail","sample@");
+				Type(formEmailInbox,"textDateFrom",DateTime.Today.AddDays(-300).ToShortDateString());
+				Type(formEmailInbox,"textDateTo",DateTime.Today.AddDays(-100).ToShortDateString());
+				WindowRig.Call(formEmailInbox,"butSearch_Click");
+				Assert.AreEqual("Old in",Shown(formEmailInbox,"gridInbox"));
+				Assert.AreEqual("Old out",Shown(formEmailInbox,"gridSent"));
+				Type(formEmailInbox,"textDateFrom","");
+				Type(formEmailInbox,"textDateTo","");
+				WindowRig.Call(formEmailInbox,"butSearch_Click");
+				Assert.AreEqual("New in|Old in",Shown(formEmailInbox,"gridInbox"));
+			});
+		}
+
+		///<summary>The program said that the message is gone, and went on showing it: only the Sent box was read again.</summary>
+		[TestMethod]
+		public void Inbox_AMessageDeletedElsewhere_GoesFromTheList() {
+			List<string> listMessages=InInbox(formEmailInbox => {
+				DataCore.NonQ("DELETE FROM emailmessage WHERE Subject='New in'");
+				GridOD gridInbox=WindowRig.Get<GridOD>(formEmailInbox,"gridInbox");
+				gridInbox.SetSelected(0,true);
+				WindowRig.CallWith(formEmailInbox,"gridInboxSent_CellClick",new ODGridClickEventArgs(0,0,MouseButtons.Left));
+				Assert.AreEqual("",Shown(formEmailInbox,"gridInbox"));
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Email has been deleted.")),string.Join(" | ",listMessages));
+		}
+
+		///<summary>What must be read again is remembered until it is: a reply sent from the inbox shows as soon as Sent is chosen.</summary>
+		[TestMethod]
+		public void Inbox_ABoxToBeReadAgain_IsReadWhenItIsChosen() {
+			InInbox(formEmailInbox => {
+				AddMessage("Reply",0,EmailSentOrReceived.Sent);
+				typeof(FormEmailInbox).GetMethod("FillInboxOrSent",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formEmailInbox,new object[] { true });//as when the message window closes
+				ChooseBox(formEmailInbox,1);
+				Assert.AreEqual("Reply|New out",Shown(formEmailInbox,"gridSent"));
+			});
+		}
+
+		///<summary>The line of a deleted web mail held both addresses, the subject and the first words.</summary>
+		[TestMethod]
+		public void WebMail_Deleted_TheAuditTrailHasNumbersOnly() {
+			Patient patient=PatientT.CreatePatient(suffix:"Mail",lName:"Sample",fName:"Jane");
+			long emailMessageNum=0;
+			string shownAfter="";
+			List<string> listMessages=InInbox(formEmailInbox => {
+				emailMessageNum=AddMessage("Private subject",2,EmailSentOrReceived.WebMailSent,patient.PatNum);
+				ChooseBox(formEmailInbox,1);
+				WindowRig.Set(formEmailInbox,"_isRefreshSent",true);
+				WindowRig.Call(formEmailInbox,"FillGridSent");
+				GridOD gridSent=WindowRig.Get<GridOD>(formEmailInbox,"gridSent");
+				gridSent.SetAll(false);
+				gridSent.SetSelected(gridSent.ListGridRows.FindIndex(x => ((EmailMessage)x.Tag).EmailMessageNum==emailMessageNum),true);
+				WindowRig.Call(formEmailInbox,"butDelete_Click");
+				shownAfter=Shown(formEmailInbox,"gridSent");
+			});
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE EmailMessageNum="+POut.Long(emailMessageNum)),string.Join(" | ",listMessages));
+			string where=" FROM securitylog WHERE PermType="+(int)EnumPermType.WebMailDelete+" ORDER BY SecurityLogNum DESC LIMIT 1";
+			Assert.AreEqual("Webmail deleted. Message #"+emailMessageNum+", "+DateTime.Today.AddDays(-2).ToShortDateString()+", patient #"+patient.PatNum+".",DataCore.GetScalar("SELECT LogText"+where));
+			Assert.AreEqual(emailMessageNum.ToString(),DataCore.GetScalar("SELECT FKey"+where));
+			Assert.AreEqual("New out",shownAfter);
+		}
+		#endregion E-mail inbox
+
 	}
 }

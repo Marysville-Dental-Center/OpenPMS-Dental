@@ -69,7 +69,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Gets all inbox email messages where EmailMessage.RecipientAddress==emailAddress, or returns webmail messages instead.  
-		///Pass in 0 for provNum to get email messages, pass in the current user's provNum to get webmail messages.</summary>
+		///Pass in 0 for provNum to get email messages, pass in the current user's provNum to get webmail messages.
+		///Both dates count whole. DateTime.MinValue is no limit on that side.</summary>
 		public static List<EmailMessage> GetMailboxForAddress(EmailAddress emailAddress,DateTime dateFrom,DateTime dateTo,params MailboxType[] mailboxTypeArray) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EmailMessage>>(MethodBase.GetCurrentMethod(),emailAddress,dateFrom,dateTo,mailboxTypeArray);
@@ -100,7 +101,15 @@ namespace OpenPmsDentalBusiness {
 					}
 				}))
 				+" FROM emailmessage "
-				+"WHERE MsgDateTime BETWEEN	"+POut.Date(dateFrom)+" AND "+POut.Date(dateTo.AddDays(1))+" AND ( ";//Cannot use DATE(MsgDateTime), because the index on MsgDateTime would not work.
+				+"WHERE ";
+			//Cannot use DATE(MsgDateTime), because the index on MsgDateTime would not work.
+			if(dateFrom!=DateTime.MinValue) {
+				command+="MsgDateTime >= "+POut.Date(dateFrom)+" AND ";
+			}
+			if(dateTo!=DateTime.MinValue) {
+				command+="MsgDateTime < "+POut.Date(dateTo.AddDays(1))+" AND ";
+			}
+			command+="( ";
 			string strSentReceived="";
 			if(emailAddress.WebmailProvNum==0) {//emailmessages
 				//must match one of these EmailSentOrReceived statuses

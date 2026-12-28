@@ -775,6 +775,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Sheets: an allergy whose name was deleted from the list is shown as "(an allergy without a name in the list)". Before, it was left out.
 - Edit Rx: when the prescription can't be written into the patient's medications, the program says so, and saving again adds it once.
 - E-mail Inbox: a message of Gmail or Microsoft 365 that could not be saved is downloaded again. Before, it was lost. A message whose attachments could not be saved comes again whole, also with POP3.
+- **E-mail Inbox: an empty date box means no limit on that side,** so Clear shows the whole mailbox. Before, the list was empty after Clear, as soon as it was read again.
+- E-mail Inbox: a search without words (by patient, address or attachment) looks through the dates typed. Before, it looked only through the messages already loaded.
+- E-mail Inbox: a message that somebody else deleted goes from the list when staff click it. Before, it stayed in the inbox. A box that has to be read again is read when its tab is chosen, also when the other one was read in between.
+- Audit Trail: deleting a web mail names the message and the patient by number. The names stay in older lines.
 - Direct messages: the summary of care in a received message goes along when the message is moved to another patient. Before, it stayed with the first one.
 - Update: when the database can't say whether this server may be updated, the update isn't started, and the program says so.
 

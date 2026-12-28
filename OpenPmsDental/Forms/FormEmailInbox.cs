@@ -635,7 +635,8 @@ namespace OpenPmsDental {
 				listEmailMessagesSentSearched=listEmailMessagesSearched.Where(x => EmailMessages.IsSent(x.SentOrReceived)).ToList();
 			}
 			else {
-				//if not filtering by subject/body, then don't look through the db.
+				//if not filtering by subject/body, then look through the messages of this address, read for the dates typed.
+				RefreshLists();
 				//Filter Inbox Emails
 				for(int i=0;i<_listEmailMessagesInbox.Count;i++) {
 					if(_patNum!=0) {
@@ -996,7 +997,9 @@ namespace OpenPmsDental {
 			gridInbox.Title=Lan.g(this,"Inbox");
 			gridSent.Title=Lan.g(this,"Sent Messages");
 			groupSearch.BackColor=Color.Empty;//UI-11: back to the parent's colour (the window background token), was SystemColors.Control
-			FillInboxOrSent();
+			Cursor=Cursors.WaitCursor;
+			FillInboxOrSent(isRefreshNeeded:true);//without dates there is no limit
+			Cursor=Cursors.Default;
 		}
 
 		private void butCompose_Click(object sender,EventArgs e) {
@@ -1114,10 +1117,14 @@ namespace OpenPmsDental {
 			Cursor=Cursors.Default;
 		}
 
-		///<summary>Refreshes Inbox or Sent depending on currently active mailbox</summary>
+		///<summary>Refreshes Inbox or Sent depending on currently active mailbox. With isRefreshNeeded both are read from the db again, the other one when it is
+		///chosen.</summary>
 		private void FillInboxOrSent(bool isRefreshNeeded=false) {
 			//Refresh mailbox with/without Hidden emails
-			_isRefreshSent=isRefreshNeeded;
+			if(isRefreshNeeded) {
+				_isRefreshInbox=true;
+				_isRefreshSent=true;
+			}
 			if(GetActiveMailbox()==MailboxType.Inbox) {
 				FillGridInbox();
 			}
@@ -1234,24 +1241,15 @@ namespace OpenPmsDental {
 				}
 				if(EmailMessages.IsSecureWebMail(emailMessage.SentOrReceived)) {
 					EmailMessages.Delete(emailMessage);
-					string logText="";
-					logText+="\r\n"+Lan.g(this,"From")+": "+emailMessage.FromAddress+". ";
-					logText+="\r\n"+Lan.g(this,"To")+": "+emailMessage.ToAddress+". ";
-					if(!String.IsNullOrEmpty(emailMessage.Subject)) {
-						logText+="\r\n"+Lan.g(this,"Subject")+": "+emailMessage.Subject+". ";
+					//Numbers only: the Audit Trail holds no addresses and no words of a message.
+					string logText=Lan.g(this,"Webmail deleted.")+" "+Lan.g(this,"Message")+" #"+emailMessage.EmailMessageNum;
+					if(emailMessage.MsgDateTime!=DateTime.MinValue) {
+						logText+=", "+emailMessage.MsgDateTime.ToShortDateString();
 					}
-					if(!String.IsNullOrEmpty(emailMessage.BodyText)) {
-						if(emailMessage.BodyText.Length > 50) {
-							logText+="\r\n"+Lan.g(this,"Body Text")+": "+emailMessage.BodyText.Substring(0,49)+"... ";
-						}
-						else {
-							logText+="\r\n"+Lan.g(this,"Body Text")+": "+emailMessage.BodyText;
-						}
+					if(emailMessage.PatNumSubj>0) {
+						logText+=", "+RecordReferenceText.Of(RecordKind.Patient,emailMessage.PatNumSubj);
 					}
-					if(emailMessage.MsgDateTime != DateTime.MinValue) {
-						logText+="\r\n"+Lan.g(this,"Date")+": "+emailMessage.MsgDateTime.ToShortDateString()+". ";
-					}
-					SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,Lan.g(this,"Webmail deleted.")+" "+logText);
+					SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,logText+".",emailMessage.EmailMessageNum,DateTime.MinValue);
 				}
 				else {//Not a web mail message.
 					EmailMessages.Delete(emailMessage);
