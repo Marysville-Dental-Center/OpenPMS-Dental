@@ -51,6 +51,10 @@ namespace OpenPmsDentalBusiness {
 		private static string GetCoreQuery(long patNum,bool isFamily,int payPlanVersion,bool includePayPlanSplits) {
 			Meth.NoCheckMiddleTierRole();//Private method.
 			string wherePatOrFam=isFamily ? $"patient.Guarantor={POut.Long(patNum)}":$"patient.PatNum={POut.Long(patNum)}";
+			string patNums=POut.Long(patNum);
+			if(isFamily && (payPlanVersion==2 || payPlanVersion==3)) {
+				patNums=string.Join(",",Patients.GetAllFamilyPatNumsForGuars(new List<long> { patNum }).Append(patNum).Distinct().Select(x => POut.Long(x)));
+			}
 			#region Procedures
 			//Get all completed procedures for patient/family with charges and credits. Also includes separate column for insurance credits only.
 			string command=$@"SELECT 'Proc' AS 'Type', 
@@ -61,7 +65,7 @@ namespace OpenPmsDentalBusiness {
 				patient.FName AS Patient, 
 				procedurelog.ProcNum, 
 				CONCAT(procedurecode.ProcCode,':',COALESCE(NULLIF(CONCAT('#',procedurelog.ToothNum,'-'),'#-'),NULLIF(CONCAT(IF(LENGTH(procedurelog.ToothRange)>0,'Tth Rng',''),'-'),'-'),''),COALESCE(NULLIF(CONCAT(procedurelog.Surf,'-'),'-'),''),procedurecode.AbbrDesc) AS 'Reference', 
-				procedurelog.ProcFee*(procedurelog.BaseUnits+procedurelog.UnitQty)- 
+				procedurelog.ProcFee*GREATEST(1,procedurelog.BaseUnits+procedurelog.UnitQty)- 
 				COALESCE((SELECT SUM(claimproc.WriteOff) FROM claimproc WHERE claimproc.Status={POut.Int((int)ClaimProcStatus.CapComplete)} AND claimproc.ProcNum=procedurelog.ProcNum),0) AS 'Charge', 
 				0 AS 'Credit', 
 				0 AS 'InsPayEst', 
@@ -181,7 +185,7 @@ namespace OpenPmsDentalBusiness {
 					ELSE CONCAT('W/O- ',COALESCE((SELECT ItemName FROM claimpayment INNER JOIN definition ON definition.DefNum=claimpayment.PayType 
 						WHERE claimpayment.ClaimPaymentNum=claimproc.ClaimPaymentNum),'')) END) AS 'Reference', 
 				0 AS 'Charge', 
-				IF(claimproc.Status IN({POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)}),claimproc.WriteOff,0) AS 'Credit', 
+				IF(claimproc.Status IN({POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapClaim)}),claimproc.WriteOff,0) AS 'Credit', 
 				IF(claimproc.Status = 0,claimproc.InsPayEst,0) AS 'InsPayEst', 
 				(SELECT Abbr FROM provider WHERE provider.ProvNum = claimproc.ProvNum) AS Prov, 
 				0 AS 'ProcCredits', 
@@ -189,8 +193,8 @@ namespace OpenPmsDentalBusiness {
 				claimproc.ClinicNum,claimproc.ProvNum,claimproc.ClaimNum AS 'ParentNum',0 AS 'CodeNum','' AS 'ProcCode','' AS 'ToothNum','' AS 'ToothRange','' AS 'Surf' 
 				FROM claimproc 
 				INNER JOIN patient ON patient.PatNum=claimproc.PatNum 
-				WHERE IF(claimproc.Status IN ({POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)}),ABS(claimproc.WriteOff) > 0.005,(ABS(claimproc.WriteOff) > 0.005 OR claimproc.InsPayEst > 0)) 
-				AND claimproc.Status IN({POut.Int((int)ClaimProcStatus.NotReceived)},{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)}) 
+				WHERE IF(claimproc.Status IN ({POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapClaim)}),ABS(claimproc.WriteOff) > 0.005,(ABS(claimproc.WriteOff) > 0.005 OR claimproc.InsPayEst > 0)) 
+				AND claimproc.Status IN({POut.Int((int)ClaimProcStatus.NotReceived)},{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapClaim)}) 
 				AND {wherePatOrFam} ";
 			#endregion
 			#region PayPlan Version 1
@@ -222,7 +226,8 @@ namespace OpenPmsDentalBusiness {
 			#endregion
 			#region PayPlan Version 2
 			else if(payPlanVersion==2) {
-				//get all pay plan credits and debits for pay plan version 2
+				//get all pay plan credits and debits for pay plan version 2. As in the aging and in the Account, a charge is on the charge's guarantor, who pays it, and a credit on the patient.
+				string patNumOfCharge=$"(CASE WHEN payplancharge.ChargeType={POut.Int((int)PayPlanChargeType.Debit)} THEN payplancharge.Guarantor ELSE payplancharge.PatNum END)";
 				command+=$@"
 					UNION ALL
 					SELECT (CASE WHEN payplancharge.ChargeType={POut.Int((int)PayPlanChargeType.Debit)} AND payplancharge.ProcNum > 0 THEN 'PayPlan Charge Att.' 
@@ -231,7 +236,7 @@ namespace OpenPmsDentalBusiness {
 					payplancharge.PayPlanChargeNum AS 'TranNum', 
 					payplancharge.ChargeDate AS 'ProcDate', 
 					payplancharge.ChargeDate AS 'TranDate', 
-					payplancharge.PatNum, 
+					{patNumOfCharge} AS PatNum, 
 					patient.FName AS Patient, 
 					payplancharge.ProcNum, 
 					(CASE WHEN payplancharge.ChargeType={POut.Int((int)PayPlanChargeType.Debit)} AND payplancharge.ProcNum > 0 THEN 'PayPlan Charge Att.' 
@@ -246,8 +251,9 @@ namespace OpenPmsDentalBusiness {
 					payplancharge.ClinicNum,payplancharge.ProvNum,payplancharge.PayPlanNum AS 'ParentNum',0 AS 'CodeNum','' AS 'ProcCode','' AS 'ToothNum','' AS 'ToothRange','' AS 'Surf' 
 					FROM payplancharge 
 					LEFT JOIN payplan ON payplan.PayplanNum=payplancharge.PayPlanNum 
-					INNER JOIN patient ON patient.PatNum=payplancharge.PatNum 
-					WHERE payplancharge.ChargeDate <= CURDATE() 
+					INNER JOIN patient ON patient.PatNum={patNumOfCharge} 
+					WHERE (payplancharge.PatNum IN ({patNums}) OR payplancharge.Guarantor IN ({patNums})) 
+					AND payplancharge.ChargeDate <= CURDATE() 
 					AND IF(payplancharge.ChargeType={POut.Int((int)PayPlanChargeType.Debit)},payplan.PlanNum=0,TRUE) 
 					AND {wherePatOrFam} ";
 			}
@@ -285,82 +291,27 @@ namespace OpenPmsDentalBusiness {
 			if(payPlanVersion==2 || payPlanVersion==3) {//PayPlanVersions.AgeCreditsAndDebits or PayPlanVersions.AgeCreditsOnly
 				//Dynamic payment plan charges will have been picked up by their cooresponding version query above. However, credits for dynamic payment plans
 				//are not made from paymentplancharges when using dynamic payment plans,they are their own table. We need to handle the credits here 
-				//according to what the user wants to see based on their payment plans version. 
+				//according to what the user wants to see based on their payment plans version. As in the aging: the plan's own amounts, on the patient whose work it is, whoever the plan's patient and guarantor are.
 				command+=$@"
 					UNION ALL
 					SELECT 'Dynamic PayPlan Credit' AS 'Type', 
-					payplan.PayPlanNum AS 'TranNum', 
-					payplanlink.SecDateTEntry AS 'ProcDate', 
-					payplanlink.SecDateTEntry AS 'TranDate', 
-					payplan.PatNum, 
+					credit.PayPlanNum AS 'TranNum', 
+					credit.SecDateTEntry AS 'ProcDate', 
+					credit.SecDateTEntry AS 'TranDate', 
+					credit.PatNum, 
 					patient.FName AS Patient, 
 					0 AS 'ProcNum', 
 					'PayPlan Credit' AS 'Reference', 
 					0 AS 'Charge', 
-					(CASE WHEN ABS(payplanlink.AmountOverride)>0.005 THEN payplanlink.AmountOverride ELSE prodlink.Fee END) AS 'Credit', 
+					(CASE WHEN ABS(credit.AmountOverride)>0.005 THEN credit.AmountOverride ELSE COALESCE(credit.Fee,0) END) AS 'Credit', 
 					0 AS 'InsPayEst', 
-					(SELECT Abbr FROM provider WHERE provider.ProvNum = prodlink.ProvNum) AS Prov, 
+					(SELECT Abbr FROM provider WHERE provider.ProvNum = credit.ProvNum) AS Prov, 
 					0 AS 'ProcCredits', 
 					0 AS 'InsCredits', 
-					COALESCE(prodlink.ClinicNum,0) AS 'ClinicNum',COALESCE(prodlink.ProvNum,0) AS 'ProvNum',payplan.PayPlanNum AS 'ParentNum',0 AS 'CodeNum','' AS 'ProcCode','' AS 'ToothNum','' AS 'ToothRange','' AS 'Surf' 
-					FROM payplanlink
-					INNER JOIN payplan ON payplan.PayPlanNum = payplanlink.PayPlanNum 
-					INNER JOIN patient ON patient.PatNum=payplan.PatNum 
-					LEFT JOIN (
-						SELECT procedurelog.PatNum,
-								(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)
-								+COALESCE(procAdj.AdjAmt,0)+COALESCE(procClaimProc.InsPay,0)
-								+COALESCE(procClaimProc.WriteOff,0)
-								+COALESCE(procSplit.SplitAmt,0)
-								) Fee,
-								procedurelog.ProcNum Num,payplanlink.LinkType,payplanlink.PayPlanLinkNum,procedurelog.ClinicNum,procedurelog.ProvNum 
-						FROM payplanlink 
-						INNER JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey AND payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Procedure)} 
-						LEFT JOIN (
-							SELECT SUM(adjustment.AdjAmt) AdjAmt,adjustment.ProcNum
-							FROM adjustment
-							WHERE adjustment.PatNum IN ({patNum})
-							GROUP BY adjustment.ProcNum
-						)procAdj ON procAdj.ProcNum=procedurelog.ProcNum
-						LEFT JOIN (
-							SELECT SUM(COALESCE((CASE WHEN claimproc.Status IN (
-									{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapComplete)}
-								) THEN claimproc.InsPayAmt 
-								WHEN claimproc.InsEstTotalOverride!=-1 THEN claimproc.InsEstTotalOverride ELSE claimproc.InsPayEst END),0)*-1) InsPay
-							,SUM(COALESCE((CASE WHEN claimproc.Status IN (
-									{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapComplete)}
-								)	THEN claimproc.WriteOff 
-								WHEN claimproc.WriteOffEstOverride!=-1 THEN claimproc.WriteOffEstOverride 
-								WHEN claimproc.WriteOffEst!=-1 THEN claimproc.WriteOffEst ELSE 0 END),0)*-1) WriteOff
-							,claimproc.ProcNum
-							FROM claimproc 
-							WHERE claimproc.Status!={POut.Int((int)ClaimProcStatus.Preauth)}
-							AND claimproc.PatNum IN ({patNum})
-							GROUP BY claimproc.ProcNum
-						)procClaimProc ON procClaimProc.ProcNum=procedurelog.ProcNum 
-						LEFT JOIN (
-							SELECT SUM(paysplit.SplitAmt)*-1 SplitAmt,paysplit.ProcNum
-							FROM paysplit
-							WHERE paysplit.PayPlanNum=0
-							AND paysplit.PatNum IN ({patNum})
-							GROUP BY paysplit.ProcNum
-						)procSplit ON procSplit.ProcNum=procedurelog.ProcNum
-						UNION ALL
-						SELECT adjustment.PatNum,adjustment.AdjAmt + COALESCE(adjSplit.SplitAmt,0) Fee,adjustment.AdjNum Num,payplanlink.LinkType
-							,payplanlink.PayPlanLinkNum,adjustment.ClinicNum,adjustment.ProvNum
-							FROM payplanlink 
-							INNER JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey 
-								AND payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Adjustment)}
-								AND adjustment.ProcNum=0
-							LEFT JOIN (
-								SELECT SUM(COALESCE(paysplit.SplitAmt,0))*-1 SplitAmt,paysplit.AdjNum
-								FROM paysplit
-								WHERE paysplit.PayPlanNum=0
-								AND paysplit.PatNum IN ({patNum})
-								GROUP BY paysplit.AdjNum
-							)adjSplit ON adjSplit.AdjNum=adjustment.AdjNum
-					) prodlink ON prodlink.PayPlanLinkNum=payplanlink.PayPlanLinkNum 
-					WHERE (payplan.Guarantor IN ({patNum}) OR payplan.PatNum IN ({patNum})) ";
+					COALESCE(credit.ClinicNum,0) AS 'ClinicNum',COALESCE(credit.ProvNum,0) AS 'ProvNum',credit.PayPlanNum AS 'ParentNum',0 AS 'CodeNum','' AS 'ProcCode','' AS 'ToothNum','' AS 'ToothRange','' AS 'Surf' 
+					FROM ({PayPlanProductionEntry.GetAmountsQuery(patNumsOfItems:patNums)}) credit
+					INNER JOIN patient ON patient.PatNum=credit.PatNum 
+					WHERE (credit.LinkType!={POut.Int((int)PayPlanLinkType.Procedure)} OR credit.ProcStatus={POut.Int((int)ProcStat.C)}) ";
 				}
 			#endregion
 			//Order the core data

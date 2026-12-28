@@ -13,8 +13,6 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listClinicNums,listProvNums,patNum);
 			}
-			List<int> listClaimProcStatForInsEst=ClaimProcs.GetEstimatedStatuses().Select(x => (int)x).ToList();
-			List<int> listClaimProcStatForInsPaid=ClaimProcs.GetInsPaidStatuses().Select(x => (int)x).ToList();
 			string query="SELECT payplan.DatePayPlanStart,"
 				+"CONCAT(pat.LName,', ',pat.FName) AS 'patientName',CONCAT(guar.LName,', ',guar.FName) AS 'guarName',provider.Abbr AS 'provAbbr',";
 				if(PrefC.HasClinicsEnabled) {
@@ -27,37 +25,16 @@ namespace OpenPmsDentalBusiness {
 					+"WHEN "+POut.Int((int)PayPlanLinkType.Procedure)+" THEN procedurecode.ProcCode "
 					+"ELSE '' END AS 'description',"
 				+"IF(payplanlink.AmountOverride!=0,'X','') AS 'overridden',"
-				+"CASE payplanlink.LinkType "
-					+"WHEN "+POut.Int((int)PayPlanLinkType.Adjustment)+" THEN adjustment.AdjAmt "
-					+"WHEN "+POut.Int((int)PayPlanLinkType.Procedure)+" THEN ROUND(procedurelog.ProcFee*GREATEST(1,procedurelog.BaseUnits+procedurelog.UnitQty)"
-						+"+COALESCE(sumprocadj.SumProcAdj,0)-COALESCE(sumins.SumIns,0),2) "
-					+"ELSE 0 END "
-				+"AS 'patPortion',"
+				//What the plan was to charge is the plan's own calculation: SetPlanAmounts fills it in.
+				+"0E0 AS 'patPortion',"
 				+"COALESCE(sumsplitoutside.SumSplitOutside,0) AS 'patPaidOutsidePlan',"
-				+"IF(payplanlink.AmountOverride!=0,payplanlink.AmountOverride,ROUND("
-					+"CASE payplanlink.LinkType "
-						+"WHEN "+POut.Int((int)PayPlanLinkType.Adjustment)+" THEN adjustment.AdjAmt "
-						+"WHEN "+POut.Int((int)PayPlanLinkType.Procedure)+" THEN procedurelog.ProcFee*GREATEST(1,procedurelog.BaseUnits+procedurelog.UnitQty)"
-							+"+COALESCE(sumprocadj.SumProcAdj,0)-COALESCE(sumins.SumIns,0) "
-						+"ELSE 0 END-COALESCE(sumsplitoutside.SumSplitOutside,0)"
-				+",2)) AS 'patPortionOnPlan',"
+				+"0E0 AS 'patPortionOnPlan',"
 				+"COALESCE(sumpayplancharge.SumPayPlanCharge,0) AS 'planDebits',"
-				+"ABS(LEAST(ROUND(IF(payplanlink.AmountOverride!=0,payplanlink.AmountOverride,"
-					+"CASE payplanlink.LinkType "
-						+"WHEN "+POut.Int((int)PayPlanLinkType.Adjustment)+" THEN adjustment.AdjAmt "
-						+"WHEN "+POut.Int((int)PayPlanLinkType.Procedure)+" THEN procedurelog.ProcFee*GREATEST(1,procedurelog.BaseUnits+procedurelog.UnitQty)"
-							+"+COALESCE(sumprocadj.SumProcAdj,0)-COALESCE(sumins.SumIns,0) "
-						+"ELSE 0 END-COALESCE(sumsplitoutside.SumSplitOutside,0))-COALESCE(sumpayplancharge.SumPayPlanCharge,0)"
-				+",2),0)) AS 'amtOvercharged',"
+				+"0E0 AS 'amtOvercharged',"
 				+"COALESCE(sumsplitonplan.SumSplitOnPlan,0) AS 'patPaidOnPlan',"
-				+"ABS(LEAST(ROUND(IF(payplanlink.AmountOverride!=0,payplanlink.AmountOverride,"
-					+"CASE payplanlink.LinkType "
-						+"WHEN "+POut.Int((int)PayPlanLinkType.Adjustment)+" THEN adjustment.AdjAmt "
-						+"WHEN "+POut.Int((int)PayPlanLinkType.Procedure)+" THEN procedurelog.ProcFee*GREATEST(1,procedurelog.BaseUnits+procedurelog.UnitQty)"
-							+"+COALESCE(sumprocadj.SumProcAdj,0)-COALESCE(sumins.SumIns,0) "
-						+"ELSE 0 END-COALESCE(sumsplitoutside.SumSplitOutside,0))-COALESCE(sumsplitonplan.SumSplitOnPlan,0)"
-				+",2),0)) AS 'amtOverpaid',"
-				+"pat.PatNum,payplan.PayPlanNum,provider.ProvNum,COALESCE(clinic.ClinicNum,0) AS 'ClinicNum',payplan.Guarantor,payplanlink.LinkType,payplanlink.FKey "
+				+"0E0 AS 'amtOverpaid',"
+				+"pat.PatNum,payplan.PayPlanNum,provider.ProvNum,COALESCE(clinic.ClinicNum,0) AS 'ClinicNum',payplan.Guarantor,payplanlink.LinkType,payplanlink.FKey,payplanlink.PayPlanLinkNum,"
+				+"payplanlink.AmountOverride "
 				+"FROM payplanlink "
 				+"LEFT JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum "
 				+"LEFT JOIN patient pat ON pat.PatNum=payplan.PatNum "
@@ -67,24 +44,14 @@ namespace OpenPmsDentalBusiness {
 				+"LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum OR provider.ProvNum=adjustment.ProvNum "
 				+"LEFT JOIN clinic ON clinic.ClinicNum=procedurelog.ClinicNum OR clinic.ClinicNum=adjustment.ClinicNum "
 				+"LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
-				+"LEFT JOIN (SELECT adjustment.ProcNum,SUM(adjustment.AdjAmt) AS 'SumProcAdj' FROM adjustment GROUP BY adjustment.ProcNum) AS sumprocadj "
-					+"ON sumprocadj.ProcNum=procedurelog.ProcNum "
-				+"LEFT JOIN (SELECT claimproc.ProcNum,"
-					+"SUM(CASE "
-						+"WHEN claimproc.Status IN ("+string.Join(",",listClaimProcStatForInsPaid)+") THEN claimproc.InsPayAmt+claimproc.WriteOff "
-						+"WHEN claimproc.Status IN ("+string.Join(",",listClaimProcStatForInsEst)+") THEN claimproc.InsPayEst+"
-							+"CASE "
-								+"WHEN claimproc.WriteOffEstOverride!=-1 THEN claimproc.WriteOffEstOverride "
-								+"WHEN claimproc.WriteOffEst!=-1 THEN claimproc.WriteOffEst "
-								+"ELSE 0 END "
-						+"ELSE 0 END) AS 'SumIns' "
-					+"FROM claimproc GROUP BY claimproc.ProcNum) AS sumins ON sumins.ProcNum=procedurelog.ProcNum "
-				//The splits by the plan's item, one row each: a procedure's whatever adjustment they name too, an adjustment's by the adjustment.
-				+"LEFT JOIN (SELECT "+POut.Int((int)PayPlanLinkType.Procedure)+" AS 'LinkType',paysplit.ProcNum AS 'FKey',SUM(paysplit.SplitAmt) AS 'SumSplitOutside' "
-					+"FROM paysplit WHERE paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 AND paysplit.ProcNum!=0 GROUP BY paysplit.ProcNum "
-					+"UNION ALL SELECT "+POut.Int((int)PayPlanLinkType.Adjustment)+",paysplit.AdjNum,SUM(paysplit.SplitAmt) "
-					+"FROM paysplit WHERE paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 AND paysplit.AdjNum!=0 GROUP BY paysplit.AdjNum) AS sumsplitoutside "
-					+"ON sumsplitoutside.LinkType=payplanlink.LinkType AND sumsplitoutside.FKey=payplanlink.FKey "
+				//The splits by the plan's item, one row each: a procedure's whatever adjustment they name too, an adjustment's by the adjustment, those up to the day it was put on the plan.
+				+"LEFT JOIN (SELECT itemlink.PayPlanLinkNum,SUM(paysplit.SplitAmt) AS 'SumSplitOutside' FROM payplanlink itemlink "
+					+"INNER JOIN paysplit ON paysplit.ProcNum=itemlink.FKey AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 "
+					+"WHERE itemlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" GROUP BY itemlink.PayPlanLinkNum "
+					+"UNION ALL SELECT itemlink.PayPlanLinkNum,SUM(paysplit.SplitAmt) FROM payplanlink itemlink "
+					+"INNER JOIN paysplit FORCE INDEX(AdjNum) ON paysplit.AdjNum=itemlink.FKey AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 AND paysplit.DatePay<=itemlink.SecDateTEntry "
+					+"WHERE itemlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" GROUP BY itemlink.PayPlanLinkNum) AS sumsplitoutside "
+					+"ON sumsplitoutside.PayPlanLinkNum=payplanlink.PayPlanLinkNum "
 				+"LEFT JOIN (SELECT "+POut.Int((int)PayPlanLinkType.Procedure)+" AS 'LinkType',paysplit.ProcNum AS 'FKey',paysplit.PayPlanNum,SUM(paysplit.SplitAmt) AS 'SumSplitOnPlan' "
 					+"FROM paysplit WHERE paysplit.PayPlanNum!=0 AND paysplit.ProcNum!=0 GROUP BY paysplit.ProcNum,paysplit.PayPlanNum "
 					+"UNION ALL SELECT "+POut.Int((int)PayPlanLinkType.Adjustment)+",paysplit.AdjNum,paysplit.PayPlanNum,SUM(paysplit.SplitAmt) "
@@ -101,6 +68,7 @@ namespace OpenPmsDentalBusiness {
 			DataTable result=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(query));
 			//Get all distinct PayPlanNums from resulting table.
 			List<long> listPayPlanNumsInTable=result.AsEnumerable().Select(x => x.Field<long>("PayPlanNum")).Distinct().ToList();
+			SetPlanAmounts(result,ReportsComplex.RunFuncOnReportServer(() => PayPlanProductionEntry.GetProductionForLinks(PayPlanLinks.GetForPayPlans(listPayPlanNumsInTable))));
 			//Remove any PayPlanNums from list that are for plans that aren't overcharged.
 			listPayPlanNumsInTable.RemoveAll(x =>
 				result.AsEnumerable().Where(y => y.Field<long>("PayPlanNum").Equals(x)).Sum(y => y.Field<double>("planDebits")) <=
@@ -118,6 +86,32 @@ namespace OpenPmsDentalBusiness {
 				result=result.Clone();
 			}
 			return result;
+		}
+
+		///<summary>Fills in what each plan was to charge for each of its items, by the plan's own calculation (PayPlanProductionEntry), so that a plan that charged by it is never overcharged: Fix writes
+		///charges. Empty for an item that is no longer in the database, unless the plan has an amount of its own for it.</summary>
+		private static void SetPlanAmounts(DataTable table,List<PayPlanProductionEntry> listPayPlanProductionEntries) {
+			Dictionary<long,PayPlanProductionEntry> dictEntries=listPayPlanProductionEntries.ToDictionary(x => x.LinkedCredit.PayPlanLinkNum);
+			string[] arrayColumns=new[] { "patPortion","patPortionOnPlan","amtOvercharged","amtOverpaid" };
+			foreach(string column in arrayColumns) {
+				table.Columns[column].ReadOnly=false;
+				table.Columns[column].AllowDBNull=true;
+			}
+			foreach(DataRow row in table.Rows) {
+				dictEntries.TryGetValue(row.Field<long>("PayPlanLinkNum"),out PayPlanProductionEntry entry);
+				double amountOverride=row.Field<double>("AmountOverride");
+				if(entry==null && amountOverride==0) {
+					foreach(string column in arrayColumns) {
+						row[column]=DBNull.Value;
+					}
+					continue;
+				}
+				double amountOnPlan=entry==null ? amountOverride : (double)Math.Round(entry.GetAmountAttached(),2);
+				row["patPortion"]=entry==null ? DBNull.Value : (object)Math.Round((double)entry.AmountOriginal+row.Field<double>("patPaidOutsidePlan"),2);
+				row["patPortionOnPlan"]=amountOnPlan;
+				row["amtOvercharged"]=Math.Abs(Math.Min(Math.Round(amountOnPlan-row.Field<double>("planDebits"),2),0));
+				row["amtOverpaid"]=Math.Abs(Math.Min(Math.Round(amountOnPlan-row.Field<double>("patPaidOnPlan"),2),0));
+			}
 		}
 	}
 }

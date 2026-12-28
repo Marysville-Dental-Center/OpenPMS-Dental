@@ -292,7 +292,7 @@ namespace OpenPmsDentalBusiness {
 			/*given a list of families, get all procedures with a remaining pat port for those families.*/
 			string command = @"
 			SELECT patient.Guarantor,
-			(procedurelog.ProcFee *(procedurelog.BaseUnits + procedurelog.UnitQty)) + COALESCE(adj.AdjAmt,0)
+			(procedurelog.ProcFee * GREATEST(1,procedurelog.BaseUnits + procedurelog.UnitQty)) + COALESCE(adj.AdjAmt,0)
 				- (COALESCE(cp.WriteOff,0) + COALESCE(cp.InsPay,0) + COALESCE(cp.InsEst,0) + COALESCE(patpay.Amt,0)) RemAmt,
 			procedurelog.* 
 			FROM procedurelog
@@ -302,11 +302,13 @@ namespace OpenPmsDentalBusiness {
 					+POut.Int((int)ClaimProcStatus.NotReceived)+","
 					+POut.Int((int)ClaimProcStatus.Received)+","
 					+POut.Int((int)ClaimProcStatus.Supplemental)+","
+					+POut.Int((int)ClaimProcStatus.CapClaim)+","
 					+POut.Int((int)ClaimProcStatus.CapComplete)
 				+@") THEN claimproc.WriteOff END) AS WriteOff,
 				SUM(CASE WHEN claimproc.Status IN ("
 					+POut.Int((int)ClaimProcStatus.Received)+","
-					+POut.Int((int)ClaimProcStatus.Supplemental)
+					+POut.Int((int)ClaimProcStatus.Supplemental)+","
+					+POut.Int((int)ClaimProcStatus.CapClaim)
 				+@") THEN claimproc.InsPayAmt END) AS InsPay,
 				SUM(CASE WHEN claimproc.Status = "+POut.Int((int)ClaimProcStatus.NotReceived)+@" THEN claimproc.InsPayEst END) AS InsEst
 				FROM claimproc
@@ -314,6 +316,7 @@ namespace OpenPmsDentalBusiness {
 					+POut.Int((int)ClaimProcStatus.NotReceived)+","
 					+POut.Int((int)ClaimProcStatus.Received)+","
 					+POut.Int((int)ClaimProcStatus.Supplemental)+","
+					+POut.Int((int)ClaimProcStatus.CapClaim)+","
 					+POut.Int((int)ClaimProcStatus.CapComplete)
 				+@")
 				AND claimproc.PatNum IN ("+string.Join(",",listAllFamilyPatNums.Select(x => POut.Long(x)))+@")
@@ -328,16 +331,17 @@ namespace OpenPmsDentalBusiness {
 				GROUP BY adjustment.ProcNum
 			)adj ON adj.ProcNum = procedurelog.ProcNum
 			LEFT JOIN (
-				SELECT paysplit.ProcNum, SUM(paysplit.SplitAmt) Amt
-				FROM paysplit
-				WHERE paysplit.PatNum IN ("+string.Join(",",listAllFamilyPatNums.Select(x => POut.Long(x)))+@")
-				AND paysplit.ProcNum != 0
+				SELECT paysplit.ProcNum, SUM(paysplit.SplitAmt) Amt /*whoever paid: also a payment of another family*/
+				FROM procedurelog procpaid
+				INNER JOIN paysplit ON paysplit.ProcNum=procpaid.ProcNum
+				WHERE procpaid.PatNum IN ("+string.Join(",",listAllFamilyPatNums.Select(x => POut.Long(x)))+@")
+				AND procpaid.ProcStatus = "+POut.Int((int)ProcStat.C)+@"
 				GROUP BY paysplit.ProcNum
 			)patpay ON patpay.ProcNum = procedurelog.ProcNum
 			INNER JOIN patient ON patient.PatNum = procedurelog.PatNum
 			WHERE procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+@"
 			AND procedurelog.PatNum IN ("+string.Join(",",listAllFamilyPatNums.Select(x => POut.Long(x)))+@")
-			AND (procedurelog.ProcFee *(procedurelog.BaseUnits + procedurelog.UnitQty)) + COALESCE(adj.AdjAmt,0)
+			AND (procedurelog.ProcFee * GREATEST(1,procedurelog.BaseUnits + procedurelog.UnitQty)) + COALESCE(adj.AdjAmt,0)
 				- (COALESCE(cp.WriteOff,0) + COALESCE(cp.InsPay,0) + COALESCE(cp.InsEst,0) + COALESCE(patpay.Amt,0)) > 0.005";
 			DataTable table = Db.GetTable(command);
 			List<RpUnearnedIncome.UnearnedProc> retVal = new List<RpUnearnedIncome.UnearnedProc>();

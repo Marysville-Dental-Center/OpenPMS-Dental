@@ -2404,7 +2404,7 @@ namespace OpenPmsDentalBusiness {
 					FROM(
 						/*Completed procedures*/
 						(SELECT patient.PatNum,procedurelog.ProvNum,procedurelog.ClinicNum,
-						SUM(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)) AmtBal,0 InsEst,0 UnearnedType
+						SUM(procedurelog.ProcFee*GREATEST(1,procedurelog.UnitQty+procedurelog.BaseUnits)) AmtBal,0 InsEst,0 UnearnedType
 						FROM procedurelog,patient
 						WHERE patient.PatNum=procedurelog.PatNum
 						AND procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+@"

@@ -1111,6 +1111,52 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 99. `B/Db Multi Table/Ledgers.cs`, `ComputeAging`: a patient's own balance (`patient.EstBalance`) is not written with the aging, only when somebody opens the account. **Fixed in the API** (`updateAccountAging`, `updateFamiliesAging`): stored
     with the family's figures, as the sum of the patient's rows. Aging is served already, so the program stays as it is.
 
+What a dynamic payment plan takes off the account is exactly what it charges, 2026-12-27. The plan's amounts are in `B/Db Multi Table/PayPlanProductionEntry.cs`; the aging, the Account and the reports each had a query of their own for
+them, and these had drifted apart. All of them use one query now, `PayPlanProductionEntry.GetAmountsQuery`, beside the plan's own calculation. In the API: the same, by the same numbers.
+96. `B/Db Multi Table/Ledgers.cs`, `GetTransQueryString`, and `AccountModules.cs`, `GetDynamicPayPlanCreditsString` (payment plans version 2 or 3): a payment that a patient of **another family** made outside the plan on a procedure or an
+    adjustment of the plan, one without an amount of its own, counted in what the plan charges and in the aging of all families, but not in the aging of one family, in the Account and on statements. Example: 100.00, of which another family
+    paid 40.00: the plan charges 60.00, but the account was credited 100.00, and the family's stored balance went up and down by 40.00 with the last aging. **Fixed:** everyone's payments on the item count everywhere, 60.00 in the example.
+    They are looked up for each item of the plans concerned, so no table is read as a whole, for one family or for all. In the Account the adjustments and the insurance of an item count in the same way: a plan whose guarantor and patient
+    are in different families had them left out on the guarantor's side. **Kept:** Edit Payment suggests splits from the family's own payments, on a plan or not. Seven more differences between the charges and the credit, each **fixed**:
+    - **a. A typed-over estimate:** the credit took off `InsEstTotalOverride`, the plan `InsPayEst` (`ClaimProcs.GetPatPortion`). Example: 100.00 with an override of 50.00 on an estimate whose `InsPayEst` is 30.00 on the claim: the plan
+      charges 70.00, the credit was 50.00, and is 70.00.
+    - **b. A capitation claim** (`CapClaim`) was an estimate for the credit and is a payment for the plan. Example: 100.00 with 20.00 paid: the plan charges 80.00, the credit was 100.00, and is 80.00.
+    - **c. A procedure without units** counts as one unit for the plan. Example: a fee of 100.00 and 0 units: the plan charges 100.00, the credit was 0.00, and is 100.00. Its fee counts the same way: number 100.
+    - **d. Completed work with a date to come:** the aging of one family left its credit out while the balance had its fee, the aging of all had both. Example: 100.00 dated in five days, on a plan: 100.00 too much after the family's own
+      aging. Both have both now, by the rule that `BalTotal` holds later entries too; as of a day in the past (`isHistoric`) neither counts, for one family as for all.
+    - **e. The Payment Plans report** (`RpPayPlan`) added a procedure up once for each adjustment that its payments name, and counted other providers' adjustments on it. Example: 100.00 with one payment of 10.00 and another of 10.00 that
+      also names an adjustment: a principal of 180.00 instead of 80.00. **Left:** its principal for planned work doesn't have the sales tax that the plan adds when it is calculated automatically.
+    - **f. The service date view of a family** looked only at the payments, insurance and adjustments of the family's head, and had a credit for work that is not completed yet. Example: 100.00 of a child, of which the child's own account paid
+      40.00: a credit of 100.00 instead of 60.00.
+    - **g. A plan that is gone** from the database (damaged data) charges nothing, but an adjustment that was on it was still credited in the aging, not in the Account. Example: 100.00: the aging said 0.00, the Account 100.00. Both say 100.00.
+97. The same queries, and `RpCustomAging`, `RpPayPlan`, `RpDPPOvercharged`: for an **adjustment** the plan's charges take off only what was paid on it up to the day it was put on the plan (`paysplit.DatePay<=payplanlink.SecDateTEntry`, a
+    payment of the same day counts), the credit took off later payments too. Example: 100.00 goes on the plan, then 10.00 is paid on it outside the plan: charges 100.00, credit 90.00. Once the plan is paid, the patient has paid 110.00
+    and the balance said 0.00. **Fixed:** the credit has the same limit, and the balance is 10.00 in the patient's favor. For a procedure every payment counts on both sides, as before. And a payment counts as one on the plan when it has the
+    plan (`PayPlanNum`) or one of its charges (`PayPlanChargeNum`); the queries looked at the plan only. Overcharged Payment Plans took such a plan for overcharged by 10.00: number 101.
+98. `RpServiceDateView` counted a procedure's adjustments of any provider and clinic in the plan's credit; the plan and the Account count those of the same patient, provider and clinic. Example: 100.00 with a
+    discount of 7.00 by another provider: the plan charges 100.00, the view had a credit of 93.00. **Fixed:** the view has the plan's own query. The view's column of what is credited to a procedure (`ProcCredits`)
+    goes on counting every adjustment on the procedure: each has a line of its own there.
+100. `Ledgers.cs`, `GetTransQueryString`, `RpCustomAging`, `RpServiceDateView`, `Patients.GetPaymentStartingBalances` and `Procedures.GetRemainingProcsForFamilies` counted the **fee** of a procedure with 0 units as 0.00, the Account and a payment plan count at least one unit. Example,
+    version 2: a fee of 100.00 with 0 units on a plan that has charged it all: with the credit corrected alone (96c) the aging says 0.00, though 100.00 are owed. **Fixed:** the fee counts at least one unit in every balance. A family without a
+    plan that has such a procedure gets the balance that its account shows already. 0 units is damaged data: Edit Procedure refuses it (`Procedures.IsQuantityValid`), and Database Maintenance finds and corrects it
+    (`ProcedurelogUnitQtyZero`). The production reports are as they were; `RpReceivablesBreakdown` counts one unit too, since its balance is to be the aging's.
+101. `RpDPPOvercharged` and `DI/PayPlans.cs`, `GetOverChargedPayPlans` (the warning in a plan's window and in the Account) worked out for themselves what a plan was to charge, without the limits of 97 and 98 and without a planned
+    procedure's discount and sales tax. The report's **Fix** writes charges, so it would have taken back what a plan had charged rightly. Example: an adjustment of 100.00 on a plan that has charged it, then 10.00 paid on the adjustment itself:
+    overcharged by 10.00, and Fix wrote a charge of -10.00. **Fixed:** both use the plan's own calculation (`PayPlanProductionEntry.GetProductionForLinks`): a plan that charged by its own rule isn't in the report, and Fix changes nothing in it.
+    The warning also counted another plan's charges for the same procedure; it counts the plan's own.
+102. `RpServiceDateView` had no row for the **write-off of a capitation claim** (status CapClaim), and `Procedures.GetRemainingProcsForFamilies` (what Unearned Income can use money for) left out its write-off and its payment. Example: work
+    of 100.00, a capitation claim paid 20.00 and wrote off 15.00: the aging says 65.00, the view said 80.00, and 100.00 were left for Unearned Income. **Fixed:** both count it; in the view it is an actual write-off, not an estimate.
+103. `RpServiceDateView` put a plan's money on the **wrong person**. **Fixed:** as in the aging and in the Account.
+    - **a. The credit of a dynamic plan** was on the plan's patient, and in the view of whoever was the plan's guarantor. It is on the patient whose work it is. Example: a child's work of 100.00 on a plan that somebody of another family answers
+      for: the credit of 100.00 is in the child's family only. A plan with the work of two members is divided by the work.
+    - **b. The charges**, in version 2, were on the plan's patient. They are on the charge's guarantor, who pays them. Example: 30.00 of that plan are due: 0.00 for the child's family and 30.00 for the guarantor's; the view had them the other way
+      round. The credits of plans that are not dynamic stay on the plan's patient.
+104. `Procedures.GetRemainingProcsForFamilies` left out **payments of another family** on the family's work. Example: work of 100.00, a grandparent with an account of their own paid 40.00 of it: 100.00 were left for Unearned Income. **Fixed:**
+    every payment on the work counts, read from the family's procedures: 60.00. The adjustments and the insurance's payments in the same query are always those of the procedure's own patient, so nothing changes there.
+
+`RpReceivablesBreakdown` uses the Account's query, so 96 to 98 and 100 hold there too. Two faults of its own are corrected with them: `TablePayPlanCreditDynamic` had one row for each day without a sum, so the
+other credits of the day were lost, and it and `TableCharge` counted planned work on a dynamic plan. Example: two procedures of 100.00 of one day on two plans: the credit was 100.00, and is 200.00.
+
 The owner decided on 2026-12-25:
 88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the
     patient's last charge.

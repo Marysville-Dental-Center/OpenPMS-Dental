@@ -8,7 +8,7 @@ account	1	15
 accountingautopay	1	1
 activeinstance	5	4
 address	1	0
-adjustment	15	83
+adjustment	15	74
 alertcategory	2	1
 alertcategorylink	3	2
 alertitem	4	4
@@ -54,7 +54,7 @@ claimcondcodelog	1	1
 claimform	1	2
 claimformitem	1	1
 claimpayment	8	51
-claimproc	31	256
+claimproc	31	251
 claimsnapshot	2	27
 claimtracking	8	13
 claimvalcodelog	1	2
@@ -270,12 +270,12 @@ payconnectresponseweb	4	6
 payment	15	63
 payortype	3	2
 payperiod	2	3
-payplan	12	61
+payplan	12	59
 payplancharge	14	54
-payplanlink	6	27
+payplanlink	6	19
 payplanperiodskipped	0	1
 payplantemplate	2	2
-paysplit	16	117
+paysplit	16	110
 paysuitepayment	0	3
 payterminal	4	4
 pearlrequest	4	3
@@ -295,7 +295,7 @@ procbuttonitemvisit	0	2
 procbuttonquick	4	2
 proccodenote	2	2
 procedurecode	9	165
-procedurelog	44	339
+procedurelog	44	336
 procgroupitem	5	6
 proclingualclassv	0	2
 procmultivisit	3	5

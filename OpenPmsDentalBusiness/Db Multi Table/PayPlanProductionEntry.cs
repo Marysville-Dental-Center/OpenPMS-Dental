@@ -199,6 +199,54 @@ namespace OpenPmsDentalBusiness {
 			return listPayPlanProductionEntries;
 		}
 
+		///<summary>The query of what each procedure and each adjustment on a dynamic payment plan is worth to the plan, one row for each link: what the plan charges for it (GetProductionForLinks, the
+		///constructors above) is what the aging, the Account, statements and the reports take off the account for it, so a change of one is a change of the other. Fee is the amount without an override.
+		///Columns: PayPlanLinkNum, PayPlanNum, LinkType, AmountOverride, SecDateTEntry, PatNum (the item's), Num (ProcNum or AdjNum), ProcNum (0 for an adjustment), ProdDate, ClinicNum, ProvNum,
+		///ProcStatus (0 for an adjustment), DiscountPlanAmt, Discount and Fee. patNumsOfItems: only the items of these patients. patNumsOfPlans: only the plans of these patients or guarantors. Both are
+		///lists with commas; empty for all. The payments, adjustments and insurance are looked up for each item, whoever made them, so that no table is read as a whole. The one thing that the plan
+		///has beyond this is the sales tax of planned work (PrefName.SalesTaxDoAutomate).</summary>
+		public static string GetAmountsQuery(string patNumsOfItems="",string patNumsOfPlans="") {
+			Meth.NoCheckMiddleTierRole();
+			//FORCE INDEX(AdjNum): nearly every split has AdjNum 0, so the server expects many rows for each number and would read all splits for each adjustment.
+			string insPaidStatuses=string.Join(",",ClaimProcs.GetInsPaidStatuses().Select(x => POut.Int((int)x)));
+			string insEstStatuses=string.Join(",",ClaimProcs.GetEstimatedStatuses().Select(x => POut.Int((int)x)));
+			string joinPlan="INNER JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum";//A link whose plan is gone takes nothing off: nothing is charged for it.
+			if(!string.IsNullOrWhiteSpace(patNumsOfPlans)) {
+				joinPlan+=$" AND (payplan.Guarantor IN ({patNumsOfPlans}) OR payplan.PatNum IN ({patNumsOfPlans}))";
+			}
+			string GetAndPats(string tableName) {
+				return string.IsNullOrWhiteSpace(patNumsOfItems) ? "" : $"AND {tableName}.PatNum IN ({patNumsOfItems})";
+			}
+			return $@"SELECT payplanlink.PayPlanLinkNum,payplanlink.PayPlanNum,payplanlink.LinkType,payplanlink.AmountOverride,payplanlink.SecDateTEntry,
+					procedurelog.PatNum,procedurelog.ProcNum Num,procedurelog.ProcNum,procedurelog.ProcDate ProdDate,procedurelog.ClinicNum,procedurelog.ProvNum,procedurelog.ProcStatus,
+					procedurelog.DiscountPlanAmt,procedurelog.Discount,
+					ROUND(procedurelog.ProcFee*GREATEST(1,procedurelog.UnitQty+procedurelog.BaseUnits)
+						+COALESCE((SELECT SUM(adjustment.AdjAmt) FROM adjustment WHERE adjustment.ProcNum=procedurelog.ProcNum AND adjustment.PatNum=procedurelog.PatNum
+							AND adjustment.ProvNum=procedurelog.ProvNum AND adjustment.ClinicNum=procedurelog.ClinicNum),0)
+						-COALESCE((SELECT SUM(CASE WHEN claimproc.Status IN ({insPaidStatuses}) THEN claimproc.InsPayAmt+claimproc.WriteOff
+							WHEN claimproc.Status IN ({insEstStatuses}) THEN claimproc.InsPayEst+(CASE WHEN claimproc.WriteOffEstOverride!=-1 THEN claimproc.WriteOffEstOverride
+								WHEN claimproc.WriteOffEst!=-1 THEN claimproc.WriteOffEst ELSE 0 END)
+							ELSE 0 END) FROM claimproc WHERE claimproc.ProcNum=procedurelog.ProcNum),0)
+						-(CASE WHEN procedurelog.ProcStatus={POut.Int((int)ProcStat.TP)} THEN procedurelog.DiscountPlanAmt+procedurelog.Discount ELSE 0 END)
+						-COALESCE((SELECT SUM(paysplit.SplitAmt) FROM paysplit WHERE paysplit.ProcNum=procedurelog.ProcNum AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0),0)
+					,2) Fee
+				FROM payplanlink
+				{joinPlan}
+				INNER JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey {GetAndPats("procedurelog")}
+				WHERE payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Procedure)}
+				UNION ALL
+				SELECT payplanlink.PayPlanLinkNum,payplanlink.PayPlanNum,payplanlink.LinkType,payplanlink.AmountOverride,payplanlink.SecDateTEntry,
+					adjustment.PatNum,adjustment.AdjNum Num,0 ProcNum,adjustment.AdjDate ProdDate,adjustment.ClinicNum,adjustment.ProvNum,0 ProcStatus,0 DiscountPlanAmt,0 Discount,
+					ROUND(adjustment.AdjAmt
+						-COALESCE((SELECT SUM(paysplit.SplitAmt) FROM paysplit FORCE INDEX(AdjNum) WHERE paysplit.AdjNum=adjustment.AdjNum AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0
+							AND paysplit.DatePay<=payplanlink.SecDateTEntry),0)
+					,2) Fee
+				FROM payplanlink
+				{joinPlan}
+				INNER JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey {GetAndPats("adjustment")}
+				WHERE payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Adjustment)} ";
+		}
+
 		///<summary>Iterates through all passed in PayPlanProductionEntries, and sums up the amounts. 
 		///If the PayPlan has Await Complete set, skips over TP procs.</summary>
 		public static double GetDynamicPayPlanCompletedAmount(PayPlan payPlan,List<PayPlanProductionEntry> listPayPlanProductionEntries) {

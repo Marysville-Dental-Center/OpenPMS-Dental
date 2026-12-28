@@ -849,6 +849,18 @@ An old database can hold an empty date in another form than Open PMS writes toda
   $25.00 owed by two families, the charge is $6.50; before, it was $4.00. Your maximum still holds, and the head of the super family is still the one charged. Statements of a single family don't change.
 - **A payment plan between two families** gets one late charge: when a charge of it was on both families' statements, each of the two got one before.
 - **Undo of late charges** finds the charges of an earlier date also after a later run charged the same adjustment or payment plan charge again.
+- **A dynamic payment plan takes off the account exactly what it charges.** Before, the two could differ, so a balance was too low or too high, or changed with the last aging:
+  - *Another family's payment:* a crown of $100.00 is on a plan, and a grandparent with an account of their own paid $40.00 of it. The plan charges $60.00, but the account showed a credit of $100.00. Now it is $60.00.
+  - *A payment on an adjustment that is on a plan already:* $100.00 goes on the plan, then $10.00 is paid on the adjustment itself. When the plan is paid too, the account now shows $10.00 in the patient's favor; before, it showed $0.00.
+  - The Account, statements, the service date view, the aging reports and Payment Plans all use the plan's own amounts now. Balances of families with such plans can change with the first aging after the update.
+- **Overcharged Payment Plans** lists only plans that charged more than they were to charge, by the plan's own calculation. Before, it could list a plan because of a later payment on an adjustment or another provider's adjustment, and **Fix**
+  took back a charge that was right.
+- **Receivables Breakdown** has the same credits of payment plans as the balances. It took only one for each day, and planned work too, which the balances don't have until it is done. The receivables of
+  earlier months can change with it.
+- **The Service Date View** shows a payment plan with the right person: what the plan takes off with the patient whose work it is, and what is due with the guarantor who pays it, also when they are of two
+  families. The write-off of a capitation claim has a line there now; the balance was too high by it.
+- **Unearned Income** counts everybody's payments on a procedure, and what a capitation claim paid and wrote off, before it says how much of the procedure is left.
+- **A completed procedure with a quantity of 0** (damaged data) counts with its fee in the balance, as the account shows it. Database Maintenance finds such procedures.
 - **Recalculating a payment plan with a down payment** spreads what is left over the right number of payments: $1,000.00 in 10 payments with one paid leaves 9 of $100.00, not 8 of $112.50. Interest
   that a recalculation adds is in whole cents.
 - **Payment plan printing:** printing before OK no longer adjusts the account twice, and printing an unsaved dynamic plan stores nothing. A new plan that is printed and then cancelled takes its

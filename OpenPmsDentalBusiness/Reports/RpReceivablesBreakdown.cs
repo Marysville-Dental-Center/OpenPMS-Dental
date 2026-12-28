@@ -23,6 +23,8 @@ namespace OpenPmsDentalBusiness {
 			string whereProv="";//used as the provider portion of the where clauses.
 											//each whereProv needs to be set up separately for each query
 			PayPlanVersions payPlanVersionCur=(PayPlanVersions)PrefC.GetInt(PrefName.PayPlansVersion);
+			//Planned work on a dynamic plan is not in the balance until it is done, as in the aging and in the Account.
+			string whereCredit="AND (credit.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" OR credit.ProcStatus="+POut.Int((int)ProcStat.C)+") ";
 			switch(tableName) {
 				case "TableCharge":
 					whereProv="";
@@ -33,7 +35,7 @@ namespace OpenPmsDentalBusiness {
 					query = "SELECT TranDate, SUM(Amt) Amt "
 									+ "FROM ( "
 										+ "SELECT procedurelog.ProcDate TranDate, "
-										+ "SUM(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)) Amt "
+										+ "SUM(procedurelog.ProcFee*GREATEST(1,procedurelog.UnitQty+procedurelog.BaseUnits)) Amt "
 										+ "FROM procedurelog "
 										+ "WHERE procedurelog.ProcDate >= '" + bDate + "' "
 										+ "AND procedurelog.ProcDate < '" + eDate + "' "
@@ -52,10 +54,11 @@ namespace OpenPmsDentalBusiness {
 					if(payPlanVersionCur==PayPlanVersions.AgeCreditsAndDebits || payPlanVersionCur==PayPlanVersions.AgeCreditsOnly) {
 						query += "UNION ALL "
 											+"SELECT credit.ProdDate TranDate, "
-											+"-SUM(CASE WHEN credit.AmountOverride > 0 THEN credit.AmountOverride ELSE credit.Fee END) Amt "
+											+"-SUM(CASE WHEN credit.AmountOverride!=0 THEN credit.AmountOverride ELSE credit.Fee END) Amt "
 											+"FROM ("+AccountModules.GetDynamicPayPlanCreditsString("")+") AS credit "
 											+"WHERE credit.ProdDate >= '" + bDate + "' "
 											+"AND credit.ProdDate < '" + eDate + "' "
+											+whereCredit
 											+whereProv
 											+"GROUP By credit.ProdDate ";
 					}
@@ -224,7 +227,7 @@ namespace OpenPmsDentalBusiness {
 					query="SELECT TranDate, SUM(Amt) Amt "
 						+"FROM ( "
 						+"SELECT procedurelog.ProcDate TranDate, "
-						+"SUM(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)) Amt "
+						+"SUM(procedurelog.ProcFee*GREATEST(1,procedurelog.UnitQty+procedurelog.BaseUnits)) Amt "
 						+"FROM procedurelog "
 						+"WHERE procedurelog.ProcDate >= '" + bDate + "' "
 						+"AND procedurelog.ProcDate < '" + eDate + "' "
@@ -255,13 +258,14 @@ namespace OpenPmsDentalBusiness {
 					if(listProvNums.Count != 0) {
 						whereProv+=" AND credit.ProvNum IN ("+string.Join(",",listProvNums)+") ";
 					}
-					query=@"SELECT CASE WHEN credit.AmountOverride > 0 THEN credit.AmountOverride ELSE credit.Fee END Amt,credit.ProdDate TranDate,credit.ProvNum FROM(";
+					query="SELECT credit.ProdDate TranDate,SUM(CASE WHEN credit.AmountOverride!=0 THEN credit.AmountOverride ELSE credit.Fee END) Amt FROM(";
 					query+=AccountModules.GetDynamicPayPlanCreditsString("")
 						+") AS credit "
-						+"GROUP BY TranDate "
-						+"HAVING TranDate >= '"+bDate+"' AND TranDate < '"+eDate+"' " 
+						+"WHERE credit.ProdDate >= '"+bDate+"' AND credit.ProdDate < '"+eDate+"' "
+						+whereCredit
 						+whereProv
-						+"ORDER BY TranDate;";
+						+"GROUP BY credit.ProdDate "
+						+"ORDER BY credit.ProdDate";
 					break;
 				}
 				return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query));

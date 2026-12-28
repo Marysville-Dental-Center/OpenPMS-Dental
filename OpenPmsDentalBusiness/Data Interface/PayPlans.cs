@@ -97,15 +97,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			#region Get Data
 			List<PayPlanLink> listPayPlanLinksAll=PayPlanLinks.GetForPayPlans(listPayPlanNums);
-			List<long> listProcedureLinkFKeys=listPayPlanLinksAll.Where(x => x.LinkType==PayPlanLinkType.Procedure).Select(x => x.FKey).ToList();
-			List<long> listAdjustmentLinkFKeys=listPayPlanLinksAll.Where(x => x.LinkType==PayPlanLinkType.Adjustment).Select(x => x.FKey).ToList();
+			//What a plan was to charge is the plan's own calculation. An item that is no longer in the database has none.
+			Dictionary<long,PayPlanProductionEntry> dictEntries=PayPlanProductionEntry.GetProductionForLinks(listPayPlanLinksAll).ToDictionary(x => x.LinkedCredit.PayPlanLinkNum);
 			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlans(listPayPlanNums);
-			List<Procedure> listProcsAttachedToPayPlan=Procedures.GetManyProc(listProcedureLinkFKeys,false);
-			List<Adjustment> listAdjsAttachedToPayPlan=Adjustments.GetMany(listAdjustmentLinkFKeys);
-			List<ClaimProc> listClaimProcsForProcs=ClaimProcs.GetForProcs(listProcedureLinkFKeys);
-			List<Adjustment> listAdjForProcs=Adjustments.GetForProcs(listProcedureLinkFKeys);
-			List<PaySplit> listSplitsForProcs=PaySplits.GetPaySplitsFromProcs(listProcedureLinkFKeys);
-			List<PaySplit> listSplitsForAdjustments=PaySplits.GetForAdjustments(listAdjustmentLinkFKeys);
 			List<PayPlan> listPayPlans=GetMany(listPayPlanNums.ToArray());
 			#endregion Get Data
 			List<long> listPayPlansOvercharged=new List<long>();
@@ -117,59 +111,11 @@ namespace OpenPmsDentalBusiness{
 				#region Sum Linked Production
 				double amountOvercharged=0;
 				foreach(PayPlanLink payPlanLink in listLinksForPayPlan) {
-					if(payPlanLink.LinkType==PayPlanLinkType.Procedure) {
-						Procedure proc=listProcsAttachedToPayPlan.FirstOrDefault(x => x.ProcNum==payPlanLink.FKey);
-						if(proc!=null) {
-							List<Adjustment> listExplicitAdjs=listAdjForProcs.FindAll(x => x.ProcNum==proc.ProcNum
-								&& x.PatNum==proc.PatNum
-								&& x.ProvNum==proc.ProvNum
-								&& x.ClinicNum==proc.ClinicNum);
-							if(payPlanLink.AmountOverride!=0) {
-								amountOvercharged+=payPlanLink.AmountOverride;
-							}
-							else {
-								amountOvercharged+=proc.ProcFee*Math.Max(1,proc.BaseUnits+proc.UnitQty);
-								if(!listExplicitAdjs.IsNullOrEmpty()) {
-									amountOvercharged+=listExplicitAdjs.Sum(x=>x.AdjAmt);
-								}
-								List<ClaimProc> listClaimProcsForProc=listClaimProcsForProcs.FindAll(x=>x.ProcNum==proc.ProcNum);
-								double sumIns=0;
-								if(!listClaimProcsForProc.IsNullOrEmpty()) {
-									List<int> listClaimProcStatForInsPaid=ClaimProcs.GetInsPaidStatuses().Select(x => (int)x).ToList();
-									List<int> listClaimProcStatForInsEst=ClaimProcs.GetEstimatedStatuses().Select(x => (int)x).ToList();
-									for(int i=0;i<listClaimProcsForProc.Count();i++) {
-										if(listClaimProcStatForInsPaid.Contains((int)listClaimProcsForProc[i].Status)) {
-											sumIns+=listClaimProcsForProc[i].InsPayAmt+listClaimProcsForProc[i].WriteOff;
-										}
-										else if(listClaimProcStatForInsEst.Contains((int)listClaimProcsForProc[i].Status)) {
-											sumIns+=listClaimProcsForProc[i].InsPayEst;
-											if(listClaimProcsForProc[i].WriteOffEstOverride!=-1) {
-												sumIns+=listClaimProcsForProc[i].WriteOffEstOverride;
-											}
-											else if(listClaimProcsForProc[i].WriteOffEst!=-1) {
-												sumIns+=listClaimProcsForProc[i].WriteOffEst;
-											}
-										}
-									}
-								}
-								amountOvercharged-=sumIns;
-								amountOvercharged-=listSplitsForProcs.FindAll(x=>x.ProcNum==payPlanLink.FKey && x.PayPlanNum==0 && x.PayPlanChargeNum==0).Sum(x=>x.SplitAmt); // Outside Procedure PaySplits
-							}
-						}
+					if(dictEntries.TryGetValue(payPlanLink.PayPlanLinkNum,out PayPlanProductionEntry entry)) {
+						amountOvercharged+=(double)entry.GetAmountAttached();
 					}
-					else if(payPlanLink.LinkType==PayPlanLinkType.Adjustment) {
-						Adjustment adj=listAdjsAttachedToPayPlan.FirstOrDefault(x => x.AdjNum==payPlanLink.FKey);
-						if(adj!=null) {
-							if(payPlanLink.AmountOverride!=0) {
-								amountOvercharged+=payPlanLink.AmountOverride;
-							}
-							else {
-								amountOvercharged+=adj.AdjAmt;
-								amountOvercharged-=listSplitsForAdjustments.FindAll(x=>x.AdjNum==payPlanLink.FKey && x.PayPlanNum==0 && x.PayPlanChargeNum==0).Sum(x=>x.SplitAmt); // Outside Adjustment PaySplits
-							}
-						}
-					}
-					amountOvercharged-=listPayPlanCharges.FindAll(x=>x.ChargeType==(int)PayPlanChargeType.Debit && x.FKey==payPlanLink.FKey && x.LinkType==payPlanLink.LinkType).Sum(x=>x.Principal); // Debit PayPlanCharges
+					amountOvercharged-=listPayPlanCharges.FindAll(x => x.PayPlanNum==payPlan.PayPlanNum && x.ChargeType==PayPlanChargeType.Debit
+						&& x.FKey==payPlanLink.FKey && x.LinkType==payPlanLink.LinkType).Sum(x => x.Principal);//Debit PayPlanCharges of this plan
 				}
 				#endregion Sum Linked Production
 				amountOvercharged=Math.Abs(Math.Min(Math.Round(amountOvercharged,2),0));

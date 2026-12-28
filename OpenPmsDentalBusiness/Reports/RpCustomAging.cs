@@ -231,7 +231,7 @@ namespace OpenPmsDentalBusiness {
 
 		private static string GetProcAgingQuery(AgingOptions ageOptions) {
 			return @"
-				SELECT 'Proc' TranType,pl.PatNum,pl.ProcDate TranDate,pl.ProcFee*(pl.UnitQty+pl.BaseUnits) TranAmount"
+				SELECT 'Proc' TranType,pl.PatNum,pl.ProcDate TranDate,pl.ProcFee*GREATEST(1,pl.UnitQty+pl.BaseUnits) TranAmount"
 				+(_isAgedByProc?@",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "+@"
 				FROM procedurelog pl 
 				WHERE pl.ProcStatus="+(int)ProcStat.C+@"
@@ -280,68 +280,17 @@ namespace OpenPmsDentalBusiness {
 			string command=@$"
 				SELECT 'PayPlanLink' TranType,prodlink.PatNum PatNum,DATE(";
 				if(PrefC.GetBool(PrefName.PayPlanItemDateShowProc)){
-					command+="AgeDate";
+					command+="prodlink.ProdDate";
 				}
 				else{
-					command+="payplanlink.SecDateTEntry";
+					command+="prodlink.SecDateTEntry";
 				}
 				command+=$@") TranDate,
-					(CASE WHEN payplanlink.AmountOverride=0 THEN -prodlink.Fee ELSE -payplanlink.AmountOverride END) TranAmount"
-					+(_isAgedByProc?",prodlink.ProcNum AgedProcNum,prodlink.AgeDate AgedProcDate":"")+" "+$@"
-				FROM payplanlink
-				LEFT JOIN ( 
-					SELECT procedurelog.PatNum,(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)
-								+COALESCE(procAdj.AdjAmt,0)+COALESCE(procClaimProc.InsPay,0)
-								+COALESCE(procClaimProc.WriteOff,0)
-								+COALESCE(procSplit.SplitAmt,0)
-							) Fee,payplanlink.PayPlanLinkNum LinkNum,procedurelog.ProcNum,procedurelog.ProcDate AgeDate
-					FROM payplanlink
-					INNER JOIN payplan ON payplanlink.PayPlanNum=payplan.PayPlanNum
-					INNER JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey
-						AND payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Procedure)}
-						AND procedurelog.ProcStatus={POut.Int((int)ProcStat.C)}
-					LEFT JOIN (
-						SELECT SUM(adjustment.AdjAmt) AdjAmt,adjustment.ProcNum,adjustment.PatNum,adjustment.ProvNum,adjustment.ClinicNum
-						FROM adjustment 
-						GROUP BY adjustment.ProcNum,adjustment.PatNum,adjustment.ProvNum,adjustment.ClinicNum
-					)procAdj ON procAdj.ProcNum=procedurelog.ProcNum
-						AND procAdj.PatNum=procedurelog.PatNum
-						AND procAdj.ProvNum=procedurelog.ProvNum
-						AND procAdj.ClinicNum=procedurelog.ClinicNum
-					LEFT JOIN (
-						SELECT SUM(COALESCE((CASE WHEN claimproc.Status IN (
-								{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapComplete)}
-							) THEN claimproc.InsPayAmt 
-								WHEN claimproc.InsEstTotalOverride!=-1 THEN claimproc.InsEstTotalOverride ELSE claimproc.InsPayEst END),0)*-1) InsPay
-							,SUM(COALESCE((CASE WHEN claimproc.Status IN (
-								{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapComplete)}
-							)	THEN claimproc.WriteOff 
-								WHEN claimproc.WriteOffEstOverride!=-1 THEN claimproc.WriteOffEstOverride 
-								WHEN claimproc.WriteOffEst!=-1 THEN claimproc.WriteOffEst ELSE 0 END),0)*-1) WriteOff
-							,claimproc.ProcNum
-						FROM claimproc 
-						WHERE claimproc.Status!={POut.Int((int)ClaimProcStatus.Preauth)} 
-						GROUP BY claimproc.ProcNum
-					)procClaimProc ON procClaimProc.ProcNum=procedurelog.ProcNum 
-					LEFT JOIN (
-						SELECT SUM(paysplit.SplitAmt)*-1 SplitAmt,paysplit.ProcNum
-						FROM paysplit
-						WHERE paysplit.PayPlanNum=0 
-						GROUP BY paysplit.ProcNum
-					)procSplit ON procSplit.ProcNum=procedurelog.ProcNum
-					UNION ALL 
-					SELECT adjustment.PatNum,adjustment.AdjAmt + COALESCE(adjSplit.SplitAmt,0) Fee,payplanlink.PayPlanLinkNum LinkNum
-							,0 ProcNum,adjustment.AdjDate AgeDate 
-					FROM payplanlink 
-					INNER JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey AND payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Adjustment)} 
-					LEFT JOIN (
-							SELECT SUM(COALESCE(paysplit.SplitAmt,0))*-1 SplitAmt,paysplit.AdjNum
-							FROM paysplit
-							WHERE paysplit.PayPlanNum=0 
-							GROUP BY paysplit.AdjNum
-					)adjSplit ON adjSplit.AdjNum=adjustment.AdjNum
-				) prodlink ON prodlink.LinkNum=payplanlink.PayPlanLinkNum 
-				WHERE prodlink.AgeDate <= {POut.Date(ageOptions.DateAsOf)} ";
+					(CASE WHEN prodlink.AmountOverride=0 THEN -prodlink.Fee ELSE -prodlink.AmountOverride END) TranAmount"
+					+(_isAgedByProc?",prodlink.ProcNum AgedProcNum,prodlink.ProdDate AgedProcDate":"")+" "+$@"
+				FROM ({PayPlanProductionEntry.GetAmountsQuery()}) prodlink
+				WHERE (prodlink.LinkType={POut.Int((int)PayPlanLinkType.Adjustment)} OR prodlink.ProcStatus={POut.Int((int)ProcStat.C)})
+				AND prodlink.ProdDate <= {POut.Date(ageOptions.DateAsOf)} ";
 			return command;
 		}
 

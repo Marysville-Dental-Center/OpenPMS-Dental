@@ -123,44 +123,12 @@ namespace OpenPmsDentalBusiness {
 				+"LEFT JOIN payplancharge ON payplan.PayPlanNum=payplancharge.PayPlanNum "
 				+"LEFT JOIN "
 					//construct dppprincipal (dynamic payment plan principal) table
-					+"(SELECT payplanlink.PayPlanNum,"
-						//Sum total production linked to dynamic pay plan for all linked adjustments and procedures 
-						+"ROUND(SUM(CASE "
-							+"WHEN payplanlink.AmountOverride!=0 THEN payplanlink.AmountOverride "//If override isn't zero, use it in sum
-							+"ELSE (CASE "//Otherwise, use adjustment amount or total proc fee for linked production
-								+"WHEN payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" THEN adjustment.AdjAmt "
-								+"WHEN payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" THEN (CASE "
-									+"WHEN procedurelog.ProcStatus=1 THEN procedurelog.ProcFee-procedurelog.DiscountPlanAmt-procedurelog.Discount "//TP'd
-									+"ELSE procedurelog.ProcFee END)*GREATEST(1,procedurelog.BaseUnits+procedurelog.UnitQty)"
-								+"ELSE 0 END)"
-							//Factor in non-payplan pay splits, adjustments to procedures, and insurance estimates, payments, writeoffs, and estimated writeoffs
-							+"-COALESCE(sumsplit.SumSplit,0)+COALESCE(sumprocadj.SumProcAdj,0)-COALESCE(sumins.SumIns,0) "
-							+"END),2) AS 'TotalPrincipal' "
-					+"FROM payplanlink "
-						+"LEFT JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" "
-						+"LEFT JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" "
-						+"LEFT JOIN "//Table to sum all paysplits made to linked production outside of pay plan.
-							+"(SELECT paysplit.ProcNum,paysplit.AdjNum,SUM(paysplit.SplitAmt) AS 'SumSplit' "
-							+"FROM paysplit WHERE paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 GROUP BY paysplit.ProcNum,paysplit.AdjNum) "
-							+"AS sumsplit ON (payplanlink.FKey=sumsplit.ProcNum AND sumsplit.ProcNum!=0 AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+") OR "
-							+"(payplanlink.FKey=sumsplit.AdjNum AND sumsplit.AdjNum!=0 AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+") "
-						+"LEFT JOIN "//Table to sum all adjustments made to linked procedures.
-							+"(SELECT adjustment.ProcNum, SUM(adjustment.AdjAmt) AS 'SumProcAdj' FROM adjustment GROUP BY adjustment.ProcNum) "
-							+"AS sumprocadj ON sumprocadj.ProcNum=procedurelog.ProcNum AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" "
-						+"LEFT JOIN "//Table to sum all ins estimates, ins payments, estimated writeoffs, and writeoffs to linked procedures.
-							+"(SELECT claimproc.ProcNum, SUM(CASE "
-								+"WHEN claimproc.Status IN ("+string.Join(",",ClaimProcs.GetInsPaidStatuses().Select(x => POut.Int((int)x)))+") "
-								+"THEN claimproc.InsPayAmt+claimproc.WriteOff "
-								+"WHEN claimproc.Status IN ("+string.Join(",",ClaimProcs.GetEstimatedStatuses().Select(x => POut.Int((int)x)))+") "
-								+"THEN claimproc.InsPayEst+(CASE "
-									+"WHEN claimproc.WriteOffEstOverride!=-1 THEN claimproc.WriteOffEstOverride "
-									+"WHEN claimproc.WriteOffEst!=-1 THEN claimproc.WriteOffEst "
-									+"ELSE 0 END) "
-								+"ELSE 0 END) AS 'SumIns' "
-							+"FROM claimproc GROUP BY claimproc.ProcNum) AS sumins "
-							+"ON procedurelog.ProcNum=sumins.ProcNum AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" "
-					//Grouped by PayPlanNum so that we can sum total principal for each dynamic pay plan.
-					+"GROUP BY payplanlink.PayPlanNum) AS dppprincipal ON dppprincipal.PayPlanNum=payplan.PayPlanNum AND payplan.IsDynamic=1 "
+					+"(SELECT prodlink.PayPlanNum,"
+						//Sum total production linked to dynamic pay plan for all linked adjustments and procedures. If override isn't zero, use it in sum
+						+"ROUND(SUM(CASE WHEN prodlink.AmountOverride!=0 THEN prodlink.AmountOverride ELSE prodlink.Fee END),2) AS 'TotalPrincipal' "
+						+"FROM ("+PayPlanProductionEntry.GetAmountsQuery()+") prodlink "
+						//Grouped by PayPlanNum so that we can sum total principal for each dynamic pay plan.
+						+"GROUP BY prodlink.PayPlanNum) AS dppprincipal ON dppprincipal.PayPlanNum=payplan.PayPlanNum AND payplan.IsDynamic=1 "
 				//A dynamic plan without charges yet: its provider and clinic are those of its procedures and adjustments.
 				+"LEFT JOIN (SELECT payplanlink.PayPlanLinkNum,payplanlink.PayPlanNum,"
 						+"COALESCE(procedurelog.ClinicNum,adjustment.ClinicNum,0) ClinicNum,COALESCE(procedurelog.ProvNum,adjustment.ProvNum) ProvNum "

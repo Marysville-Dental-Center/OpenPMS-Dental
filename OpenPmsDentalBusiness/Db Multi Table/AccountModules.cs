@@ -2467,74 +2467,18 @@ namespace OpenPmsDentalBusiness {
 			return dataSetRetVal;
 		}
 
-		///<summary>Empty familyPatNums is for all patients.</summary>
+		///<summary>The credits of the dynamic payment plans of these patients and guarantors, by the plan's own amounts (PayPlanProductionEntry.GetAmountsQuery). Empty familyPatNums is for all
+		///patients.</summary>
 		public static string GetDynamicPayPlanCreditsString(string familyPatNums) {
 			bool isAllPats=string.IsNullOrWhiteSpace(familyPatNums);
-			string command;
-			command=$@"
+			string command=$@"
 				SELECT payplanlink.AmountOverride,payplanlink.FKey,payplanlink.LinkType,payplanlink.SecDateTEntry,
 					payplan.PatNum,payplan.dynamicPayPlanTPOption,payplan.PayPlanNum,
 					prodlink.Fee,prodlink.Num,prodlink.ClinicNum,prodlink.ProvNum,prodlink.ProcStatus,prodlink.DiscountPlanAmt,prodlink.Discount,prodlink.ProdDate
 				FROM payplanlink
 				INNER JOIN payplan ON payplan.PayPlanNum = payplanlink.PayPlanNum 
-				LEFT JOIN (
-					SELECT procedurelog.PatNum,
-								(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)
-									+COALESCE(procAdj.AdjAmt,0)+COALESCE(procClaimProc.InsPay,0)
-									+COALESCE(procClaimProc.WriteOff,0)
-									+COALESCE(procSplit.SplitAmt,0)
-								) Fee, 
-								procedurelog.ProcNum Num,payplanlink.LinkType,payplanlink.PayPlanLinkNum,procedurelog.ClinicNum,procedurelog.ProvNum,
-								procedurelog.ProcStatus,procedurelog.DiscountPlanAmt,procedurelog.Discount,procedurelog.ProcDate AS ProdDate
-					FROM payplanlink 
-					INNER JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey AND payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Procedure)} 
-					LEFT JOIN (
-							SELECT SUM(adjustment.AdjAmt) AdjAmt,adjustment.ProcNum,adjustment.PatNum,adjustment.ProvNum,adjustment.ClinicNum
-							FROM adjustment ";
-							command+=isAllPats?"":$"WHERE adjustment.PatNum IN ({familyPatNums}) ";
-							command+=$@"GROUP BY adjustment.ProcNum,adjustment.PatNum,adjustment.ProvNum,adjustment.ClinicNum
-					)procAdj ON procAdj.ProcNum=procedurelog.ProcNum
-							AND procAdj.PatNum=procedurelog.PatNum
-							AND procAdj.ProvNum=procedurelog.ProvNum
-							AND procAdj.ClinicNum=procedurelog.ClinicNum
-					LEFT JOIN (
-							SELECT SUM(COALESCE((CASE WHEN claimproc.Status IN (
-									{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapComplete)}
-								) THEN claimproc.InsPayAmt 
-								WHEN claimproc.InsEstTotalOverride!=-1 THEN claimproc.InsEstTotalOverride ELSE claimproc.InsPayEst END),0)*-1) InsPay
-							,SUM(COALESCE((CASE WHEN claimproc.Status IN (
-									{POut.Int((int)ClaimProcStatus.Received)},{POut.Int((int)ClaimProcStatus.Supplemental)},{POut.Int((int)ClaimProcStatus.CapComplete)}
-								)	THEN claimproc.WriteOff 
-								WHEN claimproc.WriteOffEstOverride!=-1 THEN claimproc.WriteOffEstOverride 
-								WHEN claimproc.WriteOffEst!=-1 THEN claimproc.WriteOffEst ELSE 0 END),0)*-1) WriteOff
-							,claimproc.ProcNum
-							FROM claimproc 
-							WHERE claimproc.Status!={POut.Int((int)ClaimProcStatus.Preauth)} ";
-							command+=isAllPats?"":$"AND claimproc.PatNum IN ({familyPatNums}) ";
-							command+=$@"GROUP BY claimproc.ProcNum
-					)procClaimProc ON procClaimProc.ProcNum=procedurelog.ProcNum 
-					LEFT JOIN (
-							SELECT SUM(paysplit.SplitAmt)*-1 SplitAmt,paysplit.ProcNum
-							FROM paysplit
-							WHERE paysplit.PayPlanNum=0 ";
-							command+=isAllPats?"":$"AND paysplit.PatNum IN ({familyPatNums}) ";
-							command+=$@"GROUP BY paysplit.ProcNum
-					)procSplit ON procSplit.ProcNum=procedurelog.ProcNum
-					UNION ALL
-					SELECT adjustment.PatNum,adjustment.AdjAmt + COALESCE(adjSplit.SplitAmt,0) Fee,adjustment.AdjNum Num,payplanlink.LinkType
-							,payplanlink.PayPlanLinkNum,adjustment.ClinicNum,adjustment.ProvNum,'0','0','0',adjustment.AdjDate AS ProdDate
-							FROM payplanlink 
-							INNER JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey 
-								AND payplanlink.LinkType={POut.Int((int)PayPlanLinkType.Adjustment)}
-							LEFT JOIN (
-								SELECT SUM(COALESCE(paysplit.SplitAmt,0))*-1 SplitAmt,paysplit.AdjNum
-								FROM paysplit
-								WHERE paysplit.PayPlanNum=0 ";
-								command+=isAllPats?"":$"AND paysplit.PatNum IN ({familyPatNums}) ";
-								command+=$@"GROUP BY paysplit.AdjNum
-							)adjSplit ON adjSplit.AdjNum=adjustment.AdjNum
-				) prodlink ON prodlink.PayPlanLinkNum=payplanlink.PayPlanLinkNum ";
-				command+=isAllPats?"":$"WHERE (payplan.Guarantor IN ({familyPatNums}) OR payplan.PatNum IN ({familyPatNums}))";
+				LEFT JOIN ({PayPlanProductionEntry.GetAmountsQuery(patNumsOfPlans:familyPatNums)}) prodlink ON prodlink.PayPlanLinkNum=payplanlink.PayPlanLinkNum ";
+			command+=isAllPats?"":$"WHERE (payplan.Guarantor IN ({familyPatNums}) OR payplan.PatNum IN ({familyPatNums}))";
 			return command;
 		}
 
