@@ -32,7 +32,10 @@ namespace BERATests {
 			StringAssert.Contains(window,"gridClaimDetails.FuncGetCellToolTip=GetRecdToolTip;");
 			StringAssert.Contains(window,"idxCol!=GetIndexColRecd() || gridRow.Cells[idxCol].Text!=\"\" || !((Hx835_Claim)gridRow.Tag).MayBeProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)");
 			string report=Read("OpenPmsDental","Forms","FormRpEraAutoProcessed.cs");
-			StringAssert.Contains(report,"idxCol==0 && gridRow.Cells[0].Text==\"\" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? EraUnlinkedPayments.GetToolTipNotEntered()");
+			StringAssert.Contains(report,"idxCol==0 && gridRow.Cells[0].Text==\"\" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? ((ClaimRowData)gridRow.Tag).ToolTipNotEntered");
+			foreach(string source in new[] { window,report }) {
+				StringAssert.Contains(source,"amountMissing>0 ? EraAmountMissing.GetText(amountMissing) : EraUnlinkedPayments.GetToolTipNotEntered();");
+			}
 			int indexColumns=report.IndexOf("gridClaims.Columns.Clear();",System.StringComparison.Ordinal);
 			StringAssert.StartsWith(report.Substring(report.IndexOf("gridClaims.Columns.Add(",indexColumns,System.StringComparison.Ordinal)),"gridClaims.Columns.Add(new GridColumn(Lan.g(\"TableEtrans835Claims\",\"Recd\")","The tool tip is the first column's.");
 			StringAssert.Contains(EraUnlinkedPayments.GetToolTipNotEntered(),"enter the ERA's check number in the insurance payment");

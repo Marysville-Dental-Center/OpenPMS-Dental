@@ -1101,9 +1101,10 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Returns false if we are automatically processing an ERA but can't proceed. 
 		///Enter either by total and/or by procedure, depending on whether or not procedure detail was provided in the 835 for this claim.
 		///When isAutomatic is true, processing will not proceed if a by total payment would be made, or if we can't match all claimprocs to payments.
-		///This function creates the payment claimprocs.</summary>
+		///This function creates the payment claimprocs. listEraLinesWithoutRow is filled with the lines that are in the claimproc of no procedure, for the window to say so.</summary>
 		public static bool TryImportEraClaimData(X835 x835,Hx835_Claim claimPaid,
-			Claim claim,Patient pat,bool isAutomatic,List<ClaimProc> listClaimProcsForClaim,long insPayPlanNum,EraAutomationResult automationResult=null)
+			Claim claim,Patient pat,bool isAutomatic,List<ClaimProc> listClaimProcsForClaim,long insPayPlanNum,EraAutomationResult automationResult=null,
+			List<EraLineWithoutRow> listEraLinesWithoutRow=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<ClaimProc>listClaimProcsOld=listClaimProcsForClaim.Select(x => x.Copy()).ToList();
@@ -1131,26 +1132,30 @@ namespace OpenPmsDentalBusiness{
 			if(canWriteOff) {
 				cpByTotal.WriteOff=(double)(listNotDetachedPaidClaims.Sum(x => x.WriteoffAmt));
 			}
+			//A line that is not for a procedure of the claim that waits is not put on one with the same code and fee, nor on the claim as a By Total payment: it may be entered already, or be for another claim. The
+			//window says so.
+			List<EraLineWithoutRow> listLinesWithoutRow=EraLinesWithoutRow.Find(claimPaid,listNotDetachedPaidClaims,listClaimProcsForClaim.Select(x => new Hx835_ShortClaimProc(x)).ToList(),isSupplementalPay,() => EraLinesWithoutRow.GetRowsSplitOff(claimPaid));
+			List<Hx835_Proc> listProcsLoops=listNotDetachedPaidClaims.SelectMany(x => x.ListProcs).Where(x => !listLinesWithoutRow.Any(y => y.Hx835_Proc==x)).ToList();
+			foreach(Hx835_Proc proc in listLinesWithoutRow.Select(x => x.Hx835_Proc)) {
+				cpByTotal.DedApplied-=(double)proc.DeductibleAmt;
+				cpByTotal.AllowedOverride-=(double)(claimPaid.IsReversal ? proc.AllowedAmt-proc.PatientPortionAmt : proc.AllowedAmt);//As for the rows below.
+				cpByTotal.InsPayAmt-=(double)proc.InsPaid;
+				if(canWriteOff) {
+					cpByTotal.WriteOff-=(double)proc.WriteoffAmt;
+				}
+			}
 			List<ClaimProc> listClaimProcsToEdit=new List<ClaimProc>();
 			//Automatically set PayPlanNum if there is a payplan with matching PatNum, PlanNum, and InsSubNum that has not been paid in full.
 			if(isSupplementalPay) {
 				List<ClaimProc> listClaimCopyProcs=listClaimProcsForClaim.Select(x => x.Copy()).ToList();
 				if(claimPaid.IsSplitClaim) {
 					//Split supplemental payment, only CreateSuppClaimProcs for the sub set of split claim procs.
-					foreach(Hx835_Claim splitClaim in listNotDetachedPaidClaims) {
-						foreach(Hx835_Proc proc in splitClaim.ListProcs) {
-							ClaimProc claimProcForClaim=listClaimCopyProcs.FirstOrDefault(x =>
-								x.ProcNum!=0 && ((x.ProcNum==proc.ProcNum)//Consider using Hx835_Proc.TryGetMatchedClaimProc(...)
-								|| x.CodeSent==proc.ProcCodeBilled
-								&& (decimal)x.FeeBilled==proc.ProcFee
-								&& x.Status==ClaimProcStatus.Received
-								&& x.TagOD==null)
-							);
-							if(claimProcForClaim==null) {
-								continue;
-							}
-							claimProcForClaim.TagOD=true;
+					foreach(Hx835_Proc proc in listProcsLoops) {
+						ClaimProc claimProcForClaim=Hx835_Claim.FindClaimProc(proc,listProcsLoops,listClaimCopyProcs,ClaimProcStatus.Received);
+						if(claimProcForClaim==null) {
+							continue;
 						}
+						claimProcForClaim.TagOD=true;
 					}
 					//Remove all claimProcs that were not matched, to avoid entering payment on unmatched claimprocs.
 					listClaimCopyProcs.RemoveAll(x => x.TagOD==null);
@@ -1161,16 +1166,12 @@ namespace OpenPmsDentalBusiness{
 			}
 			else if(claimPaid.IsSplitClaim) {//Not supplemental, simply a split.
 				//For split claims we only want to edit the sub-set of procs that exist on the internal claim.
-				foreach(Hx835_Proc proc in listNotDetachedPaidClaims.SelectMany(x => x.ListProcs).ToList()) {
-					ClaimProc claimProcFromClaim=listClaimProcsForClaim.FirstOrDefault(x => 
-						//Mimics proc matching in claimPaid.GetPaymentsForClaimProcs(...)
-						x.ProcNum!=0 && ((x.ProcNum==proc.ProcNum)//Consider using Hx835_Proc.TryGetMatchedClaimProc(...)
-						|| (x.CodeSent==proc.ProcCodeBilled
-						&& (decimal)x.FeeBilled==proc.ProcFee
-						&& x.Status==ClaimProcStatus.NotReceived
-						&& x.TagOD==null))
-					);
+				foreach(Hx835_Proc proc in listProcsLoops) {
+					ClaimProc claimProcFromClaim=Hx835_Claim.FindClaimProc(proc,listProcsLoops,listClaimProcsForClaim,ClaimProcStatus.NotReceived);
 					if(claimProcFromClaim==null) {//Not found, By Total payment row will be inserted.
+						continue;
+					}
+					if(listClaimProcsToEdit.Contains(claimProcFromClaim)) {//Two lines for one procedure: both are added up in its row below.
 						continue;
 					}
 					claimProcFromClaim.TagOD=true;
@@ -1202,10 +1203,10 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 			}
-			List<Hx835_Proc> listProcsUnassigned=listNotDetachedPaidClaims.SelectMany(x => x.ListProcs).ToList();
+			List<Hx835_Proc> listProcsUnassigned=new List<Hx835_Proc>(listProcsLoops);
 			//For each NotReceived/unpaid procedure on the claim where the procedure information can be successfully located on the EOB, enter the payment information.
 			List <List <Hx835_Proc>> listProcsForClaimProcs=Hx835_Claim.GetPaymentsForClaimProcs(listClaimProcsToEdit,listProcsUnassigned);
-			if(isAutomatic && listProcsUnassigned.Count > 0) {
+			if(isAutomatic && (listProcsUnassigned.Count > 0 || listLinesWithoutRow.Count>0)) {
 				//A claimproc was not found for one or more of the procedures on the ERA claim, so we cannot auto-process.
 				if(isSupplementalPay) {
 					ClaimProcs.DeleteMany(listClaimProcsToEdit);//Supplemental claimProcs are pre inserted, delete if we do not post payment information.
@@ -1216,6 +1217,10 @@ namespace OpenPmsDentalBusiness{
 				}
 				return false;
 			}
+			if(claim.ClaimType!="PreAuth") {
+				listLinesWithoutRow.AddRange(listProcsUnassigned.Select(x => new EraLineWithoutRow(x,EnumEraLineWithoutRow.NoProcedure)));
+			}
+			listEraLinesWithoutRow?.AddRange(listLinesWithoutRow);
 			for(int i=0;i<listClaimProcsToEdit.Count;i++) {
 				ClaimProc claimProc=listClaimProcsToEdit[i];
 				List<Hx835_Proc> listProcsForProcNum=listProcsForClaimProcs[i];
@@ -1252,7 +1257,7 @@ namespace OpenPmsDentalBusiness{
 					//Stops the claim totals from being incorrect.
 					claimProc.FeeBilled=0;
 				}
-				StringBuilder sb=new StringBuilder();
+				List<string> listRemarks=new List<string>();
 				List<string> listClaimAdjReasonCodes=new List<string>();
 				//TODO: Will the negative writeoff be cleared back to zero anywhere else (ex ClaimProc edit window)?
 				for(int j=0;j<listProcsForProcNum.Count;j++) {
@@ -1277,15 +1282,16 @@ namespace OpenPmsDentalBusiness{
 					if(canWriteOff) {
 						claimProc.WriteOff+=(double)procPaidPartial.WriteoffAmt;
 					}
-					if(sb.Length>0) {
-						sb.Append("\r\n");
+					foreach(string remark in procPaidPartial.GetRemarks().Split(new[] { "\r\n" },StringSplitOptions.RemoveEmptyEntries)) {
+						if(!listRemarks.Contains(remark)) {//Two lines of one procedure often have the same one.
+							listRemarks.Add(remark);
+						}
 					}
-					sb.Append(procPaidPartial.GetRemarks());
 					listClaimAdjReasonCodes.AddRange(procPaidPartial.ListProcAdjustments.Select(x => x.ReasonCode));
 				}
 				//Save all distinct reason codes as comma delimited list.
 				claimProc.ClaimAdjReasonCodes=TextFit.WholeItems(listClaimAdjReasonCodes.Distinct(),",",ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.ClaimAdjReasonCodes)));
-				claimProc.Remarks=TextFit.AtWord(sb.ToString(),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
+				claimProc.Remarks=TextFit.AtWord(string.Join("\r\n",listRemarks),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 				if(claim.ClaimType=="PreAuth") {
 					claimProc.Status=ClaimProcStatus.Preauth;
 				}

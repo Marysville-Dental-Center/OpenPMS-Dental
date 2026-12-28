@@ -134,7 +134,7 @@ namespace OpenPmsDental {
 					ynIsFeeMatch=YN.Unknown;
 				}
 				else {
-					if(claim.ClaimFee.ToStringNetFx("f").Contains(textClaimFee.Text)){
+					if(EraClaimMismatch.IsFeeOfClaim(claim,fee)){
 						ynIsFeeMatch=YN.Yes;
 					}
 				}
@@ -221,14 +221,7 @@ namespace OpenPmsDental {
 			List<Hx835_Proc> listHx835_ProcsUnmatched=new List<Hx835_Proc>();
 			List<Tuple<Hx835_Proc,ClaimProc>> listHx835_ProcsClaimProcsMatched=new List<Tuple<Hx835_Proc,ClaimProc>>();
 			for(int i=0;i<_hx835_Claim.ListProcs.Count;i++) {
-				ClaimProc claimProc=_listClaimProcs.FirstOrDefault(x =>
-						//Mimics proc matching in claimPaid.GetPaymentsForClaimProcs(...)
-						x.ProcNum!=0 && ((x.ProcNum==_hx835_Claim.ListProcs[i].ProcNum)//Consider using Hx835_Proc.TryGetMatchedClaimProc(...)
-						|| (x.CodeSent==_hx835_Claim.ListProcs[i].ProcCodeBilled
-						&& (decimal)x.FeeBilled==_hx835_Claim.ListProcs[i].ProcFee
-						&& (isSupplemental && x.Status==ClaimProcStatus.Received || !isSupplemental && x.Status==ClaimProcStatus.NotReceived)
-						&& x.TagOD==null))
-					);
+				ClaimProc claimProc=Hx835_Claim.FindClaimProc(_hx835_Claim.ListProcs[i],_hx835_Claim.ListProcs,_listClaimProcs,isSupplemental ? ClaimProcStatus.Received : ClaimProcStatus.NotReceived);
 				if(claimProc==null) {//Not found
 					listHx835_ProcsUnmatched.Add(_hx835_Claim.ListProcs[i]);
 				}

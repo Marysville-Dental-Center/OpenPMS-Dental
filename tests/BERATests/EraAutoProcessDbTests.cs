@@ -343,6 +343,32 @@ namespace BERATests {
 			Assert.AreEqual(eraCase.Claim.ClaimNum,GetClaimProcForProc(ProcNum(eraCase,1)).ClaimNum);
 		}
 
+		///<summary>Two procedures with the same code and fee, one paid and one denied. Without their numbers the wrong one could be moved to the new claim and the other one paid. One number
+		///is enough: the line without one is for the other procedure.</summary>
+		[TestMethod]
+		[DataRow("both")]
+		[DataRow("the paid one")]
+		[DataRow("the denied one")]
+		[DataRow("none")]
+		public void TwoProceduresAlike_AreSplitOnlyByTheirNumbers(string hasNumber) {
+			EraCase eraCase=CreateClaim(("Z0120",60),("Z0120",60));
+			AddEra(eraCase,new List<Era835Line> {
+					new Era835Line("Z0120",60,48,hasNumber=="both" || hasNumber=="the paid one" ? ProcNum(eraCase,0) : 0,("CO","45",12m)),
+					new Era835Line("Z0120",60,0,hasNumber=="both" || hasNumber=="the denied one" ? ProcNum(eraCase,1) : 0,("CO","97",60m)),
+				});
+			EraAutomationResult result=Etranss.TryAutoProcessEraEob(eraCase.X835,eraCase.ListAttaches,isFullyAutomatic:false);
+			if(hasNumber!="none") {
+				Assert.AreEqual(1,result.CountClaimsProcessed,string.Join("\r\n",result.ListClaimErrors));
+				Assert.AreEqual(48,GetClaimProcForProc(ProcNum(eraCase,0)).InsPayAmt,0.001);
+				Assert.AreNotEqual(eraCase.Claim.ClaimNum,GetClaimProcForProc(ProcNum(eraCase,1)).ClaimNum);
+				return;
+			}
+			Assert.AreEqual(0,result.CountClaimsProcessed);
+			StringAssert.Contains(result.ListClaimErrors.Single(),"Auto split was not possible: two procedures have the same code and fee");
+			Assert.AreEqual(1,Claims.Refresh(eraCase.Patient.PatNum).Count,"No new claim.");
+			Assert.AreEqual(0,GetClaimProcForProc(ProcNum(eraCase,0)).InsPayAmt,0.001);
+		}
+
 		[TestMethod]
 		public void UnlistedClaimLevelAdjustment_RestWouldNeedByTotal_NothingIsSplit() {
 			//OA-23 $5 on the claim itself is not listed, but it makes the claim payment ($43) differ from the paid line ($48), so payment entry of the

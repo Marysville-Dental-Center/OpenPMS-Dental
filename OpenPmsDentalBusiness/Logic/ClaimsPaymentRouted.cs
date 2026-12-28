@@ -20,6 +20,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsSupplemental { get; set; }
 		public long InsPayPlanNum { get; set; }
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
+		///<summary>The lines of the ERA that are in the row of no procedure. Empty until previewEraClaim names them.</summary>
+		public List<EraLineWithoutRow> ListEraLinesWithoutRow { get; }=new List<EraLineWithoutRow>();
 		private readonly Dictionary<(string code,string text),string> _dictAnswers=new Dictionary<(string code,string text),string>();
 
 		///<summary>What staff answered before the window opened ("You are about to post supplemental payments to this claim"), the API asks again at the window's save and split, which

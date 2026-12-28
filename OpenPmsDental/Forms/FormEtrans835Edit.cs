@@ -224,7 +224,8 @@ namespace OpenPmsDental {
 			if(idxCol!=GetIndexColRecd() || gridRow.Cells[idxCol].Text!="" || !((Hx835_Claim)gridRow.Tag).MayBeProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
 				return "";
 			}
-			return EraUnlinkedPayments.GetToolTipNotEntered();
+			decimal amountMissing=EraAmountMissing.Get((Hx835_Claim)gridRow.Tag,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
+			return amountMissing>0 ? EraAmountMissing.GetText(amountMissing) : EraUnlinkedPayments.GetToolTipNotEntered();
 		}
 
 		/// <summary>Runs aging for all families for patient's on claims attached to payment</summary>
@@ -350,7 +351,13 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			if(hx835_Claim.IsProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
+			bool isProcessed=hx835_Claim.IsProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches);
+			//The rest belongs on another claim: the payment window would enter the same lines on this one again.
+			bool isPartEntered=!isProcessed && EraClaimProcLinks.IsEnteredFromEraClaim(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
+			if(isPartEntered) {
+				MessageBox.Show(this,EraAmountMissing.GetText(EraAmountMissing.Get(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches)));
+			}
+			if(isProcessed || isPartEntered) {
 				//If the claim is already received, then we do not allow the user to enter payments.
 				//The user can edit the claim to change the status from received if they wish to enter the payments again.
 				if(Security.IsAuthorized(EnumPermType.ClaimView)) {

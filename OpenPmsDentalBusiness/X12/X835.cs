@@ -3611,8 +3611,11 @@ namespace OpenPmsDentalBusiness {
 			if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out bool hasRowOfThisEra)) {
 				return false;
 			}
+			if(hasRowOfThisEra) {//Entered from the ERA, but the money of a line for a claim that was split off is in no row by that.
+				return EraAmountMissing.Get(this,listEraClaimProcs,listAttaches)==0;
+			}
 			//A row of the procedure with any amount matches. Without an ERA's link in it, it may be another payment.
-			return hasRowOfThisEra || !EraUnlinkedPayments.IsPaymentMissing(this,listEraClaimProcs,listAttaches);
+			return !EraUnlinkedPayments.IsPaymentMissing(this,listEraClaimProcs,listAttaches);
 		}
 
 		///<summary>True when IsProcessed is, and also when rows that name no ERA match the procedures but show another payment (EraUnlinkedPayments): this one may be in them or not. For what the
@@ -3849,6 +3852,14 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
+		///<summary>The claim's row of one line of the ERA: by our procedure number, else by the code and the fee, of those with the given status that have no TagOD yet. A procedure that another line names
+		///by its number is not taken for a line without one. Null when there is none.</summary>
+		public static ClaimProc FindClaimProc(Hx835_Proc hx835_Proc,List<Hx835_Proc> listProcsAll,List<ClaimProc> listClaimProcs,ClaimProcStatus statusByCode) {
+			return listClaimProcs.FirstOrDefault(x => x.ProcNum!=0 && x.ProcNum==hx835_Proc.ProcNum)
+				?? listClaimProcs.FirstOrDefault(x => x.ProcNum!=0 && x.TagOD==null && x.Status==statusByCode && x.CodeSent==hx835_Proc.ProcCodeBilled && (decimal)x.FeeBilled==hx835_Proc.ProcFee
+					&& !listProcsAll.Any(y => y.ProcNum==x.ProcNum));
+		}
+
 		///<summary>Concats all adjustment descriptions from ListClaimAdjustments into a single string, separated by newlines.</summary>
 		public string GetRemarks() {
 			StringBuilder sb=new StringBuilder();
@@ -3992,8 +4003,13 @@ namespace OpenPmsDentalBusiness {
 		public bool TryGetMatchedClaimProc(out Hx835_ShortClaimProc matchedClaimProc,List<Hx835_ShortClaimProc> listClaimProcs,bool isSupplemental,List<long> listClaimNumsNotSplit=null) {
 			//Mimics proc matching in claimPaid.GetPaymentsForClaimProcs(...)
 			matchedClaimProc=null;
-			foreach(Hx835_ShortClaimProc claimProc in listClaimProcs) {
+			//Those with this line's number first. By the code, a procedure that another line names by its number is not this line's.
+			List<Hx835_Proc> listProcsOther=ClaimPaid==null ? new List<Hx835_Proc>() : ClaimPaid.GetLoopsEnteredTogether().SelectMany(x => x.ListProcs).Where(x => x!=this).ToList();
+			foreach(Hx835_ShortClaimProc claimProc in listClaimProcs.OrderByDescending(x => x.ProcNum!=0 && x.ProcNum==ProcNum)) {
 				if(!IsBasicMatch(claimProc,isSupplemental)) {
+					continue;
+				}
+				if(claimProc.ProcNum!=ProcNum && listProcsOther.Any(x => x.ProcNum==claimProc.ProcNum)) {
 					continue;
 				}
 				//Since we passed basic matching we now need to consider if we matched to a claimProc on the claim for this ERA or a potential split claim.
@@ -4435,14 +4451,25 @@ namespace OpenPmsDentalBusiness {
 			//Also the first payment: a payment in the claim, or in one that was split off from it, that may be this one (EraUnlinkedPayments).
 			bool mayPaymentBeThere=!is835ClaimProcessed && (claimPaid.MayBeProcessed(listClaimProcsAll,listAttaches)
 				|| (is835ClaimSupplemental && EraClaimProcLinks.HasPaymentOfUnknownOrigin(claimPaid,listClaimProcsForClaim,listAttaches)));
-			if(!is835ClaimProcessed && EraUnlinkedPayments.HasPaymentOnClaimSplitOff(claimPaid,listClaimProcsAll,listAttaches)) {
+			decimal amountMissing=is835ClaimProcessed ? 0 : EraAmountMissing.Get(claimPaid,listClaimProcsAll,listAttaches);
+			if(amountMissing>0) {
+				mayPaymentBeThere=true;
+				stringBuilderErrorMessage.AppendLine(EraAmountMissing.GetReasonNotPosted(amountMissing));
+			}
+			else if(!is835ClaimProcessed && EraUnlinkedPayments.HasPaymentOnClaimSplitOff(claimPaid,listClaimProcsAll,listAttaches)) {
 				mayPaymentBeThere=true;
 				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on a claim that was split off from this one was not entered from an ERA, and may already include this one. "
 					+"Check both claims."));
 			}
-			else if(mayPaymentBeThere) {
-				stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on the claim was not entered from an ERA, and may already include this one. "
-					+"Check the claim. If this payment is missing there, enter it from the ERA by hand."));
+			else {
+				if(!is835ClaimProcessed && EraUnlinkedPayments.HasLineForClaimSplitOff(claimPaid,listClaimProcsAll,listAttaches)) {
+					stringBuilderErrorMessage.AppendLine(Lans.g("X835","The payment may be for a procedure that is on a claim that was split off from this one. "
+						+"Check both claims, and enter the payment from the ERA by hand on the one that it is for."));
+				}
+				if(mayPaymentBeThere) {
+					stringBuilderErrorMessage.AppendLine(Lans.g("X835","A payment on the claim was not entered from an ERA, and may already include this one. "
+						+"Check the claim. If this payment is missing there, enter it from the ERA by hand."));
+				}
 			}
 			bool areAnyClaimProcsReceived=listClaimProcsForClaim.Any(x => ClaimProcs.GetInsPaidStatuses().Contains(x.Status));
 			//Autoprocessing can only happen if payment is supplemental and claim is received OR payment is not supplemental and claim is not received.

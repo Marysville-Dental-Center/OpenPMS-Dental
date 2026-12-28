@@ -12,6 +12,36 @@ using static BERATests.EraObjects;
 namespace BERATests {
 	[TestClass]
 	public class EraAutoSplitPlanTests {
+		///<summary>Two procedures alike. A line finds the one that it names, whichever comes first, and a line without a number never one that another line names.</summary>
+		[TestMethod]
+		[DataRow(0,1001,1002,1001)]
+		[DataRow(0,1002,1001,1002)]
+		[DataRow(1002,0,1002,1001)]
+		[DataRow(1002,1001,1002,1001)]
+		[DataRow(0,0,1001,1002)]
+		public void LinesOfProceduresAlike_FindTheirOwn(long numberFirst,long numberSecond,long expectedFirst,long expectedSecond) {
+			Hx835_Claim hx835_Claim=new Hx835_Claim { ClaimNum=5,ListProcs=new List<Hx835_Proc> { EraProc("Z0120",60,48,numberFirst),EraProc("Z0120",60,20,numberSecond) } };
+			hx835_Claim.ListProcs.ForEach(x => x.ClaimPaid=hx835_Claim);
+			ClaimProc make(long num) => new ClaimProc { ClaimProcNum=num,ProcNum=num,ClaimNum=5,CodeSent="Z0120",FeeBilled=60,Status=ClaimProcStatus.NotReceived,AllowedOverride=-1 };
+			List<ClaimProc> listClaimProcs=new List<ClaimProc> { make(1001),make(1002) };
+			List<long> listFound=new List<long>();
+			foreach(Hx835_Proc hx835_Proc in hx835_Claim.ListProcs) {
+				ClaimProc claimProc=Hx835_Claim.FindClaimProc(hx835_Proc,hx835_Claim.ListProcs,listClaimProcs,ClaimProcStatus.NotReceived);
+				claimProc.TagOD=true;
+				listFound.Add(claimProc.ProcNum);
+			}
+			CollectionAssert.AreEqual(new[] { expectedFirst,expectedSecond },listFound);
+			//The same for whether the payment of each line has been entered.
+			List<Hx835_ShortClaimProc> listShort=listClaimProcs.Select(x => new Hx835_ShortClaimProc(x) { Status=ClaimProcStatus.Received,WriteOff=1 }).ToList();
+			listFound.Clear();
+			foreach(Hx835_Proc hx835_Proc in hx835_Claim.ListProcs) {
+				Assert.IsTrue(hx835_Proc.TryGetMatchedClaimProc(out Hx835_ShortClaimProc hx835_ShortClaimProc,listShort,false));
+				listShort.Remove(hx835_ShortClaimProc);
+				listFound.Add(hx835_ShortClaimProc.ProcNum);
+			}
+			CollectionAssert.AreEqual(new[] { expectedFirst,expectedSecond },listFound);
+		}
+
 		private static readonly List<EraCarcRule> _listRules=EraCarcRules.Parse("97,16,B7");
 
 		[TestInitialize]
@@ -134,6 +164,8 @@ namespace BERATests {
 			listMatched=EraAutoSplit.MatchClaimProcs(new List<Hx835_Proc> { EraProc("Z0230",30,0,0) },listClaimProcs);//No ProcNum on the line.
 			Assert.AreEqual(3,listMatched.Single().ClaimProcNum);
 			Assert.IsNull(EraAutoSplit.MatchClaimProcs(new List<Hx835_Proc> { EraProc("Z0330",30,0,0) },listClaimProcs));
+			//Another line of the ERA names that procedure.
+			Assert.IsNull(EraAutoSplit.MatchClaimProcs(new List<Hx835_Proc> { EraProc("Z0230",30,0,0) },listClaimProcs,new List<Hx835_Proc> { EraProc("Z0230",30,0,listMatched.Single().ProcNum) }));
 		}
 
 		[TestMethod]

@@ -115,9 +115,13 @@ namespace OpenPmsDental {
 				checkIncludeWOPercCoPay.Visible=false;
 			}
 			FillGridProcedures();
+			ShowLinesWithoutRow();
 		}
 
 		private void FormEtrans835ClaimPay_Shown(object sender,EventArgs e) {
+			if(gridPayments.ListGridRows.Count==0) {//A further payment of a claim that the payer split, and no line of it has a row.
+				return;
+			}
 			InsPlan insPlan=InsPlans.GetPlan(ListClaimProcs[0].PlanNum,_listInsPlans);
 			int selectedIndex=0;
 			if(_hx835_Claim.IsSplitClaim) {
@@ -205,6 +209,9 @@ namespace OpenPmsDental {
 			for(int i=0;i<listHx835_Procs.Count;i++) {
 				GridRow row=new GridRow();
 				row.Tag=listHx835_Procs[i];
+				if(IsWithoutRow(listHx835_Procs[i])) {
+					row.ColorBackG=UiTheme.WarningSubtle;//Said above the payment rows.
+				}
 				if(listHx835_Procs[i].ProcNum==0) {
 					row.Cells.Add(new GridCell(""));//ProcNum
 				}
@@ -489,7 +496,7 @@ namespace OpenPmsDental {
 				Hx835_Proc hx835_Proc=(Hx835_Proc)gridProcedureBreakdown.ListGridRows[i].Tag;
 				Hx835_ShortClaimProc hx835_ShortClaimProcMatched;
 				hx835_Proc.TryGetMatchedClaimProc(out hx835_ShortClaimProcMatched,listHx835_ShortClaimProcs,_isSupplementalPay);
-				gridProcedureBreakdown.SetSelected(i,(hx835_ShortClaimProcMatched!=null));
+				gridProcedureBreakdown.SetSelected(i,(hx835_ShortClaimProcMatched!=null && !IsWithoutRow(hx835_Proc)));
 			}
 		}
 
@@ -514,6 +521,7 @@ namespace OpenPmsDental {
 			textInsPayAllowed.Text=insPayAmtAllowed.ToStringNetFx("F");
 			textInsPayAmt.Text=insPayAmt.ToStringNetFx("F");
 			textWriteOff.Text=writeOff.ToStringNetFx("F");
+			UpdateLinesWithoutRow();
 		}
 
 		private List<ClaimProc> GetListClaimProcHypothetical() {

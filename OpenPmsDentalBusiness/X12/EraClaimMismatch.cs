@@ -24,6 +24,11 @@ namespace OpenPmsDentalBusiness {
 			return !CompareDouble.IsEqual(claim.ClaimFee,GetEraClaimFee(claimPaid));
 		}
 
+		///<summary>True when the claim's fee is the one in the window's Claim Fee box, to the cent.</summary>
+		public static bool IsFeeOfClaim(Claim claim,double fee) {
+			return Math.Round((decimal)claim.ClaimFee,2,MidpointRounding.AwayFromZero)==Math.Round((decimal)fee,2,MidpointRounding.AwayFromZero);
+		}
+
 		///<summary>True when the claim's date of service is outside the ERA claim's service date range. A preauthorization whose ERA reports no
 		///date (some payers send 01/01/1900) never mismatches.</summary>
 		public static bool IsDateOfServiceMismatch(Claim claim,Hx835_Claim claimPaid) {

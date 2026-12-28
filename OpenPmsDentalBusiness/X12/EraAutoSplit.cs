@@ -171,8 +171,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The not-received procedure claimprocs of the claim for the given ERA procedure lines, one distinct claimproc per line, matched by
-		///ProcNum first and then by code sent and fee billed (as Hx835_Claim.GetPaymentsForClaimProcs matches). Null when any line has no match.</summary>
-		public static List<ClaimProc> MatchClaimProcs(List<Hx835_Proc> listProcs,List<ClaimProc> listClaimProcs) {
+		///ProcNum first and then by code sent and fee billed (as Hx835_Claim.GetPaymentsForClaimProcs matches). Null when any line has no match. listProcsAll: every line of the ERA claim, when listProcs
+		///are only some; what one of them names by its number is not taken for a line without one.</summary>
+		public static List<ClaimProc> MatchClaimProcs(List<Hx835_Proc> listProcs,List<ClaimProc> listClaimProcs,List<Hx835_Proc> listProcsAll=null) {
 			Meth.NoCheckMiddleTierRole();
 			List<ClaimProc> listCandidates=listClaimProcs.FindAll(x => x.ProcNum!=0 && x.Status==ClaimProcStatus.NotReceived);
 			List<ClaimProc> listMatched=new List<ClaimProc>();
@@ -183,7 +184,8 @@ namespace OpenPmsDentalBusiness {
 					claimProc=listCandidates.FirstOrDefault(x => x.ProcNum==proc.ProcNum && !listMatched.Contains(x));
 				}
 				if(claimProc==null) {
-					claimProc=listCandidates.FirstOrDefault(x => !listMatched.Contains(x) && x.CodeSent==proc.ProcCodeBilled && (decimal)x.FeeBilled==proc.ProcFee);
+					claimProc=listCandidates.FirstOrDefault(x => !listMatched.Contains(x) && x.CodeSent==proc.ProcCodeBilled && (decimal)x.FeeBilled==proc.ProcFee
+						&& !(listProcsAll??listProcs).Any(y => y.ProcNum==x.ProcNum));
 				}
 				if(claimProc==null) {
 					return null;
@@ -279,13 +281,22 @@ namespace OpenPmsDentalBusiness {
 				automationResult.SetAutoSplitSkipReason(claimPaid,skipReason);
 				return claimPaid;
 			}
-			List<ClaimProc> listClaimProcsToSplit=MatchClaimProcs(plan.ListProcsToSplit,listClaimProcsForClaim);
+			List<ClaimProc> listClaimProcsToSplit=MatchClaimProcs(plan.ListProcsToSplit,listClaimProcsForClaim,claimPaid.ListProcs);
 			if(listClaimProcsToSplit==null) {
 				automationResult.SetAutoSplitSkipReason(claimPaid,
 					Lans.g("X835","Auto split was not possible: a procedure that carries a listed code could not be matched to a procedure on the claim."));
 				return claimPaid;
 			}
 			List<ClaimProc> listClaimProcsRemaining=listClaimProcsForClaim.FindAll(x => !listClaimProcsToSplit.Contains(x));
+			//A line without our procedure number is matched by code and fee. When a procedure that would stay on the claim fits it as well, the wrong one of the two could be moved and the other one paid.
+			List<Hx835_Proc> listProcsToSplitByCode=plan.ListProcsToSplit.FindAll(x => !listClaimProcsForClaim.Any(y => y.ProcNum==x.ProcNum));
+			if(listClaimProcsRemaining.Any(x => x.ProcNum!=0 && !claimPaid.ListProcs.Any(y => y.ProcNum==x.ProcNum)
+				&& listProcsToSplitByCode.Any(y => y.ProcCodeBilled==x.CodeSent && y.ProcFee==(decimal)x.FeeBilled)))
+			{
+				automationResult.SetAutoSplitSkipReason(claimPaid,
+					Lans.g("X835","Auto split was not possible: two procedures have the same code and fee, and the ERA doesn't say which of them carries the listed code."));
+				return claimPaid;
+			}
 			Hx835_Claim claimPaidRemaining=GetRemainingClaim(claimPaid,plan.ListProcsToSplit);
 			if(!DoAllProcsMatch(claimPaidRemaining,listClaimProcsRemaining)) {
 				automationResult.SetAutoSplitSkipReason(claimPaid,

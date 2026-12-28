@@ -82,7 +82,7 @@ namespace OpenPmsDental {
 
 		///<summary>Builds the context menu for the Claims grid.</summary>
 		private void BuildContextMenuGridClaims() {
-			gridClaims.FuncGetCellToolTip=(gridRow,idxCol) => idxCol==0 && gridRow.Cells[0].Text=="" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? EraUnlinkedPayments.GetToolTipNotEntered() : "";//Recd
+			gridClaims.FuncGetCellToolTip=(gridRow,idxCol) => idxCol==0 && gridRow.Cells[0].Text=="" && ((ClaimRowData)gridRow.Tag).MayBeProcessed ? ((ClaimRowData)gridRow.Tag).ToolTipNotEntered : "";//Recd
 			List<ToolStripItem> listMenuItems=new List<ToolStripItem>();
 			listMenuItems.Add(new ToolStripMenuItem(Lan.g(this,"Go to Account"),null,new EventHandler(MenuItemGoToAccount_Click)));
 			listMenuItems.Add(new ToolStripMenuItem(Lan.g(this,"Process Unsent Claims of the Next Insurance"),null,new EventHandler(MenuItemProcessSecondaryClaims_Click)));
@@ -460,6 +460,8 @@ namespace OpenPmsDental {
 				}
 				row.Cells.Add(stringCarcHold);
 				row.Tag=new ClaimRowData(hx835_Claim,isClaimPaidProcessed || hx835_Claim.MayBeProcessed(listShortClaimProcs,listEtrans835Attaches),shortClaim,listHx835_ShortClaimProcsForUnsentClaims);
+				decimal amountMissing=isClaimPaidProcessed ? 0 : EraAmountMissing.Get(hx835_Claim,listShortClaimProcs,listEtrans835Attaches);
+				((ClaimRowData)row.Tag).ToolTipNotEntered=amountMissing>0 ? EraAmountMissing.GetText(amountMissing) : EraUnlinkedPayments.GetToolTipNotEntered();
 				gridClaims.ListGridRows.Add(row);
 			}
 			#endregion Fill rows
@@ -655,6 +657,7 @@ namespace OpenPmsDental {
 			public Hx835_Claim Hx835_Claim_;
 			///<summary>Hx835_Claim.MayBeProcessed. A payment in the claim is enough for the next insurance's claims, also when this ERA is not shown as entered.</summary>
 			public bool MayBeProcessed;
+			public string ToolTipNotEntered="";
 			public List<Hx835_ShortClaimProc> ListHx835_ShortClaimProcsForUnsentClaims=new List<Hx835_ShortClaimProc>();
 			public Hx835_ShortClaim Hx835_ShortClaim_;
 
