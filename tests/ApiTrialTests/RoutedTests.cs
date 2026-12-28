@@ -19,6 +19,8 @@ namespace ApiTrialTests {
 		public const string VARIABLE_ACTION="OPMS_API_TRIAL_ACTION";
 		///<summary>How long the actions of one area may take; 60 minutes when it is not set. Each call to a side's process has its own limit (SideProcess).</summary>
 		public const string VARIABLE_MINUTES="OPMS_API_TRIAL_MINUTES";
+		///<summary>How often each pair of two people at once runs; once when it is not set.</summary>
+		public const string VARIABLE_ROUNDS="OPMS_API_TRIAL_ROUNDS";
 		///<summary>A user of the start (TrialUser.All) who does everything.</summary>
 		public const string VARIABLE_USER="OPMS_API_TRIAL_USER";
 		///<summary>1: a run of refusals (RefusalRun) instead, as VARIABLE_USER, trial.allbutnamed when it is not set.</summary>
@@ -55,6 +57,7 @@ namespace ApiTrialTests {
 			}
 			trialRun.Limit=dateTimeLimit;
 			trialRun.Words=Environment.GetEnvironmentVariable(VARIABLE_ACTION)??"";
+			trialRun.Rounds=int.TryParse(Environment.GetEnvironmentVariable(VARIABLE_ROUNDS),out int rounds) ? Math.Max(1,rounds) : 1;
 			trialRun.UserAsked=Environment.GetEnvironmentVariable(VARIABLE_USER)??"";
 			trialRun.RunArea();
 			TestContext.WriteLine(trialRun.Result.ToString());

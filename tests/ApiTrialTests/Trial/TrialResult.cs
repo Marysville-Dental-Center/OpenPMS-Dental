@@ -159,6 +159,17 @@ namespace ApiTrialTests {
 		private bool IsClosedToUser => User!="" && Actions.Any(x => x.SkippedBecause=="" && x.ChangesNothingBecause==NOT_ALLOWED) && Actions.All(x => x.SkippedBecause!="" || x.ChangesNothingBecause==NOT_ALLOWED || x.Requests.Count>0
 			|| x.Said.Any(y => y.Contains("Not authorized",StringComparison.Ordinal)));
 
+		///<summary>Two people at once, several times: what was refused in how many answers, and which rounds differ.</summary>
+		private IEnumerable<string> GetRounds() {
+			foreach(IGrouping<string,ActionResult> grouping in Actions.Where(x => x.Name.Contains(" [round ",StringComparison.Ordinal)).GroupBy(x => x.ActionName)) {
+				List<ActionResult> listDifferent=grouping.Where(x => x.GetUnexplained().Count>0).ToList();
+				yield return "  ROUNDS "+grouping.Key+": "+grouping.Count()+", with a difference that nothing explains "+listDifferent.Count
+					+(listDifferent.Count==0 ? "" : " ("+string.Join(", ",listDifferent.Select(x => x.Name.Substring(x.Name.LastIndexOf(' ')+1).TrimEnd(']')))+")")+"; answers but success: "
+					+string.Join(", ",grouping.SelectMany(x => x.Requests).Select(x => x.Split(' ')).Where(x => x.Length>1 && !x[1].StartsWith("2",StringComparison.Ordinal))
+						.GroupBy(x => x[0]+" "+x[1]).OrderBy(x => x.Key,StringComparer.Ordinal).Select(x => x.Key+" x "+x.Count()));
+			}
+		}
+
 		public override string ToString() {
 			List<string> listNotTouched=GetTablesNotTouched();
 			List<string> listNotCalled=GetOperationsNotCalled();
@@ -167,7 +178,7 @@ namespace ApiTrialTests {
 					+"; tables of the area not touched "+listNotTouched.Count+(listNotTouched.Count==0 ? "" : ": "+string.Join(", ",listNotTouched)) })
 				.Concat(GetCounts()).Concat(GetCountOfNothing()).Concat(GetCountOfDifferent()).Concat(GetCountOfPrivate()).Concat(new[] { "  Started: "+string.Join("; ",Starts) }).Concat(OperationIds.Count==0 ? Array.Empty<string>() : new[] { "  Operations called: "+string.Join(", ",OperationIds) })
 				.Concat(listNotCalled.Count==0 ? Array.Empty<string>() : new[] { "  Operations of the area not called yet "+listNotCalled.Count+": "+string.Join(", ",listNotCalled) })
-				.Concat(GetDefaultsNotChecked()).Concat(GetEmptyForms()).Concat(Problems.Select(x => "  PROBLEM "+x)).Concat(Actions.Select(x => "  "+x)));
+				.Concat(GetRounds()).Concat(GetDefaultsNotChecked()).Concat(GetEmptyForms()).Concat(Problems.Select(x => "  PROBLEM "+x)).Concat(Actions.Select(x => "  "+x)));
 		}
 
 		///<summary>Routed: the area's tables whose class starts with a value (docs/specs/api-class-defaults.tsv) and in which no action has made a row yet.</summary>

@@ -105,6 +105,9 @@ namespace ApiTrialTests {
 			if(Application.OpenForms.Cast<Form>().Any(x => x.Modal && x.Visible && !x.IsDisposed && IsProgress(x))) {
 				return;//the window behind it is not ready: one that fills its grid as it opens has no rows yet, on one side longer than on the other
 			}
+			if(form is OpenPmsDental.FormEmailInbox && form.Cursor==Cursors.WaitCursor) {
+				return;//it shows itself before it has read its messages
+			}
 			if(!_hashSetSeen.Add(form)) {
 				_countCloses=form==_formClosing ? _countCloses+1 : 1;
 				_formClosing=form;

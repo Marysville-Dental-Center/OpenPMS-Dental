@@ -43,8 +43,9 @@ namespace ApiTrialTests {
 			return JsonSerializer.Deserialize<ActAnswer>(Call(SideHost.ACT,area,name))!;
 		}
 
-		public ActAnswer Race(string command,string area,string name,string keys) {
-			return JsonSerializer.Deserialize<ActAnswer>(Call(command,area,name,keys))!;
+		///<summary>meeting: a name that both of the two get, so that their first saves go out at the same moment; "" for as it comes.</summary>
+		public ActAnswer Race(string command,string area,string name,string keys,string meeting="") {
+			return JsonSerializer.Deserialize<ActAnswer>(Call(command,area,name,keys,meeting))!;
 		}
 	}
 }

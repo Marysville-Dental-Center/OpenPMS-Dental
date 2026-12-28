@@ -128,6 +128,7 @@ namespace ApiTrialTests {
 				case RACE_FIRST:
 				case RACE_SECOND:
 				case RACE_SAY:
+					_requestRecorder?.MeetTheOther(args.Length>3 ? args[3] : "",command==RACE_FIRST);
 					return JsonSerializer.Serialize(Race(command,Actions.ActionLists.FindRace(args[0],args[1]),args[2]));
 				default:
 					throw new ArgumentException("Unknown command "+command);

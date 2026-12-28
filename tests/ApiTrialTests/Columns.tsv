@@ -54,6 +54,7 @@ eobattach	FileName	FileName			each side names its files itself; FileComparer com
 ehramendment	FileName	FileName			each side names its files itself; FileComparer compares the file
 claimattach	ActualFileName	FileName			each side names its files itself; FileComparer compares the file
 emailattach	ActualFileName	FileName			each side names its files itself; FileComparer compares the file
+emailmessage	MsgDateTime	Time			when it was sent or stored
 patient	ImageFolder	Text		patient	the folder's name ends with the patient's number
 orthoplanlink	FKey	Reference	LinkType=0	orthoschedule	OrthoPlanLinkType.OrthoSchedule
 orthoplanlink	FKey	Reference	LinkType=1	payplan	OrthoPlanLinkType.InsPayPlan

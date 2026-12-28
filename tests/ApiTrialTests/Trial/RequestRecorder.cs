@@ -41,6 +41,8 @@ namespace ApiTrialTests {
 		///<summary>Of the requests that another person signed: they are sent again before that person's session is closed (SendSignedAgain).</summary>
 		private readonly List<string> _listProblemsSigned=new List<string>();
 		private string _refusal="";
+		private string _nameMeeting="";
+		private bool _isFirstOfMeeting;
 		private IEnumerable<string>? _authorizationLast;
 		///<summary>False between two actions: a sign-in's requests are no action's.</summary>
 		public bool IsRecording { get; set; }=true;
@@ -125,6 +127,7 @@ namespace ApiTrialTests {
 			Exchange exchange=Read(httpRequestMessage);
 			SendRefused(exchange);
 			SendSignedAgain(exchange);
+			WaitForTheOther(exchange);
 			return Keep(exchange,SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
 		}
 
@@ -132,8 +135,37 @@ namespace ApiTrialTests {
 			Exchange exchange=Read(httpRequestMessage);
 			SendRefused(exchange);
 			SendSignedAgain(exchange);
+			WaitForTheOther(exchange);
 			return Keep(exchange,SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
 		}
+
+		///<summary>Two people at once (TrialRun.Rounds): the first save of each goes out in the same moment. name: the same for both; "" for as it comes. isFirst: which of the two this one is.</summary>
+		public void MeetTheOther(string name,bool isFirst) {
+			_nameMeeting=name;
+			_isFirstOfMeeting=isFirst;
+		}
+
+		///<summary>For a few seconds only: the other one may have been told in its window that it cannot save.</summary>
+		private void WaitForTheOther(Exchange exchange) {
+			if(_nameMeeting=="" || !exchange.Has(HEADER_IDEMPOTENCY_KEY) && !exchange.Has(HEADER_IF_MATCH)) {
+				return;
+			}
+			string operationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath);
+			if(_dictOperationsBeside.ContainsKey(operationId) || _arrayOperationsOfSessions.Contains(operationId)) {
+				return;
+			}
+			using EventWaitHandle eventMine=new EventWaitHandle(false,EventResetMode.ManualReset,_nameMeeting+(_isFirstOfMeeting ? "-1" : "-2"));
+			using EventWaitHandle eventOther=new EventWaitHandle(false,EventResetMode.ManualReset,_nameMeeting+(_isFirstOfMeeting ? "-2" : "-1"));
+			_nameMeeting="";
+			eventMine.Set();
+			HasMet=eventOther.WaitOne(TimeSpan.FromSeconds(8));
+			if(HasMet) {
+				Thread.Sleep(20);//the other one has not left its own wait yet, and closes the last handle with it
+			}
+		}
+
+		///<summary>Whether both sent their first save at the same moment.</summary>
+		public bool HasMet { get; private set; }
 
 		private Exchange Read(HttpRequestMessage httpRequestMessage) {
 			lock(_lock) {

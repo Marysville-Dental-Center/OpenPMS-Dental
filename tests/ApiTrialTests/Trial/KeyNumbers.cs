@@ -36,10 +36,10 @@ namespace ApiTrialTests {
 			return index<0 ? "" : "ALTER TABLE `"+table+"` AUTO_INCREMENT="+(FIRST_A+index*STEP_A).ToString(CultureInfo.InvariantCulture);
 		}
 
-		///<summary>By name.</summary>
+		///<summary>By name. And emailtemplate: the start has none, and old attachments that name the number 1, which A's first new template would have.</summary>
 		private static readonly Lazy<List<string>> _listTablesShared=new Lazy<List<string>>(() => {
 			List<string> listTables=Tsv.Read(RepoFile.Find("tests","ApiTrialTests","Columns.tsv"),6).Where(x => x[2]==nameof(ColumnKind.Reference) && x[4].Contains(','))
-				.SelectMany(x => x[4].Split(',')).Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
+				.SelectMany(x => x[4].Split(',')).Append("emailtemplate").Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
 			if(FIRST_A+listTables.Count*STEP_A>FIRST) {
 				throw new InvalidOperationException("Too many tables share a column of keys: "+listTables.Count.ToString(CultureInfo.InvariantCulture));
 			}

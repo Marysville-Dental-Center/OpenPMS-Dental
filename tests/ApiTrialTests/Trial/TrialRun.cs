@@ -214,8 +214,10 @@ namespace ApiTrialTests {
 			}
 			Finish(isEverythingCompared:true);
 			foreach(TrialRace trialRace in actionList.Races.Where(x => IsAskedFor(x.Name) && !namesExcept.Contains(x.Name) && !IsOverLimit(x.Name))) {
-				Run(trialRace);
-				Result.Write();
+				for(_round=1;_round<=Rounds && !(_round>1 && DateTime.Now>Limit);_round++) {
+					Run(trialRace);
+					Result.Write();
+				}
 			}
 		}
 
@@ -595,14 +597,23 @@ namespace ApiTrialTests {
 		///did: the same rows, and the same said afterwards. Direct against direct they run one after the other on both sides: the program itself promises nothing for two at once.
 		///</summary>
 		public ActionResult Run(TrialRace trialRace) {
-			return RunGuarded(trialRace.Name,trialRace.Name,() => RunOnce(trialRace));
+			return RunGuarded(trialRace.Name,GetNameOfRound(trialRace),() => RunOnce(trialRace));
+		}
+
+		///<summary>How often each pair of two people runs (RoutedTests.VARIABLE_ROUNDS): one race is one chance. In every second round the first save of each of the two goes out at the same
+		///moment; in the others they start together, one of them a little later each time.</summary>
+		public int Rounds { get; set; }=1;
+		private int _round=1;
+
+		private string GetNameOfRound(TrialRace trialRace) {
+			return trialRace.Name+(Rounds==1 ? "" : " [round "+_round.ToString(CultureInfo.InvariantCulture)+"]");
 		}
 
 		private ActionResult RunOnce(TrialRace trialRace) {
 			WaitForMidnight();
 			Stopwatch stopwatch=Stopwatch.StartNew();
 			LookForLateRows();
-			ActionResult actionResult=new ActionResult { ActionName=trialRace.Name,Name=trialRace.Name };
+			ActionResult actionResult=new ActionResult { ActionName=trialRace.Name,Name=GetNameOfRound(trialRace) };
 			Result.Actions.Add(actionResult);
 			if(UserAsked!="" && trialRace.User==TrialUser.Administrator && trialRace.Permission==EnumPermType.None) {
 				actionResult.SkippedBecause="only an administrator does it, and the action does not say what the window asks";
@@ -680,11 +691,19 @@ namespace ApiTrialTests {
 		private SideResult RunAtOnce(TrialRace trialRace) {
 			_sideProcessOther??=MakeSideProcessB();
 			_sideProcessOther.Call(SideHost.SIGN_IN,UserAsked!="" ? UserAsked : trialRace.User);
+			string meeting=Rounds>1 && _round%2==0 ? "ApiTrial-"+Guid.NewGuid().ToString("N") : "";
+			int waitMs=Rounds==1 || meeting!="" ? 0 : ((_round/2)%7-3)*120;//below 0: the second one is the first to start
 			return RunRace(trialRace,_sideProcessB!,_databaseWatcherB!,keys => {
 				List<string> listFirst=new List<string>();
 				List<string> listSecond=new List<string>();
-				Action actionFirst=() => listFirst=NoteRequests(_sideProcessB!.Race(SideHost.RACE_FIRST,Result.Area,trialRace.Name,keys)).Said;
-				Action actionSecond=() => listSecond=NoteRequests(_sideProcessOther!.Race(SideHost.RACE_SECOND,Result.Area,trialRace.Name,keys)).Said;
+				Action actionFirst=() => {
+					Thread.Sleep(Math.Max(0,-waitMs));
+					listFirst=NoteRequests(_sideProcessB!.Race(SideHost.RACE_FIRST,Result.Area,trialRace.Name,keys,meeting)).Said;
+				};
+				Action actionSecond=() => {
+					Thread.Sleep(Math.Max(0,waitMs));
+					listSecond=NoteRequests(_sideProcessOther!.Race(SideHost.RACE_SECOND,Result.Area,trialRace.Name,keys,meeting)).Said;
+				};
 				if(_trialPair.IsRouted) {
 					Both(actionFirst,actionSecond);
 				}

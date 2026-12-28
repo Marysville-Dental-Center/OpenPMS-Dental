@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
@@ -20,6 +21,22 @@ namespace ApiTrialTests.Actions {
 		private const int COLUMN_SUBJECT=1;
 
 		public static readonly TrialAction[] Actions=new[] {
+			//The API says itself whose mailboxes are shown to whoever asks (searchEmailMessages), and the window works it out: both must have the same, in the same order.
+			new TrialAction("The mailboxes that the inbox offers",ArrangeMailboxes,x => {
+				List<long> listWindow=new List<long>();
+				InInbox(x,form => listWindow=Get<OpenPmsDental.UI.ComboBox>(form,"comboEmailAddress").Items.GetAll<EmailAddress>().Select(y => y.EmailAddressNum).ToList());
+				x.Say("The window",NameMailboxes(x,listWindow));
+				if(!ApiRouting.IsRouted(ApiArea.Email)) {
+					x.Say("Who is asked",NameMailboxes(x,listWindow));
+					return;
+				}
+				try {
+					x.Say("Who is asked",NameMailboxes(x,ApiConnection.GetSession().Send<EmailMessageSearchResult>(new ApiCall(ApiOperations.SearchEmailMessages) { Body=new EmailMessageSearch() }).Value!.EmailAddressNums));
+				}
+				catch(ApiException ex) {
+					x.Say("Who is asked",ex.Status+" "+ex.Code);
+				}
+			}) { ChangesNothing="it only reads" },
 			#region Read and unread
 			new TrialAction("A new message is shown with a click",ArrangeUnread,x => InInbox(x,form => Click(x,form,"first"),"first")),
 			new TrialAction("A new message is opened with a double click",ArrangeUnread,x => InInbox(x,form => {
@@ -80,8 +97,6 @@ namespace ApiTrialTests.Actions {
 				SayStored(x,"patients");
 				SayStored(x,"nobodys");
 			}) { Permission=EnumPermType.EmailMessageDelete },
-			new TrialAction("Delete of a message of nobody by who may not",ArrangeMixed,x => InInbox(x,form => Press(form,"butDelete_Click"),"nobodys"))
-				{ User=TrialUser.NoPermission,ChangesNothing="the window refuses it" },
 			new TrialAction("Delete in the inbox is not confirmed",ArrangeMixed,x => {
 				x.Answers["Permanently delete or hide"]=DialogResult.Cancel;
 				InInbox(x,form => Press(form,"butDelete_Click"),"patients","nobodys");
@@ -115,7 +130,11 @@ namespace ApiTrialTests.Actions {
 				}
 			}) { Permission=EnumPermType.Setup,User=TrialUser.Administrator },
 			#endregion New mail
-		}.Select(TrialAction.In(EnumPermType.ManageModule)).ToArray();
+		}.Select(TrialAction.In(EnumPermType.ManageModule)).Concat(new[] {
+			//The window asks for no right of its own, so this user can open it here, though not from the main window.
+			new TrialAction("Delete of a message of nobody by who may not",ArrangeMixed,x => InInbox(x,form => Press(form,"butDelete_Click"),"nobodys"))
+				{ User=TrialUser.NoPermission,ChangesNothing="the window refuses it" },
+		}).ToArray();
 
 		public static readonly TrialRace[] Races=new[] {
 			new TrialRace("Two give one message to different patients",x => {
@@ -134,6 +153,27 @@ namespace ApiTrialTests.Actions {
 		};
 
 		#region Rows
+		///<summary>One of each kind that the window tells apart: the user's own, another user's, the one of the clinic that the limited user has, that of another clinic, and two that are nobody's.
+		///The practice's own is there already.</summary>
+		private static void ArrangeMailboxes(TrialContext trialContext) {
+			ArrangePatient(trialContext);
+			Clinic clinicOwn=Clinics.GetForUserod(Security.CurUser).OrderBy(x => x.ClinicNum).First();
+			Clinic clinicOther=Clinics.GetDeepCopy().OrderBy(x => x.ClinicNum).Last(x => x.ClinicNum!=clinicOwn.ClinicNum);
+			foreach(string name in new[] { "nobody's","another clinic's","own clinic's","another user's","second of nobody" }) {
+				trialContext.Keys[name]=OpenPmsDentalBusiness.Crud.EmailAddressCrud.Insert(new EmailAddress { EmailUsername=name.Replace("'","").Replace(' ','.')+"@example.com",SMTPserver="",EmailPassword="",
+					SenderAddress="",Pop3ServerIncoming="",AccessToken="",RefreshToken="",QueryString="",UserNum=name=="another user's" ? Userods.GetFirstOrDefault(x => x.UserNum!=Security.CurUser.UserNum).UserNum : 0 });
+			}
+			DataCore.NonQ("UPDATE clinic SET EmailAddressNum="+POut.Long(trialContext.Keys["own clinic's"])+" WHERE ClinicNum="+POut.Long(clinicOwn.ClinicNum));
+			DataCore.NonQ("UPDATE clinic SET EmailAddressNum="+POut.Long(trialContext.Keys["another clinic's"])+" WHERE ClinicNum="+POut.Long(clinicOther.ClinicNum));
+			trialContext.Keys["the user's own"]=GetMailbox().EmailAddressNum;
+			trialContext.Keys["the practice's"]=GetSender().EmailAddressNum;
+			Clinics.RefreshCache();
+		}
+
+		private static string NameMailboxes(TrialContext trialContext,List<long> listEmailAddressNums) {
+			return string.Join(", ",listEmailAddressNums.Select(x => trialContext.Keys.Where(y => y.Key!="patient" && y.Value==x).Select(y => y.Key).FirstOrDefault()??"another one"));
+		}
+
 		private static void ArrangeReceived(TrialContext trialContext,EmailSentOrReceived emailSentOrReceived) {
 			ArrangePatient(trialContext);
 			AddMessage(trialContext,"first",emailSentOrReceived);

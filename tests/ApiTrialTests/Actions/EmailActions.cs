@@ -24,7 +24,7 @@ namespace ApiTrialTests.Actions {
 			List<TrialAction> listActions=new List<TrialAction>();
 			foreach((string outcome,string to) in _arrayOutcomes) {
 				listActions.Add(new TrialAction("A new message "+outcome,ArrangePatient,x => {
-					InMessage(x,NewMessage(x,to),form => Press(form,"butSend_Click"));
+					InMessage(x,NewMessage(x,to),form => Send(form));
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend });
 				listActions.Add(new TrialAction("A draft that is sent "+outcome,x => {
@@ -34,7 +34,7 @@ namespace ApiTrialTests.Actions {
 					InStored(x,"draft",form => {
 						TypeInMessage(form,"textToAddress",to);
 						TypeInMessage(form,"textSubject","Changed before it was sent");
-						Press(form,"butSend_Click");
+						Send(form);
 					});
 					SayMessages(x);
 					SayStored(x,"draft");
@@ -44,16 +44,19 @@ namespace ApiTrialTests.Actions {
 					emailMessage.CcAddress=TrialMail.TAKEN_TOO;
 					emailMessage.Attachments.Add(NewAttach());
 					emailMessage.Attachments.Add(NewAttach("Übersicht 2.pdf"));
-					InMessage(x,emailMessage,form => Press(form,"butSend_Click"));
+					InMessage(x,emailMessage,form => Send(form));
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend });
 				listActions.Add(new TrialAction("A reply "+outcome,x => {
 					ArrangePatient(x);
-					AddMessage(x,"question",EmailSentOrReceived.Read,actionChange:y => y.FromAddress=to);
+					AddMessage(x,"question",EmailSentOrReceived.Read,actionChange:y => {
+						y.FromAddress=to;
+						y.RecipientAddress=GetSender().EmailUsername;//the reply goes out from the address that got the message
+					});
 				},x => {
 					InMessage(x,EmailMessages.CreateReply(EmailMessages.GetOne(x.Keys["question"]),GetSender()),form => {
 						TypeInMessage(form,"textBodyText","Yes, please come at nine.");
-						Press(form,"butSend_Click");
+						Send(form);
 					});
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend });
@@ -66,32 +69,32 @@ namespace ApiTrialTests.Actions {
 				#region Send again
 				new TrialAction("After a refusal the text is changed and the message is sent again",ArrangePatient,x => {
 					InMessage(x,NewMessage(x,TrialMail.REFUSED),form => {
-						Press(form,"butSend_Click");
+						Send(form);
 						SayMessages(x);
 						TypeInMessage(form,"textToAddress",TrialMail.TAKEN);
 						TypeInMessage(form,"textBodyText",TEXT_LATER);
-						Press(form,"butSend_Click");
+						Send(form);
 					});
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				new TrialAction("A message that is refused twice stays one message",ArrangePatient,x => {
 					InMessage(x,NewMessage(x,TrialMail.REFUSED),form => {
-						Press(form,"butSend_Click");
-						Press(form,"butSend_Click");
+						Send(form);
+						Send(form);
 					});
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				new TrialAction("A message in doubt is sent again to another address",ArrangePatient,x => {
 					InMessage(x,NewMessage(x,TrialMail.IN_DOUBT),form => {
-						Press(form,"butSend_Click");
+						Send(form);
 						TypeInMessage(form,"textToAddress",TrialMail.TAKEN);
-						Press(form,"butSend_Click");
+						Send(form);
 					});
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				new TrialAction("After a refusal the changed message is saved",ArrangePatient,x => {
 					InMessage(x,NewMessage(x,TrialMail.REFUSED),form => {
-						Press(form,"butSend_Click");
+						Send(form);
 						TypeInMessage(form,"textBodyText",TEXT_LATER);
 						Press(form,"butSave_Click");
 					});
@@ -101,7 +104,7 @@ namespace ApiTrialTests.Actions {
 
 				#region What is sent
 				new TrialAction("A message to two, of whom one is refused",ArrangePatient,x => {
-					InMessage(x,NewMessage(x,TrialMail.TAKEN+"; "+TrialMail.REFUSED),form => Press(form,"butSend_Click"));
+					InMessage(x,NewMessage(x,TrialMail.TAKEN+"; "+TrialMail.REFUSED),form => Send(form));
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				new TrialAction("A message with a hidden copy and letters that are not ASCII",ArrangePatient,x => {
@@ -109,7 +112,7 @@ namespace ApiTrialTests.Actions {
 					emailMessage.BccAddress=TrialMail.TAKEN_TOO;
 					emailMessage.Subject="Señor Müller: 10 € and a very long subject, longer than one line of a header may be, so that it has to be folded";
 					emailMessage.BodyText="Größe, señal, 日本.\r\n.\r\n.a line that begins with a full stop\r\n"+new string('x',1200)+"\r\n";
-					InMessage(x,emailMessage,form => Press(form,"butSend_Click"));
+					InMessage(x,emailMessage,form => Send(form));
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				new TrialAction("A message with the program's own marks for bold is sent as HTML",ArrangePatient,x => {
@@ -129,11 +132,11 @@ namespace ApiTrialTests.Actions {
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				new TrialAction("A message without a recipient is not sent",ArrangePatient,x => {
-					InMessage(x,NewMessage(x,""),form => Press(form,"butSend_Click"));
+					InMessage(x,NewMessage(x,""),form => Send(form));
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend,ChangesNothing="the window asks for a recipient" },
 				new TrialAction("A message to something that is no address",ArrangePatient,x => {
-					InMessage(x,NewMessage(x,"Robin Example"),form => Press(form,"butSend_Click"));
+					InMessage(x,NewMessage(x,"Robin Example"),form => Send(form));
 					SayMessages(x);
 				}) { Permission=EnumPermType.EmailSend },
 				#endregion What is sent
@@ -233,16 +236,16 @@ namespace ApiTrialTests.Actions {
 		}
 
 		public static readonly TrialRace[] Races=new[] {
-			new TrialRace("Two send one draft",ArrangeDraft,x => InStored(x,"draft",form => Press(form,"butSend_Click")),x => InStored(x,"draft",form => Press(form,"butSend_Click")),SayMessages)
+			new TrialRace("Two send one draft",ArrangeDraft,x => InStored(x,"draft",form => Send(form)),x => InStored(x,"draft",form => Send(form)),SayMessages)
 				{ Permission=EnumPermType.EmailSend },
 			new TrialRace("One changes a draft while another sends it",ArrangeDraft,x => InStored(x,"draft",form => {
 				TypeInMessage(form,"textSubject","Changed by the other one");
 				Press(form,"butSave_Click");
-			}),x => InStored(x,"draft",form => Press(form,"butSend_Click")),x => {
+			}),x => InStored(x,"draft",form => Send(form)),x => {
 				SayMessages(x);
 				SayStored(x,"draft");
 			}) { Permission=EnumPermType.EmailSend },
-			new TrialRace("One deletes a draft while another sends it",ArrangeDraft,x => InStored(x,"draft",form => Press(form,"butDelete_Click")),x => InStored(x,"draft",form => Press(form,"butSend_Click")),x => {
+			new TrialRace("One deletes a draft while another sends it",ArrangeDraft,x => InStored(x,"draft",form => Press(form,"butDelete_Click")),x => InStored(x,"draft",form => Send(form)),x => {
 				SayMessages(x);
 				SayStored(x,"draft");
 			}) { Permission=EnumPermType.EmailSend },

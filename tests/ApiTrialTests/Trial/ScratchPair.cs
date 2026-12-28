@@ -99,7 +99,7 @@ namespace ApiTrialTests {
 		///<summary>As the kit does: the practice's own e-mail address, with the stand-in as its servers.</summary>
 		private void AddMailAddress(MySqlConnection mySqlConnection) {
 			Execute(mySqlConnection,"INSERT INTO emailaddress (SMTPserver,EmailUsername,EmailPassword,ServerPort,UseSSL,SenderAddress,Pop3ServerIncoming,ServerPortIncoming,UserNum,AccessToken,RefreshToken,"
-				+"DownloadInbox,QueryString,AuthenticationType) VALUES ('"+TrialMail.HOST+"','office@example.com','',"+_mailStandIn.PortSmtp+",0,'','"+TrialMail.HOST+"',"+_mailStandIn.PortPop3
+				+"DownloadInbox,QueryString,AuthenticationType) VALUES ('"+TrialMail.HOST+"','office@example.com','',"+_mailStandIn.PortSmtp+",0,'office@example.com','"+TrialMail.HOST+"',"+_mailStandIn.PortPop3
 				+",0,'','',0,'',0);UPDATE preference SET ValueString=LAST_INSERT_ID() WHERE PrefName='EmailDefaultAddressNum'");
 		}
 

@@ -93,8 +93,20 @@ namespace ApiTrialTests.Actions {
 		}
 
 		public static void InStored(TrialContext trialContext,string name,Action<Form> action,bool isDeleteAllowed=true) {
-			EmailMessage emailMessage=EmailMessages.GetOne(trialContext.Keys[name]);
+			EmailMessage? emailMessage=EmailMessages.GetOne(trialContext.Keys[name]);
+			if(emailMessage==null) {
+				trialContext.Say("Not opened",name+" is gone");
+				return;
+			}
 			InMessage(trialContext,emailMessage,action,EmailMessages.IsReceived(emailMessage.SentOrReceived) ? GetMailbox() : GetSender(),isDeleteAllowed);
+		}
+
+		///<summary>Send is in the window's toolbar, which a message that was sent or received does not have.</summary>
+		public static void Send(Form form) {
+			if(!Get<Control>(form,"toolBarSend").Visible) {
+				throw new ControlIsOffException("Send is not in "+form.GetType().Name);
+			}
+			Press(form,"butSend_Click");
 		}
 
 		///<summary>Types into the message of the window: textToAddress, textSubject, textBodyText.</summary>
