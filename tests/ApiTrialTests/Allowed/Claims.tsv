@@ -85,3 +85,8 @@ Resend as a replacement, by somebody who may not change it any more	Added	etrans
 Resend as a replacement, by somebody who may not change it any more	Added	etransmessagetext			MessageText=ISA*	CLAIMS 19
 Resend as a replacement, by somebody who may not change it any more	Said	said	7	File claims41.txt: *:B:1*	File claims41.txt: *:B:7*~REF*F8*EXAMPLEORIGINAL~*	CLAIMS 19
 Resend as a replacement, by somebody who may not change it any more	Said	said	8	File claims41.txt: *:B:1*	File claims41.txt: *:B:7*~REF*F8*EXAMPLEORIGINAL~*	CLAIMS 19
+Two people save the same claim	Said	said		Neither order of the two gives*		CLAIMS 1
+Two people save the same claim	Said	said	1	*Closed with: OK; Closed with: OK*Kept: 2 of the two changes*Written: lines PatientEdit 1, ClaimEdit 3; signals 0*	*Closed with: Cancel; Closed with: OK*Kept: 1 of the two changes*Message [OK]: This item was changed on another computer. Close it and open it again to see the change.*Written: lines PatientEdit 1, ClaimEdit 2; signals 0*	CLAIMS 1
+Two people save the same claim	Value	claim	RefNumString	Second		CLAIMS 1
+Two people save the same claim	Value	claim	ClaimNote	First		CLAIMS 1
+Two people save the same claim	Added	securitylog		PermType=150,*LogText=Claim saved for patient*		CLAIMS 1

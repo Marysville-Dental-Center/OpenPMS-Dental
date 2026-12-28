@@ -247,7 +247,11 @@ namespace ApiTrialTests.Actions {
 		public static readonly TrialRace[] Races=new[] {
 			new TrialRace("Two people make a claim for the same work",x => ArrangeWork(x),NewClaim,NewClaim,SayAfter) { Permission=EnumPermType.ClaimView },
 			new TrialRace("One receives a claim, the other deletes it",ArrangeSent,x => ClaimsPaymentsActions.PayByProcedure(x),x => Edit(x,form => { },"butDelete_Click"),SayAfter) { Permission=EnumPermType.ClaimView },
-			new TrialRace("Two people save the same claim",ArrangeClaim,x => Edit(x,form => Type(form,"textNote","First")),x => Edit(x,form => Type(form,"textRefNum","Second")),SayAfter) { Permission=EnumPermType.ClaimView },
+			new TrialRace("Two people save the same claim",ArrangeClaim,x => Edit(x,form => Type(form,"textNote","First")),x => Edit(x,form => Type(form,"textRefNum","Second")),x => {
+				Claim claim=Claims.GetClaim(x.Keys["claim"]);//whoever is refused is told so, and nobody's change is lost without a word
+				x.Say("Kept",(claim.ClaimNote=="First" ? 1 : 0)+(claim.RefNumString=="Second" ? 1 : 0)+" of the two changes");
+				SayAfter(x);
+			}) { Permission=EnumPermType.ClaimView },
 			new TrialRace("Two people split the same claim",ArrangeClaim,Split,Split,SayAfter) { Permission=EnumPermType.ClaimView },
 			new TrialRace("An estimate is overridden while a change of the plan makes the estimates again",ArrangeClaim,x => EditRow(x,form => {
 				Type(form,"textInsEstTotalOverride","77.5");
