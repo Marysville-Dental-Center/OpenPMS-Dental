@@ -39,7 +39,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | An open list | the three are not told of a row that newly belongs in them (`NewRows`) | opening and Refresh always ask |
 | F5 | `confirmAppointments` and `saveAppointmentEdit` name the confirmations; `setAppointmentsPriority`, `deleteAppointments` and `saveAppointmentEdit` the worklist; `setRecallStatuses` sets many recalls | |
 
-**Still missing, asked for:** `createRecallAppointment` has no answer of its own for "was merged into another patient" (F5).
+**"Was merged into another patient"** (F5) is a question of its own before the appointment is made: `getPatientMergedInto` ([READS-S3](READS-S3.md#published-since)). `createRecallAppointment` does not refuse for it.
 
 # Part 1. Edit Appointment
 

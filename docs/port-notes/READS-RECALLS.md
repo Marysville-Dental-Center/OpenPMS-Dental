@@ -12,7 +12,7 @@ Three faults in the lists are worth a look before the move (LB1, LB2, MB1): they
 
 ## Published since
 
-The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.
+The parts below say what was needed when both were compared. This is what the specification says since (main at `ddba988`, 2026-12-27), compared with them; where the two differ, this section holds.
 
 **The lists of recalls, reminders and reactivations have `Count` and `Covers`, and are not told of a row that newly belongs in them** (`NewRows` in `x-changed-by`). So opening one and Refresh always ask the service; an answer kept from before is never shown alone.
 
@@ -28,8 +28,10 @@ The parts below say what was needed when both were compared. This is what the sp
 | L2, decided (the same day) | "All" is the clinics that the user may use and patients without a clinic | |
 | Statuses for many | `setRecallStatuses` answers `Set`, `Unchanged` and `NotSet` with the reasons. It writes no entry in the commlog | the commlog's entries are `createCommlogs`, which names both lists; one a day for each patient and way |
 | Undo | `getRecallUndoCount` for `ExpectedCount` of `undoRecallCommlogs` | |
+| A family's appointments | `createFamilyRecallAppointments`: one for each member who is due, for the prophy or perio recall, on the unscheduled list. `Skipped` names the others with the reason. Not all or nothing | sends a call without an answer again with its key, else the family gets second appointments |
+| A commlog entry of today | `listCommlogs` with `PatNum`, `CommType`, `DateStart` and `Limit=1` | |
 
-**Different, to be settled:** `NumReminders` counts a day and a source; the program's list counts days (`Recalls.GetRecallList`, the last `Distinct` over the dates). An automatic text and a postcard of one day are two there and one here, and with it the row may be hidden or not. The comment above the program's code wants day and source, as the letters count.
+**How reminders are counted** (`NumReminders`, LB3): a day and a source. An automatic text and a postcard of one day are two, in the list as in the letters. The program's own count goes the same way.
 
 **Statements**
 
@@ -39,25 +41,23 @@ The parts below say what was needed when both were compared. This is what the sp
 | S3 | `patient.balances_updated`: one for each family whose stored figures changed; after the aging of all families one without a patient, which concerns every list |
 | S4 | `deleteStatements` with `UnsentOnly` |
 | S5 | `getStatementRun` names `StatementNumsForEmail`; `previewStatementEmail` has the e-mail's text |
+| S6 | `updateStatements`, `POST /statements/UpdateMany`, for the Statement window opened for many: writes what was chosen into each, and leaves out what differs between them. `IsSinceBalZero` is worked out for each statement by itself. `NotUpdated` names those that are gone or refused. It names the billing list and the account |
+| 5 | `updateStatement`, `createStatementDocument` and `deleteStatementDocument` name `getStatementEdit` |
 
 **E-mail**
 
 | Point | In the specification | What the program takes from it, or does |
 |---|---|---|
-| M1 | the mailbox is `searchEmailMessages` (`POST /emailmessages/Search`, reads only): with nothing searched for it is the mailbox itself. `Box` is `Inbox` or `Sent`; messages whose sending failed are in it with `FailReason`; `HideIn` and `MsgType` are in the row; `Offset`, `Limit`, `HasMore`. Another mailbox than the caller's is refused (403 `another_mailbox`) | leaves out hidden and failed ones by itself. A page can then show fewer rows than it has |
+| M1 | the mailbox is `searchEmailMessages` (`POST /emailmessages/Search`, reads only): with nothing searched for it is the mailbox itself. `Box` is `Inbox` or `Sent`; messages whose sending failed are in it with `FailReason`; `HideIn` and `MsgType` are in the row; `Offset`, `Limit`, `HasMore`. `WithoutHidden`, `WithoutFailed` and `MsgTypes` (for what was sent only) leave out what the window's boxes leave out, so a page is full. Another mailbox than the caller's is refused (403 `another_mailbox`) | sends the state of its boxes |
+| M1 | without `EmailAddressNum` it is the user's first mailbox: the answer says which one, and `EmailAddressNums` names them all in the order of section 6 | opens with one call. The names are in the list in memory. The window works out no list of its own |
+| M1 | the saves of a message (read, patient, change, delete, decrypt, send) and `receiveEmailMessages` name the mailbox | marking or hiding gets the box back. Not while a word or an address is searched for: these must not stand in a header, so the program then asks once more |
 | M2 | events name the mailboxes (`EmailAddressNums`), not the box | asks again for the box that is shown |
 | M4 | `listEmailContacts` (by POST): the addresses of the last 365 days, those in most messages first; with `Text` of all days | |
+| M3 | `getEmailMessage` with `WithRaw=false` leaves the raw text out; without the parameter it is there | always sends `WithRaw=false`, and asks for the raw text when a picture inside the message or "show raw" needs it. The `ETag` is the same for both, so the one is never kept for the other |
 
-**Still missing, asked for**
+**What the message's window needs beside it** (`Parts=Window` of section 7 is not needed): in the inbox the row has the attachments' names, the patient's name and the trust in the signer, so a message is one call. Opened from the Chart or the Account it is two, with `listEmailAttaches`. The next appointment is asked for when a template that names it is chosen.
 
-| Point | What |
-|---|---|
-| M1 | the user's own mailboxes in the order of section 6; web mail, which the specification leaves out of what a mailbox received; the filters `Hidden`, `Failed` and `MsgTypes` |
-| M1 | no save of a message (read, hide, patient, delete) names the mailbox. Until then the program changes the row it has |
-| M3 | `getEmailMessage` still brings the raw text, and has no `Parts=Window` |
-| S6 | "since the balance was zero" for many statements |
-| 1.5 | an appointment for the whole family from one recall; whether there is a commlog entry of today, with `updateRecall` |
-| 5 | no save names `getStatementEdit`; after a save in it the window takes the statement from the save's answer |
+**Web mail has no inbox of its own,** in the answer as in the window: `EmailAddress.WebmailProvNum`, which would choose it, is set by nothing in the program. Web mail that was sent is in the Sent box of its address.
 
 **Never built on:** `BodyStart` in a row of a mailbox (always empty) and `Birthdate` in the lists of reactivations and reminders (always left out). Both are deprecated.
 
@@ -178,7 +178,7 @@ The list is a list one works in: rows that changed are exchanged in place, the s
 
 # Part 3. E-mail
 
-How the mailbox and the message are built, with their tests: [the plan in READS-TASKS](READS-TASKS.md#part-6-the-plan-for-the-build), pieces B7 and B8.
+How the mailbox and the message are to be built, with their tests: [the plan in READS-TASKS](READS-TASKS.md#part-6-the-plan-for-the-build), pieces B7 and B8.
 
 ## 6. A mailbox
 
