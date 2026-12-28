@@ -3967,3 +3967,19 @@ Asked as cards.
   (a picture first).
 - **An allergy that the patient erases from the box of an eForm** is offered to be stopped and is not ticked, so a person decides: "Point it out (Recommended)".
 - **Bugs in windows a practice does not use** are fixed like all others.
+
+## Privacy on screens, clinics, blockouts, forms and lists (2026-12-27, second round)
+
+- **A badge stops with the person's Windows account:** the directory is asked at each swipe: "Yes (Recommended)".
+- **Social Security numbers and birth dates** are hidden on every screen from a user without the right to see them, with View for the others, as Edit Patient does: "Yes, every screen (Recommended)".
+  Not hidden: the banner of an X-ray capture, merging patients, matching a contact, and a form the patient filled in. **On paper** (letters, labels, sheets, insurance forms) they are printed in full, as before: "No, print in full (Recommended)".
+- **Delete or Cut of a blockout** that also stands in operatories outside the view names them and asks first: "Yes, ask first (Recommended)". **Paste with Replace** is refused, with the reason, when a blockout outside the view is in the way: "Refuse and say why (Recommended)".
+- **Forms:** staff are told of a medication that the patient took off the prefilled list of a form that imports by itself ("Yes, tell staff (Recommended)"); a problem that the patient erased is shown and not ticked, as an allergy is ("Yes, same as allergies (Recommended)").
+  The hint on names that look alike is also given when one name contains the other ("Yes (Recommended)"), for stopped entries, and in the Reconcile windows (both chosen). The looks of the import and of Reconcile Problems: "Approve both (Recommended)".
+- **Email Inbox:** a permission of its own for deleting; opening, reading and answering stay as they are: "Only for deleting (Recommended)".
+- **"All" in a clinic box** means the clinics that the user may see, in every list and report; rows without a clinic are shown to everybody: "Yes, only their clinics (Recommended)".
+- **A payment in the list of insurance payments** is opened by whoever may open the list: "Whoever may open the list (Recommended)".
+- **Treatment plans:** stored estimates follow the practice's sorting preference, and the Sort tab only moves rows: "Yes (Recommended)". Discount % is taken from the fee the plan shows (fee times units): "Yes (Recommended)".
+- **Reactivations:** only contacts since the patient was last seen count, and only a scheduled appointment takes a patient off the list, not a broken one (both chosen).
+- **Images:** a category hidden later keeps its images in the list, under its name marked as hidden; nothing new is filed there: "Yes, show them (Recommended)".
+- **When the connection for updates is lost,** the notice belongs "Somewhere more visible" than the Alerts window: a line in the main window, a picture first.
